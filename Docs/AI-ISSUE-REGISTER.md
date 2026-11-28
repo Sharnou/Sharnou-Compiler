@@ -666,3 +666,19 @@ The ordered 0.5H gates are:
 Independence remains mandatory: no Brave or hosted search API, Common Crawl, third-party tokenizer runtime, hosted LLM as a required service, external inference engine, package dependency, downloaded compiler, MSVC, Clang, external assembler or linker. Windows Winsock/Schannel are permitted OS facilities, not third-party search/inference providers.
 
 Status: PROPOSED / NOT IMPLEMENTED. Issue #53 does not authorize native compiler or security-boundary changes until the existing compiler baseline and ABI prerequisites are re-audited. Model activation remains BLOCKED; Phase 2B.8/R5 is independent.
+
+
+## DGA-GFX-0.5H implementation candidate - H.1 / H.2 / TLS bootstrap - 2026-11-29
+
+The new isolated branch `devagent-gfx-ip-pinned-https-20261129` is stacked on DGA-GFX-0.5G PR #52 exact parent head `4fb3a7feec9dcbc5e04ebeab54e54ca987ce389a`.
+
+- H.1 deliverable: versioned network/TLS ABI JSON manifest and schema describing 21 allowed Winsock, Secur32/Schannel and Crypt32 imports; AMD64 PE32+ types/structures; Microsoft x64 register, shadow-space, alignment and stack-argument contract; error/ownership semantics; and fail-closed import rules.
+- Static Stage0 audit is bound to compiler Git blob `ee01ef77b068df5d149934fbf463c43b34c54bf3`. It confirms the present builtin-driven fixed IAT path and absence of a generic typed FFI. H.1 is a contract/audit, not a native compiler capability.
+- Current SCH_CREDENTIALS/TLS_PARAMETERS layouts and Schannel stream sizes are described. Legacy SCHANNEL_CRED is marked deprecated and prohibited for new native use.
+- H.2 bootstrap candidate replaces HttpWebRequest DNS preflight/request re-resolution with one full A/AAAA resolution, conservative IANA special-purpose IP filtering, direct numeric-IP TCP connect and connected RemoteEndPoint comparison.
+- TLS target identity remains the DNS hostname; bootstrap uses Windows .NET SslStream, explicit TLS 1.2, certificate revocation checking, default platform certificate validation, and no custom validation callback. This is not a native Sharnou SSPI/Schannel implementation.
+- HTTP/1.1 framing parser is bounded and strict; proxy use, redirect following and compression are disabled; robots/sitemap/page requests use the same transport.
+- Offline Windows PowerShell tests and workflow have been added, inheriting the complete G/F/E/D/C/B/A/0.3/0.4 test chain. CI is pending; no exact-head test result is claimed yet.
+- Explicit limitations: DNS call is synchronous/non-cancellable in this bootstrap; no live trusted TLS test, public crawl or native PE execution; native typed import compiler, direct Schannel implementation and H.3 integration qualification remain pending.
+- Native importer and direct native TLS remain BLOCKED behind issue #1 stack-probe/unwind acceptance and a generic typed call-lowering/import-table implementation. Model readiness remains BLOCKED.
+- No default-branch change, merge, release, worker activation, unattended crawler, model activation or security permission expansion.

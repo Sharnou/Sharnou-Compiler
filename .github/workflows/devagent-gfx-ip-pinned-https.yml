@@ -1,0 +1,88 @@
+name: SharnouDevAgent DGA-GFX-0.5H IP-pinned HTTPS and TLS
+
+on:
+  push:
+    branches:
+      - devagent-gfx-ip-pinned-https-20261129
+  pull_request:
+    branches:
+      - devagent-gfx-owned-web-search-20261129
+    paths:
+      - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
+      - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
+      - 'Tests/Test-GfxPinnedHttpsTransport.ps1'
+      - 'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json'
+      - 'Schemas/DevAgent/GfxNativeWin64NetworkAbi.v1.schema.json'
+      - 'Docs/DGA-GFX-0.5H-ABI-AND-PINNED-TLS.md'
+      - 'Docs/AI-SESSION-STATE.md'
+      - 'Docs/AI-ISSUE-REGISTER.md'
+      - 'README.md'
+      - '.github/workflows/devagent-gfx-ip-pinned-https.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ip-pinned-https:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enforce ASCII and no BOM
+        shell: powershell
+        run: |
+          $paths = @(
+            'Tools/DevAgent/GfxOwnedWebSearch.psm1',
+            'Tests/Test-GfxNativeWin64AbiContract.ps1',
+            'Tests/Test-GfxPinnedHttpsTransport.ps1',
+            'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json',
+            'Schemas/DevAgent/GfxNativeWin64NetworkAbi.v1.schema.json',
+            'Docs/DGA-GFX-0.5H-ABI-AND-PINNED-TLS.md'
+          )
+          foreach ($path in $paths) {
+            $bytes = [IO.File]::ReadAllBytes((Join-Path $PWD $path))
+            if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { throw "UTF-8 BOM: $path" }
+            foreach ($byte in $bytes) { if ($byte -gt 127) { throw "Non-ASCII byte: $path" } }
+          }
+          Write-Host 'PASS: source encoding and BOM policy.'
+      - name: H.1 Win64 typed ABI contract and Stage0 feasibility audit
+        shell: powershell
+        run: .\Tests\Test-GfxNativeWin64AbiContract.ps1
+      - name: H.2 numeric IP, peer pinning and strict HTTP framing
+        shell: powershell
+        run: .\Tests\Test-GfxPinnedHttpsTransport.ps1
+      - name: DGA-GFX-0.5G owned web search regression
+        shell: powershell
+        run: .\Tests\Test-GfxOwnedWebSearch.ps1
+      - name: DGA-GFX-0.5F pinned Hub provenance regression
+        shell: powershell
+        run: .\Tests\Test-GfxHubArtifactProvenance.ps1
+      - name: DGA-GFX-0.5E artifact qualification regression
+        shell: powershell
+        run: .\Tests\Test-GfxTokenizerArtifactQualification.ps1
+      - name: DGA-GFX-0.5D tokenizer pipeline regression
+        shell: powershell
+        run: .\Tests\Test-GfxTokenizerPipeline.ps1
+      - name: DGA-GFX-0.5C BPE regression
+        shell: powershell
+        run: .\Tests\Test-GfxBpeTokenizer.ps1
+      - name: DGA-GFX-0.5B Safetensors regression
+        shell: powershell
+        run: .\Tests\Test-GfxSafeTensorReader.ps1
+      - name: DGA-GFX-0.5A inference contract regression
+        shell: powershell
+        run: .\Tests\Test-GfxLocalInferenceContract.ps1
+      - name: DGA-GFX-0.3 durable journal regression
+        shell: powershell
+        run: .\Tests\Test-GfxTaskJournal.ps1
+      - name: DGA-GFX-0.4 read-only GitHub adapter regression
+        shell: powershell
+        run: .\Tests\Test-GfxGitHubAdapter.ps1
+      - name: Keep model readiness blocked
+        shell: powershell
+        run: |
+          $lock = Get-Content -Raw -LiteralPath 'Projects/DevAgent/Models/SmolLM2-135M-Instruct.artifact-lock.v1.json' | ConvertFrom-Json
+          if ($lock.artifacts.tokenizer.state -ne 'REVISION_PINNED_HASH_PENDING') { throw 'Tokenizer hash state must remain pending.' }
+          if ($lock.artifacts.tokenizerConfig.state -ne 'REVISION_PINNED_HASH_PENDING') { throw 'Tokenizer config hash state must remain pending.' }
+          if ($lock.qualification.allArtifactsQualified -ne $false) { throw 'Model readiness must remain BLOCKED.' }
+          Write-Host 'PASS: transport does not activate or approve model inference.'
