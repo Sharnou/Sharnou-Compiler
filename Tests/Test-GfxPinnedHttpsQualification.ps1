@@ -101,7 +101,7 @@ try{
 
  $positive=Invoke-H3TlsCase -Certificate $valid -TargetHost 'valid.h3.sharnou.test' -SendHttpReply
  Assert-H3 ($positive.accepted -and $positive.http.status -eq 200 -and [Text.Encoding]::ASCII.GetString($positive.http.bytes) -eq 'ok' -and (-not $positive.socketClosed)) 'trusted TLS 1.2 DNS identity succeeds over numeric loopback and carries a framed HTTP response'
- Assert-H3 ($script:ModuleSource -match 'AuthenticateAsClient\(\$TargetHost,\$null,\[System\.Security\.Authentication\.SslProtocols\]::Tls12,\$true\)' -and $script:ModuleSource -match 'TargetHost \$Uri\.DnsSafeHost') 'original DNS hostname is passed to TLS for SNI and certificate-name validation'
+ Assert-H3 ($script:ModuleSource -match 'BeginAuthenticateAsClient\(\$TargetHost,\$null,\[System\.Security\.Authentication\.SslProtocols\]::Tls12,\$true,\$null,\$null\)[\s\S]*?WaitOne\(15000' -and $script:ModuleSource -match 'TargetHost \$Uri\.DnsSafeHost') 'original DNS hostname is passed to TLS for SNI and certificate-name validation'
 
  $wrongName=Invoke-H3TlsCase -Certificate $valid -TargetHost 'wrong-name.h3.sharnou.test'
  Assert-H3 ((-not $wrongName.accepted) -and $wrongName.socketClosed) 'trusted certificate with the wrong DNS hostname is rejected and the socket is closed'
@@ -136,7 +136,7 @@ try{
  Reject-H3 { Invoke-H3Private {param($s) Read-GfxOwnedHttpResponse -Stream $s -MaxBytes 32 -TimeoutMs 150} @($timeoutStream) } 'stalled response header is terminated by the configured read deadline'
 }finally{$timeoutStream.Dispose();$timeoutPair.connection.socket.Dispose();$timeoutPair.server.Dispose();$timeoutPair.listener.Stop()}
 
-Assert-H3 ($script:ModuleSource -match 'AuthenticateAsClient\(\$TargetHost,\$null,\[System\.Security\.Authentication\.SslProtocols\]::Tls12,\$true\)' -and $script:ModuleSource -notmatch 'ServerCertificateValidationCallback') 'revocation checking remains enabled and no permissive TLS callback is installed'
+Assert-H3 ($script:ModuleSource -match 'BeginAuthenticateAsClient\(\$TargetHost,\$null,\[System\.Security\.Authentication\.SslProtocols\]::Tls12,\$true,\$null,\$null\)[\s\S]*?WaitOne\(15000' -and $script:ModuleSource -notmatch 'ServerCertificateValidationCallback') 'revocation checking remains enabled and no permissive TLS callback is installed'
 
 Write-Host ''
 Write-Host ("DGA-GFX-0.5H.3 security/interoperability qualification: {0} passed; {1} failed; {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
