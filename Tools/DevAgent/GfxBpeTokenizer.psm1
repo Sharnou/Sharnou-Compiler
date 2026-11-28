@@ -15,7 +15,8 @@ function New-GfxBpeTokenizer {
  param([Parameter(Mandatory=$true)]$Vocab,[Parameter(Mandatory=$true)][object[]]$Merges)
  if($null -eq $Vocab -or $Vocab -is [Array] -or $Vocab -is [string]){throw 'Vocabulary must be an object.'}
  $vm=New-Object 'System.Collections.Generic.Dictionary[string,int]' ([StringComparer]::Ordinal)
- foreach($p in $Vocab.PSObject.Properties){if($p.Value -isnot [int] -and $p.Value -isnot [long]){throw 'Vocabulary IDs must be integers.'};$id=[long]$p.Value;if($id -lt 0 -or $id -gt [int]::MaxValue){throw 'Vocabulary ID out of range.'};$vm.Add($p.Name,[int]$id)}
+ if($Vocab -is [System.Collections.IDictionary]){$entries=@($Vocab.GetEnumerator())}else{$entries=@($Vocab.PSObject.Properties)}
+ foreach($p in $entries){if($Vocab -is [System.Collections.IDictionary]){$name=[string]$p.Key;$value=$p.Value}else{$name=$p.Name;$value=$p.Value};if($value -isnot [int] -and $value -isnot [long]){throw 'Vocabulary IDs must be integers.'};$id=[long]$value;if($id -lt 0 -or $id -gt [int]::MaxValue){throw 'Vocabulary ID out of range.'};$vm.Add($name,[int]$id)}
  if($vm.Count -eq 0){throw 'Vocabulary is empty.'}
  $rm=New-Object 'System.Collections.Generic.Dictionary[string,int]' ([StringComparer]::Ordinal)
  for($i=0;$i -lt $Merges.Count;$i++){$parts=([string]$Merges[$i]).Split(@(' '),[StringSplitOptions]::None);if($parts.Count -ne 2 -or !$parts[0] -or !$parts[1]){throw 'Malformed BPE merge.'};$key=$parts[0]+[char]0+$parts[1];$rm.Add($key,$i)}
