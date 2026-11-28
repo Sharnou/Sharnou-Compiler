@@ -7,6 +7,11 @@ Import-Module (Join-Path $root 'Tools\DevAgent\GfxTokenizerArtifactQualification
 $script:Passed=0;$script:Failed=0
 function Assert-Intake {param([bool]$Ok,[string]$Name)if($Ok){$script:Passed++;Write-Host "PASS: $Name"}else{$script:Failed++;Write-Host "FAIL: $Name"}}
 function Reject-Intake {param([scriptblock]$Action,[string]$Name)$bad=$false;try{& $Action}catch{$bad=$true};Assert-Intake $bad $Name}
+function Get-TestByteAlphabetSymbol {
+ param([byte]$Value)
+ if(($Value -ge 33 -and $Value -le 126)-or($Value -ge 161 -and $Value -le 172)-or($Value -ge 174 -and $Value -le 255)){return [string][char]$Value}
+ return [string][char](256+$Value)
+}
 
 $temp=Join-Path ([IO.Path]::GetTempPath()) ('sharnou-artifact-intake-'+[guid]::NewGuid().ToString('N'))
 $bundle=Join-Path $temp 'bundle'
@@ -15,7 +20,7 @@ $utf8=New-Object Text.UTF8Encoding($false)
 $newline=[Environment]::NewLine
 try {
  $vocab=New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
- for($i=0;$i -lt 256;$i++){$symbol=ConvertTo-GfxByteAlphabet -Bytes ([byte[]]@([byte]$i));$vocab.Add($symbol,[object]$i)}
+ for($i=0;$i -lt 256;$i++){$symbol=Get-TestByteAlphabetSymbol -Value ([byte]$i);$vocab.Add($symbol,[object]$i)}
  $special='<|special|>';$vocab.Add($special,[object]256)
  $added=@([ordered]@{id=256;content=$special;single_word=$false;lstrip=$false;rstrip=$false;normalized=$false;special=$true})
  $tokenizerDoc=[ordered]@{
