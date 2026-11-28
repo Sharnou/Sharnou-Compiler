@@ -31,7 +31,6 @@ function Get-GfxTokenizerArtifactPath {
  if($item.Length -lt 1 -or $item.Length -gt $MaxBytes){throw "Artifact '$Name' is outside its configured size bound."}
  return [pscustomobject]@{
   path=$Name
-  fullPath=$path
   byteCount=[long]$item.Length
   sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
   qualificationState='LOCAL_HASH_COMPUTED_NOT_PINNED'
@@ -120,8 +119,10 @@ function Measure-GfxTokenizerArtifactBundle {
  $observations=[ordered]@{}
  foreach($name in $files.Keys){
   $entry=Get-GfxTokenizerArtifactPath -Root $root -Name $name -MaxBytes $files[$name]
-  $entry | Add-Member -NotePropertyName sourceRevision -NotePropertyValue $ExpectedRevision
+  $entry | Add-Member -NotePropertyName targetRevision -NotePropertyValue $ExpectedRevision
+  $entry | Add-Member -NotePropertyName sourceRevisionVerified -NotePropertyValue $false
   $entry | Add-Member -NotePropertyName upstreamSha256 -NotePropertyValue $null
+  $entry | Add-Member -NotePropertyName upstreamDigestEvidence -NotePropertyValue 'NOT_OBTAINED'
   $observations[$name]=$entry
  }
  $tokenizer=Read-GfxBpeTokenizer -Path (Join-Path $root 'tokenizer.json') -MaxBytes 8388608 -MaxVocabularyEntries 60000 -MaxMergeEntries 60000 -MaxSpecialTokens 64
