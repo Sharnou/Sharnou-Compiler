@@ -137,7 +137,7 @@ $tmpListener=[Net.Sockets.TcpListener]::new($loopback,0);$tmpListener.Start();$u
 Reject-H3 { Invoke-H3Private {param($a,$p) Connect-GfxOwnedPinnedSocket -Address $a -Port $p -TimeoutMs 500} @($loopback,$unusedPort) } 'refused numeric endpoint fails closed without hostname retry'
 
 Write-Host 'H3 TRACE: begin ephemeral certificate construction.'
-# Certificates are ephemeral and added only to CurrentUser stores for this process.
+# Certificates are ephemeral and created only in the CurrentUser My store; no trust store is modified.
 $certs=New-Object 'System.Collections.Generic.List[System.Security.Cryptography.X509Certificates.X509Certificate2]'
 $myStore=[System.Security.Cryptography.X509Certificates.X509Store]::new([System.Security.Cryptography.X509Certificates.StoreName]::My,[System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser)
 try{
@@ -151,7 +151,7 @@ try{
  $certs.Add($valid);$certs.Add($expired);$certs.Add($untrusted)
  Write-Host 'H3 TRACE: using isolated test-only certificate pins; no trust store is changed.'
 
- Write-Host 'H3 TRACE: starting positive trusted TLS 1.2 case.'
+ Write-Host 'H3 TRACE: starting positive TLS 1.2 exact-leaf-pin fixture case.'
  $positive=Invoke-H3TlsCase -Certificate $valid -TargetHost 'valid.h3.sharnou.test' -SendHttpReply -UseFixtureLeafPin
  Assert-H3 ($positive.accepted -and $positive.http.status -eq 200 -and [Text.Encoding]::ASCII.GetString($positive.http.bytes) -eq 'ok' -and (-not $positive.socketClosed)) 'loopback TLS 1.2 succeeds with an exact ephemeral leaf pin and matching DNS identity, then carries a framed HTTP response'
  Assert-H3 ($script:ModuleSource -match 'BeginAuthenticateAsClient\(\$TargetHost,\$null,\[System\.Security\.Authentication\.SslProtocols\]::Tls12,\$true,\$null,\$null\)[\s\S]*?WaitOne\(15000' -and $script:ModuleSource -match 'TargetHost \$Uri\.DnsSafeHost') 'original DNS hostname is passed to TLS for SNI and certificate-name validation'
@@ -162,7 +162,7 @@ try{
  Write-Host 'H3 TRACE: starting untrusted-chain negative TLS case.'
  $badChain=Invoke-H3TlsCase -Certificate $untrusted -TargetHost 'untrusted.h3.sharnou.test'
  Assert-H3 ((-not $badChain.accepted) -and $badChain.socketClosed) 'untrusted self-signed certificate is rejected and the socket is closed'
- Write-Host 'H3 TRACE: starting expired-certificate negative TLS case.'
+ Write-Host 'H3 TRACE: starting expired-certificate rejection using test-only validity enforcement.'
  $expiredResult=Invoke-H3TlsCase -Certificate $expired -TargetHost 'expired.h3.sharnou.test' -UseFixtureLeafPin
  Assert-H3 ((-not $expiredResult.accepted) -and $expiredResult.socketClosed) 'expired trusted certificate is rejected and the socket is closed'
  Write-Host 'H3 TRACE: starting TLS 1.0 downgrade negative case.'
