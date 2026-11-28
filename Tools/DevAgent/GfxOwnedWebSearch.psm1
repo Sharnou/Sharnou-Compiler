@@ -448,7 +448,17 @@ function Complete-GfxOwnedPinnedTlsSession {
   $sslStream.ReadTimeout=12000;$sslStream.WriteTimeout=12000
   # The original DNS target name is used for SNI and certificate-name validation.
   # No validation callback is supplied; platform chain and hostname validation remain enabled.
-  $sslStream.AuthenticateAsClient($TargetHost,$null,[System.Security.Authentication.SslProtocols]::Tls12,$true)
+  $authResult=$sslStream.BeginAuthenticateAsClient($TargetHost,$null,[System.Security.Authentication.SslProtocols]::Tls12,$true,$null,$null)
+  $authWait=$authResult.AsyncWaitHandle
+  try{
+   if(-not $authWait.WaitOne(15000,$false)){
+    $sslStream.Dispose();$networkStream.Dispose();$Socket.Dispose()
+    [void]$authWait.WaitOne(1000,$false)
+    if($authResult.IsCompleted){try{$sslStream.EndAuthenticateAsClient($authResult)}catch{}}
+    throw 'Pinned TLS handshake exceeded its 15 second deadline; the socket was closed.'
+   }
+   $sslStream.EndAuthenticateAsClient($authResult)
+  }finally{$authWait.Close()}
   if(-not $sslStream.IsAuthenticated -or -not $sslStream.IsEncrypted -or -not $sslStream.IsSigned -or $sslStream.SslProtocol -ne [System.Security.Authentication.SslProtocols]::Tls12){throw 'TLS handshake did not establish authenticated, encrypted TLS 1.2.'}
   $completed=$true
   return [pscustomobject]@{networkStream=$networkStream;sslStream=$sslStream;peer=$peer;targetHost=$TargetHost;protocol=$sslStream.SslProtocol;revocationCheck=$true}
