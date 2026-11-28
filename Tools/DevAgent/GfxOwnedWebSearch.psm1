@@ -409,30 +409,81 @@ function Read-GfxOwnedHttpResponse {
  }finally{$headMemory.Dispose()}
 }
 
+function Connect-GfxOwnedPinnedSocket {
+ [CmdletBinding()]
+ param([Parameter(Mandatory=$true)][System.Net.IPAddress]$Address,[int]$Port=443,[int]$TimeoutMs=8000)
+ if($Port -lt 1 -or $Port -gt 65535){throw 'Pinned TCP port is outside the valid range.'}
+ if($TimeoutMs -lt 1 -or $TimeoutMs -gt 30000){throw 'Pinned TCP deadline is outside the qualified range.'}
+ $endpoint=[System.Net.IPEndPoint]::new($Address,$Port)
+ $socket=[System.Net.Sockets.Socket]::new($Address.AddressFamily,[System.Net.Sockets.SocketType]::Stream,[System.Net.Sockets.ProtocolType]::Tcp)
+ try{
+  $socket.NoDelay=$true;$socket.ReceiveTimeout=12000;$socket.SendTimeout=12000
+  $connect=$socket.BeginConnect($endpoint,$null,$null)
+  $waitHandle=$connect.AsyncWaitHandle
+  try{if(-not $waitHandle.WaitOne($TimeoutMs,$false)){throw 'Pinned TCP connect exceeded its configured deadline.'};$socket.EndConnect($connect)}finally{$waitHandle.Close()}
+  if(-not $socket.Connected){throw 'Pinned TCP socket did not enter the connected state.'}
+  $peer=$socket.RemoteEndPoint -as [System.Net.IPEndPoint]
+  if($null -eq $peer -or -not(Test-GfxOwnedPeerAddress -ExpectedAddress $Address -ActualAddress $peer.Address -ExpectedPort $Port -ActualPort $peer.Port)){throw 'Connected peer endpoint does not match the selected vetted numeric IP and TCP port.'}
+  return [pscustomobject]@{socket=$socket;peer=$peer;selectedAddress=$Address;selectedPort=$Port}
+ }catch{$socket.Dispose();throw}
+}
+
+function Complete-GfxOwnedPinnedTlsSession {
+ [CmdletBinding()]
+ param(
+  [Parameter(Mandatory=$true)][System.Net.Sockets.Socket]$Socket,
+  [Parameter(Mandatory=$true)][System.Net.IPAddress]$ExpectedAddress,
+  [int]$ExpectedPort=443,
+  [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$TargetHost
+ )
+ if([Uri]::CheckHostName($TargetHost) -ne [UriHostNameType]::Dns){$Socket.Dispose();throw 'TLS target must be the original DNS hostname, not a numeric endpoint.'}
+ $networkStream=$null;$sslStream=$null;$completed=$false
+ try{
+  if(-not $Socket.Connected){throw 'Pinned socket is not connected before TLS.'}
+  $peer=$Socket.RemoteEndPoint -as [System.Net.IPEndPoint]
+  if($null -eq $peer -or -not(Test-GfxOwnedPeerAddress -ExpectedAddress $ExpectedAddress -ActualAddress $peer.Address -ExpectedPort $ExpectedPort -ActualPort $peer.Port)){throw 'TLS refused because the actual peer endpoint differs from the vetted numeric endpoint.'}
+  $networkStream=[System.Net.Sockets.NetworkStream]::new($Socket,$false)
+  $networkStream.ReadTimeout=12000;$networkStream.WriteTimeout=12000
+  $sslStream=[System.Net.Security.SslStream]::new($networkStream,$false)
+  $sslStream.ReadTimeout=12000;$sslStream.WriteTimeout=12000
+  # The original DNS target name is used for SNI and certificate-name validation.
+  # No validation callback is supplied; platform chain and hostname validation remain enabled.
+  $authResult=$sslStream.BeginAuthenticateAsClient($TargetHost,$null,[System.Security.Authentication.SslProtocols]::Tls12,$true,$null,$null)
+  $authWait=$authResult.AsyncWaitHandle
+  try{
+   if(-not $authWait.WaitOne(15000,$false)){
+    $Socket.Dispose();$sslStream.Dispose();$networkStream.Dispose()
+    [void]$authWait.WaitOne(1000,$false)
+    if($authResult.IsCompleted){try{$sslStream.EndAuthenticateAsClient($authResult)}catch{}}
+    throw 'Pinned TLS handshake exceeded its 15 second deadline; the socket was closed.'
+   }
+   $sslStream.EndAuthenticateAsClient($authResult)
+  }finally{$authWait.Close()}
+  if(-not $sslStream.IsAuthenticated -or -not $sslStream.IsEncrypted -or -not $sslStream.IsSigned -or $sslStream.SslProtocol -ne [System.Security.Authentication.SslProtocols]::Tls12){throw 'TLS handshake did not establish authenticated, encrypted TLS 1.2.'}
+  $completed=$true
+  return [pscustomobject]@{networkStream=$networkStream;sslStream=$sslStream;peer=$peer;targetHost=$TargetHost;protocol=$sslStream.SslProtocol;revocationCheck=$true}
+ }finally{
+  if(-not $completed){
+   $Socket.Dispose()
+   if($null -ne $sslStream){$sslStream.Dispose()}
+   if($null -ne $networkStream){$networkStream.Dispose()}
+  }
+ }
+}
+
 function Invoke-GfxOwnedHttpGet {
  [CmdletBinding()]
  param([Parameter(Mandatory=$true)][Uri]$Uri,[int]$MaxBytes=2097152)
  if($Uri.Scheme -cne 'https' -or $Uri.Port -ne 443 -or $Uri.HostNameType -ne [UriHostNameType]::Dns -or -not [string]::IsNullOrEmpty($Uri.UserInfo) -or -not [string]::IsNullOrEmpty($Uri.Query)){throw 'Pinned transport accepts only HTTPS/443 DNS URLs without credentials or query strings.'}
+ # Resolve and vet the complete A/AAAA set exactly once. Later transport receives only the selected numeric endpoint.
  $addresses=@(Get-GfxOwnedPublicAddressSet -Uri $Uri)
  if($addresses.Count -eq 0){throw 'No vetted IP endpoint is available.'}
- $selected=$addresses[0];$endpoint=[System.Net.IPEndPoint]::new($selected,443)
- $socket=$null;$networkStream=$null;$sslStream=$null
+ $selected=$addresses[0]
+ $connection=$null;$networkStream=$null;$sslStream=$null
  try{
-  $socket=[System.Net.Sockets.Socket]::new($selected.AddressFamily,[System.Net.Sockets.SocketType]::Stream,[System.Net.Sockets.ProtocolType]::Tcp)
-  $socket.NoDelay=$true;$socket.ReceiveTimeout=12000;$socket.SendTimeout=12000
-  $connect=$socket.BeginConnect($endpoint,$null,$null)
-  try{if(-not $connect.AsyncWaitHandle.WaitOne(8000,$false)){throw 'Pinned TCP connect exceeded its 8 second deadline.'};$socket.EndConnect($connect)}finally{$connect.AsyncWaitHandle.Close()}
-  if(-not $socket.Connected){throw 'Pinned TCP socket did not enter the connected state.'}
-  $peer=$socket.RemoteEndPoint -as [System.Net.IPEndPoint]
-  if($null -eq $peer -or -not(Test-GfxOwnedPeerAddress -ExpectedAddress $selected -ActualAddress $peer.Address -ExpectedPort 443 -ActualPort $peer.Port)){throw 'Connected peer endpoint does not match the selected vetted numeric IP and TCP port.'}
-  $networkStream=[System.Net.Sockets.NetworkStream]::new($socket,$false)
-  $networkStream.ReadTimeout=12000;$networkStream.WriteTimeout=12000
-  $sslStream=[System.Net.Security.SslStream]::new($networkStream,$false)
-  $sslStream.ReadTimeout=12000;$sslStream.WriteTimeout=12000
-  # Original DNS name is the TLS target for SNI and certificate-name validation.
-  # No validation callback is supplied; Windows platform chain/name validation stays enabled.
-  $sslStream.AuthenticateAsClient($Uri.DnsSafeHost,$null,[System.Security.Authentication.SslProtocols]::Tls12,$true)
-  if(-not $sslStream.IsAuthenticated -or -not $sslStream.IsEncrypted -or -not $sslStream.IsSigned -or $sslStream.SslProtocol -ne [System.Security.Authentication.SslProtocols]::Tls12){throw 'TLS handshake did not establish authenticated, encrypted TLS 1.2.'}
+  $connection=Connect-GfxOwnedPinnedSocket -Address $selected -Port 443 -TimeoutMs 8000
+  $tls=Complete-GfxOwnedPinnedTlsSession -Socket $connection.socket -ExpectedAddress $selected -ExpectedPort 443 -TargetHost $Uri.DnsSafeHost
+  $networkStream=$tls.networkStream;$sslStream=$tls.sslStream
   $path=$Uri.GetComponents([System.UriComponents]::Path,[System.UriFormat]::UriEscaped)
   if([string]::IsNullOrEmpty($path)){$path='/'}elseif(-not $path.StartsWith('/')){$path='/'+$path}
   if($path -match '[\r\n\x00-\x20]'){throw 'URI path contains a forbidden HTTP request-target character.'}
@@ -441,7 +492,7 @@ function Invoke-GfxOwnedHttpGet {
   $requestBytes=[System.Text.Encoding]::ASCII.GetBytes($requestText)
   $sslStream.Write($requestBytes,0,$requestBytes.Length);$sslStream.Flush()
   $result=Read-GfxOwnedHttpResponse -Stream $sslStream -InitialBytes ([byte[]]@()) -MaxBytes $MaxBytes -MaxHeaderBytes 32768 -TimeoutMs 20000
-  $result | Add-Member -NotePropertyName peerAddress -NotePropertyValue $peer.Address.ToString()
+  $result | Add-Member -NotePropertyName peerAddress -NotePropertyValue $connection.peer.Address.ToString()
   $result | Add-Member -NotePropertyName tlsProtocol -NotePropertyValue ([string]$sslStream.SslProtocol)
   $result | Add-Member -NotePropertyName tlsTargetHost -NotePropertyValue $Uri.DnsSafeHost
   $result | Add-Member -NotePropertyName revocationCheck -NotePropertyValue $true
@@ -450,7 +501,7 @@ function Invoke-GfxOwnedHttpGet {
  }finally{
   if($null -ne $sslStream){$sslStream.Dispose()}
   if($null -ne $networkStream){$networkStream.Dispose()}
-  if($null -ne $socket){$socket.Dispose()}
+  if($null -ne $connection -and $null -ne $connection.socket){$connection.socket.Dispose()}
  }
 }
 

@@ -131,3 +131,47 @@ Corrected candidate head `355bd8946310be641086375b0777a57ceb0487cb` passed Windo
 - Total: **245 passed, 0 failed**.
 - The earlier run [46199243375](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46199243375) exposed one test assertion mismatch for XMM nonvolatile register representation; the schema and manifest now enumerate XMM6-XMM15 explicitly, and the corrected exact-head run passed.
 - This CI run does not qualify a native Sharnou import/FFI call, direct SSPI/Schannel handshake, live certificate/revocation fixture, cancellable DNS, or public crawl. Native ABI implementation and H.3 remain blocked.
+
+
+## 9. H.3 - controlled Windows security and interoperability qualification candidate
+
+H.3 separates deterministic offline tests from claims about a native implementation. The production path remains a Windows PowerShell/.NET bootstrap transport; this section does not claim direct Sharnou-generated Winsock, SSPI or Schannel calls.
+
+### Code changes
+
+The H.2 transport now delegates numeric connection and TLS establishment to two private module functions:
+
+- `Connect-GfxOwnedPinnedSocket` accepts only an `IPAddress`, port and bounded connect deadline. It constructs an `IPEndPoint` directly, performs no hostname resolution, and verifies the connected `RemoteEndPoint` address and port before returning the socket.
+- `Complete-GfxOwnedPinnedTlsSession` rechecks the connected peer, uses the original DNS target name in `SslStream.AuthenticateAsClient`, fixes the client protocol to TLS 1.2, enables revocation checking, supplies no permissive validation callback, and disposes the socket and streams on handshake failure.
+
+The production `Invoke-GfxOwnedHttpGet` resolves and vets the full A/AAAA response once, selects one vetted numeric address, and passes that address to the numeric-only connector. It then supplies `Uri.DnsSafeHost` separately as the TLS target. No test resolver, proxy, hostname-based HTTP client or redirect-following API is added to the exported module surface. The two helper functions are private and are not exported.
+
+### Controlled test coverage
+
+`Tests/Test-GfxPinnedHttpsQualification.ps1` uses loopback-only TCP fixtures and short-lived certificates created in the CurrentUser My store, with cleanup; it never writes to CurrentUser Root or LocalMachine trust stores and does not contact public websites. The positive TLS 1.2 fixture uses a test-only exact leaf-thumbprint pin while still enforcing the requested DNS name; the expired-certificate case uses the same test-only pin path but explicitly rejects `NotTimeValid`. Wrong-host, untrusted-chain and TLS-1.0-only negative handshakes use the production callback-free TLS helper. This is deliberately not an OS-trusted-chain acceptance test. The suite also checks IPv4/IPv6 public and special-purpose classification, whole-answer rejection if any A/AAAA answer is private or reserved, simulated DNS answer change after numeric selection, actual peer verification and mismatch cleanup, HTTP redirects, strict response limits and read deadlines.
+
+The test proves the SslStream target-host/certificate-identity path and that the transport connects to the selected numeric endpoint. It does not independently parse raw ClientHello bytes to assert the SNI extension on the wire. A deterministic signed CRL/revoked-leaf fixture is not included; the test verifies that production revocation checking remains enabled, but **does not claim a revoked-certificate negative integration result**.
+
+### Evidence boundary and remaining blockers
+
+The caller-side TCP connect wait and TCP/HTTP read phases are bounded. Windows/.NET DNS resolution still uses the synchronous resolver in this candidate and cannot be cancelled through the current API. The DNS-change case is a controlled numeric-pin simulation, not a race against a mutable external DNS service.
+
+H.3 does not qualify direct native Sharnou typed imports, Winsock, SSPI or Schannel; a Sharnou-generated native HTTPS executable; raw-wire SNI capture; a deterministic revoked-certificate/CRL fixture; cancellable system DNS; or unrestricted/unattended public crawling. The native compiler import/ABI gate remains separate.
+
+The deterministic H.3 suite is added to the same Windows workflow as H.1, H.2 and all inherited DGA-GFX 0.5G/0.5F/0.5E/0.5D/0.5C/0.5B/0.5A/0.3/0.4 regressions. Acceptance requires the exact final head to pass H.1, H.2, H.3 and all **198 inherited regression cases** in one Windows run. Until exact-head evidence is available, this is **H.3 IMPLEMENTED CANDIDATE / WINDOWS QUALIFICATION PENDING**, not security acceptance.
+
+
+## 10. Exact-head H.3 Windows qualification evidence - 2026-11-29
+
+Final code/documentation head `e08b4da5e9802f95a84c9430f8c5b636f3eef179` passed Windows push run [46202610131](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46202610131) with every workflow step successful.
+
+- H.1 Win64 ABI contract/static Stage0 feasibility: 19/19.
+- H.2 numeric IP, peer binding and strict HTTP framing: 28/28.
+- H.3 controlled TLS, peer binding, deadlines and cleanup: 21/21.
+- Inherited 0.5G: 20/20; 0.5F: 12/12; 0.5E: 11/11; 0.5D: 11/11; 0.5C: 9/9; 0.5B: 26/26; 0.5A: 30/30; DGA-GFX-0.3: 30/30; DGA-GFX-0.4: 49/49.
+- Inherited regression subtotal: **198/198**.
+- Combined exact-head workflow: **266 passed, 0 failed** (H.1 19 + H.2 28 + H.3 21 + inherited 198).
+
+The H.3 fixture setup does not modify CurrentUser Root or LocalMachine trust. The successful TLS 1.2 loopback case uses an exact ephemeral leaf-thumbprint test pin and DNS-name validation; it is not OS-trusted-chain acceptance. The expired-certificate test explicitly rejects `NotTimeValid`; wrong-host, untrusted-chain and TLS-1.0-only negative cases exercise the production callback-free helper. This is Windows managed-bootstrap qualification, not native Sharnou Winsock/SSPI/Schannel execution, raw-wire SNI capture, revocation-CRL qualification, cancellable DNS, or public crawl. Model readiness remains BLOCKED and crawling remains explicit opt-in.
+
+The workflow success qualifies the H.3 candidate within those stated limits. It does not authorize PR merge, default-branch changes, a native TLS capability claim, public unattended crawling, or inference activation.

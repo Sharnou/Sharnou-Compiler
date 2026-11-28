@@ -151,6 +151,15 @@ The DGA-GFX-0.5G parent used HttpWebRequest after a separate DNS preflight, so t
 
 ### DGA-GFX-0.5H - Win64 network ABI contract, IP-pinned HTTPS and TLS bootstrap
 
+
+### DGA-GFX-0.5H.3 - controlled TLS security/interoperability qualification
+
+The H.3 candidate factors numeric TCP connection and TLS establishment into private helpers used by the production bootstrap. Its Windows PowerShell 5.1 loopback suite uses short-lived CurrentUser My certificates without writing to either trust root store. The positive TLS 1.2 fixture uses a test-only exact leaf-thumbprint pin with DNS-name validation; wrong-host, untrusted-chain and TLS-1.0-only negative cases exercise the production callback-free TLS helper. The expired-certificate fixture explicitly rejects the `NotTimeValid` chain status. This is not an OS-trusted-chain acceptance test.
+
+Exact-head Windows run [46202610131](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46202610131) passed on commit `e08b4da5e9802f95a84c9430f8c5b636f3eef179`: H.1 19/19, H.2 28/28, H.3 21/21, and all 198 inherited regressions 198/198. The combined workflow passed **266/266** with every step successful. The inherited suites were 0.5G 20, 0.5F 12, 0.5E 11, 0.5D 11, 0.5C 9, 0.5B 26, 0.5A 30, DGA-GFX-0.3 30 and 0.4 49. H.3 is therefore Windows-qualified within its documented managed-bootstrap fixture boundary.
+
+H.3 is not native Sharnou Winsock/SSPI/Schannel. Raw ClientHello SNI capture, a deterministic revoked-certificate CRL fixture and cancellable system DNS remain open limitations. The positive test fixture does not prove OS-trusted-chain acceptance, and the deterministic DNS-change test is not a live DNS-rebinding race. Native transport and model inference remain BLOCKED; public crawling remains explicit opt-in and unattended arbitrary-domain crawling is not authorized.
+
 DGA-GFX-0.5H adds a versioned manifest-backed Windows x64 network/TLS ABI contract for a restricted Winsock, Schannel and Crypt32 API subset. It records pointer and handle widths, the Microsoft x64 call frame, typed import signatures, structure layouts, ownership and error domains, and explicit rejection rules. Its source audit confirms that the current Stage0 compiler has a fixed builtin/IAT model rather than a general typed FFI. The manifest is not consumed by Stage0 and does not qualify a native API call.
 
 The H.2 bootstrap replaces the parent crawler's hostname-based HttpWebRequest with a single DNS resolution, full A/AAAA answer policy check, direct numeric-IP TCP socket, and exact remote-peer address/port comparison. It keeps the original DNS host for TLS target identity, enables certificate revocation checks, rejects proxies and redirects, and parses bounded HTTP/1.1 response framing. Robots, sitemap and page requests share that transport. The IP special-use deny-list is based on the IANA IPv4/IPv6 Special-Purpose registries.

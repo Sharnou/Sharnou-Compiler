@@ -695,3 +695,16 @@ The corrected candidate source head `355bd8946310be641086375b0777a57ceb0487cb` p
 - The run is a Windows CI pass for the H.1 manifest/static audit and H.2 PowerShell/.NET Socket/SslStream bootstrap. It does not compile or run a native Sharnou FFI/Schannel executable and does not include a live trusted TLS fixture or public crawl.
 - PR #54 remains open/draft/unmerged; it is stacked on open/draft/unmerged PR #52. The default branch is unchanged.
 - H.3, native typed import lowering, direct native Schannel, resolver cancellation, live certificate/revocation fixture tests, and model readiness remain BLOCKED. The crawler remains explicit opt-in; arbitrary-domain unattended crawling is not approved.
+
+
+## DGA-GFX-0.5H.3 - controlled TLS qualification - exact-head Windows pass - 2026-11-29
+
+Issue [#53](https://github.com/Sharnou/Sharnou-Compiler/issues/53) continues through H.2 draft PR #54 and H.3 draft PR #55 on branch `devagent-gfx-h3-tls-interoperability-20261129`. H.3 factors numeric TCP connection and TLS establishment into private helpers used by the managed bootstrap. The production helper verifies the numeric socket peer before TLS, uses the original DNS target host, requires TLS 1.2, enables platform certificate revocation checking, supplies no permissive validation callback, and closes owned resources on failure.
+
+The loopback H.3 suite uses ephemeral certificates created in CurrentUser My and removes them during cleanup. It does not write CurrentUser Root or LocalMachine trust stores. The positive TLS 1.2 fixture uses an exact test-only leaf-thumbprint pin and still rejects a DNS-name mismatch; the expired fixture explicitly rejects `NotTimeValid`. Wrong-host, untrusted-chain and TLS-1.0-only negative handshakes use the production callback-free helper. The positive fixture is **not** OS-trusted-chain acceptance.
+
+The initial attempt timed out during CurrentUser Root trust-store installation; the 198 inherited suites were skipped on that head. The test was corrected to avoid trust-store writes, a PowerShell TLS protocol type namespace error was fixed, and the HTTP request-target control-character regex was corrected. The H.3 step is bounded by a six-minute workflow cap.
+
+**Exact-head Windows result:** commit `e08b4da5e9802f95a84c9430f8c5b636f3eef179`, run [46202610131](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46202610131), SUCCESS. H.1 19/19; H.2 28/28; H.3 21/21. Inherited regression breakdown: 0.5G 20/20; 0.5F 12/12; 0.5E 11/11; 0.5D 11/11; 0.5C 9/9; 0.5B 26/26; 0.5A 30/30; DGA-GFX-0.3 30/30; DGA-GFX-0.4 49/49. **Inherited 198/198; complete exact-head workflow 266/266; every workflow step succeeded.**
+
+The result qualifies the managed Windows bootstrap candidate within the stated fixture boundaries. It does not qualify native Sharnou typed imports, Winsock, SSPI/Schannel, a native HTTPS executable, raw-wire ClientHello SNI, signed CRL/revocation behavior, cancellable system DNS, a live DNS-rebinding race, or public crawling. Arbitrary-domain unattended networking remains disabled. Model readiness remains BLOCKED. No default-branch merge, release, machine-wide trust change, external tokenizer/inference dependency, or process authority change is authorized.
