@@ -23,7 +23,7 @@ function New-GfxBpeTokenizer {
  return [pscustomobject]@{Vocabulary=$vm;MergeRanks=$rm}
 }
 function Get-GfxBpeTokenIds {
- param([Parameter(Mandatory=$true)]$Tokenizer,[Parameter(Mandatory=$true)][string]$PretokenizedSegment)
+ param([Parameter(Mandatory=$true)]$Tokenizer,[Parameter(Mandatory=$true)][AllowEmptyString()][string]$PretokenizedSegment)
  $utf8=New-Object Text.UTF8Encoding($false,$true);$bytes=$utf8.GetBytes($PretokenizedSegment);if($bytes.Length -eq 0){return ,([int[]]@())}
  $symbols=New-Object 'System.Collections.Generic.List[string]';$alphabet=ConvertTo-GfxByteAlphabet -Bytes $bytes;foreach($c in $alphabet.ToCharArray()){$symbols.Add([string]$c)}
  while($symbols.Count -gt 1){$rank=[int]::MaxValue;$best=$null;for($i=0;$i -lt $symbols.Count-1;$i++){$key=$symbols[$i]+[char]0+$symbols[$i+1];if($Tokenizer.MergeRanks.ContainsKey($key)-and $Tokenizer.MergeRanks[$key] -lt $rank){$rank=$Tokenizer.MergeRanks[$key];$best=$key}};if($null -eq $best){break};$pair=$best.Split([char]0);$next=New-Object 'System.Collections.Generic.List[string]';for($i=0;$i -lt $symbols.Count;$i++){if($i -lt $symbols.Count-1 -and $symbols[$i] -ceq $pair[0] -and $symbols[$i+1] -ceq $pair[1]){$next.Add($symbols[$i]+$symbols[$i+1]);$i++}else{$next.Add($symbols[$i])}};$symbols=$next}
