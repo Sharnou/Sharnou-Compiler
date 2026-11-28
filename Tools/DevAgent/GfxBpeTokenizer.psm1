@@ -12,7 +12,7 @@ function ConvertFrom-GfxByteAlphabet {
  return ,$b.ToArray()
 }
 function New-GfxBpeTokenizer {
- param([Parameter(Mandatory=$true)]$Vocab,[Parameter(Mandatory=$true)][object[]]$Merges)
+ param([Parameter(Mandatory=$true)]$Vocab,[Parameter(Mandatory=$true)][AllowEmptyCollection()][object[]]$Merges)
  if($null -eq $Vocab -or $Vocab -is [Array] -or $Vocab -is [string]){throw 'Vocabulary must be an object.'}
  $vm=New-Object 'System.Collections.Generic.Dictionary[string,int]' ([StringComparer]::Ordinal)
  if($Vocab -is [System.Collections.IDictionary]){$entries=@($Vocab.GetEnumerator())}else{$entries=@($Vocab.PSObject.Properties)}
