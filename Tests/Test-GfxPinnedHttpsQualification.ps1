@@ -85,30 +85,40 @@ try{
 $tmpListener=[Net.Sockets.TcpListener]::new($loopback,0);$tmpListener.Start();$unusedPort=([Net.IPEndPoint]$tmpListener.LocalEndpoint).Port;$tmpListener.Stop()
 Reject-H3 { Invoke-H3Private {param($a,$p) Connect-GfxOwnedPinnedSocket -Address $a -Port $p -TimeoutMs 500} @($loopback,$unusedPort) } 'refused numeric endpoint fails closed without hostname retry'
 
+Write-Host 'H3 TRACE: begin ephemeral certificate construction.'
 # Certificates are ephemeral and added only to CurrentUser stores for this process.
 $certs=New-Object 'System.Collections.Generic.List[System.Security.Cryptography.X509Certificates.X509Certificate2]'
 $rootStore=[System.Security.Cryptography.X509Certificates.X509Store]::new([System.Security.Cryptography.X509Certificates.StoreName]::Root,[System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser)
 $myStore=[System.Security.Cryptography.X509Certificates.X509Store]::new([System.Security.Cryptography.X509Certificates.StoreName]::My,[System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser)
 try{
  $now=Get-Date
+ Write-Host 'H3 TRACE: creating trusted certificate.'
  $valid=New-SelfSignedCertificate -DnsName 'valid.h3.sharnou.test' -CertStoreLocation 'Cert:\CurrentUser\My' -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotBefore $now.AddMinutes(-5) -NotAfter $now.AddDays(14)
+ Write-Host 'H3 TRACE: creating expired certificate.'
  $expired=New-SelfSignedCertificate -DnsName 'expired.h3.sharnou.test' -CertStoreLocation 'Cert:\CurrentUser\My' -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotBefore $now.AddDays(-30) -NotAfter $now.AddDays(-2)
+ Write-Host 'H3 TRACE: creating untrusted certificate.'
  $untrusted=New-SelfSignedCertificate -DnsName 'untrusted.h3.sharnou.test' -CertStoreLocation 'Cert:\CurrentUser\My' -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotBefore $now.AddMinutes(-5) -NotAfter $now.AddDays(14)
  $certs.Add($valid);$certs.Add($expired);$certs.Add($untrusted)
+ Write-Host 'H3 TRACE: installing temporary current-user trust anchors.'
  $rootStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
  $rootStore.Add($valid);$rootStore.Add($expired)
  $rootStore.Close()
 
+ Write-Host 'H3 TRACE: starting positive trusted TLS 1.2 case.'
  $positive=Invoke-H3TlsCase -Certificate $valid -TargetHost 'valid.h3.sharnou.test' -SendHttpReply
  Assert-H3 ($positive.accepted -and $positive.http.status -eq 200 -and [Text.Encoding]::ASCII.GetString($positive.http.bytes) -eq 'ok' -and (-not $positive.socketClosed)) 'trusted TLS 1.2 DNS identity succeeds over numeric loopback and carries a framed HTTP response'
  Assert-H3 ($script:ModuleSource -match 'BeginAuthenticateAsClient\(\$TargetHost,\$null,\[System\.Security\.Authentication\.SslProtocols\]::Tls12,\$true,\$null,\$null\)[\s\S]*?WaitOne\(15000' -and $script:ModuleSource -match 'TargetHost \$Uri\.DnsSafeHost') 'original DNS hostname is passed to TLS for SNI and certificate-name validation'
 
+ Write-Host 'H3 TRACE: starting wrong-host negative TLS case.'
  $wrongName=Invoke-H3TlsCase -Certificate $valid -TargetHost 'wrong-name.h3.sharnou.test'
  Assert-H3 ((-not $wrongName.accepted) -and $wrongName.socketClosed) 'trusted certificate with the wrong DNS hostname is rejected and the socket is closed'
+ Write-Host 'H3 TRACE: starting untrusted-chain negative TLS case.'
  $badChain=Invoke-H3TlsCase -Certificate $untrusted -TargetHost 'untrusted.h3.sharnou.test'
  Assert-H3 ((-not $badChain.accepted) -and $badChain.socketClosed) 'untrusted self-signed certificate is rejected and the socket is closed'
+ Write-Host 'H3 TRACE: starting expired-certificate negative TLS case.'
  $expiredResult=Invoke-H3TlsCase -Certificate $expired -TargetHost 'expired.h3.sharnou.test'
  Assert-H3 ((-not $expiredResult.accepted) -and $expiredResult.socketClosed) 'expired trusted certificate is rejected and the socket is closed'
+ Write-Host 'H3 TRACE: starting TLS 1.0 downgrade negative case.'
  $downgrade=Invoke-H3TlsCase -Certificate $valid -TargetHost 'valid.h3.sharnou.test' -ServerProtocols ([System.Net.Security.SslProtocols]::Tls)
  Assert-H3 ((-not $downgrade.accepted) -and $downgrade.socketClosed) 'a TLS 1.0-only server cannot downgrade the TLS 1.2-only client'
 }finally{
@@ -117,6 +127,7 @@ try{
  $rootStore.Dispose();$myStore.Dispose()
 }
 
+Write-Host 'H3 TRACE: TLS certificate fixtures completed; testing HTTP framing and deadlines.'
 $redirects=$true
 foreach($status in @(301,302,307,308)){
  $response=Read-H3Fixture ('HTTP/1.1 '+$status+' Redirect'+$crlf+'Location: https://outside.example/'+$crlf+'Content-Length: 0'+$crlf+$crlf)
