@@ -725,6 +725,8 @@ H.4's source contract is the H.1 v1 ABI manifest: 53 types, 17 structures and 21
 - H.3 Stage0 compiler blob `ee01ef77b068df5d149934fbf463c43b34c54bf3` does not contain the PR #16/#17 ABI candidate changes. H.4 must reconcile exact merge-bases, changed files, blobs and test inventories; no blind cherry-pick, assumed dependency or ABI weakening.
 - The PR #17 call emitter still leaves the first four imported-call register arguments manually prepared at call sites. H.4 must implement fully signature-driven register and stack marshalling and complete Issue #1's remaining Windows OS unwind-walk/exception-dispatch acceptance. Keep Issue #1 OPEN until all gates pass.
 
+The H.4 design branch also passed its inherited Windows regression guard on exact docs branch head `f9c6297e1863ddaad882385ae32d69e380cb32d8`, run [46203631718](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46203631718): H.1 19/19, H.2 28/28, H.3 21/21, inherited 198/198; 266/266 overall. Every workflow step succeeded. This validates that the H.3 parent regression chain remains green on the H.4 documentation branch; it does **not** qualify any H.4 compiler/import implementation, which has not started.
+
 ### H.4 scope and boundary
 
 H.4 does not perform DNS, socket connect, TLS, HTTP, public crawling, model inference, process execution or a security-authority change. No arbitrary DLL, ordinal/delay import, LoadLibrary/GetProcAddress escape, raw function pointer, variadic call or non-null callback is permitted. The final PE import table is the authority for the executable's import set.
