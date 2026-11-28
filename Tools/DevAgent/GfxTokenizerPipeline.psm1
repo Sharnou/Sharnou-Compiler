@@ -1,4 +1,5 @@
 Set-StrictMode -Version 2.0
+Import-Module (Join-Path $PSScriptRoot 'GfxBpeTokenizer.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'GfxSafeTensorReader.psm1') -Force
 $script:GfxSafeReaderModule = Get-Module GfxSafeTensorReader
 
