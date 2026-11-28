@@ -371,15 +371,22 @@ function Save-GfxOwnedWebIndex {
  $parentItem=Get-Item -LiteralPath $parent -Force
  if(($parentItem.Attributes -band [IO.FileAttributes]::ReparsePoint)-ne 0){throw 'Search index parent directory cannot be a reparse point.'}
  if(Test-Path -LiteralPath $path){$existing=Get-Item -LiteralPath $path -Force;if(($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)-ne 0){throw 'Search index cannot replace a reparse point.'}}
- $payload=[ordered]@{schema=$script:GfxOwnedIndexSchema;updatedUtc=[DateTime]::UtcNow.ToString('o');documentCount=$Documents.Count;documents=@($Documents)}
- $json=ConvertTo-Json -InputObject $payload -Depth 10
- $bytes=(New-Object Text.UTF8Encoding($false)).GetBytes($json)
- if($bytes.Length -gt $script:GfxOwnedMaxIndexBytes){throw 'Serialized search index exceeds 25 MiB.'}
+ $lockPath=$path+'.lock'
+ $lockStream=$null
+ try{$lockStream=[IO.File]::Open($lockPath,[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}catch{throw 'Search index is locked by another writer; concurrent writes are rejected.'}
  $temporary=$path+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
  try{
-  [IO.File]::WriteAllBytes($temporary,$bytes)
+  $payload=[ordered]@{schema=$script:GfxOwnedIndexSchema;updatedUtc=[DateTime]::UtcNow.ToString('o');documentCount=$Documents.Count;documents=@($Documents)}
+  $json=ConvertTo-Json -InputObject $payload -Depth 10
+  $bytes=(New-Object Text.UTF8Encoding($false)).GetBytes($json)
+  if($bytes.Length -gt $script:GfxOwnedMaxIndexBytes){throw 'Serialized search index exceeds 25 MiB.'}
+  $stream=[IO.File]::Open($temporary,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+  try{$stream.Write($bytes,0,$bytes.Length);$stream.Flush($true)}finally{$stream.Dispose()}
   if(Test-Path -LiteralPath $path){[IO.File]::Replace($temporary,$path,$null)}else{[IO.File]::Move($temporary,$path)}
- }finally{if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Force}}
+ }finally{
+  if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Force}
+  if($null -ne $lockStream){$lockStream.Dispose()}
+ }
 }
 
 function Invoke-GfxOwnedCrawl {
