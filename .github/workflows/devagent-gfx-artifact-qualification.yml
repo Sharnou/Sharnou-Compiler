@@ -1,0 +1,66 @@
+name: SharnouDevAgent DGA-GFX-0.5E Tokenizer Artifact Qualification
+
+on:
+  push:
+    branches:
+      - devagent-gfx-artifact-qualification-20261128
+  pull_request:
+    branches:
+      - devagent-gfx-tokenizer-pipeline-20261128
+    paths:
+      - 'Tools/DevAgent/GfxTokenizerArtifactQualification.psm1'
+      - 'Tools/DevAgent/Invoke-GfxTokenizerArtifactQualification.ps1'
+      - 'Tests/Test-GfxTokenizerArtifactQualification.ps1'
+      - 'Docs/DGA-GFX-0.5E-ARTIFACT-QUALIFICATION.md'
+      - '.github/workflows/devagent-gfx-artifact-qualification.yml'
+  workflow_dispatch:
+
+jobs:
+  artifact-qualification:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enforce ASCII and no BOM
+        shell: powershell
+        run: |
+          $paths = @(
+            'Tools/DevAgent/GfxTokenizerArtifactQualification.psm1',
+            'Tools/DevAgent/Invoke-GfxTokenizerArtifactQualification.ps1',
+            'Tests/Test-GfxTokenizerArtifactQualification.ps1',
+            'Docs/DGA-GFX-0.5E-ARTIFACT-QUALIFICATION.md'
+          )
+          foreach ($path in $paths) {
+            $bytes = [IO.File]::ReadAllBytes((Join-Path $PWD $path))
+            if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { throw "UTF-8 BOM: $path" }
+            foreach ($byte in $bytes) { if ($byte -gt 127) { throw "Non-ASCII byte: $path" } }
+          }
+          Write-Host 'PASS: source encoding and BOM policy.'
+      - name: Run DGA-GFX-0.5E offline artifact tests
+        shell: powershell
+        run: .\Tests\Test-GfxTokenizerArtifactQualification.ps1
+      - name: Run inherited DGA-GFX-0.5D tokenizer pipeline
+        shell: powershell
+        run: .\Tests\Test-GfxTokenizerPipeline.ps1
+      - name: Run inherited DGA-GFX-0.5C BPE tests
+        shell: powershell
+        run: .\Tests\Test-GfxBpeTokenizer.ps1
+      - name: Run inherited DGA-GFX-0.5B Safetensors tests
+        shell: powershell
+        run: .\Tests\Test-GfxSafeTensorReader.ps1
+      - name: Run inherited DGA-GFX-0.5A contract tests
+        shell: powershell
+        run: .\Tests\Test-GfxLocalInferenceContract.ps1
+      - name: Run inherited DGA-GFX-0.3 journal tests
+        shell: powershell
+        run: .\Tests\Test-GfxTaskJournal.ps1
+      - name: Run inherited DGA-GFX-0.4 adapter tests
+        shell: powershell
+        run: .\Tests\Test-GfxGitHubAdapter.ps1
+      - name: Confirm pinned tokenizer hashes and readiness remain pending
+        shell: powershell
+        run: |
+          $lock = Get-Content -Raw -LiteralPath 'Projects/DevAgent/Models/SmolLM2-135M-Instruct.artifact-lock.v1.json' | ConvertFrom-Json
+          if ($lock.artifacts.tokenizer.state -ne 'REVISION_PINNED_HASH_PENDING') { throw 'Tokenizer hash must remain pending.' }
+          if ($lock.artifacts.tokenizerConfig.state -ne 'REVISION_PINNED_HASH_PENDING') { throw 'Tokenizer config hash must remain pending.' }
+          if ($lock.qualification.allArtifactsQualified -ne $false) { throw 'Model readiness must remain BLOCKED.' }
+          Write-Host 'PASS: no local receipt can self-promote artifact pins or readiness.'
