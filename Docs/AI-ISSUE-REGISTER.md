@@ -648,3 +648,21 @@ Candidate code/test head `673839fe71fb7aff7afda9a96957431261c732df` passed exact
 - Total: 135 passed, 0 failed.
 
 This is PowerShell qualification-reader evidence only. No actual model artifact was downloaded, locally hashed or parsed. Tokenizer hashes and independent license text remain unverified. Native Sharnou reader and inference remain NOT IMPLEMENTED; readiness remains BLOCKED. The next docs-only head requires its own exact-head run.
+
+
+## Issue #53 - DGA-GFX-0.5H: IP-pinned HTTPS transport and native network ABI
+
+Issue [#53](https://github.com/Sharnou/Sharnou-Compiler/issues/53) is the next proposed engineering action after the DGA-GFX-0.5G owned crawler/local BM25/context implementation.
+
+The 0.5G candidate remains PR #52 OPEN / DRAFT / UNMERGED at exact head 6ea625300f0cae13004a513829904e2314d87d45; final exact-head Windows push and pull-request runs 46196529414 and 46196533615 both passed. Full inherited regression is 198/198.
+
+0.5G's current HttpWebRequest preflight checks DNS addresses but does not pin the checked address to the socket used by the request. DNS rebinding remains an explicitly documented limitation. Do not allow unattended crawling of arbitrary domains until the native socket transport is qualified.
+
+The ordered 0.5H gates are:
+1. H.1: audit/define a versioned, manifest-backed typed Win64 network/TLS import contract and qualify its ABI. The reviewed Stage0 compiler uses a builtin/intrinsic table and manually emitted IAT calls; a general typed FFI was not established.
+2. H.2: after H.1, implement direct numeric-IP Winsock connection plus Schannel TLS, retaining the DNS hostname for SNI/certificate identity. Bind and verify the actual peer endpoint; reject redirects and proxies.
+3. H.3: exercise IPv4/IPv6 and mixed DNS answers, peer pinning, TLS certificate/hostname/revocation failures, HTTP framing ambiguity, bounds, timeouts, cancellation, robots/sitemap policy and deterministic resource cleanup.
+
+Independence remains mandatory: no Brave or hosted search API, Common Crawl, third-party tokenizer runtime, hosted LLM as a required service, external inference engine, package dependency, downloaded compiler, MSVC, Clang, external assembler or linker. Windows Winsock/Schannel are permitted OS facilities, not third-party search/inference providers.
+
+Status: PROPOSED / NOT IMPLEMENTED. Issue #53 does not authorize native compiler or security-boundary changes until the existing compiler baseline and ABI prerequisites are re-audited. Model activation remains BLOCKED; Phase 2B.8/R5 is independent.
