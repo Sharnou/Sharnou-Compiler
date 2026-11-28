@@ -1,0 +1,52 @@
+name: SharnouDevAgent DGA-GFX-0.5C Tokenizer Core Qualification
+on:
+  push:
+    branches:
+      - devagent-gfx-tokenizer-core-20261128
+  pull_request:
+    branches:
+      - devagent-gfx-safetensors-reader-20261128
+    paths:
+      - 'Tools/DevAgent/GfxBpeTokenizer.psm1'
+      - 'Tests/Test-GfxBpeTokenizer.ps1'
+      - 'Docs/DGA-GFX-0.5C-TOKENIZER.md'
+      - '.github/workflows/devagent-gfx-tokenizer-core.yml'
+  workflow_dispatch:
+jobs:
+  tokenizer-core:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enforce ASCII and no BOM
+        shell: powershell
+        run: |
+          $paths = @('Tools/DevAgent/GfxBpeTokenizer.psm1','Tests/Test-GfxBpeTokenizer.ps1','Docs/DGA-GFX-0.5C-TOKENIZER.md')
+          foreach ($path in $paths) {
+            $bytes = [IO.File]::ReadAllBytes((Join-Path $PWD $path))
+            if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { throw "UTF-8 BOM: $path" }
+            foreach ($byte in $bytes) { if ($byte -gt 127) { throw "Non-ASCII byte: $path" } }
+          }
+          Write-Host 'PASS: source encoding and BOM policy.'
+      - name: Run BPE core tests
+        shell: powershell
+        run: .\Tests\Test-GfxBpeTokenizer.ps1
+      - name: Run inherited Safetensors tests
+        shell: powershell
+        run: .\Tests\Test-GfxSafeTensorReader.ps1
+      - name: Run inherited 0.5A contract
+        shell: powershell
+        run: .\Tests\Test-GfxLocalInferenceContract.ps1
+      - name: Run inherited 0.3 journal
+        shell: powershell
+        run: .\Tests\Test-GfxTaskJournal.ps1
+      - name: Run inherited 0.4 adapter
+        shell: powershell
+        run: .\Tests\Test-GfxGitHubAdapter.ps1
+      - name: Confirm readiness remains blocked
+        shell: powershell
+        run: |
+          $lock = Get-Content -Raw -LiteralPath 'Projects/DevAgent/Models/SmolLM2-135M-Instruct.artifact-lock.v1.json' | ConvertFrom-Json
+          if ($lock.artifacts.tokenizer.state -ne 'REVISION_PINNED_HASH_PENDING') { throw 'Tokenizer must remain hash-pending.' }
+          if ($lock.artifacts.tokenizerConfig.state -ne 'REVISION_PINNED_HASH_PENDING') { throw 'Tokenizer config must remain hash-pending.' }
+          if ($lock.qualification.allArtifactsQualified -ne $false) { throw 'Artifact qualification must remain blocked.' }
+          Write-Host 'PASS: model activation remains BLOCKED.'
