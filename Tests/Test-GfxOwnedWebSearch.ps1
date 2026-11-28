@@ -10,6 +10,9 @@ function Reject-Owned {param([scriptblock]$Action,[string]$Name)$bad=$false;try{
 $temp=Join-Path ([IO.Path]::GetTempPath()) ('sharnou-owned-search-'+[guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($temp)|Out-Null
 try {
+ $moduleSource=[IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\GfxOwnedWebSearch.psm1'))
+ Assert-Owned ($moduleSource -notmatch '(?i)brave|api\.search|huggingface|commoncrawl|transformers|onnxruntime|llama\.cpp|tiktoken') 'owned retrieval implementation has no third-party search, tokenizer or inference provider binding'
+ Assert-Owned ($moduleSource -notmatch '(?i)Import-Module|Start-Process|Invoke-Expression') 'owned retrieval module is self-contained and does not launch external tools'
  $tokens=ConvertTo-GfxOwnedTokens -Text 'Sharnou Graphics Compiler: Native Graphics, 2026!'
  Assert-Owned (($tokens -join '|') -eq 'sharnou|graphics|compiler|native|graphics|2026') 'owned Unicode lexical tokenizer produces stable terms without external tokenizer'
  $nl=[Environment]::NewLine
