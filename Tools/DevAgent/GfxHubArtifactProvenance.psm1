@@ -4,6 +4,7 @@ Import-Module (Join-Path $PSScriptRoot 'GfxTokenizerArtifactQualification.psm1')
 $script:GfxHubRepository='HuggingFaceTB/SmolLM2-135M-Instruct'
 $script:GfxHubRevision='02e84e7cc564d9c3ca090f978a4da4698ccaac29'
 $script:GfxHubFiles=@('tokenizer.json','tokenizer_config.json','vocab.json','merges.txt','special_tokens_map.json')
+$script:GfxHubMaxBytes=@{'tokenizer.json'=8388608;'tokenizer_config.json'=262144;'vocab.json'=8388608;'merges.txt'=4194304;'special_tokens_map.json'=65536}
 
 function Get-GfxOptionalProperty {
  param($Object,[string[]]$Names)
@@ -113,7 +114,7 @@ function Test-GfxHubTokenizerArtifactProvenance {
   if($matches.Count -ne 1){throw "Hub metadata must contain exactly one entry for '$name'."}
   $meta=$matches[0]
   $expectedSize=Get-GfxOptionalProperty $meta @('size')
-  if($null -eq $expectedSize -or ($expectedSize -isnot [int] -and $expectedSize -isnot [long]) -or [long]$expectedSize -lt 1){throw "Hub metadata does not contain an exact positive byte count for '$name'."}
+  if($null -eq $expectedSize -or ($expectedSize -isnot [int] -and $expectedSize -isnot [long]) -or [long]$expectedSize -lt 1 -or [long]$expectedSize -gt [long]$script:GfxHubMaxBytes[$name]){throw "Hub metadata byte count for '$name' is missing or outside the qualified file bound."}
   $full=[IO.Path]::GetFullPath((Join-Path $root $name))
   $prefix=$root.TrimEnd([IO.Path]::DirectorySeparatorChar,[IO.Path]::AltDirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar
   if(-not $full.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){throw 'Artifact path escapes the intake root.'}
