@@ -4,13 +4,16 @@ on:
   push:
     branches:
       - devagent-gfx-ip-pinned-https-20261129
+      - devagent-gfx-h3-tls-interoperability-20261129
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
+      - devagent-gfx-ip-pinned-https-20261129
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
       - 'Tests/Test-GfxPinnedHttpsTransport.ps1'
+      - 'Tests/Test-GfxPinnedHttpsQualification.ps1'
       - 'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json'
       - 'Schemas/DevAgent/GfxNativeWin64NetworkAbi.v1.schema.json'
       - 'Docs/DGA-GFX-0.5H-ABI-AND-PINNED-TLS.md'
@@ -35,6 +38,7 @@ jobs:
             'Tools/DevAgent/GfxOwnedWebSearch.psm1',
             'Tests/Test-GfxNativeWin64AbiContract.ps1',
             'Tests/Test-GfxPinnedHttpsTransport.ps1',
+            'Tests/Test-GfxPinnedHttpsQualification.ps1',
             'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json',
             'Schemas/DevAgent/GfxNativeWin64NetworkAbi.v1.schema.json',
             'Docs/DGA-GFX-0.5H-ABI-AND-PINNED-TLS.md'
@@ -51,6 +55,9 @@ jobs:
       - name: H.2 numeric IP, peer pinning and strict HTTP framing
         shell: powershell
         run: .\Tests\Test-GfxPinnedHttpsTransport.ps1
+      - name: H.3 controlled TLS, peer binding, deadlines and cleanup qualification
+        shell: powershell
+        run: .\\Tests\\Test-GfxPinnedHttpsQualification.ps1
       - name: DGA-GFX-0.5G owned web search regression
         shell: powershell
         run: .\Tests\Test-GfxOwnedWebSearch.ps1

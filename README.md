@@ -151,6 +151,13 @@ The DGA-GFX-0.5G parent used HttpWebRequest after a separate DNS preflight, so t
 
 ### DGA-GFX-0.5H - Win64 network ABI contract, IP-pinned HTTPS and TLS bootstrap
 
+
+### DGA-GFX-0.5H.3 - controlled TLS security/interoperability qualification
+
+The H.3 candidate factors numeric TCP connection and TLS establishment into private helpers used by the production bootstrap. A Windows PowerShell 5.1 loopback suite exercises actual TLS client handshakes against ephemeral local certificates, peer mismatch rejection, numeric-address pinning, HTTP framing/deadline boundaries and failure cleanup. The same workflow reruns H.1, H.2 and all 198 inherited DGA-GFX regressions. The fixture does not contact public hosts or modify machine-wide trust.
+
+H.3 remains a managed-bootstrap qualification candidate, not native Sharnou Winsock/SSPI/Schannel. Raw ClientHello SNI capture, a deterministic revoked-certificate CRL fixture and cancellable system DNS remain open limitations. Exact-head Windows CI is required before H.3 can be considered qualified; native transport and model inference remain BLOCKED.
+
 DGA-GFX-0.5H adds a versioned manifest-backed Windows x64 network/TLS ABI contract for a restricted Winsock, Schannel and Crypt32 API subset. It records pointer and handle widths, the Microsoft x64 call frame, typed import signatures, structure layouts, ownership and error domains, and explicit rejection rules. Its source audit confirms that the current Stage0 compiler has a fixed builtin/IAT model rather than a general typed FFI. The manifest is not consumed by Stage0 and does not qualify a native API call.
 
 The H.2 bootstrap replaces the parent crawler's hostname-based HttpWebRequest with a single DNS resolution, full A/AAAA answer policy check, direct numeric-IP TCP socket, and exact remote-peer address/port comparison. It keeps the original DNS host for TLS target identity, enables certificate revocation checks, rejects proxies and redirects, and parses bounded HTTP/1.1 response framing. Robots, sitemap and page requests share that transport. The IP special-use deny-list is based on the IANA IPv4/IPv6 Special-Purpose registries.
