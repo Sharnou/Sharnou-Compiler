@@ -1,0 +1,55 @@
+name: SharnouDevAgent DGA-GFX-0.5D Tokenizer Pipeline Qualification
+on:
+  push:
+    branches:
+      - devagent-gfx-tokenizer-pipeline-20261128
+  pull_request:
+    branches:
+      - devagent-gfx-tokenizer-core-20261128
+    paths:
+      - 'Tools/DevAgent/GfxTokenizerPipeline.psm1'
+      - 'Tests/Test-GfxTokenizerPipeline.ps1'
+      - 'Docs/DGA-GFX-0.5D-TOKENIZER-PIPELINE.md'
+      - '.github/workflows/devagent-gfx-tokenizer-pipeline.yml'
+  workflow_dispatch:
+jobs:
+  tokenizer-pipeline:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enforce ASCII and no BOM
+        shell: powershell
+        run: |
+          $paths = @('Tools/DevAgent/GfxTokenizerPipeline.psm1','Tests/Test-GfxTokenizerPipeline.ps1','Docs/DGA-GFX-0.5D-TOKENIZER-PIPELINE.md')
+          foreach ($path in $paths) {
+            $bytes = [IO.File]::ReadAllBytes((Join-Path $PWD $path))
+            if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { throw "UTF-8 BOM: $path" }
+            foreach ($byte in $bytes) { if ($byte -gt 127) { throw "Non-ASCII byte: $path" } }
+          }
+          Write-Host 'PASS: source encoding and BOM policy.'
+      - name: Run DGA-GFX-0.5D tokenizer pipeline tests
+        shell: powershell
+        run: .\Tests\Test-GfxTokenizerPipeline.ps1
+      - name: Run inherited DGA-GFX-0.5C BPE tests
+        shell: powershell
+        run: .\Tests\Test-GfxBpeTokenizer.ps1
+      - name: Run inherited DGA-GFX-0.5B Safetensors tests
+        shell: powershell
+        run: .\Tests\Test-GfxSafeTensorReader.ps1
+      - name: Run inherited DGA-GFX-0.5A contract tests
+        shell: powershell
+        run: .\Tests\Test-GfxLocalInferenceContract.ps1
+      - name: Run inherited DGA-GFX-0.3 journal tests
+        shell: powershell
+        run: .\Tests\Test-GfxTaskJournal.ps1
+      - name: Run inherited DGA-GFX-0.4 adapter tests
+        shell: powershell
+        run: .\Tests\Test-GfxGitHubAdapter.ps1
+      - name: Confirm model readiness remains blocked
+        shell: powershell
+        run: |
+          $lock = Get-Content -Raw -LiteralPath 'Projects/DevAgent/Models/SmolLM2-135M-Instruct.artifact-lock.v1.json' | ConvertFrom-Json
+          if ($lock.artifacts.tokenizer.state -ne 'REVISION_PINNED_HASH_PENDING') { throw 'Tokenizer artifact must remain hash-pending.' }
+          if ($lock.artifacts.tokenizerConfig.state -ne 'REVISION_PINNED_HASH_PENDING') { throw 'Tokenizer-config artifact must remain hash-pending.' }
+          if ($lock.qualification.allArtifactsQualified -ne $false) { throw 'Artifact qualification must remain blocked.' }
+          Write-Host 'PASS: model readiness remains BLOCKED.'
