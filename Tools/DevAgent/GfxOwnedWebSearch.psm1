@@ -422,6 +422,11 @@ function Invoke-GfxOwnedCrawl {
    $sitemapsFetched++
    $mapUri=Normalize-GfxOwnedCrawlUrl -Value $sitemapUrl -AllowedHosts $allowedHostArray
    if($null -eq $mapUri -or $known.ContainsKey($mapUri.AbsoluteUri)){continue}
+   if($lastRequest.ContainsKey($mapUri.Host)){
+    $elapsed=([DateTime]::UtcNow-[DateTime]$lastRequest[$mapUri.Host]).TotalMilliseconds
+    if($elapsed -lt 1000){Start-Sleep -Milliseconds ([int](1000-$elapsed))}
+   }
+   $lastRequest[$mapUri.Host]=[DateTime]::UtcNow
    try{
     $mapResponse=Invoke-GfxOwnedHttpGet -Uri $mapUri -MaxBytes $script:GfxOwnedMaxPageBytes
     if($mapResponse.status -ne 200 -or $mapResponse.contentType -notmatch '(xml|text/plain)'){continue}
