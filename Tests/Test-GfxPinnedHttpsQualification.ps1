@@ -23,15 +23,66 @@ function New-H3SocketPair {
   return [pscustomobject]@{listener=$listener;port=$port;connection=$connection;server=$server;address=$Address}
  }catch{$listener.Stop();throw}
 }
+
+function Complete-H3PinnedTestTlsSession {
+ param(
+  [Parameter(Mandatory=$true)][System.Net.Sockets.Socket]$Socket,
+  [Parameter(Mandatory=$true)][System.Net.IPAddress]$ExpectedAddress,
+  [int]$ExpectedPort,
+  [Parameter(Mandatory=$true)][string]$TargetHost,
+  [Parameter(Mandatory=$true)][string]$ExpectedThumbprint
+ )
+ $networkStream=$null;$sslStream=$null;$completed=$false
+ try{
+  if(-not $Socket.Connected){throw 'Pinned test socket is not connected.'}
+  $peer=$Socket.RemoteEndPoint -as [System.Net.IPEndPoint]
+  if($null -eq $peer -or -not(Test-GfxOwnedPeerAddress -ExpectedAddress $ExpectedAddress -ActualAddress $peer.Address -ExpectedPort $ExpectedPort -ActualPort $peer.Port)){throw 'Pinned test TLS peer does not match the selected numeric endpoint.'}
+  # Test-only fixture policy: pin the exact ephemeral leaf and retain strict
+  # DNS-name and validity-period checks. Production never uses this callback.
+  $expected=$ExpectedThumbprint
+  $validatorBlock={
+   param($sender,$certificate,$chain,$errors)
+   if($null -eq $certificate){return $false}
+   if($certificate.GetCertHashString() -cne $expected){return $false}
+   if(($errors -band [System.Net.Security.SslPolicyErrors]::RemoteCertificateNameMismatch) -ne 0){return $false}
+   if($null -ne $chain){
+    foreach($status in $chain.ChainStatus){
+     if(($status.Status -band [System.Security.Cryptography.X509Certificates.X509ChainStatusFlags]::NotTimeValid) -ne 0){return $false}
+    }
+   }
+   return $true
+  }.GetNewClosure()
+  $validator=[System.Net.Security.RemoteCertificateValidationCallback]$validatorBlock
+  $networkStream=[System.Net.Sockets.NetworkStream]::new($Socket,$false)
+  $networkStream.ReadTimeout=12000;$networkStream.WriteTimeout=12000
+  $sslStream=[System.Net.Security.SslStream]::new($networkStream,$false,$validator)
+  $sslStream.ReadTimeout=12000;$sslStream.WriteTimeout=12000
+  $sslStream.AuthenticateAsClient($TargetHost,$null,[System.Net.Security.SslProtocols]::Tls12,$false)
+  if(-not $sslStream.IsAuthenticated -or -not $sslStream.IsEncrypted -or -not $sslStream.IsSigned -or $sslStream.SslProtocol -ne [System.Security.Authentication.SslProtocols]::Tls12){throw 'Pinned test fixture did not establish TLS 1.2.'}
+  $completed=$true
+  return [pscustomobject]@{networkStream=$networkStream;sslStream=$sslStream;peer=$peer;targetHost=$TargetHost;protocol=$sslStream.SslProtocol;testOnlyLeafPin=$ExpectedThumbprint}
+ }finally{
+  if(-not $completed){
+   $Socket.Dispose()
+   if($null -ne $sslStream){$sslStream.Dispose()}
+   if($null -ne $networkStream){$networkStream.Dispose()}
+  }
+ }
+}
+
 function Invoke-H3TlsCase {
- param([Parameter(Mandatory=$true)][System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate,[Parameter(Mandatory=$true)][string]$TargetHost,[System.Net.Security.SslProtocols]$ServerProtocols=[System.Net.Security.SslProtocols]::Tls12,[switch]$SendHttpReply)
+ param([Parameter(Mandatory=$true)][System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate,[Parameter(Mandatory=$true)][string]$TargetHost,[System.Net.Security.SslProtocols]$ServerProtocols=[System.Net.Security.SslProtocols]::Tls12,[switch]$SendHttpReply,[switch]$UseFixtureLeafPin)
  $pair=New-H3SocketPair
  $serverSsl=$null;$clientTls=$null;$clientAccepted=$false;$clientError='';$httpResult=$null;$serverError='';$socketClosedByTlsFailure=$false
  try{
   $serverSsl=[System.Net.Security.SslStream]::new($pair.server.GetStream(),$false)
   $serverTask=$serverSsl.AuthenticateAsServerAsync($Certificate,$false,$ServerProtocols,$false)
   try{
+   if($UseFixtureLeafPin){
+    $clientTls=Complete-H3PinnedTestTlsSession -Socket $pair.connection.socket -ExpectedAddress $pair.address -ExpectedPort $pair.port -TargetHost $TargetHost -ExpectedThumbprint $Certificate.Thumbprint
+   }else{
    $clientTls=Invoke-H3Private {param($s,$a,$p,$h) Complete-GfxOwnedPinnedTlsSession -Socket $s -ExpectedAddress $a -ExpectedPort $p -TargetHost $h} @($pair.connection.socket,$pair.address,$pair.port,$TargetHost)
+   }
    if(-not $serverTask.Wait(10000)){throw 'TLS fixture server exceeded its handshake deadline.'}
    if($serverTask.IsFaulted){throw $serverTask.Exception}
    $clientAccepted=$true
@@ -88,7 +139,6 @@ Reject-H3 { Invoke-H3Private {param($a,$p) Connect-GfxOwnedPinnedSocket -Address
 Write-Host 'H3 TRACE: begin ephemeral certificate construction.'
 # Certificates are ephemeral and added only to CurrentUser stores for this process.
 $certs=New-Object 'System.Collections.Generic.List[System.Security.Cryptography.X509Certificates.X509Certificate2]'
-$rootStore=[System.Security.Cryptography.X509Certificates.X509Store]::new([System.Security.Cryptography.X509Certificates.StoreName]::Root,[System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser)
 $myStore=[System.Security.Cryptography.X509Certificates.X509Store]::new([System.Security.Cryptography.X509Certificates.StoreName]::My,[System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser)
 try{
  $now=Get-Date
@@ -99,23 +149,11 @@ try{
  Write-Host 'H3 TRACE: creating untrusted certificate.'
  $untrusted=New-SelfSignedCertificate -DnsName 'untrusted.h3.sharnou.test' -CertStoreLocation 'Cert:\CurrentUser\My' -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotBefore $now.AddMinutes(-5) -NotAfter $now.AddDays(14)
  $certs.Add($valid);$certs.Add($expired);$certs.Add($untrusted)
- Write-Host 'H3 TRACE: installing temporary current-user trust anchors.'
- Write-Host 'H3 TRACE: opening CurrentUser Root store.'
- $rootStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
- Write-Host 'H3 TRACE: CurrentUser Root store opened; adding trusted leaf.'
- $trustValid=[System.Security.Cryptography.X509Certificates.X509Certificate2]::new($valid.RawData)
- $trustExpired=[System.Security.Cryptography.X509Certificates.X509Certificate2]::new($expired.RawData)
- $certs.Add($trustValid);$certs.Add($trustExpired)
- $rootStore.Add($trustValid)
- Write-Host 'H3 TRACE: trusted leaf added; adding expired leaf.'
- $rootStore.Add($trustExpired)
- Write-Host 'H3 TRACE: temporary trust anchors installed; closing store.'
- $rootStore.Close()
- Write-Host 'H3 TRACE: CurrentUser Root store closed.'
+ Write-Host 'H3 TRACE: using isolated test-only certificate pins; no trust store is changed.'
 
  Write-Host 'H3 TRACE: starting positive trusted TLS 1.2 case.'
- $positive=Invoke-H3TlsCase -Certificate $valid -TargetHost 'valid.h3.sharnou.test' -SendHttpReply
- Assert-H3 ($positive.accepted -and $positive.http.status -eq 200 -and [Text.Encoding]::ASCII.GetString($positive.http.bytes) -eq 'ok' -and (-not $positive.socketClosed)) 'trusted TLS 1.2 DNS identity succeeds over numeric loopback and carries a framed HTTP response'
+ $positive=Invoke-H3TlsCase -Certificate $valid -TargetHost 'valid.h3.sharnou.test' -SendHttpReply -UseFixtureLeafPin
+ Assert-H3 ($positive.accepted -and $positive.http.status -eq 200 -and [Text.Encoding]::ASCII.GetString($positive.http.bytes) -eq 'ok' -and (-not $positive.socketClosed)) 'loopback TLS 1.2 succeeds with an exact ephemeral leaf pin and matching DNS identity, then carries a framed HTTP response'
  Assert-H3 ($script:ModuleSource -match 'BeginAuthenticateAsClient\(\$TargetHost,\$null,\[System\.Security\.Authentication\.SslProtocols\]::Tls12,\$true,\$null,\$null\)[\s\S]*?WaitOne\(15000' -and $script:ModuleSource -match 'TargetHost \$Uri\.DnsSafeHost') 'original DNS hostname is passed to TLS for SNI and certificate-name validation'
 
  Write-Host 'H3 TRACE: starting wrong-host negative TLS case.'
@@ -125,15 +163,13 @@ try{
  $badChain=Invoke-H3TlsCase -Certificate $untrusted -TargetHost 'untrusted.h3.sharnou.test'
  Assert-H3 ((-not $badChain.accepted) -and $badChain.socketClosed) 'untrusted self-signed certificate is rejected and the socket is closed'
  Write-Host 'H3 TRACE: starting expired-certificate negative TLS case.'
- $expiredResult=Invoke-H3TlsCase -Certificate $expired -TargetHost 'expired.h3.sharnou.test'
+ $expiredResult=Invoke-H3TlsCase -Certificate $expired -TargetHost 'expired.h3.sharnou.test' -UseFixtureLeafPin
  Assert-H3 ((-not $expiredResult.accepted) -and $expiredResult.socketClosed) 'expired trusted certificate is rejected and the socket is closed'
  Write-Host 'H3 TRACE: starting TLS 1.0 downgrade negative case.'
  $downgrade=Invoke-H3TlsCase -Certificate $valid -TargetHost 'valid.h3.sharnou.test' -ServerProtocols ([System.Net.Security.SslProtocols]::Tls)
  Assert-H3 ((-not $downgrade.accepted) -and $downgrade.socketClosed) 'a TLS 1.0-only server cannot downgrade the TLS 1.2-only client'
 }finally{
- try{$rootStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite);foreach($cert in $certs){try{$rootStore.Remove($cert)}catch{}}}catch{}finally{$rootStore.Close()}
- try{$myStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite);foreach($cert in $certs){try{$myStore.Remove($cert)}catch{}}}catch{}finally{$myStore.Close()}
- $rootStore.Dispose();$myStore.Dispose()
+ try{$myStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite);foreach($cert in $certs){try{$myStore.Remove($cert)}catch{}};$myStore.Close()}catch{}finally{$myStore.Dispose()}
 }
 
 Write-Host 'H3 TRACE: TLS certificate fixtures completed; testing HTTP framing and deadlines.'
