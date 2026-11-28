@@ -61,6 +61,7 @@ try {
  Assert-Pipeline ($plainText -ceq 'x<|im_start|>y' -and $plain -notcontains 257 -and $plain -notcontains 256) 'special-token-looking user text is ordinary text by default'
  $special=Get-GfxTokenizerTokenIds -Tokenizer $tokenizer -Text 'x<|im_start|>y' -RecognizeSpecialTokens
  $specialText=ConvertFrom-GfxTokenizerTokenIds -Tokenizer $tokenizer -TokenIds $special
+ Write-Host ('SPECIAL DEBUG ids={0}; decoded=[{1}]; specials={2}' -f ($special -join ','),$specialText,(($tokenizer.SpecialTokens|ForEach-Object{$_.content+'='+$_.id}) -join ';'))
  Assert-Pipeline ($special -contains 257 -and $special -notcontains 256 -and $specialText -ceq 'x<|im_start|>y') 'explicit recognition selects the longest matching special token and round-trips'
  Assert-Pipeline ((Get-GfxTokenizerTokenIds -Tokenizer $tokenizer -Text '').Count -eq 0) 'empty input produces an empty token sequence'
  Reject-Pipeline { Get-GfxTokenizerTokenIds -Tokenizer $tokenizer -Text ('x'*50) -MaxInputCharacters 10 } 'input character cap is enforced'
@@ -69,12 +70,12 @@ try {
  $duplicate=Join-Path $temp 'duplicate.json'
  [IO.File]::WriteAllText($duplicate,'{"x":1,"x":2}',$utf8)
  Reject-Pipeline { Read-GfxBpeTokenizer -Path $duplicate } 'duplicate JSON property names are rejected before ConvertFrom-Json'
- $badDoc=$tokenizerDoc.Clone()
+ $badDoc=$tokenizerDoc
  $badDoc.pre_tokenizer=[ordered]@{type='WhitespaceSplit'}
  $badPath=Join-Path $temp 'bad-pretokenizer.json'
  [IO.File]::WriteAllText($badPath,(ConvertTo-Json -InputObject $badDoc -Depth 24),$utf8)
  Reject-Pipeline { Read-GfxBpeTokenizer -Path $badPath } 'unsupported pre-tokenizer configuration fails closed'
- $badConfig=$configDoc.Clone()
+ $badConfig=$configDoc
  $badConfig.vocab_size=999
  $badConfigPath=Join-Path $temp 'bad-config.json'
  [IO.File]::WriteAllText($badConfigPath,(ConvertTo-Json -InputObject $badConfig -Depth 12),$utf8)
