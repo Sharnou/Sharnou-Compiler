@@ -88,9 +88,9 @@ Additional bounds:
 - Automatic redirects disabled.
 - Per-page response cap: 2 MiB.
 - robots.txt parser cap: 512 KiB.
-- maximum crawl pages/requests: 25 per invocation.
+- maximum HTML page requests: 25 per invocation.
 - maximum crawl depth: 3.
-- sitemap discovery cap: 32 files.
+- sitemap discovery: at most 32 sitemap requests, plus one robots.txt request per seeded host.
 - maximum local index: 25 MiB and 1,000 documents.
 - maximum extracted text per document: 500,000 characters.
 - maximum context: 64,000 characters.
