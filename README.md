@@ -175,3 +175,5 @@ The next proposed milestone is tracked by [issue #56](https://github.com/Sharnou
 
 H.4 does not perform DNS, socket connections, TLS, HTTP or public crawling. Its first native Winsock probe must not send network traffic. Native Winsock transport, Schannel TLS, HTTP integration and controlled live interoperability are later proposed H.5-H.8 milestones, each blocked on H.4 acceptance. The H.3 baseline remains 266/266 on its exact Windows-tested head; this is not evidence that H.4 has been implemented or tested.
 
+The H.4 documentation branch's inherited regression guard passed Windows run [46203631718](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46203631718) on docs head `f9c6297e1863ddaad882385ae32d69e380cb32d8`: H.1 19/19, H.2 28/28, H.3 21/21 and inherited 198/198 (266/266 total). This confirms the existing H.3 regression chain remains green; it is not H.4 native-import implementation evidence.
+
