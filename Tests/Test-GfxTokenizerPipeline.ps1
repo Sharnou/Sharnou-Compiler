@@ -12,13 +12,13 @@ $temp=Join-Path ([IO.Path]::GetTempPath()) ('sharnou-tokenizer-'+[guid]::NewGuid
 [IO.Directory]::CreateDirectory($temp)|Out-Null
 $utf8=New-Object Text.UTF8Encoding($false)
 try {
- $vocab=[ordered]@{}
+ $vocab=New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
  for($i=0;$i -lt 256;$i++){
   $symbol=ConvertTo-GfxByteAlphabet -Bytes ([byte[]]@([byte]$i))
-  $vocab[$symbol]=[int]$i
+  $vocab.Add($symbol,[object]$i)
  }
- $vocab['<|im'] = 256
- $vocab['<|im_start|>'] = 257
+ $vocab.Add('<|im',[object]256)
+ $vocab.Add('<|im_start|>',[object]257)
  $added=@(
   [ordered]@{id=256;content='<|im';single_word=$false;lstrip=$false;rstrip=$false;normalized=$false;special=$true},
   [ordered]@{id=257;content='<|im_start|>';single_word=$false;lstrip=$false;rstrip=$false;normalized=$false;special=$true}
