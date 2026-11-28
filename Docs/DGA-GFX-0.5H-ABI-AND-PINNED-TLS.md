@@ -119,3 +119,15 @@ The manifest is a pinned engineering contract and must be rechecked when the sup
 - Microsoft Learn, CertVerifyCertificateChainPolicy: https://learn.microsoft.com/en-us/windows/win32/api/wincrypt/nf-wincrypt-certverifycertificatechainpolicy
 - Microsoft Learn, SslStream.AuthenticateAsClient(targetHost, certificates, protocols, checkCertificateRevocation): https://learn.microsoft.com/en-us/dotnet/api/system.net.security.sslstream.authenticateasclient
 - IANA IPv4 and IPv6 Special-Purpose Address Registries: https://www.iana.org/assignments/iana-ipv4-special-registry and https://www.iana.org/assignments/iana-ipv6-special-registry
+
+
+## 8. Exact-head Windows CI evidence - 2026-11-29
+
+Corrected candidate head `355bd8946310be641086375b0777a57ceb0487cb` passed Windows run [46199380306](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46199380306) SUCCESS.
+
+- H.1 Win64 ABI contract/static Stage0 feasibility: 19/19.
+- H.2 IP policy, peer-endpoint comparison, bounded HTTP parser and TLS source invariants: 28/28.
+- Inherited 0.5G/F/E/D/C/B/A, DGA-0.3 journal, and DGA-GFX-0.4 GitHub adapter: 198/198.
+- Total: **245 passed, 0 failed**.
+- The earlier run [46199243375](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46199243375) exposed one test assertion mismatch for XMM nonvolatile register representation; the schema and manifest now enumerate XMM6-XMM15 explicitly, and the corrected exact-head run passed.
+- This CI run does not qualify a native Sharnou import/FFI call, direct SSPI/Schannel handshake, live certificate/revocation fixture, cancellable DNS, or public crawl. Native ABI implementation and H.3 remain blocked.

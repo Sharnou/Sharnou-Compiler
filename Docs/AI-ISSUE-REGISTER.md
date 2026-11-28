@@ -662,11 +662,11 @@ The current sequence status is:
 3. TLS bootstrap uses .NET SslStream on the pinned socket, original DNS hostname as target, explicit TLS 1.2 and revocation checking with default platform certificate validation. Direct Sharnou-generated SSPI/Schannel code remains NOT IMPLEMENTED. Native H.2 cannot be accepted until H.1 compiler/ABI gates are accepted.
 4. H.3 remains pending: controlled live TLS/SNI/certificate/revocation fixtures, actual peer mismatch integration, resolver timeout/cancellation, bounds and cleanup tests.
 
-Initial PR #54 workflow run [46199243375](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46199243375) failed only at the H.1 assertion that expected XMM15 as an explicit register token while the manifest represented the nonvolatile XMM bank as a range. Eighteen H.1 assertions passed and one failed; later H.2 and inherited steps were skipped by fail-fast execution. The contract has been corrected to enumerate XMM6-XMM15 individually. This is a test-contract correction, not a compiler ABI pass. New exact-head CI is required.
+Initial PR #54 workflow run [46199243375](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46199243375) failed at one H.1 test assertion because the test expected XMM15 as an explicit register while the manifest represented the nonvolatile XMM set as a range. The manifest and schema were corrected to enumerate XMM6-XMM15 individually. The corrected exact-head run [46199380306](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46199380306) passed: H.1 19/19; H.2 28/28; inherited 198/198; total 245 passed, 0 failed. This is manifest/test/managed-bootstrap Windows CI evidence, not compiler-native ABI execution.
 
 Independence remains mandatory: no Brave or hosted search API, Common Crawl, third-party tokenizer runtime, hosted LLM as a required service, external inference engine, package dependency, downloaded compiler, MSVC, Clang, external assembler or linker. Windows Winsock/Schannel are permitted OS facilities, not third-party search/inference providers.
 
-Current acceptance state: H.1 manifest/audit and H.2 managed bootstrap code are submitted in [draft PR #54](https://github.com/Sharnou/Sharnou-Compiler/pull/54), but candidate CI is NOT YET QUALIFIED. Native typed imports, native Schannel, H.3 integration tests and model activation remain BLOCKED. Keep network access opt-in and do not enable unattended arbitrary-domain crawling until H.3 and all policy/transport gates are accepted. Phase 2B.8/R5 remains independent.
+Current acceptance state: H.1 manifest/audit and H.2 managed bootstrap code are submitted in [draft PR #54](https://github.com/Sharnou/Sharnou-Compiler/pull/54). Exact-head Windows run [46199380306](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46199380306) passed on `355bd8946310be641086375b0777a57ceb0487cb`: H.1 19/19, H.2 28/28, inherited 198/198, aggregate 245/245. This qualifies the candidate's offline PowerShell suites and does not qualify native FFI, native Schannel, real TLS handshakes, H.3, public crawling or model inference. Native typed imports, direct native Schannel, H.3 integration tests and model activation remain BLOCKED. Keep network access opt-in and do not enable unattended arbitrary-domain crawling until H.3 and all policy/transport gates are accepted. Phase 2B.8/R5 remains independent.
 
 ## DGA-GFX-0.5H implementation candidate - H.1 / H.2 / TLS bootstrap - 2026-11-29
 
@@ -678,7 +678,20 @@ The new isolated branch `devagent-gfx-ip-pinned-https-20261129` is stacked on DG
 - H.2 bootstrap candidate replaces HttpWebRequest DNS preflight/request re-resolution with one full A/AAAA resolution, conservative IANA special-purpose IP filtering, direct numeric-IP TCP connect and connected RemoteEndPoint comparison.
 - TLS target identity remains the DNS hostname; bootstrap uses Windows .NET SslStream, explicit TLS 1.2, certificate revocation checking, default platform certificate validation, and no custom validation callback. This is not a native Sharnou SSPI/Schannel implementation.
 - HTTP/1.1 framing parser is bounded and strict; proxy use, redirect following and compression are disabled; robots/sitemap/page requests use the same transport.
-- Offline Windows PowerShell tests and workflow have been added, inheriting the complete G/F/E/D/C/B/A/0.3/0.4 test chain. CI is pending; no exact-head test result is claimed yet.
+- Offline Windows PowerShell tests and workflow have been added. Exact-head run [46199380306](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46199380306) succeeded: H.1 19/19; H.2 28/28; inherited full regression 198/198; aggregate 245/245.
 - Explicit limitations: DNS call is synchronous/non-cancellable in this bootstrap; no live trusted TLS test, public crawl or native PE execution; native typed import compiler, direct Schannel implementation and H.3 integration qualification remain pending.
 - Native importer and direct native TLS remain BLOCKED behind issue #1 stack-probe/unwind acceptance and a generic typed call-lowering/import-table implementation. Model readiness remains BLOCKED.
 - No default-branch change, merge, release, worker activation, unattended crawler, model activation or security permission expansion.
+
+
+### DGA-GFX-0.5H final candidate qualification evidence - 2026-11-29
+
+The corrected candidate source head `355bd8946310be641086375b0777a57ceb0487cb` passed exact-head Windows run [46199380306](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46199380306) SUCCESS.
+
+- H.1 manifest/schema and Stage0 feasibility suite: 19 passed, 0 failed.
+- H.2 numeric address policy, endpoint comparison, HTTP framing and TLS source invariant suite: 28 passed, 0 failed.
+- Inherited 0.5G/F/E/D/C/B/A/0.3/0.4 regression suites: 198 passed, 0 failed.
+- Total exact-head workflow: **245 passed, 0 failed**.
+- The run is a Windows CI pass for the H.1 manifest/static audit and H.2 PowerShell/.NET Socket/SslStream bootstrap. It does not compile or run a native Sharnou FFI/Schannel executable and does not include a live trusted TLS fixture or public crawl.
+- PR #54 remains open/draft/unmerged; it is stacked on open/draft/unmerged PR #52. The default branch is unchanged.
+- H.3, native typed import lowering, direct native Schannel, resolver cancellation, live certificate/revocation fixture tests, and model readiness remain BLOCKED. The crawler remains explicit opt-in; arbitrary-domain unattended crawling is not approved.
