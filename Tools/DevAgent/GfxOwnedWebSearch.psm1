@@ -173,57 +173,285 @@ function Test-GfxOwnedPublicAddress {
  return $false
 }
 
-function Assert-GfxOwnedPublicHost {
+function Test-GfxOwnedAddressInCidr {
+ param([Parameter(Mandatory=$true)][System.Net.IPAddress]$Address,[Parameter(Mandatory=$true)][string]$Cidr)
+ $parts=$Cidr.Split('/')
+ if($parts.Length -ne 2){throw 'Invalid internal CIDR policy entry.'}
+ $network=[System.Net.IPAddress]::Parse($parts[0]);$prefix=[int]0
+ if(-not [int]::TryParse($parts[1],[ref]$prefix)){throw 'Invalid internal CIDR prefix.'}
+ $a=$Address.GetAddressBytes();$n=$network.GetAddressBytes()
+ if($a.Length -ne $n.Length){return $false}
+ if($prefix -lt 0 -or $prefix -gt ($a.Length*8)){throw 'Invalid internal CIDR prefix width.'}
+ $whole=[int][Math]::Floor($prefix/8);$bits=$prefix%8
+ for($i=0;$i -lt $whole;$i++){if($a[$i] -ne $n[$i]){return $false}}
+ if($bits -gt 0){$mask=[byte](0xFF -band (0xFF -shl (8-$bits)));if(($a[$whole] -band $mask) -ne ($n[$whole] -band $mask)){return $false}}
+ return $true
+}
+
+function ConvertTo-GfxOwnedCanonicalAddress {
+ param([Parameter(Mandatory=$true)][System.Net.IPAddress]$Address)
+ if($Address.IsIPv4MappedToIPv6){return $Address.MapToIPv4()}
+ return $Address
+}
+
+function Test-GfxOwnedPublicAddress {
+ [CmdletBinding()]
+ param([Parameter(Mandatory=$true)][System.Net.IPAddress]$Address)
+ $Address=ConvertTo-GfxOwnedCanonicalAddress -Address $Address
+ if($Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork){
+  $blocked=@('0.0.0.0/8','10.0.0.0/8','100.64.0.0/10','127.0.0.0/8','169.254.0.0/16','172.16.0.0/12','192.0.0.0/24','192.0.2.0/24','192.31.196.0/24','192.52.193.0/24','192.88.99.0/24','192.168.0.0/16','192.175.48.0/24','198.18.0.0/15','198.51.100.0/24','203.0.113.0/24','224.0.0.0/4','240.0.0.0/4','255.255.255.255/32')
+  foreach($cidr in $blocked){if(Test-GfxOwnedAddressInCidr -Address $Address -Cidr $cidr){return $false}}
+  return $true
+ }
+ if($Address.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6){
+  if($Address.ScopeId -ne 0){return $false}
+  if(-not(Test-GfxOwnedAddressInCidr -Address $Address -Cidr '2000::/3')){return $false}
+  $blocked=@('2001::/23','2001:db8::/32','2002::/16','2620:4f:8000::/48','3fff::/20','5f00::/16','64:ff9b::/96','64:ff9b:1::/48','100::/64','100:0:0:1::/64')
+  foreach($cidr in $blocked){if(Test-GfxOwnedAddressInCidr -Address $Address -Cidr $cidr){return $false}}
+  return $true
+ }
+ return $false
+}
+
+function Assert-GfxOwnedPublicAddressSet {
+ [CmdletBinding()]
+ param([Parameter(Mandatory=$true)][AllowEmptyCollection()][System.Net.IPAddress[]]$Addresses)
+ if($Addresses.Count -eq 0){throw 'DNS returned no A or AAAA addresses.'}
+ $unique=New-Object 'System.Collections.Generic.List[System.Net.IPAddress]'
+ $seen=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+ foreach($raw in $Addresses){
+  if($null -eq $raw){throw 'DNS returned a null address; resolution fails closed.'}
+  $address=ConvertTo-GfxOwnedCanonicalAddress -Address $raw
+  if(-not(Test-GfxOwnedPublicAddress -Address $address)){throw 'At least one DNS A/AAAA answer is non-global, special-purpose or reserved; the complete hostname is rejected.'}
+  if($seen.Add($address.ToString())){$unique.Add($address)}
+ }
+ if($unique.Count -eq 0){throw 'DNS returned no usable public address.'}
+ return $unique.ToArray()
+}
+
+function Get-GfxOwnedPublicAddressSet {
+ [CmdletBinding()]
  param([Parameter(Mandatory=$true)][Uri]$Uri)
  if($Uri.Scheme -cne 'https' -or $Uri.Port -ne 443 -or $Uri.HostNameType -ne [UriHostNameType]::Dns -or -not [string]::IsNullOrEmpty($Uri.UserInfo)){throw 'Crawler accepts only public DNS HTTPS origins on port 443.'}
- try{$addresses=[Net.Dns]::GetHostAddresses($Uri.DnsSafeHost)}catch{throw 'DNS resolution failed; crawler fails closed.'}
- if($addresses.Count -eq 0){throw 'DNS returned no addresses.'}
- foreach($address in $addresses){if(-not(Test-GfxOwnedPublicAddress -Address $address)){throw 'Host resolves to a non-public or reserved address; crawler refuses it.'}}
+ try{$answers=[System.Net.Dns]::GetHostAddresses($Uri.DnsSafeHost)}catch{throw 'DNS resolution failed; crawler fails closed.'}
+ return (Assert-GfxOwnedPublicAddressSet -Addresses ([System.Net.IPAddress[]]$answers))
+}
+
+function Test-GfxOwnedPeerAddress {
+ [CmdletBinding()]
+ param([Parameter(Mandatory=$true)][System.Net.IPAddress]$ExpectedAddress,[Parameter(Mandatory=$true)][System.Net.IPAddress]$ActualAddress,[int]$ExpectedPort=443,[int]$ActualPort=443)
+ $expected=ConvertTo-GfxOwnedCanonicalAddress -Address $ExpectedAddress;$actual=ConvertTo-GfxOwnedCanonicalAddress -Address $ActualAddress
+ return ($ExpectedPort -eq $ActualPort -and $expected.AddressFamily -eq $actual.AddressFamily -and $expected.Equals($actual))
+}
+
+function Read-GfxOwnedTransportChunk {
+ param([System.IO.Stream]$Stream,[byte[]]$Prefix,[ref]$Offset,[byte[]]$Buffer,[int]$Count=8192,[System.Diagnostics.Stopwatch]$Clock=$null,[int]$TimeoutMs=20000)
+ if($Offset.Value -lt $Prefix.Length){
+  $copy=[Math]::Min($Count,$Prefix.Length-$Offset.Value);[Array]::Copy($Prefix,$Offset.Value,$Buffer,0,$copy);$Offset.Value=[int]($Offset.Value+$copy);return $copy
+ }
+ if($null -ne $Clock){
+  $remaining=$TimeoutMs-[int]$Clock.ElapsedMilliseconds
+  if($remaining -le 0){throw 'HTTP response exceeded the total read deadline.'}
+  if($Stream.CanTimeout){$Stream.ReadTimeout=[Math]::Max(1,$remaining)}
+ }
+ return $Stream.Read($Buffer,0,$Count)
+}
+
+function Read-GfxOwnedTransportExact {
+ param([System.IO.Stream]$Stream,[byte[]]$Prefix,[ref]$Offset,[int]$Count,[System.Diagnostics.Stopwatch]$Clock,[int]$TimeoutMs)
+ if($Count -lt 0){throw 'Negative HTTP read length.'}
+ if($Count -eq 0){return [byte[]]@()}
+ $memory=New-Object System.IO.MemoryStream;$buffer=New-Object byte[] 8192
+ try{
+  while($memory.Length -lt $Count){
+   $take=[Math]::Min($buffer.Length,$Count-[int]$memory.Length)
+   $read=Read-GfxOwnedTransportChunk -Stream $Stream -Prefix $Prefix -Offset $Offset -Buffer $buffer -Count $take -Clock $Clock -TimeoutMs $TimeoutMs
+   if($read -le 0){throw 'HTTP response ended before the declared body framing completed.'}
+   $memory.Write($buffer,0,$read)
+  }
+  return $memory.ToArray()
+ }finally{$memory.Dispose()}
+}
+
+function Read-GfxOwnedTransportLine {
+ param([System.IO.Stream]$Stream,[byte[]]$Prefix,[ref]$Offset,[System.Diagnostics.Stopwatch]$Clock,[int]$TimeoutMs,[int]$MaxLength=8192)
+ $builder=New-Object System.Text.StringBuilder;$previous=-1
+ while($builder.Length -le $MaxLength){
+  $one=New-Object byte[] 1
+  $read=Read-GfxOwnedTransportChunk -Stream $Stream -Prefix $Prefix -Offset $Offset -Buffer $one -Count 1 -Clock $Clock -TimeoutMs $TimeoutMs
+  if($read -le 0){throw 'HTTP response ended inside a framed line.'}
+  $value=[int]$one[0]
+  if($previous -eq 13){if($value -ne 10){throw 'HTTP framing requires CRLF line endings.'};return $builder.ToString()}
+  if($value -eq 10){throw 'Bare LF is rejected in HTTP framing.'}
+  if($value -eq 13){$previous=13;continue}
+  if(($value -lt 32 -and $value -ne 9) -or $value -gt 126){throw 'Non-ASCII or control byte is rejected in HTTP framing.'}
+  [void]$builder.Append([char]$value);$previous=$value
+ }
+ throw 'HTTP framed line exceeds its configured bound.'
+}
+
+function Find-GfxOwnedHttpHeaderTerminator {
+ param([byte[]]$Bytes)
+ for($i=0;$i -le ($Bytes.Length-4);$i++){if($Bytes[$i] -eq 13 -and $Bytes[$i+1] -eq 10 -and $Bytes[$i+2] -eq 13 -and $Bytes[$i+3] -eq 10){return $i}}
+ return -1
+}
+
+function Read-GfxOwnedHttpResponse {
+ [CmdletBinding()]
+ param([Parameter(Mandatory=$true)][System.IO.Stream]$Stream,[byte[]]$InitialBytes=@(),[int]$MaxBytes=2097152,[int]$MaxHeaderBytes=32768,[int]$TimeoutMs=20000)
+ if($MaxBytes -lt 1 -or $MaxBytes -gt 2097152){throw 'HTTP body cap is outside the qualified 1 byte to 2 MiB range.'}
+ if($MaxHeaderBytes -lt 1024 -or $MaxHeaderBytes -gt 32768){throw 'HTTP header cap is outside the qualified range.'}
+ $clock=[System.Diagnostics.Stopwatch]::StartNew();$headMemory=New-Object System.IO.MemoryStream
+ $emptyOffset=0;$buffer=New-Object byte[] 4096;$marker=-1;$allBytes=$null
+ try{
+  while($headMemory.Length -le ($MaxHeaderBytes+4096)){
+   $read=Read-GfxOwnedTransportChunk -Stream $Stream -Prefix $InitialBytes -Offset ([ref]$emptyOffset) -Buffer $buffer -Count $buffer.Length -Clock $clock -TimeoutMs $TimeoutMs
+   if($read -le 0){throw 'HTTP response ended before the header terminator.'}
+   $headMemory.Write($buffer,0,$read);$allBytes=$headMemory.ToArray();$marker=Find-GfxOwnedHttpHeaderTerminator -Bytes $allBytes
+   if($marker -ge 0){break}
+   if($headMemory.Length -gt $MaxHeaderBytes){throw 'HTTP header block exceeds 32 KiB.'}
+  }
+  if($marker -lt 0){throw 'HTTP response header terminator was not found within the configured bound.'}
+  $headerLength=$marker+4
+  if($headerLength -gt $MaxHeaderBytes){throw 'HTTP header block exceeds 32 KiB.'}
+  for($rawIndex=0;$rawIndex -lt $marker;$rawIndex++){$rawByte=[int]$allBytes[$rawIndex];if(($rawByte -lt 32 -and $rawByte -ne 9 -and $rawByte -ne 10 -and $rawByte -ne 13) -or $rawByte -gt 126){throw 'HTTP header block contains a forbidden control or non-ASCII octet.'}}
+  $headerText=[System.Text.Encoding]::ASCII.GetString($allBytes,0,$marker)
+  $crlf=([string][char]13)+[char]10;$lines=@($headerText -split [regex]::Escape($crlf))
+  if($lines.Count -lt 1 -or $lines.Count -gt 129){throw 'HTTP response contains an invalid number of header lines.'}
+  if($lines[0] -notmatch '^HTTP/1\.1 ([1-5][0-9][0-9])(?: ([\x20-\x7E]*))?$'){throw 'Only a syntactically valid HTTP/1.1 status line is accepted.'}
+  $status=[int]$Matches[1]
+  if($status -ge 100 -and $status -lt 200){throw 'Interim and protocol-switch HTTP responses are not accepted.'}
+  $headers=New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
+  for($lineIndex=1;$lineIndex -lt $lines.Count;$lineIndex++){
+   $line=[string]$lines[$lineIndex]
+   if($line.Length -eq 0 -or $line[0] -eq ' ' -or $line[0] -eq [char]9){throw 'Empty or folded HTTP header lines are rejected.'}
+   $colon=$line.IndexOf(':');if($colon -le 0){throw 'Malformed HTTP header field.'}
+   $name=$line.Substring(0,$colon)
+   if($name -notmatch "^[!#$%&'*+.^_|~0-9A-Za-z-]+$"){throw 'Malformed HTTP header field name.'}
+   $value=$line.Substring($colon+1).Trim()
+   if($value -match '[^\x09\x20-\x7E]'){throw 'HTTP header value contains an invalid control or non-ASCII byte.'}
+   if($headers.ContainsKey($name)){throw ("Duplicate HTTP header '{0}' is rejected." -f $name)}
+   $headers.Add($name,$value)
+  }
+  if($headers.ContainsKey('Content-Encoding') -and $headers['Content-Encoding'] -ine 'identity'){throw 'Compressed HTTP entities are rejected; Accept-Encoding is identity.'}
+  $hasLength=$headers.ContainsKey('Content-Length');$hasTransfer=$headers.ContainsKey('Transfer-Encoding');$contentLength=[long]0
+  if($hasLength -and $hasTransfer){throw 'HTTP Content-Length plus Transfer-Encoding ambiguity is rejected.'}
+  if($hasLength){
+   if($headers['Content-Length'] -notmatch '^(0|[1-9][0-9]*)$'){throw 'Content-Length must be one canonical unsigned decimal value.'}
+   if(-not [long]::TryParse($headers['Content-Length'],[System.Globalization.NumberStyles]::None,[System.Globalization.CultureInfo]::InvariantCulture,[ref]$contentLength)){throw 'Content-Length is outside the supported numeric range.'}
+   if($contentLength -gt $MaxBytes){throw 'HTTP Content-Length exceeds the configured body cap.'}
+  }
+  if($hasTransfer -and $headers['Transfer-Encoding'] -ine 'chunked'){throw 'Only a single HTTP chunked transfer coding is supported.'}
+  $bodyPrefix=New-Object byte[] ([Math]::Max(0,$allBytes.Length-$headerLength))
+  if($bodyPrefix.Length -gt 0){[Array]::Copy($allBytes,$headerLength,$bodyPrefix,0,$bodyPrefix.Length)}
+  $offset=0;$bodyMemory=New-Object System.IO.MemoryStream
+  try{
+   if($status -eq 204 -or $status -eq 304){
+    if($bodyPrefix.Length -ne 0){throw 'HTTP status forbids a response body, but bytes followed the headers.'}
+    $body=[byte[]]@()
+   }elseif($hasLength){
+    if($bodyPrefix.Length -gt $contentLength){throw 'Bytes follow the declared Content-Length on a close-bound response.'}
+    if($bodyPrefix.Length -gt 0){$bodyMemory.Write($bodyPrefix,0,$bodyPrefix.Length);$offset=$bodyPrefix.Length}
+    if($contentLength -gt $bodyMemory.Length){
+     $tail=Read-GfxOwnedTransportExact -Stream $Stream -Prefix $bodyPrefix -Offset ([ref]$offset) -Count ([int]($contentLength-$bodyMemory.Length)) -Clock $clock -TimeoutMs $TimeoutMs
+     if($tail.Length -gt 0){$bodyMemory.Write($tail,0,$tail.Length)}
+    }
+    $body=$bodyMemory.ToArray()
+   }elseif($hasTransfer){
+    $chunkCount=0;$framingBytes=0
+    while($true){
+     $chunkLine=Read-GfxOwnedTransportLine -Stream $Stream -Prefix $bodyPrefix -Offset ([ref]$offset) -Clock $clock -TimeoutMs $TimeoutMs -MaxLength 64
+     $framingBytes+=$chunkLine.Length+2;if($framingBytes -gt 65536){throw 'HTTP chunk framing exceeds its configured overhead cap.'}
+     if($chunkLine -notmatch '^(0|[0-9A-Fa-f]{1,16})$'){throw 'Chunk extensions, whitespace and malformed chunk-size lines are rejected.'}
+     $chunkSize=[UInt64]0
+     if(-not [UInt64]::TryParse($chunkLine,[System.Globalization.NumberStyles]::AllowHexSpecifier,[System.Globalization.CultureInfo]::InvariantCulture,[ref]$chunkSize)){throw 'HTTP chunk size is invalid.'}
+     if($chunkSize -gt [UInt64]($MaxBytes-[int]$bodyMemory.Length)){throw 'Chunked HTTP body exceeds the configured byte cap.'}
+     if($chunkSize -eq 0){
+      $trailer=Read-GfxOwnedTransportLine -Stream $Stream -Prefix $bodyPrefix -Offset ([ref]$offset) -Clock $clock -TimeoutMs $TimeoutMs -MaxLength 8192
+      $framingBytes+=$trailer.Length+2
+      if($trailer.Length -ne 0){throw 'HTTP trailers are rejected by the strict crawler profile.'}
+      break
+     }
+     $chunk=Read-GfxOwnedTransportExact -Stream $Stream -Prefix $bodyPrefix -Offset ([ref]$offset) -Count ([int]$chunkSize) -Clock $clock -TimeoutMs $TimeoutMs
+     $bodyMemory.Write($chunk,0,$chunk.Length)
+     $ending=Read-GfxOwnedTransportExact -Stream $Stream -Prefix $bodyPrefix -Offset ([ref]$offset) -Count 2 -Clock $clock -TimeoutMs $TimeoutMs
+     if($ending[0] -ne 13 -or $ending[1] -ne 10){throw 'Chunk data must be followed by CRLF.'}
+     $chunkCount++;if($chunkCount -gt 4096){throw 'HTTP chunk count exceeds 4096.'}
+    }
+    if($offset -lt $bodyPrefix.Length){throw 'Unexpected bytes follow the terminal HTTP chunk.'}
+    $body=$bodyMemory.ToArray()
+   }else{
+    if($bodyPrefix.Length -gt $MaxBytes){throw 'HTTP close-delimited body exceeds the configured cap.'}
+    if($bodyPrefix.Length -gt 0){$bodyMemory.Write($bodyPrefix,0,$bodyPrefix.Length);$offset=$bodyPrefix.Length}
+    $streamBuffer=New-Object byte[] 8192
+    while($true){
+     $remaining=$MaxBytes-[int]$bodyMemory.Length
+     $read=Read-GfxOwnedTransportChunk -Stream $Stream -Prefix $bodyPrefix -Offset ([ref]$offset) -Buffer $streamBuffer -Count ([Math]::Min($streamBuffer.Length,$remaining+1)) -Clock $clock -TimeoutMs $TimeoutMs
+     if($read -le 0){break}
+     if(($bodyMemory.Length+$read) -gt $MaxBytes){throw 'HTTP close-delimited body exceeds the configured cap.'}
+     $bodyMemory.Write($streamBuffer,0,$read)
+    }
+    $body=$bodyMemory.ToArray()
+   }
+  }finally{$bodyMemory.Dispose()}
+  $contentType='';$characterSet=''
+  if($headers.ContainsKey('Content-Type')){
+   $contentType=($headers['Content-Type'] -split ';',2)[0].Trim()
+   if($headers['Content-Type'] -match '(?i)(?:^|;)\s*charset\s*=\s*"?([^";\s]+)'){$characterSet=$Matches[1]}
+  }
+  return [pscustomobject]@{
+   status=$status;bytes=$body;contentType=$contentType;characterSet=$characterSet
+   etag=$(if($headers.ContainsKey('ETag')){$headers['ETag']}else{''})
+   lastModified=$(if($headers.ContainsKey('Last-Modified')){$headers['Last-Modified']}else{''})
+   location=$(if($headers.ContainsKey('Location')){$headers['Location']}else{''})
+   headerCount=($headers.Count+1);framing=$(if($hasLength){'CONTENT_LENGTH'}elseif($hasTransfer){'CHUNKED'}else{'CONNECTION_CLOSE'})
+  }
+ }finally{$headMemory.Dispose()}
 }
 
 function Invoke-GfxOwnedHttpGet {
  [CmdletBinding()]
  param([Parameter(Mandatory=$true)][Uri]$Uri,[int]$MaxBytes=2097152)
- Assert-GfxOwnedPublicHost -Uri $Uri
- $request=[System.Net.HttpWebRequest]::Create($Uri)
- $request.Method='GET'
- $request.AllowAutoRedirect=$false
- $request.Timeout=12000
- $request.ReadWriteTimeout=12000
- $request.UserAgent=$script:GfxOwnedAgent
- $request.Accept='text/html,application/xhtml+xml,application/xml,text/plain;q=0.8,*/*;q=0.2'
- $request.AutomaticDecompression=[Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate
- $response=$null
- try{$response=$request.GetResponse()}catch [Net.WebException]{
-  if($null -eq $_.Exception.Response){throw 'HTTP request failed without a response; crawler stops this resource.'}
-  $response=$_.Exception.Response
- }
+ if($Uri.Scheme -cne 'https' -or $Uri.Port -ne 443 -or $Uri.HostNameType -ne [UriHostNameType]::Dns -or -not [string]::IsNullOrEmpty($Uri.UserInfo) -or -not [string]::IsNullOrEmpty($Uri.Query)){throw 'Pinned transport accepts only HTTPS/443 DNS URLs without credentials or query strings.'}
+ $addresses=@(Get-GfxOwnedPublicAddressSet -Uri $Uri)
+ if($addresses.Count -eq 0){throw 'No vetted IP endpoint is available.'}
+ $selected=$addresses[0];$endpoint=[System.Net.IPEndPoint]::new($selected,443)
+ $socket=$null;$networkStream=$null;$sslStream=$null
  try{
-  $status=[int]$response.StatusCode
-  $bytes=New-Object byte[] 0
-  if($status -eq 200){
-   if($response.ContentLength -gt $MaxBytes){throw 'HTTP response exceeds the configured byte cap.'}
-   $stream=$response.GetResponseStream()
-   $memory=New-Object IO.MemoryStream
-   $buffer=New-Object byte[] 8192
-   try{
-    while(($read=$stream.Read($buffer,0,$buffer.Length)) -gt 0){
-     if(($memory.Length+$read) -gt $MaxBytes){throw 'HTTP response exceeds the configured byte cap.'}
-     $memory.Write($buffer,0,$read)
-    }
-    $bytes=$memory.ToArray()
-   }finally{$memory.Dispose();$stream.Dispose()}
-  }
-  return [pscustomobject]@{
-   status=$status
-   bytes=$bytes
-   contentType=[string]$response.ContentType
-   characterSet=[string]$response.CharacterSet
-   etag=[string]$response.Headers['ETag']
-   lastModified=[string]$response.Headers['Last-Modified']
-   location=[string]$response.Headers['Location']
-  }
- }finally{$response.Close()}
+  $socket=[System.Net.Sockets.Socket]::new($selected.AddressFamily,[System.Net.Sockets.SocketType]::Stream,[System.Net.Sockets.ProtocolType]::Tcp)
+  $socket.NoDelay=$true;$socket.ReceiveTimeout=12000;$socket.SendTimeout=12000
+  $connect=$socket.BeginConnect($endpoint,$null,$null)
+  try{if(-not $connect.AsyncWaitHandle.WaitOne(8000,$false)){throw 'Pinned TCP connect exceeded its 8 second deadline.'};$socket.EndConnect($connect)}finally{$connect.AsyncWaitHandle.Close()}
+  if(-not $socket.Connected){throw 'Pinned TCP socket did not enter the connected state.'}
+  $peer=$socket.RemoteEndPoint -as [System.Net.IPEndPoint]
+  if($null -eq $peer -or -not(Test-GfxOwnedPeerAddress -ExpectedAddress $selected -ActualAddress $peer.Address -ExpectedPort 443 -ActualPort $peer.Port)){throw 'Connected peer endpoint does not match the selected vetted numeric IP and TCP port.'}
+  $networkStream=[System.Net.Sockets.NetworkStream]::new($socket,$false)
+  $networkStream.ReadTimeout=12000;$networkStream.WriteTimeout=12000
+  $sslStream=[System.Net.Security.SslStream]::new($networkStream,$false)
+  $sslStream.ReadTimeout=12000;$sslStream.WriteTimeout=12000
+  # Original DNS name is the TLS target for SNI and certificate-name validation.
+  # No validation callback is supplied; Windows platform chain/name validation stays enabled.
+  $sslStream.AuthenticateAsClient($Uri.DnsSafeHost,$null,[System.Security.Authentication.SslProtocols]::Tls12,$true)
+  if(-not $sslStream.IsAuthenticated -or -not $sslStream.IsEncrypted -or -not $sslStream.IsSigned -or $sslStream.SslProtocol -ne [System.Security.Authentication.SslProtocols]::Tls12){throw 'TLS handshake did not establish authenticated, encrypted TLS 1.2.'}
+  $path=$Uri.GetComponents([System.UriComponents]::Path,[System.UriFormat]::UriEscaped)
+  if([string]::IsNullOrEmpty($path)){$path='/'}elseif(-not $path.StartsWith('/')){$path='/'+$path}
+  if($path -match '[\r\n\x00-\x20]'){throw 'URI path contains a forbidden HTTP request-target character.'}
+  $crlf=([string][char]13)+[char]10;$hostHeader=$Uri.IdnHost
+  $requestText='GET '+$path+' HTTP/1.1'+$crlf+'Host: '+$hostHeader+$crlf+'User-Agent: '+$script:GfxOwnedAgent+$crlf+'Accept: text/html,application/xhtml+xml,application/xml,text/plain;q=0.8,*/*;q=0.2'+$crlf+'Accept-Encoding: identity'+$crlf+'Connection: close'+$crlf+$crlf
+  $requestBytes=[System.Text.Encoding]::ASCII.GetBytes($requestText)
+  $sslStream.Write($requestBytes,0,$requestBytes.Length);$sslStream.Flush()
+  $result=Read-GfxOwnedHttpResponse -Stream $sslStream -InitialBytes ([byte[]]@()) -MaxBytes $MaxBytes -MaxHeaderBytes 32768 -TimeoutMs 20000
+  $result | Add-Member -NotePropertyName peerAddress -NotePropertyValue $peer.Address.ToString()
+  $result | Add-Member -NotePropertyName tlsProtocol -NotePropertyValue ([string]$sslStream.SslProtocol)
+  $result | Add-Member -NotePropertyName tlsTargetHost -NotePropertyValue $Uri.DnsSafeHost
+  $result | Add-Member -NotePropertyName revocationCheck -NotePropertyValue $true
+  $result | Add-Member -NotePropertyName proxyUsed -NotePropertyValue $false
+  return $result
+ }finally{
+  if($null -ne $sslStream){$sslStream.Dispose()}
+  if($null -ne $networkStream){$networkStream.Dispose()}
+  if($null -ne $socket){$socket.Dispose()}
+ }
 }
 
 function ConvertFrom-GfxOwnedResponseText {
@@ -513,4 +741,4 @@ function Search-GfxOwnedWeb {
  }
 }
 
-Export-ModuleMember -Function ConvertTo-GfxOwnedTokens,ConvertFrom-GfxRobotsTxt,Test-GfxRobotsPathAllowed,ConvertFrom-GfxOwnedSitemap,ConvertFrom-GfxOwnedHtml,Search-GfxOwnedIndex,New-GfxOwnedContext,Read-GfxOwnedWebIndex,Save-GfxOwnedWebIndex,Search-GfxOwnedWeb
+Export-ModuleMember -Function ConvertTo-GfxOwnedTokens,ConvertFrom-GfxRobotsTxt,Test-GfxRobotsPathAllowed,ConvertFrom-GfxOwnedSitemap,ConvertFrom-GfxOwnedHtml,Test-GfxOwnedAddressInCidr,Test-GfxOwnedPublicAddress,Assert-GfxOwnedPublicAddressSet,Get-GfxOwnedPublicAddressSet,Test-GfxOwnedPeerAddress,Read-GfxOwnedHttpResponse,Search-GfxOwnedIndex,New-GfxOwnedContext,Read-GfxOwnedWebIndex,Save-GfxOwnedWebIndex,Search-GfxOwnedWeb

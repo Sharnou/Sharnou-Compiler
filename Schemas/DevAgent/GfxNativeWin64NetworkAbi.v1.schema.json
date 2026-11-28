@@ -1,0 +1,294 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/DevAgent/GfxNativeWin64NetworkAbi.v1.schema.json",
+  "title": "Sharnou Native Win64 Network and TLS ABI Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "target",
+    "callingConvention",
+    "errorDomains",
+    "types",
+    "structures",
+    "allowedModules",
+    "imports",
+    "ownershipRules",
+    "rejectionRules"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sharnou.devagent.win64-network-tls-abi.v1"
+    },
+    "status": {
+      "enum": [
+        "CONTRACT_ONLY_NATIVE_IMPORTER_NOT_IMPLEMENTED",
+        "NATIVE_IMPORTER_QUALIFIED"
+      ]
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "architecture",
+        "format",
+        "pointerSize",
+        "endianness",
+        "operatingSystem"
+      ],
+      "properties": {
+        "architecture": {
+          "const": "AMD64"
+        },
+        "format": {
+          "const": "PE32+"
+        },
+        "pointerSize": {
+          "const": 8
+        },
+        "endianness": {
+          "const": "LITTLE_ENDIAN"
+        },
+        "operatingSystem": {
+          "const": "WINDOWS_X64"
+        }
+      }
+    },
+    "callingConvention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "integerArgumentRegisters",
+        "floatingArgumentRegisters",
+        "shadowSpaceBytes",
+        "callSiteStackAlignment",
+        "stackArgumentFormula",
+        "integerReturnRegister",
+        "volatileRegisters",
+        "nonvolatileRegisters"
+      ],
+      "properties": {
+        "name": {
+          "const": "MICROSOFT_X64_UNIFIED"
+        },
+        "integerArgumentRegisters": {
+          "const": [
+            "RCX",
+            "RDX",
+            "R8",
+            "R9"
+          ]
+        },
+        "floatingArgumentRegisters": {
+          "const": [
+            "XMM0",
+            "XMM1",
+            "XMM2",
+            "XMM3"
+          ]
+        },
+        "shadowSpaceBytes": {
+          "const": 32
+        },
+        "callSiteStackAlignment": {
+          "const": 16
+        },
+        "stackArgumentFormula": {
+          "const": "caller_pre_call_RSP_plus_0x20_plus_8_times_argument_index_minus_4"
+        },
+        "integerReturnRegister": {
+          "const": "RAX"
+        },
+        "volatileRegisters": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "const": [
+            "RAX",
+            "RCX",
+            "RDX",
+            "R8",
+            "R9",
+            "R10",
+            "R11",
+            "XMM0",
+            "XMM1",
+            "XMM2",
+            "XMM3",
+            "XMM4",
+            "XMM5"
+          ]
+        },
+        "nonvolatileRegisters": {
+          "const": [
+            "RBX",
+            "RBP",
+            "RDI",
+            "RSI",
+            "RSP",
+            "R12",
+            "R13",
+            "R14",
+            "R15",
+            "XMM6",
+            "XMM7",
+            "XMM8",
+            "XMM9",
+            "XMM10",
+            "XMM11",
+            "XMM12",
+            "XMM13",
+            "XMM14",
+            "XMM15"
+          ]
+        },
+        "calleeResponsibilities": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "errorDomains": {
+      "type": "object",
+      "minProperties": 3
+    },
+    "types": {
+      "type": "object",
+      "minProperties": 10
+    },
+    "structures": {
+      "type": "object",
+      "minProperties": 5
+    },
+    "allowedModules": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "Ws2_32.dll",
+          "Secur32.dll",
+          "Crypt32.dll"
+        ]
+      }
+    },
+    "imports": {
+      "type": "array",
+      "minItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "module",
+          "name",
+          "argumentCount",
+          "arguments",
+          "returnType",
+          "errorDomain",
+          "purpose"
+        ],
+        "properties": {
+          "module": {
+            "enum": [
+              "Ws2_32.dll",
+              "Secur32.dll",
+              "Crypt32.dll"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+          },
+          "argumentCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16
+          },
+          "arguments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "type",
+                "direction"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "direction": {
+                  "enum": [
+                    "IN",
+                    "OUT",
+                    "INOUT"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "returnType": {
+            "type": "string"
+          },
+          "errorDomain": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ownershipRules": {
+      "type": "array",
+      "minItems": 5,
+      "items": {
+        "type": "string"
+      }
+    },
+    "rejectionRules": {
+      "type": "array",
+      "minItems": 5,
+      "items": {
+        "type": "string"
+      }
+    },
+    "contractVersion": {
+      "const": 1
+    },
+    "sourceAudit": {
+      "type": "object",
+      "required": [
+        "compilerPath",
+        "compilerGitBlobSha",
+        "auditedBranch",
+        "auditedCommit",
+        "classification",
+        "findings"
+      ],
+      "additionalProperties": true
+    },
+    "abiAcceptanceGates": {
+      "type": "object",
+      "required": [
+        "nativeImporter",
+        "importTableEmission",
+        "stackProbeAndUnwind",
+        "runtimeNonvolatileRegisterProbe",
+        "runtimeArgumentAndStackAlignmentProbe",
+        "nativeSchannelHandshake",
+        "directNativeSocketPeerPinning"
+      ],
+      "additionalProperties": true
+    }
+  }
+}

@@ -1,0 +1,1655 @@
+{
+  "schema": "sharnou.devagent.win64-network-tls-abi.v1",
+  "status": "CONTRACT_ONLY_NATIVE_IMPORTER_NOT_IMPLEMENTED",
+  "contractVersion": 1,
+  "sourceAudit": {
+    "compilerPath": "Stage0/SharnouCompiler.ps1",
+    "compilerGitBlobSha": "ee01ef77b068df5d149934fbf463c43b34c54bf3",
+    "auditedBranch": "devagent-gfx-owned-web-search-20261129",
+    "auditedCommit": "4fb3a7feec9dcbc5e04ebeab54e54ca987ce389a",
+    "classification": "REPOSITORY_PRESENT_STATIC_REVIEWED",
+    "findings": [
+      "The Stage0 parser represents Integer and String values; no general native pointer, structure, handle, callback, or typed import declaration was found.",
+      "External calls are lowered through a compiler-owned builtin table and hand-emitted code paths.",
+      "Emit-CallIat accepts canonical fixed IAT RVAs; .idata DLL and symbol sets are assembled from a hardcoded list.",
+      "The audited source does not declare Ws2_32.dll, Secur32.dll, or Crypt32.dll imports.",
+      "The audited source does not consume this manifest or provide a signature-driven API import/call lowering path.",
+      "A manifest PASS is contract consistency only. It is not a native compiler ABI probe or evidence that generated PE imports execute."
+    ]
+  },
+  "target": {
+    "architecture": "AMD64",
+    "format": "PE32+",
+    "pointerSize": 8,
+    "endianness": "LITTLE_ENDIAN",
+    "operatingSystem": "WINDOWS_X64"
+  },
+  "callingConvention": {
+    "name": "MICROSOFT_X64_UNIFIED",
+    "integerArgumentRegisters": [
+      "RCX",
+      "RDX",
+      "R8",
+      "R9"
+    ],
+    "floatingArgumentRegisters": [
+      "XMM0",
+      "XMM1",
+      "XMM2",
+      "XMM3"
+    ],
+    "shadowSpaceBytes": 32,
+    "callSiteStackAlignment": 16,
+    "stackArgumentFormula": "caller_pre_call_RSP_plus_0x20_plus_8_times_argument_index_minus_4",
+    "integerReturnRegister": "RAX",
+    "volatileRegisters": [
+      "RAX",
+      "RCX",
+      "RDX",
+      "R8",
+      "R9",
+      "R10",
+      "R11",
+      "XMM0",
+      "XMM1",
+      "XMM2",
+      "XMM3",
+      "XMM4",
+      "XMM5"
+    ],
+    "nonvolatileRegisters": [
+      "RBX",
+      "RBP",
+      "RDI",
+      "RSI",
+      "RSP",
+      "R12",
+      "R13",
+      "R14",
+      "R15",
+      "XMM6",
+      "XMM7",
+      "XMM8",
+      "XMM9",
+      "XMM10",
+      "XMM11",
+      "XMM12",
+      "XMM13",
+      "XMM14",
+      "XMM15"
+    ],
+    "calleeResponsibilities": [
+      "Preserve every nonvolatile GPR and XMM register used by generated code.",
+      "Preserve RSP and return with the caller stack exactly restored.",
+      "Emit Windows x64 unwind metadata for non-leaf functions and keep prologue/epilogue encodings unwindable.",
+      "Probe large stack-frame allocations before crossing guard pages."
+    ]
+  },
+  "errorDomains": {
+    "winsock": "Socket APIs return SOCKET or zero/nonzero status as declared; on SOCKET_ERROR, retrieve WSAGetLastError immediately. GetAddrInfoW returns its EAI/Winsock resolver status directly.",
+    "schannel": "Security APIs return signed 32-bit SECURITY_STATUS values; preserve and classify SEC_E_*, SEC_I_*, and SEC_E_INCOMPLETE_MESSAGE without coercing them to BOOL.",
+    "crypt32": "BOOL APIs require GetLastError on failure; CertVerifyCertificateChainPolicy also reports policy-specific dwError through CERT_CHAIN_POLICY_STATUS.",
+    "ownership": "Every acquired socket, security context, credential handle, certificate chain and resolver result has one documented release path."
+  },
+  "types": {
+    "VOID": {
+      "kind": "void",
+      "size": 0,
+      "alignment": 1
+    },
+    "BYTE": {
+      "kind": "scalar",
+      "size": 1,
+      "alignment": 1,
+      "signed": false
+    },
+    "CHAR": {
+      "kind": "scalar",
+      "size": 1,
+      "alignment": 1,
+      "signed": true
+    },
+    "WORD": {
+      "kind": "scalar",
+      "size": 2,
+      "alignment": 2,
+      "signed": false
+    },
+    "USHORT": {
+      "kind": "scalar",
+      "size": 2,
+      "alignment": 2,
+      "signed": false
+    },
+    "WCHAR": {
+      "kind": "scalar",
+      "size": 2,
+      "alignment": 2,
+      "signed": false
+    },
+    "INT32": {
+      "kind": "scalar",
+      "size": 4,
+      "alignment": 4,
+      "signed": true
+    },
+    "LONG": {
+      "kind": "scalar",
+      "size": 4,
+      "alignment": 4,
+      "signed": true
+    },
+    "DWORD": {
+      "kind": "scalar",
+      "size": 4,
+      "alignment": 4,
+      "signed": false
+    },
+    "ULONG": {
+      "kind": "scalar",
+      "size": 4,
+      "alignment": 4,
+      "signed": false
+    },
+    "SECURITY_STATUS": {
+      "kind": "scalar",
+      "size": 4,
+      "alignment": 4,
+      "signed": true
+    },
+    "SIZE_T": {
+      "kind": "scalar",
+      "size": 8,
+      "alignment": 8,
+      "signed": false
+    },
+    "ULONG_PTR": {
+      "kind": "scalar",
+      "size": 8,
+      "alignment": 8,
+      "signed": false
+    },
+    "SOCKET": {
+      "kind": "handle",
+      "size": 8,
+      "alignment": 8,
+      "invalidValue": "0xFFFFFFFFFFFFFFFF",
+      "releaseApi": "closesocket"
+    },
+    "HANDLE": {
+      "kind": "handle",
+      "size": 8,
+      "alignment": 8,
+      "invalidValue": "NULL"
+    },
+    "PVOID": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "OPAQUE"
+    },
+    "PCWSTR": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "WCHAR",
+      "readOnly": true
+    },
+    "PWSTR": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "WCHAR",
+      "readOnly": false
+    },
+    "PADDRINFOW": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "ADDRINFOW"
+    },
+    "PADDRINFOW_PTR": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "PADDRINFOW"
+    },
+    "PSOCKADDR": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "SOCKADDR"
+    },
+    "PINT32": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "INT32"
+    },
+    "PULONG": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "ULONG"
+    },
+    "PBYTE": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "BYTE"
+    },
+    "PSEC_HANDLE": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "SEC_HANDLE"
+    },
+    "PSEC_BUFFER_DESC": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "SEC_BUFFER_DESC"
+    },
+    "PTIMESTAMP": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "TIMESTAMP"
+    },
+    "PCERT_CONTEXT": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "CERT_CONTEXT_OPAQUE"
+    },
+    "HCERTSTORE": {
+      "kind": "handle",
+      "size": 8,
+      "alignment": 8,
+      "invalidValue": "NULL"
+    },
+    "PCERT_CHAIN_PARA": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "CERT_CHAIN_PARA_OPAQUE"
+    },
+    "PCERT_CHAIN_CONTEXT": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "CERT_CHAIN_CONTEXT_OPAQUE"
+    },
+    "PCCERT_CHAIN_CONTEXT_PTR": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "PCERT_CHAIN_CONTEXT"
+    },
+    "PVOID_PTR": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "PVOID"
+    },
+    "PCRED_HANDLE": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "SEC_HANDLE"
+    },
+    "CALLBACK_PTR": {
+      "kind": "callback",
+      "size": 8,
+      "alignment": 8,
+      "policy": "NULL_ONLY_IN_THIS_PROFILE"
+    },
+    "WVERSION": {
+      "kind": "scalar",
+      "size": 2,
+      "alignment": 2,
+      "signed": false
+    },
+    "LPWSADATA": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "WSADATA"
+    },
+    "SEC_WCHAR_PTR": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "WCHAR"
+    },
+    "PCHAIN_POLICY_PARA": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "CERT_CHAIN_POLICY_PARA"
+    },
+    "PCHAIN_POLICY_STATUS": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "CERT_CHAIN_POLICY_STATUS"
+    },
+    "PCSTR": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "CHAR",
+      "readOnly": true
+    },
+    "PUNICODE_STRING": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "UNICODE_STRING"
+    },
+    "PTLS_PARAMETERS": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "TLS_PARAMETERS"
+    },
+    "PSCH_CREDENTIALS": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "SCH_CREDENTIALS"
+    },
+    "CHAR[257]": {
+      "kind": "fixed_array",
+      "elementType": "CHAR",
+      "count": 257,
+      "size": 257,
+      "alignment": 1
+    },
+    "CHAR[129]": {
+      "kind": "fixed_array",
+      "elementType": "CHAR",
+      "count": 129,
+      "size": 129,
+      "alignment": 1
+    },
+    "BYTE[8]": {
+      "kind": "fixed_array",
+      "elementType": "BYTE",
+      "count": 8,
+      "size": 8,
+      "alignment": 1
+    },
+    "BYTE[14]": {
+      "kind": "fixed_array",
+      "elementType": "BYTE",
+      "count": 14,
+      "size": 14,
+      "alignment": 1
+    },
+    "BYTE[16]": {
+      "kind": "fixed_array",
+      "elementType": "BYTE",
+      "count": 16,
+      "size": 16,
+      "alignment": 1
+    },
+    "ALG_ID": {
+      "kind": "scalar",
+      "size": 4,
+      "alignment": 4,
+      "signed": false
+    },
+    "PALG_ID": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "ALG_ID"
+    },
+    "PSEC_BUFFER": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "SEC_BUFFER"
+    },
+    "PSTREAM_SIZES": {
+      "kind": "pointer",
+      "size": 8,
+      "alignment": 8,
+      "pointee": "SECPKG_CONTEXT_STREAM_SIZES"
+    }
+  },
+  "structures": {
+    "WSADATA": {
+      "size": 408,
+      "alignment": 8,
+      "fields": [
+        {
+          "name": "wVersion",
+          "type": "WORD",
+          "offset": 0,
+          "size": 2
+        },
+        {
+          "name": "wHighVersion",
+          "type": "WORD",
+          "offset": 2,
+          "size": 2
+        },
+        {
+          "name": "iMaxSockets",
+          "type": "WORD",
+          "offset": 4,
+          "size": 2
+        },
+        {
+          "name": "iMaxUdpDg",
+          "type": "WORD",
+          "offset": 6,
+          "size": 2
+        },
+        {
+          "name": "lpVendorInfo",
+          "type": "PVOID",
+          "offset": 8,
+          "size": 8
+        },
+        {
+          "name": "szDescription",
+          "type": "CHAR[257]",
+          "offset": 16,
+          "size": 257
+        },
+        {
+          "name": "szSystemStatus",
+          "type": "CHAR[129]",
+          "offset": 273,
+          "size": 129
+        }
+      ]
+    },
+    "ADDRINFOW": {
+      "size": 48,
+      "alignment": 8,
+      "fields": [
+        {
+          "name": "ai_flags",
+          "type": "INT32",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "ai_family",
+          "type": "INT32",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "ai_socktype",
+          "type": "INT32",
+          "offset": 8,
+          "size": 4
+        },
+        {
+          "name": "ai_protocol",
+          "type": "INT32",
+          "offset": 12,
+          "size": 4
+        },
+        {
+          "name": "ai_addrlen",
+          "type": "SIZE_T",
+          "offset": 16,
+          "size": 8
+        },
+        {
+          "name": "ai_canonname",
+          "type": "PCWSTR",
+          "offset": 24,
+          "size": 8
+        },
+        {
+          "name": "ai_addr",
+          "type": "PSOCKADDR",
+          "offset": 32,
+          "size": 8
+        },
+        {
+          "name": "ai_next",
+          "type": "PADDRINFOW",
+          "offset": 40,
+          "size": 8
+        }
+      ]
+    },
+    "SOCKADDR_IN": {
+      "size": 16,
+      "alignment": 4,
+      "fields": [
+        {
+          "name": "sin_family",
+          "type": "WORD",
+          "offset": 0,
+          "size": 2
+        },
+        {
+          "name": "sin_port",
+          "type": "WORD",
+          "offset": 2,
+          "size": 2
+        },
+        {
+          "name": "sin_addr",
+          "type": "DWORD",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "sin_zero",
+          "type": "BYTE[8]",
+          "offset": 8,
+          "size": 8
+        }
+      ]
+    },
+    "SOCKADDR_IN6": {
+      "size": 28,
+      "alignment": 4,
+      "fields": [
+        {
+          "name": "sin6_family",
+          "type": "WORD",
+          "offset": 0,
+          "size": 2
+        },
+        {
+          "name": "sin6_port",
+          "type": "WORD",
+          "offset": 2,
+          "size": 2
+        },
+        {
+          "name": "sin6_flowinfo",
+          "type": "DWORD",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "sin6_addr",
+          "type": "BYTE[16]",
+          "offset": 8,
+          "size": 16
+        },
+        {
+          "name": "sin6_scope_id",
+          "type": "DWORD",
+          "offset": 24,
+          "size": 4
+        }
+      ]
+    },
+    "SEC_HANDLE": {
+      "size": 16,
+      "alignment": 8,
+      "fields": [
+        {
+          "name": "dwLower",
+          "type": "ULONG_PTR",
+          "offset": 0,
+          "size": 8
+        },
+        {
+          "name": "dwUpper",
+          "type": "ULONG_PTR",
+          "offset": 8,
+          "size": 8
+        }
+      ]
+    },
+    "SEC_BUFFER": {
+      "size": 16,
+      "alignment": 8,
+      "fields": [
+        {
+          "name": "cbBuffer",
+          "type": "ULONG",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "BufferType",
+          "type": "ULONG",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "pvBuffer",
+          "type": "PVOID",
+          "offset": 8,
+          "size": 8
+        }
+      ]
+    },
+    "SEC_BUFFER_DESC": {
+      "size": 16,
+      "alignment": 8,
+      "fields": [
+        {
+          "name": "ulVersion",
+          "type": "ULONG",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "cBuffers",
+          "type": "ULONG",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "pBuffers",
+          "type": "PSEC_BUFFER",
+          "offset": 8,
+          "size": 8
+        }
+      ]
+    },
+    "TIMESTAMP": {
+      "size": 8,
+      "alignment": 8,
+      "fields": [
+        {
+          "name": "LowPart",
+          "type": "DWORD",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "HighPart",
+          "type": "LONG",
+          "offset": 4,
+          "size": 4
+        }
+      ]
+    },
+    "SCHANNEL_CRED": {
+      "size": 80,
+      "alignment": 8,
+      "deprecated": true,
+      "replacement": "SCH_CREDENTIALS",
+      "fields": [
+        {
+          "name": "dwVersion",
+          "type": "DWORD",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "cCreds",
+          "type": "DWORD",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "paCred",
+          "type": "PVOID",
+          "offset": 8,
+          "size": 8
+        },
+        {
+          "name": "hRootStore",
+          "type": "HCERTSTORE",
+          "offset": 16,
+          "size": 8
+        },
+        {
+          "name": "cMappers",
+          "type": "DWORD",
+          "offset": 24,
+          "size": 4
+        },
+        {
+          "name": "aphMappers",
+          "type": "PVOID",
+          "offset": 32,
+          "size": 8
+        },
+        {
+          "name": "cSupportedAlgs",
+          "type": "DWORD",
+          "offset": 40,
+          "size": 4
+        },
+        {
+          "name": "palgSupportedAlgs",
+          "type": "PALG_ID",
+          "offset": 48,
+          "size": 8
+        },
+        {
+          "name": "grbitEnabledProtocols",
+          "type": "DWORD",
+          "offset": 56,
+          "size": 4
+        },
+        {
+          "name": "dwMinimumCipherStrength",
+          "type": "DWORD",
+          "offset": 60,
+          "size": 4
+        },
+        {
+          "name": "dwMaximumCipherStrength",
+          "type": "DWORD",
+          "offset": 64,
+          "size": 4
+        },
+        {
+          "name": "dwSessionLifespan",
+          "type": "DWORD",
+          "offset": 68,
+          "size": 4
+        },
+        {
+          "name": "dwFlags",
+          "type": "DWORD",
+          "offset": 72,
+          "size": 4
+        },
+        {
+          "name": "dwCredFormat",
+          "type": "DWORD",
+          "offset": 76,
+          "size": 4
+        }
+      ]
+    },
+    "CERT_CHAIN_POLICY_PARA": {
+      "size": 16,
+      "alignment": 8,
+      "fields": [
+        {
+          "name": "cbSize",
+          "type": "DWORD",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "dwFlags",
+          "type": "DWORD",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "pvExtraPolicyPara",
+          "type": "PVOID",
+          "offset": 8,
+          "size": 8
+        }
+      ]
+    },
+    "SSL_EXTRA_CERT_CHAIN_POLICY_PARA": {
+      "size": 24,
+      "alignment": 8,
+      "fields": [
+        {
+          "name": "cbSize",
+          "type": "DWORD",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "dwAuthType",
+          "type": "DWORD",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "fdwChecks",
+          "type": "DWORD",
+          "offset": 8,
+          "size": 4
+        },
+        {
+          "name": "pwszServerName",
+          "type": "PCWSTR",
+          "offset": 16,
+          "size": 8
+        }
+      ]
+    },
+    "CERT_CHAIN_POLICY_STATUS": {
+      "size": 24,
+      "alignment": 8,
+      "fields": [
+        {
+          "name": "cbSize",
+          "type": "DWORD",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "dwError",
+          "type": "DWORD",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "lChainIndex",
+          "type": "LONG",
+          "offset": 8,
+          "size": 4
+        },
+        {
+          "name": "lElementIndex",
+          "type": "LONG",
+          "offset": 12,
+          "size": 4
+        },
+        {
+          "name": "pvExtraPolicyStatus",
+          "type": "PVOID",
+          "offset": 16,
+          "size": 8
+        }
+      ]
+    },
+    "SOCKADDR": {
+      "size": 16,
+      "alignment": 2,
+      "fields": [
+        {
+          "name": "sa_family",
+          "type": "WORD",
+          "offset": 0,
+          "size": 2
+        },
+        {
+          "name": "sa_data",
+          "type": "BYTE[14]",
+          "offset": 2,
+          "size": 14
+        }
+      ]
+    },
+    "SCH_CREDENTIALS": {
+      "size": 72,
+      "alignment": 8,
+      "fields": [
+        {
+          "name": "dwVersion",
+          "type": "DWORD",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "dwCredFormat",
+          "type": "DWORD",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "cCreds",
+          "type": "DWORD",
+          "offset": 8,
+          "size": 4
+        },
+        {
+          "name": "paCred",
+          "type": "PVOID",
+          "offset": 16,
+          "size": 8
+        },
+        {
+          "name": "hRootStore",
+          "type": "HCERTSTORE",
+          "offset": 24,
+          "size": 8
+        },
+        {
+          "name": "cMappers",
+          "type": "DWORD",
+          "offset": 32,
+          "size": 4
+        },
+        {
+          "name": "aphMappers",
+          "type": "PVOID",
+          "offset": 40,
+          "size": 8
+        },
+        {
+          "name": "dwSessionLifespan",
+          "type": "DWORD",
+          "offset": 48,
+          "size": 4
+        },
+        {
+          "name": "dwFlags",
+          "type": "DWORD",
+          "offset": 52,
+          "size": 4
+        },
+        {
+          "name": "cTlsParameters",
+          "type": "DWORD",
+          "offset": 56,
+          "size": 4
+        },
+        {
+          "name": "pTlsParameters",
+          "type": "PVOID",
+          "offset": 64,
+          "size": 8
+        }
+      ]
+    },
+    "TLS_PARAMETERS": {
+      "size": 40,
+      "alignment": 8,
+      "fields": [
+        {
+          "name": "cAlpnIds",
+          "type": "DWORD",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "rgstrAlpnIds",
+          "type": "PUNICODE_STRING",
+          "offset": 8,
+          "size": 8
+        },
+        {
+          "name": "grbitDisabledProtocols",
+          "type": "DWORD",
+          "offset": 16,
+          "size": 4
+        },
+        {
+          "name": "cDisabledCrypto",
+          "type": "DWORD",
+          "offset": 20,
+          "size": 4
+        },
+        {
+          "name": "pDisabledCrypto",
+          "type": "PVOID",
+          "offset": 24,
+          "size": 8
+        },
+        {
+          "name": "dwFlags",
+          "type": "DWORD",
+          "offset": 32,
+          "size": 4
+        }
+      ]
+    },
+    "UNICODE_STRING": {
+      "size": 16,
+      "alignment": 8,
+      "fields": [
+        {
+          "name": "Length",
+          "type": "USHORT",
+          "offset": 0,
+          "size": 2
+        },
+        {
+          "name": "MaximumLength",
+          "type": "USHORT",
+          "offset": 2,
+          "size": 2
+        },
+        {
+          "name": "Buffer",
+          "type": "PWSTR",
+          "offset": 8,
+          "size": 8
+        }
+      ]
+    },
+    "SECPKG_CONTEXT_STREAM_SIZES": {
+      "size": 20,
+      "alignment": 4,
+      "fields": [
+        {
+          "name": "cbHeader",
+          "type": "ULONG",
+          "offset": 0,
+          "size": 4
+        },
+        {
+          "name": "cbTrailer",
+          "type": "ULONG",
+          "offset": 4,
+          "size": 4
+        },
+        {
+          "name": "cbMaximumMessage",
+          "type": "ULONG",
+          "offset": 8,
+          "size": 4
+        },
+        {
+          "name": "cBuffers",
+          "type": "ULONG",
+          "offset": 12,
+          "size": 4
+        },
+        {
+          "name": "cbBlockSize",
+          "type": "ULONG",
+          "offset": 16,
+          "size": 4
+        }
+      ]
+    }
+  },
+  "allowedModules": [
+    "Ws2_32.dll",
+    "Secur32.dll",
+    "Crypt32.dll"
+  ],
+  "imports": [
+    {
+      "module": "Ws2_32.dll",
+      "name": "WSAStartup",
+      "argumentCount": 2,
+      "arguments": [
+        {
+          "name": "wVersionRequested",
+          "type": "WVERSION",
+          "direction": "IN"
+        },
+        {
+          "name": "lpWSAData",
+          "type": "LPWSADATA",
+          "direction": "OUT"
+        }
+      ],
+      "returnType": "INT32",
+      "errorDomain": "WSA_STARTUP_STATUS",
+      "purpose": "Initialize the Winsock 2.2 process provider."
+    },
+    {
+      "module": "Ws2_32.dll",
+      "name": "WSACleanup",
+      "argumentCount": 0,
+      "arguments": [],
+      "returnType": "INT32",
+      "errorDomain": "WSA_STARTUP_STATUS",
+      "purpose": "Release one successful WSAStartup reference."
+    },
+    {
+      "module": "Ws2_32.dll",
+      "name": "GetAddrInfoW",
+      "argumentCount": 4,
+      "arguments": [
+        {
+          "name": "pNodeName",
+          "type": "PCWSTR",
+          "direction": "IN"
+        },
+        {
+          "name": "pServiceName",
+          "type": "PCWSTR",
+          "direction": "IN"
+        },
+        {
+          "name": "pHints",
+          "type": "PADDRINFOW",
+          "direction": "IN"
+        },
+        {
+          "name": "ppResult",
+          "type": "PADDRINFOW_PTR",
+          "direction": "OUT"
+        }
+      ],
+      "returnType": "INT32",
+      "errorDomain": "GETADDRINFO_STATUS",
+      "purpose": "Resolve once with AF_UNSPEC and retain the full A/AAAA result list."
+    },
+    {
+      "module": "Ws2_32.dll",
+      "name": "FreeAddrInfoW",
+      "argumentCount": 1,
+      "arguments": [
+        {
+          "name": "pAddrInfo",
+          "type": "PADDRINFOW",
+          "direction": "IN"
+        }
+      ],
+      "returnType": "VOID",
+      "errorDomain": "NONE",
+      "purpose": "Release the complete resolver result list exactly once."
+    },
+    {
+      "module": "Ws2_32.dll",
+      "name": "socket",
+      "argumentCount": 3,
+      "arguments": [
+        {
+          "name": "af",
+          "type": "INT32",
+          "direction": "IN"
+        },
+        {
+          "name": "type",
+          "type": "INT32",
+          "direction": "IN"
+        },
+        {
+          "name": "protocol",
+          "type": "INT32",
+          "direction": "IN"
+        }
+      ],
+      "returnType": "SOCKET",
+      "errorDomain": "WSAGetLastError",
+      "purpose": "Create one TCP socket for the selected numeric address family."
+    },
+    {
+      "module": "Ws2_32.dll",
+      "name": "connect",
+      "argumentCount": 3,
+      "arguments": [
+        {
+          "name": "s",
+          "type": "SOCKET",
+          "direction": "IN"
+        },
+        {
+          "name": "name",
+          "type": "PSOCKADDR",
+          "direction": "IN"
+        },
+        {
+          "name": "namelen",
+          "type": "INT32",
+          "direction": "IN"
+        }
+      ],
+      "returnType": "INT32",
+      "errorDomain": "WSAGetLastError",
+      "purpose": "Connect only to a numeric sockaddr built from the vetted resolver result."
+    },
+    {
+      "module": "Ws2_32.dll",
+      "name": "getpeername",
+      "argumentCount": 3,
+      "arguments": [
+        {
+          "name": "s",
+          "type": "SOCKET",
+          "direction": "IN"
+        },
+        {
+          "name": "name",
+          "type": "PSOCKADDR",
+          "direction": "OUT"
+        },
+        {
+          "name": "namelen",
+          "type": "PINT32",
+          "direction": "INOUT"
+        }
+      ],
+      "returnType": "INT32",
+      "errorDomain": "WSAGetLastError",
+      "purpose": "Verify the actual connected remote endpoint equals the selected numeric address and port."
+    },
+    {
+      "module": "Ws2_32.dll",
+      "name": "closesocket",
+      "argumentCount": 1,
+      "arguments": [
+        {
+          "name": "s",
+          "type": "SOCKET",
+          "direction": "IN"
+        }
+      ],
+      "returnType": "INT32",
+      "errorDomain": "WSAGetLastError",
+      "purpose": "Close a socket exactly once."
+    },
+    {
+      "module": "Ws2_32.dll",
+      "name": "send",
+      "argumentCount": 4,
+      "arguments": [
+        {
+          "name": "s",
+          "type": "SOCKET",
+          "direction": "IN"
+        },
+        {
+          "name": "buf",
+          "type": "PBYTE",
+          "direction": "IN"
+        },
+        {
+          "name": "len",
+          "type": "INT32",
+          "direction": "IN"
+        },
+        {
+          "name": "flags",
+          "type": "INT32",
+          "direction": "IN"
+        }
+      ],
+      "returnType": "INT32",
+      "errorDomain": "WSAGetLastError",
+      "purpose": "Send bounded TLS record data only through the established socket."
+    },
+    {
+      "module": "Ws2_32.dll",
+      "name": "recv",
+      "argumentCount": 4,
+      "arguments": [
+        {
+          "name": "s",
+          "type": "SOCKET",
+          "direction": "IN"
+        },
+        {
+          "name": "buf",
+          "type": "PBYTE",
+          "direction": "OUT"
+        },
+        {
+          "name": "len",
+          "type": "INT32",
+          "direction": "IN"
+        },
+        {
+          "name": "flags",
+          "type": "INT32",
+          "direction": "IN"
+        }
+      ],
+      "returnType": "INT32",
+      "errorDomain": "WSAGetLastError",
+      "purpose": "Receive bounded TLS record data only through the established socket."
+    },
+    {
+      "module": "Ws2_32.dll",
+      "name": "WSAGetLastError",
+      "argumentCount": 0,
+      "arguments": [],
+      "returnType": "INT32",
+      "errorDomain": "NONE",
+      "purpose": "Read the calling thread's last Winsock error immediately after an API failure."
+    },
+    {
+      "module": "Secur32.dll",
+      "name": "AcquireCredentialsHandleW",
+      "argumentCount": 9,
+      "arguments": [
+        {
+          "name": "pszPrincipal",
+          "type": "SEC_WCHAR_PTR",
+          "direction": "IN"
+        },
+        {
+          "name": "pszPackage",
+          "type": "SEC_WCHAR_PTR",
+          "direction": "IN"
+        },
+        {
+          "name": "fCredentialUse",
+          "type": "ULONG",
+          "direction": "IN"
+        },
+        {
+          "name": "pvLogonId",
+          "type": "PVOID",
+          "direction": "IN"
+        },
+        {
+          "name": "pAuthData",
+          "type": "PVOID",
+          "direction": "IN"
+        },
+        {
+          "name": "pGetKeyFn",
+          "type": "CALLBACK_PTR",
+          "direction": "IN"
+        },
+        {
+          "name": "pvGetKeyArgument",
+          "type": "PVOID",
+          "direction": "IN"
+        },
+        {
+          "name": "phCredential",
+          "type": "PSEC_HANDLE",
+          "direction": "OUT"
+        },
+        {
+          "name": "ptsExpiry",
+          "type": "PTIMESTAMP",
+          "direction": "OUT"
+        }
+      ],
+      "returnType": "SECURITY_STATUS",
+      "errorDomain": "SECURITY_STATUS",
+      "purpose": "Acquire a Schannel outbound credential; callback pointer is NULL in this profile."
+    },
+    {
+      "module": "Secur32.dll",
+      "name": "InitializeSecurityContextW",
+      "argumentCount": 12,
+      "arguments": [
+        {
+          "name": "phCredential",
+          "type": "PCRED_HANDLE",
+          "direction": "IN"
+        },
+        {
+          "name": "phContext",
+          "type": "PSEC_HANDLE",
+          "direction": "INOUT"
+        },
+        {
+          "name": "pszTargetName",
+          "type": "SEC_WCHAR_PTR",
+          "direction": "IN"
+        },
+        {
+          "name": "fContextReq",
+          "type": "ULONG",
+          "direction": "IN"
+        },
+        {
+          "name": "Reserved1",
+          "type": "ULONG",
+          "direction": "IN"
+        },
+        {
+          "name": "TargetDataRep",
+          "type": "ULONG",
+          "direction": "IN"
+        },
+        {
+          "name": "pInput",
+          "type": "PSEC_BUFFER_DESC",
+          "direction": "INOUT"
+        },
+        {
+          "name": "Reserved2",
+          "type": "ULONG",
+          "direction": "IN"
+        },
+        {
+          "name": "phNewContext",
+          "type": "PSEC_HANDLE",
+          "direction": "OUT"
+        },
+        {
+          "name": "pOutput",
+          "type": "PSEC_BUFFER_DESC",
+          "direction": "OUT"
+        },
+        {
+          "name": "pfContextAttr",
+          "type": "PULONG",
+          "direction": "OUT"
+        },
+        {
+          "name": "ptsExpiry",
+          "type": "PTIMESTAMP",
+          "direction": "OUT"
+        }
+      ],
+      "returnType": "SECURITY_STATUS",
+      "errorDomain": "SECURITY_STATUS",
+      "purpose": "Drive the Schannel client handshake using the original DNS identity as pszTargetName."
+    },
+    {
+      "module": "Secur32.dll",
+      "name": "QueryContextAttributesW",
+      "argumentCount": 3,
+      "arguments": [
+        {
+          "name": "phContext",
+          "type": "PSEC_HANDLE",
+          "direction": "IN"
+        },
+        {
+          "name": "ulAttribute",
+          "type": "ULONG",
+          "direction": "IN"
+        },
+        {
+          "name": "pBuffer",
+          "type": "PSTREAM_SIZES",
+          "direction": "OUT"
+        }
+      ],
+      "returnType": "SECURITY_STATUS",
+      "errorDomain": "SECURITY_STATUS",
+      "purpose": "Query negotiated TLS protocol and stream sizes using a typed attribute-specific output buffer."
+    },
+    {
+      "module": "Secur32.dll",
+      "name": "EncryptMessage",
+      "argumentCount": 4,
+      "arguments": [
+        {
+          "name": "phContext",
+          "type": "PSEC_HANDLE",
+          "direction": "IN"
+        },
+        {
+          "name": "fQOP",
+          "type": "ULONG",
+          "direction": "IN"
+        },
+        {
+          "name": "pMessage",
+          "type": "PSEC_BUFFER_DESC",
+          "direction": "INOUT"
+        },
+        {
+          "name": "MessageSeqNo",
+          "type": "ULONG",
+          "direction": "IN"
+        }
+      ],
+      "returnType": "SECURITY_STATUS",
+      "errorDomain": "SECURITY_STATUS",
+      "purpose": "Encrypt application bytes into Schannel TLS stream buffers."
+    },
+    {
+      "module": "Secur32.dll",
+      "name": "DecryptMessage",
+      "argumentCount": 4,
+      "arguments": [
+        {
+          "name": "phContext",
+          "type": "PSEC_HANDLE",
+          "direction": "IN"
+        },
+        {
+          "name": "pMessage",
+          "type": "PSEC_BUFFER_DESC",
+          "direction": "INOUT"
+        },
+        {
+          "name": "MessageSeqNo",
+          "type": "ULONG",
+          "direction": "IN"
+        },
+        {
+          "name": "pfQOP",
+          "type": "PULONG",
+          "direction": "OUT"
+        }
+      ],
+      "returnType": "SECURITY_STATUS",
+      "errorDomain": "SECURITY_STATUS",
+      "purpose": "Decrypt TLS stream buffers and correctly handle incomplete records and extra plaintext."
+    },
+    {
+      "module": "Secur32.dll",
+      "name": "DeleteSecurityContext",
+      "argumentCount": 1,
+      "arguments": [
+        {
+          "name": "phContext",
+          "type": "PSEC_HANDLE",
+          "direction": "IN"
+        }
+      ],
+      "returnType": "SECURITY_STATUS",
+      "errorDomain": "SECURITY_STATUS",
+      "purpose": "Delete an established or partially established security context exactly once."
+    },
+    {
+      "module": "Secur32.dll",
+      "name": "FreeCredentialsHandle",
+      "argumentCount": 1,
+      "arguments": [
+        {
+          "name": "phCredential",
+          "type": "PSEC_HANDLE",
+          "direction": "IN"
+        }
+      ],
+      "returnType": "SECURITY_STATUS",
+      "errorDomain": "SECURITY_STATUS",
+      "purpose": "Release credentials after the context has been deleted."
+    },
+    {
+      "module": "Crypt32.dll",
+      "name": "CertGetCertificateChain",
+      "argumentCount": 8,
+      "arguments": [
+        {
+          "name": "hChainEngine",
+          "type": "HANDLE",
+          "direction": "IN"
+        },
+        {
+          "name": "pCertContext",
+          "type": "PCERT_CONTEXT",
+          "direction": "IN"
+        },
+        {
+          "name": "pTime",
+          "type": "PVOID",
+          "direction": "IN"
+        },
+        {
+          "name": "hAdditionalStore",
+          "type": "HCERTSTORE",
+          "direction": "IN"
+        },
+        {
+          "name": "pChainPara",
+          "type": "PCERT_CHAIN_PARA",
+          "direction": "IN"
+        },
+        {
+          "name": "dwFlags",
+          "type": "DWORD",
+          "direction": "IN"
+        },
+        {
+          "name": "pvReserved",
+          "type": "PVOID",
+          "direction": "IN"
+        },
+        {
+          "name": "ppChainContext",
+          "type": "PCCERT_CHAIN_CONTEXT_PTR",
+          "direction": "OUT"
+        }
+      ],
+      "returnType": "INT32",
+      "errorDomain": "GetLastError",
+      "purpose": "Build a certificate chain using the Windows chain engine and requested revocation policy."
+    },
+    {
+      "module": "Crypt32.dll",
+      "name": "CertVerifyCertificateChainPolicy",
+      "argumentCount": 4,
+      "arguments": [
+        {
+          "name": "pszPolicyOID",
+          "type": "PCSTR",
+          "direction": "IN"
+        },
+        {
+          "name": "pChainContext",
+          "type": "PCERT_CHAIN_CONTEXT",
+          "direction": "IN"
+        },
+        {
+          "name": "pPolicyPara",
+          "type": "PCHAIN_POLICY_PARA",
+          "direction": "IN"
+        },
+        {
+          "name": "pPolicyStatus",
+          "type": "PCHAIN_POLICY_STATUS",
+          "direction": "INOUT"
+        }
+      ],
+      "returnType": "INT32",
+      "errorDomain": "CERT_CHAIN_POLICY_STATUS",
+      "purpose": "Apply SSL server authentication policy with the DNS target name and inspect dwError."
+    },
+    {
+      "module": "Crypt32.dll",
+      "name": "CertFreeCertificateChain",
+      "argumentCount": 1,
+      "arguments": [
+        {
+          "name": "pChainContext",
+          "type": "PCERT_CHAIN_CONTEXT",
+          "direction": "IN"
+        }
+      ],
+      "returnType": "VOID",
+      "errorDomain": "NONE",
+      "purpose": "Free the chain context returned by CertGetCertificateChain exactly once."
+    }
+  ],
+  "ownershipRules": [
+    "Use SCH_CREDENTIALS for new Schannel credentials; SCHANNEL_CRED is retained only as a legacy layout reference and is deprecated in current Windows SDK documentation.",
+    "Every PCWSTR input is UTF-16LE, NUL-terminated, read-only unless explicitly declared PWSTR, and valid for the full synchronous API call.",
+    "GetAddrInfoW allocates one linked result list; FreeAddrInfoW releases the root exactly once after all ADDRINFOW and sockaddr data are no longer referenced.",
+    "A SOCKET is owned by one transport object, uses INVALID_SOCKET as its sentinel, and is closed exactly once with closesocket.",
+    "SEC_HANDLE credential and context objects are 16-byte value structs; delete the security context before freeing the credential handle.",
+    "SEC_BUFFER and SEC_BUFFER_DESC point to caller-owned bounded memory; each referenced allocation remains alive until the Schannel call returns.",
+    "Certificate contexts, stores and chain contexts follow Crypt32-specific reference counting and release APIs; opaque pointers cannot be freed with HeapFree or CloseHandle.",
+    "No API is permitted to retain a pointer after the wrapper returns unless its manifest entry explicitly declares retained ownership; this v1 profile declares no retained callback or buffer.",
+    "PUNICODE_STRING points to a 16-byte UNICODE_STRING descriptor; its Buffer is a separately owned UTF-16 string and Length/MaximumLength are byte counts, not character counts."
+  ],
+  "rejectionRules": [
+    "Reject every import whose DLL, symbol, argument count, argument width, pointer direction, structure layout, or return/error domain is absent from this manifest.",
+    "Reject arbitrary DLL names, ordinal imports, delay imports, dynamic LoadLibrary/GetProcAddress escape hatches and caller-supplied import addresses.",
+    "Reject variadic APIs, callbacks, function pointers, unions not explicitly laid out, bitfields, packed layouts, by-value structures and unbounded arrays.",
+    "Reject implicit pointer/integer conversion, pointer truncation, untyped HANDLE/SOCKET interchange, invalid sentinel conversion and ambiguous ownership.",
+    "Reject any native call frame that violates 32-byte shadow space, 16-byte call-site alignment, stack-argument offsets, volatile/nonvolatile register rules or unwind/stack-probe requirements.",
+    "Reject a native import implementation until the generic typed call builder, import-table verifier, PE directory checks, runtime ABI probes and Windows API integration tests are accepted.",
+    "Do not use deprecated SCHANNEL_CRED in a new native client; prefer SCH_CREDENTIALS and its TLS_PARAMETERS layout on supported Windows 10/Server 1809 or later.",
+    "SCHANNEL_CRED is a deprecated legacy layout only; native new development uses SCH_CREDENTIALS and never enables legacy SCHANNEL_CRED fallbacks."
+  ],
+  "abiAcceptanceGates": {
+    "nativeImporter": "BLOCKED",
+    "importTableEmission": "BLOCKED",
+    "stackProbeAndUnwind": "BLOCKED_UNTIL_ISSUE_1_ACCEPTANCE",
+    "runtimeNonvolatileRegisterProbe": "NOT_RUN",
+    "runtimeArgumentAndStackAlignmentProbe": "NOT_RUN",
+    "nativeSchannelHandshake": "NOT_IMPLEMENTED",
+    "directNativeSocketPeerPinning": "NOT_IMPLEMENTED"
+  }
+}
