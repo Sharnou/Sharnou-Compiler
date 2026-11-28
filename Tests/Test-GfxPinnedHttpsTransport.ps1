@@ -47,7 +47,7 @@ Reject-H2 { Read-HttpFixture ('HTTP/1.1 200 OK'+$crlf+'Content-Encoding: gzip'+$
 Reject-H2 { Read-HttpFixture ('HTTP/1.0 200 OK'+$crlf+'Content-Length: 0'+$crlf+$crlf) } 'non-HTTP/1.1 response protocol is rejected'
 Reject-H2 { Read-HttpFixture ('HTTP/1.1 200 OK'+$lf+'Content-Length: 0'+$lf+$lf) } 'bare LF response framing is rejected'
 Reject-H2 { Read-HttpFixture ('HTTP/1.1 200 OK'+$crlf+'Bad Header: x'+$crlf+'Content-Length: 0'+$crlf+$crlf) } 'malformed HTTP field names are rejected'
-$assertTls=($moduleSource -match 'AuthenticateAsClient\(\$Uri\.DnsSafeHost,\$null,\[System\.Security\.Authentication\.SslProtocols\]::Tls12,\$true\)' -and $moduleSource -match 'RemoteEndPoint' -and $moduleSource -match 'BeginConnect\(\$endpoint')
+$assertTls=($moduleSource -match 'AuthenticateAsClient\(\$TargetHost,\$null,\[System\.Security\.Authentication\.SslProtocols\]::Tls12,\$true\)' -and $moduleSource -match 'Complete-GfxOwnedPinnedTlsSession[\s\S]*?-TargetHost \$Uri\.DnsSafeHost' -and $moduleSource -match 'RemoteEndPoint' -and $moduleSource -match 'BeginConnect\(\$endpoint')
 Assert-H2 $assertTls 'TLS target hostname and revocation checking remain bound to the numeric-peer-verified socket'
 Assert-H2 ($moduleSource -notmatch 'HttpWebRequest|WebRequest::Create|WebProxy|AutomaticDecompression|ServerCertificateValidationCallback') 'transport uses no hostname-resolving HTTP client, proxy or permissive TLS callback'
 Assert-H2 ($moduleSource -match 'Accept-Encoding: identity' -and $moduleSource -match 'Connection: close' -and $moduleSource -match 'Tls12') 'request compression is disabled and TLS protocol is explicit'
