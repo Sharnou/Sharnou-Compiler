@@ -13,7 +13,7 @@ function ConvertTo-GfxOwnedTokens {
  if($Text.Length -gt $MaxCharacters){$Text=$Text.Substring(0,$MaxCharacters)}
  $tokens=New-Object 'System.Collections.Generic.List[string]'
  foreach($match in [regex]::Matches($Text.ToLowerInvariant(),'[\p{L}\p{N}_]{1,64}')){$tokens.Add($match.Value)}
- return ,$tokens.ToArray()
+ return $tokens.ToArray()
 }
 
 function ConvertFrom-GfxRobotsTxt {
@@ -40,7 +40,7 @@ function ConvertFrom-GfxRobotsTxt {
   if($colon -le 0){continue}
   $key=$line.Substring(0,$colon).Trim().ToLowerInvariant()
   $value=$line.Substring($colon+1).Trim()
-  if($key -eq 'sitemap'){$sitemaps.Add($value);continue}
+  if($key -eq 'sitemap'){if($sitemaps.Count -lt 32 -and $value.Length -gt 0 -and $value.Length -le 2048){$sitemaps.Add($value)};continue}
   if($key -eq 'user-agent'){
    if($seenRule){& $flush;$seenRule=$false}
    if($value.Length -gt 128){continue}
@@ -54,7 +54,7 @@ function ConvertFrom-GfxRobotsTxt {
   }
  }
  & $flush
- $exact=@($groups|Where-Object{$_.agents -contains 'sharnoudevagent'})
+ $exact=@($groups|Where-Object{$match=$false;foreach($agent in $_.agents){if($agent -ne '*' -and $script:GfxOwnedAgent.ToLowerInvariant().StartsWith($agent,[StringComparison]::OrdinalIgnoreCase)){$match=$true}};$match})
  $wild=@($groups|Where-Object{$_.agents -contains '*'})
  $selected=@()
  if($exact.Count -gt 0){$selected=$exact}else{$selected=$wild}
@@ -78,7 +78,7 @@ function Test-GfxRobotsPathAllowed {
   if($end){$pattern=$pattern.Substring(0,$pattern.Length-1)}
   $regex='^'+[regex]::Escape($pattern).Replace('\*','.*')
   if($end){$regex+='$'}
-  if([regex]::IsMatch($Path,$regex,[Text.RegularExpressions.RegexOptions]::IgnoreCase)){
+  if([regex]::IsMatch($Path,$regex,[Text.RegularExpressions.RegexOptions]::None)){
    $specificity=($pattern -replace '\*','').Length
    if($specificity -gt $bestLength -or ($specificity -eq $bestLength -and $rule.kind -eq 'allow')){
     $bestLength=$specificity
@@ -110,7 +110,7 @@ function ConvertFrom-GfxOwnedSitemap {
    }
   }
  } finally {$reader.Dispose()}
- return ,$locations.ToArray()
+ return $locations.ToArray()
 }
 
 function ConvertFrom-GfxOwnedHtml {
@@ -164,7 +164,7 @@ function Test-GfxOwnedPublicAddress {
   return $true
  }
  if($Address.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetworkV6){
-  if($Address.IsIPv6Any -or $Address.IsIPv6Loopback -or $Address.IsIPv6LinkLocal -or $Address.IsIPv6SiteLocal -or $Address.IsIPv6Multicast){return $false}
+  if($Address.Equals([Net.IPAddress]::IPv6Any) -or $Address.Equals([Net.IPAddress]::IPv6Loopback) -or $Address.IsIPv6LinkLocal -or $Address.IsIPv6SiteLocal -or $Address.IsIPv6Multicast){return $false}
   $bytes=$Address.GetAddressBytes()
   if(($bytes[0] -band 0xFE) -eq 0xFC){return $false}
   if($bytes[0] -eq 0x20 -and $bytes[1] -eq 0x01 -and $bytes[2] -eq 0x0D -and $bytes[3] -eq 0xB8){return $false}
@@ -358,7 +358,7 @@ function Read-GfxOwnedWebIndex {
   if($doc.text.Length -gt $script:GfxOwnedMaxDocumentChars -or $doc.url.Length -gt 4096 -or $doc.title.Length -gt 2048 -or $doc.contentSha256 -notmatch '^[0-9a-f]{64}$'){throw 'Search index document exceeds a field constraint.'}
   $documents.Add($doc)
  }
- return ,$documents.ToArray()
+ return $documents.ToArray()
 }
 
 function Save-GfxOwnedWebIndex {
@@ -406,7 +406,7 @@ function Invoke-GfxOwnedCrawl {
  foreach($doc in $ExistingDocuments){$known[[string]$doc.url]=$true}
  $sitemapQueue=New-Object 'System.Collections.Generic.Queue[string]'
  $pages=0
- while(($queue.Count -gt 0 -or $sitemapQueue.Count -gt 0) -and $pages -lt $MaxPages){
+ while(($queue.Count -gt 0 -or $sitemapQueue.Count -gt 0) -and $requests -lt $MaxPages){
   if($queue.Count -eq 0){
    $sitemapUrl=$sitemapQueue.Dequeue()
    $mapUri=Normalize-GfxOwnedCrawlUrl -Value $sitemapUrl -AllowedHosts $allowedHostArray
@@ -416,7 +416,7 @@ function Invoke-GfxOwnedCrawl {
     if($mapResponse.status -ne 200 -or $mapResponse.contentType -notmatch '(xml|text/plain)'){continue}
     $mapText=ConvertFrom-GfxOwnedResponseText -Bytes $mapResponse.bytes -CharacterSet $mapResponse.characterSet
     $locations=ConvertFrom-GfxOwnedSitemap -Xml $mapText -MaxLocations 1000
-    foreach($location in $locations){$pageUri=Normalize-GfxOwnedCrawlUrl -Value $location -AllowedHosts $allowedHostArray;if($null -ne $pageUri -and $queued.Add($pageUri.AbsoluteUri)){$queue.Enqueue([pscustomobject]@{uri=$pageUri;depth=0})}}
+    foreach($location in $locations){if($queued.Count -ge 1000){break};$pageUri=Normalize-GfxOwnedCrawlUrl -Value $location -AllowedHosts $allowedHostArray;if($null -ne $pageUri -and $queued.Add($pageUri.AbsoluteUri)){$queue.Enqueue([pscustomobject]@{uri=$pageUri;depth=0})}}
    }catch{}
    $known[$mapUri.AbsoluteUri]=$true
    continue
@@ -446,7 +446,7 @@ function Invoke-GfxOwnedCrawl {
   if([string]::IsNullOrWhiteSpace($parsed.text)){continue}
   $sha=[Security.Cryptography.SHA256]::Create()
   try{$digest=([BitConverter]::ToString($sha.ComputeHash($response.bytes))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
-  $documents.Add([pscustomobject]@{url=$uri.AbsoluteUri;title=$parsed.title;text=$parsed.text;contentSha256=$digest;fetchedUtc=[DateTime]::UtcNow.ToString('o');etag=$response.etag;lastModified=$response.lastModified})
+  if($documents.Count -ge 1000){$documents.RemoveAt(0)}`n  $documents.Add([pscustomobject]@{url=$uri.AbsoluteUri;title=$parsed.title;text=$parsed.text;contentSha256=$digest;fetchedUtc=[DateTime]::UtcNow.ToString('o');etag=$response.etag;lastModified=$response.lastModified})
   $known[$uri.AbsoluteUri]=$true
   if($entry.depth -lt $MaxDepth){
    foreach($link in $parsed.links){
@@ -455,7 +455,7 @@ function Invoke-GfxOwnedCrawl {
    }
   }
  }
- return [pscustomobject]@{documents=$documents.ToArray();pagesRequested=$pages;queuedUrlCount=$queued.Count;allowedHosts=$allowedHostArray;networkProvider='NONE_SHARNOU_OWNED_HTTP_CRAWLER'}
+ return [pscustomobject]@{documents=$documents.ToArray();pagesFetched=$pages;pageRequests=$requests;sitemapsFetched=$sitemapsFetched;queuedUrlCount=$queued.Count;allowedHosts=$allowedHostArray;networkProvider='NONE_SHARNOU_OWNED_HTTP_CRAWLER'}
 }
 
 function Search-GfxOwnedWeb {
