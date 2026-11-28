@@ -2,8 +2,8 @@
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version 2.0
 $root=Split-Path -Parent $PSScriptRoot
-Import-Module (Join-Path $root 'Tools\DevAgent\GfxBpeTokenizer.psm1') -Force
 Import-Module (Join-Path $root 'Tools\DevAgent\GfxTokenizerPipeline.psm1') -Force
+Import-Module (Join-Path $root 'Tools\DevAgent\GfxBpeTokenizer.psm1') -Force
 $script:Passed=0;$script:Failed=0
 function Assert-Pipeline {param([bool]$Ok,[string]$Name)if($Ok){$script:Passed++;Write-Host "PASS: $Name"}else{$script:Failed++;Write-Host "FAIL: $Name"}}
 function Reject-Pipeline {param([scriptblock]$Action,[string]$Name)$bad=$false;try{& $Action}catch{$bad=$true};Assert-Pipeline $bad $Name}
