@@ -379,3 +379,17 @@ The read-only GitHub adapter and DGA journal evidence path are qualified on fina
 The final qualification includes a regression fix for root JSON array preservation in PowerShell. Empty, singleton and multi-page pull-request collection cases are now covered. DGA-GFX-0.4 remains a read-only adapter, not an autonomous executor. Live GitHub credential/API acceptance, artifact archive download and independent digest verification, service-owned credential brokering and authenticated journal storage remain outstanding.
 
 **Next implementation:** DGA-GFX-0.5 - genuine Sharnou-owned in-process local inference. It must load an explicitly versioned/licensed model as data, perform real inference inside the native DevAgent process, enforce bounded context/token/resource limits, expose no unrestricted tool authority, and fail closed without a process-launch fallback. This is not authorization to activate model-facing process execution; Phase 2B.8/R5 remains a separate security gate.
+
+
+## DGA-GFX-0.5H.4 — manifest-backed native Win64 typed imports (design candidate)
+
+Tracking issue: [#56](https://github.com/Sharnou/Sharnou-Compiler/issues/56). The H.4 design branch starts from H.3's exact Windows-qualified candidate head `34c710f6ae49dab1d6f9e665808c5d0d3f091dca` and proposes converting the H.1 53-type / 17-structure / 21-import ABI manifest into a compiler-enforced closed import system.
+
+**Status: GENERATED / DESIGN CANDIDATE / IMPLEMENTATION NOT STARTED.** H.3 is Windows-qualified (266/266 on exact PR head), but its current Stage0 source does not contain the separate PR #16/#17 ABI candidate changes. H.4 must reconcile those exact candidate branches, preserve their stack-probe/unwind and runtime ABI work, and close the remaining Issue #1 gates before emitting native imports. PR #16 and PR #17 remain open/unmerged; their tests are evidence for their own heads only.
+
+The planned H.4 work is sequenced: (0) reconcile stack-probe/unwind and runtime ABI foundations; (1) strict manifest consumer and fixed-width/opaque-handle/pointer/structure type model; (2) signature-driven lowering of all four positional registers and stack arguments; (3) manifest-backed PE32+ import-table emission; (4) independent final-PE import verification; (5) a no-network WSAStartup/WSACleanup native smoke probe; (6) exact Windows regression qualification including frozen M1-M6 83-case and inherited DGA-GFX 198-case baselines.
+
+The H.4 import surface remains restricted to the exact H.1 v1 allow-list (Ws2_32.dll, Secur32.dll, Crypt32.dll). No arbitrary DLL, ordinal import, delay import, dynamic loader, callback, variadic call, general pointer arithmetic, network connection, TLS, public crawl or model activation is in scope. The final executable's actual PE import table is the authority for its import set.
+
+Follow-ons H.5 (native Winsock resolver/socket lifecycle), H.6 (native Schannel/Crypt32 TLS), H.7 (native bounded HTTP/crawler integration) and H.8 (controlled interoperability qualification) are planning entries only. They remain blocked until H.4 is accepted. Model readiness and Phase 2B.8/R5 authority remain unchanged.
+
