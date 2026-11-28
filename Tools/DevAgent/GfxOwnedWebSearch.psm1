@@ -486,7 +486,7 @@ function Invoke-GfxOwnedHttpGet {
   $networkStream=$tls.networkStream;$sslStream=$tls.sslStream
   $path=$Uri.GetComponents([System.UriComponents]::Path,[System.UriFormat]::UriEscaped)
   if([string]::IsNullOrEmpty($path)){$path='/'}elseif(-not $path.StartsWith('/')){$path='/'+$path}
-  if($path -match '[\\r\\n\\x00-\\x20]'){throw 'URI path contains a forbidden HTTP request-target character.'}
+  if($path -match '[\r\n\x00-\x20]'){throw 'URI path contains a forbidden HTTP request-target character.'}
   $crlf=([string][char]13)+[char]10;$hostHeader=$Uri.IdnHost
   $requestText='GET '+$path+' HTTP/1.1'+$crlf+'Host: '+$hostHeader+$crlf+'User-Agent: '+$script:GfxOwnedAgent+$crlf+'Accept: text/html,application/xhtml+xml,application/xml,text/plain;q=0.8,*/*;q=0.2'+$crlf+'Accept-Encoding: identity'+$crlf+'Connection: close'+$crlf+$crlf
   $requestBytes=[System.Text.Encoding]::ASCII.GetBytes($requestText)
