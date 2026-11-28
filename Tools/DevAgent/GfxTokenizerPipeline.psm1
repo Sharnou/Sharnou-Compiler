@@ -31,7 +31,7 @@ function Get-GfxPipelineObjectEntries {
  } else {
   foreach($property in $Object.PSObject.Properties){$entries.Add([pscustomobject]@{Name=$property.Name;Value=$property.Value})}
  }
- return ,$entries.ToArray()
+ return $entries.ToArray()
 }
 function Assert-GfxPipelineKeys {
  param($Object,[string[]]$Expected,[string]$Name)
