@@ -138,3 +138,12 @@ DGA-GFX-0.5B adds a bounded PowerShell qualification reader for Safetensors v1 h
 
 
 DGA-GFX-0.5B candidate code/test head passed Windows PowerShell 5.1 qualification: 26 Safetensors tests, 30 DGA-GFX-0.5A tests, 30 DGA-GFX-0.3 journal tests and 49 DGA-GFX-0.4 adapter tests (135 total, 0 failed). This qualifies only the PowerShell header-inspection/preflight tool; the actual model file was not downloaded or parsed, tokenizer hashes and license text remain unverified, and the native Sharnou reader/inference remain unimplemented.
+
+
+### DGA-GFX-0.5G - Sharnou-owned web search and LLM context
+
+DGA-GFX-0.5G adds Sharnou's own bounded HTTPS crawler, robots.txt and sitemap handling, local corpus index, lexical tokenizer, BM25 search ranking, and source-addressed context assembler. It does not require Brave Search, a commercial search provider, an external tokenizer runtime, or an external inference engine. Network crawling is an explicit opt-in; searching the local index is offline. See [DGA-GFX-0.5G engineering record](Docs/DGA-GFX-0.5G-OWNED-WEB-SEARCH.md) and [draft PR #52](https://github.com/Sharnou/Sharnou-Compiler/pull/52).
+
+The qualified 0.5G candidate passed its exact-head Windows push and pull-request workflows with 198 tests passed and 0 failed on commit 6ea625300f0cae13004a513829904e2314d87d45. PR #52 is still open/draft/unmerged and stacked on the earlier GFX candidate branch chain. This does not mean the feature is on the default branch.
+
+The crawler's current HttpWebRequest transport does not pin the preflight DNS result to the actual TCP socket. Do not enable unattended crawling of arbitrary domains. The next proposed action is [DGA-GFX-0.5H issue #53](https://github.com/Sharnou/Sharnou-Compiler/issues/53): qualify the typed Windows x64 network/TLS API contract, then implement and test direct-IP Winsock plus Schannel transport. The native transformer/inference runtime remains unimplemented and model readiness remains BLOCKED.
