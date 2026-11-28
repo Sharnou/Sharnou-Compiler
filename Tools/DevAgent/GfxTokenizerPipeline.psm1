@@ -175,9 +175,10 @@ function Get-GfxTokenizerTokenIds {
  param([Parameter(Mandatory=$true)]$Tokenizer,[Parameter(Mandatory=$true)][AllowEmptyString()][string]$Text,[switch]$RecognizeSpecialTokens,[int]$MaxInputCharacters=32768,[int]$MaxOutputTokens=32768)
  if($Text.Length -gt $MaxInputCharacters){throw 'Tokenizer input exceeds its character cap.'}
  $ids=New-Object 'System.Collections.Generic.List[int]'
- $plain=New-Object 'System.Collections.Generic.List[string]'
- if(-not $RecognizeSpecialTokens -or $Tokenizer.SpecialTokens.Count -eq 0){$plain.Add($Text)}
- else{
+ $pieces=New-Object 'System.Collections.Generic.List[object]'
+ if(-not $RecognizeSpecialTokens -or $Tokenizer.SpecialTokens.Count -eq 0){
+  $pieces.Add([pscustomobject]@{IsSpecial=$false;Text=$Text;Id=-1})
+ } else {
   $cursor=0
   while($cursor -lt $Text.Length){
    $bestPosition=[int]::MaxValue;$best=$null
@@ -185,18 +186,21 @@ function Get-GfxTokenizerTokenIds {
     $at=$Text.IndexOf([string]$special.content,$cursor,[StringComparison]::Ordinal)
     if($at -ge 0 -and ($at -lt $bestPosition -or ($at -eq $bestPosition -and ($null-eq $best -or $special.content.Length -gt $best.content.Length)))){$bestPosition=$at;$best=$special}
    }
-   if($null-eq $best){$plain.Add($Text.Substring($cursor));break}
-   if($bestPosition -gt $cursor){$plain.Add($Text.Substring($cursor,$bestPosition-$cursor))}
-   $ids.Add([int]$best.id);$cursor=$bestPosition+$best.content.Length
-   if($ids.Count -gt $MaxOutputTokens){throw 'Tokenizer output exceeds its token cap.'}
+   if($null-eq $best){$pieces.Add([pscustomobject]@{IsSpecial=$false;Text=$Text.Substring($cursor);Id=-1});break}
+   if($bestPosition -gt $cursor){$pieces.Add([pscustomobject]@{IsSpecial=$false;Text=$Text.Substring($cursor,$bestPosition-$cursor);Id=-1})}
+   $pieces.Add([pscustomobject]@{IsSpecial=$true;Text=[string]$best.content;Id=[int]$best.id})
+   $cursor=$bestPosition+$best.content.Length
   }
  }
- foreach($textPart in $plain){
-  foreach($segment in (Get-GfxByteLevelSegments -Text $textPart)){
-   $part=Get-GfxBpeTokenIds -Tokenizer $Tokenizer.Bpe -PretokenizedSegment $segment
-   $ids.AddRange([int[]]$part)
-   if($ids.Count -gt $MaxOutputTokens){throw 'Tokenizer output exceeds its token cap.'}
+ foreach($piece in $pieces){
+  if($piece.IsSpecial){$ids.Add([int]$piece.Id)}
+  else{
+   foreach($segment in (Get-GfxByteLevelSegments -Text $piece.Text)){
+    $part=Get-GfxBpeTokenIds -Tokenizer $Tokenizer.Bpe -PretokenizedSegment $segment
+    $ids.AddRange([int[]]$part)
+   }
   }
+  if($ids.Count -gt $MaxOutputTokens){throw 'Tokenizer output exceeds its token cap.'}
  }
  return ,$ids.ToArray()
 }
