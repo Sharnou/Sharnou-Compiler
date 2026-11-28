@@ -159,3 +159,19 @@ The caller-side TCP connect wait and TCP/HTTP read phases are bounded. Windows/.
 H.3 does not qualify direct native Sharnou typed imports, Winsock, SSPI or Schannel; a Sharnou-generated native HTTPS executable; raw-wire SNI capture; a deterministic revoked-certificate/CRL fixture; cancellable system DNS; or unrestricted/unattended public crawling. The native compiler import/ABI gate remains separate.
 
 The deterministic H.3 suite is added to the same Windows workflow as H.1, H.2 and all inherited DGA-GFX 0.5G/0.5F/0.5E/0.5D/0.5C/0.5B/0.5A/0.3/0.4 regressions. Acceptance requires the exact final head to pass H.1, H.2, H.3 and all **198 inherited regression cases** in one Windows run. Until exact-head evidence is available, this is **H.3 IMPLEMENTED CANDIDATE / WINDOWS QUALIFICATION PENDING**, not security acceptance.
+
+
+## 10. Exact-head H.3 Windows qualification evidence - 2026-11-29
+
+Final code/documentation head `e08b4da5e9802f95a84c9430f8c5b636f3eef179` passed Windows push run [46202610131](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46202610131) with every workflow step successful.
+
+- H.1 Win64 ABI contract/static Stage0 feasibility: 19/19.
+- H.2 numeric IP, peer binding and strict HTTP framing: 28/28.
+- H.3 controlled TLS, peer binding, deadlines and cleanup: 21/21.
+- Inherited 0.5G: 20/20; 0.5F: 12/12; 0.5E: 11/11; 0.5D: 11/11; 0.5C: 9/9; 0.5B: 26/26; 0.5A: 30/30; DGA-GFX-0.3: 30/30; DGA-GFX-0.4: 49/49.
+- Inherited regression subtotal: **198/198**.
+- Combined exact-head workflow: **266 passed, 0 failed** (H.1 19 + H.2 28 + H.3 21 + inherited 198).
+
+The H.3 fixture setup does not modify CurrentUser Root or LocalMachine trust. The successful TLS 1.2 loopback case uses an exact ephemeral leaf-thumbprint test pin and DNS-name validation; it is not OS-trusted-chain acceptance. The expired-certificate test explicitly rejects `NotTimeValid`; wrong-host, untrusted-chain and TLS-1.0-only negative cases exercise the production callback-free helper. This is Windows managed-bootstrap qualification, not native Sharnou Winsock/SSPI/Schannel execution, raw-wire SNI capture, revocation-CRL qualification, cancellable DNS, or public crawl. Model readiness remains BLOCKED and crawling remains explicit opt-in.
+
+The workflow success qualifies the H.3 candidate within those stated limits. It does not authorize PR merge, default-branch changes, a native TLS capability claim, public unattended crawling, or inference activation.
