@@ -1249,3 +1249,25 @@ After the prior session record, one more isolated diagnostic commit was added to
 - This evidence qualifies only the PowerShell header-inspection and artifact-lock preflight slice. The actual 269060552-byte model file was not downloaded, locally hashed or parsed. Its published Xet pointer digest remains upstream evidence only.
 - Tokenizer/tokenizer-config SHA-256 values remain pending; license remains model-card declaration only; native Sharnou reader and native inference are not implemented. Readiness remains BLOCKED.
 - A documentation synchronization commit follows; it creates a new exact PR head and requires another Windows run before the updated PR tip is considered qualified.
+
+
+## DGA-GFX-0.5G final workflow qualification and next action - 2026-11-29 Africa/Cairo
+
+- Current candidate: PR #52, DGA-GFX-0.5G Sharnou-owned web search and LLM context. PR #52 is OPEN / DRAFT / UNMERGED, base branch devagent-gfx-artifact-qualification-20261128, head branch devagent-gfx-owned-web-search-20261129. This is still a stacked candidate, not part of the default branch.
+- Final candidate head: 6ea625300f0cae13004a513829904e2314d87d45.
+- Workflow correction: the 0.5G workflow pull-request base filter previously named the old 0.5F branch. It now names the actual stacked base devagent-gfx-artifact-qualification-20261128, so the PR workflow executes after the PR base was retargeted. Only .github/workflows/devagent-gfx-owned-web-search.yml changed in this final correction.
+- Exact-head Windows CI: push run [46196529414](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46196529414) and pull-request run [46196533615](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46196533615) both completed SUCCESS on the exact final head.
+- Test results: owned web search 20/20; 0.5F Hub provenance 12/12; 0.5E artifact qualification 11/11; 0.5D tokenizer pipeline 11/11; 0.5C BPE 9/9; 0.5B Safetensors 26/26; 0.5A contract 30/30; 0.3 journal 30/30; 0.4 GitHub adapter 49/49. Combined 198 passed, 0 failed. Artifact lock/model readiness checks stayed BLOCKED.
+- Independence: the candidate removes the Brave Search API adapter and uses Sharnou-owned crawler, local corpus, lexical tokenizer, BM25 ranking and source-addressed context. No third-party search API, tokenizer runtime, hosted LLM, or external inference engine is required. No live crawler test was run; the new 20-case suite uses synthetic fixtures.
+- Security limitation: the current Windows PowerShell HttpWebRequest transport does not bind the DNS address checked by preflight to the actual TCP socket. DNS rebinding is therefore not fully eliminated. Arbitrary-domain unattended crawling remains prohibited.
+- Next action tracked: issue [#53 - DGA-GFX-0.5H: IP-pinned HTTPS transport and native Windows network ABI qualification](https://github.com/Sharnou/Sharnou-Compiler/issues/53). H.1 must first define/qualify the manifest-backed typed Win64 import and ABI contract. H.2 may then implement direct pinned-IP Winsock plus Schannel TLS; H.3 must prove peer-IP binding, SNI/hostname/chain validation, strict HTTP framing and failure handling. The current Stage0 compiler API imports are implemented as a compiler-owned builtin/intrinsic table and manually emitted IAT calls; a reusable typed FFI contract was not established by the reviewed source. Do not pretend H.2 can be implemented safely before H.1 and the compiler ABI prerequisites are addressed.
+- No H implementation: this session created the issue specification only; no Winsock/Schannel transport, general FFI, native compiler code, inference runtime, or model activation was implemented. No native Sharnou executable was generated or run.
+- Other integration boundary: PR #50 and earlier DGA-GFX stacked PRs remain open/draft/unmerged. PR #51 is closed as superseded by #52. Do not merge #52 independently of its base chain or claim these GFX changes are on default.
+
+### Evidence classification
+
+- DGA-GFX-0.5G final candidate: WINDOWS CI PASS on exact final head 6ea625300f0cae13004a513829904e2314d87d45.
+- Native pinned transport: NOT IMPLEMENTED / NOT RUN.
+- Real public-web crawling: NOT RUN.
+- Real model artifact qualification remains pending; model inference remains BLOCKED.
+- No Phase 2B.8/R5 security acceptance or permission change.
