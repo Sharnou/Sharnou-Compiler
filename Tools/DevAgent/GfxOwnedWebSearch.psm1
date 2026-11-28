@@ -270,7 +270,7 @@ function Get-GfxOwnedSnippet {
 
 function Search-GfxOwnedIndex {
  [CmdletBinding()]
- param([Parameter(Mandatory=$true)][object[]]$Documents,[Parameter(Mandatory=$true)][string]$Query,[int]$MaxResults=8)
+ param([Parameter(Mandatory=$true)][AllowEmptyCollection()][object[]]$Documents,[Parameter(Mandatory=$true)][string]$Query,[int]$MaxResults=8)
  $terms=@(ConvertTo-GfxOwnedTokens -Text $Query -MaxCharacters 2048 | Select-Object -Unique)
  if($terms.Count -eq 0){throw 'Search query must contain at least one searchable letter or number.'}
  if($Documents.Count -eq 0){return @()}
@@ -316,7 +316,7 @@ function Search-GfxOwnedIndex {
 
 function New-GfxOwnedContext {
  [CmdletBinding()]
- param([Parameter(Mandatory=$true)][object[]]$Results,[Parameter(Mandatory=$true)][string]$Query,[int]$MaxCharacters=12000)
+ param([Parameter(Mandatory=$true)][AllowEmptyCollection()][object[]]$Results,[Parameter(Mandatory=$true)][string]$Query,[int]$MaxCharacters=12000)
  if($MaxCharacters -lt 512 -or $MaxCharacters -gt 64000){throw 'Context character budget must be between 512 and 64000.'}
  $builder=New-Object Text.StringBuilder
  [void]$builder.AppendLine('SHARNOU OWNED WEB RESEARCH CONTEXT')
@@ -363,7 +363,7 @@ function Read-GfxOwnedWebIndex {
 
 function Save-GfxOwnedWebIndex {
  [CmdletBinding()]
- param([Parameter(Mandatory=$true)][string]$IndexPath,[Parameter(Mandatory=$true)][object[]]$Documents)
+ param([Parameter(Mandatory=$true)][string]$IndexPath,[Parameter(Mandatory=$true)][AllowEmptyCollection()][object[]]$Documents)
  if($Documents.Count -gt 1000){throw 'Search index document count exceeds 1000.'}
  $path=[IO.Path]::GetFullPath($IndexPath)
  $parent=Split-Path -Parent $path
@@ -384,7 +384,7 @@ function Save-GfxOwnedWebIndex {
 
 function Invoke-GfxOwnedCrawl {
  [CmdletBinding()]
- param([Parameter(Mandatory=$true)][string[]]$SeedUrls,[Parameter(Mandatory=$true)][object[]]$ExistingDocuments,[int]$MaxPages=10,[int]$MaxDepth=2)
+ param([Parameter(Mandatory=$true)][string[]]$SeedUrls,[Parameter(Mandatory=$true)][AllowEmptyCollection()][object[]]$ExistingDocuments,[int]$MaxPages=10,[int]$MaxDepth=2)
  if($MaxPages -lt 1 -or $MaxPages -gt 25 -or $MaxDepth -lt 0 -or $MaxDepth -gt 3){throw 'Crawl limits are outside the qualified bounds.'}
  $allowedHosts=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
  $queue=New-Object 'System.Collections.Generic.Queue[object]'
@@ -406,6 +406,8 @@ function Invoke-GfxOwnedCrawl {
  foreach($doc in $ExistingDocuments){$known[[string]$doc.url]=$true}
  $sitemapQueue=New-Object 'System.Collections.Generic.Queue[string]'
  $pages=0
+ $requests=0
+ $sitemapsFetched=0
  while(($queue.Count -gt 0 -or $sitemapQueue.Count -gt 0) -and $requests -lt $MaxPages){
   if($queue.Count -eq 0){
    if($sitemapsFetched -ge 32){break}
