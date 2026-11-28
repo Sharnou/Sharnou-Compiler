@@ -6,7 +6,7 @@ on:
       - devagent-gfx-owned-web-search-20261129
   pull_request:
     branches:
-      - devagent-gfx-web-provenance-20261128
+      - devagent-gfx-artifact-qualification-20261128
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tools/DevAgent/Invoke-GfxOwnedWebSearch.ps1'
