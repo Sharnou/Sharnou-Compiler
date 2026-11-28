@@ -57,7 +57,7 @@ function Complete-H3PinnedTestTlsSession {
   $networkStream.ReadTimeout=12000;$networkStream.WriteTimeout=12000
   $sslStream=[System.Net.Security.SslStream]::new($networkStream,$false,$validator)
   $sslStream.ReadTimeout=12000;$sslStream.WriteTimeout=12000
-  $sslStream.AuthenticateAsClient($TargetHost,$null,[System.Net.Security.SslProtocols]::Tls12,$false)
+  $sslStream.AuthenticateAsClient($TargetHost,$null,[System.Security.Authentication.SslProtocols]::Tls12,$false)
   if(-not $sslStream.IsAuthenticated -or -not $sslStream.IsEncrypted -or -not $sslStream.IsSigned -or $sslStream.SslProtocol -ne [System.Security.Authentication.SslProtocols]::Tls12){throw 'Pinned test fixture did not establish TLS 1.2.'}
   $completed=$true
   return [pscustomobject]@{networkStream=$networkStream;sslStream=$sslStream;peer=$peer;targetHost=$TargetHost;protocol=$sslStream.SslProtocol;testOnlyLeafPin=$ExpectedThumbprint}
@@ -71,7 +71,7 @@ function Complete-H3PinnedTestTlsSession {
 }
 
 function Invoke-H3TlsCase {
- param([Parameter(Mandatory=$true)][System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate,[Parameter(Mandatory=$true)][string]$TargetHost,[System.Net.Security.SslProtocols]$ServerProtocols=[System.Net.Security.SslProtocols]::Tls12,[switch]$SendHttpReply,[switch]$UseFixtureLeafPin)
+ param([Parameter(Mandatory=$true)][System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate,[Parameter(Mandatory=$true)][string]$TargetHost,[System.Security.Authentication.SslProtocols]$ServerProtocols=[System.Security.Authentication.SslProtocols]::Tls12,[switch]$SendHttpReply,[switch]$UseFixtureLeafPin)
  $pair=New-H3SocketPair
  $serverSsl=$null;$clientTls=$null;$clientAccepted=$false;$clientError='';$httpResult=$null;$serverError='';$socketClosedByTlsFailure=$false
  try{
@@ -166,7 +166,7 @@ try{
  $expiredResult=Invoke-H3TlsCase -Certificate $expired -TargetHost 'expired.h3.sharnou.test' -UseFixtureLeafPin
  Assert-H3 ((-not $expiredResult.accepted) -and $expiredResult.socketClosed) 'expired trusted certificate is rejected and the socket is closed'
  Write-Host 'H3 TRACE: starting TLS 1.0 downgrade negative case.'
- $downgrade=Invoke-H3TlsCase -Certificate $valid -TargetHost 'valid.h3.sharnou.test' -ServerProtocols ([System.Net.Security.SslProtocols]::Tls)
+ $downgrade=Invoke-H3TlsCase -Certificate $valid -TargetHost 'valid.h3.sharnou.test' -ServerProtocols ([System.Security.Authentication.SslProtocols]::Tls)
  Assert-H3 ((-not $downgrade.accepted) -and $downgrade.socketClosed) 'a TLS 1.0-only server cannot downgrade the TLS 1.2-only client'
 }finally{
  try{$myStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite);foreach($cert in $certs){try{$myStore.Remove($cert)}catch{}};$myStore.Close()}catch{}finally{$myStore.Dispose()}
