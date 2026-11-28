@@ -23,6 +23,8 @@ try {
  }
  $metadata=[pscustomobject]@{sha=$revision;siblings=$entries.ToArray()}
  $proof=Test-GfxHubTokenizerArtifactProvenance -ArtifactRoot $temp -HubMetadata $metadata
+ $knownHash=Get-GfxGitBlobSha1 -Bytes ([Text.Encoding]::ASCII.GetBytes(('hello'+[char]10)) )
+ Assert-HubProof ($knownHash -ceq 'ce013625030ba8dba906f756967f9e9ca394464a') 'Git blob SHA-1 implementation matches the canonical known-object vector'
  Assert-HubProof ($proof.revisionVerified -and $proof.verifiedArtifactCount -eq 5) 'all five staged files match metadata for the exact immutable Hub commit'
  Assert-HubProof (@($proof.artifacts|Where-Object{$_.upstreamDigestEvidence -eq 'HUGGINGFACE_GIT_BLOB_SHA1_MATCH'}).Count -eq 5) 'Git blob object identifiers are independently recomputed from local file bytes'
  Assert-HubProof (@($proof.artifacts|Where-Object{$_.localSha256 -match '^[0-9a-f]{64}$'}).Count -eq 5) 'SHA-256 and exact size are recorded after source-object verification'
@@ -39,7 +41,7 @@ try {
   )
  }
  $lfsProof=Test-GfxHubTokenizerArtifactProvenance -ArtifactRoot $temp -HubMetadata $lfsMetadata
- Assert-HubProof ($lfsProof.artifacts[0].upstreamSha256 -ceq $lfsSha -and $lfsProof.artifacts[0].upstreamDigestEvidence -eq 'HUGGINGFACE_LFS_SHA256_MATCH') 'Git LFS SHA-256 evidence is checked against the exact local bytes'
+ Assert-HubProof ($lfsProof.artifacts[0].upstreamLfsSha256 -ceq $lfsSha -and $lfsProof.artifacts[0].upstreamDigestEvidence -eq 'HUGGINGFACE_LFS_SHA256_MATCH') 'Git LFS SHA-256 evidence is checked against the exact local bytes'
 
  Reject-HubProof { Test-GfxHubTokenizerArtifactProvenance -ArtifactRoot $temp -HubMetadata ([pscustomobject]@{sha='main';siblings=$entries.ToArray()}) } 'mutable branch aliases are rejected as provenance evidence'
  $wrongSize=@($entries.ToArray())
