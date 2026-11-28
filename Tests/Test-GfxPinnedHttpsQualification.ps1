@@ -100,9 +100,18 @@ try{
  $untrusted=New-SelfSignedCertificate -DnsName 'untrusted.h3.sharnou.test' -CertStoreLocation 'Cert:\CurrentUser\My' -Type SSLServerAuthentication -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -NotBefore $now.AddMinutes(-5) -NotAfter $now.AddDays(14)
  $certs.Add($valid);$certs.Add($expired);$certs.Add($untrusted)
  Write-Host 'H3 TRACE: installing temporary current-user trust anchors.'
+ Write-Host 'H3 TRACE: opening CurrentUser Root store.'
  $rootStore.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadWrite)
- $rootStore.Add($valid);$rootStore.Add($expired)
+ Write-Host 'H3 TRACE: CurrentUser Root store opened; adding trusted leaf.'
+ $trustValid=[System.Security.Cryptography.X509Certificates.X509Certificate2]::new($valid.RawData)
+ $trustExpired=[System.Security.Cryptography.X509Certificates.X509Certificate2]::new($expired.RawData)
+ $certs.Add($trustValid);$certs.Add($trustExpired)
+ $rootStore.Add($trustValid)
+ Write-Host 'H3 TRACE: trusted leaf added; adding expired leaf.'
+ $rootStore.Add($trustExpired)
+ Write-Host 'H3 TRACE: temporary trust anchors installed; closing store.'
  $rootStore.Close()
+ Write-Host 'H3 TRACE: CurrentUser Root store closed.'
 
  Write-Host 'H3 TRACE: starting positive trusted TLS 1.2 case.'
  $positive=Invoke-H3TlsCase -Certificate $valid -TargetHost 'valid.h3.sharnou.test' -SendHttpReply
