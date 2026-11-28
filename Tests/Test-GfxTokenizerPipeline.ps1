@@ -61,7 +61,6 @@ try {
  Assert-Pipeline ($plainText -ceq 'x<|im_start|>y' -and $plain -notcontains 257 -and $plain -notcontains 256) 'special-token-looking user text is ordinary text by default'
  $special=Get-GfxTokenizerTokenIds -Tokenizer $tokenizer -Text 'x<|im_start|>y' -RecognizeSpecialTokens
  $specialText=ConvertFrom-GfxTokenizerTokenIds -Tokenizer $tokenizer -TokenIds $special
- Write-Host ('SPECIAL DEBUG ids={0}; decoded=[{1}]; specials={2}' -f ($special -join ','),$specialText,(($tokenizer.SpecialTokens|ForEach-Object{$_.content+'='+$_.id}) -join ';'))
  Assert-Pipeline ($special -contains 257 -and $special -notcontains 256 -and $specialText -ceq 'x<|im_start|>y') 'explicit recognition selects the longest matching special token and round-trips'
  Assert-Pipeline ((Get-GfxTokenizerTokenIds -Tokenizer $tokenizer -Text '').Count -eq 0) 'empty input produces an empty token sequence'
  Reject-Pipeline { Get-GfxTokenizerTokenIds -Tokenizer $tokenizer -Text ('x'*50) -MaxInputCharacters 10 } 'input character cap is enforced'
