@@ -408,7 +408,9 @@ function Invoke-GfxOwnedCrawl {
  $pages=0
  while(($queue.Count -gt 0 -or $sitemapQueue.Count -gt 0) -and $requests -lt $MaxPages){
   if($queue.Count -eq 0){
+   if($sitemapsFetched -ge 32){break}
    $sitemapUrl=$sitemapQueue.Dequeue()
+   $sitemapsFetched++
    $mapUri=Normalize-GfxOwnedCrawlUrl -Value $sitemapUrl -AllowedHosts $allowedHostArray
    if($null -eq $mapUri -or $known.ContainsKey($mapUri.AbsoluteUri)){continue}
    try{
@@ -427,8 +429,8 @@ function Invoke-GfxOwnedCrawl {
   if(-not $robots.ContainsKey($uri.Host)){
    try{
     $robots[$uri.Host]=Get-GfxOwnedRobotsPolicy -Origin $uri
-    foreach($map in $robots[$uri.Host].sitemapUrls){$sitemapQueue.Enqueue($map)}
-    $sitemapQueue.Enqueue((New-Object Uri($uri.GetLeftPart([UriPartial]::Authority)+'/sitemap.xml')).AbsoluteUri)
+    foreach($map in $robots[$uri.Host].sitemapUrls){if($sitemapQueue.Count -lt 32){$sitemapQueue.Enqueue($map)}}
+    if($sitemapQueue.Count -lt 32){$sitemapQueue.Enqueue((New-Object Uri($uri.GetLeftPart([UriPartial]::Authority)+'/sitemap.xml')).AbsoluteUri)}
    }catch{$robots[$uri.Host]=[pscustomobject]@{rules=@([pscustomobject]@{kind='disallow';path='/' });sitemapUrls=@();groupSelection='FAIL_CLOSED'}}
   }
   if(-not(Test-GfxRobotsPathAllowed -Policy $robots[$uri.Host] -Path $uri.AbsolutePath)){continue}
@@ -438,6 +440,7 @@ function Invoke-GfxOwnedCrawl {
    if($elapsed -lt 1000){Start-Sleep -Milliseconds ([int](1000-$elapsed))}
   }
   $lastRequest[$uri.Host]=[DateTime]::UtcNow
+  $requests++
   try{$response=Invoke-GfxOwnedHttpGet -Uri $uri -MaxBytes $script:GfxOwnedMaxPageBytes}catch{continue}
   $pages++
   if($response.status -ge 300 -and $response.status -lt 400){continue}
@@ -446,7 +449,8 @@ function Invoke-GfxOwnedCrawl {
   if([string]::IsNullOrWhiteSpace($parsed.text)){continue}
   $sha=[Security.Cryptography.SHA256]::Create()
   try{$digest=([BitConverter]::ToString($sha.ComputeHash($response.bytes))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
-  if($documents.Count -ge 1000){$documents.RemoveAt(0)}`n  $documents.Add([pscustomobject]@{url=$uri.AbsoluteUri;title=$parsed.title;text=$parsed.text;contentSha256=$digest;fetchedUtc=[DateTime]::UtcNow.ToString('o');etag=$response.etag;lastModified=$response.lastModified})
+  if($documents.Count -ge 1000){$documents.RemoveAt(0)}
+  $documents.Add([pscustomobject]@{url=$uri.AbsoluteUri;title=$parsed.title;text=$parsed.text;contentSha256=$digest;fetchedUtc=[DateTime]::UtcNow.ToString('o');etag=$response.etag;lastModified=$response.lastModified})
   $known[$uri.AbsoluteUri]=$true
   if($entry.depth -lt $MaxDepth){
    foreach($link in $parsed.links){
