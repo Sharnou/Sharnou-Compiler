@@ -83,7 +83,7 @@ function Read-GfxBpeTokenizer {
  Assert-GfxPipelineFlag $model.ignore_merges 'BPE.ignore_merges' $false
  if($null-eq $model.vocab -or $model.vocab -is [Array] -or $model.vocab -is [string]){throw 'BPE vocabulary must be an object.'}
  $props=@(Get-GfxPipelineObjectEntries -Object $model.vocab)
- if($props.Count -lt 256 -or $props.Count -gt $MaxVocabularyEntries){throw 'Vocabulary entry count is outside the configured bound.'}
+ if($props.Count -lt 256 -or $props.Count -gt $MaxVocabularyEntries){throw ('Vocabulary entry count {0} is outside bounds; parsed object type={1}.' -f $props.Count,$model.vocab.GetType().FullName)}
  $idSet=New-Object 'System.Collections.Generic.HashSet[int]'
  foreach($p in $props){
   if([string]::IsNullOrEmpty($p.Name) -or $p.Name.Length -gt 1024){throw 'Vocabulary token is empty or too long.'}
