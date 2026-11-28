@@ -57,6 +57,7 @@ jobs:
         run: .\Tests\Test-GfxPinnedHttpsTransport.ps1
       - name: H.3 controlled TLS, peer binding, deadlines and cleanup qualification
         shell: powershell
+        timeout-minutes: 3
         run: .\\Tests\\Test-GfxPinnedHttpsQualification.ps1
       - name: DGA-GFX-0.5G owned web search regression
         shell: powershell
