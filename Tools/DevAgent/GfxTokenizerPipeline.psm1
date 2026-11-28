@@ -13,14 +13,30 @@ function Read-GfxPipelineJsonFile {
  if($bytes.Length -ge 3 -and $bytes[0]-eq 0xEF -and $bytes[1]-eq 0xBB -and $bytes[2]-eq 0xBF){throw 'Tokenizer JSON BOM is rejected.'}
  try{$json=(New-Object Text.UTF8Encoding($false,$true)).GetString($bytes)}catch{throw 'Tokenizer artifact is not valid UTF-8.'}
  & $script:GfxSafeReaderModule {param($text) Assert-GfxNoDuplicateJsonKeys -JsonText $text} $json
- try{$doc=ConvertFrom-Json -InputObject $json -ErrorAction Stop}catch{throw 'Tokenizer JSON is malformed.'}
+ try {
+  Add-Type -AssemblyName System.Web.Extensions
+  $serializer=New-Object System.Web.Script.Serialization.JavaScriptSerializer
+  $serializer.MaxJsonLength=[int]$MaxBytes
+  $serializer.RecursionLimit=64
+  $doc=$serializer.DeserializeObject($json)
+ } catch { throw 'Tokenizer JSON is malformed or exceeds parser limits.' }
  return [pscustomobject]@{Document=$doc;ByteCount=[long]$bytes.Length;FullPath=$full}
 }
 
+function Get-GfxPipelineObjectEntries {
+ param($Object)
+ $entries=New-Object 'System.Collections.Generic.List[object]'
+ if($Object -is [System.Collections.IDictionary]){
+  foreach($key in $Object.Keys){$entries.Add([pscustomobject]@{Name=[string]$key;Value=$Object[$key]})}
+ } else {
+  foreach($property in $Object.PSObject.Properties){$entries.Add([pscustomobject]@{Name=$property.Name;Value=$property.Value})}
+ }
+ return ,$entries.ToArray()
+}
 function Assert-GfxPipelineKeys {
  param($Object,[string[]]$Expected,[string]$Name)
  if($null-eq $Object -or $Object -is [Array] -or $Object -is [string]){throw "$Name must be an object."}
- $actual=@($Object.PSObject.Properties|ForEach-Object{$_.Name}|Sort-Object -CaseSensitive)
+ $actual=@(Get-GfxPipelineObjectEntries -Object $Object|ForEach-Object{$_.Name}|Sort-Object -CaseSensitive)
  $wanted=@($Expected|Sort-Object -CaseSensitive)
  if(($actual -join '|') -cne ($wanted -join '|')){throw "$Name contains missing or unsupported fields."}
 }
@@ -66,7 +82,7 @@ function Read-GfxBpeTokenizer {
  Assert-GfxPipelineFlag $model.byte_fallback 'BPE.byte_fallback' $false
  Assert-GfxPipelineFlag $model.ignore_merges 'BPE.ignore_merges' $false
  if($null-eq $model.vocab -or $model.vocab -is [Array] -or $model.vocab -is [string]){throw 'BPE vocabulary must be an object.'}
- $props=@($model.vocab.PSObject.Properties)
+ $props=@(Get-GfxPipelineObjectEntries -Object $model.vocab)
  if($props.Count -lt 256 -or $props.Count -gt $MaxVocabularyEntries){throw 'Vocabulary entry count is outside the configured bound.'}
  $idSet=New-Object 'System.Collections.Generic.HashSet[int]'
  foreach($p in $props){
@@ -115,7 +131,7 @@ function Read-GfxTokenizerConfig {
  if([long]$doc.vocab_size -ne $Tokenizer.VocabularyCount){throw 'Tokenizer-config vocabulary size disagrees with tokenizer.json.'}
  Assert-GfxPipelineFlag $doc.add_prefix_space 'TokenizerConfig.add_prefix_space' $false
  if($null-eq $doc.added_tokens_decoder -or $doc.added_tokens_decoder -is [Array]){throw 'added_tokens_decoder must be an object.'}
- $entries=@($doc.added_tokens_decoder.PSObject.Properties)
+ $entries=@(Get-GfxPipelineObjectEntries -Object $doc.added_tokens_decoder)
  if($entries.Count -ne $Tokenizer.SpecialTokenCount){throw 'Tokenizer-config added-token count disagrees with tokenizer.json.'}
  foreach($entry in $entries){
   if($entry.Name -notmatch '^(0|[1-9][0-9]*)$'){throw 'Added-token decoder key is not a canonical ID.'}
