@@ -452,7 +452,7 @@ function Complete-GfxOwnedPinnedTlsSession {
   $authWait=$authResult.AsyncWaitHandle
   try{
    if(-not $authWait.WaitOne(15000,$false)){
-    $sslStream.Dispose();$networkStream.Dispose();$Socket.Dispose()
+    $Socket.Dispose();$sslStream.Dispose();$networkStream.Dispose()
     [void]$authWait.WaitOne(1000,$false)
     if($authResult.IsCompleted){try{$sslStream.EndAuthenticateAsClient($authResult)}catch{}}
     throw 'Pinned TLS handshake exceeded its 15 second deadline; the socket was closed.'
@@ -464,9 +464,9 @@ function Complete-GfxOwnedPinnedTlsSession {
   return [pscustomobject]@{networkStream=$networkStream;sslStream=$sslStream;peer=$peer;targetHost=$TargetHost;protocol=$sslStream.SslProtocol;revocationCheck=$true}
  }finally{
   if(-not $completed){
+   $Socket.Dispose()
    if($null -ne $sslStream){$sslStream.Dispose()}
    if($null -ne $networkStream){$networkStream.Dispose()}
-   $Socket.Dispose()
   }
  }
 }
