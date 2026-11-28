@@ -14,7 +14,7 @@ Assert-Bpe ((ConvertFrom-GfxBpeTokenIds -Tokenizer $t -TokenIds $ids) -ceq 'hell
 $bv=[pscustomobject]@{}
 for($i=0;$i -lt 256;$i++){$sym=ConvertTo-GfxByteAlphabet -Bytes ([byte[]]@([byte]$i));$bv|Add-Member -NotePropertyName $sym -NotePropertyValue $i}
 $bt=New-GfxBpeTokenizer -Vocab $bv -Merges @()
-$sample='Sharnou graphics: Cairo / 世界'
+$sample='Sharnou graphics: Cairo / '+[string][char]0x4E16+[string][char]0x754C
 $round=ConvertFrom-GfxBpeTokenIds -Tokenizer $bt -TokenIds (Get-GfxBpeTokenIds -Tokenizer $bt -PretokenizedSegment $sample)
 Assert-Bpe ($round -ceq $sample) 'multibyte Unicode survives reversible GPT-2 byte mapping'
 Assert-Bpe ((Get-GfxBpeTokenIds -Tokenizer $t -PretokenizedSegment '').Count -eq 0) 'empty segment emits no token IDs'
