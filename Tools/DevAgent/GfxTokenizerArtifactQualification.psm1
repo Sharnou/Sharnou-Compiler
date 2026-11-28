@@ -127,11 +127,12 @@ function Measure-GfxTokenizerArtifactBundle {
  }
  $tokenizer=Read-GfxBpeTokenizer -Path (Join-Path $root 'tokenizer.json') -MaxBytes 8388608 -MaxVocabularyEntries 60000 -MaxMergeEntries 60000 -MaxSpecialTokens 64
  $config=Read-GfxTokenizerConfig -Path (Join-Path $root 'tokenizer_config.json') -Tokenizer $tokenizer -MaxBytes 262144
+ $configDocument=(Read-GfxQualifiedJson -Path (Join-Path $root 'tokenizer_config.json') -MaxBytes 262144).Document
  $vocabCount=Assert-GfxTokenizerVocabularyAgreement -Tokenizer $tokenizer -VocabPath (Join-Path $root 'vocab.json')
  $tokenizerJson=Read-GfxQualifiedJson -Path (Join-Path $root 'tokenizer.json') -MaxBytes 8388608
  $tokenizer | Add-Member -NotePropertyName BpeMergeList -NotePropertyValue @($tokenizerJson.Document.model.merges)
  $mergeCount=Assert-GfxTokenizerMergeAgreement -Tokenizer $tokenizer -MergesPath (Join-Path $root 'merges.txt')
- $specialEvidence=Assert-GfxSpecialTokenMapAgreement -Tokenizer $tokenizer -ConfigDocument $config -SpecialMapPath (Join-Path $root 'special_tokens_map.json')
+ $specialEvidence=Assert-GfxSpecialTokenMapAgreement -Tokenizer $tokenizer -ConfigDocument $configDocument -SpecialMapPath (Join-Path $root 'special_tokens_map.json')
  $output=[IO.Path]::GetFullPath($OutputPath)
  $outputParent=Split-Path -Parent $output
  if(-not(Test-Path -LiteralPath $outputParent -PathType Container)){throw 'Receipt output directory must already exist.'}
