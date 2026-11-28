@@ -708,3 +708,28 @@ The initial attempt timed out during CurrentUser Root trust-store installation; 
 **Exact-head Windows result:** commit `e08b4da5e9802f95a84c9430f8c5b636f3eef179`, run [46202610131](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46202610131), SUCCESS. H.1 19/19; H.2 28/28; H.3 21/21. Inherited regression breakdown: 0.5G 20/20; 0.5F 12/12; 0.5E 11/11; 0.5D 11/11; 0.5C 9/9; 0.5B 26/26; 0.5A 30/30; DGA-GFX-0.3 30/30; DGA-GFX-0.4 49/49. **Inherited 198/198; complete exact-head workflow 266/266; every workflow step succeeded.**
 
 The result qualifies the managed Windows bootstrap candidate within the stated fixture boundaries. It does not qualify native Sharnou typed imports, Winsock, SSPI/Schannel, a native HTTPS executable, raw-wire ClientHello SNI, signed CRL/revocation behavior, cancellable system DNS, a live DNS-rebinding race, or public crawling. Arbitrary-domain unattended networking remains disabled. Model readiness remains BLOCKED. No default-branch merge, release, machine-wide trust change, external tokenizer/inference dependency, or process authority change is authorized.
+
+
+## DGA-GFX-0.5H.4 — manifest-backed native Win64 typed imports — 2026-11-29
+
+Tracking issue [#56](https://github.com/Sharnou/Sharnou-Compiler/issues/56). Design document: [DGA-GFX-0.5H.4-NATIVE-TYPED-IMPORTS.md](DGA-GFX-0.5H.4-NATIVE-TYPED-IMPORTS.md). Branch: `devagent-gfx-h4-native-typed-imports-20261129`, based on H.3 exact head `34c710f6ae49dab1d6f9e665808c5d0d3f091dca`.
+
+**Status: GENERATED DESIGN CANDIDATE / IMPLEMENTATION NOT STARTED.** The prior H.3 exact-head Windows run [46202779801](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46202779801) passed H.1 19/19, H.2 28/28, H.3 21/21 and all 198 inherited DGA-GFX regressions, 266/266 total. H.3 remains managed PowerShell/.NET bootstrap evidence only.
+
+H.4's source contract is the H.1 v1 ABI manifest: 53 types, 17 structures and 21 API imports under exactly Ws2_32.dll, Secur32.dll and Crypt32.dll. Its objective is to implement a closed manifest consumer, typed Win64 register/stack lowering, PE32+ import emission, independent verification of the final executable's actual import table, and a bounded WSAStartup/WSACleanup runtime probe that does not perform DNS or socket connections.
+
+### Mandatory dependency gate
+
+- PR #16 stack-probe/unwind candidate: head `2b5e293a053b82925ddac4d07668114323f7fa08`, Windows run [45705885349](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/45705885349), SUCCESS; PR remains OPEN / UNMERGED.
+- PR #17 ABI/baseline integration candidate: head `3272a095dd697541f7f3fd4d0a6636178028b8ca`, Windows runs [45719391264](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/45719391264) and [45719391201](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/45719391201), SUCCESS; PR remains OPEN / DRAFT / UNMERGED.
+- H.3 Stage0 compiler blob `ee01ef77b068df5d149934fbf463c43b34c54bf3` does not contain the PR #16/#17 ABI candidate changes. H.4 must reconcile exact merge-bases, changed files, blobs and test inventories; no blind cherry-pick, assumed dependency or ABI weakening.
+- The PR #17 call emitter still leaves the first four imported-call register arguments manually prepared at call sites. H.4 must implement fully signature-driven register and stack marshalling and complete Issue #1's remaining Windows OS unwind-walk/exception-dispatch acceptance. Keep Issue #1 OPEN until all gates pass.
+
+The H.4 design branch also passed its inherited Windows regression guard on exact docs branch head `f9c6297e1863ddaad882385ae32d69e380cb32d8`, run [46203631718](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46203631718): H.1 19/19, H.2 28/28, H.3 21/21, inherited 198/198; 266/266 overall. Every workflow step succeeded. This validates that the H.3 parent regression chain remains green on the H.4 documentation branch; it does **not** qualify any H.4 compiler/import implementation, which has not started.
+
+### H.4 scope and boundary
+
+H.4 does not perform DNS, socket connect, TLS, HTTP, public crawling, model inference, process execution or a security-authority change. No arbitrary DLL, ordinal/delay import, LoadLibrary/GetProcAddress escape, raw function pointer, variadic call or non-null callback is permitted. The final PE import table is the authority for the executable's import set.
+
+H.5 native Winsock; H.6 native Schannel/Crypt32 TLS; H.7 native bounded HTTP/crawler integration; and H.8 controlled native interoperability are proposals only and remain blocked until H.4 acceptance.
+
