@@ -11,8 +11,8 @@ $t=New-GfxBpeTokenizer -Vocab $v -Merges @('h e','l l','he ll','hell o')
 $ids=Get-GfxBpeTokenIds -Tokenizer $t -PretokenizedSegment 'hello'
 Assert-Bpe ($ids.Count -eq 1 -and $ids[0] -eq 7) 'ranked BPE merges resolve to expected vocabulary ID'
 Assert-Bpe ((ConvertFrom-GfxBpeTokenIds -Tokenizer $t -TokenIds $ids) -ceq 'hello') 'BPE decoder reconstructs UTF-8 text'
-$bv=[pscustomobject]@{}
-for($i=0;$i -lt 256;$i++){$sym=ConvertTo-GfxByteAlphabet -Bytes ([byte[]]@([byte]$i));$bv|Add-Member -NotePropertyName $sym -NotePropertyValue $i}
+$bv=New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
+for($i=0;$i -lt 256;$i++){$sym=ConvertTo-GfxByteAlphabet -Bytes ([byte[]]@([byte]$i));$bv.Add($sym,[object]$i)}
 $bt=New-GfxBpeTokenizer -Vocab $bv -Merges @()
 $sample='Sharnou graphics: Cairo / '+[string][char]0x4E16+[string][char]0x754C
 $round=ConvertFrom-GfxBpeTokenIds -Tokenizer $bt -TokenIds (Get-GfxBpeTokenIds -Tokenizer $bt -PretokenizedSegment $sample)
