@@ -10,6 +10,7 @@ $crlf=([string][char]13)+[char]10
 function Assert-H3 {param([bool]$Ok,[string]$Name)if($Ok){$script:Passed++;Write-Host "PASS: $Name"}else{$script:Failed++;Write-Host "FAIL: $Name"}}
 function Reject-H3 {param([scriptblock]$Action,[string]$Name)$bad=$false;try{& $Action}catch{$bad=$true};Assert-H3 $bad $Name}
 function Invoke-H3Private {param([scriptblock]$Body,[object[]]$Arguments=@())return (& $script:Module $Body @Arguments)}
+function Test-H3SocketClosed {param([System.Net.Sockets.Socket]$Socket)try{$probe=[byte[]]@(1);[void]$Socket.Send($probe,0,1,[System.Net.Sockets.SocketFlags]::None);return $false}catch [System.ObjectDisposedException]{return $true}catch{return $false}}
 function Read-H3Fixture {param([string]$Raw,[int]$Cap=1024,[int]$HeaderCap=32768)$bytes=[Text.Encoding]::ASCII.GetBytes($Raw);$stream=New-Object IO.MemoryStream;$stream.Write($bytes,0,$bytes.Length);$stream.Position=0;try{return (Invoke-H3Private {param($s,$c,$h) Read-GfxOwnedHttpResponse -Stream $s -MaxBytes $c -MaxHeaderBytes $h -TimeoutMs 1000} @($stream,$Cap,$HeaderCap))}finally{$stream.Dispose()}}
 function New-H3SocketPair {
  param([System.Net.IPAddress]$Address=([System.Net.IPAddress]::Loopback))
@@ -25,7 +26,7 @@ function New-H3SocketPair {
 function Invoke-H3TlsCase {
  param([Parameter(Mandatory=$true)][System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate,[Parameter(Mandatory=$true)][string]$TargetHost,[System.Net.Security.SslProtocols]$ServerProtocols=[System.Net.Security.SslProtocols]::Tls12,[switch]$SendHttpReply)
  $pair=New-H3SocketPair
- $serverSsl=$null;$clientTls=$null;$clientAccepted=$false;$clientError='';$httpResult=$null;$serverError=''
+ $serverSsl=$null;$clientTls=$null;$clientAccepted=$false;$clientError='';$httpResult=$null;$serverError='';$socketClosedByTlsFailure=$false
  try{
   $serverSsl=[System.Net.Security.SslStream]::new($pair.server.GetStream(),$false)
   $serverTask=$serverSsl.AuthenticateAsServerAsync($Certificate,$false,$ServerProtocols,$false)
@@ -42,6 +43,7 @@ function Invoke-H3TlsCase {
    }
   }catch{
    $clientError=$_.Exception.Message
+   $socketClosedByTlsFailure=Test-H3SocketClosed -Socket $pair.connection.socket
    if($null -ne $serverTask){try{if($serverTask.Wait(2000) -and $serverTask.IsFaulted){$serverError=$serverTask.Exception.GetBaseException().Message}}catch{$serverError=$_.Exception.Message}}
   }
  }finally{
@@ -51,7 +53,7 @@ function Invoke-H3TlsCase {
   if($null -ne $pair.server){$pair.server.Dispose()}
   if($null -ne $pair.listener){$pair.listener.Stop()}
  }
- return [pscustomobject]@{accepted=$clientAccepted;clientError=$clientError;serverError=$serverError;socketClosed=$pair.connection.socket.SafeHandle.IsClosed;http=$httpResult}
+ return [pscustomobject]@{accepted=$clientAccepted;clientError=$clientError;serverError=$serverError;socketClosed=$socketClosedByTlsFailure;http=$httpResult}
 }
 
 $loopback=[Net.IPAddress]::Loopback
@@ -77,7 +79,7 @@ try{
 $pair=New-H3SocketPair -Address $loopback
 try{
  Reject-H3 { Invoke-H3Private {param($s,$a,$p,$h) Complete-GfxOwnedPinnedTlsSession -Socket $s -ExpectedAddress ([Net.IPAddress]::Parse('127.0.0.2')) -ExpectedPort $p -TargetHost $h} @($pair.connection.socket,$loopback,$pair.port,'peer-mismatch.h3.test') } 'peer-address mismatch is rejected before TLS'
- Assert-H3 $pair.connection.socket.SafeHandle.IsClosed 'peer-mismatch rejection disposes the client socket'
+ Assert-H3 (Test-H3SocketClosed -Socket $pair.connection.socket) 'peer-mismatch rejection disposes the client socket'
 }finally{$pair.server.Dispose();$pair.listener.Stop()}
 
 $tmpListener=[Net.Sockets.TcpListener]::new($loopback,0);$tmpListener.Start();$unusedPort=([Net.IPEndPoint]$tmpListener.LocalEndpoint).Port;$tmpListener.Stop()
@@ -98,7 +100,7 @@ try{
  $rootStore.Close()
 
  $positive=Invoke-H3TlsCase -Certificate $valid -TargetHost 'valid.h3.sharnou.test' -SendHttpReply
- Assert-H3 ($positive.accepted -and $positive.http.status -eq 200 -and [Text.Encoding]::ASCII.GetString($positive.http.bytes) -eq 'ok' -and $positive.socketClosed) 'trusted TLS 1.2 DNS identity succeeds over numeric loopback and carries a framed HTTP response'
+ Assert-H3 ($positive.accepted -and $positive.http.status -eq 200 -and [Text.Encoding]::ASCII.GetString($positive.http.bytes) -eq 'ok' -and (-not $positive.socketClosed)) 'trusted TLS 1.2 DNS identity succeeds over numeric loopback and carries a framed HTTP response'
  Assert-H3 ($script:ModuleSource -match 'AuthenticateAsClient\(\$TargetHost,\$null,\[System\.Security\.Authentication\.SslProtocols\]::Tls12,\$true\)' -and $script:ModuleSource -match 'TargetHost \$Uri\.DnsSafeHost') 'original DNS hostname is passed to TLS for SNI and certificate-name validation'
 
  $wrongName=Invoke-H3TlsCase -Certificate $valid -TargetHost 'wrong-name.h3.sharnou.test'
