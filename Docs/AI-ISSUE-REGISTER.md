@@ -652,21 +652,21 @@ This is PowerShell qualification-reader evidence only. No actual model artifact 
 
 ## Issue #53 - DGA-GFX-0.5H: IP-pinned HTTPS transport and native network ABI
 
-Issue [#53](https://github.com/Sharnou/Sharnou-Compiler/issues/53) is the next proposed engineering action after the DGA-GFX-0.5G owned crawler/local BM25/context implementation.
+Issue [#53](https://github.com/Sharnou/Sharnou-Compiler/issues/53) is now being executed through draft PR #54, stacked on DGA-GFX-0.5G PR #52 exact parent head `4fb3a7feec9dcbc5e04ebeab54e54ca987ce389a`. The 0.5G parent has exact-head Windows push run [46196682849](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46196682849) and PR run [46196685131](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46196685131), both successful; 198/198 inherited tests pass.
 
-The 0.5G candidate remains PR #52 OPEN / DRAFT / UNMERGED at exact head 6ea625300f0cae13004a513829904e2314d87d45; final exact-head Windows push and pull-request runs 46196529414 and 46196533615 both passed. Full inherited regression is 198/198.
+The 0.5G DNS preflight + HttpWebRequest path did not bind its checked address to the actual request socket. PR #54 replaces that bootstrap path with a numeric-IP Socket and actual connected-peer comparison. This candidate improves the running bootstrap crawler, but it does not yet satisfy the native Winsock/Schannel requirement.
 
-0.5G's current HttpWebRequest preflight checks DNS addresses but does not pin the checked address to the socket used by the request. DNS rebinding remains an explicitly documented limitation. Do not allow unattended crawling of arbitrary domains until the native socket transport is qualified.
+The current sequence status is:
+1. H.1 contract/audit candidate is implemented: versioned manifest + schema for 21 allowed API imports, Win64 call-frame rules, types/layouts, error/ownership rules and exact Stage0 feasibility audit. The compiler still lacks the generic typed import declaration/call builder and manifest reader.
+2. H.2 bootstrap reference candidate is implemented: one A/AAAA resolver operation, special-purpose address policy, numeric IP connect, exact peer endpoint equality, strict HTTP/1.1 parsing and common robots/sitemap/page transport. It uses .NET Socket APIs in the PowerShell bootstrap, not Sharnou-generated Winsock calls.
+3. TLS bootstrap uses .NET SslStream on the pinned socket, original DNS hostname as target, explicit TLS 1.2 and revocation checking with default platform certificate validation. Direct Sharnou-generated SSPI/Schannel code remains NOT IMPLEMENTED. Native H.2 cannot be accepted until H.1 compiler/ABI gates are accepted.
+4. H.3 remains pending: controlled live TLS/SNI/certificate/revocation fixtures, actual peer mismatch integration, resolver timeout/cancellation, bounds and cleanup tests.
 
-The ordered 0.5H gates are:
-1. H.1: audit/define a versioned, manifest-backed typed Win64 network/TLS import contract and qualify its ABI. The reviewed Stage0 compiler uses a builtin/intrinsic table and manually emitted IAT calls; a general typed FFI was not established.
-2. H.2: after H.1, implement direct numeric-IP Winsock connection plus Schannel TLS, retaining the DNS hostname for SNI/certificate identity. Bind and verify the actual peer endpoint; reject redirects and proxies.
-3. H.3: exercise IPv4/IPv6 and mixed DNS answers, peer pinning, TLS certificate/hostname/revocation failures, HTTP framing ambiguity, bounds, timeouts, cancellation, robots/sitemap policy and deterministic resource cleanup.
+Initial PR #54 workflow run [46199243375](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46199243375) failed only at the H.1 assertion that expected XMM15 as an explicit register token while the manifest represented the nonvolatile XMM bank as a range. Eighteen H.1 assertions passed and one failed; later H.2 and inherited steps were skipped by fail-fast execution. The contract has been corrected to enumerate XMM6-XMM15 individually. This is a test-contract correction, not a compiler ABI pass. New exact-head CI is required.
 
 Independence remains mandatory: no Brave or hosted search API, Common Crawl, third-party tokenizer runtime, hosted LLM as a required service, external inference engine, package dependency, downloaded compiler, MSVC, Clang, external assembler or linker. Windows Winsock/Schannel are permitted OS facilities, not third-party search/inference providers.
 
-Status: PROPOSED / NOT IMPLEMENTED. Issue #53 does not authorize native compiler or security-boundary changes until the existing compiler baseline and ABI prerequisites are re-audited. Model activation remains BLOCKED; Phase 2B.8/R5 is independent.
-
+Current acceptance state: H.1 manifest/audit and H.2 managed bootstrap code are submitted in [draft PR #54](https://github.com/Sharnou/Sharnou-Compiler/pull/54), but candidate CI is NOT YET QUALIFIED. Native typed imports, native Schannel, H.3 integration tests and model activation remain BLOCKED. Keep network access opt-in and do not enable unattended arbitrary-domain crawling until H.3 and all policy/transport gates are accepted. Phase 2B.8/R5 remains independent.
 
 ## DGA-GFX-0.5H implementation candidate - H.1 / H.2 / TLS bootstrap - 2026-11-29
 
