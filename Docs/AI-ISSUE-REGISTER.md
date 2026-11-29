@@ -860,3 +860,14 @@ E.3 adds an original 83-case Windows PowerShell 5.1 replay: Stage 2 25, Stage 4 
 
 - E.3.1 Windows preflight detected a gzip CRC mismatch in the checked-in forensic implementation payload. It stopped before archive extraction or compiler execution; no original archive bytes were changed.
 - Status: FAILED_PAYLOAD_INTEGRITY. Replace the payload from the locally verified source, confirm expanded SHA-256 `8b350335a2d2dc18b6cf3b803d13b0300e18e59e89b06db1393f405999ac65e3`, then rerun. E.3.2 remains blocked.
+
+
+## H.4.0-E.3.1 - rejected PE retention before compiler repair - 2026-11-30
+
+- Candidate branch: `devagent-h4-e3-1-pe-capture-20261130`; head at handoff: `a84377de525d30937c52d0c0450ade1118b2c373`; draft PR #75 stacks on PR #72. No merge or default-branch update.
+- Confirmed historical E.3 run #46313284224: 79/83 executed, 36 passed, 43 failed, zero skipped. Original M1-M6 Hello build failed with `Import descriptor has a missing name or IAT.`; archived cleanup deleted the rejected PE. No descriptor cause can be asserted from that run.
+- Rejected gzip forensic payload and its launcher/recovery workflow were removed after Windows raw-DEFLATE examination run #46325027108 showed expanded bytes did not match the pinned reviewed source SHA-256. The untrusted candidate was not executed.
+- Replacement plain PowerShell source adds same-run E.2/archive identity binding, diagnostic-only cleanup suppression, exact archived verifier execution, pre-parse rejected-PE retention and hashing, bounded PE32+ structural/descriptor/thunk reporting, and post-run immutability checks.
+- Seven synthetic PE parser cases are integrated into the Windows PowerShell 5.1 source preflight. Static inspection has passed; exact-head Windows qualification is not yet complete.
+- Latest exact-head push workflow #46326033258 on `a84377de525d30937c52d0c0450ade1118b2c373` was observed IN_PROGRESS at H.4.0-B. E.3.1 steps had not yet executed at that observation. No exact-head pass is claimed.
+- Rejected PE retention: NOT YET DEMONSTRATED. Actual import descriptor defect: UNIDENTIFIED. Compiler repair: NOT STARTED. E.3.2/E.4/H.4.0-F remain blocked until the PE is retained and independently inspected.
