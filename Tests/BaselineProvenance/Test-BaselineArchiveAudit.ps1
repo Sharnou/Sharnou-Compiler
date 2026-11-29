@@ -291,6 +291,17 @@ try {
     $testReport = Compare-BaselineArchiveInventories -LeftInventoryPath $docsLeftPath -RightInventoryPath $docsRightPath
     Assert-Baseline ($testReport.classification -eq 'DIFFERENT') 'changed frozen test scripts classify as DIFFERENT'
 
+    $emptyZip = Join-Path $tempRoot 'empty-archive.zip'
+    Write-TestZip -Path $emptyZip -Entries @()
+    $emptyBytes = [IO.File]::ReadAllBytes($emptyZip)
+    $emptyInventory = New-BaselineArchiveInventory -ArchivePath $emptyZip -ExpectedSha256 (Get-TestHash -Bytes $emptyBytes) -ExpectedSizeBytes $emptyBytes.LongLength
+    $emptyInventoryOne = Join-Path $tempRoot 'empty-inventory-one.json'
+    $emptyInventoryTwo = Join-Path $tempRoot 'empty-inventory-two.json'
+    [IO.File]::WriteAllText($emptyInventoryOne,(ConvertTo-Json -InputObject $emptyInventory -Depth 12),([Text.UTF8Encoding]::new($false)))
+    [IO.File]::WriteAllText($emptyInventoryTwo,(ConvertTo-Json -InputObject $emptyInventory -Depth 12),([Text.UTF8Encoding]::new($false)))
+    $emptyReport = Compare-BaselineArchiveInventories -LeftInventoryPath $emptyInventoryOne -RightInventoryPath $emptyInventoryTwo
+    Assert-Baseline ($emptyReport.classification -eq 'IDENTICAL' -and $emptyReport.counts.leftFiles -eq 0 -and $emptyReport.counts.rightFiles -eq 0) 'empty deterministic inventories compare without binding errors'
+
     $unsafeOutput = Join-Path $tempRoot 'overwrite-source.zip'
     Copy-Item -LiteralPath $validZip -Destination $unsafeOutput
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $unsafeOutput -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -OutputPath $unsafeOutput } 'inventory writer cannot overwrite the archive source'
