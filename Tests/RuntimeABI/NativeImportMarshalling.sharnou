@@ -1,0 +1,4 @@
+print(native_GetProcessId(native_GetCurrentProcess()));
+print(native_GetCurrentProcessId());
+print(native_IsProcessorFeaturePresent(10));
+print(native_WSAGetLastError());

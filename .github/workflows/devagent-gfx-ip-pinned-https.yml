@@ -8,6 +8,7 @@ on:
       - devagent-gfx-h4-native-typed-imports-20261129
       - devagent-gfx-h4-0-abi-reconcile-20261129
       - devagent-gfx-h4-0b-abi-source-transplant-20261129
+      - devagent-gfx-h4-0c-signature-driven-marshalling-20261129
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -15,6 +16,7 @@ on:
       - devagent-gfx-h3-tls-interoperability-20261129
       - devagent-gfx-h4-native-typed-imports-20261129
       - devagent-gfx-h4-0-abi-reconcile-20261129
+      - devagent-gfx-h4-0b-abi-source-transplant-20261129
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -25,7 +27,16 @@ on:
       - 'Docs/DGA-GFX-0.5H-ABI-AND-PINNED-TLS.md'
       - 'Docs/DGA-GFX-0.5H.4-NATIVE-TYPED-IMPORTS.md'
       - 'Docs/DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md'
+      - 'Docs/DGA-GFX-0.5H.4.0-C-SIGNATURE-DRIVEN-WIN64-CALL-MARSHALLING.md'
       - 'Stage0/SharnouCompiler.ps1'
+      - 'Tests/Test-SignatureMarshalling.ps1'
+      - 'Tests/RuntimeABI/SignatureMarshalling.sharnou'
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-NativeImportMarshalling.ps1'
+      - 'Tests/RuntimeABI/NativeImportMarshalling.sharnou'
+      - 'Tests/RuntimeABI/D3D11ImportCompileOnly.sharnou'
+      - 'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json'
       - 'Tools/SharnouPEVerify.ps1'
       - 'Tests/Test-StackProbeUnwind.ps1'
       - 'Tests/Test-RuntimeABI.ps1'
@@ -65,7 +76,14 @@ jobs:
             'Tools/SharnouPEVerify.ps1',
             'Tests/Test-StackProbeUnwind.ps1',
             'Tests/Test-RuntimeABI.ps1',
-            'Tests/RuntimeABI/RuntimeABICalls.sharnou'
+            'Tests/RuntimeABI/RuntimeABICalls.sharnou',
+            'Tests/Test-SignatureMarshalling.ps1',
+            'Tests/RuntimeABI/SignatureMarshalling.sharnou',
+            'Tools/SharnouWin64Abi.psm1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-NativeImportMarshalling.ps1',
+            'Tests/RuntimeABI/NativeImportMarshalling.sharnou',
+            'Tests/RuntimeABI/D3D11ImportCompileOnly.sharnou'
           )
           foreach ($path in $paths) {
             $bytes = [IO.File]::ReadAllBytes((Join-Path $PWD $path))
@@ -118,6 +136,18 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Test-RuntimeABI.ps1
+      - name: H.4.0-C typed Win64 ABI planner matrix
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-Win64AbiPlanner.ps1
+      - name: H.4.0-C signature-driven generated call marshalling
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-SignatureMarshalling.ps1
+      - name: H.4.0-C manifest-backed native import marshalling
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-NativeImportMarshalling.ps1
       - name: Keep model readiness blocked
         shell: powershell
         run: |

@@ -9,6 +9,10 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+$abiModulePath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouWin64Abi.psm1'))
+if (-not (Test-Path -LiteralPath $abiModulePath -PathType Leaf)) { throw "Required Win64 ABI module is missing: $abiModulePath" }
+Import-Module -Name $abiModulePath -Force -ErrorAction Stop
+
 function Set-Bytes {
     param([byte[]] $Buffer, [int] $Offset, [byte[]] $Bytes)
     if ($Offset -lt 0 -or ($Offset + $Bytes.Length) -gt $Buffer.Length) {
@@ -142,8 +146,8 @@ function Expect-Text {
     return (Move-NextToken)
 }
 function New-AstNode {
-    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [int] $Line = 1, [int] $Column = 1)
-    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Line = $Line; Column = $Column }
+    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [object] $Signature = $null, [int] $Line = 1, [int] $Column = 1)
+    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Signature = $Signature; Line = $Line; Column = $Column }
 }
 function New-Statement {
     param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
@@ -199,15 +203,26 @@ function Parse-Primary {
             elseif ($script:Builtins.ContainsKey($name)) { $target = $script:Builtins[$name]; $isBuiltin = $true }
             else { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined function or standard-library intrinsic '{0}'." -f $name) }
             if ($isBuiltin) { $expectedParameters = @($target.ParameterTypes) }
-            else { $expectedParameters = @($target.Parameters | ForEach-Object { 'Integer' }) }
+            else { $expectedParameters = @($target.Signature.Parameters | ForEach-Object { [string]$_.Type }) }
             if ($callArguments.Count -ne $expectedParameters.Count) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Function '{0}' expects {1} argument(s), but received {2}." -f $name, $expectedParameters.Count, $callArguments.Count) }
             for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {
                 if ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) { Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type) }
             }
             $builtinName = ''
             $returnType = 'Integer'
-            if ($isBuiltin) { $builtinName = [string]$target.Builtin; $returnType = [string]$target.ReturnType }
-            return (New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column)
+            $callSignature = $null
+            if ($isBuiltin) {
+                $builtinName = [string]$target.Builtin
+                $returnType = [string]$target.ReturnType
+                if ($builtinName -eq 'NativeImport') { $callSignature = $target.Signature }
+            } else {
+                $callSignature = $target.Signature
+                $returnType = [string]$target.Signature.ReturnType
+            }
+            if ($returnType -eq 'Void') {
+                Throw-SourceError -Line $token.Line -Column $token.Column -Message "Void native import '$name' cannot be used as a value expression."
+            }
+            return (New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Signature $callSignature -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column)
         }
         $symbol = Find-Variable -Name $name
         if ($null -eq $symbol) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined variable '{0}'." -f $name) }
@@ -391,7 +406,34 @@ function Collect-FunctionHeaders {
             $bodyClose = $i - 1
             if ($script:Builtins.ContainsKey($name)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function name '{0}' is reserved for a Sharnou standard-library intrinsic." -f $name) }; if ($script:Functions.ContainsKey($name)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' is already defined in another module or scope." -f $name) }
             $index = $script:FunctionIndex; $script:FunctionIndex++
-            $functionObject = [pscustomobject]@{ Name = $name; ModulePath = $Module.Path; Module = $Module; HeaderIndex = [int]$functionStart; BodyOpenIndex = $bodyOpen; BodyCloseIndex = $bodyClose; Parameters = $params.ToArray(); Label = ("__sharnou_fn_{0}_{1}" -f $index, $name); Context = $null; BodyStatements = @(); ReturnExpression = $null; Index = $index }
+            $abiParameters = [System.Collections.Generic.List[object]]::new()
+            for ($parameterIndex = 0; $parameterIndex -lt $params.Count; $parameterIndex++) {
+                $parameterToken = $params[$parameterIndex]
+                $abiParameters.Add([pscustomobject]@{
+                    Name = [string]$parameterToken.Text
+                    Type = 'Integer'
+                    CanonicalType = 'i32'
+                    AbiClass = 'Integer'
+                    WidthBits = 32
+                    Signed = $true
+                    Ordinal = $parameterIndex
+                    Line = [int]$parameterToken.Line
+                    Column = [int]$parameterToken.Column
+                })
+            }
+            $abiSignature = [pscustomobject]@{
+                Version = 1
+                Architecture = 'AMD64'
+                CallingConvention = 'MicrosoftX64'
+                Parameters = $abiParameters.ToArray()
+                ParameterCount = $abiParameters.Count
+                ReturnType = 'Integer'
+                ReturnCanonicalType = 'i32'
+                ReturnWidthBits = 32
+                ReturnSigned = $true
+                IsVariadic = $false
+            }
+            $functionObject = [pscustomobject]@{ Name = $name; ModulePath = $Module.Path; Module = $Module; HeaderIndex = [int]$functionStart; BodyOpenIndex = $bodyOpen; BodyCloseIndex = $bodyClose; Parameters = $params.ToArray(); Signature = $abiSignature; Label = ("__sharnou_fn_{0}_{1}" -f $index, $name); Context = $null; BodyStatements = @(); ReturnExpression = $null; Index = $index }
             $script:Functions.Add($name, $functionObject)
             continue
         }
@@ -598,33 +640,7 @@ function Emit-StackArgumentRax {
     if ($Offset -lt 0x20 -or $Offset -gt 0x78 -or ($Offset % 8) -ne 0) { throw "Invalid Windows x64 stack argument offset: $Offset" }
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0x44, 0x24, [byte]$Offset))
 }
-function Emit-Win64CallIat {
-    param([UInt32] $TargetRva, [object[]] $StackArguments = @())
-    if ($StackArguments.Count -gt 12) { throw "Windows x64 IAT calls support at most 12 stack arguments; received $($StackArguments.Count)." }
-    # Reserve shadow space plus all stack arguments, rounded to 16 bytes.
-    $callFrameSize = Align-Up -Value (0x20 + ($StackArguments.Count * 8)) -Alignment 0x10
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC))
-    Emit-I32 -Value $callFrameSize
-    for ($i = 0; $i -lt $StackArguments.Count; $i++) {
-        $argument = $StackArguments[$i]
-        switch ([string]$argument.Kind) {
-            'Immediate' {
-                Emit-Bytes -Bytes ([byte[]]@(0x48, 0xB8))
-                Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$argument.Value))
-            }
-            'FrameAddress' { Emit-LeaRaxFrame -SlotPosition ([int]$argument.SlotPosition) }
-            'FrameQword' { Emit-LoadRaxFrame -SlotPosition ([int]$argument.SlotPosition) }
-            'FrameDword' { Emit-LoadEaxFrame -SlotPosition ([int]$argument.SlotPosition) }
-            'DataAddress' { Emit-DataAddress -DataItem $argument.DataItem }
-            'CodeAddress' { Emit-LeaRaxCodeLabel -Label ([string]$argument.Label) }
-            default { throw "Unsupported Windows x64 stack-argument descriptor kind: '$($argument.Kind)'." }
-        }
-        Emit-StackArgumentRax -Offset (0x20 + ($i * 8))
-    }
-    Emit-CallIat -TargetRva $TargetRva
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xC4))
-    Emit-I32 -Value $callFrameSize
-}
+
 function Emit-LoadRdiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-StoreRdiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-LoadRsiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0xB5)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
@@ -701,16 +717,17 @@ function Get-TempSlotPosition {
 }
 function Emit-CreateFileForPath {
     param([int] $PathSlot)
-    Emit-LoadRaxFrame -SlotPosition $PathSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)) # RCX = path
-    Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x00, 0x00, 0x00, 0x80)) # GENERIC_READ
-    Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB8, 0x01, 0x00, 0x00, 0x00)) # FILE_SHARE_READ
-    Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC9)) # lpSecurityAttributes = NULL
-    Emit-Win64CallIat -TargetRva ([UInt32]0x30A0) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 3 },
-        @{ Kind = 'Immediate'; Value = 0x80 },
-        @{ Kind = 'Immediate'; Value = 0 }
-    ) # CreateFileA
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CreateFileA' -ParameterTypes @(
+        'LPCSTR','DWORD','DWORD','LPSECURITY_ATTRIBUTES','DWORD','DWORD','HANDLE'
+    ) -ReturnType 'HANDLE' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$PathSlot },
+        @{ Kind='Immediate'; Value=[Int64]2147483648 },
+        @{ Kind='Immediate'; Value=1 },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=3 },
+        @{ Kind='Immediate'; Value=0x80 },
+        @{ Kind='Null' }
+    )
 }
 function Emit-BuiltinArguments {
     param([object] $Node, [int] $BaseDepth)
@@ -893,7 +910,7 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
             Emit-StoreRaxFrame -SlotPosition $handleSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8) # CloseHandle
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot }) # CloseHandle
             Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)); Emit-Jump -Label $doneLabel
             Mark-CodeLabel -Label $failLabel; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
             Mark-CodeLabel -Label $doneLabel
@@ -905,14 +922,14 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-StoreRaxFrame -SlotPosition $handleSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-LeaRdxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-CallIat -TargetRva ([UInt32]0x30A8) # GetFileSizeEx
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetFileSizeEx' -ParameterTypes @('HANDLE','PLARGE_INTEGER') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot },@{ Kind='FrameAddress'; SlotPosition=$script:ActiveContext.ScratchPosition }) # GetFileSizeEx
             Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failHandle
             Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($script:ActiveContext.ScratchPosition + 4)); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC9)); Emit-JumpConditional -ConditionCode 0x85 -Label $failHandle
             Emit-LoadEaxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failHandle
             Emit-StoreEaxFrame -SlotPosition $sizeSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8)
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot })
             Emit-LoadEaxFrame -SlotPosition $sizeSlot; Emit-Jump -Label $doneLabel
-            Mark-CodeLabel -Label $failHandle; Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8)
+            Mark-CodeLabel -Label $failHandle; Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot })
             Mark-CodeLabel -Label $failOpen; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF))
             Mark-CodeLabel -Label $doneLabel
         }
@@ -925,15 +942,17 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-StoreRaxFrame -SlotPosition $handleSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-LeaRdxFrame -SlotPosition $script:ActiveContext.ScratchPosition
-            Emit-LoadEaxFrame -SlotPosition $capacitySlot; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0))
-            Emit-LeaRaxFrame -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000); Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
-            Emit-Win64CallIat -TargetRva ([UInt32]0x30B0) -StackArguments @(
-                @{ Kind = 'Immediate'; Value = 0 }
-            ) # ReadFile; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failRead
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'ReadFile' -ParameterTypes @('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED') -ReturnType 'BOOL' -ArgumentDescriptors @(
+                @{ Kind='FrameQword'; SlotPosition=$handleSlot },
+                @{ Kind='FrameAddress'; SlotPosition=$script:ActiveContext.ScratchPosition },
+                @{ Kind='FrameDword'; SlotPosition=$capacitySlot },
+                @{ Kind='FrameAddress'; SlotPosition=($script:ActiveContext.ScratchPosition + 0x1000) },
+                @{ Kind='Null' }
+            )
+            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failRead
             Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000)); Emit-StoreEaxFrame -SlotPosition $countSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-LoadEaxFrame -SlotPosition $countSlot; Emit-Jump -Label $doneLabel
-            Mark-CodeLabel -Label $failRead; Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Jump -Label $failOpen
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot }); Emit-LoadEaxFrame -SlotPosition $countSlot; Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $failRead; Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot }); Emit-Jump -Label $failOpen
             Mark-CodeLabel -Label $failOpen; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF)); Emit-Jump -Label $doneLabel
             Mark-CodeLabel -Label $invalid; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF))
             Mark-CodeLabel -Label $doneLabel
@@ -953,51 +972,75 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-StoreRaxFrame -SlotPosition $handleSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-LeaRdxFrame -SlotPosition $script:ActiveContext.ScratchPosition
-            Emit-LoadEaxFrame -SlotPosition $indexSlot; Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC0, 0x01, 0x41, 0x89, 0xC0)) # read index + 1 bytes
-            Emit-LeaRaxFrame -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000); Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
-            Emit-Win64CallIat -TargetRva ([UInt32]0x30B0) -StackArguments @(
-                @{ Kind = 'Immediate'; Value = 0 }
-            ) # ReadFile; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failRead
+            $lengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 4)
+            Emit-LoadEaxFrame -SlotPosition $indexSlot; Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC0, 0x01)); Emit-StoreEaxFrame -SlotPosition $lengthSlot # read index + 1 bytes
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'ReadFile' -ParameterTypes @('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED') -ReturnType 'BOOL' -ArgumentDescriptors @(
+                @{ Kind='FrameQword'; SlotPosition=$handleSlot },
+                @{ Kind='FrameAddress'; SlotPosition=$script:ActiveContext.ScratchPosition },
+                @{ Kind='FrameDword'; SlotPosition=$lengthSlot },
+                @{ Kind='FrameAddress'; SlotPosition=($script:ActiveContext.ScratchPosition + 0x1000) },
+                @{ Kind='Null' }
+            )
+            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failRead
             Emit-LoadEaxFrame -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000)
             Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $indexSlot); Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC1, 0x01, 0x39, 0xC8)); Emit-JumpConditional -ConditionCode 0x82 -Label $failRead # fail if read count < index + 1
             Emit-LoadEaxFrame -SlotPosition $indexSlot
             Emit-Bytes -Bytes ([byte[]]@(0x0F, 0xB6, 0x84, 0x05)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $script:ActiveContext.ScratchPosition)
             Emit-StoreEaxFrame -SlotPosition $byteSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8)
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot })
             Emit-LoadEaxFrame -SlotPosition $byteSlot; Emit-Jump -Label $doneLabel
-            Mark-CodeLabel -Label $failRead; Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Jump -Label $failOpen
+            Mark-CodeLabel -Label $failRead; Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot }); Emit-Jump -Label $failOpen
             Mark-CodeLabel -Label $failOpen; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF)); Emit-Jump -Label $doneLabel
             Mark-CodeLabel -Label $invalid; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF))
             Mark-CodeLabel -Label $doneLabel
         }
         'D3D11RenderDemo' { Emit-D3D11RenderDemo -BaseDepth $baseDepth -ArgumentSlots $argSlots }
         'WindowProbe' {
-            $titleSlot = $argSlots[0]; $instanceSlot = Get-TempSlotPosition -Depth ($baseDepth + 1); $windowSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
-            $failLabel = New-UniqueLabel -Prefix 'window_create_fail'; $doneLabel = New-UniqueLabel -Prefix 'window_create_done'
-            Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-CallIat -TargetRva ([UInt32]0x30C0) # GetModuleHandleA(NULL)
+            $titleSlot = $argSlots[0]
+            $instanceSlot = Get-TempSlotPosition -Depth ($baseDepth + 1)
+            $windowSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
+            $failLabel = New-UniqueLabel -Prefix 'window_create_fail'
+            $doneLabel = New-UniqueLabel -Prefix 'window_create_done'
+
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(
+                @{ Kind='Null' }
+            )
             Emit-StoreRaxFrame -SlotPosition $instanceSlot
-            Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-DataAddress -DataItem (Register-DataConstant -Value 'STATIC'); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)) # class name -> RDX
-            Emit-LoadRaxFrame -SlotPosition $titleSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0)) # title -> R8
-            Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB9, 0x00, 0x00, 0xCF, 0x00)) # hidden WS_OVERLAPPEDWINDOW
-            Emit-Win64CallIat -TargetRva ([UInt32]0x30F0) -StackArguments @(
-                @{ Kind = 'Immediate'; Value = -2147483648 },
-                @{ Kind = 'Immediate'; Value = -2147483648 },
-                @{ Kind = 'Immediate'; Value = 320 },
-                @{ Kind = 'Immediate'; Value = 240 },
-                @{ Kind = 'Immediate'; Value = 0 },
-                @{ Kind = 'Immediate'; Value = 0 },
-                @{ Kind = 'FrameQword'; SlotPosition = $instanceSlot },
-                @{ Kind = 'Immediate'; Value = 0 }
-            ) # CreateWindowExA; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+
+            Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'CreateWindowExA' -ParameterTypes @('DWORD','LPCSTR','LPCSTR','DWORD','INT32','INT32','INT32','INT32','HWND','HMENU','HINSTANCE','LPVOID') -ReturnType 'HWND' -ArgumentDescriptors @(
+                @{ Kind='Immediate'; Value=[Int64]2147483648 },
+                @{ Kind='DataAddress'; DataItem=(Register-DataConstant -Value 'STATIC') },
+                @{ Kind='FrameQword'; SlotPosition=$titleSlot },
+                @{ Kind='Immediate'; Value=0x00CF0000 },
+                @{ Kind='Immediate'; Value=-2147483648 },
+                @{ Kind='Immediate'; Value=-2147483648 },
+                @{ Kind='Immediate'; Value=320 },
+                @{ Kind='Immediate'; Value=240 },
+                @{ Kind='Null' },
+                @{ Kind='Null' },
+                @{ Kind='FrameQword'; SlotPosition=$instanceSlot },
+                @{ Kind='Null' }
+            )
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+            Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
             Emit-StoreRaxFrame -SlotPosition $windowSlot
+
             # Keep the test window hidden, update it, and non-blockingly dispatch one queued message.
-            Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2)); Emit-CallIat -TargetRva ([UInt32]0x30F8) # ShowWindow(SW_HIDE)
-            Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-CallIat -TargetRva ([UInt32]0x3100) # UpdateWindow
+            Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'ShowWindow' -ParameterTypes @('HWND','INT32') -ReturnType 'BOOL' -ArgumentDescriptors @(
+                @{ Kind='FrameQword'; SlotPosition=$windowSlot },
+                @{ Kind='Immediate'; Value=0 }
+            )
+            Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'UpdateWindow' -ParameterTypes @('HWND') -ReturnType 'BOOL' -ArgumentDescriptors @(
+                @{ Kind='FrameQword'; SlotPosition=$windowSlot }
+            )
             Emit-WindowPumpCore
-            Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-CallIat -TargetRva ([UInt32]0x3120) # DestroyWindow
-            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)); Emit-Jump -Label $doneLabel
-            Mark-CodeLabel -Label $failLabel; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+            Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'DestroyWindow' -ParameterTypes @('HWND') -ReturnType 'BOOL' -ArgumentDescriptors @(
+                @{ Kind='FrameQword'; SlotPosition=$windowSlot }
+            )
+            Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+            Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $failLabel
+            Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
             Mark-CodeLabel -Label $doneLabel
         }
         'WindowPump' { Emit-WindowPumpCore }
@@ -1007,38 +1050,68 @@ function Emit-BuiltinCall {
     $script:TempDepth = $baseDepth
 }
 function Emit-WindowPumpCore {
-    $noneLabel = New-UniqueLabel -Prefix 'window_pump_none'; $doneLabel = New-UniqueLabel -Prefix 'window_pump_done'
-    Emit-LeaRaxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2, 0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
-    Emit-Win64CallIat -TargetRva ([UInt32]0x3108) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 1 }
-    ) # PeekMessageA; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $noneLabel
-    Emit-LeaRaxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-CallIat -TargetRva ([UInt32]0x3110) # TranslateMessage
-    Emit-LeaRaxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-CallIat -TargetRva ([UInt32]0x3118) # DispatchMessageA
-    Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)); Emit-Jump -Label $doneLabel
-    Mark-CodeLabel -Label $noneLabel; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+    $noneLabel = New-UniqueLabel -Prefix 'window_pump_none'
+    $doneLabel = New-UniqueLabel -Prefix 'window_pump_done'
+    $messageSlot = [int]$script:ActiveContext.ScratchPosition
+
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'PeekMessageA' -ParameterTypes @('LPMSG','HWND','UINT','UINT','UINT') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$messageSlot },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Immediate'; Value=1 }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $noneLabel
+
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'TranslateMessage' -ParameterTypes @('LPMSG') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$messageSlot }
+    )
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'DispatchMessageA' -ParameterTypes @('LPMSG') -ReturnType 'I64' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$messageSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+    Emit-Jump -Label $doneLabel
+    Mark-CodeLabel -Label $noneLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
     Mark-CodeLabel -Label $doneLabel
 }
 function Emit-D3D11MessagePump {
     param([int] $MessageSlot, [int] $WindowSlot, [string] $LoopDoneLabel)
     $checkWindow = New-UniqueLabel -Prefix 'd3d11_message_check_window'
     $dispatch = New-UniqueLabel -Prefix 'd3d11_message_dispatch'
-    # PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)
-    Emit-LeaRaxFrame -SlotPosition $MessageSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2, 0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
-    Emit-Win64CallIat -TargetRva ([UInt32]0x3108) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 1 }
-    ) # PeekMessageA; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $checkWindow
+
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'PeekMessageA' -ParameterTypes @('LPMSG','HWND','UINT','UINT','UINT') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$MessageSlot },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Immediate'; Value=1 }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $checkWindow
+
     # MSG.message is the DWORD at offset 8 on x64. WM_QUIT terminates the demo loop.
-    Emit-Bytes -Bytes ([byte[]]@(0x81, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($MessageSlot + 8)); Emit-I32 -Value 0x12
+    Emit-Bytes -Bytes ([byte[]]@(0x81,0xBD))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition ($MessageSlot + 8))
+    Emit-I32 -Value 0x12
     Emit-JumpConditional -ConditionCode 0x85 -Label $dispatch
     Emit-Jump -Label $LoopDoneLabel
+
     Mark-CodeLabel -Label $dispatch
-    Emit-LeaRaxFrame -SlotPosition $MessageSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3110); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
-    Emit-LeaRaxFrame -SlotPosition $MessageSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3118); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'TranslateMessage' -ParameterTypes @('LPMSG') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$MessageSlot }
+    )
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'DispatchMessageA' -ParameterTypes @('LPMSG') -ReturnType 'I64' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$MessageSlot }
+    )
+
     Mark-CodeLabel -Label $checkWindow
-    Emit-LoadRcxFrame -SlotPosition $WindowSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3168); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $LoopDoneLabel
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'IsWindow' -ParameterTypes @('HWND') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$WindowSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $LoopDoneLabel
 }
 function Emit-D3D11RenderDemo {
     param([int] $BaseDepth, [object] $ArgumentSlots)
@@ -1108,30 +1181,33 @@ function Emit-D3D11RenderDemo {
     Emit-StoreBits32Frame -SlotPosition ($colorSlot + 12) -Value ([UInt32]0x3F800000)
 
     # Make a visible, top-level window using the built-in STATIC window class.
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x30C0); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # GetModuleHandleA(NULL)
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(@{ Kind='Null' })
     Emit-StoreRaxFrame -SlotPosition ($scratch + 0xD0) # hInstance
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-DataAddress -DataItem (Register-DataConstant -Value 'STATIC'); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
-    Emit-LoadRaxFrame -SlotPosition $titleSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
-    Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB9, 0x00, 0x00, 0xCF, 0x10)) # WS_OVERLAPPEDWINDOW | WS_VISIBLE
-    Emit-Win64CallIat -TargetRva ([UInt32]0x30F0) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = -2147483648 },
-        @{ Kind = 'Immediate'; Value = -2147483648 },
-        @{ Kind = 'Immediate'; Value = 960 },
-        @{ Kind = 'Immediate'; Value = 540 },
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'FrameQword'; SlotPosition = ($scratch + 0xD0) },
-        @{ Kind = 'Immediate'; Value = 0 }
-    ); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'CreateWindowExA' -ParameterTypes @('DWORD','LPCSTR','LPCSTR','DWORD','INT32','INT32','INT32','INT32','HWND','HMENU','HINSTANCE','LPVOID') -ReturnType 'HWND' -ArgumentDescriptors @(
+        @{ Kind='Immediate'; Value=[Int64]2147483648 },
+        @{ Kind='DataAddress'; DataItem=(Register-DataConstant -Value 'STATIC') },
+        @{ Kind='FrameQword'; SlotPosition=$titleSlot },
+        @{ Kind='Immediate'; Value=0x10CF0000 },
+        @{ Kind='Immediate'; Value=-2147483648 },
+        @{ Kind='Immediate'; Value=-2147483648 },
+        @{ Kind='Immediate'; Value=960 },
+        @{ Kind='Immediate'; Value=540 },
+        @{ Kind='Null' },
+        @{ Kind='Null' },
+        @{ Kind='FrameQword'; SlotPosition=($scratch + 0xD0) },
+        @{ Kind='Null' }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreRaxFrame -SlotPosition $windowSlot
     Emit-LoadRaxFrame -SlotPosition $windowSlot; Emit-StoreRaxFrame -SlotPosition ($scratch + 48) # desc.OutputWindow
-    Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x05, 0x00, 0x00, 0x00, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x30F8); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # ShowWindow(SW_SHOW)
-    Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3100); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # UpdateWindow
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'ShowWindow' -ParameterTypes @('HWND','INT32') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$windowSlot },@{ Kind='Immediate'; Value=5 })
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'UpdateWindow' -ParameterTypes @('HWND') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$windowSlot })
 
     # Explicit DXGI factory probe: import CreateDXGIFactory from DXGI.dll, then release it.
-    Emit-LeaRaxFrame -SlotPosition $factoryGuidSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
-    Emit-LeaRaxFrame -SlotPosition $factorySlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3140); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'DXGI.dll' -Name 'CreateDXGIFactory' -ParameterTypes @('REFIID','PVOID_PTR') -ReturnType 'INT32' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$factoryGuidSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$factorySlot }
+    )
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
     Emit-LoadRaxFrame -SlotPosition $factorySlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-LoadRcxFrame -SlotPosition $factorySlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x50, 0x10)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # IUnknown::Release
@@ -1139,31 +1215,39 @@ function Emit-D3D11RenderDemo {
 
     # Fill output slots with NULL before the device-and-swap-chain call.
     foreach ($slot in @($swapSlot, $deviceSlot, $contextSlot)) { Emit-StoreZero64Frame -SlotPosition $slot }
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9, 0xBA, 0x01, 0x00, 0x00, 0x00, 0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
-    Emit-Win64CallIat -TargetRva ([UInt32]0x3130) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'Immediate'; Value = 7 },
-        @{ Kind = 'FrameAddress'; SlotPosition = $scratch },
-        @{ Kind = 'FrameAddress'; SlotPosition = $swapSlot },
-        @{ Kind = 'FrameAddress'; SlotPosition = $deviceSlot },
-        @{ Kind = 'FrameAddress'; SlotPosition = $featureSlot },
-        @{ Kind = 'FrameAddress'; SlotPosition = $contextSlot }
-    ); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x89 -Label $deviceCreated
+    Emit-Win64NativeDescriptorCall -Module 'D3D11.dll' -Name 'D3D11CreateDeviceAndSwapChain' -ParameterTypes @('LPVOID','INT32','HMODULE','DWORD','PD3D_FEATURE_LEVEL','UINT','UINT','PDXGI_SWAP_CHAIN_DESC','PPDXGI_SWAP_CHAIN','PPD3D11_DEVICE','PD3D_FEATURE_LEVEL','PPD3D11_DEVICE_CONTEXT') -ReturnType 'INT32' -ArgumentDescriptors @(
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=1 },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Immediate'; Value=7 },
+        @{ Kind='FrameAddress'; SlotPosition=$scratch },
+        @{ Kind='FrameAddress'; SlotPosition=$swapSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$deviceSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$featureSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$contextSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x89 -Label $deviceCreated
     Mark-CodeLabel -Label $hardwareFailed
     # Retry using the built-in WARP software rasterizer when hardware initialization fails.
     foreach ($slot in @($swapSlot, $deviceSlot, $contextSlot)) { Emit-StoreZero64Frame -SlotPosition $slot }
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9, 0xBA, 0x05, 0x00, 0x00, 0x00, 0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
-    Emit-Win64CallIat -TargetRva ([UInt32]0x3130) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'Immediate'; Value = 7 },
-        @{ Kind = 'FrameAddress'; SlotPosition = $scratch },
-        @{ Kind = 'FrameAddress'; SlotPosition = $swapSlot },
-        @{ Kind = 'FrameAddress'; SlotPosition = $deviceSlot },
-        @{ Kind = 'FrameAddress'; SlotPosition = $featureSlot },
-        @{ Kind = 'FrameAddress'; SlotPosition = $contextSlot }
-    ); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+    Emit-Win64NativeDescriptorCall -Module 'D3D11.dll' -Name 'D3D11CreateDeviceAndSwapChain' -ParameterTypes @('LPVOID','INT32','HMODULE','DWORD','PD3D_FEATURE_LEVEL','UINT','UINT','PDXGI_SWAP_CHAIN_DESC','PPDXGI_SWAP_CHAIN','PPD3D11_DEVICE','PD3D_FEATURE_LEVEL','PPD3D11_DEVICE_CONTEXT') -ReturnType 'INT32' -ArgumentDescriptors @(
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=5 },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Immediate'; Value=7 },
+        @{ Kind='FrameAddress'; SlotPosition=$scratch },
+        @{ Kind='FrameAddress'; SlotPosition=$swapSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$deviceSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$featureSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$contextSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x89 -Label $failLabel
     Mark-CodeLabel -Label $deviceCreated
     foreach ($slot in @($swapSlot, $deviceSlot, $contextSlot)) { Emit-LoadRaxFrame -SlotPosition $slot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel }
 
@@ -1191,9 +1275,9 @@ function Emit-D3D11RenderDemo {
     Emit-LeaRaxFrame -SlotPosition $rtvSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0, 0x45, 0x33, 0xC9))
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x108; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
     # Frame timing uses QueryPerformanceFrequency/Counter around the actual clear-and-present loop.
-    Emit-LeaRaxFrame -SlotPosition $qpcFreqSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3158); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'QueryPerformanceFrequency' -ParameterTypes @('PLARGE_INTEGER') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameAddress'; SlotPosition=$qpcFreqSlot })
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
-    Emit-LeaRaxFrame -SlotPosition $qpcStartSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3150); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'QueryPerformanceCounter' -ParameterTypes @('PLARGE_INTEGER') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameAddress'; SlotPosition=$qpcStartSlot })
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreBits32Frame -SlotPosition $frameCountSlot -Value ([UInt32]0)
     Mark-CodeLabel -Label $loopStart
@@ -1212,7 +1296,7 @@ function Emit-D3D11RenderDemo {
     Mark-CodeLabel -Label $loopDone
     Emit-LoadEaxFrame -SlotPosition $frameCountSlot; Emit-Bytes -Bytes ([byte[]]@(0x3B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $framesSlot); Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
 
-    Emit-LeaRaxFrame -SlotPosition $qpcEndSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3150); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'QueryPerformanceCounter' -ParameterTypes @('PLARGE_INTEGER') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameAddress'; SlotPosition=$qpcEndSlot })
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     # elapsed_ms = (1000 * (QPC_end - QPC_start)) / QPC_frequency.
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $qpcEndSlot)
@@ -1224,60 +1308,482 @@ function Emit-D3D11RenderDemo {
 
     # Release COM objects and destroy the window only after the rendering loop has completed.
     foreach ($comSlot in @($rtvSlot, $contextSlot, $swapSlot, $deviceSlot)) { Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-LoadRcxFrame -SlotPosition $comSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x50, 0x10)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) }
-    Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3120); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'DestroyWindow' -ParameterTypes @('HWND') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$windowSlot })
 
     # Emit a machine-generated runtime report only after all checkpoints succeeded.
     $format = Register-DataConstant -Value ("D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=%u elapsed_ms=%u`r`n")
-    Emit-LeaRaxFrame -SlotPosition $formatBufferSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
-    Emit-DataAddress -DataItem $format; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
-    Emit-LoadEaxFrame -SlotPosition $frameCountSlot; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0))
-    Emit-LoadEaxFrame -SlotPosition $elapsedSlot; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC1))
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3090); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x8E -Label $failLabel; Emit-StoreEaxFrame -SlotPosition $formatLengthSlot
-    Emit-Bytes -Bytes ([byte[]]@(0xB9, 0xF5, 0xFF, 0xFF, 0xFF, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3070); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
-    Emit-StoreRaxFrame -SlotPosition $stdoutSlot
-    Emit-LoadRaxFrame -SlotPosition $stdoutSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
-    Emit-LeaRaxFrame -SlotPosition $formatBufferSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
-    Emit-LoadEaxFrame -SlotPosition $formatLengthSlot; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0))
-    Emit-LeaRaxFrame -SlotPosition $bytesWrittenSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
-    Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 0 }
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'wsprintfA' -ParameterTypes @('LPSTR','LPCSTR','UINT','UINT') -ReturnType 'INT32' -ImportRva ([UInt32]0x3090) -ApiIsVariadic $true -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$formatBufferSlot },
+        @{ Kind='DataAddress'; DataItem=$format },
+        @{ Kind='FrameDword'; SlotPosition=$frameCountSlot },
+        @{ Kind='FrameDword'; SlotPosition=$elapsedSlot }
     )
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x8E -Label $failLabel
+    Emit-StoreEaxFrame -SlotPosition $formatLengthSlot
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetStdHandle' -ParameterTypes @('DWORD') -ReturnType 'HANDLE' -ArgumentDescriptors @(
+        @{ Kind='Immediate'; Value=4294967285 }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-StoreRaxFrame -SlotPosition $stdoutSlot
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'WriteFile' -ParameterTypes @('HANDLE','LPCVOID','DWORD','LPDWORD','LPOVERLAPPED') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$stdoutSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$formatBufferSlot },
+        @{ Kind='FrameDword'; SlotPosition=$formatLengthSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$bytesWrittenSlot },
+        @{ Kind='Null' }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-LoadEaxFrame -SlotPosition $bytesWrittenSlot; Emit-Bytes -Bytes ([byte[]]@(0x3B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $formatLengthSlot); Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-LoadEaxFrame -SlotPosition $frameCountSlot
 }
 function Emit-ThreadSyncCore {
     param([int] $BaseDepth)
-    $threadSlot = Get-TempSlotPosition -Depth $BaseDepth; $mutexSlot = Get-TempSlotPosition -Depth ($BaseDepth + 1)
-    $threadFail = New-UniqueLabel -Prefix 'thread_sync_thread_fail'; $mutexFail = New-UniqueLabel -Prefix 'thread_sync_mutex_fail'; $mutexWaitFail = New-UniqueLabel -Prefix 'thread_sync_mutex_wait_fail'; $releaseFail = New-UniqueLabel -Prefix 'thread_sync_release_fail'; $done = New-UniqueLabel -Prefix 'thread_sync_done'
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9, 0x33, 0xD2)); Emit-LeaR8CodeLabel -Label '__sharnou_worker'; Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC9))
-    Emit-Win64CallIat -TargetRva ([UInt32]0x30C8) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'FrameAddress'; SlotPosition = $script:ActiveContext.ScratchPosition }
-    ) # CreateThread; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $threadFail
-    Emit-StoreRaxFrame -SlotPosition $threadSlot; Emit-LoadRcxFrame -SlotPosition $threadSlot; Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x88, 0x13, 0x00, 0x00)); Emit-CallIat -TargetRva ([UInt32]0x30D0) # WaitForSingleObject
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x85 -Label $threadFail
-    Emit-LoadRcxFrame -SlotPosition $threadSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8) # CloseHandle
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9, 0x33, 0xD2, 0x45, 0x33, 0xC0)); Emit-CallIat -TargetRva ([UInt32]0x30D8) # CreateMutexA
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $mutexFail
-    Emit-StoreRaxFrame -SlotPosition $mutexSlot; Emit-LoadRcxFrame -SlotPosition $mutexSlot; Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x88, 0x13, 0x00, 0x00)); Emit-CallIat -TargetRva ([UInt32]0x30D0)
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x85 -Label $mutexWaitFail
-    Emit-LoadRcxFrame -SlotPosition $mutexSlot; Emit-CallIat -TargetRva ([UInt32]0x30E0); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $releaseFail
-    Emit-LoadRcxFrame -SlotPosition $mutexSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)); Emit-Jump -Label $done
-    Mark-CodeLabel -Label $threadFail; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); $cleanupThread = New-UniqueLabel -Prefix 'thread_sync_close_thread'; Emit-JumpConditional -ConditionCode 0x84 -Label $cleanupThread; Emit-LoadRcxFrame -SlotPosition $threadSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Mark-CodeLabel -Label $cleanupThread; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0)); Emit-Jump -Label $done
-    Mark-CodeLabel -Label $mutexWaitFail; Emit-LoadRcxFrame -SlotPosition $mutexSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0)); Emit-Jump -Label $done
-    Mark-CodeLabel -Label $releaseFail; Emit-LoadRcxFrame -SlotPosition $mutexSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0)); Emit-Jump -Label $done
-    Mark-CodeLabel -Label $mutexFail; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+    # Keep persistent handles outside the planner's reusable argument staging slots.
+    $threadSlot = [int]$script:ActiveContext.ScratchPosition + 0x10
+    $mutexSlot = [int]$script:ActiveContext.ScratchPosition + 0x18
+    $threadFail = New-UniqueLabel -Prefix 'thread_sync_thread_fail'
+    $mutexFail = New-UniqueLabel -Prefix 'thread_sync_mutex_fail'
+    $mutexWaitFail = New-UniqueLabel -Prefix 'thread_sync_mutex_wait_fail'
+    $releaseFail = New-UniqueLabel -Prefix 'thread_sync_release_fail'
+    $done = New-UniqueLabel -Prefix 'thread_sync_done'
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CreateThread' -ParameterTypes @('LPSECURITY_ATTRIBUTES','SIZE_T','LPTHREAD_START_ROUTINE','LPVOID','DWORD','LPDWORD') -ReturnType 'HANDLE' -ArgumentDescriptors @(
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='CodeAddress'; Label='__sharnou_worker' },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='FrameAddress'; SlotPosition=$script:ActiveContext.ScratchPosition }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $threadFail
+    Emit-StoreRaxFrame -SlotPosition $threadSlot
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'WaitForSingleObject' -ParameterTypes @('HANDLE','DWORD') -ReturnType 'DWORD' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$threadSlot },
+        @{ Kind='Immediate'; Value=5000 }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x85 -Label $threadFail
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$threadSlot }
+    )
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CreateMutexA' -ParameterTypes @('LPSECURITY_ATTRIBUTES','BOOL','LPCSTR') -ReturnType 'HANDLE' -ArgumentDescriptors @(
+        @{ Kind='Null' },@{ Kind='Immediate'; Value=0 },@{ Kind='Null' }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $mutexFail
+    Emit-StoreRaxFrame -SlotPosition $mutexSlot
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'WaitForSingleObject' -ParameterTypes @('HANDLE','DWORD') -ReturnType 'DWORD' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$mutexSlot },
+        @{ Kind='Immediate'; Value=5000 }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x85 -Label $mutexWaitFail
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'ReleaseMutex' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$mutexSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $releaseFail
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$mutexSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+    Emit-Jump -Label $done
+
+    Mark-CodeLabel -Label $threadFail
+    Emit-LoadRaxFrame -SlotPosition $threadSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    $cleanupThread = New-UniqueLabel -Prefix 'thread_sync_close_thread'
+    Emit-JumpConditional -ConditionCode 0x84 -Label $cleanupThread
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$threadSlot }
+    )
+    Mark-CodeLabel -Label $cleanupThread
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    Emit-Jump -Label $done
+
+    Mark-CodeLabel -Label $mutexWaitFail
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$mutexSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    Emit-Jump -Label $done
+
+    Mark-CodeLabel -Label $releaseFail
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$mutexSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    Emit-Jump -Label $done
+
+    Mark-CodeLabel -Label $mutexFail
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
     Mark-CodeLabel -Label $done
 }
+function Get-Win64CallPlan {
+    param([object] $Signature, [int] $ArgumentCount)
+    return (Get-SharnouWin64CallPlan -Signature $Signature -ArgumentCount $ArgumentCount)
+}
+
+function Emit-Win64GeneratedCall {
+    param([object] $Node)
+
+    if ($null -eq $Node.Signature) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Direct function call has no canonical ABI signature.'
+    }
+    $argumentCount = [int]$Node.Arguments.Count
+    $plan = Get-Win64CallPlan -Signature $Node.Signature -ArgumentCount $argumentCount
+    $baseDepth = [int]$script:TempDepth
+
+    # Evaluate arguments once, left-to-right, into caller-owned frame slots.
+    # Nested calls use deeper temporary slots and cannot overwrite prior values.
+    for ($i = 0; $i -lt $argumentCount; $i++) {
+        $argument = $Node.Arguments[$i]
+        $parameter = $Node.Signature.Parameters[$i]
+        if ($argument.Type -cne $parameter.Type) {
+            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Argument $($i + 1) of '$($Node.Name)' does not match its resolved signature."
+        }
+        if ($argument.Type -cne 'Integer') {
+            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message 'The current Win64 direct-call subset supports only signed i32 scalar arguments.'
+        }
+        Emit-IntegerExpression -Node $argument
+        Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
+        $script:TempDepth++
+    }
+
+    # The caller reserves home space plus the signature-derived stack area.
+    # The planned frame is a multiple of 16 and preserves call-site alignment.
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC))
+    Emit-I32 -Value $plan.FrameSize
+
+    foreach ($placement in $plan.Arguments) {
+        $slot = Get-TempSlotPosition -Depth ($baseDepth + [int]$placement.Ordinal)
+        Emit-LoadEaxFrame -SlotPosition $slot
+        if ($placement.Location -eq 'Register') {
+            switch ([string]$placement.Register) {
+                'RCX' { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) }
+                'RDX' { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC2)) }
+                'R8'  { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)) }
+                'R9'  { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC1)) }
+                default { throw "Win64 ABI planner produced unsupported register '$($placement.Register)'." }
+            }
+        } elseif ($placement.Location -eq 'Stack') {
+            Emit-StackArgumentRax -Offset ([int]$placement.StackOffset)
+        } else {
+            throw "Win64 ABI planner produced unsupported argument location '$($placement.Location)'."
+        }
+    }
+
+    Emit-CallFunction -Name $Node.Name
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xC4))
+    Emit-I32 -Value $plan.FrameSize
+    $script:TempDepth = $baseDepth
+}
+
+function New-CompilerNativeSignature {
+    param(
+        [string] $Module,
+        [string] $Name,
+        [string[]] $ParameterTypeNames,
+        [string] $ReturnTypeName,
+        [UInt32] $ImportRva,
+        [object] $Manifest = $null
+    )
+
+    $parameters = [System.Collections.Generic.List[object]]::new()
+    for ($i = 0; $i -lt $ParameterTypeNames.Count; $i++) {
+        $typeName = [string]$ParameterTypeNames[$i]
+        $typeDefinition = $null
+        if ($null -ne $Manifest) {
+            $typeProperty = $Manifest.types.PSObject.Properties[$typeName]
+            if ($null -eq $typeProperty) { throw "Native import '$Module!$Name' references unknown ABI type '$typeName'." }
+            $typeDefinition = $typeProperty.Value
+        }
+        $descriptor = Get-SharnouWin64TypeDescriptor -TypeName $typeName -TypeDefinition $typeDefinition
+        $sourceType = switch ($descriptor.AbiClass) {
+            'Integer' { 'Integer' }
+            'Pointer' { 'Pointer' }
+            default { 'Unsupported' }
+        }
+        $parameters.Add([pscustomobject]@{
+            Ordinal = $i
+            Name = "arg$i"
+            Type = $sourceType
+            CanonicalType = $descriptor.CanonicalType
+            TypeDescriptor = $descriptor
+            AbiClass = $descriptor.AbiClass
+            WidthBits = $descriptor.WidthBits
+            Signed = $descriptor.Signed
+        })
+    }
+
+    $returnDefinition = $null
+    if ($null -ne $Manifest) {
+        $returnProperty = $Manifest.types.PSObject.Properties[$ReturnTypeName]
+        if ($null -eq $returnProperty) { throw "Native import '$Module!$Name' references unknown return ABI type '$ReturnTypeName'." }
+        $returnDefinition = $returnProperty.Value
+    }
+    $returnDescriptor = Get-SharnouWin64TypeDescriptor -TypeName $ReturnTypeName -TypeDefinition $returnDefinition
+    $returnSourceType = switch ($returnDescriptor.AbiClass) {
+        'Integer' { 'Integer' }
+        'Pointer' { 'Pointer' }
+        'Void' { 'Void' }
+        default { 'Unsupported' }
+    }
+
+    return [pscustomobject]@{
+        Version = 1
+        Architecture = 'AMD64'
+        CallingConvention = 'MicrosoftX64'
+        IsVariadic = $false
+        Parameters = $parameters.ToArray()
+        ParameterCount = $parameters.Count
+        ReturnType = $returnSourceType
+        ReturnCanonicalType = $returnDescriptor.CanonicalType
+        ReturnWidthBits = $returnDescriptor.WidthBits
+        ReturnSigned = $returnDescriptor.Signed
+        ReturnDescriptor = $returnDescriptor
+        ImportModule = $Module
+        ImportName = $Name
+        ImportRva = $ImportRva
+    }
+}
+
+function Load-ManifestNativeAbi {
+    $manifestPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Projects\DevAgent\Abi\GfxNativeWin64NetworkAbi.v1.json'))
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw "Required native Win64 ABI manifest is missing: $manifestPath" }
+    $manifest = [System.IO.File]::ReadAllText($manifestPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+    if ($manifest.schema -cne 'sharnou.devagent.win64-network-tls-abi.v1' -or
+        $manifest.contractVersion -ne 1 -or $manifest.target.architecture -cne 'AMD64' -or
+        $manifest.target.format -cne 'PE32+' -or $manifest.target.pointerSize -ne 8 -or
+        $manifest.callingConvention.name -cne 'MICROSOFT_X64_UNIFIED') {
+        throw 'Native Win64 ABI manifest version or target is incompatible with Stage0.'
+    }
+    if ($manifest.status -cne 'CONTRACT_ONLY_NATIVE_IMPORTER_NOT_IMPLEMENTED') {
+        throw 'Native Win64 ABI manifest status changed unexpectedly; importer qualification must be separately versioned.'
+    }
+    $allowedModules = @('Ws2_32.dll','Secur32.dll','Crypt32.dll')
+    if (@($manifest.allowedModules).Count -ne 3 -or
+        @($manifest.allowedModules | Where-Object { $allowedModules -notcontains $_ }).Count -ne 0) {
+        throw 'Native Win64 ABI manifest module allow-list is invalid.'
+    }
+
+    $registry = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($entry in $manifest.imports) {
+        $key = [string]$entry.module + '!' + [string]$entry.name
+        if ($registry.ContainsKey($key)) { throw "Duplicate native import identity in ABI manifest: $key" }
+        if ([int]$entry.argumentCount -ne @($entry.arguments).Count) { throw "Native import argument count is inconsistent: $key" }
+        $parameterTypes = @($entry.arguments | ForEach-Object { [string]$_.type })
+        $signature = New-CompilerNativeSignature -Module ([string]$entry.module) -Name ([string]$entry.name) -ParameterTypeNames $parameterTypes -ReturnTypeName ([string]$entry.returnType) -ImportRva ([UInt32]0) -Manifest $manifest
+        $registry.Add($key,[pscustomobject]@{ Module=[string]$entry.module; Name=[string]$entry.name; Signature=$signature; ManifestEntry=$entry })
+    }
+    return [pscustomobject]@{ Manifest=$manifest; Imports=$registry }
+}
+
+function Emit-Win64PlaceNativeCall {
+    param([object] $Signature, [int] $BaseDepth, [int] $ArgumentCount)
+
+    try { $plan = Get-Win64CallPlan -Signature $Signature -ArgumentCount $ArgumentCount }
+    catch { throw ("Native Win64 call-plan rejection: {0}" -f $_.Exception.Message) }
+
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC))
+    Emit-I32 -Value $plan.FrameSize
+    foreach ($placement in $plan.Arguments) {
+        $slot = Get-TempSlotPosition -Depth ($BaseDepth + [int]$placement.Ordinal)
+        Emit-LoadRaxFrame -SlotPosition $slot
+        switch ([string]$placement.Extension) {
+            'SignExtend' {
+                if ($placement.WidthBits -eq 8) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBE,0xC0)) }
+                elseif ($placement.WidthBits -eq 16) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBF,0xC0)) }
+                elseif ($placement.WidthBits -eq 32) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0)) }
+            }
+            'ZeroExtend' {
+                if ($placement.WidthBits -eq 8) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0)) }
+                elseif ($placement.WidthBits -eq 16) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB7,0xC0)) }
+                elseif ($placement.WidthBits -eq 32) { Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0)) }
+            }
+        }
+        if ($placement.Location -eq 'Register') {
+            switch ([string]$placement.Register) {
+                'RCX' { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1)) }
+                'RDX' { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2)) }
+                'R8'  { Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0)) }
+                'R9'  { Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1)) }
+                default { throw "Win64 planner returned unsupported native argument register '$($placement.Register)'." }
+            }
+        } elseif ($placement.Location -eq 'Stack') {
+            Emit-StackArgumentRax -Offset ([int]$placement.StackOffset)
+        } else {
+            throw "Win64 planner returned unsupported native argument location '$($placement.Location)'."
+        }
+    }
+
+    Emit-CallIat -TargetRva ([UInt32]$Signature.ImportRva)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4))
+    Emit-I32 -Value $plan.FrameSize
+
+    switch ([string]$plan.ReturnExtension) {
+        'SignExtend' {
+            if ($plan.ReturnWidthBits -eq 8) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBE,0xC0)) }
+            elseif ($plan.ReturnWidthBits -eq 16) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBF,0xC0)) }
+            elseif ($plan.ReturnWidthBits -eq 32) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0)) }
+        }
+        'ZeroExtend' {
+            if ($plan.ReturnWidthBits -eq 8) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0)) }
+            elseif ($plan.ReturnWidthBits -eq 16) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB7,0xC0)) }
+            elseif ($plan.ReturnWidthBits -eq 32) { Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0)) }
+        }
+    }
+}
+
+function Emit-Win64NativeImportCall {
+    param([object] $Node)
+
+    $signature = $Node.Signature
+    if ($null -eq $signature -or [UInt32]$signature.ImportRva -lt 0x3000 -or [UInt32]$signature.ImportRva -ge 0x4000) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Native import '$($Node.Name)' has no canonical IAT identity."
+    }
+    $argumentCount = [int]$Node.Arguments.Count
+    try { $null = Get-Win64CallPlan -Signature $signature -ArgumentCount $argumentCount }
+    catch { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message $_.Exception.Message }
+
+    $baseDepth = [int]$script:TempDepth
+    for ($i = 0; $i -lt $argumentCount; $i++) {
+        $argument = $Node.Arguments[$i]
+        $parameter = $signature.Parameters[$i]
+        if ($argument.Type -cne $parameter.Type) {
+            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Argument $($i + 1) of native import '$($Node.Name)' must be $($parameter.CanonicalType), not $($argument.Type)."
+        }
+        if ($argument.Type -eq 'Integer' -or $argument.Type -eq 'Pointer') {
+            Emit-IntegerExpression -Node $argument
+        } elseif ($argument.Type -eq 'String' -and $parameter.CanonicalType -eq 'PCSTR') {
+            Emit-StringExpression -Node $argument
+        } else {
+            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Native import '$($Node.Name)' does not support this argument representation."
+        }
+        Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
+        $script:TempDepth++
+    }
+
+    Emit-Win64PlaceNativeCall -Signature $signature -BaseDepth $baseDepth -ArgumentCount $argumentCount
+    $script:TempDepth = $baseDepth
+}
+
+function Emit-Win64NativeDescriptorCall {
+    param(
+        [string] $Module,
+        [string] $Name,
+        [string[]] $ParameterTypes,
+        [string] $ReturnType,
+        [object[]] $ArgumentDescriptors,
+        [UInt32] $ImportRva = 0,
+        [bool] $ApiIsVariadic = $false
+    )
+
+    if ($null -eq $ArgumentDescriptors) { $ArgumentDescriptors = @() }
+    if ($ArgumentDescriptors.Count -ne $ParameterTypes.Count) {
+        throw "Native descriptor call '$Module!$Name' has $($ArgumentDescriptors.Count) values for $($ParameterTypes.Count) typed parameters."
+    }
+    if ($ImportRva -eq 0) {
+        $identity = $Module + '!' + $Name
+        if (-not $script:NativeImports.ContainsKey($identity)) { throw "Native import identity is not registered: $identity" }
+        $signature = $script:NativeImports[$identity].Signature
+        if ($signature.ParameterCount -ne $ParameterTypes.Count) {
+            throw "Native import '$identity' caller descriptor count differs from its registered signature."
+        }
+        for ($signatureIndex = 0; $signatureIndex -lt $ParameterTypes.Count; $signatureIndex++) {
+            $requestedType = Get-SharnouWin64TypeDescriptor -TypeName ([string]$ParameterTypes[$signatureIndex])
+            if ($requestedType.CanonicalType -cne $signature.Parameters[$signatureIndex].CanonicalType) {
+                throw "Native import '$identity' parameter $signatureIndex descriptor type '$($ParameterTypes[$signatureIndex])' conflicts with registered '$($signature.Parameters[$signatureIndex].CanonicalType)'."
+            }
+        }
+        $requestedReturn = Get-SharnouWin64TypeDescriptor -TypeName $ReturnType
+        if ($requestedReturn.CanonicalType -cne $signature.ReturnCanonicalType) {
+            throw "Native import '$identity' return descriptor '$ReturnType' conflicts with registered '$($signature.ReturnCanonicalType)'."
+        }
+    } else {
+        $signature = New-CompilerNativeSignature -Module $Module -Name $Name -ParameterTypeNames $ParameterTypes -ReturnTypeName $ReturnType -ImportRva $ImportRva
+        if ($ApiIsVariadic) {
+            $signature | Add-Member -NotePropertyName UnderlyingApiIsVariadic -NotePropertyValue $true -Force
+            $signature | Add-Member -NotePropertyName VarArgTypesPinnedAtCallSite -NotePropertyValue $true -Force
+        }
+    }
+    if ($ImportRva -ne 0) { $signature.ImportRva = $ImportRva }
+    if ($null -eq $signature -or [UInt32]$signature.ImportRva -lt 0x3000 -or [UInt32]$signature.ImportRva -ge 0x4000) {
+        throw "Native descriptor call '$Module!$Name' has no valid canonical IAT target."
+    }
+    $argumentCount = [int]$ParameterTypes.Count
+    $null = Get-Win64CallPlan -Signature $signature -ArgumentCount $argumentCount
+    $baseDepth = [int]$script:TempDepth
+
+    for ($i=0; $i -lt $argumentCount; $i++) {
+        $descriptor = $ArgumentDescriptors[$i]
+        $parameter = $signature.Parameters[$i]
+        $kind = [string]$descriptor.Kind
+        try {
+            $null = Assert-SharnouWin64ArgumentDescriptor -Parameter $parameter -Descriptor $descriptor
+        } catch {
+            throw "Native import '$Module!$Name' argument ${i}: $($_.Exception.Message)"
+        }
+        if ($parameter.CanonicalType -ceq 'LPTHREAD_START_ROUTINE' -and
+            [string]$descriptor.Label -cne '__sharnou_worker') {
+            throw 'LPTHREAD_START_ROUTINE is restricted to the compiler-owned, ABI-reviewed __sharnou_worker callback.'
+        }
+        switch ($kind) {
+            'Immediate' {
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8))
+                Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$descriptor.Value))
+            }
+            'Null' {
+                Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+            }
+            'FrameAddress' {
+                Emit-LeaRaxFrame -SlotPosition ([int]$descriptor.SlotPosition)
+            }
+            'FrameQword' {
+                Emit-LoadRaxFrame -SlotPosition ([int]$descriptor.SlotPosition)
+            }
+            'FrameDword' {
+                Emit-LoadEaxFrame -SlotPosition ([int]$descriptor.SlotPosition)
+            }
+            'DataAddress' {
+                Emit-DataAddress -DataItem $descriptor.DataItem
+            }
+            'CodeAddress' {
+                Emit-LeaRaxCodeLabel -Label ([string]$descriptor.Label)
+            }
+            default {
+                throw "Native descriptor call '$Module!$Name' uses unsupported argument descriptor kind '$kind'."
+            }
+        }
+        Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
+        $script:TempDepth++
+    }
+
+    Emit-Win64PlaceNativeCall -Signature $signature -BaseDepth $baseDepth -ArgumentCount $argumentCount
+    $script:TempDepth = $baseDepth
+}
+
+
 function Emit-IntegerExpression {
     param([object] $Node)
     switch ($Node.Kind) {
         'Integer' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([long]$Node.Value); return }
         'Variable' {
-            if ($Node.Type -ne 'Integer') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: integer expression expected.' }
-            Emit-LoadEaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16)); return
+            $slotPosition = 0x80 + ([int]$Node.Slot * 16)
+            if ($Node.Type -eq 'Integer') { Emit-LoadEaxFrame -SlotPosition $slotPosition; return }
+            if ($Node.Type -eq 'Pointer') { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Internal type error: unsupported scalar expression type '$($Node.Type)'."
         }
         'Unary' { Emit-IntegerExpression -Node $Node.Operand; if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }; return }
         'Comparison' {
@@ -1324,42 +1830,9 @@ function Emit-IntegerExpression {
             return
         }
         'Call' {
+            if ([string]$Node.Builtin -eq 'NativeImport') { Emit-Win64NativeImportCall -Node $Node; return }
             if (-not [string]::IsNullOrEmpty([string]$Node.Builtin)) { Emit-BuiltinCall -Node $Node; return }
-            $baseDepth = [int]$script:TempDepth
-            $argumentCount = [int]$Node.Arguments.Count
-            if ($argumentCount -gt 16) {
-                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Function calls support at most 16 integer arguments under the current Windows x64 ABI subset."
-            }
-            # Evaluate every argument before touching ABI registers or outgoing stack slots.
-            for ($i = 0; $i -lt $argumentCount; $i++) {
-                Emit-IntegerExpression -Node $Node.Arguments[$i]
-                Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
-                $script:TempDepth++
-            }
-            # Every Windows x64 call reserves 32 bytes of shadow space. Additional
-            # arguments occupy 8-byte slots beginning at [RSP+0x20]. The total is
-            # rounded to 16 bytes so RSP remains call-site aligned.
-            $stackArgumentCount = [Math]::Max(0, $argumentCount - 4)
-            $callFrameSize = Align-Up -Value (0x20 + ($stackArgumentCount * 8)) -Alignment 0x10
-            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC))
-            Emit-I32 -Value $callFrameSize
-            for ($i = 0; $i -lt [Math]::Min(4, $argumentCount); $i++) {
-                Emit-LoadEaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i))
-                switch ($i) {
-                    0 { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) }
-                    1 { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC2)) }
-                    2 { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)) }
-                    3 { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC1)) }
-                }
-            }
-            for ($i = 4; $i -lt $argumentCount; $i++) {
-                Emit-LoadEaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i))
-                Emit-StackArgumentRax -Offset (0x20 + (($i - 4) * 8))
-            }
-            Emit-CallFunction -Name $Node.Name
-            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xC4))
-            Emit-I32 -Value $callFrameSize
-            $script:TempDepth -= $argumentCount
+            Emit-Win64GeneratedCall -Node $Node
             return
         }
         default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal code-generation error: unsupported integer expression node.' }
@@ -1374,37 +1847,73 @@ function Emit-StringExpression {
     }
 }
 function Emit-WriteCall {
-    Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaR9Frame -SlotPosition 0x70
-    Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 0 }
+    param([object] $BufferDescriptor, [object] $LengthDescriptor, [int] $HandleSlot = 0x78, [int] $BytesWrittenSlot = 0x70)
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'WriteFile' -ParameterTypes @('HANDLE','LPCVOID','DWORD','LPDWORD','LPOVERLAPPED') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$HandleSlot },
+        $BufferDescriptor,
+        $LengthDescriptor,
+        @{ Kind='FrameAddress'; SlotPosition=$BytesWrittenSlot },
+        @{ Kind='Null' }
     )
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
 }
 function Emit-PrintString {
     param([object] $Node)
-    Emit-StringExpression -Node $Node; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xD0)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)); Emit-WriteCall
-    $newlineItem = Register-DataConstant -Value "`r`n"; Emit-DataAddress -DataItem $newlineItem; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)); Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB8, 0x02, 0x00, 0x00, 0x00)); Emit-WriteCall
+    $baseDepth = [int]$script:TempDepth
+    $bufferSlot = Get-TempSlotPosition -Depth ($baseDepth + 4)
+    $lengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 5)
+
+    Emit-StringExpression -Node $Node
+    Emit-StoreRaxFrame -SlotPosition $bufferSlot
+    Emit-StoreEdxFrame -SlotPosition $lengthSlot
+    Emit-WriteCall -BufferDescriptor @{ Kind='FrameQword'; SlotPosition=$bufferSlot } -LengthDescriptor @{ Kind='FrameDword'; SlotPosition=$lengthSlot }
+
+    $newlineItem = Register-DataConstant -Value "`r`n"
+    Emit-WriteCall -BufferDescriptor @{ Kind='DataAddress'; DataItem=$newlineItem } -LengthDescriptor @{ Kind='Immediate'; Value=2 }
 }
 function Emit-PrintInteger {
     param([object] $Node)
-    Emit-IntegerExpression -Node $Node; $formatItem = Register-DataConstant -Value '%d'; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)); Emit-LeaRcxFrame -SlotPosition 0x30; Emit-DataAddress -DataItem $formatItem; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)); Emit-CallIat -TargetRva ([UInt32]0x3090)
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x8E -Label '__runtime_fail'; Emit-StoreEaxFrame -SlotPosition 0x74
-    Emit-LoadEaxFrame -SlotPosition 0x74; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x01, 0xC2)); Emit-Bytes -Bytes ([byte[]]@(0xC6, 0x02, 0x0D)); Emit-Bytes -Bytes ([byte[]]@(0xC6, 0x42, 0x01, 0x0A))
-    Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-LoadEaxFrame -SlotPosition 0x74; Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC0, 0x02)); Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)); Emit-LeaR9Frame -SlotPosition 0x70; Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 0 }
-    ); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+    $baseDepth = [int]$script:TempDepth
+    $valueSlot = Get-TempSlotPosition -Depth ($baseDepth + 4)
+    $writeLengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 5)
+
+    Emit-IntegerExpression -Node $Node
+    Emit-StoreEaxFrame -SlotPosition $valueSlot
+    $formatItem = Register-DataConstant -Value '%d'
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'wsprintfA' -ParameterTypes @('LPSTR','LPCSTR','INT32') -ReturnType 'INT32' -ImportRva ([UInt32]0x3090) -ApiIsVariadic $true -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=0x30 },
+        @{ Kind='DataAddress'; DataItem=$formatItem },
+        @{ Kind='FrameDword'; SlotPosition=$valueSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x8E -Label '__runtime_fail'
+    Emit-StoreEaxFrame -SlotPosition 0x74
+
+    Emit-LoadEaxFrame -SlotPosition 0x74
+    Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x02))
+    Emit-StoreEaxFrame -SlotPosition $writeLengthSlot
+    Emit-LoadEaxFrame -SlotPosition 0x74
+    Emit-LeaRdxFrame -SlotPosition 0x30
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0xC6,0x02,0x0D,0xC6,0x42,0x01,0x0A))
+    Emit-WriteCall -BufferDescriptor @{ Kind='FrameAddress'; SlotPosition=0x30 } -LengthDescriptor @{ Kind='FrameDword'; SlotPosition=$writeLengthSlot }
 }
 function Emit-Statement {
     param([object] $Statement)
     switch ($Statement.Kind) {
         'Let' {
-            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
-            else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
+            elseif ($Statement.Type -eq 'Pointer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            else { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             return
         }
         'Assign' {
-            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
-            else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
+            elseif ($Statement.Type -eq 'Pointer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            else { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             return
         }
         'Print' { if ($Statement.Expression.Type -eq 'Integer') { Emit-PrintInteger -Node $Statement.Expression } else { Emit-PrintString -Node $Statement.Expression }; return }
@@ -1499,7 +2008,7 @@ function Emit-Prologue {
             Emit-StoreEaxFrame -SlotPosition $slotPosition
         }
     }
-    Emit-Bytes -Bytes ([byte[]]@(0xB9, 0xF5, 0xFF, 0xFF, 0xFF, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3070); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetStdHandle' -ParameterTypes @('DWORD') -ReturnType 'HANDLE' -ArgumentDescriptors @(@{ Kind='Immediate'; Value=4294967285 })
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
     Emit-StoreRaxFrame -SlotPosition 0x78
@@ -1563,6 +2072,8 @@ if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFu
 
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+$script:NativeAbiManifest = Load-ManifestNativeAbi
+$script:NativeImports = $script:NativeAbiManifest.Imports
 $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_abi_nonvolatile_probe'; Builtin = 'AbiNonvolatileProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
@@ -1580,6 +2091,78 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' }
 )
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
+
+# Native ABI smoke imports are deliberately limited to side-effect-free process
+# identity queries and the Winsock thread-local error accessor. Network startup,
+# name resolution, socket creation, TLS and certificate APIs are not callable here.
+$nativeSmokeDefinitions = @(
+    [pscustomobject]@{ Alias='native_GetCurrentProcess'; Module='KERNEL32.dll'; Name='GetCurrentProcess'; Parameters=@(); Return='HANDLE'; IatOffset=0x170 },
+    [pscustomobject]@{ Alias='native_GetProcessId'; Module='KERNEL32.dll'; Name='GetProcessId'; Parameters=@('HANDLE'); Return='DWORD'; IatOffset=0x178 },
+    [pscustomobject]@{ Alias='native_GetCurrentProcessId'; Module='KERNEL32.dll'; Name='GetCurrentProcessId'; Parameters=@(); Return='DWORD'; IatOffset=0x180 },
+    [pscustomobject]@{ Alias='native_IsProcessorFeaturePresent'; Module='KERNEL32.dll'; Name='IsProcessorFeaturePresent'; Parameters=@('DWORD'); Return='BOOL'; IatOffset=0x188 }
+)
+foreach ($safeImport in $nativeSmokeDefinitions) {
+    $signature = New-CompilerNativeSignature -Module $safeImport.Module -Name $safeImport.Name -ParameterTypeNames $safeImport.Parameters -ReturnTypeName $safeImport.Return -ImportRva ([UInt32](0x3000 + $safeImport.IatOffset))
+    $signature.ImportRva = [UInt32](0x3000 + $safeImport.IatOffset)
+    $registryKey = $safeImport.Module + '!' + $safeImport.Name
+    if ($script:NativeImports.ContainsKey($registryKey)) { throw "Duplicate safe native ABI import identity: $registryKey" }
+    $script:NativeImports.Add($registryKey,[pscustomobject]@{ Module=$safeImport.Module; Name=$safeImport.Name; Signature=$signature; ManifestEntry=$null })
+    $parameterTypes = @($signature.Parameters | ForEach-Object { $_.Type })
+    $script:Builtins.Add($safeImport.Alias,[pscustomobject]@{ Name=$safeImport.Alias; Builtin='NativeImport'; ParameterTypes=$parameterTypes; ReturnType=$signature.ReturnType; Signature=$signature })
+}
+
+$wsaEntry = $script:NativeImports['Ws2_32.dll!WSAGetLastError']
+$wsaSignature = $wsaEntry.Signature
+$wsaSignature.ImportRva = [UInt32]0x31A0
+$script:Builtins.Add('native_WSAGetLastError',[pscustomobject]@{
+    Name='native_WSAGetLastError'; Builtin='NativeImport'; ParameterTypes=@()
+    ReturnType='Integer'; Signature=$wsaSignature
+})
+
+# Typed Win32 import registry used by the compiler-owned native descriptor emitter.
+# Each entry is a closed DLL/symbol identity and has a manifest-style type signature.
+$script:NativeWin32Specs = @(
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetStdHandle'; Types=@('DWORD'); Return='HANDLE'; Iat=0x70 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='WriteFile'; Types=@('HANDLE','LPCVOID','DWORD','LPDWORD','LPOVERLAPPED'); Return='BOOL'; Iat=0x78 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='ExitProcess'; Types=@('UINT'); Return='VOID'; Iat=0x80 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='CreateFileA'; Types=@('LPCSTR','DWORD','DWORD','LPSECURITY_ATTRIBUTES','DWORD','DWORD','HANDLE'); Return='HANDLE'; Iat=0xA0 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetFileSizeEx'; Types=@('HANDLE','PLARGE_INTEGER'); Return='BOOL'; Iat=0xA8 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='ReadFile'; Types=@('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED'); Return='BOOL'; Iat=0xB0 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='CloseHandle'; Types=@('HANDLE'); Return='BOOL'; Iat=0xB8 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetModuleHandleA'; Types=@('LPCSTR'); Return='HMODULE'; Iat=0xC0 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='CreateThread'; Types=@('LPSECURITY_ATTRIBUTES','SIZE_T','LPTHREAD_START_ROUTINE','LPVOID','DWORD','LPDWORD'); Return='HANDLE'; Iat=0xC8 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='WaitForSingleObject'; Types=@('HANDLE','DWORD'); Return='DWORD'; Iat=0xD0 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='CreateMutexA'; Types=@('LPSECURITY_ATTRIBUTES','BOOL','LPCSTR'); Return='HANDLE'; Iat=0xD8 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='ReleaseMutex'; Types=@('HANDLE'); Return='BOOL'; Iat=0xE0 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetCurrentProcess'; Types=@(); Return='HANDLE'; Iat=0x170 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetProcessId'; Types=@('HANDLE'); Return='DWORD'; Iat=0x178 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetCurrentProcessId'; Types=@(); Return='DWORD'; Iat=0x180 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='IsProcessorFeaturePresent'; Types=@('DWORD'); Return='BOOL'; Iat=0x188 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='CreateWindowExA'; Types=@('DWORD','LPCSTR','LPCSTR','DWORD','INT32','INT32','INT32','INT32','HWND','HMENU','HINSTANCE','LPVOID'); Return='HWND'; Iat=0xF0 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='ShowWindow'; Types=@('HWND','INT32'); Return='BOOL'; Iat=0xF8 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='UpdateWindow'; Types=@('HWND'); Return='BOOL'; Iat=0x100 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='PeekMessageA'; Types=@('LPMSG','HWND','UINT','UINT','UINT'); Return='BOOL'; Iat=0x108 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='TranslateMessage'; Types=@('LPMSG'); Return='BOOL'; Iat=0x110 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='DispatchMessageA'; Types=@('LPMSG'); Return='I64'; Iat=0x118 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='DestroyWindow'; Types=@('HWND'); Return='BOOL'; Iat=0x120 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='IsWindow'; Types=@('HWND'); Return='BOOL'; Iat=0x168 },
+    [pscustomobject]@{ Module='D3D11.dll'; Name='D3D11CreateDeviceAndSwapChain'; Types=@('LPVOID','INT32','HMODULE','DWORD','PD3D_FEATURE_LEVEL','UINT','UINT','PDXGI_SWAP_CHAIN_DESC','PPDXGI_SWAP_CHAIN','PPD3D11_DEVICE','PD3D_FEATURE_LEVEL','PPD3D11_DEVICE_CONTEXT'); Return='INT32'; Iat=0x130 },
+    [pscustomobject]@{ Module='DXGI.dll'; Name='CreateDXGIFactory'; Types=@('REFIID','PVOID_PTR'); Return='INT32'; Iat=0x140 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='QueryPerformanceCounter'; Types=@('PLARGE_INTEGER'); Return='BOOL'; Iat=0x150 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='QueryPerformanceFrequency'; Types=@('PLARGE_INTEGER'); Return='BOOL'; Iat=0x158 }
+)
+foreach ($spec in $script:NativeWin32Specs) {
+    $identity = [string]$spec.Module + '!' + [string]$spec.Name
+    $signature = New-CompilerNativeSignature -Module $spec.Module -Name $spec.Name -ParameterTypeNames $spec.Types -ReturnTypeName $spec.Return -ImportRva ([UInt32](0x3000 + [int]$spec.Iat))
+    if ($script:NativeImports.ContainsKey($identity)) {
+        $existing = $script:NativeImports[$identity]
+        if ($existing.Signature.ParameterCount -ne $signature.ParameterCount -or $existing.Signature.ReturnCanonicalType -cne $signature.ReturnCanonicalType) {
+            throw "Manifest and compiler native import declarations conflict for $identity."
+        }
+    } else {
+        $script:NativeImports.Add($identity,[pscustomobject]@{ Module=$spec.Module; Name=$spec.Name; Signature=$signature; ManifestEntry=$null })
+    }
+}
 $script:Modules = [System.Collections.Generic.List[object]]::new()
 $script:ModuleMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:FunctionIndex = 0
@@ -1611,9 +2194,9 @@ $script:UniqueLabel = 0
 Mark-CodeLabel -Label '__entry'
 Emit-Prologue -Context $script:MainContext
 foreach ($statement in $script:MainStatements) { Emit-Statement -Statement $statement }
-Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC9, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0xCC))
+Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'ExitProcess' -ParameterTypes @('UINT') -ReturnType 'VOID' -ArgumentDescriptors @(@{ Kind='Immediate'; Value=0 }); Emit-Bytes -Bytes ([byte[]]@(0xCC))
 Mark-CodeLabel -Label '__runtime_fail'
-Emit-Bytes -Bytes ([byte[]]@(0xB9, 0x01, 0x00, 0x00, 0x00, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0xCC))
+Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'ExitProcess' -ParameterTypes @('UINT') -ReturnType 'VOID' -ArgumentDescriptors @(@{ Kind='Immediate'; Value=1 }); Emit-Bytes -Bytes ([byte[]]@(0xCC))
 
 foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     Mark-CodeLabel -Label $functionObject.Label
@@ -1738,11 +2321,11 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 # Milestone 5 import builder. Existing IAT offsets (0x70, 0x78, 0x80, and 0x90)
 # stay stable within .idata. Lookup tables use the disjoint 0x500-0x610 range;
 # no lookup table may overlap any IAT slot or import-by-name string. Emit-CallIat rebases target RVAs after section placement.
-$idata = [byte[]]::new(0x800)
-# Keep the eight 20-byte IMAGE_IMPORT_DESCRIPTOR rows and null terminator above 0x700.
-# The fixed IAT slots occupy 0x70..0x178, so descriptor storage must not overlap them.
-$descriptorBase = 0x700
-$importDirectorySize = 0xB4
+$idata = [byte[]]::new(0xC00)
+# Keep all ten 20-byte IMAGE_IMPORT_DESCRIPTOR rows and the null terminator in a dedicated region.
+# The lookup tables end at 0x658; descriptors start at 0x680; import names start at 0x800.
+$descriptorBase = 0x680
+$importDirectorySize = 0xDC
 if (($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
 $importSets = @(
     [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x500; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
@@ -1752,10 +2335,12 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x50; Lookup = 0x5C0; Iat = 0x130; Dll = 'D3D11.dll'; Names = @('D3D11CreateDeviceAndSwapChain') },
     [pscustomobject]@{ Descriptor = 0x64; Lookup = 0x5D0; Iat = 0x140; Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory') },
     [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
-    [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') }
+    [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
+    [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x610; Iat = 0x170; Dll = 'KERNEL32.dll'; Names = @('GetCurrentProcess', 'GetProcessId', 'GetCurrentProcessId', 'IsProcessorFeaturePresent') },
+    [pscustomobject]@{ Descriptor = 0xB4; Lookup = 0x650; Iat = 0x1A0; Dll = 'Ws2_32.dll'; Names = @('WSAGetLastError') }
 )
 $apiNameRvas = @{}
-$nameCursor = 0x280
+$nameCursor = 0x800
 foreach ($set in $importSets) {
     foreach ($apiName in $set.Names) {
         if (-not $apiNameRvas.ContainsKey($apiName)) {
@@ -1771,12 +2356,14 @@ Set-AsciiZ -Buffer $idata -Offset 0x250 -Value 'KERNEL32.dll'
 Set-AsciiZ -Buffer $idata -Offset 0x25D -Value 'USER32.dll'
 Set-AsciiZ -Buffer $idata -Offset 0x268 -Value 'D3D11.dll'
 Set-AsciiZ -Buffer $idata -Offset 0x272 -Value 'DXGI.dll'
+Set-AsciiZ -Buffer $idata -Offset 0x27B -Value 'Ws2_32.dll'
 foreach ($set in $importSets) {
     switch ($set.Dll) {
         'KERNEL32.dll' { $nameOffset = 0x250 }
         'USER32.dll' { $nameOffset = 0x25D }
         'D3D11.dll' { $nameOffset = 0x268 }
         'DXGI.dll' { $nameOffset = 0x272 }
+        'Ws2_32.dll' { $nameOffset = 0x27B }
         default { throw "Internal linker error: unsupported import DLL '$($set.Dll)'" }
     }
         $descriptorOffset = [int]($descriptorBase + $set.Descriptor)
@@ -1799,12 +2386,15 @@ $script:StdLibIatOffsets = @{
     'PeekMessageA' = [UInt32]0x108; 'TranslateMessage' = [UInt32]0x110; 'DispatchMessageA' = [UInt32]0x118; 'DestroyWindow' = [UInt32]0x120
     'D3D11CreateDeviceAndSwapChain' = [UInt32]0x130; 'CreateDXGIFactory' = [UInt32]0x140
     'QueryPerformanceCounter' = [UInt32]0x150; 'QueryPerformanceFrequency' = [UInt32]0x158; 'IsWindow' = [UInt32]0x168
+    'GetCurrentProcess' = [UInt32]0x170; 'GetProcessId' = [UInt32]0x178; 'GetCurrentProcessId' = [UInt32]0x180; 'IsProcessorFeaturePresent' = [UInt32]0x188
+    'WSAGetLastError' = [UInt32]0x1A0
 }
 
 # One DIR64 relocation patches the absolute image-base + entry-point pointer at the dynamic .rdata RVA.
 $reloc = [byte[]]::new(0x200)
 Set-U32 -Buffer $reloc -Offset 0 -Value $dataRva; Set-U32 -Buffer $reloc -Offset 4 -Value 12; Set-U16 -Buffer $reloc -Offset 8 -Value 0xA000; Set-U16 -Buffer $reloc -Offset 10 -Value 0
 if ($idata.Length -gt $idataVirtualSpan) { throw 'Generated .idata section exceeds its reserved virtual span.' }
+if ($nameCursor -gt $idata.Length) { throw 'Native import-by-name records exceed .idata storage.' }
 $headersSize = 0x400
 $pdataRawSize = Align-Up -Value $pdataBytes.Length -Alignment 0x200
 $xdataRawSize = Align-Up -Value $xdataBytes.Length -Alignment 0x200
@@ -1839,7 +2429,7 @@ Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Of
 Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
 Set-U32 -Buffer $image -Offset ($opt + 136) -Value $pdataRva; Set-U32 -Buffer $image -Offset ($opt + 140) -Value $pdataBytes.Length
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
-Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x108
+Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x140
 $sectionText = 0x188
 Set-Ascii -Buffer $image -Offset $sectionText -Value '.text'; Set-U32 -Buffer $image -Offset ($sectionText + 8) -Value $codeBytes.Length; Set-U32 -Buffer $image -Offset ($sectionText + 12) -Value $textRva; Set-U32 -Buffer $image -Offset ($sectionText + 16) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($sectionText + 20) -Value $textRawPointer; Set-U32 -Buffer $image -Offset ($sectionText + 36) -Value 0x60000020
 $sectionData = 0x1B0
@@ -1868,6 +2458,6 @@ try {
 $sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash
 Write-Host "Created native x64 PE32+ executable: $outputFullPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
-Write-Host 'Sections: .text, .rdata, .idata, .reloc, .pdata, .xdata; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll'
+Write-Host 'Sections: .text, .rdata, .idata, .reloc, .pdata, .xdata; imports: KERNEL32.dll, USER32.dll, D3D11.dll, DXGI.dll, and Ws2_32.dll'
 Write-Host "SHA-256: $sha256"
 Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.' 
