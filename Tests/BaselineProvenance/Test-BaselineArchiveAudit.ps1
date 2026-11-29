@@ -121,6 +121,8 @@ try {
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes 1 } 'archive byte-length mismatch is fail-closed'
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -ExpectedEntryCount 4 } 'entry-count mismatch is fail-closed'
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -MaximumTotalUncompressedBytes 4 } 'aggregate expansion limit is enforced'
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -MaximumArchiveBytes 32 } 'compressed archive size limit is enforced'
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -MaximumEntryBytes 4 } 'individual expanded member limit is enforced'
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $validSidecar -ExpectedSidecarSha256 ('b'*64) } 'original sidecar digest mismatch is fail-closed'
 
     $badMemberSidecar = Join-Path $tempRoot 'bad-member-SHA256SUMS.txt'
@@ -131,6 +133,20 @@ try {
     [IO.File]::WriteAllText($missingSidecar,((Get-TestHash -Bytes ([Text.Encoding]::UTF8.GetBytes('Write-Output "core"')))+'  Tests/Test-Core.ps1'),(New-Object Text.UTF8Encoding($false)))
     $missingSidecarHash = Get-TestHash -Bytes ([IO.File]::ReadAllBytes($missingSidecar))
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $missingSidecar -ExpectedSidecarSha256 $missingSidecarHash } 'sidecar omission of archive members is rejected'
+    $malformedSidecar = Join-Path $tempRoot 'malformed-SHA256SUMS.txt'
+    [IO.File]::WriteAllText($malformedSidecar,'not-a-valid-sha256-line',(New-Object Text.UTF8Encoding($false)))
+    $malformedSidecarHash = Get-TestHash -Bytes ([IO.File]::ReadAllBytes($malformedSidecar))
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $malformedSidecar -ExpectedSidecarSha256 $malformedSidecarHash } 'malformed SHA256 sidecar syntax is rejected'
+    $extraSidecar = Join-Path $tempRoot 'extra-SHA256SUMS.txt'
+    $allValidLines = @()
+    foreach ($name in $validFiles.Keys) {
+        $allValidLines += (Get-TestHash -Bytes ([Text.Encoding]::UTF8.GetBytes([string]$validFiles[$name])))+'  '+$name
+    }
+    $allValidLines += (('c'*64)+'  Tests/not-in-archive.txt')
+    [IO.File]::WriteAllText($extraSidecar,($allValidLines -join [Environment]::NewLine),(New-Object Text.UTF8Encoding($false)))
+    $extraSidecarHash = Get-TestHash -Bytes ([IO.File]::ReadAllBytes($extraSidecar))
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $extraSidecar -ExpectedSidecarSha256 $extraSidecarHash } 'sidecar entries absent from the ZIP are rejected'
+
     $duplicateSidecar = Join-Path $tempRoot 'duplicate-SHA256SUMS.txt'
     $line = (Get-TestHash -Bytes ([Text.Encoding]::UTF8.GetBytes('Write-Output "core"')))+'  Tests/Test-Core.ps1'
     [IO.File]::WriteAllText($duplicateSidecar,$line+[Environment]::NewLine+$line,(New-Object Text.UTF8Encoding($false)))
@@ -174,6 +190,16 @@ try {
     $crcBytes[$dataOffset] = $crcBytes[$dataOffset] -bxor 1
     Write-TestBytes -Path $crcZip -Bytes $crcBytes
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $crcZip -ExpectedSha256 (Get-TestHash -Bytes $crcBytes) -ExpectedSizeBytes $crcBytes.LongLength } 'corrupted member data fails CRC/decompression validation'
+
+    $crcFieldZip = Join-Path $tempRoot 'crc-field-corrupt.zip'
+    Copy-Item -LiteralPath $validZip -Destination $crcFieldZip
+    $crcFieldBytes = [IO.File]::ReadAllBytes($crcFieldZip)
+    $crcLocalAt = Find-TestSignature -Bytes $crcFieldBytes -Signature ([byte[]](0x50,0x4B,0x03,0x04))
+    $crcCentralAt = Find-TestSignature -Bytes $crcFieldBytes -Signature ([byte[]](0x50,0x4B,0x01,0x02))
+    $crcFieldBytes[$crcLocalAt+14] = [byte]([int]$crcFieldBytes[$crcLocalAt+14] -bxor 1)
+    $crcFieldBytes[$crcCentralAt+16] = [byte]([int]$crcFieldBytes[$crcCentralAt+16] -bxor 1)
+    Write-TestBytes -Path $crcFieldZip -Bytes $crcFieldBytes
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $crcFieldZip -ExpectedSha256 (Get-TestHash -Bytes $crcFieldBytes) -ExpectedSizeBytes $crcFieldBytes.LongLength } 'CRC-32 mismatch is detected independently of DEFLATE corruption'
 
     $truncatedZip = Join-Path $tempRoot 'truncated.zip'
     $truncatedBytes = [byte[]]::new($crcBytes.Length-8)
