@@ -52,7 +52,7 @@ function ConvertTo-BaselineEntryPath {
     if ([string]::IsNullOrEmpty($EntryName)) { throw 'ZIP entry path is empty.' }
     if ($EntryName.Length -gt $MaximumPathLength) { throw 'ZIP entry path exceeds the configured length limit.' }
     if ($EntryName.IndexOf([char]0) -ge 0) { throw 'ZIP entry path contains a NUL character.' }
-    if ($EntryName.Contains('\')) { throw 'ZIP entry paths must use forward slashes only.' }
+    if ($EntryName.IndexOf([char]92) -ge 0) { throw 'ZIP entry paths must use forward slashes only.' }
     if ($EntryName.StartsWith('/') -or $EntryName.StartsWith('//') -or $EntryName -match '^[A-Za-z]:') {
         throw 'Rooted, UNC and drive-qualified ZIP paths are prohibited.'
     }
@@ -71,7 +71,19 @@ function ConvertTo-BaselineEntryPath {
             throw 'ZIP path contains an empty, dot or traversal component.'
         }
         if ($segment.EndsWith('.') -or $segment.EndsWith(' ')) { throw 'Windows paths ending in a dot or space are prohibited.' }
-        if ($segment -match '[<>:"/\\|?*]' -or $segment -match '[\x00-\x1F]') {
+        $invalidCharacters = '<>:"/|?*'
+
+        foreach ($character in $segment.ToCharArray()) {
+
+            $codePoint = [int]$character
+
+            if ($codePoint -lt 32 -or $codePoint -eq 127 -or $codePoint -eq 92 -or $invalidCharacters.IndexOf($character) -ge 0) {
+
+                throw 'ZIP path contains a Windows-invalid character.'
+
+            }
+
+        }
             throw 'ZIP path contains a Windows-invalid character.'
         }
         if ($segment -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?$') {
@@ -300,7 +312,7 @@ function Read-BaselineSha256Sidecar {
         }
         $name = $Matches.name
         if ($name.StartsWith('*')) { $name = $name.Substring(1) }
-        if ($name.StartsWith('\')) { throw 'Escaped or rooted sidecar paths are not supported.' }
+        if ($name.Length -gt 0 -and [int][char]$name[0] -eq 92) { throw 'Escaped or rooted sidecar paths are not supported.' }
         $safe = ConvertTo-BaselineEntryPath -EntryName $name
         if ($safe.IsDirectory) { throw 'SHA256 sidecar must list regular files, not directory entries.' }
         if ($map.ContainsKey($safe.RelativePath)) { throw ('Duplicate SHA256 sidecar path: '+$safe.RelativePath) }
