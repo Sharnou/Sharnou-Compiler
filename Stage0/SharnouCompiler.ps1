@@ -945,6 +945,7 @@ function Emit-Win64OsUnwindD2Probe {
     $expectedRspSlot = $scratch + 0x518
     $expectedRbpSlot = $scratch + 0x520
     $establisherSlot = $scratch + 0x528
+    $diagnosticValueSlot = $scratch + 0x5C0
     $liveRspSlot = $scratch + 0x530
     $moduleHandleSlot = $scratch + 0x538
     $liveRbpSlot = $scratch + 0x540
@@ -1080,6 +1081,7 @@ function Emit-Win64OsUnwindD2Probe {
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-Win64D2DiagnosticMarker -Value 75 # loaded UNWIND_INFO header and code slots match PE oracle
 
+    Emit-StoreImm64Frame -SlotPosition $establisherSlot -Value ([UInt64]0x123456789ABCDEF0) # output-slot canary
     Emit-Win64D2DiagnosticMarker -Value 70 # immediately before RtlVirtualUnwind (non-null ContextPointers)
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
@@ -1121,6 +1123,12 @@ function Emit-Win64OsUnwindD2Probe {
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $expectedRspSlot)
     Emit-JumpConditional -ConditionCode 0x84 -Label $establisherCallerRspMatch
     Emit-Win64D2DiagnosticMarker -Value 89 # EstablisherFrame matches none of the independent stack/frame candidates
+    $diagnosticNode = [pscustomobject]@{ Kind='Variable'; Type='Integer'; Slot=[int](($diagnosticValueSlot-0x80)/16) }
+    foreach($diagnosticSlot in @($establisherSlot,$liveRbpSlot,$liveRspSlot,$expectedRbpSlot,$expectedRspSlot)){
+        Emit-LoadEaxFrame -SlotPosition $diagnosticSlot
+        Emit-StoreEaxFrame -SlotPosition $diagnosticValueSlot
+        Emit-PrintInteger -Node $diagnosticNode
+    }
     Emit-Jump -Label $failLabel
     Mark-CodeLabel -Label $establisherRbpMatch
     Emit-Win64D2DiagnosticMarker -Value 86 # EstablisherFrame matches the current frame pointer
