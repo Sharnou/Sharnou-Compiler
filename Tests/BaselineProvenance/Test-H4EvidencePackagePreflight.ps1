@@ -7,7 +7,7 @@ function Assert-H4Preflight {
     Write-Host ('PASS: '+$Message)
 }
 
-$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..'))
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $manifestPath = Join-Path $PSScriptRoot 'windows-real-archive-evidence.v1.json'
 $runnerPath = Join-Path $repoRoot 'Tools\BaselineProvenance\Invoke-H4EvidencePackage.ps1'
 if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'E.2 evidence manifest is missing.' }
