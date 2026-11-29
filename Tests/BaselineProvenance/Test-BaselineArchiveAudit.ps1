@@ -196,7 +196,7 @@ try {
     $symlinkBytes = [IO.File]::ReadAllBytes($symlinkZip)
     $symlinkCentral = Find-TestSignature -Bytes $symlinkBytes -Signature ([byte[]](0x50,0x4B,0x01,0x02))
     [BitConverter]::GetBytes([UInt16]0x0314).CopyTo($symlinkBytes,$symlinkCentral+4)
-    [BitConverter]::GetBytes([UInt32]0xA1FF0000).CopyTo($symlinkBytes,$symlinkCentral+38)
+    [BitConverter]::GetBytes([int]-1577123840).CopyTo($symlinkBytes,$symlinkCentral+38)
     Write-TestBytes -Path $symlinkZip -Bytes $symlinkBytes
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $symlinkZip -ExpectedSha256 (Get-TestHash -Bytes $symlinkBytes) -ExpectedSizeBytes $symlinkBytes.LongLength } 'Unix symlink entries are rejected'
 
