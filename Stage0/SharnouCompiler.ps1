@@ -2593,7 +2593,7 @@ function Emit-Prologue {
     $Context | Add-Member -NotePropertyName PrologueSize -NotePropertyValue 0 -Force
     $Context | Add-Member -NotePropertyName StackAllocCodeOffset -NotePropertyValue 0 -Force
     $prologueStart = $script:Code.Count
-    $Context.NonvolatileSaveRecords = [System.Collections.Generic.List[object]]::new()
+    $Context | Add-Member -NotePropertyName NonvolatileSaveRecords -NotePropertyValue ([System.Collections.Generic.List[object]]::new()) -Force
     $requiresD3Saves = ($null -ne $Function) -and (Test-FunctionRequiresD3NonvolatileUnwindSaves -Function $Function)
     Emit-Bytes -Bytes ([byte[]]@(0x55, 0x48, 0x89, 0xE5)) # push rbp; mov rbp,rsp
     Emit-StackProbe -FrameSize ([int]$Context.FrameSize)
