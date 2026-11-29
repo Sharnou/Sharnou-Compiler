@@ -24,11 +24,11 @@ A bounded independent PE32+ parser records DOS/PE/COFF/optional headers, section
 
 The diagnostic implementation is gzip-compressed to keep the repository transport compact. The checked-in PowerShell launcher expands it beside itself, executes it with the original parameters, and removes the temporary expanded file. The Windows preflight decompresses the same payload and parses its syntax before execution.
 
-## Source-layout hypothesis to verify
+## Source-layout hypothesis - not an acceptance assumption
 
-The archived compiler declares eight import descriptors at .idata offsets 0x00 through 0x8C; the ninth 20-byte descriptor at 0xA0 is the intended null terminator. The compiler also assigns the third IAT an offset of 0xA0. Its 64-bit thunk entries therefore appear to overwrite the terminator descriptor. The import directory is declared as 0xB4 bytes and the IAT directory starts at .idata+0x70, suggesting 0x44 bytes of directory overlap.
+A source-level reading suggested a possible descriptor/IAT layout conflict in the archived compiler. That prediction is recorded only to guide later comparison. It is **not an observed PE fact**, is not encoded as a parser expectation, and does not define any required descriptor index, field value, or overlap length.
 
-This source-derived layout predicts a corrupted descriptor at index 8, including a zero Name RVA with a nonzero FirstThunk. It remains a hypothesis until the retained PE independently confirms the exact raw fields, offsets and data-directory values.
+The independent parser reads the retained image's own PE headers, section mappings, import and IAT data-directory ranges, descriptor bytes and thunk tables. It reports every observed descriptor slot until it encounters an entry whose five DWORD fields are all zero, or until a declared bound or mapping error stops the scan. The measured overlap is computed from the two directory ranges present in the PE. No fixed overlap or descriptor-slot value is accepted in advance.
 
 ## Evidence artifact
 
@@ -53,8 +53,21 @@ E.3.1 does not make the original 83-case replay pass. E.3.2 is a separate compil
 
 The second exact-head attempt did not qualify the forensic runner. The PowerShell preflight detected a gzip CRC mismatch while decompressing the committed implementation payload. This is a transport/payload-integrity failure, not evidence about the archived PE or its import table. The fail-closed preflight stopped before archive extraction, compiler execution, or modification of any archived input. E.3.1 therefore has **FAILED_PAYLOAD_INTEGRITY** status; no rejected PE was retained and no root cause was established. The payload must be reissued byte-for-byte against the pinned expanded-source SHA-256 before another Windows attempt.
 
-## Source-payload recovery implementation - 2026-11-30
+## Forensic source payload integrity finding - 2026-11-30
 
-A Windows recovery helper, `Tools/BaselineProvenance/Recover-H4M1M6ForensicsSource.ps1`, now reads the raw DEFLATE member independently of the gzip footer. It accepts the expanded source only when its SHA-256 equals the reviewed pin `8b350335a2d2dc18b6cf3b803d13b0300e18e59e89b06db1393f405999ac65e3`, verifies the original CRC32/ISIZE trailer separately, and emits a canonical GZipStream round-trip plus a recovery manifest. It does not extract the historical archive or execute either archived toolchain component.
+The first E.3.1 attempt (#46321679625) stopped in the original PowerShell gzip preflight. That initially appeared to be a CRC-only transport problem. A separate Windows raw-DEFLATE recovery attempt (#46325027108, artifact #15335575898) then established that the **compressed payload body itself expands to bytes that do not match the reviewed source pin**:
 
-The exact-head Windows result is pending. The helper must prove the expanded source hash in Windows PowerShell 5.1 before the source is reviewed. The parser must not treat the 68-byte overlap or the hypothesized descriptor slot/field values as acceptance assumptions; it must report the actual retained PE fields and offsets. E.3.2 remains blocked until the `Rejected-Hello.exe` artifact has been inspected.
+- Original packed payload: 9,065 bytes; SHA-256 `20f9ad641d80f600804fe1080d2ef02404a6aa29f3b758c38028fcf13a4b28f5`.
+- Stored gzip trailer: CRC32 `ac0650d8`, ISIZE 31,239.
+- Raw-DEFLATE expansion: 31,240 bytes; computed CRC32 `df9bf2bf`; observed source SHA-256 `f11570b71fefeece29e01ced2a7ade2924117030d475022a19fd14b3adf6fb5b`.
+- Expected reviewed source pin: `8b350335a2d2dc18b6cf3b803d13b0300e18e59e89b06db1393f405999ac65e3`.
+
+A canonical gzip round-trip reproduced the untrusted 31,240-byte candidate exactly, which isolates the defect to the checked-in source payload rather than the new round-trip code. The candidate did not match the reviewed source digest and its trailing source bytes were visibly corrupted. It was therefore **not executed**. The gzip payload, recovery helper, launcher and dedicated recovery workflow have been removed from this candidate branch so they cannot be mistaken for qualified source.
+
+## Replacement plain-source implementation - 2026-11-30
+
+The candidate now contains `Tools/BaselineProvenance/Invoke-H4M1M6ImportForensics.ps1` as readable plain PowerShell source. It verifies same-run E.2 identity, extracts only the three pinned archive members needed for this diagnostic reproduction, verifies the original compiler/verifier/Hello hashes, applies an exact-one-match cleanup-catch patch to a diagnostic-only compiler copy, and runs that copy with the original archived verifier. The archived compiler and verifier source files and original archive are not modified.
+
+The rejected output is copied to `Rejected-Hello.exe` and SHA-256 checked **before** the PE parser opens it. The independent bounded parser records the DOS/PE/COFF/PE32+ headers, section mappings, data directories, calculated import/IAT intersection, every observed 20-byte descriptor's raw bytes and five fields, bounded DLL-name reads, and bounded lookup/IAT thunk observations. Mapping and truncation problems are recorded as parser observations where possible. The parser does not require a fixed descriptor index, zero-field pattern, or overlap size. The report explicitly leaves `root_cause_status=UNIDENTIFIED_PENDING_INDEPENDENT_REVIEW`.
+
+The updated Windows preflight parses the plain source in Windows PowerShell 5.1 and rejects references to the damaged gzip transport, source-layout-specific assertions, compiler/verifier substitutions, and any premature root-cause acceptance. The exact-head Windows capture and artifact inspection are still pending. No PE has yet been retained by this replacement implementation; no descriptor defect is established; no compiler source has been changed. E.3.2 remains blocked until the actual `Rejected-Hello.exe` bytes and corresponding parser report are inspected.
