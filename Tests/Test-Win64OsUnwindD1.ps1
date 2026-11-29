@@ -58,7 +58,7 @@ function New-D1Signature {
 
 try {
     $manifest = Get-SharnouWin64OsUnwindAbiManifest
-    Assert-D1 ($manifest.Schema -ceq 'sharnou.devagent.win64-os-unwind.v1') 'versioned OS-unwind diagnostic contract is pinned'
+    Assert-D1 ($manifest.Schema -ceq 'sharnou.devagent.win64-os-unwind.v2') 'versioned OS-unwind diagnostic contract is pinned'
     Assert-D1 ($manifest.Architecture -ceq 'AMD64' -and $manifest.CallingConvention -ceq 'MicrosoftX64') 'diagnostic imports are explicitly AMD64 MicrosoftX64'
     Assert-D1 (@($manifest.Imports).Count -eq 3) 'diagnostic surface contains exactly three OS unwind imports'
     $expectedNames = @('RtlCaptureContext','RtlLookupFunctionEntry','RtlVirtualUnwind')
