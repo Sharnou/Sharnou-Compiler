@@ -69,20 +69,20 @@ try {
     $virtual = $manifest.Imports[2]
     Assert-D1 (($capture.ParameterTypes -join ',') -ceq 'PCONTEXT' -and $capture.ReturnType -ceq 'VOID') 'RtlCaptureContext has one typed PCONTEXT argument and void return'
     Assert-D1 (($lookup.ParameterTypes -join ',') -ceq 'DWORD64,PDWORD64,PUNWIND_HISTORY_TABLE' -and $lookup.ReturnType -ceq 'PRUNTIME_FUNCTION') 'RtlLookupFunctionEntry uses the three-parameter x64 signature'
-    Assert-D1 (($virtual.ParameterTypes -join ',') -ceq 'DWORD,DWORD64,DWORD64,PRUNTIME_FUNCTION,PCONTEXT,PDWORD64,PKNONVOLATILE_CONTEXT_POINTERS' -and $virtual.ReturnType -ceq 'PEXCEPTION_ROUTINE') 'RtlVirtualUnwind pins the seven-parameter x64 ABI without HandlerData'
+    Assert-D1 (($virtual.ParameterTypes -join ',') -ceq 'DWORD,DWORD64,DWORD64,PRUNTIME_FUNCTION,PCONTEXT,PVOID_PTR,PDWORD64,PKNONVOLATILE_CONTEXT_POINTERS' -and $virtual.ReturnType -ceq 'PEXCEPTION_ROUTINE') 'RtlVirtualUnwind matches the selected AMD64 Windows SDK eight-parameter declaration'
 
     $capturePlan = Get-SharnouWin64CallPlan -Signature (New-D1Signature -Manifest $manifest -Import $capture) -ArgumentCount 1
     Assert-D1 ($capturePlan.Arguments[0].Register -ceq 'RCX' -and $capturePlan.Arguments[0].AbiClass -ceq 'Pointer' -and $capturePlan.FrameSize -eq 0x20 -and $capturePlan.ReturnClass -ceq 'Void') 'CaptureContext pointer and void return are lowered through the shared RCX planner'
     $lookupPlan = Get-SharnouWin64CallPlan -Signature (New-D1Signature -Manifest $manifest -Import $lookup) -ArgumentCount 3
     Assert-D1 ($lookupPlan.Arguments[0].WidthBits -eq 64 -and -not $lookupPlan.Arguments[0].Signed -and $lookupPlan.Arguments[1].Register -ceq 'RDX' -and $lookupPlan.Arguments[2].Register -ceq 'R8' -and $lookupPlan.ReturnClass -ceq 'Pointer') 'LookupFunctionEntry DWORD64, pointer arguments and PRUNTIME_FUNCTION return are typed'
-    $virtualPlan = Get-SharnouWin64CallPlan -Signature (New-D1Signature -Manifest $manifest -Import $virtual) -ArgumentCount 7
+    $virtualPlan = Get-SharnouWin64CallPlan -Signature (New-D1Signature -Manifest $manifest -Import $virtual) -ArgumentCount 8
     Assert-D1 ($virtualPlan.Arguments[0].Register -ceq 'RCX' -and $virtualPlan.Arguments[1].Register -ceq 'RDX' -and $virtualPlan.Arguments[2].Register -ceq 'R8' -and $virtualPlan.Arguments[3].Register -ceq 'R9') 'VirtualUnwind first four arguments use the shared GPR planner'
-    Assert-D1 ($virtualPlan.Arguments[4].StackOffset -eq 0x20 -and $virtualPlan.Arguments[5].StackOffset -eq 0x28 -and $virtualPlan.Arguments[6].StackOffset -eq 0x30 -and $virtualPlan.FrameSize -eq 0x40) 'VirtualUnwind remaining arguments use three aligned outgoing stack slots'
+    Assert-D1 ($virtualPlan.Arguments[4].StackOffset -eq 0x20 -and $virtualPlan.Arguments[5].StackOffset -eq 0x28 -and $virtualPlan.Arguments[6].StackOffset -eq 0x30 -and $virtualPlan.Arguments[7].StackOffset -eq 0x38 -and $virtualPlan.FrameSize -eq 0x40) 'VirtualUnwind ContextRecord, HandlerData, EstablisherFrame and ContextPointers use four aligned outgoing stack slots'
     Assert-D1 ($virtualPlan.ReturnClass -ceq 'Pointer' -and $virtualPlan.ReturnRegister -ceq 'RAX') 'VirtualUnwind exception-routine pointer return is represented in RAX'
     Assert-D1Rejected {
         $bad = New-D1Signature -Manifest $manifest -Import $virtual
-        Get-SharnouWin64CallPlan -Signature $bad -ArgumentCount 8
-    } 'eighth cross-architecture HandlerData argument is rejected before emission'
+        Get-SharnouWin64CallPlan -Signature $bad -ArgumentCount 9
+    } 'ninth unsupported argument is rejected before emission'
 
     $layout = Get-SharnouAmd64ContextLayout
     Assert-D1 ($layout.Architecture -ceq 'AMD64' -and $layout.Size -eq 0x4D0 -and $layout.Alignment -eq 16) 'AMD64 CONTEXT size and alignment are pinned'
