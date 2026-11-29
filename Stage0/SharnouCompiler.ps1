@@ -2022,10 +2022,10 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 # Milestone 5 import builder. Existing IAT offsets (0x70, 0x78, 0x80, and 0x90)
 # stay stable within .idata. Lookup tables use the disjoint 0x500-0x610 range;
 # no lookup table may overlap any IAT slot or import-by-name string. Emit-CallIat rebases target RVAs after section placement.
-$idata = [byte[]]::new(0x800)
-# Keep the eight 20-byte IMAGE_IMPORT_DESCRIPTOR rows and null terminator above 0x700.
-# The fixed IAT slots occupy 0x70..0x178, so descriptor storage must not overlap them.
-$descriptorBase = 0x700
+$idata = [byte[]]::new(0xC00)
+# Keep all ten 20-byte IMAGE_IMPORT_DESCRIPTOR rows and the null terminator in a dedicated region.
+# The lookup tables end at 0x658; descriptors start at 0x680; import names start at 0x800.
+$descriptorBase = 0x680
 $importDirectorySize = 0xDC
 if (($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
 $importSets = @(
@@ -2041,7 +2041,7 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0xB4; Lookup = 0x650; Iat = 0x1A0; Dll = 'Ws2_32.dll'; Names = @('WSAGetLastError') }
 )
 $apiNameRvas = @{}
-$nameCursor = 0x300
+$nameCursor = 0x800
 foreach ($set in $importSets) {
     foreach ($apiName in $set.Names) {
         if (-not $apiNameRvas.ContainsKey($apiName)) {
@@ -2095,6 +2095,7 @@ $script:StdLibIatOffsets = @{
 $reloc = [byte[]]::new(0x200)
 Set-U32 -Buffer $reloc -Offset 0 -Value $dataRva; Set-U32 -Buffer $reloc -Offset 4 -Value 12; Set-U16 -Buffer $reloc -Offset 8 -Value 0xA000; Set-U16 -Buffer $reloc -Offset 10 -Value 0
 if ($idata.Length -gt $idataVirtualSpan) { throw 'Generated .idata section exceeds its reserved virtual span.' }
+if ($nameCursor -gt $idata.Length) { throw 'Native import-by-name records exceed .idata storage.' }
 $headersSize = 0x400
 $pdataRawSize = Align-Up -Value $pdataBytes.Length -Alignment 0x200
 $xdataRawSize = Align-Up -Value $xdataBytes.Length -Alignment 0x200
