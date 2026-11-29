@@ -6,21 +6,21 @@
   "source_branch": "devagent-h4-d5-leaf-large-frame-20261129",
   "source_head": "f830cbccb8ede41566bac9d4aa1ad582692819e9",
   "evidence_state": {
-    "m1_m6_raw_archive": "NOT_MATERIALIZED",
-    "m1_m6_original_sha256_sidecar": "NOT_OBTAINED",
+    "m1_m6_raw_archive": "MATERIALIZED_AND_SHA256_VERIFIED",
+    "m1_m6_original_sha256_sidecar": "EMBEDDED_SIDECAR_VERIFIED_125_OF_125_MEMBERS",
     "m1_m6_embedded_payload": "IDENTIFIED_ON_SEPARATE_PR17_COMMIT",
     "m1_m6_payload_vs_original_sidecar": "NOT_RUN",
-    "r25_r4_raw_archive": "RELEASE_BODY_ATTACHMENT_IDENTIFIED_NOT_MATERIALIZED",
+    "r25_r4_raw_archive": "MATERIALIZED_AND_SHA256_VERIFIED",
     "r25_r4_zip_integrity_recheck": "NOT_RUN",
-    "m1_m6_inventory": "NOT_ESTABLISHED_FROM_ORIGINAL_ARCHIVE",
-    "r25_r4_inventory": "NOT_ESTABLISHED_IN_THIS_MILESTONE",
-    "cross_archive_comparison": "NOT_RUN",
+    "m1_m6_inventory": "INDEPENDENT_PYTHON_INVENTORY_REVIEW_COMPLETE",
+    "r25_r4_inventory": "INDEPENDENT_PYTHON_INVENTORY_REVIEW_COMPLETE",
+    "cross_archive_comparison": "INDEPENDENT_PYTHON_COMPARISON_DIFFERENT",
     "windows_powershell_51_m1_m6_83_case_replay": "NOT_RUN",
     "h4_0_f_final_abi_acceptance": "NOT_STARTED",
-    "archive_audit_module": "IMPLEMENTED_STATIC_REVIEWED_WINDOWS_QUALIFICATION_PENDING",
+    "archive_audit_module": "IMPLEMENTED_WINDOWS_QUALIFICATION_PENDING",
     "audit_cli": "IMPLEMENTED_STATIC_REVIEWED_WINDOWS_QUALIFICATION_PENDING",
     "synthetic_adversarial_tests": "IMPLEMENTED_WINDOWS_QUALIFICATION_PENDING",
-    "exact_head_windows_workflow": "RUNS_IN_PROGRESS"
+    "exact_head_windows_workflow": "PENDING_AFTER_LATEST_PATCH"
   },
   "m1_m6": {
     "canonical_filename": "Sharnou-Compiler-Milestone6-D3D11-Release.zip",
@@ -42,7 +42,27 @@
       "stage6": 9,
       "total": 83
     },
-    "provenance_note": "Current candidate manifest explicitly says members_verified_against_original_sha256_manifest=false."
+    "provenance_note": "Current candidate manifest explicitly says members_verified_against_original_sha256_manifest=false.",
+    "source_materialization": {
+      "archive_path": "/mnt/data/m6-baseline-evidence/Sharnou-Compiler-Milestone6-D3D11-Release.zip",
+      "archive_sha256": "0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164",
+      "archive_bytes": 95939,
+      "zip_entries": 126,
+      "regular_files": 126,
+      "zip_crc": "PASS",
+      "embedded_sidecar_path": "Sharnou-Compiler-Milestone6/SHA256SUMS.txt",
+      "embedded_sidecar_sha256": "61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9",
+      "embedded_sidecar_bytes": 12820,
+      "sidecar_member_rows": 125,
+      "sidecar_match_results": {
+        "malformed": 0,
+        "duplicate": 0,
+        "missing": 0,
+        "unlisted": 0,
+        "hash_mismatches": 0
+      },
+      "sidecar_verification_method": "independent Python audit over raw ZIP bytes; Windows PowerShell 5.1 auditor test still pending"
+    }
   },
   "r25_r4": {
     "tag": "v0.2.0-R25-R4",
@@ -59,18 +79,67 @@
     "recorded_in_issue": 1,
     "revalidation_required": true,
     "release_immutable": false,
-    "formal_release_asset_count": 0
+    "formal_release_asset_count": 0,
+    "materialization": {
+      "archive_path": "/mnt/data/m6-baseline-evidence/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip",
+      "archive_sha256": "ca01aeacb2e35c6e8039e58f15202a01399daea3e0a24e7b4d357772c8ef1274",
+      "archive_bytes": 1526590,
+      "zip_entries": 611,
+      "regular_files": 611,
+      "duplicate_names": 0,
+      "zip_crc": "PASS",
+      "verification_method": "independent Python audit over raw ZIP bytes; Windows PowerShell 5.1 auditor test still pending"
+    }
   },
   "comparison": {
-    "classification": "BLOCKED",
+    "classification": "DIFFERENT",
     "allowed_results": [
       "IDENTICAL",
       "EQUIVALENT-CANDIDATE",
       "DIFFERENT",
       "BLOCKED"
     ],
-    "status": "NOT_RUN",
-    "note": "Never infer equivalence from matching 83-case totals."
+    "status": "INDEPENDENT_PYTHON_COMPARISON_COMPLETE",
+    "note": "Never infer equivalence from matching 83-case totals.",
+    "counts": {
+      "m1_m6_files": 126,
+      "r25_r4_files": 611,
+      "common_paths": 126,
+      "identical_common_files": 111,
+      "changed_common_files": 15,
+      "m1_m6_only_files": 0,
+      "r25_r4_only_files": 485
+    },
+    "changed_paths": [
+      "ARCHITECTURE.md",
+      "Build.ps1",
+      "Dev.ps1",
+      "README.md",
+      "Run.ps1",
+      "SHA256SUMS.txt",
+      "TEST_PLAN.md",
+      "Test.ps1",
+      "Tests/Negative/UnsupportedSyntax.sharnou",
+      "Tests/Test-EngineFoundations.ps1",
+      "Tests/Test-Stage2.ps1",
+      "Tests/Test-Stage4.ps1",
+      "Tests/Test-Stage5.ps1",
+      "Tests/Test-Stage6.ps1",
+      "Tools/SharnouPEVerify.ps1"
+    ],
+    "important_semantic_differences": [
+      "Tests/Negative/UnsupportedSyntax.sharnou changed from an if statement to an elif statement in R25-R4, reflecting Stage 7A if support.",
+      "Stage 2/4/5/6 and Engine Foundation test runners changed compiler path to Stage0/SharnouCompiler-6A7A-Merged.ps1.",
+      "Tools/SharnouPEVerify.ps1 differs between archives."
+    ],
+    "evidence_artifacts": {
+      "m1_m6_inventory": "M1-M6-inventory.v1.json",
+      "r25_r4_inventory": "R25-R4-inventory.v1.json",
+      "sidecar_verification": "M1-M6-sidecar-verification.v1.json",
+      "comparison_report": "M1-M6-vs-R25-R4-comparison.v1.json",
+      "source_report_location": "/mnt/data/m6-baseline-evidence/reports"
+    },
+    "native_confirmation_status": "WINDOWS_POWERSHELL_51_ARCHIVE_AUDIT_PENDING"
   },
   "acceptance": {
     "required_m1_m6_replay": {
