@@ -209,3 +209,74 @@ The auditor is read-only with respect to source archives. It hashes each source 
 **Implementation evidence boundary:** source code and synthetic tests are present, but the E.1 exact-head Windows runs must complete before the implementation is labelled WINDOWS CI PASS. The real M1-M6 archive, original sidecar, and R25-R4 attachment remain unmaterialized in this branch. Therefore no historical archive provenance, archive comparison, or 83-case replay is claimed. The PowerShell synthetic tests do not substitute for obtaining the exact historical source bytes.
 
 The comparator validates both inventory documents and compares every file/directory path. It labels an archive pair IDENTICAL only when the complete path set and all member SHA-256 values match. Differences restricted to documentation/packaging metadata are only EQUIVALENT-CANDIDATE and require owner review. Any test, fixture, tool-source or other non-documentation difference is DIFFERENT. Equal suite totals are never used as evidence of equivalence.
+
+
+## 12. H.4.0-E live source-artifact acquisition and comparison - 2026-11-29
+
+This addendum supersedes the earlier source-acquisition status in Sections 2, 3 and 10. The exact raw ZIP byte streams were found in the user's Library, materialized, and independently hashed. The M1-M6 sidecar is embedded in its original ZIP.
+
+### 12.1 M1-M6 original archive and internal sidecar
+
+- Materialized filename: `Sharnou-Compiler-Milestone6-D3D11-Release.zip`
+- Raw size: **95,939 bytes**
+- SHA-256: `0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164` - exact match.
+- ZIP inventory: **126 regular file entries**, zero duplicate names; decompression/CRC integrity check PASS.
+- Internal sidecar: `Sharnou-Compiler-Milestone6/SHA256SUMS.txt`
+- Internal sidecar size: **12,820 bytes**
+- Internal sidecar SHA-256: `61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9` - exact match.
+- Sidecar rows: **125**. All 125 non-sidecar files are matched exactly.
+- Sidecar result: malformed 0, duplicate 0, missing 0, unlisted 0, SHA-256 mismatches 0.
+
+The sidecar is inside the original archive, not the similarly named top-level Library file `SHA256SUMS(20261109-190702).txt`; that later sidecar belongs to a different M6 compatibility/restoration package. This distinction is now part of the audit.
+
+### 12.2 R25-R4 archive
+
+- Materialized filename: `Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip`
+- Raw size: **1,526,590 bytes**
+- SHA-256: `CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274` - exact match.
+- ZIP inventory: **611 regular file entries**, zero duplicate names.
+- Decompression/CRC integrity check: PASS.
+
+The exact R25-R4 raw ZIP bytes are therefore confirmed against the already-pinned release-body attachment digest. This does not change the release API's separate metadata fact that the release has no formal attached asset record and is not immutable.
+
+### 12.3 Independent content comparison
+
+M1-M6 paths were normalized by removing their common archive root directory `Sharnou-Compiler-Milestone6/`. No path case-folding, filename rewriting, or content mutation was used for the comparison.
+
+| Metric | Result |
+|---|---:|
+| M1-M6 regular files | 126 |
+| R25-R4 regular files | 611 |
+| Shared relative paths | 126 |
+| Shared paths with identical bytes | 111 |
+| Shared paths with changed bytes | 15 |
+| M1-M6-only paths | 0 |
+| R25-R4-only paths | 485 |
+
+**Classification: DIFFERENT.** This is not an identical or equivalent baseline. The differences include frozen test scripts, a test fixture and the PE verifier, not just documentation/packaging.
+
+The 15 changed shared paths are:
+
+- `ARCHITECTURE.md`, `Build.ps1`, `Dev.ps1`, `README.md`, `Run.ps1`, `SHA256SUMS.txt`, `TEST_PLAN.md`, `Test.ps1`
+- `Tests/Negative/UnsupportedSyntax.sharnou`
+- `Tests/Test-EngineFoundations.ps1`, `Tests/Test-Stage2.ps1`, `Tests/Test-Stage4.ps1`, `Tests/Test-Stage5.ps1`, `Tests/Test-Stage6.ps1`
+- `Tools/SharnouPEVerify.ps1`
+
+A material semantic fixture change is visible in `Tests/Negative/UnsupportedSyntax.sharnou`: the M1-M6 source contains an unsupported-syntax case beginning with `if`; R25-R4 changes it to `elif`, because `if` became supported in Stage 7A. Multiple test runners also change the compiler path to `Stage0/SharnouCompiler-6A7A-Merged.ps1`. The PE verifier source has also changed. These changes prevent an equivalence classification.
+
+The comparison outputs include all member path/length/SHA-256/CRC/role records and the complete changed-path report. The machine-readable result is `Tests/BaselineProvenance/evidence.v1.json`; the separately materialized raw JSON reports are retained in the audit workspace under `/mnt/data/m6-baseline-evidence/reports` pending commit as evidence attachments. The Python pass is a supplementary byte-level audit, not Windows PowerShell 5.1 qualification.
+
+### 12.4 Historical M6 failure and corrected compatibility replay remain distinct
+
+The original historical M6 archive includes a compiler artifact whose original import-table gate is recorded as **FAILED**. That result must remain preserved. The separate M6 ImportTable Fix1 correction and M6 Compatibility Restoration archive are different artifacts, not replacements for the original historical ZIP.
+
+The retained M6 Fix1 provenance supplement reports a corrected compatibility replay of **83/83** and Engine preflight **5/5**, but the supplement explicitly lacks the historical orchestration runner filename/hash and invocation details and does not bind the replay to the Fix1 compiler SHA-256 in each result record. A separate hold record marks the M6-to-M7A baseline and authorization as not established. Therefore, the corrected 83/83 report is retained as reported compatibility evidence; it is not silently promoted to an owner-approved compiler baseline.
+
+### 12.5 What remains before H.4.0-E acceptance
+
+- The E.1 PowerShell 5.1 implementation now supports an embedded sidecar path and archive-root prefix. The Windows exact-head workflow is being rerun with a synthetic embedded-sidecar fixture; its result is **pending** until the exact new head has a completed green run.
+- The synthetic suite must still pass on 64-bit Windows PowerShell 5.1. Previous runs reached E.1 and exposed fail-closed defects; the latest fix permits empty ZIP directory entries and is not yet qualified.
+- The Windows archive auditor must run against the exact real M1-M6 ZIP with `SidecarEntryPath='Sharnou-Compiler-Milestone6/SHA256SUMS.txt'` and `SidecarRootPrefix='Sharnou-Compiler-Milestone6/'`, then against R25-R4 with no sidecar. The expected classification is DIFFERENT with the counts above.
+- A separate exact-head Windows 5.1 replay of the original M1-M6 83-case source suite against the current candidate is not yet run. It must preserve all original source bytes; the Stage 7A `if` compatibility adjustment, if required, must be a separate temporary adapter and reported separately. This replay verifies the candidate implementation against the M1-M6 source suite; it does not turn the failed historical M6 compiler into a passing artifact.
+
+**Updated disposition:** raw archives and M1-M6 internal sidecar are independently acquired and hash-verified; Python sidecar verification 125/125 PASS; byte-level cross-archive comparison completed and conclusively DIFFERENT (111 same / 15 changed / 485 R25-only / 0 M1-only); Windows PowerShell 5.1 auditor and exact-head 83-case replay remain pending; H.4.0-F not started.
