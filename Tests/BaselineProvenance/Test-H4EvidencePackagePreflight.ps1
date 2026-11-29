@@ -10,8 +10,10 @@ function Assert-H4Preflight {
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $manifestPath = Join-Path $PSScriptRoot 'windows-real-archive-evidence.v1.json'
 $runnerPath = Join-Path $repoRoot 'Tools\BaselineProvenance\Invoke-H4EvidencePackage.ps1'
+$modulePath = Join-Path $repoRoot 'Tools\BaselineProvenance\SharnouBaselineArchiveAudit.psm1'
 if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'E.2 evidence manifest is missing.' }
 if (-not (Test-Path -LiteralPath $runnerPath -PathType Leaf)) { throw 'E.2 evidence intake runner is missing.' }
+if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) { throw 'E.2 archive audit module is missing.' }
 
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -ErrorAction Stop
 Assert-H4Preflight ([string]$manifest.milestone -ceq 'H.4.0-E.2') 'manifest identifies H.4.0-E.2'
@@ -68,6 +70,9 @@ foreach ($contract in $requiredContracts) {
 }
 Assert-H4Preflight (-not $runnerText.Contains('Invoke-Expression')) 'runner does not use dynamic PowerShell expression execution'
 Assert-H4Preflight (-not $runnerText.Contains('Expand-Archive')) 'runner does not use permissive Expand-Archive extraction'
+Assert-H4Preflight ($runnerText.Contains('ConvertTo-BaselineCanonicalCrc32 -Value ([string]$a.crc32)')) 'runner canonicalizes generated CRC-32 before reference comparison'
+Assert-H4Preflight ($runnerText.Contains('ConvertTo-BaselineCanonicalCrc32 -Value ([string]$r.crc32)')) 'runner canonicalizes reference CRC-32 before reference comparison'
+Assert-H4Preflight ($runnerText.Contains('Import-Module (Join-Path $PSScriptRoot')) 'runner imports its archive-audit module for canonical CRC validation'
 Assert-H4Preflight ($runnerText.Contains('$pinnedMemberLengths.Add(''Archives/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip'',[long]$manifest.inputs.r25_r4.size_bytes)')) 'R25-R4 package member limit is bound to the pinned 1,526,590-byte manifest size'
 Assert-H4Preflight ($runnerText.Contains('if ([long]$entry.Length -ne $memberLimit)')) 'pinned nested archive and sidecar lengths must match exactly'
 Assert-H4Preflight ($runnerText.Contains('if ([long]$entry.Length -gt $memberLimit)')) 'non-pinned package members retain their conservative 600,000-byte ceiling'

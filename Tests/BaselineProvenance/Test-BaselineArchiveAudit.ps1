@@ -21,6 +21,10 @@ function Reject-Baseline {
     try { & $Action | Out-Null } catch { $rejected = $true }
     Assert-Baseline $rejected $Name
 }
+Assert-Baseline ((ConvertTo-BaselineCanonicalCrc32 -Value '80D298B0') -ceq '80D298B0') 'CRC-32 canonicalizer accepts uppercase eight-digit hexadecimal values'
+Assert-Baseline ((ConvertTo-BaselineCanonicalCrc32 -Value '80d298b0') -ceq '80D298B0') 'CRC-32 canonicalizer normalizes lowercase and uppercase hexadecimal representations'
+Reject-Baseline { ConvertTo-BaselineCanonicalCrc32 -Value '80D298B' } 'CRC-32 canonicalizer rejects values that are not exactly eight hexadecimal characters'
+Reject-Baseline { ConvertTo-BaselineCanonicalCrc32 -Value '80D298G0' } 'CRC-32 canonicalizer rejects non-hexadecimal characters'
 function Get-TestHash {
     param([byte[]]$Bytes)
     $sha = [Security.Cryptography.SHA256]::Create()
@@ -111,6 +115,7 @@ try {
     $inventory = Get-TestInventory -Path $validZip -Sidecar $validSidecar -ExpectedSidecarHash $sidecarHash -ExpectedCount 3
     Assert-Baseline ($inventory.audit.status -eq 'INVENTORY_VERIFIED' -and $inventory.sourceArchive.fileCount -eq 3 -and $inventory.sidecar.verified) 'valid archive and original sidecar produce a verified inventory'
     Assert-Baseline ($inventory.files.Count -eq 3 -and ($inventory.files | Where-Object {$_.path -eq 'Tests/Test-Core.ps1'}).role -eq 'test-script') 'inventory records all file paths and deterministic role classification'
+    Assert-Baseline (($inventory.files | Where-Object {$_.path -eq 'Tests/Test-Core.ps1'}).crc32 -cmatch '^[0-9a-f]{8}$') 'archive inventory serializes CRC-32 using lowercase canonical hexadecimal'
     $embeddedSidecarRoot = Join-Path $tempRoot 'embedded-sidecar-root'
     $null = New-Item -ItemType Directory -Path $embeddedSidecarRoot -Force
     $embeddedSidecarDisk = Join-Path $embeddedSidecarRoot 'SHA256SUMS.txt'

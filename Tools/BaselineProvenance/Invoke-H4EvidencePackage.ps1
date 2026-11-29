@@ -6,6 +6,7 @@ param(
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'SharnouBaselineArchiveAudit.psm1') -Force -ErrorAction Stop
 
 function Get-H4Sha256 {
     param([Parameter(Mandatory=$true)][string]$Path)
@@ -138,7 +139,9 @@ function Assert-H4InventoryMatchesReference {
         if ([string]$a.originalName -cne [string]$r.original_path) { throw ($Label+' original path spelling differs: '+$path) }
         if ([long]$a.byteLength -ne [long]$r.byte_length) { throw ($Label+' byte length differs: '+$path) }
         if ([string]$a.sha256 -cne ([string]$r.sha256).ToLowerInvariant()) { throw ($Label+' SHA-256 differs: '+$path) }
-        if ([string]$a.crc32 -cne ([string]$r.crc32).ToLowerInvariant()) { throw ($Label+' CRC-32 differs: '+$path) }
+        $actualCrc32 = ConvertTo-BaselineCanonicalCrc32 -Value ([string]$a.crc32)
+        $referenceCrc32 = ConvertTo-BaselineCanonicalCrc32 -Value ([string]$r.crc32)
+        if ($actualCrc32 -cne $referenceCrc32) { throw ($Label+' CRC-32 differs: '+$path) }
         if ([string]$a.role -cne [string]$r.role) { throw ($Label+' role classification differs: '+$path) }
         if ([int]$a.compressionMethod -ne [int]$r.compression_method) { throw ($Label+' compression method differs: '+$path) }
         if ([long]$a.compressedByteLength -ne [long]$r.compressed_byte_length) { throw ($Label+' compressed member length differs: '+$path) }

@@ -365,6 +365,15 @@ function Read-BaselineSha256Sidecar {
     return Read-BaselineSha256SidecarBytes -Bytes $bytes -ExpectedSha256 $ExpectedSha256 -Files $Files
 }
 
+function ConvertTo-BaselineCanonicalCrc32 {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string]$Value)
+    if ($Value -notmatch '^[0-9A-Fa-f]{8}$') {
+        throw 'CRC-32 value must contain exactly eight hexadecimal characters.'
+    }
+    return $Value.ToUpperInvariant()
+}
+
 function New-BaselineArchiveInventory {
     [CmdletBinding()]
     param(
@@ -464,7 +473,7 @@ function New-BaselineArchiveInventory {
                     role = Get-BaselineRole -RelativePath $normalizedInfo.RelativePath -IsDirectory $record.IsDirectory
                     byteLength = $actualLength
                     sha256 = $sha256
-                    crc32 = $actualCrc
+                    crc32 = $actualCrc.ToLowerInvariant()
                     compressionMethod = $record.Method
                     compressedByteLength = $record.CompressedSize
                 }
@@ -708,4 +717,4 @@ function Compare-BaselineArchiveInventories {
     return $report
 }
 
-Export-ModuleMember -Function New-BaselineArchiveInventory,Compare-BaselineArchiveInventories,ConvertTo-BaselineEntryPath
+Export-ModuleMember -Function New-BaselineArchiveInventory,Compare-BaselineArchiveInventories,ConvertTo-BaselineEntryPath,ConvertTo-BaselineCanonicalCrc32
