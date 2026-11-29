@@ -247,6 +247,9 @@ function Assert-SharnouWin64ArgumentDescriptor {
             if ($typeDescriptor.AbiClass -ne 'Pointer' -or $typeDescriptor.CanonicalType -cne 'LPTHREAD_START_ROUTINE') {
                 throw "CodeAddress is restricted to the compiler-owned LPTHREAD_START_ROUTINE callback, not '$($Parameter.CanonicalType)'."
             }
+            if ([string]$Descriptor.Label -cne '__sharnou_worker') {
+                throw 'CodeAddress is restricted to the reviewed compiler-owned __sharnou_worker entry point.'
+            }
         }
         default {
             throw "Unsupported native argument descriptor kind '$kind'."
