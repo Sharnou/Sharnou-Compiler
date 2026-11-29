@@ -1,0 +1,83 @@
+[CmdletBinding()]
+param()
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+$root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+$modulePath = Join-Path $root 'Tools\BaselineProvenance\H4M1M6Replay.psm1'
+$runnerPath = Join-Path $root 'Tools\BaselineProvenance\Invoke-H4M1M6OriginalReplay.ps1'
+Import-Module -Name $modulePath -Force -ErrorAction Stop
+$passed = 0
+function Assert-E3 {
+    param([bool]$Condition,[string]$Message)
+    if (-not $Condition) { throw $Message }
+    $script:passed++
+}
+$contract = @(Get-H4M1M6ReplaySuiteContract)
+Assert-E3 ($contract.Count -eq 5) 'E.3 must define exactly five frozen original M1-M6 suites.'
+$sum = ($contract | Measure-Object -Property ExpectedCases -Sum).Sum
+Assert-E3 ($sum -eq 83) 'E.3 original suite totals must remain exactly 83.'
+$expected = @{stage2=25;stage4=20;'pe-verifier'=4;stage5=25;stage6=9}
+$expectedPaths = @{
+    stage2='Tests\Test-Stage2.ps1'
+    stage4='Tests\Test-Stage4.ps1'
+    'pe-verifier'='Tests\Test-PEVerifier.ps1'
+    stage5='Tests\Test-Stage5.ps1'
+    stage6='Tests\Test-Stage6.ps1'
+}
+foreach ($suite in $contract) {
+    Assert-E3 ($suite.ExpectedCases -eq $expected[$suite.Id]) ('Unexpected original case count for '+$suite.Id)
+    Assert-E3 ($suite.Runner -ceq $expectedPaths[$suite.Id]) ('E.3 runner is not the original archive runner: '+$suite.Id)
+    Assert-E3 ($suite.OriginalRunner -ceq $suite.Runner) ('E.3 must not substitute a rewritten suite runner: '+$suite.Id)
+    Assert-E3 (-not [IO.Path]::IsPathRooted($suite.Runner)) ('Original suite runner must remain archive-relative: '+$suite.Id)
+    Assert-E3 (-not [string]::IsNullOrWhiteSpace($suite.SuccessMarker)) ('Suite success marker is missing: '+$suite.Id)
+}
+
+$e2ManifestPath = Join-Path $root 'Tests\BaselineProvenance\windows-real-archive-evidence.v1.json'
+$e2 = Get-Content -LiteralPath $e2ManifestPath -Raw | ConvertFrom-Json
+Assert-E3 ($e2.evidence_package.sha256 -eq '6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6') 'E.3 immutable source package pin drifted.'
+Assert-E3 ($e2.inputs.m1_m6.sha256 -eq '0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164') 'E.3 original M1-M6 archive pin drifted.'
+Assert-E3 ($e2.inputs.m1_m6.embedded_sidecar.sha256 -eq '61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9') 'E.3 original sidecar pin drifted.'
+Assert-E3 ($e2.evidence_state.e3_m1_m6_83_case_replay -eq 'IMPLEMENTED_NOT_YET_EXECUTED') 'E.3 implementation is recorded without predeclaring the Windows replay as executed or passed.'
+Assert-E3 ($e2.evidence_state.e4_historical_m6_fix1_adjudication -eq 'NOT_STARTED') 'E.3 must not open E.4.'
+Assert-E3 ($e2.evidence_state.h4_0_f -eq 'CLOSED_NOT_STARTED') 'E.3 must not open H.4.0-F.'
+Assert-E3 (Test-Path -LiteralPath $runnerPath -PathType Leaf) 'E.3 original replay runner is missing.'
+
+$moduleText = Get-Content -LiteralPath $modulePath -Raw
+$runnerText = Get-Content -LiteralPath $runnerPath -Raw
+Assert-E3 ([regex]::Matches($moduleText,'SuccessMarker=').Count -eq 5) 'Every original suite must pin exactly one success marker.'
+foreach ($scriptPath in @($modulePath,$runnerPath)) {
+    $scriptTokens = $null
+    $scriptErrors = $null
+    [System.Management.Automation.Language.Parser]::ParseFile($scriptPath,[ref]$scriptTokens,[ref]$scriptErrors) | Out-Null
+    $scriptErrorSummary = @($scriptErrors | ForEach-Object { 'line '+[string]$_.Extent.StartLineNumber+': '+[string]$_.Message }) -join '; '
+    Assert-E3 ($scriptErrors.Count -eq 0) ('E.3 PowerShell source parses under Windows PowerShell 5.1: '+(Split-Path -Leaf $scriptPath)+'; '+$scriptErrorSummary)
+}
+$runnerContracts = @(
+    'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_PASS',
+    'e2Manifest.outputs_sha256',
+    'e2Manifest.tool_sha256.$toolName',
+    'Same-run E.2 outer evidence package byte identity',
+    '0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164',
+    '61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9',
+    'ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9',
+    '613593ce105c3cb7ab892d6d9182f83e7070e85cdcd04478a10b525a7680eb80',
+    'archived_original_executed=$true',
+    'original_archive_toolchain_used=$true',
+    'M1-M6-execution-tree-copy.v1.json',
+    'duplicateCaseNames -eq 0',
+    'successMarkerMatches.Count -eq 1',
+    'ReadToEndAsync()',
+    'WaitForExit($TimeoutSeconds * 1000)',
+    'case_results=@($caseResultsAll.ToArray())',
+    'evidence-file-inventory.v1.json'
+)
+foreach ($contractText in $runnerContracts) {
+    Assert-E3 ($runnerText.Contains($contractText)) ('E.3 runner must preserve original-toolchain and provenance contract: '+$contractText)
+}
+foreach ($forbidden in @('Invoke-Expression','H4Compatibility','elif (1)','Test.ps1','Build.ps1','Run.ps1','Dev.ps1','current_h4_compiler_used=$true','current_h4_pe_verifier_used=$true')) {
+    Assert-E3 (-not $runnerText.Contains($forbidden)) ('E.3 must not rewrite or substitute original suite/toolchain inputs: '+$forbidden)
+}
+Assert-E3 ($runnerText.Contains("original_source_sha256")) 'E.3 run manifest includes original test-harness source hashes.'
+Assert-E3 ($runnerText.Contains("GeneratedPE")) 'E.3 run manifest includes generated PE hashes.'
+Assert-E3 ($runnerText.Contains("original_archive_bytes_modified=$false")) 'E.3 preserves original archive bytes.'
+Write-Host ('H.4.0-E.3 original replay preflight: {0} assertions passed.' -f $passed)

@@ -826,3 +826,13 @@ Disposition: **H.4.0-A STATIC RECONCILIATION COMPLETE; SOURCE TRANSPLANT AND ABI
 - It failed closed while validating the outer ZIP because R25-R4 expands to 1,526,590 bytes but the generic per-member cap was 600,000 bytes. The Windows failure artifact recorded outer_package_zip_opened=true, windows_archive_audit_started=false, archive_members_executed=false.
 - Remediation pins exact lengths for both nested archives and the original sidecar from the evidence manifest; exact checks happen before extraction and extraction reuses the path-specific limit. Other report entries retain the 600,000-byte default and aggregate expansion remains capped at 3,000,000 bytes.
 - No original archive was audited, no baseline bytes changed, and no archive members executed. E.2 remains NOT PASSED; E.3/E.4 NOT STARTED; H.4.0-F CLOSED.
+
+
+
+## H.4.0-E.2 accepted; H.4.0-E.3 original replay implementation - 2026-11-29
+
+E.2 exact-head Windows acceptance: source head `8f3c281eee24ccc9564216a31a70edb024020b99`; push run [46304342502](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46304342502), PR run [46304347716](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46304347716), inspected push artifact ID `15327492786`, 130,953 bytes, SHA-256 `2d8ac71e1b7403791aa3a2cc4253e284987b0009f1804d9c616906f382cdbe73`. The 40-check independent artifact review accepted M1-M6 inventory 126/126, original sidecar 125/125, R25-R4 inventory 611/611, and comparison DIFFERENT with 126 common, 111 identical, 15 changed, zero left-only and 485 right-only paths.
+
+E.3 adds an original 83-case Windows PowerShell 5.1 replay: Stage 2 25, Stage 4 20, PE verifier 4, Stage 5 25 and Stage 6 9. Same-run E.2 outputs and tool hashes are checked; the original M1-M6 archive and embedded sidecar are independently re-audited. All 126 archive members are hash-verified in a pristine extraction and in a byte-identical disposable execution-tree copy. The exact archived compiler and verifier are hash-pinned and executed; all five original test drivers run unmodified. The original Stage 2 `if (1)` negative fixture remains intact. No current H.4 tool, adapter, R25-R4 or Fix1 material is substituted. The archived one-shot wrappers are not executed.
+
+**Current E.3 disposition: IMPLEMENTED / EXACT-HEAD WINDOWS REPLAY PENDING.** Do not call it 83/83 until all five summaries, all 83 case records, process exit codes and artifact hashes have been inspected. Historical M6 import-table failure remains FAILED_PRESERVED. E.4 is NOT STARTED; H.4.0-F remains CLOSED_NOT_STARTED. PR #72 remains a draft, open and unmerged candidate.

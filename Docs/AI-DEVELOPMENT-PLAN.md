@@ -483,3 +483,13 @@ Run [#46299152969](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/4629
 The remediation binds the three large immutable package members to their sizes in the versioned manifest: M1-M6 95,939 bytes, original sidecar 12,820 bytes and R25-R4 1,526,590 bytes. Each is checked for exact length before extraction and receives that exact per-member extraction bound. Supplementary report members retain the 600,000-byte default and the 3,000,000-byte aggregate expansion ceiling remains unchanged. The evidence package and historical archives are not modified.
 
 Next: exact-head Windows qualification of this corrected member-bound logic; then complete Windows archive auditing and artifact review (E.2.2). E.3 and E.4 remain blocked until E.2 is independently accepted. H.4.0-F remains closed.
+
+
+
+## H.4.0-E.2 acceptance and E.3 replay implementation - 2026-11-29
+
+E.2 is accepted on exact candidate head `8f3c281eee24ccc9564216a31a70edb024020b99`. Windows push run [46304342502](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46304342502) and PR run [46304347716](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46304347716) both succeeded. The exact-head push artifact ID is `15327492786`, size 130,953 bytes, SHA-256 `2d8ac71e1b7403791aa3a2cc4253e284987b0009f1804d9c616906f382cdbe73`; independent review passed 40 evidence checks. E.2 confirmed M1-M6 126 files, original sidecar 125/125, R25-R4 611 files, and full DIFFERENT comparison (126 common, 111 identical, 15 changed, 0 M1-only, 485 R25-only).
+
+E.3 is now the active engineering target. The Windows workflow binds E.3 to the same successful E.2 workflow run and verified archive path. It executes the original five M1-M6 test suites independently (25+20+4+25+9=83), with hash-bound original runner/compiler/verifier identities, a pristine extraction and byte-identical 126-file execution workspace, per-case results, process exit codes, complete stdout/stderr, and generated PE hashes. The exact archived compiler and PE verifier are executed from the verified workspace; all five original test drivers and the Stage 2 `if (1)` negative fixture remain unmodified. No current H.4 compiler/verifier, compatibility adapter, R25-R4 toolchain or Fix1 material is substituted. The archived one-shot wrappers are not executed.
+
+E.3 awaits exact-head Windows qualification with the original archived compiler/verifier and all five original M1-M6 test drivers. Require 83/83, 0 failed, 0 skipped, matching summary/success markers and complete artifact inspection before acceptance. The historical M6 import-table gate remains FAILED; Fix1 evidence is not substituted. E.4 remains NOT STARTED and H.4.0-F CLOSED. Do not merge PR #72 or change the default branch.

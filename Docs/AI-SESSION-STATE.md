@@ -1446,3 +1446,12 @@ Those lengths must match exactly before extraction. Supplementary package files 
 The tested PR workflow used merge ref refs/pull/72/merge at c889a11b2c9b6b4a234f30a8de391b599d3d741f, based on candidate PR head c842d1c7bd560305dc7360562a13f58e6506967c. The new member-bound changes require a fresh Windows workflow before any E.2 acceptance.
 
 **Current:** E.2.1.4 implementation committed; current-candidate Windows qualification pending. E.2 NOT PASSED. E.3/E.4 NOT STARTED. H.4.0-F CLOSED. PR #72 remains draft and unmerged.
+
+
+## H.4.0-E.3 current engineering handoff - 2026-11-29
+
+E.2 has been accepted on exact head `8f3c281eee24ccc9564216a31a70edb024020b99`, with Windows push run [46304342502](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46304342502), PR run [46304347716](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46304347716), and inspected push artifact `15327492786` (130,953 bytes; SHA-256 `2d8ac71e1b7403791aa3a2cc4253e284987b0009f1804d9c616906f382cdbe73`). Independent evidence review completed 40 checks. The real archive results are M1-M6 126/126, original embedded sidecar 125/125, R25-R4 611/611, and full comparison DIFFERENT (126 common, 111 identical, 15 changed, 0 M1-only, 485 R25-only).
+
+E.3 implementation adds a bounded five-suite Windows PowerShell 5.1 replay for the original M1-M6 case inventory: Stage 2 25, Stage 4 20, PE verifier 4, Stage 5 25, Stage 6 9. The workflow passes the verified M1-M6 archive from E.2 into E.3 within the same run. E.3 rechecks E.2 manifest output hashes and tool hashes, independently verifies the original archive and sidecar, extracts a pristine tree, and verifies a separate 126-file execution-tree copy byte-for-byte. It executes the original archived compiler and PE verifier at their pinned SHA-256 identities and invokes all five original suite drivers unmodified. The Stage 2 `if (1)` negative fixture is preserved; no adapter, current H.4 toolchain, R25-R4 or Fix1 substitution is used.
+
+The E.3 result is NOT YET QUALIFIED. Acceptance remains exactly 83 executed, 83 passed, zero failed, zero skipped, all five summaries and exit codes consistent, plus an independently inspected exact-head Windows artifact. The original historical M6 import-table gate remains FAILED. E.4 remains NOT STARTED; H.4.0-F remains CLOSED_NOT_STARTED. PR #72 remains draft/open/unmerged. No baseline substitution, merge, release or default-branch change is authorized.

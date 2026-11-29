@@ -638,6 +638,11 @@ try {
     Write-Host 'R25-R4 inventory: 611/611.'
     Write-Host 'Complete path/content comparison: 126 common; 111 identical; 15 changed; 0 M1-M6-only; 485 R25-R4-only.'
     Write-Host ('Evidence reports: '+$outputFull)
+    if (-not (Test-Path -LiteralPath $m1Path -PathType Leaf)) { throw 'E.2 completed without retaining the verified M1-M6 archive for the downstream E.3 step.' }
+    if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_OUTPUT)) {
+        $outputLine = 'm1_m6_archive_path=' + $m1Path + [Environment]::NewLine
+        [IO.File]::AppendAllText($env:GITHUB_OUTPUT,$outputLine,([Text.UTF8Encoding]::new($false)))
+    }
 }
 catch {
     $failureMessage = $_.Exception.Message

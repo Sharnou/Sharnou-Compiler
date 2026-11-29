@@ -65,6 +65,10 @@ on:
       - 'Tools/BaselineProvenance/SharnouBaselineArchiveAudit.psm1'
       - 'Tools/BaselineProvenance/Invoke-BaselineArchiveAudit.ps1'
       - 'Tools/BaselineProvenance/Run-H4BaselineProvenance.ps1'
+      - 'Tools/BaselineProvenance/H4M1M6Replay.psm1'
+      - 'Tools/BaselineProvenance/Invoke-H4M1M6OriginalReplay.ps1'
+      - 'Tests/BaselineProvenance/Test-H4M1M6ReplayPreflight.ps1'
+      - 'Docs/DGA-GFX-0.5H.4.0-E.3-ORIGINAL-M1-M6-83-CASE-REPLAY.md'
       - 'Docs/AI-SESSION-STATE.md'
       - 'Docs/AI-DEVELOPMENT-PLAN.md'
       - 'Docs/AI-ISSUE-REGISTER.md'
@@ -134,6 +138,10 @@ jobs:
             'Tools/BaselineProvenance/SharnouBaselineArchiveAudit.psm1',
             'Tools/BaselineProvenance/Invoke-BaselineArchiveAudit.ps1',
             'Tools/BaselineProvenance/Run-H4BaselineProvenance.ps1',
+            'Tools/BaselineProvenance/H4M1M6Replay.psm1',
+            'Tools/BaselineProvenance/Invoke-H4M1M6OriginalReplay.ps1',
+            'Tests/BaselineProvenance/Test-H4M1M6ReplayPreflight.ps1',
+            'Docs/DGA-GFX-0.5H.4.0-E.3-ORIGINAL-M1-M6-83-CASE-REPLAY.md',
             'Tests/BaselineProvenance/Test-BaselineArchiveAudit.ps1',
             'Tests/BaselineProvenance/Test-H4EvidencePackagePreflight.ps1',
             'Tools/BaselineProvenance/Invoke-H4EvidencePackage.ps1',
@@ -236,6 +244,10 @@ jobs:
         shell: powershell
         timeout-minutes: 4
         run: .\\Tests\\BaselineProvenance\\Test-H4EvidencePackagePreflight.ps1
+      - name: H.4.0-E.3 original 83-case toolchain replay preflight
+        shell: powershell
+        timeout-minutes: 4
+        run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ReplayPreflight.ps1
       - name: H.4.0-E.2 check package publication gate
         id: e2-input
         shell: powershell
@@ -256,6 +268,7 @@ jobs:
             Write-Host 'E.2 package publication gate: READY.'
           }
       - name: H.4.0-E.2 Windows PowerShell 5.1 real-archive audit
+        id: e2-audit
         if: steps.e2-input.outputs.ready == 'true'
         shell: powershell
         timeout-minutes: 20
@@ -266,6 +279,21 @@ jobs:
         with:
           name: h4-0-e2-windows-archive-evidence-${{ github.sha }}
           path: Build/H4.0-E2-Evidence
+          if-no-files-found: warn
+          retention-days: 90
+      - name: H.4.0-E.3 original M1-M6 Windows PowerShell 5.1 83-case replay
+        if: steps.e2-input.outputs.ready == 'true' && steps.e2-audit.outcome == 'success' && steps.e2-audit.outputs.m1_m6_archive_path != ''
+        shell: powershell
+        timeout-minutes: 120
+        env:
+          M1M6_ARCHIVE_PATH: ${{ steps.e2-audit.outputs.m1_m6_archive_path }}
+        run: .\\Tools\\BaselineProvenance\\Invoke-H4M1M6OriginalReplay.ps1 -ArchivePath $env:M1M6_ARCHIVE_PATH -OutputDirectory Build/H4.0-E3-Evidence
+      - name: Upload H.4.0-E.3 Windows replay evidence
+        if: always() && steps.e2-input.outputs.ready == 'true' && steps.e2-audit.outputs.m1_m6_archive_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: h4-0-e3-original-m1-m6-replay-${{ github.sha }}
+          path: Build/H4.0-E3-Evidence
           if-no-files-found: warn
           retention-days: 90
       - name: Keep model readiness blocked
