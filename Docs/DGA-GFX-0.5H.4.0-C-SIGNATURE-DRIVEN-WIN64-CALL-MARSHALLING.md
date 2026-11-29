@@ -5,7 +5,7 @@
 **Parent Windows run:** [46233908168](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46233908168)  
 **Tracking:** H.4.0 issue #58  
 **Branch:** `devagent-gfx-h4-0c-signature-driven-marshalling-20261129`  
-**Status:** IMPLEMENTATION STARTED / WINDOWS QUALIFICATION PENDING
+**Status:** IMPLEMENTED / WINDOWS_TEST_PASSED / ABI NOT ACCEPTED
 
 ## 1. Objective
 
@@ -13,19 +13,53 @@ Replace call-site-authored Win64 argument-register setup with a single compiler-
 
 This milestone closes the known H.4.0-B gap: its candidate call helper handles outgoing stack arguments, but call sites still manually prepare RCX, RDX, R8 and R9. H.4.0-C must remove that split responsibility. A call is either fully lowered from its signature or rejected before PE emission; no partially lowered call is permitted.
 
-## 3. Implementation snapshot — first code-bearing increment
+## 3. Implementation and exact-head Windows qualification
 
-The initial implementation is now present on the H.4.0-C branch:
+**H.4.0-C implementation head:** `47bbf853bd947deb4210060d7e1ecffef4514dc2`  
+**Windows push run:** [46238996094](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46238996094) — **SUCCESS**  
+**Windows PR run:** [46238999689](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46238999689) — **SUCCESS**
 
-- Compiler source commit: `715c34cc44363f2379754ed6ba26f43ded9f8528`.
-- The function-header scan creates a canonical versioned signature object with AMD64 / Microsoft x64 convention, ordered parameter descriptors, and return metadata.
-- The supported source-language function type is currently signed `i32` only. This is explicit: the existing grammar has untyped parameter names and the current parser binds them to the existing `Integer` type. This commit does not invent or silently accept new type syntax.
-- `Get-Win64CallPlan` validates the signature and returns an explicit register/stack placement plan, minimum 32-byte shadow space, stack-argument byte count, aligned frame size, and return metadata.
-- `Emit-Win64GeneratedCall` evaluates direct-call arguments once from left to right, stages them in caller-owned frame slots, and applies the generated plan for RCX/RDX/R8/R9 and arguments five onward.
-- The direct Sharnou-function AST path now delegates to this emitter instead of containing its own inline register/stack lowering.
-- A Windows-native fixture and runner exercise arities 0, 1, 2, 3, 4, 5, 6, 8, 12 and 16, asymmetric argument values, nested calls, runtime return values, and wrong-arity rejection before PE emission.
+Both workflow events completed on the same exact commit. The push run is the evidence record used below; the PR run independently repeated the same exact-head matrix and also passed.
 
-**Important remaining scope:** this code-bearing increment covers generated Sharnou-to-Sharnou direct calls using the presently supported signed-i32 type. Existing standard-library intrinsic and handwritten native-IAT call sites still contain API-specific register setup; they have not yet been migrated to the same typed planner. The manifest-backed imported API types are not yet represented in this source-language signature model. Therefore H.4.0-C is in progress, not complete. The current Windows workflow run on the exact branch head must pass before claiming qualification.
+### 3.1 Compiler implementation
+
+- A shared ABI module, `Tools/SharnouWin64Abi.psm1`, classifies signed/unsigned 8-, 16-, 32- and 64-bit scalars, 64-bit pointers/handles, and void returns. It derives positional RCX/RDX/R8/R9 and outgoing stack slots, shadow space, aligned frame sizes, and signed/zero-extension metadata.
+- `Assert-SharnouWin64ArgumentDescriptor` validates each native-call source descriptor against its declared parameter class. Mismatched representations, out-of-range immediates, invalid nulls, scalar/pointer confusion, unsupported aggregates/floating-point/callbacks and unreviewed code addresses fail closed.
+- Stage0 now reads the versioned H.1 native Win64 ABI manifest and creates a compiler-owned typed native import registry. Explicit Win32/D3D import descriptors bind DLL, symbol, parameter types, return type and IAT slot. Manifest-backed `Ws2_32!WSAGetLastError` is the only Winsock symbol callable by the H.4.0-C smoke surface.
+- Generated Sharnou direct calls retain the current language-subset signature of signed `i32`, use the canonical call planner, evaluate arguments left-to-right once, stage them in caller-owned frame slots and marshal the first four arguments plus stack arguments 5–16.
+- The compiler-owned native descriptor path routes imported IAT calls through the same Win64 call-plan module and one shared register/stack placement emitter. The legacy stack-only IAT helper was removed. A static regression asserts that the production IAT call emission is centralized and that call sites no longer issue IAT calls with handwritten argument-register setup.
+- The migrated IAT call surface includes the compiler's current KERNEL32, USER32, D3D11 and DXGI APIs, plus the bounded `WSAGetLastError` manifest import. `wsprintfA` remains two fixed, call-site-specialized uses with concrete typed argument lists; arbitrary variadic calls are not enabled.
+- Pointer-sized handle passing/return is exercised natively through `GetCurrentProcess` and `GetProcessId`. `DWORD`, `BOOL`, signed `INT32`, pointer/handle, and void-return classifications are explicit. Unsupported native argument descriptor classes reject before PE emission.
+
+### 3.2 Exact-head Windows results
+
+| Gate | Exact result |
+|---|---:|
+| Full Windows workflow, push run #46238996094 | **SUCCESS** |
+| Full Windows workflow, PR run #46238999689 | **SUCCESS** |
+| H.4.0-B stack-probe/unwind regression | **6 passed, 0 failed** |
+| H.4.0-B native runtime ABI regression | **PASS** |
+| H.4.0-C typed ABI planner | **59 passed, 0 failed** |
+| H.4.0-C generated direct-call matrix | **PASS** |
+| H.4.0-C manifest-backed native import runtime/compile tests | **PASS** |
+| Model readiness blocked gate | **PASS** |
+
+The generated direct-call matrix exercises arities 0, 1, 2, 3, 4, 5, 6, 8, 12 and 16, with asymmetric values, nested calls, argument-order checks and wrong-arity rejection before PE generation.
+
+The native import runtime test verifies that `GetProcessId(GetCurrentProcess())` equals `GetCurrentProcessId()`, checks the `IsProcessorFeaturePresent` BOOL domain, checks manifest-backed signed `WSAGetLastError` return handling and verifies the pointer-sized HANDLE path. The separate D3D11 compile-only fixture emits a 12-argument `D3D11CreateDeviceAndSwapChain` call, checks the aligned 96-byte outgoing frame and twelfth stack argument, and passes the independent PE verifier.
+
+**D3D11 limitation:** the D3D11 fixture is compile-and-verify only. The generated D3D executable was not run against an interactive desktop/GPU in hosted CI; no device-creation or rendering runtime qualification is claimed.
+
+### 3.3 Scope and acceptance boundary
+
+H.4.0-C's implementation and Windows test matrix are complete for the currently supported source-language `i32` generated calls and the declared native IAT import surface. The 59-case planner test proves classification and fail-closed descriptor checks; native execution verifies representative pointer/handle and scalar API calls; the D3D test independently checks the twelve-argument emission shape.
+
+This is **H.4.0-C WINDOWS-TESTED**, not final Win64 ABI acceptance. Remaining acceptance gates are deliberately separate:
+- H.4.0-D: actual Windows OS unwind lookup and virtual unwind qualification using `RtlLookupFunctionEntry` and `RtlVirtualUnwind`.
+- H.4.0-E: frozen M1–M6 archive/member provenance and R25-R4 comparison.
+- H.4.0-F: final cross-stage ABI foundation reconciliation and acceptance.
+
+No DNS resolver, Winsock startup/socket/connect/send/receive, TLS/Schannel, Crypt32 certificate operations, HTTP/crawler, model inference, process execution, process-broker authority or credential surface has been enabled. Model readiness remains blocked. PR #62 remains draft, open and unmerged.
 
 ## 2. Entry gate: H.4.0-B exact-head qualification
 
@@ -165,4 +199,4 @@ Passing H.4.0-C does not close H.4.0-D (OS unwind-walk qualification) or H.4.0-E
 
 Use only evidence-backed states: DESIGN, IMPLEMENTATION_STARTED, IMPLEMENTED, WINDOWS_TEST_PENDING, WINDOWS_TEST_FAILED, WINDOWS_TEST_PASSED, REVIEWED, ACCEPTED. A green workflow alone does not mean ABI_ACCEPTED.
 
-**Current milestone state: IMPLEMENTATION STARTED. Generated signed-i32 direct calls use the canonical Win64 plan. Native imported/intrinsic call migration and exact-head Windows qualification remain pending. ABI NOT ACCEPTED.**
+**Current milestone state: H.4.0-C IMPLEMENTATION COMPLETE FOR THE DECLARED GENERATED-CALL AND NATIVE-IAT SUBSET. EXACT-HEAD WINDOWS TESTS PASSED ON 47bbf853bd947deb4210060d7e1ecffef4514dc2. H.4.0-D, H.4.0-E AND H.4.0-F REMAIN OPEN. ABI NOT ACCEPTED.**
