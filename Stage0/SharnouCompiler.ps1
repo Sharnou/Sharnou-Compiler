@@ -1574,20 +1574,25 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     Emit-Win64D2DiagnosticMarker -Value 270 # original caller save-slot oracle is ready
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]70)
     # Second lookup/unwind: the recovered d3_outer context -> __entry.
+    Emit-Win64D2DiagnosticMarker -Value 271 # immediately before second RtlLookupFunctionEntry
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlLookupFunctionEntry' -ParameterTypes @('DWORD64','PDWORD64','PUNWIND_HISTORY_TABLE') -ReturnType 'PRUNTIME_FUNCTION' -ArgumentDescriptors @(
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
         @{ Kind='FrameAddress'; SlotPosition=$imageBaseSlot },
         @{ Kind='Null' }
     )
+    Emit-Win64D2DiagnosticMarker -Value 272 # second RtlLookupFunctionEntry returned
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]71)
     Emit-StoreRaxFrame -SlotPosition $functionEntrySlot
+    Emit-Win64D2DiagnosticMarker -Value 273 # immediately before second GetModuleHandleA
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(@{ Kind='Null' })
+    Emit-Win64D2DiagnosticMarker -Value 274 # second GetModuleHandleA returned
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]72)
+    Emit-Win64D2DiagnosticMarker -Value 275 # second image identity comparison passed
     Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
     Emit-Win64D2DiagnosticMarker -Value 280 # second function lookup and runtime metadata validation passed
 
