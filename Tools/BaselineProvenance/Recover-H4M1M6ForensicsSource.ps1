@@ -77,9 +77,7 @@ if ($sourceBytes.Length -lt 10000 -or $sourceBytes.Length -gt 100000) {
     throw 'E.3.1 expanded source length is outside the reviewed 10000-100000 byte range.'
 }
 $sourceSha256 = Get-RecoverySha256 -Bytes $sourceBytes
-if ($sourceSha256 -cne $expectedSourceSha256) {
-    throw ('E.3.1 expanded source SHA-256 mismatch. Expected {0}; observed {1}.' -f $expectedSourceSha256, $sourceSha256)
-}
+$sourceHashMatches = ($sourceSha256 -ceq $expectedSourceSha256)
 if ($sourceBytes[0] -eq 0xEF -and $sourceBytes[1] -eq 0xBB -and $sourceBytes[2] -eq 0xBF) {
     throw 'E.3.1 expanded source unexpectedly contains a UTF-8 BOM.'
 }
@@ -93,8 +91,10 @@ $computedCrc32 = Get-RecoveryCrc32 -Bytes $sourceBytes
 $actualSize = [uint32]($sourceBytes.Length -band 0xFFFFFFFF)
 $trailerValid = ($storedCrc32 -eq $computedCrc32 -and $storedSize -eq $actualSize)
 
-$sourcePath = Join-Path $outputFull 'Invoke-H4M1M6ImportForensics.recovered.ps1'
-$canonicalGzipPath = Join-Path $outputFull 'Invoke-H4M1M6ImportForensics.recovered.ps1.gz'
+$sourceDisposition = if ($sourceHashMatches) { 'HASH_PIN_MATCHED' } else { 'HASH_PIN_MISMATCH_UNTRUSTED_CANDIDATE' }
+$sourceStem = if ($sourceHashMatches) { 'Invoke-H4M1M6ImportForensics.recovered.ps1' } else { 'Invoke-H4M1M6ImportForensics.candidate-untrusted.ps1' }
+$sourcePath = Join-Path $outputFull $sourceStem
+$canonicalGzipPath = Join-Path $outputFull ($sourceStem + '.gz')
 $manifestPath = Join-Path $outputFull 'e3-1-source-recovery-manifest.v1.json'
 [IO.File]::WriteAllBytes($sourcePath, $sourceBytes)
 
@@ -150,6 +150,7 @@ $manifest = [ordered]@{
         bytes = $sourceBytes.Length
         expected_sha256 = $expectedSourceSha256
         observed_sha256 = $sourceSha256
+        hash_pin_matches = [bool]$sourceHashMatches
         powershell_source_encoding = 'ASCII'
         parsed_later_by_windows_powershell_51_preflight = $false
     }
@@ -160,11 +161,14 @@ $manifest = [ordered]@{
         expanded_sha256_after_round_trip = $verifiedSha
         gzip_trailer_valid = $true
     }
-    disposition = if ($trailerValid) { 'SOURCE_HASH_VERIFIED_TRAILER_VALID' } else { 'SOURCE_HASH_VERIFIED_TRAILER_REPAIRED' }
+    disposition = if (-not $sourceHashMatches) { 'REJECTED_SOURCE_HASH_MISMATCH' } elseif ($trailerValid) { 'SOURCE_HASH_VERIFIED_TRAILER_VALID' } else { 'SOURCE_HASH_VERIFIED_TRAILER_REPAIRED' }
     source_text_chars = $sourceText.Length
 }
 [IO.File]::WriteAllText($manifestPath, (ConvertTo-Json -InputObject $manifest -Depth 8), ([Text.UTF8Encoding]::new($false)))
-Write-Host ('E.3.1 source recovery: {0}; expanded SHA-256 {1}; original gzip trailer valid={2}.' -f $manifest.disposition, $sourceSha256, $trailerValid)
+Write-Host ('E.3.1 source transport inspection: {0}; expanded SHA-256 {1}; expected match={2}; original gzip trailer valid={3}.' -f $manifest.disposition, $sourceSha256, $sourceHashMatches, $trailerValid)
+if (-not $sourceHashMatches) {
+    throw ('E.3.1 expanded source SHA-256 mismatch. The untrusted candidate and recovery manifest were retained. Expected {0}; observed {1}.' -f $expectedSourceSha256, $sourceSha256)
+}
 [pscustomobject]@{
     source_path = $sourcePath
     canonical_gzip_path = $canonicalGzipPath
