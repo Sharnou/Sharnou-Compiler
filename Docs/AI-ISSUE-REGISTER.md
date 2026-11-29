@@ -745,3 +745,28 @@ Tracking issue [#58](https://github.com/Sharnou/Sharnou-Compiler/issues/58). Det
 - The M1-M6 baseline runner has not verified source members against the original SHA256 manifest (`members_verified_against_original_sha256_manifest=false`). The M1-M6 and R25-R4 archives are distinct; file-by-file comparison is pending.
 
 Disposition: **H.4.0-A STATIC RECONCILIATION COMPLETE; SOURCE TRANSPLANT AND ABI QUALIFICATION NOT STARTED; ISSUES #1/#9 OPEN.** No networking, TLS, crawling, model activation, process broker or process-authority change.
+
+
+## B4 - H.4.0-E original baseline provenance and R25-R4 comparison
+
+- Tracking issue: [#68 - H.4.0-E baseline provenance and archive comparison](https://github.com/Sharnou/Sharnou-Compiler/issues/68).
+- M1-M6 pinned archive SHA-256: `0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164`; expected size 95,939 bytes. The source sidecar `SHA256SUMS.txt` is pinned at SHA-256 `61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9`, but its raw bytes are not yet available on the H.4 branch.
+- The candidate compressed M1-M6 payload is SHA-256 `3dd1d7417874159c0bc625edbbc1e8cee1ae7d8a6ea42f30b4dd80ba92102748` (15,129 bytes / 88 members) on the older PR #17 snapshot. Its manifest says `members_verified_against_original_sha256_manifest: false`; payload member hashes do not independently prove the original ZIP.
+- R25-R4 is pinned separately by issue #1: tag `v0.2.0-R25-R4`, target `0c623a4ea3e0f909f88abc1c532eba190d19ba82`, archive SHA-256 `CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274`, expected 1,526,590 bytes / 611 entries. Its canonical ZIP is a release-body attachment; release metadata has zero formal assets and `immutable=false`. Raw attachment bytes have not been materialized for E.
+- Archive comparison is NOT RUN. No equivalence claim is permitted from the shared 83-case count.
+- E design and explicit evidence-state manifest are on branch `devagent-h4-e-baseline-provenance-20261129`; see `Docs/DGA-GFX-0.5H.4.0-E-BASELINE-PROVENANCE-AND-COMPARISON.md` and `Tests/BaselineProvenance/evidence.v1.json`.
+- D.5's latest exact-head runs [46280385942](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46280385942) and [46280391409](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46280391409) both passed at `f830cbccb8ede41566bac9d4aa1ad582692819e9`, with D.5 11/11 and inherited H.4 gates passing. PR #66 and #67 remain open/unmerged.
+- **Status: DESIGN RECORDED; SOURCE ARTIFACT ACQUISITION BLOCKED; PROVENANCE, COMPARISON, AND WINDOWS 83/83 REPLAY NOT RUN.**
+
+
+### B4 update - H.4.0-E source archives acquired; inventories differ
+
+- Exact M1-M6 archive is now available from the Library and raw-hash verified: 95,939 bytes; SHA-256 0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164.
+- Its embedded original SHA256SUMS sidecar is independently hash-verified at 61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9; 125/125 file member hashes match (0 malformed, duplicate, missing, unlisted or mismatch).
+- R25-R4 exact ZIP is now available and hash-verified: 1,526,590 bytes; SHA-256 CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274; 611 entries and ZIP CRC PASS.
+- Independent raw archive inventory comparison: DIFFERENT. M1-M6 126 files, R25-R4 611; common 126; identical 111; changed 15; M1-M6-only 0; R25-R4-only 485. The 15 changes include test scripts, a test fixture, compiler invocation paths and PE verifier source.
+- The M1-M6 negative unsupported-syntax fixture using if was changed to elif in R25-R4 because Stage 7A now supports if. Do not reuse R25-R4's edited fixture to represent pristine M1-M6.
+- Original historical M6 compiler gate remains recorded FAILED for import-table overlap. A separate Fix1 compatibility replay is reported as 83/83, but the retained supplement does not provide complete compiler-SHA-to-result binding. It is not an owner-approved compiler baseline.
+- Current E.1 Windows synthetic auditor suite has had prior failures; the latest source adds embedded-sidecar support and explicit zero-byte ZIP directory support. Exact-head Windows workflow is pending; do not claim E.1 CI pass or full E acceptance yet.
+- Original archive inventory and comparison JSON reports were generated in the session audit workspace. Final Windows PowerShell 5.1 replay of the M1-M6 83 cases remains NOT RUN.
+- Status: SOURCE BYTES AND ARCHIVE HASHES VERIFIED; M1-M6 SIDECAR 125/125 VERIFIED; BASELINES DIFFERENT; WINDOWS POWERSHELL QUALIFICATION AND EXACT-HEAD 83-CASE REPLAY PENDING.

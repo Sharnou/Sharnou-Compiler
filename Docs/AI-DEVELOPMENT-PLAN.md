@@ -402,3 +402,30 @@ The immediate H.4 action is [H.4.0 ABI foundation reconciliation and qualificati
 Before H.4.1 imports begin, H.4.0 must close: (1) signature-driven assignment of all four positional Win64 register arguments plus stack arguments; (2) Windows OS `RtlLookupFunctionEntry`/`RtlVirtualUnwind` qualification on a Sharnou-generated frame; (3) M1-M6 archive provenance and the separate M1-M6/R25-R4 comparison; and (4) same-head Windows ABI plus inherited DGA-GFX qualification. PR #18 is not an H.4 dependency because it bundles the process broker.
 
 State: **H.4.0-A static audit complete; source integration and runtime qualification not started; issues #1 and #9 remain open.** No networking, TLS, crawler, inference, or model-controlled process execution is enabled.
+
+
+## H.4.0 - Windows x64 ABI and OS-unwind qualification track
+
+H.4.0 is a separately tracked compiler-foundation qualification sequence. It does not imply native self-hosting or autonomous DevAgent readiness.
+
+| Milestone | Scope | Current evidence / disposition |
+|---|---|---|
+| H.4.0-A | Commit/source-graph and candidate ABI audit | Static audit recorded |
+| H.4.0-B | Path-limited ABI transplant, stack probing and unwind metadata | Windows-qualified candidate; PR remains open/unmerged |
+| H.4.0-C | Typed signature-driven Win64 register/stack call marshalling | Declared integer/pointer subset Windows-qualified; unsupported ABI classes remain rejected |
+| H.4.0-D.1-D.5 | Real Windows OS lookup/virtual-unwind for one frame, nested frames, control-PC phases, leaf functions and large stack-probed frames | D.5 exact-head Windows CI passed 11/11 on `f830cbccb8ede41566bac9d4aa1ad582692819e9`; PR #66/#67 remain open/unmerged |
+| H.4.0-E | Original M1-M6 archive/sidecar provenance and exact M1-M6 versus R25-R4 inventory/content comparison | Issue #68; design recorded, blocked pending owner-approved raw archive and sidecar bytes; comparison and 83-case replay not run |
+| H.4.0-F | Final exact-head ABI/foundation reconciliation and acceptance | Not started; depends on B/C/D/E evidence |
+
+The H.4.0-E gate must independently hash both historical ZIP byte streams, verify the M1-M6 original SHA256SUMS sidecar against raw extracted members, compare deterministic per-entry path/size/SHA-256 inventories, and classify the baselines as identical, equivalent-candidate (owner review required), different, or blocked. Matching 83-case totals are not proof of identical baselines. Preserve frozen source files byte-for-byte and isolate the Stage 7A compatibility adapter from the historical test artifacts.
+
+No default-branch merge, release, or final ABI acceptance is implied by a passing candidate PR workflow. H.4.0-F remains blocked until the B/C/D/E exact-head evidence is reconciled.
+
+
+### H.4.0-E evidence update - 2026-11-29
+
+The original M1-M6 and R25-R4 ZIP archives have now been located in the user Library, materialized as raw bytes and independently hashed. M1-M6 ZIP: 95,939 bytes; SHA-256 0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164. Its embedded Sharnou-Compiler-Milestone6/SHA256SUMS.txt is 12,820 bytes; SHA-256 61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9; 125 entries, all 125 matches, zero malformed/duplicate/missing/unlisted/mismatched records. R25-R4 ZIP: 1,526,590 bytes; SHA-256 CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274; 611 entries, zero duplicate names, CRC PASS.
+
+An independent raw-archive inventory comparison classifies the baselines as DIFFERENT: 126 M1-M6 files versus 611 R25-R4 files; 111 identical common files; 15 changed common files; zero M1-M6-only files; 485 R25-R4-only files. The changes include frozen test scripts, a test fixture and the PE verifier, not only documentation or packaging. Matching 83-case totals are not evidence of equivalence.
+
+This Python byte-level review is supplementary. The Windows PowerShell 5.1 auditor still requires a green exact-head workflow against synthetic adversarial fixtures and real archive inputs. The original M1-M6 83-case source suite still requires a separately recorded exact-head Windows replay. Preserve the original historical M6 compiler failure and the separately reported corrected Fix1 replay; do not promote either artifact as an owner-approved compiler baseline without source-to-result provenance and authorization.

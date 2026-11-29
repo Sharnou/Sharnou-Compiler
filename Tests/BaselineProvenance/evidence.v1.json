@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "milestone": "H.4.0-E",
+  "title": "Frozen Baseline Provenance and Archive Comparison",
+  "tracking_issue": "https://github.com/Sharnou/Sharnou-Compiler/issues/68",
+  "source_branch": "devagent-h4-d5-leaf-large-frame-20261129",
+  "source_head": "f830cbccb8ede41566bac9d4aa1ad582692819e9",
+  "evidence_state": {
+    "m1_m6_raw_archive": "MATERIALIZED_AND_SHA256_VERIFIED",
+    "m1_m6_original_sha256_sidecar": "EMBEDDED_SIDECAR_VERIFIED_125_OF_125_MEMBERS",
+    "m1_m6_embedded_payload": "IDENTIFIED_ON_SEPARATE_PR17_COMMIT",
+    "m1_m6_payload_vs_original_sidecar": "NOT_RUN",
+    "r25_r4_raw_archive": "MATERIALIZED_AND_SHA256_VERIFIED",
+    "r25_r4_zip_integrity_recheck": "NOT_RUN",
+    "m1_m6_inventory": "INDEPENDENT_PYTHON_INVENTORY_REVIEW_COMPLETE",
+    "r25_r4_inventory": "INDEPENDENT_PYTHON_INVENTORY_REVIEW_COMPLETE",
+    "cross_archive_comparison": "INDEPENDENT_PYTHON_COMPARISON_DIFFERENT",
+    "windows_powershell_51_m1_m6_83_case_replay": "NOT_RUN",
+    "h4_0_f_final_abi_acceptance": "NOT_STARTED",
+    "archive_audit_module": "IMPLEMENTED_WINDOWS_QUALIFICATION_PENDING",
+    "audit_cli": "IMPLEMENTED_STATIC_REVIEWED_WINDOWS_QUALIFICATION_PENDING",
+    "synthetic_adversarial_tests": "IMPLEMENTED_WINDOWS_QUALIFICATION_PENDING",
+    "exact_head_windows_workflow": "PENDING_AFTER_LATEST_PATCH"
+  },
+  "m1_m6": {
+    "canonical_filename": "Sharnou-Compiler-Milestone6-D3D11-Release.zip",
+    "expected_archive_sha256": "0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164",
+    "expected_archive_size_bytes": 95939,
+    "original_sidecar_filename": "SHA256SUMS.txt",
+    "expected_sidecar_sha256": "61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9",
+    "embedded_payload_filename": "M6-83Cases.payload.json.gz",
+    "expected_embedded_payload_sha256": "3dd1d7417874159c0bc625edbbc1e8cee1ae7d8a6ea42f30b4dd80ba92102748",
+    "expected_embedded_payload_size_bytes": 15129,
+    "expected_member_count": 88,
+    "payload_git_blob": "d2c1faa72e702d0575ac1623d89b56c087edddb8",
+    "payload_source_commit": "3272a095dd697541f7f3fd4d0a6636178028b8ca",
+    "expected_test_cases": {
+      "stage2": 25,
+      "stage4": 20,
+      "pe_verifier": 4,
+      "stage5": 25,
+      "stage6": 9,
+      "total": 83
+    },
+    "provenance_note": "Current candidate manifest explicitly says members_verified_against_original_sha256_manifest=false.",
+    "source_materialization": {
+      "archive_path": "/mnt/data/m6-baseline-evidence/Sharnou-Compiler-Milestone6-D3D11-Release.zip",
+      "archive_sha256": "0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164",
+      "archive_bytes": 95939,
+      "zip_entries": 126,
+      "regular_files": 126,
+      "zip_crc": "PASS",
+      "embedded_sidecar_path": "Sharnou-Compiler-Milestone6/SHA256SUMS.txt",
+      "embedded_sidecar_sha256": "61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9",
+      "embedded_sidecar_bytes": 12820,
+      "sidecar_member_rows": 125,
+      "sidecar_match_results": {
+        "malformed": 0,
+        "duplicate": 0,
+        "missing": 0,
+        "unlisted": 0,
+        "hash_mismatches": 0
+      },
+      "sidecar_verification_method": "independent Python audit over raw ZIP bytes; Windows PowerShell 5.1 auditor test still pending"
+    }
+  },
+  "r25_r4": {
+    "tag": "v0.2.0-R25-R4",
+    "target_commit": "0c623a4ea3e0f909f88abc1c532eba190d19ba82",
+    "release_id": 432623815,
+    "canonical_filename": "Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip",
+    "alias_filename": "Sharnou-Milestone7D2-R25-R4-ManifestCountCorrected-Candidate.zip",
+    "attachment_url": "https://github.com/user-attachments/files/34317046/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip",
+    "expected_archive_sha256": "CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274",
+    "expected_archive_size_bytes": 1526590,
+    "recorded_entry_count": 611,
+    "recorded_duplicate_entry_count": 0,
+    "recorded_crc32_result": "PASS",
+    "recorded_in_issue": 1,
+    "revalidation_required": true,
+    "release_immutable": false,
+    "formal_release_asset_count": 0,
+    "materialization": {
+      "archive_path": "/mnt/data/m6-baseline-evidence/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip",
+      "archive_sha256": "ca01aeacb2e35c6e8039e58f15202a01399daea3e0a24e7b4d357772c8ef1274",
+      "archive_bytes": 1526590,
+      "zip_entries": 611,
+      "regular_files": 611,
+      "duplicate_names": 0,
+      "zip_crc": "PASS",
+      "verification_method": "independent Python audit over raw ZIP bytes; Windows PowerShell 5.1 auditor test still pending"
+    }
+  },
+  "comparison": {
+    "classification": "DIFFERENT",
+    "allowed_results": [
+      "IDENTICAL",
+      "EQUIVALENT-CANDIDATE",
+      "DIFFERENT",
+      "BLOCKED"
+    ],
+    "status": "INDEPENDENT_PYTHON_COMPARISON_COMPLETE",
+    "note": "Never infer equivalence from matching 83-case totals.",
+    "counts": {
+      "m1_m6_files": 126,
+      "r25_r4_files": 611,
+      "common_paths": 126,
+      "identical_common_files": 111,
+      "changed_common_files": 15,
+      "m1_m6_only_files": 0,
+      "r25_r4_only_files": 485
+    },
+    "changed_paths": [
+      "ARCHITECTURE.md",
+      "Build.ps1",
+      "Dev.ps1",
+      "README.md",
+      "Run.ps1",
+      "SHA256SUMS.txt",
+      "TEST_PLAN.md",
+      "Test.ps1",
+      "Tests/Negative/UnsupportedSyntax.sharnou",
+      "Tests/Test-EngineFoundations.ps1",
+      "Tests/Test-Stage2.ps1",
+      "Tests/Test-Stage4.ps1",
+      "Tests/Test-Stage5.ps1",
+      "Tests/Test-Stage6.ps1",
+      "Tools/SharnouPEVerify.ps1"
+    ],
+    "important_semantic_differences": [
+      "Tests/Negative/UnsupportedSyntax.sharnou changed from an if statement to an elif statement in R25-R4, reflecting Stage 7A if support.",
+      "Stage 2/4/5/6 and Engine Foundation test runners changed compiler path to Stage0/SharnouCompiler-6A7A-Merged.ps1.",
+      "Tools/SharnouPEVerify.ps1 differs between archives."
+    ],
+    "evidence_artifacts": {
+      "m1_m6_inventory": "M1-M6-inventory.v1.json",
+      "r25_r4_inventory": "R25-R4-inventory.v1.json",
+      "sidecar_verification": "M1-M6-sidecar-verification.v1.json",
+      "comparison_report": "M1-M6-vs-R25-R4-comparison.v1.json",
+      "source_report_location": "/mnt/data/m6-baseline-evidence/reports"
+    },
+    "native_confirmation_status": "WINDOWS_POWERSHELL_51_ARCHIVE_AUDIT_PENDING"
+  },
+  "acceptance": {
+    "required_m1_m6_replay": {
+      "executed": 83,
+      "passed": 83,
+      "failed": 0,
+      "skipped": 0,
+      "runtime": "64-bit Windows PowerShell 5.1"
+    },
+    "h4_0_f_acceptance": "separate mandatory milestone"
+  },
+  "audit_implementation": {
+    "module": "Tools/BaselineProvenance/SharnouBaselineArchiveAudit.psm1",
+    "cli": "Tools/BaselineProvenance/Invoke-BaselineArchiveAudit.ps1",
+    "synthetic_test": "Tests/BaselineProvenance/Test-BaselineArchiveAudit.ps1",
+    "current_claim": "Code is present; no Windows test result is accepted until exact-head Actions logs show success.",
+    "read_only_source_archive": true,
+    "archive_member_execution": false,
+    "extraction_performed": false,
+    "default_limits": {
+      "maximum_archive_bytes": 67108864,
+      "maximum_entry_bytes": 67108864,
+      "maximum_total_uncompressed_bytes": 268435456,
+      "maximum_entries": 4096,
+      "maximum_path_length": 1024
+    },
+    "supported_zip_methods": [
+      "stored",
+      "deflate"
+    ],
+    "rejected_zip_features": [
+      "ZIP64",
+      "multi-disk",
+      "encryption",
+      "masked headers",
+      "unsupported compression",
+      "unsafe or aliased paths",
+      "symlinks or reparse points",
+      "malformed local/central records",
+      "overlapping local ranges"
+    ]
+  }
+}
