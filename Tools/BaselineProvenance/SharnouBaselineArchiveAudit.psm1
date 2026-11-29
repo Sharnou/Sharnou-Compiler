@@ -113,7 +113,7 @@ function ConvertFrom-BaselineZipName {
     [Array]::Copy($Bytes,[int]$Offset,$slice,0,$Length)
     try {
         if (($Flags -band 0x0800) -ne 0) {
-            $encoding = New-Object System.Text.UTF8Encoding($false,$true)
+            $encoding = [System.Text.UTF8Encoding]::new($false,$true)
             return $encoding.GetString($slice)
         }
         return [Text.Encoding]::GetEncoding(437).GetString($slice)
@@ -341,7 +341,7 @@ function New-BaselineArchiveInventory {
     )
     if (-not (Test-Path -LiteralPath $ArchivePath -PathType Leaf)) { throw 'Baseline archive path does not identify a regular file.' }
     $fullArchive = [IO.Path]::GetFullPath($ArchivePath)
-    $fileInfo = New-Object IO.FileInfo($fullArchive)
+    $fileInfo = [IO.FileInfo]::new($fullArchive)
     if (($fileInfo.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Baseline archive cannot be a reparse point.' }
     if ($fileInfo.Length -gt $MaximumArchiveBytes) { throw 'Baseline archive exceeds the configured compressed-size limit.' }
     if ($fileInfo.Length -ne $ExpectedSizeBytes) { throw 'Baseline archive byte length does not match its pinned size.' }
@@ -369,7 +369,7 @@ function New-BaselineArchiveInventory {
             }
             if ([long]$record.UncompressedSize -gt $MaximumEntryBytes) { throw ('ZIP member exceeds the configured expanded-size limit: '+$record.RelativePath) }
             $stream = $entry.Open()
-            $memory = New-Object IO.MemoryStream
+            $memory = [IO.MemoryStream]::new()
             try {
                 $buffer = New-Object byte[] 65536
                 [long]$actualLength = 0
@@ -449,7 +449,7 @@ function New-BaselineArchiveInventory {
         $temporary = $fullOutput+'.tmp.'+[guid]::NewGuid().ToString('N')
         try {
             $json = ConvertTo-Json -InputObject $inventory -Depth 12
-            [IO.File]::WriteAllText($temporary,$json,(New-Object Text.UTF8Encoding($false)))
+            [IO.File]::WriteAllText($temporary,$json,([Text.UTF8Encoding]::new($false)))
             [IO.File]::Move($temporary,$fullOutput)
         }
         finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force } }
