@@ -5,7 +5,7 @@
 **Parent exact-head Windows PR run:** [46239233934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46239233934) - SUCCESS  
 **Tracking issue:** [#64](https://github.com/Sharnou/Sharnou-Compiler/issues/64)  
 **Branch:** `devagent-gfx-h4-0d-windows-os-unwind-20261129`  
-**Status:** D.0 DESIGN COMPLETE / D.1 WINDOWS_TEST_PASSED / D.2 WINDOWS_TEST_PASSED ON EXACT HEAD (11/11) / D.3 WINDOWS_TEST_FAILED ON CURRENT HEAD (8/9) / D.4-D.5 PENDING / H.4.0-D NOT ACCEPTED
+**Status:** D.0 DESIGN COMPLETE / D.1 WINDOWS_TEST_PASSED (36/36) / D.2 WINDOWS_TEST_PASSED (11/11) / D.3 WINDOWS_TEST_PASSED (18/18) AND MERGED / D.4 CONTROL-PC MATRIX IMPLEMENTATION CANDIDATE / D.5 PENDING / H.4.0-D NOT YET ACCEPTED
 
 ## 1. Objective
 
@@ -328,8 +328,33 @@ The corrected diagnostic contract supplies separate bounded HandlerData, Establi
 
 **Documentation discrepancy retained:** Microsoft's Learn page says in its parameter prose that HandlerData is not present on x64, while the selected installed SDK header and successful exact-head runtime call evidence above use the eight-position declaration. The implementation records this discrepancy rather than silently discarding either source. The SDK/header parser is a text declaration check; final ABI acceptance still requires the native runtime evidence and later independent SDK layout reconciliation.
 
-### Remaining boundary on the same exact head
+## 13. D.3 exact-head Windows qualification and merge - 2026-11-29
 
-D.3 ran after D.2 on the same exact head, but its runtime oracle failed: **8 passed, 1 failed**. The PE was emitted and independently verified; the failure is the nested-frame/nonvolatile-restoration assertion, not the original D.2 access violation. Both overall workflow runs therefore conclude FAILURE because D.3 is not yet passing.
+D.3 was repaired and qualified on exact head `a001cbd1f73ef88400ab2d1a1fe70e82104c02bf`.
 
-**D.2: WINDOWS_TEST_PASSED. D.3: NOT ACCEPTED. D.4-D.5: PENDING. H.4.0-D: NOT ACCEPTED. H.4.0-E and H.4.0-F remain mandatory.**
+- Windows workflow [46274254479](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46274254479): **SUCCESS**.
+- D.1: **36 passed, 0 failed**.
+- D.2: **11 passed, 0 failed**.
+- D.3: **18 passed, 0 failed**.
+- H.4.0-B stack-probe/unwind and runtime ABI: **PASS**.
+- H.4.0-C typed planner, generated-call marshalling and native import marshalling: **PASS**.
+- D.3 runtime reached breadcrumb 326 and restored RBX, RSI, RDI, R12, R13, R14 and R15 through the two real Windows virtual-unwind transitions.
+- The second-frame lookup and image-handle results are stored before diagnostic calls, preventing volatile RAX clobbering.
+- PR [#65](https://github.com/Sharnou/Sharnou-Compiler/pull/65) was merged into `devagent-gfx-h4-0d-windows-os-unwind-20261129`.
+- Merge commit: `cdb29e72976a79a73792258ba636e004cfa0b8ec`.
+
+**D.3: WINDOWS_TEST_PASSED AND MERGED.** This does not by itself accept the full H.4.0-D track; D.4 and D.5, then H.4.0-E/F, remain mandatory.
+
+## 14. D.4 control-PC conformance matrix - implementation candidate
+
+The next increment adds real Windows ControlPc coverage for:
+- 14 partial-prologue instruction boundaries, from function entry through the end of the 73-byte seven-save prologue;
+- one controlled function-body PC;
+- seven locations before the nonvolatile MOV restore prefix;
+- the canonical epilogue boundaries before ADD RSP, POP RBP and RET.
+
+The intended runtime contains 25 cases. Each case constructs a bounded AMD64 CONTEXT with matching RIP/RSP/RBP and nonvolatile state, resolves the function via `RtlLookupFunctionEntry`, validates that the PC lies within the returned image/runtime-function range, and calls the existing eight-argument SDK-contract `RtlVirtualUnwind` path. Caller RIP/RSP/RBP and all seven nonvolatile GPRs are checked against physical-frame and sentinel oracles independent of the OS-mutated CONTEXT.
+
+The candidate branch is `devagent-h4-d4-control-pc-conformance-20261129`. Exact-head Windows results are pending; no D.4 pass is claimed until the 25 markers appear in order, the result is `1`, the independent PE verifier passes, and every inherited D.1-D.3 / H.4.0-B/C gate passes on the same commit.
+
+**H.4.0-D: NOT YET ACCEPTED. D.5: PENDING. H.4.0-E/F remain mandatory.**
