@@ -141,3 +141,44 @@ Exact-head Windows qualification is now running on that E.1.2 code commit:
 - PR run [#46287579663](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287579663).
 
 Both were IN_PROGRESS when this addendum was written. No E.1 pass is claimed. The E.2 real-archive run remains blocked on this E.1.2 exact-head Windows result and a stable evidence-package URL reachable by GitHub Actions.
+
+
+## E.1.2 exact-head Windows qualification - final result - 2026-11-29
+
+The E.1.2 source commit is `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`. Both exact-head Windows workflows completed successfully on that same SHA:
+
+- Push run [#46287574946](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287574946): SUCCESS.
+- PR run [#46287579663](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287579663): SUCCESS.
+- Both completed the inherited H.1/H.2/H.3, DGA-GFX, H.4.0-B/C and D.1-D.5 matrix.
+- Both reported H.4.0-E.1 synthetic archive provenance tests: 48 passed, 0 failed.
+
+**E.1.2 is WINDOWS QUALIFIED.** This supersedes the prior in-progress statements above. The E.1.2 correction is the inventory metadata field `audit.pathRootPrefix`; the exact-head evidence is limited to synthetic auditor qualification and the inherited gates. It does not constitute execution against the two original archive byte streams.
+
+## E.2 implementation candidate - immutable input remains the only entry blocker
+
+The E.2 execution path is now implemented on branch `devagent-h4-e2-windows-real-archive-audit-20261129`:
+
+- `Tools/BaselineProvenance/Invoke-H4EvidencePackage.ps1` performs pinned HTTPS intake, strict package identity checks, bounded outer-ZIP enumeration/extraction, original sidecar identity checks, invokes the repository's Windows PowerShell archive auditor in a separate PowerShell 5.1 process, and compares complete path/length/SHA-256/CRC/role/compression inventories against the supplementary reference records.
+- `Tests/BaselineProvenance/Test-H4EvidencePackagePreflight.ps1` checks the E.1.2 predecessor pin, package digest/size pins, E.2 fail-closed contracts and H.4.0-F closure.
+- The workflow runs the E.2 preflight on the candidate branch. The real archive audit and evidence-artifact upload are skipped unless both an immutable package URL and exact host allow-list are recorded in the versioned manifest.
+- The real runner rejects redirects, proxies, non-HTTPS transport, credentials, content-length mismatch, hash mismatch, unexpected ZIP members, unsafe paths, duplicate/case-folded paths, links, excessive expansion and inventory discrepancies. It never executes archive members.
+
+The exact evidence package is present in the ChatGPT Library and was materialized for byte-level confirmation in this engineering session:
+
+- Filename: `H4.0-E-Archive-Evidence-Package-20261129.zip`.
+- Size: 1,639,853 bytes.
+- SHA-256: `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6`.
+- Outer ZIP: 10 entries; CRC/decompression integrity check PASS.
+
+This does **not** make the package available to GitHub Actions. The versioned manifest intentionally still records `package_download_url = NOT_PROVIDED` and an empty host allow-list. The GitHub-hosted Windows runner cannot read the ChatGPT Library or the model's local `/mnt/data` path.
+
+### Current authoritative disposition
+
+- E.1.2: **WINDOWS QUALIFIED**.
+- E.2 intake implementation: **PRESENT ON DRAFT FEATURE BRANCH; EXACT-HEAD WINDOWS CI PENDING**.
+- E.2 real archive execution: **BLOCKED ON IMMUTABLE OWNER-CONTROLLED HTTPS PUBLICATION**.
+- E.3 original M1-M6 83-case replay: NOT STARTED.
+- E.4 historical M6/Fix1 provenance adjudication: NOT STARTED.
+- H.4.0-F: **CLOSED / NOT STARTED**.
+
+No E.2 archive audit pass, report artifact, E acceptance, baseline authorization, merge, release or H.4.0-F permission is claimed by this implementation candidate.
