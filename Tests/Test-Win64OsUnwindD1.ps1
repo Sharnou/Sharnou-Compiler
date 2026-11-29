@@ -105,7 +105,7 @@ try {
     $compilerText = [IO.File]::ReadAllText($compilerPath,[Text.Encoding]::UTF8)
     Assert-D1 ($compilerText -match 'function Emit-Win64NativeDescriptorCall' -and $compilerText -match 'Get-Win64CallPlan') 'diagnostic imports remain on the existing compiler-owned descriptor/planner path'
     Assert-D1 ($compilerText -match "-Name 'RtlCaptureContext'" -and $compilerText -match 'Get-SharnouWin64OsUnwindAbiManifest') 'Stage0 loads and registers the diagnostic import contract'
-    Assert-D1 ($compilerText -notmatch 'RtlVirtualUnwind[^\r\n]*HandlerData' -and $compilerText -notmatch 'HandlerData[^\r\n]*RtlVirtualUnwind') 'x64 VirtualUnwind declaration has no eighth HandlerData slot'
+    Assert-D1 ($compilerText -match "Name 'RtlVirtualUnwind' -ParameterTypes @\('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PVOID_PTR','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS'\)" -and $manifest.Types.PSObject.Properties['PVOID_PTR']) 'Stage0 preserves the SDK HandlerData placeholder in its typed eight-parameter AMD64 call'
 
     New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
     if (Test-Path -LiteralPath $outputPath) { Remove-Item -LiteralPath $outputPath -Force }
