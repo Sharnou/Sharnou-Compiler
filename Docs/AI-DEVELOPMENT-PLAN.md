@@ -402,3 +402,21 @@ The immediate H.4 action is [H.4.0 ABI foundation reconciliation and qualificati
 Before H.4.1 imports begin, H.4.0 must close: (1) signature-driven assignment of all four positional Win64 register arguments plus stack arguments; (2) Windows OS `RtlLookupFunctionEntry`/`RtlVirtualUnwind` qualification on a Sharnou-generated frame; (3) M1-M6 archive provenance and the separate M1-M6/R25-R4 comparison; and (4) same-head Windows ABI plus inherited DGA-GFX qualification. PR #18 is not an H.4 dependency because it bundles the process broker.
 
 State: **H.4.0-A static audit complete; source integration and runtime qualification not started; issues #1 and #9 remain open.** No networking, TLS, crawler, inference, or model-controlled process execution is enabled.
+
+
+## H.4.0 - Windows x64 ABI and OS-unwind qualification track
+
+H.4.0 is a separately tracked compiler-foundation qualification sequence. It does not imply native self-hosting or autonomous DevAgent readiness.
+
+| Milestone | Scope | Current evidence / disposition |
+|---|---|---|
+| H.4.0-A | Commit/source-graph and candidate ABI audit | Static audit recorded |
+| H.4.0-B | Path-limited ABI transplant, stack probing and unwind metadata | Windows-qualified candidate; PR remains open/unmerged |
+| H.4.0-C | Typed signature-driven Win64 register/stack call marshalling | Declared integer/pointer subset Windows-qualified; unsupported ABI classes remain rejected |
+| H.4.0-D.1-D.5 | Real Windows OS lookup/virtual-unwind for one frame, nested frames, control-PC phases, leaf functions and large stack-probed frames | D.5 exact-head Windows CI passed 11/11 on `f830cbccb8ede41566bac9d4aa1ad582692819e9`; PR #66/#67 remain open/unmerged |
+| H.4.0-E | Original M1-M6 archive/sidecar provenance and exact M1-M6 versus R25-R4 inventory/content comparison | Issue #68; design recorded, blocked pending owner-approved raw archive and sidecar bytes; comparison and 83-case replay not run |
+| H.4.0-F | Final exact-head ABI/foundation reconciliation and acceptance | Not started; depends on B/C/D/E evidence |
+
+The H.4.0-E gate must independently hash both historical ZIP byte streams, verify the M1-M6 original SHA256SUMS sidecar against raw extracted members, compare deterministic per-entry path/size/SHA-256 inventories, and classify the baselines as identical, equivalent-candidate (owner review required), different, or blocked. Matching 83-case totals are not proof of identical baselines. Preserve frozen source files byte-for-byte and isolate the Stage 7A compatibility adapter from the historical test artifacts.
+
+No default-branch merge, release, or final ABI acceptance is implied by a passing candidate PR workflow. H.4.0-F remains blocked until the B/C/D/E exact-head evidence is reconciled.
