@@ -7,12 +7,14 @@ on:
       - devagent-gfx-h3-tls-interoperability-20261129
       - devagent-gfx-h4-native-typed-imports-20261129
       - devagent-gfx-h4-0-abi-reconcile-20261129
+      - devagent-gfx-h4-0b-abi-source-transplant-20261129
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
       - devagent-gfx-ip-pinned-https-20261129
       - devagent-gfx-h3-tls-interoperability-20261129
       - devagent-gfx-h4-native-typed-imports-20261129
+      - devagent-gfx-h4-0-abi-reconcile-20261129
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -23,6 +25,12 @@ on:
       - 'Docs/DGA-GFX-0.5H-ABI-AND-PINNED-TLS.md'
       - 'Docs/DGA-GFX-0.5H.4-NATIVE-TYPED-IMPORTS.md'
       - 'Docs/DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tests/Test-StackProbeUnwind.ps1'
+      - 'Tests/Test-RuntimeABI.ps1'
+      - 'Tests/RuntimeABI/RuntimeABICalls.sharnou'
+      - '.github/workflows/devagent-gfx-ip-pinned-https.yml'
       - 'Docs/AI-SESSION-STATE.md'
       - 'Docs/AI-DEVELOPMENT-PLAN.md'
       - 'Docs/AI-ISSUE-REGISTER.md'
@@ -52,7 +60,12 @@ jobs:
             'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json',
             'Schemas/DevAgent/GfxNativeWin64NetworkAbi.v1.schema.json',
             'Docs/DGA-GFX-0.5H-ABI-AND-PINNED-TLS.md',
-            'Docs/DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md'
+            'Docs/DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md',
+            'Stage0/SharnouCompiler.ps1',
+            'Tools/SharnouPEVerify.ps1',
+            'Tests/Test-StackProbeUnwind.ps1',
+            'Tests/Test-RuntimeABI.ps1',
+            'Tests/RuntimeABI/RuntimeABICalls.sharnou'
           )
           foreach ($path in $paths) {
             $bytes = [IO.File]::ReadAllBytes((Join-Path $PWD $path))
@@ -97,6 +110,14 @@ jobs:
       - name: DGA-GFX-0.4 read-only GitHub adapter regression
         shell: powershell
         run: .\Tests\Test-GfxGitHubAdapter.ps1
+      - name: H.4.0-B Windows x64 stack-probe and unwind regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-StackProbeUnwind.ps1
+      - name: H.4.0-B runtime ABI regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-RuntimeABI.ps1
       - name: Keep model readiness blocked
         shell: powershell
         run: |
