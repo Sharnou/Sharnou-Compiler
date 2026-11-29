@@ -208,3 +208,24 @@ D.2 is **WINDOWS_TEST_PASSED** on exact source head `f78125f4ebfd0f6af5873e2735c
 The earlier D.2 STATUS_ACCESS_VIOLATION no longer reproduces on this exact head. The correction aligns the `RtlVirtualUnwind` call with the eight positional parameters read from the selected Windows SDK header, including a bounded `PVOID* HandlerData` output slot before `EstablisherFrame`. D.2 also uses a controlled body-state ControlPc/RSP and bounded writable storage for the HandlerData and ContextPointers outputs. The D.2 test now verifies caller recovery, not merely API return.
 
 **Important evidence qualification:** the overall runs still conclude FAILURE because D.3 subsequently fails its nested runtime oracle (8 passed, 1 failed). Do not mark the full D. milestone, H.4.0-D or final ABI accepted from the D.2 pass. D.3/D.4/D.5 and mandatory H.4.0-E/H.4.0-F remain open.
+
+
+## Authoritative handoff update - 2026-11-29 - D.5 exact-head and E kickoff
+
+This addendum supersedes the older opening snapshot for D.4/D.5 current status; historical entries below remain part of the evidence trail.
+
+| Milestone | Latest exact evidence | Current disposition |
+|---|---|---|
+| H.4.0-D.1 | Previously recorded exact-head Windows suite 36/36 | WINDOWS TEST PASSED |
+| H.4.0-D.2 | Previously recorded exact-head Windows suite 11/11 | WINDOWS TEST PASSED |
+| H.4.0-D.3 | Previously recorded exact-head Windows suite 18/18 | WINDOWS TEST PASSED |
+| H.4.0-D.4 | PR #66 code/test head `53c1d07c64aa4831dffe913d7820ddf02af15e66`; run [#46278049806](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46278049806); 11/11 | WINDOWS TEST PASSED ON CANDIDATE |
+| H.4.0-D.5 | Current head `f830cbccb8ede41566bac9d4aa1ad582692819e9`; push [#46280385942](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46280385942) and PR [#46280391409](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46280391409); D.5 11/11 | EXACT-HEAD WINDOWS CI PASSED |
+
+D.5 log evidence confirms the far/scaled frame unwind markers in order, values `[601,602,603,604,1,701,702,703,704,1]`, decoded .xdata frame sizes `[4400,548384,17184]`, the compiler-generated `__sharnou_chkstk` helper outside all .pdata entries, and rejection of truncated exception-directory, unsupported UNWIND_INFO-version and out-of-section RUNTIME_FUNCTION negatives. The same PR run passed D.1 36/36, D.2 11/11, D.3 18/18 and D.4 11/11 plus H.4.0-B/C inherited gates.
+
+PR #66 (D.4) is OPEN / UNMERGED / ready for review. PR #67 (D.5) is OPEN / UNMERGED / draft. No merge or final H.4.0-D acceptance is implied by the D.5 workflow alone; the PR dependency/stack must be reviewed in order.
+
+H.4.0-E is now tracked by issue [#68](https://github.com/Sharnou/Sharnou-Compiler/issues/68), with its design at `Docs/DGA-GFX-0.5H.4.0-E-BASELINE-PROVENANCE-AND-COMPARISON.md` and pinned evidence-state manifest at `Tests/BaselineProvenance/evidence.v1.json`. The M1-M6 raw ZIP (expected SHA-256 `0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164`) and original sidecar (expected SHA-256 `61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9`) are not materialized. R25-R4 ZIP (expected SHA-256 `CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274`) is identified by its release-body attachment but its raw bytes have not been materialized for this milestone. Therefore archive provenance, cross-archive comparison, and exact-head Windows PowerShell 5.1 baseline replay remain NOT RUN / BLOCKED.
+
+**Current disposition:** H.4.0-D.5 exact-head Windows CI passed; H.4.0-E design is recorded but blocked on source artifact acquisition; H.4.0-F is not started; final ABI acceptance is not claimed.
