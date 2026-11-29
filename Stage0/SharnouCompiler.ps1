@@ -1373,6 +1373,186 @@ function Emit-Win64GeneratedCall {
     $script:TempDepth = $baseDepth
 }
 
+function New-CompilerNativeSignature {
+    param(
+        [string] $Module,
+        [string] $Name,
+        [string[]] $ParameterTypeNames,
+        [string] $ReturnTypeName,
+        [UInt32] $ImportRva,
+        [object] $Manifest = $null
+    )
+
+    $parameters = [System.Collections.Generic.List[object]]::new()
+    for ($i = 0; $i -lt $ParameterTypeNames.Count; $i++) {
+        $typeName = [string]$ParameterTypeNames[$i]
+        $typeDefinition = $null
+        if ($null -ne $Manifest) {
+            $typeProperty = $Manifest.types.PSObject.Properties[$typeName]
+            if ($null -eq $typeProperty) { throw "Native import '$Module!$Name' references unknown ABI type '$typeName'." }
+            $typeDefinition = $typeProperty.Value
+        }
+        $descriptor = Get-SharnouWin64TypeDescriptor -TypeName $typeName -TypeDefinition $typeDefinition
+        $sourceType = switch ($descriptor.AbiClass) {
+            'Integer' { 'Integer' }
+            'Pointer' { 'Pointer' }
+            default { 'Unsupported' }
+        }
+        $parameters.Add([pscustomobject]@{
+            Ordinal = $i
+            Name = "arg$i"
+            Type = $sourceType
+            CanonicalType = $descriptor.CanonicalType
+            TypeDescriptor = $descriptor
+            AbiClass = $descriptor.AbiClass
+            WidthBits = $descriptor.WidthBits
+            Signed = $descriptor.Signed
+        })
+    }
+
+    $returnDefinition = $null
+    if ($null -ne $Manifest) {
+        $returnProperty = $Manifest.types.PSObject.Properties[$ReturnTypeName]
+        if ($null -eq $returnProperty) { throw "Native import '$Module!$Name' references unknown return ABI type '$ReturnTypeName'." }
+        $returnDefinition = $returnProperty.Value
+    }
+    $returnDescriptor = Get-SharnouWin64TypeDescriptor -TypeName $ReturnTypeName -TypeDefinition $returnDefinition
+    $returnSourceType = switch ($returnDescriptor.AbiClass) {
+        'Integer' { 'Integer' }
+        'Pointer' { 'Pointer' }
+        'Void' { 'Void' }
+        default { 'Unsupported' }
+    }
+
+    return [pscustomobject]@{
+        Version = 1
+        Architecture = 'AMD64'
+        CallingConvention = 'MicrosoftX64'
+        IsVariadic = $false
+        Parameters = $parameters.ToArray()
+        ParameterCount = $parameters.Count
+        ReturnType = $returnSourceType
+        ReturnCanonicalType = $returnDescriptor.CanonicalType
+        ReturnWidthBits = $returnDescriptor.WidthBits
+        ReturnSigned = $returnDescriptor.Signed
+        ReturnDescriptor = $returnDescriptor
+        ImportModule = $Module
+        ImportName = $Name
+        ImportRva = $ImportRva
+    }
+}
+
+function Load-ManifestNativeAbi {
+    $manifestPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Projects\DevAgent\Abi\GfxNativeWin64NetworkAbi.v1.json'))
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw "Required native Win64 ABI manifest is missing: $manifestPath" }
+    $manifest = [System.IO.File]::ReadAllText($manifestPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+    if ($manifest.schema -cne 'sharnou.devagent.win64-network-tls-abi.v1' -or
+        $manifest.contractVersion -ne 1 -or $manifest.target.architecture -cne 'AMD64' -or
+        $manifest.target.format -cne 'PE32+' -or $manifest.target.pointerSize -ne 8 -or
+        $manifest.callingConvention.name -cne 'MICROSOFT_X64_UNIFIED') {
+        throw 'Native Win64 ABI manifest version or target is incompatible with Stage0.'
+    }
+    if ($manifest.status -cne 'CONTRACT_ONLY_NATIVE_IMPORTER_NOT_IMPLEMENTED') {
+        throw 'Native Win64 ABI manifest status changed unexpectedly; importer qualification must be separately versioned.'
+    }
+    $allowedModules = @('Ws2_32.dll','Secur32.dll','Crypt32.dll')
+    if (@($manifest.allowedModules).Count -ne 3 -or
+        @($manifest.allowedModules | Where-Object { $allowedModules -notcontains $_ }).Count -ne 0) {
+        throw 'Native Win64 ABI manifest module allow-list is invalid.'
+    }
+
+    $registry = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($entry in $manifest.imports) {
+        $key = [string]$entry.module + '!' + [string]$entry.name
+        if ($registry.ContainsKey($key)) { throw "Duplicate native import identity in ABI manifest: $key" }
+        if ([int]$entry.argumentCount -ne @($entry.arguments).Count) { throw "Native import argument count is inconsistent: $key" }
+        $parameterTypes = @($entry.arguments | ForEach-Object { [string]$_.type })
+        $signature = New-CompilerNativeSignature -Module ([string]$entry.module) -Name ([string]$entry.name) -ParameterTypeNames $parameterTypes -ReturnTypeName ([string]$entry.returnType) -ImportRva ([UInt32]0) -Manifest $manifest
+        $registry.Add($key,[pscustomobject]@{ Module=[string]$entry.module; Name=[string]$entry.name; Signature=$signature; ManifestEntry=$entry })
+    }
+    return [pscustomobject]@{ Manifest=$manifest; Imports=$registry }
+}
+
+function Emit-Win64NativeImportCall {
+    param([object] $Node)
+
+    $signature = $Node.Signature
+    if ($null -eq $signature -or [UInt32]$signature.ImportRva -lt 0x3000 -or [UInt32]$signature.ImportRva -ge 0x4000) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Native import '$($Node.Name)' has no canonical IAT identity."
+    }
+    $argumentCount = [int]$Node.Arguments.Count
+    try { $plan = Get-Win64CallPlan -Signature $signature -ArgumentCount $argumentCount }
+    catch { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message $_.Exception.Message }
+
+    $baseDepth = [int]$script:TempDepth
+    for ($i = 0; $i -lt $argumentCount; $i++) {
+        $argument = $Node.Arguments[$i]
+        $parameter = $signature.Parameters[$i]
+        if ($argument.Type -cne $parameter.Type) {
+            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Argument $($i + 1) of native import '$($Node.Name)' must be $($parameter.CanonicalType), not $($argument.Type)."
+        }
+        if ($argument.Type -eq 'Integer' -or $argument.Type -eq 'Pointer') {
+            Emit-IntegerExpression -Node $argument
+        } elseif ($argument.Type -eq 'String' -and $parameter.CanonicalType -eq 'PCSTR') {
+            Emit-StringExpression -Node $argument
+        } else {
+            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Native import '$($Node.Name)' does not support this argument representation."
+        }
+        Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
+        $script:TempDepth++
+    }
+
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC))
+    Emit-I32 -Value $plan.FrameSize
+    foreach ($placement in $plan.Arguments) {
+        $slot = Get-TempSlotPosition -Depth ($baseDepth + [int]$placement.Ordinal)
+        Emit-LoadRaxFrame -SlotPosition $slot
+        switch ([string]$placement.Extension) {
+            'SignExtend' {
+                if ($placement.WidthBits -eq 8) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBE,0xC0)) }
+                elseif ($placement.WidthBits -eq 16) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBF,0xC0)) }
+                elseif ($placement.WidthBits -eq 32) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0)) }
+            }
+            'ZeroExtend' {
+                if ($placement.WidthBits -eq 8) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0)) }
+                elseif ($placement.WidthBits -eq 16) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB7,0xC0)) }
+                elseif ($placement.WidthBits -eq 32) { Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0)) }
+            }
+        }
+        if ($placement.Location -eq 'Register') {
+            switch ([string]$placement.Register) {
+                'RCX' { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1)) }
+                'RDX' { Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2)) }
+                'R8'  { Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0)) }
+                'R9'  { Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1)) }
+                default { throw "Win64 planner returned unsupported native argument register '$($placement.Register)'." }
+            }
+        } elseif ($placement.Location -eq 'Stack') {
+            Emit-StackArgumentRax -Offset ([int]$placement.StackOffset)
+        } else {
+            throw "Win64 planner returned unsupported native argument location '$($placement.Location)'."
+        }
+    }
+
+    Emit-CallIat -TargetRva ([UInt32]$signature.ImportRva)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4))
+    Emit-I32 -Value $plan.FrameSize
+    $script:TempDepth = $baseDepth
+
+    switch ([string]$plan.ReturnExtension) {
+        'SignExtend' {
+            if ($plan.ReturnWidthBits -eq 8) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBE,0xC0)) }
+            elseif ($plan.ReturnWidthBits -eq 16) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBF,0xC0)) }
+            elseif ($plan.ReturnWidthBits -eq 32) { Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0)) }
+        }
+        'ZeroExtend' {
+            if ($plan.ReturnWidthBits -eq 8) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0)) }
+            elseif ($plan.ReturnWidthBits -eq 16) { Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB7,0xC0)) }
+            elseif ($plan.ReturnWidthBits -eq 32) { Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0)) }
+        }
+    }
+}
+
 function Emit-IntegerExpression {
     param([object] $Node)
     switch ($Node.Kind) {
@@ -1638,6 +1818,8 @@ if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFu
 
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+$script:NativeAbiManifest = Load-ManifestNativeAbi
+$script:NativeImports = $script:NativeAbiManifest.Imports
 $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_abi_nonvolatile_probe'; Builtin = 'AbiNonvolatileProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
@@ -1655,6 +1837,33 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' }
 )
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
+
+# Native ABI smoke imports are deliberately limited to side-effect-free process
+# identity queries and the Winsock thread-local error accessor. Network startup,
+# name resolution, socket creation, TLS and certificate APIs are not callable here.
+$nativeSmokeDefinitions = @(
+    [pscustomobject]@{ Alias='native_GetCurrentProcess'; Module='KERNEL32.dll'; Name='GetCurrentProcess'; Parameters=@(); Return='HANDLE'; IatOffset=0x170 },
+    [pscustomobject]@{ Alias='native_GetProcessId'; Module='KERNEL32.dll'; Name='GetProcessId'; Parameters=@('HANDLE'); Return='DWORD'; IatOffset=0x178 },
+    [pscustomobject]@{ Alias='native_GetCurrentProcessId'; Module='KERNEL32.dll'; Name='GetCurrentProcessId'; Parameters=@(); Return='DWORD'; IatOffset=0x180 },
+    [pscustomobject]@{ Alias='native_IsProcessorFeaturePresent'; Module='KERNEL32.dll'; Name='IsProcessorFeaturePresent'; Parameters=@('DWORD'); Return='BOOL'; IatOffset=0x188 }
+)
+foreach ($safeImport in $nativeSmokeDefinitions) {
+    $signature = New-CompilerNativeSignature -Module $safeImport.Module -Name $safeImport.Name -ParameterTypeNames $safeImport.Parameters -ReturnTypeName $safeImport.Return -ImportRva ([UInt32](0x3000 + $safeImport.IatOffset))
+    $signature.ImportRva = [UInt32](0x3000 + $safeImport.IatOffset)
+    $registryKey = $safeImport.Module + '!' + $safeImport.Name
+    if ($script:NativeImports.ContainsKey($registryKey)) { throw "Duplicate safe native ABI import identity: $registryKey" }
+    $script:NativeImports.Add($registryKey,[pscustomobject]@{ Module=$safeImport.Module; Name=$safeImport.Name; Signature=$signature; ManifestEntry=$null })
+    $parameterTypes = @($signature.Parameters | ForEach-Object { $_.Type })
+    $script:Builtins.Add($safeImport.Alias,[pscustomobject]@{ Name=$safeImport.Alias; Builtin='NativeImport'; ParameterTypes=$parameterTypes; ReturnType=$signature.ReturnType; Signature=$signature })
+}
+
+$wsaEntry = $script:NativeImports['Ws2_32.dll!WSAGetLastError']
+$wsaSignature = $wsaEntry.Signature
+$wsaSignature.ImportRva = [UInt32]0x31A0
+$script:Builtins.Add('native_WSAGetLastError',[pscustomobject]@{
+    Name='native_WSAGetLastError'; Builtin='NativeImport'; ParameterTypes=@()
+    ReturnType='Integer'; Signature=$wsaSignature
+})
 $script:Modules = [System.Collections.Generic.List[object]]::new()
 $script:ModuleMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:FunctionIndex = 0
