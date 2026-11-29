@@ -429,3 +429,18 @@ The original M1-M6 and R25-R4 ZIP archives have now been located in the user Lib
 An independent raw-archive inventory comparison classifies the baselines as DIFFERENT: 126 M1-M6 files versus 611 R25-R4 files; 111 identical common files; 15 changed common files; zero M1-M6-only files; 485 R25-R4-only files. The changes include frozen test scripts, a test fixture and the PE verifier, not only documentation or packaging. Matching 83-case totals are not evidence of equivalence.
 
 This Python byte-level review is supplementary. The Windows PowerShell 5.1 auditor still requires a green exact-head workflow against synthetic adversarial fixtures and real archive inputs. The original M1-M6 83-case source suite still requires a separately recorded exact-head Windows replay. Preserve the original historical M6 compiler failure and the separately reported corrected Fix1 replay; do not promote either artifact as an owner-approved compiler baseline without source-to-result provenance and authorization.
+
+
+## H.4.0-E - Frozen baseline provenance and Windows attestation
+
+H.4.0-E is subdivided into independently verifiable slices. The M1-M6 original archive and R25-R4 archive remain distinct; matching 83-case counts are not equivalence evidence.
+
+| Slice | Scope | Current disposition |
+|---|---|---|
+| E.1 | Deterministic non-ZIP64 archive/sidecar parser, safe path validation, member CRC/SHA verification, inventory comparison, synthetic adversarial tests | Implementation present; first Windows run failed at a PowerShell scalar .Count assertion; fix committed at E head 949f224... and exact-head Windows push/PR qualification in progress |
+| E.2 | Run the archive auditor on exact M1-M6 and R25-R4 byte inputs under Windows PowerShell 5.1; verify sidecar and reproduce all inventory/comparison paths | Design at issue #71; blocked on E.1 exact-head Windows pass and pinned evidence-package URL for the Windows runner |
+| E.3 | Replay original frozen M1-M6 83 cases against current H.4 compiler with a separate, hash-bound compatibility adapter where necessary | NOT RUN; original source bytes must remain unchanged; require 83/83/0/0 |
+| E.4 | Reconcile historical M6 import-table failure, separate Fix1 compatibility evidence, exact compiler/verifier/test runner identities and owner baseline decision | NOT STARTED |
+| H.4.0-F | Final ABI/foundation acceptance using B/C/D/E evidence | NOT STARTED |
+
+The prepared archive evidence package is pinned at SHA-256 `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6` and contains the exact M1-M6 ZIP, its original embedded SHA256SUMS file, the R25-R4 ZIP and supplementary byte-level reports. A Windows Actions job cannot read the ChatGPT working directory; E.2 must use an owner-attached or owner-hosted HTTPS copy and verify the package digest before opening it. No archive member may be executed.
