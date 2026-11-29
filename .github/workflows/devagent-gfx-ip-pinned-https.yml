@@ -28,6 +28,8 @@ on:
       - devagent-h4-d4-control-pc-conformance-20261129
       - devagent-h4-d5-leaf-large-frame-20261129
       - devagent-h4-e-baseline-provenance-20261129
+      - devagent-h4-e2-windows-real-archive-audit-20261129
+      - devagent-h4-e3-1-pe-capture-20261130
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -69,6 +71,7 @@ on:
       - 'Tools/BaselineProvenance/Invoke-H4M1M6OriginalReplay.ps1'
       - 'Tools/BaselineProvenance/Invoke-H4M1M6ImportForensics.ps1'
       - 'Tools/BaselineProvenance/Invoke-H4M1M6ImportForensics.ps1.gz'
+      - 'Tools/BaselineProvenance/Recover-H4M1M6ForensicsSource.ps1'
       - 'Tests/BaselineProvenance/Test-H4M1M6ImportForensicsPreflight.ps1'
       - 'Docs/DGA-GFX-0.5H.4.0-E.3.1-IMPORT-DESCRIPTOR-FORENSICS.md'
       - 'Tests/BaselineProvenance/Test-H4M1M6ReplayPreflight.ps1'
