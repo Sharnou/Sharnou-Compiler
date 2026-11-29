@@ -63,6 +63,7 @@ try{
  Assert-D3 ($compilerText -match 'UWOP_SAVE_NONVOL' -and $compilerText -match 'Test-FunctionRequiresD3NonvolatileUnwindSaves') 'D.3 saves nonvolatile registers in prologue and emits corresponding unwind operations'
  Assert-D3 ($compilerText -match "Register='RBX'.*Number=3" -and $compilerText -match "Register='R15'.*Number=15") 'D.3 covers RBX, RSI, RDI and R12-R15 register numbers'
  Assert-D3 ($compilerText -match 'RtlVirtualUnwind' -and $compilerText -match 'expectedMainRipSlot' -and $compilerText -match 'expectedRegisterBase') 'D.3 computes independent two-frame RIP/RSP/RBP and saved-register oracles'
+ Assert-D3 ($compilerText -match 'D.3 independent live inner-frame save-slot oracle' -and $compilerText -match 'savedFrameOffset' -and $compilerText -match 'ReferenceEquals\(\$script:ActiveContext,\$innerFunction.Context\)') 'D.3 independently validates physical d3_inner save slots before OS unwind'
  Assert-D3 ($compilerText -notmatch 'RtlAddFunctionTable|RtlInstallFunctionTableCallback') 'nested test relies on the PE static function table, not dynamic registration'
 
  New-Item -ItemType Directory -Path $buildRoot -Force|Out-Null
@@ -85,6 +86,7 @@ try{
   214='first image identity comparison passed'
   215='entering first runtime-function metadata validation'
   220='first lookup and runtime metadata validated'
+  225='all seven live d3_inner physical save slots match outer sentinels'
   230='entering first RtlVirtualUnwind'
   240='first RtlVirtualUnwind returned'
   250='first frame RIP/RSP/RBP and EstablisherFrame validated'
@@ -153,6 +155,13 @@ try{
    115='final caller R14 restoration'
    116='final caller R15 restoration'
    120='CONTEXT guard/canary validation'
+   130='live d3_inner RBX save slot does not contain the outer RBX sentinel'
+   131='live d3_inner RSI save slot does not contain the outer RSI sentinel'
+   132='live d3_inner RDI save slot does not contain the outer RDI sentinel'
+   133='live d3_inner R12 save slot does not contain the outer R12 sentinel'
+   134='live d3_inner R13 save slot does not contain the outer R13 sentinel'
+   135='live d3_inner R14 save slot does not contain the outer R14 sentinel'
+   136='live d3_inner R15 save slot does not contain the outer R15 sentinel'
   }
   $description=if($phaseNames.ContainsKey($phase)){$phaseNames[$phase]}else{'unmapped D.3 failure point'}
   Write-Host ("D.3 runtime failure phase: {0} ({1})" -f $phase,$description) -ForegroundColor Yellow

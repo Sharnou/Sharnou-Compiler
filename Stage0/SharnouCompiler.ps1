@@ -1345,6 +1345,48 @@ function Emit-Win64OsUnwindD3Probe {
     Emit-StoreRaxFrame -SlotPosition ($contextStart + 0x98) # normalized body RSP
     Emit-Win64D2DiagnosticMarker -Value 218 # D.3 context now describes controlled body PC/RSP
 
+    # D.3 independent live inner-frame save-slot oracle. First prove that the
+    # seven physical qwords written by d3_inner's prologue are the expected
+    # d3_outer sentinels. This separates a bad save/prologue address from a
+    # bad UWOP_SAVE_NONVOL decode by RtlVirtualUnwind.
+    $innerFunction = $script:Functions['d3_inner']
+    if ($null -eq $innerFunction -or
+        -not [object]::ReferenceEquals($script:ActiveContext,$innerFunction.Context)) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 save-slot oracle is not being emitted inside d3_inner.'
+    }
+    $innerContext = $script:ActiveContext
+    $innerSaveRecords = @($innerContext.NonvolatileSaveRecords)
+    $registerNames = @('RBX','RSI','RDI','R12','R13','R14','R15')
+    $outerSentinels = @(
+        [UInt64]0x1122334455667788,[UInt64]0x2233445566778899,[UInt64]0x33445566778899AA,
+        [UInt64]0x445566778899AABB,[UInt64]0x5566778899AABBCC,[UInt64]0x66778899AABBCCDD,
+        [UInt64]0x778899AABBCCDDEE
+    )
+    if ($innerSaveRecords.Count -ne $registerNames.Count) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 inner frame does not have exactly seven nonvolatile save records.'
+    }
+    for ($saveIndex=0; $saveIndex -lt $registerNames.Count; $saveIndex++) {
+        $saveMatches = @($innerSaveRecords | Where-Object { $_.Register -ceq $registerNames[$saveIndex] })
+        if ($saveMatches.Count -ne 1) {
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("D.3 inner frame has no unique save record for {0}." -f $registerNames[$saveIndex])
+        }
+        $saveRecord = $saveMatches[0]
+        $savedFrameOffset = [long]$saveRecord.SlotPosition - [long]$innerContext.FrameSize
+        if ($savedFrameOffset -ge 0 -or $savedFrameOffset -lt [int]::MinValue -or
+            ($saveRecord.SlotPosition % 8) -ne 0 -or
+            ($saveRecord.SlotPosition + 8) -gt $innerContext.FrameSize) {
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("D.3 inner {0} save-slot address is outside the live frame." -f $registerNames[$saveIndex])
+        }
+        Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64](130 + $saveIndex))
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x85)) # mov rax,[rbp+savedFrameOffset]
+        Emit-I32 -Value ([int]$savedFrameOffset)
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9))
+        Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$outerSentinels[$saveIndex]))
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xC8)) # cmp rax,rcx
+        Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    }
+    Emit-Win64D2DiagnosticMarker -Value 225 # all seven physical inner-frame save slots match the outer sentinels
+
     Emit-Win64D2DiagnosticMarker -Value 210 # CONTEXT capture and initial fields are valid
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]20)
     # First lookup/unwind: d3_inner -> d3_outer.
