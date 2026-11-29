@@ -116,6 +116,19 @@ try {
     Assert-Baseline ($inventory.audit.status -eq 'INVENTORY_VERIFIED' -and $inventory.sourceArchive.fileCount -eq 3 -and $inventory.sidecar.verified) 'valid archive and original sidecar produce a verified inventory'
     Assert-Baseline ($inventory.files.Count -eq 3 -and ($inventory.files | Where-Object {$_.path -eq 'Tests/Test-Core.ps1'}).role -eq 'test-script') 'inventory records all file paths and deterministic role classification'
     Assert-Baseline (($inventory.files | Where-Object {$_.path -eq 'Tests/Test-Core.ps1'}).crc32 -cmatch '^[0-9a-f]{8}$') 'archive inventory serializes CRC-32 using lowercase canonical hexadecimal'
+    $roleZip = Join-Path $tempRoot 'documentation-role-classification.zip'
+    Write-TestZip -Path $roleZip -Entries @(
+        [pscustomobject]@{Name='ARCHITECTURE.md';Text='architecture documentation';Symlink=$false},
+        [pscustomobject]@{Name='TEST_PLAN.md';Text='test plan documentation';Symlink=$false},
+        [pscustomobject]@{Name='README.md';Text='readme documentation';Symlink=$false}
+    )
+    $roleZipBytes = [IO.File]::ReadAllBytes($roleZip)
+    $roleInventory = New-BaselineArchiveInventory -ArchivePath $roleZip -ExpectedSha256 (Get-TestHash -Bytes $roleZipBytes) -ExpectedSizeBytes $roleZipBytes.LongLength
+    $architectureRole = [string](@($roleInventory.files | Where-Object {$_.path -eq 'ARCHITECTURE.md'})[0].role)
+    $testPlanRole = [string](@($roleInventory.files | Where-Object {$_.path -eq 'TEST_PLAN.md'})[0].role)
+    $readmeRole = [string](@($roleInventory.files | Where-Object {$_.path -eq 'README.md'})[0].role)
+    Assert-Baseline ($architectureRole -ceq 'documentation' -and $testPlanRole -ceq 'documentation' -and $readmeRole -ceq 'documentation') 'root ARCHITECTURE, TEST_PLAN and README files share the reference documentation role'
+
     $embeddedSidecarRoot = Join-Path $tempRoot 'embedded-sidecar-root'
     $null = New-Item -ItemType Directory -Path $embeddedSidecarRoot -Force
     $embeddedSidecarDisk = Join-Path $embeddedSidecarRoot 'SHA256SUMS.txt'
