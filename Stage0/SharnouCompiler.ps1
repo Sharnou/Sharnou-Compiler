@@ -922,7 +922,7 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-StoreRaxFrame -SlotPosition $handleSlot
-            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetFileSizeEx' -ParameterTypes @('HANDLE','LPVOID') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot },@{ Kind='FrameAddress'; SlotPosition=$script:ActiveContext.ScratchPosition }) # GetFileSizeEx
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetFileSizeEx' -ParameterTypes @('HANDLE','PLARGE_INTEGER') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot },@{ Kind='FrameAddress'; SlotPosition=$script:ActiveContext.ScratchPosition }) # GetFileSizeEx
             Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failHandle
             Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($script:ActiveContext.ScratchPosition + 4)); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC9)); Emit-JumpConditional -ConditionCode 0x85 -Label $failHandle
             Emit-LoadEaxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failHandle
@@ -1204,7 +1204,7 @@ function Emit-D3D11RenderDemo {
     Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'UpdateWindow' -ParameterTypes @('HWND') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$windowSlot })
 
     # Explicit DXGI factory probe: import CreateDXGIFactory from DXGI.dll, then release it.
-    Emit-Win64NativeDescriptorCall -Module 'DXGI.dll' -Name 'CreateDXGIFactory' -ParameterTypes @('REFIID','LPVOID') -ReturnType 'INT32' -ArgumentDescriptors @(
+    Emit-Win64NativeDescriptorCall -Module 'DXGI.dll' -Name 'CreateDXGIFactory' -ParameterTypes @('REFIID','PVOID_PTR') -ReturnType 'INT32' -ArgumentDescriptors @(
         @{ Kind='FrameAddress'; SlotPosition=$factoryGuidSlot },
         @{ Kind='FrameAddress'; SlotPosition=$factorySlot }
     )
@@ -1215,7 +1215,7 @@ function Emit-D3D11RenderDemo {
 
     # Fill output slots with NULL before the device-and-swap-chain call.
     foreach ($slot in @($swapSlot, $deviceSlot, $contextSlot)) { Emit-StoreZero64Frame -SlotPosition $slot }
-    Emit-Win64NativeDescriptorCall -Module 'D3D11.dll' -Name 'D3D11CreateDeviceAndSwapChain' -ParameterTypes @('LPVOID','INT32','HANDLE','DWORD','LPVOID','UINT','UINT','LPVOID','LPVOID','LPVOID','LPVOID','LPVOID') -ReturnType 'INT32' -ArgumentDescriptors @(
+    Emit-Win64NativeDescriptorCall -Module 'D3D11.dll' -Name 'D3D11CreateDeviceAndSwapChain' -ParameterTypes @('LPVOID','INT32','HMODULE','DWORD','PD3D_FEATURE_LEVEL','UINT','UINT','PDXGI_SWAP_CHAIN_DESC','PPDXGI_SWAP_CHAIN','PPD3D11_DEVICE','PD3D_FEATURE_LEVEL','PPD3D11_DEVICE_CONTEXT') -ReturnType 'INT32' -ArgumentDescriptors @(
         @{ Kind='Null' },
         @{ Kind='Immediate'; Value=1 },
         @{ Kind='Null' },
@@ -1233,7 +1233,7 @@ function Emit-D3D11RenderDemo {
     Mark-CodeLabel -Label $hardwareFailed
     # Retry using the built-in WARP software rasterizer when hardware initialization fails.
     foreach ($slot in @($swapSlot, $deviceSlot, $contextSlot)) { Emit-StoreZero64Frame -SlotPosition $slot }
-    Emit-Win64NativeDescriptorCall -Module 'D3D11.dll' -Name 'D3D11CreateDeviceAndSwapChain' -ParameterTypes @('LPVOID','INT32','HANDLE','DWORD','LPVOID','UINT','UINT','LPVOID','LPVOID','LPVOID','LPVOID','LPVOID') -ReturnType 'INT32' -ArgumentDescriptors @(
+    Emit-Win64NativeDescriptorCall -Module 'D3D11.dll' -Name 'D3D11CreateDeviceAndSwapChain' -ParameterTypes @('LPVOID','INT32','HMODULE','DWORD','PD3D_FEATURE_LEVEL','UINT','UINT','PDXGI_SWAP_CHAIN_DESC','PPDXGI_SWAP_CHAIN','PPD3D11_DEVICE','PD3D_FEATURE_LEVEL','PPD3D11_DEVICE_CONTEXT') -ReturnType 'INT32' -ArgumentDescriptors @(
         @{ Kind='Null' },
         @{ Kind='Immediate'; Value=5 },
         @{ Kind='Null' },
@@ -1275,9 +1275,9 @@ function Emit-D3D11RenderDemo {
     Emit-LeaRaxFrame -SlotPosition $rtvSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0, 0x45, 0x33, 0xC9))
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x108; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
     # Frame timing uses QueryPerformanceFrequency/Counter around the actual clear-and-present loop.
-    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'QueryPerformanceFrequency' -ParameterTypes @('LPVOID') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameAddress'; SlotPosition=$qpcFreqSlot })
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'QueryPerformanceFrequency' -ParameterTypes @('PLARGE_INTEGER') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameAddress'; SlotPosition=$qpcFreqSlot })
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
-    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'QueryPerformanceCounter' -ParameterTypes @('LPVOID') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameAddress'; SlotPosition=$qpcStartSlot })
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'QueryPerformanceCounter' -ParameterTypes @('PLARGE_INTEGER') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameAddress'; SlotPosition=$qpcStartSlot })
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreBits32Frame -SlotPosition $frameCountSlot -Value ([UInt32]0)
     Mark-CodeLabel -Label $loopStart
@@ -1296,7 +1296,7 @@ function Emit-D3D11RenderDemo {
     Mark-CodeLabel -Label $loopDone
     Emit-LoadEaxFrame -SlotPosition $frameCountSlot; Emit-Bytes -Bytes ([byte[]]@(0x3B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $framesSlot); Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
 
-    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'QueryPerformanceCounter' -ParameterTypes @('LPVOID') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameAddress'; SlotPosition=$qpcEndSlot })
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'QueryPerformanceCounter' -ParameterTypes @('PLARGE_INTEGER') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameAddress'; SlotPosition=$qpcEndSlot })
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     # elapsed_ms = (1000 * (QPC_end - QPC_start)) / QPC_frequency.
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $qpcEndSlot)
@@ -1329,7 +1329,7 @@ function Emit-D3D11RenderDemo {
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreRaxFrame -SlotPosition $stdoutSlot
 
-    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'WriteFile' -ParameterTypes @('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED') -ReturnType 'BOOL' -ArgumentDescriptors @(
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'WriteFile' -ParameterTypes @('HANDLE','LPCVOID','DWORD','LPDWORD','LPOVERLAPPED') -ReturnType 'BOOL' -ArgumentDescriptors @(
         @{ Kind='FrameQword'; SlotPosition=$stdoutSlot },
         @{ Kind='FrameAddress'; SlotPosition=$formatBufferSlot },
         @{ Kind='FrameDword'; SlotPosition=$formatLengthSlot },
@@ -1833,7 +1833,7 @@ function Emit-StringExpression {
 }
 function Emit-WriteCall {
     param([object] $BufferDescriptor, [object] $LengthDescriptor, [int] $HandleSlot = 0x78, [int] $BytesWrittenSlot = 0x70)
-    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'WriteFile' -ParameterTypes @('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED') -ReturnType 'BOOL' -ArgumentDescriptors @(
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'WriteFile' -ParameterTypes @('HANDLE','LPCVOID','DWORD','LPDWORD','LPOVERLAPPED') -ReturnType 'BOOL' -ArgumentDescriptors @(
         @{ Kind='FrameQword'; SlotPosition=$HandleSlot },
         $BufferDescriptor,
         $LengthDescriptor,
@@ -2108,10 +2108,10 @@ $script:Builtins.Add('native_WSAGetLastError',[pscustomobject]@{
 # Each entry is a closed DLL/symbol identity and has a manifest-style type signature.
 $script:NativeWin32Specs = @(
     [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetStdHandle'; Types=@('DWORD'); Return='HANDLE'; Iat=0x70 },
-    [pscustomobject]@{ Module='KERNEL32.dll'; Name='WriteFile'; Types=@('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED'); Return='BOOL'; Iat=0x78 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='WriteFile'; Types=@('HANDLE','LPCVOID','DWORD','LPDWORD','LPOVERLAPPED'); Return='BOOL'; Iat=0x78 },
     [pscustomobject]@{ Module='KERNEL32.dll'; Name='ExitProcess'; Types=@('UINT'); Return='VOID'; Iat=0x80 },
     [pscustomobject]@{ Module='KERNEL32.dll'; Name='CreateFileA'; Types=@('LPCSTR','DWORD','DWORD','LPSECURITY_ATTRIBUTES','DWORD','DWORD','HANDLE'); Return='HANDLE'; Iat=0xA0 },
-    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetFileSizeEx'; Types=@('HANDLE','LPVOID'); Return='BOOL'; Iat=0xA8 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetFileSizeEx'; Types=@('HANDLE','PLARGE_INTEGER'); Return='BOOL'; Iat=0xA8 },
     [pscustomobject]@{ Module='KERNEL32.dll'; Name='ReadFile'; Types=@('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED'); Return='BOOL'; Iat=0xB0 },
     [pscustomobject]@{ Module='KERNEL32.dll'; Name='CloseHandle'; Types=@('HANDLE'); Return='BOOL'; Iat=0xB8 },
     [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetModuleHandleA'; Types=@('LPCSTR'); Return='HMODULE'; Iat=0xC0 },
@@ -2131,10 +2131,10 @@ $script:NativeWin32Specs = @(
     [pscustomobject]@{ Module='USER32.dll'; Name='DispatchMessageA'; Types=@('LPMSG'); Return='I64'; Iat=0x118 },
     [pscustomobject]@{ Module='USER32.dll'; Name='DestroyWindow'; Types=@('HWND'); Return='BOOL'; Iat=0x120 },
     [pscustomobject]@{ Module='USER32.dll'; Name='IsWindow'; Types=@('HWND'); Return='BOOL'; Iat=0x168 },
-    [pscustomobject]@{ Module='D3D11.dll'; Name='D3D11CreateDeviceAndSwapChain'; Types=@('LPVOID','INT32','HANDLE','DWORD','LPVOID','UINT','UINT','LPVOID','LPVOID','LPVOID','LPVOID','LPVOID'); Return='INT32'; Iat=0x130 },
-    [pscustomobject]@{ Module='DXGI.dll'; Name='CreateDXGIFactory'; Types=@('REFIID','LPVOID'); Return='INT32'; Iat=0x140 },
-    [pscustomobject]@{ Module='KERNEL32.dll'; Name='QueryPerformanceCounter'; Types=@('LPVOID'); Return='BOOL'; Iat=0x150 },
-    [pscustomobject]@{ Module='KERNEL32.dll'; Name='QueryPerformanceFrequency'; Types=@('LPVOID'); Return='BOOL'; Iat=0x158 }
+    [pscustomobject]@{ Module='D3D11.dll'; Name='D3D11CreateDeviceAndSwapChain'; Types=@('LPVOID','INT32','HMODULE','DWORD','PD3D_FEATURE_LEVEL','UINT','UINT','PDXGI_SWAP_CHAIN_DESC','PPDXGI_SWAP_CHAIN','PPD3D11_DEVICE','PD3D_FEATURE_LEVEL','PPD3D11_DEVICE_CONTEXT'); Return='INT32'; Iat=0x130 },
+    [pscustomobject]@{ Module='DXGI.dll'; Name='CreateDXGIFactory'; Types=@('REFIID','PVOID_PTR'); Return='INT32'; Iat=0x140 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='QueryPerformanceCounter'; Types=@('PLARGE_INTEGER'); Return='BOOL'; Iat=0x150 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='QueryPerformanceFrequency'; Types=@('PLARGE_INTEGER'); Return='BOOL'; Iat=0x158 }
 )
 foreach ($spec in $script:NativeWin32Specs) {
     $identity = [string]$spec.Module + '!' + [string]$spec.Name
