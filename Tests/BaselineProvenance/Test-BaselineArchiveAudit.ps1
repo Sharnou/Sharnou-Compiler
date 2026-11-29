@@ -130,15 +130,15 @@ try {
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $validSidecar -ExpectedSidecarSha256 ('b'*64) } 'original sidecar digest mismatch is fail-closed'
 
     $badMemberSidecar = Join-Path $tempRoot 'bad-member-SHA256SUMS.txt'
-    [IO.File]::WriteAllText($badMemberSidecar,(('0'*64)+'  Tests/Test-Core.ps1'+[Environment]::NewLine), (New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($badMemberSidecar,(('0'*64)+'  Tests/Test-Core.ps1'+[Environment]::NewLine), ([Text.UTF8Encoding]::new($false)))
     $badMemberSidecarHash = Get-TestHash -Bytes ([IO.File]::ReadAllBytes($badMemberSidecar))
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $badMemberSidecar -ExpectedSidecarSha256 $badMemberSidecarHash } 'sidecar member hash mismatch is rejected'
     $missingSidecar = Join-Path $tempRoot 'missing-SHA256SUMS.txt'
-    [IO.File]::WriteAllText($missingSidecar,((Get-TestHash -Bytes ([Text.Encoding]::UTF8.GetBytes('Write-Output "core"')))+'  Tests/Test-Core.ps1'),(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($missingSidecar,((Get-TestHash -Bytes ([Text.Encoding]::UTF8.GetBytes('Write-Output "core"')))+'  Tests/Test-Core.ps1'),([Text.UTF8Encoding]::new($false)))
     $missingSidecarHash = Get-TestHash -Bytes ([IO.File]::ReadAllBytes($missingSidecar))
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $missingSidecar -ExpectedSidecarSha256 $missingSidecarHash } 'sidecar omission of archive members is rejected'
     $malformedSidecar = Join-Path $tempRoot 'malformed-SHA256SUMS.txt'
-    [IO.File]::WriteAllText($malformedSidecar,'not-a-valid-sha256-line',(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($malformedSidecar,'not-a-valid-sha256-line',([Text.UTF8Encoding]::new($false)))
     $malformedSidecarHash = Get-TestHash -Bytes ([IO.File]::ReadAllBytes($malformedSidecar))
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $malformedSidecar -ExpectedSidecarSha256 $malformedSidecarHash } 'malformed SHA256 sidecar syntax is rejected'
     $extraSidecar = Join-Path $tempRoot 'extra-SHA256SUMS.txt'
@@ -147,13 +147,13 @@ try {
         $allValidLines += (Get-TestHash -Bytes ([Text.Encoding]::UTF8.GetBytes([string]$validFiles[$name])))+'  '+$name
     }
     $allValidLines += (('c'*64)+'  Tests/not-in-archive.txt')
-    [IO.File]::WriteAllText($extraSidecar,($allValidLines -join [Environment]::NewLine),(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($extraSidecar,($allValidLines -join [Environment]::NewLine),([Text.UTF8Encoding]::new($false)))
     $extraSidecarHash = Get-TestHash -Bytes ([IO.File]::ReadAllBytes($extraSidecar))
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $extraSidecar -ExpectedSidecarSha256 $extraSidecarHash } 'sidecar entries absent from the ZIP are rejected'
 
     $duplicateSidecar = Join-Path $tempRoot 'duplicate-SHA256SUMS.txt'
     $line = (Get-TestHash -Bytes ([Text.Encoding]::UTF8.GetBytes('Write-Output "core"')))+'  Tests/Test-Core.ps1'
-    [IO.File]::WriteAllText($duplicateSidecar,$line+[Environment]::NewLine+$line,(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($duplicateSidecar,$line+[Environment]::NewLine+$line,([Text.UTF8Encoding]::new($false)))
     $duplicateSidecarHash = Get-TestHash -Bytes ([IO.File]::ReadAllBytes($duplicateSidecar))
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $duplicateSidecar -ExpectedSidecarSha256 $duplicateSidecarHash } 'duplicate sidecar paths are rejected'
 
@@ -250,8 +250,8 @@ try {
     $inventoryOne = Join-Path $tempRoot 'inventory-one.json'
     $inventoryCopy = Join-Path $tempRoot 'inventory-copy.json'
     $inventoryDoc = ConvertTo-Json -InputObject $inventory -Depth 12
-    [IO.File]::WriteAllText($inventoryOne,$inventoryDoc,(New-Object Text.UTF8Encoding($false)))
-    [IO.File]::WriteAllText($inventoryCopy,$inventoryDoc,(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($inventoryOne,$inventoryDoc,([Text.UTF8Encoding]::new($false)))
+    [IO.File]::WriteAllText($inventoryCopy,$inventoryDoc,([Text.UTF8Encoding]::new($false)))
     $sameReport = Compare-BaselineArchiveInventories -LeftInventoryPath $inventoryOne -RightInventoryPath $inventoryCopy
     Assert-Baseline ($sameReport.classification -eq 'IDENTICAL' -and $sameReport.counts.identicalFiles -eq 3) 'identical inventories classify as IDENTICAL'
 
@@ -259,15 +259,15 @@ try {
     $docsRight = [pscustomobject]@{schemaVersion=1;sourceArchive=[pscustomobject]@{sha256=('2'*64)};files=@([pscustomobject]@{path='Docs/a.md';sha256=('b'*64);byteLength=1;role='documentation'})}
     $docsLeftPath = Join-Path $tempRoot 'docs-left.json'
     $docsRightPath = Join-Path $tempRoot 'docs-right.json'
-    [IO.File]::WriteAllText($docsLeftPath,(ConvertTo-Json -InputObject $docsLeft -Depth 8),(New-Object Text.UTF8Encoding($false)))
-    [IO.File]::WriteAllText($docsRightPath,(ConvertTo-Json -InputObject $docsRight -Depth 8),(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($docsLeftPath,(ConvertTo-Json -InputObject $docsLeft -Depth 8),([Text.UTF8Encoding]::new($false)))
+    [IO.File]::WriteAllText($docsRightPath,(ConvertTo-Json -InputObject $docsRight -Depth 8),([Text.UTF8Encoding]::new($false)))
     $docsReport = Compare-BaselineArchiveInventories -LeftInventoryPath $docsLeftPath -RightInventoryPath $docsRightPath
     Assert-Baseline ($docsReport.classification -eq 'EQUIVALENT-CANDIDATE' -and $docsReport.ownerReviewRequired) 'documentation-only differences require owner review and remain provisional'
 
     $testLeft = [pscustomobject]@{schemaVersion=1;sourceArchive=[pscustomobject]@{sha256=('1'*64)};files=@([pscustomobject]@{path='Tests/Test.ps1';sha256=('a'*64);byteLength=1;role='test-script'})}
     $testRight = [pscustomobject]@{schemaVersion=1;sourceArchive=[pscustomobject]@{sha256=('2'*64)};files=@([pscustomobject]@{path='Tests/Test.ps1';sha256=('b'*64);byteLength=1;role='test-script'})}
-    [IO.File]::WriteAllText($docsLeftPath,(ConvertTo-Json -InputObject $testLeft -Depth 8),(New-Object Text.UTF8Encoding($false)))
-    [IO.File]::WriteAllText($docsRightPath,(ConvertTo-Json -InputObject $testRight -Depth 8),(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($docsLeftPath,(ConvertTo-Json -InputObject $testLeft -Depth 8),([Text.UTF8Encoding]::new($false)))
+    [IO.File]::WriteAllText($docsRightPath,(ConvertTo-Json -InputObject $testRight -Depth 8),([Text.UTF8Encoding]::new($false)))
     $testReport = Compare-BaselineArchiveInventories -LeftInventoryPath $docsLeftPath -RightInventoryPath $docsRightPath
     Assert-Baseline ($testReport.classification -eq 'DIFFERENT') 'changed frozen test scripts classify as DIFFERENT'
 
