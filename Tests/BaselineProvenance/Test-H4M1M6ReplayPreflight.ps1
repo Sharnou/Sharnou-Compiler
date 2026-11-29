@@ -79,5 +79,10 @@ foreach ($forbidden in @('Invoke-Expression','H4Compatibility','elif (1)','Test.
 }
 Assert-E3 ($runnerText.Contains("original_source_sha256")) 'E.3 run manifest includes original test-harness source hashes.'
 Assert-E3 ($runnerText.Contains("GeneratedPE")) 'E.3 run manifest includes generated PE hashes.'
-Assert-E3 ($runnerText.Contains("original_archive_bytes_modified=$false")) 'E.3 preserves original archive bytes.'
+$archiveInvariantToken = 'original_archive_bytes_modified=$false'
+Assert-E3 ($runnerText.Contains($archiveInvariantToken)) 'E.3 preserves original archive bytes.'
+$compilerPathToken = 'Join-Path $pristineRoot ''Stage0\SharnouCompiler.ps1'''
+Assert-E3 ($runnerText.Contains($compilerPathToken)) 'E.3 binds and executes the original archived compiler path.'
+$verifierPathToken = 'Join-Path $pristineRoot ''Tools\SharnouPEVerify.ps1'''
+Assert-E3 ($runnerText.Contains($verifierPathToken)) 'E.3 binds and executes the original archived PE verifier path.'
 Write-Host ('H.4.0-E.3 original replay preflight: {0} assertions passed.' -f $passed)

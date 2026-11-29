@@ -836,3 +836,11 @@ E.2 exact-head Windows acceptance: source head `8f3c281eee24ccc9564216a31a70edb0
 E.3 adds an original 83-case Windows PowerShell 5.1 replay: Stage 2 25, Stage 4 20, PE verifier 4, Stage 5 25 and Stage 6 9. Same-run E.2 outputs and tool hashes are checked; the original M1-M6 archive and embedded sidecar are independently re-audited. All 126 archive members are hash-verified in a pristine extraction and in a byte-identical disposable execution-tree copy. The exact archived compiler and verifier are hash-pinned and executed; all five original test drivers run unmodified. The original Stage 2 `if (1)` negative fixture remains intact. No current H.4 tool, adapter, R25-R4 or Fix1 material is substituted. The archived one-shot wrappers are not executed.
 
 **Current E.3 disposition: IMPLEMENTED / EXACT-HEAD WINDOWS REPLAY PENDING.** Do not call it 83/83 until all five summaries, all 83 case records, process exit codes and artifact hashes have been inspected. Historical M6 import-table failure remains FAILED_PRESERVED. E.4 is NOT STARTED; H.4.0-F remains CLOSED_NOT_STARTED. PR #72 remains a draft, open and unmerged candidate.
+
+
+## B9 - H.4.0-E.3 preflight literal-token assertion
+
+- Exact-head push [46312335487](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46312335487) passed inherited H.1-H.4.0-D.5, E.1 (55/55) and E.2 preflight, then failed at the final E.3 source-token assertion before package publication/download or original-suite execution.
+- Root cause: \`Contains("original_archive_bytes_modified=$false")\` uses a double-quoted PowerShell string, so \`$false\` expands to \`False\`; it therefore cannot match the literal token in the replay runner.
+- Corrective change: store the expected token in a single-quoted literal variable and assert the original compiler/verifier source paths explicitly.
+- No E.2 real archive audit and no M1-M6 case replay occurred in this run. No baseline/archive/toolchain result is inferred. New exact-head Windows qualification required. E.4 NOT STARTED; H.4.0-F CLOSED; PR #72 remains draft/open/unmerged.

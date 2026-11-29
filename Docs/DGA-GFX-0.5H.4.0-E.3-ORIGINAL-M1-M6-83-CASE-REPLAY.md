@@ -66,3 +66,10 @@ The E.3 artifact contains the original archive inventory, 126-member extraction 
 The original M6 import-table gate remains `FAILED_PRESERVED`. The separate Fix1 compatibility replay is not used as a substitute and does not resolve E.4. E.3 does not choose or authorize a compiler baseline. E.4 remains a separate owner adjudication of historical M6, Fix1 evidence, runner/compiler/verifier provenance and baseline choice. H.4.0-F remains closed until E.1-E.4 are accepted.
 
 **Implementation status:** original-toolchain replay code and workflow integration prepared; exact-head Windows qualification pending. No E.3 case result is claimed before the Windows workflow and independent artifact inspection.
+
+
+## E.3 preflight assertion repair - 2026-11-29
+
+The first exact-head E.3 candidate run \`46312335487\` completed the inherited H.1-H.4.0-D.5 matrix, E.1 55/55, and E.2 preflight successfully. It then failed in the new E.3 source preflight before the E.2 package publication gate or real-archive replay. The failing assertion searched for the literal token \`original_archive_bytes_modified=$false\` inside a double-quoted PowerShell string; PowerShell expanded \`$false\` to \`False\`, so the assertion tested a different string than intended.
+
+The fix uses a single-quoted literal token, stored in \`$archiveInvariantToken\`, and adds explicit checks for the original compiler and PE-verifier paths. This is a preflight test defect, not an archive/test/compiler execution failure. No original M1-M6 test was run in the failed attempt, no archive was modified, and no 83/83 result is inferred. E.3 remains pending until the fresh exact-head Windows run and artifact inspection.
