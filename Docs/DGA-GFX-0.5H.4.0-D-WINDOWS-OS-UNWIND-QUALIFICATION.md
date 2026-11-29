@@ -328,7 +328,7 @@ The corrected diagnostic contract supplies separate bounded HandlerData, Establi
 
 **Documentation discrepancy retained:** Microsoft's Learn page says in its parameter prose that HandlerData is not present on x64, while the selected installed SDK header and successful exact-head runtime call evidence above use the eight-position declaration. The implementation records this discrepancy rather than silently discarding either source. The SDK/header parser is a text declaration check; final ABI acceptance still requires the native runtime evidence and later independent SDK layout reconciliation.
 
-## 13. D.3 exact-head Windows qualification and merge — 2026-11-29
+## 13. D.3 exact-head Windows qualification and merge - 2026-11-29
 
 D.3 was repaired and qualified on exact head `a001cbd1f73ef88400ab2d1a1fe70e82104c02bf`.
 
@@ -345,7 +345,7 @@ D.3 was repaired and qualified on exact head `a001cbd1f73ef88400ab2d1a1fe70e8210
 
 **D.3: WINDOWS_TEST_PASSED AND MERGED.** This does not by itself accept the full H.4.0-D track; D.4 and D.5, then H.4.0-E/F, remain mandatory.
 
-## 14. D.4 control-PC conformance matrix — implementation candidate
+## 14. D.4 control-PC conformance matrix - implementation candidate
 
 The next increment adds real Windows ControlPc coverage for:
 - 14 partial-prologue instruction boundaries, from function entry through the end of the 73-byte seven-save prologue;
