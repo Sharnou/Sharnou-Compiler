@@ -1323,7 +1323,7 @@ function Emit-D3D11RenderDemo {
     Emit-StoreEaxFrame -SlotPosition $formatLengthSlot
 
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetStdHandle' -ParameterTypes @('DWORD') -ReturnType 'HANDLE' -ArgumentDescriptors @(
-        @{ Kind='Immediate'; Value=-11 }
+        @{ Kind='Immediate'; Value=4294967285 }
     )
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
@@ -2008,7 +2008,7 @@ function Emit-Prologue {
             Emit-StoreEaxFrame -SlotPosition $slotPosition
         }
     }
-    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetStdHandle' -ParameterTypes @('DWORD') -ReturnType 'HANDLE' -ArgumentDescriptors @(@{ Kind='Immediate'; Value=-11 })
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetStdHandle' -ParameterTypes @('DWORD') -ReturnType 'HANDLE' -ArgumentDescriptors @(@{ Kind='Immediate'; Value=4294967285 })
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
     Emit-StoreRaxFrame -SlotPosition 0x78
