@@ -56,7 +56,13 @@ PRUNTIME_FUNCTION RtlLookupFunctionEntry(
 
 Use the captured instruction pointer as ControlPc and a writable 64-bit slot for ImageBase. A null HistoryTable is used in the initial bounded test. The function must return a valid runtime-function entry for a PC in a generated non-leaf function. A null result for a true leaf function with no .pdata row is a distinct expected case.
 
-### 3.3 RtlVirtualUnwind - x64 prototype
+### 3.3 RtlVirtualUnwind - selected Windows SDK AMD64 ABI
+
+The first D.2 runtime investigation exposed a signature mismatch that must be recorded explicitly. The previous design treated the x64 call as seven arguments. The actual selected Windows SDK on the GitHub Actions Windows Server 2025 x64 runner declares **eight formal parameters** in:
+
+`C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0\um\winnt.h`
+
+The D.2 test reads that installed header on the runner and records the declaration. Its observed parameter list is:
 
 ```c
 PEXCEPTION_ROUTINE RtlVirtualUnwind(
@@ -65,22 +71,41 @@ PEXCEPTION_ROUTINE RtlVirtualUnwind(
     DWORD64 ControlPc,
     PRUNTIME_FUNCTION FunctionEntry,
     PCONTEXT ContextRecord,
+    PVOID *HandlerData,
     PDWORD64 EstablisherFrame,
     PKNONVOLATILE_CONTEXT_POINTERS ContextPointers
 );
 ```
 
-**Important architecture distinction:** the generic reference page describes a cross-architecture parameter list, but the x64-specific prototype has seven arguments. The `HandlerData` out parameter shown in the generic form is **not present on x64**. H.4.0-D must not emit an eighth argument or treat an x86/ARM parameter layout as the AMD64 ABI.
+The ABI planner must preserve all eight positional arguments:
 
-For the initial generated test:
+| Ordinal | SDK parameter | Sharnou type | AMD64 placement |
+|---:|---|---|---|
+| 1 | HandlerType | DWORD | RCX |
+| 2 | ImageBase | DWORD64 | RDX |
+| 3 | ControlPc | DWORD64 | R8 |
+| 4 | FunctionEntry | PRUNTIME_FUNCTION | R9 |
+| 5 | ContextRecord | PCONTEXT | `[RSP+0x20]` |
+| 6 | HandlerData | PVOID_PTR (`PVOID*`) | `[RSP+0x28]` |
+| 7 | EstablisherFrame | PDWORD64 | `[RSP+0x30]` |
+| 8 | ContextPointers | PKNONVOLATILE_CONTEXT_POINTERS | `[RSP+0x38]` |
+
+The outgoing call area is `0x40` bytes: the 32-byte home area plus four 8-byte stack arguments. The `HandlerData` argument is represented explicitly as a pointer-to-pointer output slot. D.2 and D.3 supply bounded writable storage for it; with `UNW_FLAG_NHANDLER`, the slot is initialized to null and its contents are not interpreted as an exception handler.
+
+**Documentation reconciliation:** Microsoft's Learn page states in its parameter prose that HandlerData is not present on x64, while the selected SDK's public AMD64 `winnt.h` declaration contains the `PVOID* HandlerData` parameter. This repository's previous seven-argument plan followed the prose note and was contradicted by the SDK declaration and runtime diagnostics. The exact Windows SDK declaration is now the ABI source of truth for emitted call placement; do not silently drop or shift the formal argument. The D.2 test also preserves the page reference so this documentation inconsistency remains visible.
+
+The D.2 failure pattern corroborated the shifted-call diagnosis: with the seven-argument call, Windows returned from RtlVirtualUnwind, but the dedicated EstablisherFrame canary retained its original value. The seventh supplied pointer was therefore not being treated as the seventh SDK parameter. The corrected eight-argument call places HandlerData before EstablisherFrame and ContextPointers. A passing compile or PE verification is not sufficient; the next exact-head Windows run must prove the caller oracle and output slot are actually updated.
+
+For the generated tests:
 - HandlerType is `UNW_FLAG_NHANDLER = 0`.
 - ImageBase and FunctionEntry are the values returned by RtlLookupFunctionEntry.
-- ControlPc is the captured RIP associated with that function entry.
-- ContextRecord is the captured CONTEXT, updated in place.
-- EstablisherFrame is a writable 64-bit output slot.
-- ContextPointers is NULL until a separate test requires context-pointer tracking.
+- ControlPc is a controlled body instruction address associated with that function entry.
+- ContextRecord is the bounded AMD64 CONTEXT record, updated in place.
+- HandlerData is a bounded, writable pointer-output slot, initialized to null.
+- EstablisherFrame is a separate writable 64-bit output slot.
+- ContextPointers is a separately bounded writable AMD64 context-pointer record.
 
-The API returns a PEXCEPTION_ROUTINE. With the no-handler flag, the test must not infer the presence of an exception handler from a non-null return value; it should validate the documented no-handler behavior and caller-context recovery.
+The API returns a PEXCEPTION_ROUTINE. With the no-handler flag, validate the expected null return and caller-context recovery; never infer the presence of an exception handler from an unrelated pointer value.
 
 ## 4. AMD64 context layout and bounds
 
@@ -203,9 +228,9 @@ D.1 adds a closed diagnostic import contract in `Tools/SharnouWin64OsUnwind.psm1
 |---|---|---|
 | `RtlCaptureContext` | `PCONTEXT` | `VOID` |
 | `RtlLookupFunctionEntry` | `DWORD64, PDWORD64, PUNWIND_HISTORY_TABLE` | `PRUNTIME_FUNCTION` |
-| `RtlVirtualUnwind` | `DWORD, DWORD64, DWORD64, PRUNTIME_FUNCTION, PCONTEXT, PDWORD64, PKNONVOLATILE_CONTEXT_POINTERS` | `PEXCEPTION_ROUTINE` |
+| `RtlVirtualUnwind` | `DWORD, DWORD64, DWORD64, PRUNTIME_FUNCTION, PCONTEXT, PVOID_PTR, PDWORD64, PKNONVOLATILE_CONTEXT_POINTERS` | `PEXCEPTION_ROUTINE` |
 
-The x64 `RtlVirtualUnwind` signature is exactly seven arguments; `HandlerData` is not added to the x64 signature. The three imports are placed in the fixed KERNEL32 IAT region and included in independent PE import verification. The networking/TLS ABI manifest is unchanged and no generic DLL/import escape hatch is added.
+The selected Windows SDK's AMD64 declaration is eight parameters, including the pointer-to-pointer HandlerData position. The manifest, native descriptor call and planner all preserve that positional slot. The three imports remain on the compiler-owned KERNEL32 IAT surface; no generic DLL/import escape hatch or change to the networking/TLS production allow-list is added.
 
 `sh_win64_capture_context_d1()` is a compiler-owned diagnostic intrinsic, not a general user API. It allocates a fixed `0x4D0`-byte AMD64 CONTEXT record in its owning generated stack frame, with 16-byte guard regions on both sides. The generated code verifies the actual buffer address is 16-byte aligned, invokes `RtlCaptureContext` through `Emit-Win64NativeDescriptorCall`, then checks `ContextFlags`, `Rsp`, `Rip`, and both guard regions. The bounded layout helper pins the SDK field offsets and rejects negative offsets, truncated records, misaligned addresses, and ranges outside the owner buffer.
 
@@ -276,9 +301,9 @@ The prototype and architecture-specific rules must be checked against the Window
 
 - [RtlCaptureContext](https://learn.microsoft.com/windows/win32/api/winnt/nf-winnt-rtlcapturecontext) - captures the calling thread's processor context into the supplied CONTEXT record.
 - [RtlLookupFunctionEntry](https://learn.microsoft.com/windows/win32/api/winnt/nf-winnt-rtllookupfunctionentry) - resolves the runtime-function entry for a control PC; a missing entry is the leaf-function case, not automatic proof of corruption.
-- [RtlVirtualUnwind](https://learn.microsoft.com/windows/win32/api/winnt/nf-winnt-rtlvirtualunwind) - the page distinguishes its cross-architecture parameter list from x64: `HandlerData` is not present on x64, so the x64 call has seven arguments.
+- [RtlVirtualUnwind](https://learn.microsoft.com/windows/win32/api/winnt/nf-winnt-rtlvirtualunwind) - its parameter prose says HandlerData is not present on x64; this conflicts with the selected SDK header declaration captured by the D.2 Windows test. The implementation follows the selected SDK's eight-parameter declaration and tests the actual runtime call layout.
 - [CONTEXT (x86 64-bit)](https://learn.microsoft.com/windows/win32/api/winnt/ns-winnt-context) - authoritative AMD64 field order and register names.
 
 The documented CONTEXT field sequence is the basis for the fixed offsets in Section 4. The 0x4D0 size and 16-byte alignment are hard test invariants that must also be reconciled against the selected Windows SDK's AMD64 `CONTEXT` declaration and checked by the native fixture; they are not to be inferred from a 32-bit or ARM64 layout. The test must verify the full allocation and the actual offsets it reads/writes before calling the OS APIs.
 
-**API signature guard:** do not add an eighth `HandlerData` argument to x64 `RtlVirtualUnwind`. Its x64 sequence is HandlerType, ImageBase, ControlPc, FunctionEntry, ContextRecord, EstablisherFrame, ContextPointers.
+**API signature guard:** do not regress to the former seven-argument assumption. The selected Windows SDK AMD64 declaration and the D.2 runtime evidence require the eight positional arguments listed in Section 3.3, including the bounded HandlerData slot between ContextRecord and EstablisherFrame.
