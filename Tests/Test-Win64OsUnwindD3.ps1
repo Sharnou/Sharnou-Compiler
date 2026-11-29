@@ -77,6 +77,8 @@ try{
  $breadcrumbNames=@{
   210='capture fields validated'
   211='first RtlLookupFunctionEntry returned'
+  212='entering first RtlLookupFunctionEntry'
+  216='entering first GetModuleHandleA image lookup'
   213='GetModuleHandleA returned during first image validation'
   214='first image identity comparison passed'
   215='entering first runtime-function metadata validation'
