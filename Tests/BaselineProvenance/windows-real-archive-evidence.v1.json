@@ -33,8 +33,10 @@
     "e3_pr": "72_DRAFT_OPEN_UNMERGED",
     "e3_latest_failed_run": "46313284224",
     "e3_latest_failed_artifact_id": "15331180211",
-    "e3_1_import_descriptor_forensics": "IMPLEMENTED_NOT_YET_EXECUTED",
-    "e3_1_exact_head_windows_qualification": "PENDING"
+    "e3_1_import_descriptor_forensics": "EXECUTED_FAILED_GZIP_PAYLOAD_CRC_MISMATCH",
+    "e3_1_exact_head_windows_qualification": "FAILED_PAYLOAD_INTEGRITY",
+    "e3_1_latest_failed_run": "46321679625",
+    "e3_1_last_failure": "PowerShell GZipStream rejected the committed forensic implementation payload during preflight; no archive extraction or compiler execution occurred."
   },
   "evidence_package": {
     "filename": "H4.0-E-Archive-Evidence-Package-20261129.zip",

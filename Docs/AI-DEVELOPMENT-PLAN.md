@@ -497,3 +497,8 @@ E.2 is accepted on exact candidate head `8f3c281eee24ccc9564216a31a70edb024020b9
 E.3 is now the active engineering target. The Windows workflow binds E.3 to the same successful E.2 workflow run and verified archive path. It executes the original five M1-M6 test suites independently (25+20+4+25+9=83), with hash-bound original runner/compiler/verifier identities, a pristine extraction and byte-identical 126-file execution workspace, per-case results, process exit codes, complete stdout/stderr, and generated PE hashes. The exact archived compiler and PE verifier are executed from the verified workspace; all five original test drivers and the Stage 2 `if (1)` negative fixture remain unmodified. No current H.4 compiler/verifier, compatibility adapter, R25-R4 toolchain or Fix1 material is substituted. The archived one-shot wrappers are not executed.
 
 E.3 awaits exact-head Windows qualification with the original archived compiler/verifier and all five original M1-M6 test drivers. Require 83/83, 0 failed, 0 skipped, matching summary/success markers and complete artifact inspection before acceptance. The historical M6 import-table gate remains FAILED; Fix1 evidence is not substituted. E.4 remains NOT STARTED and H.4.0-F CLOSED. Do not merge PR #72 or change the default branch.
+
+
+### E.3.1 payload-integrity regression
+
+Run #46321679625 failed in preflight because the committed gzip forensic source payload failed CRC validation. The gate correctly stopped before touching the frozen archive. Reissue and hash-verify the payload before restarting E.3.1; no PE evidence or root-cause claim exists.

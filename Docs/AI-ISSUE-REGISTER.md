@@ -854,3 +854,9 @@ E.3 adds an original 83-case Windows PowerShell 5.1 replay: Stage 2 25, Stage 4 
 - Root cause: \`Contains("original_archive_bytes_modified=$false")\` uses a double-quoted PowerShell string, so \`$false\` expands to \`False\`; it therefore cannot match the literal token in the replay runner.
 - Corrective change: store the expected token in a single-quoted literal variable and assert the original compiler/verifier source paths explicitly.
 - No E.2 real archive audit and no M1-M6 case replay occurred in this run. No baseline/archive/toolchain result is inferred. New exact-head Windows qualification required. E.4 NOT STARTED; H.4.0-F CLOSED; PR #72 remains draft/open/unmerged.
+
+
+### E3.1 - Forensic source payload corrupted (run #46321679625)
+
+- E.3.1 Windows preflight detected a gzip CRC mismatch in the checked-in forensic implementation payload. It stopped before archive extraction or compiler execution; no original archive bytes were changed.
+- Status: FAILED_PAYLOAD_INTEGRITY. Replace the payload from the locally verified source, confirm expanded SHA-256 `8b350335a2d2dc18b6cf3b803d13b0300e18e59e89b06db1393f405999ac65e3`, then rerun. E.3.2 remains blocked.

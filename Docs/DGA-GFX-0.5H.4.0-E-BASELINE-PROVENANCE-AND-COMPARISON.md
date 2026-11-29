@@ -302,3 +302,6 @@ The first E.3 exact-head Windows replay run [46313284224](https://github.com/Sha
 PR #72 now adds the separate E.3.1 diagnostic path. It uses only a diagnostic copy of the original compiler to suppress deletion of the rejected output, keeps the original verifier byte-identical, parses the retained PE using an independent bounded PE32+ parser, and emits a separate evidence artifact. The current source-layout theory is that an IAT begins at .idata+0xA0 and overlaps the ninth import descriptor, with a predicted 68-byte import/IAT directory overlap. That is a theory until the exact rejected PE confirms the descriptor fields and raw offsets. The forensic implementation is SHA-256-pinned as `8b350335a2d2dc18b6cf3b803d13b0300e18e59e89b06db1393f405999ac65e3` after decompression.
 
 **Current gate:** E.3 failed; E.3.1 implemented but not yet Windows-qualified; E.3.2 blocked pending byte-level evidence; E.4 not started; H.4.0-F closed. PR #72 remains draft, open and unmerged.
+
+
+E.3.1 payload transport failure: run #46321679625 stopped at preflight on a gzip CRC mismatch. This did not touch the M1-M6 archive, original compiler, verifier or harness inputs. E.3.1 is not qualified; root cause remains unproven.

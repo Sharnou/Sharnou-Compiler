@@ -47,3 +47,8 @@ E.3.1 passes only when the original archive and source pins are verified, the cl
 ## Downstream boundary
 
 E.3.1 does not make the original 83-case replay pass. E.3.2 is a separate compiler repair designed only after byte-level evidence confirms the defect. E.3 must then be rerun without adapters or altered historical fixtures. E.4 remains not started; H.4.0-F remains closed.
+
+
+## E.3.1 Windows execution failure record - run 46321679625
+
+The second exact-head attempt did not qualify the forensic runner. The PowerShell preflight detected a gzip CRC mismatch while decompressing the committed implementation payload. This is a transport/payload-integrity failure, not evidence about the archived PE or its import table. The fail-closed preflight stopped before archive extraction, compiler execution, or modification of any archived input. E.3.1 therefore has **FAILED_PAYLOAD_INTEGRITY** status; no rejected PE was retained and no root cause was established. The payload must be reissued byte-for-byte against the pinned expanded-source SHA-256 before another Windows attempt.

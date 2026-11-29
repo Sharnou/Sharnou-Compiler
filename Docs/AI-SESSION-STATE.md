@@ -10,9 +10,9 @@
 - E.3 accounting: 83 expected, 79 executed, 36 passed, 43 failed, 0 skipped; four PE-verifier cases were blocked because the original compiler failed to create Hello.exe.
 - Pinned identities: archive SHA-256 0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164; compiler SHA-256 ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9; verifier SHA-256 613593ce105c3cb7ab892d6d9182f83e7070e85cdcd04478a10b525a7680eb80.
 - Failure text: Import descriptor has a missing name or IAT. The original compiler deletes the rejected PE in its verifier-failure catch, so E.3 retained no PE bytes for direct inspection.
-- E.3.1 forensic source, launcher, Windows preflight and separate artifact workflow are included in this candidate. Status is IMPLEMENTED_NOT_YET_EXECUTED until exact-head Windows capture and independent artifact inspection.
+- E.3.1 forensic path was attempted on run #46321679625 but failed closed in preflight because the committed gzip payload had a CRC mismatch. No archive extraction or compiler execution occurred. Status: EXECUTED_FAILED_GZIP_PAYLOAD_CRC_MISMATCH; no PE capture and no forensic conclusion.
 - Only the isolated diagnostic compiler copy's cleanup catch may change. The original archived verifier must remain byte-identical and must still reject the PE. Archive/compiler/verifier/Hello hashes, bounded PE32+ parsing and archive immutability are mandatory.
-- The suspected import-descriptor/IAT overlap is a source-layout hypothesis, not a forensic conclusion. Do not implement E.3.2 until retained PE bytes confirm the actual descriptor fields.
+- The suspected import-descriptor/IAT overlap is a source-layout hypothesis, not a forensic conclusion. The forensic payload itself must be repaired and hash-verified before another attempt. Do not implement E.3.2 until retained PE bytes confirm the actual descriptor fields.
 - E.4 remains NOT_STARTED; H.4.0-F remains CLOSED_NOT_STARTED. No R25-R4/Fix1 substitution, adapter, current-H.4 compiler/verifier overlay, baseline authorization or default-branch change.
 
 **Last updated:** 2026-11-30 Africa/Cairo
