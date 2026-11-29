@@ -5,7 +5,7 @@
 **Parent exact-head Windows PR run:** [46239233934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46239233934) - SUCCESS  
 **Tracking issue:** [#64](https://github.com/Sharnou/Sharnou-Compiler/issues/64)  
 **Branch:** `devagent-gfx-h4-0d-windows-os-unwind-20261129`  
-**Status:** D.0 DESIGN COMPLETE / D.1 WINDOWS_TEST_PASSED ON EXACT HEAD / D.2-D.5 PENDING / WINDOWS OS UNWIND NOT YET QUALIFIED
+**Status:** D.0 DESIGN COMPLETE / D.1 WINDOWS_TEST_PASSED / D.2 WINDOWS_TEST_PASSED ON EXACT HEAD (11/11) / D.3 WINDOWS_TEST_FAILED ON CURRENT HEAD (8/9) / D.4-D.5 PENDING / H.4.0-D NOT ACCEPTED
 
 ## 1. Objective
 
@@ -293,7 +293,7 @@ H.4.0-D is accepted only when:
 6. H.1/H.2/H.3/H.4.0-B/H.4.0-C inherited and native tests pass on the same exact head.
 7. Model readiness and all process/network authority boundaries remain unchanged.
 
-**Current milestone state: D.0 DESIGN COMPLETE. D.1 WINDOWS_TEST_PASSED ON EXACT HEAD (36/36). D.2-D.5 PENDING. OS UNWIND NOT QUALIFIED. ABI NOT ACCEPTED.**
+**Current milestone state as of exact head `f78125f4ebfd0f6af5873e2735c296fcb7b68da6`: D.0 DESIGN COMPLETE. D.1 WINDOWS_TEST_PASSED (36/36). D.2 WINDOWS_TEST_PASSED (11/11). D.3 WINDOWS_TEST_FAILED (8 passed, 1 failed). D.4-D.5 PENDING. H.4.0-D NOT ACCEPTED. ABI NOT ACCEPTED.**
 
 ## 11. Authoritative Windows API and structure references
 
@@ -307,3 +307,29 @@ The prototype and architecture-specific rules must be checked against the Window
 The documented CONTEXT field sequence is the basis for the fixed offsets in Section 4. The 0x4D0 size and 16-byte alignment are hard test invariants that must also be reconciled against the selected Windows SDK's AMD64 `CONTEXT` declaration and checked by the native fixture; they are not to be inferred from a 32-bit or ARM64 layout. The test must verify the full allocation and the actual offsets it reads/writes before calling the OS APIs.
 
 **API signature guard:** do not regress to the former seven-argument assumption. The selected Windows SDK AMD64 declaration and the D.2 runtime evidence require the eight positional arguments listed in Section 3.3, including the bounded HandlerData slot between ContextRecord and EstablisherFrame.
+
+## 12. D.2 exact-head Windows runtime qualification - 2026-11-29
+
+**D.2 has now passed its one-frame runtime contract on exact source head** `f78125f4ebfd0f6af5873e2735c296fcb7b68da6`.
+
+- Pull-request workflow [46253310150](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46253310150): D.2 step **11 passed, 0 failed**.
+- Push workflow [46253304468](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46253304468): D.2 step **11 passed, 0 failed** on the same exact SHA.
+- H.4.0-B stack-probe/unwind: **6/6 PASS**; H.4.0-B runtime ABI: **PASS**.
+- H.4.0-C typed planner, generated-call marshalling and manifest-backed native-import marshalling: **PASS**.
+- D.1: **36/36 PASS**.
+- Independent PE verifier: **PASS**, AMD64 PE32+, six sections, five DLLs, 33 imported APIs, unwind and stack-probe metadata verified.
+- D.2's emitted PE reported two bounded RUNTIME_FUNCTION entries. Its runtime diagnostic markers showed successful CONTEXT capture/sanity, controlled body-state normalization, real `RtlLookupFunctionEntry`, image-base identity validation, RUNTIME_FUNCTION/UNWIND_INFO validation, successful `RtlVirtualUnwind` return, unchanged live RSP, EstablisherFrame matching the current RBP, caller RIP/RSP/RBP oracle checks and intact guards. The fixture returned `1`; D.2 reported **11 passed, 0 failed**.
+
+### D.2 failure isolation and correction
+
+The earlier native access violation was narrowed to the `RtlVirtualUnwind` call boundary. The earlier call-site plan used seven arguments, while the Windows Server 2025 x64 runner's selected SDK header at `Include\\10.0.26100.0\\um\\winnt.h` was read by the test as an eight-parameter declaration, with `PVOID* HandlerData` between `PCONTEXT` and `PDWORD64 EstablisherFrame`. The discovery run [46252402647](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46252402647) demonstrated that the old output-slot oracle did not observe EstablisherFrame being written.
+
+The corrected diagnostic contract supplies separate bounded HandlerData, EstablisherFrame and ContextPointers storage and lowers all eight SDK-declared positions through the existing typed descriptor emitter. It also normalizes the captured context to a controlled body instruction and the live body RSP before lookup/unwind; this prevents the OS test from depending on a context captured while the capture API's own outgoing call frame is active. The runtime test now independently verifies the recovered caller state rather than accepting a successful API return alone.
+
+**Documentation discrepancy retained:** Microsoft's Learn page says in its parameter prose that HandlerData is not present on x64, while the selected installed SDK header and successful exact-head runtime call evidence above use the eight-position declaration. The implementation records this discrepancy rather than silently discarding either source. The SDK/header parser is a text declaration check; final ABI acceptance still requires the native runtime evidence and later independent SDK layout reconciliation.
+
+### Remaining boundary on the same exact head
+
+D.3 ran after D.2 on the same exact head, but its runtime oracle failed: **8 passed, 1 failed**. The PE was emitted and independently verified; the failure is the nested-frame/nonvolatile-restoration assertion, not the original D.2 access violation. Both overall workflow runs therefore conclude FAILURE because D.3 is not yet passing.
+
+**D.2: WINDOWS_TEST_PASSED. D.3: NOT ACCEPTED. D.4-D.5: PENDING. H.4.0-D: NOT ACCEPTED. H.4.0-E and H.4.0-F remain mandatory.**
