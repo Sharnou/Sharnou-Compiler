@@ -8,6 +8,7 @@ function Get-SharnouWin64OsUnwindAbiManifest {
         PDWORD64 = [pscustomobject]@{ kind='pointer'; size=8; alignment=8 }
         PUNWIND_HISTORY_TABLE = [pscustomobject]@{ kind='pointer'; size=8; alignment=8 }
         PRUNTIME_FUNCTION = [pscustomobject]@{ kind='pointer'; size=8; alignment=8 }
+        PVOID_PTR = [pscustomobject]@{ kind='pointer'; size=8; alignment=8 }
         PKNONVOLATILE_CONTEXT_POINTERS = [pscustomobject]@{ kind='pointer'; size=8; alignment=8 }
         PEXCEPTION_ROUTINE = [pscustomobject]@{ kind='pointer'; size=8; alignment=8 }
         VOID = [pscustomobject]@{ kind='void' }
@@ -24,7 +25,7 @@ function Get-SharnouWin64OsUnwindAbiManifest {
         },
         [pscustomobject]@{
             Module='KERNEL32.dll'; Name='RtlVirtualUnwind'
-            ParameterTypes=@('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS')
+            ParameterTypes=@('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PVOID_PTR','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS')
             ReturnType='PEXCEPTION_ROUTINE'; IatOffset=[UInt32]0x1C0
         }
     )
