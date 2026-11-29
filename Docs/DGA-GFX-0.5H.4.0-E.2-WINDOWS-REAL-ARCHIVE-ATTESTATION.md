@@ -225,3 +225,14 @@ The intake runner treated the server's Content-Type header as an identity/securi
 ### E.2.1.1 - failure-report output ownership guard
 
 A final source review added an explicit `$outputDirectoryCreated` latch. The failure reporter may write `H4-E2-failure-report.v1.json` only after the current invocation has successfully created its fresh output directory. If the requested output directory already existed, the fail-closed "refuse overwrite" branch must not write into or alter that pre-existing directory. The preflight contract now checks both the latch and the catch condition. This guard is part of E.2.1 acceptance.
+
+
+## E.2.1.2 - Preflight state synchronization correction - 2026-11-29
+
+Candidate `17fae47f4f363008f199ebd06fb06bc7f93ddbc1` failed both exact-head Windows push/PR workflows [#46298155738](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46298155738) and [#46298162300](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46298162300) at the final E.2 preflight assertion, after the E.1 48/48 synthetic suite passed. The runner's MIME-neutral changes and SHA-before-ZIP ordering were not executed because preflight stopped first.
+
+Root cause: the manifest's `evidence_state.e2_windows_audit` was set to `RETRY_PENDING_CONTENT_TYPE_NEUTRALIZATION`, while the preflight contract intentionally required `READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION`. This was a state synchronization defect, not an archive, TLS, or package-content failure.
+
+The corrective manifest-only commit `f552208acfeb40383a07fa02984a6e73ee02ef76` restores `READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION` while keeping the previous attempt recorded separately in `last_attempt`. It leaves package/hash verification and all real archive audit results pending. Exact-head Windows push [#46298594336](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46298594336) and PR [#46298598806](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46298598806) are queued/in progress; no result is inferred.
+
+**Disposition:** E.2.1 remains awaiting exact-head Windows qualification. E.2 remains NOT PASSED. E.3/E.4 NOT STARTED. H.4.0-F CLOSED.

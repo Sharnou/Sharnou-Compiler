@@ -810,3 +810,11 @@ Disposition: **H.4.0-A STATIC RECONCILIATION COMPLETE; SOURCE TRANSPLANT AND ABI
 - Corrective action **H.4.0-E.2.1**: make Content-Type advisory metadata, normalize and record its media type, retain HTTPS/TLS/revocation, one pinned redirect, exact Content-Length, bounded byte download and mandatory pinned SHA-256 before ZIP open. Add machine-readable failure-phase reporting without storing signed redirect queries.
 - E.2 remains NOT PASSED pending exact-head Windows intake/audit and downloadable artifact review. E.3/E.4 NOT STARTED. H.4.0-F CLOSED.
 - Do not merge, release, mutate the default branch, alter the archived baseline bytes, or weaken inherited H.1-H.4.0-D gates.
+
+
+## B7 - H.4.0-E.2.1 preflight state mismatch
+
+- Candidate `17fae47f4f363008f199ebd06fb06bc7f93ddbc1` failed final E.2 preflight on push/PR runs #46298155738/#46298162300 because manifest `e2_windows_audit` had retry-state value while test expected `READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION`.
+- No package body or ZIP processing occurred; E.1 48/48 and inherited suites passed.
+- Manifest-only correction: `f552208acfeb40383a07fa02984a6e73ee02ef76`; historical attempt kept in `last_attempt`. New exact-head runs #46298594336/#46298598806 pending.
+- E.2 remains NOT PASSED. E.3/E.4 NOT STARTED. H.4.0-F CLOSED.

@@ -1417,3 +1417,14 @@ After the prior session record, one more isolated diagnostic commit was added to
 - The package URL is still NOT PROVIDED to GitHub Actions. No E.2 Windows real-archive audit has run and no E.2 evidence artifact exists. The owner must publish the exact package at a stable HTTPS URL and record its host/URL in the manifest before the real audit step can run.
 - PR #72 remains a draft, unmerged candidate. The newly added PowerShell runner and workflow require exact-head Windows CI; no test pass is claimed for these new files in this session. No default-branch write, merge, release or archive-member execution occurred.
 - E.3 (original M1-M6 83-case replay) and E.4 (historical M6/Fix1 adjudication) remain not started. H.4.0-F remains closed. Model readiness and R5 security boundaries remain unchanged.
+
+
+## E.2.1.2 - Preflight state synchronization correction - 2026-11-29
+
+Candidate `17fae47f4f363008f199ebd06fb06bc7f93ddbc1` failed both exact-head Windows push/PR workflows [#46298155738](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46298155738) and [#46298162300](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46298162300) at the final E.2 preflight assertion, after the E.1 48/48 synthetic suite passed. The runner's MIME-neutral changes and SHA-before-ZIP ordering were not executed because preflight stopped first.
+
+Root cause: the manifest's `evidence_state.e2_windows_audit` was set to `RETRY_PENDING_CONTENT_TYPE_NEUTRALIZATION`, while the preflight contract intentionally required `READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION`. This was a state synchronization defect, not an archive, TLS, or package-content failure.
+
+The corrective manifest-only commit `f552208acfeb40383a07fa02984a6e73ee02ef76` restores `READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION` while keeping the previous attempt recorded separately in `last_attempt`. It leaves package/hash verification and all real archive audit results pending. Exact-head Windows push [#46298594336](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46298594336) and PR [#46298598806](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46298598806) are queued/in progress; no result is inferred.
+
+**Disposition:** E.2.1 remains awaiting exact-head Windows qualification. E.2 remains NOT PASSED. E.3/E.4 NOT STARTED. H.4.0-F CLOSED.

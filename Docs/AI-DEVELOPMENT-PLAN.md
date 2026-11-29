@@ -469,3 +469,8 @@ E.2.1 removes media type from the package identity decision while preserving all
 - **E.3:** replay the original frozen M1-M6 83-case suite with the archive members preserved and any compatibility adapter isolated, separately hashed and reported. Preserve the historical M6 import-table failure.
 - **E.4:** adjudicate the original M6 failure, separate Fix1 compatibility evidence, compiler/verifier identity and owner baseline selection. No archive substitution.
 - **H.4.0-F:** remains closed until E.1-E.4 are fully complete and reviewed.
+
+
+## E.2.1.2 - Preflight state synchronization
+
+The candidate `17fae47f4f363008f199ebd06fb06bc7f93ddbc1` passed the inherited suites and E.1 synthetic tests, then failed the final E.2 preflight state assertion. The E.2 state in the manifest had been set to `RETRY_PENDING_CONTENT_TYPE_NEUTRALIZATION`, while preflight required `READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION`. Commit `f552208acfeb40383a07fa02984a6e73ee02ef76` corrected only this manifest state and retained the earlier failure in `last_attempt`. New exact-head Windows runs #46298594336 and #46298598806 are queued/in progress. Package hash verification and real archive audit remain pending.
