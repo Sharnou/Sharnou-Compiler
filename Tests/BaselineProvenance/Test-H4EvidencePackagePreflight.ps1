@@ -71,6 +71,7 @@ Assert-H4Preflight (-not $runnerText.Contains('Expand-Archive')) 'runner does no
 Assert-H4Preflight ($runnerText.Contains('$pinnedMemberLengths.Add(''Archives/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip'',[long]$manifest.inputs.r25_r4.size_bytes)')) 'R25-R4 package member limit is bound to the pinned 1,526,590-byte manifest size'
 Assert-H4Preflight ($runnerText.Contains('if ([long]$entry.Length -ne $memberLimit)')) 'pinned nested archive and sidecar lengths must match exactly'
 Assert-H4Preflight ($runnerText.Contains('if ([long]$entry.Length -gt $memberLimit)')) 'non-pinned package members retain their conservative 600,000-byte ceiling'
+Assert-H4Preflight ($runnerText.Contains('[long]$memberLimit = 600000')) 'supplementary members retain the 600,000-byte default bound'
 Assert-H4Preflight ($runnerText.Contains('Copy-H4ZipEntry -Entry $entry -DestinationRoot $extractRoot -MaximumBytes ([long]$memberLimits[[string]$entry.FullName])')) 'extraction uses the validated path-specific member limit'
 Assert-H4Preflight ($runnerText.Contains('$expandedTotal -gt 3000000')) 'aggregate expanded package size remains capped at 3,000,000 bytes'
 Assert-H4Preflight (-not $runnerText.Contains('$response.ContentType -notmatch')) 'Content-Type metadata does not gate package intake'
