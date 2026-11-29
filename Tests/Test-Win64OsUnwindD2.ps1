@@ -100,18 +100,22 @@ try {
     Write-Host ("D.2 selected Windows SDK header: {0}" -f $sdkUnwindDeclaration.Path)
     Write-Host ("D.2 SDK RtlVirtualUnwind parameter count: {0}" -f $sdkUnwindDeclaration.Parameters.Count)
     Write-Host ("D.2 SDK RtlVirtualUnwind parameters: {0}" -f ($sdkUnwindDeclaration.Parameters -join ' | '))
+    Assert-D2 ($sdkUnwindDeclaration.Parameters.Count -eq 8 -and
+        $sdkUnwindDeclaration.Parameters[5] -match '\bPVOID\s*\*\s*HandlerData\b' -and
+        $sdkUnwindDeclaration.Parameters[6] -match '\bPDWORD64\s+EstablisherFrame\b' -and
+        $sdkUnwindDeclaration.Parameters[7] -match '\bPKNONVOLATILE_CONTEXT_POINTERS\s+ContextPointers\b') 'selected AMD64 SDK declares HandlerData, EstablisherFrame and ContextPointers as parameters 6-8'
     $manifest=Get-SharnouWin64OsUnwindAbiManifest
     $lookup=$manifest.Imports | Where-Object Name -ceq 'RtlLookupFunctionEntry' | Select-Object -First 1
     $virtual=$manifest.Imports | Where-Object Name -ceq 'RtlVirtualUnwind' | Select-Object -First 1
     Assert-D2 ($null -ne $lookup -and ($lookup.ParameterTypes -join ',') -ceq 'DWORD64,PDWORD64,PUNWIND_HISTORY_TABLE' -and $lookup.ReturnType -ceq 'PRUNTIME_FUNCTION') 'RtlLookupFunctionEntry exact AMD64 signature'
-    Assert-D2 ($null -ne $virtual -and ($virtual.ParameterTypes -join ',') -ceq 'DWORD,DWORD64,DWORD64,PRUNTIME_FUNCTION,PCONTEXT,PDWORD64,PKNONVOLATILE_CONTEXT_POINTERS' -and $virtual.ReturnType -ceq 'PEXCEPTION_ROUTINE') 'RtlVirtualUnwind exact seven-argument AMD64 signature'
+    Assert-D2 ($null -ne $virtual -and ($virtual.ParameterTypes -join ',') -ceq 'DWORD,DWORD64,DWORD64,PRUNTIME_FUNCTION,PCONTEXT,PVOID_PTR,PDWORD64,PKNONVOLATILE_CONTEXT_POINTERS' -and $virtual.ReturnType -ceq 'PEXCEPTION_ROUTINE') 'RtlVirtualUnwind exact eight-parameter AMD64 SDK signature'
 
     $lookupPlan=Get-SharnouWin64CallPlan -Signature (New-D2Signature -Manifest $manifest -Import $lookup) -ArgumentCount 3
     Assert-D2 ($lookupPlan.Arguments[0].Register -ceq 'RCX' -and $lookupPlan.Arguments[1].Register -ceq 'RDX' -and $lookupPlan.Arguments[2].Register -ceq 'R8' -and $lookupPlan.ReturnClass -ceq 'Pointer') 'lookup ControlPc/ImageBase/history arguments use shared planner and pointer return'
-    $virtualPlan=Get-SharnouWin64CallPlan -Signature (New-D2Signature -Manifest $manifest -Import $virtual) -ArgumentCount 7
+    $virtualPlan=Get-SharnouWin64CallPlan -Signature (New-D2Signature -Manifest $manifest -Import $virtual) -ArgumentCount 8
     Assert-D2 ($virtualPlan.Arguments[0].Register -ceq 'RCX' -and $virtualPlan.Arguments[1].Register -ceq 'RDX' -and $virtualPlan.Arguments[2].Register -ceq 'R8' -and $virtualPlan.Arguments[3].Register -ceq 'R9') 'virtual-unwind first four arguments use RCX/RDX/R8/R9'
-    Assert-D2 ($virtualPlan.Arguments[4].StackOffset -eq 0x20 -and $virtualPlan.Arguments[5].StackOffset -eq 0x28 -and $virtualPlan.Arguments[6].StackOffset -eq 0x30 -and $virtualPlan.FrameSize -eq 0x40) 'virtual-unwind stack arguments use exact ABI offsets and 64-byte call area'
-    Assert-D2Rejected { Get-SharnouWin64CallPlan -Signature (New-D2Signature -Manifest $manifest -Import $virtual) -ArgumentCount 8 } 'non-x64 eighth HandlerData argument rejected'
+    Assert-D2 ($virtualPlan.Arguments[4].StackOffset -eq 0x20 -and $virtualPlan.Arguments[5].StackOffset -eq 0x28 -and $virtualPlan.Arguments[6].StackOffset -eq 0x30 -and $virtualPlan.Arguments[7].StackOffset -eq 0x38 -and $virtualPlan.FrameSize -eq 0x40) 'virtual-unwind ContextRecord/HandlerData/EstablisherFrame/ContextPointers use the four SDK stack slots'
+    Assert-D2Rejected { Get-SharnouWin64CallPlan -Signature (New-D2Signature -Manifest $manifest -Import $virtual) -ArgumentCount 9 } 'ninth unsupported argument rejected'
 
     $compilerText=[IO.File]::ReadAllText($compilerPath,[Text.Encoding]::UTF8)
     Assert-D2 ($compilerText -match "Emit-Win64NativeDescriptorCall -Module 'KERNEL32\.dll' -Name 'RtlLookupFunctionEntry'" -and
