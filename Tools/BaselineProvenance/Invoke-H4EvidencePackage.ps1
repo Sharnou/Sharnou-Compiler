@@ -405,9 +405,9 @@ try {
     )
     $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     $pinnedMemberLengths = New-Object 'System.Collections.Generic.Dictionary[string,long]' ([StringComparer]::Ordinal)
-    $pinnedMemberLengths.Add('Archives/M1-M6-original-SHA256SUMS.txt',[long]12820)
-    $pinnedMemberLengths.Add('Archives/Sharnou-Compiler-Milestone6-D3D11-Release.zip',[long]95939)
-    $pinnedMemberLengths.Add('Archives/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip',[long]1526590)
+    $pinnedMemberLengths.Add('Archives/M1-M6-original-SHA256SUMS.txt',[long]$manifest.inputs.m1_m6.embedded_sidecar.size_bytes)
+    $pinnedMemberLengths.Add('Archives/Sharnou-Compiler-Milestone6-D3D11-Release.zip',[long]$manifest.inputs.m1_m6.size_bytes)
+    $pinnedMemberLengths.Add('Archives/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip',[long]$manifest.inputs.r25_r4.size_bytes)
     $memberLimits = New-Object 'System.Collections.Generic.Dictionary[string,long]' ([StringComparer]::Ordinal)
     [long]$expandedTotal = 0
     try {
