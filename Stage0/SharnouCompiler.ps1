@@ -846,10 +846,10 @@ function Emit-Win64OsUnwindD1CaptureProbe {
     $failLabel = New-UniqueLabel -Prefix 'os_unwind_d1_capture_fail'
     $doneLabel = New-UniqueLabel -Prefix 'os_unwind_d1_capture_done'
     $guardValues = @(
-        [pscustomobject]@{ Slot=$guardStart; Value=[UInt64]0xA11CE0015AFECAFE },
-        [pscustomobject]@{ Slot=($guardStart + 8); Value=[UInt64]0xB22DF0026BDFD00D },
-        [pscustomobject]@{ Slot=[int]$guardEnd; Value=[UInt64]0xC33EF0037CE0F11E },
-        [pscustomobject]@{ Slot=([int]$guardEnd + 8); Value=[UInt64]0xD44FF0048DF1022F }
+        [pscustomobject]@{ Slot=$guardStart; Value=[UInt64]0x111CE0015AFECAFE },
+        [pscustomobject]@{ Slot=($guardStart + 8); Value=[UInt64]0x222DF0026BDFD00D },
+        [pscustomobject]@{ Slot=[int]$guardEnd; Value=[UInt64]0x333EF0037CE0F11E },
+        [pscustomobject]@{ Slot=([int]$guardEnd + 8); Value=[UInt64]0x444FF0040DF1022F }
     )
     foreach ($guard in $guardValues) {
         Emit-StoreImm64Frame -SlotPosition ([int]$guard.Slot) -Value ([UInt64]$guard.Value)

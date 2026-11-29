@@ -5,7 +5,7 @@
 **Parent exact-head Windows PR run:** [46239233934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46239233934) - SUCCESS  
 **Tracking issue:** [#64](https://github.com/Sharnou/Sharnou-Compiler/issues/64)  
 **Branch:** `devagent-gfx-h4-0d-windows-os-unwind-20261129`  
-**Status:** D.0 DESIGN GENERATED / IMPLEMENTATION NOT STARTED / WINDOWS OS QUALIFICATION PENDING
+**Status:** D.0 DESIGN COMPLETE / D.1 IMPLEMENTATION ADDED / EXACT-HEAD WINDOWS QUALIFICATION PENDING / WINDOWS OS UNWIND NOT QUALIFIED
 
 ## 1. Objective
 
@@ -195,9 +195,32 @@ The tests must fail closed. A bad pointer or malformed runtime-function row must
 | D.4 | Leaf behavior, large-frame integration and adversarial rejection | Complete required positive/negative matrix passes |
 | D.5 | Exact-head Windows matrix and evidence record | All inherited gates plus OS-unwind suite pass on one commit |
 
+## 7.1 D.1 implementation increment
+
+D.1 adds a closed diagnostic import contract in `Tools/SharnouWin64OsUnwind.psm1`. The compiler registers exactly three KERNEL32 imports through the existing H.4.0-C signature planner and native descriptor emitter:
+
+| Import | Typed AMD64 parameters | Return |
+|---|---|---|
+| `RtlCaptureContext` | `PCONTEXT` | `VOID` |
+| `RtlLookupFunctionEntry` | `DWORD64, PDWORD64, PUNWIND_HISTORY_TABLE` | `PRUNTIME_FUNCTION` |
+| `RtlVirtualUnwind` | `DWORD, DWORD64, DWORD64, PRUNTIME_FUNCTION, PCONTEXT, PDWORD64, PKNONVOLATILE_CONTEXT_POINTERS` | `PEXCEPTION_ROUTINE` |
+
+The x64 `RtlVirtualUnwind` signature is exactly seven arguments; `HandlerData` is not added to the x64 signature. The three imports are placed in the fixed KERNEL32 IAT region and included in independent PE import verification. The networking/TLS ABI manifest is unchanged and no generic DLL/import escape hatch is added.
+
+`sh_win64_capture_context_d1()` is a compiler-owned diagnostic intrinsic, not a general user API. It allocates a fixed `0x4D0`-byte AMD64 CONTEXT record in its owning generated stack frame, with 16-byte guard regions on both sides. The generated code verifies the actual buffer address is 16-byte aligned, invokes `RtlCaptureContext` through `Emit-Win64NativeDescriptorCall`, then checks `ContextFlags`, `Rsp`, `Rip`, and both guard regions. The bounded layout helper pins the SDK field offsets and rejects negative offsets, truncated records, misaligned addresses, and ranges outside the owner buffer.
+
+D.1 does not yet call `RtlLookupFunctionEntry` or `RtlVirtualUnwind` and does not claim caller-frame recovery. Those imports are typed and present in the PE import table for D.2/D.3. No function-table registration API is added. Existing H.4.0-C call lowering, stack probing, `.pdata`/`.xdata` emission, and imported-call planner remain unchanged.
+
+### D.1 exit evidence
+
+The Windows regression is `Tests/Test-Win64OsUnwindD1.ps1` with `Tests/RuntimeABI/Win64OsUnwindD1.sharnou`. It checks the three typed call plans, the seven-argument x64 virtual-unwind contract, CONTEXT size/alignment/field bounds, adversarial storage rejection, independent PE import verification, and an actual Windows `RtlCaptureContext` call with intact canaries.
+
+D.1 may be marked WINDOWS_TEST_PASSED only when that suite and all inherited H.1/H.2/H.3/H.4.0-B/H.4.0-C gates pass on the same exact commit. D.2 one-frame OS lookup/unwind, D.3 nested/nonvolatile unwind, D.4 leaf/large-frame/adversarial qualification, and D.5 final exact-head evidence remain separate work. H.4.0-E baseline provenance and H.4.0-F final ABI reconciliation/acceptance remain mandatory.
+
+
 ## 8. Workflow requirements
 
-Retain all H.1, H.2, H.3, H.4.0-B and H.4.0-C tests. Add a dedicated `Tests/Test-Win64OsUnwind.ps1` and a minimal Sharnou fixture under `Tests/RuntimeABI/`. The Windows workflow must run the test on the exact PR head.
+Retain all H.1, H.2, H.3, H.4.0-B and H.4.0-C tests. D.1 adds `Tests/Test-Win64OsUnwindD1.ps1` and `Tests/RuntimeABI/Win64OsUnwindD1.sharnou`; subsequent D increments extend the native OS-unwind matrix. The Windows workflow must run every increment on the exact PR head.
 
 Evidence must include:
 - Exact tested commit SHA and workflow run URL.
@@ -230,7 +253,7 @@ H.4.0-D is accepted only when:
 6. H.1/H.2/H.3/H.4.0-B/H.4.0-C inherited and native tests pass on the same exact head.
 7. Model readiness and all process/network authority boundaries remain unchanged.
 
-**Current milestone state: DESIGN GENERATED. IMPLEMENTATION NOT STARTED. WINDOWS OS UNWIND NOT QUALIFIED. ABI NOT ACCEPTED.**
+**Current milestone state: D.0 DESIGN COMPLETE. D.1 IMPLEMENTATION ADDED; EXACT-HEAD WINDOWS QUALIFICATION PENDING. OS UNWIND NOT QUALIFIED. ABI NOT ACCEPTED.**
 
 ## 11. Authoritative Windows API and structure references
 
@@ -244,26 +267,3 @@ The prototype and architecture-specific rules must be checked against the Window
 The documented CONTEXT field sequence is the basis for the fixed offsets in Section 4. The 0x4D0 size and 16-byte alignment are hard test invariants that must also be reconciled against the selected Windows SDK's AMD64 `CONTEXT` declaration and checked by the native fixture; they are not to be inferred from a 32-bit or ARM64 layout. The test must verify the full allocation and the actual offsets it reads/writes before calling the OS APIs.
 
 **API signature guard:** do not add an eighth `HandlerData` argument to x64 `RtlVirtualUnwind`. Its x64 sequence is HandlerType, ImageBase, ControlPc, FunctionEntry, ContextRecord, EstablisherFrame, ContextPointers.
-
-
-## 7.1 D.1 implementation increment
-
-D.1 adds a closed diagnostic import contract in `Tools/SharnouWin64OsUnwind.psm1`. The compiler registers exactly three KERNEL32 imports through the existing H.4.0-C signature planner and native descriptor emitter:
-
-| Import | Typed AMD64 parameters | Return |
-|---|---|---|
-| `RtlCaptureContext` | `PCONTEXT` | `VOID` |
-| `RtlLookupFunctionEntry` | `DWORD64, PDWORD64, PUNWIND_HISTORY_TABLE` | `PRUNTIME_FUNCTION` |
-| `RtlVirtualUnwind` | `DWORD, DWORD64, DWORD64, PRUNTIME_FUNCTION, PCONTEXT, PDWORD64, PKNONVOLATILE_CONTEXT_POINTERS` | `PEXCEPTION_ROUTINE` |
-
-The x64 `RtlVirtualUnwind` signature is exactly seven arguments; `HandlerData` is not added to the x64 signature. The three imports are placed in the fixed KERNEL32 IAT region and included in independent PE import verification. The networking/TLS ABI manifest is unchanged and no generic DLL/import escape hatch is added.
-
-`sh_win64_capture_context_d1()` is a compiler-owned diagnostic intrinsic, not a general user API. It allocates a fixed `0x4D0`-byte AMD64 CONTEXT record in its owning generated stack frame, with 16-byte guard regions on both sides. The generated code verifies the actual buffer address is 16-byte aligned, invokes `RtlCaptureContext` through `Emit-Win64NativeDescriptorCall`, then checks `ContextFlags`, `Rsp`, `Rip`, and both guard regions. The bounded layout helper pins the SDK field offsets and rejects negative offsets, truncated records, misaligned addresses, and ranges outside the owner buffer.
-
-D.1 does not yet call `RtlLookupFunctionEntry` or `RtlVirtualUnwind` and does not claim caller-frame recovery. Those imports are typed and present in the PE import table for D.2/D.3. No function-table registration API is added. Existing H.4.0-C call lowering, stack probing, `.pdata`/`.xdata` emission, and imported-call planner remain unchanged.
-
-### D.1 exit evidence
-
-The Windows regression is `Tests/Test-Win64OsUnwindD1.ps1` with `Tests/RuntimeABI/Win64OsUnwindD1.sharnou`. It checks the three typed call plans, the seven-argument x64 virtual-unwind contract, CONTEXT size/alignment/field bounds, adversarial storage rejection, independent PE import verification, and an actual Windows `RtlCaptureContext` call with intact canaries.
-
-D.1 may be marked WINDOWS_TEST_PASSED only when that suite and all inherited H.1/H.2/H.3/H.4.0-B/H.4.0-C gates pass on the same exact commit. D.2 one-frame OS lookup/unwind, D.3 nested/nonvolatile unwind, D.4 leaf/large-frame/adversarial qualification, and D.5 final exact-head evidence remain separate work. H.4.0-E baseline provenance and H.4.0-F final ABI reconciliation/acceptance remain mandatory.

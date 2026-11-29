@@ -72,9 +72,9 @@ try {
     Assert-D1 (($virtual.ParameterTypes -join ',') -ceq 'DWORD,DWORD64,DWORD64,PRUNTIME_FUNCTION,PCONTEXT,PDWORD64,PKNONVOLATILE_CONTEXT_POINTERS' -and $virtual.ReturnType -ceq 'PEXCEPTION_ROUTINE') 'RtlVirtualUnwind pins the seven-parameter x64 ABI without HandlerData'
 
     $capturePlan = Get-SharnouWin64CallPlan -Signature (New-D1Signature -Manifest $manifest -Import $capture) -ArgumentCount 1
-    Assert-D1 ($capturePlan.Arguments[0].Register -ceq 'RCX' -and $capturePlan.Arguments[0].AbiClass -ceq 'Pointer' -and $capturePlan.FrameSize -eq 0x20) 'CaptureContext pointer is lowered through the shared RCX planner'
+    Assert-D1 ($capturePlan.Arguments[0].Register -ceq 'RCX' -and $capturePlan.Arguments[0].AbiClass -ceq 'Pointer' -and $capturePlan.FrameSize -eq 0x20 -and $capturePlan.ReturnClass -ceq 'Void') 'CaptureContext pointer and void return are lowered through the shared RCX planner'
     $lookupPlan = Get-SharnouWin64CallPlan -Signature (New-D1Signature -Manifest $manifest -Import $lookup) -ArgumentCount 3
-    Assert-D1 ($lookupPlan.Arguments[0].WidthBits -eq 64 -and -not $lookupPlan.Arguments[0].Signed -and $lookupPlan.Arguments[1].Register -ceq 'RDX' -and $lookupPlan.Arguments[2].Register -ceq 'R8') 'LookupFunctionEntry DWORD64 and pointer arguments are typed and positionally planned'
+    Assert-D1 ($lookupPlan.Arguments[0].WidthBits -eq 64 -and -not $lookupPlan.Arguments[0].Signed -and $lookupPlan.Arguments[1].Register -ceq 'RDX' -and $lookupPlan.Arguments[2].Register -ceq 'R8' -and $lookupPlan.ReturnClass -ceq 'Pointer') 'LookupFunctionEntry DWORD64, pointer arguments and PRUNTIME_FUNCTION return are typed'
     $virtualPlan = Get-SharnouWin64CallPlan -Signature (New-D1Signature -Manifest $manifest -Import $virtual) -ArgumentCount 7
     Assert-D1 ($virtualPlan.Arguments[0].Register -ceq 'RCX' -and $virtualPlan.Arguments[1].Register -ceq 'RDX' -and $virtualPlan.Arguments[2].Register -ceq 'R8' -and $virtualPlan.Arguments[3].Register -ceq 'R9') 'VirtualUnwind first four arguments use the shared GPR planner'
     Assert-D1 ($virtualPlan.Arguments[4].StackOffset -eq 0x20 -and $virtualPlan.Arguments[5].StackOffset -eq 0x28 -and $virtualPlan.Arguments[6].StackOffset -eq 0x30 -and $virtualPlan.FrameSize -eq 0x40) 'VirtualUnwind remaining arguments use three aligned outgoing stack slots'
@@ -102,7 +102,7 @@ try {
 
     $compilerText = [IO.File]::ReadAllText($compilerPath,[Text.Encoding]::UTF8)
     Assert-D1 ($compilerText -match 'function Emit-Win64NativeDescriptorCall' -and $compilerText -match 'Get-Win64CallPlan') 'diagnostic imports remain on the existing compiler-owned descriptor/planner path'
-    Assert-D1 ($compilerText -match "Name = 'RtlCaptureContext'") 'Stage0 loads and registers the diagnostic import contract'
+    Assert-D1 ($compilerText -match "-Name 'RtlCaptureContext'" -and $compilerText -match 'Get-SharnouWin64OsUnwindAbiManifest') 'Stage0 loads and registers the diagnostic import contract'
     Assert-D1 ($compilerText -notmatch 'RtlVirtualUnwind[^\r\n]*HandlerData' -and $compilerText -notmatch 'HandlerData[^\r\n]*RtlVirtualUnwind') 'x64 VirtualUnwind declaration has no eighth HandlerData slot'
 
     New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
