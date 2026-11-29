@@ -789,3 +789,14 @@ Disposition: **H.4.0-A STATIC RECONCILIATION COMPLETE; SOURCE TRANSPLANT AND ABI
 - Fix commit: `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`, adding the path-prefix field to the output contract.
 - New exact-head Windows push/PR runs [46287574946](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287574946) and [46287579663](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287579663) are IN PROGRESS at this update.
 - E.1 remains unqualified pending these results. E.2 issue [#71](https://github.com/Sharnou/Sharnou-Compiler/issues/71) remains blocked on E.1.2 PASS and an owner-attached/stable URL for the pinned evidence package.
+
+
+### B5 update - E.1.2 passed; E.2 Windows intake implementation prepared - 2026-11-29
+
+- E.1.2 exact source head: `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`.
+- Exact-head Windows push [46287574946](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287574946) and PR [46287579663](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287579663) both completed SUCCESS on the same SHA. The E.1 synthetic archive suite reported 48 passed, 0 failed on both. E.1.2 is WINDOWS QUALIFIED; earlier pending status in B5 is superseded.
+- The E.2 draft branch adds `Tools/BaselineProvenance/Invoke-H4EvidencePackage.ps1`, `Tests/BaselineProvenance/Test-H4EvidencePackagePreflight.ps1`, a package publication preflight, conditional Windows audit execution and conditional workflow-artifact upload. This code still requires exact-head Windows qualification; no E.2 audit result is inferred.
+- Verified package bytes in the working environment: 1,639,853 bytes; SHA-256 `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6`; 10 ZIP members; outer CRC/decompression check PASS.
+- No stable owner-controlled HTTPS URL or exact allowed-host entry is recorded yet. The real E.2 audit remains BLOCKED until the exact package is published and the URL/host is pinned in `Tests/BaselineProvenance/windows-real-archive-evidence.v1.json`. The GitHub Actions runner cannot read the ChatGPT Library or local `/mnt/data` path.
+- E.3 original M1-M6 83-case replay and E.4 historical M6/Fix1 adjudication remain NOT STARTED. H.4.0-F remains CLOSED / NOT STARTED.
+- **Current status: E.1.2 WINDOWS QUALIFIED; E.2 IMPLEMENTATION CANDIDATE / PACKAGE PUBLICATION BLOCKER; E.3/E.4 NOT STARTED; H.4.0-F CLOSED.**
