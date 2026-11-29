@@ -372,6 +372,7 @@ function New-BaselineArchiveInventory {
         [Parameter(Mandatory=$true)][ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedSha256,
         [Parameter(Mandatory=$true)][long]$ExpectedSizeBytes,
         [int]$ExpectedEntryCount = -1,
+        [string]$PathRootPrefix,
         [string]$SidecarPath,
         [string]$SidecarEntryPath,
         [string]$SidecarRootPrefix,
@@ -396,6 +397,11 @@ function New-BaselineArchiveInventory {
 
     $layout = @(Read-BaselineZipLayout -Bytes $archiveBytes -MaximumEntries $MaximumEntries -MaximumPathLength $MaximumPathLength)
     if ($ExpectedEntryCount -ge 0 -and $layout.Count -ne $ExpectedEntryCount) { throw 'Baseline archive entry count does not match its pinned value.' }
+    if ($PathRootPrefix) {
+        if (-not $PathRootPrefix.EndsWith('/')) { throw 'PathRootPrefix must end in a forward slash.' }
+        if ($SidecarRootPrefix) { throw 'Use PathRootPrefix or SidecarRootPrefix, not both.' }
+        $null = ConvertTo-BaselineEntryPath -EntryName $PathRootPrefix.Substring(0,$PathRootPrefix.Length-1)
+    }
 
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -433,13 +439,29 @@ function New-BaselineArchiveInventory {
                 if ($actualCrc -cne $record.Crc32) { throw ('ZIP member CRC-32 mismatch: '+$record.RelativePath) }
                 $sha256 = Get-BaselineSha256 -Bytes $data
                 $totalUncompressed += $actualLength
+                $inventoryPath = $record.RelativePath
+                $skipRootDirectory = $false
+                if ($PathRootPrefix) {
+                    if ($record.IsDirectory -and [string]::Equals($record.OriginalName,$PathRootPrefix,[StringComparison]::Ordinal)) {
+                        $skipRootDirectory = $true
+                    }
+                    elseif (-not $record.OriginalName.StartsWith($PathRootPrefix,[StringComparison]::Ordinal)) {
+                        throw ('Archive member lies outside PathRootPrefix: '+$record.OriginalName)
+                    }
+                    else {
+                        $inventoryPath = $record.RelativePath.Substring($PathRootPrefix.Length)
+                        if ($record.IsDirectory) { $inventoryPath += '/' }
+                    }
+                }
+                if ($skipRootDirectory) { continue }
+                $normalizedInfo = ConvertTo-BaselineEntryPath -EntryName $inventoryPath -MaximumPathLength $MaximumPathLength
                 $entryObject = [pscustomobject]@{
                     ordinal = $record.Ordinal
-                    path = $record.RelativePath
+                    path = $normalizedInfo.RelativePath
                     originalName = $record.OriginalName
-                    caseFoldKey = $record.CaseFoldKey
+                    caseFoldKey = $normalizedInfo.CaseFoldKey
                     isDirectory = $record.IsDirectory
-                    role = Get-BaselineRole -RelativePath $record.RelativePath -IsDirectory $record.IsDirectory
+                    role = Get-BaselineRole -RelativePath $normalizedInfo.RelativePath -IsDirectory $record.IsDirectory
                     byteLength = $actualLength
                     sha256 = $sha256
                     crc32 = $actualCrc
@@ -472,7 +494,7 @@ function New-BaselineArchiveInventory {
         if ($SidecarRootPrefix -and -not $SidecarRootPrefix.EndsWith('/')) { throw 'SidecarRootPrefix must end in a forward slash.' }
         $sidecarFiles = New-Object 'System.Collections.Generic.List[object]'
         foreach ($file in $fileRecords) {
-            if ([string]::Equals([string]$file.path,$SidecarEntryPath,[StringComparison]::Ordinal)) { continue }
+            if ([string]::Equals([string]$file.originalName,$SidecarEntryPath,[StringComparison]::Ordinal)) { continue }
             $filePath = [string]$file.path
             if ($SidecarRootPrefix) {
                 if (-not $filePath.StartsWith($SidecarRootPrefix,[StringComparison]::Ordinal)) {
@@ -561,7 +583,21 @@ function Compare-BaselineArchiveInventories {
             if ($entry.PSObject.Properties['originalName']) { $originalName = [string]$entry.originalName }
             elseif ($isDirectory) { $originalName += '/' }
             $safe = ConvertTo-BaselineEntryPath -EntryName $originalName
-            if ($safe.IsDirectory -ne $isDirectory -or $safe.RelativePath -cne [string]$entry.path) {
+            $inventoryPath = $safe.RelativePath
+            $auditProperty = $document.PSObject.Properties['audit']
+            $pathRootPrefix = ''
+            if ($null -ne $auditProperty -and $auditProperty.Value -and $auditProperty.Value.PSObject.Properties['pathRootPrefix']) {
+                $pathRootPrefix = [string]$auditProperty.Value.pathRootPrefix
+            }
+            if ($pathRootPrefix) {
+                if (-not $originalName.StartsWith($pathRootPrefix,[StringComparison]::Ordinal)) {
+                    throw 'Original inventory member path is outside its recorded path-root prefix.'
+                }
+                $inventoryPath = $originalName.Substring($pathRootPrefix.Length)
+                if ($isDirectory) { $inventoryPath = $inventoryPath.TrimEnd('/') }
+                $null = ConvertTo-BaselineEntryPath -EntryName $(if ($isDirectory) { $inventoryPath+'/' } else { $inventoryPath })
+            }
+            if ($safe.IsDirectory -ne $isDirectory -or $inventoryPath -cne [string]$entry.path) {
                 throw 'Inventory entry path and directory metadata are inconsistent.'
             }
             if (-not $seenExact.Add($safe.RelativePath)) { throw 'Inventory contains duplicate exact paths.' }
