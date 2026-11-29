@@ -1029,6 +1029,13 @@ function Emit-Win64OsUnwindD2Probe {
 
     # Record live RSP, then ask the Windows x64 unwinder to update only the
     # bounded CONTEXT record. No handler or context-pointer callback is used.
+    # Prove that the captured frame pointer is the actual live frame pointer
+    # before handing the context to the Windows unwinder.
+    Emit-LoadRaxFrame -SlotPosition ($contextStart + 0xA0) # captured RBP
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xE8)) # cmp rax,rbp
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 65 # captured RBP matches the live generated frame
+
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0)) # mov rax,rsp
     Emit-StoreRaxFrame -SlotPosition $liveRspSlot
     Emit-Win64D2DiagnosticMarker -Value 70 # immediately before RtlVirtualUnwind
