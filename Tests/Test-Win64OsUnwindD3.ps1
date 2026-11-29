@@ -75,6 +75,51 @@ try{
  $exitCode=$LASTEXITCODE
  $actual=@(($lines|ForEach-Object{[string]$_})|Where-Object{$_ -ne ''})
  if($exitCode -ne 0){throw "D.3 executable exited with code $exitCode. Output=[$($actual -join ',')]."}
+ if($actual.Count -eq 1 -and $actual[0] -match '^\d+
+
+ Write-Host ''
+ Write-Host ("H.4.0-D.3 nested OS unwind and nonvolatile restoration: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
+ if($script:Failed -ne 0){exit 1}
+}
+catch{
+ Write-Host "H.4.0-D.3: FAIL - $($_.Exception.Message)" -ForegroundColor Red
+ throw
+}
+ -and $actual[0] -cne '1'){
+  $phase=[int]$actual[0]
+  $phaseNames=@{
+   10='CONTEXT capture and initial field validation'
+   20='first RtlLookupFunctionEntry'
+   30='first function-entry identity and bounded unwind-metadata validation'
+   40='first RtlVirtualUnwind call'
+   50='first unwind return, live RSP or EstablisherFrame'
+   51='first recovered inner-to-outer RIP/RSP/RBP oracle'
+   60='first unwind RBX restoration'
+   61='first unwind RSI restoration'
+   62='first unwind RDI restoration'
+   63='first unwind R12 restoration'
+   64='first unwind R13 restoration'
+   65='first unwind R14 restoration'
+   66='first unwind R15 restoration'
+   70='second RtlLookupFunctionEntry'
+   80='second function-entry metadata validation or second-frame setup'
+   90='second RtlVirtualUnwind call'
+   100='second unwind return, live RSP or EstablisherFrame'
+   101='second recovered outer-to-entry RIP/RSP/RBP oracle'
+   110='final caller RBX restoration'
+   111='final caller RSI restoration'
+   112='final caller RDI restoration'
+   113='final caller R12 restoration'
+   114='final caller R13 restoration'
+   115='final caller R14 restoration'
+   116='final caller R15 restoration'
+   120='CONTEXT guard/canary validation'
+  }
+  $description=if($phaseNames.ContainsKey($phase)){$phaseNames[$phase]}else{'unmapped D.3 failure point'}
+  Write-Host ("D.3 runtime failure phase: {0} ({1})" -f $phase,$description) -ForegroundColor Yellow
+ }else{
+  Write-Host ("D.3 runtime output: [{0}]" -f ($actual -join ',')) -ForegroundColor Yellow
+ }
  Assert-D3 ($actual.Count -eq 1 -and $actual[0] -ceq '1') 'real Windows unwinder recovers inner-to-outer and outer-to-entry contexts, restoring all seven nonvolatile GPRs'
 
  Write-Host ''
