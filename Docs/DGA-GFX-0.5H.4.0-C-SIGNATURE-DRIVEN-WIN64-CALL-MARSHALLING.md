@@ -5,13 +5,27 @@
 **Parent Windows run:** [46233908168](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46233908168)  
 **Tracking:** H.4.0 issue #58  
 **Branch:** `devagent-gfx-h4-0c-signature-driven-marshalling-20261129`  
-**Status:** DESIGN / IMPLEMENTATION NOT STARTED
+**Status:** IMPLEMENTATION STARTED / WINDOWS QUALIFICATION PENDING
 
 ## 1. Objective
 
 Replace call-site-authored Win64 argument-register setup with a single compiler-owned, signature-driven call-lowering pipeline. For every supported direct call, the compiler must derive argument classification, register assignment, stack placement, frame size, alignment, shadow space, and return-value handling from the callee's validated function signature and typed argument expressions.
 
 This milestone closes the known H.4.0-B gap: its candidate call helper handles outgoing stack arguments, but call sites still manually prepare RCX, RDX, R8 and R9. H.4.0-C must remove that split responsibility. A call is either fully lowered from its signature or rejected before PE emission; no partially lowered call is permitted.
+
+## 3. Implementation snapshot — first code-bearing increment
+
+The initial implementation is now present on the H.4.0-C branch:
+
+- Compiler source commit: `715c34cc44363f2379754ed6ba26f43ded9f8528`.
+- The function-header scan creates a canonical versioned signature object with AMD64 / Microsoft x64 convention, ordered parameter descriptors, and return metadata.
+- The supported source-language function type is currently signed `i32` only. This is explicit: the existing grammar has untyped parameter names and the current parser binds them to the existing `Integer` type. This commit does not invent or silently accept new type syntax.
+- `Get-Win64CallPlan` validates the signature and returns an explicit register/stack placement plan, minimum 32-byte shadow space, stack-argument byte count, aligned frame size, and return metadata.
+- `Emit-Win64GeneratedCall` evaluates direct-call arguments once from left to right, stages them in caller-owned frame slots, and applies the generated plan for RCX/RDX/R8/R9 and arguments five onward.
+- The direct Sharnou-function AST path now delegates to this emitter instead of containing its own inline register/stack lowering.
+- A Windows-native fixture and runner exercise arities 0, 1, 2, 3, 4, 5, 6, 8, 12 and 16, asymmetric argument values, nested calls, runtime return values, and wrong-arity rejection before PE emission.
+
+**Important remaining scope:** this code-bearing increment covers generated Sharnou-to-Sharnou direct calls using the presently supported signed-i32 type. Existing standard-library intrinsic and handwritten native-IAT call sites still contain API-specific register setup; they have not yet been migrated to the same typed planner. The manifest-backed imported API types are not yet represented in this source-language signature model. Therefore H.4.0-C is in progress, not complete. The current Windows workflow run on the exact branch head must pass before claiming qualification.
 
 ## 2. Entry gate: H.4.0-B exact-head qualification
 
@@ -151,4 +165,4 @@ Passing H.4.0-C does not close H.4.0-D (OS unwind-walk qualification) or H.4.0-E
 
 Use only evidence-backed states: DESIGN, IMPLEMENTATION_STARTED, IMPLEMENTED, WINDOWS_TEST_PENDING, WINDOWS_TEST_FAILED, WINDOWS_TEST_PASSED, REVIEWED, ACCEPTED. A green workflow alone does not mean ABI_ACCEPTED.
 
-**Current milestone state: DESIGN GENERATED. H.4.0-C IMPLEMENTATION NOT STARTED.**
+**Current milestone state: IMPLEMENTATION STARTED. Generated signed-i32 direct calls use the canonical Win64 plan. Native imported/intrinsic call migration and exact-head Windows qualification remain pending. ABI NOT ACCEPTED.**
