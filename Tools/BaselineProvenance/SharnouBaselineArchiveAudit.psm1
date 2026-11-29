@@ -551,7 +551,8 @@ function Compare-BaselineArchiveInventories {
         }
         $seenExact = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
         $seenWindows = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
-        $entries = if ($null -ne $document.entries) { @($document.entries) } else { @($document.files) }
+        $entryProperty = $document.PSObject.Properties['entries']
+        $entries = if ($null -ne $entryProperty -and $null -ne $entryProperty.Value) { @($entryProperty.Value) } else { @($document.files) }
         foreach ($entry in $entries) {
             $isDirectory = $false
             if ($entry.PSObject.Properties['isDirectory']) { $isDirectory = [bool]$entry.isDirectory }
@@ -573,8 +574,10 @@ function Compare-BaselineArchiveInventories {
         }
     }
 
-    $leftEntries = if ($null -ne $left.entries) { @($left.entries) } else { @($left.files) }
-    $rightEntries = if ($null -ne $right.entries) { @($right.entries) } else { @($right.files) }
+    $leftEntriesProperty = $left.PSObject.Properties['entries']
+    $rightEntriesProperty = $right.PSObject.Properties['entries']
+    $leftEntries = if ($null -ne $leftEntriesProperty -and $null -ne $leftEntriesProperty.Value) { @($leftEntriesProperty.Value) } else { @($left.files) }
+    $rightEntries = if ($null -ne $rightEntriesProperty -and $null -ne $rightEntriesProperty.Value) { @($rightEntriesProperty.Value) } else { @($right.files) }
     $leftMap = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
     $rightMap = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
     foreach ($entry in $leftEntries) { $leftMap.Add([string]$entry.path,$entry) }
