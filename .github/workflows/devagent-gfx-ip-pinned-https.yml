@@ -13,6 +13,7 @@ on:
       - devagent-h4-d3-context-pointers-isolation-20261129
       - devagent-h4-d4-control-pc-conformance-20261129
       - devagent-h4-d5-leaf-large-frame-20261129
+      - devagent-h4-e-baseline-provenance-20261129
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -24,6 +25,7 @@ on:
       - devagent-gfx-h4-0c-signature-driven-marshalling-20261129
       - devagent-gfx-h4-0d-windows-os-unwind-20261129
       - devagent-h4-d4-control-pc-conformance-20261129
+      - devagent-h4-d5-leaf-large-frame-20261129
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -51,6 +53,16 @@ on:
       - 'Tests/RuntimeABI/Win64OsUnwindD4.sharnou'
       - 'Docs/DGA-GFX-0.5H.4.0-D.4-CONTROL-PC-UNWIND-CONFORMANCE.md'
       - 'Tests/Test-Win64OsUnwindD5.ps1'
+      - 'Docs/DGA-GFX-0.5H.4.0-E-BASELINE-PROVENANCE-AND-COMPARISON.md'
+      - 'Tests/BaselineProvenance/Test-BaselineArchiveAudit.ps1'
+      - 'Tests/BaselineProvenance/evidence.v1.json'
+      - 'Tools/BaselineProvenance/SharnouBaselineArchiveAudit.psm1'
+      - 'Tools/BaselineProvenance/Invoke-BaselineArchiveAudit.ps1'
+      - 'Docs/AI-SESSION-STATE.md'
+      - 'Docs/AI-DEVELOPMENT-PLAN.md'
+      - 'Docs/AI-ISSUE-REGISTER.md'
+      - 'README.md'
+      - '.github/workflows/devagent-gfx-ip-pinned-https.yml'
       - 'Docs/DGA-GFX-0.5H.4.0-D.5-LEAF-LARGE-FRAME-STACK-PROBE.md'
       - 'Tests/Test-Win64AbiPlanner.ps1'
       - 'Tests/Test-NativeImportMarshalling.ps1'
@@ -112,6 +124,11 @@ jobs:
             'Tests/RuntimeABI/Win64OsUnwindD4.sharnou',
             'Docs/DGA-GFX-0.5H.4.0-D.4-CONTROL-PC-UNWIND-CONFORMANCE.md',
             'Tests/Test-Win64OsUnwindD5.ps1',
+            'Tools/BaselineProvenance/SharnouBaselineArchiveAudit.psm1',
+            'Tools/BaselineProvenance/Invoke-BaselineArchiveAudit.ps1',
+            'Tests/BaselineProvenance/Test-BaselineArchiveAudit.ps1',
+            'Tests/BaselineProvenance/evidence.v1.json',
+            'Docs/DGA-GFX-0.5H.4.0-E-BASELINE-PROVENANCE-AND-COMPARISON.md'
             'Docs/DGA-GFX-0.5H.4.0-D.5-LEAF-LARGE-FRAME-STACK-PROBE.md',
             'Tests/Test-Win64AbiPlanner.ps1',
             'Tests/Test-NativeImportMarshalling.ps1',
@@ -201,6 +218,10 @@ jobs:
         shell: powershell
         timeout-minutes: 12
         run: .\\Tests\\Test-Win64OsUnwindD5.ps1
+      - name: H.4.0-E.1 synthetic baseline ZIP and sidecar auditor qualification
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\BaselineProvenance\\Test-BaselineArchiveAudit.ps1
       - name: Keep model readiness blocked
         shell: powershell
         run: |
