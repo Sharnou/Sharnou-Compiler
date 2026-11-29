@@ -58,6 +58,7 @@ on:
       - 'Tests/BaselineProvenance/evidence.v1.json'
       - 'Tools/BaselineProvenance/SharnouBaselineArchiveAudit.psm1'
       - 'Tools/BaselineProvenance/Invoke-BaselineArchiveAudit.ps1'
+      - 'Tools/BaselineProvenance/Run-H4BaselineProvenance.ps1'
       - 'Docs/AI-SESSION-STATE.md'
       - 'Docs/AI-DEVELOPMENT-PLAN.md'
       - 'Docs/AI-ISSUE-REGISTER.md'
@@ -126,6 +127,7 @@ jobs:
             'Tests/Test-Win64OsUnwindD5.ps1',
             'Tools/BaselineProvenance/SharnouBaselineArchiveAudit.psm1',
             'Tools/BaselineProvenance/Invoke-BaselineArchiveAudit.ps1',
+            'Tools/BaselineProvenance/Run-H4BaselineProvenance.ps1',
             'Tests/BaselineProvenance/Test-BaselineArchiveAudit.ps1',
             'Tests/BaselineProvenance/evidence.v1.json',
             'Docs/DGA-GFX-0.5H.4.0-E-BASELINE-PROVENANCE-AND-COMPARISON.md',
