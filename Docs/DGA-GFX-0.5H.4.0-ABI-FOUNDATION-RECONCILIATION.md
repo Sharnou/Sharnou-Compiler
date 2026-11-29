@@ -9,7 +9,7 @@
 | H.4.0-A | Audit branch commit `feec3c852de9127257008ffdda7ef9d5e0d0bfc1`; inherited run #46205077020 and #46205083807 passed 266/266 inherited cases | STATIC AUDIT COMPLETE |
 | H.4.0-B | PR #60 exact head `50f2503a6fb0c368b60b6c76ae99808cf16f129f`; Windows run #46233908168 SUCCESS; stack-probe/unwind 6/6; native runtime ABI PASS | PATH-LIMITED TRANSPLANT QUALIFIED; PR OPEN/DRAFT/UNMERGED |
 | H.4.0-C | PR #62 exact head `185caf4c0d73e7caae93bdea1e688aa40baebb67`; Windows run #46239233934 SUCCESS; typed planner 59/59; generated-call matrix PASS; native IAT runtime/compile matrix PASS | DECLARED SUBSET WINDOWS-QUALIFIED; PR OPEN/DRAFT/UNMERGED |
-| H.4.0-D | Draft PR #63; tracking issue #64; branch `devagent-gfx-h4-0d-windows-os-unwind-20261129` | D.0 DESIGN COMPLETE; D.1 IMPLEMENTATION ADDED; EXACT-HEAD WINDOWS QUALIFICATION PENDING; OS UNWIND NOT QUALIFIED |
+| H.4.0-D | Draft PR #63; tracking issue #64; branch `devagent-gfx-h4-0d-windows-os-unwind-20261129`; exact head `184408e4c3edd7d7338c71fb843abfe720d6af0e`; Windows run [#46242301063](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46242301063) SUCCESS; D.1 36/36 | D.0 DESIGN COMPLETE; D.1 WINDOWS_TEST_PASSED; D.2-D.5 PENDING; OS UNWIND NOT QUALIFIED; ABI NOT ACCEPTED |
 | H.4.0-E | M1-M6 original-member provenance and R25-R4 comparison have not been independently resolved | BLOCKED |
 | H.4.0-F | Final foundation reconciliation and acceptance | NOT STARTED |
 
@@ -156,3 +156,10 @@ No DNS, socket creation/connection, network traffic, TLS, HTTP, public crawling,
 D.1 adds diagnostic-only KERNEL32 imports for `RtlCaptureContext`, `RtlLookupFunctionEntry`, and the seven-argument AMD64 `RtlVirtualUnwind`. It preserves the H.4.0-C typed call planner and single imported-call emitter. A compiler-owned diagnostic intrinsic exercises real `RtlCaptureContext` with a 16-byte-aligned `0x4D0` AMD64 CONTEXT allocation and guard regions. The independent PE verifier requires all three imports.
 
 D.1 does not perform OS function lookup or virtual unwind. D.2-D.5 remain pending. H.4.0-E original archive/member provenance and H.4.0-F final ABI reconciliation remain mandatory; no H.4.0-D result alone constitutes ABI acceptance.
+
+
+### H.4.0-D.1 exact-head qualification evidence
+
+Windows run [#46242301063](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46242301063) completed successfully on exact head `184408e4c3edd7d7338c71fb843abfe720d6af0e`. D.1 passed 36/36; H.4.0-B stack-probe/unwind passed 6/6; H.4.0-C typed planner passed 59/59; runtime ABI, generated-call and manifest-backed IAT matrices passed. The independent verifier accepted an AMD64 PE32+ image with six sections, five DLLs and 33 imported APIs. The real `RtlCaptureContext` diagnostic completed with intact guards.
+
+This is D.1 qualification only. D.2-D.5 still need real OS lookup/unwind, nested caller recovery, leaf and large-frame paths, adversarial rejection, and final exact-head qualification. H.4.0-E provenance remains blocked/mandatory and H.4.0-F reconciliation/acceptance remains mandatory. No ABI acceptance is claimed.

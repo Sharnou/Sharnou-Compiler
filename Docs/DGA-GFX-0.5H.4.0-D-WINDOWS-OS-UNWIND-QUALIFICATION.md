@@ -5,7 +5,7 @@
 **Parent exact-head Windows PR run:** [46239233934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46239233934) - SUCCESS  
 **Tracking issue:** [#64](https://github.com/Sharnou/Sharnou-Compiler/issues/64)  
 **Branch:** `devagent-gfx-h4-0d-windows-os-unwind-20261129`  
-**Status:** D.0 DESIGN COMPLETE / D.1 IMPLEMENTATION ADDED / EXACT-HEAD WINDOWS QUALIFICATION PENDING / WINDOWS OS UNWIND NOT QUALIFIED
+**Status:** D.0 DESIGN COMPLETE / D.1 WINDOWS_TEST_PASSED ON EXACT HEAD / D.2-D.5 PENDING / WINDOWS OS UNWIND NOT YET QUALIFIED
 
 ## 1. Objective
 
@@ -215,7 +215,22 @@ D.1 does not yet call `RtlLookupFunctionEntry` or `RtlVirtualUnwind` and does no
 
 The Windows regression is `Tests/Test-Win64OsUnwindD1.ps1` with `Tests/RuntimeABI/Win64OsUnwindD1.sharnou`. It checks the three typed call plans, the seven-argument x64 virtual-unwind contract, CONTEXT size/alignment/field bounds, adversarial storage rejection, independent PE import verification, and an actual Windows `RtlCaptureContext` call with intact canaries.
 
-D.1 may be marked WINDOWS_TEST_PASSED only when that suite and all inherited H.1/H.2/H.3/H.4.0-B/H.4.0-C gates pass on the same exact commit. D.2 one-frame OS lookup/unwind, D.3 nested/nonvolatile unwind, D.4 leaf/large-frame/adversarial qualification, and D.5 final exact-head evidence remain separate work. H.4.0-E baseline provenance and H.4.0-F final ABI reconciliation/acceptance remain mandatory.
+D.1's Windows exit gate was met on the exact head recorded below. D.2 one-frame OS lookup/unwind, D.3 nested/nonvolatile unwind, D.4 leaf/large-frame/adversarial qualification, and D.5 final exact-head evidence remain separate work. H.4.0-E baseline provenance and H.4.0-F final ABI reconciliation/acceptance remain mandatory.
+
+### D.1 exact-head Windows result
+
+D.1 completed its dedicated Windows regression and every inherited gate on the same exact commit:
+
+- Exact tested head: `184408e4c3edd7d7338c71fb843abfe720d6af0e`.
+- Windows workflow run [#46242301063](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46242301063): **SUCCESS**.
+- D.1 suite: **36 passed, 0 failed**.
+- Actual Windows execution: `RtlCaptureContext` returned into the generated executable; the bounded, 16-byte-aligned AMD64 CONTEXT record passed the captured-field checks and all four guard qwords remained unchanged.
+- Independent PE verifier: **PASS** - AMD64 PE32+, six sections, five DLLs, 33 imported APIs, x64 unwind and stack-probing metadata verified.
+- H.4.0-B stack-probe/unwind: **6 passed, 0 failed**; H.4.0-B runtime ABI: **PASS**.
+- H.4.0-C typed Win64 ABI planner: **59 passed, 0 failed**; signature-driven generated-call matrix: **PASS**; manifest-backed native import runtime/compile matrix: **PASS**.
+- ASCII/no-BOM, H.1/H.2/H.3, DGA-GFX 0.5A-G, DGA-GFX 0.3/0.4 and model-readiness-blocked gates: **PASS**.
+
+This result qualifies D.1's diagnostic import, planner, bounded-storage and real CaptureContext path. It does **not** claim that Windows has looked up or virtually unwound a generated caller frame: D.2-D.5 remain pending, so H.4.0-D is not accepted and the ABI is not accepted.
 
 
 ## 8. Workflow requirements
@@ -253,7 +268,7 @@ H.4.0-D is accepted only when:
 6. H.1/H.2/H.3/H.4.0-B/H.4.0-C inherited and native tests pass on the same exact head.
 7. Model readiness and all process/network authority boundaries remain unchanged.
 
-**Current milestone state: D.0 DESIGN COMPLETE. D.1 IMPLEMENTATION ADDED; EXACT-HEAD WINDOWS QUALIFICATION PENDING. OS UNWIND NOT QUALIFIED. ABI NOT ACCEPTED.**
+**Current milestone state: D.0 DESIGN COMPLETE. D.1 WINDOWS_TEST_PASSED ON EXACT HEAD (36/36). D.2-D.5 PENDING. OS UNWIND NOT QUALIFIED. ABI NOT ACCEPTED.**
 
 ## 11. Authoritative Windows API and structure references
 
