@@ -39,6 +39,12 @@ Assert-H4Preflight ($errors.Count -eq 0) 'E.2 evidence intake runner parses unde
 $runnerText = Get-Content -LiteralPath $runnerPath -Raw
 $requiredContracts = @(
     'AllowAutoRedirect = $false',
+    '$observedMediaType = [string]$response.ContentType',
+    'source_media_type = $observedMediaType',
+    'final_download_host = $requestUri.DnsSafeHost.ToLowerInvariant()',
+    'download_redirects = [int]$redirectCount',
+    'H4-E2-failure-report.v1.json',
+    'package_sha256_verified = [bool]$packageHashVerified',
     '$maximumRedirects = 1',
     'objects.githubusercontent.com',
     'redirectCount',
@@ -56,5 +62,10 @@ foreach ($contract in $requiredContracts) {
 }
 Assert-H4Preflight (-not $runnerText.Contains('Invoke-Expression')) 'runner does not use dynamic PowerShell expression execution'
 Assert-H4Preflight (-not $runnerText.Contains('Expand-Archive')) 'runner does not use permissive Expand-Archive extraction'
+Assert-H4Preflight (-not $runnerText.Contains('$response.ContentType -notmatch')) 'Content-Type metadata does not gate package intake'
+Assert-H4Preflight (-not $runnerText.Contains('unsupported content type')) 'runner does not reject the package based on an advisory media type'
+$hashGateIndex = $runnerText.IndexOf('$observedPackageHash = Get-H4Sha256 -Path $packagePath',[StringComparison]::Ordinal)
+$zipOpenIndex = $runnerText.IndexOf('[IO.Compression.ZipFile]::OpenRead($packagePath)',[StringComparison]::Ordinal)
+Assert-H4Preflight ($hashGateIndex -ge 0 -and $zipOpenIndex -gt $hashGateIndex) 'pinned outer-package SHA-256 check occurs before opening the ZIP'
 
 Write-Host 'E.2 preflight PASS: immutable package URL, digest and bounded redirect policy are pinned; exact-head Windows real-archive execution is ready.'

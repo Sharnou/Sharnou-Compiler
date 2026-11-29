@@ -1,6 +1,21 @@
 # AI Session State - Sharnou Compiler
 
-**Last updated:** 2026-11-26 Africa/Cairo
+
+## ACTIVE H.4.0-E.2 STATUS - 2026-11-29
+
+- Repository: `Sharnou/Sharnou-Compiler`.
+- Active branch: `devagent-h4-e2-windows-real-archive-audit-20261129`.
+- PR: [#72 - H.4.0-E.2 Windows real archive provenance](https://github.com/Sharnou/Sharnou-Compiler/pull/72), draft and unmerged.
+- Parent E.1.2 exact-head Windows qualification: PASS on `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`; push/PR runs #46287574946/#46287579663.
+- Immutable package attachment URL is pinned in `Tests/BaselineProvenance/windows-real-archive-evidence.v1.json`; expected size 1,639,853 and SHA-256 `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6`.
+- Candidate `4c64286a2d1ee0dcc55298ad6727ea2bcbc39f4d` passed the complete inherited H.1/H.2/H.3, DGA-GFX, H.4.0-B/C/D.1-D.5 and E.1 (48/48) suites, and E.2 preflight. Its real-archive intake failed before reading the package response body because the runner rejected Content-Type metadata. No Windows package digest, outer ZIP, original archive or sidecar verification is claimed from that attempt. Push/PR: #46297160512/#46297165443.
+- Next remediation increment: **H.4.0-E.2.1 - HTTP media-type neutralization and byte-identity intake**. Treat Content-Type as advisory; record normalized MIME metadata, keep exact Content-Length and SHA-256 gates, and only open ZIP after SHA-256 passes. Emit machine-readable failure-phase diagnostics without persisting signed redirect URLs.
+- E.2.1 implementation commit and next exact-head Windows runs are to be recorded below after branch update.
+- E.3 original M1-M6 83-case replay: NOT STARTED. E.4 historical M6/Fix1/provenance adjudication: NOT STARTED. H.4.0-F: CLOSED_NOT_STARTED.
+- Do not merge PR #72, substitute M1-M6/R25-R4, execute archive members, or weaken any inherited gate.
+
+
+**Last updated:** 2026-11-29 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Branch:** `Sharnou-Compiler`  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.

@@ -444,3 +444,28 @@ H.4.0-E is subdivided into independently verifiable slices. The M1-M6 original a
 | H.4.0-F | Final ABI/foundation acceptance using B/C/D/E evidence | NOT STARTED |
 
 The prepared archive evidence package is pinned at SHA-256 `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6` and contains the exact M1-M6 ZIP, its original embedded SHA256SUMS file, the R25-R4 ZIP and supplementary byte-level reports. A Windows Actions job cannot read the ChatGPT working directory; E.2 must use an owner-attached or owner-hosted HTTPS copy and verify the package digest before opening it. No archive member may be executed.
+
+
+## H.4.0-E.2.1 - HTTP media-type neutralization and byte-identity intake
+
+**Dependency:** E.1.2 exact-head Windows qualification (PASS).  
+**Active E.2 candidate:** PR #72, draft branch `devagent-h4-e2-windows-real-archive-audit-20261129`.  
+**Entry evidence:** candidate `4c64286a2d1ee0dcc55298ad6727ea2bcbc39f4d` reached the real-archive intake with the inherited Windows suites and E.2 preflight green, then failed before response-body consumption at a strict Content-Type allow-list.
+
+E.2.1 removes media type from the package identity decision while preserving all byte-level trust gates. The HTTP status must be 200; TLS and explicit single-host redirect policy remain; the Content-Length must equal the pinned package length; the stream is bounded; and the exact SHA-256 must pass before the ZIP is opened. The normalized media type, final download host and redirect count are recorded as non-authoritative transport metadata. Failure-phase evidence must state whether body download, digest verification, outer ZIP open and archive audit actually occurred.
+
+### E.2.1 pass criteria
+
+1. Both exact-head Windows push and PR runs pass the entire inherited matrix.
+2. E.2 preflight validates manifest, URL, hosts, redirect bounds and MIME-neutral policy.
+3. Package byte count and SHA-256 equal the immutable pins.
+4. No ZIP API is invoked before package SHA-256 verification.
+5. Windows parser reproduces the M1-M6 sidecar/inventory, R25-R4 inventory and full DIFFERENT comparison.
+6. Windows evidence report artifact is produced and downloadable.
+
+### Downstream dependency order
+
+- **E.2.2:** independently review the Windows real-archive run manifest, sidecar evidence, inventories, full comparison arrays, tool hashes and run artifact. Accept E.2 only after exact-head reproducibility and evidence review.
+- **E.3:** replay the original frozen M1-M6 83-case suite with the archive members preserved and any compatibility adapter isolated, separately hashed and reported. Preserve the historical M6 import-table failure.
+- **E.4:** adjudicate the original M6 failure, separate Fix1 compatibility evidence, compiler/verifier identity and owner baseline selection. No archive substitution.
+- **H.4.0-F:** remains closed until E.1-E.4 are fully complete and reviewed.

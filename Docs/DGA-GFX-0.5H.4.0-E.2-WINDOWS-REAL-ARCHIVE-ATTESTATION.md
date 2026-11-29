@@ -182,3 +182,41 @@ This does **not** make the package available to GitHub Actions. The versioned ma
 - H.4.0-F: **CLOSED / NOT STARTED**.
 
 No E.2 archive audit pass, report artifact, E acceptance, baseline authorization, merge, release or H.4.0-F permission is claimed by this implementation candidate.
+
+
+## E.2.1 - HTTP media-type neutralization and byte-identity intake remediation - 2026-11-29
+
+**Triggering exact-head candidate:** `4c64286a2d1ee0dcc55298ad6727ea2bcbc39f4d`  
+**Windows push run:** [#46297160512](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46297160512)  
+**Windows PR run:** [#46297165443](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46297165443)
+
+Both workflows completed the inherited H.1/H.2/H.3, DGA-GFX, H.4.0-B/C/D.1-D.5 and E.1 synthetic suites. E.1 reported 48 passed, 0 failed. The E.2 package preflight and package-publication gates passed. The real-archive intake then failed at the response Content-Type allow-list check.
+
+The code order establishes that the server returned HTTP 200, the final response URI matched the explicitly approved redirected URI, and Content-Length equalled the pinned package length: each check occurred before the Content-Type rejection. The response stream was **not** consumed, the package SHA-256 was **not** computed in Windows, the outer ZIP was **not** opened, and neither original archive was audited. The exact MIME value was not captured in the job log and is intentionally not guessed.
+
+### Root cause
+
+The intake runner treated the server's Content-Type header as an identity/security gate. This was over-constrained. The HTTP media type is transport metadata and is not a trustworthy substitute for the pinned file identity. The correct fail-closed identity chain is: HTTPS and redirect policy -> HTTP 200 -> exact Content-Length -> bounded byte download -> exact SHA-256 -> only then ZIP parsing and member validation.
+
+### E.2.1 implementation requirements
+
+1. Remove the strict MIME allow-list as a rejection condition.
+2. Normalize and record the media type without persisting arbitrary header parameters.
+3. Preserve HTTP status, TLS 1.2, certificate revocation checking, bounded redirect count, exact source/target host checks, no credentials/cookies, Content-Length and maximum-byte bounds.
+4. Verify the exact pinned package SHA-256 before opening the outer ZIP.
+5. Record final download host and redirect count, but never record the signed redirect query/URL.
+6. Emit a machine-readable failure report on any post-output-directory failure, including the failure phase and booleans for body-download completion, SHA-256 verification, outer ZIP opening and archive-auditor start.
+7. Extend Windows PowerShell 5.1 preflight tests to prove MIME metadata cannot gate intake and that the SHA-256 gate textually precedes ZIP opening.
+8. Re-run the complete inherited regression matrix on one exact candidate SHA in both push and PR workflows.
+
+### E.2.1 acceptance
+
+- Exact-head Windows push and PR workflows both succeed.
+- E.2 preflight passes.
+- Downloaded package has exactly 1,639,853 bytes and SHA-256 `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6`.
+- The package ZIP is opened only after that digest passes.
+- The actual Windows archive auditor completes M1-M6 (126 files, original sidecar 125/125), R25-R4 (611 files), and exact DIFFERENT comparison (126 common, 111 identical, 15 changed, 0 M1-M6-only, 485 R25-R4-only).
+- The full Windows evidence artifact exists and is downloadable.
+- No archive member executes.
+
+**Current disposition:** E.2.1 remediation implemented in a new candidate commit; exact-head Windows requalification pending. E.2 remains NOT PASSED until the real archive evidence and reports pass review. E.3/E.4 remain NOT STARTED; H.4.0-F remains CLOSED.

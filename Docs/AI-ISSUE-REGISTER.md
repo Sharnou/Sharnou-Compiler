@@ -800,3 +800,13 @@ Disposition: **H.4.0-A STATIC RECONCILIATION COMPLETE; SOURCE TRANSPLANT AND ABI
 - No stable owner-controlled HTTPS URL or exact allowed-host entry is recorded yet. The real E.2 audit remains BLOCKED until the exact package is published and the URL/host is pinned in `Tests/BaselineProvenance/windows-real-archive-evidence.v1.json`. The GitHub Actions runner cannot read the ChatGPT Library or local `/mnt/data` path.
 - E.3 original M1-M6 83-case replay and E.4 historical M6/Fix1 adjudication remain NOT STARTED. H.4.0-F remains CLOSED / NOT STARTED.
 - **Current status: E.1.2 WINDOWS QUALIFIED; E.2 IMPLEMENTATION CANDIDATE / PACKAGE PUBLICATION BLOCKER; E.3/E.4 NOT STARTED; H.4.0-F CLOSED.**
+
+
+## B6 - H.4.0-E.2 real archive intake failure: Content-Type policy
+
+- Tracking issue: [#71](https://github.com/Sharnou/Sharnou-Compiler/issues/71); implementation PR: [#72](https://github.com/Sharnou/Sharnou-Compiler/pull/72), draft/unmerged.
+- E.1.2 remains WINDOWS QUALIFIED at `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`.
+- Candidate `4c64286a2d1ee0dcc55298ad6727ea2bcbc39f4d` passed the inherited Windows suites and E.2 preflight. Its real-archive intake failed at a strict HTTP Content-Type allow-list before reading the response stream. By control-flow ordering, HTTP 200, final response URI check and exact Content-Length check were reached successfully. The actual MIME value was not captured. No package body hash, outer ZIP, M1-M6/R25-R4 audit, sidecar result or audit artifact is claimed.
+- Corrective action **H.4.0-E.2.1**: make Content-Type advisory metadata, normalize and record its media type, retain HTTPS/TLS/revocation, one pinned redirect, exact Content-Length, bounded byte download and mandatory pinned SHA-256 before ZIP open. Add machine-readable failure-phase reporting without storing signed redirect queries.
+- E.2 remains NOT PASSED pending exact-head Windows intake/audit and downloadable artifact review. E.3/E.4 NOT STARTED. H.4.0-F CLOSED.
+- Do not merge, release, mutate the default branch, alter the archived baseline bytes, or weaken inherited H.1-H.4.0-D gates.

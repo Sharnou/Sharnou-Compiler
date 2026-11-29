@@ -13,12 +13,12 @@
     "e1_2_pr_run": "46287579663",
     "package_materialized_in_working_environment": "YES_SHA256_VERIFIED",
     "package_url": "https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
-    "package_windows_verification": "PENDING_EXACT_HEAD_WINDOWS_EXECUTION",
-    "m1_m6_windows_powershell_audit": "PENDING_EXACT_HEAD_WINDOWS_EXECUTION",
-    "r25_r4_windows_powershell_audit": "PENDING_EXACT_HEAD_WINDOWS_EXECUTION",
-    "windows_sidecar_verification": "PENDING_EXACT_HEAD_WINDOWS_EXECUTION",
-    "windows_inventory_comparison": "PENDING_EXACT_HEAD_WINDOWS_EXECUTION",
-    "e2_windows_audit": "READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION",
+    "package_windows_verification": "PENDING_BODY_DOWNLOAD_AND_HASH_VERIFICATION",
+    "m1_m6_windows_powershell_audit": "PENDING_REAL_ARCHIVE_AUDIT",
+    "r25_r4_windows_powershell_audit": "PENDING_REAL_ARCHIVE_AUDIT",
+    "windows_sidecar_verification": "PENDING_REAL_ARCHIVE_AUDIT",
+    "windows_inventory_comparison": "PENDING_REAL_ARCHIVE_AUDIT",
+    "e2_windows_audit": "RETRY_PENDING_CONTENT_TYPE_NEUTRALIZATION",
     "e2_package_url": "https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
     "e3_m1_m6_83_case_replay": "NOT_STARTED",
     "e4_historical_m6_fix1_adjudication": "NOT_STARTED",
@@ -93,5 +93,28 @@
     "e3": "original M1-M6 83/83 replay",
     "e4": "historical M6 failure/Fix1/owner baseline adjudication",
     "h4_0_f": "final ABI/foundation acceptance after E.1-E.4"
+  },
+  "last_attempt": {
+    "source_commit": "4c64286a2d1ee0dcc55298ad6727ea2bcbc39f4d",
+    "push_run": "46297160512",
+    "pull_request_run": "46297165443",
+    "disposition": "FAILED_BEFORE_RESPONSE_BODY_READ",
+    "observed_failure": "The Windows runner rejected the attachment response Content-Type before opening the response stream.",
+    "status_code": 200,
+    "final_response_uri_identity_check": "PASSED_BY_EXECUTION_ORDER",
+    "content_length_check": "PASSED_BY_EXECUTION_ORDER",
+    "response_body_read": false,
+    "package_sha256_computed": false,
+    "outer_zip_opened": false,
+    "windows_archive_audit_started": false,
+    "action": "Treat MIME type as advisory metadata; retain pinned byte length and SHA-256 as the package identity gates."
+  },
+  "intake_policy": {
+    "response_status": "HTTP 200 required after the explicitly bounded redirect",
+    "content_length": "Must equal the pinned package size",
+    "content_type": "Advisory only; normalized media type is recorded, never used as package identity",
+    "byte_identity": "Exact package size and SHA-256 must pass before ZIP parsing",
+    "redirect_policy": "At most one HTTPS redirect from github.com to objects.githubusercontent.com",
+    "archive_member_execution": false
   }
 }
