@@ -22,6 +22,9 @@ Assert-H4Preflight ([string]$manifest.evidence_state.e1_2_pr_run -ceq '462875796
 Assert-H4Preflight ([string]$manifest.evidence_package.filename -ceq 'H4.0-E-Archive-Evidence-Package-20261129.zip') 'evidence package filename is pinned'
 Assert-H4Preflight ([long]$manifest.evidence_package.size_bytes -eq 1639853) 'evidence package byte length is pinned'
 Assert-H4Preflight ([string]$manifest.evidence_package.sha256 -ceq '6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6') 'evidence package SHA-256 is pinned'
+Assert-H4Preflight ([long]$manifest.inputs.m1_m6.size_bytes -eq 95939) 'M1-M6 nested archive byte length is pinned'
+Assert-H4Preflight ([long]$manifest.inputs.m1_m6.embedded_sidecar.size_bytes -eq 12820) 'original M1-M6 sidecar byte length is pinned'
+Assert-H4Preflight ([long]$manifest.inputs.r25_r4.size_bytes -eq 1526590) 'R25-R4 nested archive byte length is pinned'
 $expectedPackageUrl = 'https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip'
 Assert-H4Preflight ([string]$manifest.evidence_package.package_download_url -ceq $expectedPackageUrl) 'exact GitHub attachment URL is pinned'
 $allowedHosts = @($manifest.evidence_package.allowed_download_hosts | ForEach-Object { ([string]$_).ToLowerInvariant() } | Sort-Object -Unique)
@@ -65,6 +68,11 @@ foreach ($contract in $requiredContracts) {
 }
 Assert-H4Preflight (-not $runnerText.Contains('Invoke-Expression')) 'runner does not use dynamic PowerShell expression execution'
 Assert-H4Preflight (-not $runnerText.Contains('Expand-Archive')) 'runner does not use permissive Expand-Archive extraction'
+Assert-H4Preflight ($runnerText.Contains('$pinnedMemberLengths.Add(''Archives/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip'',[long]$manifest.inputs.r25_r4.size_bytes)')) 'R25-R4 package member limit is bound to the pinned 1,526,590-byte manifest size'
+Assert-H4Preflight ($runnerText.Contains('if ([long]$entry.Length -ne $memberLimit)')) 'pinned nested archive and sidecar lengths must match exactly'
+Assert-H4Preflight ($runnerText.Contains('if ([long]$entry.Length -gt $memberLimit)')) 'non-pinned package members retain their conservative 600,000-byte ceiling'
+Assert-H4Preflight ($runnerText.Contains('Copy-H4ZipEntry -Entry $entry -DestinationRoot $extractRoot -MaximumBytes ([long]$memberLimits[[string]$entry.FullName])')) 'extraction uses the validated path-specific member limit'
+Assert-H4Preflight ($runnerText.Contains('$expandedTotal -gt 3000000')) 'aggregate expanded package size remains capped at 3,000,000 bytes'
 Assert-H4Preflight (-not $runnerText.Contains('$response.ContentType -notmatch')) 'Content-Type metadata does not gate package intake'
 Assert-H4Preflight (-not $runnerText.Contains('unsupported content type')) 'runner does not reject the package based on an advisory media type'
 Assert-H4Preflight ($runnerText.Contains('$outputDirectoryCreated = $true')) 'failure report is enabled only after this run creates a fresh output directory'
