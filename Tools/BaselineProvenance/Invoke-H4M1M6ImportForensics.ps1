@@ -212,6 +212,9 @@ try{
     [IO.File]::WriteAllText($dCompiler,$patched,([Text.UTF8Encoding]::new($false)));[IO.File]::Copy($verifier,$dVerifier,$false);[IO.File]::Copy($hello,$dHello,$false)
     $diagnosticHash=Get-FxSha256 $dCompiler;if($diagnosticHash -ceq $compilerHash){throw 'Diagnostic compiler copy did not differ from archived source'}
     if((Get-FxSha256 $dVerifier) -cne $verifierHash -or (Get-FxSha256 $dHello) -cne $helloHash){throw 'Diagnostic workspace verifier or Hello file differs from original'}
+    $diagnosticCompilerEvidence=Join-Path $outputFull 'diagnostic-only-SharnouCompiler.ps1'
+    [IO.File]::Copy($dCompiler,$diagnosticCompilerEvidence,$false)
+    if((Get-FxSha256 $diagnosticCompilerEvidence) -cne $diagnosticHash){throw 'Retained diagnostic compiler copy hash mismatch'}
 
     $stage='RETAIN_REJECTED_PE_BEFORE_ANALYSIS';$build=Join-Path $diagnosticRoot 'Build';New-Item -ItemType Directory -Path $build -Force|Out-Null;$rejected=Join-Path $build 'Hello.exe'
     $process=Invoke-FxPowerShell $dCompiler $diagnosticRoot @('-Source',$dHello,'-Output',$rejected) 600
@@ -224,14 +227,17 @@ try{
 
     $stage='INDEPENDENT_PE_BYTE_PARSING';$pe=Get-FxPeForensics $retained;Write-FxJson (Join-Path $outputFull 'pe-import-forensics.v1.json') $pe
     $archiveHashAfter=Get-FxSha256 $archiveFull;$compilerAfter=Get-FxSha256 $compiler;$verifierAfter=Get-FxSha256 $verifier
+    $diagnosticCompilerAfter=Get-FxSha256 $dCompiler;$diagnosticVerifierAfter=Get-FxSha256 $dVerifier;$diagnosticHelloAfter=Get-FxSha256 $dHello
     if($archiveHashAfter -cne $archiveHashBefore -or $compilerAfter -cne $compilerHash -or $verifierAfter -cne $verifierHash){throw 'Original archive/compiler/verifier immutability failed'}
-    $failureText='Import descriptor has a missing name or IAT.';$allLog=[string]$process.stdout+[Environment]::NewLine+[string]$process.stderr;$failureObserved=($allLog.IndexOf($failureText,[StringComparison]::OrdinalIgnoreCase) -ge 0)
+    if($diagnosticCompilerAfter -cne $diagnosticHash -or $diagnosticVerifierAfter -cne $verifierHash -or $diagnosticHelloAfter -cne $helloHash){throw 'Diagnostic compiler/verifier/Hello workspace changed during execution'}
+    $failureText='Import descriptor has a missing name or IAT.';$allLog=[string]$process.stdout+[Environment]::NewLine+[string]$process.stderr
+    $failureObserved=($process.exit_code -ne 0 -and $allLog.IndexOf($failureText,[StringComparison]::OrdinalIgnoreCase) -ge 0)
     $manifest=[ordered]@{
         schema_version=1;milestone='H.4.0-E.3.1';disposition=if($failureObserved){'REJECTED_PE_RETAINED_AND_PARSED_ROOT_CAUSE_UNIDENTIFIED'}else{'REJECTED_PE_RETAINED_FAILURE_SIGNATURE_NOT_CONFIRMED'}
         repository='Sharnou/Sharnou-Compiler';branch=$branch;commit=$commit;workflow_run_id=$env:GITHUB_RUN_ID;workflow_attempt=$env:GITHUB_RUN_ATTEMPT
         e2_dependency=[ordered]@{manifest_sha256=Get-FxSha256 $e2Path;manifest_commit=$e2.commit;manifest_branch=$e2.branch;workflow_run_id=$e2.workflow_run_id;disposition=$e2.disposition}
         inputs=[ordered]@{archive_bytes=$ai.Length;archive_sha256_before=$archiveHashBefore;compiler_sha256=$compilerHash;verifier_sha256=$verifierHash;hello_source_sha256=$helloHash;selected_members=@($members.ToArray())}
-        diagnostic_copy=[ordered]@{compiler_sha256=$diagnosticHash;exact_cleanup_catch_match_count=$patchCount;original_compiler_modified=$false;original_verifier_modified=$false;original_archive_modified=$false;archived_verifier_used=$true}
+        diagnostic_copy=[ordered]@{compiler_sha256=$diagnosticHash;retained_compiler_file='diagnostic-only-SharnouCompiler.ps1';compiler_sha256_after=$diagnosticCompilerAfter;verifier_sha256_after=$diagnosticVerifierAfter;hello_source_sha256_after=$diagnosticHelloAfter;exact_cleanup_catch_match_count=$patchCount;original_compiler_modified=$false;original_verifier_modified=$false;original_archive_modified=$false;archived_verifier_used=$true}
         compiler_process=[ordered]@{exit_code=$process.exit_code;timed_out=$process.timed_out;original_failure_signature=$failureText;original_failure_signature_observed=$failureObserved;stdout='diagnostic-compiler.stdout.txt';stderr='diagnostic-compiler.stderr.txt'}
         rejected_pe=[ordered]@{file='Rejected-Hello.exe';bytes=$rejectedBytes;sha256=$rejectedHash;parser_report='pe-import-forensics.v1.json'}
         parser=[ordered]@{machine=$pe.pe_header.machine;sections=$pe.pe_header.section_count;descriptor_slots_scanned=$pe.import_descriptors.scanned_slots;all_zero_terminator_found=$pe.import_descriptors.all_zero_terminator_found;import_iat_overlap=$pe.import_iat_intersection.overlaps;observed_overlap_bytes=$pe.import_iat_intersection.byte_count;root_cause_status='UNIDENTIFIED_PENDING_INDEPENDENT_REVIEW'}
