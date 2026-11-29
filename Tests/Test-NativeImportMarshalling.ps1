@@ -172,14 +172,14 @@ try {
         }
     }
     if ($null -eq $d3dText) { throw 'D3D11 compile-only PE has no .text section.' }
-    foreach ($encoding in @(
-        [byte[]]@(0x48,0x81,0xEC,0x60,0x00,0x00,0x00),
-        [byte[]]@(0x48,0x89,0x44,0x24,0x58),
-        [byte[]]@(0x48,0x89,0xC1),
-        [byte[]]@(0x48,0x89,0xC2),
-        [byte[]]@(0x49,0x89,0xC0),
-        [byte[]]@(0x49,0x89,0xC1)
-    )) {
+    $d3dEncodings = [System.Collections.Generic.List[byte[]]]::new()
+    $d3dEncodings.Add([byte[]]@(0x48,0x81,0xEC,0x60,0x00,0x00,0x00))
+    $d3dEncodings.Add([byte[]]@(0x48,0x89,0x44,0x24,0x58))
+    $d3dEncodings.Add([byte[]]@(0x48,0x89,0xC1))
+    $d3dEncodings.Add([byte[]]@(0x48,0x89,0xC2))
+    $d3dEncodings.Add([byte[]]@(0x49,0x89,0xC0))
+    $d3dEncodings.Add([byte[]]@(0x49,0x89,0xC1))
+    foreach ($encoding in $d3dEncodings) {
         if (-not (Test-ByteSequence -Haystack $d3dText -Needle $encoding)) {
             throw 'D3D11 12-argument native call is missing an expected shared-planner register/stack encoding.'
         }
