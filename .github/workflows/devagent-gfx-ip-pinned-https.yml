@@ -256,6 +256,10 @@ jobs:
         shell: powershell
         timeout-minutes: 4
         run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ImportForensicsPreflight.ps1
+      - name: H.4.0-E.3 original 83-case toolchain replay preflight
+        shell: powershell
+        timeout-minutes: 4
+        run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ReplayPreflight.ps1
       - name: H.4.0-E.2 check package publication gate
         id: e2-input
         shell: powershell
