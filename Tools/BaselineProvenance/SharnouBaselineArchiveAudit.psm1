@@ -524,7 +524,7 @@ function Compare-BaselineArchiveInventories {
             $seenWindows.Add($safe.RelativePath,$safe.RelativePath)
             if ([string]$entry.sha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'Inventory contains an invalid member SHA-256.' }
             if ([long]$entry.byteLength -lt 0) { throw 'Inventory contains a negative member length.' }
-            if (-not [bool]$entry.isDirectory -and [string]::IsNullOrEmpty([string]$entry.role)) {
+            if (-not $isDirectory -and [string]::IsNullOrEmpty([string]$entry.role)) {
                 throw 'Inventory file role is missing.'
             }
         }
@@ -546,7 +546,11 @@ function Compare-BaselineArchiveInventories {
         $sameBytes = ($leftMap[$path].sha256 -ceq $rightMap[$path].sha256 -and $leftMap[$path].byteLength -eq $rightMap[$path].byteLength)
         if ($sameBytes) {
             $same.Add($path)
-            if (-not [bool]$leftMap[$path].isDirectory -and -not [bool]$rightMap[$path].isDirectory) { $identicalFiles++ }
+            $leftIsDirectory = $false
+            $rightIsDirectory = $false
+            if ($leftMap[$path].PSObject.Properties['isDirectory']) { $leftIsDirectory = [bool]$leftMap[$path].isDirectory }
+            if ($rightMap[$path].PSObject.Properties['isDirectory']) { $rightIsDirectory = [bool]$rightMap[$path].isDirectory }
+            if (-not $leftIsDirectory -and -not $rightIsDirectory) { $identicalFiles++ }
         }
         else {
             $changed.Add([pscustomobject]@{
