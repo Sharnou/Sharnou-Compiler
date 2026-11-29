@@ -1369,8 +1369,9 @@ function Emit-D3D11RenderDemo {
 }
 function Emit-ThreadSyncCore {
     param([int] $BaseDepth)
-    $threadSlot = Get-TempSlotPosition -Depth $BaseDepth
-    $mutexSlot = Get-TempSlotPosition -Depth ($BaseDepth + 1)
+    # Keep persistent handles outside the planner's reusable argument staging slots.
+    $threadSlot = [int]$script:ActiveContext.ScratchPosition + 0x10
+    $mutexSlot = [int]$script:ActiveContext.ScratchPosition + 0x18
     $threadFail = New-UniqueLabel -Prefix 'thread_sync_thread_fail'
     $mutexFail = New-UniqueLabel -Prefix 'thread_sync_mutex_fail'
     $mutexWaitFail = New-UniqueLabel -Prefix 'thread_sync_mutex_wait_fail'
@@ -1742,6 +1743,13 @@ function Emit-Win64NativeDescriptorCall {
         $descriptor = $ArgumentDescriptors[$i]
         $parameter = $signature.Parameters[$i]
         $kind = [string]$descriptor.Kind
+        if ($parameter.CanonicalType -ceq 'LPTHREAD_START_ROUTINE') {
+            if ($kind -cne 'CodeAddress' -or [string]$descriptor.Label -cne '__sharnou_worker') {
+                throw 'LPTHREAD_START_ROUTINE is restricted to the compiler-owned, ABI-reviewed __sharnou_worker callback.'
+            }
+        } elseif ($kind -ceq 'CodeAddress') {
+            throw "CodeAddress is not permitted for native parameter type '$($parameter.CanonicalType)'."
+        }
         switch ($kind) {
             'Immediate' {
                 Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8))
