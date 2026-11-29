@@ -107,7 +107,10 @@ function Get-SharnouWin64CallPlan {
         throw "Win64 argument count mismatch or limit exceeded (received $ArgumentCount)."
     }
 
-    $returnDescriptor = $Signature.ReturnDescriptor
+    $returnDescriptor = $null
+    if ($null -ne $Signature.PSObject.Properties['ReturnDescriptor']) {
+        $returnDescriptor = $Signature.ReturnDescriptor
+    }
     if ($null -eq $returnDescriptor) {
         $returnDescriptor = Get-SharnouWin64TypeDescriptor -TypeName ([string]$Signature.ReturnCanonicalType)
     }
@@ -120,7 +123,10 @@ function Get-SharnouWin64CallPlan {
     $placements = [System.Collections.Generic.List[object]]::new()
     for ($i = 0; $i -lt $ArgumentCount; $i++) {
         $parameter = $Signature.Parameters[$i]
-        $descriptor = $parameter.TypeDescriptor
+        $descriptor = $null
+        if ($null -ne $parameter.PSObject.Properties['TypeDescriptor']) {
+            $descriptor = $parameter.TypeDescriptor
+        }
         if ($null -eq $descriptor) {
             $descriptor = Get-SharnouWin64TypeDescriptor -TypeName ([string]$parameter.CanonicalType)
         }
