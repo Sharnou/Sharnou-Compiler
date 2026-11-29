@@ -518,6 +518,7 @@ function New-BaselineArchiveInventory {
         audit = [pscustomobject]@{
             engine = 'SharnouBaselineArchiveAudit'
             status = 'INVENTORY_VERIFIED'
+            pathRootPrefix = $PathRootPrefix
             maximumArchiveBytes = $MaximumArchiveBytes
             maximumEntryBytes = $MaximumEntryBytes
             maximumTotalUncompressedBytes = $MaximumTotalUncompressedBytes
