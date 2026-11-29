@@ -163,3 +163,31 @@ D.1 does not perform OS function lookup or virtual unwind. D.2-D.5 remain pendin
 Windows run [#46242301063](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46242301063) completed successfully on exact head `184408e4c3edd7d7338c71fb843abfe720d6af0e`. D.1 passed 36/36; H.4.0-B stack-probe/unwind passed 6/6; H.4.0-C typed planner passed 59/59; runtime ABI, generated-call and manifest-backed IAT matrices passed. The independent verifier accepted an AMD64 PE32+ image with six sections, five DLLs and 33 imported APIs. The real `RtlCaptureContext` diagnostic completed with intact guards.
 
 This is D.1 qualification only. D.2-D.5 still need real OS lookup/unwind, nested caller recovery, leaf and large-frame paths, adversarial rejection, and final exact-head qualification. H.4.0-E provenance remains blocked/mandatory and H.4.0-F reconciliation/acceptance remains mandatory. No ABI acceptance is claimed.
+
+
+## 9. D.2 Windows SDK signature correction — 2026-11-29
+
+The D.2 runtime failure was isolated to the `RtlVirtualUnwind` argument layout, not to function lookup or the bounded runtime-function metadata validator.
+
+On exact tested source head `8d5a4ee0c73c841be09d8d9ed3b2374ab8fd2da9`, Windows Actions run [46252402647](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46252402647) read the selected Windows SDK header on the Windows Server 2025 x64 runner:
+
+`C:\\Program Files (x86)\\Windows Kits\\10\\Include\\10.0.26100.0\\um\\winnt.h`
+
+The installed SDK declaration was observed as **eight parameters**:
+
+1. `DWORD HandlerType`
+2. `DWORD64 ImageBase`
+3. `DWORD64 ControlPc`
+4. `PRUNTIME_FUNCTION FunctionEntry`
+5. `PCONTEXT ContextRecord`
+6. `PVOID* HandlerData`
+7. `PDWORD64 EstablisherFrame`
+8. `PKNONVOLATILE_CONTEXT_POINTERS ContextPointers`
+
+The old D.2 seven-argument call placed its EstablisherFrame pointer in the sixth slot, where the SDK declaration expects HandlerData, and placed ContextPointers in the seventh slot, where the SDK expects EstablisherFrame. The runner's diagnostic preserved the EstablisherFrame output-slot canary (`0x123456789ABCDEF0`) after the real API returned. The captured caller oracle therefore correctly failed; the previous permissive diagnostic was replaced with a strict success requirement.
+
+The previous seven-argument assumption came from the prose note on the Microsoft Learn API page that HandlerData is not present on x64. That note conflicts with the selected SDK's actual `winnt.h` prototype. H.4.0 follows the concrete selected SDK declaration and Windows call-slot evidence. The diagnostic manifest now models HandlerData as a typed `PVOID_PTR` pointer-to-pointer, and the Stage0 D.2/D.3 emitters pass a bounded writable HandlerData slot before EstablisherFrame and ContextPointers. The expected outgoing call frame remains 64 bytes: 32-byte home area plus four 8-byte stack arguments.
+
+**Qualification at the discovery head:** H.4.0-B stack-probe/unwind, H.4.0-B Runtime ABI, all H.4.0-C suites and D.1 passed on run 46252402647. D.2 correctly failed its strict caller-recovery assertion (9 passed, 1 failed); D.3 was skipped. This was a diagnostic discovery run, not D.2 acceptance.
+
+**Current implementation state:** the manifest, D.2 and both D.3 call sites, planner regressions and D.1/D.2/D.3 test contracts have been updated to the eight-parameter SDK declaration. This follow-up source head still requires a fresh exact-head Windows run to prove that EstablisherFrame is written, caller RIP/RSP/RBP recover correctly, all seven nonvolatile GPRs restore across both nested transitions, and the inherited gates remain green. No H.4.0-D or final ABI acceptance is claimed.
