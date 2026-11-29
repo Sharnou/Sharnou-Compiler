@@ -18,7 +18,7 @@ Replay the original M1-M6 regression contract on 64-bit Windows PowerShell 5.1 u
 - Archived original compiler SHA-256: `ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9`.
 - Archived original verifier SHA-256: `613593ce105c3cb7ab892d6d9182f83e7070e85cdcd04478a10b525a7680eb80`.
 
-The E.3 runner will not execute the archived compiler, archived verifier, or archived Build.ps1, Run.ps1, Dev.ps1 or Test.ps1 orchestrator. It executes only the five identified regression drivers after the original archive digest, sidecar and all 126 extracted member hashes pass.
+The E.3 runner does not invoke the archived Build.ps1, Run.ps1, Dev.ps1 or Test.ps1 orchestration wrappers. It does execute the original archived compiler to build Examples/Hello.sharnou as the prerequisite for the original PE-verifier suite; that compiler invokes the original archived PE verifier during post-write validation. It then invokes the five identified regression drivers after the original archive digest, sidecar and all 126 extracted member hashes pass.
 
 ## Frozen suite contract
 
@@ -73,3 +73,14 @@ The original M6 import-table gate remains `FAILED_PRESERVED`. The separate Fix1 
 The first exact-head E.3 candidate run \`46312335487\` completed the inherited H.1-H.4.0-D.5 matrix, E.1 55/55, and E.2 preflight successfully. It then failed in the new E.3 source preflight before the E.2 package publication gate or real-archive replay. The failing assertion searched for the literal token \`original_archive_bytes_modified=$false\` inside a double-quoted PowerShell string; PowerShell expanded \`$false\` to \`False\`, so the assertion tested a different string than intended.
 
 The fix uses a single-quoted literal token, stored in \`$archiveInvariantToken\`, and adds explicit checks for the original compiler and PE-verifier paths. This is a preflight test defect, not an archive/test/compiler execution failure. No original M1-M6 test was run in the failed attempt, no archive was modified, and no 83/83 result is inferred. E.3 remains pending until the fresh exact-head Windows run and artifact inspection.
+
+
+## E.3.1 import-descriptor forensic capture
+
+The first exact-head E.3 Windows replay on commit ae872aef6f12ccd8c899f4df57d2377606178bc3 failed before the PE-verifier suite could execute: the original compiler's Hello prerequisite build was rejected by the archived verifier with `Import descriptor has a missing name or IAT`. The run executed 79 of 83 cases: 36 passed, 43 failed, and the four PE-verifier cases were blocked by the missing Hello.exe prerequisite. The original compiler, verifier and five suite drivers matched their archive-derived SHA-256 pins; the original archive was not modified. No malformed PE was retained because the archived compiler deletes its output in the validation catch block.
+
+E.3.1 uses an isolated diagnostic path. It validates same-run E.2 binding and original archive identity, extracts only the original compiler, verifier and Hello source, and patches exactly one cleanup catch in a diagnostic-only compiler copy. The untouched archived verifier still performs the rejection. A bounds-checked independent PE32+ parser records section mappings, descriptor fields and raw bytes, DLL strings, lookup/IAT thunk tables, import and IAT directory ranges and their overlap. The rejected PE and diagnostic compiler copy are retained in a separate evidence artifact; the original archive/compiler/verifier are not modified.
+
+The source-layout hypothesis is that eight import descriptors occupy .idata+0x00 through .idata+0x9F, while the third IAT begins at .idata+0xA0 and overwrites the required null descriptor. The import directory size is 0xB4 and the IAT directory starts at .idata+0x70, suggesting 0x44 bytes of overlap. This remains a hypothesis until retained PE bytes independently establish the exact raw fields and ranges. E.3.1 is forensic capture only; E.3.2 must be a separate repair after artifact inspection. E.4 and H.4.0-F remain blocked.
+
+**E.3.1 implementation status:** workflow-integrated; exact-head Windows execution and independent artifact inspection pending. No forensic PASS or compiler repair is claimed.

@@ -7,6 +7,16 @@ This register separates active blockers from historical findings. Do not close a
 
 ## Active blockers
 
+### E3 - Original M1-M6 replay blocked by import-descriptor validation; E.3.1 forensics pending
+
+- Tracking issue #71; PR #72 remains DRAFT / OPEN / UNMERGED.
+- Latest observed exact-head run #46313284224 failed during the original compiler Hello.exe prerequisite. Accounting: 83 expected, 79 executed, 36 passed, 43 failed, 0 skipped; four PE-verifier cases were blocked.
+- Original compiler, verifier and all five frozen harnesses matched their archive-derived SHA-256 pins. The original M1-M6 archive was not modified. The archived compiler deleted the rejected PE after the verifier returned `Import descriptor has a missing name or IAT`, preventing direct byte forensics.
+- E.3.1 forensic source and workflow integration are prepared but not yet executed or qualified. Do not mark the source-layout overlap hypothesis as proven until the retained PE artifact is inspected.
+- E.3.2 is blocked on E.3.1 byte-level evidence. Any repair must be separate from the archived compiler and must not substitute R25-R4, Fix1 or current-H.4 components.
+- **Status: E.3 FAILED; E.3.1 IMPLEMENTED_NOT_YET_EXECUTED; E.3.2 BLOCKED ON FORENSIC EVIDENCE; E.4 NOT_STARTED; H.4.0-F CLOSED.**
+
+
 ### B1 - Frozen 83-case M1-M6 baseline not integrated into the default branch
 
 - Tracking issue: [#9 - Restore and pin the exact frozen 83-case Milestone 1-6 regression baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9).

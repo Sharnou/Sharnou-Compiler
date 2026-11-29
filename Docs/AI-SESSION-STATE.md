@@ -1,23 +1,23 @@
 # AI Session State - Sharnou Compiler
 
+## ACTIVE H.4.0-E.3 / E.3.1 STATUS - 2026-11-30
 
-## ACTIVE H.4.0-E.2 STATUS - 2026-11-29
+- Repository: Sharnou/Sharnou-Compiler.
+- Active branch: devagent-h4-e2-windows-real-archive-audit-20261129.
+- PR #72 remains OPEN, DRAFT and UNMERGED. Do not merge or promote any baseline.
+- Latest observed pre-forensics head: ae872aef6f12ccd8c899f4df57d2377606178bc3.
+- Latest exact-head Windows run: #46313284224; E.1 synthetic auditor 55/55 and E.2 real-archive audit passed, but E.3 original replay failed.
+- E.3 accounting: 83 expected, 79 executed, 36 passed, 43 failed, 0 skipped; four PE-verifier cases were blocked because the original compiler failed to create Hello.exe.
+- Pinned identities: archive SHA-256 0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164; compiler SHA-256 ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9; verifier SHA-256 613593ce105c3cb7ab892d6d9182f83e7070e85cdcd04478a10b525a7680eb80.
+- Failure text: Import descriptor has a missing name or IAT. The original compiler deletes the rejected PE in its verifier-failure catch, so E.3 retained no PE bytes for direct inspection.
+- E.3.1 forensic source, launcher, Windows preflight and separate artifact workflow are included in this candidate. Status is IMPLEMENTED_NOT_YET_EXECUTED until exact-head Windows capture and independent artifact inspection.
+- Only the isolated diagnostic compiler copy's cleanup catch may change. The original archived verifier must remain byte-identical and must still reject the PE. Archive/compiler/verifier/Hello hashes, bounded PE32+ parsing and archive immutability are mandatory.
+- The suspected import-descriptor/IAT overlap is a source-layout hypothesis, not a forensic conclusion. Do not implement E.3.2 until retained PE bytes confirm the actual descriptor fields.
+- E.4 remains NOT_STARTED; H.4.0-F remains CLOSED_NOT_STARTED. No R25-R4/Fix1 substitution, adapter, current-H.4 compiler/verifier overlay, baseline authorization or default-branch change.
 
-- Repository: `Sharnou/Sharnou-Compiler`.
-- Active branch: `devagent-h4-e2-windows-real-archive-audit-20261129`.
-- PR: [#72 - H.4.0-E.2 Windows real archive provenance](https://github.com/Sharnou/Sharnou-Compiler/pull/72), draft and unmerged.
-- Parent E.1.2 exact-head Windows qualification: PASS on `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`; push/PR runs #46287574946/#46287579663.
-- Immutable package attachment URL is pinned in `Tests/BaselineProvenance/windows-real-archive-evidence.v1.json`; expected size 1,639,853 and SHA-256 `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6`.
-- Candidate `4c64286a2d1ee0dcc55298ad6727ea2bcbc39f4d` passed the complete inherited H.1/H.2/H.3, DGA-GFX, H.4.0-B/C/D.1-D.5 and E.1 (48/48) suites, and E.2 preflight. Its real-archive intake failed before reading the package response body because the runner rejected Content-Type metadata. No Windows package digest, outer ZIP, original archive or sidecar verification is claimed from that attempt. Push/PR: #46297160512/#46297165443.
-- Next remediation increment: **H.4.0-E.2.1 - HTTP media-type neutralization and byte-identity intake**. Treat Content-Type as advisory; record normalized MIME metadata, keep exact Content-Length and SHA-256 gates, and only open ZIP after SHA-256 passes. Emit machine-readable failure-phase diagnostics without persisting signed redirect URLs.
-- E.2.1 implementation commit and next exact-head Windows runs are to be recorded below after branch update.
-- E.3 original M1-M6 83-case replay: NOT STARTED. E.4 historical M6/Fix1/provenance adjudication: NOT STARTED. H.4.0-F: CLOSED_NOT_STARTED.
-- Do not merge PR #72, substitute M1-M6/R25-R4, execute archive members, or weaken any inherited gate.
-
-
-**Last updated:** 2026-11-29 Africa/Cairo
-**Repository:** `Sharnou/Sharnou-Compiler`  
-**Branch:** `Sharnou-Compiler`  
+**Last updated:** 2026-11-30 Africa/Cairo
+**Repository:** `Sharnou/Sharnou-Compiler`
+**Branch:** `Sharnou-Compiler`
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
 
 > This file is the live status snapshot, not a claim that the AI can monitor the repository in the background. Update it at the end of every completed AI work session.

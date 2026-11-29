@@ -20,7 +20,7 @@
     "windows_inventory_comparison": "PASS_DIFFERENT_126_COMMON_111_IDENTICAL_15_CHANGED_0_M1_ONLY_485_R25_ONLY",
     "e2_windows_audit": "PASS_EXACT_HEAD_8F3C281EEE24CCC9564216A31A70EDB024020B99",
     "e2_package_url": "https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
-    "e3_m1_m6_83_case_replay": "IMPLEMENTED_NOT_YET_EXECUTED",
+    "e3_m1_m6_83_case_replay": "EXECUTED_FAILED_79_OF_83_36_PASS_43_FAIL_4_BLOCKED",
     "e4_historical_m6_fix1_adjudication": "NOT_STARTED",
     "h4_0_f": "CLOSED_NOT_STARTED",
     "e2_exact_head": "8f3c281eee24ccc9564216a31a70edb024020b99",
@@ -28,9 +28,13 @@
     "e2_pr_run": "46304347716",
     "e2_push_artifact_id": "15327492786",
     "e2_push_artifact_sha256": "2d8ac71e1b7403791aa3a2cc4253e284987b0009f1804d9c616906f382cdbe73",
-    "e3_exact_head_windows_qualification": "PENDING",
+    "e3_exact_head_windows_qualification": "FAILED_E3_IMPORT_DESCRIPTOR_MISSING_NAME_OR_IAT",
     "e3_implementation_branch": "devagent-h4-e2-windows-real-archive-audit-20261129",
-    "e3_pr": "72_DRAFT_OPEN_UNMERGED"
+    "e3_pr": "72_DRAFT_OPEN_UNMERGED",
+    "e3_latest_failed_run": "46313284224",
+    "e3_latest_failed_artifact_id": "15331180211",
+    "e3_1_import_descriptor_forensics": "IMPLEMENTED_NOT_YET_EXECUTED",
+    "e3_1_exact_head_windows_qualification": "PENDING"
   },
   "evidence_package": {
     "filename": "H4.0-E-Archive-Evidence-Package-20261129.zip",

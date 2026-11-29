@@ -1,12 +1,16 @@
 # Sharnou Compiler and Engine - Accepted Development Plan
 
-**Last maintained:** 2026-11-20 22:49 Africa/Cairo
+**Last maintained:** 2026-11-30 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** Milestone 7A - native control flow  
+**Current focus:** H.4.0-E.3.1 - original M1-M6 import-descriptor forensic capture  
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
+
+## Current qualification gate - 2026-11-30
+
+PR #72 remains draft, open and unmerged. E.1 and E.2 passed in the latest observed exact-head run, but the original M1-M6 replay failed at the archived compiler's Hello.exe prerequisite: 79/83 cases executed, 36 passed, 43 failed, and four PE-verifier cases were blocked. E.3.1 is the immediate forensic increment: preserve the rejected PE from a diagnostic-only compiler copy and independently parse it before authorizing a separate E.3.2 compiler repair. E.4 remains not started; H.4.0-F remains closed. This is not a claim that the historical compiler or baseline is repaired.
 
 ## 1. Product objective
 
