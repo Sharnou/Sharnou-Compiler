@@ -103,9 +103,19 @@ try {
         'IsProcessorFeaturePresent','WSAGetLastError'
     )
     foreach ($api in $requiredNativeApis) {
+        if ($api -eq 'WSAGetLastError') {
+            if (@($manifest.imports | Where-Object { $_.module -eq 'Ws2_32.dll' -and $_.name -eq $api -and $_.returnType -eq 'INT32' -and $_.argumentCount -eq 0 }).Count -ne 1) {
+                throw "Native import '$api' does not have exactly one manifest-backed signed INT32 no-argument signature."
+            }
+            continue
+        }
         if ($compilerText -notmatch ("Name\s*=\s*'{0}'" -f [regex]::Escape($api))) {
             throw "Native import '$api' has no explicit typed Win64 signature registry entry."
         }
+    }
+    if ($compilerText -notmatch '\$script:NativeImports\s*=\s*\$script:NativeAbiManifest\.Imports' -or
+        $compilerText -notmatch 'foreach\s*\(\$entry\s+in\s+\$manifest\.imports\)') {
+        throw 'Manifest import signatures are not converted into the compiler-owned typed native import registry.'
     }
     if ($compilerText -notmatch 'LPTHREAD_START_ROUTINE.*LPVOID.*DWORD.*LPDWORD' -or
         $compilerText -notmatch "LPTHREAD_START_ROUTINE is restricted to the compiler-owned") {
