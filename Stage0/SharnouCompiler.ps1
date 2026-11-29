@@ -968,12 +968,14 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-StoreRaxFrame -SlotPosition $handleSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-LeaRdxFrame -SlotPosition $script:ActiveContext.ScratchPosition
-            Emit-LoadEaxFrame -SlotPosition $capacitySlot; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0))
-            Emit-LeaRaxFrame -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000); Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
-            Emit-Win64CallIat -TargetRva ([UInt32]0x30B0) -StackArguments @(
-                @{ Kind = 'Immediate'; Value = 0 }
-            ) # ReadFile; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failRead
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'ReadFile' -ParameterTypes @('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED') -ReturnType 'BOOL' -ArgumentDescriptors @(
+                @{ Kind='FrameQword'; SlotPosition=$handleSlot },
+                @{ Kind='FrameAddress'; SlotPosition=$script:ActiveContext.ScratchPosition },
+                @{ Kind='FrameDword'; SlotPosition=$capacitySlot },
+                @{ Kind='FrameAddress'; SlotPosition=($script:ActiveContext.ScratchPosition + 0x1000) },
+                @{ Kind='Null' }
+            )
+            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failRead
             Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000)); Emit-StoreEaxFrame -SlotPosition $countSlot
             Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot }); Emit-LoadEaxFrame -SlotPosition $countSlot; Emit-Jump -Label $doneLabel
             Mark-CodeLabel -Label $failRead; Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot }); Emit-Jump -Label $failOpen
@@ -996,12 +998,16 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-StoreRaxFrame -SlotPosition $handleSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-LeaRdxFrame -SlotPosition $script:ActiveContext.ScratchPosition
-            Emit-LoadEaxFrame -SlotPosition $indexSlot; Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC0, 0x01, 0x41, 0x89, 0xC0)) # read index + 1 bytes
-            Emit-LeaRaxFrame -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000); Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
-            Emit-Win64CallIat -TargetRva ([UInt32]0x30B0) -StackArguments @(
-                @{ Kind = 'Immediate'; Value = 0 }
-            ) # ReadFile; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failRead
+            $lengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 4)
+            Emit-LoadEaxFrame -SlotPosition $indexSlot; Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC0, 0x01)); Emit-StoreEaxFrame -SlotPosition $lengthSlot # read index + 1 bytes
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'ReadFile' -ParameterTypes @('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED') -ReturnType 'BOOL' -ArgumentDescriptors @(
+                @{ Kind='FrameQword'; SlotPosition=$handleSlot },
+                @{ Kind='FrameAddress'; SlotPosition=$script:ActiveContext.ScratchPosition },
+                @{ Kind='FrameDword'; SlotPosition=$lengthSlot },
+                @{ Kind='FrameAddress'; SlotPosition=($script:ActiveContext.ScratchPosition + 0x1000) },
+                @{ Kind='Null' }
+            )
+            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failRead
             Emit-LoadEaxFrame -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000)
             Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $indexSlot); Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC1, 0x01, 0x39, 0xC8)); Emit-JumpConditional -ConditionCode 0x82 -Label $failRead # fail if read count < index + 1
             Emit-LoadEaxFrame -SlotPosition $indexSlot
