@@ -372,6 +372,8 @@ function New-BaselineArchiveInventory {
         [Parameter(Mandatory=$true)][long]$ExpectedSizeBytes,
         [int]$ExpectedEntryCount = -1,
         [string]$SidecarPath,
+        [string]$SidecarEntryPath,
+        [string]$SidecarRootPrefix,
         [string]$ExpectedSidecarSha256,
         [string]$OutputPath,
         [long]$MaximumArchiveBytes = 67108864,
@@ -399,6 +401,7 @@ function New-BaselineArchiveInventory {
     $zip = [IO.Compression.ZipFile]::OpenRead($fullArchive)
     $fileRecords = New-Object 'System.Collections.Generic.List[object]'
     $entryRecords = New-Object 'System.Collections.Generic.List[object]'
+    [byte[]]$embeddedSidecarBytes = $null
     [long]$totalUncompressed = 0
     try {
         if ($zip.Entries.Count -ne $layout.Count) { throw 'ZIP framework entry inventory differs from the independently parsed central directory.' }
@@ -422,6 +425,9 @@ function New-BaselineArchiveInventory {
                 }
                 if ($actualLength -ne [long]$record.UncompressedSize) { throw ('ZIP member expanded size mismatch: '+$record.RelativePath) }
                 $data = $memory.ToArray()
+                if ($SidecarEntryPath -and [string]::Equals($record.RelativePath,$SidecarEntryPath,[StringComparison]::Ordinal)) {
+                    $embeddedSidecarBytes = $data
+                }
                 $actualCrc = Get-BaselineCrc32 -Bytes $data
                 if ($actualCrc -cne $record.Crc32) { throw ('ZIP member CRC-32 mismatch: '+$record.RelativePath) }
                 $sha256 = Get-BaselineSha256 -Bytes $data
@@ -451,11 +457,38 @@ function New-BaselineArchiveInventory {
     finally { $zip.Dispose() }
 
     $sidecarResult = $null
+    if ($SidecarPath -and $SidecarEntryPath) { throw 'Specify only one of SidecarPath or SidecarEntryPath.' }
     if ($SidecarPath) {
         if (-not $ExpectedSidecarSha256) { throw 'ExpectedSidecarSha256 is required when SidecarPath is provided.' }
+        if ($SidecarRootPrefix) { throw 'SidecarRootPrefix is only valid with SidecarEntryPath.' }
         $sidecarResult = Read-BaselineSha256Sidecar -Path $SidecarPath -ExpectedSha256 $ExpectedSidecarSha256 -Files @($fileRecords.ToArray())
     }
-    elseif ($ExpectedSidecarSha256) { throw 'ExpectedSidecarSha256 was supplied without a SidecarPath.' }
+    elseif ($SidecarEntryPath) {
+        if (-not $ExpectedSidecarSha256) { throw 'ExpectedSidecarSha256 is required when SidecarEntryPath is provided.' }
+        if ($null -eq $embeddedSidecarBytes) { throw 'The requested embedded SHA256 sidecar entry is absent from the ZIP archive.' }
+        $safeSidecar = ConvertTo-BaselineEntryPath -EntryName $SidecarEntryPath
+        if ($safeSidecar.IsDirectory) { throw 'Embedded SHA256 sidecar path must identify a regular file.' }
+        if ($SidecarRootPrefix -and -not $SidecarRootPrefix.EndsWith('/')) { throw 'SidecarRootPrefix must end in a forward slash.' }
+        $sidecarFiles = New-Object 'System.Collections.Generic.List[object]'
+        foreach ($file in $fileRecords) {
+            if ([string]::Equals([string]$file.path,$SidecarEntryPath,[StringComparison]::Ordinal)) { continue }
+            $filePath = [string]$file.path
+            if ($SidecarRootPrefix) {
+                if (-not $filePath.StartsWith($SidecarRootPrefix,[StringComparison]::Ordinal)) {
+                    throw ('Archive member is outside the configured sidecar root: '+$filePath)
+                }
+                $filePath = $filePath.Substring($SidecarRootPrefix.Length)
+            }
+            if ([string]::IsNullOrEmpty($filePath)) { throw 'Sidecar root prefix resolves a file to an empty path.' }
+            $sidecarFiles.Add([pscustomobject]@{path=$filePath;sha256=$file.sha256})
+        }
+        $sidecarResult = Read-BaselineSha256SidecarBytes -Bytes $embeddedSidecarBytes -ExpectedSha256 $ExpectedSidecarSha256 -Files @($sidecarFiles.ToArray())
+        $sidecarResult | Add-Member -NotePropertyName entryPath -NotePropertyValue $SidecarEntryPath
+        $sidecarResult | Add-Member -NotePropertyName rootPrefix -NotePropertyValue $SidecarRootPrefix
+    }
+    elseif ($ExpectedSidecarSha256 -or $SidecarRootPrefix) {
+        throw 'ExpectedSidecarSha256 or SidecarRootPrefix was supplied without a sidecar source.'
+    }
 
     $inventory = [pscustomobject]@{
         schemaVersion = 1
