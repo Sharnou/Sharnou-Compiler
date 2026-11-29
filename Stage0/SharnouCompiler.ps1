@@ -1580,14 +1580,21 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
         @{ Kind='FrameAddress'; SlotPosition=$imageBaseSlot },
         @{ Kind='Null' }
     )
+    # Preserve the native return before the diagnostic marker: marker emission
+    # performs another call and is allowed to clobber volatile RAX.
+    Emit-StoreRaxFrame -SlotPosition $functionEntrySlot
     Emit-Win64D2DiagnosticMarker -Value 272 # second RtlLookupFunctionEntry returned
+    Emit-LoadRaxFrame -SlotPosition $functionEntrySlot
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]71)
-    Emit-StoreRaxFrame -SlotPosition $functionEntrySlot
     Emit-Win64D2DiagnosticMarker -Value 273 # immediately before second GetModuleHandleA
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(@{ Kind='Null' })
+    # Preserve HMODULE across the marker call before comparing it with the
+    # ImageBase written by RtlLookupFunctionEntry.
+    Emit-StoreRaxFrame -SlotPosition $moduleHandleSlot
     Emit-Win64D2DiagnosticMarker -Value 274 # second GetModuleHandleA returned
+    Emit-LoadRaxFrame -SlotPosition $moduleHandleSlot
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel

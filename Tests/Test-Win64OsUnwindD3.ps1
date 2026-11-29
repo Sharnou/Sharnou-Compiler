@@ -71,6 +71,8 @@ try{
  Assert-D3 ($compilerText -match 'D.3 independent live inner-frame save-slot oracle' -and $compilerText -match 'savedFrameOffset' -and $compilerText -match 'ReferenceEquals\(\$script:ActiveContext,\$innerFunction.Context\)') 'D.3 independently validates physical d3_inner save slots before OS unwind'
  Assert-D3 ($compilerText -match 'contextPointersSlot \+ 0x98' -and $compilerText -match 'IntegerContext\[16\]') 'D.3 uses the AMD64 KNONVOLATILE_CONTEXT_POINTERS integer-union RBX offset after 16 floating pointers'
  Assert-D3 ($compilerText -match 'function Emit-PrintFrameDword' -and $compilerText -match 'actualRbxPointerSlot') 'D.3 includes mismatch-only full-width ContextPointers.Rbx address diagnostics'
+ Assert-D3 ([regex]::IsMatch($compilerText,'(?s)Value 271.*?Name ''RtlLookupFunctionEntry''.*?Emit-StoreRaxFrame -SlotPosition \$functionEntrySlot.*?Value 272.*?Emit-LoadRaxFrame -SlotPosition \$functionEntrySlot.*?0x48,0x85,0xC0')) 'D.3 preserves the second RtlLookupFunctionEntry result across diagnostic marker calls before null validation'
+ Assert-D3 ([regex]::IsMatch($compilerText,'(?s)Value 273.*?Name ''GetModuleHandleA''.*?Emit-StoreRaxFrame -SlotPosition \$moduleHandleSlot.*?Value 274.*?Emit-LoadRaxFrame -SlotPosition \$moduleHandleSlot.*?0x48,0x3B,0x85')) 'D.3 preserves the second GetModuleHandleA result across diagnostic marker calls before image-base comparison'
  Assert-D3 ($compilerText -notmatch 'RtlAddFunctionTable|RtlInstallFunctionTableCallback') 'nested test relies on the PE static function table, not dynamic registration'
 
  New-Item -ItemType Directory -Path $buildRoot -Force|Out-Null
