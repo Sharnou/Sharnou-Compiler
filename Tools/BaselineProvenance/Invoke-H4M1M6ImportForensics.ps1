@@ -133,9 +133,6 @@ if($ParserSelfTest){
     New-Item -ItemType Directory -Path $temp -Force|Out-Null
     $passed=0
     try{
-        $p=Get-FxPeForensics (Join-Path $temp 'valid.exe'); if($false){} 
-    }catch{}
-    try{
         $valid=Join-Path $temp 'valid.exe';New-FxSyntheticPe $valid 'Valid';$p=Get-FxPeForensics $valid
         if(-not $p.import_descriptors.all_zero_terminator_found -or $p.import_descriptors.records.Count -ne 2){throw 'Valid descriptor/terminator test failed'};$passed++
         $missingName=Join-Path $temp 'missing-name.exe';New-FxSyntheticPe $missingName 'MissingName';$p=Get-FxPeForensics $missingName
