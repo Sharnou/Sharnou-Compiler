@@ -75,26 +75,16 @@ try{
  $exitCode=$LASTEXITCODE
  $actual=@(($lines|ForEach-Object{[string]$_})|Where-Object{$_ -ne ''})
  if($exitCode -ne 0){throw "D.3 executable exited with code $exitCode. Output=[$($actual -join ',')]."}
- if($actual.Count -eq 1 -and $actual[0] -match '^\d+
-
- Write-Host ''
- Write-Host ("H.4.0-D.3 nested OS unwind and nonvolatile restoration: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
- if($script:Failed -ne 0){exit 1}
-}
-catch{
- Write-Host "H.4.0-D.3: FAIL - $($_.Exception.Message)" -ForegroundColor Red
- throw
-}
- -and $actual[0] -cne '1'){
-  $phase=[int]$actual[0]
+ $phase=0
+ if(($actual.Count -eq 1) -and [int]::TryParse([string]$actual[0],[ref]$phase) -and $phase -ne 1){
   $phaseNames=@{
    10='CONTEXT capture and initial field validation'
    20='first RtlLookupFunctionEntry did not return a function entry'
    21='first function-entry image identity check'
    22='first bounded RUNTIME_FUNCTION or UNWIND_INFO validation'
    30='first runtime-function validation completed; failure before the first unwind call'
-   40='first RtlVirtualUnwind call'
-   50='first unwind return, live RSP or EstablisherFrame'
+   40='first RtlVirtualUnwind call returned an unexpected handler result'
+   50='first unwind live RSP or EstablisherFrame'
    51='first recovered inner-to-outer RIP/RSP/RBP oracle'
    60='first unwind RBX restoration'
    61='first unwind RSI restoration'
@@ -107,8 +97,8 @@ catch{
    71='second function-entry image identity check'
    72='second bounded RUNTIME_FUNCTION or UNWIND_INFO validation'
    80='second runtime-function validation completed; failure during second-frame setup'
-   90='second RtlVirtualUnwind call'
-   100='second unwind return, live RSP or EstablisherFrame'
+   90='second RtlVirtualUnwind call returned an unexpected handler result'
+   100='second unwind live RSP or EstablisherFrame'
    101='second recovered outer-to-entry RIP/RSP/RBP oracle'
    110='final caller RBX restoration'
    111='final caller RSI restoration'
