@@ -220,7 +220,7 @@ function Read-BaselineZipLayout {
         $localNameLength = Read-BaselineU16 -Bytes $Bytes -Offset ($local+26)
         $localExtraLength = Read-BaselineU16 -Bytes $Bytes -Offset ($local+28)
         if ($localFlags -ne $flags -or $localMethod -ne $method) { throw 'ZIP local and central flags/method differ.' }
-        if (($local+$30+$localNameLength+$localExtraLength) -gt $centralOffset) { throw 'ZIP local filename/extra data exceeds archive bounds.' }
+        if (($local+30+$localNameLength+$localExtraLength) -gt $centralOffset) { throw 'ZIP local filename/extra data exceeds archive bounds.' }
         Test-BaselineZipExtraFields -Bytes $Bytes -Offset ($local+30+$localNameLength) -Length $localExtraLength
         $localName = ConvertFrom-BaselineZipName -Bytes $Bytes -Offset ($local+30) -Length $localNameLength -Flags $localFlags
         if (-not [string]::Equals($localName,$name,[StringComparison]::Ordinal)) { throw 'ZIP local and central filenames differ.' }
