@@ -3030,11 +3030,21 @@ function New-UnwindInfoBytes {
 }
 function Emit-Epilogue {
     param([object] $Context = $script:ActiveContext)
-    foreach ($record in @($Context.NonvolatileSaveRecords | Sort-Object RegisterNumber -Descending)) {
+    $saveRecords = @($Context.NonvolatileSaveRecords)
+    foreach ($record in ($saveRecords | Sort-Object RegisterNumber -Descending)) {
         Emit-Bytes -Bytes ([byte[]]$record.Load)
         Emit-I32 -Value (Get-FrameDisp -SlotPosition ([int]$record.SlotPosition))
     }
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x65, 0x00, 0x5D, 0xC3)) # lea rsp,[rbp+0]; pop rbp; ret
+    if ($saveRecords.Count -gt 0) {
+        # These frames deliberately advertise RSP-based unwind offsets. End
+        # their epilogues with a direct stack deallocation rather than using
+        # the pre-allocation RBP value as a frame-register restore base.
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xC4)) # add rsp,FrameSize
+        Emit-I32 -Value ([int]$Context.FrameSize)
+        Emit-Bytes -Bytes ([byte[]]@(0x5D, 0xC3)) # pop rbp; ret
+    } else {
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x65, 0x00, 0x5D, 0xC3)) # lea rsp,[rbp+0]; pop rbp; ret
+    }
 }
 function Test-ImageBasic {
     param([byte[]] $Image)
