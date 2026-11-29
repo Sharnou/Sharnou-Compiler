@@ -74,9 +74,46 @@ try{
  $lines=@(& $outputPath 2>&1)
  $exitCode=$LASTEXITCODE
  $actual=@(($lines|ForEach-Object{[string]$_})|Where-Object{$_ -ne ''})
+ $breadcrumbNames=@{
+  210='capture fields validated'
+  220='first lookup and runtime metadata validated'
+  230='entering first RtlVirtualUnwind'
+  240='first RtlVirtualUnwind returned'
+  250='first frame RIP/RSP/RBP and EstablisherFrame validated'
+  260='outer seven nonvolatile sentinels validated'
+  270='original caller save-slot oracle captured'
+  280='second lookup and runtime metadata validated'
+  290='entering second RtlVirtualUnwind'
+  300='second RtlVirtualUnwind returned'
+  310='second frame RIP/RSP/RBP and EstablisherFrame validated'
+  320='final caller RBX check'
+  321='final caller RSI check'
+  322='final caller RDI check'
+  323='final caller R12 check'
+  324='final caller R13 check'
+  325='final caller R14 check'
+  326='final caller R15 check'
+ }
+ $observedBreadcrumbs=@()
+ foreach($line in $actual){
+  $number=0
+  if([int]::TryParse([string]$line,[ref]$number) -and $breadcrumbNames.ContainsKey($number)){
+   $observedBreadcrumbs+= $number
+  }
+ }
+ if($observedBreadcrumbs.Count -gt 0){
+  $lastBreadcrumb=[int]$observedBreadcrumbs[-1]
+  Write-Host ("D.3 last completed runtime breadcrumb: {0} ({1}); trace=[{2}]" -f $lastBreadcrumb,$breadcrumbNames[$lastBreadcrumb],($observedBreadcrumbs -join ','))
+ }else{
+  Write-Host 'D.3 produced no runtime breadcrumbs before termination.' -ForegroundColor Yellow
+ }
  if($exitCode -ne 0){throw "D.3 executable exited with code $exitCode. Output=[$($actual -join ',')]."}
+ $resultValues=@($actual|Where-Object{
+  $number=0
+  -not([int]::TryParse([string]$_,[ref]$number) -and $breadcrumbNames.ContainsKey($number))
+ })
  $phase=0
- if(($actual.Count -eq 1) -and [int]::TryParse([string]$actual[0],[ref]$phase) -and $phase -ne 1){
+ if(($resultValues.Count -eq 1) -and [int]::TryParse([string]$resultValues[0],[ref]$phase) -and $phase -ne 1){
   $phaseNames=@{
    10='CONTEXT capture and initial field validation'
    20='first RtlLookupFunctionEntry did not return a function entry'
@@ -111,10 +148,10 @@ try{
   }
   $description=if($phaseNames.ContainsKey($phase)){$phaseNames[$phase]}else{'unmapped D.3 failure point'}
   Write-Host ("D.3 runtime failure phase: {0} ({1})" -f $phase,$description) -ForegroundColor Yellow
- }else{
-  Write-Host ("D.3 runtime output: [{0}]" -f ($actual -join ',')) -ForegroundColor Yellow
+ }elseif($resultValues.Count -gt 0){
+  Write-Host ("D.3 non-diagnostic result values: [{0}]" -f ($resultValues -join ','))
  }
- Assert-D3 ($actual.Count -eq 1 -and $actual[0] -ceq '1') 'real Windows unwinder recovers inner-to-outer and outer-to-entry contexts, restoring all seven nonvolatile GPRs'
+ Assert-D3 ($resultValues.Count -eq 1 -and $resultValues[0] -ceq '1') 'real Windows unwinder recovers inner-to-outer and outer-to-entry contexts, restoring all seven nonvolatile GPRs'
 
  Write-Host ''
  Write-Host ("H.4.0-D.3 nested OS unwind and nonvolatile restoration: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
