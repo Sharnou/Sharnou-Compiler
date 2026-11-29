@@ -1733,7 +1733,7 @@ function Emit-Win64NativeDescriptorCall {
         try {
             $null = Assert-SharnouWin64ArgumentDescriptor -Parameter $parameter -Descriptor $descriptor
         } catch {
-            throw "Native import '$Module!$Name' argument $i: $($_.Exception.Message)"
+            throw "Native import '$Module!$Name' argument ${i}: $($_.Exception.Message)"
         }
         if ($parameter.CanonicalType -ceq 'LPTHREAD_START_ROUTINE' -and
             [string]$descriptor.Label -cne '__sharnou_worker') {
