@@ -52,7 +52,6 @@ jobs:
             'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json',
             'Schemas/DevAgent/GfxNativeWin64NetworkAbi.v1.schema.json',
             'Docs/DGA-GFX-0.5H-ABI-AND-PINNED-TLS.md',
-            'Docs/DGA-GFX-0.5H.4-NATIVE-TYPED-IMPORTS.md',
             'Docs/DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md'
           )
           foreach ($path in $paths) {
