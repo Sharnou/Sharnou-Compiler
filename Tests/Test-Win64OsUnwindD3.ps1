@@ -65,6 +65,7 @@ try{
  Assert-D3 ($compilerText -match 'RtlVirtualUnwind' -and $compilerText -match 'expectedMainRipSlot' -and $compilerText -match 'expectedRegisterBase') 'D.3 computes independent two-frame RIP/RSP/RBP and saved-register oracles'
  Assert-D3 ($compilerText -match 'D.3 independent live inner-frame save-slot oracle' -and $compilerText -match 'savedFrameOffset' -and $compilerText -match 'ReferenceEquals\(\$script:ActiveContext,\$innerFunction.Context\)') 'D.3 independently validates physical d3_inner save slots before OS unwind'
  Assert-D3 ($compilerText -match 'contextPointersSlot \+ 0x98' -and $compilerText -match 'IntegerContext\[16\]') 'D.3 uses the AMD64 KNONVOLATILE_CONTEXT_POINTERS integer-union RBX offset after 16 floating pointers'
+ Assert-D3 ($compilerText -match 'function Emit-PrintFrameDword' -and $compilerText -match 'actualRbxPointerSlot') 'D.3 includes mismatch-only full-width ContextPointers.Rbx address diagnostics'
  Assert-D3 ($compilerText -notmatch 'RtlAddFunctionTable|RtlInstallFunctionTableCallback') 'nested test relies on the PE static function table, not dynamic registration'
 
  New-Item -ItemType Directory -Path $buildRoot -Force|Out-Null
@@ -107,11 +108,41 @@ try{
   326='final caller R15 check'
  }
  $observedBreadcrumbs=@()
+ $contextPointerDiagnostics=@{}
+ $pendingPointerDiagnostic=$null
+ $resultValueList=[System.Collections.Generic.List[string]]::new()
+ $pointerDiagnosticNames=@{
+  251='ActualRbxPointerLow'
+  252='ActualRbxPointerHigh'
+  253='ExpectedRbxPointerLow'
+  254='ExpectedRbxPointerHigh'
+ }
  foreach($line in $actual){
   $number=0
-  if([int]::TryParse([string]$line,[ref]$number) -and $breadcrumbNames.ContainsKey($number)){
-   $observedBreadcrumbs+= $number
+  if([int]::TryParse([string]$line,[ref]$number)){
+   if($breadcrumbNames.ContainsKey($number)){
+    $observedBreadcrumbs+= $number
+    if($pointerDiagnosticNames.ContainsKey($number)){$pendingPointerDiagnostic=$pointerDiagnosticNames[$number]}
+   }elseif($null -ne $pendingPointerDiagnostic){
+    $contextPointerDiagnostics[$pendingPointerDiagnostic]=$number
+    $pendingPointerDiagnostic=$null
+   }else{
+    $resultValueList.Add([string]$number)
+   }
+  }elseif($null -ne $pendingPointerDiagnostic){
+   throw "D.3 pointer diagnostic '$pendingPointerDiagnostic' was not followed by a numeric DWORD."
+  }else{
+   $resultValueList.Add([string]$line)
   }
+ }
+ if($contextPointerDiagnostics.Count -eq 4){
+  $actualLow=[UInt64][BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$contextPointerDiagnostics.ActualRbxPointerLow),0)
+  $actualHigh=[UInt64][BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$contextPointerDiagnostics.ActualRbxPointerHigh),0)
+  $expectedLow=[UInt64][BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$contextPointerDiagnostics.ExpectedRbxPointerLow),0)
+  $expectedHigh=[UInt64][BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$contextPointerDiagnostics.ExpectedRbxPointerHigh),0)
+  $actualRbxPointer=($actualHigh * [UInt64]4294967296) + $actualLow
+  $expectedRbxPointer=($expectedHigh * [UInt64]4294967296) + $expectedLow
+  Write-Host ("D.3 ContextPointers.Rbx mismatch: actual=0x{0:X16}, expected-inner-save-slot=0x{1:X16}" -f $actualRbxPointer,$expectedRbxPointer) -ForegroundColor Yellow
  }
  if($observedBreadcrumbs.Count -gt 0){
   $lastBreadcrumb=[int]$observedBreadcrumbs[-1]
@@ -120,10 +151,7 @@ try{
   Write-Host 'D.3 produced no runtime breadcrumbs before termination.' -ForegroundColor Yellow
  }
  if($exitCode -ne 0){throw "D.3 executable exited with code $exitCode. Output=[$($actual -join ',')]."}
- $resultValues=@($actual|Where-Object{
-  $number=0
-  -not([int]::TryParse([string]$_,[ref]$number) -and $breadcrumbNames.ContainsKey($number))
- })
+ $resultValues=@($resultValueList.ToArray())
  $phase=0
  if(($resultValues.Count -eq 1) -and [int]::TryParse([string]$resultValues[0],[ref]$phase) -and $phase -ne 1){
   $phaseNames=@{

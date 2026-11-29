@@ -1421,8 +1421,9 @@ function Emit-Win64OsUnwindD3Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0))
     Emit-StoreRaxFrame -SlotPosition $liveRspSlot
         # Pass writable, zero-initialized, bounded storage for the optional
-    # KNONVOLATILE_CONTEXT_POINTERS result. Do not dereference its contents
-    # in D.3 until the SDK-native structure-layout probe is independently done.
+    # 0x100-byte AMD64 KNONVOLATILE_CONTEXT_POINTERS record. The post-call
+    # RBX pointer diagnostic below uses the SDK-compatible integer-union slot
+    # at offset 0x98 and compares it with the independently planned frame slot.
     for($pointerIndex=0;$pointerIndex -lt 32;$pointerIndex++){
         Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
     }
@@ -1475,12 +1476,34 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
         Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 cannot resolve the unique inner RBX save record for ContextPointers validation.'
     }
     $innerRbxDisp = [long]$innerRbxRecord[0].SlotPosition - [long]$innerContext.FrameSize
-    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]59)
+    $expectedRbxPointerSlot = $expectedRegisterBase
+    $actualRbxPointerSlot = $expectedRegisterBase + 8
+    $pointerMatchLabel = New-UniqueLabel -Prefix 'd3_context_pointers_rbx_match'
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x8D,0x85)) # lea rax,[rbp+innerRbxDisp]
     Emit-I32 -Value ([int]$innerRbxDisp)
+    Emit-StoreRaxFrame -SlotPosition $expectedRbxPointerSlot
+    Emit-LoadRaxFrame -SlotPosition ($contextPointersSlot + 0x98)
+    Emit-StoreRaxFrame -SlotPosition $actualRbxPointerSlot
+    Emit-LoadRaxFrame -SlotPosition $expectedRbxPointerSlot
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
-    Emit-I32 -Value (Get-FrameDisp -SlotPosition ($contextPointersSlot + 0x98))
-    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $actualRbxPointerSlot)
+    Emit-JumpConditional -ConditionCode 0x84 -Label $pointerMatchLabel
+
+    # On mismatch, print both 64-bit addresses as low/high DWORDs. This
+    # identifies whether the OS points at a different in-frame slot, a caller
+    # slot, or leaves the RBX pointer null; the failing phase remains 59.
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]59)
+    Emit-Win64D2DiagnosticMarker -Value 251 # actual ContextPointers.Rbx low DWORD follows
+    Emit-PrintFrameDword -SlotPosition $actualRbxPointerSlot
+    Emit-Win64D2DiagnosticMarker -Value 252 # actual ContextPointers.Rbx high DWORD follows
+    Emit-PrintFrameDword -SlotPosition ($actualRbxPointerSlot + 4)
+    Emit-Win64D2DiagnosticMarker -Value 253 # expected inner RBX save-slot low DWORD follows
+    Emit-PrintFrameDword -SlotPosition $expectedRbxPointerSlot
+    Emit-Win64D2DiagnosticMarker -Value 254 # expected inner RBX save-slot high DWORD follows
+    Emit-PrintFrameDword -SlotPosition ($expectedRbxPointerSlot + 4)
+    Emit-Jump -Label $failLabel
+
+    Mark-CodeLabel -Label $pointerMatchLabel
     Emit-Win64D2DiagnosticMarker -Value 255 # OS ContextPointers.Rbx identifies the exact inner RBX save slot
 
     # The first unwind must restore the outer function's saved nonvolatile
@@ -2714,6 +2737,33 @@ function Emit-PrintInteger {
     $writeLengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 5)
 
     Emit-IntegerExpression -Node $Node
+    Emit-StoreEaxFrame -SlotPosition $valueSlot
+    $formatItem = Register-DataConstant -Value '%d'
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'wsprintfA' -ParameterTypes @('LPSTR','LPCSTR','INT32') -ReturnType 'INT32' -ImportRva ([UInt32]0x3090) -ApiIsVariadic $true -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=0x30 },
+        @{ Kind='DataAddress'; DataItem=$formatItem },
+        @{ Kind='FrameDword'; SlotPosition=$valueSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x8E -Label '__runtime_fail'
+    Emit-StoreEaxFrame -SlotPosition 0x74
+
+    Emit-LoadEaxFrame -SlotPosition 0x74
+    Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x02))
+    Emit-StoreEaxFrame -SlotPosition $writeLengthSlot
+    Emit-LoadEaxFrame -SlotPosition 0x74
+    Emit-LeaRdxFrame -SlotPosition 0x30
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0xC6,0x02,0x0D,0xC6,0x42,0x01,0x0A))
+    Emit-WriteCall -BufferDescriptor @{ Kind='FrameAddress'; SlotPosition=0x30 } -LengthDescriptor @{ Kind='FrameDword'; SlotPosition=$writeLengthSlot }
+}
+function Emit-PrintFrameDword {
+    param([int] $SlotPosition)
+    $baseDepth = [int]$script:TempDepth
+    $valueSlot = Get-TempSlotPosition -Depth ($baseDepth + 4)
+    $writeLengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 5)
+
+    Emit-LoadEaxFrame -SlotPosition $SlotPosition
     Emit-StoreEaxFrame -SlotPosition $valueSlot
     $formatItem = Register-DataConstant -Value '%d'
     Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'wsprintfA' -ParameterTypes @('LPSTR','LPCSTR','INT32') -ReturnType 'INT32' -ImportRva ([UInt32]0x3090) -ApiIsVariadic $true -ArgumentDescriptors @(
