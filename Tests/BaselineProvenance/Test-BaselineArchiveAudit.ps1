@@ -112,6 +112,10 @@ try {
     Assert-Baseline ($inventory.audit.status -eq 'INVENTORY_VERIFIED' -and $inventory.sourceArchive.fileCount -eq 3 -and $inventory.sidecar.verified) 'valid archive and original sidecar produce a verified inventory'
     Assert-Baseline ($inventory.files.Count -eq 3 -and ($inventory.files | Where-Object {$_.path -eq 'Tests/Test-Core.ps1'}).role -eq 'test-script') 'inventory records all file paths and deterministic role classification'
     Assert-Baseline ($inventory.sourceArchive.sha256 -eq (Get-TestHash -Bytes ([IO.File]::ReadAllBytes($validZip)))) 'archive SHA-256 is computed from the exact source bytes'
+    $inventoryPaths = [string[]]@($inventory.entries | ForEach-Object { $_.path })
+    $ordinalPaths = [string[]]@($inventoryPaths)
+    [Array]::Sort($ordinalPaths,[StringComparer]::Ordinal)
+    Assert-Baseline (($inventoryPaths -join '|') -ceq ($ordinalPaths -join '|')) 'inventory entries are serialized in ordinal path order'
     Assert-Baseline (($inventory.files | Where-Object {$_.path -eq 'Tests/Fixtures/input.txt'}).sha256 -eq (Get-TestHash -Bytes ([Text.Encoding]::UTF8.GetBytes('frozen-input')))) 'uncompressed member SHA-256 is computed from member bytes'
 
     $wrongHashParams = @{
@@ -165,6 +169,15 @@ try {
         $badSha = Get-TestHash -Bytes $badBytes
         Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $badZip -ExpectedSha256 $badSha -ExpectedSizeBytes $badBytes.LongLength } ('unsafe ZIP path rejected: '+$badName)
     }
+
+    $directoryZip = Join-Path $tempRoot 'directory-entry.zip'
+    Write-TestZip -Path $directoryZip -Entries @(
+        [pscustomobject]@{Name='Empty/';Text='';Symlink=$false},
+        [pscustomobject]@{Name='Files/a.txt';Text='a';Symlink=$false}
+    )
+    $directoryBytes = [IO.File]::ReadAllBytes($directoryZip)
+    $directoryInventory = New-BaselineArchiveInventory -ArchivePath $directoryZip -ExpectedSha256 (Get-TestHash -Bytes $directoryBytes) -ExpectedSizeBytes $directoryBytes.LongLength
+    Assert-Baseline ($directoryInventory.sourceArchive.entryCount -eq 2 -and $directoryInventory.sourceArchive.fileCount -eq 1 -and @($directoryInventory.entries | Where-Object {$_.isDirectory}).Count -eq 1) 'directory records are retained separately from regular file members'
 
     $duplicateZip = Join-Path $tempRoot 'duplicate.zip'
     Write-TestZip -Path $duplicateZip -Entries @(
