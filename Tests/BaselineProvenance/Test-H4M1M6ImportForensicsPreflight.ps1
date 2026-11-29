@@ -5,6 +5,7 @@ $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $launcherPath = Join-Path $root 'Tools\BaselineProvenance\Invoke-H4M1M6ImportForensics.ps1'
 $payloadPath = Join-Path $root 'Tools\BaselineProvenance\Invoke-H4M1M6ImportForensics.ps1.gz'
+Add-Type -AssemblyName System.IO.Compression
 if (-not (Test-Path -LiteralPath $launcherPath -PathType Leaf)) { throw 'E.3.1 launcher is missing.' }
 if (-not (Test-Path -LiteralPath $payloadPath -PathType Leaf)) { throw 'E.3.1 implementation payload is missing.' }
 $passed = 0
@@ -30,6 +31,10 @@ finally {
     $gzip.Dispose()
     $payloadInput.Dispose()
 }
+        $payloadSha = [Security.Cryptography.SHA256]::Create()
+        try { $sourceHash = [BitConverter]::ToString($payloadSha.ComputeHash($sourceBytes)).Replace('-','').ToLowerInvariant() }
+        finally { $payloadSha.Dispose() }
+        Assert-E31 ($sourceHash -ceq '8b350335a2d2dc18b6cf3b803d13b0300e18e59e89b06db1393f405999ac65e3') 'Expanded E.3.1 source SHA-256 differs from the reviewed implementation pin.'
 $source = [Text.Encoding]::UTF8.GetString($sourceBytes)
 Assert-E31 ($source.Length -ge 10000 -and $source.Length -le 100000) 'Expanded E.3.1 source length is outside permitted bounds.'
 $sourceTokens = $null
@@ -39,6 +44,7 @@ $sourceSummary = @($sourceErrors | ForEach-Object { 'line '+[string]$_.Extent.St
 Assert-E31 ($sourceErrors.Count -eq 0) ('Expanded E.3.1 implementation must parse in Windows PowerShell 5.1: '+$sourceSummary)
 $required = @(
     '95939','0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164',
+    'Add-Type -AssemblyName System.IO.Compression.FileSystem',
     'ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9',
     '613593ce105c3cb7ab892d6d9182f83e7070e85cdcd04478a10b525a7680eb80',
     '17c18d666842a2650cee78305d106bdcc8c37b736ccf0d2589b7a44f6c6220e7',
