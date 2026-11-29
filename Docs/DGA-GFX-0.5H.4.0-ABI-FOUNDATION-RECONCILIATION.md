@@ -245,3 +245,16 @@ The original M6 historical compiler's import-table gate remains FAILED. A correc
 The E.1 auditor now supports an embedded sidecar path/root-prefix and has a synthetic embedded-sidecar positive/negative test. Exact-head Windows PowerShell 5.1 qualification is still pending; earlier runs failed at the synthetic E.1 step and must not be reported as passing. The 83-case source-suite replay against the current H.4 candidate is also NOT RUN.
 
 Current disposition: original archive bytes and M1-M6 sidecar hash/member verification PASS in independent byte-level review; cross-archive classification DIFFERENT; exact-head Windows PowerShell 5.1 auditor and 83-case replay pending; H.4.0-F not started.
+
+
+## H.4.0-E.2 handoff - Windows real archive attestation - 2026-11-29
+
+H.4.0-E.2 is tracked by [issue #71](https://github.com/Sharnou/Sharnou-Compiler/issues/71) and designed in `Docs/DGA-GFX-0.5H.4.0-E.2-WINDOWS-REAL-ARCHIVE-ATTESTATION.md`. Its evidence inputs are pinned in `Tests/BaselineProvenance/windows-real-archive-evidence.v1.json`.
+
+The E.1.1 scalar-Count assertion has been fixed at commit `949f2248914ba57523d4abe94081a51dc7286c84`; exact-head Windows push [#46286859735](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286859735) and PR [#46286864143](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286864143) were still IN_PROGRESS at the time of this handoff. The previous exact-head E.1 run failed at the PowerShell test harness cardinality assertion; the current result is not yet known and must not be described as passed.
+
+The original M1-M6 and R25-R4 ZIP byte streams and sidecar are present in the working evidence package. Package name `H4.0-E-Archive-Evidence-Package-20261129.zip`, size 1,639,853 bytes, SHA-256 `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6`. M1-M6 original ZIP SHA-256 `0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164`; internal sidecar SHA-256 `61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9`; R25-R4 archive SHA-256 `CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274`.
+
+Independent raw-byte review verifies M1-M6 sidecar 125/125 and classifies the two archives as DIFFERENT (111 same shared / 15 changed shared / 485 R25-only / 0 M1-only). E.2 still needs to reproduce these results in Windows PowerShell 5.1. The Windows runner requires a stable URL for the evidence package; it cannot consume the local ChatGPT /mnt/data path. The package must be attached to issue #71 or put at an owner-controlled HTTPS location before an E.2 CI execution can be claimed.
+
+E.3 exact-head M1-M6 83-case execution has not run. E.4 historical M6 failure/Fix1 provenance adjudication has not started. H.4.0-F remains NOT STARTED; final ABI acceptance is not claimed.
