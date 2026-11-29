@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "auditMethod": "Independent Python raw ZIP byte audit; not a Windows PowerShell 5.1 auditor result",
+  "classification": "DIFFERENT",
+  "m1_m6": {
+    "filename": "Sharnou-Compiler-Milestone6-D3D11-Release.zip",
+    "bytes": 95939,
+    "sha256": "0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164",
+    "files": 126,
+    "zipCrc": "PASS",
+    "embeddedSidecar": {
+      "path": "Sharnou-Compiler-Milestone6/SHA256SUMS.txt",
+      "bytes": 12820,
+      "sha256": "61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9",
+      "rows": 125,
+      "hashMatchedMembers": 125,
+      "malformed": 0,
+      "duplicates": 0,
+      "missing": 0,
+      "unlisted": 0,
+      "mismatches": 0,
+      "result": "PASS"
+    }
+  },
+  "r25_r4": {
+    "filename": "Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip",
+    "bytes": 1526590,
+    "sha256": "CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274",
+    "files": 611,
+    "duplicateNames": 0,
+    "zipCrc": "PASS"
+  },
+  "normalizedComparison": {
+    "m1_m6PrefixRemoved": "Sharnou-Compiler-Milestone6/",
+    "commonPaths": 126,
+    "byteIdenticalCommon": 111,
+    "changedCommon": 15,
+    "m1_m6Only": 0,
+    "r25_r4Only": 485,
+    "changedPaths": [
+      "ARCHITECTURE.md",
+      "Build.ps1",
+      "Dev.ps1",
+      "README.md",
+      "Run.ps1",
+      "SHA256SUMS.txt",
+      "TEST_PLAN.md",
+      "Test.ps1",
+      "Tests/Negative/UnsupportedSyntax.sharnou",
+      "Tests/Test-EngineFoundations.ps1",
+      "Tests/Test-Stage2.ps1",
+      "Tests/Test-Stage4.ps1",
+      "Tests/Test-Stage5.ps1",
+      "Tests/Test-Stage6.ps1",
+      "Tools/SharnouPEVerify.ps1"
+    ],
+    "findings": [
+      "M1-M6 unsupported-syntax fixture begins with if; R25-R4 fixture changes it to elif because Stage 7A supports if.",
+      "Several test runners change compiler path to Stage0/SharnouCompiler-6A7A-Merged.ps1.",
+      "PE verifier source differs."
+    ]
+  },
+  "nativeWindowsPowerShell51Qualification": "PENDING",
+  "exactHead83CaseReplay": "NOT_RUN",
+  "historicalM6CompilerDisposition": "ORIGINAL IMPORT-TABLE GATE FAILED; DO NOT OVERWRITE",
+  "fix1ReplayDisposition": "REPORTED 83/83; exact compiler/result and runner/invocation provenance incomplete; not approved as selected baseline",
+  "finalAbiAcceptance": "NOT_STARTED"
+}
