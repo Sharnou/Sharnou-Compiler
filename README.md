@@ -207,6 +207,13 @@ The synthetic auditor tests do not prove historical archive provenance. The orig
 
 For the historical M1-M6 archive, the original `SHA256SUMS.txt` is embedded in the ZIP. The auditor can verify it without extracting or modifying the source package:
 
-    .\Tools\BaselineProvenance\Invoke-BaselineArchiveAudit.ps1 -ArchivePath <M1-M6.zip> -ExpectedSha256 0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164 -ExpectedSizeBytes 95939 -ExpectedEntryCount 126 -SidecarEntryPath Sharnou-Compiler-Milestone6/SHA256SUMS.txt -SidecarRootPrefix Sharnou-Compiler-Milestone6/ -ExpectedSidecarSha256 61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9 -OutputInventoryPath <M1-M6-inventory.json>
+    .\Tools\BaselineProvenance\Invoke-BaselineArchiveAudit.ps1 -ArchivePath <M1-M6.zip> -ExpectedSha256 0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164 -ExpectedSizeBytes 95939 -ExpectedEntryCount 126 -SidecarEntryPath Sharnou-Compiler-Milestone6/SHA256SUMS.txt -PathRootPrefix Sharnou-Compiler-Milestone6/ -ExpectedSidecarSha256 61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9 -OutputInventoryPath <M1-M6-inventory.json>
 
 The R25-R4 ZIP is inventoried independently with its pinned hash and size and no M1-M6 sidecar requirement. Compare the resulting inventories only after both have been independently verified.
+
+
+For a one-command Windows PowerShell 5.1 audit of both pinned archives, use the real-baseline wrapper. It writes both inventories and the comparison into a new output directory, verifies the M1-M6 embedded sidecar, and requires the pre-reviewed DIFFERENT classification and file counts:
+
+    .\Tools\BaselineProvenance\Run-H4BaselineProvenance.ps1 -M1M6ArchivePath <M1-M6.zip> -R25R4ArchivePath <R25-R4.zip> -OutputDirectory <new-output-directory>
+
+The wrapper strips only the M1-M6 outer archive folder from normalized comparison paths. Raw original names remain in the inventory, and the original archive SHA-256 pins are required before comparison.
