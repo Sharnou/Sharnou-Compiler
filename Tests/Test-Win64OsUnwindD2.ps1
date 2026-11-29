@@ -21,6 +21,14 @@ Import-Module -Name $osUnwindModule -Force -ErrorAction Stop
 
 $script:Passed = 0
 $script:Failed = 0
+function Read-U16At {
+    param([byte[]] $Bytes,[int] $Offset)
+    return [BitConverter]::ToUInt16($Bytes,$Offset)
+}
+function Read-U32At {
+    param([byte[]] $Bytes,[int] $Offset)
+    return [BitConverter]::ToUInt32($Bytes,$Offset)
+}
 function Assert-D2 {
     param([bool] $Condition, [string] $Name)
     if ($Condition) { $script:Passed++; Write-Host "PASS: $Name" -ForegroundColor Green }
