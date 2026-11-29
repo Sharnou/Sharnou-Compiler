@@ -1701,7 +1701,8 @@ function Emit-Win64NativeDescriptorCall {
         [string[]] $ParameterTypes,
         [string] $ReturnType,
         [object[]] $ArgumentDescriptors,
-        [UInt32] $ImportRva = 0
+        [UInt32] $ImportRva = 0,
+        [bool] $ApiIsVariadic = $false
     )
 
     if ($null -eq $ArgumentDescriptors) { $ArgumentDescriptors = @() }
@@ -1714,6 +1715,10 @@ function Emit-Win64NativeDescriptorCall {
         $signature = $script:NativeImports[$identity].Signature
     } else {
         $signature = New-CompilerNativeSignature -Module $Module -Name $Name -ParameterTypeNames $ParameterTypes -ReturnTypeName $ReturnType -ImportRva $ImportRva
+        if ($ApiIsVariadic) {
+            $signature | Add-Member -NotePropertyName UnderlyingApiIsVariadic -NotePropertyValue $true -Force
+            $signature | Add-Member -NotePropertyName VarArgTypesPinnedAtCallSite -NotePropertyValue $true -Force
+        }
     }
     if ($ImportRva -ne 0) { $signature.ImportRva = $ImportRva }
     if ($null -eq $signature -or [UInt32]$signature.ImportRva -lt 0x3000 -or [UInt32]$signature.ImportRva -ge 0x4000) {
@@ -1835,25 +1840,57 @@ function Emit-StringExpression {
     }
 }
 function Emit-WriteCall {
-    Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaR9Frame -SlotPosition 0x70
-    Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 0 }
+    param([object] $BufferDescriptor, [object] $LengthDescriptor, [int] $HandleSlot = 0x78, [int] $BytesWrittenSlot = 0x70)
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'WriteFile' -ParameterTypes @('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$HandleSlot },
+        $BufferDescriptor,
+        $LengthDescriptor,
+        @{ Kind='FrameAddress'; SlotPosition=$BytesWrittenSlot },
+        @{ Kind='Null' }
     )
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
 }
 function Emit-PrintString {
     param([object] $Node)
-    Emit-StringExpression -Node $Node; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xD0)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)); Emit-WriteCall
-    $newlineItem = Register-DataConstant -Value "`r`n"; Emit-DataAddress -DataItem $newlineItem; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)); Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB8, 0x02, 0x00, 0x00, 0x00)); Emit-WriteCall
+    $baseDepth = [int]$script:TempDepth
+    $bufferSlot = Get-TempSlotPosition -Depth ($baseDepth + 4)
+    $lengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 5)
+
+    Emit-StringExpression -Node $Node
+    Emit-StoreRaxFrame -SlotPosition $bufferSlot
+    Emit-StoreEdxFrame -SlotPosition $lengthSlot
+    Emit-WriteCall -BufferDescriptor @{ Kind='FrameQword'; SlotPosition=$bufferSlot } -LengthDescriptor @{ Kind='FrameDword'; SlotPosition=$lengthSlot }
+
+    $newlineItem = Register-DataConstant -Value "`r`n"
+    Emit-WriteCall -BufferDescriptor @{ Kind='DataAddress'; DataItem=$newlineItem } -LengthDescriptor @{ Kind='Immediate'; Value=2 }
 }
 function Emit-PrintInteger {
     param([object] $Node)
-    Emit-IntegerExpression -Node $Node; $formatItem = Register-DataConstant -Value '%d'; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)); Emit-LeaRcxFrame -SlotPosition 0x30; Emit-DataAddress -DataItem $formatItem; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)); Emit-CallIat -TargetRva ([UInt32]0x3090)
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x8E -Label '__runtime_fail'; Emit-StoreEaxFrame -SlotPosition 0x74
-    Emit-LoadEaxFrame -SlotPosition 0x74; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x01, 0xC2)); Emit-Bytes -Bytes ([byte[]]@(0xC6, 0x02, 0x0D)); Emit-Bytes -Bytes ([byte[]]@(0xC6, 0x42, 0x01, 0x0A))
-    Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-LoadEaxFrame -SlotPosition 0x74; Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC0, 0x02)); Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)); Emit-LeaR9Frame -SlotPosition 0x70; Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 0 }
-    ); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+    $baseDepth = [int]$script:TempDepth
+    $valueSlot = Get-TempSlotPosition -Depth ($baseDepth + 4)
+    $writeLengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 5)
+
+    Emit-IntegerExpression -Node $Node
+    Emit-StoreEaxFrame -SlotPosition $valueSlot
+    $formatItem = Register-DataConstant -Value '%d'
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'wsprintfA' -ParameterTypes @('LPSTR','LPCSTR','INT32') -ReturnType 'INT32' -ImportRva ([UInt32]0x3090) -ApiIsVariadic $true -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=0x30 },
+        @{ Kind='DataAddress'; DataItem=$formatItem },
+        @{ Kind='FrameDword'; SlotPosition=$valueSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x8E -Label '__runtime_fail'
+    Emit-StoreEaxFrame -SlotPosition 0x74
+
+    Emit-LoadEaxFrame -SlotPosition 0x74
+    Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x02))
+    Emit-StoreEaxFrame -SlotPosition $writeLengthSlot
+    Emit-LoadEaxFrame -SlotPosition 0x74
+    Emit-LeaRdxFrame -SlotPosition 0x30
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC2))
+    Emit-Bytes -Bytes ([byte[]]@(0xC6,0x02,0x0D,0xC6,0x42,0x01,0x0A))
+    Emit-WriteCall -BufferDescriptor @{ Kind='FrameAddress'; SlotPosition=0x30 } -LengthDescriptor @{ Kind='FrameDword'; SlotPosition=$writeLengthSlot }
 }
 function Emit-Statement {
     param([object] $Statement)
