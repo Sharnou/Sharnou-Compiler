@@ -1094,10 +1094,12 @@ function Emit-Win64OsUnwindD2Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $liveRspSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 85 # live RSP is unchanged after API return
 
     Emit-LoadRaxFrame -SlotPosition $establisherSlot
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xE8)) # cmp rax,rbp
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 86 # EstablisherFrame matches the callee RBP
     Emit-Win64D2DiagnosticMarker -Value 90 # live stack and establisher-frame checks passed
 
     foreach ($field in @(
@@ -1111,6 +1113,7 @@ function Emit-Win64OsUnwindD2Probe {
         Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     }
 
+    Emit-Win64D2DiagnosticMarker -Value 100 # caller RIP/RSP/RBP oracle comparisons passed
     foreach ($guard in $guards) {
         Emit-LoadRaxFrame -SlotPosition ([int]$guard.Slot)
         Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9))
@@ -1119,6 +1122,7 @@ function Emit-Win64OsUnwindD2Probe {
         Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     }
 
+    Emit-Win64D2DiagnosticMarker -Value 110 # all four context canaries remain intact
     Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
     Emit-Jump -Label $doneLabel
     Mark-CodeLabel -Label $failLabel
@@ -1135,9 +1139,9 @@ function Emit-Win64OsUnwindD3SetSentinels {
             [UInt64]0x778899AABBCCDDEE
         )
         Inner = @(
-            [UInt64]0xA112233445566778,[UInt64]0xA223344556677889,[UInt64]0xA33445566778899A,
-            [UInt64]0xA445566778899AAB,[UInt64]0xA5566778899AABBC,[UInt64]0xA66778899AABBCCD,
-            [UInt64]0xA778899AABBCCDDE
+            [Convert]::ToUInt64('A112233445566778',16),[Convert]::ToUInt64('A223344556677889',16),[Convert]::ToUInt64('A33445566778899A',16),
+            [Convert]::ToUInt64('A445566778899AAB',16),[Convert]::ToUInt64('A5566778899AABBC',16),[Convert]::ToUInt64('A66778899AABBCCD',16),
+            [Convert]::ToUInt64('A778899AABBCCDDE',16)
         )
     }
     if (-not $sets.ContainsKey($Kind)) { throw "Unknown D.3 nonvolatile sentinel set '$Kind'." }
