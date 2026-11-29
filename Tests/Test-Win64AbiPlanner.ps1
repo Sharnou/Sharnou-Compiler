@@ -94,6 +94,24 @@ try {
     Assert-Rejected { Get-SharnouWin64TypeDescriptor -TypeName 'UNKNOWN_NATIVE_TYPE' } 'unknown type rejected'
     Assert-Rejected { Get-SharnouWin64CallPlan -Signature ([pscustomobject]@{Version=1;Architecture='ARM64';CallingConvention='MicrosoftX64';IsVariadic=$false;Parameters=@();ParameterCount=0;ReturnCanonicalType='I32'}) -ArgumentCount 0 } 'wrong architecture rejected'
 
+    $i32Parameter = (New-TestSignature -ParameterTypes @('I32')).Parameters[0]
+    $u32Parameter = (New-TestSignature -ParameterTypes @('U32')).Parameters[0]
+    $pointerParameter = (New-TestSignature -ParameterTypes @('PVOID')).Parameters[0]
+    $callbackParameter = (New-TestSignature -ParameterTypes @('LPTHREAD_START_ROUTINE')).Parameters[0]
+    Assert-Plan ([bool](Assert-SharnouWin64ArgumentDescriptor -Parameter $i32Parameter -Descriptor @{Kind='Immediate';Value=-123})) 'signed scalar immediate descriptor accepted'
+    Assert-Plan ([bool](Assert-SharnouWin64ArgumentDescriptor -Parameter $u32Parameter -Descriptor @{Kind='Immediate';Value=4294967285})) 'unsigned DWORD pseudo-handle bit pattern accepted'
+    Assert-Plan ([bool](Assert-SharnouWin64ArgumentDescriptor -Parameter $pointerParameter -Descriptor @{Kind='Null'})) 'NULL accepted for pointer parameter'
+    Assert-Plan ([bool](Assert-SharnouWin64ArgumentDescriptor -Parameter $pointerParameter -Descriptor @{Kind='FrameAddress';SlotPosition=128})) 'frame address accepted for pointer parameter'
+    Assert-Plan ([bool](Assert-SharnouWin64ArgumentDescriptor -Parameter $callbackParameter -Descriptor @{Kind='CodeAddress';Label='__sharnou_worker'})) 'reviewed callback entry accepted as code address'
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $i32Parameter -Descriptor @{Kind='Null'} } 'NULL rejected for scalar parameter'
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $pointerParameter -Descriptor @{Kind='Immediate';Value=1} } 'integer immediate rejected for pointer parameter'
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $i32Parameter -Descriptor @{Kind='FrameAddress';SlotPosition=128} } 'address descriptor rejected for scalar parameter'
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $pointerParameter -Descriptor @{Kind='FrameDword';SlotPosition=128} } 'DWORD frame load rejected for pointer parameter'
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $i32Parameter -Descriptor @{Kind='FrameQword';SlotPosition=128} } 'QWORD frame load rejected for 32-bit scalar parameter'
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $callbackParameter -Descriptor @{Kind='CodeAddress';Label='unreviewed_callback'} } 'unreviewed code callback rejected'
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $u32Parameter -Descriptor @{Kind='Immediate';Value=-11} } 'negative value rejected for unsigned DWORD parameter'
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $u32Parameter -Descriptor @{Kind='Immediate';Value=4294967296} } 'overflow rejected for unsigned DWORD parameter'
+
     Write-Host ''
     Write-Host ("Win64 typed ABI planner: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
     if($script:Failed -ne 0){ exit 1 }
