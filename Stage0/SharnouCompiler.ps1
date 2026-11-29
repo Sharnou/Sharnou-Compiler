@@ -2643,6 +2643,7 @@ function Emit-IntegerExpression {
             if ($Node.Type -eq 'Pointer') { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
             Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Internal type error: unsupported scalar expression type '$($Node.Type)'."
         }
+        'FrameDword' { Emit-LoadEaxFrame -SlotPosition ([int]$Node.SlotPosition); return }
         'Unary' { Emit-IntegerExpression -Node $Node.Operand; if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }; return }
         'Comparison' {
             Emit-IntegerExpression -Node $Node.Left
@@ -2759,30 +2760,7 @@ function Emit-PrintInteger {
 }
 function Emit-PrintFrameDword {
     param([int] $SlotPosition)
-    $baseDepth = [int]$script:TempDepth
-    $valueSlot = Get-TempSlotPosition -Depth ($baseDepth + 4)
-    $writeLengthSlot = Get-TempSlotPosition -Depth ($baseDepth + 5)
-
-    Emit-LoadEaxFrame -SlotPosition $SlotPosition
-    Emit-StoreEaxFrame -SlotPosition $valueSlot
-    $formatItem = Register-DataConstant -Value '%d'
-    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'wsprintfA' -ParameterTypes @('LPSTR','LPCSTR','INT32') -ReturnType 'INT32' -ImportRva ([UInt32]0x3090) -ApiIsVariadic $true -ArgumentDescriptors @(
-        @{ Kind='FrameAddress'; SlotPosition=0x30 },
-        @{ Kind='DataAddress'; DataItem=$formatItem },
-        @{ Kind='FrameDword'; SlotPosition=$valueSlot }
-    )
-    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
-    Emit-JumpConditional -ConditionCode 0x8E -Label '__runtime_fail'
-    Emit-StoreEaxFrame -SlotPosition 0x74
-
-    Emit-LoadEaxFrame -SlotPosition 0x74
-    Emit-Bytes -Bytes ([byte[]]@(0x83,0xC0,0x02))
-    Emit-StoreEaxFrame -SlotPosition $writeLengthSlot
-    Emit-LoadEaxFrame -SlotPosition 0x74
-    Emit-LeaRdxFrame -SlotPosition 0x30
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC2))
-    Emit-Bytes -Bytes ([byte[]]@(0xC6,0x02,0x0D,0xC6,0x42,0x01,0x0A))
-    Emit-WriteCall -BufferDescriptor @{ Kind='FrameAddress'; SlotPosition=0x30 } -LengthDescriptor @{ Kind='FrameDword'; SlotPosition=$writeLengthSlot }
+    Emit-PrintInteger -Node ([pscustomobject]@{ Kind='FrameDword'; SlotPosition=$SlotPosition })
 }
 function Emit-Statement {
     param([object] $Statement)
