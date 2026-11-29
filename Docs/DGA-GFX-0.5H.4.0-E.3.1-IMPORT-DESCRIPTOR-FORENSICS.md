@@ -52,3 +52,9 @@ E.3.1 does not make the original 83-case replay pass. E.3.2 is a separate compil
 ## E.3.1 Windows execution failure record - run 46321679625
 
 The second exact-head attempt did not qualify the forensic runner. The PowerShell preflight detected a gzip CRC mismatch while decompressing the committed implementation payload. This is a transport/payload-integrity failure, not evidence about the archived PE or its import table. The fail-closed preflight stopped before archive extraction, compiler execution, or modification of any archived input. E.3.1 therefore has **FAILED_PAYLOAD_INTEGRITY** status; no rejected PE was retained and no root cause was established. The payload must be reissued byte-for-byte against the pinned expanded-source SHA-256 before another Windows attempt.
+
+## Source-payload recovery implementation - 2026-11-30
+
+A Windows recovery helper, `Tools/BaselineProvenance/Recover-H4M1M6ForensicsSource.ps1`, now reads the raw DEFLATE member independently of the gzip footer. It accepts the expanded source only when its SHA-256 equals the reviewed pin `8b350335a2d2dc18b6cf3b803d13b0300e18e59e89b06db1393f405999ac65e3`, verifies the original CRC32/ISIZE trailer separately, and emits a canonical GZipStream round-trip plus a recovery manifest. It does not extract the historical archive or execute either archived toolchain component.
+
+The exact-head Windows result is pending. The helper must prove the expanded source hash in Windows PowerShell 5.1 before the source is reviewed. The parser must not treat the 68-byte overlap or the hypothesized descriptor slot/field values as acceptance assumptions; it must report the actual retained PE fields and offsets. E.3.2 remains blocked until the `Rejected-Hello.exe` artifact has been inspected.
