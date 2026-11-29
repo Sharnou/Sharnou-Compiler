@@ -818,3 +818,11 @@ Disposition: **H.4.0-A STATIC RECONCILIATION COMPLETE; SOURCE TRANSPLANT AND ABI
 - No package body or ZIP processing occurred; E.1 48/48 and inherited suites passed.
 - Manifest-only correction: `f552208acfeb40383a07fa02984a6e73ee02ef76`; historical attempt kept in `last_attempt`. New exact-head runs #46298594336/#46298598806 pending.
 - E.2 remains NOT PASSED. E.3/E.4 NOT STARTED. H.4.0-F CLOSED.
+
+
+## B8 - H.4.0-E.2 outer package member-cap mismatch
+
+- Exact-head PR workflow run [#46299152969](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46299152969) passed E.2 preflight, the publication gate and E.1 synthetic 48/48. The workflow downloaded the exact 1,639,853-byte outer package and verified SHA-256 6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6.
+- It failed closed while validating the outer ZIP because R25-R4 expands to 1,526,590 bytes but the generic per-member cap was 600,000 bytes. The Windows failure artifact recorded outer_package_zip_opened=true, windows_archive_audit_started=false, archive_members_executed=false.
+- Remediation pins exact lengths for both nested archives and the original sidecar from the evidence manifest; exact checks happen before extraction and extraction reuses the path-specific limit. Other report entries retain the 600,000-byte default and aggregate expansion remains capped at 3,000,000 bytes.
+- No original archive was audited, no baseline bytes changed, and no archive members executed. E.2 remains NOT PASSED; E.3/E.4 NOT STARTED; H.4.0-F CLOSED.
