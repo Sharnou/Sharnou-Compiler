@@ -255,6 +255,23 @@ jobs:
         shell: powershell
         timeout-minutes: 4
         run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ReplayPreflight.ps1
+      - name: Recover hash-pinned E.3.1 forensic source and repair gzip transport wrapper
+        id: e31-source
+        shell: powershell
+        timeout-minutes: 4
+        run: |
+          $recovered = & .\\Tools\\BaselineProvenance\\Recover-H4M1M6ForensicsSource.ps1 -OutputDirectory Build/H4.0-E3.1-Recovery
+          if ($LASTEXITCODE -ne 0) { throw 'E.3.1 pinned source recovery failed.' }
+          if ([string]::IsNullOrWhiteSpace([string]$recovered.source_path)) { throw 'E.3.1 source recovery did not return a source path.' }
+          "source_path=$($recovered.source_path)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+      - name: Upload recovered E.3.1 source for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: h4-0-e3-1-source-recovery-${{ github.sha }}
+          path: Build/H4.0-E3.1-Recovery
+          if-no-files-found: warn
+          retention-days: 14
       - name: H.4.0-E.3.1 original import-descriptor forensic preflight
         shell: powershell
         timeout-minutes: 4
