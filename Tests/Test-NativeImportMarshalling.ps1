@@ -140,6 +140,56 @@ try {
         throw 'Unsigned 32-bit return path does not contain the required RAX zero-extension encoding.'
     }
     Write-Host 'PASS: generated native call machine code includes signed and unsigned 32-bit return extension' -ForegroundColor Green
+
+    # Compile the 12-argument D3D11 path and independently verify the PE, but
+    # do not launch the executable: hosted CI is not an interactive GPU desktop.
+    $d3dFixturePath = Join-Path $PSScriptRoot 'RuntimeABI\D3D11ImportCompileOnly.sharnou'
+    $d3dOutputPath = Join-Path $buildRoot 'D3D11ImportCompileOnly.exe'
+    if (-not (Test-Path -LiteralPath $d3dFixturePath -PathType Leaf)) {
+        throw 'D3D11 compile-only import fixture is missing.'
+    }
+    if (Test-Path -LiteralPath $d3dOutputPath) { Remove-Item -LiteralPath $d3dOutputPath -Force }
+    & $compilerPath -Source $d3dFixturePath -Output $d3dOutputPath
+    if (-not (Test-Path -LiteralPath $d3dOutputPath -PathType Leaf)) {
+        throw 'Stage0 did not emit the D3D11 typed-import compile-only PE.'
+    }
+    & $verifierPath -Path $d3dOutputPath
+    $d3dImage = [IO.File]::ReadAllBytes($d3dOutputPath)
+    $d3dPe = [int][BitConverter]::ToUInt32($d3dImage,0x3C)
+    $d3dSectionCount = [int][BitConverter]::ToUInt16($d3dImage,$d3dPe+6)
+    $d3dOptional = $d3dPe + 24
+    $d3dSectionTable = $d3dOptional + [int][BitConverter]::ToUInt16($d3dImage,$d3dPe+20)
+    $d3dText = $null
+    for ($sectionIndex=0; $sectionIndex -lt $d3dSectionCount; $sectionIndex++) {
+        $sectionHeader = $d3dSectionTable + ($sectionIndex * 40)
+        $sectionName = [Text.Encoding]::ASCII.GetString($d3dImage,$sectionHeader,8).Trim([char[]]@(0))
+        if ($sectionName -eq '.text') {
+            $rawSize = [int][BitConverter]::ToUInt32($d3dImage,$sectionHeader+16)
+            $rawPointer = [int][BitConverter]::ToUInt32($d3dImage,$sectionHeader+20)
+            $d3dText = [byte[]]::new($rawSize)
+            [Buffer]::BlockCopy($d3dImage,$rawPointer,$d3dText,0,$rawSize)
+            break
+        }
+    }
+    if ($null -eq $d3dText) { throw 'D3D11 compile-only PE has no .text section.' }
+    foreach ($encoding in @(
+        [byte[]]@(0x48,0x81,0xEC,0x60,0x00,0x00,0x00),
+        [byte[]]@(0x48,0x89,0x44,0x24,0x58),
+        [byte[]]@(0x48,0x89,0xC1),
+        [byte[]]@(0x48,0x89,0xC2),
+        [byte[]]@(0x49,0x89,0xC0),
+        [byte[]]@(0x49,0x89,0xC1)
+    )) {
+        if (-not (Test-ByteSequence -Haystack $d3dText -Needle $encoding)) {
+            throw 'D3D11 12-argument native call is missing an expected shared-planner register/stack encoding.'
+        }
+    }
+    if ($compilerText -notmatch "Name='D3D11CreateDeviceAndSwapChain'; Types=@\('LPVOID','INT32','HMODULE','DWORD','PD3D_FEATURE_LEVEL','UINT','UINT','PDXGI_SWAP_CHAIN_DESC','PPDXGI_SWAP_CHAIN','PPD3D11_DEVICE','PD3D_FEATURE_LEVEL','PPD3D11_DEVICE_CONTEXT'\)") {
+        throw 'D3D11CreateDeviceAndSwapChain does not have its exact typed 12-argument signature declaration.'
+    }
+    Write-Host 'PASS: 12-argument D3D11 import compiled through shared register-plus-stack lowering' -ForegroundColor Green
+    Write-Host 'PASS: D3D11 .text contains 96-byte aligned outgoing frame and argument-12 stack slot' -ForegroundColor Green
+    Write-Host 'PASS: D3D11 compile-only PE independently verifies; device execution intentionally not claimed' -ForegroundColor Green
     Write-Host 'PASS: DNS, sockets, TLS and certificate APIs remain uncallable in H.4.0-C smoke mode' -ForegroundColor Green
     Write-Host 'Native imported Win64 call marshalling: PASS' -ForegroundColor Green
 }
