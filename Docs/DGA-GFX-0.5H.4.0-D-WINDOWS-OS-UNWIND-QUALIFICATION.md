@@ -3,9 +3,9 @@
 **Parent milestone:** H.4.0-C, draft PR #62  
 **Parent exact head:** `185caf4c0d73e7caae93bdea1e688aa40baebb67`  
 **Parent exact-head Windows PR run:** [46239233934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46239233934) - SUCCESS  
-**Tracking issue:** #63  
+**Tracking issue:** [#64](https://github.com/Sharnou/Sharnou-Compiler/issues/64)  
 **Branch:** `devagent-gfx-h4-0d-windows-os-unwind-20261129`  
-**Status:** DESIGN / IMPLEMENTATION NOT STARTED / WINDOWS OS QUALIFICATION PENDING
+**Status:** D.0 DESIGN GENERATED / IMPLEMENTATION NOT STARTED / WINDOWS OS QUALIFICATION PENDING
 
 ## 1. Objective
 
@@ -231,3 +231,16 @@ H.4.0-D is accepted only when:
 7. Model readiness and all process/network authority boundaries remain unchanged.
 
 **Current milestone state: DESIGN GENERATED. IMPLEMENTATION NOT STARTED. WINDOWS OS UNWIND NOT QUALIFIED. ABI NOT ACCEPTED.**
+
+## 11. Authoritative Windows API and structure references
+
+The prototype and architecture-specific rules must be checked against the Windows SDK and Microsoft's API documentation before any machine-code emitter or native import registry is changed:
+
+- [RtlCaptureContext](https://learn.microsoft.com/windows/win32/api/winnt/nf-winnt-rtlcapturecontext) — captures the calling thread's processor context into the supplied CONTEXT record.
+- [RtlLookupFunctionEntry](https://learn.microsoft.com/windows/win32/api/winnt/nf-winnt-rtllookupfunctionentry) — resolves the runtime-function entry for a control PC; a missing entry is the leaf-function case, not automatic proof of corruption.
+- [RtlVirtualUnwind](https://learn.microsoft.com/windows/win32/api/winnt/nf-winnt-rtlvirtualunwind) — the page distinguishes its cross-architecture parameter list from x64: `HandlerData` is not present on x64, so the x64 call has seven arguments.
+- [CONTEXT (x86 64-bit)](https://learn.microsoft.com/windows/win32/api/winnt/ns-winnt-context) — authoritative AMD64 field order and register names.
+
+The documented CONTEXT field sequence is the basis for the fixed offsets in Section 4. The 0x4D0 size and 16-byte alignment are hard test invariants that must also be reconciled against the selected Windows SDK's AMD64 `CONTEXT` declaration and checked by the native fixture; they are not to be inferred from a 32-bit or ARM64 layout. The test must verify the full allocation and the actual offsets it reads/writes before calling the OS APIs.
+
+**API signature guard:** do not add an eighth `HandlerData` argument to x64 `RtlVirtualUnwind`. Its x64 sequence is HandlerType, ImageBase, ControlPc, FunctionEntry, ContextRecord, EstablisherFrame, ContextPointers.
