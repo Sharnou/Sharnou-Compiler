@@ -16,7 +16,11 @@
     "r25_r4_inventory": "NOT_ESTABLISHED_IN_THIS_MILESTONE",
     "cross_archive_comparison": "NOT_RUN",
     "windows_powershell_51_m1_m6_83_case_replay": "NOT_RUN",
-    "h4_0_f_final_abi_acceptance": "NOT_STARTED"
+    "h4_0_f_final_abi_acceptance": "NOT_STARTED",
+    "archive_audit_module": "IMPLEMENTED_STATIC_REVIEWED_WINDOWS_QUALIFICATION_PENDING",
+    "audit_cli": "IMPLEMENTED_STATIC_REVIEWED_WINDOWS_QUALIFICATION_PENDING",
+    "synthetic_adversarial_tests": "IMPLEMENTED_WINDOWS_QUALIFICATION_PENDING",
+    "exact_head_windows_workflow": "RUNS_IN_PROGRESS"
   },
   "m1_m6": {
     "canonical_filename": "Sharnou-Compiler-Milestone6-D3D11-Release.zip",
@@ -77,5 +81,36 @@
       "runtime": "64-bit Windows PowerShell 5.1"
     },
     "h4_0_f_acceptance": "separate mandatory milestone"
+  },
+  "audit_implementation": {
+    "module": "Tools/BaselineProvenance/SharnouBaselineArchiveAudit.psm1",
+    "cli": "Tools/BaselineProvenance/Invoke-BaselineArchiveAudit.ps1",
+    "synthetic_test": "Tests/BaselineProvenance/Test-BaselineArchiveAudit.ps1",
+    "current_claim": "Code is present; no Windows test result is accepted until exact-head Actions logs show success.",
+    "read_only_source_archive": true,
+    "archive_member_execution": false,
+    "extraction_performed": false,
+    "default_limits": {
+      "maximum_archive_bytes": 67108864,
+      "maximum_entry_bytes": 67108864,
+      "maximum_total_uncompressed_bytes": 268435456,
+      "maximum_entries": 4096,
+      "maximum_path_length": 1024
+    },
+    "supported_zip_methods": [
+      "stored",
+      "deflate"
+    ],
+    "rejected_zip_features": [
+      "ZIP64",
+      "multi-disk",
+      "encryption",
+      "masked headers",
+      "unsupported compression",
+      "unsafe or aliased paths",
+      "symlinks or reparse points",
+      "malformed local/central records",
+      "overlapping local ranges"
+    ]
   }
 }
