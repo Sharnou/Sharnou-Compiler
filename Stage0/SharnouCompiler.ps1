@@ -1057,6 +1057,26 @@ function Emit-Win64OsUnwindD2Probe {
     }
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0)) # mov rax,rsp
     Emit-StoreRaxFrame -SlotPosition $liveRspSlot
+    # Independently read the loaded image's UNWIND_INFO through the same
+    # ImageBase/UnwindData addresses supplied to RtlVirtualUnwind. This proves
+    # that the OS call will see the mapped metadata, not just the file bytes.
+    Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8B,0x95)) # mov r10,[rbp+FunctionEntrySlot]
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $functionEntrySlot)
+    Emit-Bytes -Bytes ([byte[]]@(0x41,0x8B,0x42,0x08)) # mov eax,[r10+8] UnwindData RVA
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x8D)) # mov rcx,[rbp+ImageBaseSlot]
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC8)) # add rax,rcx
+    Emit-Bytes -Bytes ([byte[]]@(0x8B,0x08)) # mov ecx,[rax] UNWIND_INFO header
+    Emit-Bytes -Bytes ([byte[]]@(0x81,0xF9))
+    Emit-U32 -Value 0x05041501 # version=1, prolog=21, codes=4, frame=RBP
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x40,0x04)) # mov rax,[rax+4] unwind code bytes
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9))
+    Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]0x5001030402240115))
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xC8))
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 75 # loaded UNWIND_INFO header and code slots match PE oracle
+
     Emit-Win64D2DiagnosticMarker -Value 70 # immediately before RtlVirtualUnwind (non-null ContextPointers)
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
