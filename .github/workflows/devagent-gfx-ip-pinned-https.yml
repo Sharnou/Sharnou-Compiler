@@ -220,6 +220,21 @@ jobs:
         shell: powershell
         timeout-minutes: 12
         run: .\\Tests\\Test-Win64OsUnwindD5.ps1
+      - name: Parse H.4.0-E audit CLI and real archive runner under Windows PowerShell 5.1
+        shell: powershell
+        timeout-minutes: 2
+        run: |
+          $paths = @('Tools/BaselineProvenance/Invoke-BaselineArchiveAudit.ps1', 'Tools/BaselineProvenance/Run-H4BaselineProvenance.ps1', 'Tools/BaselineProvenance/SharnouBaselineArchiveAudit.psm1')
+          foreach ($path in $paths) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $path).Path, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error ($path + ': ' + $_.Message) }
+              throw ('PowerShell parser rejected ' + $path)
+            }
+          }
+          Write-Host 'PASS: H.4.0-E module, CLI and real-archive runner parse under Windows PowerShell.'
       - name: H.4.0-E.1 synthetic baseline ZIP and sidecar auditor qualification
         shell: powershell
         timeout-minutes: 8
