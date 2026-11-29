@@ -291,7 +291,7 @@ function Get-BaselineRole {
 }
 
 function Sort-BaselineRecordsOrdinalPath {
-    param([object[]]$Records)
+    param([AllowEmptyCollection()][object[]]$Records)
     $map = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
     $names = New-Object 'System.Collections.Generic.List[string]'
     foreach ($record in $Records) {
@@ -308,7 +308,7 @@ function Sort-BaselineRecordsOrdinalPath {
 }
 
 function Sort-BaselineStringsOrdinal {
-    param([string[]]$Values)
+    param([AllowEmptyCollection()][string[]]$Values)
     $sorted = [string[]]@($Values)
     [Array]::Sort($sorted,[StringComparer]::Ordinal)
     return ,$sorted
@@ -342,6 +342,7 @@ function Read-BaselineSha256SidecarBytes {
         if ($map.ContainsKey($safe.RelativePath)) { throw ('Duplicate SHA256 sidecar path: '+$safe.RelativePath) }
         $map.Add($safe.RelativePath,$lineHash.ToLowerInvariant())
     }
+    if ($map.Count -eq 0) { throw 'SHA256 sidecar contains no file records.' }
     $fileMap = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
     foreach ($file in $Files) { $fileMap.Add([string]$file.path,$file) }
     foreach ($name in $map.Keys) {
