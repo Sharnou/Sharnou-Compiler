@@ -201,6 +201,7 @@ function Get-FxPeForensics {
         pe_header=[ordered]@{machine=('0x{0:x4}' -f $machine);section_count=$count;timestamp=('0x{0:x8}' -f $stamp);optional_magic=('0x{0:x4}' -f $magic);image_base=('0x{0:x16}' -f $imageBase);size_of_image=$sizeImage;size_of_headers=$sizeHeaders;NumberOfRvaAndSizes=$numDirs;available_directory_slots=$slots;directory_count_error=$dirErr}
         sections=$sa;data_directories=@($dirs.ToArray());import_iat_intersection=$overlap
         import_descriptors=[ordered]@{
+            structure='IMAGE_IMPORT_DESCRIPTOR: five observed DWORD fields in declared table order'
             declared_size=if($null -ne $imp){[long]$imp.size}else{0}
             scanned_slots=$scanLimit;records=@($descs.ToArray());all_zero_terminator_found=$term;scan_error=$scanError
             nonzero_fields_in_incomplete_descriptors=@($descs|Where-Object{($_.PSObject.Properties.Name -contains 'Name') -and ($_.Name -eq 0 -or $_.FirstThunk -eq 0)}|ForEach-Object{[pscustomobject]@{index=$_.index;name_rva_zero=($_.Name -eq 0);first_thunk_zero=($_.FirstThunk -eq 0)}})
