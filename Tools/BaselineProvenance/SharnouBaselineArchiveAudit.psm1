@@ -290,6 +290,30 @@ function Get-BaselineRole {
     return 'other'
 }
 
+function Sort-BaselineRecordsOrdinalPath {
+    param([object[]]$Records)
+    $map = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
+    $names = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($record in $Records) {
+        $name = [string]$record.path
+        if ($map.ContainsKey($name)) { throw 'Cannot sort inventory records with duplicate paths.' }
+        $map.Add($name,$record)
+        $names.Add($name)
+    }
+    $sortedNames = [string[]]$names.ToArray()
+    [Array]::Sort($sortedNames,[StringComparer]::Ordinal)
+    $ordered = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($name in $sortedNames) { $ordered.Add($map[$name]) }
+    return ,$ordered.ToArray()
+}
+
+function Sort-BaselineStringsOrdinal {
+    param([string[]]$Values)
+    $sorted = [string[]]@($Values)
+    [Array]::Sort($sorted,[StringComparer]::Ordinal)
+    return ,$sorted
+}
+
 function Read-BaselineSha256Sidecar {
     param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)][string]$ExpectedSha256,[Parameter(Mandatory=$true)][object[]]$Files)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw 'The original SHA256 sidecar file is missing.' }
@@ -444,8 +468,8 @@ function New-BaselineArchiveInventory {
             totalUncompressedBytes = $totalUncompressed
         }
         sidecar = $sidecarResult
-        entries = @($entryRecords.ToArray())
-        files = @($fileRecords.ToArray())
+        entries = (Sort-BaselineRecordsOrdinalPath -Records $entryRecords.ToArray())
+        files = (Sort-BaselineRecordsOrdinalPath -Records $fileRecords.ToArray())
     }
     if ($OutputPath) {
         $fullOutput = [IO.Path]::GetFullPath($OutputPath)
@@ -575,10 +599,10 @@ function Compare-BaselineArchiveInventories {
             leftOnlyPaths = $leftOnly.Count
             rightOnlyPaths = $rightOnly.Count
         }
-        identicalPaths = @($same.ToArray() | Sort-Object -CaseSensitive)
-        changedCommonPaths = @($changed.ToArray() | Sort-Object -Property path)
-        leftOnlyPaths = @($leftOnly.ToArray() | Sort-Object -CaseSensitive)
-        rightOnlyPaths = @($rightOnly.ToArray() | Sort-Object -CaseSensitive)
+        identicalPaths = (Sort-BaselineStringsOrdinal -Values $same.ToArray())
+        changedCommonPaths = (Sort-BaselineRecordsOrdinalPath -Records $changed.ToArray())
+        leftOnlyPaths = (Sort-BaselineStringsOrdinal -Values $leftOnly.ToArray())
+        rightOnlyPaths = (Sort-BaselineStringsOrdinal -Values $rightOnly.ToArray())
         note = 'Classification is based on full file/directory path and content evidence. EQUIVALENT-CANDIDATE requires explicit owner review; matching suite counts never prove identity.'
     }
     if ($OutputPath) {
