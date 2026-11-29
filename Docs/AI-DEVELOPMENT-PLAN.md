@@ -10,7 +10,9 @@ This is the master roadmap/map for the accepted Sharnou direction. A status mark
 
 ## Current qualification gate - 2026-11-30
 
-PR #72 remains draft, open and unmerged. E.1 and E.2 passed in the latest observed exact-head run, but the original M1-M6 replay failed at the archived compiler's Hello.exe prerequisite: 79/83 cases executed, 36 passed, 43 failed, and four PE-verifier cases were blocked. E.3.1 is the immediate forensic increment: preserve the rejected PE from a diagnostic-only compiler copy and independently parse it before authorizing a separate E.3.2 compiler repair. E.4 remains not started; H.4.0-F remains closed. This is not a claim that the historical compiler or baseline is repaired.
+PR #72 and the stacked forensic PR #75 remain draft, open and unmerged. E.1/E.2 have prior accepted evidence. Original M1-M6 replay run #46313284224 executed 79/83, passed 36, failed 43, and blocked the four PE-verifier cases because the archived compiler's Hello.exe prebuild failed with `Import descriptor has a missing name or IAT.`. The rejected PE was deleted by the original cleanup path, so the descriptor-level defect remains unidentified.
+
+E.3.1 now has a plain-source, bounded PE32+ forensic runner and seven synthetic parser cases. Its gzip predecessor was removed after a raw-DEFLATE recovery showed corrupted expanded source bytes. Exact-head Windows push run #46326033258 on `a84377de525d30937c52d0c0450ade1118b2c373` was still in progress at H.4.0-B when last checked; E.3.1 Windows preflight/capture and artifact review are pending. No rejected PE has yet been demonstrated by the replacement runner. Do not modify compiler source until the real rejected PE is retained and independently inspected. E.3.2, E.4 and H.4.0-F remain blocked; no historical compiler or baseline repair is claimed.
 
 ## 1. Product objective
 
