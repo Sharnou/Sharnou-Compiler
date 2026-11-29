@@ -1081,3 +1081,59 @@ After the prior session record, one more isolated diagnostic commit was added to
 - NOT RUN: R5.1.c service image, R5.1.d real SCM lifecycle qualification, independent DPAPI fix, R5.2 key provisioning, R5.3 pipe implementation, R25-R4 archive comparison, and expanded same-head 145-case 7B gate.
 - BLOCKED: R5.1.c/.d are not implemented; Low-IL DPAPI subtest is inconclusive; 83-case baseline remains absent from default; PR #6 is stale/diverged; full 7B gate is not yet present on one exact head.
 - Next bounded task: implement R5.1.c on a fresh isolated branch stacked on the qualified R5.1.b head, using the Sharnou compiler to generate the inert SCM service image. Keep R5.1.d as the following separate qualification increment and keep PR #36 design-only until both gates pass.
+
+## Scheduled engineering update - 2026-11-29 - H.4.0-B audit and compiler regression reconciliation
+
+Repository: Sharnou/Sharnou-Compiler. Default branch: Sharnou-Compiler. Starting default HEAD: 36b07383cb0ee1996298724202454eb8aec57d98. No compiler, verifier, test, fixture, build-script, runtime, Engine, or game source changes were made. This session made only the authorized status-document updates.
+
+### Live repository and PR state
+
+- Default branch HEAD at audit: 36b07383cb0ee1996298724202454eb8aec57d98.
+- PR #6 remains OPEN / UNMERGED at 9dfe1bc09685a6f7deb9d29b5192b1aae0686039. Windows runs 44700641397 (83/83) and 44700641419 (Stage 7A 23/23) both concluded SUCCESS. These are PR-triggered runs; no merge or PR modification occurred.
+- PR #5 remains OPEN / UNMERGED at 0b8dee87b699eabcaaac37f111686231fb29a82c. Run 44693097619 concluded SUCCESS: Stage 7A 23/23 and Stage 7B 32/32 (15 positive, 13 negative, 4 instruction checks). The branch is stale against default and is not accepted code.
+- H.4.0-A PR #59 remains OPEN / DRAFT / UNMERGED at feec3c852de9127257008ffdda7ef9d5e0d0bfc1.
+- H.4.0-B PR #60 remains OPEN / DRAFT / UNMERGED at 50f2503a6fb0c368b60b6c76ae99808cf16f129f, based on PR #59. No PR was modified or merged.
+
+### Windows CI evidence
+
+- Default Stage 7A run 46118916275: SUCCESS on exact default HEAD 36b07383cb0ee1996298724202454eb8aec57d98. The current test source declares 8 positive runtime cases, 12 negative diagnostic cases, and 3 instruction checks: 23/23.
+- PR #6 run 44700641397: SUCCESS, frozen baseline 83/83 (Stage 2 25, Stage 4 20, PE verifier 4, Stage 5 25, Stage 6 9). PR #6 run 44700641419: SUCCESS, Stage 7A 23/23.
+- PR #5 run 44693097619: SUCCESS, Stage 7A 23/23 and Stage 7B 32/32. It does not run the 83-case baseline.
+- PR #60 exact-head push run 46233908168 and PR run 46233928116: both SUCCESS on 50f2503a6fb0c368b60b6c76ae99808cf16f129f. The PR job's H.1/H.2/H.3 and inherited DGA-GFX regressions passed: H.1 19/19, H.2 28/28, H.3 21/21, inherited DGA-GFX 198/198, total 266/266. The new stack-probe/unwind suite passed 6/6. The runtime ABI script passed seven named runtime checks and fifteen named instruction-byte checks; it does not print a formal aggregate total. Both generated test executables passed the scripts' explicit exit-code-zero and output checks.
+- Generated test PE SHA-256 values printed by run 46233928116: StackProbeMultiPage.exe 31BC6BB69C8AA34727DEE49B55F63226DDC9D1E2D00F19AC1368AC528DC396B2; RuntimeABICalls.exe 093E0B2FA957641CE97C42356FE37D54793575E136F92A2EA4BC4DF853E12E6E. No workflow artifact was uploaded.
+- H.4.0-B source blobs: Stage0/SharnouCompiler.ps1 e78ddf79a7ae121e71bf02f3d134f6a2892a24a2; Tools/SharnouPEVerify.ps1 6e49c6b34085338f45b00658f3d6365b3b3bd3bd; Test-StackProbeUnwind.ps1 b6bc7ce778a3fe2c57786e65479837e317563807; Test-RuntimeABI.ps1 83a090e86774dc4136a40569ef7917daeafbea76. These are Git blob identifiers, not SHA-256. The workflow did not print compiler/verifier source SHA-256 values.
+
+### H.4.0-B static acceptance boundary
+
+- The candidate generates and executes native x64 PE32+ test programs. The stack test exercises a greater-than-512-KiB frame, both UWOP_ALLOC_LARGE encodings, .pdata/.xdata, legal epilogue bytes, and verifier rejection of a truncated exception directory and unsupported unwind version.
+- The verifier reports six PE sections, four imported DLLs and 25 imported APIs. This is the existing KERNEL32/USER32/D3D11/DXGI runtime import surface; it is not consumption of the H.1 Winsock/Schannel/Crypt32 manifest.
+- Test-StackProbeUnwind.ps1 does not call RtlLookupFunctionEntry or RtlVirtualUnwind. OS unwind-walk qualification remains NOT RUN (H.4.0-D).
+- Emit-Win64CallIat accepts stack-argument descriptors only. Existing imported-call sites still prepare RCX/RDX/R8/R9 manually and several still call Emit-CallIat directly. Signature-driven register-plus-stack marshalling remains NOT IMPLEMENTED (H.4.0-C).
+- The runtime ABI fixture exercises 4, 5, 6 and 8 integer arguments, but does not exercise the 16-argument ceiling or 17-argument rejection. Add these boundary cases to the next ABI test tranche.
+- The PR #60 workflow does not run Stage 7A or the frozen 83-case baseline on the same H.4.0-B head. H.4.0-F is therefore NOT RUN. H.4.0-E baseline provenance remains BLOCKED.
+
+### Frozen M1-M6 provenance discrepancy found
+
+PR #6 Tests/BaselineM6/manifest.json (blob bbf9a2beb87b84bb51261a28268247d96419424c) declares members_verified_against_original_sha256_manifest=true. Static review of Test-Milestone6Baseline.ps1 (blob 1bc252b197ba244ea9910ad67b4b8b3cd141138d) shows that it verifies the compressed payload hash and each restored member against the member.sha256 field embedded inside that payload. It does not open or parse the original SHA256SUMS.txt, does not compare restored members against that original manifest, and does not validate the boolean claim. The original archive and original SHA256SUMS.txt are not among PR #6's changed paths. Treat the true flag as unsupported until independently verified. The 83/83 run is valid execution evidence for the embedded payload, not proof of original archive/member provenance. The separate R25-R4 archive comparison remains NOT RUN. Issue #9 remains OPEN.
+
+The baseline runner also creates a temporary adapted Stage 2 harness that moves the historical unsupported-if fixture from negative to positive because Stage 7A now implements if. The archived payload and original test script remain unchanged and the total remains 83, but the compatibility-adjusted run is not a byte-for-byte execution of the old Stage 2 expectations.
+
+### Milestone 7B proposal review
+
+- PR #5's existing 32-case suite lacks dynamic-variable-left AND/OR skip/evaluate runtime cases, explicit negative tests for Boolean function arguments and Boolean function returns, a three-level nested-loop case, and branch-displacement target decoding. Its current machine checks search for opcode byte patterns; they do not decode rel32 displacements and validate destinations.
+- The compiler type-checks both logical operands. Runtime code generation emits a conditional branch before the right operand, so the reviewed code has a short-circuit lowering path.
+- Get-ConstantValue evaluates the right operand when the left value is unknown. This is conservative because the right operand may be reached at runtime; simply skipping it would hide constant arithmetic errors on reachable paths. No short-circuit defect was proven by this review. Do not change this logic without a sound dataflow/constant-propagation proof.
+- Proposed isolated 7B expansion: four dynamic-left runtime cases (AND/OR skipped and evaluated paths), two Boolean function ABI negative cases, one three-level nested-loop case; strengthen the four instruction checks to decode actual branch targets and verify the nested-return epilogue within its function range. Target suite: 39 cases (20 positive, 15 negative, 4 instruction checks). Combined acceptance target remains 83 + 23 + 39 = 145 on one exact Windows-tested commit. Preserve the 83 archived cases unchanged. No 7B source changes were made.
+
+### Native SharnouDevAgent state
+
+No complete SharnouDevAgent.exe was generated. The workflow generated only compiler test executables. No native local inference runtime, persistent AI worker, checkpoint/recovery loop, Windows-host deployment, or restart proof exists. Model readiness remains BLOCKED; model-facing process execution remains DISABLED.
+
+### Evidence classification and next bounded work
+
+- WINDOWS CI PASS: 46118916275 (default Stage 7A 23/23); 44700641397 (PR #6 baseline 83/83); 44700641419 (PR #6 Stage 7A 23/23); 44693097619 (PR #5 Stage 7A 23/23 plus 7B 32/32); 46233908168 and 46233928116 (PR #60 H.1-H.3/inherited 266/266, stack 6/6, runtime ABI named checks all pass).
+- REPOSITORY PRESENT / STATIC REVIEWED: current Stage 7A test inventory, PR #6 baseline manifest/runner, PR #5 compiler/test implementation, PR #60 compiler/verifier/tests/workflow, H.4.0 reconciliation document, renderer roadmap and linked issues.
+- NOT RUN: Windows OS RtlVirtualUnwind walk, H.4.0 same-head 83+23+266+ABI qualification, original M1-M6 manifest provenance, R25-R4 file comparison, 7B expanded 39-case suite, native agent deployment/restart.
+- BLOCKED: H.4.0-C signature-driven import marshalling; H.4.0-D OS unwind; H.4.0-E baseline provenance; H.4.0-F combined same-head qualification; native agent runtime.
+- Next DevAgent increment: prepare H.4.0-C signature-driven Win64 imported-call lowering on an isolated child branch after H.4.0-B review; do not merge PR #60 automatically.
+- Next compiler increment: keep 7B as a bounded proposal/isolated patch plan until baseline provenance and ABI prerequisites are resolved and implementation authorization is explicit.
