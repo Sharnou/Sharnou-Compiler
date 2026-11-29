@@ -15,6 +15,7 @@ on:
       - devagent-h4-d5-leaf-large-frame-20261129
       - devagent-h4-e-baseline-provenance-20261129
       - devagent-h4-e2-windows-real-archive-audit-20261129
+      - devagent-h4-e3-1-pe-capture-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
