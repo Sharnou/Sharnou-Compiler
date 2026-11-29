@@ -1942,6 +1942,51 @@ $script:Builtins.Add('native_WSAGetLastError',[pscustomobject]@{
     Name='native_WSAGetLastError'; Builtin='NativeImport'; ParameterTypes=@()
     ReturnType='Integer'; Signature=$wsaSignature
 })
+
+# Typed Win32 import registry used by the compiler-owned native descriptor emitter.
+# Each entry is a closed DLL/symbol identity and has a manifest-style type signature.
+$script:NativeWin32Specs = @(
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetStdHandle'; Types=@('DWORD'); Return='HANDLE'; Iat=0x70 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='WriteFile'; Types=@('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED'); Return='BOOL'; Iat=0x78 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='ExitProcess'; Types=@('UINT'); Return='VOID'; Iat=0x80 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='CreateFileA'; Types=@('LPCSTR','DWORD','DWORD','LPSECURITY_ATTRIBUTES','DWORD','DWORD','HANDLE'); Return='HANDLE'; Iat=0xA0 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetFileSizeEx'; Types=@('HANDLE','LPVOID'); Return='BOOL'; Iat=0xA8 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='ReadFile'; Types=@('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED'); Return='BOOL'; Iat=0xB0 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='CloseHandle'; Types=@('HANDLE'); Return='BOOL'; Iat=0xB8 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetModuleHandleA'; Types=@('LPCSTR'); Return='HMODULE'; Iat=0xC0 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='CreateThread'; Types=@('LPSECURITY_ATTRIBUTES','SIZE_T','LPTHREAD_START_ROUTINE','LPVOID','DWORD','LPDWORD'); Return='HANDLE'; Iat=0xC8 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='WaitForSingleObject'; Types=@('HANDLE','DWORD'); Return='DWORD'; Iat=0xD0 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='CreateMutexA'; Types=@('LPSECURITY_ATTRIBUTES','BOOL','LPCSTR'); Return='HANDLE'; Iat=0xD8 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='ReleaseMutex'; Types=@('HANDLE'); Return='BOOL'; Iat=0xE0 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetCurrentProcess'; Types=@(); Return='HANDLE'; Iat=0x170 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetProcessId'; Types=@('HANDLE'); Return='DWORD'; Iat=0x178 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetCurrentProcessId'; Types=@(); Return='DWORD'; Iat=0x180 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='IsProcessorFeaturePresent'; Types=@('DWORD'); Return='BOOL'; Iat=0x188 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='CreateWindowExA'; Types=@('DWORD','LPCSTR','LPCSTR','DWORD','INT32','INT32','INT32','INT32','HWND','HMENU','HINSTANCE','LPVOID'); Return='HWND'; Iat=0xF0 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='ShowWindow'; Types=@('HWND','INT32'); Return='BOOL'; Iat=0xF8 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='UpdateWindow'; Types=@('HWND'); Return='BOOL'; Iat=0x100 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='PeekMessageA'; Types=@('LPMSG','HWND','UINT','UINT','UINT'); Return='BOOL'; Iat=0x108 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='TranslateMessage'; Types=@('LPMSG'); Return='BOOL'; Iat=0x110 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='DispatchMessageA'; Types=@('LPMSG'); Return='I64'; Iat=0x118 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='DestroyWindow'; Types=@('HWND'); Return='BOOL'; Iat=0x120 },
+    [pscustomobject]@{ Module='USER32.dll'; Name='IsWindow'; Types=@('HWND'); Return='BOOL'; Iat=0x168 },
+    [pscustomobject]@{ Module='D3D11.dll'; Name='D3D11CreateDeviceAndSwapChain'; Types=@('LPVOID','INT32','HANDLE','DWORD','LPVOID','UINT','UINT','LPVOID','LPVOID','LPVOID','LPVOID','LPVOID'); Return='INT32'; Iat=0x130 },
+    [pscustomobject]@{ Module='DXGI.dll'; Name='CreateDXGIFactory'; Types=@('REFIID','LPVOID'); Return='INT32'; Iat=0x140 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='QueryPerformanceCounter'; Types=@('LPVOID'); Return='BOOL'; Iat=0x150 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='QueryPerformanceFrequency'; Types=@('LPVOID'); Return='BOOL'; Iat=0x158 }
+)
+foreach ($spec in $script:NativeWin32Specs) {
+    $identity = [string]$spec.Module + '!' + [string]$spec.Name
+    $signature = New-CompilerNativeSignature -Module $spec.Module -Name $spec.Name -ParameterTypeNames $spec.Types -ReturnTypeName $spec.Return -ImportRva ([UInt32](0x3000 + [int]$spec.Iat))
+    if ($script:NativeImports.ContainsKey($identity)) {
+        $existing = $script:NativeImports[$identity]
+        if ($existing.Signature.ParameterCount -ne $signature.ParameterCount -or $existing.Signature.ReturnCanonicalType -cne $signature.ReturnCanonicalType) {
+            throw "Manifest and compiler native import declarations conflict for $identity."
+        }
+    } else {
+        $script:NativeImports.Add($identity,[pscustomobject]@{ Module=$spec.Module; Name=$spec.Name; Signature=$signature; ManifestEntry=$null })
+    }
+}
 $script:Modules = [System.Collections.Generic.List[object]]::new()
 $script:ModuleMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:FunctionIndex = 0
