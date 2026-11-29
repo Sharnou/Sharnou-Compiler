@@ -1758,10 +1758,10 @@ function Emit-Win64OsUnwindD4Probe {
     $doneLabel = New-UniqueLabel -Prefix 'os_unwind_d4_done'
     $bodyPcLabel = New-UniqueLabel -Prefix 'os_unwind_d4_body_pc'
     $guards = @(
-        [pscustomobject]@{ Slot=$guardStart; Value=[UInt64]0xD401CE0015AFECA1 },
-        [pscustomobject]@{ Slot=($guardStart + 8); Value=[UInt64]0xD402DF0026BDF0A2 },
-        [pscustomobject]@{ Slot=$contextEnd; Value=[UInt64]0xD403EF0037CEF1A3 },
-        [pscustomobject]@{ Slot=($contextEnd + 8); Value=[UInt64]0xD404FF0048DFF2A4 }
+        [pscustomobject]@{ Slot=$guardStart; Value=[Convert]::ToUInt64('D401CE0015AFECA1',16) },
+        [pscustomobject]@{ Slot=($guardStart + 8); Value=[Convert]::ToUInt64('D402DF0026BDF0A2',16) },
+        [pscustomobject]@{ Slot=$contextEnd; Value=[Convert]::ToUInt64('D403EF0037CEF1A3',16) },
+        [pscustomobject]@{ Slot=($contextEnd + 8); Value=[Convert]::ToUInt64('D404FF0048DFF2A4',16) }
     )
     foreach ($guard in $guards) {
         Emit-StoreImm64Frame -SlotPosition ([int]$guard.Slot) -Value ([UInt64]$guard.Value)
