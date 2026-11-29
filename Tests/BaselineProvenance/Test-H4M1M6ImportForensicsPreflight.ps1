@@ -80,11 +80,19 @@ foreach ($token in $forbidden) { Assert-E31 (-not $source.Contains($token)) ('Fo
 Assert-E31 ($source.Contains("if($patchCount -ne 1)")) 'Diagnostic patch must be guarded by an exact-one-match precondition.'
 Assert-E31 ($source.Contains("if($zero)")) 'Descriptor terminator must be discovered from all five zero-valued fields.'
 Assert-E31 ($source.Contains("if($f[3] -ne 0)")) 'DLL name parsing must use the observed Name RVA.'
-Assert-E31 ($source.Contains("if($d.FirstThunk -ne 0)")) 'IAT thunk parsing must use the observed FirstThunk RVA.'
+Assert-E31 ($source.Contains("FirstThunk -ne 0")) 'IAT thunk parsing must use the observed FirstThunk RVA.'
 Assert-E31 ($source.Contains("if($end -gt $st)")) 'Directory overlap must be calculated from observed ranges.'
 Assert-E31 (-not $source.Contains("-eq 68")) 'No fixed 68-byte overlap assertion may be present.'
 Assert-E31 (-not $source.Contains("-ne 68")) 'No fixed 68-byte overlap assertion may be present.'
 Assert-E31 ($source.Contains("if($archiveHashAfter -cne $archiveHashBefore")) 'Original source archive must be rehashed after forensic capture.'
 Assert-E31 ($source.Contains("if(-not $failureObserved)")) 'Capture must verify the original rejection signature rather than infer it from parser shape.'
 
+$powershellExe = Join-Path $PSHOME 'powershell.exe'
+$parserOutput = & $powershellExe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $runner -ParserSelfTest 2>&1
+$parserExitCode = $LASTEXITCODE
+if ($parserExitCode -ne 0) {
+    $detail = @($parserOutput | ForEach-Object { [string]$_ }) -join [Environment]::NewLine
+    throw ('Synthetic PE parser qualification failed with exit code '+$parserExitCode+': '+$detail)
+}
+Write-Host (@($parserOutput | ForEach-Object { [string]$_ }) -join [Environment]::NewLine)
 Write-Host ('H.4.0-E.3.1 plain-source forensic preflight: {0} assertions passed.' -f $passed)
