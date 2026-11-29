@@ -285,7 +285,7 @@ function Get-BaselineRole {
     if ($RelativePath -match '^(?i)Tests/.*\.ps1$') { return 'test-script' }
     if ($RelativePath -match '^(?i)Tests/') { return 'test-fixture' }
     if ($RelativePath -match '^(?i)(Stage0|Tools|StdLib)/') { return 'tool-source' }
-    if ($RelativePath -match '^(?i)(Docs|Documentation)/' -or $RelativePath -match '(?i)(^|/)(README|CHANGELOG|LICENSE)(\.|$)') { return 'documentation' }
+    if ($RelativePath -match '^(?i)(Docs|Documentation)/' -or $RelativePath -match '(?i)(^|/)(README|CHANGELOG|LICENSE|ARCHITECTURE|TEST_PLAN)(\.|$)' -or $RelativePath -match '(?i)(^|/)(README|CHANGELOG|LICENSE|ARCHITECTURE|TEST_PLAN)(-[A-Z0-9][A-Z0-9._-]*)?\.md$') { return 'documentation' }
     if ($RelativePath -match '^(?i)(Build|Release|Package|baseline)/') { return 'packaging-metadata' }
     return 'other'
 }
@@ -363,6 +363,15 @@ function Read-BaselineSha256Sidecar {
     if ($sidecarItem.Length -gt 4194304) { throw 'SHA256 sidecar exceeds the configured 4-MiB limit.' }
     $bytes = [IO.File]::ReadAllBytes($Path)
     return Read-BaselineSha256SidecarBytes -Bytes $bytes -ExpectedSha256 $ExpectedSha256 -Files $Files
+}
+
+function ConvertTo-BaselineCanonicalCrc32 {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string]$Value)
+    if ($Value -notmatch '^[0-9A-Fa-f]{8}$') {
+        throw 'CRC-32 value must contain exactly eight hexadecimal characters.'
+    }
+    return $Value.ToUpperInvariant()
 }
 
 function New-BaselineArchiveInventory {
@@ -464,7 +473,7 @@ function New-BaselineArchiveInventory {
                     role = Get-BaselineRole -RelativePath $normalizedInfo.RelativePath -IsDirectory $record.IsDirectory
                     byteLength = $actualLength
                     sha256 = $sha256
-                    crc32 = $actualCrc
+                    crc32 = $actualCrc.ToLowerInvariant()
                     compressionMethod = $record.Method
                     compressedByteLength = $record.CompressedSize
                 }
@@ -708,4 +717,4 @@ function Compare-BaselineArchiveInventories {
     return $report
 }
 
-Export-ModuleMember -Function New-BaselineArchiveInventory,Compare-BaselineArchiveInventories,ConvertTo-BaselineEntryPath
+Export-ModuleMember -Function New-BaselineArchiveInventory,Compare-BaselineArchiveInventories,ConvertTo-BaselineEntryPath,ConvertTo-BaselineCanonicalCrc32

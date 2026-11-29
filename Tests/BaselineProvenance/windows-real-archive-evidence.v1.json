@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "milestone": "H.4.0-E.2",
+  "tracking_issue": "https://github.com/Sharnou/Sharnou-Compiler/issues/71",
+  "parent_branch": "devagent-h4-e-baseline-provenance-20261129",
+  "parent_head": "bfe73f4cedb59231e9814fc1bf21daff6ba3a17a",
+  "candidate_branch": "devagent-h4-e2-windows-real-archive-audit-20261129",
+  "evidence_state": {
+    "e1_synthetic_windows_qualification": "PASS",
+    "e1_2_windows_qualification": "PASS",
+    "e1_2_exact_head": "bfe73f4cedb59231e9814fc1bf21daff6ba3a17a",
+    "e1_2_push_run": "46287574946",
+    "e1_2_pr_run": "46287579663",
+    "package_materialized_in_working_environment": "YES_SHA256_VERIFIED",
+    "package_url": "https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
+    "package_windows_verification": "PASS_OUTER_PACKAGE_SHA256_ONLY; INNER_ARCHIVE_AUDIT_PENDING",
+    "m1_m6_windows_powershell_audit": "PENDING_REAL_ARCHIVE_AUDIT",
+    "r25_r4_windows_powershell_audit": "PENDING_REAL_ARCHIVE_AUDIT",
+    "windows_sidecar_verification": "PENDING_REAL_ARCHIVE_AUDIT",
+    "windows_inventory_comparison": "PENDING_REAL_ARCHIVE_AUDIT",
+    "e2_windows_audit": "READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION",
+    "e2_package_url": "https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
+    "e3_m1_m6_83_case_replay": "NOT_STARTED",
+    "e4_historical_m6_fix1_adjudication": "NOT_STARTED",
+    "h4_0_f": "CLOSED_NOT_STARTED"
+  },
+  "evidence_package": {
+    "filename": "H4.0-E-Archive-Evidence-Package-20261129.zip",
+    "size_bytes": 1639853,
+    "sha256": "6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6",
+    "package_download_url": "https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
+    "allowed_download_hosts": [
+      "github.com",
+      "objects.githubusercontent.com"
+    ],
+    "download_redirect_policy": {
+      "max_redirects": 1,
+      "initial_host": "github.com",
+      "initial_path": "/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
+      "redirect_host": "objects.githubusercontent.com",
+      "accepted_redirect_status_codes": [
+        301,
+        302,
+        303,
+        307,
+        308
+      ],
+      "credentials_forwarded": false,
+      "signed_redirect_url_persisted": false
+    }
+  },
+  "inputs": {
+    "m1_m6": {
+      "filename": "Sharnou-Compiler-Milestone6-D3D11-Release.zip",
+      "size_bytes": 95939,
+      "sha256": "0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164",
+      "entries": 126,
+      "embedded_sidecar": {
+        "path": "Sharnou-Compiler-Milestone6/SHA256SUMS.txt",
+        "size_bytes": 12820,
+        "sha256": "61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9",
+        "rows": 125
+      }
+    },
+    "r25_r4": {
+      "filename": "Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip",
+      "size_bytes": 1526590,
+      "sha256": "CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274",
+      "entries": 611
+    }
+  },
+  "expected_comparison": {
+    "classification": "DIFFERENT",
+    "m1_m6_files": 126,
+    "r25_r4_files": 611,
+    "common_paths": 126,
+    "identical_common_files": 111,
+    "changed_common_paths": 15,
+    "m1_m6_only": 0,
+    "r25_r4_only": 485
+  },
+  "windows_expected_runtime": "64-bit Windows PowerShell 5.1",
+  "acceptance": {
+    "windows_m1_m6_sidecar_verified": 125,
+    "windows_m1_m6_files": 126,
+    "windows_r25_r4_files": 611,
+    "comparison": "DIFFERENT",
+    "complete_path_length_sha256_comparison": true,
+    "reports_uploaded": true,
+    "inherited_h1_h4d_tests": "PASS"
+  },
+  "downstream": {
+    "e3": "original M1-M6 83/83 replay",
+    "e4": "historical M6 failure/Fix1/owner baseline adjudication",
+    "h4_0_f": "final ABI/foundation acceptance after E.1-E.4"
+  },
+  "last_attempt": {
+    "source_commit": "17fae47f4f363008f199ebd06fb06bc7f93ddbc1",
+    "push_run": "46297160512",
+    "pull_request_run": "46297165443",
+    "disposition": "FAILED_BEFORE_RESPONSE_BODY_READ",
+    "observed_failure": "The Windows runner rejected the attachment response Content-Type before opening the response stream.",
+    "status_code": 200,
+    "final_response_uri_identity_check": "PASSED_BY_EXECUTION_ORDER",
+    "content_length_check": "PASSED_BY_EXECUTION_ORDER",
+    "response_body_read": false,
+    "package_sha256_computed": false,
+    "outer_zip_opened": false,
+    "windows_archive_audit_started": false,
+    "action": "Treat MIME type as advisory metadata; retain pinned byte length and SHA-256 as the package identity gates.",
+    "workflow_failure": "E.2 preflight rejected the manifest because its e2_windows_audit value was set to RETRY_PENDING_CONTENT_TYPE_NEUTRALIZATION while preflight requires READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION.",
+    "actual_archive_audit": "NOT_STARTED"
+  },
+  "intake_policy": {
+    "response_status": "HTTP 200 required after the explicitly bounded redirect",
+    "content_length": "Must equal the pinned package size",
+    "content_type": "Advisory only; normalized media type is recorded, never used as package identity",
+    "byte_identity": "Exact package size and SHA-256 must pass before ZIP parsing",
+    "redirect_policy": "At most one HTTPS redirect from github.com to objects.githubusercontent.com",
+    "archive_member_execution": false
+  },
+  "latest_attempt": {
+    "source_pr_head": "c842d1c7bd560305dc7360562a13f58e6506967c",
+    "workflow_checkout_commit": "c889a11b2c9b6b4a234f30a8de391b599d3d741f",
+    "workflow_ref": "refs/pull/72/merge",
+    "workflow_run": "46299152969",
+    "artifact_id": "15324764844",
+    "artifact_sha256": "fb56a35ceca78216095733e23e3626229270d83ed3c343b80502d4153d66c5ec",
+    "disposition": "FAILED_DURING_OUTER_PACKAGE_MEMBER_BOUNDS",
+    "failure_phase": "OUTER_PACKAGE_ZIP_VALIDATION",
+    "observed_media_type": "application/x-zip-compressed",
+    "package_body_download_completed": true,
+    "outer_package_bytes": 1639853,
+    "outer_package_sha256": "6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6",
+    "outer_package_sha256_verified": true,
+    "outer_package_zip_opened": true,
+    "failing_member": "Archives/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip",
+    "observed_member_expanded_bytes": 1526590,
+    "previous_member_limit_bytes": 600000,
+    "required_member_limit_bytes": 1526590,
+    "windows_archive_audit_started": false,
+    "original_archives_opened_by_auditor": false,
+    "archive_members_executed": false,
+    "error": "Evidence package member exceeds 600,000 expanded bytes: Archives/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip",
+    "corrective_action": "Replace the generic 600,000-byte cap with manifest-bound exact lengths for the two nested archives and original sidecar; retain the 600,000-byte default for supplementary report members and the 3,000,000-byte aggregate expansion ceiling."
+  }
+}

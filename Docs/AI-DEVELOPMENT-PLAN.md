@@ -429,3 +429,57 @@ The original M1-M6 and R25-R4 ZIP archives have now been located in the user Lib
 An independent raw-archive inventory comparison classifies the baselines as DIFFERENT: 126 M1-M6 files versus 611 R25-R4 files; 111 identical common files; 15 changed common files; zero M1-M6-only files; 485 R25-R4-only files. The changes include frozen test scripts, a test fixture and the PE verifier, not only documentation or packaging. Matching 83-case totals are not evidence of equivalence.
 
 This Python byte-level review is supplementary. The Windows PowerShell 5.1 auditor still requires a green exact-head workflow against synthetic adversarial fixtures and real archive inputs. The original M1-M6 83-case source suite still requires a separately recorded exact-head Windows replay. Preserve the original historical M6 compiler failure and the separately reported corrected Fix1 replay; do not promote either artifact as an owner-approved compiler baseline without source-to-result provenance and authorization.
+
+
+## H.4.0-E - Frozen baseline provenance and Windows attestation
+
+H.4.0-E is subdivided into independently verifiable slices. The M1-M6 original archive and R25-R4 archive remain distinct; matching 83-case counts are not equivalence evidence.
+
+| Slice | Scope | Current disposition |
+|---|---|---|
+| E.1 | Deterministic non-ZIP64 archive/sidecar parser, safe path validation, member CRC/SHA verification, inventory comparison, synthetic adversarial tests | Implementation present; first Windows run failed at a PowerShell scalar .Count assertion; fix committed at E head 949f224... and exact-head Windows push/PR qualification in progress |
+| E.2 | Run the archive auditor on exact M1-M6 and R25-R4 byte inputs under Windows PowerShell 5.1; verify sidecar and reproduce all inventory/comparison paths | Design at issue #71; blocked on E.1 exact-head Windows pass and pinned evidence-package URL for the Windows runner |
+| E.3 | Replay original frozen M1-M6 83 cases against current H.4 compiler with a separate, hash-bound compatibility adapter where necessary | NOT RUN; original source bytes must remain unchanged; require 83/83/0/0 |
+| E.4 | Reconcile historical M6 import-table failure, separate Fix1 compatibility evidence, exact compiler/verifier/test runner identities and owner baseline decision | NOT STARTED |
+| H.4.0-F | Final ABI/foundation acceptance using B/C/D/E evidence | NOT STARTED |
+
+The prepared archive evidence package is pinned at SHA-256 `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6` and contains the exact M1-M6 ZIP, its original embedded SHA256SUMS file, the R25-R4 ZIP and supplementary byte-level reports. A Windows Actions job cannot read the ChatGPT working directory; E.2 must use an owner-attached or owner-hosted HTTPS copy and verify the package digest before opening it. No archive member may be executed.
+
+
+## H.4.0-E.2.1 - HTTP media-type neutralization and byte-identity intake
+
+**Dependency:** E.1.2 exact-head Windows qualification (PASS).  
+**Active E.2 candidate:** PR #72, draft branch `devagent-h4-e2-windows-real-archive-audit-20261129`.  
+**Entry evidence:** candidate `4c64286a2d1ee0dcc55298ad6727ea2bcbc39f4d` reached the real-archive intake with the inherited Windows suites and E.2 preflight green, then failed before response-body consumption at a strict Content-Type allow-list.
+
+E.2.1 removes media type from the package identity decision while preserving all byte-level trust gates. The HTTP status must be 200; TLS and explicit single-host redirect policy remain; the Content-Length must equal the pinned package length; the stream is bounded; and the exact SHA-256 must pass before the ZIP is opened. The normalized media type, final download host and redirect count are recorded as non-authoritative transport metadata. Failure-phase evidence must state whether body download, digest verification, outer ZIP open and archive audit actually occurred.
+
+### E.2.1 pass criteria
+
+1. Both exact-head Windows push and PR runs pass the entire inherited matrix.
+2. E.2 preflight validates manifest, URL, hosts, redirect bounds and MIME-neutral policy.
+3. Package byte count and SHA-256 equal the immutable pins.
+4. No ZIP API is invoked before package SHA-256 verification.
+5. Windows parser reproduces the M1-M6 sidecar/inventory, R25-R4 inventory and full DIFFERENT comparison.
+6. Windows evidence report artifact is produced and downloadable.
+
+### Downstream dependency order
+
+- **E.2.2:** independently review the Windows real-archive run manifest, sidecar evidence, inventories, full comparison arrays, tool hashes and run artifact. Accept E.2 only after exact-head reproducibility and evidence review.
+- **E.3:** replay the original frozen M1-M6 83-case suite with the archive members preserved and any compatibility adapter isolated, separately hashed and reported. Preserve the historical M6 import-table failure.
+- **E.4:** adjudicate the original M6 failure, separate Fix1 compatibility evidence, compiler/verifier identity and owner baseline selection. No archive substitution.
+- **H.4.0-F:** remains closed until E.1-E.4 are fully complete and reviewed.
+
+
+## E.2.1.2 - Preflight state synchronization
+
+The candidate `17fae47f4f363008f199ebd06fb06bc7f93ddbc1` passed the inherited suites and E.1 synthetic tests, then failed the final E.2 preflight state assertion. The E.2 state in the manifest had been set to `RETRY_PENDING_CONTENT_TYPE_NEUTRALIZATION`, while preflight required `READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION`. Commit `f552208acfeb40383a07fa02984a6e73ee02ef76` corrected only this manifest state and retained the earlier failure in `last_attempt`. New exact-head Windows runs #46298594336 and #46298598806 are queued/in progress. Package hash verification and real archive audit remain pending.
+
+
+## E.2.1.4 - Path-specific immutable package-member limits - 2026-11-29
+
+Run [#46299152969](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46299152969) reached the real outer-package validation after the parser correction. It verified the pinned outer package byte length and SHA-256, then failed closed because the pinned R25-R4 ZIP member is 1,526,590 expanded bytes but the extraction path used a generic 600,000-byte member cap. No original archive audit began.
+
+The remediation binds the three large immutable package members to their sizes in the versioned manifest: M1-M6 95,939 bytes, original sidecar 12,820 bytes and R25-R4 1,526,590 bytes. Each is checked for exact length before extraction and receives that exact per-member extraction bound. Supplementary report members retain the 600,000-byte default and the 3,000,000-byte aggregate expansion ceiling remains unchanged. The evidence package and historical archives are not modified.
+
+Next: exact-head Windows qualification of this corrected member-bound logic; then complete Windows archive auditing and artifact review (E.2.2). E.3 and E.4 remain blocked until E.2 is independently accepted. H.4.0-F remains closed.

@@ -21,6 +21,10 @@ function Reject-Baseline {
     try { & $Action | Out-Null } catch { $rejected = $true }
     Assert-Baseline $rejected $Name
 }
+Assert-Baseline ((ConvertTo-BaselineCanonicalCrc32 -Value '80D298B0') -ceq '80D298B0') 'CRC-32 canonicalizer accepts uppercase eight-digit hexadecimal values'
+Assert-Baseline ((ConvertTo-BaselineCanonicalCrc32 -Value '80d298b0') -ceq '80D298B0') 'CRC-32 canonicalizer normalizes lowercase and uppercase hexadecimal representations'
+Reject-Baseline { ConvertTo-BaselineCanonicalCrc32 -Value '80D298B' } 'CRC-32 canonicalizer rejects values that are not exactly eight hexadecimal characters'
+Reject-Baseline { ConvertTo-BaselineCanonicalCrc32 -Value '80D298G0' } 'CRC-32 canonicalizer rejects non-hexadecimal characters'
 function Get-TestHash {
     param([byte[]]$Bytes)
     $sha = [Security.Cryptography.SHA256]::Create()
@@ -111,6 +115,35 @@ try {
     $inventory = Get-TestInventory -Path $validZip -Sidecar $validSidecar -ExpectedSidecarHash $sidecarHash -ExpectedCount 3
     Assert-Baseline ($inventory.audit.status -eq 'INVENTORY_VERIFIED' -and $inventory.sourceArchive.fileCount -eq 3 -and $inventory.sidecar.verified) 'valid archive and original sidecar produce a verified inventory'
     Assert-Baseline ($inventory.files.Count -eq 3 -and ($inventory.files | Where-Object {$_.path -eq 'Tests/Test-Core.ps1'}).role -eq 'test-script') 'inventory records all file paths and deterministic role classification'
+    Assert-Baseline (($inventory.files | Where-Object {$_.path -eq 'Tests/Test-Core.ps1'}).crc32 -cmatch '^[0-9a-f]{8}$') 'archive inventory serializes CRC-32 using lowercase canonical hexadecimal'
+    $roleZip = Join-Path $tempRoot 'documentation-role-classification.zip'
+    Write-TestZip -Path $roleZip -Entries @(
+        [pscustomobject]@{Name='ARCHITECTURE.md';Text='architecture documentation';Symlink=$false},
+        [pscustomobject]@{Name='ARCHITECTURE-7C4-R3.md';Text='versioned architecture documentation';Symlink=$false},
+        [pscustomobject]@{Name='TEST_PLAN.md';Text='test plan documentation';Symlink=$false},
+        [pscustomobject]@{Name='TEST-PLAN-7C4-R3.md';Text='versioned test plan documentation';Symlink=$false},
+        [pscustomobject]@{Name='README.md';Text='readme documentation';Symlink=$false},
+        [pscustomobject]@{Name='README-7C4-R3.md';Text='versioned readme documentation';Symlink=$false}
+    )
+    $roleZipBytes = [IO.File]::ReadAllBytes($roleZip)
+    $roleInventory = New-BaselineArchiveInventory -ArchivePath $roleZip -ExpectedSha256 (Get-TestHash -Bytes $roleZipBytes) -ExpectedSizeBytes $roleZipBytes.LongLength
+    $documentationNames = @('ARCHITECTURE.md','ARCHITECTURE-7C4-R3.md','TEST_PLAN.md','README.md','README-7C4-R3.md')
+    $allDocumentation = $true
+    foreach ($documentationName in $documentationNames) {
+        $classified = @($roleInventory.files | Where-Object {$_.path -ceq $documentationName})
+        if ($classified.Count -ne 1 -or [string]$classified[0].role -cne 'documentation') { $allDocumentation = $false }
+    }
+    Assert-Baseline $allDocumentation 'base and version-suffixed architecture, test-plan and README Markdown files share the reference documentation role'
+    $nonDocumentZip = Join-Path $tempRoot 'documentation-role-negative.zip'
+    Write-TestZip -Path $nonDocumentZip -Entries @(
+        [pscustomobject]@{Name='ARCHITECTURE-7C4-R3.ps1';Text='Write-Output 1';Symlink=$false},
+        [pscustomobject]@{Name='TEST-PLAN-7C4-R3.md';Text='hyphenated test-plan filename outside the frozen documentation role set';Symlink=$false},
+        [pscustomobject]@{Name='NOTES-7C4-R3.md';Text='unclassified notes';Symlink=$false}
+    )
+    $nonDocumentBytes = [IO.File]::ReadAllBytes($nonDocumentZip)
+    $nonDocumentInventory = New-BaselineArchiveInventory -ArchivePath $nonDocumentZip -ExpectedSha256 (Get-TestHash -Bytes $nonDocumentBytes) -ExpectedSizeBytes $nonDocumentBytes.LongLength
+    Assert-Baseline (@($nonDocumentInventory.files | Where-Object {$_.path -eq 'ARCHITECTURE-7C4-R3.ps1'})[0].role -ceq 'other' -and @($nonDocumentInventory.files | Where-Object {$_.path -eq 'TEST-PLAN-7C4-R3.md'})[0].role -ceq 'other' -and @($nonDocumentInventory.files | Where-Object {$_.path -eq 'NOTES-7C4-R3.md'})[0].role -ceq 'other') 'non-Markdown architecture files, hyphenated test-plan names and arbitrary Markdown notes remain other under the frozen role taxonomy'
+
     $embeddedSidecarRoot = Join-Path $tempRoot 'embedded-sidecar-root'
     $null = New-Item -ItemType Directory -Path $embeddedSidecarRoot -Force
     $embeddedSidecarDisk = Join-Path $embeddedSidecarRoot 'SHA256SUMS.txt'

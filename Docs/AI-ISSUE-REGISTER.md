@@ -770,3 +770,59 @@ Disposition: **H.4.0-A STATIC RECONCILIATION COMPLETE; SOURCE TRANSPLANT AND ABI
 - Current E.1 Windows synthetic auditor suite has had prior failures; the latest source adds embedded-sidecar support and explicit zero-byte ZIP directory support. Exact-head Windows workflow is pending; do not claim E.1 CI pass or full E acceptance yet.
 - Original archive inventory and comparison JSON reports were generated in the session audit workspace. Final Windows PowerShell 5.1 replay of the M1-M6 83 cases remains NOT RUN.
 - Status: SOURCE BYTES AND ARCHIVE HASHES VERIFIED; M1-M6 SIDECAR 125/125 VERIFIED; BASELINES DIFFERENT; WINDOWS POWERSHELL QUALIFICATION AND EXACT-HEAD 83-CASE REPLAY PENDING.
+
+
+## B5 - H.4.0-E real archive Windows attestation and replay dependency
+
+- Tracking issue: [#71 - H.4.0-E.2 Windows PowerShell 5.1 real archive provenance and comparison](https://github.com/Sharnou/Sharnou-Compiler/issues/71).
+- E.1.1 strict-mode collection cardinality repair exists at E branch commit `949f2248914ba57523d4abe94081a51dc7286c84`; exact-head Windows push/PR runs [46286859735](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286859735) and [46286864143](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286864143) were IN_PROGRESS when E.2 was opened. Earlier E.1 run [46286561496](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286561496) failed at a one-result `.Count` assertion in the synthetic test; do not mark E.1 passed until the current exact-head runs are green.
+- Prepared raw archive evidence package SHA-256 `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6` (1,639,853 bytes). It contains exact M1-M6 and R25-R4 source archives, M1-M6 original internal sidecar and independent supplementary reports.
+- E.2 Windows runner cannot access the ChatGPT container path. The package must be attached to issue #71 or uploaded to a stable owner-controlled HTTPS location and then pinned by URL, SHA-256 and size. No URL has been invented.
+- Known independent raw-byte comparison is DIFFERENT: 126 M1-M6 / 611 R25-R4 files; 111 identical common, 15 changed common, 0 M1-only, 485 R25-only. Windows PowerShell 5.1 reproduction remains NOT RUN.
+- E.3 M1-M6 83-case Windows replay remains NOT RUN; E.4 historical M6 failure/Fix1/baseline adjudication remains pending; H.4.0-F final ABI acceptance has not started.
+- **Status: ARCHIVES HASH-VERIFIED IN THE WORKING ENVIRONMENT; E.1 EXACT-HEAD WINDOWS QUALIFICATION PENDING; E.2 WINDOWS AUDIT BLOCKED ON PACKAGE URL/INTAKE; E.3 NOT RUN.**
+
+
+### B5 update - H.4.0-E.1.2 second failure and correction
+
+- Exact-head E.1.1 runs [46286864143](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286864143) and [46286859735](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286859735) failed on commit `949f2248914ba57523d4abe94081a51dc7286c84`; the next failure was a missing `audit.pathRootPrefix` property in the inventory result.
+- Fix commit: `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`, adding the path-prefix field to the output contract.
+- New exact-head Windows push/PR runs [46287574946](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287574946) and [46287579663](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287579663) are IN PROGRESS at this update.
+- E.1 remains unqualified pending these results. E.2 issue [#71](https://github.com/Sharnou/Sharnou-Compiler/issues/71) remains blocked on E.1.2 PASS and an owner-attached/stable URL for the pinned evidence package.
+
+
+### B5 update - E.1.2 passed; E.2 Windows intake implementation prepared - 2026-11-29
+
+- E.1.2 exact source head: `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`.
+- Exact-head Windows push [46287574946](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287574946) and PR [46287579663](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287579663) both completed SUCCESS on the same SHA. The E.1 synthetic archive suite reported 48 passed, 0 failed on both. E.1.2 is WINDOWS QUALIFIED; earlier pending status in B5 is superseded.
+- The E.2 draft branch adds `Tools/BaselineProvenance/Invoke-H4EvidencePackage.ps1`, `Tests/BaselineProvenance/Test-H4EvidencePackagePreflight.ps1`, a package publication preflight, conditional Windows audit execution and conditional workflow-artifact upload. This code still requires exact-head Windows qualification; no E.2 audit result is inferred.
+- Verified package bytes in the working environment: 1,639,853 bytes; SHA-256 `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6`; 10 ZIP members; outer CRC/decompression check PASS.
+- No stable owner-controlled HTTPS URL or exact allowed-host entry is recorded yet. The real E.2 audit remains BLOCKED until the exact package is published and the URL/host is pinned in `Tests/BaselineProvenance/windows-real-archive-evidence.v1.json`. The GitHub Actions runner cannot read the ChatGPT Library or local `/mnt/data` path.
+- E.3 original M1-M6 83-case replay and E.4 historical M6/Fix1 adjudication remain NOT STARTED. H.4.0-F remains CLOSED / NOT STARTED.
+- **Current status: E.1.2 WINDOWS QUALIFIED; E.2 IMPLEMENTATION CANDIDATE / PACKAGE PUBLICATION BLOCKER; E.3/E.4 NOT STARTED; H.4.0-F CLOSED.**
+
+
+## B6 - H.4.0-E.2 real archive intake failure: Content-Type policy
+
+- Tracking issue: [#71](https://github.com/Sharnou/Sharnou-Compiler/issues/71); implementation PR: [#72](https://github.com/Sharnou/Sharnou-Compiler/pull/72), draft/unmerged.
+- E.1.2 remains WINDOWS QUALIFIED at `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`.
+- Candidate `4c64286a2d1ee0dcc55298ad6727ea2bcbc39f4d` passed the inherited Windows suites and E.2 preflight. Its real-archive intake failed at a strict HTTP Content-Type allow-list before reading the response stream. By control-flow ordering, HTTP 200, final response URI check and exact Content-Length check were reached successfully. The actual MIME value was not captured. No package body hash, outer ZIP, M1-M6/R25-R4 audit, sidecar result or audit artifact is claimed.
+- Corrective action **H.4.0-E.2.1**: make Content-Type advisory metadata, normalize and record its media type, retain HTTPS/TLS/revocation, one pinned redirect, exact Content-Length, bounded byte download and mandatory pinned SHA-256 before ZIP open. Add machine-readable failure-phase reporting without storing signed redirect queries.
+- E.2 remains NOT PASSED pending exact-head Windows intake/audit and downloadable artifact review. E.3/E.4 NOT STARTED. H.4.0-F CLOSED.
+- Do not merge, release, mutate the default branch, alter the archived baseline bytes, or weaken inherited H.1-H.4.0-D gates.
+
+
+## B7 - H.4.0-E.2.1 preflight state mismatch
+
+- Candidate `17fae47f4f363008f199ebd06fb06bc7f93ddbc1` failed final E.2 preflight on push/PR runs #46298155738/#46298162300 because manifest `e2_windows_audit` had retry-state value while test expected `READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION`.
+- No package body or ZIP processing occurred; E.1 48/48 and inherited suites passed.
+- Manifest-only correction: `f552208acfeb40383a07fa02984a6e73ee02ef76`; historical attempt kept in `last_attempt`. New exact-head runs #46298594336/#46298598806 pending.
+- E.2 remains NOT PASSED. E.3/E.4 NOT STARTED. H.4.0-F CLOSED.
+
+
+## B8 - H.4.0-E.2 outer package member-cap mismatch
+
+- Exact-head PR workflow run [#46299152969](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46299152969) passed E.2 preflight, the publication gate and E.1 synthetic 48/48. The workflow downloaded the exact 1,639,853-byte outer package and verified SHA-256 6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6.
+- It failed closed while validating the outer ZIP because R25-R4 expands to 1,526,590 bytes but the generic per-member cap was 600,000 bytes. The Windows failure artifact recorded outer_package_zip_opened=true, windows_archive_audit_started=false, archive_members_executed=false.
+- Remediation pins exact lengths for both nested archives and the original sidecar from the evidence manifest; exact checks happen before extraction and extraction reuses the path-specific limit. Other report entries retain the 600,000-byte default and aggregate expansion remains capped at 3,000,000 bytes.
+- No original archive was audited, no baseline bytes changed, and no archive members executed. E.2 remains NOT PASSED; E.3/E.4 NOT STARTED; H.4.0-F CLOSED.
