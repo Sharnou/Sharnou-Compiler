@@ -469,29 +469,48 @@ function Compare-BaselineArchiveInventories {
     }
     $left = Get-Content -LiteralPath $LeftInventoryPath -Raw | ConvertFrom-Json -ErrorAction Stop
     $right = Get-Content -LiteralPath $RightInventoryPath -Raw | ConvertFrom-Json -ErrorAction Stop
-    foreach ($item in @($left,$right)) {
-        if ($item.schemaVersion -ne 1 -or $null -eq $item.files -or $null -eq $item.sourceArchive.sha256) {
-            throw 'Inventory document does not satisfy schema version 1.'
+    $documents = @($left,$right)
+    foreach ($document in $documents) {
+        if ($document.schemaVersion -ne 1 -or $null -eq $document.files -or $null -eq $document.sourceArchive -or
+            [string]$document.sourceArchive.sha256 -notmatch '^[A-Fa-f0-9]{64}$') {
+            throw 'Inventory document does not satisfy schema version 1 or has an invalid archive identity.'
+        }
+        $seenExact = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+        $seenWindows = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
+        $entries = if ($null -ne $document.entries) { @($document.entries) } else { @($document.files) }
+        foreach ($entry in $entries) {
+            $safe = ConvertTo-BaselineEntryPath -EntryName ([string]$entry.originalName)
+            if ($safe.IsDirectory -ne [bool]$entry.isDirectory -or $safe.RelativePath -cne [string]$entry.path) {
+                throw 'Inventory entry path and directory metadata are inconsistent.'
+            }
+            if (-not $seenExact.Add($safe.RelativePath)) { throw 'Inventory contains duplicate exact paths.' }
+            if ($seenWindows.ContainsKey($safe.RelativePath)) { throw 'Inventory contains Windows case-insensitive path collisions.' }
+            $seenWindows.Add($safe.RelativePath,$safe.RelativePath)
+            if ([string]$entry.sha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'Inventory contains an invalid member SHA-256.' }
+            if ([long]$entry.byteLength -lt 0) { throw 'Inventory contains a negative member length.' }
+            if (-not [bool]$entry.isDirectory -and [string]::IsNullOrEmpty([string]$entry.role)) {
+                throw 'Inventory file role is missing.'
+            }
         }
     }
+
+    $leftEntries = if ($null -ne $left.entries) { @($left.entries) } else { @($left.files) }
+    $rightEntries = if ($null -ne $right.entries) { @($right.entries) } else { @($right.files) }
     $leftMap = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
     $rightMap = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
-    foreach ($file in $left.files) {
-        if ($leftMap.ContainsKey([string]$file.path)) { throw 'Left inventory contains duplicate paths.' }
-        $leftMap.Add([string]$file.path,$file)
-    }
-    foreach ($file in $right.files) {
-        if ($rightMap.ContainsKey([string]$file.path)) { throw 'Right inventory contains duplicate paths.' }
-        $rightMap.Add([string]$file.path,$file)
-    }
+    foreach ($entry in $leftEntries) { $leftMap.Add([string]$entry.path,$entry) }
+    foreach ($entry in $rightEntries) { $rightMap.Add([string]$entry.path,$entry) }
     $same = New-Object 'System.Collections.Generic.List[string]'
     $changed = New-Object 'System.Collections.Generic.List[object]'
     $leftOnly = New-Object 'System.Collections.Generic.List[string]'
     $rightOnly = New-Object 'System.Collections.Generic.List[string]'
+    [int]$identicalFiles = 0
     foreach ($path in $leftMap.Keys) {
         if (-not $rightMap.ContainsKey($path)) { $leftOnly.Add($path); continue }
-        if ($leftMap[$path].sha256 -ceq $rightMap[$path].sha256 -and $leftMap[$path].byteLength -eq $rightMap[$path].byteLength) {
+        $sameBytes = ($leftMap[$path].sha256 -ceq $rightMap[$path].sha256 -and $leftMap[$path].byteLength -eq $rightMap[$path].byteLength)
+        if ($sameBytes) {
             $same.Add($path)
+            if (-not [bool]$leftMap[$path].isDirectory -and -not [bool]$rightMap[$path].isDirectory) { $identicalFiles++ }
         }
         else {
             $changed.Add([pscustomobject]@{
@@ -505,11 +524,17 @@ function Compare-BaselineArchiveInventories {
     }
     foreach ($path in $rightMap.Keys) { if (-not $leftMap.ContainsKey($path)) { $rightOnly.Add($path) } }
 
-    $allDifferences = @($changed.ToArray()) + @(
-        @($leftOnly.ToArray() | ForEach-Object { [pscustomobject]@{path=$_;leftSha256=$leftMap[$_].sha256;rightSha256=$null;leftRole=$leftMap[$_].role;rightRole=$null} }) +
-        @($rightOnly.ToArray() | ForEach-Object { [pscustomobject]@{path=$_;leftSha256=$null;rightSha256=$rightMap[$_].sha256;leftRole=$null;rightRole=$rightMap[$_].role} })
-    )
-    $coreRoles = @('test-script','test-fixture','tool-source','other')
+    $allDifferences = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($difference in $changed) { $allDifferences.Add($difference) }
+    foreach ($path in $leftOnly) {
+        $entry = $leftMap[$path]
+        $allDifferences.Add([pscustomobject]@{path=$path;leftSha256=$entry.sha256;rightSha256=$null;leftRole=$entry.role;rightRole=$null})
+    }
+    foreach ($path in $rightOnly) {
+        $entry = $rightMap[$path]
+        $allDifferences.Add([pscustomobject]@{path=$path;leftSha256=$null;rightSha256=$entry.sha256;leftRole=$null;rightRole=$entry.role})
+    }
+    $coreRoles = @('test-script','test-fixture','tool-source','other','directory')
     $coreDifference = $false
     foreach ($difference in $allDifferences) {
         if (($difference.leftRole -and $coreRoles -contains $difference.leftRole) -or ($difference.rightRole -and $coreRoles -contains $difference.rightRole)) {
@@ -528,9 +553,12 @@ function Compare-BaselineArchiveInventories {
         leftArchive = $left.sourceArchive
         rightArchive = $right.sourceArchive
         counts = [pscustomobject]@{
-            leftFiles = $leftMap.Count
-            rightFiles = $rightMap.Count
-            identicalFiles = $same.Count
+            leftEntries = $leftMap.Count
+            rightEntries = $rightMap.Count
+            leftFiles = @($left.files).Count
+            rightFiles = @($right.files).Count
+            identicalEntries = $same.Count
+            identicalFiles = $identicalFiles
             changedCommonPaths = $changed.Count
             leftOnlyPaths = $leftOnly.Count
             rightOnlyPaths = $rightOnly.Count
@@ -539,11 +567,13 @@ function Compare-BaselineArchiveInventories {
         changedCommonPaths = @($changed.ToArray() | Sort-Object -Property path)
         leftOnlyPaths = @($leftOnly.ToArray() | Sort-Object -CaseSensitive)
         rightOnlyPaths = @($rightOnly.ToArray() | Sort-Object -CaseSensitive)
-        note = 'Classification is content/path evidence only. EQUIVALENT-CANDIDATE requires explicit owner review; matching suite counts never prove identity.'
+        note = 'Classification is based on full file/directory path and content evidence. EQUIVALENT-CANDIDATE requires explicit owner review; matching suite counts never prove identity.'
     }
     if ($OutputPath) {
         $fullOutput = [IO.Path]::GetFullPath($OutputPath)
         if (Test-Path -LiteralPath $fullOutput) { throw 'Comparison output already exists; refusing overwrite.' }
+        $directory = Split-Path -Parent $fullOutput
+        if (-not (Test-Path -LiteralPath $directory -PathType Container)) { New-Item -ItemType Directory -Path $directory -Force | Out-Null }
         $temporary = $fullOutput+'.tmp.'+[guid]::NewGuid().ToString('N')
         try {
             [IO.File]::WriteAllText($temporary,(ConvertTo-Json -InputObject $report -Depth 12),(New-Object Text.UTF8Encoding($false)))
