@@ -29,7 +29,7 @@ Assert-H4Preflight (($allowedHosts -join ',') -ceq 'github.com,objects.githubuse
 Assert-H4Preflight ([int]$manifest.evidence_package.download_redirect_policy.max_redirects -eq 1) 'attachment download permits at most one redirect'
 Assert-H4Preflight ([string]$manifest.evidence_package.download_redirect_policy.initial_path -ceq '/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip') 'attachment URL path and immutable file ID are pinned'
 Assert-H4Preflight ([string]$manifest.evidence_state.h4_0_f -ceq 'CLOSED_NOT_STARTED') 'H.4.0-F remains closed'
-Assert-H4Preflight ([string]$manifest.evidence_state.e2_windows_audit -ceq 'BLOCKED_ON_EVIDENCE_PACKAGE_PUBLICATION') 'E.2 remains blocked until package publication'
+Assert-H4Preflight ([string]$manifest.evidence_state.e2_windows_audit -ceq 'READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION') 'E.2 package publication is pinned and the real-archive gate is ready for exact-head Windows execution'
 
 $tokens = $null
 $errors = $null
@@ -57,4 +57,4 @@ foreach ($contract in $requiredContracts) {
 Assert-H4Preflight (-not $runnerText.Contains('Invoke-Expression')) 'runner does not use dynamic PowerShell expression execution'
 Assert-H4Preflight (-not $runnerText.Contains('Expand-Archive')) 'runner does not use permissive Expand-Archive extraction'
 
-Write-Host 'E.2 preflight PASS: implementation contract is ready; real-archive execution remains blocked on immutable package publication.'
+Write-Host 'E.2 preflight PASS: immutable package URL, digest and bounded redirect policy are pinned; exact-head Windows real-archive execution is ready.'
