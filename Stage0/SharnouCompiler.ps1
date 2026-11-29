@@ -1698,6 +1698,19 @@ function Emit-Win64NativeDescriptorCall {
         $identity = $Module + '!' + $Name
         if (-not $script:NativeImports.ContainsKey($identity)) { throw "Native import identity is not registered: $identity" }
         $signature = $script:NativeImports[$identity].Signature
+        if ($signature.ParameterCount -ne $ParameterTypes.Count) {
+            throw "Native import '$identity' caller descriptor count differs from its registered signature."
+        }
+        for ($signatureIndex = 0; $signatureIndex -lt $ParameterTypes.Count; $signatureIndex++) {
+            $requestedType = Get-SharnouWin64TypeDescriptor -TypeName ([string]$ParameterTypes[$signatureIndex])
+            if ($requestedType.CanonicalType -cne $signature.Parameters[$signatureIndex].CanonicalType) {
+                throw "Native import '$identity' parameter $signatureIndex descriptor type '$($ParameterTypes[$signatureIndex])' conflicts with registered '$($signature.Parameters[$signatureIndex].CanonicalType)'."
+            }
+        }
+        $requestedReturn = Get-SharnouWin64TypeDescriptor -TypeName $ReturnType
+        if ($requestedReturn.CanonicalType -cne $signature.ReturnCanonicalType) {
+            throw "Native import '$identity' return descriptor '$ReturnType' conflicts with registered '$($signature.ReturnCanonicalType)'."
+        }
     } else {
         $signature = New-CompilerNativeSignature -Module $Module -Name $Name -ParameterTypeNames $ParameterTypes -ReturnTypeName $ReturnType -ImportRva $ImportRva
         if ($ApiIsVariadic) {
@@ -1717,12 +1730,14 @@ function Emit-Win64NativeDescriptorCall {
         $descriptor = $ArgumentDescriptors[$i]
         $parameter = $signature.Parameters[$i]
         $kind = [string]$descriptor.Kind
-        if ($parameter.CanonicalType -ceq 'LPTHREAD_START_ROUTINE') {
-            if ($kind -cne 'CodeAddress' -or [string]$descriptor.Label -cne '__sharnou_worker') {
-                throw 'LPTHREAD_START_ROUTINE is restricted to the compiler-owned, ABI-reviewed __sharnou_worker callback.'
-            }
-        } elseif ($kind -ceq 'CodeAddress') {
-            throw "CodeAddress is not permitted for native parameter type '$($parameter.CanonicalType)'."
+        try {
+            $null = Assert-SharnouWin64ArgumentDescriptor -Parameter $parameter -Descriptor $descriptor
+        } catch {
+            throw "Native import '$Module!$Name' argument $i: $($_.Exception.Message)"
+        }
+        if ($parameter.CanonicalType -ceq 'LPTHREAD_START_ROUTINE' -and
+            [string]$descriptor.Label -cne '__sharnou_worker') {
+            throw 'LPTHREAD_START_ROUTINE is restricted to the compiler-owned, ABI-reviewed __sharnou_worker callback.'
         }
         switch ($kind) {
             'Immediate' {
