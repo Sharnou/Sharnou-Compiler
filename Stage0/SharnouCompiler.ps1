@@ -142,8 +142,8 @@ function Expect-Text {
     return (Move-NextToken)
 }
 function New-AstNode {
-    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [int] $Line = 1, [int] $Column = 1)
-    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Line = $Line; Column = $Column }
+    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [object] $Signature = $null, [int] $Line = 1, [int] $Column = 1)
+    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Signature = $Signature; Line = $Line; Column = $Column }
 }
 function New-Statement {
     param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
@@ -199,15 +199,17 @@ function Parse-Primary {
             elseif ($script:Builtins.ContainsKey($name)) { $target = $script:Builtins[$name]; $isBuiltin = $true }
             else { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined function or standard-library intrinsic '{0}'." -f $name) }
             if ($isBuiltin) { $expectedParameters = @($target.ParameterTypes) }
-            else { $expectedParameters = @($target.Parameters | ForEach-Object { 'Integer' }) }
+            else { $expectedParameters = @($target.Signature.Parameters | ForEach-Object { [string]$_.Type }) }
             if ($callArguments.Count -ne $expectedParameters.Count) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Function '{0}' expects {1} argument(s), but received {2}." -f $name, $expectedParameters.Count, $callArguments.Count) }
             for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {
                 if ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) { Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type) }
             }
             $builtinName = ''
             $returnType = 'Integer'
+            $callSignature = $null
             if ($isBuiltin) { $builtinName = [string]$target.Builtin; $returnType = [string]$target.ReturnType }
-            return (New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column)
+            else { $callSignature = $target.Signature; $returnType = [string]$target.Signature.ReturnType }
+            return (New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Signature $callSignature -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column)
         }
         $symbol = Find-Variable -Name $name
         if ($null -eq $symbol) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined variable '{0}'." -f $name) }
@@ -391,7 +393,34 @@ function Collect-FunctionHeaders {
             $bodyClose = $i - 1
             if ($script:Builtins.ContainsKey($name)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function name '{0}' is reserved for a Sharnou standard-library intrinsic." -f $name) }; if ($script:Functions.ContainsKey($name)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' is already defined in another module or scope." -f $name) }
             $index = $script:FunctionIndex; $script:FunctionIndex++
-            $functionObject = [pscustomobject]@{ Name = $name; ModulePath = $Module.Path; Module = $Module; HeaderIndex = [int]$functionStart; BodyOpenIndex = $bodyOpen; BodyCloseIndex = $bodyClose; Parameters = $params.ToArray(); Label = ("__sharnou_fn_{0}_{1}" -f $index, $name); Context = $null; BodyStatements = @(); ReturnExpression = $null; Index = $index }
+            $abiParameters = [System.Collections.Generic.List[object]]::new()
+            for ($parameterIndex = 0; $parameterIndex -lt $params.Count; $parameterIndex++) {
+                $parameterToken = $params[$parameterIndex]
+                $abiParameters.Add([pscustomobject]@{
+                    Name = [string]$parameterToken.Text
+                    Type = 'Integer'
+                    CanonicalType = 'i32'
+                    AbiClass = 'Integer'
+                    WidthBits = 32
+                    Signed = $true
+                    Ordinal = $parameterIndex
+                    Line = [int]$parameterToken.Line
+                    Column = [int]$parameterToken.Column
+                })
+            }
+            $abiSignature = [pscustomobject]@{
+                Version = 1
+                Architecture = 'AMD64'
+                CallingConvention = 'MicrosoftX64'
+                Parameters = $abiParameters.ToArray()
+                ParameterCount = $abiParameters.Count
+                ReturnType = 'Integer'
+                ReturnCanonicalType = 'i32'
+                ReturnWidthBits = 32
+                ReturnSigned = $true
+                IsVariadic = $false
+            }
+            $functionObject = [pscustomobject]@{ Name = $name; ModulePath = $Module.Path; Module = $Module; HeaderIndex = [int]$functionStart; BodyOpenIndex = $bodyOpen; BodyCloseIndex = $bodyClose; Parameters = $params.ToArray(); Signature = $abiSignature; Label = ("__sharnou_fn_{0}_{1}" -f $index, $name); Context = $null; BodyStatements = @(); ReturnExpression = $null; Index = $index }
             $script:Functions.Add($name, $functionObject)
             continue
         }
@@ -1271,6 +1300,128 @@ function Emit-ThreadSyncCore {
     Mark-CodeLabel -Label $mutexFail; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
     Mark-CodeLabel -Label $done
 }
+function Get-Win64CallPlan {
+    param([object] $Signature, [int] $ArgumentCount)
+
+    if ($null -eq $Signature -or $Signature.Version -ne 1 -or
+        $Signature.Architecture -cne 'AMD64' -or
+        $Signature.CallingConvention -cne 'MicrosoftX64' -or
+        $Signature.IsVariadic -ne $false) {
+        throw 'Unsupported or malformed Win64 function signature; refusing to lower the call.'
+    }
+    if ($ArgumentCount -lt 0 -or $ArgumentCount -ne [int]$Signature.ParameterCount -or
+        $ArgumentCount -gt 16 -or @($Signature.Parameters).Count -ne $ArgumentCount) {
+        throw "Win64 call argument count does not match its canonical signature (received $ArgumentCount)."
+    }
+    if ($Signature.ReturnType -cne 'Integer' -or
+        $Signature.ReturnCanonicalType -cne 'i32' -or
+        $Signature.ReturnWidthBits -ne 32 -or
+        $Signature.ReturnSigned -ne $true) {
+        throw 'Unsupported Win64 return type in the current Stage0 ABI subset.'
+    }
+
+    $registers = @('RCX', 'RDX', 'R8', 'R9')
+    $placements = [System.Collections.Generic.List[object]]::new()
+    for ($i = 0; $i -lt $ArgumentCount; $i++) {
+        $parameter = $Signature.Parameters[$i]
+        if ($parameter.Ordinal -ne $i -or $parameter.Type -cne 'Integer' -or
+            $parameter.CanonicalType -cne 'i32' -or $parameter.AbiClass -cne 'Integer' -or
+            $parameter.WidthBits -ne 32 -or $parameter.Signed -ne $true) {
+            throw "Unsupported or inconsistent ABI parameter descriptor at ordinal $i."
+        }
+        if ($i -lt 4) {
+            $placements.Add([pscustomobject]@{
+                Ordinal = $i; Name = [string]$parameter.Name; Type = 'i32'
+                WidthBits = 32; Signed = $true; Location = 'Register'
+                Register = $registers[$i]; StackOffset = -1
+            })
+        } else {
+            $placements.Add([pscustomobject]@{
+                Ordinal = $i; Name = [string]$parameter.Name; Type = 'i32'
+                WidthBits = 32; Signed = $true; Location = 'Stack'
+                Register = ''; StackOffset = (0x20 + (($i - 4) * 8))
+            })
+        }
+    }
+
+    $stackArgumentCount = [Math]::Max(0, $ArgumentCount - 4)
+    $frameBytes = [long]0x20 + ([long]$stackArgumentCount * 8)
+    if ($frameBytes -gt [int]::MaxValue) { throw 'Win64 outgoing call frame exceeds the supported size.' }
+    $frameSize = Align-Up -Value ([int]$frameBytes) -Alignment 0x10
+    if ($frameSize -lt 0x20 -or ($frameSize % 0x10) -ne 0) {
+        throw 'Internal Win64 call-plan alignment invariant failed.'
+    }
+    return [pscustomobject]@{
+        Version = 1
+        CallingConvention = 'MicrosoftX64'
+        ArgumentCount = $ArgumentCount
+        Arguments = $placements.ToArray()
+        ShadowSpaceBytes = 0x20
+        StackArgumentCount = $stackArgumentCount
+        StackArgumentBytes = $stackArgumentCount * 8
+        FrameSize = $frameSize
+        CallSiteAlignment = 16
+        ReturnRegister = 'RAX'
+        ReturnWidthBits = 32
+        ReturnSigned = $true
+    }
+}
+
+function Emit-Win64GeneratedCall {
+    param([object] $Node)
+
+    if ($null -eq $Node.Signature) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Direct function call has no canonical ABI signature.'
+    }
+    $argumentCount = [int]$Node.Arguments.Count
+    $plan = Get-Win64CallPlan -Signature $Node.Signature -ArgumentCount $argumentCount
+    $baseDepth = [int]$script:TempDepth
+
+    # Evaluate arguments once, left-to-right, into caller-owned frame slots.
+    # Nested calls use deeper temporary slots and cannot overwrite prior values.
+    for ($i = 0; $i -lt $argumentCount; $i++) {
+        $argument = $Node.Arguments[$i]
+        $parameter = $Node.Signature.Parameters[$i]
+        if ($argument.Type -cne $parameter.Type) {
+            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Argument $($i + 1) of '$($Node.Name)' does not match its resolved signature."
+        }
+        if ($argument.Type -cne 'Integer') {
+            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message 'The current Win64 direct-call subset supports only signed i32 scalar arguments.'
+        }
+        Emit-IntegerExpression -Node $argument
+        Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
+        $script:TempDepth++
+    }
+
+    # The caller reserves home space plus the signature-derived stack area.
+    # The planned frame is a multiple of 16 and preserves call-site alignment.
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC))
+    Emit-I32 -Value $plan.FrameSize
+
+    foreach ($placement in $plan.Arguments) {
+        $slot = Get-TempSlotPosition -Depth ($baseDepth + [int]$placement.Ordinal)
+        Emit-LoadEaxFrame -SlotPosition $slot
+        if ($placement.Location -eq 'Register') {
+            switch ([string]$placement.Register) {
+                'RCX' { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) }
+                'RDX' { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC2)) }
+                'R8'  { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)) }
+                'R9'  { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC1)) }
+                default { throw "Win64 ABI planner produced unsupported register '$($placement.Register)'." }
+            }
+        } elseif ($placement.Location -eq 'Stack') {
+            Emit-StackArgumentRax -Offset ([int]$placement.StackOffset)
+        } else {
+            throw "Win64 ABI planner produced unsupported argument location '$($placement.Location)'."
+        }
+    }
+
+    Emit-CallFunction -Name $Node.Name
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xC4))
+    Emit-I32 -Value $plan.FrameSize
+    $script:TempDepth = $baseDepth
+}
+
 function Emit-IntegerExpression {
     param([object] $Node)
     switch ($Node.Kind) {
@@ -1325,41 +1476,7 @@ function Emit-IntegerExpression {
         }
         'Call' {
             if (-not [string]::IsNullOrEmpty([string]$Node.Builtin)) { Emit-BuiltinCall -Node $Node; return }
-            $baseDepth = [int]$script:TempDepth
-            $argumentCount = [int]$Node.Arguments.Count
-            if ($argumentCount -gt 16) {
-                Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Function calls support at most 16 integer arguments under the current Windows x64 ABI subset."
-            }
-            # Evaluate every argument before touching ABI registers or outgoing stack slots.
-            for ($i = 0; $i -lt $argumentCount; $i++) {
-                Emit-IntegerExpression -Node $Node.Arguments[$i]
-                Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
-                $script:TempDepth++
-            }
-            # Every Windows x64 call reserves 32 bytes of shadow space. Additional
-            # arguments occupy 8-byte slots beginning at [RSP+0x20]. The total is
-            # rounded to 16 bytes so RSP remains call-site aligned.
-            $stackArgumentCount = [Math]::Max(0, $argumentCount - 4)
-            $callFrameSize = Align-Up -Value (0x20 + ($stackArgumentCount * 8)) -Alignment 0x10
-            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC))
-            Emit-I32 -Value $callFrameSize
-            for ($i = 0; $i -lt [Math]::Min(4, $argumentCount); $i++) {
-                Emit-LoadEaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i))
-                switch ($i) {
-                    0 { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) }
-                    1 { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC2)) }
-                    2 { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)) }
-                    3 { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC1)) }
-                }
-            }
-            for ($i = 4; $i -lt $argumentCount; $i++) {
-                Emit-LoadEaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i))
-                Emit-StackArgumentRax -Offset (0x20 + (($i - 4) * 8))
-            }
-            Emit-CallFunction -Name $Node.Name
-            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xC4))
-            Emit-I32 -Value $callFrameSize
-            $script:TempDepth -= $argumentCount
+            Emit-Win64GeneratedCall -Node $Node
             return
         }
         default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal code-generation error: unsupported integer expression node.' }
