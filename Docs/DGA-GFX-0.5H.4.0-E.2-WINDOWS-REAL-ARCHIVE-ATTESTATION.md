@@ -240,7 +240,7 @@ The corrective manifest-only commit `f552208acfeb40383a07fa02984a6e73ee02ef76` r
 
 ## E.2.1.4 - Manifest-bound outer package member limits - 2026-11-29
 
-The parser correction allowed the exact-head PR workflow to pass the E.2 intake preflight, package-publication gate and E.1 synthetic archive suite. The Windows runner then downloaded the evidence package, verified its exact 1,639,853-byte length and SHA-256 (6e9e7e496e2ac718234c19b4b? NO - SHA is listed below), and opened only the outer evidence-package ZIP.
+The parser correction allowed the exact-head PR workflow to pass the E.2 intake preflight, package-publication gate and E.1 synthetic archive suite. The Windows runner then downloaded the evidence package, verified its exact 1,639,853-byte length and SHA-256 (6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6), and opened only the outer evidence-package ZIP.
 
 The failure report from run [#46299152969](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46299152969) identifies the next defect precisely: the outer ZIP member Archives/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip expands to its pinned 1,526,590 bytes, while the generic per-member extraction ceiling was 600,000 bytes. The runner failed closed at OUTER_PACKAGE_ZIP_VALIDATION. The original archive auditor was not started; neither original archive was opened by the auditor and no archive member was executed.
 
