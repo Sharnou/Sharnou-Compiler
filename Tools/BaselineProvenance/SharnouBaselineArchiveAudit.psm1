@@ -612,7 +612,7 @@ function Compare-BaselineArchiveInventories {
         if (-not (Test-Path -LiteralPath $directory -PathType Container)) { New-Item -ItemType Directory -Path $directory -Force | Out-Null }
         $temporary = $fullOutput+'.tmp.'+[guid]::NewGuid().ToString('N')
         try {
-            [IO.File]::WriteAllText($temporary,(ConvertTo-Json -InputObject $report -Depth 12),(New-Object Text.UTF8Encoding($false)))
+            [IO.File]::WriteAllText($temporary,(ConvertTo-Json -InputObject $report -Depth 12),([Text.UTF8Encoding]::new($false)))
             [IO.File]::Move($temporary,$fullOutput)
         }
         finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force } }
