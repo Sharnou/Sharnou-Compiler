@@ -79,6 +79,8 @@ try{
   211='first RtlLookupFunctionEntry returned'
   212='entering first RtlLookupFunctionEntry'
   216='entering first GetModuleHandleA image lookup'
+  217='captured RBP matches live D.3 frame'
+  218='D.3 captured CONTEXT normalized to controlled PC and live RSP'
   213='GetModuleHandleA returned during first image validation'
   214='first image identity comparison passed'
   215='entering first runtime-function metadata validation'
