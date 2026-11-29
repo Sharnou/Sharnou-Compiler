@@ -21,6 +21,37 @@ Import-Module -Name $osUnwindModule -Force -ErrorAction Stop
 
 $script:Passed = 0
 $script:Failed = 0
+function Get-Win64SdkRtlVirtualUnwindDeclaration {
+    $sdkRoot = [string]$env:WindowsSdkDir
+    if ([string]::IsNullOrWhiteSpace($sdkRoot)) {
+        $programFilesX86 = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFilesX86)
+        if ([string]::IsNullOrWhiteSpace($programFilesX86)) { $programFilesX86 = 'C:\Program Files (x86)' }
+        $sdkRoot = Join-Path $programFilesX86 'Windows Kits\10'
+    }
+    $sdkVersion = ([string]$env:WindowsSDKVersion).TrimEnd('\')
+    $versions = @()
+    if (-not [string]::IsNullOrWhiteSpace($sdkVersion)) { $versions += $sdkVersion }
+    $versions += @('10.0.26100.0','10.0.22621.0')
+    $candidates = [System.Collections.Generic.List[string]]::new()
+    foreach($version in ($versions | Select-Object -Unique)){
+        foreach($subdir in @('um','shared','km')){
+            $candidates.Add((Join-Path $sdkRoot ("Include\{0}\{1}\winnt.h" -f $version,$subdir)))
+            $candidates.Add((Join-Path $sdkRoot ("Include\{0}\{1}\ntamd64.h" -f $version,$subdir)))
+        }
+    }
+    foreach($path in $candidates){
+        if(-not (Test-Path -LiteralPath $path -PathType Leaf)){continue}
+        $header=[IO.File]::ReadAllText($path)
+        $matches=[regex]::Matches($header,'(?is)\bRtlVirtualUnwind\s*\((?<parameters>[^;]*?)\)\s*;')
+        foreach($match in $matches){
+            $parameters=@($match.Groups['parameters'].Value.Split(',') | ForEach-Object {$_.Trim()})
+            if($parameters.Count -ge 5 -and $parameters[4] -match '\bContextRecord\b'){
+                return [pscustomobject]@{Path=$path;Parameters=$parameters;Text=$match.Value}
+            }
+        }
+    }
+    throw "Could not locate the selected Windows SDK RtlVirtualUnwind declaration under '$sdkRoot'."
+}
 function Read-U16At {
     param([byte[]] $Bytes,[int] $Offset)
     return [BitConverter]::ToUInt16($Bytes,$Offset)
@@ -65,6 +96,10 @@ function Assert-D2Rejected {
 }
 
 try {
+    $sdkUnwindDeclaration=Get-Win64SdkRtlVirtualUnwindDeclaration
+    Write-Host ("D.2 selected Windows SDK header: {0}" -f $sdkUnwindDeclaration.Path)
+    Write-Host ("D.2 SDK RtlVirtualUnwind parameter count: {0}" -f $sdkUnwindDeclaration.Parameters.Count)
+    Write-Host ("D.2 SDK RtlVirtualUnwind parameters: {0}" -f ($sdkUnwindDeclaration.Parameters -join ' | '))
     $manifest=Get-SharnouWin64OsUnwindAbiManifest
     $lookup=$manifest.Imports | Where-Object Name -ceq 'RtlLookupFunctionEntry' | Select-Object -First 1
     $virtual=$manifest.Imports | Where-Object Name -ceq 'RtlVirtualUnwind' | Select-Object -First 1
