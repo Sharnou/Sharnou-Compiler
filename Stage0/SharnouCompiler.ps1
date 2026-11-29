@@ -2982,6 +2982,14 @@ function New-UnwindInfoBytes {
     $allocInfo = if ($frameSize -le 0x7FFF8) { 0 } else { 1 }
     $codeSlots = [System.Collections.Generic.List[byte]]::new()
     $saveRecords = @($Context.NonvolatileSaveRecords)
+    # RBP is established before SUB RSP in the current prologue. For frames
+    # with UWOP_SAVE_NONVOL records, their encoded offsets describe locations
+    # from the post-allocation RSP. Advertising the pre-allocation RBP as the
+    # UNWIND_INFO frame register shifts OS-recovered pointers by FrameSize.
+    # Keep RBP preserved by UWOP_PUSH_NONVOL, but use RSP as the unwind base
+    # for these records and omit UWOP_SET_FPREG. Frames without saved GPRs keep
+    # the legacy RBP frame-register encoding (including the D.2 baseline).
+    $usesRspBasedNonvolatileOffsets = ($saveRecords.Count -gt 0)
     foreach ($record in ($saveRecords | Sort-Object CodeOffset -Descending)) {
         if ($record.CodeOffset -le 0 -or $record.CodeOffset -gt [int]$Context.PrologueSize -or
             ($record.SlotPosition % 8) -ne 0 -or $record.SlotPosition -lt 0 -or
@@ -3002,7 +3010,9 @@ function New-UnwindInfoBytes {
     } else {
         $codeSlots.AddRange([BitConverter]::GetBytes([UInt32]$frameSize))
     }
-    $codeSlots.Add([byte]4); $codeSlots.Add([byte]0x03) # UWOP_SET_FPREG
+    if (-not $usesRspBasedNonvolatileOffsets) {
+        $codeSlots.Add([byte]4); $codeSlots.Add([byte]0x03) # UWOP_SET_FPREG (legacy no-save frame layout)
+    }
     $codeSlots.Add([byte]1); $codeSlots.Add([byte]0x50) # UWOP_PUSH_NONVOL RBP
 
     $countOfCodes = [int]($codeSlots.Count / 2)
@@ -3013,7 +3023,8 @@ function New-UnwindInfoBytes {
     $bytes.Add([byte]1) # version 1, flags 0
     $bytes.Add([byte]$Context.PrologueSize)
     $bytes.Add([byte]$countOfCodes)
-    $bytes.Add([byte]0x05) # frame register RBP, frame offset 0
+    $frameRegisterByte = if ($usesRspBasedNonvolatileOffsets) { [byte]0x00 } else { [byte]0x05 }
+    $bytes.Add($frameRegisterByte) # no FP base for RSP-relative save records; otherwise RBP, offset 0
     $bytes.AddRange($codeSlots)
     return ,$bytes.ToArray()
 }
