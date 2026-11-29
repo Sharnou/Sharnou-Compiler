@@ -1022,31 +1022,51 @@ function Emit-BuiltinCall {
         }
         'D3D11RenderDemo' { Emit-D3D11RenderDemo -BaseDepth $baseDepth -ArgumentSlots $argSlots }
         'WindowProbe' {
-            $titleSlot = $argSlots[0]; $instanceSlot = Get-TempSlotPosition -Depth ($baseDepth + 1); $windowSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
-            $failLabel = New-UniqueLabel -Prefix 'window_create_fail'; $doneLabel = New-UniqueLabel -Prefix 'window_create_done'
-            Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-CallIat -TargetRva ([UInt32]0x30C0) # GetModuleHandleA(NULL)
+            $titleSlot = $argSlots[0]
+            $instanceSlot = Get-TempSlotPosition -Depth ($baseDepth + 1)
+            $windowSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
+            $failLabel = New-UniqueLabel -Prefix 'window_create_fail'
+            $doneLabel = New-UniqueLabel -Prefix 'window_create_done'
+
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(
+                @{ Kind='Null' }
+            )
             Emit-StoreRaxFrame -SlotPosition $instanceSlot
-            Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-DataAddress -DataItem (Register-DataConstant -Value 'STATIC'); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)) # class name -> RDX
-            Emit-LoadRaxFrame -SlotPosition $titleSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0)) # title -> R8
-            Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB9, 0x00, 0x00, 0xCF, 0x00)) # hidden WS_OVERLAPPEDWINDOW
-            Emit-Win64CallIat -TargetRva ([UInt32]0x30F0) -StackArguments @(
-                @{ Kind = 'Immediate'; Value = -2147483648 },
-                @{ Kind = 'Immediate'; Value = -2147483648 },
-                @{ Kind = 'Immediate'; Value = 320 },
-                @{ Kind = 'Immediate'; Value = 240 },
-                @{ Kind = 'Immediate'; Value = 0 },
-                @{ Kind = 'Immediate'; Value = 0 },
-                @{ Kind = 'FrameQword'; SlotPosition = $instanceSlot },
-                @{ Kind = 'Immediate'; Value = 0 }
-            ) # CreateWindowExA; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+
+            Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'CreateWindowExA' -ParameterTypes @('DWORD','LPCSTR','LPCSTR','DWORD','INT32','INT32','INT32','INT32','HWND','HMENU','HINSTANCE','LPVOID') -ReturnType 'HWND' -ArgumentDescriptors @(
+                @{ Kind='Immediate'; Value=[Int64]0x80000000 },
+                @{ Kind='DataAddress'; DataItem=(Register-DataConstant -Value 'STATIC') },
+                @{ Kind='FrameQword'; SlotPosition=$titleSlot },
+                @{ Kind='Immediate'; Value=0x00CF0000 },
+                @{ Kind='Immediate'; Value=-2147483648 },
+                @{ Kind='Immediate'; Value=-2147483648 },
+                @{ Kind='Immediate'; Value=320 },
+                @{ Kind='Immediate'; Value=240 },
+                @{ Kind='Null' },
+                @{ Kind='Null' },
+                @{ Kind='FrameQword'; SlotPosition=$instanceSlot },
+                @{ Kind='Null' }
+            )
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+            Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
             Emit-StoreRaxFrame -SlotPosition $windowSlot
+
             # Keep the test window hidden, update it, and non-blockingly dispatch one queued message.
-            Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2)); Emit-CallIat -TargetRva ([UInt32]0x30F8) # ShowWindow(SW_HIDE)
-            Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-CallIat -TargetRva ([UInt32]0x3100) # UpdateWindow
+            Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'ShowWindow' -ParameterTypes @('HWND','INT32') -ReturnType 'BOOL' -ArgumentDescriptors @(
+                @{ Kind='FrameQword'; SlotPosition=$windowSlot },
+                @{ Kind='Immediate'; Value=0 }
+            )
+            Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'UpdateWindow' -ParameterTypes @('HWND') -ReturnType 'BOOL' -ArgumentDescriptors @(
+                @{ Kind='FrameQword'; SlotPosition=$windowSlot }
+            )
             Emit-WindowPumpCore
-            Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-CallIat -TargetRva ([UInt32]0x3120) # DestroyWindow
-            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)); Emit-Jump -Label $doneLabel
-            Mark-CodeLabel -Label $failLabel; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+            Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'DestroyWindow' -ParameterTypes @('HWND') -ReturnType 'BOOL' -ArgumentDescriptors @(
+                @{ Kind='FrameQword'; SlotPosition=$windowSlot }
+            )
+            Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+            Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $failLabel
+            Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
             Mark-CodeLabel -Label $doneLabel
         }
         'WindowPump' { Emit-WindowPumpCore }
@@ -1056,38 +1076,68 @@ function Emit-BuiltinCall {
     $script:TempDepth = $baseDepth
 }
 function Emit-WindowPumpCore {
-    $noneLabel = New-UniqueLabel -Prefix 'window_pump_none'; $doneLabel = New-UniqueLabel -Prefix 'window_pump_done'
-    Emit-LeaRaxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2, 0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
-    Emit-Win64CallIat -TargetRva ([UInt32]0x3108) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 1 }
-    ) # PeekMessageA; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $noneLabel
-    Emit-LeaRaxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-CallIat -TargetRva ([UInt32]0x3110) # TranslateMessage
-    Emit-LeaRaxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-CallIat -TargetRva ([UInt32]0x3118) # DispatchMessageA
-    Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)); Emit-Jump -Label $doneLabel
-    Mark-CodeLabel -Label $noneLabel; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+    $noneLabel = New-UniqueLabel -Prefix 'window_pump_none'
+    $doneLabel = New-UniqueLabel -Prefix 'window_pump_done'
+    $messageSlot = [int]$script:ActiveContext.ScratchPosition
+
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'PeekMessageA' -ParameterTypes @('LPMSG','HWND','UINT','UINT','UINT') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$messageSlot },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Immediate'; Value=1 }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $noneLabel
+
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'TranslateMessage' -ParameterTypes @('LPMSG') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$messageSlot }
+    )
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'DispatchMessageA' -ParameterTypes @('LPMSG') -ReturnType 'I64' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$messageSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+    Emit-Jump -Label $doneLabel
+    Mark-CodeLabel -Label $noneLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
     Mark-CodeLabel -Label $doneLabel
 }
 function Emit-D3D11MessagePump {
     param([int] $MessageSlot, [int] $WindowSlot, [string] $LoopDoneLabel)
     $checkWindow = New-UniqueLabel -Prefix 'd3d11_message_check_window'
     $dispatch = New-UniqueLabel -Prefix 'd3d11_message_dispatch'
-    # PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)
-    Emit-LeaRaxFrame -SlotPosition $MessageSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xD2, 0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
-    Emit-Win64CallIat -TargetRva ([UInt32]0x3108) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 1 }
-    ) # PeekMessageA; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $checkWindow
+
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'PeekMessageA' -ParameterTypes @('LPMSG','HWND','UINT','UINT','UINT') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$MessageSlot },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Immediate'; Value=1 }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $checkWindow
+
     # MSG.message is the DWORD at offset 8 on x64. WM_QUIT terminates the demo loop.
-    Emit-Bytes -Bytes ([byte[]]@(0x81, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($MessageSlot + 8)); Emit-I32 -Value 0x12
+    Emit-Bytes -Bytes ([byte[]]@(0x81,0xBD))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition ($MessageSlot + 8))
+    Emit-I32 -Value 0x12
     Emit-JumpConditional -ConditionCode 0x85 -Label $dispatch
     Emit-Jump -Label $LoopDoneLabel
+
     Mark-CodeLabel -Label $dispatch
-    Emit-LeaRaxFrame -SlotPosition $MessageSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3110); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
-    Emit-LeaRaxFrame -SlotPosition $MessageSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3118); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'TranslateMessage' -ParameterTypes @('LPMSG') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$MessageSlot }
+    )
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'DispatchMessageA' -ParameterTypes @('LPMSG') -ReturnType 'I64' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$MessageSlot }
+    )
+
     Mark-CodeLabel -Label $checkWindow
-    Emit-LoadRcxFrame -SlotPosition $WindowSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3168); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $LoopDoneLabel
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'IsWindow' -ParameterTypes @('HWND') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$WindowSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $LoopDoneLabel
 }
 function Emit-D3D11RenderDemo {
     param([int] $BaseDepth, [object] $ArgumentSlots)
