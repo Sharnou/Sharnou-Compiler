@@ -1465,7 +1465,9 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     Emit-Win64D2DiagnosticMarker -Value 250 # first RIP/RSP/RBP and EstablisherFrame oracle passed
 
     # Independently inspect the OS-produced KNONVOLATILE_CONTEXT_POINTERS map.
-    # AMD64 pointer fields begin RAX, RCX, RDX, RBX; RBX is byte offset 0x18.
+    # AMD64 KNONVOLATILE_CONTEXT_POINTERS begins with 16 floating-context
+    # pointers (0x80 bytes), followed by IntegerContext[16]. RAX, RCX, RDX,
+    # RBX therefore places the RBX pointer at 0x80 + 3*8 = 0x98.
     # This separates bad UWOP_SAVE_NONVOL address recovery from a bad CONTEXT
     # register result without deriving the expected address from the unwinder.
     $innerRbxRecord = @($innerSaveRecords | Where-Object { $_.Register -ceq 'RBX' })
@@ -1477,7 +1479,7 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x8D,0x85)) # lea rax,[rbp+innerRbxDisp]
     Emit-I32 -Value ([int]$innerRbxDisp)
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
-    Emit-I32 -Value (Get-FrameDisp -SlotPosition ($contextPointersSlot + 0x18))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition ($contextPointersSlot + 0x98))
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-Win64D2DiagnosticMarker -Value 255 # OS ContextPointers.Rbx identifies the exact inner RBX save slot
 

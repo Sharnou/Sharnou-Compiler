@@ -64,6 +64,7 @@ try{
  Assert-D3 ($compilerText -match "Register='RBX'.*Number=3" -and $compilerText -match "Register='R15'.*Number=15") 'D.3 covers RBX, RSI, RDI and R12-R15 register numbers'
  Assert-D3 ($compilerText -match 'RtlVirtualUnwind' -and $compilerText -match 'expectedMainRipSlot' -and $compilerText -match 'expectedRegisterBase') 'D.3 computes independent two-frame RIP/RSP/RBP and saved-register oracles'
  Assert-D3 ($compilerText -match 'D.3 independent live inner-frame save-slot oracle' -and $compilerText -match 'savedFrameOffset' -and $compilerText -match 'ReferenceEquals\(\$script:ActiveContext,\$innerFunction.Context\)') 'D.3 independently validates physical d3_inner save slots before OS unwind'
+ Assert-D3 ($compilerText -match 'contextPointersSlot \+ 0x98' -and $compilerText -match 'IntegerContext\[16\]') 'D.3 uses the AMD64 KNONVOLATILE_CONTEXT_POINTERS integer-union RBX offset after 16 floating pointers'
  Assert-D3 ($compilerText -notmatch 'RtlAddFunctionTable|RtlInstallFunctionTableCallback') 'nested test relies on the PE static function table, not dynamic registration'
 
  New-Item -ItemType Directory -Path $buildRoot -Force|Out-Null
