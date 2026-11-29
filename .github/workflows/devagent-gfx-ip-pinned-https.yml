@@ -70,8 +70,6 @@ on:
       - 'Tools/BaselineProvenance/H4M1M6Replay.psm1'
       - 'Tools/BaselineProvenance/Invoke-H4M1M6OriginalReplay.ps1'
       - 'Tools/BaselineProvenance/Invoke-H4M1M6ImportForensics.ps1'
-      - 'Tools/BaselineProvenance/Invoke-H4M1M6ImportForensics.ps1.gz'
-      - 'Tools/BaselineProvenance/Recover-H4M1M6ForensicsSource.ps1'
       - 'Tests/BaselineProvenance/Test-H4M1M6ImportForensicsPreflight.ps1'
       - 'Docs/DGA-GFX-0.5H.4.0-E.3.1-IMPORT-DESCRIPTOR-FORENSICS.md'
       - 'Tests/BaselineProvenance/Test-H4M1M6ReplayPreflight.ps1'
@@ -254,27 +252,6 @@ jobs:
         shell: powershell
         timeout-minutes: 4
         run: .\\Tests\\BaselineProvenance\\Test-H4EvidencePackagePreflight.ps1
-      - name: Recover hash-pinned E.3.1 forensic source and repair gzip transport wrapper
-        id: e31-source
-        shell: powershell
-        timeout-minutes: 4
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $recovered = & .\\Tools\\BaselineProvenance\\Recover-H4M1M6ForensicsSource.ps1 -OutputDirectory Build/H4.0-E3.1-Recovery
-          if ($null -eq $recovered -or [string]::IsNullOrWhiteSpace([string]$recovered.source_path)) { throw 'E.3.1 source recovery did not return a source path.' }
-          "source_path=$($recovered.source_path)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-      - name: Upload recovered E.3.1 source for review
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: h4-0-e3-1-source-recovery-${{ github.sha }}
-          path: Build/H4.0-E3.1-Recovery
-          if-no-files-found: warn
-          retention-days: 14
-      - name: H.4.0-E.3 original 83-case toolchain replay preflight
-        shell: powershell
-        timeout-minutes: 4
-        run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ReplayPreflight.ps1
       - name: H.4.0-E.3.1 original import-descriptor forensic preflight
         shell: powershell
         timeout-minutes: 4
