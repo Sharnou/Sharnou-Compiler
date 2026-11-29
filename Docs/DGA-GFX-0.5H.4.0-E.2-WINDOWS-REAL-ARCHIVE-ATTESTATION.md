@@ -236,3 +236,24 @@ Root cause: the manifest's `evidence_state.e2_windows_audit` was set to `RETRY_P
 The corrective manifest-only commit `f552208acfeb40383a07fa02984a6e73ee02ef76` restores `READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION` while keeping the previous attempt recorded separately in `last_attempt`. It leaves package/hash verification and all real archive audit results pending. Exact-head Windows push [#46298594336](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46298594336) and PR [#46298598806](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46298598806) are queued/in progress; no result is inferred.
 
 **Disposition:** E.2.1 remains awaiting exact-head Windows qualification. E.2 remains NOT PASSED. E.3/E.4 NOT STARTED. H.4.0-F CLOSED.
+
+
+## E.2.1.4 - Manifest-bound outer package member limits - 2026-11-29
+
+The parser correction allowed the exact-head PR workflow to pass the E.2 intake preflight, package-publication gate and E.1 synthetic archive suite. The Windows runner then downloaded the evidence package, verified its exact 1,639,853-byte length and SHA-256 (6e9e7e496e2ac718234c19b4b? NO - SHA is listed below), and opened only the outer evidence-package ZIP.
+
+The failure report from run [#46299152969](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46299152969) identifies the next defect precisely: the outer ZIP member Archives/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip expands to its pinned 1,526,590 bytes, while the generic per-member extraction ceiling was 600,000 bytes. The runner failed closed at OUTER_PACKAGE_ZIP_VALIDATION. The original archive auditor was not started; neither original archive was opened by the auditor and no archive member was executed.
+
+The 682-byte Windows failure artifact is h4-0-e2-windows-archive-evidence-c889a11b2c9b6b4a234f30a8de391b599d3d741f; its SHA-256 is fb56a35ceca78216095733e23e3626229270d83ed3c343b80502d4153d66c5ec. It records package_body_download_completed=true, package_sha256_verified=true, outer_package_zip_opened=true, and windows_archive_audit_started=false. The workflow executed against PR merge ref refs/pull/72/merge with checkout commit c889a11b2c9b6b4a234f30a8de391b599d3d741f, containing PR head c842d1c7bd560305dc7360562a13f58e6506967c.
+
+Corrective source changes:
+- Pin exact expected lengths for M1-M6 (95,939 bytes), the embedded sidecar (12,820 bytes), and R25-R4 (1,526,590 bytes) from the versioned manifest.
+- Use exact equality checks for those three package members.
+- Retain the conservative 600,000-byte default for supplementary report members.
+- Apply each validated per-path limit again during extraction.
+- Preserve the 3,000,000-byte aggregate expanded-size ceiling, compression-ratio limit, exact ten-member allow-list, path safety checks, no-overwrite behavior, outer package hash-before-ZIP ordering and no-execution rule.
+- Extend Windows preflight assertions to pin all three nested member lengths and verify the path-specific extraction bound.
+
+This is an intake-envelope correction only. It does not change the evidence package, original archive bytes, expected inventory, comparison oracle or historical baseline.
+
+**Disposition:** outer package byte identity and SHA-256 are verified on Windows for run #46299152969. E.2 real-archive audit remains NOT PASSED. E.3/E.4 remain NOT STARTED. H.4.0-F remains CLOSED. A fresh Windows workflow on the updated PR candidate must pass before downstream archive inspection can begin.
