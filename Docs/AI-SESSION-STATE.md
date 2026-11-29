@@ -1428,3 +1428,21 @@ Root cause: the manifest's `evidence_state.e2_windows_audit` was set to `RETRY_P
 The corrective manifest-only commit `f552208acfeb40383a07fa02984a6e73ee02ef76` restores `READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION` while keeping the previous attempt recorded separately in `last_attempt`. It leaves package/hash verification and all real archive audit results pending. Exact-head Windows push [#46298594336](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46298594336) and PR [#46298598806](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46298598806) are queued/in progress; no result is inferred.
 
 **Disposition:** E.2.1 remains awaiting exact-head Windows qualification. E.2 remains NOT PASSED. E.3/E.4 NOT STARTED. H.4.0-F CLOSED.
+
+
+## H.4.0-E.2.1.4 - Outer package member-bound correction - 2026-11-29
+
+The corrected intake runner at PR head c842d1c7bd560305dc7360562a13f58e6506967c passed parser validation, the immutable package preflight, publication gate and E.1 synthetic archive suite (48/48). Windows PR run [#46299152969](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46299152969) then downloaded the evidence package and verified its exact byte length (1,639,853) and SHA-256 (6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6).
+
+It failed at outer ZIP member validation because Archives/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip expands to 1,526,590 bytes, exceeding the generic 600,000-byte cap. The failure artifact h4-0-e2-windows-archive-evidence-c889a11b2c9b6b4a234f30a8de391b599d3d741f (682 bytes, SHA-256 fb56a35ceca78216095733e23e3626229270d83ed3c343b80502d4153d66c5ec) confirms: body download complete; outer SHA verified; outer package ZIP opened; original Windows archive audit not started; archive members not executed.
+
+Corrective code adds manifest-bound exact limits for:
+- M1-M6 archive: 95,939 bytes.
+- Original M1-M6 sidecar: 12,820 bytes.
+- R25-R4 archive: 1,526,590 bytes.
+
+Those lengths must match exactly before extraction. Supplementary package files retain the 600,000-byte default and the aggregate expansion ceiling remains 3,000,000 bytes. The extraction function receives the validated per-path limit, rather than a generic cap. The original package/archive bytes and expected comparison remain unchanged.
+
+The tested PR workflow used merge ref refs/pull/72/merge at c889a11b2c9b6b4a234f30a8de391b599d3d741f, based on candidate PR head c842d1c7bd560305dc7360562a13f58e6506967c. The new member-bound changes require a fresh Windows workflow before any E.2 acceptance.
+
+**Current:** E.2.1.4 implementation committed; current-candidate Windows qualification pending. E.2 NOT PASSED. E.3/E.4 NOT STARTED. H.4.0-F CLOSED. PR #72 remains draft and unmerged.
