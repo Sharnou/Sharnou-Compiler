@@ -906,7 +906,7 @@ function Emit-Win64OsUnwindD2ValidateRuntimeFunction {
     Emit-Bytes -Bytes ([byte[]]@(0x41,0x8B,0x02)) # mov eax,[r10]
     Emit-StoreEaxFrame -SlotPosition ($ImageBaseSlot + 0x40) # scratch: begin RVA
     Emit-Bytes -Bytes ([byte[]]@(0x41,0x8B,0x4A,0x04)) # mov ecx,[r10+4]
-    Emit-StoreEaxFrame -SlotPosition ($ImageBaseSlot + 0x44) # scratch: end RVA
+    Emit-StoreEcxFrame -SlotPosition ($ImageBaseSlot + 0x44) # scratch: end RVA
     Emit-Bytes -Bytes ([byte[]]@(0x39,0xC8)) # cmp eax,ecx
     Emit-JumpConditional -ConditionCode 0x83 -Label $FailLabel # jae invalid
 
@@ -958,6 +958,7 @@ function Emit-Win64OsUnwindD2Probe {
 
     $failLabel = New-UniqueLabel -Prefix 'os_unwind_d2_fail'
     $doneLabel = New-UniqueLabel -Prefix 'os_unwind_d2_done'
+    $controlPcLabel = New-UniqueLabel -Prefix 'os_unwind_d2_body_pc'
     $guards = @(
         [pscustomobject]@{ Slot=$guardStart; Value=[UInt64]0x111CE0015AFECAFE },
         [pscustomobject]@{ Slot=($guardStart + 8); Value=[UInt64]0x222DF0026BDFD00D },
@@ -998,6 +999,23 @@ function Emit-Win64OsUnwindD2Probe {
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
 
     Emit-Win64D2DiagnosticMarker -Value 30 # captured CONTEXT passed sanity checks
+
+    # RtlCaptureContext returns a PC immediately after the capture call, while
+    # the caller's outgoing shadow area is still reserved. Normalize RIP/RSP
+    # to a real instruction boundary in this same function body and to the
+    # live frame stack state. All nonvolatile state, including RBP, is retained.
+    Emit-LoadRaxFrame -SlotPosition ($contextStart + 0xA0)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xE8)) # cmp captured RBP,live RBP
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 65 # captured RBP matches live frame
+    Mark-CodeLabel -Label $controlPcLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x90)) # controlled body-state instruction
+    Emit-LeaRaxCodeLabel -Label $controlPcLabel
+    Emit-StoreRaxFrame -SlotPosition ($contextStart + 0xF8) # normalized ControlPc
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0)) # mov rax,rsp
+    Emit-StoreRaxFrame -SlotPosition ($contextStart + 0x98) # normalized body RSP
+    Emit-Win64D2DiagnosticMarker -Value 66 # context now describes a controlled body PC/RSP
+
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlLookupFunctionEntry' -ParameterTypes @('DWORD64','PDWORD64','PUNWIND_HISTORY_TABLE') -ReturnType 'PRUNTIME_FUNCTION' -ArgumentDescriptors @(
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
         @{ Kind='FrameAddress'; SlotPosition=$imageBaseSlot },
@@ -1029,13 +1047,6 @@ function Emit-Win64OsUnwindD2Probe {
 
     # Record live RSP, then ask the Windows x64 unwinder to update only the
     # bounded CONTEXT record. No handler or context-pointer callback is used.
-    # Prove that the captured frame pointer is the actual live frame pointer
-    # before handing the context to the Windows unwinder.
-    Emit-LoadRaxFrame -SlotPosition ($contextStart + 0xA0) # captured RBP
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xE8)) # cmp rax,rbp
-    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
-    Emit-Win64D2DiagnosticMarker -Value 65 # captured RBP matches the live generated frame
-
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0)) # mov rax,rsp
     Emit-StoreRaxFrame -SlotPosition $liveRspSlot
     Emit-Win64D2DiagnosticMarker -Value 70 # immediately before RtlVirtualUnwind
