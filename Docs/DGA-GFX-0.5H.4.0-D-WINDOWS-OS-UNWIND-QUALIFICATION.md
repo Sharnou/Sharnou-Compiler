@@ -1,0 +1,233 @@
+# DGA-GFX-0.5H.4.0-D — Windows OS Unwind Qualification
+
+**Parent milestone:** H.4.0-C, draft PR #62  
+**Parent exact head:** `185caf4c0d73e7caae93bdea1e688aa40baebb67`  
+**Parent exact-head Windows PR run:** [46239233934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46239233934) — SUCCESS  
+**Tracking issue:** #63  
+**Branch:** `devagent-gfx-h4-0d-windows-os-unwind-20261129`  
+**Status:** DESIGN / IMPLEMENTATION NOT STARTED / WINDOWS OS QUALIFICATION PENDING
+
+## 1. Objective
+
+Qualify the operating system's actual AMD64 unwind engine against Sharnou-generated PE32+ code. H.4.0-B and H.4.0-C establish that Sharnou emits and independently verifies PE unwind structures, stack probing and the current Win64 call-lowering subset. They do **not** prove that Windows can locate the generated functions in its runtime function table or recover a caller context from those records.
+
+H.4.0-D closes that evidence gap using the real Windows APIs `RtlCaptureContext`, `RtlLookupFunctionEntry` and `RtlVirtualUnwind`, called from a native executable emitted by Stage0. A static parse of .pdata/.xdata is supporting evidence only; it is not an OS-unwind qualification.
+
+## 2. Entry gate: H.4.0-C exact-head qualification
+
+H.4.0-C's final documentation head is:
+
+`185caf4c0d73e7caae93bdea1e688aa40baebb67`
+
+Its exact-head Windows PR event completed successfully:
+
+- PR workflow run: [46239233934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46239233934) — **SUCCESS**.
+- H.4.0-B stack-probe/unwind suite: **6 passed, 0 failed**.
+- H.4.0-B native runtime ABI suite: **PASS**.
+- H.4.0-C typed Win64 ABI planner: **59 passed, 0 failed**.
+- Generated direct-call arity/evaluation matrix: **PASS**.
+- Manifest-backed native import runtime and PE-verification matrix: **PASS**.
+- 12-argument D3D11 import: compile-only PE and independent verifier **PASS**; no GPU/device runtime execution is claimed.
+- Model-readiness blocked gate: **PASS**.
+
+H.4.0-C's implementation scope is the declared source-language signed-i32 generated-call subset and the current explicitly typed native IAT surface. H.4.0-D must preserve those exact-head regressions. H.4.0-E baseline provenance and H.4.0-F final ABI acceptance remain separate.
+
+## 3. Authoritative Windows API contract
+
+Use the following documented x64 APIs from KERNEL32.dll. The callable imports must use H.4.0-C's typed signature and native-IAT lowering path.
+
+### 3.1 RtlCaptureContext
+
+```c
+VOID RtlCaptureContext(PCONTEXT ContextRecord);
+```
+
+The function records the execution context of its caller into the supplied context record. The captured record is the test input for OS function lookup and virtual unwind.
+
+### 3.2 RtlLookupFunctionEntry
+
+```c
+PRUNTIME_FUNCTION RtlLookupFunctionEntry(
+    DWORD64 ControlPc,
+    PDWORD64 ImageBase,
+    PUNWIND_HISTORY_TABLE HistoryTable
+);
+```
+
+Use the captured instruction pointer as ControlPc and a writable 64-bit slot for ImageBase. A null HistoryTable is used in the initial bounded test. The function must return a valid runtime-function entry for a PC in a generated non-leaf function. A null result for a true leaf function with no .pdata row is a distinct expected case.
+
+### 3.3 RtlVirtualUnwind — x64 prototype
+
+```c
+PEXCEPTION_ROUTINE RtlVirtualUnwind(
+    DWORD HandlerType,
+    DWORD64 ImageBase,
+    DWORD64 ControlPc,
+    PRUNTIME_FUNCTION FunctionEntry,
+    PCONTEXT ContextRecord,
+    PDWORD64 EstablisherFrame,
+    PKNONVOLATILE_CONTEXT_POINTERS ContextPointers
+);
+```
+
+**Important architecture distinction:** the generic reference page describes a cross-architecture parameter list, but the x64-specific prototype has seven arguments. The `HandlerData` out parameter shown in the generic form is **not present on x64**. H.4.0-D must not emit an eighth argument or treat an x86/ARM parameter layout as the AMD64 ABI.
+
+For the initial generated test:
+- HandlerType is `UNW_FLAG_NHANDLER = 0`.
+- ImageBase and FunctionEntry are the values returned by RtlLookupFunctionEntry.
+- ControlPc is the captured RIP associated with that function entry.
+- ContextRecord is the captured CONTEXT, updated in place.
+- EstablisherFrame is a writable 64-bit output slot.
+- ContextPointers is NULL until a separate test requires context-pointer tracking.
+
+The API returns a PEXCEPTION_ROUTINE. With the no-handler flag, the test must not infer the presence of an exception handler from a non-null return value; it should validate the documented no-handler behavior and caller-context recovery.
+
+## 4. AMD64 context layout and bounds
+
+The test fixture must pin the Windows x64 CONTEXT record it allocates and inspects. The expected AMD64 layout for the initial subset is:
+
+- Size: `0x4D0` bytes.
+- Required alignment: 16 bytes.
+- `ContextFlags`: offset `0x30`.
+- `Rbx`: offset `0x90`.
+- `Rsp`: offset `0x98`.
+- `Rbp`: offset `0xA0`.
+- `Rsi`: offset `0xA8`.
+- `Rdi`: offset `0xB0`.
+- `R12`: offset `0xD8`.
+- `R13`: offset `0xE0`.
+- `R14`: offset `0xE8`.
+- `R15`: offset `0xF0`.
+- `Rip`: offset `0xF8`.
+
+These values are pinned as a test contract, not guessed ad hoc in code-generation sites. Add explicit bounds checks for every field read/write and ensure the entire context buffer is inside the owning test frame before passing it to Windows. The test must refuse to run if architecture, alignment or expected layout validation fails.
+
+The ABI descriptions and field offsets must be traceable to the Windows x64 CONTEXT definition. Do not use a 32-bit CONTEXT, WOW64_CONTEXT, ARM64 context, or undocumented handler-data offset.
+
+## 5. OS-unwind test architecture
+
+### 5.1 Real loaded-PE registration
+
+The target is a normal loaded Sharnou-generated PE32+ image containing its own .pdata/.xdata sections. The test proves that the Windows loader/runtime makes the image's static function table discoverable through RtlLookupFunctionEntry.
+
+Do not add dynamic/JIT function-table registration as a shortcut. Do not call RtlAddFunctionTable or RtlInstallFunctionTableCallback to mask a broken PE exception directory. Dynamic function-table registration is a different runtime contract and is outside this milestone.
+
+For each returned FunctionEntry, validate:
+- BeginAddress < EndAddress.
+- The tested ControlPc lies in the selected range.
+- The image base returned by Windows matches the loaded image.
+- The RUNTIME_FUNCTION record resides in the expected .pdata range.
+- The UnwindData RVA resolves into the expected .xdata range.
+- The referenced UNWIND_INFO version, flags, frame register and unwind-code bounds match the already-qualified emitted subset.
+
+This independent structural check supports the runtime result; it cannot replace it.
+
+### 5.2 One-frame generated-function unwind
+
+Create a non-leaf Sharnou function with a known caller and a controlled capture point in its body. RtlCaptureContext records the context when execution returns from that API call into the generated body.
+
+Use captured RIP as ControlPc, resolve the entry with RtlLookupFunctionEntry, then call RtlVirtualUnwind. Verify that the updated context reconstructs the caller frame:
+
+- RIP equals the actual return address saved for the generated callee.
+- RSP equals the caller's pre-call RSP.
+- RBP equals the caller's original frame pointer.
+- RBX, RSI, RDI and R12–R15 equal the caller's expected nonvolatile values.
+- EstablisherFrame is within the expected callee frame bounds.
+- The test's own active RSP is unchanged by inspecting the CONTEXT record; RtlVirtualUnwind must not mutate the live process stack.
+
+The expected addresses must be captured from independently known frame slots or controlled test sentinels, not computed from the same untrusted unwind result being checked.
+
+### 5.3 Nested unwind
+
+Build a two-level call chain, for example `__entry -> unwind_outer -> unwind_inner`. Capture in the innermost generated function and unwind one frame at a time:
+
+1. Resolve/unwind `unwind_inner` to `unwind_outer`.
+2. Use the recovered outer RIP as the next ControlPc.
+3. Resolve/unwind `unwind_outer` to `__entry`.
+4. Verify both frame transitions and final RIP/RSP/RBP/nonvolatile sentinels.
+
+The test must not reuse stale ImageBase or FunctionEntry values after the recovered ControlPc changes; each frame is looked up independently.
+
+### 5.4 Leaf behavior
+
+A true leaf routine without a RUNTIME_FUNCTION row must be tested separately. RtlLookupFunctionEntry returning NULL for that PC is not itself a failure. Validate the x64 leaf unwind fallback semantics using a controlled leaf return slot and ensure the test does not incorrectly require .pdata entries for the existing leaf helpers.
+
+### 5.5 Large frames and stack probing
+
+Combine OS unwind execution with a generated function that allocates more than one page and therefore uses the existing stack-probe path. Verify:
+- The stack probe completed and the generated function ran.
+- The OS lookup returns its non-leaf function row.
+- RtlVirtualUnwind restores the same caller frame and nonvolatile sentinels.
+- The existing stack-probe/unwind test suite continues to pass.
+
+### 5.6 Prologue and epilogue boundaries
+
+Only test a ControlPc in a partial prologue/epilogue region if the fixture can provide a trustworthy CONTEXT snapshot for that exact instruction state. If such a snapshot is constructed manually, pin the machine state and PC to the exact emitted instruction boundary and independently validate both before invoking RtlVirtualUnwind. Do not synthesize approximate register/stack values and call the result OS evidence.
+
+The mandatory initial runtime gate covers stable body/control points and nested calls. Partial-prologue/epilogue coverage is a separate required sub-gate before full D acceptance if the current emitter produces such boundary states.
+
+## 6. Failure and adversarial matrix
+
+The Windows test matrix must include:
+- Valid non-leaf lookup and one-frame unwind.
+- Nested two-frame unwind.
+- Nonvolatile GPR restoration, including RBX/RBP/RSI/RDI/R12–R15.
+- Leaf lookup returning NULL and the explicitly checked leaf fallback.
+- More-than-one-page frame with stack probing followed by OS unwind.
+- Out-of-image ControlPc.
+- Null FunctionEntry passed to the wrapper (must be rejected before the OS call).
+- Malformed begin/end range and out-of-range UnwindData RVA.
+- Truncated/invalid UNWIND_INFO and unsupported flags/version, rejected before unsafe reads.
+- Mismatched ImageBase/FunctionEntry/ControlPc identity, rejected.
+- CONTEXT misalignment, wrong layout/size, or out-of-bounds storage, rejected before API invocation.
+- No unbounded pointer dereference and no test that intentionally triggers an unhandled hardware exception as a shortcut.
+
+The tests must fail closed. A bad pointer or malformed runtime-function row must never be followed speculatively.
+
+## 7. Implementation stages
+
+| Stage | Deliverable | Exit condition |
+|---|---|---|
+| D.0 | Freeze imports, CONTEXT layout, caller-frame oracle and negative-test design | Reviewable API/offset contract |
+| D.1 | Add typed KERNEL32 imports and bounded CONTEXT/UNWIND storage | Imports, planner and independent PE verifier pass |
+| D.2 | Native one-frame OS lookup + virtual unwind | Real Windows APIs recover exact caller RIP/RSP/RBP |
+| D.3 | Nested-frame and nonvolatile-register restoration | Two consecutive real OS unwinds pass |
+| D.4 | Leaf behavior, large-frame integration and adversarial rejection | Complete required positive/negative matrix passes |
+| D.5 | Exact-head Windows matrix and evidence record | All inherited gates plus OS-unwind suite pass on one commit |
+
+## 8. Workflow requirements
+
+Retain all H.1, H.2, H.3, H.4.0-B and H.4.0-C tests. Add a dedicated `Tests/Test-Win64OsUnwind.ps1` and a minimal Sharnou fixture under `Tests/RuntimeABI/`. The Windows workflow must run the test on the exact PR head.
+
+Evidence must include:
+- Exact tested commit SHA and workflow run URL.
+- Each OS API call path and returned status.
+- RuntimeFunction begin/end/unwind RVA for each tested frame.
+- Captured and unwound RIP/RSP/RBP values.
+- Expected caller values and equality checks.
+- Nonvolatile sentinel values before and after unwind.
+- Leaf behavior result.
+- Large-frame result.
+- Positive/negative case counts and all failure diagnostics.
+- Independent PE verifier result.
+
+No final ABI acceptance claim may rely only on a passing static verifier.
+
+## 9. Scope and security boundaries
+
+H.4.0-D is an OS unwind correctness milestone only. It must not enable DNS, socket startup/creation/connect/send/receive, TLS/Schannel, certificate verification, HTTP/crawling, external search, model inference, process execution, process-broker authority, credentials, model readiness or new network permissions.
+
+H.4.0-E frozen baseline provenance and H.4.0-F final foundation reconciliation remain mandatory after D. A successful H.4.0-D run is not final ABI acceptance.
+
+## 10. Acceptance criteria
+
+H.4.0-D is accepted only when:
+1. Real Windows RtlLookupFunctionEntry resolves Sharnou-generated non-leaf function rows from the loaded PE's own .pdata/.xdata.
+2. Real x64 RtlVirtualUnwind recovers caller RIP/RSP/RBP and required nonvolatile GPR values.
+3. Nested unwind, leaf behavior and >1-page stack-probe integration pass.
+4. Every mandatory malformed-input and bounds case rejects safely.
+5. Independent PE verification passes.
+6. H.1/H.2/H.3/H.4.0-B/H.4.0-C inherited and native tests pass on the same exact head.
+7. Model readiness and all process/network authority boundaries remain unchanged.
+
+**Current milestone state: DESIGN GENERATED. IMPLEMENTATION NOT STARTED. WINDOWS OS UNWIND NOT QUALIFIED. ABI NOT ACCEPTED.**
