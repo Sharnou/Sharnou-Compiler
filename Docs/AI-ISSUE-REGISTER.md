@@ -781,3 +781,11 @@ Disposition: **H.4.0-A STATIC RECONCILIATION COMPLETE; SOURCE TRANSPLANT AND ABI
 - Known independent raw-byte comparison is DIFFERENT: 126 M1-M6 / 611 R25-R4 files; 111 identical common, 15 changed common, 0 M1-only, 485 R25-only. Windows PowerShell 5.1 reproduction remains NOT RUN.
 - E.3 M1-M6 83-case Windows replay remains NOT RUN; E.4 historical M6 failure/Fix1/baseline adjudication remains pending; H.4.0-F final ABI acceptance has not started.
 - **Status: ARCHIVES HASH-VERIFIED IN THE WORKING ENVIRONMENT; E.1 EXACT-HEAD WINDOWS QUALIFICATION PENDING; E.2 WINDOWS AUDIT BLOCKED ON PACKAGE URL/INTAKE; E.3 NOT RUN.**
+
+
+### B5 update - H.4.0-E.1.2 second failure and correction
+
+- Exact-head E.1.1 runs [46286864143](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286864143) and [46286859735](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286859735) failed on commit `949f2248914ba57523d4abe94081a51dc7286c84`; the next failure was a missing `audit.pathRootPrefix` property in the inventory result.
+- Fix commit: `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`, adding the path-prefix field to the output contract.
+- New exact-head Windows push/PR runs [46287574946](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287574946) and [46287579663](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287579663) are IN PROGRESS at this update.
+- E.1 remains unqualified pending these results. E.2 issue [#71](https://github.com/Sharnou/Sharnou-Compiler/issues/71) remains blocked on E.1.2 PASS and an owner-attached/stable URL for the pinned evidence package.
