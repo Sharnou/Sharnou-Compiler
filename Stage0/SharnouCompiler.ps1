@@ -1439,7 +1439,7 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
         Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
     }
 Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot
-    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PVOID_PTR','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
         @{ Kind='FrameQword'; SlotPosition=$imageBaseSlot },
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
