@@ -129,7 +129,7 @@ try {
     $embeddedBytes = [IO.File]::ReadAllBytes($embeddedZip)
     $embeddedInventory = New-BaselineArchiveInventory -ArchivePath $embeddedZip -ExpectedSha256 (Get-TestHash -Bytes $embeddedBytes) -ExpectedSizeBytes $embeddedBytes.LongLength -SidecarEntryPath 'Root/SHA256SUMS.txt' -PathRootPrefix 'Root/' -ExpectedSidecarSha256 $embeddedSidecarHash
     Assert-Baseline ($embeddedInventory.sidecar.verified -and $embeddedInventory.sidecar.entries -eq 2 -and $embeddedInventory.sidecar.entryPath -eq 'Root/SHA256SUMS.txt') 'original SHA256SUMS embedded in source archive is independently verified'
-    Assert-Baseline (($embeddedInventory.files | Where-Object {$_.path -eq 'Test-Core.ps1'}).Count -eq 1 -and $embeddedInventory.audit.pathRootPrefix -eq 'Root/') 'archive root prefix is stripped only from canonical comparison paths'
+    Assert-Baseline (@($embeddedInventory.files | Where-Object {$_.path -eq 'Test-Core.ps1'}).Count -eq 1 -and $embeddedInventory.audit.pathRootPrefix -eq 'Root/') 'archive root prefix is stripped only from canonical comparison paths'
     $unprefixedZip = Join-Path $tempRoot 'unprefixed-sidecar.zip'
     Write-TestZip -Path $unprefixedZip -Entries @(
         [pscustomobject]@{Name='Test-Core.ps1';Text='Write-Output "embedded"';Symlink=$false},
