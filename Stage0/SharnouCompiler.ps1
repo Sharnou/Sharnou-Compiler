@@ -1473,39 +1473,16 @@ function Load-ManifestNativeAbi {
     return [pscustomobject]@{ Manifest=$manifest; Imports=$registry }
 }
 
-function Emit-Win64NativeImportCall {
-    param([object] $Node)
+function Emit-Win64PlaceNativeCall {
+    param([object] $Signature, [int] $BaseDepth, [int] $ArgumentCount)
 
-    $signature = $Node.Signature
-    if ($null -eq $signature -or [UInt32]$signature.ImportRva -lt 0x3000 -or [UInt32]$signature.ImportRva -ge 0x4000) {
-        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Native import '$($Node.Name)' has no canonical IAT identity."
-    }
-    $argumentCount = [int]$Node.Arguments.Count
-    try { $plan = Get-Win64CallPlan -Signature $signature -ArgumentCount $argumentCount }
-    catch { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message $_.Exception.Message }
-
-    $baseDepth = [int]$script:TempDepth
-    for ($i = 0; $i -lt $argumentCount; $i++) {
-        $argument = $Node.Arguments[$i]
-        $parameter = $signature.Parameters[$i]
-        if ($argument.Type -cne $parameter.Type) {
-            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Argument $($i + 1) of native import '$($Node.Name)' must be $($parameter.CanonicalType), not $($argument.Type)."
-        }
-        if ($argument.Type -eq 'Integer' -or $argument.Type -eq 'Pointer') {
-            Emit-IntegerExpression -Node $argument
-        } elseif ($argument.Type -eq 'String' -and $parameter.CanonicalType -eq 'PCSTR') {
-            Emit-StringExpression -Node $argument
-        } else {
-            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Native import '$($Node.Name)' does not support this argument representation."
-        }
-        Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
-        $script:TempDepth++
-    }
+    try { $plan = Get-Win64CallPlan -Signature $Signature -ArgumentCount $ArgumentCount }
+    catch { throw ("Native Win64 call-plan rejection: {0}" -f $_.Exception.Message) }
 
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC))
     Emit-I32 -Value $plan.FrameSize
     foreach ($placement in $plan.Arguments) {
-        $slot = Get-TempSlotPosition -Depth ($baseDepth + [int]$placement.Ordinal)
+        $slot = Get-TempSlotPosition -Depth ($BaseDepth + [int]$placement.Ordinal)
         Emit-LoadRaxFrame -SlotPosition $slot
         switch ([string]$placement.Extension) {
             'SignExtend' {
@@ -1534,10 +1511,9 @@ function Emit-Win64NativeImportCall {
         }
     }
 
-    Emit-CallIat -TargetRva ([UInt32]$signature.ImportRva)
+    Emit-CallIat -TargetRva ([UInt32]$Signature.ImportRva)
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4))
     Emit-I32 -Value $plan.FrameSize
-    $script:TempDepth = $baseDepth
 
     switch ([string]$plan.ReturnExtension) {
         'SignExtend' {
@@ -1552,6 +1528,108 @@ function Emit-Win64NativeImportCall {
         }
     }
 }
+
+function Emit-Win64NativeImportCall {
+    param([object] $Node)
+
+    $signature = $Node.Signature
+    if ($null -eq $signature -or [UInt32]$signature.ImportRva -lt 0x3000 -or [UInt32]$signature.ImportRva -ge 0x4000) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Native import '$($Node.Name)' has no canonical IAT identity."
+    }
+    $argumentCount = [int]$Node.Arguments.Count
+    try { $null = Get-Win64CallPlan -Signature $signature -ArgumentCount $argumentCount }
+    catch { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message $_.Exception.Message }
+
+    $baseDepth = [int]$script:TempDepth
+    for ($i = 0; $i -lt $argumentCount; $i++) {
+        $argument = $Node.Arguments[$i]
+        $parameter = $signature.Parameters[$i]
+        if ($argument.Type -cne $parameter.Type) {
+            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Argument $($i + 1) of native import '$($Node.Name)' must be $($parameter.CanonicalType), not $($argument.Type)."
+        }
+        if ($argument.Type -eq 'Integer' -or $argument.Type -eq 'Pointer') {
+            Emit-IntegerExpression -Node $argument
+        } elseif ($argument.Type -eq 'String' -and $parameter.CanonicalType -eq 'PCSTR') {
+            Emit-StringExpression -Node $argument
+        } else {
+            Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Native import '$($Node.Name)' does not support this argument representation."
+        }
+        Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
+        $script:TempDepth++
+    }
+
+    Emit-Win64PlaceNativeCall -Signature $signature -BaseDepth $baseDepth -ArgumentCount $argumentCount
+    $script:TempDepth = $baseDepth
+}
+
+function Emit-Win64NativeDescriptorCall {
+    param(
+        [string] $Module,
+        [string] $Name,
+        [string[]] $ParameterTypes,
+        [string] $ReturnType,
+        [object[]] $ArgumentDescriptors,
+        [UInt32] $ImportRva = 0
+    )
+
+    if ($null -eq $ArgumentDescriptors) { $ArgumentDescriptors = @() }
+    if ($ArgumentDescriptors.Count -ne $ParameterTypes.Count) {
+        throw "Native descriptor call '$Module!$Name' has $($ArgumentDescriptors.Count) values for $($ParameterTypes.Count) typed parameters."
+    }
+    if ($ImportRva -eq 0) {
+        $identity = $Module + '!' + $Name
+        if (-not $script:NativeImports.ContainsKey($identity)) { throw "Native import identity is not registered: $identity" }
+        $signature = $script:NativeImports[$identity].Signature
+    } else {
+        $signature = New-CompilerNativeSignature -Module $Module -Name $Name -ParameterTypeNames $ParameterTypes -ReturnTypeName $ReturnType -ImportRva $ImportRva
+    }
+    if ($ImportRva -ne 0) { $signature.ImportRva = $ImportRva }
+    if ($null -eq $signature -or [UInt32]$signature.ImportRva -lt 0x3000 -or [UInt32]$signature.ImportRva -ge 0x4000) {
+        throw "Native descriptor call '$Module!$Name' has no valid canonical IAT target."
+    }
+    $argumentCount = [int]$ParameterTypes.Count
+    $null = Get-Win64CallPlan -Signature $signature -ArgumentCount $argumentCount
+    $baseDepth = [int]$script:TempDepth
+
+    for ($i=0; $i -lt $argumentCount; $i++) {
+        $descriptor = $ArgumentDescriptors[$i]
+        $parameter = $signature.Parameters[$i]
+        $kind = [string]$descriptor.Kind
+        switch ($kind) {
+            'Immediate' {
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8))
+                Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$descriptor.Value))
+            }
+            'Null' {
+                Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+            }
+            'FrameAddress' {
+                Emit-LeaRaxFrame -SlotPosition ([int]$descriptor.SlotPosition)
+            }
+            'FrameQword' {
+                Emit-LoadRaxFrame -SlotPosition ([int]$descriptor.SlotPosition)
+            }
+            'FrameDword' {
+                Emit-LoadEaxFrame -SlotPosition ([int]$descriptor.SlotPosition)
+            }
+            'DataAddress' {
+                Emit-DataAddress -DataItem $descriptor.DataItem
+            }
+            'CodeAddress' {
+                Emit-LeaRaxCodeLabel -Label ([string]$descriptor.Label)
+            }
+            default {
+                throw "Native descriptor call '$Module!$Name' uses unsupported argument descriptor kind '$kind'."
+            }
+        }
+        Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
+        $script:TempDepth++
+    }
+
+    Emit-Win64PlaceNativeCall -Signature $signature -BaseDepth $baseDepth -ArgumentCount $argumentCount
+    $script:TempDepth = $baseDepth
+}
+
 
 function Emit-IntegerExpression {
     param([object] $Node)
