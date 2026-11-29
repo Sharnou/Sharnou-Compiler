@@ -34,7 +34,7 @@ try {
         ExpectedSizeBytes = 95939
         ExpectedEntryCount = 126
         SidecarEntryPath = 'Sharnou-Compiler-Milestone6/SHA256SUMS.txt'
-        SidecarRootPrefix = 'Sharnou-Compiler-Milestone6/'
+        PathRootPrefix = 'Sharnou-Compiler-Milestone6/'
         ExpectedSidecarSha256 = '61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9'
         OutputPath = $m1InventoryPath
     }
