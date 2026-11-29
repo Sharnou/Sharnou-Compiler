@@ -1331,6 +1331,7 @@ function Emit-Win64OsUnwindD3Probe {
     Emit-Win64D2DiagnosticMarker -Value 210 # CONTEXT capture and initial fields are valid
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]20)
     # First lookup/unwind: d3_inner -> d3_outer.
+    Emit-Win64D2DiagnosticMarker -Value 212 # immediately before first RtlLookupFunctionEntry
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlLookupFunctionEntry' -ParameterTypes @('DWORD64','PDWORD64','PUNWIND_HISTORY_TABLE') -ReturnType 'PRUNTIME_FUNCTION' -ArgumentDescriptors @(
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
         @{ Kind='FrameAddress'; SlotPosition=$imageBaseSlot },
@@ -1342,6 +1343,7 @@ function Emit-Win64OsUnwindD3Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]21)
+    Emit-Win64D2DiagnosticMarker -Value 216 # immediately before first GetModuleHandleA
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(@{ Kind='Null' })
     Emit-StoreRaxFrame -SlotPosition $moduleHandleSlot
     Emit-Win64D2DiagnosticMarker -Value 213 # GetModuleHandleA returned to generated code
