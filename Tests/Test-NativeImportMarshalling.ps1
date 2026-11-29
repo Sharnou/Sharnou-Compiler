@@ -76,9 +76,11 @@ try {
 
     $compilerText = [IO.File]::ReadAllText($compilerPath,[Text.Encoding]::UTF8)
     if ($compilerText -notmatch 'function Emit-Win64NativeImportCall' -or
+        $compilerText -notmatch 'function Emit-Win64NativeDescriptorCall' -or
         $compilerText -notmatch 'Get-SharnouWin64CallPlan' -or
+        $compilerText -notmatch 'Assert-SharnouWin64ArgumentDescriptor' -or
         $compilerText -notmatch 'ImportRva') {
-        throw 'Native imported-call path is not connected to the shared ABI planner and stable IAT identity.'
+        throw 'Native imported-call path is not connected to the shared ABI planner, typed descriptor validator and stable IAT identity.'
     }
     if ($compilerText -notmatch 'function Load-ManifestNativeAbi' -or
         $compilerText -notmatch 'GfxNativeWin64NetworkAbi.v1.json') {
