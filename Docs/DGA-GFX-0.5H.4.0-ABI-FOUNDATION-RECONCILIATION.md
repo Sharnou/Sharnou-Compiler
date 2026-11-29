@@ -267,3 +267,18 @@ The E.1.1 exact-head Windows runs [#46286864143](https://github.com/Sharnou/Shar
 The module now emits `audit.pathRootPrefix` on each inventory object at exact commit `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`. Exact-head Windows runs [#46287574946](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287574946) and [#46287579663](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287579663) are in progress. No E.1 acceptance is claimed until both results and the E.1 suite logs are inspected.
 
 E.2 real-archive Windows provenance remains blocked on E.1.2 PASS and stable Windows-runner access to the pinned evidence package. E.3 83-case replay and E.4 historical M6/Fix1 adjudication are not run. H.4.0-F remains not started.
+
+
+## E.1.2 / E.2 current gate reconciliation - 2026-11-29
+
+E.1.2 is now exact-head Windows qualified on source SHA `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`:
+
+- Push run [46287574946](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287574946): SUCCESS.
+- PR run [46287579663](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287579663): SUCCESS.
+- H.4.0-E.1 synthetic archive auditor: 48/48 on each run.
+
+The E.2 candidate includes a Windows PowerShell 5.1 intake runner and complete comparison checks, but has not yet been exact-head Windows qualified. The original evidence package has been materialized and independently re-hashed in the working environment (1,639,853 bytes; SHA-256 `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6`). This local byte check is not a GitHub Actions Windows download.
+
+E.2's actual archive execution remains blocked because the manifest has no owner-controlled immutable HTTPS package URL or allowed-host entry. The workflow therefore skips the real archive audit and report upload until those values are pinned. No Windows real-archive sidecar or inventory result is claimed.
+
+E.3 original M1-M6 83-case replay and E.4 historical M6/Fix1 adjudication remain NOT STARTED. H.4.0-F remains **CLOSED / NOT STARTED**. No final ABI/foundation acceptance follows from E.1.2 alone.
