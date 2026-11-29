@@ -29,8 +29,8 @@ function Get-TestHash {
 }
 function Write-TestZip {
     param([string]$Path,[object[]]$Entries)
-    $file = New-Object IO.FileStream($Path,[IO.FileMode]::Create,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
-    $archive = New-Object IO.Compression.ZipArchive($file,[IO.Compression.ZipArchiveMode]::Create,$false)
+    $file = [IO.FileStream]::new($Path,[IO.FileMode]::Create,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+    $archive = [IO.Compression.ZipArchive]::new($file,[IO.Compression.ZipArchiveMode]::Create,$false)
     try {
         foreach ($spec in $Entries) {
             $entry = $archive.CreateEntry([string]$spec.Name,[IO.Compression.CompressionLevel]::Optimal)
@@ -87,7 +87,7 @@ function New-TestSidecar {
         $lines.Add($hash+'  '+$name)
     }
     $text = $lines -join [Environment]::NewLine
-    [IO.File]::WriteAllText($Path,$text,(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($Path,$text,([Text.UTF8Encoding]::new($false)))
     return (Get-TestHash -Bytes ([IO.File]::ReadAllBytes($Path)))
 }
 
