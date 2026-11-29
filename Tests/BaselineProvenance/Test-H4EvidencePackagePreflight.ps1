@@ -34,7 +34,8 @@ Assert-H4Preflight ([string]$manifest.evidence_state.e2_windows_audit -ceq 'READ
 $tokens = $null
 $errors = $null
 [System.Management.Automation.Language.Parser]::ParseFile($runnerPath,[ref]$tokens,[ref]$errors) | Out-Null
-Assert-H4Preflight ($errors.Count -eq 0) 'E.2 evidence intake runner parses under Windows PowerShell 5.1'
+$parseErrorSummary = @($errors | ForEach-Object { 'line '+[string]$_.Extent.StartLineNumber+': '+[string]$_.Message }) -join '; '
+Assert-H4Preflight ($errors.Count -eq 0) ('E.2 evidence intake runner parses under Windows PowerShell 5.1; parser errors: '+$parseErrorSummary)
 
 $runnerText = Get-Content -LiteralPath $runnerPath -Raw
 $requiredContracts = @(
