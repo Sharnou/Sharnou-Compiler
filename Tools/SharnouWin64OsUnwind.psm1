@@ -69,8 +69,16 @@ function Assert-SharnouAmd64ContextStorage {
     if ($end -lt $Offset -or $end -gt [Int64]$Buffer.LongLength) {
         throw 'AMD64 CONTEXT storage exceeds its owning buffer.'
     }
-    if ($Address -eq 0 -or (($Address -band [UInt64]0x0F) -ne 0)) {
-        throw 'AMD64 CONTEXT address must be non-null and 16-byte aligned.'
+    if ($Address -eq 0) {
+        throw 'AMD64 CONTEXT owner address must be non-null.'
+    }
+    $offsetAddress = [UInt64]$Offset
+    if ($Address -gt ([UInt64]::MaxValue - $offsetAddress)) {
+        throw 'AMD64 CONTEXT effective address overflows the owner address space.'
+    }
+    $contextAddress = [UInt64]($Address + $offsetAddress)
+    if (($contextAddress -band [UInt64]0x0F) -ne 0) {
+        throw 'AMD64 CONTEXT effective address must be 16-byte aligned.'
     }
     foreach ($field in $layout.Fields) {
         $fieldEnd = [Int64]$field.Offset + [Int64]$field.Size

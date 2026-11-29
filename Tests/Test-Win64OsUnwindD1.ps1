@@ -97,7 +97,9 @@ try {
     Assert-D1 ([bool](Assert-SharnouAmd64ContextStorage -Buffer $validStorage -Offset 0x10 -Length 0x4D0 -Address ([UInt64]0x100000))) 'aligned bounded CONTEXT region accepted inside guarded owner buffer'
     Assert-D1Rejected { Assert-SharnouAmd64ContextStorage -Buffer $validStorage -Offset -1 -Length 0x4D0 -Address ([UInt64]0x100000) } 'negative CONTEXT offset rejected'
     Assert-D1Rejected { Assert-SharnouAmd64ContextStorage -Buffer $validStorage -Offset 0x10 -Length 0x4CF -Address ([UInt64]0x100000) } 'truncated CONTEXT length rejected'
-    Assert-D1Rejected { Assert-SharnouAmd64ContextStorage -Buffer $validStorage -Offset 0x10 -Length 0x4D0 -Address ([UInt64]0x100008) } 'misaligned CONTEXT address rejected'
+    Assert-D1Rejected { Assert-SharnouAmd64ContextStorage -Buffer $validStorage -Offset 0x10 -Length 0x4D0 -Address ([UInt64]0x100008) } 'misaligned CONTEXT effective address rejected'
+    Assert-D1Rejected { Assert-SharnouAmd64ContextStorage -Buffer $validStorage -Offset 0x08 -Length 0x4D0 -Address ([UInt64]0x100000) } 'misaligned CONTEXT offset rejected'
+    Assert-D1Rejected { Assert-SharnouAmd64ContextStorage -Buffer $validStorage -Offset 0x10 -Length 0x4D0 -Address ([UInt64]::MaxValue) } 'CONTEXT effective-address overflow rejected'
     Assert-D1Rejected { Assert-SharnouAmd64ContextStorage -Buffer ([byte[]]::new(0x4D0)) -Offset 0x10 -Length 0x4D0 -Address ([UInt64]0x100000) } 'out-of-owner CONTEXT range rejected'
 
     $compilerText = [IO.File]::ReadAllText($compilerPath,[Text.Encoding]::UTF8)
