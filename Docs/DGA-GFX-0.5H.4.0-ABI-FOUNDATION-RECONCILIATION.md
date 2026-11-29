@@ -1,3 +1,38 @@
+# Current handoff status - 2026-11-29
+
+> This addendum supersedes the initial audit snapshot below for current milestone status. The original sections are retained as the historical H.4.0-A source-graph and provenance record.
+
+## Current milestone ledger
+
+| Milestone | Exact evidence | Current disposition |
+|---|---|---|
+| H.4.0-A | Audit branch commit `feec3c852de9127257008ffdda7ef9d5e0d0bfc1`; inherited run #46205077020 and #46205083807 passed 266/266 inherited cases | STATIC AUDIT COMPLETE |
+| H.4.0-B | PR #60 exact head `50f2503a6fb0c368b60b6c76ae99808cf16f129f`; Windows run #46233908168 SUCCESS; stack-probe/unwind 6/6; native runtime ABI PASS | PATH-LIMITED TRANSPLANT QUALIFIED; PR OPEN/DRAFT/UNMERGED |
+| H.4.0-C | PR #62 exact head `185caf4c0d73e7caae93bdea1e688aa40baebb67`; Windows run #46239233934 SUCCESS; typed planner 59/59; generated-call matrix PASS; native IAT runtime/compile matrix PASS | DECLARED SUBSET WINDOWS-QUALIFIED; PR OPEN/DRAFT/UNMERGED |
+| H.4.0-D | Draft PR #63; tracking issue #64; branch `devagent-gfx-h4-0d-windows-os-unwind-20261129` | D.0 DESIGN GENERATED; IMPLEMENTATION NOT STARTED; OS UNWIND NOT QUALIFIED |
+| H.4.0-E | M1-M6 original-member provenance and R25-R4 comparison have not been independently resolved | BLOCKED |
+| H.4.0-F | Final foundation reconciliation and acceptance | NOT STARTED |
+
+## H.4.0-C completed scope and limits
+
+H.4.0-C replaces the stack-only IAT path with a typed signature and one centralized register-plus-stack placement emitter for the declared imported native-call surface. The shared ABI module classifies signed/unsigned 8/16/32/64-bit integer types, pointer/handle values and void returns; it rejects unsupported floating/vector, aggregate and arbitrary callback shapes. The current Sharnou source-language generated-function subset remains signed i32.
+
+The exact-head tests cover:
+- Windows x64 stack-probe/unwind: 6 passed, 0 failed.
+- Typed ABI planner: 59 passed, 0 failed.
+- Generated direct calls: 0, 1, 2, 3, 4, 5, 6, 8, 12 and 16 arguments.
+- Native IAT runtime: pointer-sized HANDLE argument/return, DWORD/BOOL and signed INT32 return handling.
+- Manifest-backed `Ws2_32!WSAGetLastError` only as a bounded safe smoke import; no WSAStartup, DNS, sockets or network exchange.
+- D3D11 12-argument compile-only PE emission and independent verification; no GPU runtime qualification.
+
+Two `wsprintfA` uses are pinned specialized variadic expansions; general variadic ABI calls remain unsupported.
+
+## H.4.0-D handoff
+
+H.4.0-D will exercise the Windows OS unwinder against generated PE frames using `RtlCaptureContext`, `RtlLookupFunctionEntry` and the x64 seven-parameter `RtlVirtualUnwind` prototype. Its design must capture trusted caller RIP/RSP/RBP oracles, validate nonvolatile registers, test nested generated frames, true-leaf behavior and a greater-than-one-page stack-probed frame. D.0 is design-only until its implementation and exact-head Windows OS runtime suite pass.
+
+H.4.0-E baseline provenance and H.4.0-F final acceptance remain mandatory. A green H.4.0-B/C workflow does not constitute final ABI acceptance.
+
 # DGA-GFX-0.5H.4.0 - ABI Foundation Reconciliation and Qualification
 
 **Tracking issue:** [#58](https://github.com/Sharnou/Sharnou-Compiler/issues/58)  
