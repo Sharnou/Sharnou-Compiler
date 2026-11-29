@@ -6,11 +6,13 @@ on:
       - devagent-gfx-ip-pinned-https-20261129
       - devagent-gfx-h3-tls-interoperability-20261129
       - devagent-gfx-h4-native-typed-imports-20261129
+      - devagent-gfx-h4-0-abi-reconcile-20261129
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
       - devagent-gfx-ip-pinned-https-20261129
       - devagent-gfx-h3-tls-interoperability-20261129
+      - devagent-gfx-h4-native-typed-imports-20261129
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
