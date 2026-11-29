@@ -1302,23 +1302,42 @@ function Emit-Win64OsUnwindD3Probe {
     # Temporary D.3 diagnostic: report the last phase reached on failure.
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]10)
 
-    # Snapshot both frame transitions from the still-live stack chain before
-    # RtlVirtualUnwind mutates the copied CONTEXT. No expected value is derived
-    # from a value returned by the unwinder.
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x45,0x08)) # inner caller RIP
+    # D.3 rebases RBP to the low address of the allocated frame. The
+    # caller's saved RBP and return address therefore live at
+    # [RBP+FrameSize] and [RBP+FrameSize+8], not at [RBP] and [RBP+8].
+    $innerFunction = $script:Functions['d3_inner']
+    if ($null -eq $innerFunction -or
+        -not [object]::ReferenceEquals($script:ActiveContext,$innerFunction.Context)) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 live-frame oracle must be emitted inside d3_inner.'
+    }
+    $innerContext = $script:ActiveContext
+    $innerFrameSize = [int]$innerContext.FrameSize
+    $outerFrameSize = [int]$outerContext.FrameSize
+    if ($innerFrameSize -le 0 -or $outerFrameSize -le 0) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 live-frame oracle requires finalized nonzero inner and outer frame sizes.'
+    }
+
+    # Snapshot d3_inner -> d3_outer from the physical saved-frame record.
+    # R10 points to d3_inner's pushed old RBP (the d3_outer frame register).
+    Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8D,0x95)) # lea r10,[rbp+innerFrameSize]
+    Emit-I32 -Value $innerFrameSize
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x42,0x08)) # mov rax,[r10+8] inner caller RIP
     Emit-StoreRaxFrame -SlotPosition $expectedInnerRipSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x45,0x00)) # inner caller RBP (d3_outer)
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x02)) # mov rax,[r10] inner caller RBP = d3_outer frame register
     Emit-StoreRaxFrame -SlotPosition $expectedInnerRbpSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8D,0x45,0x10)) # inner caller RSP
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8D,0x42,0x10)) # lea rax,[r10+16] inner caller RSP
     Emit-StoreRaxFrame -SlotPosition $expectedInnerRspSlot
 
-    # Follow the saved RBP link to the original caller (__entry).
-    Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8B,0x55,0x00)) # mov r10,[rbp]
-    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x42,0x08)) # mov rax,[r10+8]
+    # The saved value is d3_outer's post-allocation frame register. Its own
+    # pushed caller RBP and return address are one outer FrameSize above it.
+    Emit-Bytes -Bytes ([byte[]]@(0x4D,0x8B,0x1A)) # mov r11,[r10] (d3_outer frame register)
+    Emit-Bytes -Bytes ([byte[]]@(0x4D,0x8D,0x9B)) # lea r11,[r11+outerFrameSize]
+    Emit-I32 -Value $outerFrameSize
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x43,0x08)) # mov rax,[r11+8] original caller RIP
     Emit-StoreRaxFrame -SlotPosition $expectedMainRipSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x02)) # mov rax,[r10]
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x03)) # mov rax,[r11] original caller RBP
     Emit-StoreRaxFrame -SlotPosition $expectedMainRbpSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8D,0x42,0x10)) # lea rax,[r10+16]
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8D,0x43,0x10)) # lea rax,[r11+16] original caller RSP
     Emit-StoreRaxFrame -SlotPosition $expectedMainRspSlot
 
     Emit-LeaRaxFrame -SlotPosition $contextStart
@@ -1358,12 +1377,6 @@ function Emit-Win64OsUnwindD3Probe {
     # seven physical qwords written by d3_inner's prologue are the expected
     # d3_outer sentinels. This separates a bad save/prologue address from a
     # bad UWOP_SAVE_NONVOL decode by RtlVirtualUnwind.
-    $innerFunction = $script:Functions['d3_inner']
-    if ($null -eq $innerFunction -or
-        -not [object]::ReferenceEquals($script:ActiveContext,$innerFunction.Context)) {
-        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 save-slot oracle is not being emitted inside d3_inner.'
-    }
-    $innerContext = $script:ActiveContext
     $innerSaveRecords = @($innerContext.NonvolatileSaveRecords)
     $registerNames = @('RBX','RSI','RDI','R12','R13','R14','R15')
     $outerSentinels = @(
@@ -1460,16 +1473,18 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     Emit-LoadRaxFrame -SlotPosition $establisherSlot
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xE8))
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
-    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]51)
+    $fieldIndex = 0
     foreach ($field in @(
         [pscustomobject]@{ Expected=$expectedInnerRipSlot; Actual=($contextStart + 0xF8) },
         [pscustomobject]@{ Expected=$expectedInnerRspSlot; Actual=($contextStart + 0x98) },
         [pscustomobject]@{ Expected=$expectedInnerRbpSlot; Actual=($contextStart + 0xA0) }
     )) {
+        Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64](51 + $fieldIndex))
         Emit-LoadRaxFrame -SlotPosition ([int]$field.Expected)
         Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
         Emit-I32 -Value (Get-FrameDisp -SlotPosition ([int]$field.Actual))
         Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+        $fieldIndex++
     }
 
     Emit-Win64D2DiagnosticMarker -Value 250 # first RIP/RSP/RBP and EstablisherFrame oracle passed
