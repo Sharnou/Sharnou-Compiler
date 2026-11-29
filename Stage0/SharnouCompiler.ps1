@@ -1328,6 +1328,7 @@ function Emit-Win64OsUnwindD3Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
 
+    Emit-Win64D2DiagnosticMarker -Value 210 # CONTEXT capture and initial fields are valid
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]20)
     # First lookup/unwind: d3_inner -> d3_outer.
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlLookupFunctionEntry' -ParameterTypes @('DWORD64','PDWORD64','PUNWIND_HISTORY_TABLE') -ReturnType 'PRUNTIME_FUNCTION' -ArgumentDescriptors @(
@@ -1344,7 +1345,8 @@ function Emit-Win64OsUnwindD3Probe {
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]22)
-    Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
+    Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel    Emit-Win64D2DiagnosticMarker -Value 220 # first function lookup and runtime metadata validation passed
+
 
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]30)
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0))
@@ -1356,7 +1358,8 @@ function Emit-Win64OsUnwindD3Probe {
         Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
     }
 Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]40)
-Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot
+Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot    Emit-Win64D2DiagnosticMarker -Value 230 # immediately before first RtlVirtualUnwind
+
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PVOID_PTR','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
         @{ Kind='FrameQword'; SlotPosition=$imageBaseSlot },
@@ -1369,6 +1372,7 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     )
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 240 # first RtlVirtualUnwind returned
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]50)
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0,0x48,0x3B,0x85))
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $liveRspSlot)
@@ -1388,6 +1392,8 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
         Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     }
 
+    Emit-Win64D2DiagnosticMarker -Value 250 # first RIP/RSP/RBP and EstablisherFrame oracle passed
+
     # The first unwind must restore the outer function's saved nonvolatile
     # values, which are the explicit D.3 outer sentinels.
     $outerSentinels = @(
@@ -1404,6 +1410,8 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
         Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xC8))
         Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     }
+
+    Emit-Win64D2DiagnosticMarker -Value 260 # all seven outer nonvolatile sentinels passed
 
     # Independently read the original caller's seven nonvolatile values from
     # d3_outer's UWOP_SAVE_NONVOL locations before performing the second unwind.
@@ -1427,6 +1435,7 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
         Emit-StoreRaxFrame -SlotPosition $expectedSlot
     }
 
+    Emit-Win64D2DiagnosticMarker -Value 270 # original caller save-slot oracle is ready
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]70)
     # Second lookup/unwind: the recovered d3_outer context -> __entry.
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlLookupFunctionEntry' -ParameterTypes @('DWORD64','PDWORD64','PUNWIND_HISTORY_TABLE') -ReturnType 'PRUNTIME_FUNCTION' -ArgumentDescriptors @(
@@ -1443,7 +1452,8 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]72)
-    Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
+    Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel    Emit-Win64D2DiagnosticMarker -Value 280 # second function lookup and runtime metadata validation passed
+
 
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]80)
     # The second establisher frame must be the outer frame pointer recorded
@@ -1456,7 +1466,8 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
         Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
     }
 Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]90)
-Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot
+Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot    Emit-Win64D2DiagnosticMarker -Value 290 # immediately before second RtlVirtualUnwind
+
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PVOID_PTR','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
         @{ Kind='FrameQword'; SlotPosition=$imageBaseSlot },
@@ -1469,6 +1480,7 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     )
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 300 # second RtlVirtualUnwind returned
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]100)
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0,0x48,0x3B,0x85))
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $liveRspSlot)
@@ -1490,11 +1502,14 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
         Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     }
 
+    Emit-Win64D2DiagnosticMarker -Value 310 # second RIP/RSP/RBP and EstablisherFrame oracle passed
+
     # The second unwind restores the exact seven original nonvolatile values
     # that d3_outer saved in its own prologue.
     for ($i=0; $i -lt 7; $i++) {
         $expectedSlot = $expectedRegisterBase + ($i * 8)
         Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64](110 + $i))
+        Emit-Win64D2DiagnosticMarker -Value (320 + $i) # final caller GPR check follows
         Emit-LoadRaxFrame -SlotPosition $expectedSlot
         Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
         $fieldOffset = $contextStart + $contextRegisterOffsets[$i]
