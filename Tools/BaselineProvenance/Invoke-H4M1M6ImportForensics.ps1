@@ -170,8 +170,8 @@ try{
     if((Get-FxSha256 $retained) -cne $rejectedHash){throw 'Retained PE copy hash mismatch'}
 
     $stage='INDEPENDENT_PE_BYTE_PARSING';$pe=Get-FxPeForensics $retained;Write-FxJson (Join-Path $outputFull 'pe-import-forensics.v1.json') $pe
-    $archiveAfter=Get-FxSha256 $archiveFull;$compilerAfter=Get-FxSha256 $compiler;$verifierAfter=Get-FxSha256 $verifier
-    if($archiveAfter -cne $archiveHashBefore -or $compilerAfter -cne $compilerHash -or $verifierAfter -cne $verifierHash){throw 'Original archive/compiler/verifier immutability failed'}
+    $archiveHashAfter=Get-FxSha256 $archiveFull;$compilerAfter=Get-FxSha256 $compiler;$verifierAfter=Get-FxSha256 $verifier
+    if($archiveHashAfter -cne $archiveHashBefore -or $compilerAfter -cne $compilerHash -or $verifierAfter -cne $verifierHash){throw 'Original archive/compiler/verifier immutability failed'}
     $failureText='Import descriptor has a missing name or IAT.';$allLog=[string]$process.stdout+[Environment]::NewLine+[string]$process.stderr;$failureObserved=($allLog.IndexOf($failureText,[StringComparison]::OrdinalIgnoreCase) -ge 0)
     $manifest=[ordered]@{
         schema_version=1;milestone='H.4.0-E.3.1';disposition=if($failureObserved){'REJECTED_PE_RETAINED_AND_PARSED_ROOT_CAUSE_UNIDENTIFIED'}else{'REJECTED_PE_RETAINED_FAILURE_SIGNATURE_NOT_CONFIRMED'}
@@ -182,7 +182,7 @@ try{
         compiler_process=[ordered]@{exit_code=$process.exit_code;timed_out=$process.timed_out;original_failure_signature=$failureText;original_failure_signature_observed=$failureObserved;stdout='diagnostic-compiler.stdout.txt';stderr='diagnostic-compiler.stderr.txt'}
         rejected_pe=[ordered]@{file='Rejected-Hello.exe';bytes=$rejectedBytes;sha256=$rejectedHash;parser_report='pe-import-forensics.v1.json'}
         parser=[ordered]@{machine=$pe.pe_header.machine;sections=$pe.pe_header.section_count;descriptor_slots_scanned=$pe.import_descriptors.scanned_slots;all_zero_terminator_found=$pe.import_descriptors.all_zero_terminator_found;import_iat_overlap=$pe.import_iat_intersection.overlaps;observed_overlap_bytes=$pe.import_iat_intersection.byte_count;root_cause_status='UNIDENTIFIED_PENDING_INDEPENDENT_REVIEW'}
-        immutability=[ordered]@{archive_sha256_after=$archiveAfter;archive_unchanged=$true;compiler_unchanged=$true;verifier_unchanged=$true}
+        immutability=[ordered]@{archive_sha256_after=$archiveHashAfter;archive_unchanged=$true;compiler_unchanged=$true;verifier_unchanged=$true}
     }
     Write-FxJson (Join-Path $outputFull 'e3-1-forensic-manifest.v1.json') $manifest
     if(-not $failureObserved){throw 'PE retained but original verifier failure signature was not reproduced'}
