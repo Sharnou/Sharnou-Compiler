@@ -314,17 +314,17 @@ function Sort-BaselineStringsOrdinal {
     return ,$sorted
 }
 
-function Read-BaselineSha256Sidecar {
-    param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)][string]$ExpectedSha256,[Parameter(Mandatory=$true)][object[]]$Files)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw 'The original SHA256 sidecar file is missing.' }
-    $sidecarItem = Get-Item -LiteralPath $Path -Force
-    if (($sidecarItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'SHA256 sidecar cannot be a reparse point.' }
-    if ($sidecarItem.Length -gt 4194304) { throw 'SHA256 sidecar exceeds the configured 4-MiB limit.' }
-    $bytes = [IO.File]::ReadAllBytes($Path)
-    $sidecarHash = Get-BaselineSha256 -Bytes $bytes
+function Read-BaselineSha256SidecarBytes {
+    param(
+        [Parameter(Mandatory=$true)][AllowEmptyCollection()][byte[]]$Bytes,
+        [Parameter(Mandatory=$true)][ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedSha256,
+        [Parameter(Mandatory=$true)][object[]]$Files
+    )
+    if ($Bytes.Length -gt 4194304) { throw 'SHA256 sidecar exceeds the configured 4-MiB limit.' }
+    $sidecarHash = Get-BaselineSha256 -Bytes $Bytes
     if ($sidecarHash -cne $ExpectedSha256.ToLowerInvariant()) { throw 'Original SHA256 sidecar digest does not match its pinned value.' }
-    foreach ($byte in $bytes) { if ($byte -gt 127) { throw 'SHA256 sidecar must be ASCII.' } }
-    $text = [Text.Encoding]::ASCII.GetString($bytes)
+    foreach ($byte in $Bytes) { if ($byte -gt 127) { throw 'SHA256 sidecar must be ASCII.' } }
+    $text = [Text.Encoding]::ASCII.GetString($Bytes)
     $map = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::Ordinal)
     $lineNumber = 0
     foreach ($line in ($text -split '\r?\n')) {
@@ -352,6 +352,16 @@ function Read-BaselineSha256Sidecar {
         if (-not $map.ContainsKey($name)) { throw ('Original SHA256 sidecar omits a ZIP member: '+$name) }
     }
     return [pscustomobject]@{ sha256=$sidecarHash; entries=$map.Count; format='sha256sum-compatible-strict'; verified=$true }
+}
+
+function Read-BaselineSha256Sidecar {
+    param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)][string]$ExpectedSha256,[Parameter(Mandatory=$true)][object[]]$Files)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw 'The original SHA256 sidecar file is missing.' }
+    $sidecarItem = Get-Item -LiteralPath $Path -Force
+    if (($sidecarItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'SHA256 sidecar cannot be a reparse point.' }
+    if ($sidecarItem.Length -gt 4194304) { throw 'SHA256 sidecar exceeds the configured 4-MiB limit.' }
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    return Read-BaselineSha256SidecarBytes -Bytes $bytes -ExpectedSha256 $ExpectedSha256 -Files $Files
 }
 
 function New-BaselineArchiveInventory {
