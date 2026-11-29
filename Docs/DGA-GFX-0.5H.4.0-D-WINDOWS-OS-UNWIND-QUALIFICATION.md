@@ -1,8 +1,8 @@
-# DGA-GFX-0.5H.4.0-D — Windows OS Unwind Qualification
+# DGA-GFX-0.5H.4.0-D - Windows OS Unwind Qualification
 
 **Parent milestone:** H.4.0-C, draft PR #62  
 **Parent exact head:** `185caf4c0d73e7caae93bdea1e688aa40baebb67`  
-**Parent exact-head Windows PR run:** [46239233934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46239233934) — SUCCESS  
+**Parent exact-head Windows PR run:** [46239233934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46239233934) - SUCCESS  
 **Tracking issue:** #63  
 **Branch:** `devagent-gfx-h4-0d-windows-os-unwind-20261129`  
 **Status:** DESIGN / IMPLEMENTATION NOT STARTED / WINDOWS OS QUALIFICATION PENDING
@@ -21,7 +21,7 @@ H.4.0-C's final documentation head is:
 
 Its exact-head Windows PR event completed successfully:
 
-- PR workflow run: [46239233934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46239233934) — **SUCCESS**.
+- PR workflow run: [46239233934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46239233934) - **SUCCESS**.
 - H.4.0-B stack-probe/unwind suite: **6 passed, 0 failed**.
 - H.4.0-B native runtime ABI suite: **PASS**.
 - H.4.0-C typed Win64 ABI planner: **59 passed, 0 failed**.
@@ -56,7 +56,7 @@ PRUNTIME_FUNCTION RtlLookupFunctionEntry(
 
 Use the captured instruction pointer as ControlPc and a writable 64-bit slot for ImageBase. A null HistoryTable is used in the initial bounded test. The function must return a valid runtime-function entry for a PC in a generated non-leaf function. A null result for a true leaf function with no .pdata row is a distinct expected case.
 
-### 3.3 RtlVirtualUnwind — x64 prototype
+### 3.3 RtlVirtualUnwind - x64 prototype
 
 ```c
 PEXCEPTION_ROUTINE RtlVirtualUnwind(
@@ -131,7 +131,7 @@ Use captured RIP as ControlPc, resolve the entry with RtlLookupFunctionEntry, th
 - RIP equals the actual return address saved for the generated callee.
 - RSP equals the caller's pre-call RSP.
 - RBP equals the caller's original frame pointer.
-- RBX, RSI, RDI and R12–R15 equal the caller's expected nonvolatile values.
+- RBX, RSI, RDI and R12-R15 equal the caller's expected nonvolatile values.
 - EstablisherFrame is within the expected callee frame bounds.
 - The test's own active RSP is unchanged by inspecting the CONTEXT record; RtlVirtualUnwind must not mutate the live process stack.
 
@@ -171,7 +171,7 @@ The mandatory initial runtime gate covers stable body/control points and nested 
 The Windows test matrix must include:
 - Valid non-leaf lookup and one-frame unwind.
 - Nested two-frame unwind.
-- Nonvolatile GPR restoration, including RBX/RBP/RSI/RDI/R12–R15.
+- Nonvolatile GPR restoration, including RBX/RBP/RSI/RDI/R12-R15.
 - Leaf lookup returning NULL and the explicitly checked leaf fallback.
 - More-than-one-page frame with stack probing followed by OS unwind.
 - Out-of-image ControlPc.
