@@ -126,3 +126,18 @@ E.4 will reconcile the historical M6 failure, Fix1 evidence, current H.4 compile
 - H.4.0-F has not started.
 
 **Disposition: E.2 DESIGN READY / IMPLEMENTATION BLOCKED ON E.1.1 WINDOWS PASS AND OWNER-APPROVED EVIDENCE-PACKAGE DOWNLOAD URL.**
+
+
+## E.1.2 qualification update - 2026-11-29
+
+The E.1.1 Windows repair run exposed a second contract defect: the synthetic root-prefix assertion expected the normalized source prefix to be present in the serialized inventory audit metadata, but the module did not emit it.
+
+The fix is committed on the E parent branch at `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`:
+- `Tools/BaselineProvenance/SharnouBaselineArchiveAudit.psm1` now persists `audit.pathRootPrefix = $PathRootPrefix`.
+- The field allows the comparator to independently check each original archive path against the configured prefix and derive a canonical comparison path. It does not alter raw archive bytes, sidecar hashes, member hashes or CRC verification.
+
+Exact-head Windows qualification is now running on that E.1.2 code commit:
+- Push run [#46287574946](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287574946).
+- PR run [#46287579663](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287579663).
+
+Both were IN_PROGRESS when this addendum was written. No E.1 pass is claimed. The E.2 real-archive run remains blocked on this E.1.2 exact-head Windows result and a stable evidence-package URL reachable by GitHub Actions.
