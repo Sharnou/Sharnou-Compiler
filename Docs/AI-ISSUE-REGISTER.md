@@ -757,3 +757,16 @@ Disposition: **H.4.0-A STATIC RECONCILIATION COMPLETE; SOURCE TRANSPLANT AND ABI
 - E design and explicit evidence-state manifest are on branch `devagent-h4-e-baseline-provenance-20261129`; see `Docs/DGA-GFX-0.5H.4.0-E-BASELINE-PROVENANCE-AND-COMPARISON.md` and `Tests/BaselineProvenance/evidence.v1.json`.
 - D.5's latest exact-head runs [46280385942](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46280385942) and [46280391409](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46280391409) both passed at `f830cbccb8ede41566bac9d4aa1ad582692819e9`, with D.5 11/11 and inherited H.4 gates passing. PR #66 and #67 remain open/unmerged.
 - **Status: DESIGN RECORDED; SOURCE ARTIFACT ACQUISITION BLOCKED; PROVENANCE, COMPARISON, AND WINDOWS 83/83 REPLAY NOT RUN.**
+
+
+### B4 update - H.4.0-E source archives acquired; inventories differ
+
+- Exact M1-M6 archive is now available from the Library and raw-hash verified: 95,939 bytes; SHA-256 0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164.
+- Its embedded original SHA256SUMS sidecar is independently hash-verified at 61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9; 125/125 file member hashes match (0 malformed, duplicate, missing, unlisted or mismatch).
+- R25-R4 exact ZIP is now available and hash-verified: 1,526,590 bytes; SHA-256 CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274; 611 entries and ZIP CRC PASS.
+- Independent raw archive inventory comparison: DIFFERENT. M1-M6 126 files, R25-R4 611; common 126; identical 111; changed 15; M1-M6-only 0; R25-R4-only 485. The 15 changes include test scripts, a test fixture, compiler invocation paths and PE verifier source.
+- The M1-M6 negative unsupported-syntax fixture using if was changed to elif in R25-R4 because Stage 7A now supports if. Do not reuse R25-R4's edited fixture to represent pristine M1-M6.
+- Original historical M6 compiler gate remains recorded FAILED for import-table overlap. A separate Fix1 compatibility replay is reported as 83/83, but the retained supplement does not provide complete compiler-SHA-to-result binding. It is not an owner-approved compiler baseline.
+- Current E.1 Windows synthetic auditor suite has had prior failures; the latest source adds embedded-sidecar support and explicit zero-byte ZIP directory support. Exact-head Windows workflow is pending; do not claim E.1 CI pass or full E acceptance yet.
+- Original archive inventory and comparison JSON reports were generated in the session audit workspace. Final Windows PowerShell 5.1 replay of the M1-M6 83 cases remains NOT RUN.
+- Status: SOURCE BYTES AND ARCHIVE HASHES VERIFIED; M1-M6 SIDECAR 125/125 VERIFIED; BASELINES DIFFERENT; WINDOWS POWERSHELL QUALIFICATION AND EXACT-HEAD 83-CASE REPLAY PENDING.
