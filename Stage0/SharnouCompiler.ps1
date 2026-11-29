@@ -1336,15 +1336,22 @@ function Emit-Win64OsUnwindD3Probe {
         @{ Kind='FrameAddress'; SlotPosition=$imageBaseSlot },
         @{ Kind='Null' }
     )
+    Emit-StoreRaxFrame -SlotPosition $functionEntrySlot
+    Emit-Win64D2DiagnosticMarker -Value 211 # RtlLookupFunctionEntry returned to generated code
+    Emit-LoadRaxFrame -SlotPosition $functionEntrySlot
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]21)
-    Emit-StoreRaxFrame -SlotPosition $functionEntrySlot
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(@{ Kind='Null' })
+    Emit-StoreRaxFrame -SlotPosition $moduleHandleSlot
+    Emit-Win64D2DiagnosticMarker -Value 213 # GetModuleHandleA returned to generated code
+    Emit-LoadRaxFrame -SlotPosition $moduleHandleSlot
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 214 # first image identity accepted
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]22)
+    Emit-Win64D2DiagnosticMarker -Value 215 # entering first bounded metadata validation
     Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel    Emit-Win64D2DiagnosticMarker -Value 220 # first function lookup and runtime metadata validation passed
 
 
