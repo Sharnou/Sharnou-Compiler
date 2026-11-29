@@ -76,6 +76,10 @@ try{
  $actual=@(($lines|ForEach-Object{[string]$_})|Where-Object{$_ -ne ''})
  $breadcrumbNames=@{
   210='capture fields validated'
+  211='first RtlLookupFunctionEntry returned'
+  213='GetModuleHandleA returned during first image validation'
+  214='first image identity comparison passed'
+  215='entering first runtime-function metadata validation'
   220='first lookup and runtime metadata validated'
   230='entering first RtlVirtualUnwind'
   240='first RtlVirtualUnwind returned'
