@@ -921,6 +921,11 @@ function Emit-Win64OsUnwindD2ValidateRuntimeFunction {
     Emit-JumpConditional -ConditionCode 0x84 -Label $FailLabel
 }
 
+function Emit-Win64D2DiagnosticMarker {
+    param([int] $Value)
+    Emit-PrintInteger -Node ([pscustomobject]@{ Kind='Integer'; Value=$Value })
+}
+
 function Emit-Win64OsUnwindD2Probe {
     param([object] $Node)
 
@@ -974,6 +979,7 @@ function Emit-Win64OsUnwindD2Probe {
     Emit-StoreRaxFrame -SlotPosition $expectedRspSlot
 
     Emit-LeaRaxFrame -SlotPosition $contextStart
+    Emit-Win64D2DiagnosticMarker -Value 10 # before RtlCaptureContext
     Emit-Bytes -Bytes ([byte[]]@(0xA8,0x0F)) # test al,0x0f
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
 
@@ -981,6 +987,7 @@ function Emit-Win64OsUnwindD2Probe {
         @{ Kind='FrameAddress'; SlotPosition=$contextStart }
     )
     Emit-LoadEaxFrame -SlotPosition ($contextStart + 0x30) # ContextFlags
+    Emit-Win64D2DiagnosticMarker -Value 20 # after RtlCaptureContext
     Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-LoadRaxFrame -SlotPosition ($contextStart + 0x98) # Rsp
@@ -990,7 +997,8 @@ function Emit-Win64OsUnwindD2Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
 
-    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlLookupFunctionEntry' -ParameterTypes @('DWORD64','PDWORD64','PUNWIND_HISTORY_TABLE') -ReturnType 'PRUNTIME_FUNCTION' -ArgumentDescriptors @(
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlLookupFunctionEntry'
+    Emit-Win64D2DiagnosticMarker -Value 30 # before RtlLookupFunctionEntry -ParameterTypes @('DWORD64','PDWORD64','PUNWIND_HISTORY_TABLE') -ReturnType 'PRUNTIME_FUNCTION' -ArgumentDescriptors @(
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
         @{ Kind='FrameAddress'; SlotPosition=$imageBaseSlot },
         @{ Kind='Null' }
@@ -998,6 +1006,7 @@ function Emit-Win64OsUnwindD2Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreRaxFrame -SlotPosition $functionEntrySlot
+    Emit-Win64D2DiagnosticMarker -Value 40 # lookup returned a non-null entry
     Emit-LoadRaxFrame -SlotPosition $imageBaseSlot
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
@@ -1010,17 +1019,20 @@ function Emit-Win64OsUnwindD2Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreRaxFrame -SlotPosition $moduleHandleSlot
+    Emit-Win64D2DiagnosticMarker -Value 50 # GetModuleHandleA returned
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
 
     Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 60 # runtime-function validator completed
 
     # Record live RSP, then ask the Windows x64 unwinder to update only the
     # bounded CONTEXT record. No handler or context-pointer callback is used.
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0)) # mov rax,rsp
     Emit-StoreRaxFrame -SlotPosition $liveRspSlot
-    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind'
+    Emit-Win64D2DiagnosticMarker -Value 70 # immediately before RtlVirtualUnwind -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
         @{ Kind='FrameQword'; SlotPosition=$imageBaseSlot },
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
@@ -1030,6 +1042,7 @@ function Emit-Win64OsUnwindD2Probe {
         @{ Kind='Null' }
     )
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)) # UNW_FLAG_NHANDLER => no routine
+    Emit-Win64D2DiagnosticMarker -Value 80 # immediately after RtlVirtualUnwind
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0)) # live RSP is unchanged
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
@@ -1037,6 +1050,7 @@ function Emit-Win64OsUnwindD2Probe {
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
 
     Emit-LoadRaxFrame -SlotPosition $establisherSlot
+    Emit-Win64D2DiagnosticMarker -Value 90 # after API return and live RSP check
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xE8)) # cmp rax,rbp
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
 
