@@ -2054,6 +2054,7 @@ function Emit-Win64OsUnwindD5Probe {
     $failLabel = New-UniqueLabel -Prefix 'os_unwind_d5_fail'
     $doneLabel = New-UniqueLabel -Prefix 'os_unwind_d5_done'
     $bodyPcLabel = New-UniqueLabel -Prefix 'os_unwind_d5_body_pc'
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]($markerBase + 90))
     $guards = @(
         [pscustomobject]@{ Slot=$guardStart; Value=[Convert]::ToUInt64('D501CE0015AFECA1',16) },
         [pscustomobject]@{ Slot=($guardStart + 8); Value=[Convert]::ToUInt64('D502DF0026BDF0A2',16) },
@@ -2163,6 +2164,7 @@ function Emit-Win64OsUnwindD5Probe {
         Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     }
     Emit-Win64D2DiagnosticMarker -Value ($markerBase + 2)
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]($markerBase + 91))
 
     # Leaf contract: __sharnou_chkstk is a real generated leaf routine that
     # has no .pdata row. RtlLookupFunctionEntry must return NULL for its PC.
@@ -2176,7 +2178,6 @@ function Emit-Win64OsUnwindD5Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC0,0x08))
     Emit-StoreRaxFrame -SlotPosition $expectedLeafRspSlot
 
-    Emit-LoadRaxFrame -SlotPosition $expectedLeafRipSlot
     Emit-StoreImm64Frame -SlotPosition ($contextStart + 0xF8) -Value ([UInt64]0)
     Emit-LeaRaxCodeLabel -Label '__sharnou_chkstk'
     Emit-StoreRaxFrame -SlotPosition ($contextStart + 0xF8)
@@ -2210,6 +2211,7 @@ function Emit-Win64OsUnwindD5Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-Win64D2DiagnosticMarker -Value ($markerBase + 3)
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]($markerBase + 92))
 
     # Use the explicitly verified main-module base for the NULL-function-entry
     # leaf case. The 8-position call remains lowered by the H.4.0-C planner.
