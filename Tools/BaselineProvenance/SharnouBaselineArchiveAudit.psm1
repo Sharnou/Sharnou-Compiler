@@ -195,8 +195,15 @@ function Read-BaselineZipLayout {
         $hostOs = ($versionMadeBy -shr 8) -band 0xFF
         $unixMode = [int](($externalAttributes -shr 16) -band 0xFFFF)
         $unixType = $unixMode -band 0xF000
+        if ($unixType -eq 0xA000) { throw 'ZIP symlink entries are prohibited.' }
         if ($hostOs -eq 3 -and $unixType -ne 0 -and $unixType -ne 0x8000 -and $unixType -ne 0x4000) {
-            throw 'ZIP contains a Unix symlink or unsupported special-file entry.'
+            throw 'ZIP contains an unsupported Unix special-file entry.'
+        }
+        if ($hostOs -eq 3 -and $unixType -eq 0x4000 -and -not $pathInfo.IsDirectory) {
+            throw 'Unix directory mode does not match the ZIP entry path.'
+        }
+        if ($hostOs -eq 3 -and $unixType -eq 0x8000 -and $pathInfo.IsDirectory) {
+            throw 'Unix regular-file mode conflicts with a directory ZIP entry.'
         }
         if (($externalAttributes -band 0x400) -ne 0) { throw 'ZIP reparse-point entries are prohibited.' }
         if ($pathInfo.IsDirectory -and $uncompressedSize -ne 0) { throw 'ZIP directory entry contains file data.' }
