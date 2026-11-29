@@ -770,3 +770,14 @@ Disposition: **H.4.0-A STATIC RECONCILIATION COMPLETE; SOURCE TRANSPLANT AND ABI
 - Current E.1 Windows synthetic auditor suite has had prior failures; the latest source adds embedded-sidecar support and explicit zero-byte ZIP directory support. Exact-head Windows workflow is pending; do not claim E.1 CI pass or full E acceptance yet.
 - Original archive inventory and comparison JSON reports were generated in the session audit workspace. Final Windows PowerShell 5.1 replay of the M1-M6 83 cases remains NOT RUN.
 - Status: SOURCE BYTES AND ARCHIVE HASHES VERIFIED; M1-M6 SIDECAR 125/125 VERIFIED; BASELINES DIFFERENT; WINDOWS POWERSHELL QUALIFICATION AND EXACT-HEAD 83-CASE REPLAY PENDING.
+
+
+## B5 - H.4.0-E real archive Windows attestation and replay dependency
+
+- Tracking issue: [#71 - H.4.0-E.2 Windows PowerShell 5.1 real archive provenance and comparison](https://github.com/Sharnou/Sharnou-Compiler/issues/71).
+- E.1.1 strict-mode collection cardinality repair exists at E branch commit `949f2248914ba57523d4abe94081a51dc7286c84`; exact-head Windows push/PR runs [46286859735](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286859735) and [46286864143](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286864143) were IN_PROGRESS when E.2 was opened. Earlier E.1 run [46286561496](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286561496) failed at a one-result `.Count` assertion in the synthetic test; do not mark E.1 passed until the current exact-head runs are green.
+- Prepared raw archive evidence package SHA-256 `6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6` (1,639,853 bytes). It contains exact M1-M6 and R25-R4 source archives, M1-M6 original internal sidecar and independent supplementary reports.
+- E.2 Windows runner cannot access the ChatGPT container path. The package must be attached to issue #71 or uploaded to a stable owner-controlled HTTPS location and then pinned by URL, SHA-256 and size. No URL has been invented.
+- Known independent raw-byte comparison is DIFFERENT: 126 M1-M6 / 611 R25-R4 files; 111 identical common, 15 changed common, 0 M1-only, 485 R25-only. Windows PowerShell 5.1 reproduction remains NOT RUN.
+- E.3 M1-M6 83-case Windows replay remains NOT RUN; E.4 historical M6 failure/Fix1/baseline adjudication remains pending; H.4.0-F final ABI acceptance has not started.
+- **Status: ARCHIVES HASH-VERIFIED IN THE WORKING ENVIRONMENT; E.1 EXACT-HEAD WINDOWS QUALIFICATION PENDING; E.2 WINDOWS AUDIT BLOCKED ON PACKAGE URL/INTAKE; E.3 NOT RUN.**
