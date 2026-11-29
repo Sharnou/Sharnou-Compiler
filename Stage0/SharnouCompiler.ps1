@@ -1279,6 +1279,7 @@ function Emit-Win64OsUnwindD3Probe {
 
     $failLabel = New-UniqueLabel -Prefix 'os_unwind_d3_fail'
     $doneLabel = New-UniqueLabel -Prefix 'os_unwind_d3_done'
+    $controlPcLabel = New-UniqueLabel -Prefix 'os_unwind_d3_body_pc'
     $guards = @(
         [pscustomobject]@{ Slot=$guardStart; Value=[UInt64]0x111CE0015AFECAFE },
         [pscustomobject]@{ Slot=($guardStart + 8); Value=[UInt64]0x222DF0026BDFD00D },
@@ -1328,6 +1329,22 @@ function Emit-Win64OsUnwindD3Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
 
+    # RtlCaptureContext records the state of its call boundary, including the
+    # diagnostic call's outgoing home area. Match D.2's proven normalization:
+    # retain the captured nonvolatile state, but set ControlPc to a controlled
+    # body instruction and RSP to the live body stack pointer before lookup.
+    Emit-LoadRaxFrame -SlotPosition ($contextStart + 0xA0) # captured RBP
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xE8)) # cmp rax,rbp
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 217 # captured RBP equals live D.3 frame
+    Mark-CodeLabel -Label $controlPcLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x90)) # controlled body-state instruction
+    Emit-LeaRaxCodeLabel -Label $controlPcLabel
+    Emit-StoreRaxFrame -SlotPosition ($contextStart + 0xF8) # normalized ControlPc
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0)) # mov rax,rsp
+    Emit-StoreRaxFrame -SlotPosition ($contextStart + 0x98) # normalized body RSP
+    Emit-Win64D2DiagnosticMarker -Value 218 # D.3 context now describes controlled body PC/RSP
+
     Emit-Win64D2DiagnosticMarker -Value 210 # CONTEXT capture and initial fields are valid
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]20)
     # First lookup/unwind: d3_inner -> d3_outer.
@@ -1354,7 +1371,8 @@ function Emit-Win64OsUnwindD3Probe {
     Emit-Win64D2DiagnosticMarker -Value 214 # first image identity accepted
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]22)
     Emit-Win64D2DiagnosticMarker -Value 215 # entering first bounded metadata validation
-    Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel    Emit-Win64D2DiagnosticMarker -Value 220 # first function lookup and runtime metadata validation passed
+    Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 220 # first function lookup and runtime metadata validation passed
 
 
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]30)
@@ -1367,7 +1385,8 @@ function Emit-Win64OsUnwindD3Probe {
         Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
     }
 Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]40)
-Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot    Emit-Win64D2DiagnosticMarker -Value 230 # immediately before first RtlVirtualUnwind
+Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot
+    Emit-Win64D2DiagnosticMarker -Value 230 # immediately before first RtlVirtualUnwind
 
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PVOID_PTR','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
@@ -1461,7 +1480,8 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]72)
-    Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel    Emit-Win64D2DiagnosticMarker -Value 280 # second function lookup and runtime metadata validation passed
+    Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 280 # second function lookup and runtime metadata validation passed
 
 
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]80)
@@ -1475,7 +1495,8 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
         Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
     }
 Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]90)
-Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot    Emit-Win64D2DiagnosticMarker -Value 290 # immediately before second RtlVirtualUnwind
+Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot
+    Emit-Win64D2DiagnosticMarker -Value 290 # immediately before second RtlVirtualUnwind
 
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PVOID_PTR','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
