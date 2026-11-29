@@ -12,14 +12,14 @@
     "e1_2_push_run": "46287574946",
     "e1_2_pr_run": "46287579663",
     "package_materialized_in_working_environment": "YES_SHA256_VERIFIED",
-    "package_url": "NOT_PROVIDED_TO_GITHUB_ACTIONS",
-    "package_windows_verification": "NOT_RUN",
-    "m1_m6_windows_powershell_audit": "NOT_RUN",
-    "r25_r4_windows_powershell_audit": "NOT_RUN",
-    "windows_sidecar_verification": "NOT_RUN",
-    "windows_inventory_comparison": "NOT_RUN",
-    "e2_windows_audit": "BLOCKED_ON_EVIDENCE_PACKAGE_PUBLICATION",
-    "e2_package_url": "NOT_PROVIDED",
+    "package_url": "https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
+    "package_windows_verification": "PENDING_EXACT_HEAD_WINDOWS_EXECUTION",
+    "m1_m6_windows_powershell_audit": "PENDING_EXACT_HEAD_WINDOWS_EXECUTION",
+    "r25_r4_windows_powershell_audit": "PENDING_EXACT_HEAD_WINDOWS_EXECUTION",
+    "windows_sidecar_verification": "PENDING_EXACT_HEAD_WINDOWS_EXECUTION",
+    "windows_inventory_comparison": "PENDING_EXACT_HEAD_WINDOWS_EXECUTION",
+    "e2_windows_audit": "READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION",
+    "e2_package_url": "https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
     "e3_m1_m6_83_case_replay": "NOT_STARTED",
     "e4_historical_m6_fix1_adjudication": "NOT_STARTED",
     "h4_0_f": "CLOSED_NOT_STARTED"
@@ -28,8 +28,26 @@
     "filename": "H4.0-E-Archive-Evidence-Package-20261129.zip",
     "size_bytes": 1639853,
     "sha256": "6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6",
-    "package_download_url": "NOT_PROVIDED",
-    "allowed_download_hosts": []
+    "package_download_url": "https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
+    "allowed_download_hosts": [
+      "github.com",
+      "objects.githubusercontent.com"
+    ],
+    "download_redirect_policy": {
+      "max_redirects": 1,
+      "initial_host": "github.com",
+      "initial_path": "/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
+      "redirect_host": "objects.githubusercontent.com",
+      "accepted_redirect_status_codes": [
+        301,
+        302,
+        303,
+        307,
+        308
+      ],
+      "credentials_forwarded": false,
+      "signed_redirect_url_persisted": false
+    }
   },
   "inputs": {
     "m1_m6": {

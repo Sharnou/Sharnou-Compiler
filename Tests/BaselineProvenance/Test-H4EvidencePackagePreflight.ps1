@@ -22,6 +22,12 @@ Assert-H4Preflight ([string]$manifest.evidence_state.e1_2_pr_run -ceq '462875796
 Assert-H4Preflight ([string]$manifest.evidence_package.filename -ceq 'H4.0-E-Archive-Evidence-Package-20261129.zip') 'evidence package filename is pinned'
 Assert-H4Preflight ([long]$manifest.evidence_package.size_bytes -eq 1639853) 'evidence package byte length is pinned'
 Assert-H4Preflight ([string]$manifest.evidence_package.sha256 -ceq '6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6') 'evidence package SHA-256 is pinned'
+$expectedPackageUrl = 'https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip'
+Assert-H4Preflight ([string]$manifest.evidence_package.package_download_url -ceq $expectedPackageUrl) 'exact GitHub attachment URL is pinned'
+$allowedHosts = @($manifest.evidence_package.allowed_download_hosts | ForEach-Object { ([string]$_).ToLowerInvariant() } | Sort-Object -Unique)
+Assert-H4Preflight (($allowedHosts -join ',') -ceq 'github.com,objects.githubusercontent.com') 'attachment and object-storage hosts are exact and allow-listed'
+Assert-H4Preflight ([int]$manifest.evidence_package.download_redirect_policy.max_redirects -eq 1) 'attachment download permits at most one redirect'
+Assert-H4Preflight ([string]$manifest.evidence_package.download_redirect_policy.initial_path -ceq '/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip') 'attachment URL path and immutable file ID are pinned'
 Assert-H4Preflight ([string]$manifest.evidence_state.h4_0_f -ceq 'CLOSED_NOT_STARTED') 'H.4.0-F remains closed'
 Assert-H4Preflight ([string]$manifest.evidence_state.e2_windows_audit -ceq 'BLOCKED_ON_EVIDENCE_PACKAGE_PUBLICATION') 'E.2 remains blocked until package publication'
 
@@ -33,6 +39,10 @@ Assert-H4Preflight ($errors.Count -eq 0) 'E.2 evidence intake runner parses unde
 $runnerText = Get-Content -LiteralPath $runnerPath -Raw
 $requiredContracts = @(
     'AllowAutoRedirect = $false',
+    '$maximumRedirects = 1',
+    'objects.githubusercontent.com',
+    'redirectCount',
+    'Evidence package redirect target is not the approved objects.githubusercontent.com host.',
     'Proxy = $null',
     'UseDefaultCredentials = $false',
     '[IO.FileMode]::CreateNew',

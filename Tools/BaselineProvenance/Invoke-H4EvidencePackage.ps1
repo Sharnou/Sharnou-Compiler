@@ -267,46 +267,93 @@ try {
     $oldRevocation = [Net.ServicePointManager]::CheckCertificateRevocationList
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     [Net.ServicePointManager]::CheckCertificateRevocationList = $true
-    $request = [Net.HttpWebRequest]::Create($packageUri)
-    $request.Method = 'GET'
-    $request.AllowAutoRedirect = $false
-    $request.Proxy = $null
-    $request.UseDefaultCredentials = $false
-    $request.PreAuthenticate = $false
-    $request.CookieContainer = $null
-    $request.KeepAlive = $false
-    $request.Timeout = 30000
-    $request.ReadWriteTimeout = 30000
-    $response = $null
+    $maximumRedirects = 1
+    $redirectCount = 0
+    $requestUri = $packageUri
     try {
-        $response = [Net.HttpWebResponse]$request.GetResponse()
-        if ([int]$response.StatusCode -ne 200) { throw ('Evidence package server returned HTTP '+[int]$response.StatusCode+'; redirects and non-200 responses are rejected.') }
-        if ($response.ResponseUri.AbsoluteUri -cne $packageUri.AbsoluteUri) { throw 'Evidence package response URI changed; redirects are not permitted.' }
-        if ($response.ContentLength -lt 0 -or $response.ContentLength -ne [long]$package.size_bytes) {
-            throw 'Evidence package HTTP Content-Length differs from the pinned byte length.'
-        }
-        if ($response.ContentType -notmatch '^(?i:application/zip|application/octet-stream|binary/octet-stream)(?:\s*;.*)?$') {
-            throw 'Evidence package server returned an unsupported content type.'
-        }
-        $network = $response.GetResponseStream()
-        $file = [IO.File]::Open($packagePath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-        try {
-            $buffer = New-Object byte[] 65536
-            [long]$received = 0
-            while (($read = $network.Read($buffer,0,$buffer.Length)) -gt 0) {
-                $received += $read
-                if ($received -gt [long]$package.size_bytes) { throw 'Evidence package exceeded its pinned byte limit while downloading.' }
-                $file.Write($buffer,0,$read)
+        while ($true) {
+            $request = [Net.HttpWebRequest]::Create($requestUri)
+            $request.Method = 'GET'
+            $request.AllowAutoRedirect = $false
+            $request.Proxy = $null
+            $request.UseDefaultCredentials = $false
+            $request.PreAuthenticate = $false
+            $request.CookieContainer = $null
+            $request.KeepAlive = $false
+            $request.UserAgent = 'Sharnou-H4-E2-Archive-Auditor/1.0'
+            $request.Timeout = 30000
+            $request.ReadWriteTimeout = 30000
+            $response = $null
+            try {
+                $response = [Net.HttpWebResponse]$request.GetResponse()
+                $statusCode = [int]$response.StatusCode
+                if ($statusCode -in @(301,302,303,307,308)) {
+                    if ($redirectCount -ge $maximumRedirects) {
+                        throw 'Evidence package exceeded the single permitted attachment redirect.'
+                    }
+                    $location = [string]$response.Headers['Location']
+                    if ([string]::IsNullOrWhiteSpace($location)) {
+                        throw 'Evidence package redirect did not include a Location header.'
+                    }
+                    $nextUri = $null
+                    try { $nextUri = [Uri]::new($requestUri,$location) }
+                    catch { throw 'Evidence package redirect Location is not a valid URI.' }
+                    if ($nextUri.Scheme -cne 'https' -or $nextUri.Port -ne 443 -or
+                        -not [string]::IsNullOrEmpty($nextUri.UserInfo) -or
+                        -not [string]::IsNullOrEmpty($nextUri.Fragment)) {
+                        throw 'Evidence package redirect must remain HTTPS on port 443 without credentials or fragment.'
+                    }
+                    if ($requestUri.DnsSafeHost -cne 'github.com' -or
+                        $nextUri.DnsSafeHost -cne 'objects.githubusercontent.com' -or
+                        $allowedHosts -cnotcontains $nextUri.DnsSafeHost.ToLowerInvariant()) {
+                        throw 'Evidence package redirect target is not the approved objects.githubusercontent.com host.'
+                    }
+                    $response.Dispose()
+                    $response = $null
+                    $requestUri = $nextUri
+                    $redirectCount++
+                    continue
+                }
+                if ($statusCode -ne 200) {
+                    throw ('Evidence package server returned HTTP '+$statusCode+'; only HTTP 200 is accepted after the bounded redirect.')
+                }
+                if ($response.ResponseUri.AbsoluteUri -cne $requestUri.AbsoluteUri) {
+                    throw 'Evidence package response URI changed outside the explicit redirect policy.'
+                }
+                if ($response.ContentLength -lt 0 -or $response.ContentLength -ne [long]$package.size_bytes) {
+                    throw 'Evidence package HTTP Content-Length differs from the pinned byte length.'
+                }
+                if ($response.ContentType -notmatch '^(?i:application/zip|application/octet-stream|binary/octet-stream)(?:\s*;.*)?$') {
+                    throw 'Evidence package server returned an unsupported content type.'
+                }
+                $network = $response.GetResponseStream()
+                $file = [IO.File]::Open($packagePath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+                try {
+                    $buffer = New-Object byte[] 65536
+                    [long]$received = 0
+                    while (($read = $network.Read($buffer,0,$buffer.Length)) -gt 0) {
+                        $received += $read
+                        if ($received -gt [long]$package.size_bytes) {
+                            throw 'Evidence package exceeded its pinned byte limit while downloading.'
+                        }
+                        $file.Write($buffer,0,$read)
+                    }
+                    if ($received -ne [long]$package.size_bytes) {
+                        throw 'Evidence package download ended before its pinned byte length.'
+                    }
+                }
+                finally {
+                    $file.Dispose()
+                    $network.Dispose()
+                }
+                break
             }
-            if ($received -ne [long]$package.size_bytes) { throw 'Evidence package download ended before its pinned byte length.' }
-        }
-        finally {
-            $file.Dispose()
-            $network.Dispose()
+            finally {
+                if ($null -ne $response) { $response.Dispose() }
+            }
         }
     }
     finally {
-        if ($null -ne $response) { $response.Dispose() }
         [Net.ServicePointManager]::SecurityProtocol = $oldProtocol
         [Net.ServicePointManager]::CheckCertificateRevocationList = $oldRevocation
     }
