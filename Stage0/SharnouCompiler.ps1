@@ -1359,26 +1359,90 @@ function Emit-D3D11RenderDemo {
 }
 function Emit-ThreadSyncCore {
     param([int] $BaseDepth)
-    $threadSlot = Get-TempSlotPosition -Depth $BaseDepth; $mutexSlot = Get-TempSlotPosition -Depth ($BaseDepth + 1)
-    $threadFail = New-UniqueLabel -Prefix 'thread_sync_thread_fail'; $mutexFail = New-UniqueLabel -Prefix 'thread_sync_mutex_fail'; $mutexWaitFail = New-UniqueLabel -Prefix 'thread_sync_mutex_wait_fail'; $releaseFail = New-UniqueLabel -Prefix 'thread_sync_release_fail'; $done = New-UniqueLabel -Prefix 'thread_sync_done'
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9, 0x33, 0xD2)); Emit-LeaR8CodeLabel -Label '__sharnou_worker'; Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC9))
-    Emit-Win64CallIat -TargetRva ([UInt32]0x30C8) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'FrameAddress'; SlotPosition = $script:ActiveContext.ScratchPosition }
-    ) # CreateThread; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $threadFail
-    Emit-StoreRaxFrame -SlotPosition $threadSlot; Emit-LoadRcxFrame -SlotPosition $threadSlot; Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x88, 0x13, 0x00, 0x00)); Emit-CallIat -TargetRva ([UInt32]0x30D0) # WaitForSingleObject
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x85 -Label $threadFail
-    Emit-LoadRcxFrame -SlotPosition $threadSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8) # CloseHandle
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9, 0x33, 0xD2, 0x45, 0x33, 0xC0)); Emit-CallIat -TargetRva ([UInt32]0x30D8) # CreateMutexA
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $mutexFail
-    Emit-StoreRaxFrame -SlotPosition $mutexSlot; Emit-LoadRcxFrame -SlotPosition $mutexSlot; Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x88, 0x13, 0x00, 0x00)); Emit-CallIat -TargetRva ([UInt32]0x30D0)
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x85 -Label $mutexWaitFail
-    Emit-LoadRcxFrame -SlotPosition $mutexSlot; Emit-CallIat -TargetRva ([UInt32]0x30E0); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $releaseFail
-    Emit-LoadRcxFrame -SlotPosition $mutexSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)); Emit-Jump -Label $done
-    Mark-CodeLabel -Label $threadFail; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); $cleanupThread = New-UniqueLabel -Prefix 'thread_sync_close_thread'; Emit-JumpConditional -ConditionCode 0x84 -Label $cleanupThread; Emit-LoadRcxFrame -SlotPosition $threadSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Mark-CodeLabel -Label $cleanupThread; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0)); Emit-Jump -Label $done
-    Mark-CodeLabel -Label $mutexWaitFail; Emit-LoadRcxFrame -SlotPosition $mutexSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0)); Emit-Jump -Label $done
-    Mark-CodeLabel -Label $releaseFail; Emit-LoadRcxFrame -SlotPosition $mutexSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0)); Emit-Jump -Label $done
-    Mark-CodeLabel -Label $mutexFail; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+    $threadSlot = Get-TempSlotPosition -Depth $BaseDepth
+    $mutexSlot = Get-TempSlotPosition -Depth ($BaseDepth + 1)
+    $threadFail = New-UniqueLabel -Prefix 'thread_sync_thread_fail'
+    $mutexFail = New-UniqueLabel -Prefix 'thread_sync_mutex_fail'
+    $mutexWaitFail = New-UniqueLabel -Prefix 'thread_sync_mutex_wait_fail'
+    $releaseFail = New-UniqueLabel -Prefix 'thread_sync_release_fail'
+    $done = New-UniqueLabel -Prefix 'thread_sync_done'
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CreateThread' -ParameterTypes @('LPSECURITY_ATTRIBUTES','SIZE_T','LPTHREAD_START_ROUTINE','LPVOID','DWORD','LPDWORD') -ReturnType 'HANDLE' -ArgumentDescriptors @(
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='CodeAddress'; Label='__sharnou_worker' },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='FrameAddress'; SlotPosition=$script:ActiveContext.ScratchPosition }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $threadFail
+    Emit-StoreRaxFrame -SlotPosition $threadSlot
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'WaitForSingleObject' -ParameterTypes @('HANDLE','DWORD') -ReturnType 'DWORD' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$threadSlot },
+        @{ Kind='Immediate'; Value=5000 }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x85 -Label $threadFail
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$threadSlot }
+    )
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CreateMutexA' -ParameterTypes @('LPSECURITY_ATTRIBUTES','BOOL','LPCSTR') -ReturnType 'HANDLE' -ArgumentDescriptors @(
+        @{ Kind='Null' },@{ Kind='Immediate'; Value=0 },@{ Kind='Null' }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $mutexFail
+    Emit-StoreRaxFrame -SlotPosition $mutexSlot
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'WaitForSingleObject' -ParameterTypes @('HANDLE','DWORD') -ReturnType 'DWORD' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$mutexSlot },
+        @{ Kind='Immediate'; Value=5000 }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x85 -Label $mutexWaitFail
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'ReleaseMutex' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$mutexSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $releaseFail
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$mutexSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+    Emit-Jump -Label $done
+
+    Mark-CodeLabel -Label $threadFail
+    Emit-LoadRaxFrame -SlotPosition $threadSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    $cleanupThread = New-UniqueLabel -Prefix 'thread_sync_close_thread'
+    Emit-JumpConditional -ConditionCode 0x84 -Label $cleanupThread
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$threadSlot }
+    )
+    Mark-CodeLabel -Label $cleanupThread
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    Emit-Jump -Label $done
+
+    Mark-CodeLabel -Label $mutexWaitFail
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$mutexSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    Emit-Jump -Label $done
+
+    Mark-CodeLabel -Label $releaseFail
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$mutexSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    Emit-Jump -Label $done
+
+    Mark-CodeLabel -Label $mutexFail
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
     Mark-CodeLabel -Label $done
 }
 function Get-Win64CallPlan {
