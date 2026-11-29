@@ -111,6 +111,26 @@ try {
     $inventory = Get-TestInventory -Path $validZip -Sidecar $validSidecar -ExpectedSidecarHash $sidecarHash -ExpectedCount 3
     Assert-Baseline ($inventory.audit.status -eq 'INVENTORY_VERIFIED' -and $inventory.sourceArchive.fileCount -eq 3 -and $inventory.sidecar.verified) 'valid archive and original sidecar produce a verified inventory'
     Assert-Baseline ($inventory.files.Count -eq 3 -and ($inventory.files | Where-Object {$_.path -eq 'Tests/Test-Core.ps1'}).role -eq 'test-script') 'inventory records all file paths and deterministic role classification'
+    $embeddedSidecarRoot = Join-Path $tempRoot 'embedded-sidecar-root'
+    $null = New-Item -ItemType Directory -Path $embeddedSidecarRoot -Force
+    $embeddedSidecarDisk = Join-Path $embeddedSidecarRoot 'SHA256SUMS.txt'
+    $embeddedFiles = @{
+        'Test-Core.ps1'='Write-Output "embedded"'
+        'Fixtures/input.txt'='embedded-input'
+    }
+    $embeddedSidecarHash = New-TestSidecar -Path $embeddedSidecarDisk -Files $embeddedFiles
+    $embeddedSidecarText = [IO.File]::ReadAllText($embeddedSidecarDisk)
+    $embeddedZip = Join-Path $tempRoot 'embedded-sidecar.zip'
+    Write-TestZip -Path $embeddedZip -Entries @(
+        [pscustomobject]@{Name='Root/Test-Core.ps1';Text='Write-Output "embedded"';Symlink=$false},
+        [pscustomobject]@{Name='Root/Fixtures/input.txt';Text='embedded-input';Symlink=$false},
+        [pscustomobject]@{Name='Root/SHA256SUMS.txt';Text=$embeddedSidecarText;Symlink=$false}
+    )
+    $embeddedBytes = [IO.File]::ReadAllBytes($embeddedZip)
+    $embeddedInventory = New-BaselineArchiveInventory -ArchivePath $embeddedZip -ExpectedSha256 (Get-TestHash -Bytes $embeddedBytes) -ExpectedSizeBytes $embeddedBytes.LongLength -SidecarEntryPath 'Root/SHA256SUMS.txt' -SidecarRootPrefix 'Root/' -ExpectedSidecarSha256 $embeddedSidecarHash
+    Assert-Baseline ($embeddedInventory.sidecar.verified -and $embeddedInventory.sidecar.entries -eq 2 -and $embeddedInventory.sidecar.entryPath -eq 'Root/SHA256SUMS.txt') 'original SHA256SUMS embedded in source archive is independently verified'
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $embeddedZip -ExpectedSha256 (Get-TestHash -Bytes $embeddedBytes) -ExpectedSizeBytes $embeddedBytes.LongLength -SidecarEntryPath 'Root/SHA256SUMS.txt' -SidecarRootPrefix 'Root/' -ExpectedSidecarSha256 ('f'*64) } 'embedded original sidecar digest mismatch is rejected'
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $embeddedZip -ExpectedSha256 (Get-TestHash -Bytes $embeddedBytes) -ExpectedSizeBytes $embeddedBytes.LongLength -SidecarEntryPath 'Root/SHA256SUMS.txt' -SidecarRootPrefix 'WrongRoot/' -ExpectedSidecarSha256 $embeddedSidecarHash } 'embedded sidecar rejects a member outside the configured source root'
     Assert-Baseline ($inventory.sourceArchive.sha256 -eq (Get-TestHash -Bytes ([IO.File]::ReadAllBytes($validZip)))) 'archive SHA-256 is computed from the exact source bytes'
     $inventoryPaths = [string[]]@($inventory.entries | ForEach-Object { $_.path })
     $ordinalPaths = [string[]]@($inventoryPaths)
