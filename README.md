@@ -203,3 +203,10 @@ The archive inventory CLI requires the exact externally supplied ZIP and pinned 
 When the original M1-M6 SHA256SUMS sidecar is available, also pass `-SidecarPath <SHA256SUMS.txt> -ExpectedSidecarSha256 <64-hex-digest>`. Archive comparison is a separate CLI parameter set using `-LeftInventoryPath`, `-RightInventoryPath`, and `-OutputReportPath`.
 
 The synthetic auditor tests do not prove historical archive provenance. The original M1-M6 archive/sidecar and the distinct R25-R4 archive must be independently materialized and hash-verified before H.4.0-E can be accepted. No archive-contained executable is run by the audit.
+
+
+For the historical M1-M6 archive, the original `SHA256SUMS.txt` is embedded in the ZIP. The auditor can verify it without extracting or modifying the source package:
+
+    .\Tools\BaselineProvenance\Invoke-BaselineArchiveAudit.ps1 -ArchivePath <M1-M6.zip> -ExpectedSha256 0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164 -ExpectedSizeBytes 95939 -ExpectedEntryCount 126 -SidecarEntryPath Sharnou-Compiler-Milestone6/SHA256SUMS.txt -SidecarRootPrefix Sharnou-Compiler-Milestone6/ -ExpectedSidecarSha256 61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9 -OutputInventoryPath <M1-M6-inventory.json>
+
+The R25-R4 ZIP is inventoried independently with its pinned hash and size and no M1-M6 sidecar requirement. Compare the resulting inventories only after both have been independently verified.
