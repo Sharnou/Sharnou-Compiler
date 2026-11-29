@@ -1354,3 +1354,17 @@ After the prior session record, one more isolated diagnostic commit was added to
 - Preserve the pinned M1-M6 archive hash `0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164`, sidecar hash `61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9`, payload hash `3dd1d7417874159c0bc625edbbc1e8cee1ae7d8a6ea42f30b4dd80ba92102748`, and R25-R4 hash `CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274`. Do not synthesize missing archive bytes or infer baseline equivalence from 83/83 totals.
 - No compiler code-generation, test source, ABI, workflow, default-branch, release, inference, process-broker, or security-authority changes were made. No H.4.0-E Windows test was executed.
 - **Next action:** obtain the exact owner-approved M1-M6 ZIP, original sidecar and R25-R4 ZIP bytes; implement the deterministic fail-closed archive/sidecar auditor with synthetic adversarial tests; only then run the two inventory comparison and exact-head Windows 5.1 baseline replay gates.
+
+
+## H.4.0-E update - archives acquired and baseline divergence established - 2026-11-29
+
+- Retrieved the exact M1-M6 original ZIP and R25-R4 ZIP from the user Library and materialized raw bytes in the session audit workspace.
+- M1-M6 original archive: 95,939 bytes, SHA-256 0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164; 126 file entries; ZIP CRC PASS.
+- Embedded M1-M6 SHA256SUMS.txt: 12,820 bytes; SHA-256 61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9; 125 sidecar records exactly match all 125 non-sidecar files, zero malformed/duplicate/missing/unlisted/mismatching entries.
+- R25-R4: 1,526,590 bytes; SHA-256 CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274; 611 files, no duplicates, ZIP CRC PASS.
+- Independent content/path comparison classification is DIFFERENT: M1-M6 126 files, R25-R4 611; 126 common; 111 byte-identical; 15 changed common; M1-M6-only 0; R25-R4-only 485. Changes include test-runner scripts, a negative test fixture, PE verifier and packaging scripts. In the negative fixture, the pristine M1-M6 if statement became elif in R25-R4.
+- M6 original historical compiler gate is recorded FAILED for import-table overlap. The separate ImportTable Fix1 hotfix and corrected M6 compatibility replay are distinct. The provenance supplement reports 83/83 but does not bind each result to the exact Fix1 compiler SHA or supply runner SHA/invocation. No compiler baseline authorization is inferred.
+- H.4.0-E code now supports verifying the SHA256 sidecar directly from a ZIP member with an archive root prefix; E.1 synthetic Windows qualification is pending a completed exact-head workflow.
+- The Windows PowerShell 5.1 auditor has not yet run against the historical ZIPs; the independent Python comparison is supplementary, not Windows CI. The original M1-M6 83-case source suite has not yet been replayed on the current H.4 candidate head.
+- No D.1-D.5 code was changed; no PR was merged. H.4.0-F is not started and final ABI acceptance is not claimed.
+- Next: inspect the exact E.1 Windows run logs, fix any test-only defects, obtain green exact-head push and PR runs, then run the Windows auditor against both archives and publish deterministic PowerShell inventories/diff. After that, replay the preserved 83 M1-M6 cases under a separately tracked temporary Stage 7A compatibility adapter.
