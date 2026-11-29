@@ -72,19 +72,11 @@ function ConvertTo-BaselineEntryPath {
         }
         if ($segment.EndsWith('.') -or $segment.EndsWith(' ')) { throw 'Windows paths ending in a dot or space are prohibited.' }
         $invalidCharacters = '<>:"/|?*'
-
         foreach ($character in $segment.ToCharArray()) {
-
             $codePoint = [int]$character
-
             if ($codePoint -lt 32 -or $codePoint -eq 127 -or $codePoint -eq 92 -or $invalidCharacters.IndexOf($character) -ge 0) {
-
                 throw 'ZIP path contains a Windows-invalid character.'
-
             }
-
-        }
-            throw 'ZIP path contains a Windows-invalid character.'
         }
         if ($segment -match '^(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?$') {
             throw 'ZIP path contains a reserved Windows device name.'
@@ -310,13 +302,14 @@ function Read-BaselineSha256Sidecar {
         if ($line -notmatch '^(?<hash>[A-Fa-f0-9]{64})[ \t]+(?<name>.+?)\s*$') {
             throw ('Malformed SHA256 sidecar line '+$lineNumber+'.')
         }
-        $name = $Matches.name
+        $lineHash = [string]$Matches.hash
+        $name = [string]$Matches.name
         if ($name.StartsWith('*')) { $name = $name.Substring(1) }
         if ($name.Length -gt 0 -and [int][char]$name[0] -eq 92) { throw 'Escaped or rooted sidecar paths are not supported.' }
         $safe = ConvertTo-BaselineEntryPath -EntryName $name
         if ($safe.IsDirectory) { throw 'SHA256 sidecar must list regular files, not directory entries.' }
         if ($map.ContainsKey($safe.RelativePath)) { throw ('Duplicate SHA256 sidecar path: '+$safe.RelativePath) }
-        $map.Add($safe.RelativePath,$Matches.hash.ToLowerInvariant())
+        $map.Add($safe.RelativePath,$lineHash.ToLowerInvariant())
     }
     $fileMap = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
     foreach ($file in $Files) { $fileMap.Add([string]$file.path,$file) }
