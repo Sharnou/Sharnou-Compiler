@@ -13,6 +13,19 @@ $buildRoot = Join-Path $repoRoot 'Build\NativeImportABI'
 $outputPath = Join-Path $buildRoot 'NativeImportMarshalling.exe'
 $nl = [string][char]10
 
+function Test-ByteSequence {
+    param([byte[]] $Haystack, [byte[]] $Needle)
+    if ($Needle.Length -eq 0 -or $Needle.Length -gt $Haystack.Length) { return $false }
+    for ($i=0; $i -le ($Haystack.Length-$Needle.Length); $i++) {
+        $match = $true
+        for ($j=0; $j -lt $Needle.Length; $j++) {
+            if ($Haystack[$i+$j] -ne $Needle[$j]) { $match=$false; break }
+        }
+        if ($match) { return $true }
+    }
+    return $false
+}
+
 try {
     foreach ($required in @($compilerPath,$verifierPath,$abiManifestPath,$fixturePath)) {
         if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Native import ABI test input is missing: $required" }
@@ -74,9 +87,48 @@ try {
     if ($compilerText -match 'native_(WSAStartup|GetAddrInfoW|socket|connect|send|recv|AcquireCredentialsHandleW|InitializeSecurityContextW|CertGetCertificateChain)') {
         throw 'A network, TLS, or certificate API was exposed as a callable native smoke import.'
     }
-    Write-Host 'PASS: imported call sites route through shared signature-derived register-plus-stack lowering' -ForegroundColor Green
-    Write-Host 'PASS: native API signatures are loaded from the versioned H.1 manifest' -ForegroundColor Green
-    Write-Host 'PASS: DNS, socket, TLS and certificate APIs remain uncallable in H.4.0-C smoke mode' -ForegroundColor Green
+    if ($compilerText -match 'function Emit-Win64CallIat') {
+        throw 'The legacy stack-only IAT helper remains; imported native calls must use the typed signature planner.'
+    }
+    $iatCallLines = @($compilerText -split "`r?`n" | Where-Object { $_ -match 'Emit-CallIat\s+-TargetRva' })
+    if ($iatCallLines.Count -ne 1 -or $iatCallLines[0] -notmatch 'Signature.ImportRva') {
+        throw "IAT call emission is not centralized through the signature-derived planner; found $($iatCallLines.Count) call sites."
+    }
+    $requiredNativeApis = @(
+        'GetStdHandle','WriteFile','ExitProcess','CreateFileA','GetFileSizeEx','ReadFile','CloseHandle',
+        'GetModuleHandleA','CreateThread','WaitForSingleObject','CreateMutexA','ReleaseMutex',
+        'CreateWindowExA','ShowWindow','UpdateWindow','PeekMessageA','TranslateMessage','DispatchMessageA',
+        'DestroyWindow','D3D11CreateDeviceAndSwapChain','CreateDXGIFactory','QueryPerformanceCounter',
+        'QueryPerformanceFrequency','IsWindow','GetCurrentProcess','GetProcessId','GetCurrentProcessId',
+        'IsProcessorFeaturePresent','WSAGetLastError'
+    )
+    foreach ($api in $requiredNativeApis) {
+        if ($compilerText -notmatch ("Name\s*=\s*'{0}'" -f [regex]::Escape($api))) {
+            throw "Native import '$api' has no explicit typed Win64 signature registry entry."
+        }
+    }
+    if ($compilerText -notmatch 'LPTHREAD_START_ROUTINE.*LPVOID.*DWORD.*LPDWORD' -or
+        $compilerText -notmatch "LPTHREAD_START_ROUTINE is restricted to the compiler-owned") {
+        throw 'The thread-start callback parameter is not constrained to the reviewed compiler-owned callback signature.'
+    }
+    if (@([regex]::Matches($compilerText,'-ApiIsVariadic\s+\$true')).Count -ne 2) {
+        throw 'Each wsprintfA use must declare a concrete, typed, call-site-pinned variadic expansion.'
+    }
+    Write-Host 'PASS: every imported IAT call routes through the single signature-derived register-plus-stack emitter' -ForegroundColor Green
+    Write-Host 'PASS: legacy stack-only import helper and call-site-authored IAT register setup are absent' -ForegroundColor Green
+    Write-Host 'PASS: native Win32 imports have explicit DLL/symbol/type descriptors' -ForegroundColor Green
+    Write-Host 'PASS: variadic wsprintfA calls pin concrete integer vararg types at each call site' -ForegroundColor Green
+    Write-Host 'PASS: thread callback is restricted to the compiler-owned typed worker entry point' -ForegroundColor Green
+
+    $image = [IO.File]::ReadAllBytes($outputPath)
+    if (-not (Test-ByteSequence -Haystack $image -Needle ([byte[]]@(0x48,0x63,0xC0)))) {
+        throw 'Signed 32-bit return path does not contain the required RAX sign-extension encoding.'
+    }
+    if (-not (Test-ByteSequence -Haystack $image -Needle ([byte[]]@(0x89,0xC0)))) {
+        throw 'Unsigned 32-bit return path does not contain the required RAX zero-extension encoding.'
+    }
+    Write-Host 'PASS: generated native call machine code includes signed and unsigned 32-bit return extension' -ForegroundColor Green
+    Write-Host 'PASS: DNS, sockets, TLS and certificate APIs remain uncallable in H.4.0-C smoke mode' -ForegroundColor Green
     Write-Host 'Native imported Win64 call marshalling: PASS' -ForegroundColor Green
 }
 catch {
