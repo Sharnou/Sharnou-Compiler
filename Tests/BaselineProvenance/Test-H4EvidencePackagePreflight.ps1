@@ -1,0 +1,50 @@
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+
+function Assert-H4Preflight {
+    param([bool]$Condition,[string]$Message)
+    if (-not $Condition) { throw $Message }
+    Write-Host ('PASS: '+$Message)
+}
+
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..'))
+$manifestPath = Join-Path $PSScriptRoot 'windows-real-archive-evidence.v1.json'
+$runnerPath = Join-Path $repoRoot 'Tools\BaselineProvenance\Invoke-H4EvidencePackage.ps1'
+if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw 'E.2 evidence manifest is missing.' }
+if (-not (Test-Path -LiteralPath $runnerPath -PathType Leaf)) { throw 'E.2 evidence intake runner is missing.' }
+
+$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -ErrorAction Stop
+Assert-H4Preflight ([string]$manifest.milestone -ceq 'H.4.0-E.2') 'manifest identifies H.4.0-E.2'
+Assert-H4Preflight ([string]$manifest.evidence_state.e1_2_windows_qualification -ceq 'PASS') 'E.1.2 exact-head Windows qualification is passed'
+Assert-H4Preflight ([string]$manifest.evidence_state.e1_2_exact_head -ceq 'bfe73f4cedb59231e9814fc1bf21daff6ba3a17a') 'E.1.2 source SHA is pinned'
+Assert-H4Preflight ([string]$manifest.evidence_state.e1_2_push_run -ceq '46287574946') 'E.1.2 push workflow is recorded'
+Assert-H4Preflight ([string]$manifest.evidence_state.e1_2_pr_run -ceq '46287579663') 'E.1.2 PR workflow is recorded'
+Assert-H4Preflight ([string]$manifest.evidence_package.filename -ceq 'H4.0-E-Archive-Evidence-Package-20261129.zip') 'evidence package filename is pinned'
+Assert-H4Preflight ([long]$manifest.evidence_package.size_bytes -eq 1639853) 'evidence package byte length is pinned'
+Assert-H4Preflight ([string]$manifest.evidence_package.sha256 -ceq '6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6') 'evidence package SHA-256 is pinned'
+Assert-H4Preflight ([string]$manifest.evidence_state.h4_0_f -ceq 'CLOSED_NOT_STARTED') 'H.4.0-F remains closed'
+Assert-H4Preflight ([string]$manifest.evidence_state.e2_windows_audit -ceq 'BLOCKED_ON_EVIDENCE_PACKAGE_PUBLICATION') 'E.2 remains blocked until package publication'
+
+$tokens = $null
+$errors = $null
+[System.Management.Automation.Language.Parser]::ParseFile($runnerPath,[ref]$tokens,[ref]$errors) | Out-Null
+Assert-H4Preflight ($errors.Count -eq 0) 'E.2 evidence intake runner parses under Windows PowerShell 5.1'
+
+$runnerText = Get-Content -LiteralPath $runnerPath -Raw
+$requiredContracts = @(
+    'AllowAutoRedirect = $false',
+    'Proxy = $null',
+    'UseDefaultCredentials = $false',
+    '[IO.FileMode]::CreateNew',
+    'Assert-H4SafePackagePath',
+    'Assert-H4InventoryMatchesReference',
+    'Assert-H4ComparisonMatchesReference',
+    'archive_members_executed = $false'
+)
+foreach ($contract in $requiredContracts) {
+    Assert-H4Preflight ($runnerText.Contains($contract)) ('runner contains fail-closed contract: '+$contract)
+}
+Assert-H4Preflight (-not $runnerText.Contains('Invoke-Expression')) 'runner does not use dynamic PowerShell expression execution'
+Assert-H4Preflight (-not $runnerText.Contains('Expand-Archive')) 'runner does not use permissive Expand-Archive extraction'
+
+Write-Host 'E.2 preflight PASS: implementation contract is ready; real-archive execution remains blocked on immutable package publication.'
