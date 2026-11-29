@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory=$true,ParameterSetName='Inventory')][ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedSha256,
     [Parameter(Mandatory=$true,ParameterSetName='Inventory')][long]$ExpectedSizeBytes,
     [Parameter(ParameterSetName='Inventory')][int]$ExpectedEntryCount=-1,
+    [Parameter(ParameterSetName='Inventory')][string]$PathRootPrefix,
     [Parameter(ParameterSetName='Inventory')][string]$SidecarPath,
     [Parameter(ParameterSetName='Inventory')][string]$SidecarEntryPath,
     [Parameter(ParameterSetName='Inventory')][string]$SidecarRootPrefix,
@@ -26,6 +27,7 @@ try {
             ExpectedSizeBytes = $ExpectedSizeBytes
             ExpectedEntryCount = $ExpectedEntryCount
             OutputPath = $OutputInventoryPath
+            PathRootPrefix = $PathRootPrefix
         }
         if ($SidecarPath -and $SidecarEntryPath) { throw 'Specify only one sidecar source.' }
         if ($SidecarPath) {
