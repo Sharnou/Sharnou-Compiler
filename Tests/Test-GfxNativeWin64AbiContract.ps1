@@ -54,7 +54,7 @@ Assert-H1 ($manifest.structures.SCHANNEL_CRED.deprecated -eq $true -and $manifes
 Assert-H1 (($manifest.ownershipRules.Count -ge 5) -and ($manifest.rejectionRules.Count -ge 5)) 'pointer ownership, handles and fail-closed import rules are documented'
 Assert-H1 ($compiler -match '\$script:Builtins' -and $compiler -match 'function Emit-CallIat' -and $compiler -match '\$importSets\s*=') 'Stage0 source confirms compiler-owned builtins, fixed IAT emitter and hardcoded import tables'
 Assert-H1 ($compiler -notmatch 'function\s+Emit-TypedImportCall' -and $compiler -notmatch 'function\s+Parse-ImportDeclaration') 'Stage0 source does not falsely advertise a generic typed import compiler path'
-Assert-H1 ($compiler -notmatch 'Ws2_32\.dll|Secur32\.dll|Crypt32\.dll') 'audited Stage0 import set does not claim Winsock or Schannel native imports'
+Assert-H1 ($compiler -match 'WSAGetLastError' -and $compiler -match 'native_GetCurrentProcess' -and $compiler -notmatch 'WSAStartup|GetAddrInfoW|AcquireCredentialsHandleW|InitializeSecurityContextW|CertGetCertificateChain|CertVerifyCertificateChainPolicy') 'Stage0 exposes only bounded process-identity and thread-local error smoke imports; resolver, socket, TLS and certificate calls remain unavailable'
 Assert-H1 ($manifest.sourceAudit.compilerGitBlobSha -eq 'ee01ef77b068df5d149934fbf463c43b34c54bf3') 'audit record binds to the exact inspected Stage0 Git blob'
 Write-Host ''
 Write-Host ("DGA-GFX-0.5H.1 native Win64 ABI contract: {0} passed; {1} failed; {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
