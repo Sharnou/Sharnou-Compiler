@@ -12,6 +12,7 @@ on:
       - devagent-gfx-h4-0d-windows-os-unwind-20261129
       - devagent-h4-d3-context-pointers-isolation-20261129
       - devagent-h4-d4-control-pc-conformance-20261129
+      - devagent-h4-d5-leaf-large-frame-20261129
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -48,6 +49,8 @@ on:
       - 'Tests/Test-Win64OsUnwindD4.ps1'
       - 'Tests/RuntimeABI/Win64OsUnwindD4.sharnou'
       - 'Docs/DGA-GFX-0.5H.4.0-D.4-CONTROL-PC-UNWIND-CONFORMANCE.md'
+      - 'Tests/Test-Win64OsUnwindD5.ps1'
+      - 'Docs/DGA-GFX-0.5H.4.0-D.5-LEAF-LARGE-FRAME-STACK-PROBE.md'
       - 'Tests/Test-Win64AbiPlanner.ps1'
       - 'Tests/Test-NativeImportMarshalling.ps1'
       - 'Tests/RuntimeABI/NativeImportMarshalling.sharnou'
@@ -107,6 +110,8 @@ jobs:
             'Tests/Test-Win64OsUnwindD4.ps1',
             'Tests/RuntimeABI/Win64OsUnwindD4.sharnou',
             'Docs/DGA-GFX-0.5H.4.0-D.4-CONTROL-PC-UNWIND-CONFORMANCE.md',
+            'Tests/Test-Win64OsUnwindD5.ps1',
+            'Docs/DGA-GFX-0.5H.4.0-D.5-LEAF-LARGE-FRAME-STACK-PROBE.md',
             'Tests/Test-Win64AbiPlanner.ps1',
             'Tests/Test-NativeImportMarshalling.ps1',
             'Tests/RuntimeABI/NativeImportMarshalling.sharnou',
@@ -191,6 +196,10 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Test-Win64OsUnwindD4.ps1
+      - name: H.4.0-D.5 Windows x64 leaf, large-frame and stack-probe OS unwind
+        shell: powershell
+        timeout-minutes: 12
+        run: .\\Tests\\Test-Win64OsUnwindD5.ps1
       - name: Keep model readiness blocked
         shell: powershell
         run: |
