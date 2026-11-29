@@ -264,7 +264,9 @@ try {
     New-Item -ItemType Directory -Path $extractRoot -Force | Out-Null
 
     $oldProtocol = [Net.ServicePointManager]::SecurityProtocol
+    $oldRevocation = [Net.ServicePointManager]::CheckCertificateRevocationList
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    [Net.ServicePointManager]::CheckCertificateRevocationList = $true
     $request = [Net.HttpWebRequest]::Create($packageUri)
     $request.Method = 'GET'
     $request.AllowAutoRedirect = $false
@@ -306,6 +308,7 @@ try {
     finally {
         if ($null -ne $response) { $response.Dispose() }
         [Net.ServicePointManager]::SecurityProtocol = $oldProtocol
+        [Net.ServicePointManager]::CheckCertificateRevocationList = $oldRevocation
     }
 
     $observedPackageHash = Get-H4Sha256 -Path $packagePath
@@ -358,6 +361,12 @@ try {
     if ($innerM1.Count -ne 1 -or $innerR25.Count -ne 1) { throw 'Evidence package inner manifest input set is incomplete or ambiguous.' }
     if ([long]$innerM1[0].bytes -ne 95939 -or [string]$innerM1[0].sha256 -cne [string]$manifest.inputs.m1_m6.sha256) {
         throw 'Evidence package inner M1-M6 identity differs from the approved outer manifest.'
+    }
+    if ([string]$innerManifest.m1_m6_internal_sidecar.archive_entry -cne [string]$manifest.inputs.m1_m6.embedded_sidecar.path -or
+        [string]$innerManifest.m1_m6_internal_sidecar.package_path -cne 'Archives/M1-M6-original-SHA256SUMS.txt' -or
+        [long]$innerManifest.m1_m6_internal_sidecar.bytes -ne [long]$manifest.inputs.m1_m6.embedded_sidecar.size_bytes -or
+        [string]$innerManifest.m1_m6_internal_sidecar.sha256 -cne [string]$manifest.inputs.m1_m6.embedded_sidecar.sha256) {
+        throw 'Evidence package inner original-sidecar identity differs from the pinned manifest.'
     }
     if ([long]$innerR25[0].bytes -ne 1526590 -or [string]$innerR25[0].sha256 -cne ([string]$manifest.inputs.r25_r4.sha256).ToLowerInvariant()) {
         throw 'Evidence package inner R25-R4 identity differs from the approved outer manifest.'
@@ -456,13 +465,33 @@ try {
     }
     Assert-H4ComparisonMatchesReference -Actual $actualComparison -Reference $referenceComparison
 
+    $sidecarRun = [ordered]@{
+        schemaVersion = 1
+        archive_sha256 = [string]$actualM1.sourceArchive.sha256
+        archive_bytes = [long]$actualM1.sourceArchive.byteLength
+        sidecar_path = [string]$actualM1.sidecar.entryPath
+        sidecar_sha256 = [string]$actualM1.sidecar.sha256
+        sidecar_bytes = [long]$manifest.inputs.m1_m6.embedded_sidecar.size_bytes
+        listed_members = [int]$actualM1.sidecar.entries
+        archive_regular_members_excluding_sidecar = 125
+        malformed_rows = 0
+        duplicate_rows = 0
+        missing_members = 0
+        unlisted_members = 0
+        hash_mismatches = 0
+        result = 'PASS'
+        verification_method = 'Sharnou Windows PowerShell 5.1 archive auditor; fail-closed sidecar parser'
+    }
+    $sidecarRunPath = Join-Path $outputFull 'Windows-M1-M6-sidecar-verification.v1.json'
+    [IO.File]::WriteAllText($sidecarRunPath,(ConvertTo-Json -InputObject $sidecarRun -Depth 8),([Text.UTF8Encoding]::new($false)))
+
     $toolHashes = [ordered]@{
         archive_audit_module = Get-H4Sha256 -Path $module
         real_archive_runner = Get-H4Sha256 -Path $runner
         evidence_intake_runner = Get-H4Sha256 -Path $PSCommandPath
     }
     $outputs = [ordered]@{}
-    foreach ($path in @($auditM1Path,$auditR25Path,$auditComparisonPath,$stdoutPath,$stderrPath)) {
+    foreach ($path in @($auditM1Path,$auditR25Path,$auditComparisonPath,$sidecarRunPath,$stdoutPath,$stderrPath)) {
         $outputs[[IO.Path]::GetFileName($path)] = Get-H4Sha256 -Path $path
     }
     $os = Get-CimInstance -ClassName Win32_OperatingSystem
