@@ -2906,7 +2906,7 @@ $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new(
 $script:NativeAbiManifest = Load-ManifestNativeAbi
 $script:NativeImports = $script:NativeAbiManifest.Imports
 $script:NativeOsUnwindManifest = Get-SharnouWin64OsUnwindAbiManifest
-if ($script:NativeOsUnwindManifest.Schema -cne 'sharnou.devagent.win64-os-unwind.v1' -or
+if ($script:NativeOsUnwindManifest.Schema -cne 'sharnou.devagent.win64-os-unwind.v2' -or
     $script:NativeOsUnwindManifest.Architecture -cne 'AMD64' -or
     $script:NativeOsUnwindManifest.CallingConvention -cne 'MicrosoftX64' -or
     @($script:NativeOsUnwindManifest.Imports).Count -ne 3) {
