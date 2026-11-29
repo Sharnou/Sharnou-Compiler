@@ -28,7 +28,7 @@ function Read-BaselineU32 {
 }
 
 function Get-BaselineSha256 {
-    param([Parameter(Mandatory=$true)][byte[]]$Bytes)
+    param([Parameter(Mandatory=$true)][AllowEmptyCollection()][byte[]]$Bytes)
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
         return ([BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace('-','').ToLowerInvariant()
@@ -37,7 +37,7 @@ function Get-BaselineSha256 {
 }
 
 function Get-BaselineCrc32 {
-    param([Parameter(Mandatory=$true)][byte[]]$Bytes)
+    param([Parameter(Mandatory=$true)][AllowEmptyCollection()][byte[]]$Bytes)
     [long]$crc = 4294967295L
     foreach ($value in $Bytes) {
         $index = [int](($crc -bxor [long]$value) -band 255L)
