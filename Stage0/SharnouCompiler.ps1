@@ -1396,7 +1396,6 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     $contextRegisterOffsets = @(0x90,0xA8,0xB0,0xD8,0xE0,0xE8,0xF0)
     for ($i=0; $i -lt $outerSentinels.Count; $i++) {
         Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64](60 + $i))
-        Emit-LoadRaxFrame -SlotPosition ($contextStart + $contextRegisterOffsets[$i])    for ($i=0; $i -lt $outerSentinels.Count; $i++) {
         Emit-LoadRaxFrame -SlotPosition ($contextStart + $contextRegisterOffsets[$i])
         Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9))
         Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$outerSentinels[$i]))
@@ -1492,8 +1491,6 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     for ($i=0; $i -lt 7; $i++) {
         $expectedSlot = $expectedRegisterBase + ($i * 8)
         Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64](110 + $i))
-        Emit-LoadRaxFrame -SlotPosition $expectedSlot    for ($i=0; $i -lt 7; $i++) {
-        $expectedSlot = $expectedRegisterBase + ($i * 8)
         Emit-LoadRaxFrame -SlotPosition $expectedSlot
         Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
         $fieldOffset = $contextStart + $contextRegisterOffsets[$i]
