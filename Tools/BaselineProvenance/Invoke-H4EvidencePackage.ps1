@@ -404,6 +404,11 @@ try {
         'evidence-manifest.json'
     )
     $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $pinnedMemberLengths = New-Object 'System.Collections.Generic.Dictionary[string,long]' ([StringComparer]::Ordinal)
+    $pinnedMemberLengths.Add('Archives/M1-M6-original-SHA256SUMS.txt',[long]12820)
+    $pinnedMemberLengths.Add('Archives/Sharnou-Compiler-Milestone6-D3D11-Release.zip',[long]95939)
+    $pinnedMemberLengths.Add('Archives/Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip',[long]1526590)
+    $memberLimits = New-Object 'System.Collections.Generic.Dictionary[string,long]' ([StringComparer]::Ordinal)
     [long]$expandedTotal = 0
     try {
         if ($zip.Entries.Count -ne $expectedNames.Count) { throw 'Evidence package file count differs from the exact ten-file package contract.' }
@@ -412,7 +417,17 @@ try {
             Assert-H4SafePackagePath -Name $name
             if (-not $seen.Add($name)) { throw ('Evidence package has a duplicate or case-folded member: '+$name) }
             if ($expectedNames -cnotcontains $name) { throw ('Evidence package has an unexpected member: '+$name) }
-            if ([long]$entry.Length -gt 600000) { throw ('Evidence package member exceeds 600,000 expanded bytes: '+$name) }
+            [long]$memberLimit = 600000
+            if ($pinnedMemberLengths.ContainsKey($name)) {
+                $memberLimit = [long]$pinnedMemberLengths[$name]
+                if ([long]$entry.Length -ne $memberLimit) {
+                    throw ('Evidence package pinned member length mismatch: '+$name)
+                }
+            }
+            if ([long]$entry.Length -gt $memberLimit) {
+                throw ('Evidence package member exceeds its path-specific expanded-size limit: '+$name)
+            }
+            $memberLimits.Add($name,$memberLimit)
             $expandedTotal += [long]$entry.Length
             if ($expandedTotal -gt 3000000) { throw 'Evidence package aggregate expanded size exceeds 3,000,000 bytes.' }
             if ($entry.CompressedLength -gt 0 -and $entry.Length -gt ($entry.CompressedLength * 1000L)) {
@@ -423,7 +438,7 @@ try {
             if (-not $seen.Contains($name)) { throw ('Evidence package is missing required member: '+$name) }
         }
         foreach ($entry in $zip.Entries) {
-            Copy-H4ZipEntry -Entry $entry -DestinationRoot $extractRoot -MaximumBytes 600000 | Out-Null
+            Copy-H4ZipEntry -Entry $entry -DestinationRoot $extractRoot -MaximumBytes ([long]$memberLimits[[string]$entry.FullName]) | Out-Null
         }
     }
     finally { $zip.Dispose() }
