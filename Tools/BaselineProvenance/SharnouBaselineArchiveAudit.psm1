@@ -285,7 +285,7 @@ function Get-BaselineRole {
     if ($RelativePath -match '^(?i)Tests/.*\.ps1$') { return 'test-script' }
     if ($RelativePath -match '^(?i)Tests/') { return 'test-fixture' }
     if ($RelativePath -match '^(?i)(Stage0|Tools|StdLib)/') { return 'tool-source' }
-    if ($RelativePath -match '^(?i)(Docs|Documentation)/' -or $RelativePath -match '(?i)(^|/)(README|CHANGELOG|LICENSE|ARCHITECTURE|TEST_PLAN)(\.|$)') { return 'documentation' }
+    if ($RelativePath -match '^(?i)(Docs|Documentation)/' -or $RelativePath -match '(?i)(^|/)(README|CHANGELOG|LICENSE|ARCHITECTURE|TEST_PLAN)(\.|$)' -or $RelativePath -match '(?i)(^|/)(README|CHANGELOG|LICENSE|ARCHITECTURE|TEST_PLAN|TEST-PLAN)(-[A-Z0-9][A-Z0-9._-]*)?\.md$') { return 'documentation' }
     if ($RelativePath -match '^(?i)(Build|Release|Package|baseline)/') { return 'packaging-metadata' }
     return 'other'
 }

@@ -119,15 +119,29 @@ try {
     $roleZip = Join-Path $tempRoot 'documentation-role-classification.zip'
     Write-TestZip -Path $roleZip -Entries @(
         [pscustomobject]@{Name='ARCHITECTURE.md';Text='architecture documentation';Symlink=$false},
+        [pscustomobject]@{Name='ARCHITECTURE-7C4-R3.md';Text='versioned architecture documentation';Symlink=$false},
         [pscustomobject]@{Name='TEST_PLAN.md';Text='test plan documentation';Symlink=$false},
-        [pscustomobject]@{Name='README.md';Text='readme documentation';Symlink=$false}
+        [pscustomobject]@{Name='TEST-PLAN-7C4-R3.md';Text='versioned test plan documentation';Symlink=$false},
+        [pscustomobject]@{Name='README.md';Text='readme documentation';Symlink=$false},
+        [pscustomobject]@{Name='README-7C4-R3.md';Text='versioned readme documentation';Symlink=$false}
     )
     $roleZipBytes = [IO.File]::ReadAllBytes($roleZip)
     $roleInventory = New-BaselineArchiveInventory -ArchivePath $roleZip -ExpectedSha256 (Get-TestHash -Bytes $roleZipBytes) -ExpectedSizeBytes $roleZipBytes.LongLength
-    $architectureRole = [string](@($roleInventory.files | Where-Object {$_.path -eq 'ARCHITECTURE.md'})[0].role)
-    $testPlanRole = [string](@($roleInventory.files | Where-Object {$_.path -eq 'TEST_PLAN.md'})[0].role)
-    $readmeRole = [string](@($roleInventory.files | Where-Object {$_.path -eq 'README.md'})[0].role)
-    Assert-Baseline ($architectureRole -ceq 'documentation' -and $testPlanRole -ceq 'documentation' -and $readmeRole -ceq 'documentation') 'root ARCHITECTURE, TEST_PLAN and README files share the reference documentation role'
+    $documentationNames = @('ARCHITECTURE.md','ARCHITECTURE-7C4-R3.md','TEST_PLAN.md','TEST-PLAN-7C4-R3.md','README.md','README-7C4-R3.md')
+    $allDocumentation = $true
+    foreach ($documentationName in $documentationNames) {
+        $classified = @($roleInventory.files | Where-Object {$_.path -ceq $documentationName})
+        if ($classified.Count -ne 1 -or [string]$classified[0].role -cne 'documentation') { $allDocumentation = $false }
+    }
+    Assert-Baseline $allDocumentation 'base and version-suffixed architecture, test-plan and README Markdown files share the reference documentation role'
+    $nonDocumentZip = Join-Path $tempRoot 'documentation-role-negative.zip'
+    Write-TestZip -Path $nonDocumentZip -Entries @(
+        [pscustomobject]@{Name='ARCHITECTURE-7C4-R3.ps1';Text='Write-Output 1';Symlink=$false},
+        [pscustomobject]@{Name='NOTES-7C4-R3.md';Text='unclassified notes';Symlink=$false}
+    )
+    $nonDocumentBytes = [IO.File]::ReadAllBytes($nonDocumentZip)
+    $nonDocumentInventory = New-BaselineArchiveInventory -ArchivePath $nonDocumentZip -ExpectedSha256 (Get-TestHash -Bytes $nonDocumentBytes) -ExpectedSizeBytes $nonDocumentBytes.LongLength
+    Assert-Baseline (@($nonDocumentInventory.files | Where-Object {$_.path -eq 'ARCHITECTURE-7C4-R3.ps1'})[0].role -ceq 'other' -and @($nonDocumentInventory.files | Where-Object {$_.path -eq 'NOTES-7C4-R3.md'})[0].role -ceq 'other') 'documentation filename prefixes do not reclassify non-Markdown files or arbitrary Markdown notes'
 
     $embeddedSidecarRoot = Join-Path $tempRoot 'embedded-sidecar-root'
     $null = New-Item -ItemType Directory -Path $embeddedSidecarRoot -Force
