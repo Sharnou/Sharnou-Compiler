@@ -193,3 +193,19 @@ Do not merge PRs #66, #67, or this E branch automatically. Keep D.5's inherited 
 - Cross-archive content comparison and exact-head 83-case provenance replay are NOT RUN.
 
 **Current disposition: H.4.0-D.5 EXACT-HEAD WINDOWS QUALIFICATION PASSED. H.4.0-E DESIGN RECORDED, BLOCKED ON OWNER-APPROVED SOURCE ARTIFACT MATERIALIZATION. H.4.0-F NOT STARTED. FINAL ABI ACCEPTANCE NOT CLAIMED.**
+
+
+## 11. H.4.0-E.1 implementation slice - deterministic archive auditor
+
+The first code-bearing E increment now provides:
+
+- `Tools/BaselineProvenance/SharnouBaselineArchiveAudit.psm1`: independent non-ZIP64 EOCD/central-directory/local-header parser, path validator, CRC-32 and SHA-256 member verifier, strict M1-M6 SHA256SUMS sidecar parser, deterministic inventory builder, and full path/content inventory comparator.
+- `Tools/BaselineProvenance/Invoke-BaselineArchiveAudit.ps1`: inventory and comparison CLI. It accepts explicit expected archive/sidecar digests and sizes; it does not fetch or infer missing source archive bytes.
+- `Tests/BaselineProvenance/Test-BaselineArchiveAudit.ps1`: synthetic positive/negative qualification fixtures for valid ZIP/sidecar intake, pinned archive/sidecar mismatch, missing/duplicate sidecar entries, unsafe Windows paths, duplicate and case-folded ZIP member paths, CRC corruption, truncation, unsupported compression, symlink entries, local/central filename mismatch, inventory identity, and documentation-vs-test source classification.
+- The existing Windows workflow now includes an H.4.0-E.1 test step and runs on the E branch and E PR base. The job retains the inherited H.1-H.4.0-D gates.
+
+The auditor is read-only with respect to source archives. It hashes each source archive before parsing, reads central directory metadata without extracting, streams each member through the ZIP library under strict byte/entry limits, checks the decompressed byte count and CRC-32, and independently computes member SHA-256. It rejects ZIP64, multi-disk, encrypted, masked, unsupported compression, unsafe paths, duplicate/case-insensitive collisions, reparse/symlink entries, malformed local/central references, overlapping local-record ranges, and invalid sidecar accounting. It does not execute any archive member and does not extract files.
+
+**Implementation evidence boundary:** source code and synthetic tests are present, but the E.1 exact-head Windows runs must complete before the implementation is labelled WINDOWS CI PASS. The real M1-M6 archive, original sidecar, and R25-R4 attachment remain unmaterialized in this branch. Therefore no historical archive provenance, archive comparison, or 83-case replay is claimed. The PowerShell synthetic tests do not substitute for obtaining the exact historical source bytes.
+
+The comparator validates both inventory documents and compares every file/directory path. It labels an archive pair IDENTICAL only when the complete path set and all member SHA-256 values match. Differences restricted to documentation/packaging metadata are only EQUIVALENT-CANDIDATE and require owner review. Any test, fixture, tool-source or other non-documentation difference is DIFFERENT. Equal suite totals are never used as evidence of equivalence.
