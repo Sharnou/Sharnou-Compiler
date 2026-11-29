@@ -1,3 +1,38 @@
+# Current handoff status - 2026-11-29
+
+> This addendum supersedes the initial audit snapshot below for current milestone status. The original sections are retained as the historical H.4.0-A source-graph and provenance record.
+
+## Current milestone ledger
+
+| Milestone | Exact evidence | Current disposition |
+|---|---|---|
+| H.4.0-A | Audit branch commit `feec3c852de9127257008ffdda7ef9d5e0d0bfc1`; inherited run #46205077020 and #46205083807 passed 266/266 inherited cases | STATIC AUDIT COMPLETE |
+| H.4.0-B | PR #60 exact head `50f2503a6fb0c368b60b6c76ae99808cf16f129f`; Windows run #46233908168 SUCCESS; stack-probe/unwind 6/6; native runtime ABI PASS | PATH-LIMITED TRANSPLANT QUALIFIED; PR OPEN/DRAFT/UNMERGED |
+| H.4.0-C | PR #62 exact head `185caf4c0d73e7caae93bdea1e688aa40baebb67`; Windows run #46239233934 SUCCESS; typed planner 59/59; generated-call matrix PASS; native IAT runtime/compile matrix PASS | DECLARED SUBSET WINDOWS-QUALIFIED; PR OPEN/DRAFT/UNMERGED |
+| H.4.0-D | Draft PR #63; tracking issue #64; branch `devagent-gfx-h4-0d-windows-os-unwind-20261129`; exact head `184408e4c3edd7d7338c71fb843abfe720d6af0e`; Windows run [#46242301063](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46242301063) SUCCESS; D.1 36/36 | D.0 DESIGN COMPLETE; D.1 WINDOWS_TEST_PASSED; D.2-D.5 PENDING; OS UNWIND NOT QUALIFIED; ABI NOT ACCEPTED |
+| H.4.0-E | M1-M6 original-member provenance and R25-R4 comparison have not been independently resolved | BLOCKED |
+| H.4.0-F | Final foundation reconciliation and acceptance | NOT STARTED |
+
+## H.4.0-C completed scope and limits
+
+H.4.0-C replaces the stack-only IAT path with a typed signature and one centralized register-plus-stack placement emitter for the declared imported native-call surface. The shared ABI module classifies signed/unsigned 8/16/32/64-bit integer types, pointer/handle values and void returns; it rejects unsupported floating/vector, aggregate and arbitrary callback shapes. The current Sharnou source-language generated-function subset remains signed i32.
+
+The exact-head tests cover:
+- Windows x64 stack-probe/unwind: 6 passed, 0 failed.
+- Typed ABI planner: 59 passed, 0 failed.
+- Generated direct calls: 0, 1, 2, 3, 4, 5, 6, 8, 12 and 16 arguments.
+- Native IAT runtime: pointer-sized HANDLE argument/return, DWORD/BOOL and signed INT32 return handling.
+- Manifest-backed `Ws2_32!WSAGetLastError` only as a bounded safe smoke import; no WSAStartup, DNS, sockets or network exchange.
+- D3D11 12-argument compile-only PE emission and independent verification; no GPU runtime qualification.
+
+Two `wsprintfA` uses are pinned specialized variadic expansions; general variadic ABI calls remain unsupported.
+
+## H.4.0-D handoff
+
+H.4.0-D will exercise the Windows OS unwinder against generated PE frames using `RtlCaptureContext`, `RtlLookupFunctionEntry` and the x64 seven-parameter `RtlVirtualUnwind` prototype. Its design must capture trusted caller RIP/RSP/RBP oracles, validate nonvolatile registers, test nested generated frames, true-leaf behavior and a greater-than-one-page stack-probed frame. D.0 is design-only until its implementation and exact-head Windows OS runtime suite pass.
+
+H.4.0-E baseline provenance and H.4.0-F final acceptance remain mandatory. A green H.4.0-B/C workflow does not constitute final ABI acceptance.
+
 # DGA-GFX-0.5H.4.0 - ABI Foundation Reconciliation and Qualification
 
 **Tracking issue:** [#58](https://github.com/Sharnou/Sharnou-Compiler/issues/58)  
@@ -114,3 +149,62 @@ The implementation branch must retain H.3 as its parent and preserve the H.4 wor
 No DNS, socket creation/connection, network traffic, TLS, HTTP, public crawling, tokenizer/inference changes, process broker, model-facing process execution, new process authority, Windows service, or Phase 2B.8/R5 change is part of H.4.0. No default-branch merge, release or production executable publication is authorized.
 
 **H.4.0-A STATIC AUDIT: COMPLETE. H.4.0-B/C/D/F: NOT STARTED. H.4.0-E: BLOCKED ON BASELINE PROVENANCE. H.4.0: NOT IMPLEMENTED / NOT ABI-ACCEPTED.**
+
+
+### H.4.0-D.1 implementation handoff
+
+D.1 adds diagnostic-only KERNEL32 imports for `RtlCaptureContext`, `RtlLookupFunctionEntry`, and the selected Windows SDK AMD64 eight-parameter `RtlVirtualUnwind` declaration, including the bounded `PVOID* HandlerData` slot. It preserves the H.4.0-C typed call planner and single imported-call emitter. A compiler-owned diagnostic intrinsic exercises real `RtlCaptureContext` with a 16-byte-aligned `0x4D0` AMD64 CONTEXT allocation and guard regions. The independent PE verifier requires all three imports.
+
+D.1 does not perform OS function lookup or virtual unwind. D.2-D.5 remain pending. H.4.0-E original archive/member provenance and H.4.0-F final ABI reconciliation remain mandatory; no H.4.0-D result alone constitutes ABI acceptance.
+
+
+### H.4.0-D.1 exact-head qualification evidence
+
+Windows run [#46242301063](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46242301063) completed successfully on exact head `184408e4c3edd7d7338c71fb843abfe720d6af0e`. D.1 passed 36/36; H.4.0-B stack-probe/unwind passed 6/6; H.4.0-C typed planner passed 59/59; runtime ABI, generated-call and manifest-backed IAT matrices passed. The independent verifier accepted an AMD64 PE32+ image with six sections, five DLLs and 33 imported APIs. The real `RtlCaptureContext` diagnostic completed with intact guards.
+
+This is D.1 qualification only. D.2-D.5 still need real OS lookup/unwind, nested caller recovery, leaf and large-frame paths, adversarial rejection, and final exact-head qualification. H.4.0-E provenance remains blocked/mandatory and H.4.0-F reconciliation/acceptance remains mandatory. No ABI acceptance is claimed.
+
+
+## 9. D.2 Windows SDK signature correction - 2026-11-29
+
+The D.2 runtime failure was isolated to the `RtlVirtualUnwind` argument layout, not to function lookup or the bounded runtime-function metadata validator.
+
+On exact tested source head `8d5a4ee0c73c841be09d8d9ed3b2374ab8fd2da9`, Windows Actions run [46252402647](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46252402647) read the selected Windows SDK header on the Windows Server 2025 x64 runner:
+
+`C:\\Program Files (x86)\\Windows Kits\\10\\Include\\10.0.26100.0\\um\\winnt.h`
+
+The installed SDK declaration was observed as **eight parameters**:
+
+1. `DWORD HandlerType`
+2. `DWORD64 ImageBase`
+3. `DWORD64 ControlPc`
+4. `PRUNTIME_FUNCTION FunctionEntry`
+5. `PCONTEXT ContextRecord`
+6. `PVOID* HandlerData`
+7. `PDWORD64 EstablisherFrame`
+8. `PKNONVOLATILE_CONTEXT_POINTERS ContextPointers`
+
+The old D.2 seven-argument call placed its EstablisherFrame pointer in the sixth slot, where the SDK declaration expects HandlerData, and placed ContextPointers in the seventh slot, where the SDK expects EstablisherFrame. The runner's diagnostic preserved the EstablisherFrame output-slot canary (`0x123456789ABCDEF0`) after the real API returned. The captured caller oracle therefore correctly failed; the previous permissive diagnostic was replaced with a strict success requirement.
+
+The previous seven-argument assumption came from the prose note on the Microsoft Learn API page that HandlerData is not present on x64. That note conflicts with the selected SDK's actual `winnt.h` prototype. H.4.0 follows the concrete selected SDK declaration and Windows call-slot evidence. The diagnostic manifest now models HandlerData as a typed `PVOID_PTR` pointer-to-pointer, and the Stage0 D.2/D.3 emitters pass a bounded writable HandlerData slot before EstablisherFrame and ContextPointers. The expected outgoing call frame remains 64 bytes: 32-byte home area plus four 8-byte stack arguments.
+
+**Qualification at the discovery head:** H.4.0-B stack-probe/unwind, H.4.0-B Runtime ABI, all H.4.0-C suites and D.1 passed on run 46252402647. D.2 correctly failed its strict caller-recovery assertion (9 passed, 1 failed); D.3 was skipped. This was a diagnostic discovery run, not D.2 acceptance.
+
+**Current implementation state:** the manifest, D.2 and both D.3 call sites, planner regressions and D.1/D.2/D.3 test contracts have been updated to the eight-parameter SDK declaration. This follow-up source head still requires a fresh exact-head Windows run to prove that EstablisherFrame is written, caller RIP/RSP/RBP recover correctly, all seven nonvolatile GPRs restore across both nested transitions, and the inherited gates remain green. No H.4.0-D or final ABI acceptance is claimed.
+
+
+## 10. D.2 exact-head Windows result - 2026-11-29
+
+D.2 is **WINDOWS_TEST_PASSED** on exact source head `f78125f4ebfd0f6af5873e2735c296fcb7b68da6`:
+
+- Pull-request run [46253310150](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46253310150): D.2 **11/11 PASS**.
+- Push run [46253304468](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46253304468): D.2 **11/11 PASS** on the same SHA.
+- H.4.0-B stack-probe/unwind **6/6 PASS**; runtime ABI **PASS**.
+- H.4.0-C typed planner, generated calls and manifest-backed native-import marshalling **PASS**.
+- D.1 **36/36 PASS**.
+- Independent PE verification **PASS**.
+- D.2 runtime markers demonstrate successful context capture and normalization, function lookup, loaded-image identity check, runtime-function/UNWIND_INFO validation, Windows virtual unwind return, unchanged live RSP, EstablisherFrame oracle, caller RIP/RSP/RBP comparison and intact guards.
+
+The earlier D.2 STATUS_ACCESS_VIOLATION no longer reproduces on this exact head. The correction aligns the `RtlVirtualUnwind` call with the eight positional parameters read from the selected Windows SDK header, including a bounded `PVOID* HandlerData` output slot before `EstablisherFrame`. D.2 also uses a controlled body-state ControlPc/RSP and bounded writable storage for the HandlerData and ContextPointers outputs. The D.2 test now verifies caller recovery, not merely API return.
+
+**Important evidence qualification:** the overall runs still conclude FAILURE because D.3 subsequently fails its nested runtime oracle (8 passed, 1 failed). Do not mark the full D. milestone, H.4.0-D or final ABI accepted from the D.2 pass. D.3/D.4/D.5 and mandatory H.4.0-E/H.4.0-F remain open.

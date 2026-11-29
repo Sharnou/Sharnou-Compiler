@@ -74,11 +74,12 @@ function Get-SharnouWin64TypeDescriptor {
         'INT64' { $size=8; $signed=$true }
         'LONGLONG' { $size=8; $signed=$true }
         'UINT64' { $size=8; $signed=$false }
+        'DWORD64' { $size=8; $signed=$false }
         'SIZE_T' { $size=8; $signed=$false }
         'ULONG_PTR' { $size=8; $signed=$false }
         'SOCKET' { return [pscustomobject]@{ Name=$TypeName; CanonicalType=$name; Kind='Handle'; AbiClass='Pointer'; WidthBits=64; Signed=$false; Extension='None'; Supported=$true } }
         { $_ -in @('HANDLE','HCERTSTORE') } { return [pscustomobject]@{ Name=$TypeName; CanonicalType=$name; Kind='Handle'; AbiClass='Pointer'; WidthBits=64; Signed=$false; Extension='None'; Supported=$true } }
-        { $_ -in @('PVOID','PCWSTR','PWSTR','PADDRINFOW','PADDRINFOW_PTR','PSOCKADDR','PINT32','PULONG','PBYTE','PSEC_HANDLE','PSEC_BUFFER_DESC','PTIMESTAMP','PCERT_CONTEXT','PCERT_CHAIN_PARA','PCERT_CHAIN_CONTEXT','PCCERT_CHAIN_CONTEXT_PTR','PVOID_PTR','PCRED_HANDLE','LPWSADATA','SEC_WCHAR_PTR','PCHAIN_POLICY_PARA','PCHAIN_POLICY_STATUS','PCSTR','PUNICODE_STRING','PTLS_PARAMETERS','PSCH_CREDENTIALS','PSEC_BUFFER','PSTREAM_SIZES','LPCSTR','LPSTR','LPCWSTR','LPVOID','LPCVOID','LPBYTE','LPDWORD','LPMSG','LPSECURITY_ATTRIBUTES','LPOVERLAPPED','HWND','HMODULE','HINSTANCE','HMENU','REFIID','LARGE_INTEGER_PTR','LPTHREAD_START_ROUTINE','PLARGE_INTEGER','PD3D_FEATURE_LEVEL','PDXGI_SWAP_CHAIN_DESC','PPDXGI_SWAP_CHAIN','PPD3D11_DEVICE','PPD3D11_DEVICE_CONTEXT') } {
+        { $_ -in @('PVOID','PCWSTR','PWSTR','PADDRINFOW','PADDRINFOW_PTR','PSOCKADDR','PINT32','PULONG','PBYTE','PSEC_HANDLE','PSEC_BUFFER_DESC','PTIMESTAMP','PCERT_CONTEXT','PCERT_CHAIN_PARA','PCERT_CHAIN_CONTEXT','PCCERT_CHAIN_CONTEXT_PTR','PVOID_PTR','PCRED_HANDLE','LPWSADATA','SEC_WCHAR_PTR','PCHAIN_POLICY_PARA','PCHAIN_POLICY_STATUS','PCSTR','PUNICODE_STRING','PTLS_PARAMETERS','PSCH_CREDENTIALS','PSEC_BUFFER','PSTREAM_SIZES','LPCSTR','LPSTR','LPCWSTR','LPVOID','LPCVOID','LPBYTE','LPDWORD','LPMSG','LPSECURITY_ATTRIBUTES','LPOVERLAPPED','HWND','HMODULE','HINSTANCE','HMENU','REFIID','LARGE_INTEGER_PTR','LPTHREAD_START_ROUTINE','PLARGE_INTEGER','PD3D_FEATURE_LEVEL','PDXGI_SWAP_CHAIN_DESC','PPDXGI_SWAP_CHAIN','PPD3D11_DEVICE','PPD3D11_DEVICE_CONTEXT','PCONTEXT','PDWORD64','PUNWIND_HISTORY_TABLE','PRUNTIME_FUNCTION','PKNONVOLATILE_CONTEXT_POINTERS','PEXCEPTION_ROUTINE') } {
             return [pscustomobject]@{ Name=$TypeName; CanonicalType=$name; Kind='Pointer'; AbiClass='Pointer'; WidthBits=64; Signed=$false; Extension='None'; Supported=$true }
         }
         'VOID' { return [pscustomobject]@{ Name=$TypeName; CanonicalType=$name; Kind='Void'; AbiClass='Void'; WidthBits=0; Signed=$false; Extension='None'; Supported=$true } }

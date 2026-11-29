@@ -9,6 +9,8 @@ on:
       - devagent-gfx-h4-0-abi-reconcile-20261129
       - devagent-gfx-h4-0b-abi-source-transplant-20261129
       - devagent-gfx-h4-0c-signature-driven-marshalling-20261129
+      - devagent-gfx-h4-0d-windows-os-unwind-20261129
+      - devagent-h4-d3-context-pointers-isolation-20261129
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -17,6 +19,7 @@ on:
       - devagent-gfx-h4-native-typed-imports-20261129
       - devagent-gfx-h4-0-abi-reconcile-20261129
       - devagent-gfx-h4-0b-abi-source-transplant-20261129
+      - devagent-gfx-h4-0c-signature-driven-marshalling-20261129
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -28,10 +31,18 @@ on:
       - 'Docs/DGA-GFX-0.5H.4-NATIVE-TYPED-IMPORTS.md'
       - 'Docs/DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md'
       - 'Docs/DGA-GFX-0.5H.4.0-C-SIGNATURE-DRIVEN-WIN64-CALL-MARSHALLING.md'
+      - 'Docs/DGA-GFX-0.5H.4.0-D-WINDOWS-OS-UNWIND-QUALIFICATION.md'
       - 'Stage0/SharnouCompiler.ps1'
       - 'Tests/Test-SignatureMarshalling.ps1'
       - 'Tests/RuntimeABI/SignatureMarshalling.sharnou'
       - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouWin64OsUnwind.psm1'
+      - 'Tests/Test-Win64OsUnwindD1.ps1'
+      - 'Tests/RuntimeABI/Win64OsUnwindD1.sharnou'
+      - 'Tests/Test-Win64OsUnwindD2.ps1'
+      - 'Tests/RuntimeABI/Win64OsUnwindD2.sharnou'
+      - 'Tests/Test-Win64OsUnwindD3.ps1'
+      - 'Tests/RuntimeABI/Win64OsUnwindD3.sharnou'
       - 'Tests/Test-Win64AbiPlanner.ps1'
       - 'Tests/Test-NativeImportMarshalling.ps1'
       - 'Tests/RuntimeABI/NativeImportMarshalling.sharnou'
@@ -72,6 +83,7 @@ jobs:
             'Schemas/DevAgent/GfxNativeWin64NetworkAbi.v1.schema.json',
             'Docs/DGA-GFX-0.5H-ABI-AND-PINNED-TLS.md',
             'Docs/DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md',
+            'Docs/DGA-GFX-0.5H.4.0-D-WINDOWS-OS-UNWIND-QUALIFICATION.md',
             'Stage0/SharnouCompiler.ps1',
             'Tools/SharnouPEVerify.ps1',
             'Tests/Test-StackProbeUnwind.ps1',
@@ -80,6 +92,13 @@ jobs:
             'Tests/Test-SignatureMarshalling.ps1',
             'Tests/RuntimeABI/SignatureMarshalling.sharnou',
             'Tools/SharnouWin64Abi.psm1',
+            'Tools/SharnouWin64OsUnwind.psm1',
+            'Tests/Test-Win64OsUnwindD1.ps1',
+            'Tests/RuntimeABI/Win64OsUnwindD1.sharnou',
+            'Tests/Test-Win64OsUnwindD2.ps1',
+            'Tests/RuntimeABI/Win64OsUnwindD2.sharnou',
+            'Tests/Test-Win64OsUnwindD3.ps1',
+            'Tests/RuntimeABI/Win64OsUnwindD3.sharnou',
             'Tests/Test-Win64AbiPlanner.ps1',
             'Tests/Test-NativeImportMarshalling.ps1',
             'Tests/RuntimeABI/NativeImportMarshalling.sharnou',
@@ -148,6 +167,18 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Test-NativeImportMarshalling.ps1
+      - name: H.4.0-D.1 typed OS imports and bounded AMD64 CONTEXT storage
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-Win64OsUnwindD1.ps1
+      - name: H.4.0-D.2 one-frame real Windows OS lookup and virtual unwind
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-Win64OsUnwindD2.ps1
+      - name: H.4.0-D.3 nested OS unwind and nonvolatile GPR restoration
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-Win64OsUnwindD3.ps1
       - name: Keep model readiness blocked
         shell: powershell
         run: |
