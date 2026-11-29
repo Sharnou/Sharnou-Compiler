@@ -947,6 +947,7 @@ function Emit-Win64OsUnwindD2Probe {
     $establisherSlot = $scratch + 0x528
     $liveRspSlot = $scratch + 0x530
     $moduleHandleSlot = $scratch + 0x538
+    $liveRbpSlot = $scratch + 0x540
     $contextPointersSlot = $scratch + 0x580
     $requiredEnd = $scratch + 0x1010
 
@@ -1057,6 +1058,8 @@ function Emit-Win64OsUnwindD2Probe {
     }
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0)) # mov rax,rsp
     Emit-StoreRaxFrame -SlotPosition $liveRspSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE8)) # mov rax,rbp
+    Emit-StoreRaxFrame -SlotPosition $liveRbpSlot
     # Independently read the loaded image's UNWIND_INFO through the same
     # ImageBase/UnwindData addresses supplied to RtlVirtualUnwind. This proves
     # that the OS call will see the mapped metadata, not just the file bytes.
@@ -1096,10 +1099,42 @@ function Emit-Win64OsUnwindD2Probe {
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-Win64D2DiagnosticMarker -Value 85 # live RSP is unchanged after API return
 
+    $establisherRbpMatch = New-UniqueLabel -Prefix 'os_unwind_d2_establisher_rbp'
+    $establisherRspMatch = New-UniqueLabel -Prefix 'os_unwind_d2_establisher_rsp'
+    $establisherCallerRbpMatch = New-UniqueLabel -Prefix 'os_unwind_d2_establisher_caller_rbp'
+    $establisherCallerRspMatch = New-UniqueLabel -Prefix 'os_unwind_d2_establisher_caller_rsp'
+    $establisherChecked = New-UniqueLabel -Prefix 'os_unwind_d2_establisher_checked'
     Emit-LoadRaxFrame -SlotPosition $establisherSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xE8)) # cmp rax,rbp
-    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
-    Emit-Win64D2DiagnosticMarker -Value 86 # EstablisherFrame matches the callee RBP
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $liveRbpSlot)
+    Emit-JumpConditional -ConditionCode 0x84 -Label $establisherRbpMatch
+    Emit-LoadRaxFrame -SlotPosition $establisherSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $liveRspSlot)
+    Emit-JumpConditional -ConditionCode 0x84 -Label $establisherRspMatch
+    Emit-LoadRaxFrame -SlotPosition $establisherSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $expectedRbpSlot)
+    Emit-JumpConditional -ConditionCode 0x84 -Label $establisherCallerRbpMatch
+    Emit-LoadRaxFrame -SlotPosition $establisherSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $expectedRspSlot)
+    Emit-JumpConditional -ConditionCode 0x84 -Label $establisherCallerRspMatch
+    Emit-Win64D2DiagnosticMarker -Value 89 # EstablisherFrame matches none of the independent stack/frame candidates
+    Emit-Jump -Label $failLabel
+    Mark-CodeLabel -Label $establisherRbpMatch
+    Emit-Win64D2DiagnosticMarker -Value 86 # EstablisherFrame matches the current frame pointer
+    Emit-Jump -Label $establisherChecked
+    Mark-CodeLabel -Label $establisherRspMatch
+    Emit-Win64D2DiagnosticMarker -Value 87 # EstablisherFrame matches the live RSP snapshot
+    Emit-Jump -Label $failLabel
+    Mark-CodeLabel -Label $establisherCallerRbpMatch
+    Emit-Win64D2DiagnosticMarker -Value 88 # EstablisherFrame matches recovered caller RBP
+    Emit-Jump -Label $failLabel
+    Mark-CodeLabel -Label $establisherCallerRspMatch
+    Emit-Win64D2DiagnosticMarker -Value 89 # EstablisherFrame matches recovered caller RSP
+    Emit-Jump -Label $failLabel
+    Mark-CodeLabel -Label $establisherChecked
     Emit-Win64D2DiagnosticMarker -Value 90 # live stack and establisher-frame checks passed
 
     foreach ($field in @(
