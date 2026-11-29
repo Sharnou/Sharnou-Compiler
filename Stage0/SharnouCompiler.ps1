@@ -743,16 +743,17 @@ function Get-TempSlotPosition {
 }
 function Emit-CreateFileForPath {
     param([int] $PathSlot)
-    Emit-LoadRaxFrame -SlotPosition $PathSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)) # RCX = path
-    Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x00, 0x00, 0x00, 0x80)) # GENERIC_READ
-    Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB8, 0x01, 0x00, 0x00, 0x00)) # FILE_SHARE_READ
-    Emit-Bytes -Bytes ([byte[]]@(0x45, 0x33, 0xC9)) # lpSecurityAttributes = NULL
-    Emit-Win64CallIat -TargetRva ([UInt32]0x30A0) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 3 },
-        @{ Kind = 'Immediate'; Value = 0x80 },
-        @{ Kind = 'Immediate'; Value = 0 }
-    ) # CreateFileA
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CreateFileA' -ParameterTypes @(
+        'LPCSTR','DWORD','DWORD','LPSECURITY_ATTRIBUTES','DWORD','DWORD','HANDLE'
+    ) -ReturnType 'HANDLE' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$PathSlot },
+        @{ Kind='Immediate'; Value=[Int64]0x80000000 },
+        @{ Kind='Immediate'; Value=1 },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=3 },
+        @{ Kind='Immediate'; Value=0x80 },
+        @{ Kind='Null' }
+    )
 }
 function Emit-BuiltinArguments {
     param([object] $Node, [int] $BaseDepth)
@@ -935,7 +936,7 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
             Emit-StoreRaxFrame -SlotPosition $handleSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8) # CloseHandle
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot }) # CloseHandle
             Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)); Emit-Jump -Label $doneLabel
             Mark-CodeLabel -Label $failLabel; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
             Mark-CodeLabel -Label $doneLabel
@@ -947,14 +948,14 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failOpen
             Emit-StoreRaxFrame -SlotPosition $handleSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-LeaRdxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-CallIat -TargetRva ([UInt32]0x30A8) # GetFileSizeEx
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetFileSizeEx' -ParameterTypes @('HANDLE','LPVOID') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot },@{ Kind='FrameAddress'; SlotPosition=$script:ActiveContext.ScratchPosition }) # GetFileSizeEx
             Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failHandle
             Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($script:ActiveContext.ScratchPosition + 4)); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC9)); Emit-JumpConditional -ConditionCode 0x85 -Label $failHandle
             Emit-LoadEaxFrame -SlotPosition $script:ActiveContext.ScratchPosition; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failHandle
             Emit-StoreEaxFrame -SlotPosition $sizeSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8)
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot })
             Emit-LoadEaxFrame -SlotPosition $sizeSlot; Emit-Jump -Label $doneLabel
-            Mark-CodeLabel -Label $failHandle; Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8)
+            Mark-CodeLabel -Label $failHandle; Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot })
             Mark-CodeLabel -Label $failOpen; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF))
             Mark-CodeLabel -Label $doneLabel
         }
@@ -974,8 +975,8 @@ function Emit-BuiltinCall {
                 @{ Kind = 'Immediate'; Value = 0 }
             ) # ReadFile; Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failRead
             Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($script:ActiveContext.ScratchPosition + 0x1000)); Emit-StoreEaxFrame -SlotPosition $countSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-LoadEaxFrame -SlotPosition $countSlot; Emit-Jump -Label $doneLabel
-            Mark-CodeLabel -Label $failRead; Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Jump -Label $failOpen
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot }); Emit-LoadEaxFrame -SlotPosition $countSlot; Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $failRead; Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot }); Emit-Jump -Label $failOpen
             Mark-CodeLabel -Label $failOpen; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF)); Emit-Jump -Label $doneLabel
             Mark-CodeLabel -Label $invalid; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF))
             Mark-CodeLabel -Label $doneLabel
@@ -1006,9 +1007,9 @@ function Emit-BuiltinCall {
             Emit-LoadEaxFrame -SlotPosition $indexSlot
             Emit-Bytes -Bytes ([byte[]]@(0x0F, 0xB6, 0x84, 0x05)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $script:ActiveContext.ScratchPosition)
             Emit-StoreEaxFrame -SlotPosition $byteSlot
-            Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8)
+            Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot })
             Emit-LoadEaxFrame -SlotPosition $byteSlot; Emit-Jump -Label $doneLabel
-            Mark-CodeLabel -Label $failRead; Emit-LoadRcxFrame -SlotPosition $handleSlot; Emit-CallIat -TargetRva ([UInt32]0x30B8); Emit-Jump -Label $failOpen
+            Mark-CodeLabel -Label $failRead; Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'CloseHandle' -ParameterTypes @('HANDLE') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$handleSlot }); Emit-Jump -Label $failOpen
             Mark-CodeLabel -Label $failOpen; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF)); Emit-Jump -Label $doneLabel
             Mark-CodeLabel -Label $invalid; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF))
             Mark-CodeLabel -Label $doneLabel
