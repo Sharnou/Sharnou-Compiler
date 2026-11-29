@@ -5,6 +5,8 @@ param(
     [Parameter(Mandatory=$true,ParameterSetName='Inventory')][long]$ExpectedSizeBytes,
     [Parameter(ParameterSetName='Inventory')][int]$ExpectedEntryCount=-1,
     [Parameter(ParameterSetName='Inventory')][string]$SidecarPath,
+    [Parameter(ParameterSetName='Inventory')][string]$SidecarEntryPath,
+    [Parameter(ParameterSetName='Inventory')][string]$SidecarRootPrefix,
     [Parameter(ParameterSetName='Inventory')][string]$ExpectedSidecarSha256,
     [Parameter(Mandatory=$true,ParameterSetName='Inventory')][string]$OutputInventoryPath,
     [Parameter(Mandatory=$true,ParameterSetName='Compare')][string]$LeftInventoryPath,
@@ -25,10 +27,17 @@ try {
             ExpectedEntryCount = $ExpectedEntryCount
             OutputPath = $OutputInventoryPath
         }
+        if ($SidecarPath -and $SidecarEntryPath) { throw 'Specify only one sidecar source.' }
         if ($SidecarPath) {
             if (-not $ExpectedSidecarSha256) { throw 'ExpectedSidecarSha256 is required when SidecarPath is provided.' }
             $inventoryParameters.SidecarPath = $SidecarPath
             $inventoryParameters.ExpectedSidecarSha256 = $ExpectedSidecarSha256
+        }
+        if ($SidecarEntryPath) {
+            if (-not $ExpectedSidecarSha256) { throw 'ExpectedSidecarSha256 is required when SidecarEntryPath is provided.' }
+            $inventoryParameters.SidecarEntryPath = $SidecarEntryPath
+            $inventoryParameters.ExpectedSidecarSha256 = $ExpectedSidecarSha256
+            if ($SidecarRootPrefix) { $inventoryParameters.SidecarRootPrefix = $SidecarRootPrefix }
         }
         $inventory = New-BaselineArchiveInventory @inventoryParameters
         Write-Host 'BASELINE_INVENTORY=VERIFIED'
