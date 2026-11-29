@@ -60,10 +60,19 @@ try{
  Assert-D3Rejected { Get-SharnouWin64CallPlan -Signature (New-D3Signature -Manifest $manifest -Import $virtual) -ArgumentCount 9 } 'ninth unsupported parameter is rejected'
 
  $compilerText=[IO.File]::ReadAllText($compilerPath,[Text.Encoding]::UTF8)
+ $verifierText=[IO.File]::ReadAllText($verifierPath,[Text.Encoding]::UTF8)
  Assert-D3 ($compilerText -match 'UWOP_SAVE_NONVOL' -and $compilerText -match 'Test-FunctionRequiresD3NonvolatileUnwindSaves') 'D.3 saves nonvolatile registers in prologue and emits corresponding unwind operations'
+ Assert-D3 ($verifierText.Contains('prologSize -notin @(21,73)') -and $verifierText.Contains('$expectedFrameSetOffset = if ($hasSavedNonvolatiles) { 24 } else { 4 }') -and $verifierText.Contains('$saveOffset = $displacement') -and $verifierText.Contains('$frameRegister -ne 5') -and $verifierText.Contains('24 + ($saveMachineSpecs.Count * 7)')) 'PE verifier strictly checks D.3 post-allocation RBP setup, positive save offsets and the RBP frame register'
+ Assert-D3 ($compilerText -match 'UsesPostAllocationFrameBase' -and $compilerText -match 'FramePointerSetCodeOffset' -and $compilerText -match 'Rebase RBP to the lowest address of the allocated frame') 'D.3 establishes the advertised RBP frame base after allocation so saved-register offsets are positive'
+ Assert-D3 ($compilerText -match 'if \(\$saveRecords.Count -gt 0\)' -and $compilerText -match '0x48, 0x81, 0xC4' -and $compilerText -match '0x5D, 0xC3') 'D.3 frame-base epilogues release the allocated stack before popping the saved RBP'
  Assert-D3 ($compilerText -match "Register='RBX'.*Number=3" -and $compilerText -match "Register='R15'.*Number=15") 'D.3 covers RBX, RSI, RDI and R12-R15 register numbers'
  Assert-D3 ($compilerText -match 'RtlVirtualUnwind' -and $compilerText -match 'expectedMainRipSlot' -and $compilerText -match 'expectedRegisterBase') 'D.3 computes independent two-frame RIP/RSP/RBP and saved-register oracles'
+ Assert-D3 ($compilerText -match 'lea r10,\[rbp\+innerFrameSize\]' -and $compilerText -match 'lea r11,\[r11\+outerFrameSize\]' -and $compilerText -match 'mov rax,\[r10\+8\]' -and $compilerText -match 'mov rax,\[r11\+8\]') 'D.3 derives caller RIP/RSP/RBP from each post-allocation frame base and its exact allocation size'
  Assert-D3 ($compilerText -match 'D.3 independent live inner-frame save-slot oracle' -and $compilerText -match 'savedFrameOffset' -and $compilerText -match 'ReferenceEquals\(\$script:ActiveContext,\$innerFunction.Context\)') 'D.3 independently validates physical d3_inner save slots before OS unwind'
+ Assert-D3 ($compilerText -match 'contextPointersSlot \+ 0x98' -and $compilerText -match 'IntegerContext\[16\]') 'D.3 uses the AMD64 KNONVOLATILE_CONTEXT_POINTERS integer-union RBX offset after 16 floating pointers'
+ Assert-D3 ($compilerText -match 'function Emit-PrintFrameDword' -and $compilerText -match 'actualRbxPointerSlot') 'D.3 includes mismatch-only full-width ContextPointers.Rbx address diagnostics'
+ Assert-D3 ([regex]::IsMatch($compilerText,'(?s)Value 271.*?Name ''RtlLookupFunctionEntry''.*?Emit-StoreRaxFrame -SlotPosition \$functionEntrySlot.*?Value 272.*?Emit-LoadRaxFrame -SlotPosition \$functionEntrySlot.*?0x48,0x85,0xC0')) 'D.3 preserves the second RtlLookupFunctionEntry result across diagnostic marker calls before null validation'
+ Assert-D3 ([regex]::IsMatch($compilerText,'(?s)Value 273.*?Name ''GetModuleHandleA''.*?Emit-StoreRaxFrame -SlotPosition \$moduleHandleSlot.*?Value 274.*?Emit-LoadRaxFrame -SlotPosition \$moduleHandleSlot.*?0x48,0x3B,0x85')) 'D.3 preserves the second GetModuleHandleA result across diagnostic marker calls before image-base comparison'
  Assert-D3 ($compilerText -notmatch 'RtlAddFunctionTable|RtlInstallFunctionTableCallback') 'nested test relies on the PE static function table, not dynamic registration'
 
  New-Item -ItemType Directory -Path $buildRoot -Force|Out-Null
@@ -90,8 +99,18 @@ try{
   230='entering first RtlVirtualUnwind'
   240='first RtlVirtualUnwind returned'
   250='first frame RIP/RSP/RBP and EstablisherFrame validated'
+  251='actual ContextPointers.Rbx low DWORD follows'
+  252='actual ContextPointers.Rbx high DWORD follows'
+  253='expected inner RBX save-slot low DWORD follows'
+  254='expected inner RBX save-slot high DWORD follows'
+  255='OS ContextPointers.Rbx independently identifies the inner RBX save slot'
   260='outer seven nonvolatile sentinels validated'
   270='original caller save-slot oracle captured'
+  271='immediately before second RtlLookupFunctionEntry'
+  272='second RtlLookupFunctionEntry returned'
+  273='immediately before second GetModuleHandleA'
+  274='second GetModuleHandleA returned'
+  275='second image identity comparison passed'
   280='second lookup and runtime metadata validated'
   290='entering second RtlVirtualUnwind'
   300='second RtlVirtualUnwind returned'
@@ -105,11 +124,41 @@ try{
   326='final caller R15 check'
  }
  $observedBreadcrumbs=@()
+ $contextPointerDiagnostics=@{}
+ $pendingPointerDiagnostic=$null
+ $resultValueList=[System.Collections.Generic.List[string]]::new()
+ $pointerDiagnosticNames=@{
+  251='ActualRbxPointerLow'
+  252='ActualRbxPointerHigh'
+  253='ExpectedRbxPointerLow'
+  254='ExpectedRbxPointerHigh'
+ }
  foreach($line in $actual){
   $number=0
-  if([int]::TryParse([string]$line,[ref]$number) -and $breadcrumbNames.ContainsKey($number)){
-   $observedBreadcrumbs+= $number
+  if([int]::TryParse([string]$line,[ref]$number)){
+   if($breadcrumbNames.ContainsKey($number)){
+    $observedBreadcrumbs+= $number
+    if($pointerDiagnosticNames.ContainsKey($number)){$pendingPointerDiagnostic=$pointerDiagnosticNames[$number]}
+   }elseif($null -ne $pendingPointerDiagnostic){
+    $contextPointerDiagnostics[$pendingPointerDiagnostic]=$number
+    $pendingPointerDiagnostic=$null
+   }else{
+    $resultValueList.Add([string]$number)
+   }
+  }elseif($null -ne $pendingPointerDiagnostic){
+   throw "D.3 pointer diagnostic '$pendingPointerDiagnostic' was not followed by a numeric DWORD."
+  }else{
+   $resultValueList.Add([string]$line)
   }
+ }
+ if($contextPointerDiagnostics.Count -eq 4){
+  $actualLow=[UInt64][BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$contextPointerDiagnostics.ActualRbxPointerLow),0)
+  $actualHigh=[UInt64][BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$contextPointerDiagnostics.ActualRbxPointerHigh),0)
+  $expectedLow=[UInt64][BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$contextPointerDiagnostics.ExpectedRbxPointerLow),0)
+  $expectedHigh=[UInt64][BitConverter]::ToUInt32([BitConverter]::GetBytes([int32]$contextPointerDiagnostics.ExpectedRbxPointerHigh),0)
+  $actualRbxPointer=($actualHigh * [UInt64]4294967296) + $actualLow
+  $expectedRbxPointer=($expectedHigh * [UInt64]4294967296) + $expectedLow
+  Write-Host ("D.3 ContextPointers.Rbx mismatch: actual=0x{0:X16}, expected-inner-save-slot=0x{1:X16}" -f $actualRbxPointer,$expectedRbxPointer) -ForegroundColor Yellow
  }
  if($observedBreadcrumbs.Count -gt 0){
   $lastBreadcrumb=[int]$observedBreadcrumbs[-1]
@@ -118,10 +167,7 @@ try{
   Write-Host 'D.3 produced no runtime breadcrumbs before termination.' -ForegroundColor Yellow
  }
  if($exitCode -ne 0){throw "D.3 executable exited with code $exitCode. Output=[$($actual -join ',')]."}
- $resultValues=@($actual|Where-Object{
-  $number=0
-  -not([int]::TryParse([string]$_,[ref]$number) -and $breadcrumbNames.ContainsKey($number))
- })
+ $resultValues=@($resultValueList.ToArray())
  $phase=0
  if(($resultValues.Count -eq 1) -and [int]::TryParse([string]$resultValues[0],[ref]$phase) -and $phase -ne 1){
   $phaseNames=@{
@@ -133,6 +179,7 @@ try{
    40='first RtlVirtualUnwind call returned an unexpected handler result'
    50='first unwind live RSP or EstablisherFrame'
    51='first recovered inner-to-outer RIP/RSP/RBP oracle'
+   59='OS ContextPointers.Rbx does not identify the independently planned inner RBX save slot'
    60='first unwind RBX restoration'
    61='first unwind RSI restoration'
    62='first unwind RDI restoration'

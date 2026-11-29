@@ -671,8 +671,17 @@ function Emit-CallFunction {
 function Mark-CodeLabel { param([string] $Label) if ($script:CodeLabels.ContainsKey($Label)) { throw "Duplicate internal code label: $Label" }; $script:CodeLabels.Add($Label, $script:Code.Count) }
 function Get-FrameDisp {
     param([int] $SlotPosition)
-    $disp = [long]$SlotPosition - [long]$script:ActiveContext.FrameSize
-    if ($disp -ge 0 -or $disp -lt [int]::MinValue) { throw "Invalid stack-frame slot position: $SlotPosition" }
+    $usesPostAllocationFrameBase = ($null -ne $script:ActiveContext.PSObject.Properties['UsesPostAllocationFrameBase']) -and
+        [bool]$script:ActiveContext.UsesPostAllocationFrameBase
+    if ($usesPostAllocationFrameBase) {
+        # D.3 save frames establish RBP at the low address of the fixed
+        # allocation, so all planned frame slots have positive RBP offsets.
+        $disp = [long]$SlotPosition
+        if ($disp -lt 0 -or $disp -gt [int]::MaxValue) { throw "Invalid post-allocation frame slot position: $SlotPosition" }
+    } else {
+        $disp = [long]$SlotPosition - [long]$script:ActiveContext.FrameSize
+        if ($disp -ge 0 -or $disp -lt [int]::MinValue) { throw "Invalid stack-frame slot position: $SlotPosition" }
+    }
     return [int32]$disp
 }
 function Emit-LoadEaxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
@@ -1293,23 +1302,42 @@ function Emit-Win64OsUnwindD3Probe {
     # Temporary D.3 diagnostic: report the last phase reached on failure.
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]10)
 
-    # Snapshot both frame transitions from the still-live stack chain before
-    # RtlVirtualUnwind mutates the copied CONTEXT. No expected value is derived
-    # from a value returned by the unwinder.
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x45,0x08)) # inner caller RIP
+    # D.3 rebases RBP to the low address of the allocated frame. The
+    # caller's saved RBP and return address therefore live at
+    # [RBP+FrameSize] and [RBP+FrameSize+8], not at [RBP] and [RBP+8].
+    $innerFunction = $script:Functions['d3_inner']
+    if ($null -eq $innerFunction -or
+        -not [object]::ReferenceEquals($script:ActiveContext,$innerFunction.Context)) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 live-frame oracle must be emitted inside d3_inner.'
+    }
+    $innerContext = $script:ActiveContext
+    $innerFrameSize = [int]$innerContext.FrameSize
+    $outerFrameSize = [int]$outerContext.FrameSize
+    if ($innerFrameSize -le 0 -or $outerFrameSize -le 0) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 live-frame oracle requires finalized nonzero inner and outer frame sizes.'
+    }
+
+    # Snapshot d3_inner -> d3_outer from the physical saved-frame record.
+    # R10 points to d3_inner's pushed old RBP (the d3_outer frame register).
+    Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8D,0x95)) # lea r10,[rbp+innerFrameSize]
+    Emit-I32 -Value $innerFrameSize
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x42,0x08)) # mov rax,[r10+8] inner caller RIP
     Emit-StoreRaxFrame -SlotPosition $expectedInnerRipSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x45,0x00)) # inner caller RBP (d3_outer)
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x02)) # mov rax,[r10] inner caller RBP = d3_outer frame register
     Emit-StoreRaxFrame -SlotPosition $expectedInnerRbpSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8D,0x45,0x10)) # inner caller RSP
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8D,0x42,0x10)) # lea rax,[r10+16] inner caller RSP
     Emit-StoreRaxFrame -SlotPosition $expectedInnerRspSlot
 
-    # Follow the saved RBP link to the original caller (__entry).
-    Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8B,0x55,0x00)) # mov r10,[rbp]
-    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x42,0x08)) # mov rax,[r10+8]
+    # The saved value is d3_outer's post-allocation frame register. Its own
+    # pushed caller RBP and return address are one outer FrameSize above it.
+    Emit-Bytes -Bytes ([byte[]]@(0x4D,0x8B,0x1A)) # mov r11,[r10] (d3_outer frame register)
+    Emit-Bytes -Bytes ([byte[]]@(0x4D,0x8D,0x9B)) # lea r11,[r11+outerFrameSize]
+    Emit-I32 -Value $outerFrameSize
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x43,0x08)) # mov rax,[r11+8] original caller RIP
     Emit-StoreRaxFrame -SlotPosition $expectedMainRipSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x02)) # mov rax,[r10]
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x03)) # mov rax,[r11] original caller RBP
     Emit-StoreRaxFrame -SlotPosition $expectedMainRbpSlot
-    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8D,0x42,0x10)) # lea rax,[r10+16]
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8D,0x43,0x10)) # lea rax,[r11+16] original caller RSP
     Emit-StoreRaxFrame -SlotPosition $expectedMainRspSlot
 
     Emit-LeaRaxFrame -SlotPosition $contextStart
@@ -1349,12 +1377,6 @@ function Emit-Win64OsUnwindD3Probe {
     # seven physical qwords written by d3_inner's prologue are the expected
     # d3_outer sentinels. This separates a bad save/prologue address from a
     # bad UWOP_SAVE_NONVOL decode by RtlVirtualUnwind.
-    $innerFunction = $script:Functions['d3_inner']
-    if ($null -eq $innerFunction -or
-        -not [object]::ReferenceEquals($script:ActiveContext,$innerFunction.Context)) {
-        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 save-slot oracle is not being emitted inside d3_inner.'
-    }
-    $innerContext = $script:ActiveContext
     $innerSaveRecords = @($innerContext.NonvolatileSaveRecords)
     $registerNames = @('RBX','RSI','RDI','R12','R13','R14','R15')
     $outerSentinels = @(
@@ -1371,8 +1393,8 @@ function Emit-Win64OsUnwindD3Probe {
             Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("D.3 inner frame has no unique save record for {0}." -f $registerNames[$saveIndex])
         }
         $saveRecord = $saveMatches[0]
-        $savedFrameOffset = [long]$saveRecord.SlotPosition - [long]$innerContext.FrameSize
-        if ($savedFrameOffset -ge 0 -or $savedFrameOffset -lt [int]::MinValue -or
+        $savedFrameOffset = [long]$saveRecord.SlotPosition
+        if ($savedFrameOffset -lt 0 -or ($savedFrameOffset + 8) -gt [long]$innerContext.FrameSize -or
             ($saveRecord.SlotPosition % 8) -ne 0 -or
             ($saveRecord.SlotPosition + 8) -gt $innerContext.FrameSize) {
             Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("D.3 inner {0} save-slot address is outside the live frame." -f $registerNames[$saveIndex])
@@ -1421,8 +1443,9 @@ function Emit-Win64OsUnwindD3Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0))
     Emit-StoreRaxFrame -SlotPosition $liveRspSlot
         # Pass writable, zero-initialized, bounded storage for the optional
-    # KNONVOLATILE_CONTEXT_POINTERS result. Do not dereference its contents
-    # in D.3 until the SDK-native structure-layout probe is independently done.
+    # 0x100-byte AMD64 KNONVOLATILE_CONTEXT_POINTERS record. The post-call
+    # RBX pointer diagnostic below uses the SDK-compatible integer-union slot
+    # at offset 0x98 and compares it with the independently planned frame slot.
     for($pointerIndex=0;$pointerIndex -lt 32;$pointerIndex++){
         Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
     }
@@ -1450,19 +1473,62 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     Emit-LoadRaxFrame -SlotPosition $establisherSlot
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xE8))
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
-    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]51)
+    $fieldIndex = 0
     foreach ($field in @(
         [pscustomobject]@{ Expected=$expectedInnerRipSlot; Actual=($contextStart + 0xF8) },
         [pscustomobject]@{ Expected=$expectedInnerRspSlot; Actual=($contextStart + 0x98) },
         [pscustomobject]@{ Expected=$expectedInnerRbpSlot; Actual=($contextStart + 0xA0) }
     )) {
+        Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64](51 + $fieldIndex))
         Emit-LoadRaxFrame -SlotPosition ([int]$field.Expected)
         Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
         Emit-I32 -Value (Get-FrameDisp -SlotPosition ([int]$field.Actual))
         Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+        $fieldIndex++
     }
 
     Emit-Win64D2DiagnosticMarker -Value 250 # first RIP/RSP/RBP and EstablisherFrame oracle passed
+
+    # Independently inspect the OS-produced KNONVOLATILE_CONTEXT_POINTERS map.
+    # AMD64 KNONVOLATILE_CONTEXT_POINTERS begins with 16 floating-context
+    # pointers (0x80 bytes), followed by IntegerContext[16]. RAX, RCX, RDX,
+    # RBX therefore places the RBX pointer at 0x80 + 3*8 = 0x98.
+    # This separates bad UWOP_SAVE_NONVOL address recovery from a bad CONTEXT
+    # register result without deriving the expected address from the unwinder.
+    $innerRbxRecord = @($innerSaveRecords | Where-Object { $_.Register -ceq 'RBX' })
+    if ($innerRbxRecord.Count -ne 1) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 cannot resolve the unique inner RBX save record for ContextPointers validation.'
+    }
+    $innerRbxDisp = [long]$innerRbxRecord[0].SlotPosition
+    $expectedRbxPointerSlot = $expectedRegisterBase
+    $actualRbxPointerSlot = $expectedRegisterBase + 8
+    $pointerMatchLabel = New-UniqueLabel -Prefix 'd3_context_pointers_rbx_match'
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8D,0x85)) # lea rax,[rbp+innerRbxDisp]
+    Emit-I32 -Value ([int]$innerRbxDisp)
+    Emit-StoreRaxFrame -SlotPosition $expectedRbxPointerSlot
+    Emit-LoadRaxFrame -SlotPosition ($contextPointersSlot + 0x98)
+    Emit-StoreRaxFrame -SlotPosition $actualRbxPointerSlot
+    Emit-LoadRaxFrame -SlotPosition $expectedRbxPointerSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $actualRbxPointerSlot)
+    Emit-JumpConditional -ConditionCode 0x84 -Label $pointerMatchLabel
+
+    # On mismatch, print both 64-bit addresses as low/high DWORDs. This
+    # identifies whether the OS points at a different in-frame slot, a caller
+    # slot, or leaves the RBX pointer null; the failing phase remains 59.
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]59)
+    Emit-Win64D2DiagnosticMarker -Value 251 # actual ContextPointers.Rbx low DWORD follows
+    Emit-PrintFrameDword -SlotPosition $actualRbxPointerSlot
+    Emit-Win64D2DiagnosticMarker -Value 252 # actual ContextPointers.Rbx high DWORD follows
+    Emit-PrintFrameDword -SlotPosition ($actualRbxPointerSlot + 4)
+    Emit-Win64D2DiagnosticMarker -Value 253 # expected inner RBX save-slot low DWORD follows
+    Emit-PrintFrameDword -SlotPosition $expectedRbxPointerSlot
+    Emit-Win64D2DiagnosticMarker -Value 254 # expected inner RBX save-slot high DWORD follows
+    Emit-PrintFrameDword -SlotPosition ($expectedRbxPointerSlot + 4)
+    Emit-Jump -Label $failLabel
+
+    Mark-CodeLabel -Label $pointerMatchLabel
+    Emit-Win64D2DiagnosticMarker -Value 255 # OS ContextPointers.Rbx identifies the exact inner RBX save slot
 
     # The first unwind must restore the outer function's saved nonvolatile
     # values, which are the explicit D.3 outer sentinels.
@@ -1495,8 +1561,8 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2)) # mov r10,rax (outer RBP)
     for ($i=0; $i -lt 7; $i++) {
         $slotPosition = $outerSaveBase + ($i * 8)
-        $disp = [long]$slotPosition - [long]$outerFrameSize
-        if ($disp -ge 0 -or $disp -lt [int]::MinValue -or ($slotPosition % 8) -ne 0) {
+        $disp = [long]$slotPosition
+        if ($disp -lt 0 -or ($disp + 8) -gt [long]$outerFrameSize -or ($slotPosition % 8) -ne 0) {
             Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 saved nonvolatile oracle slot is outside the outer frame.'
         }
         $expectedSlot = $expectedRegisterBase + ($i * 8)
@@ -1508,20 +1574,32 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     Emit-Win64D2DiagnosticMarker -Value 270 # original caller save-slot oracle is ready
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]70)
     # Second lookup/unwind: the recovered d3_outer context -> __entry.
+    Emit-Win64D2DiagnosticMarker -Value 271 # immediately before second RtlLookupFunctionEntry
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlLookupFunctionEntry' -ParameterTypes @('DWORD64','PDWORD64','PUNWIND_HISTORY_TABLE') -ReturnType 'PRUNTIME_FUNCTION' -ArgumentDescriptors @(
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
         @{ Kind='FrameAddress'; SlotPosition=$imageBaseSlot },
         @{ Kind='Null' }
     )
+    # Preserve the native return before the diagnostic marker: marker emission
+    # performs another call and is allowed to clobber volatile RAX.
+    Emit-StoreRaxFrame -SlotPosition $functionEntrySlot
+    Emit-Win64D2DiagnosticMarker -Value 272 # second RtlLookupFunctionEntry returned
+    Emit-LoadRaxFrame -SlotPosition $functionEntrySlot
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]71)
-    Emit-StoreRaxFrame -SlotPosition $functionEntrySlot
+    Emit-Win64D2DiagnosticMarker -Value 273 # immediately before second GetModuleHandleA
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(@{ Kind='Null' })
+    # Preserve HMODULE across the marker call before comparing it with the
+    # ImageBase written by RtlLookupFunctionEntry.
+    Emit-StoreRaxFrame -SlotPosition $moduleHandleSlot
+    Emit-Win64D2DiagnosticMarker -Value 274 # second GetModuleHandleA returned
+    Emit-LoadRaxFrame -SlotPosition $moduleHandleSlot
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]72)
+    Emit-Win64D2DiagnosticMarker -Value 275 # second image identity comparison passed
     Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
     Emit-Win64D2DiagnosticMarker -Value 280 # second function lookup and runtime metadata validation passed
 
@@ -2601,6 +2679,7 @@ function Emit-IntegerExpression {
             if ($Node.Type -eq 'Pointer') { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
             Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Internal type error: unsupported scalar expression type '$($Node.Type)'."
         }
+        'FrameDword' { Emit-LoadEaxFrame -SlotPosition ([int]$Node.SlotPosition); return }
         'Unary' { Emit-IntegerExpression -Node $Node.Operand; if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }; return }
         'Comparison' {
             Emit-IntegerExpression -Node $Node.Left
@@ -2714,6 +2793,10 @@ function Emit-PrintInteger {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC2))
     Emit-Bytes -Bytes ([byte[]]@(0xC6,0x02,0x0D,0xC6,0x42,0x01,0x0A))
     Emit-WriteCall -BufferDescriptor @{ Kind='FrameAddress'; SlotPosition=0x30 } -LengthDescriptor @{ Kind='FrameDword'; SlotPosition=$writeLengthSlot }
+}
+function Emit-PrintFrameDword {
+    param([int] $SlotPosition)
+    Emit-PrintInteger -Node ([pscustomobject]@{ Kind='FrameDword'; SlotPosition=$SlotPosition })
 }
 function Emit-Statement {
     param([object] $Statement)
@@ -2846,6 +2929,7 @@ function Set-FrameSize {
             })
         }
     }
+    $Context | Add-Member -NotePropertyName UsesPostAllocationFrameBase -NotePropertyValue ($records.Count -gt 0) -Force
 }
 function Emit-StackProbe {
     param([int] $FrameSize)
@@ -2865,6 +2949,7 @@ function Emit-Prologue {
     $script:ActiveContext = $Context; $script:TempDepth = 0
     $Context | Add-Member -NotePropertyName PrologueSize -NotePropertyValue 0 -Force
     $Context | Add-Member -NotePropertyName StackAllocCodeOffset -NotePropertyValue 0 -Force
+    $Context | Add-Member -NotePropertyName FramePointerSetCodeOffset -NotePropertyValue 4 -Force
     $prologueStart = $script:Code.Count
     if ($null -eq $Context.PSObject.Properties['NonvolatileSaveRecords']) {
         throw "Frame context '$($Context.Name)' has no precomputed nonvolatile-save plan."
@@ -2876,11 +2961,19 @@ function Emit-Prologue {
         ((-not $requiresD3Saves) -and $plannedSaveCount -ne 0)) {
         throw "Frame context '$($Context.Name)' has an inconsistent nonvolatile-save plan."
     }
-    Emit-Bytes -Bytes ([byte[]]@(0x55, 0x48, 0x89, 0xE5)) # push rbp; mov rbp,rsp
+    if ([bool]$Context.UsesPostAllocationFrameBase -ne [bool]$requiresD3Saves) {
+        throw "Frame context '$($Context.Name)' has an inconsistent frame-base mode."
+    }
+    Emit-Bytes -Bytes ([byte[]]@(0x55, 0x48, 0x89, 0xE5)) # push rbp; provisional pre-allocation RBP
     Emit-StackProbe -FrameSize ([int]$Context.FrameSize)
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC)); Emit-I32 -Value $Context.FrameSize # sub rsp,imm32
     $Context.StackAllocCodeOffset = [int]($script:Code.Count - $prologueStart)
     if ($requiresD3Saves) {
+        # Rebase RBP to the lowest address of the allocated frame. UWOP_SAVE_NONVOL
+        # offsets are unsigned and are therefore encoded as positive offsets
+        # from this post-allocation frame base.
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xE5)) # mov rbp,rsp
+        $Context.FramePointerSetCodeOffset = [int]($script:Code.Count - $prologueStart)
         for ($saveIndex=0; $saveIndex -lt $saveSpecs.Count; $saveIndex++) {
             $save = $saveSpecs[$saveIndex]
             $record = $Context.NonvolatileSaveRecords[$saveIndex]
@@ -2914,11 +3007,21 @@ function Emit-Prologue {
             }
         }
         # Windows x64 arguments 5..16 are passed in 8-byte stack slots.
-        # After PUSH RBP, the first stack argument is at [RBP+0x30].
+        # After PUSH RBP, the first stack argument is at [old RBP+0x30].
+        if ($requiresD3Saves -and $Function.Parameters.Count -gt 4) {
+            # D.3 RBP names the post-allocation frame base. Recover the original
+            # caller-facing base in volatile R10 for incoming stack arguments.
+            Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x8D, 0x95)) # lea r10,[rbp+FrameSize]
+            Emit-I32 -Value ([int]$Context.FrameSize)
+        }
         for ($i = 4; $i -lt $Function.Parameters.Count; $i++) {
             $slotPosition = 0x80 + ($i * 16)
             $incomingOffset = 0x30 + (($i - 4) * 8)
-            Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x85)) # mov eax,dword ptr [rbp+disp32]
+            if ($requiresD3Saves) {
+                Emit-Bytes -Bytes ([byte[]]@(0x41, 0x8B, 0x82)) # mov eax,dword ptr [r10+disp32]
+            } else {
+                Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x85)) # mov eax,dword ptr [rbp+disp32]
+            }
             Emit-I32 -Value $incomingOffset
             Emit-StoreEaxFrame -SlotPosition $slotPosition
         }
@@ -2935,6 +3038,18 @@ function New-UnwindInfoBytes {
     $allocInfo = if ($frameSize -le 0x7FFF8) { 0 } else { 1 }
     $codeSlots = [System.Collections.Generic.List[byte]]::new()
     $saveRecords = @($Context.NonvolatileSaveRecords)
+    $framePointerSetCodeOffset = [int]$Context.FramePointerSetCodeOffset
+    if ($framePointerSetCodeOffset -le 0 -or $framePointerSetCodeOffset -gt [int]$Context.PrologueSize) {
+        throw "Unwind metadata received an invalid RBP establishment offset: $framePointerSetCodeOffset."
+    }
+    $expectedFramePointerSetCodeOffset = if ($saveRecords.Count -gt 0) {
+        [int]$Context.StackAllocCodeOffset + 3
+    } else {
+        4
+    }
+    if ($framePointerSetCodeOffset -ne $expectedFramePointerSetCodeOffset) {
+        throw "Unwind metadata RBP establishment offset $framePointerSetCodeOffset does not match expected $expectedFramePointerSetCodeOffset."
+    }
     foreach ($record in ($saveRecords | Sort-Object CodeOffset -Descending)) {
         if ($record.CodeOffset -le 0 -or $record.CodeOffset -gt [int]$Context.PrologueSize -or
             ($record.SlotPosition % 8) -ne 0 -or $record.SlotPosition -lt 0 -or
@@ -2947,6 +3062,9 @@ function New-UnwindInfoBytes {
         $codeSlots.AddRange([BitConverter]::GetBytes($scaledOffset))
     }
 
+    if ($framePointerSetCodeOffset -gt [int]$Context.StackAllocCodeOffset) {
+        $codeSlots.Add([byte]$framePointerSetCodeOffset); $codeSlots.Add([byte]0x03) # UWOP_SET_FPREG after allocation
+    }
     $codeSlots.Add([byte]$Context.StackAllocCodeOffset)
     $codeSlots.Add([byte](($allocInfo -shl 4) -bor 0x01)) # UWOP_ALLOC_LARGE
     if ($allocInfo -eq 0) {
@@ -2955,7 +3073,9 @@ function New-UnwindInfoBytes {
     } else {
         $codeSlots.AddRange([BitConverter]::GetBytes([UInt32]$frameSize))
     }
-    $codeSlots.Add([byte]4); $codeSlots.Add([byte]0x03) # UWOP_SET_FPREG
+    if ($framePointerSetCodeOffset -le [int]$Context.StackAllocCodeOffset) {
+        $codeSlots.Add([byte]$framePointerSetCodeOffset); $codeSlots.Add([byte]0x03) # UWOP_SET_FPREG before allocation
+    }
     $codeSlots.Add([byte]1); $codeSlots.Add([byte]0x50) # UWOP_PUSH_NONVOL RBP
 
     $countOfCodes = [int]($codeSlots.Count / 2)
@@ -2966,17 +3086,26 @@ function New-UnwindInfoBytes {
     $bytes.Add([byte]1) # version 1, flags 0
     $bytes.Add([byte]$Context.PrologueSize)
     $bytes.Add([byte]$countOfCodes)
-    $bytes.Add([byte]0x05) # frame register RBP, frame offset 0
+    $bytes.Add([byte]0x05) # RBP frame register, offset 0; D.3 rebases it to post-allocation RSP
     $bytes.AddRange($codeSlots)
     return ,$bytes.ToArray()
 }
 function Emit-Epilogue {
     param([object] $Context = $script:ActiveContext)
-    foreach ($record in @($Context.NonvolatileSaveRecords | Sort-Object RegisterNumber -Descending)) {
+    $saveRecords = @($Context.NonvolatileSaveRecords)
+    foreach ($record in ($saveRecords | Sort-Object RegisterNumber -Descending)) {
         Emit-Bytes -Bytes ([byte[]]$record.Load)
         Emit-I32 -Value (Get-FrameDisp -SlotPosition ([int]$record.SlotPosition))
     }
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x65, 0x00, 0x5D, 0xC3)) # lea rsp,[rbp+0]; pop rbp; ret
+    if ($saveRecords.Count -gt 0) {
+        # D.3 frames establish RBP at the low address of the fixed allocation.
+        # Restore their positive-offset saves, then release the allocation.
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xC4)) # add rsp,FrameSize
+        Emit-I32 -Value ([int]$Context.FrameSize)
+        Emit-Bytes -Bytes ([byte[]]@(0x5D, 0xC3)) # pop rbp; ret
+    } else {
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x65, 0x00, 0x5D, 0xC3)) # lea rsp,[rbp+0]; pop rbp; ret
+    }
 }
 function Test-ImageBasic {
     param([byte[]] $Image)
