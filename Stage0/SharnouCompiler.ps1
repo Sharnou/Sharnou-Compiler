@@ -9,6 +9,10 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+$abiModulePath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouWin64Abi.psm1'))
+if (-not (Test-Path -LiteralPath $abiModulePath -PathType Leaf)) { throw "Required Win64 ABI module is missing: $abiModulePath" }
+Import-Module -Name $abiModulePath -Force -ErrorAction Stop
+
 function Set-Bytes {
     param([byte[]] $Buffer, [int] $Offset, [byte[]] $Bytes)
     if ($Offset -lt 0 -or ($Offset + $Bytes.Length) -gt $Buffer.Length) {
@@ -207,8 +211,17 @@ function Parse-Primary {
             $builtinName = ''
             $returnType = 'Integer'
             $callSignature = $null
-            if ($isBuiltin) { $builtinName = [string]$target.Builtin; $returnType = [string]$target.ReturnType }
-            else { $callSignature = $target.Signature; $returnType = [string]$target.Signature.ReturnType }
+            if ($isBuiltin) {
+                $builtinName = [string]$target.Builtin
+                $returnType = [string]$target.ReturnType
+                if ($builtinName -eq 'NativeImport') { $callSignature = $target.Signature }
+            } else {
+                $callSignature = $target.Signature
+                $returnType = [string]$target.Signature.ReturnType
+            }
+            if ($returnType -eq 'Void') {
+                Throw-SourceError -Line $token.Line -Column $token.Column -Message "Void native import '$name' cannot be used as a value expression."
+            }
             return (New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Signature $callSignature -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column)
         }
         $symbol = Find-Variable -Name $name
@@ -1302,69 +1315,7 @@ function Emit-ThreadSyncCore {
 }
 function Get-Win64CallPlan {
     param([object] $Signature, [int] $ArgumentCount)
-
-    if ($null -eq $Signature -or $Signature.Version -ne 1 -or
-        $Signature.Architecture -cne 'AMD64' -or
-        $Signature.CallingConvention -cne 'MicrosoftX64' -or
-        $Signature.IsVariadic -ne $false) {
-        throw 'Unsupported or malformed Win64 function signature; refusing to lower the call.'
-    }
-    if ($ArgumentCount -lt 0 -or $ArgumentCount -ne [int]$Signature.ParameterCount -or
-        $ArgumentCount -gt 16 -or @($Signature.Parameters).Count -ne $ArgumentCount) {
-        throw "Win64 call argument count does not match its canonical signature (received $ArgumentCount)."
-    }
-    if ($Signature.ReturnType -cne 'Integer' -or
-        $Signature.ReturnCanonicalType -cne 'i32' -or
-        $Signature.ReturnWidthBits -ne 32 -or
-        $Signature.ReturnSigned -ne $true) {
-        throw 'Unsupported Win64 return type in the current Stage0 ABI subset.'
-    }
-
-    $registers = @('RCX', 'RDX', 'R8', 'R9')
-    $placements = [System.Collections.Generic.List[object]]::new()
-    for ($i = 0; $i -lt $ArgumentCount; $i++) {
-        $parameter = $Signature.Parameters[$i]
-        if ($parameter.Ordinal -ne $i -or $parameter.Type -cne 'Integer' -or
-            $parameter.CanonicalType -cne 'i32' -or $parameter.AbiClass -cne 'Integer' -or
-            $parameter.WidthBits -ne 32 -or $parameter.Signed -ne $true) {
-            throw "Unsupported or inconsistent ABI parameter descriptor at ordinal $i."
-        }
-        if ($i -lt 4) {
-            $placements.Add([pscustomobject]@{
-                Ordinal = $i; Name = [string]$parameter.Name; Type = 'i32'
-                WidthBits = 32; Signed = $true; Location = 'Register'
-                Register = $registers[$i]; StackOffset = -1
-            })
-        } else {
-            $placements.Add([pscustomobject]@{
-                Ordinal = $i; Name = [string]$parameter.Name; Type = 'i32'
-                WidthBits = 32; Signed = $true; Location = 'Stack'
-                Register = ''; StackOffset = (0x20 + (($i - 4) * 8))
-            })
-        }
-    }
-
-    $stackArgumentCount = [Math]::Max(0, $ArgumentCount - 4)
-    $frameBytes = [long]0x20 + ([long]$stackArgumentCount * 8)
-    if ($frameBytes -gt [int]::MaxValue) { throw 'Win64 outgoing call frame exceeds the supported size.' }
-    $frameSize = Align-Up -Value ([int]$frameBytes) -Alignment 0x10
-    if ($frameSize -lt 0x20 -or ($frameSize % 0x10) -ne 0) {
-        throw 'Internal Win64 call-plan alignment invariant failed.'
-    }
-    return [pscustomobject]@{
-        Version = 1
-        CallingConvention = 'MicrosoftX64'
-        ArgumentCount = $ArgumentCount
-        Arguments = $placements.ToArray()
-        ShadowSpaceBytes = 0x20
-        StackArgumentCount = $stackArgumentCount
-        StackArgumentBytes = $stackArgumentCount * 8
-        FrameSize = $frameSize
-        CallSiteAlignment = 16
-        ReturnRegister = 'RAX'
-        ReturnWidthBits = 32
-        ReturnSigned = $true
-    }
+    return (Get-SharnouWin64CallPlan -Signature $Signature -ArgumentCount $ArgumentCount)
 }
 
 function Emit-Win64GeneratedCall {
@@ -1427,8 +1378,10 @@ function Emit-IntegerExpression {
     switch ($Node.Kind) {
         'Integer' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([long]$Node.Value); return }
         'Variable' {
-            if ($Node.Type -ne 'Integer') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: integer expression expected.' }
-            Emit-LoadEaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16)); return
+            $slotPosition = 0x80 + ([int]$Node.Slot * 16)
+            if ($Node.Type -eq 'Integer') { Emit-LoadEaxFrame -SlotPosition $slotPosition; return }
+            if ($Node.Type -eq 'Pointer') { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Internal type error: unsupported scalar expression type '$($Node.Type)'."
         }
         'Unary' { Emit-IntegerExpression -Node $Node.Operand; if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }; return }
         'Comparison' {
@@ -1475,6 +1428,7 @@ function Emit-IntegerExpression {
             return
         }
         'Call' {
+            if ([string]$Node.Builtin -eq 'NativeImport') { Emit-Win64NativeImportCall -Node $Node; return }
             if (-not [string]::IsNullOrEmpty([string]$Node.Builtin)) { Emit-BuiltinCall -Node $Node; return }
             Emit-Win64GeneratedCall -Node $Node
             return
@@ -1515,13 +1469,17 @@ function Emit-Statement {
     param([object] $Statement)
     switch ($Statement.Kind) {
         'Let' {
-            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
-            else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
+            elseif ($Statement.Type -eq 'Pointer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            else { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             return
         }
         'Assign' {
-            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
-            else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
+            elseif ($Statement.Type -eq 'Pointer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            else { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             return
         }
         'Print' { if ($Statement.Expression.Type -eq 'Integer') { Emit-PrintInteger -Node $Statement.Expression } else { Emit-PrintString -Node $Statement.Expression }; return }
