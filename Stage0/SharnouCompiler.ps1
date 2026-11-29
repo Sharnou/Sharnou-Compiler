@@ -949,6 +949,7 @@ function Emit-Win64OsUnwindD2Probe {
     $liveRspSlot = $scratch + 0x530
     $moduleHandleSlot = $scratch + 0x538
     $liveRbpSlot = $scratch + 0x540
+    $handlerDataSlot = $scratch + 0x550
     $contextPointersSlot = $scratch + 0x580
     $requiredEnd = $scratch + 0x1010
 
@@ -957,7 +958,9 @@ function Emit-Win64OsUnwindD2Probe {
         ($imageBaseSlot + 0x50) -gt $requiredEnd -or
         ($contextEnd + 0x10) -gt [int]$script:ActiveContext.FrameSize -or
         ($contextPointersSlot + 0x100) -gt $requiredEnd -or
-        ($contextPointersSlot + 0x100) -gt [int]$script:ActiveContext.FrameSize) {
+        ($handlerDataSlot + 8) -gt $requiredEnd -or
+        ($contextPointersSlot + 0x100) -gt [int]$script:ActiveContext.FrameSize -or
+        ($handlerDataSlot + 8) -gt [int]$script:ActiveContext.FrameSize) {
         Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.2 CONTEXT/oracle storage exceeds the owning frame.'
     }
 
@@ -1081,14 +1084,16 @@ function Emit-Win64OsUnwindD2Probe {
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-Win64D2DiagnosticMarker -Value 75 # loaded UNWIND_INFO header and code slots match PE oracle
 
-    Emit-StoreImm64Frame -SlotPosition $establisherSlot -Value ([UInt64]0x123456789ABCDEF0) # output-slot canary
+    Emit-StoreImm64Frame -SlotPosition $establisherSlot -Value ([UInt64]0x123456789ABCDEF0) # EstablisherFrame output-slot canary
+    Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot
     Emit-Win64D2DiagnosticMarker -Value 70 # immediately before RtlVirtualUnwind (non-null ContextPointers)
-    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PVOID_PTR','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
         @{ Kind='FrameQword'; SlotPosition=$imageBaseSlot },
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
         @{ Kind='FrameQword'; SlotPosition=$functionEntrySlot },
         @{ Kind='FrameAddress'; SlotPosition=$contextStart },
+        @{ Kind='FrameAddress'; SlotPosition=$handlerDataSlot },
         @{ Kind='FrameAddress'; SlotPosition=$establisherSlot },
         @{ Kind='FrameAddress'; SlotPosition=$contextPointersSlot }
     )
@@ -1257,13 +1262,16 @@ function Emit-Win64OsUnwindD3Probe {
     $moduleHandleSlot = $scratch + 0x550
     $expectedRegisterBase = $scratch + 0x560
     $contextPointersSlot = $scratch + 0x5A0
+    $handlerDataSlot = $scratch + 0x6A0
     $requiredEnd = $scratch + 0x1010
     if (($contextStart % 16) -ne 0 -or
         ($contextEnd + 0x10) -gt $requiredEnd -or
         ($expectedRegisterBase + 0x38) -gt $requiredEnd -or
         ($contextPointersSlot + 0x100) -gt $requiredEnd -or
+        ($handlerDataSlot + 8) -gt $requiredEnd -or
         ($contextEnd + 0x10) -gt [int]$script:ActiveContext.FrameSize -or
-        ($contextPointersSlot + 0x100) -gt [int]$script:ActiveContext.FrameSize) {
+        ($contextPointersSlot + 0x100) -gt [int]$script:ActiveContext.FrameSize -or
+        ($handlerDataSlot + 8) -gt [int]$script:ActiveContext.FrameSize) {
         Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 CONTEXT/oracle storage exceeds the owning frame.'
     }
 
@@ -1338,12 +1346,14 @@ function Emit-Win64OsUnwindD3Probe {
     for($pointerIndex=0;$pointerIndex -lt 32;$pointerIndex++){
         Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
     }
-Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
+Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PVOID_PTR','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
         @{ Kind='FrameQword'; SlotPosition=$imageBaseSlot },
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
         @{ Kind='FrameQword'; SlotPosition=$functionEntrySlot },
         @{ Kind='FrameAddress'; SlotPosition=$contextStart },
+        @{ Kind='FrameAddress'; SlotPosition=$handlerDataSlot },
         @{ Kind='FrameAddress'; SlotPosition=$establisherSlot },
         @{ Kind='FrameAddress'; SlotPosition=$contextPointersSlot }
     )
@@ -1428,14 +1438,16 @@ Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -
         for($pointerIndex=0;$pointerIndex -lt 32;$pointerIndex++){
         Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
     }
-Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
+Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
         @{ Kind='FrameQword'; SlotPosition=$imageBaseSlot },
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
         @{ Kind='FrameQword'; SlotPosition=$functionEntrySlot },
         @{ Kind='FrameAddress'; SlotPosition=$contextStart },
+        @{ Kind='FrameAddress'; SlotPosition=$handlerDataSlot },
         @{ Kind='FrameAddress'; SlotPosition=$establisherSlot },
-        @{ Kind='Null' }
+        @{ Kind='FrameAddress'; SlotPosition=$contextPointersSlot }
     )
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
