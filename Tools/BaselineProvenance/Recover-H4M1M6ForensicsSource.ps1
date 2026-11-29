@@ -6,6 +6,7 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
+# E.3.1 source transport recovery only: never extract or execute the historical toolchain here.
 function Get-RecoverySha256 {
     param([byte[]]$Bytes)
     $sha = [Security.Cryptography.SHA256]::Create()
