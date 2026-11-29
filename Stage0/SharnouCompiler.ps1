@@ -947,12 +947,15 @@ function Emit-Win64OsUnwindD2Probe {
     $establisherSlot = $scratch + 0x528
     $liveRspSlot = $scratch + 0x530
     $moduleHandleSlot = $scratch + 0x538
+    $contextPointersSlot = $scratch + 0x580
     $requiredEnd = $scratch + 0x1010
 
     if (($contextStart % 16) -ne 0 -or ($guardStart % 8) -ne 0 -or
         ($contextEnd + 0x10) -gt $requiredEnd -or
         ($imageBaseSlot + 0x50) -gt $requiredEnd -or
-        ($contextEnd + 0x10) -gt [int]$script:ActiveContext.FrameSize) {
+        ($contextEnd + 0x10) -gt [int]$script:ActiveContext.FrameSize -or
+        ($contextPointersSlot + 0x100) -gt $requiredEnd -or
+        ($contextPointersSlot + 0x100) -gt [int]$script:ActiveContext.FrameSize) {
         Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.2 CONTEXT/oracle storage exceeds the owning frame.'
     }
 
@@ -1047,9 +1050,14 @@ function Emit-Win64OsUnwindD2Probe {
 
     # Record live RSP, then ask the Windows x64 unwinder to update only the
     # bounded CONTEXT record. No handler or context-pointer callback is used.
+    # Diagnostic-only, SDK-opaque zeroed KNONVOLATILE_CONTEXT_POINTERS storage.
+    # This checks the optional non-null output path without interpreting its fields.
+    for($pointerIndex=0;$pointerIndex -lt 32;$pointerIndex++){
+        Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
+    }
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0)) # mov rax,rsp
     Emit-StoreRaxFrame -SlotPosition $liveRspSlot
-    Emit-Win64D2DiagnosticMarker -Value 70 # immediately before RtlVirtualUnwind
+    Emit-Win64D2DiagnosticMarker -Value 70 # immediately before RtlVirtualUnwind (non-null ContextPointers)
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
         @{ Kind='FrameQword'; SlotPosition=$imageBaseSlot },
@@ -1057,7 +1065,7 @@ function Emit-Win64OsUnwindD2Probe {
         @{ Kind='FrameQword'; SlotPosition=$functionEntrySlot },
         @{ Kind='FrameAddress'; SlotPosition=$contextStart },
         @{ Kind='FrameAddress'; SlotPosition=$establisherSlot },
-        @{ Kind='Null' }
+        @{ Kind='FrameAddress'; SlotPosition=$contextPointersSlot }
     )
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)) # UNW_FLAG_NHANDLER => no routine
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
