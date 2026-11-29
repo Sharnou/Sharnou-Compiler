@@ -13,6 +13,10 @@ $abiModulePath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tool
 if (-not (Test-Path -LiteralPath $abiModulePath -PathType Leaf)) { throw "Required Win64 ABI module is missing: $abiModulePath" }
 Import-Module -Name $abiModulePath -Force -ErrorAction Stop
 
+$osUnwindModulePath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouWin64OsUnwind.psm1'))
+if (-not (Test-Path -LiteralPath $osUnwindModulePath -PathType Leaf)) { throw "Required Win64 OS unwind diagnostic module is missing: $osUnwindModulePath" }
+Import-Module -Name $osUnwindModulePath -Force -ErrorAction Stop
+
 function Set-Bytes {
     param([byte[]] $Buffer, [int] $Offset, [byte[]] $Bytes)
     if ($Offset -lt 0 -or ($Offset + $Bytes.Length) -gt $Buffer.Length) {
@@ -819,11 +823,84 @@ function Emit-NonvolatileRegisterProbe {
     Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x8B, 0xB5)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $slots[6])
     Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x8B, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $slots[7])
 }
+function Emit-Win64OsUnwindD1CaptureProbe {
+    param([object] $Node)
+    if ($Node.Arguments.Count -ne 0) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'sh_win64_capture_context_d1 takes no arguments.'
+    }
+
+    $contextSize = 0x4D0
+    $contextAlignment = 16
+    $guardBytes = 16
+    $guardStart = [int]$script:ActiveContext.ScratchPosition
+    $contextStart = $guardStart + $guardBytes
+    $contextEnd = [long]$contextStart + [long]$contextSize
+    $guardEnd = [long]$contextEnd
+    $storageEnd = $guardEnd + $guardBytes
+    $scratchLimit = [long]$script:ActiveContext.ScratchPosition + 0x1010
+    if (($contextStart % $contextAlignment) -ne 0 -or $guardStart -lt 0 -or
+        $storageEnd -gt $scratchLimit -or $storageEnd -gt [long]$script:ActiveContext.FrameSize) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'AMD64 CONTEXT storage is misaligned or exceeds the owning generated frame.'
+    }
+
+    $failLabel = New-UniqueLabel -Prefix 'os_unwind_d1_capture_fail'
+    $doneLabel = New-UniqueLabel -Prefix 'os_unwind_d1_capture_done'
+    $guardValues = @(
+        [pscustomobject]@{ Slot=$guardStart; Value=[UInt64]0xA11CE0015AFECAFE },
+        [pscustomobject]@{ Slot=($guardStart + 8); Value=[UInt64]0xB22DF0026BDFD00D },
+        [pscustomobject]@{ Slot=[int]$guardEnd; Value=[UInt64]0xC33EF0037CE0F11E },
+        [pscustomobject]@{ Slot=([int]$guardEnd + 8); Value=[UInt64]0xD44FF0048DF1022F }
+    )
+    foreach ($guard in $guardValues) {
+        Emit-StoreImm64Frame -SlotPosition ([int]$guard.Slot) -Value ([UInt64]$guard.Value)
+    }
+
+    # RBP is 16-byte aligned after PUSH RBP in the generated x64 prologue.
+    # Check the real address as well as the compile-time frame offset.
+    Emit-LeaRaxFrame -SlotPosition $contextStart
+    Emit-Bytes -Bytes ([byte[]]@(0xA8,0x0F)) # test al,0x0F
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+
+    # Only CaptureContext is executed in D.1. Lookup and virtual-unwind are
+    # typed/imported now and are exercised by later D.2/D.3 work.
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlCaptureContext' -ParameterTypes @('PCONTEXT') -ReturnType 'VOID' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$contextStart }
+    )
+
+    foreach ($guard in $guardValues) {
+        Emit-LoadRaxFrame -SlotPosition ([int]$guard.Slot)
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9)) # mov rcx,imm64
+        Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$guard.Value))
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xC8)) # cmp rax,rcx
+        Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    }
+    Emit-LoadEaxFrame -SlotPosition ($contextStart + 0x30) # ContextFlags
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-LoadRaxFrame -SlotPosition ($contextStart + 0x98) # Rsp
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-LoadRaxFrame -SlotPosition ($contextStart + 0xF8) # Rip
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+
+    Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+    Emit-Jump -Label $doneLabel
+    Mark-CodeLabel -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    Mark-CodeLabel -Label $doneLabel
+}
+
 function Emit-BuiltinCall {
     param([object] $Node)
     $baseDepth = [int]$script:TempDepth
     $argSlots = [System.Collections.Generic.List[int]]::new()
     switch ($Node.Builtin) {
+        'Win64OsUnwindD1CaptureProbe' {
+            Emit-Win64OsUnwindD1CaptureProbe -Node $Node
+            $script:TempDepth = $baseDepth
+            return
+        }
         'AbiNonvolatileProbe' {
             Emit-NonvolatileRegisterProbe -Node $Node -BaseDepth $baseDepth
             $script:TempDepth = $baseDepth
@@ -2074,6 +2151,19 @@ $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:NativeAbiManifest = Load-ManifestNativeAbi
 $script:NativeImports = $script:NativeAbiManifest.Imports
+$script:NativeOsUnwindManifest = Get-SharnouWin64OsUnwindAbiManifest
+if ($script:NativeOsUnwindManifest.Schema -cne 'sharnou.devagent.win64-os-unwind.v1' -or
+    $script:NativeOsUnwindManifest.Architecture -cne 'AMD64' -or
+    $script:NativeOsUnwindManifest.CallingConvention -cne 'MicrosoftX64' -or
+    @($script:NativeOsUnwindManifest.Imports).Count -ne 3) {
+    throw 'Win64 OS unwind diagnostic import contract is malformed or unsupported.'
+}
+foreach ($osImport in $script:NativeOsUnwindManifest.Imports) {
+    $identity = [string]$osImport.Module + '!' + [string]$osImport.Name
+    if ($script:NativeImports.ContainsKey($identity)) { throw "Duplicate OS unwind diagnostic import identity: $identity" }
+    $signature = New-CompilerNativeSignature -Module $osImport.Module -Name $osImport.Name -ParameterTypeNames $osImport.ParameterTypes -ReturnTypeName $osImport.ReturnType -ImportRva ([UInt32](0x3000 + [int]$osImport.IatOffset)) -Manifest $script:NativeOsUnwindManifest
+    $script:NativeImports.Add($identity,[pscustomobject]@{ Module=$osImport.Module; Name=$osImport.Name; Signature=$signature; ManifestEntry=$osImport })
+}
 $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_abi_nonvolatile_probe'; Builtin = 'AbiNonvolatileProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
@@ -2088,7 +2178,8 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_window_probe'; Builtin = 'WindowProbe'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_window_pump_once'; Builtin = 'WindowPump'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_thread_sync_probe'; Builtin = 'ThreadSyncProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
-    [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' }
+    [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_win64_capture_context_d1'; Builtin = 'Win64OsUnwindD1CaptureProbe'; ParameterTypes = @(); ReturnType = 'Integer' }
 )
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 
@@ -2322,10 +2413,10 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 # stay stable within .idata. Lookup tables use the disjoint 0x500-0x610 range;
 # no lookup table may overlap any IAT slot or import-by-name string. Emit-CallIat rebases target RVAs after section placement.
 $idata = [byte[]]::new(0xC00)
-# Keep all ten 20-byte IMAGE_IMPORT_DESCRIPTOR rows and the null terminator in a dedicated region.
+# Keep eleven reviewed 20-byte IMAGE_IMPORT_DESCRIPTOR rows and the null terminator in a dedicated region.
 # The lookup tables end at 0x658; descriptors start at 0x680; import names start at 0x800.
 $descriptorBase = 0x680
-$importDirectorySize = 0xDC
+$importDirectorySize = 0xF0
 if (($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
 $importSets = @(
     [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x500; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
@@ -2337,7 +2428,8 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
     [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
     [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x610; Iat = 0x170; Dll = 'KERNEL32.dll'; Names = @('GetCurrentProcess', 'GetProcessId', 'GetCurrentProcessId', 'IsProcessorFeaturePresent') },
-    [pscustomobject]@{ Descriptor = 0xB4; Lookup = 0x650; Iat = 0x1A0; Dll = 'Ws2_32.dll'; Names = @('WSAGetLastError') }
+    [pscustomobject]@{ Descriptor = 0xB4; Lookup = 0x650; Iat = 0x1A0; Dll = 'Ws2_32.dll'; Names = @('WSAGetLastError') },
+    [pscustomobject]@{ Descriptor = 0xC8; Lookup = 0x660; Iat = 0x1B0; Dll = 'KERNEL32.dll'; Names = @('RtlCaptureContext','RtlLookupFunctionEntry','RtlVirtualUnwind') }
 )
 $apiNameRvas = @{}
 $nameCursor = 0x800
@@ -2387,7 +2479,7 @@ $script:StdLibIatOffsets = @{
     'D3D11CreateDeviceAndSwapChain' = [UInt32]0x130; 'CreateDXGIFactory' = [UInt32]0x140
     'QueryPerformanceCounter' = [UInt32]0x150; 'QueryPerformanceFrequency' = [UInt32]0x158; 'IsWindow' = [UInt32]0x168
     'GetCurrentProcess' = [UInt32]0x170; 'GetProcessId' = [UInt32]0x178; 'GetCurrentProcessId' = [UInt32]0x180; 'IsProcessorFeaturePresent' = [UInt32]0x188
-    'WSAGetLastError' = [UInt32]0x1A0
+    'WSAGetLastError' = [UInt32]0x1A0; 'RtlCaptureContext' = [UInt32]0x1B0; 'RtlLookupFunctionEntry' = [UInt32]0x1B8; 'RtlVirtualUnwind' = [UInt32]0x1C0
 }
 
 # One DIR64 relocation patches the absolute image-base + entry-point pointer at the dynamic .rdata RVA.
@@ -2429,7 +2521,7 @@ Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Of
 Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
 Set-U32 -Buffer $image -Offset ($opt + 136) -Value $pdataRva; Set-U32 -Buffer $image -Offset ($opt + 140) -Value $pdataBytes.Length
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
-Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x140
+Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x160
 $sectionText = 0x188
 Set-Ascii -Buffer $image -Offset $sectionText -Value '.text'; Set-U32 -Buffer $image -Offset ($sectionText + 8) -Value $codeBytes.Length; Set-U32 -Buffer $image -Offset ($sectionText + 12) -Value $textRva; Set-U32 -Buffer $image -Offset ($sectionText + 16) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($sectionText + 20) -Value $textRawPointer; Set-U32 -Buffer $image -Offset ($sectionText + 36) -Value 0x60000020
 $sectionData = 0x1B0

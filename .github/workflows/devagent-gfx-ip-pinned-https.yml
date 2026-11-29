@@ -35,6 +35,9 @@ on:
       - 'Tests/Test-SignatureMarshalling.ps1'
       - 'Tests/RuntimeABI/SignatureMarshalling.sharnou'
       - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tools/SharnouWin64OsUnwind.psm1'
+      - 'Tests/Test-Win64OsUnwindD1.ps1'
+      - 'Tests/RuntimeABI/Win64OsUnwindD1.sharnou'
       - 'Tests/Test-Win64AbiPlanner.ps1'
       - 'Tests/Test-NativeImportMarshalling.ps1'
       - 'Tests/RuntimeABI/NativeImportMarshalling.sharnou'
@@ -84,6 +87,9 @@ jobs:
             'Tests/Test-SignatureMarshalling.ps1',
             'Tests/RuntimeABI/SignatureMarshalling.sharnou',
             'Tools/SharnouWin64Abi.psm1',
+            'Tools/SharnouWin64OsUnwind.psm1',
+            'Tests/Test-Win64OsUnwindD1.ps1',
+            'Tests/RuntimeABI/Win64OsUnwindD1.sharnou',
             'Tests/Test-Win64AbiPlanner.ps1',
             'Tests/Test-NativeImportMarshalling.ps1',
             'Tests/RuntimeABI/NativeImportMarshalling.sharnou',
@@ -152,6 +158,10 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Test-NativeImportMarshalling.ps1
+      - name: H.4.0-D.1 typed OS imports and bounded AMD64 CONTEXT storage
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-Win64OsUnwindD1.ps1
       - name: Keep model readiness blocked
         shell: powershell
         run: |
