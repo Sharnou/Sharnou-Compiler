@@ -165,7 +165,7 @@ Windows run [#46242301063](https://github.com/Sharnou/Sharnou-Compiler/actions/r
 This is D.1 qualification only. D.2-D.5 still need real OS lookup/unwind, nested caller recovery, leaf and large-frame paths, adversarial rejection, and final exact-head qualification. H.4.0-E provenance remains blocked/mandatory and H.4.0-F reconciliation/acceptance remains mandatory. No ABI acceptance is claimed.
 
 
-## 9. D.2 Windows SDK signature correction — 2026-11-29
+## 9. D.2 Windows SDK signature correction - 2026-11-29
 
 The D.2 runtime failure was isolated to the `RtlVirtualUnwind` argument layout, not to function lookup or the bounded runtime-function metadata validator.
 
