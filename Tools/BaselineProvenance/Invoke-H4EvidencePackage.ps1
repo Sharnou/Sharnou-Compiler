@@ -156,7 +156,7 @@ function Assert-H4ComparisonMatchesReference {
         changedCommonPaths=15; leftOnlyPaths=0; rightOnlyPaths=485
     }
     foreach ($name in $expected.Keys) {
-        if ([long]$Actual.counts.($name) -ne [long]$expected[$name]) {
+        if ([long]$Actual.counts.$name -ne [long]$expected[$name]) {
             throw ('Windows comparison count mismatch: '+$name)
         }
     }
@@ -166,7 +166,7 @@ function Assert-H4ComparisonMatchesReference {
         m1_m6_only_files=0; r25_r4_only_files=485
     }
     foreach ($name in $counts.Keys) {
-        if ([long]$Reference.counts.($name) -ne [long]$counts[$name]) {
+        if ([long]$Reference.counts.$name -ne [long]$counts[$name]) {
             throw ('Supplementary comparison oracle mismatch: '+$name)
         }
     }
@@ -216,7 +216,7 @@ try {
     }
 
     $manifestFull = [IO.Path]::GetFullPath($ManifestPath)
-    $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..'))
+    $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
     $manifest = Get-Content -LiteralPath $manifestFull -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
     if ([string]$manifest.milestone -cne 'H.4.0-E.2') { throw 'Evidence manifest milestone identity mismatch.' }
     if ([string]$manifest.evidence_state.e1_2_windows_qualification -cne 'PASS') {
