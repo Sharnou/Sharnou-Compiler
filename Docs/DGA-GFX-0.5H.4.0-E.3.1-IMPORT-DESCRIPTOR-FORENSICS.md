@@ -22,7 +22,7 @@ The runner verifies same-run E.2 branch/commit/workflow binding and the exact or
 
 A bounded independent PE32+ parser records DOS/PE/COFF/optional headers, section mappings, RVA-to-file mappings, import and IAT data directories, all complete import descriptor fields and raw bytes, bounded DLL strings, lookup/IAT thunk sequences and directory overlap. The diagnostic report binds the rejected PE hash and source hashes to the workflow run and proves the original archive hash is unchanged.
 
-The diagnostic implementation is gzip-compressed to keep the repository transport compact. The checked-in PowerShell launcher expands it beside itself, executes it with the original parameters, and removes the temporary expanded file. The Windows preflight decompresses the same payload and parses its syntax before execution.
+The original gzip-packed implementation described in this section was later found to contain corrupted source bytes and has been removed from the candidate branch. It is superseded by the plain-source PowerShell implementation documented below; this historical design paragraph is retained only to explain the first E.3.1 attempt.
 
 ## Source-layout hypothesis - not an acceptance assumption
 
@@ -51,7 +51,7 @@ E.3.1 does not make the original 83-case replay pass. E.3.2 is a separate compil
 
 ## E.3.1 Windows execution failure record - run 46321679625
 
-The second exact-head attempt did not qualify the forensic runner. The PowerShell preflight detected a gzip CRC mismatch while decompressing the committed implementation payload. This is a transport/payload-integrity failure, not evidence about the archived PE or its import table. The fail-closed preflight stopped before archive extraction, compiler execution, or modification of any archived input. E.3.1 therefore has **FAILED_PAYLOAD_INTEGRITY** status; no rejected PE was retained and no root cause was established. The payload must be reissued byte-for-byte against the pinned expanded-source SHA-256 before another Windows attempt.
+The second exact-head attempt did not qualify the forensic runner. Windows PowerShell preflight detected a gzip CRC mismatch and stopped before archive extraction, compiler execution, or modification of archived inputs. A later independent raw-DEFLATE examination (run #46325027108, artifact #15335575898) showed the expanded source itself also differed from its reviewed source hash; see the subsequent payload-integrity finding. No rejected PE was retained and no descriptor root cause was established by these attempts.
 
 ## Forensic source payload integrity finding - 2026-11-30
 
