@@ -35,6 +35,7 @@ on:
       - 'Tests/Test-Win64AbiPlanner.ps1'
       - 'Tests/Test-NativeImportMarshalling.ps1'
       - 'Tests/RuntimeABI/NativeImportMarshalling.sharnou'
+      - 'Tests/RuntimeABI/D3D11ImportCompileOnly.sharnou'
       - 'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json'
       - 'Tools/SharnouPEVerify.ps1'
       - 'Tests/Test-StackProbeUnwind.ps1'
@@ -81,7 +82,8 @@ jobs:
             'Tools/SharnouWin64Abi.psm1',
             'Tests/Test-Win64AbiPlanner.ps1',
             'Tests/Test-NativeImportMarshalling.ps1',
-            'Tests/RuntimeABI/NativeImportMarshalling.sharnou'
+            'Tests/RuntimeABI/NativeImportMarshalling.sharnou',
+            'Tests/RuntimeABI/D3D11ImportCompileOnly.sharnou'
           )
           foreach ($path in $paths) {
             $bytes = [IO.File]::ReadAllBytes((Join-Path $PWD $path))
