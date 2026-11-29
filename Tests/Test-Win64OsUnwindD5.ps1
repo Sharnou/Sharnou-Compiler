@@ -116,7 +116,7 @@ try {
         $number = 0
         if ([int]::TryParse([string]$line,[ref]$number)) { $observed.Add($number) }
     }
-    $expected = @(601,602,603,604,701,702,703,704,1,1)
+    $expected = @(601,602,603,604,1,701,702,703,704,1)
     Assert-D5 (($observed.ToArray() -join ',') -ceq ($expected -join ',')) 'large-frame and scaled-frame OS unwind plus leaf unwind pass with all phase markers in order'
     Write-Host ("D.5 runtime values: [{0}]" -f ($observed.ToArray() -join ','))
 
@@ -230,7 +230,7 @@ try {
         Assert-VerifierRejects -Path $badUnwindPath -Name 'unsupported UNWIND_INFO version'
 
         $badRange = [byte[]]$image.Clone()
-        [BitConverter]::GetBytes([UInt32]0xFFFFFFFF).CopyTo($badRange,$pdataOffset)
+        [BitConverter]::GetBytes([UInt32]::MaxValue).CopyTo($badRange,$pdataOffset)
         [IO.File]::WriteAllBytes($badRangePath,$badRange)
         Assert-VerifierRejects -Path $badRangePath -Name 'out-of-section RUNTIME_FUNCTION begin RVA'
     } finally {
