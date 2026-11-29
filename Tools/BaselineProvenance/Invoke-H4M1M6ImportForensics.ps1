@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$ArchivePath,[Parameter(Mandatory=$true)][string]$OutputDirectory)
+param([string]$ArchivePath,[string]$OutputDirectory,[switch]$ParserSelfTest)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 
@@ -100,6 +100,62 @@ function Get-FxPeForensics([string]$Path){
         thunk_tables=@($thunks.ToArray());root_cause_status='UNIDENTIFIED_PENDING_INDEPENDENT_REVIEW'
     }
 }
+function Set-FxU16([byte[]]$B,[int]$O,[uint16]$V){[Array]::Copy([BitConverter]::GetBytes($V),0,$B,$O,2)}
+function Set-FxU32([byte[]]$B,[int]$O,[uint32]$V){[Array]::Copy([BitConverter]::GetBytes($V),0,$B,$O,4)}
+function Set-FxU64([byte[]]$B,[int]$O,[UInt64]$V){[Array]::Copy([BitConverter]::GetBytes($V),0,$B,$O,8)}
+function New-FxSyntheticPe([string]$Path,[string]$Mode){
+    $b=New-Object byte[] 2048
+    $b[0]=0x4d;$b[1]=0x5a;Set-FxU32 $b 0x3c 0x80;Set-FxU32 $b 0x80 0x4550
+    Set-FxU16 $b 0x84 0x8664;Set-FxU16 $b 0x86 1;Set-FxU16 $b 0x94 0xf0
+    $o=0x98;Set-FxU16 $b $o 0x20b
+    [Array]::Copy([BitConverter]::GetBytes([UInt64]::Parse('5368709120')),0,$b,$o+24,8)
+    Set-FxU32 $b ($o+56) 0x2000;Set-FxU32 $b ($o+60) 0x200;Set-FxU32 $b ($o+108) 16
+    Set-FxU32 $b ($o+112+8) 0x1000;Set-FxU32 $b ($o+112+12) 40
+    Set-FxU32 $b ($o+112+96) 0x1040;Set-FxU32 $b ($o+112+100) 16
+    $s=0x188;$name=[Text.Encoding]::ASCII.GetBytes('.idata');[Array]::Copy($name,0,$b,$s,$name.Length)
+    Set-FxU32 $b ($s+8) 0x600;Set-FxU32 $b ($s+12) 0x1000;Set-FxU32 $b ($s+16) 0x600;Set-FxU32 $b ($s+20) 0x200;Set-FxU32 $b ($s+36) 0xc0000040
+    $base=0x200;Set-FxU32 $b $base 0x1080;Set-FxU32 $b ($base+12) 0x10a0;Set-FxU32 $b ($base+16) 0x10c0
+    Set-FxU64 $b 0x280 ([UInt64]0x10b0);Set-FxU64 $b 0x288 ([UInt64]0)
+    Set-FxU64 $b 0x2c0 ([UInt64]0x10b0);Set-FxU64 $b 0x2c8 ([UInt64]0)
+    $dll=[Text.Encoding]::ASCII.GetBytes('KERNEL32.dll');[Array]::Copy($dll,0,$b,0x2a0,$dll.Length);$b[0x2ac]=0
+    switch($Mode){
+        'MissingName' {Set-FxU32 $b ($base+12) 0}
+        'MissingFirstThunk' {Set-FxU32 $b ($base+16) 0}
+        'Overlap' {Set-FxU32 $b ($o+112+12) 0x80}
+        'TruncatedTable' {Set-FxU32 $b ($o+112+8) 0x15f8;Set-FxU32 $b ($o+112+12) 20}
+        'MissingTerminator' {Set-FxU32 $b ($base+20) 0x1080;Set-FxU32 $b ($base+32) 0x10a0;Set-FxU32 $b ($base+36) 0x10c0}
+        'InvalidNameRva' {Set-FxU32 $b ($base+12) 0xdeadbeef}
+    }
+    [IO.File]::WriteAllBytes($Path,$b)
+}
+if($ParserSelfTest){
+    $temp=Join-Path ([IO.Path]::GetTempPath()) ('H4-E3-1-parser-selftest-'+[guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $temp -Force|Out-Null
+    $passed=0
+    try{
+        $p=Get-FxPeForensics (Join-Path $temp 'valid.exe'); if($false){} 
+    }catch{}
+    try{
+        $valid=Join-Path $temp 'valid.exe';New-FxSyntheticPe $valid 'Valid';$p=Get-FxPeForensics $valid
+        if(-not $p.import_descriptors.all_zero_terminator_found -or $p.import_descriptors.records.Count -ne 2){throw 'Valid descriptor/terminator test failed'};$passed++
+        $missingName=Join-Path $temp 'missing-name.exe';New-FxSyntheticPe $missingName 'MissingName';$p=Get-FxPeForensics $missingName
+        if($p.import_descriptors.records[0].Name -ne 0 -or $p.import_descriptors.records[0].FirstThunk -eq 0){throw 'Missing Name observation test failed'};$passed++
+        $missingThunk=Join-Path $temp 'missing-first-thunk.exe';New-FxSyntheticPe $missingThunk 'MissingFirstThunk';$p=Get-FxPeForensics $missingThunk
+        if($p.import_descriptors.records[0].FirstThunk -ne 0 -or $p.import_descriptors.records[0].Name -eq 0){throw 'Missing FirstThunk observation test failed'};$passed++
+        $overlap=Join-Path $temp 'overlap.exe';New-FxSyntheticPe $overlap 'Overlap';$p=Get-FxPeForensics $overlap
+        if(-not $p.import_iat_intersection.overlaps -or $p.import_iat_intersection.byte_count -ne 16){throw 'Observed directory overlap calculation test failed'};$passed++
+        $truncated=Join-Path $temp 'truncated.exe';New-FxSyntheticPe $truncated 'TruncatedTable';$p=Get-FxPeForensics $truncated
+        if($p.import_descriptors.scan_error -cne 'RVA_RANGE_NOT_BACKED_BY_RAW_BYTES'){throw 'Truncated descriptor mapping report test failed'};$passed++
+        $noTerm=Join-Path $temp 'missing-terminator.exe';New-FxSyntheticPe $noTerm 'MissingTerminator';$p=Get-FxPeForensics $noTerm
+        if($p.import_descriptors.all_zero_terminator_found){throw 'Missing terminator report test failed'};$passed++
+        $badName=Join-Path $temp 'invalid-name.exe';New-FxSyntheticPe $badName 'InvalidNameRva';$p=Get-FxPeForensics $badName
+        if($null -eq $p.import_descriptors.records[0].dll_name_error){throw 'Unmapped Name RVA observation test failed'};$passed++
+        Write-Host ('E.3.1 synthetic PE parser tests: '+$passed+'/7 PASS.')
+    }finally{Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue}
+    if($passed -ne 7){throw 'Synthetic PE parser tests did not reach 7/7.'}
+    exit 0
+}
+
 function Invoke-FxPowerShell([string]$ScriptPath,[string]$WorkingDirectory,[string[]]$Arguments,[int]$TimeoutSeconds){
     $exe=Join-Path $PSHOME 'powershell.exe';$args=@('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File','"'+$ScriptPath+'"');foreach($a in $Arguments){$args+=('"'+([string]$a).Replace('"','\"')+'"')}
     $p=New-Object System.Diagnostics.Process;$p.StartInfo=New-Object System.Diagnostics.ProcessStartInfo;$p.StartInfo.FileName=$exe;$p.StartInfo.Arguments=$args -join ' ';$p.StartInfo.WorkingDirectory=$WorkingDirectory;$p.StartInfo.UseShellExecute=$false;$p.StartInfo.CreateNoWindow=$true;$p.StartInfo.RedirectStandardOutput=$true;$p.StartInfo.RedirectStandardError=$true
