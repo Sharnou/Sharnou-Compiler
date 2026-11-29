@@ -142,7 +142,7 @@ function Assert-H4InventoryMatchesReference {
         $actualCrc32 = ConvertTo-BaselineCanonicalCrc32 -Value ([string]$a.crc32)
         $referenceCrc32 = ConvertTo-BaselineCanonicalCrc32 -Value ([string]$r.crc32)
         if ($actualCrc32 -cne $referenceCrc32) { throw ($Label+' CRC-32 differs: '+$path) }
-        if ([string]$a.role -cne [string]$r.role) { throw ($Label+' role classification differs: '+$path) }
+        if ([string]$a.role -cne [string]$r.role) { throw ($Label+' role classification differs: '+$path+' (actual='+[string]$a.role+'; reference='+[string]$r.role+')') }
         if ([int]$a.compressionMethod -ne [int]$r.compression_method) { throw ($Label+' compression method differs: '+$path) }
         if ([long]$a.compressedByteLength -ne [long]$r.compressed_byte_length) { throw ($Label+' compressed member length differs: '+$path) }
     }

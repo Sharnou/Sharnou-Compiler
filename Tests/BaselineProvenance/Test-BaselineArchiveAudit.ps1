@@ -127,7 +127,7 @@ try {
     )
     $roleZipBytes = [IO.File]::ReadAllBytes($roleZip)
     $roleInventory = New-BaselineArchiveInventory -ArchivePath $roleZip -ExpectedSha256 (Get-TestHash -Bytes $roleZipBytes) -ExpectedSizeBytes $roleZipBytes.LongLength
-    $documentationNames = @('ARCHITECTURE.md','ARCHITECTURE-7C4-R3.md','TEST_PLAN.md','TEST-PLAN-7C4-R3.md','README.md','README-7C4-R3.md')
+    $documentationNames = @('ARCHITECTURE.md','ARCHITECTURE-7C4-R3.md','TEST_PLAN.md','README.md','README-7C4-R3.md')
     $allDocumentation = $true
     foreach ($documentationName in $documentationNames) {
         $classified = @($roleInventory.files | Where-Object {$_.path -ceq $documentationName})
@@ -137,11 +137,12 @@ try {
     $nonDocumentZip = Join-Path $tempRoot 'documentation-role-negative.zip'
     Write-TestZip -Path $nonDocumentZip -Entries @(
         [pscustomobject]@{Name='ARCHITECTURE-7C4-R3.ps1';Text='Write-Output 1';Symlink=$false},
+        [pscustomobject]@{Name='TEST-PLAN-7C4-R3.md';Text='hyphenated test-plan filename outside the frozen documentation role set';Symlink=$false},
         [pscustomobject]@{Name='NOTES-7C4-R3.md';Text='unclassified notes';Symlink=$false}
     )
     $nonDocumentBytes = [IO.File]::ReadAllBytes($nonDocumentZip)
     $nonDocumentInventory = New-BaselineArchiveInventory -ArchivePath $nonDocumentZip -ExpectedSha256 (Get-TestHash -Bytes $nonDocumentBytes) -ExpectedSizeBytes $nonDocumentBytes.LongLength
-    Assert-Baseline (@($nonDocumentInventory.files | Where-Object {$_.path -eq 'ARCHITECTURE-7C4-R3.ps1'})[0].role -ceq 'other' -and @($nonDocumentInventory.files | Where-Object {$_.path -eq 'NOTES-7C4-R3.md'})[0].role -ceq 'other') 'documentation filename prefixes do not reclassify non-Markdown files or arbitrary Markdown notes'
+    Assert-Baseline (@($nonDocumentInventory.files | Where-Object {$_.path -eq 'ARCHITECTURE-7C4-R3.ps1'})[0].role -ceq 'other' -and @($nonDocumentInventory.files | Where-Object {$_.path -eq 'TEST-PLAN-7C4-R3.md'})[0].role -ceq 'other' -and @($nonDocumentInventory.files | Where-Object {$_.path -eq 'NOTES-7C4-R3.md'})[0].role -ceq 'other') 'non-Markdown architecture files, hyphenated test-plan names and arbitrary Markdown notes remain other under the frozen role taxonomy'
 
     $embeddedSidecarRoot = Join-Path $tempRoot 'embedded-sidecar-root'
     $null = New-Item -ItemType Directory -Path $embeddedSidecarRoot -Force
