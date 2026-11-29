@@ -1,0 +1,9 @@
+fn d4_outer() {
+    let saved = sh_win64_unwind_d3_outer_frame();
+    return d4_inner();
+}
+fn d4_inner() {
+    let saved = sh_win64_unwind_d3_inner_frame();
+    return sh_win64_os_unwind_d4_probe();
+}
+print(d4_outer());

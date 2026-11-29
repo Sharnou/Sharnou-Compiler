@@ -11,6 +11,7 @@ on:
       - devagent-gfx-h4-0c-signature-driven-marshalling-20261129
       - devagent-gfx-h4-0d-windows-os-unwind-20261129
       - devagent-h4-d3-context-pointers-isolation-20261129
+      - devagent-h4-d4-control-pc-conformance-20261129
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -20,6 +21,7 @@ on:
       - devagent-gfx-h4-0-abi-reconcile-20261129
       - devagent-gfx-h4-0b-abi-source-transplant-20261129
       - devagent-gfx-h4-0c-signature-driven-marshalling-20261129
+      - devagent-gfx-h4-0d-windows-os-unwind-20261129
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -43,6 +45,9 @@ on:
       - 'Tests/RuntimeABI/Win64OsUnwindD2.sharnou'
       - 'Tests/Test-Win64OsUnwindD3.ps1'
       - 'Tests/RuntimeABI/Win64OsUnwindD3.sharnou'
+      - 'Tests/Test-Win64OsUnwindD4.ps1'
+      - 'Tests/RuntimeABI/Win64OsUnwindD4.sharnou'
+      - 'Docs/DGA-GFX-0.5H.4.0-D.4-CONTROL-PC-UNWIND-CONFORMANCE.md'
       - 'Tests/Test-Win64AbiPlanner.ps1'
       - 'Tests/Test-NativeImportMarshalling.ps1'
       - 'Tests/RuntimeABI/NativeImportMarshalling.sharnou'
@@ -99,6 +104,9 @@ jobs:
             'Tests/RuntimeABI/Win64OsUnwindD2.sharnou',
             'Tests/Test-Win64OsUnwindD3.ps1',
             'Tests/RuntimeABI/Win64OsUnwindD3.sharnou',
+            'Tests/Test-Win64OsUnwindD4.ps1',
+            'Tests/RuntimeABI/Win64OsUnwindD4.sharnou',
+            'Docs/DGA-GFX-0.5H.4.0-D.4-CONTROL-PC-UNWIND-CONFORMANCE.md',
             'Tests/Test-Win64AbiPlanner.ps1',
             'Tests/Test-NativeImportMarshalling.ps1',
             'Tests/RuntimeABI/NativeImportMarshalling.sharnou',
@@ -179,6 +187,10 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Test-Win64OsUnwindD3.ps1
+      - name: H.4.0-D.4 Windows x64 Control-PC unwind conformance
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-Win64OsUnwindD4.ps1
       - name: Keep model readiness blocked
         shell: powershell
         run: |
