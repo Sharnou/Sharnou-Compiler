@@ -1260,6 +1260,7 @@ function Emit-Win64OsUnwindD3Probe {
     $establisherSlot = $scratch + 0x540
     $liveRspSlot = $scratch + 0x548
     $moduleHandleSlot = $scratch + 0x550
+    $failureCodeSlot = $scratch + 0x558
     $expectedRegisterBase = $scratch + 0x560
     $contextPointersSlot = $scratch + 0x5A0
     $handlerDataSlot = $scratch + 0x6A0
@@ -1267,6 +1268,7 @@ function Emit-Win64OsUnwindD3Probe {
     if (($contextStart % 16) -ne 0 -or
         ($contextEnd + 0x10) -gt $requiredEnd -or
         ($expectedRegisterBase + 0x38) -gt $requiredEnd -or
+        ($failureCodeSlot + 8) -gt $requiredEnd -or
         ($contextPointersSlot + 0x100) -gt $requiredEnd -or
         ($handlerDataSlot + 8) -gt $requiredEnd -or
         ($contextEnd + 0x10) -gt [int]$script:ActiveContext.FrameSize -or
@@ -1286,6 +1288,9 @@ function Emit-Win64OsUnwindD3Probe {
     foreach ($guard in $guards) {
         Emit-StoreImm64Frame -SlotPosition ([int]$guard.Slot) -Value ([UInt64]$guard.Value)
     }
+
+    # Temporary D.3 diagnostic: report the last phase reached on failure.
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]10)
 
     # Snapshot both frame transitions from the still-live stack chain before
     # RtlVirtualUnwind mutates the copied CONTEXT. No expected value is derived
@@ -1323,6 +1328,7 @@ function Emit-Win64OsUnwindD3Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
 
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]20)
     # First lookup/unwind: d3_inner -> d3_outer.
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlLookupFunctionEntry' -ParameterTypes @('DWORD64','PDWORD64','PUNWIND_HISTORY_TABLE') -ReturnType 'PRUNTIME_FUNCTION' -ArgumentDescriptors @(
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
@@ -1338,6 +1344,7 @@ function Emit-Win64OsUnwindD3Probe {
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
 
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]30)
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0))
     Emit-StoreRaxFrame -SlotPosition $liveRspSlot
         # Pass writable, zero-initialized, bounded storage for the optional
@@ -1346,6 +1353,7 @@ function Emit-Win64OsUnwindD3Probe {
     for($pointerIndex=0;$pointerIndex -lt 32;$pointerIndex++){
         Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
     }
+Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]40)
 Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PVOID_PTR','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
@@ -1359,12 +1367,14 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     )
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]50)
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0,0x48,0x3B,0x85))
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $liveRspSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-LoadRaxFrame -SlotPosition $establisherSlot
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xE8))
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]51)
     foreach ($field in @(
         [pscustomobject]@{ Expected=$expectedInnerRipSlot; Actual=($contextStart + 0xF8) },
         [pscustomobject]@{ Expected=$expectedInnerRspSlot; Actual=($contextStart + 0x98) },
@@ -1385,6 +1395,8 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     )
     $contextRegisterOffsets = @(0x90,0xA8,0xB0,0xD8,0xE0,0xE8,0xF0)
     for ($i=0; $i -lt $outerSentinels.Count; $i++) {
+        Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64](60 + $i))
+        Emit-LoadRaxFrame -SlotPosition ($contextStart + $contextRegisterOffsets[$i])    for ($i=0; $i -lt $outerSentinels.Count; $i++) {
         Emit-LoadRaxFrame -SlotPosition ($contextStart + $contextRegisterOffsets[$i])
         Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9))
         Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$outerSentinels[$i]))
@@ -1414,6 +1426,7 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
         Emit-StoreRaxFrame -SlotPosition $expectedSlot
     }
 
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]70)
     # Second lookup/unwind: the recovered d3_outer context -> __entry.
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlLookupFunctionEntry' -ParameterTypes @('DWORD64','PDWORD64','PUNWIND_HISTORY_TABLE') -ReturnType 'PRUNTIME_FUNCTION' -ArgumentDescriptors @(
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
@@ -1429,6 +1442,7 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
 
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]80)
     # The second establisher frame must be the outer frame pointer recorded
     # directly from the physical RBP chain.
     Emit-LoadRaxFrame -SlotPosition $expectedInnerRbpSlot
@@ -1438,6 +1452,7 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
         for($pointerIndex=0;$pointerIndex -lt 32;$pointerIndex++){
         Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
     }
+Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]90)
 Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # HandlerData output slot
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PVOID_PTR','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
@@ -1451,6 +1466,7 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     )
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]100)
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0,0x48,0x3B,0x85))
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $liveRspSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
@@ -1459,6 +1475,7 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $expectedInnerRbpSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
 
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]101)
     foreach ($field in @(
         [pscustomobject]@{ Expected=$expectedMainRipSlot; Actual=($contextStart + 0xF8) },
         [pscustomobject]@{ Expected=$expectedMainRspSlot; Actual=($contextStart + 0x98) },
@@ -1474,6 +1491,9 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     # that d3_outer saved in its own prologue.
     for ($i=0; $i -lt 7; $i++) {
         $expectedSlot = $expectedRegisterBase + ($i * 8)
+        Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64](110 + $i))
+        Emit-LoadRaxFrame -SlotPosition $expectedSlot    for ($i=0; $i -lt 7; $i++) {
+        $expectedSlot = $expectedRegisterBase + ($i * 8)
         Emit-LoadRaxFrame -SlotPosition $expectedSlot
         Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
         $fieldOffset = $contextStart + $contextRegisterOffsets[$i]
@@ -1481,6 +1501,7 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
         Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     }
 
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]120)
     foreach ($guard in $guards) {
         Emit-LoadRaxFrame -SlotPosition ([int]$guard.Slot)
         Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9))
@@ -1492,7 +1513,7 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
     Emit-Jump -Label $doneLabel
     Mark-CodeLabel -Label $failLabel
-    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    Emit-LoadEaxFrame -SlotPosition $failureCodeSlot
     Mark-CodeLabel -Label $doneLabel
 }
 
