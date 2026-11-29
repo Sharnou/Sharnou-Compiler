@@ -479,8 +479,13 @@ function Compare-BaselineArchiveInventories {
         $seenWindows = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
         $entries = if ($null -ne $document.entries) { @($document.entries) } else { @($document.files) }
         foreach ($entry in $entries) {
-            $safe = ConvertTo-BaselineEntryPath -EntryName ([string]$entry.originalName)
-            if ($safe.IsDirectory -ne [bool]$entry.isDirectory -or $safe.RelativePath -cne [string]$entry.path) {
+            $isDirectory = $false
+            if ($entry.PSObject.Properties['isDirectory']) { $isDirectory = [bool]$entry.isDirectory }
+            $originalName = [string]$entry.path
+            if ($entry.PSObject.Properties['originalName']) { $originalName = [string]$entry.originalName }
+            elseif ($isDirectory) { $originalName += '/' }
+            $safe = ConvertTo-BaselineEntryPath -EntryName $originalName
+            if ($safe.IsDirectory -ne $isDirectory -or $safe.RelativePath -cne [string]$entry.path) {
                 throw 'Inventory entry path and directory metadata are inconsistent.'
             }
             if (-not $seenExact.Add($safe.RelativePath)) { throw 'Inventory contains duplicate exact paths.' }
