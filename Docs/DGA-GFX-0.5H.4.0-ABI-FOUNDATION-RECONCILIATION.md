@@ -153,7 +153,7 @@ No DNS, socket creation/connection, network traffic, TLS, HTTP, public crawling,
 
 ### H.4.0-D.1 implementation handoff
 
-D.1 adds diagnostic-only KERNEL32 imports for `RtlCaptureContext`, `RtlLookupFunctionEntry`, and the seven-argument AMD64 `RtlVirtualUnwind`. It preserves the H.4.0-C typed call planner and single imported-call emitter. A compiler-owned diagnostic intrinsic exercises real `RtlCaptureContext` with a 16-byte-aligned `0x4D0` AMD64 CONTEXT allocation and guard regions. The independent PE verifier requires all three imports.
+D.1 adds diagnostic-only KERNEL32 imports for `RtlCaptureContext`, `RtlLookupFunctionEntry`, and the selected Windows SDK AMD64 eight-parameter `RtlVirtualUnwind` declaration, including the bounded `PVOID* HandlerData` slot. It preserves the H.4.0-C typed call planner and single imported-call emitter. A compiler-owned diagnostic intrinsic exercises real `RtlCaptureContext` with a 16-byte-aligned `0x4D0` AMD64 CONTEXT allocation and guard regions. The independent PE verifier requires all three imports.
 
 D.1 does not perform OS function lookup or virtual unwind. D.2-D.5 remain pending. H.4.0-E original archive/member provenance and H.4.0-F final ABI reconciliation remain mandatory; no H.4.0-D result alone constitutes ABI acceptance.
 
@@ -191,3 +191,20 @@ The previous seven-argument assumption came from the prose note on the Microsoft
 **Qualification at the discovery head:** H.4.0-B stack-probe/unwind, H.4.0-B Runtime ABI, all H.4.0-C suites and D.1 passed on run 46252402647. D.2 correctly failed its strict caller-recovery assertion (9 passed, 1 failed); D.3 was skipped. This was a diagnostic discovery run, not D.2 acceptance.
 
 **Current implementation state:** the manifest, D.2 and both D.3 call sites, planner regressions and D.1/D.2/D.3 test contracts have been updated to the eight-parameter SDK declaration. This follow-up source head still requires a fresh exact-head Windows run to prove that EstablisherFrame is written, caller RIP/RSP/RBP recover correctly, all seven nonvolatile GPRs restore across both nested transitions, and the inherited gates remain green. No H.4.0-D or final ABI acceptance is claimed.
+
+
+## 10. D.2 exact-head Windows result - 2026-11-29
+
+D.2 is **WINDOWS_TEST_PASSED** on exact source head `f78125f4ebfd0f6af5873e2735c296fcb7b68da6`:
+
+- Pull-request run [46253310150](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46253310150): D.2 **11/11 PASS**.
+- Push run [46253304468](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46253304468): D.2 **11/11 PASS** on the same SHA.
+- H.4.0-B stack-probe/unwind **6/6 PASS**; runtime ABI **PASS**.
+- H.4.0-C typed planner, generated calls and manifest-backed native-import marshalling **PASS**.
+- D.1 **36/36 PASS**.
+- Independent PE verification **PASS**.
+- D.2 runtime markers demonstrate successful context capture and normalization, function lookup, loaded-image identity check, runtime-function/UNWIND_INFO validation, Windows virtual unwind return, unchanged live RSP, EstablisherFrame oracle, caller RIP/RSP/RBP comparison and intact guards.
+
+The earlier D.2 STATUS_ACCESS_VIOLATION no longer reproduces on this exact head. The correction aligns the `RtlVirtualUnwind` call with the eight positional parameters read from the selected Windows SDK header, including a bounded `PVOID* HandlerData` output slot before `EstablisherFrame`. D.2 also uses a controlled body-state ControlPc/RSP and bounded writable storage for the HandlerData and ContextPointers outputs. The D.2 test now verifies caller recovery, not merely API return.
+
+**Important evidence qualification:** the overall runs still conclude FAILURE because D.3 subsequently fails its nested runtime oracle (8 passed, 1 failed). Do not mark the full D. milestone, H.4.0-D or final ABI accepted from the D.2 pass. D.3/D.4/D.5 and mandatory H.4.0-E/H.4.0-F remain open.
