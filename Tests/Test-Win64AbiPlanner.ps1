@@ -64,6 +64,25 @@ try {
 
     $signedReturn=Get-SharnouWin64CallPlan -Signature (New-TestSignature -ParameterTypes @() -ReturnType 'I64') -ArgumentCount 0
     Assert-Plan ($signedReturn.ReturnWidthBits -eq 64 -and $signedReturn.ReturnSigned -and $signedReturn.ReturnRegister -eq 'RAX') '64-bit signed return classification'
+
+    $returnCases = @(
+        [pscustomobject]@{ Type='I8'; Width=8; Signed=$true; Extension='SignExtend' },
+        [pscustomobject]@{ Type='U8'; Width=8; Signed=$false; Extension='ZeroExtend' },
+        [pscustomobject]@{ Type='I16'; Width=16; Signed=$true; Extension='SignExtend' },
+        [pscustomobject]@{ Type='U16'; Width=16; Signed=$false; Extension='ZeroExtend' },
+        [pscustomobject]@{ Type='I32'; Width=32; Signed=$true; Extension='SignExtend' },
+        [pscustomobject]@{ Type='U32'; Width=32; Signed=$false; Extension='ZeroExtend' },
+        [pscustomobject]@{ Type='I64'; Width=64; Signed=$true; Extension='None' },
+        [pscustomobject]@{ Type='U64'; Width=64; Signed=$false; Extension='None' }
+    )
+    foreach ($returnCase in $returnCases) {
+        $returnPlan = Get-SharnouWin64CallPlan -Signature (New-TestSignature -ParameterTypes @() -ReturnType $returnCase.Type) -ArgumentCount 0
+        $valid = $returnPlan.ReturnWidthBits -eq $returnCase.Width -and
+                 $returnPlan.ReturnSigned -eq $returnCase.Signed -and
+                 $returnPlan.ReturnExtension -eq $returnCase.Extension -and
+                 $returnPlan.ReturnRegister -eq 'RAX'
+        Assert-Plan $valid ("return width, signedness and RAX extension pinned for "+$returnCase.Type)
+    }
     $voidReturn=Get-SharnouWin64CallPlan -Signature (New-TestSignature -ParameterTypes @() -ReturnType 'VOID') -ArgumentCount 0
     Assert-Plan ($voidReturn.ReturnClass -eq 'Void' -and $voidReturn.ReturnWidthBits -eq 0) 'void return classification'
 
