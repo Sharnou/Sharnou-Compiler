@@ -180,3 +180,14 @@ These follow-on milestones are planning entries, not implementation authorizatio
 **H.4: DESIGN CANDIDATE / DEPENDENCY RECONCILIATION REQUIRED / IMPLEMENTATION NOT STARTED.**
 
 H.3 remains Windows-qualified at its exact PR head with 266/266 tests. The H.4 branch is intentionally isolated and begins from that exact H.3 commit. PR #16/#17 ABI work remains separate and unmerged. No native API import is claimed to work on the H.3 base.
+
+ 
+## 9. H.4.0 dependency reconciliation - 2026-11-29
+
+The immediate H.4 priority is tracked by [issue #58](https://github.com/Sharnou/Sharnou-Compiler/issues/58). The source graph and blob audit is recorded in [DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md](DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md).
+
+PR #17 is the preferred ABI candidate for a path-limited transplant because it is a strict descendant of PR #16. H.3 and the ABI branches diverge from common base `f80dae6fc6efccce84bc733a7529664085b3250e`; the H.3 Stage0 and PE verifier blobs are unchanged from that base. No whole-branch merge is permitted. PR #18 is excluded because it bundles the distinct process-broker track, and its recorded ABI runs point to an older commit than its current head.
+
+Two ABI closure gaps are confirmed in source: PR #17's IAT helper marshals stack arguments only while call sites manually prepare RCX/RDX/R8/R9; and no Windows OS `RtlVirtualUnwind` runtime test was identified. The baseline runner sets `members_verified_against_original_sha256_manifest=false`; M1-M6 provenance and the distinct R25-R4 archive comparison remain open.
+
+**H.4.0-A static graph/blob reconciliation: COMPLETE. H.4.0-B/C/D/F: NOT STARTED. H.4.0-E: BLOCKED.** Issues #1 and #9 remain open. No native imports, networking, TLS, crawling, model activation or process authority are enabled.

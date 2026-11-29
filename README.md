@@ -177,3 +177,12 @@ H.4 does not perform DNS, socket connections, TLS, HTTP or public crawling. Its 
 
 The H.4 documentation branch's inherited regression guard passed Windows run [46203631718](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46203631718) on docs head `f9c6297e1863ddaad882385ae32d69e380cb32d8`: H.1 19/19, H.2 28/28, H.3 21/21 and inherited 198/198 (266/266 total). This confirms the existing H.3 regression chain remains green; it is not H.4 native-import implementation evidence.
 
+
+ 
+### DGA-GFX-0.5H.4.0 - ABI foundation reconciliation
+
+The immediate H.4 priority is [issue #58](https://github.com/Sharnou/Sharnou-Compiler/issues/58). The H.4.0 source graph audit is in [Docs/DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md](Docs/DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md).
+
+PR #17 is the preferred ABI source candidate because it contains PR #16's stack-probe/unwind work. It must be transplanted selectively onto the H.4 branch; wholesale merge of the divergent candidate branch is prohibited. The current PR #17 helper still relies on manual RCX/RDX/R8/R9 setup, and Windows OS unwind-walk testing is missing. Baseline provenance and exact M1-M6/R25-R4 comparison also remain open.
+
+Status: H.4.0-A static source reconciliation is complete; code integration and ABI acceptance are not. No native networking, TLS, crawler, model inference, or model-facing process execution is active.
