@@ -474,3 +474,12 @@ E.2.1 removes media type from the package identity decision while preserving all
 ## E.2.1.2 - Preflight state synchronization
 
 The candidate `17fae47f4f363008f199ebd06fb06bc7f93ddbc1` passed the inherited suites and E.1 synthetic tests, then failed the final E.2 preflight state assertion. The E.2 state in the manifest had been set to `RETRY_PENDING_CONTENT_TYPE_NEUTRALIZATION`, while preflight required `READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION`. Commit `f552208acfeb40383a07fa02984a6e73ee02ef76` corrected only this manifest state and retained the earlier failure in `last_attempt`. New exact-head Windows runs #46298594336 and #46298598806 are queued/in progress. Package hash verification and real archive audit remain pending.
+
+
+## E.2.1.4 - Path-specific immutable package-member limits - 2026-11-29
+
+Run [#46299152969](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46299152969) reached the real outer-package validation after the parser correction. It verified the pinned outer package byte length and SHA-256, then failed closed because the pinned R25-R4 ZIP member is 1,526,590 expanded bytes but the extraction path used a generic 600,000-byte member cap. No original archive audit began.
+
+The remediation binds the three large immutable package members to their sizes in the versioned manifest: M1-M6 95,939 bytes, original sidecar 12,820 bytes and R25-R4 1,526,590 bytes. Each is checked for exact length before extraction and receives that exact per-member extraction bound. Supplementary report members retain the 600,000-byte default and the 3,000,000-byte aggregate expansion ceiling remains unchanged. The evidence package and historical archives are not modified.
+
+Next: exact-head Windows qualification of this corrected member-bound logic; then complete Windows archive auditing and artifact review (E.2.2). E.3 and E.4 remain blocked until E.2 is independently accepted. H.4.0-F remains closed.
