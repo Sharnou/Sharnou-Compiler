@@ -23,6 +23,7 @@ on:
       - devagent-gfx-h4-0b-abi-source-transplant-20261129
       - devagent-gfx-h4-0c-signature-driven-marshalling-20261129
       - devagent-gfx-h4-0d-windows-os-unwind-20261129
+      - devagent-h4-d4-control-pc-conformance-20261129
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
