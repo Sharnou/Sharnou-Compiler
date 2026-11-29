@@ -640,33 +640,7 @@ function Emit-StackArgumentRax {
     if ($Offset -lt 0x20 -or $Offset -gt 0x78 -or ($Offset % 8) -ne 0) { throw "Invalid Windows x64 stack argument offset: $Offset" }
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0x44, 0x24, [byte]$Offset))
 }
-function Emit-Win64CallIat {
-    param([UInt32] $TargetRva, [object[]] $StackArguments = @())
-    if ($StackArguments.Count -gt 12) { throw "Windows x64 IAT calls support at most 12 stack arguments; received $($StackArguments.Count)." }
-    # Reserve shadow space plus all stack arguments, rounded to 16 bytes.
-    $callFrameSize = Align-Up -Value (0x20 + ($StackArguments.Count * 8)) -Alignment 0x10
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC))
-    Emit-I32 -Value $callFrameSize
-    for ($i = 0; $i -lt $StackArguments.Count; $i++) {
-        $argument = $StackArguments[$i]
-        switch ([string]$argument.Kind) {
-            'Immediate' {
-                Emit-Bytes -Bytes ([byte[]]@(0x48, 0xB8))
-                Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$argument.Value))
-            }
-            'FrameAddress' { Emit-LeaRaxFrame -SlotPosition ([int]$argument.SlotPosition) }
-            'FrameQword' { Emit-LoadRaxFrame -SlotPosition ([int]$argument.SlotPosition) }
-            'FrameDword' { Emit-LoadEaxFrame -SlotPosition ([int]$argument.SlotPosition) }
-            'DataAddress' { Emit-DataAddress -DataItem $argument.DataItem }
-            'CodeAddress' { Emit-LeaRaxCodeLabel -Label ([string]$argument.Label) }
-            default { throw "Unsupported Windows x64 stack-argument descriptor kind: '$($argument.Kind)'." }
-        }
-        Emit-StackArgumentRax -Offset (0x20 + ($i * 8))
-    }
-    Emit-CallIat -TargetRva $TargetRva
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xC4))
-    Emit-I32 -Value $callFrameSize
-}
+
 function Emit-LoadRdiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-StoreRdiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-LoadRsiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0xB5)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
