@@ -137,6 +137,7 @@ $manifest = [ordered]@{
         filename = [IO.Path]::GetFileName($payloadFull)
         bytes = $payloadBytes.Length
         sha256 = Get-RecoverySha256 -Bytes $payloadBytes
+        raw_deflate_sha256 = Get-RecoverySha256 -Bytes $compressedBytes
         stored_crc32 = ('{0:x8}' -f $storedCrc32)
         computed_crc32 = ('{0:x8}' -f $computedCrc32)
         stored_isize = [uint64]$storedSize
