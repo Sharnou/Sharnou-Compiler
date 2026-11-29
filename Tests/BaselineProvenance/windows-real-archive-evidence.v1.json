@@ -4,28 +4,32 @@
   "tracking_issue": "https://github.com/Sharnou/Sharnou-Compiler/issues/71",
   "parent_branch": "devagent-h4-e-baseline-provenance-20261129",
   "parent_head": "bfe73f4cedb59231e9814fc1bf21daff6ba3a17a",
+  "candidate_branch": "devagent-h4-e2-windows-real-archive-audit-20261129",
   "evidence_state": {
-    "e1_synthetic_windows_qualification": "IN_PROGRESS_ON_949F_FAILED_AT_MISSING_AUDIT_FIELD_FIX_PRESENT_ON_BFE73F",
+    "e1_synthetic_windows_qualification": "PASS",
+    "e1_2_windows_qualification": "PASS",
+    "e1_2_exact_head": "bfe73f4cedb59231e9814fc1bf21daff6ba3a17a",
+    "e1_2_push_run": "46287574946",
+    "e1_2_pr_run": "46287579663",
+    "package_materialized_in_working_environment": "YES_SHA256_VERIFIED",
     "package_url": "NOT_PROVIDED_TO_GITHUB_ACTIONS",
-    "package_materialized_in_working_environment": "YES",
     "package_windows_verification": "NOT_RUN",
     "m1_m6_windows_powershell_audit": "NOT_RUN",
     "r25_r4_windows_powershell_audit": "NOT_RUN",
     "windows_sidecar_verification": "NOT_RUN",
     "windows_inventory_comparison": "NOT_RUN",
-    "e3_m1_m6_83_case_replay": "NOT_RUN",
-    "h4_0_f": "NOT_STARTED",
-    "e1_2_windows_qualification": "IN_PROGRESS",
-    "e1_2_push_run": "46287574946",
-    "e1_2_pr_run": "46287579663",
-    "e2_windows_audit": "NOT_RUN",
-    "e2_package_url": "NOT_PROVIDED"
+    "e2_windows_audit": "BLOCKED_ON_EVIDENCE_PACKAGE_PUBLICATION",
+    "e2_package_url": "NOT_PROVIDED",
+    "e3_m1_m6_83_case_replay": "NOT_STARTED",
+    "e4_historical_m6_fix1_adjudication": "NOT_STARTED",
+    "h4_0_f": "CLOSED_NOT_STARTED"
   },
   "evidence_package": {
     "filename": "H4.0-E-Archive-Evidence-Package-20261129.zip",
     "size_bytes": 1639853,
     "sha256": "6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6",
-    "package_download_url": "NOT_PROVIDED"
+    "package_download_url": "NOT_PROVIDED",
+    "allowed_download_hosts": []
   },
   "inputs": {
     "m1_m6": {
@@ -63,12 +67,13 @@
     "windows_m1_m6_files": 126,
     "windows_r25_r4_files": 611,
     "comparison": "DIFFERENT",
+    "complete_path_length_sha256_comparison": true,
     "reports_uploaded": true,
     "inherited_h1_h4d_tests": "PASS"
   },
   "downstream": {
     "e3": "original M1-M6 83/83 replay",
     "e4": "historical M6 failure/Fix1/owner baseline adjudication",
-    "h4_0_f": "final ABI/foundation acceptance"
+    "h4_0_f": "final ABI/foundation acceptance after E.1-E.4"
   }
 }
