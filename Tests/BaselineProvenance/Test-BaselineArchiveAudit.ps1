@@ -220,7 +220,7 @@ try {
     $crcBytes = [IO.File]::ReadAllBytes($crcZip)
     $localSignature = Find-TestSignature -Bytes $crcBytes -Signature ([byte[]](0x50,0x4B,0x03,0x04))
     $dataOffset = $localSignature+30+[BitConverter]::ToUInt16($crcBytes,$localSignature+26)+[BitConverter]::ToUInt16($crcBytes,$localSignature+28)
-    $crcBytes[$dataOffset] = $crcBytes[$dataOffset] -bxor 1
+    $crcBytes[$dataOffset] = [byte]0xFF
     Write-TestBytes -Path $crcZip -Bytes $crcBytes
     Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $crcZip -ExpectedSha256 (Get-TestHash -Bytes $crcBytes) -ExpectedSizeBytes $crcBytes.LongLength } 'corrupted member data fails CRC/decompression validation'
 
