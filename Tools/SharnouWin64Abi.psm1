@@ -172,4 +172,87 @@ function Get-SharnouWin64CallPlan {
     }
 }
 
-Export-ModuleMember -Function Get-SharnouWin64TypeDescriptor, Get-SharnouWin64CallPlan
+function Assert-SharnouWin64ArgumentDescriptor {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][object] $Parameter,
+        [Parameter(Mandatory = $true)][object] $Descriptor
+    )
+
+    $typeDescriptor = $null
+    if ($null -ne $Parameter.PSObject.Properties['TypeDescriptor']) {
+        $typeDescriptor = $Parameter.TypeDescriptor
+    }
+    if ($null -eq $typeDescriptor) {
+        $typeDescriptor = Get-SharnouWin64TypeDescriptor -TypeName ([string]$Parameter.CanonicalType)
+    }
+    if (-not $typeDescriptor.Supported -or $typeDescriptor.AbiClass -notin @('Integer','Pointer')) {
+        throw "Unsupported ABI class '$($typeDescriptor.AbiClass)' for parameter '$($Parameter.Name)'."
+    }
+
+    $kind = [string]$Descriptor.Kind
+    switch ($kind) {
+        'Immediate' {
+            if ($typeDescriptor.AbiClass -ne 'Integer') {
+                throw "Immediate constants cannot represent native pointer/handle parameter '$($Parameter.CanonicalType)'."
+            }
+            $value = [Int64]$Descriptor.Value
+            $width = [int]$typeDescriptor.WidthBits
+            if ($typeDescriptor.Signed) {
+                if ($width -lt 64) {
+                    $minimum = -([Int64][Math]::Pow(2,($width - 1)))
+                    $maximum = ([Int64][Math]::Pow(2,($width - 1))) - 1
+                    if ($value -lt $minimum -or $value -gt $maximum) {
+                        throw "Immediate $value is outside signed $width-bit range for '$($Parameter.CanonicalType)'."
+                    }
+                }
+            } else {
+                if ($value -lt 0) {
+                    throw "Negative immediate $value is not valid for unsigned '$($Parameter.CanonicalType)'; provide its explicit unsigned bit pattern."
+                }
+                if ($width -lt 64) {
+                    $maximum = ([UInt64]([Math]::Pow(2,$width))) - 1
+                    if ([UInt64]$value -gt $maximum) {
+                        throw "Immediate $value is outside unsigned $width-bit range for '$($Parameter.CanonicalType)'."
+                    }
+                }
+            }
+        }
+        'Null' {
+            if ($typeDescriptor.AbiClass -ne 'Pointer') {
+                throw "NULL is valid only for pointer/handle parameters, not '$($Parameter.CanonicalType)'."
+            }
+        }
+        'FrameAddress' {
+            if ($typeDescriptor.AbiClass -ne 'Pointer') {
+                throw "FrameAddress is valid only for pointer/handle parameters, not '$($Parameter.CanonicalType)'."
+            }
+        }
+        'DataAddress' {
+            if ($typeDescriptor.AbiClass -ne 'Pointer') {
+                throw "DataAddress is valid only for pointer/handle parameters, not '$($Parameter.CanonicalType)'."
+            }
+        }
+        'FrameQword' {
+            if ($typeDescriptor.AbiClass -eq 'Integer' -and $typeDescriptor.WidthBits -ne 64) {
+                throw "FrameQword cannot supply $($typeDescriptor.WidthBits)-bit scalar '$($Parameter.CanonicalType)'."
+            }
+        }
+        'FrameDword' {
+            if ($typeDescriptor.AbiClass -ne 'Integer' -or $typeDescriptor.WidthBits -gt 32) {
+                throw "FrameDword requires an integer scalar of at most 32 bits, not '$($Parameter.CanonicalType)'."
+            }
+        }
+        'CodeAddress' {
+            if ($typeDescriptor.AbiClass -ne 'Pointer' -or $typeDescriptor.CanonicalType -cne 'LPTHREAD_START_ROUTINE') {
+                throw "CodeAddress is restricted to the compiler-owned LPTHREAD_START_ROUTINE callback, not '$($Parameter.CanonicalType)'."
+            }
+        }
+        default {
+            throw "Unsupported native argument descriptor kind '$kind'."
+        }
+    }
+    return $true
+}
+
+Export-ModuleMember -Function Get-SharnouWin64TypeDescriptor, Get-SharnouWin64CallPlan, Assert-SharnouWin64ArgumentDescriptor
