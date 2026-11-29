@@ -1,0 +1,128 @@
+# H.4.0-E.2 - Windows PowerShell 5.1 Real-Archive Attestation
+
+**Tracking issue:** [#71](https://github.com/Sharnou/Sharnou-Compiler/issues/71)  
+**Parent E branch:** devagent-h4-e-baseline-provenance-20261129  
+**Parent observed head:** 949f2248914ba57523d4abe94081a51dc7286c84  
+**E.1.1 repair:** 949f2248914ba57523d4abe94081a51dc7286c84  
+**Exact-head E.1.1 Windows runs:** push [#46286859735](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286859735) and PR [#46286864143](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286864143), both IN PROGRESS when this design was recorded  
+**E.2 branch:** devagent-h4-e2-windows-real-archive-audit-20261129  
+**Disposition:** DESIGN CREATED / BLOCKED ON WINDOWS E.1.1 PASS AND EVIDENCE-PACKAGE INTAKE
+
+## 1. Objective
+
+Use the existing Sharnou PowerShell archive auditor on the exact original M1-M6 and R25-R4 archive byte streams under 64-bit Windows PowerShell 5.1. Reproduce the previously completed independent raw-byte inventories and content comparison within the Windows qualification environment.
+
+E.2 is distinct from E.1 synthetic ZIP parser/sidecar adversarial testing, E.3 execution of the 83 M1-M6 frozen regression cases, E.4 reconciliation of historical compiler/test evidence and owner-approved baseline selection, and H.4.0-F final ABI/foundation acceptance.
+
+Do not claim E.2 complete because the Python raw-byte comparison already exists. Windows PowerShell must execute the actual repository module/CLI and generate its own reports.
+
+## 2. Entry gates
+
+1. H.4.0-E.1.1 must pass on an exact branch head. The strict-mode collection-count fix currently exists in PR #69 commit 949f2248914ba57523d4abe94081a51dc7286c84, but its exact-head Windows push/PR workflows were still IN PROGRESS at issue creation. Do not infer a result.
+2. Preserve the E.1 synthetic test suite and inherited H.1-H.4.0-D test matrix. Do not modify D.1-D.5 or lower any gate.
+3. Materialize the owner-reviewed evidence package into the Windows runner using a verifiable, immutable input URL or a repository-hosted file. The workflow must not reference the ChatGPT container's /mnt/data path; that path is not present on GitHub-hosted Windows runners.
+4. Pin the evidence-package byte length and SHA-256 before opening it. Reject unavailable URLs, changed package bytes, content-length mismatch, redirected/ambiguous source identity, and hash mismatch.
+
+## 3. Immutable input manifest
+
+Prepared package:
+- Filename: H4.0-E-Archive-Evidence-Package-20261129.zip
+- Size: 1,639,853 bytes
+- SHA-256: 6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6
+
+Package contains the exact original inputs and evidence:
+- M1-M6 ZIP: 95,939 bytes; SHA-256 0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164.
+- M1-M6 original embedded sidecar: 12,820 bytes; SHA-256 61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9.
+- R25-R4 ZIP: 1,526,590 bytes; SHA-256 CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274.
+- Supplementary inventories and comparison reports.
+
+The package is already available in the current ChatGPT working area as a downloadable artifact, but a GitHub Actions runner cannot read that local path. Attach the package to issue #71 or place it at an owner-controlled stable HTTPS location. Once the download URL exists, record it in the E.2 evidence manifest and use it as a pinned input. Do not invent a URL or substitute a repository-generated source archive.
+
+## 4. Windows runner intake requirements
+
+Implement a dedicated script such as Tests/BaselineProvenance/Test-H4RealArchiveQualification.ps1 or an equivalent wrapper that:
+
+1. Requires a configured evidence-package URL and expected SHA-256/size; fail closed when either is absent.
+2. Downloads with an explicit finite timeout, rejects non-HTTPS transport, and records the final URL and redirect chain. The final URL host must match the configured host allowlist.
+3. Writes to a new temporary directory using CreateNew semantics; never overwrites an existing path.
+4. Checks package bytes, size, SHA-256 and ZIP integrity before processing members.
+5. Uses bounded ZIP enumeration and path safety checks for the outer package. Reject duplicate/case-folded names, rooted/traversal paths, ADS, device names, links, oversized entries and aggregate expansion overflow.
+6. Extracts only the three pinned input files and supplementary JSON/Markdown reports into a canonical temporary root. No file may be written outside that root.
+7. Confirms inner archive SHA-256/length before passing either source to the archive auditor.
+8. Invokes Tools/BaselineProvenance/Run-H4BaselineProvenance.ps1 under 64-bit Windows PowerShell 5.1 with fresh output directories.
+9. Captures stdout/stderr, script exit code, branch, exact HEAD, Windows build, PowerShell version, runner identity, package/archive/tool hashes and output inventory/report hashes.
+10. Uploads reports as a workflow artifact with an engineering-evidence retention period. The archive package itself should not be re-published as a generated executable or release artifact.
+
+## 5. Expected Windows archive-audit result
+
+The E.2 Windows parser must independently verify:
+
+### M1-M6 original archive
+- Raw archive SHA-256: 0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164.
+- Raw size: 95,939 bytes.
+- 126 regular file entries.
+- Internal sidecar path: Sharnou-Compiler-Milestone6/SHA256SUMS.txt.
+- Internal sidecar SHA-256: 61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9.
+- 125 sidecar rows; exactly 125/125 non-sidecar members verified.
+- Malformed, duplicate, missing, unlisted and mismatching member counts all zero.
+
+### R25-R4 archive
+- Raw SHA-256: CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274.
+- Raw size: 1,526,590 bytes.
+- 611 regular file entries.
+- Zero duplicate names.
+- CRC and decompression PASS.
+
+### Cross-archive comparison
+Expected independent comparison:
+- Classification: DIFFERENT.
+- M1-M6 files: 126.
+- R25-R4 files: 611.
+- Common paths: 126.
+- Byte-identical shared files: 111.
+- Changed shared paths: 15.
+- M1-M6-only paths: 0.
+- R25-R4-only paths: 485.
+
+The Windows-generated complete inventories must be compared against the supplementary reports by exact normalized path, byte length and SHA-256. Counts alone are not adequate. Any discrepancy in path normalization, role classification, missing paths or hashes is an E.2 failure requiring investigation.
+
+The 15 known changed shared paths include the historical runners, Tests/Negative/UnsupportedSyntax.sharnou, and Tools/SharnouPEVerify.ps1. Their semantic differences mean the archives are not equivalent. Do not merge their contents or replace M1-M6 with R25-R4.
+
+## 6. Deliverables
+
+- Windows PowerShell 5.1 evidence-package intake and audit runner.
+- Versioned machine-readable run manifest with URL, package hash, input archive hashes, PowerShell/Windows version, branch/head, tool hashes, exit codes and artifact hashes.
+- Windows-generated M1-M6 and R25-R4 inventories.
+- Windows-generated 125/125 M1-M6 sidecar verification report.
+- Windows-generated full comparison report and explicit DIFFERENT disposition.
+- CI artifact links and exact-head run/job IDs.
+- Updates to H.4.0-E ledger, AI session state and issue register.
+
+## 7. Fail-closed and security constraints
+
+- Do not execute any executable, script or compiler discovered inside either ZIP. The auditor reads and hashes; it never launches archive members.
+- No network destinations outside the configured single download host. Avoid a generic web fetch abstraction or model-controlled URL.
+- No unbounded redirect, archive size, entry count, individual expansion or aggregate expansion.
+- No write outside the new temporary workspace.
+- No Expand-Archive call on unverified bytes.
+- No mutation of pristine ZIP bytes, original sidecar, inventory source files or expected historical test sources.
+- No change to compiler ABI, code generation, D.1-D.5, TLS/network permissions, inference, process broker or R5 security work.
+- No default-branch merge, release or owner baseline acceptance is implied by a green E.2 archive-audit workflow.
+
+## 8. Downstream sequence
+
+E.3 will replay the original M1-M6 83-case source suite against the current H.4 candidate under Windows PowerShell 5.1. It must preserve every source archive member byte-for-byte; any Stage 7A compatibility transformation is an explicitly hashed, separately generated temporary adapter. Acceptance is exactly 83 executed, 83 passed, 0 failed, 0 skipped. Preserve the original M6 compiler import-table failure as historical evidence and keep the Fix1/compatibility replay separate.
+
+E.4 will reconcile the historical M6 failure, Fix1 evidence, current H.4 compiler/verifier identity and owner-approved baseline selection. Only after E.1 through E.4 can H.4.0-F perform final ABI/foundation acceptance.
+
+## 9. Current state
+
+- Original M1-M6 and R25-R4 raw archive byte streams have been independently hashed in the working environment.
+- Original embedded M1-M6 sidecar verification passed 125/125 in the independent byte-level audit.
+- Independent cross-archive classification is DIFFERENT (111 byte-identical shared / 15 changed shared / 485 R25-R4-only / 0 M1-M6-only).
+- The exact-head Windows E.1.1 synthetic qualification run on 949f2248914ba57523d4abe94081a51dc7286c84 was still IN PROGRESS at the time this E.2 design was created.
+- No Windows PowerShell 5.1 real archive audit has run.
+- No M1-M6 83-case replay against current H.4 has run.
+- H.4.0-F has not started.
+
+**Disposition: E.2 DESIGN READY / IMPLEMENTATION BLOCKED ON E.1.1 WINDOWS PASS AND OWNER-APPROVED EVIDENCE-PACKAGE DOWNLOAD URL.**
