@@ -1381,3 +1381,12 @@ After the prior session record, one more isolated diagnostic commit was added to
 - Updated the Windows workflow's E.2 branch and PR-base filters and included the E.2 design/manifest paths. The E.2 PR will still require E.1.1 to pass and the evidence-package download URL to be pinned before implementing or running the real-archive job.
 - E.3 (M1-M6 83-case suite replay) and E.4 (historical failure/Fix1/owner baseline adjudication) remain separate follow-on gates. H.4.0-F has not started.
 - No archive member was executed. No compiler/ABI source was modified. No default-branch write, merge or release was performed. Model readiness remains blocked.
+
+
+## H.4.0-E.1.2 follow-up - exact Windows failure and correction - 2026-11-29
+
+- Exact E.1.1 PR run [#46286864143](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286864143) and push run [#46286859735](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46286859735) completed FAILURE on `949f2248914ba57523d4abe94081a51dc7286c84`.
+- The scalar `.Count` test-harness failure was fixed, but the next assertion revealed an inventory contract omission: `audit.pathRootPrefix` was not emitted by the module.
+- Corrected in E branch commit `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a` by including the configured prefix in the serialized audit metadata. This preserves original file paths/member bytes and enables comparator validation of the canonical path transform.
+- New exact-head Windows push run [#46287574946](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287574946) and PR run [#46287579663](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46287579663) are running on `bfe73f4cedb59231e9814fc1bf21daff6ba3a17a`. No pass is claimed.
+- H.4.0-E.2 design branch/PR #72 has been synchronized with the root-prefix metadata correction. It remains design-only and blocked on E.1.2 Windows success plus an owner-provided stable package URL for the Windows hosted runner.
