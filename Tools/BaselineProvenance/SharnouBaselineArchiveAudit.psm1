@@ -173,6 +173,9 @@ function Read-BaselineZipLayout {
             throw 'Encrypted or masked ZIP entry is prohibited.'
         }
         if (($method -ne 0) -and ($method -ne 8)) { throw 'Only stored and deflate ZIP compression methods are supported.' }
+        $allowedFlags = 0x0808
+        if ($method -eq 8) { $allowedFlags = 0x080E }
+        if (($flags -band (0xFFFF -bxor $allowedFlags)) -ne 0) { throw 'ZIP entry uses unsupported or reserved general-purpose flag bits.' }
         if (($flags -band 0x0008) -ne 0 -and $method -eq 0) { throw 'Data descriptors on stored entries are not accepted by this auditor.' }
         if ($compressedSize -eq 0xFFFFFFFFL -or $uncompressedSize -eq 0xFFFFFFFFL -or $localOffset -eq 0xFFFFFFFFL) {
             throw 'ZIP64 entry sizes or offsets are prohibited.'
@@ -279,6 +282,9 @@ function Get-BaselineRole {
 function Read-BaselineSha256Sidecar {
     param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)][string]$ExpectedSha256,[Parameter(Mandatory=$true)][object[]]$Files)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw 'The original SHA256 sidecar file is missing.' }
+    $sidecarItem = Get-Item -LiteralPath $Path -Force
+    if (($sidecarItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'SHA256 sidecar cannot be a reparse point.' }
+    if ($sidecarItem.Length -gt 4194304) { throw 'SHA256 sidecar exceeds the configured 4-MiB limit.' }
     $bytes = [IO.File]::ReadAllBytes($Path)
     $sidecarHash = Get-BaselineSha256 -Bytes $bytes
     if ($sidecarHash -cne $ExpectedSha256.ToLowerInvariant()) { throw 'Original SHA256 sidecar digest does not match its pinned value.' }
@@ -331,6 +337,7 @@ function New-BaselineArchiveInventory {
     if (-not (Test-Path -LiteralPath $ArchivePath -PathType Leaf)) { throw 'Baseline archive path does not identify a regular file.' }
     $fullArchive = [IO.Path]::GetFullPath($ArchivePath)
     $fileInfo = New-Object IO.FileInfo($fullArchive)
+    if (($fileInfo.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Baseline archive cannot be a reparse point.' }
     if ($fileInfo.Length -gt $MaximumArchiveBytes) { throw 'Baseline archive exceeds the configured compressed-size limit.' }
     if ($fileInfo.Length -ne $ExpectedSizeBytes) { throw 'Baseline archive byte length does not match its pinned size.' }
     if ($fileInfo.Length -gt [int]::MaxValue) { throw 'Baseline archive exceeds the supported in-memory parser range.' }
