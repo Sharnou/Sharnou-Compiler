@@ -31,6 +31,11 @@ on:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Tests/Test-SignatureMarshalling.ps1'
       - 'Tests/RuntimeABI/SignatureMarshalling.sharnou'
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-NativeImportMarshalling.ps1'
+      - 'Tests/RuntimeABI/NativeImportMarshalling.sharnou'
+      - 'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json'
       - 'Tools/SharnouPEVerify.ps1'
       - 'Tests/Test-StackProbeUnwind.ps1'
       - 'Tests/Test-RuntimeABI.ps1'
@@ -72,7 +77,11 @@ jobs:
             'Tests/Test-RuntimeABI.ps1',
             'Tests/RuntimeABI/RuntimeABICalls.sharnou',
             'Tests/Test-SignatureMarshalling.ps1',
-            'Tests/RuntimeABI/SignatureMarshalling.sharnou'
+            'Tests/RuntimeABI/SignatureMarshalling.sharnou',
+            'Tools/SharnouWin64Abi.psm1',
+            'Tests/Test-Win64AbiPlanner.ps1',
+            'Tests/Test-NativeImportMarshalling.ps1',
+            'Tests/RuntimeABI/NativeImportMarshalling.sharnou'
           )
           foreach ($path in $paths) {
             $bytes = [IO.File]::ReadAllBytes((Join-Path $PWD $path))
@@ -125,10 +134,18 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Test-RuntimeABI.ps1
-      - name: H.4.0-C signature-driven Win64 call marshalling
+      - name: H.4.0-C typed Win64 ABI planner matrix
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-Win64AbiPlanner.ps1
+      - name: H.4.0-C signature-driven generated call marshalling
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Test-SignatureMarshalling.ps1
+      - name: H.4.0-C manifest-backed native import marshalling
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-NativeImportMarshalling.ps1
       - name: Keep model readiness blocked
         shell: powershell
         run: |
