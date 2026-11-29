@@ -229,3 +229,19 @@ PR #66 (D.4) is OPEN / UNMERGED / ready for review. PR #67 (D.5) is OPEN / UNMER
 H.4.0-E is now tracked by issue [#68](https://github.com/Sharnou/Sharnou-Compiler/issues/68), with its design at `Docs/DGA-GFX-0.5H.4.0-E-BASELINE-PROVENANCE-AND-COMPARISON.md` and pinned evidence-state manifest at `Tests/BaselineProvenance/evidence.v1.json`. The M1-M6 raw ZIP (expected SHA-256 `0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164`) and original sidecar (expected SHA-256 `61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9`) are not materialized. R25-R4 ZIP (expected SHA-256 `CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274`) is identified by its release-body attachment but its raw bytes have not been materialized for this milestone. Therefore archive provenance, cross-archive comparison, and exact-head Windows PowerShell 5.1 baseline replay remain NOT RUN / BLOCKED.
 
 **Current disposition:** H.4.0-D.5 exact-head Windows CI passed; H.4.0-E design is recorded but blocked on source artifact acquisition; H.4.0-F is not started; final ABI acceptance is not claimed.
+
+
+## H.4.0-E evidence addendum - raw source archives now verified - 2026-11-29
+
+The exact original M1-M6 and R25-R4 ZIP byte streams were found in the user Library and verified independently:
+- M1-M6 archive: 95,939 bytes; SHA-256 0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164.
+- M1-M6 embedded SHA256SUMS sidecar: Sharnou-Compiler-Milestone6/SHA256SUMS.txt; 12,820 bytes; SHA-256 61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9; all 125 sidecar rows matched 125 source members with no discrepancy.
+- R25-R4 archive: 1,526,590 bytes; SHA-256 CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274; 611 entries; CRC PASS.
+
+Independent path/content comparison: DIFFERENT, not equivalent. The M1-M6 archive contains 126 files, R25-R4 611; 111 shared files are byte-identical, 15 shared files differ, no M1-M6-only paths, and 485 R25-R4-only paths. Differences include frozen regression scripts, the unsupported syntax fixture, and the PE verifier source. The M1-M6 negative if fixture was changed to elif in R25-R4. The archives remain separately identified.
+
+The original M6 historical compiler's import-table gate remains FAILED. A corrected Fix1 replay report says 83/83, but its source-to-result hash binding and exact invocation are incomplete; this does not establish an owner-approved compiler baseline.
+
+The E.1 auditor now supports an embedded sidecar path/root-prefix and has a synthetic embedded-sidecar positive/negative test. Exact-head Windows PowerShell 5.1 qualification is still pending; earlier runs failed at the synthetic E.1 step and must not be reported as passing. The 83-case source-suite replay against the current H.4 candidate is also NOT RUN.
+
+Current disposition: original archive bytes and M1-M6 sidecar hash/member verification PASS in independent byte-level review; cross-archive classification DIFFERENT; exact-head Windows PowerShell 5.1 auditor and 83-case replay pending; H.4.0-F not started.
