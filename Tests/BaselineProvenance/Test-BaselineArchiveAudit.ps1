@@ -1,0 +1,248 @@
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+Import-Module (Join-Path $repoRoot 'Tools\BaselineProvenance\SharnouBaselineArchiveAudit.psm1') -Force -ErrorAction Stop
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+$script:Passed = 0
+$script:Failed = 0
+function Assert-Baseline {
+    param([bool]$Condition,[string]$Name)
+    if ($Condition) { $script:Passed++; Write-Host ('PASS: '+$Name) -ForegroundColor Green }
+    else { $script:Failed++; Write-Host ('FAIL: '+$Name) -ForegroundColor Red }
+}
+function Reject-Baseline {
+    param([scriptblock]$Action,[string]$Name)
+    $rejected = $false
+    try { & $Action | Out-Null } catch { $rejected = $true }
+    Assert-Baseline $rejected $Name
+}
+function Get-TestHash {
+    param([byte[]]$Bytes)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace('-','').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+}
+function Write-TestZip {
+    param([string]$Path,[object[]]$Entries)
+    $file = New-Object IO.FileStream($Path,[IO.FileMode]::Create,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+    $archive = New-Object IO.Compression.ZipArchive($file,[IO.Compression.ZipArchiveMode]::Create,$false)
+    try {
+        foreach ($spec in $Entries) {
+            $entry = $archive.CreateEntry([string]$spec.Name,[IO.Compression.CompressionLevel]::Optimal)
+            if ($spec.Symlink) { $entry.ExternalAttributes = -1579159552 }
+            $stream = $entry.Open()
+            try {
+                $data = [Text.Encoding]::UTF8.GetBytes([string]$spec.Text)
+                if ($data.Length -gt 0) { $stream.Write($data,0,$data.Length) }
+            }
+            finally { $stream.Dispose() }
+        }
+    }
+    finally {
+        $archive.Dispose()
+        $file.Dispose()
+    }
+}
+function Get-TestInventory {
+    param([string]$Path,[string]$Sidecar,[string]$ExpectedSidecarHash,[int]$ExpectedCount=-1,[long]$MaxTotal=268435456)
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    $parameters = @{
+        ArchivePath = $Path
+        ExpectedSha256 = (Get-TestHash -Bytes $bytes)
+        ExpectedSizeBytes = $bytes.LongLength
+        ExpectedEntryCount = $ExpectedCount
+        MaximumTotalUncompressedBytes = $MaxTotal
+    }
+    if ($Sidecar) {
+        $parameters.SidecarPath = $Sidecar
+        $parameters.ExpectedSidecarSha256 = $ExpectedSidecarHash
+    }
+    return New-BaselineArchiveInventory @parameters
+}
+function Write-TestBytes {
+    param([string]$Path,[byte[]]$Bytes)
+    [IO.File]::WriteAllBytes($Path,$Bytes)
+}
+function Find-TestSignature {
+    param([byte[]]$Bytes,[byte[]]$Signature)
+    for ($i=0; $i -le ($Bytes.Length-$Signature.Length); $i++) {
+        $equal = $true
+        for ($j=0; $j -lt $Signature.Length; $j++) {
+            if ($Bytes[$i+$j] -ne $Signature[$j]) { $equal=$false; break }
+        }
+        if ($equal) { return $i }
+    }
+    return -1
+}
+function New-TestSidecar {
+    param([string]$Path,[hashtable]$Files)
+    $lines = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($name in ($Files.Keys | Sort-Object -CaseSensitive)) {
+        $hash = Get-TestHash -Bytes ([Text.Encoding]::UTF8.GetBytes([string]$Files[$name]))
+        $lines.Add($hash+'  '+$name)
+    }
+    $text = $lines -join [Environment]::NewLine
+    [IO.File]::WriteAllText($Path,$text,(New-Object Text.UTF8Encoding($false)))
+    return (Get-TestHash -Bytes ([IO.File]::ReadAllBytes($Path)))
+}
+
+$tempRoot = Join-Path ([IO.Path]::GetTempPath()) ('sharnou-baseline-audit-'+[guid]::NewGuid().ToString('N'))
+[IO.Directory]::CreateDirectory($tempRoot) | Out-Null
+try {
+    $validZip = Join-Path $tempRoot 'valid.zip'
+    $validSidecar = Join-Path $tempRoot 'SHA256SUMS.txt'
+    $validEntries = @(
+        [pscustomobject]@{Name='Tests/Test-Core.ps1';Text='Write-Output "core"';Symlink=$false},
+        [pscustomobject]@{Name='Tests/Fixtures/input.txt';Text='frozen-input';Symlink=$false},
+        [pscustomobject]@{Name='Docs/notes.md';Text='baseline notes';Symlink=$false}
+    )
+    Write-TestZip -Path $validZip -Entries $validEntries
+    $validFiles = @{
+        'Tests/Test-Core.ps1'='Write-Output "core"'
+        'Tests/Fixtures/input.txt'='frozen-input'
+        'Docs/notes.md'='baseline notes'
+    }
+    $sidecarHash = New-TestSidecar -Path $validSidecar -Files $validFiles
+    $inventory = Get-TestInventory -Path $validZip -Sidecar $validSidecar -ExpectedSidecarHash $sidecarHash -ExpectedCount 3
+    Assert-Baseline ($inventory.audit.status -eq 'INVENTORY_VERIFIED' -and $inventory.sourceArchive.fileCount -eq 3 -and $inventory.sidecar.verified) 'valid archive and original sidecar produce a verified inventory'
+    Assert-Baseline ($inventory.files.Count -eq 3 -and ($inventory.files | Where-Object {$_.path -eq 'Tests/Test-Core.ps1'}).role -eq 'test-script') 'inventory records all file paths and deterministic role classification'
+    Assert-Baseline ($inventory.sourceArchive.sha256 -eq (Get-TestHash -Bytes ([IO.File]::ReadAllBytes($validZip)))) 'archive SHA-256 is computed from the exact source bytes'
+    Assert-Baseline (($inventory.files | Where-Object {$_.path -eq 'Tests/Fixtures/input.txt'}).sha256 -eq (Get-TestHash -Bytes ([Text.Encoding]::UTF8.GetBytes('frozen-input')))) 'uncompressed member SHA-256 is computed from member bytes'
+
+    $wrongHashParams = @{
+        ArchivePath=$validZip; ExpectedSha256=('a'*64); ExpectedSizeBytes=([IO.FileInfo]$validZip).Length
+    }
+    Reject-Baseline { New-BaselineArchiveInventory @wrongHashParams } 'archive SHA-256 mismatch is fail-closed'
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes 1 } 'archive byte-length mismatch is fail-closed'
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -ExpectedEntryCount 4 } 'entry-count mismatch is fail-closed'
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -MaximumTotalUncompressedBytes 4 } 'aggregate expansion limit is enforced'
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $validSidecar -ExpectedSidecarSha256 ('b'*64) } 'original sidecar digest mismatch is fail-closed'
+
+    $badMemberSidecar = Join-Path $tempRoot 'bad-member-SHA256SUMS.txt'
+    [IO.File]::WriteAllText($badMemberSidecar,(('0'*64)+'  Tests/Test-Core.ps1'+[Environment]::NewLine), (New-Object Text.UTF8Encoding($false)))
+    $badMemberSidecarHash = Get-TestHash -Bytes ([IO.File]::ReadAllBytes($badMemberSidecar))
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $badMemberSidecar -ExpectedSidecarSha256 $badMemberSidecarHash } 'sidecar member hash mismatch is rejected'
+    $missingSidecar = Join-Path $tempRoot 'missing-SHA256SUMS.txt'
+    [IO.File]::WriteAllText($missingSidecar,((Get-TestHash -Bytes ([Text.Encoding]::UTF8.GetBytes('Write-Output "core"')))+'  Tests/Test-Core.ps1'),(New-Object Text.UTF8Encoding($false)))
+    $missingSidecarHash = Get-TestHash -Bytes ([IO.File]::ReadAllBytes($missingSidecar))
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $missingSidecar -ExpectedSidecarSha256 $missingSidecarHash } 'sidecar omission of archive members is rejected'
+    $duplicateSidecar = Join-Path $tempRoot 'duplicate-SHA256SUMS.txt'
+    $line = (Get-TestHash -Bytes ([Text.Encoding]::UTF8.GetBytes('Write-Output "core"')))+'  Tests/Test-Core.ps1'
+    [IO.File]::WriteAllText($duplicateSidecar,$line+[Environment]::NewLine+$line,(New-Object Text.UTF8Encoding($false)))
+    $duplicateSidecarHash = Get-TestHash -Bytes ([IO.File]::ReadAllBytes($duplicateSidecar))
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $validZip -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -SidecarPath $duplicateSidecar -ExpectedSidecarSha256 $duplicateSidecarHash } 'duplicate sidecar paths are rejected'
+
+    $badNames = @(
+        '../escape.txt','/rooted.txt','C:/drive.txt','folder/file:stream','Tests/CON.txt',
+        'Tests/space. ','Tests/dot.','Tests//empty.txt','Tests/./dot.txt','Tests/../up.txt',
+        'Tests\windows-separator.txt','Tests/LPT1.log'
+    )
+    foreach ($badName in $badNames) {
+        $badZip = Join-Path $tempRoot ('bad-'+[guid]::NewGuid().ToString('N')+'.zip')
+        Write-TestZip -Path $badZip -Entries @([pscustomobject]@{Name=$badName;Text='x';Symlink=$false})
+        $badBytes = [IO.File]::ReadAllBytes($badZip)
+        $badSha = Get-TestHash -Bytes $badBytes
+        Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $badZip -ExpectedSha256 $badSha -ExpectedSizeBytes $badBytes.LongLength } ('unsafe ZIP path rejected: '+$badName)
+    }
+
+    $duplicateZip = Join-Path $tempRoot 'duplicate.zip'
+    Write-TestZip -Path $duplicateZip -Entries @(
+        [pscustomobject]@{Name='Tests/same.txt';Text='one';Symlink=$false},
+        [pscustomobject]@{Name='Tests/same.txt';Text='two';Symlink=$false}
+    )
+    $duplicateBytes = [IO.File]::ReadAllBytes($duplicateZip)
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $duplicateZip -ExpectedSha256 (Get-TestHash -Bytes $duplicateBytes) -ExpectedSizeBytes $duplicateBytes.LongLength } 'duplicate central-directory member names are rejected'
+
+    $caseZip = Join-Path $tempRoot 'case-collision.zip'
+    Write-TestZip -Path $caseZip -Entries @(
+        [pscustomobject]@{Name='Tests/Case.txt';Text='one';Symlink=$false},
+        [pscustomobject]@{Name='tests/case.TXT';Text='two';Symlink=$false}
+    )
+    $caseBytes = [IO.File]::ReadAllBytes($caseZip)
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $caseZip -ExpectedSha256 (Get-TestHash -Bytes $caseBytes) -ExpectedSizeBytes $caseBytes.LongLength } 'Windows case-insensitive path collisions are rejected'
+
+    $crcZip = Join-Path $tempRoot 'crc-corrupt.zip'
+    Copy-Item -LiteralPath $validZip -Destination $crcZip
+    $crcBytes = [IO.File]::ReadAllBytes($crcZip)
+    $localSignature = Find-TestSignature -Bytes $crcBytes -Signature ([byte[]](0x50,0x4B,0x03,0x04))
+    $dataOffset = $localSignature+30+[BitConverter]::ToUInt16($crcBytes,$localSignature+26)+[BitConverter]::ToUInt16($crcBytes,$localSignature+28)
+    $crcBytes[$dataOffset] = $crcBytes[$dataOffset] -bxor 1
+    Write-TestBytes -Path $crcZip -Bytes $crcBytes
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $crcZip -ExpectedSha256 (Get-TestHash -Bytes $crcBytes) -ExpectedSizeBytes $crcBytes.LongLength } 'corrupted member data fails CRC/decompression validation'
+
+    $truncatedZip = Join-Path $tempRoot 'truncated.zip'
+    $truncatedBytes = [byte[]]::new($crcBytes.Length-8)
+    [Array]::Copy($crcBytes,$truncatedBytes,$truncatedBytes.Length)
+    Write-TestBytes -Path $truncatedZip -Bytes $truncatedBytes
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $truncatedZip -ExpectedSha256 (Get-TestHash -Bytes $truncatedBytes) -ExpectedSizeBytes $truncatedBytes.LongLength } 'truncated EOCD and ZIP structures are rejected'
+
+    $badMethodZip = Join-Path $tempRoot 'bad-method.zip'
+    Copy-Item -LiteralPath $validZip -Destination $badMethodZip
+    $badMethodBytes = [IO.File]::ReadAllBytes($badMethodZip)
+    $localAt = Find-TestSignature -Bytes $badMethodBytes -Signature ([byte[]](0x50,0x4B,0x03,0x04))
+    $centralAt = Find-TestSignature -Bytes $badMethodBytes -Signature ([byte[]](0x50,0x4B,0x01,0x02))
+    [BitConverter]::GetBytes([UInt16]12).CopyTo($badMethodBytes,$localAt+8)
+    [BitConverter]::GetBytes([UInt16]12).CopyTo($badMethodBytes,$centralAt+10)
+    Write-TestBytes -Path $badMethodZip -Bytes $badMethodBytes
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $badMethodZip -ExpectedSha256 (Get-TestHash -Bytes $badMethodBytes) -ExpectedSizeBytes $badMethodBytes.LongLength } 'unsupported compression methods are rejected'
+
+    $symlinkZip = Join-Path $tempRoot 'symlink.zip'
+    Write-TestZip -Path $symlinkZip -Entries @([pscustomobject]@{Name='Tests/link';Text='target';Symlink=$false})
+    $symlinkBytes = [IO.File]::ReadAllBytes($symlinkZip)
+    $symlinkCentral = Find-TestSignature -Bytes $symlinkBytes -Signature ([byte[]](0x50,0x4B,0x01,0x02))
+    [BitConverter]::GetBytes([UInt16]0x0314).CopyTo($symlinkBytes,$symlinkCentral+4)
+    [BitConverter]::GetBytes([UInt32]0xA1FF0000).CopyTo($symlinkBytes,$symlinkCentral+38)
+    Write-TestBytes -Path $symlinkZip -Bytes $symlinkBytes
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $symlinkZip -ExpectedSha256 (Get-TestHash -Bytes $symlinkBytes) -ExpectedSizeBytes $symlinkBytes.LongLength } 'Unix symlink entries are rejected'
+
+    $mismatchLocalZip = Join-Path $tempRoot 'local-name-mismatch.zip'
+    Copy-Item -LiteralPath $validZip -Destination $mismatchLocalZip
+    $mismatchBytes = [IO.File]::ReadAllBytes($mismatchLocalZip)
+    $mismatchLocal = Find-TestSignature -Bytes $mismatchBytes -Signature ([byte[]](0x50,0x4B,0x03,0x04))
+    $mismatchBytes[$mismatchLocal+30] = [byte]([int]$mismatchBytes[$mismatchLocal+30] -bxor 1)
+    Write-TestBytes -Path $mismatchLocalZip -Bytes $mismatchBytes
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $mismatchLocalZip -ExpectedSha256 (Get-TestHash -Bytes $mismatchBytes) -ExpectedSizeBytes $mismatchBytes.LongLength } 'local-header and central-directory filename mismatch is rejected'
+
+    $inventoryOne = Join-Path $tempRoot 'inventory-one.json'
+    $inventoryCopy = Join-Path $tempRoot 'inventory-copy.json'
+    $inventoryDoc = ConvertTo-Json -InputObject $inventory -Depth 12
+    [IO.File]::WriteAllText($inventoryOne,$inventoryDoc,(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($inventoryCopy,$inventoryDoc,(New-Object Text.UTF8Encoding($false)))
+    $sameReport = Compare-BaselineArchiveInventories -LeftInventoryPath $inventoryOne -RightInventoryPath $inventoryCopy
+    Assert-Baseline ($sameReport.classification -eq 'IDENTICAL' -and $sameReport.counts.identicalFiles -eq 3) 'identical inventories classify as IDENTICAL'
+
+    $docsLeft = [pscustomobject]@{schemaVersion=1;sourceArchive=[pscustomobject]@{sha256=('1'*64)};files=@([pscustomobject]@{path='Docs/a.md';sha256=('a'*64);byteLength=1;role='documentation'})}
+    $docsRight = [pscustomobject]@{schemaVersion=1;sourceArchive=[pscustomobject]@{sha256=('2'*64)};files=@([pscustomobject]@{path='Docs/a.md';sha256=('b'*64);byteLength=1;role='documentation'})}
+    $docsLeftPath = Join-Path $tempRoot 'docs-left.json'
+    $docsRightPath = Join-Path $tempRoot 'docs-right.json'
+    [IO.File]::WriteAllText($docsLeftPath,(ConvertTo-Json -InputObject $docsLeft -Depth 8),(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($docsRightPath,(ConvertTo-Json -InputObject $docsRight -Depth 8),(New-Object Text.UTF8Encoding($false)))
+    $docsReport = Compare-BaselineArchiveInventories -LeftInventoryPath $docsLeftPath -RightInventoryPath $docsRightPath
+    Assert-Baseline ($docsReport.classification -eq 'EQUIVALENT-CANDIDATE' -and $docsReport.ownerReviewRequired) 'documentation-only differences require owner review and remain provisional'
+
+    $testLeft = [pscustomobject]@{schemaVersion=1;sourceArchive=[pscustomobject]@{sha256=('1'*64)};files=@([pscustomobject]@{path='Tests/Test.ps1';sha256=('a'*64);byteLength=1;role='test-script'})}
+    $testRight = [pscustomobject]@{schemaVersion=1;sourceArchive=[pscustomobject]@{sha256=('2'*64)};files=@([pscustomobject]@{path='Tests/Test.ps1';sha256=('b'*64);byteLength=1;role='test-script'})}
+    [IO.File]::WriteAllText($docsLeftPath,(ConvertTo-Json -InputObject $testLeft -Depth 8),(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($docsRightPath,(ConvertTo-Json -InputObject $testRight -Depth 8),(New-Object Text.UTF8Encoding($false)))
+    $testReport = Compare-BaselineArchiveInventories -LeftInventoryPath $docsLeftPath -RightInventoryPath $docsRightPath
+    Assert-Baseline ($testReport.classification -eq 'DIFFERENT') 'changed frozen test scripts classify as DIFFERENT'
+
+    $unsafeOutput = Join-Path $tempRoot 'overwrite-source.zip'
+    Copy-Item -LiteralPath $validZip -Destination $unsafeOutput
+    Reject-Baseline { New-BaselineArchiveInventory -ArchivePath $unsafeOutput -ExpectedSha256 $inventory.sourceArchive.sha256 -ExpectedSizeBytes $inventory.sourceArchive.byteLength -OutputPath $unsafeOutput } 'inventory writer cannot overwrite the archive source'
+
+    Write-Host ''
+    Write-Host ('H.4.0-E.1 archive provenance tests: {0} passed, {1} failed, {2} total.' -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
+    if ($script:Failed -ne 0) { exit 1 }
+    exit 0
+}
+finally {
+    if (Test-Path -LiteralPath $tempRoot -PathType Container) {
+        Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
