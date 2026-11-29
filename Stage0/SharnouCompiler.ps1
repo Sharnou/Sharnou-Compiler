@@ -721,7 +721,7 @@ function Emit-CreateFileForPath {
         'LPCSTR','DWORD','DWORD','LPSECURITY_ATTRIBUTES','DWORD','DWORD','HANDLE'
     ) -ReturnType 'HANDLE' -ArgumentDescriptors @(
         @{ Kind='FrameQword'; SlotPosition=$PathSlot },
-        @{ Kind='Immediate'; Value=[Int64]0x80000000 },
+        @{ Kind='Immediate'; Value=[Int64]2147483648 },
         @{ Kind='Immediate'; Value=1 },
         @{ Kind='Null' },
         @{ Kind='Immediate'; Value=3 },
@@ -1008,7 +1008,7 @@ function Emit-BuiltinCall {
             Emit-StoreRaxFrame -SlotPosition $instanceSlot
 
             Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'CreateWindowExA' -ParameterTypes @('DWORD','LPCSTR','LPCSTR','DWORD','INT32','INT32','INT32','INT32','HWND','HMENU','HINSTANCE','LPVOID') -ReturnType 'HWND' -ArgumentDescriptors @(
-                @{ Kind='Immediate'; Value=[Int64]0x80000000 },
+                @{ Kind='Immediate'; Value=[Int64]2147483648 },
                 @{ Kind='DataAddress'; DataItem=(Register-DataConstant -Value 'STATIC') },
                 @{ Kind='FrameQword'; SlotPosition=$titleSlot },
                 @{ Kind='Immediate'; Value=0x00CF0000 },
@@ -1184,7 +1184,7 @@ function Emit-D3D11RenderDemo {
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(@{ Kind='Null' })
     Emit-StoreRaxFrame -SlotPosition ($scratch + 0xD0) # hInstance
     Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'CreateWindowExA' -ParameterTypes @('DWORD','LPCSTR','LPCSTR','DWORD','INT32','INT32','INT32','INT32','HWND','HMENU','HINSTANCE','LPVOID') -ReturnType 'HWND' -ArgumentDescriptors @(
-        @{ Kind='Immediate'; Value=[Int64]0x80000000 },
+        @{ Kind='Immediate'; Value=[Int64]2147483648 },
         @{ Kind='DataAddress'; DataItem=(Register-DataConstant -Value 'STATIC') },
         @{ Kind='FrameQword'; SlotPosition=$titleSlot },
         @{ Kind='Immediate'; Value=0x10CF0000 },
