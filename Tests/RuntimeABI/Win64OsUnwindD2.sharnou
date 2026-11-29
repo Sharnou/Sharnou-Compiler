@@ -1,0 +1,4 @@
+fn d2_target() {
+    return sh_win64_os_unwind_d2_probe();
+}
+print(d2_target());

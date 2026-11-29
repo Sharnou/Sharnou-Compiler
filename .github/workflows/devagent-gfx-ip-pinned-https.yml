@@ -38,6 +38,8 @@ on:
       - 'Tools/SharnouWin64OsUnwind.psm1'
       - 'Tests/Test-Win64OsUnwindD1.ps1'
       - 'Tests/RuntimeABI/Win64OsUnwindD1.sharnou'
+      - 'Tests/Test-Win64OsUnwindD2.ps1'
+      - 'Tests/RuntimeABI/Win64OsUnwindD2.sharnou'
       - 'Tests/Test-Win64AbiPlanner.ps1'
       - 'Tests/Test-NativeImportMarshalling.ps1'
       - 'Tests/RuntimeABI/NativeImportMarshalling.sharnou'
@@ -90,6 +92,8 @@ jobs:
             'Tools/SharnouWin64OsUnwind.psm1',
             'Tests/Test-Win64OsUnwindD1.ps1',
             'Tests/RuntimeABI/Win64OsUnwindD1.sharnou',
+            'Tests/Test-Win64OsUnwindD2.ps1',
+            'Tests/RuntimeABI/Win64OsUnwindD2.sharnou',
             'Tests/Test-Win64AbiPlanner.ps1',
             'Tests/Test-NativeImportMarshalling.ps1',
             'Tests/RuntimeABI/NativeImportMarshalling.sharnou',
@@ -162,6 +166,10 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Test-Win64OsUnwindD1.ps1
+      - name: H.4.0-D.2 one-frame real Windows OS lookup and virtual unwind
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-Win64OsUnwindD2.ps1
       - name: Keep model readiness blocked
         shell: powershell
         run: |
