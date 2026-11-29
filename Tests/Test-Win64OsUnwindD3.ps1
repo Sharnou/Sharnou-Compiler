@@ -53,10 +53,11 @@ try{
  $lookup=$manifest.Imports|Where-Object Name -ceq 'RtlLookupFunctionEntry'|Select-Object -First 1
  $virtual=$manifest.Imports|Where-Object Name -ceq 'RtlVirtualUnwind'|Select-Object -First 1
  $lookupPlan=Get-SharnouWin64CallPlan -Signature (New-D3Signature -Manifest $manifest -Import $lookup) -ArgumentCount 3
- $virtualPlan=Get-SharnouWin64CallPlan -Signature (New-D3Signature -Manifest $manifest -Import $virtual) -ArgumentCount 7
+ $virtualPlan=Get-SharnouWin64CallPlan -Signature (New-D3Signature -Manifest $manifest -Import $virtual) -ArgumentCount 8
  Assert-D3 ($lookupPlan.Arguments[0].Register -ceq 'RCX' -and $lookupPlan.Arguments[1].Register -ceq 'RDX' -and $lookupPlan.Arguments[2].Register -ceq 'R8') 'nested lookup retains the shared typed Win64 call planner'
- Assert-D3 ($virtualPlan.Arguments[4].StackOffset -eq 0x20 -and $virtualPlan.Arguments[5].StackOffset -eq 0x28 -and $virtualPlan.Arguments[6].StackOffset -eq 0x30) 'nested virtual unwind retains the x64 seven-argument stack contract'
- Assert-D3Rejected { Get-SharnouWin64CallPlan -Signature (New-D3Signature -Manifest $manifest -Import $virtual) -ArgumentCount 8 } 'cross-architecture eighth parameter remains rejected'
+ Assert-D3 (($virtual.ParameterTypes -join ',') -ceq 'DWORD,DWORD64,DWORD64,PRUNTIME_FUNCTION,PCONTEXT,PVOID_PTR,PDWORD64,PKNONVOLATILE_CONTEXT_POINTERS') 'nested virtual unwind matches the selected AMD64 SDK eight-parameter ABI'
+ Assert-D3 ($virtualPlan.Arguments[4].StackOffset -eq 0x20 -and $virtualPlan.Arguments[5].StackOffset -eq 0x28 -and $virtualPlan.Arguments[6].StackOffset -eq 0x30 -and $virtualPlan.Arguments[7].StackOffset -eq 0x38 -and $virtualPlan.FrameSize -eq 0x40) 'nested virtual unwind places four stack arguments in the 64-byte outgoing frame'
+ Assert-D3Rejected { Get-SharnouWin64CallPlan -Signature (New-D3Signature -Manifest $manifest -Import $virtual) -ArgumentCount 9 } 'ninth unsupported parameter is rejected'
 
  $compilerText=[IO.File]::ReadAllText($compilerPath,[Text.Encoding]::UTF8)
  Assert-D3 ($compilerText -match 'UWOP_SAVE_NONVOL' -and $compilerText -match 'Test-FunctionRequiresD3NonvolatileUnwindSaves') 'D.3 saves nonvolatile registers in prologue and emits corresponding unwind operations'
