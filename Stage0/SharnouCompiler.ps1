@@ -1337,11 +1337,13 @@ function Emit-Win64OsUnwindD3Probe {
     )
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]21)
     Emit-StoreRaxFrame -SlotPosition $functionEntrySlot
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(@{ Kind='Null' })
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]22)
     Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
 
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]30)
@@ -1434,11 +1436,13 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
     )
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]71)
     Emit-StoreRaxFrame -SlotPosition $functionEntrySlot
     Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(@{ Kind='Null' })
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
     Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]72)
     Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
 
     Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]80)
