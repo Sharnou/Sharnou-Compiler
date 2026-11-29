@@ -64,6 +64,7 @@ Assert-H4Preflight (-not $runnerText.Contains('Invoke-Expression')) 'runner does
 Assert-H4Preflight (-not $runnerText.Contains('Expand-Archive')) 'runner does not use permissive Expand-Archive extraction'
 Assert-H4Preflight (-not $runnerText.Contains('$response.ContentType -notmatch')) 'Content-Type metadata does not gate package intake'
 Assert-H4Preflight (-not $runnerText.Contains('unsupported content type')) 'runner does not reject the package based on an advisory media type'
+Assert-H4Preflight (([regex]::Matches($runnerText,'\$observedMediaType = \[string\]\$response\.ContentType')).Count -eq 1) 'response media type is captured once as advisory metadata'
 $hashGateIndex = $runnerText.IndexOf('$observedPackageHash = Get-H4Sha256 -Path $packagePath',[StringComparison]::Ordinal)
 $zipOpenIndex = $runnerText.IndexOf('[IO.Compression.ZipFile]::OpenRead($packagePath)',[StringComparison]::Ordinal)
 Assert-H4Preflight ($hashGateIndex -ge 0 -and $zipOpenIndex -gt $hashGateIndex) 'pinned outer-package SHA-256 check occurs before opening the ZIP'

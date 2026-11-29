@@ -343,13 +343,10 @@ try {
                 if ([string]::IsNullOrWhiteSpace($observedMediaType)) {
                     $observedMediaType = '(unspecified)'
                 }
-                elseif ($observedMediaType -notmatch '^[a-z0-9!#                if ($response.ContentType -notmatch '^(?i:application/zip|application/octet-stream|binary/octet-stream)(?:\s*;.*)?$') {
-                    throw 'Evidence package server returned an unsupported content type.'
+                elseif ($observedMediaType -notmatch '^[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*$') {
+                    $observedMediaType = '(invalid-media-type-token)'
                 }
-^_.+-]+/[a-z0-9!#                if ($response.ContentType -notmatch '^(?i:application/zip|application/octet-stream|binary/octet-stream)(?:\s*;.*)?$') {
-                    throw 'Evidence package server returned an unsupported content type.'
-                }
-^_.+-]+                $network = $response.GetResponseStream()
+                $network = $response.GetResponseStream()
                 $file = [IO.File]::Open($packagePath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
                 try {
                     $buffer = New-Object byte[] 65536
