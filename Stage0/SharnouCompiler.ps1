@@ -1207,30 +1207,33 @@ function Emit-D3D11RenderDemo {
     Emit-StoreBits32Frame -SlotPosition ($colorSlot + 12) -Value ([UInt32]0x3F800000)
 
     # Make a visible, top-level window using the built-in STATIC window class.
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x30C0); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # GetModuleHandleA(NULL)
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(@{ Kind='Null' })
     Emit-StoreRaxFrame -SlotPosition ($scratch + 0xD0) # hInstance
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9)); Emit-DataAddress -DataItem (Register-DataConstant -Value 'STATIC'); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
-    Emit-LoadRaxFrame -SlotPosition $titleSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0))
-    Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB9, 0x00, 0x00, 0xCF, 0x10)) # WS_OVERLAPPEDWINDOW | WS_VISIBLE
-    Emit-Win64CallIat -TargetRva ([UInt32]0x30F0) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = -2147483648 },
-        @{ Kind = 'Immediate'; Value = -2147483648 },
-        @{ Kind = 'Immediate'; Value = 960 },
-        @{ Kind = 'Immediate'; Value = 540 },
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'FrameQword'; SlotPosition = ($scratch + 0xD0) },
-        @{ Kind = 'Immediate'; Value = 0 }
-    ); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'CreateWindowExA' -ParameterTypes @('DWORD','LPCSTR','LPCSTR','DWORD','INT32','INT32','INT32','INT32','HWND','HMENU','HINSTANCE','LPVOID') -ReturnType 'HWND' -ArgumentDescriptors @(
+        @{ Kind='Immediate'; Value=[Int64]0x80000000 },
+        @{ Kind='DataAddress'; DataItem=(Register-DataConstant -Value 'STATIC') },
+        @{ Kind='FrameQword'; SlotPosition=$titleSlot },
+        @{ Kind='Immediate'; Value=0x10CF0000 },
+        @{ Kind='Immediate'; Value=-2147483648 },
+        @{ Kind='Immediate'; Value=-2147483648 },
+        @{ Kind='Immediate'; Value=960 },
+        @{ Kind='Immediate'; Value=540 },
+        @{ Kind='Null' },
+        @{ Kind='Null' },
+        @{ Kind='FrameQword'; SlotPosition=($scratch + 0xD0) },
+        @{ Kind='Null' }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreRaxFrame -SlotPosition $windowSlot
     Emit-LoadRaxFrame -SlotPosition $windowSlot; Emit-StoreRaxFrame -SlotPosition ($scratch + 48) # desc.OutputWindow
-    Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x05, 0x00, 0x00, 0x00, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x30F8); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # ShowWindow(SW_SHOW)
-    Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3100); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # UpdateWindow
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'ShowWindow' -ParameterTypes @('HWND','INT32') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$windowSlot },@{ Kind='Immediate'; Value=5 })
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'UpdateWindow' -ParameterTypes @('HWND') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$windowSlot })
 
     # Explicit DXGI factory probe: import CreateDXGIFactory from DXGI.dll, then release it.
-    Emit-LeaRaxFrame -SlotPosition $factoryGuidSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
-    Emit-LeaRaxFrame -SlotPosition $factorySlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3140); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'DXGI.dll' -Name 'CreateDXGIFactory' -ParameterTypes @('REFIID','LPVOID') -ReturnType 'INT32' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$factoryGuidSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$factorySlot }
+    )
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
     Emit-LoadRaxFrame -SlotPosition $factorySlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-LoadRcxFrame -SlotPosition $factorySlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x50, 0x10)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) # IUnknown::Release
@@ -1238,31 +1241,39 @@ function Emit-D3D11RenderDemo {
 
     # Fill output slots with NULL before the device-and-swap-chain call.
     foreach ($slot in @($swapSlot, $deviceSlot, $contextSlot)) { Emit-StoreZero64Frame -SlotPosition $slot }
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9, 0xBA, 0x01, 0x00, 0x00, 0x00, 0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
-    Emit-Win64CallIat -TargetRva ([UInt32]0x3130) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'Immediate'; Value = 7 },
-        @{ Kind = 'FrameAddress'; SlotPosition = $scratch },
-        @{ Kind = 'FrameAddress'; SlotPosition = $swapSlot },
-        @{ Kind = 'FrameAddress'; SlotPosition = $deviceSlot },
-        @{ Kind = 'FrameAddress'; SlotPosition = $featureSlot },
-        @{ Kind = 'FrameAddress'; SlotPosition = $contextSlot }
-    ); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x89 -Label $deviceCreated
+    Emit-Win64NativeDescriptorCall -Module 'D3D11.dll' -Name 'D3D11CreateDeviceAndSwapChain' -ParameterTypes @('LPVOID','INT32','HANDLE','DWORD','LPVOID','UINT','UINT','LPVOID','LPVOID','LPVOID','LPVOID','LPVOID') -ReturnType 'INT32' -ArgumentDescriptors @(
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=1 },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Immediate'; Value=7 },
+        @{ Kind='FrameAddress'; SlotPosition=$scratch },
+        @{ Kind='FrameAddress'; SlotPosition=$swapSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$deviceSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$featureSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$contextSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x89 -Label $deviceCreated
     Mark-CodeLabel -Label $hardwareFailed
     # Retry using the built-in WARP software rasterizer when hardware initialization fails.
     foreach ($slot in @($swapSlot, $deviceSlot, $contextSlot)) { Emit-StoreZero64Frame -SlotPosition $slot }
-    Emit-Bytes -Bytes ([byte[]]@(0x33, 0xC9, 0xBA, 0x05, 0x00, 0x00, 0x00, 0x45, 0x33, 0xC0, 0x45, 0x33, 0xC9))
-    Emit-Win64CallIat -TargetRva ([UInt32]0x3130) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'Immediate'; Value = 0 },
-        @{ Kind = 'Immediate'; Value = 7 },
-        @{ Kind = 'FrameAddress'; SlotPosition = $scratch },
-        @{ Kind = 'FrameAddress'; SlotPosition = $swapSlot },
-        @{ Kind = 'FrameAddress'; SlotPosition = $deviceSlot },
-        @{ Kind = 'FrameAddress'; SlotPosition = $featureSlot },
-        @{ Kind = 'FrameAddress'; SlotPosition = $contextSlot }
-    ); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x88 -Label $failLabel
+    Emit-Win64NativeDescriptorCall -Module 'D3D11.dll' -Name 'D3D11CreateDeviceAndSwapChain' -ParameterTypes @('LPVOID','INT32','HANDLE','DWORD','LPVOID','UINT','UINT','LPVOID','LPVOID','LPVOID','LPVOID','LPVOID') -ReturnType 'INT32' -ArgumentDescriptors @(
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=5 },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Null' },
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='Immediate'; Value=7 },
+        @{ Kind='FrameAddress'; SlotPosition=$scratch },
+        @{ Kind='FrameAddress'; SlotPosition=$swapSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$deviceSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$featureSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$contextSlot }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x89 -Label $failLabel
     Mark-CodeLabel -Label $deviceCreated
     foreach ($slot in @($swapSlot, $deviceSlot, $contextSlot)) { Emit-LoadRaxFrame -SlotPosition $slot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel }
 
@@ -1290,9 +1301,9 @@ function Emit-D3D11RenderDemo {
     Emit-LeaRaxFrame -SlotPosition $rtvSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0, 0x45, 0x33, 0xC9))
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x90)); Emit-I32 -Value 0x108; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
     # Frame timing uses QueryPerformanceFrequency/Counter around the actual clear-and-present loop.
-    Emit-LeaRaxFrame -SlotPosition $qpcFreqSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3158); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'QueryPerformanceFrequency' -ParameterTypes @('LPVOID') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameAddress'; SlotPosition=$qpcFreqSlot })
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
-    Emit-LeaRaxFrame -SlotPosition $qpcStartSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3150); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'QueryPerformanceCounter' -ParameterTypes @('LPVOID') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameAddress'; SlotPosition=$qpcStartSlot })
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-StoreBits32Frame -SlotPosition $frameCountSlot -Value ([UInt32]0)
     Mark-CodeLabel -Label $loopStart
@@ -1311,7 +1322,7 @@ function Emit-D3D11RenderDemo {
     Mark-CodeLabel -Label $loopDone
     Emit-LoadEaxFrame -SlotPosition $frameCountSlot; Emit-Bytes -Bytes ([byte[]]@(0x3B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $framesSlot); Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
 
-    Emit-LeaRaxFrame -SlotPosition $qpcEndSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3150); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'QueryPerformanceCounter' -ParameterTypes @('LPVOID') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameAddress'; SlotPosition=$qpcEndSlot })
     Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     # elapsed_ms = (1000 * (QPC_end - QPC_start)) / QPC_frequency.
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $qpcEndSlot)
@@ -1323,7 +1334,7 @@ function Emit-D3D11RenderDemo {
 
     # Release COM objects and destroy the window only after the rendering loop has completed.
     foreach ($comSlot in @($rtvSlot, $contextSlot, $swapSlot, $deviceSlot)) { Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-LoadRcxFrame -SlotPosition $comSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x01, 0xFF, 0x50, 0x10)); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)) }
-    Emit-LoadRcxFrame -SlotPosition $windowSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3120); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'DestroyWindow' -ParameterTypes @('HWND') -ReturnType 'BOOL' -ArgumentDescriptors @(@{ Kind='FrameQword'; SlotPosition=$windowSlot })
 
     # Emit a machine-generated runtime report only after all checkpoints succeeded.
     $format = Register-DataConstant -Value ("D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=%u elapsed_ms=%u`r`n")
