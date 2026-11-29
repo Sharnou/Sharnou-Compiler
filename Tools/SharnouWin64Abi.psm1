@@ -68,6 +68,7 @@ function Get-SharnouWin64TypeDescriptor {
         'BOOL' { $size=4; $signed=$true }
         'DWORD' { $size=4; $signed=$false }
         'ULONG' { $size=4; $signed=$false }
+        'UINT' { $size=4; $signed=$false }
         'ALG_ID' { $size=4; $signed=$false }
         'UINT32' { $size=4; $signed=$false }
         'INT64' { $size=8; $signed=$true }
