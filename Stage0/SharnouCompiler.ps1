@@ -1464,6 +1464,23 @@ Emit-StoreImm64Frame -SlotPosition $handlerDataSlot -Value ([UInt64]0) # Handler
 
     Emit-Win64D2DiagnosticMarker -Value 250 # first RIP/RSP/RBP and EstablisherFrame oracle passed
 
+    # Independently inspect the OS-produced KNONVOLATILE_CONTEXT_POINTERS map.
+    # AMD64 pointer fields begin RAX, RCX, RDX, RBX; RBX is byte offset 0x18.
+    # This separates bad UWOP_SAVE_NONVOL address recovery from a bad CONTEXT
+    # register result without deriving the expected address from the unwinder.
+    $innerRbxRecord = @($innerSaveRecords | Where-Object { $_.Register -ceq 'RBX' })
+    if ($innerRbxRecord.Count -ne 1) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 cannot resolve the unique inner RBX save record for ContextPointers validation.'
+    }
+    $innerRbxDisp = [long]$innerRbxRecord[0].SlotPosition - [long]$innerContext.FrameSize
+    Emit-StoreImm64Frame -SlotPosition $failureCodeSlot -Value ([UInt64]59)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8D,0x85)) # lea rax,[rbp+innerRbxDisp]
+    Emit-I32 -Value ([int]$innerRbxDisp)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition ($contextPointersSlot + 0x18))
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64D2DiagnosticMarker -Value 255 # OS ContextPointers.Rbx identifies the exact inner RBX save slot
+
     # The first unwind must restore the outer function's saved nonvolatile
     # values, which are the explicit D.3 outer sentinels.
     $outerSentinels = @(
