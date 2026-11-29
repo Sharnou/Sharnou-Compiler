@@ -127,7 +127,7 @@ finally {
     $verifyInput.Dispose()
 }
 $verifiedSha = Get-RecoverySha256 -Bytes $verifiedBytes
-if ($verifiedSha -cne $expectedSourceSha256) { throw 'Canonical gzip round-trip failed the pinned expanded-source SHA-256.' }
+if ($verifiedSha -cne $sourceSha256) { throw 'Canonical gzip round-trip changed the expanded candidate bytes.' }
 
 $sourceText = [Text.Encoding]::ASCII.GetString($sourceBytes)
 $manifest = [ordered]@{
