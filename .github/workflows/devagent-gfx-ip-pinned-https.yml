@@ -263,9 +263,9 @@ jobs:
         shell: powershell
         timeout-minutes: 4
         run: |
+          $ErrorActionPreference = 'Stop'
           $recovered = & .\\Tools\\BaselineProvenance\\Recover-H4M1M6ForensicsSource.ps1 -OutputDirectory Build/H4.0-E3.1-Recovery
-          if ($LASTEXITCODE -ne 0) { throw 'E.3.1 pinned source recovery failed.' }
-          if ([string]::IsNullOrWhiteSpace([string]$recovered.source_path)) { throw 'E.3.1 source recovery did not return a source path.' }
+          if ($null -eq $recovered -or [string]::IsNullOrWhiteSpace([string]$recovered.source_path)) { throw 'E.3.1 source recovery did not return a source path.' }
           "source_path=$($recovered.source_path)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
       - name: Upload recovered E.3.1 source for review
         if: always()
