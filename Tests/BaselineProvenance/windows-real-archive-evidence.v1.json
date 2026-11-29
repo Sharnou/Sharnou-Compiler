@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "milestone": "H.4.0-E.2",
+  "tracking_issue": "https://github.com/Sharnou/Sharnou-Compiler/issues/71",
+  "parent_branch": "devagent-h4-e-baseline-provenance-20261129",
+  "parent_head": "949f2248914ba57523d4abe94081a51dc7286c84",
+  "evidence_state": {
+    "e1_synthetic_windows_qualification": "IN_PROGRESS",
+    "package_url": "NOT_PROVIDED_TO_GITHUB_ACTIONS",
+    "package_materialized_in_working_environment": "YES",
+    "package_windows_verification": "NOT_RUN",
+    "m1_m6_windows_powershell_audit": "NOT_RUN",
+    "r25_r4_windows_powershell_audit": "NOT_RUN",
+    "windows_sidecar_verification": "NOT_RUN",
+    "windows_inventory_comparison": "NOT_RUN",
+    "e3_m1_m6_83_case_replay": "NOT_RUN",
+    "h4_0_f": "NOT_STARTED"
+  },
+  "evidence_package": {
+    "filename": "H4.0-E-Archive-Evidence-Package-20261129.zip",
+    "size_bytes": 1639853,
+    "sha256": "6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6",
+    "package_download_url": "NOT_PROVIDED"
+  },
+  "inputs": {
+    "m1_m6": {
+      "filename": "Sharnou-Compiler-Milestone6-D3D11-Release.zip",
+      "size_bytes": 95939,
+      "sha256": "0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164",
+      "entries": 126,
+      "embedded_sidecar": {
+        "path": "Sharnou-Compiler-Milestone6/SHA256SUMS.txt",
+        "size_bytes": 12820,
+        "sha256": "61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9",
+        "rows": 125
+      }
+    },
+    "r25_r4": {
+      "filename": "Sharnou-Milestone7D2-R25-R4-ManifestCount-Fix-Reissued.zip",
+      "size_bytes": 1526590,
+      "sha256": "CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274",
+      "entries": 611
+    }
+  },
+  "expected_comparison": {
+    "classification": "DIFFERENT",
+    "m1_m6_files": 126,
+    "r25_r4_files": 611,
+    "common_paths": 126,
+    "identical_common_files": 111,
+    "changed_common_paths": 15,
+    "m1_m6_only": 0,
+    "r25_r4_only": 485
+  },
+  "windows_expected_runtime": "64-bit Windows PowerShell 5.1",
+  "acceptance": {
+    "windows_m1_m6_sidecar_verified": 125,
+    "windows_m1_m6_files": 126,
+    "windows_r25_r4_files": 611,
+    "comparison": "DIFFERENT",
+    "reports_uploaded": true,
+    "inherited_h1_h4d_tests": "PASS"
+  },
+  "downstream": {
+    "e3": "original M1-M6 83/83 replay",
+    "e4": "historical M6 failure/Fix1/owner baseline adjudication",
+    "h4_0_f": "final ABI/foundation acceptance"
+  }
+}
