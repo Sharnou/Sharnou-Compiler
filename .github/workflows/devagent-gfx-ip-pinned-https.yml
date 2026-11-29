@@ -40,6 +40,8 @@ on:
       - 'Tests/RuntimeABI/Win64OsUnwindD1.sharnou'
       - 'Tests/Test-Win64OsUnwindD2.ps1'
       - 'Tests/RuntimeABI/Win64OsUnwindD2.sharnou'
+      - 'Tests/Test-Win64OsUnwindD3.ps1'
+      - 'Tests/RuntimeABI/Win64OsUnwindD3.sharnou'
       - 'Tests/Test-Win64AbiPlanner.ps1'
       - 'Tests/Test-NativeImportMarshalling.ps1'
       - 'Tests/RuntimeABI/NativeImportMarshalling.sharnou'
@@ -94,6 +96,8 @@ jobs:
             'Tests/RuntimeABI/Win64OsUnwindD1.sharnou',
             'Tests/Test-Win64OsUnwindD2.ps1',
             'Tests/RuntimeABI/Win64OsUnwindD2.sharnou',
+            'Tests/Test-Win64OsUnwindD3.ps1',
+            'Tests/RuntimeABI/Win64OsUnwindD3.sharnou',
             'Tests/Test-Win64AbiPlanner.ps1',
             'Tests/Test-NativeImportMarshalling.ps1',
             'Tests/RuntimeABI/NativeImportMarshalling.sharnou',
@@ -170,6 +174,10 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Test-Win64OsUnwindD2.ps1
+      - name: H.4.0-D.3 nested OS unwind and nonvolatile GPR restoration
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\Test-Win64OsUnwindD3.ps1
       - name: Keep model readiness blocked
         shell: powershell
         run: |

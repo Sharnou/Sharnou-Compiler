@@ -1,0 +1,86 @@
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference='Stop'
+
+$repoRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$abiModule=Join-Path $repoRoot 'Tools\SharnouWin64Abi.psm1'
+$osUnwindModule=Join-Path $repoRoot 'Tools\SharnouWin64OsUnwind.psm1'
+$compilerPath=Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
+$verifierPath=Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1'
+$fixturePath=Join-Path $PSScriptRoot 'RuntimeABI\Win64OsUnwindD3.sharnou'
+$buildRoot=Join-Path $repoRoot 'Build\Win64OsUnwindD3'
+$outputPath=Join-Path $buildRoot 'Win64OsUnwindD3.exe'
+
+foreach($required in @($abiModule,$osUnwindModule,$compilerPath,$verifierPath,$fixturePath)){
+ if(-not(Test-Path -LiteralPath $required -PathType Leaf)){throw "D.3 input is missing: $required"}
+}
+Import-Module -Name $abiModule -Force -ErrorAction Stop
+Import-Module -Name $osUnwindModule -Force -ErrorAction Stop
+
+$script:Passed=0
+$script:Failed=0
+function Assert-D3 {
+ param([bool]$Condition,[string]$Name)
+ if($Condition){$script:Passed++;Write-Host "PASS: $Name" -ForegroundColor Green}
+ else{$script:Failed++;Write-Host "FAIL: $Name" -ForegroundColor Red}
+}
+function Assert-D3Rejected {
+ param([scriptblock]$Action,[string]$Name)
+ $rejected=$false
+ try{& $Action|Out-Null}catch{$rejected=$true}
+ Assert-D3 $rejected $Name
+}
+function New-D3Signature {
+ param([object]$Manifest,[object]$Import)
+ $parameters=[System.Collections.Generic.List[object]]::new()
+ for($i=0;$i -lt $Import.ParameterTypes.Count;$i++){
+  $typeName=[string]$Import.ParameterTypes[$i]
+  $definition=$Manifest.Types.PSObject.Properties[$typeName]
+  if($null -eq $definition){throw "D.3 import type is not declared: $typeName"}
+  $descriptor=Get-SharnouWin64TypeDescriptor -TypeName $typeName -TypeDefinition $definition.Value
+  $parameters.Add([pscustomobject]@{Ordinal=$i;Name="arg$i";CanonicalType=$descriptor.CanonicalType;TypeDescriptor=$descriptor;AbiClass=$descriptor.AbiClass;WidthBits=$descriptor.WidthBits;Signed=$descriptor.Signed})
+ }
+ $returnProperty=$Manifest.Types.PSObject.Properties[[string]$Import.ReturnType]
+ if($null -eq $returnProperty){throw "D.3 return type is not declared: $($Import.ReturnType)"}
+ $returnDescriptor=Get-SharnouWin64TypeDescriptor -TypeName ([string]$Import.ReturnType) -TypeDefinition $returnProperty.Value
+ return [pscustomobject]@{Version=1;Architecture='AMD64';CallingConvention='MicrosoftX64';IsVariadic=$false;Parameters=$parameters.ToArray();ParameterCount=$parameters.Count;ReturnCanonicalType=$returnDescriptor.CanonicalType;ReturnDescriptor=$returnDescriptor}
+}
+
+try{
+ $manifest=Get-SharnouWin64OsUnwindAbiManifest
+ $lookup=$manifest.Imports|Where-Object Name -ceq 'RtlLookupFunctionEntry'|Select-Object -First 1
+ $virtual=$manifest.Imports|Where-Object Name -ceq 'RtlVirtualUnwind'|Select-Object -First 1
+ $lookupPlan=Get-SharnouWin64CallPlan -Signature (New-D3Signature -Manifest $manifest -Import $lookup) -ArgumentCount 3
+ $virtualPlan=Get-SharnouWin64CallPlan -Signature (New-D3Signature -Manifest $manifest -Import $virtual) -ArgumentCount 7
+ Assert-D3 ($lookupPlan.Arguments[0].Register -ceq 'RCX' -and $lookupPlan.Arguments[1].Register -ceq 'RDX' -and $lookupPlan.Arguments[2].Register -ceq 'R8') 'nested lookup retains the shared typed Win64 call planner'
+ Assert-D3 ($virtualPlan.Arguments[4].StackOffset -eq 0x20 -and $virtualPlan.Arguments[5].StackOffset -eq 0x28 -and $virtualPlan.Arguments[6].StackOffset -eq 0x30) 'nested virtual unwind retains the x64 seven-argument stack contract'
+ Assert-D3Rejected { Get-SharnouWin64CallPlan -Signature (New-D3Signature -Manifest $manifest -Import $virtual) -ArgumentCount 8 } 'cross-architecture eighth parameter remains rejected'
+
+ $compilerText=[IO.File]::ReadAllText($compilerPath,[Text.Encoding]::UTF8)
+ Assert-D3 ($compilerText -match 'UWOP_SAVE_NONVOL' -and $compilerText -match 'Test-FunctionRequiresD3NonvolatileUnwindSaves') 'D.3 saves nonvolatile registers in prologue and emits corresponding unwind operations'
+ Assert-D3 ($compilerText -match "Register='RBX'.*Number=3" -and $compilerText -match "Register='R15'.*Number=15") 'D.3 covers RBX, RSI, RDI and R12-R15 register numbers'
+ Assert-D3 ($compilerText -match 'RtlVirtualUnwind' -and $compilerText -match 'expectedMainRipSlot' -and $compilerText -match 'expectedRegisterBase') 'D.3 computes independent two-frame RIP/RSP/RBP and saved-register oracles'
+ Assert-D3 ($compilerText -notmatch 'RtlAddFunctionTable|RtlInstallFunctionTableCallback') 'nested test relies on the PE static function table, not dynamic registration'
+
+ New-Item -ItemType Directory -Path $buildRoot -Force|Out-Null
+ if(Test-Path -LiteralPath $outputPath){Remove-Item -LiteralPath $outputPath -Force}
+ & $compilerPath -Source $fixturePath -Output $outputPath
+ if(-not(Test-Path -LiteralPath $outputPath -PathType Leaf)){throw 'Stage0 did not emit the D.3 nested-unwind executable.'}
+ & $verifierPath -Path $outputPath
+
+ $lines=@(& $outputPath 2>&1)
+ $exitCode=$LASTEXITCODE
+ $actual=@(($lines|ForEach-Object{[string]$_})|Where-Object{$_ -ne ''})
+ if($exitCode -ne 0){throw "D.3 executable exited with code $exitCode. Output=[$($actual -join ',')]."}
+ Assert-D3 ($actual.Count -eq 1 -and $actual[0] -ceq '1') 'real Windows unwinder recovers inner-to-outer and outer-to-entry contexts, restoring all seven nonvolatile GPRs'
+
+ Write-Host ''
+ Write-Host ("H.4.0-D.3 nested OS unwind and nonvolatile restoration: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
+ if($script:Failed -ne 0){exit 1}
+}
+catch{
+ Write-Host "H.4.0-D.3: FAIL - $($_.Exception.Message)" -ForegroundColor Red
+ throw
+}

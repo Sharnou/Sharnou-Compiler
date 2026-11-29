@@ -1066,6 +1066,305 @@ function Emit-Win64OsUnwindD2Probe {
     Mark-CodeLabel -Label $doneLabel
 }
 
+function Emit-Win64OsUnwindD3SetSentinels {
+    param([string] $Kind)
+    $sets = @{
+        Outer = @(
+            [UInt64]0x1122334455667788,[UInt64]0x2233445566778899,[UInt64]0x33445566778899AA,
+            [UInt64]0x445566778899AABB,[UInt64]0x5566778899AABBCC,[UInt64]0x66778899AABBCCDD,
+            [UInt64]0x778899AABBCCDDEE
+        )
+        Inner = @(
+            [UInt64]0xA112233445566778,[UInt64]0xA223344556677889,[UInt64]0xA33445566778899A,
+            [UInt64]0xA445566778899AAB,[UInt64]0xA5566778899AABBC,[UInt64]0xA66778899AABBCCD,
+            [UInt64]0xA778899AABBCCDDE
+        )
+    }
+    if (-not $sets.ContainsKey($Kind)) { throw "Unknown D.3 nonvolatile sentinel set '$Kind'." }
+    $loadOpcodes = @(
+        [byte[]]@(0x48,0xBB), # RBX
+        [byte[]]@(0x48,0xBE), # RSI
+        [byte[]]@(0x48,0xBF), # RDI
+        [byte[]]@(0x49,0xBC), # R12
+        [byte[]]@(0x49,0xBD), # R13
+        [byte[]]@(0x49,0xBE), # R14
+        [byte[]]@(0x49,0xBF)  # R15
+    )
+    for ($i=0; $i -lt $sets[$Kind].Count; $i++) {
+        Emit-Bytes -Bytes $loadOpcodes[$i]
+        Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$sets[$Kind][$i]))
+    }
+    Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+}
+
+function Emit-Win64OsUnwindD3Runner {
+    param([object] $Node)
+    if ($Node.Arguments.Count -ne 0) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'sh_win64_os_unwind_d3_runner takes no arguments.'
+    }
+    $targetName = 'd3_outer'
+    if (-not $script:Functions.ContainsKey($targetName)) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "D.3 runner requires a generated zero-argument function named '$targetName'."
+    }
+    if ($script:Functions[$targetName].Parameters.Count -ne 0) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "D.3 runner target '$targetName' must not declare parameters."
+    }
+    # The generated direct-call contract reserves the ordinary 32-byte home
+    # area. The nested test frames own and restore their nonvolatile registers.
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x20))
+    Emit-CallFunction -Name $targetName
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x20))
+}
+
+function Emit-Win64OsUnwindD3Probe {
+    param([object] $Node)
+
+    if ($Node.Arguments.Count -ne 0) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Line -Message 'sh_win64_os_unwind_d3_probe takes no arguments.'
+    }
+    $outerName = 'd3_outer'
+    if (-not $script:Functions.ContainsKey($outerName)) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "D.3 probe requires a generated function named '$outerName'."
+    }
+    $outerContext = $script:Functions[$outerName].Context
+    if ($null -eq $outerContext -or $null -eq $outerContext.NonvolatileSaveRecords -or @($outerContext.NonvolatileSaveRecords).Count -ne 7) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 outer frame did not receive the seven-register unwind-save prologue.'
+    }
+
+    $contextSize = 0x4D0
+    $scratch = [int]$script:ActiveContext.ScratchPosition
+    $guardStart = $scratch
+    $contextStart = $guardStart + 0x10
+    $contextEnd = $contextStart + $contextSize
+    $guardEnd = $contextEnd
+    $imageBaseSlot = $scratch + 0x500
+    $functionEntrySlot = $scratch + 0x508
+    $expectedInnerRipSlot = $scratch + 0x510
+    $expectedInnerRspSlot = $scratch + 0x518
+    $expectedInnerRbpSlot = $scratch + 0x520
+    $expectedMainRipSlot = $scratch + 0x528
+    $expectedMainRspSlot = $scratch + 0x530
+    $expectedMainRbpSlot = $scratch + 0x538
+    $establisherSlot = $scratch + 0x540
+    $liveRspSlot = $scratch + 0x548
+    $moduleHandleSlot = $scratch + 0x550
+    $expectedRegisterBase = $scratch + 0x560
+    $requiredEnd = $scratch + 0x1010
+    if (($contextStart % 16) -ne 0 -or
+        ($contextEnd + 0x10) -gt $requiredEnd -or
+        ($expectedRegisterBase + 0x38) -gt $requiredEnd -or
+        ($contextEnd + 0x10) -gt [int]$script:ActiveContext.FrameSize) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 CONTEXT/oracle storage exceeds the owning frame.'
+    }
+
+    $failLabel = New-UniqueLabel -Prefix 'os_unwind_d3_fail'
+    $doneLabel = New-UniqueLabel -Prefix 'os_unwind_d3_done'
+    $guards = @(
+        [pscustomobject]@{ Slot=$guardStart; Value=[UInt64]0x111CE0015AFECAFE },
+        [pscustomobject]@{ Slot=($guardStart + 8); Value=[UInt64]0x222DF0026BDFD00D },
+        [pscustomobject]@{ Slot=$guardEnd; Value=[UInt64]0x333EF0037CE0F11E },
+        [pscustomobject]@{ Slot=($guardEnd + 8); Value=[UInt64]0x444FF0040DF1022F }
+    )
+    foreach ($guard in $guards) {
+        Emit-StoreImm64Frame -SlotPosition ([int]$guard.Slot) -Value ([UInt64]$guard.Value)
+    }
+
+    # Snapshot both frame transitions from the still-live stack chain before
+    # RtlVirtualUnwind mutates the copied CONTEXT. No expected value is derived
+    # from a value returned by the unwinder.
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x45,0x08)) # inner caller RIP
+    Emit-StoreRaxFrame -SlotPosition $expectedInnerRipSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x45,0x00)) # inner caller RBP (d3_outer)
+    Emit-StoreRaxFrame -SlotPosition $expectedInnerRbpSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8D,0x45,0x10)) # inner caller RSP
+    Emit-StoreRaxFrame -SlotPosition $expectedInnerRspSlot
+
+    # Follow the saved RBP link to the original caller (__entry).
+    Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8B,0x55,0x00)) # mov r10,[rbp]
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x42,0x08)) # mov rax,[r10+8]
+    Emit-StoreRaxFrame -SlotPosition $expectedMainRipSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x02)) # mov rax,[r10]
+    Emit-StoreRaxFrame -SlotPosition $expectedMainRbpSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x8D,0x42,0x10)) # lea rax,[r10+16]
+    Emit-StoreRaxFrame -SlotPosition $expectedMainRspSlot
+
+    Emit-LeaRaxFrame -SlotPosition $contextStart
+    Emit-Bytes -Bytes ([byte[]]@(0xA8,0x0F))
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlCaptureContext' -ParameterTypes @('PCONTEXT') -ReturnType 'VOID' -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$contextStart }
+    )
+
+    Emit-LoadEaxFrame -SlotPosition ($contextStart + 0x30)
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-LoadRaxFrame -SlotPosition ($contextStart + 0x98)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-LoadRaxFrame -SlotPosition ($contextStart + 0xF8)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+
+    # First lookup/unwind: d3_inner -> d3_outer.
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlLookupFunctionEntry' -ParameterTypes @('DWORD64','PDWORD64','PUNWIND_HISTORY_TABLE') -ReturnType 'PRUNTIME_FUNCTION' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
+        @{ Kind='FrameAddress'; SlotPosition=$imageBaseSlot },
+        @{ Kind='Null' }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-StoreRaxFrame -SlotPosition $functionEntrySlot
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(@{ Kind='Null' })
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
+
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0))
+    Emit-StoreRaxFrame -SlotPosition $liveRspSlot
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='FrameQword'; SlotPosition=$imageBaseSlot },
+        @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
+        @{ Kind='FrameQword'; SlotPosition=$functionEntrySlot },
+        @{ Kind='FrameAddress'; SlotPosition=$contextStart },
+        @{ Kind='FrameAddress'; SlotPosition=$establisherSlot },
+        @{ Kind='Null' }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0,0x48,0x3B,0x85))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $liveRspSlot)
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-LoadRaxFrame -SlotPosition $establisherSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xE8))
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    foreach ($field in @(
+        [pscustomobject]@{ Expected=$expectedInnerRipSlot; Actual=($contextStart + 0xF8) },
+        [pscustomobject]@{ Expected=$expectedInnerRspSlot; Actual=($contextStart + 0x98) },
+        [pscustomobject]@{ Expected=$expectedInnerRbpSlot; Actual=($contextStart + 0xA0) }
+    )) {
+        Emit-LoadRaxFrame -SlotPosition ([int]$field.Expected)
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
+        Emit-I32 -Value (Get-FrameDisp -SlotPosition ([int]$field.Actual))
+        Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    }
+
+    # The first unwind must restore the outer function's saved nonvolatile
+    # values, which are the explicit D.3 outer sentinels.
+    $outerSentinels = @(
+        [UInt64]0x1122334455667788,[UInt64]0x2233445566778899,[UInt64]0x33445566778899AA,
+        [UInt64]0x445566778899AABB,[UInt64]0x5566778899AABBCC,[UInt64]0x66778899AABBCCDD,
+        [UInt64]0x778899AABBCCDDEE
+    )
+    $contextRegisterOffsets = @(0x90,0xA8,0xB0,0xD8,0xE0,0xE8,0xF0)
+    for ($i=0; $i -lt $outerSentinels.Count; $i++) {
+        Emit-LoadRaxFrame -SlotPosition ($contextStart + $contextRegisterOffsets[$i])
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9))
+        Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$outerSentinels[$i]))
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xC8))
+        Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    }
+
+    # Independently read the original caller's seven nonvolatile values from
+    # d3_outer's UWOP_SAVE_NONVOL locations before performing the second unwind.
+    $outerFrameSize = [int]$outerContext.FrameSize
+    $outerSaveBase = [int]$outerContext.ScratchPosition + 0x800
+    $registerNames = @('RBX','RSI','RDI','R12','R13','R14','R15')
+    if (@($outerContext.NonvolatileSaveRecords).Count -ne 7) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 outer frame has an incomplete nonvolatile save description.'
+    }
+    Emit-LoadRaxFrame -SlotPosition ($contextStart + 0xA0)
+    Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC2)) # mov r10,rax (outer RBP)
+    for ($i=0; $i -lt 7; $i++) {
+        $slotPosition = $outerSaveBase + ($i * 8)
+        $disp = [long]$slotPosition - [long]$outerFrameSize
+        if ($disp -ge 0 -or $disp -lt [int]::MinValue -or ($slotPosition % 8) -ne 0) {
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 saved nonvolatile oracle slot is outside the outer frame.'
+        }
+        $expectedSlot = $expectedRegisterBase + ($i * 8)
+        Emit-Bytes -Bytes ([byte[]]@(0x49,0x8B,0x82)) # mov rax,[r10+disp32]
+        Emit-I32 -Value $disp
+        Emit-StoreRaxFrame -SlotPosition $expectedSlot
+    }
+
+    # Second lookup/unwind: the recovered d3_outer context -> __entry.
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlLookupFunctionEntry' -ParameterTypes @('DWORD64','PDWORD64','PUNWIND_HISTORY_TABLE') -ReturnType 'PRUNTIME_FUNCTION' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
+        @{ Kind='FrameAddress'; SlotPosition=$imageBaseSlot },
+        @{ Kind='Null' }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-StoreRaxFrame -SlotPosition $functionEntrySlot
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetModuleHandleA' -ParameterTypes @('LPCSTR') -ReturnType 'HMODULE' -ArgumentDescriptors @(@{ Kind='Null' })
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $imageBaseSlot)
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Win64OsUnwindD2ValidateRuntimeFunction -ContextStart $contextStart -ImageBaseSlot $imageBaseSlot -FunctionEntrySlot $functionEntrySlot -FailLabel $failLabel
+
+    # The second establisher frame must be the outer frame pointer recorded
+    # directly from the physical RBP chain.
+    Emit-LoadRaxFrame -SlotPosition $expectedInnerRbpSlot
+    Emit-StoreRaxFrame -SlotPosition $expectedInnerRbpSlot # named slot now holds outer RBP oracle
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0))
+    Emit-StoreRaxFrame -SlotPosition $liveRspSlot
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
+        @{ Kind='Immediate'; Value=0 },
+        @{ Kind='FrameQword'; SlotPosition=$imageBaseSlot },
+        @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
+        @{ Kind='FrameQword'; SlotPosition=$functionEntrySlot },
+        @{ Kind='FrameAddress'; SlotPosition=$contextStart },
+        @{ Kind='FrameAddress'; SlotPosition=$establisherSlot },
+        @{ Kind='Null' }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0,0x48,0x3B,0x85))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $liveRspSlot)
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    Emit-LoadRaxFrame -SlotPosition $establisherSlot
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
+    Emit-I32 -Value (Get-FrameDisp -SlotPosition $expectedInnerRbpSlot)
+    Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+
+    foreach ($field in @(
+        [pscustomobject]@{ Expected=$expectedMainRipSlot; Actual=($contextStart + 0xF8) },
+        [pscustomobject]@{ Expected=$expectedMainRspSlot; Actual=($contextStart + 0x98) },
+        [pscustomobject]@{ Expected=$expectedMainRbpSlot; Actual=($contextStart + 0xA0) }
+    )) {
+        Emit-LoadRaxFrame -SlotPosition ([int]$field.Expected)
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
+        Emit-I32 -Value (Get-FrameDisp -SlotPosition ([int]$field.Actual))
+        Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    }
+
+    # The second unwind restores the exact seven original nonvolatile values
+    # that d3_outer saved in its own prologue.
+    for ($i=0; $i -lt 7; $i++) {
+        $expectedSlot = $expectedRegisterBase + ($i * 8)
+        Emit-LoadRaxFrame -SlotPosition $expectedSlot
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x3B,0x85))
+        $fieldOffset = $contextStart + $contextRegisterOffsets[$i]
+        Emit-I32 -Value (Get-FrameDisp -SlotPosition $fieldOffset)
+        Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    }
+
+    foreach ($guard in $guards) {
+        Emit-LoadRaxFrame -SlotPosition ([int]$guard.Slot)
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9))
+        Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$guard.Value))
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xC8))
+        Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
+    }
+
+    Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00))
+    Emit-Jump -Label $doneLabel
+    Mark-CodeLabel -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+    Mark-CodeLabel -Label $doneLabel
+}
+
 function Emit-BuiltinCall {
     param([object] $Node)
     $baseDepth = [int]$script:TempDepth
@@ -1078,6 +1377,26 @@ function Emit-BuiltinCall {
         }
         'Win64OsUnwindD2Probe' {
             Emit-Win64OsUnwindD2Probe -Node $Node
+            $script:TempDepth = $baseDepth
+            return
+        }
+        'Win64OsUnwindD3OuterSentinels' {
+            Emit-Win64OsUnwindD3SetSentinels -Kind 'Outer'
+            $script:TempDepth = $baseDepth
+            return
+        }
+        'Win64OsUnwindD3InnerSentinels' {
+            Emit-Win64OsUnwindD3SetSentinels -Kind 'Inner'
+            $script:TempDepth = $baseDepth
+            return
+        }
+        'Win64OsUnwindD3Probe' {
+            Emit-Win64OsUnwindD3Probe -Node $Node
+            $script:TempDepth = $baseDepth
+            return
+        }
+        'Win64OsUnwindD3Runner' {
+            Emit-Win64OsUnwindD3Runner -Node $Node
             $script:TempDepth = $baseDepth
             return
         }
@@ -2209,6 +2528,44 @@ function Emit-Statement {
         default { Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ("Unsupported statement kind '{0}'." -f $Statement.Kind) }
     }
 }
+function Test-ExpressionContainsBuiltin {
+    param([object] $Node, [string] $BuiltinName)
+    if ($null -eq $Node) { return $false }
+    if ($Node.Kind -eq 'Call' -and [string]$Node.Builtin -ceq $BuiltinName) { return $true }
+    if ($Node.Kind -eq 'Call') {
+        foreach ($argument in $Node.Arguments) {
+            if (Test-ExpressionContainsBuiltin -Node $argument -BuiltinName $BuiltinName) { return $true }
+        }
+    }
+    if ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison') {
+        if (Test-ExpressionContainsBuiltin -Node $Node.Left -BuiltinName $BuiltinName) { return $true }
+        if (Test-ExpressionContainsBuiltin -Node $Node.Right -BuiltinName $BuiltinName) { return $true }
+    }
+    if ($Node.Kind -eq 'Unary') {
+        return (Test-ExpressionContainsBuiltin -Node $Node.Operand -BuiltinName $BuiltinName)
+    }
+    return $false
+}
+function Test-StatementsContainBuiltin {
+    param([object[]] $Statements, [string] $BuiltinName)
+    foreach ($statement in $Statements) {
+        if (Test-ExpressionContainsBuiltin -Node $statement.Expression -BuiltinName $BuiltinName) { return $true }
+        if ($null -ne $statement.Statements -and
+            (Test-StatementsContainBuiltin -Statements $statement.Statements -BuiltinName $BuiltinName)) { return $true }
+        if ($null -ne $statement.ElseStatements -and
+            (Test-StatementsContainBuiltin -Statements $statement.ElseStatements -BuiltinName $BuiltinName)) { return $true }
+    }
+    return $false
+}
+function Test-FunctionRequiresD3NonvolatileUnwindSaves {
+    param([object] $Function)
+    foreach ($name in @('Win64OsUnwindD3OuterSentinels','Win64OsUnwindD3InnerSentinels')) {
+        if (Test-StatementsContainBuiltin -Statements $Function.BodyStatements -BuiltinName $name) { return $true }
+        if (Test-ExpressionContainsBuiltin -Node $Function.ReturnExpression -BuiltinName $name) { return $true }
+    }
+    return $false
+}
+
 function Set-FrameSize {
     param([object] $Context, [int] $NodeCount)
     $Context.TempSlots = [Math]::Max(8, ($NodeCount + 8))
@@ -2236,11 +2593,37 @@ function Emit-Prologue {
     $Context | Add-Member -NotePropertyName PrologueSize -NotePropertyValue 0 -Force
     $Context | Add-Member -NotePropertyName StackAllocCodeOffset -NotePropertyValue 0 -Force
     $prologueStart = $script:Code.Count
+    $Context.NonvolatileSaveRecords = [System.Collections.Generic.List[object]]::new()
+    $requiresD3Saves = ($null -ne $Function) -and (Test-FunctionRequiresD3NonvolatileUnwindSaves -Function $Function)
     Emit-Bytes -Bytes ([byte[]]@(0x55, 0x48, 0x89, 0xE5)) # push rbp; mov rbp,rsp
     Emit-StackProbe -FrameSize ([int]$Context.FrameSize)
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC)); Emit-I32 -Value $Context.FrameSize # sub rsp,imm32
+    $Context.StackAllocCodeOffset = [int]($script:Code.Count - $prologueStart)
+    if ($requiresD3Saves) {
+        $saveSpecs = @(
+            [pscustomobject]@{ Register='RBX'; Number=3; Store=[byte[]]@(0x48,0x89,0x9D); Load=[byte[]]@(0x48,0x8B,0x9D) },
+            [pscustomobject]@{ Register='RSI'; Number=6; Store=[byte[]]@(0x48,0x89,0xB5); Load=[byte[]]@(0x48,0x8B,0xB5) },
+            [pscustomobject]@{ Register='RDI'; Number=7; Store=[byte[]]@(0x48,0x89,0xBD); Load=[byte[]]@(0x48,0x8B,0xBD) },
+            [pscustomobject]@{ Register='R12'; Number=12; Store=[byte[]]@(0x4C,0x89,0xA5); Load=[byte[]]@(0x4C,0x8B,0xA5) },
+            [pscustomobject]@{ Register='R13'; Number=13; Store=[byte[]]@(0x4C,0x89,0xAD); Load=[byte[]]@(0x4C,0x8B,0xAD) },
+            [pscustomobject]@{ Register='R14'; Number=14; Store=[byte[]]@(0x4C,0x89,0xB5); Load=[byte[]]@(0x4C,0x8B,0xB5) },
+            [pscustomobject]@{ Register='R15'; Number=15; Store=[byte[]]@(0x4C,0x89,0xBD); Load=[byte[]]@(0x4C,0x8B,0xBD) }
+        )
+        for ($saveIndex=0; $saveIndex -lt $saveSpecs.Count; $saveIndex++) {
+            $save = $saveSpecs[$saveIndex]
+            $slotPosition = [int]$Context.ScratchPosition + 0x800 + ($saveIndex * 8)
+            if (($slotPosition % 8) -ne 0 -or ($slotPosition + 8) -gt ([int]$Context.ScratchPosition + 0x1010) -or ($slotPosition + 8) -gt [int]$Context.FrameSize) {
+                throw "D.3 nonvolatile save slot for $($save.Register) exceeds function '$($Function.Name)' frame bounds."
+            }
+            Emit-Bytes -Bytes $save.Store
+            Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition)
+            $Context.NonvolatileSaveRecords.Add([pscustomobject]@{
+                Register=$save.Register; RegisterNumber=[int]$save.Number; SlotPosition=$slotPosition
+                CodeOffset=[int]($script:Code.Count - $prologueStart); Load=$save.Load
+            })
+        }
+    }
     $Context.PrologueSize = [int]($script:Code.Count - $prologueStart)
-    $Context.StackAllocCodeOffset = $Context.PrologueSize
     if ($Context.PrologueSize -gt 255) { throw "Generated unwind prologue exceeds 255 bytes: $($Context.PrologueSize)." }
     if ($null -ne $Function) {
         if ($Function.Parameters.Count -gt 16) {
@@ -2275,26 +2658,51 @@ function New-UnwindInfoBytes {
     $frameSize = [int]$Context.FrameSize
     if ($frameSize -lt 0x1000 -or ($frameSize % 16) -ne 0) { throw "Unwind metadata received an invalid frame size: $frameSize." }
     $allocInfo = if ($frameSize -le 0x7FFF8) { 0 } else { 1 }
-    $countOfCodes = if ($allocInfo -eq 0) { 4 } else { 5 }
+    $codeSlots = [System.Collections.Generic.List[byte]]::new()
+    $saveRecords = @($Context.NonvolatileSaveRecords)
+    foreach ($record in ($saveRecords | Sort-Object CodeOffset -Descending)) {
+        if ($record.CodeOffset -le 0 -or $record.CodeOffset -gt [int]$Context.PrologueSize -or
+            ($record.SlotPosition % 8) -ne 0 -or $record.SlotPosition -lt 0 -or
+            ($record.SlotPosition + 8) -gt $frameSize) {
+            throw "Unwind metadata contains an invalid nonvolatile save for $($record.Register)."
+        }
+        $scaledOffset = [UInt16]([int]$record.SlotPosition / 8)
+        $codeSlots.Add([byte]$record.CodeOffset)
+        $codeSlots.Add([byte](($record.RegisterNumber -shl 4) -bor 0x04)) # UWOP_SAVE_NONVOL
+        $codeSlots.AddRange([BitConverter]::GetBytes($scaledOffset))
+    }
+
+    $codeSlots.Add([byte]$Context.StackAllocCodeOffset)
+    $codeSlots.Add([byte](($allocInfo -shl 4) -bor 0x01)) # UWOP_ALLOC_LARGE
+    if ($allocInfo -eq 0) {
+        $scaledSize = [UInt16]($frameSize / 8)
+        $codeSlots.AddRange([BitConverter]::GetBytes($scaledSize))
+    } else {
+        $codeSlots.AddRange([BitConverter]::GetBytes([UInt32]$frameSize))
+    }
+    $codeSlots.Add([byte]4); $codeSlots.Add([byte]0x03) # UWOP_SET_FPREG
+    $codeSlots.Add([byte]1); $codeSlots.Add([byte]0x50) # UWOP_PUSH_NONVOL RBP
+
+    $countOfCodes = [int]($codeSlots.Count / 2)
+    if (($codeSlots.Count % 2) -ne 0) { throw 'Internal UNWIND_CODE slot stream is not 2-byte aligned.' }
+    if (($countOfCodes % 2) -ne 0) { $codeSlots.Add([byte]0); $codeSlots.Add([byte]0) }
+
     $bytes = [System.Collections.Generic.List[byte]]::new()
     $bytes.Add([byte]1) # version 1, flags 0
     $bytes.Add([byte]$Context.PrologueSize)
     $bytes.Add([byte]$countOfCodes)
     $bytes.Add([byte]0x05) # frame register RBP, frame offset 0
-    $bytes.Add([byte]$Context.StackAllocCodeOffset)
-    $bytes.Add([byte](($allocInfo -shl 4) -bor 0x01)) # UWOP_ALLOC_LARGE
-    if ($allocInfo -eq 0) {
-        $scaledSize = [UInt16]($frameSize / 8)
-        $bytes.AddRange([BitConverter]::GetBytes($scaledSize))
-    } else {
-        $bytes.AddRange([BitConverter]::GetBytes([UInt32]$frameSize))
-    }
-    $bytes.Add([byte]4); $bytes.Add([byte]0x03) # UWOP_SET_FPREG
-    $bytes.Add([byte]1); $bytes.Add([byte]0x50) # UWOP_PUSH_NONVOL RBP
-    if (($countOfCodes % 2) -ne 0) { $bytes.Add([byte]0); $bytes.Add([byte]0) }
+    $bytes.AddRange($codeSlots)
     return ,$bytes.ToArray()
 }
-function Emit-Epilogue { Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x65, 0x00, 0x5D, 0xC3)) } # lea rsp,[rbp+0]; pop rbp; ret (legal x64 epilogue)
+function Emit-Epilogue {
+    param([object] $Context = $script:ActiveContext)
+    foreach ($record in @($Context.NonvolatileSaveRecords | Sort-Object RegisterNumber -Descending)) {
+        Emit-Bytes -Bytes ([byte[]]$record.Load)
+        Emit-I32 -Value (Get-FrameDisp -SlotPosition ([int]$record.SlotPosition))
+    }
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x65, 0x00, 0x5D, 0xC3)) # lea rsp,[rbp+0]; pop rbp; ret
+}
 function Test-ImageBasic {
     param([byte[]] $Image)
     if ($Image.Length -lt 0x400 -or $Image[0] -ne 0x4D -or $Image[1] -ne 0x5A) { throw 'Internal linker validation: invalid DOS header.' }
@@ -2360,7 +2768,11 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_thread_sync_probe'; Builtin = 'ThreadSyncProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_win64_capture_context_d1'; Builtin = 'Win64OsUnwindD1CaptureProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
-    [pscustomobject]@{ Name = 'sh_win64_os_unwind_d2_probe'; Builtin = 'Win64OsUnwindD2Probe'; ParameterTypes = @(); ReturnType = 'Integer' }
+    [pscustomobject]@{ Name = 'sh_win64_os_unwind_d2_probe'; Builtin = 'Win64OsUnwindD2Probe'; ParameterTypes = @(); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_win64_unwind_d3_outer_frame'; Builtin = 'Win64OsUnwindD3OuterSentinels'; ParameterTypes = @(); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_win64_unwind_d3_inner_frame'; Builtin = 'Win64OsUnwindD3InnerSentinels'; ParameterTypes = @(); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_win64_os_unwind_d3_probe'; Builtin = 'Win64OsUnwindD3Probe'; ParameterTypes = @(); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_win64_os_unwind_d3_runner'; Builtin = 'Win64OsUnwindD3Runner'; ParameterTypes = @(); ReturnType = 'Integer' }
 )
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 
@@ -2476,7 +2888,7 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     foreach ($statement in $functionObject.BodyStatements) { Emit-Statement -Statement $statement }
     $script:ActiveContext = $functionObject.Context; $script:TempDepth = 0
     Emit-IntegerExpression -Node $functionObject.ReturnExpression
-    Emit-Epilogue
+    Emit-Epilogue -Context $functionObject.Context
 }
 # Windows x64 stack-probe helper. This is a leaf routine using only R10/R11
 # and flags; RAX (the requested allocation size), argument registers, RSP, and
