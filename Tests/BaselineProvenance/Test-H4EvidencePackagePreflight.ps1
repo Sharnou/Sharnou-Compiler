@@ -44,6 +44,8 @@ $requiredContracts = @(
     'final_download_host = $requestUri.DnsSafeHost.ToLowerInvariant()',
     'download_redirects = [int]$redirectCount',
     'H4-E2-failure-report.v1.json',
+    '$outputDirectoryCreated = $true',
+    'if ($outputDirectoryCreated -and $null -ne $outputFull'
     'package_sha256_verified = [bool]$packageHashVerified',
     '$maximumRedirects = 1',
     'objects.githubusercontent.com',
@@ -64,6 +66,8 @@ Assert-H4Preflight (-not $runnerText.Contains('Invoke-Expression')) 'runner does
 Assert-H4Preflight (-not $runnerText.Contains('Expand-Archive')) 'runner does not use permissive Expand-Archive extraction'
 Assert-H4Preflight (-not $runnerText.Contains('$response.ContentType -notmatch')) 'Content-Type metadata does not gate package intake'
 Assert-H4Preflight (-not $runnerText.Contains('unsupported content type')) 'runner does not reject the package based on an advisory media type'
+Assert-H4Preflight ($runnerText.Contains('$outputDirectoryCreated = $true')) 'failure report is enabled only after this run creates a fresh output directory'
+Assert-H4Preflight ($runnerText.Contains('if ($outputDirectoryCreated -and $null -ne $outputFull')) 'failure reporting cannot modify a pre-existing evidence directory'
 Assert-H4Preflight (([regex]::Matches($runnerText,'\$observedMediaType = \[string\]\$response\.ContentType')).Count -eq 1) 'response media type is captured once as advisory metadata'
 $hashGateIndex = $runnerText.IndexOf('$observedPackageHash = Get-H4Sha256 -Path $packagePath',[StringComparison]::Ordinal)
 $zipOpenIndex = $runnerText.IndexOf('[IO.Compression.ZipFile]::OpenRead($packagePath)',[StringComparison]::Ordinal)

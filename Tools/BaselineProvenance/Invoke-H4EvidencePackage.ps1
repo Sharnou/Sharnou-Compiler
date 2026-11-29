@@ -208,6 +208,7 @@ function Quote-H4ProcessArgument {
 }
 
 $outputFull = $null
+$outputDirectoryCreated = $false
 $observedMediaType = '(not-observed)'
 $downloadComplete = $false
 $packageHashVerified = $false
@@ -262,6 +263,7 @@ try {
     $outputFull = [IO.Path]::GetFullPath($OutputDirectory)
     if (Test-Path -LiteralPath $outputFull) { throw 'E.2 output directory already exists; refusing to overwrite prior evidence.' }
     New-Item -ItemType Directory -Path $outputFull -Force | Out-Null
+    $outputDirectoryCreated = $true
 
     $tempBase = $env:RUNNER_TEMP
     if ([string]::IsNullOrWhiteSpace($tempBase)) { $tempBase = [IO.Path]::GetTempPath() }
@@ -621,12 +623,13 @@ try {
 }
 catch {
     $failureMessage = $_.Exception.Message
-    if ($null -ne $outputFull -and (Test-Path -LiteralPath $outputFull -PathType Container)) {
+    if ($outputDirectoryCreated -and $null -ne $outputFull -and (Test-Path -LiteralPath $outputFull -PathType Container)) {
         try {
             $failureReport = [ordered]@{
                 schema_version = 1
                 milestone = 'H.4.0-E.2'
                 disposition = 'WINDOWS_REAL_ARCHIVE_AUDIT_FAILED'
+                output_directory_created_by_this_attempt = [bool]$outputDirectoryCreated
                 repository = 'Sharnou/Sharnou-Compiler'
                 branch = $env:GITHUB_REF_NAME
                 commit = $env:GITHUB_SHA

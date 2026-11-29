@@ -220,3 +220,8 @@ The intake runner treated the server's Content-Type header as an identity/securi
 - No archive member executes.
 
 **Current disposition:** E.2.1 remediation implemented in a new candidate commit; exact-head Windows requalification pending. E.2 remains NOT PASSED until the real archive evidence and reports pass review. E.3/E.4 remain NOT STARTED; H.4.0-F remains CLOSED.
+
+
+### E.2.1.1 - failure-report output ownership guard
+
+A final source review added an explicit `$outputDirectoryCreated` latch. The failure reporter may write `H4-E2-failure-report.v1.json` only after the current invocation has successfully created its fresh output directory. If the requested output directory already existed, the fail-closed "refuse overwrite" branch must not write into or alter that pre-existing directory. The preflight contract now checks both the latch and the catch condition. This guard is part of E.2.1 acceptance.
