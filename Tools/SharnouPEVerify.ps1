@@ -299,7 +299,7 @@ for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionCount; $runtimeIndex++
             if ($machineSaveOffsets.ContainsKey([int]$spec.Register)) { Fail-PE 'D.3 machine prologue saves one register twice.' }
             $machineSaveOffsets[[int]$spec.Register] = $saveOffset
         }
-        if ($prologSize -ne (21 + ($saveMachineSpecs.Count * 7))) { Fail-PE 'D.3 prologue does not end after the seven fixed-width save instructions.' }
+        if ($prologSize -ne (24 + ($saveMachineSpecs.Count * 7))) { Fail-PE 'D.3 prologue does not end after post-allocation frame-base setup and seven fixed-width save instructions.' }
         foreach ($record in $saveRecords) {
             if (-not $machineSaveOffsets.ContainsKey([int]$record.Register) -or
                 [Int64]$machineSaveOffsets[[int]$record.Register] -ne [Int64]$record.SaveOffset) {
