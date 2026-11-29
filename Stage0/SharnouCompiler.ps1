@@ -1338,22 +1338,32 @@ function Emit-D3D11RenderDemo {
 
     # Emit a machine-generated runtime report only after all checkpoints succeeded.
     $format = Register-DataConstant -Value ("D3D11: window=PASS device=PASS swapchain=PASS rtv=PASS frames=%u elapsed_ms=%u`r`n")
-    Emit-LeaRaxFrame -SlotPosition $formatBufferSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
-    Emit-DataAddress -DataItem $format; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
-    Emit-LoadEaxFrame -SlotPosition $frameCountSlot; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0))
-    Emit-LoadEaxFrame -SlotPosition $elapsedSlot; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC1))
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3090); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20)); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x8E -Label $failLabel; Emit-StoreEaxFrame -SlotPosition $formatLengthSlot
-    Emit-Bytes -Bytes ([byte[]]@(0xB9, 0xF5, 0xFF, 0xFF, 0xFF, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3070); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
-    Emit-StoreRaxFrame -SlotPosition $stdoutSlot
-    Emit-LoadRaxFrame -SlotPosition $stdoutSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1))
-    Emit-LeaRaxFrame -SlotPosition $formatBufferSlot; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2))
-    Emit-LoadEaxFrame -SlotPosition $formatLengthSlot; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0))
-    Emit-LeaRaxFrame -SlotPosition $bytesWrittenSlot; Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1))
-    Emit-Win64CallIat -TargetRva ([UInt32]0x3078) -StackArguments @(
-        @{ Kind = 'Immediate'; Value = 0 }
+    Emit-Win64NativeDescriptorCall -Module 'USER32.dll' -Name 'wsprintfA' -ParameterTypes @('LPSTR','LPCSTR','UINT','UINT') -ReturnType 'INT32' -ImportRva ([UInt32]0x3090) -ApiIsVariadic $true -ArgumentDescriptors @(
+        @{ Kind='FrameAddress'; SlotPosition=$formatBufferSlot },
+        @{ Kind='DataAddress'; DataItem=$format },
+        @{ Kind='FrameDword'; SlotPosition=$frameCountSlot },
+        @{ Kind='FrameDword'; SlotPosition=$elapsedSlot }
     )
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x8E -Label $failLabel
+    Emit-StoreEaxFrame -SlotPosition $formatLengthSlot
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetStdHandle' -ParameterTypes @('DWORD') -ReturnType 'HANDLE' -ArgumentDescriptors @(
+        @{ Kind='Immediate'; Value=-11 }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
+    Emit-StoreRaxFrame -SlotPosition $stdoutSlot
+
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'WriteFile' -ParameterTypes @('HANDLE','LPVOID','DWORD','LPDWORD','LPOVERLAPPED') -ReturnType 'BOOL' -ArgumentDescriptors @(
+        @{ Kind='FrameQword'; SlotPosition=$stdoutSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$formatBufferSlot },
+        @{ Kind='FrameDword'; SlotPosition=$formatLengthSlot },
+        @{ Kind='FrameAddress'; SlotPosition=$bytesWrittenSlot },
+        @{ Kind='Null' }
+    )
+    Emit-Bytes -Bytes ([byte[]]@(0x85,0xC0))
+    Emit-JumpConditional -ConditionCode 0x84 -Label $failLabel
     Emit-LoadEaxFrame -SlotPosition $bytesWrittenSlot; Emit-Bytes -Bytes ([byte[]]@(0x3B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $formatLengthSlot); Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-LoadEaxFrame -SlotPosition $frameCountSlot
 }
@@ -2001,7 +2011,7 @@ function Emit-Prologue {
             Emit-StoreEaxFrame -SlotPosition $slotPosition
         }
     }
-    Emit-Bytes -Bytes ([byte[]]@(0xB9, 0xF5, 0xFF, 0xFF, 0xFF, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3070); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'GetStdHandle' -ParameterTypes @('DWORD') -ReturnType 'HANDLE' -ArgumentDescriptors @(@{ Kind='Immediate'; Value=-11 })
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
     Emit-StoreRaxFrame -SlotPosition 0x78
@@ -2187,9 +2197,9 @@ $script:UniqueLabel = 0
 Mark-CodeLabel -Label '__entry'
 Emit-Prologue -Context $script:MainContext
 foreach ($statement in $script:MainStatements) { Emit-Statement -Statement $statement }
-Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC9, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0xCC))
+Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'ExitProcess' -ParameterTypes @('UINT') -ReturnType 'VOID' -ArgumentDescriptors @(@{ Kind='Immediate'; Value=0 }); Emit-Bytes -Bytes ([byte[]]@(0xCC))
 Mark-CodeLabel -Label '__runtime_fail'
-Emit-Bytes -Bytes ([byte[]]@(0xB9, 0x01, 0x00, 0x00, 0x00, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0xCC))
+Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'ExitProcess' -ParameterTypes @('UINT') -ReturnType 'VOID' -ArgumentDescriptors @(@{ Kind='Immediate'; Value=1 }); Emit-Bytes -Bytes ([byte[]]@(0xCC))
 
 foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     Mark-CodeLabel -Label $functionObject.Label
