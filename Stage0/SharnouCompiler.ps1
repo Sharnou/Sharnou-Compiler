@@ -2566,13 +2566,46 @@ function Test-FunctionRequiresD3NonvolatileUnwindSaves {
     return $false
 }
 
+function Get-Win64D3NonvolatileSaveSpecs {
+    return @(
+        [pscustomobject]@{ Register='RBX'; Number=3; Store=[byte[]]@(0x48,0x89,0x9D); Load=[byte[]]@(0x48,0x8B,0x9D) },
+        [pscustomobject]@{ Register='RSI'; Number=6; Store=[byte[]]@(0x48,0x89,0xB5); Load=[byte[]]@(0x48,0x8B,0xB5) },
+        [pscustomobject]@{ Register='RDI'; Number=7; Store=[byte[]]@(0x48,0x89,0xBD); Load=[byte[]]@(0x48,0x8B,0xBD) },
+        [pscustomobject]@{ Register='R12'; Number=12; Store=[byte[]]@(0x4C,0x89,0xA5); Load=[byte[]]@(0x4C,0x8B,0xA5) },
+        [pscustomobject]@{ Register='R13'; Number=13; Store=[byte[]]@(0x4C,0x89,0xAD); Load=[byte[]]@(0x4C,0x8B,0xAD) },
+        [pscustomobject]@{ Register='R14'; Number=14; Store=[byte[]]@(0x4C,0x89,0xB5); Load=[byte[]]@(0x4C,0x8B,0xB5) },
+        [pscustomobject]@{ Register='R15'; Number=15; Store=[byte[]]@(0x4C,0x89,0xBD); Load=[byte[]]@(0x4C,0x8B,0xBD) }
+    )
+}
 function Set-FrameSize {
-    param([object] $Context, [int] $NodeCount)
+    param([object] $Context, [int] $NodeCount, [object] $Function = $null)
     $Context.TempSlots = [Math]::Max(8, ($NodeCount + 8))
     $Context.ScratchPosition = [int](0x80 + ([int]$Context.SlotCount * 16) + ([int]$Context.TempSlots * 16))
     $required = [int]($Context.ScratchPosition + 0x1010)
     $Context.FrameSize = Align-Up -Value $required -Alignment 0x10
     if ($Context.FrameSize -gt 0x100000) { throw "Function or main frame is too large: $($Context.FrameSize) bytes." }
+
+    # Plan the D.3 save locations before emitting __entry. Main's D.3 probe
+    # inspects this immutable frame plan while it is being encoded, before
+    # the function bodies and their prologues are emitted later in the file.
+    $records = [System.Collections.Generic.List[object]]::new()
+    $Context | Add-Member -NotePropertyName NonvolatileSaveRecords -NotePropertyValue $records -Force
+    if ($null -ne $Function -and (Test-FunctionRequiresD3NonvolatileUnwindSaves -Function $Function)) {
+        $saveSpecs = Get-Win64D3NonvolatileSaveSpecs
+        for ($saveIndex=0; $saveIndex -lt $saveSpecs.Count; $saveIndex++) {
+            $save = $saveSpecs[$saveIndex]
+            $slotPosition = [int]$Context.ScratchPosition + 0x800 + ($saveIndex * 8)
+            if (($slotPosition % 8) -ne 0 -or
+                ($slotPosition + 8) -gt ([int]$Context.ScratchPosition + 0x1010) -or
+                ($slotPosition + 8) -gt [int]$Context.FrameSize) {
+                throw "D.3 nonvolatile save plan for $($save.Register) exceeds function '$($Function.Name)' frame bounds."
+            }
+            $records.Add([pscustomobject]@{
+                Register=$save.Register; RegisterNumber=[int]$save.Number; SlotPosition=$slotPosition
+                CodeOffset=0; Load=$save.Load
+            })
+        }
+    }
 }
 function Emit-StackProbe {
     param([int] $FrameSize)
@@ -2593,34 +2626,36 @@ function Emit-Prologue {
     $Context | Add-Member -NotePropertyName PrologueSize -NotePropertyValue 0 -Force
     $Context | Add-Member -NotePropertyName StackAllocCodeOffset -NotePropertyValue 0 -Force
     $prologueStart = $script:Code.Count
-    $Context | Add-Member -NotePropertyName NonvolatileSaveRecords -NotePropertyValue ([System.Collections.Generic.List[object]]::new()) -Force
+    if ($null -eq $Context.PSObject.Properties['NonvolatileSaveRecords']) {
+        throw "Frame context '$($Context.Name)' has no precomputed nonvolatile-save plan."
+    }
     $requiresD3Saves = ($null -ne $Function) -and (Test-FunctionRequiresD3NonvolatileUnwindSaves -Function $Function)
+    $saveSpecs = Get-Win64D3NonvolatileSaveSpecs
+    $plannedSaveCount = @($Context.NonvolatileSaveRecords).Count
+    if (($requiresD3Saves -and $plannedSaveCount -ne $saveSpecs.Count) -or
+        ((-not $requiresD3Saves) -and $plannedSaveCount -ne 0)) {
+        throw "Frame context '$($Context.Name)' has an inconsistent nonvolatile-save plan."
+    }
     Emit-Bytes -Bytes ([byte[]]@(0x55, 0x48, 0x89, 0xE5)) # push rbp; mov rbp,rsp
     Emit-StackProbe -FrameSize ([int]$Context.FrameSize)
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC)); Emit-I32 -Value $Context.FrameSize # sub rsp,imm32
     $Context.StackAllocCodeOffset = [int]($script:Code.Count - $prologueStart)
     if ($requiresD3Saves) {
-        $saveSpecs = @(
-            [pscustomobject]@{ Register='RBX'; Number=3; Store=[byte[]]@(0x48,0x89,0x9D); Load=[byte[]]@(0x48,0x8B,0x9D) },
-            [pscustomobject]@{ Register='RSI'; Number=6; Store=[byte[]]@(0x48,0x89,0xB5); Load=[byte[]]@(0x48,0x8B,0xB5) },
-            [pscustomobject]@{ Register='RDI'; Number=7; Store=[byte[]]@(0x48,0x89,0xBD); Load=[byte[]]@(0x48,0x8B,0xBD) },
-            [pscustomobject]@{ Register='R12'; Number=12; Store=[byte[]]@(0x4C,0x89,0xA5); Load=[byte[]]@(0x4C,0x8B,0xA5) },
-            [pscustomobject]@{ Register='R13'; Number=13; Store=[byte[]]@(0x4C,0x89,0xAD); Load=[byte[]]@(0x4C,0x8B,0xAD) },
-            [pscustomobject]@{ Register='R14'; Number=14; Store=[byte[]]@(0x4C,0x89,0xB5); Load=[byte[]]@(0x4C,0x8B,0xB5) },
-            [pscustomobject]@{ Register='R15'; Number=15; Store=[byte[]]@(0x4C,0x89,0xBD); Load=[byte[]]@(0x4C,0x8B,0xBD) }
-        )
         for ($saveIndex=0; $saveIndex -lt $saveSpecs.Count; $saveIndex++) {
             $save = $saveSpecs[$saveIndex]
+            $record = $Context.NonvolatileSaveRecords[$saveIndex]
             $slotPosition = [int]$Context.ScratchPosition + 0x800 + ($saveIndex * 8)
-            if (($slotPosition % 8) -ne 0 -or ($slotPosition + 8) -gt ([int]$Context.ScratchPosition + 0x1010) -or ($slotPosition + 8) -gt [int]$Context.FrameSize) {
-                throw "D.3 nonvolatile save slot for $($save.Register) exceeds function '$($Function.Name)' frame bounds."
+            if ($record.Register -cne $save.Register -or
+                [int]$record.RegisterNumber -ne [int]$save.Number -or
+                [int]$record.SlotPosition -ne $slotPosition -or
+                ($slotPosition % 8) -ne 0 -or
+                ($slotPosition + 8) -gt ([int]$Context.ScratchPosition + 0x1010) -or
+                ($slotPosition + 8) -gt [int]$Context.FrameSize) {
+                throw "D.3 nonvolatile save plan for $($save.Register) is inconsistent with function '$($Function.Name)' frame bounds."
             }
             Emit-Bytes -Bytes $save.Store
             Emit-I32 -Value (Get-FrameDisp -SlotPosition $slotPosition)
-            $Context.NonvolatileSaveRecords.Add([pscustomobject]@{
-                Register=$save.Register; RegisterNumber=[int]$save.Number; SlotPosition=$slotPosition
-                CodeOffset=[int]($script:Code.Count - $prologueStart); Load=$save.Load
-            })
+            $record.CodeOffset = [int]($script:Code.Count - $prologueStart)
         }
     }
     $Context.PrologueSize = [int]($script:Code.Count - $prologueStart)
@@ -2863,7 +2898,7 @@ foreach ($module in $script:Modules) { Parse-Module -Module $module }
 Set-FrameSize -Context $script:MainContext -NodeCount (Get-StatementsNodeCount -Statements $script:MainStatements.ToArray())
 foreach ($functionObject in $script:Functions.Values) {
     if ($null -eq $functionObject.Context) { throw "Function '$($functionObject.Name)' was declared but not parsed." }
-    Set-FrameSize -Context $functionObject.Context -NodeCount (Get-StatementsNodeCount -Statements $functionObject.BodyStatements -ReturnExpression $functionObject.ReturnExpression)
+    Set-FrameSize -Context $functionObject.Context -NodeCount (Get-StatementsNodeCount -Statements $functionObject.BodyStatements -ReturnExpression $functionObject.ReturnExpression) -Function $functionObject
 }
 
 $script:Code = [System.Collections.Generic.List[byte]]::new()
