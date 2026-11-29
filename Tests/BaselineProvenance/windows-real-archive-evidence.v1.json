@@ -18,7 +18,7 @@
     "r25_r4_windows_powershell_audit": "PENDING_REAL_ARCHIVE_AUDIT",
     "windows_sidecar_verification": "PENDING_REAL_ARCHIVE_AUDIT",
     "windows_inventory_comparison": "PENDING_REAL_ARCHIVE_AUDIT",
-    "e2_windows_audit": "RETRY_PENDING_CONTENT_TYPE_NEUTRALIZATION",
+    "e2_windows_audit": "READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION",
     "e2_package_url": "https://github.com/user-attachments/files/35580025/H4.0-E-Archive-Evidence-Package-20261129.zip",
     "e3_m1_m6_83_case_replay": "NOT_STARTED",
     "e4_historical_m6_fix1_adjudication": "NOT_STARTED",
@@ -95,7 +95,7 @@
     "h4_0_f": "final ABI/foundation acceptance after E.1-E.4"
   },
   "last_attempt": {
-    "source_commit": "4c64286a2d1ee0dcc55298ad6727ea2bcbc39f4d",
+    "source_commit": "17fae47f4f363008f199ebd06fb06bc7f93ddbc1",
     "push_run": "46297160512",
     "pull_request_run": "46297165443",
     "disposition": "FAILED_BEFORE_RESPONSE_BODY_READ",
@@ -107,7 +107,9 @@
     "package_sha256_computed": false,
     "outer_zip_opened": false,
     "windows_archive_audit_started": false,
-    "action": "Treat MIME type as advisory metadata; retain pinned byte length and SHA-256 as the package identity gates."
+    "action": "Treat MIME type as advisory metadata; retain pinned byte length and SHA-256 as the package identity gates.",
+    "workflow_failure": "E.2 preflight rejected the manifest because its e2_windows_audit value was set to RETRY_PENDING_CONTENT_TYPE_NEUTRALIZATION while preflight requires READY_FOR_EXACT_HEAD_WINDOWS_EXECUTION.",
+    "actual_archive_audit": "NOT_STARTED"
   },
   "intake_policy": {
     "response_status": "HTTP 200 required after the explicitly bounded redirect",
