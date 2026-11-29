@@ -1068,7 +1068,7 @@ function Emit-Win64OsUnwindD2Probe {
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x01,0xC8)) # add rax,rcx
     Emit-Bytes -Bytes ([byte[]]@(0x8B,0x08)) # mov ecx,[rax] UNWIND_INFO header
     Emit-Bytes -Bytes ([byte[]]@(0x81,0xF9))
-    Emit-U32 -Value 0x05041501 # version=1, prolog=21, codes=4, frame=RBP
+    Emit-I32 -Value 0x05041501 # version=1, prolog=21, codes=4, frame=RBP
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x8B,0x40,0x04)) # mov rax,[rax+4] unwind code bytes
     Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9))
