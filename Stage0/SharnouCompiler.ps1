@@ -1213,11 +1213,14 @@ function Emit-Win64OsUnwindD3Probe {
     $liveRspSlot = $scratch + 0x548
     $moduleHandleSlot = $scratch + 0x550
     $expectedRegisterBase = $scratch + 0x560
+    $contextPointersSlot = $scratch + 0x5A0
     $requiredEnd = $scratch + 0x1010
     if (($contextStart % 16) -ne 0 -or
         ($contextEnd + 0x10) -gt $requiredEnd -or
         ($expectedRegisterBase + 0x38) -gt $requiredEnd -or
-        ($contextEnd + 0x10) -gt [int]$script:ActiveContext.FrameSize) {
+        ($contextPointersSlot + 0x100) -gt $requiredEnd -or
+        ($contextEnd + 0x10) -gt [int]$script:ActiveContext.FrameSize -or
+        ($contextPointersSlot + 0x100) -gt [int]$script:ActiveContext.FrameSize) {
         Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'D.3 CONTEXT/oracle storage exceeds the owning frame.'
     }
 
@@ -1286,14 +1289,20 @@ function Emit-Win64OsUnwindD3Probe {
 
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0))
     Emit-StoreRaxFrame -SlotPosition $liveRspSlot
-    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
+        # Pass writable, zero-initialized, bounded storage for the optional
+    # KNONVOLATILE_CONTEXT_POINTERS result. Do not dereference its contents
+    # in D.3 until the SDK-native structure-layout probe is independently done.
+    for($pointerIndex=0;$pointerIndex -lt 32;$pointerIndex++){
+        Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
+    }
+Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
         @{ Kind='FrameQword'; SlotPosition=$imageBaseSlot },
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
         @{ Kind='FrameQword'; SlotPosition=$functionEntrySlot },
         @{ Kind='FrameAddress'; SlotPosition=$contextStart },
         @{ Kind='FrameAddress'; SlotPosition=$establisherSlot },
-        @{ Kind='Null' }
+        @{ Kind='FrameAddress'; SlotPosition=$contextPointersSlot }
     )
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0))
     Emit-JumpConditional -ConditionCode 0x85 -Label $failLabel
@@ -1373,7 +1382,10 @@ function Emit-Win64OsUnwindD3Probe {
     Emit-StoreRaxFrame -SlotPosition $expectedInnerRbpSlot # named slot now holds outer RBP oracle
     Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xE0))
     Emit-StoreRaxFrame -SlotPosition $liveRspSlot
-    Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
+        for($pointerIndex=0;$pointerIndex -lt 32;$pointerIndex++){
+        Emit-StoreImm64Frame -SlotPosition ($contextPointersSlot+($pointerIndex*8)) -Value ([UInt64]0)
+    }
+Emit-Win64NativeDescriptorCall -Module 'KERNEL32.dll' -Name 'RtlVirtualUnwind' -ParameterTypes @('DWORD','DWORD64','DWORD64','PRUNTIME_FUNCTION','PCONTEXT','PDWORD64','PKNONVOLATILE_CONTEXT_POINTERS') -ReturnType 'PEXCEPTION_ROUTINE' -ArgumentDescriptors @(
         @{ Kind='Immediate'; Value=0 },
         @{ Kind='FrameQword'; SlotPosition=$imageBaseSlot },
         @{ Kind='FrameQword'; SlotPosition=($contextStart + 0xF8) },
