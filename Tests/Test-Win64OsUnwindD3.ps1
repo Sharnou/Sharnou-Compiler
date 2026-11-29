@@ -60,9 +60,11 @@ try{
  Assert-D3Rejected { Get-SharnouWin64CallPlan -Signature (New-D3Signature -Manifest $manifest -Import $virtual) -ArgumentCount 9 } 'ninth unsupported parameter is rejected'
 
  $compilerText=[IO.File]::ReadAllText($compilerPath,[Text.Encoding]::UTF8)
+ $verifierText=[IO.File]::ReadAllText($verifierPath,[Text.Encoding]::UTF8)
  Assert-D3 ($compilerText -match 'UWOP_SAVE_NONVOL' -and $compilerText -match 'Test-FunctionRequiresD3NonvolatileUnwindSaves') 'D.3 saves nonvolatile registers in prologue and emits corresponding unwind operations'
- Assert-D3 ($compilerText -match '\$usesRspBasedNonvolatileOffsets\s*=\s*\(\$saveRecords.Count\s+-gt\s+0\)' -and $compilerText -match 'if \(-not \$usesRspBasedNonvolatileOffsets\)' -and $compilerText -match '\$frameRegisterByte') 'UWOP_SAVE_NONVOL locations are unwound from final RSP when RBP was established before allocation'
- Assert-D3 ($compilerText -match 'if \(\$saveRecords.Count -gt 0\)' -and $compilerText -match '0x48, 0x81, 0xC4' -and $compilerText -match '0x5D, 0xC3') 'D.3 saved-register epilogues restore through RSP deallocation before popping RBP'
+ Assert-D3 ($verifierText.Contains('prologSize -notin @(21,73)') -and $verifierText.Contains('$expectedFrameSetOffset = if ($hasSavedNonvolatiles) { 24 } else { 4 }') -and $verifierText.Contains('$saveOffset = $displacement') -and $verifierText.Contains('$frameRegister -ne 5')) 'PE verifier strictly checks D.3 post-allocation RBP setup, positive save offsets and the RBP frame register'
+ Assert-D3 ($compilerText -match 'UsesPostAllocationFrameBase' -and $compilerText -match 'FramePointerSetCodeOffset' -and $compilerText -match 'Rebase RBP to the lowest address of the allocated frame') 'D.3 establishes the advertised RBP frame base after allocation so saved-register offsets are positive'
+ Assert-D3 ($compilerText -match 'if \(\$saveRecords.Count -gt 0\)' -and $compilerText -match '0x48, 0x81, 0xC4' -and $compilerText -match '0x5D, 0xC3') 'D.3 frame-base epilogues release the allocated stack before popping the saved RBP'
  Assert-D3 ($compilerText -match "Register='RBX'.*Number=3" -and $compilerText -match "Register='R15'.*Number=15") 'D.3 covers RBX, RSI, RDI and R12-R15 register numbers'
  Assert-D3 ($compilerText -match 'RtlVirtualUnwind' -and $compilerText -match 'expectedMainRipSlot' -and $compilerText -match 'expectedRegisterBase') 'D.3 computes independent two-frame RIP/RSP/RBP and saved-register oracles'
  Assert-D3 ($compilerText -match 'D.3 independent live inner-frame save-slot oracle' -and $compilerText -match 'savedFrameOffset' -and $compilerText -match 'ReferenceEquals\(\$script:ActiveContext,\$innerFunction.Context\)') 'D.3 independently validates physical d3_inner save slots before OS unwind'

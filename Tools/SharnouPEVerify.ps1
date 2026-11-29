@@ -176,11 +176,11 @@ for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionCount; $runtimeIndex++
     $frameRegister = [int]($bytes[$unwindOffset + 3] -band 0x0F)
     $frameOffset = [int]($bytes[$unwindOffset + 3] -shr 4)
     if ($version -ne 1 -or $flags -ne 0) { Fail-PE 'Only version-1, non-chained x64 UNWIND_INFO is supported.' }
-    if ($prologSize -notin @(21,70) -or $prologSize -ge ($endRva - $beginRva)) { Fail-PE 'UNWIND_INFO prologue size is invalid.' }
+    if ($prologSize -notin @(21,73) -or $prologSize -ge ($endRva - $beginRva)) { Fail-PE 'UNWIND_INFO prologue size is invalid.' }
     if ($frameRegister -ne 5 -or $frameOffset -ne 0) { Fail-PE 'UNWIND_INFO must describe the generated RBP frame register.' }
     if ($countOfCodes -notin @(4,5,18,19)) { Fail-PE 'UNWIND_INFO has an unsupported unwind-code slot count.' }
     $hasSavedNonvolatiles = $countOfCodes -in @(18,19)
-    if (($hasSavedNonvolatiles -and $prologSize -ne 70) -or (-not $hasSavedNonvolatiles -and $prologSize -ne 21)) { Fail-PE 'UNWIND_INFO prologue length does not match its nonvolatile-save operation count.' }
+    if (($hasSavedNonvolatiles -and $prologSize -ne 73) -or (-not $hasSavedNonvolatiles -and $prologSize -ne 21)) { Fail-PE 'UNWIND_INFO prologue length does not match its nonvolatile-save operation count.' }
     $physicalCodeSlots = [int]([Math]::Ceiling([double]$countOfCodes / 2.0) * 2)
     $unwindSize = 4 + ($physicalCodeSlots * 2)
     if (($unwindRva + $unwindSize) -gt ($xdata.Rva + $xdata.VirtualSize)) { Fail-PE 'UNWIND_INFO code array exceeds .xdata.' }
@@ -207,7 +207,7 @@ for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionCount; $runtimeIndex++
                 if (-not $hasSavedNonvolatiles -or ($slotIndex + 1) -ge $countOfCodes) { Fail-PE 'UWOP_SAVE_NONVOL is unexpected or truncated.' }
                 if ($opInfo -notin @(3,6,7,12,13,14,15)) { Fail-PE 'UWOP_SAVE_NONVOL names an unsupported/nonvolatile register.' }
                 if (-not $seenSavedRegisters.Add($opInfo)) { Fail-PE 'UWOP_SAVE_NONVOL duplicates a nonvolatile register.' }
-                if ($codeOffset -lt 28 -or $codeOffset -gt 70 -or (($codeOffset - 21) % 7) -ne 0) { Fail-PE 'UWOP_SAVE_NONVOL code offset does not match the generated store sequence.' }
+                if ($codeOffset -lt 31 -or $codeOffset -gt 73 -or (($codeOffset - 31) % 7) -ne 0) { Fail-PE 'UWOP_SAVE_NONVOL code offset does not match the generated store sequence.' }
                 $scaledOffset = [UInt64](Read-U16 -Bytes $bytes -Offset ($codeSlotOffset + 2))
                 $saveOffset = $scaledOffset * 8
                 if (($saveOffset + 8) -gt 0x1010 -or ($saveOffset % 8) -ne 0) { Fail-PE 'UWOP_SAVE_NONVOL slot lies outside the bounded compiler scratch frame.' }
@@ -229,7 +229,10 @@ for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionCount; $runtimeIndex++
                 }
             }
             3 { # UWOP_SET_FPREG
-                if ($setFrameFound -or $codeOffset -ne 4 -or $opInfo -ne 0) { Fail-PE 'UWOP_SET_FPREG is malformed.' }
+                $expectedFrameSetOffset = if ($hasSavedNonvolatiles) { 24 } else { 4 }
+                if ($setFrameFound -or $codeOffset -ne $expectedFrameSetOffset -or $opInfo -ne 0) {
+                    Fail-PE 'UWOP_SET_FPREG does not match the generated frame-base establishment instruction.'
+                }
                 $setFrameFound = $true
                 $slotIndex++
             }
@@ -265,6 +268,15 @@ for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionCount; $runtimeIndex++
     $allocImmediate = [BitConverter]::ToInt32($bytes, $textOffset + 17)
     if ($allocImmediate -ne $frameSize) { Fail-PE 'Final SUB RSP allocation and UNWIND_INFO frame sizes do not match.' }
     if ($hasSavedNonvolatiles) {
+        # D.3 re-establishes RBP as the lowest address of its fixed allocation
+        # immediately after SUB RSP. This keeps UWOP_SAVE_NONVOL offsets
+        # unsigned and relative to the advertised RBP frame base.
+        $postAllocationFramePointer = [byte[]]@(0x48, 0x89, 0xE5)
+        for ($byteIndex = 0; $byteIndex -lt $postAllocationFramePointer.Length; $byteIndex++) {
+            if ($bytes[$textOffset + 21 + $byteIndex] -ne $postAllocationFramePointer[$byteIndex]) {
+                Fail-PE 'D.3 frame register is not re-established from post-allocation RSP before nonvolatile saves.'
+            }
+        }
         $saveMachineSpecs = @(
             [pscustomobject]@{ Register=3; Bytes=[byte[]]@(0x48,0x89,0x9D) },
             [pscustomobject]@{ Register=6; Bytes=[byte[]]@(0x48,0x89,0xB5) },
@@ -277,13 +289,13 @@ for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionCount; $runtimeIndex++
         $machineSaveOffsets = @{}
         for ($saveIndex=0; $saveIndex -lt $saveMachineSpecs.Count; $saveIndex++) {
             $spec = $saveMachineSpecs[$saveIndex]
-            $instructionOffset = $textOffset + 21 + ($saveIndex * 7)
+            $instructionOffset = $textOffset + 24 + ($saveIndex * 7)
             for ($byteIndex=0; $byteIndex -lt $spec.Bytes.Length; $byteIndex++) {
                 if ($bytes[$instructionOffset + $byteIndex] -ne $spec.Bytes[$byteIndex]) { Fail-PE 'D.3 nonvolatile save instruction opcode/order is invalid.' }
             }
             $displacement = [Int64][BitConverter]::ToInt32($bytes,$instructionOffset + 3)
-            $saveOffset = [Int64]$frameSize + $displacement
-            if ($saveOffset -lt 0 -or ($saveOffset + 8) -gt $frameSize -or ($saveOffset % 8) -ne 0) { Fail-PE 'D.3 nonvolatile save instruction uses an out-of-frame or misaligned slot.' }
+            $saveOffset = $displacement
+            if ($saveOffset -lt 0 -or ($saveOffset + 8) -gt $frameSize -or ($saveOffset % 8) -ne 0) { Fail-PE 'D.3 nonvolatile save instruction uses an out-of-frame or misaligned post-allocation RBP slot.' }
             if ($machineSaveOffsets.ContainsKey([int]$spec.Register)) { Fail-PE 'D.3 machine prologue saves one register twice.' }
             $machineSaveOffsets[[int]$spec.Register] = $saveOffset
         }
