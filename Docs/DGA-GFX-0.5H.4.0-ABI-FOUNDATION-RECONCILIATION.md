@@ -1,0 +1,116 @@
+# DGA-GFX-0.5H.4.0 - ABI Foundation Reconciliation and Qualification
+
+**Tracking issue:** [#58](https://github.com/Sharnou/Sharnou-Compiler/issues/58)  
+**Parent milestone:** DGA-GFX-0.5H.4, [issue #56](https://github.com/Sharnou/Sharnou-Compiler/issues/56), [design PR #57](https://github.com/Sharnou/Sharnou-Compiler/pull/57)  
+**H.4 design parent:** `devagent-gfx-h4-native-typed-imports-20261129` at `ec37ef598fe1db88a80c53436f7ee11ede39442e`  
+**H.4.0 audit branch:** `devagent-gfx-h4-0-abi-reconcile-20261129`  
+**Audit date:** 2026-11-29  
+**State:** STATIC RECONCILIATION COMPLETE / ABI SOURCE INTEGRATION NOT STARTED / QUALIFICATION BLOCKED
+
+## 1. Engineering decision
+
+PR #17 is the preferred ABI source candidate for a path-limited transplant because it is a strict descendant of PR #16 and carries the stack-probe/unwind tranche plus later runtime ABI probes. Do not merge PR #16 or PR #17 into H.4 and do not merge the complete PR #17 branch. The histories diverge from H.4 by 208 commits at their common base, so a wholesale merge would import unrelated project history and stale state.
+
+H.4.0 will transplant only reviewed ABI source and test changes from the pinned PR #17 snapshot. That transplant has **not** yet been performed. PR #18 is excluded: it bundles the separate DevAgent process-broker implementation, and its historic ABI workflow results do not qualify the current PR #18 head.
+
+Two ABI closure gaps remain visible in PR #17 source: (1) imported-call arguments RCX/RDX/R8/R9 are still manually prepared instead of being derived from the complete signature, and (2) there is no Windows OS `RtlVirtualUnwind` runtime-walk test. The M1-M6 baseline provenance chain also needs correction before its 83-case result can be treated as a fully verified replay of the original source archive.
+
+## 2. Immutable source graph
+
+| Node | Exact identity | State |
+|---|---|---|
+| H.3 qualified parent | `34c710f6ae49dab1d6f9e665808c5d0d3f091dca` | PR #55 open/draft/unmerged |
+| Common base | `f80dae6fc6efccce84bc733a7529664085b3250e` | Common ancestor |
+| PR #16 stack/unwind candidate | `2b5e293a053b82925ddac4d07668114323f7fa08` | Open/unmerged |
+| PR #17 runtime ABI candidate | `3272a095dd697541f7f3fd4d0a6636178028b8ca` | Open/draft/unmerged |
+| PR #18 current broker candidate | `ffd6dc9bd7ea086d01d79d89b7675629e41f6ada` | Open/draft/unmerged; excluded |
+
+GitHub compare results:
+- H.3 versus PR #16: merge base `f80dae6fc6efccce84bc733a7529664085b3250e`; H.3 is 208 commits after the base, PR #16 is 35.
+- H.3 versus PR #17: same merge base; H.3 is 208 commits after the base, PR #17 is 66.
+- PR #16 versus PR #17: PR #17 is 31 commits ahead and zero behind; its merge base is exactly PR #16 head. PR #17 already contains the PR #16 stack-probe/unwind lineage. Integrating PR #16 separately is unnecessary.
+- The historical PR #18 ABI results are tied to earlier commit `3cefcd4dc9ecdd68dee137749a1dbd27f145e88c`, not current PR #18 head `ffd6dc9...`.
+
+The H.3 core source blobs are identical to the common-base blobs:
+- H.3 `Stage0/SharnouCompiler.ps1`: `ee01ef77b068df5d149934fbf463c43b34c54bf3`.
+- Common-base Stage0: same blob `ee01ef77b068df5d149934fbf463c43b34c54bf3`.
+- H.3 `Tools/SharnouPEVerify.ps1`: `3606b57920043882a2277ad41fd0e0578156944a`.
+- Common-base PE verifier: same blob `3606b57920043882a2277ad41fd0e0578156944a`.
+
+The candidate PR #17 blobs selected for review are:
+- `Stage0/SharnouCompiler.ps1`: `e78ddf79a7ae121e71bf02f3d134f6a2892a24a2`.
+- `Tools/SharnouPEVerify.ps1`: `6e49c6b34085338f45b00658f3d6365b3b3bd3bd`.
+- `Tests/Test-StackProbeUnwind.ps1`: `b6bc7ce778a3fe2c57786e65479837e317563807`.
+- `Tests/Test-RuntimeABI.ps1`: `83a090e86774dc4136a40569ef7917daeafbea76`.
+- `Tests/RuntimeABI/RuntimeABICalls.sharnou`: `5217fce5c440174c72a028f09330c290f9bc136f`.
+
+PR #16 exact-head Windows run `45705885349` completed SUCCESS. PR #17 exact-head Windows runs `45719391264` and `45719391201` completed SUCCESS. These are candidate-branch results only, not H.4 results.
+
+H.3 does not contain the PR #17 ABI regression files or baseline/library additions. The H.3 root `Test.ps1` only invokes Stage 7A. H.4.0 must add required test inputs and runner invocations deliberately while preserving the H.4 inherited regression workflow; copying the older PR #17 workflow/docs tree wholesale is prohibited.
+
+## 3. What the ABI candidates actually implement
+
+PR #16 adds the page-by-page stack probe, PE `.pdata/.xdata`, exception directory, version-1 x64 UNWIND_INFO, verifier checks and a native multi-page frame regression. Its recorded code-bearing run `45705513598` reported Stage 7A 24/24, collection imports 2/2 and stack-probe/unwind 6/6.
+
+PR #17 carries PR #16 and adds up to 16 integer arguments for generated Sharnou functions, runtime argument/order probes, nonvolatile register sentinels, live RSP alignment checks, a stack-argument IAT helper and a frozen M1-M6 bundle/runner. Its exact-head runs `45719391264` and `45719391201` are successful for its own candidate head.
+
+### Confirmed remaining gap: the first four imported-call arguments are manual
+
+PR #17's `Emit-Win64CallIat` accepts a target IAT RVA and a list of stack argument descriptors. It reserves shadow/stack space, emits stack values, makes the IAT call and restores RSP. It does **not** take the full ordered signature and generate RCX/RDX/R8/R9.
+
+For example, `Emit-CreateFileForPath` explicitly loads the path into RCX, access flags into EDX, share flags into R8D and NULL into R9D, then calls `Emit-Win64CallIat` only for remaining stack arguments. This is checked stack-argument emission, not full signature-driven call lowering.
+
+H.4.0 must replace this split path with a single signature descriptor that:
+1. Preserves argument evaluation order and stores values safely before register assignment.
+2. Assigns positions 0-3 to RCX/RDX/R8/R9 using declared width and signedness.
+3. Places positions 4+ in outgoing stack slots beginning at RSP+0x20.
+4. Allocates the 32-byte shadow store plus stack args and keeps RSP 16-byte aligned at the call instruction.
+5. Validates arity, type, width, signedness, pointer direction/ownership, return width and ABI class before emitting bytes.
+6. Rejects unsupported float/vector, aggregate-by-value, variadic and callback signatures.
+
+The Windows x64 convention uses the first four positional integer/pointer arguments in RCX/RDX/R8/R9, later arguments on the caller stack, caller-allocated shadow space and call-site alignment. Acceptance must use runtime argument-value tests and emitted-code checks, not comments or a helper name.
+
+## 4. Confirmed OS unwind qualification gap
+
+The PR #16/#17 tests parse `.pdata/.xdata`, validate encodings and execute generated frames. That does not demonstrate that Windows' own unwinder can consume the metadata.
+
+H.4.0 must exercise `RtlLookupFunctionEntry` and `RtlVirtualUnwind` over an actual Sharnou-generated non-leaf frame. The test must capture a controlled context at known instruction positions, invoke the OS unwind routines, and compare recovered caller RIP/RSP and relevant nonvolatile state to the expected caller context. Cover prologue operation boundaries, steady-state body and legal epilogue positions, plus malformed/missing metadata fail-closed cases.
+
+Keep any diagnostic-only test imports separate from the H.1 production network import allow-list; do not introduce an unrestricted loader mechanism in the compiler or emitted runtime. A second custom parser checking Sharnou's own unwind bytes is not an OS unwind-walk test.
+
+## 5. Frozen baseline provenance gap
+
+PR #17's `Tests/BaselineM6/manifest.json` pins:
+- M1-M6 archive SHA-256: `0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164`.
+- Compressed payload SHA-256: `3dd1d7417874159c0bc625edbbc1e8cee1ae7d8a6ea42f30b4dd80ba92102748`.
+- Original `SHA256SUMS.txt` digest: `61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9`.
+- The explicit state `members_verified_against_original_sha256_manifest: false`.
+
+The runner validates the compressed bundle and member hashes embedded inside that bundle; it does not independently read the original `SHA256SUMS.txt` or verify original archive bytes. Therefore, the 83-case Windows run is useful execution evidence for that candidate, but does not by itself establish original archive provenance.
+
+A distinct R25-R4 archive is pinned at SHA-256 `CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274`. Issue #9 requires path/content/hash comparison with M1-M6 and says not to assume the two 83-case inventories are equivalent. That comparison remains NOT RUN. Keep both identities separate.
+
+## 6. PR #18 disposition
+
+PR #18 is a later integrated candidate that includes a DevAgent process-broker implementation. Its current head is `ffd6dc9bd7ea086d01d79d89b7675629e41f6ada`. Workflow runs `45772673929` and `45772673986` identify tested head `3cefcd4dc9ecdd68dee137749a1dbd27f145e88c`, not the current PR head. They must not be represented as current-head tests.
+
+PR #18's process-broker code, launch paths and authority changes are outside H.4.0 and must not be transplanted. No model-generated process execution is enabled.
+
+## 7. H.4.0 implementation order
+
+| Step | Deliverable | Status |
+|---|---|---|
+| H.4.0-A | Commit graph, merge-base, source-blob, workflow and test-inventory ledger | COMPLETE (static audit) |
+| H.4.0-B | Path-limited transplant of reviewed PR #17 ABI code/tests onto isolated H.4 branch | NOT STARTED |
+| H.4.0-C | Single signature-driven register-and-stack call-lowering path | NOT STARTED |
+| H.4.0-D | Native Windows OS unwind test through RtlLookupFunctionEntry/RtlVirtualUnwind | NOT STARTED |
+| H.4.0-E | Original M1-M6 provenance and M1-M6/R25-R4 archive comparison | BLOCKED |
+| H.4.0-F | Exact-head Windows ABI, baseline and inherited regression qualification | NOT STARTED |
+
+The implementation branch must retain H.3 as its parent and preserve the H.4 workflow. Import only ABI compiler/verifier/test deltas and indispensable fixtures. Do not copy old PR #17 README/governance docs, stale workflow filters, broker design files or unrelated DevAgent code.
+
+## 8. Hard boundary and current disposition
+
+No DNS, socket creation/connection, network traffic, TLS, HTTP, public crawling, tokenizer/inference changes, process broker, model-facing process execution, new process authority, Windows service, or Phase 2B.8/R5 change is part of H.4.0. No default-branch merge, release or production executable publication is authorized.
+
+**H.4.0-A STATIC AUDIT: COMPLETE. H.4.0-B/C/D/F: NOT STARTED. H.4.0-E: BLOCKED ON BASELINE PROVENANCE. H.4.0: NOT IMPLEMENTED / NOT ABI-ACCEPTED.**

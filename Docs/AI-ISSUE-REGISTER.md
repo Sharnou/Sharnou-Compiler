@@ -733,3 +733,15 @@ H.4 does not perform DNS, socket connect, TLS, HTTP, public crawling, model infe
 
 H.5 native Winsock; H.6 native Schannel/Crypt32 TLS; H.7 native bounded HTTP/crawler integration; and H.8 controlled native interoperability are proposals only and remain blocked until H.4 acceptance.
 
+
+ 
+## DGA-GFX-0.5H.4.0 - ABI foundation reconciliation - 2026-11-29
+
+Tracking issue [#58](https://github.com/Sharnou/Sharnou-Compiler/issues/58). Detailed audit: [DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md](DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md).
+
+- Source graph reconciled: H.3, PR #16 and PR #17 diverge from common base `f80dae6fc6efccce84bc733a7529664085b3250e`; H.3 Stage0 and PE verifier blobs equal the common-base blobs. PR #17 is a strict descendant of PR #16 by 31 commits.
+- PR #17 is the preferred candidate for a path-limited transplant. Do not merge either divergent branch wholesale. PR #18 is excluded because it includes the process-broker implementation and the cited runs are not on its current head.
+- PR #17 still manually prepares the first four imported-call registers; its helper is stack-argument-only. A Windows OS `RtlVirtualUnwind` test is missing.
+- The M1-M6 baseline runner has not verified source members against the original SHA256 manifest (`members_verified_against_original_sha256_manifest=false`). The M1-M6 and R25-R4 archives are distinct; file-by-file comparison is pending.
+
+Disposition: **H.4.0-A STATIC RECONCILIATION COMPLETE; SOURCE TRANSPLANT AND ABI QUALIFICATION NOT STARTED; ISSUES #1/#9 OPEN.** No networking, TLS, crawling, model activation, process broker or process-authority change.

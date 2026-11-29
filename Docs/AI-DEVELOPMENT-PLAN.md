@@ -393,3 +393,12 @@ The H.4 import surface remains restricted to the exact H.1 v1 allow-list (Ws2_32
 
 Follow-ons H.5 (native Winsock resolver/socket lifecycle), H.6 (native Schannel/Crypt32 TLS), H.7 (native bounded HTTP/crawler integration) and H.8 (controlled interoperability qualification) are planning entries only. They remain blocked until H.4 is accepted. Model readiness and Phase 2B.8/R5 authority remain unchanged.
 
+
+ 
+## 2026-11-29 - H.4.0 immediate dependency
+
+The immediate H.4 action is [H.4.0 ABI foundation reconciliation and qualification](https://github.com/Sharnou/Sharnou-Compiler/issues/58), not native API implementation. The H.3 / PR #16 / PR #17 source graph has been statically reconciled. PR #17 is the preferred ABI candidate because its history contains PR #16's stack/unwind work; only a path-limited transplant is permitted. H.3's Stage0 and PE verifier blobs match the ABI branches' common base, so the core compiler delta can be reviewed surgically without merging the divergent branch history.
+
+Before H.4.1 imports begin, H.4.0 must close: (1) signature-driven assignment of all four positional Win64 register arguments plus stack arguments; (2) Windows OS `RtlLookupFunctionEntry`/`RtlVirtualUnwind` qualification on a Sharnou-generated frame; (3) M1-M6 archive provenance and the separate M1-M6/R25-R4 comparison; and (4) same-head Windows ABI plus inherited DGA-GFX qualification. PR #18 is not an H.4 dependency because it bundles the process broker.
+
+State: **H.4.0-A static audit complete; source integration and runtime qualification not started; issues #1 and #9 remain open.** No networking, TLS, crawler, inference, or model-controlled process execution is enabled.

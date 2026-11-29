@@ -6,11 +6,13 @@ on:
       - devagent-gfx-ip-pinned-https-20261129
       - devagent-gfx-h3-tls-interoperability-20261129
       - devagent-gfx-h4-native-typed-imports-20261129
+      - devagent-gfx-h4-0-abi-reconcile-20261129
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
       - devagent-gfx-ip-pinned-https-20261129
       - devagent-gfx-h3-tls-interoperability-20261129
+      - devagent-gfx-h4-native-typed-imports-20261129
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -20,6 +22,7 @@ on:
       - 'Schemas/DevAgent/GfxNativeWin64NetworkAbi.v1.schema.json'
       - 'Docs/DGA-GFX-0.5H-ABI-AND-PINNED-TLS.md'
       - 'Docs/DGA-GFX-0.5H.4-NATIVE-TYPED-IMPORTS.md'
+      - 'Docs/DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md'
       - 'Docs/AI-SESSION-STATE.md'
       - 'Docs/AI-DEVELOPMENT-PLAN.md'
       - 'Docs/AI-ISSUE-REGISTER.md'
@@ -48,7 +51,8 @@ jobs:
             'Tests/Test-GfxPinnedHttpsQualification.ps1',
             'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json',
             'Schemas/DevAgent/GfxNativeWin64NetworkAbi.v1.schema.json',
-            'Docs/DGA-GFX-0.5H-ABI-AND-PINNED-TLS.md'
+            'Docs/DGA-GFX-0.5H-ABI-AND-PINNED-TLS.md',
+            'Docs/DGA-GFX-0.5H.4.0-ABI-FOUNDATION-RECONCILIATION.md'
           )
           foreach ($path in $paths) {
             $bytes = [IO.File]::ReadAllBytes((Join-Path $PWD $path))
