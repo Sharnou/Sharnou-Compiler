@@ -30,7 +30,7 @@ function Get-SharnouWin64OsUnwindAbiManifest {
         }
     )
     return [pscustomobject]@{
-        Schema='sharnou.devagent.win64-os-unwind.v1'
+        Schema='sharnou.devagent.win64-os-unwind.v2'
         Architecture='AMD64'
         CallingConvention='MicrosoftX64'
         Types=[pscustomobject]$types
