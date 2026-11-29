@@ -83,6 +83,61 @@ try {
     if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { throw 'Stage0 did not emit the D.2 one-frame unwind executable.' }
     & $verifierPath -Path $outputPath
 
+    # Emit an independent byte-level summary of the actual image's exception
+    # directory before execution. This distinguishes a valid OS lookup from
+    # malformed RUNTIME_FUNCTION/UNWIND_INFO data that the verifier might miss.
+    $image=[IO.File]::ReadAllBytes($outputPath)
+    $pe=[int](Read-U32At -Bytes $image -Offset 0x3C)
+    $optional=$pe+24
+    $optionalSize=[int](Read-U16At -Bytes $image -Offset ($pe+20))
+    $sectionTable=$optional+$optionalSize
+    $sections=@{}
+    $sectionCount=[int](Read-U16At -Bytes $image -Offset ($pe+6))
+    for($sectionIndex=0;$sectionIndex -lt $sectionCount;$sectionIndex++){
+        $header=$sectionTable+($sectionIndex*40)
+        $name=[Text.Encoding]::ASCII.GetString($image,$header,8).Trim([char[]]@(0))
+        $sections[$name]=[pscustomobject]@{
+            Rva=[UInt32](Read-U32At -Bytes $image -Offset ($header+12))
+            VirtualSize=[UInt32](Read-U32At -Bytes $image -Offset ($header+8))
+            RawPointer=[UInt32](Read-U32At -Bytes $image -Offset ($header+20))
+        }
+    }
+    foreach($requiredSection in @('.text','.pdata','.xdata')){
+        if(-not $sections.ContainsKey($requiredSection)){throw "D.2 diagnostic PE is missing $requiredSection."}
+    }
+    $exceptionRva=[UInt32](Read-U32At -Bytes $image -Offset ($optional+136))
+    $exceptionSize=[UInt32](Read-U32At -Bytes $image -Offset ($optional+140))
+    if($exceptionRva -ne $sections['.pdata'].Rva -or
+       $exceptionSize -ne $sections['.pdata'].VirtualSize -or
+       ($exceptionSize%12) -ne 0 -or
+       $exceptionSize -ne 24){
+        throw "D.2 PE must contain exactly two bounded RUNTIME_FUNCTION entries; RVA=$exceptionRva size=$exceptionSize."
+    }
+    $pdataOffset=[int]$sections['.pdata'].RawPointer
+    $xdata=$sections['.xdata']
+    for($runtimeIndex=0;$runtimeIndex -lt 2;$runtimeIndex++){
+        $record=$pdataOffset+($runtimeIndex*12)
+        $begin=[UInt32](Read-U32At -Bytes $image -Offset $record)
+        $end=[UInt32](Read-U32At -Bytes $image -Offset ($record+4))
+        $unwindRva=[UInt32](Read-U32At -Bytes $image -Offset ($record+8))
+        if($begin -lt $sections['.text'].Rva -or $end -le $begin -or
+           $end -gt ($sections['.text'].Rva+$sections['.text'].VirtualSize) -or
+           $unwindRva -lt $xdata.Rva -or $unwindRva -ge ($xdata.Rva+$xdata.VirtualSize)){
+            throw "D.2 RUNTIME_FUNCTION $runtimeIndex has an out-of-section range or unwind RVA."
+        }
+        $unwindOffset=[int]($xdata.RawPointer+($unwindRva-$xdata.Rva))
+        $versionFlags=[int]$image[$unwindOffset]
+        $prologueSize=[int]$image[$unwindOffset+1]
+        $codeCount=[int]$image[$unwindOffset+2]
+        $frameByte=[int]$image[$unwindOffset+3]
+        $codeHex=[BitConverter]::ToString($image,$unwindOffset+4,[Math]::Min(16,($xdata.VirtualSize-($unwindRva-$xdata.Rva))-4))
+        Write-Host ("D.2 PE unwind[{0}]: begin=0x{1:X8} end=0x{2:X8} xdata=0x{3:X8} ver={4} flags={5} prolog={6} count={7} frame=0x{8:X2} codes={9}" -f $runtimeIndex,$begin,$end,$unwindRva,($versionFlags -band 7),($versionFlags -shr 3),$prologueSize,$codeCount,$frameByte,$codeHex)
+        if(($versionFlags -band 7) -ne 1 -or ($versionFlags -shr 3) -ne 0 -or
+           $prologueSize -ne 21 -or $codeCount -ne 4 -or $frameByte -ne 0x05){
+            throw "D.2 RUNTIME_FUNCTION $runtimeIndex has unexpected version/flags/prologue/code-count/frame-register metadata."
+        }
+    }
+
     $lines=@(& $outputPath 2>&1)
     $exitCode=$LASTEXITCODE
     $actual=@(($lines | ForEach-Object { [string]$_ }) | Where-Object { $_ -ne '' })
