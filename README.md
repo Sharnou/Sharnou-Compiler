@@ -186,3 +186,20 @@ The immediate H.4 priority is [issue #58](https://github.com/Sharnou/Sharnou-Com
 PR #17 is the preferred ABI source candidate because it contains PR #16's stack-probe/unwind work. It must be transplanted selectively onto the H.4 branch; wholesale merge of the divergent candidate branch is prohibited. The current PR #17 helper still relies on manual RCX/RDX/R8/R9 setup, and Windows OS unwind-walk testing is missing. Baseline provenance and exact M1-M6/R25-R4 comparison also remain open.
 
 Status: H.4.0-A static source reconciliation is complete; code integration and ABI acceptance are not. No native networking, TLS, crawler, model inference, or model-facing process execution is active.
+
+
+## H.4.0-E - Frozen regression baseline provenance
+
+The H.4.0-E design and evidence ledger are in [the baseline provenance record](Docs/DGA-GFX-0.5H.4.0-E-BASELINE-PROVENANCE-AND-COMPARISON.md) and [tracking issue #68](https://github.com/Sharnou/Sharnou-Compiler/issues/68). The PowerShell 5.1 auditor is in `Tools/BaselineProvenance`; it independently validates ZIP central-directory and local-header structure, safe Windows paths, decompressed member CRC-32/SHA-256, the original SHA256 sidecar, and deterministic archive inventories.
+
+Synthetic qualification command (from 64-bit Windows PowerShell 5.1 at the repository root):
+
+    .\Tests\BaselineProvenance\Test-BaselineArchiveAudit.ps1
+
+The archive inventory CLI requires the exact externally supplied ZIP and pinned digest/size; it never fabricates or reconstructs a historical archive:
+
+    .\Tools\BaselineProvenance\Invoke-BaselineArchiveAudit.ps1 -ArchivePath <archive.zip> -ExpectedSha256 <64-hex-digest> -ExpectedSizeBytes <bytes> -OutputInventoryPath <inventory.json>
+
+When the original M1-M6 SHA256SUMS sidecar is available, also pass `-SidecarPath <SHA256SUMS.txt> -ExpectedSidecarSha256 <64-hex-digest>`. Archive comparison is a separate CLI parameter set using `-LeftInventoryPath`, `-RightInventoryPath`, and `-OutputReportPath`.
+
+The synthetic auditor tests do not prove historical archive provenance. The original M1-M6 archive/sidecar and the distinct R25-R4 archive must be independently materialized and hash-verified before H.4.0-E can be accepted. No archive-contained executable is run by the audit.
