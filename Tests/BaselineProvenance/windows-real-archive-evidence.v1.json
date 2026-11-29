@@ -3,9 +3,9 @@
   "milestone": "H.4.0-E.2",
   "tracking_issue": "https://github.com/Sharnou/Sharnou-Compiler/issues/71",
   "parent_branch": "devagent-h4-e-baseline-provenance-20261129",
-  "parent_head": "949f2248914ba57523d4abe94081a51dc7286c84",
+  "parent_head": "bfe73f4cedb59231e9814fc1bf21daff6ba3a17a",
   "evidence_state": {
-    "e1_synthetic_windows_qualification": "IN_PROGRESS",
+    "e1_synthetic_windows_qualification": "IN_PROGRESS_ON_949F_FAILED_AT_MISSING_AUDIT_FIELD_FIX_PRESENT_ON_BFE73F",
     "package_url": "NOT_PROVIDED_TO_GITHUB_ACTIONS",
     "package_materialized_in_working_environment": "YES",
     "package_windows_verification": "NOT_RUN",
@@ -14,7 +14,12 @@
     "windows_sidecar_verification": "NOT_RUN",
     "windows_inventory_comparison": "NOT_RUN",
     "e3_m1_m6_83_case_replay": "NOT_RUN",
-    "h4_0_f": "NOT_STARTED"
+    "h4_0_f": "NOT_STARTED",
+    "e1_2_windows_qualification": "IN_PROGRESS",
+    "e1_2_push_run": "46287574946",
+    "e1_2_pr_run": "46287579663",
+    "e2_windows_audit": "NOT_RUN",
+    "e2_package_url": "NOT_PROVIDED"
   },
   "evidence_package": {
     "filename": "H4.0-E-Archive-Evidence-Package-20261129.zip",
