@@ -32,6 +32,7 @@ on:
       - devagent-ca4-imagebase-audit-20261130
       - devagent-ca4-imagebase-fix-20261130
       - devagent-ca4-optional-header-audit-20261130
+      - devagent-ca491-pe-directory-verifier-repair-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -84,6 +85,7 @@ on:
       - 'Tests/PEVerifier/Test-ImageBaseAlignmentAudit.ps1'
       - 'Tests/PEVerifier/Test-ImageBaseAlignmentFix.ps1'
       - 'Tests/PEVerifier/Test-OptionalHeaderDataDirectoryAudit.ps1'
+      - 'Tests/PEVerifier/Test-OptionalHeaderDataDirectoryRepair.ps1'
       - 'Docs/CA-4.9-OPTIONAL-HEADER-DATA-DIRECTORY-AUDIT.md'
       - 'Docs/CA-4.6-BASE-RELOCATION-PAGERVA-REPAIR.md'
       - 'Docs/CA-4.5-BASE-RELOCATION-BLOCK-AUDIT.md'
@@ -382,6 +384,21 @@ jobs:
         with:
           name: ca-4-8-imagebase-fix-${{ github.sha }}
           path: Build/CA48ImageBaseFix
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: CA-4.9.1 PE32+ optional-header and data-directory verifier repair regression
+        id: ca4-9-1-repair
+        if: github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130'
+        shell: powershell
+        timeout-minutes: 10
+        run: .\\Tests\\PEVerifier\\Test-OptionalHeaderDataDirectoryRepair.ps1
+      - name: Upload CA-4.9.1 verifier repair evidence
+        if: always() && (github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ca-4-9-1-verifier-repair-${{ github.sha }}
+          path: Build/CA491VerifierRepair
           if-no-files-found: warn
           retention-days: 90
 
