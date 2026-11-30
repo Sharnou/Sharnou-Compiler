@@ -116,12 +116,10 @@ for ($directoryIndex = 0; $directoryIndex -lt [int]$directoryCount; $directoryIn
         if (($address % 8) -ne 0) { Fail-PE 'Security directory file offset is not 8-byte aligned.' }
         $securityEnd = $address + $directorySize
         if ($securityEnd -lt $address -or $securityEnd -gt [UInt64]$bytes.Length) { Fail-PE 'Security directory file-offset range exceeds file bounds.' }
+        $seenCertificateRevisions = [System.Collections.Generic.HashSet[UInt16]]::new()
+        $seenCertificateTypes = [System.Collections.Generic.HashSet[UInt16]]::new()
         $certificateCursor = $address
         while ($certificateCursor -lt $securityEnd) {
-            if ($null -eq $seenCertificateRevisions) {
-                $seenCertificateRevisions = [System.Collections.Generic.HashSet[UInt16]]::new()
-                $seenCertificateTypes = [System.Collections.Generic.HashSet[UInt16]]::new()
-            }
             if (($certificateCursor + 8) -gt $securityEnd) { Fail-PE 'WIN_CERTIFICATE header is truncated.' }
             $certificateLength = [UInt64](Read-U32 -Bytes $bytes -Offset ([int]$certificateCursor))
             $certificateRevision = Read-U16 -Bytes $bytes -Offset ([int]($certificateCursor + 4))
