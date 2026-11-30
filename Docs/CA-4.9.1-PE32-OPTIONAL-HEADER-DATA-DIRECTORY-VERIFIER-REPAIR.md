@@ -1,6 +1,6 @@
 # CA-4.9.1 - PE32+ Optional-Header and Data-Directory Verifier Repair
 
-Status: implementation candidate; Windows qualification pending.
+Status: implementation candidate; current exact-head Windows qualification pending. The preceding `e841ba6cede158fb5e7aadb414c004b0a7710558` run passed 61 matrix cases, but its evidence upload found a path mismatch and produced no CA-4.9.1 artifact. The current candidate adds the corrected upload path, additional boundary cases, and a certificate-table alias guard; do not treat the earlier run as final qualification.
 
 ## Scope
 
@@ -14,19 +14,21 @@ This is an isolated verifier-only repair based on CA-4.9 audit evidence. It chan
 - Require Architecture (7) and Reserved (15) entries to be zero.
 - Enforce GlobalPointer (8) Size=0 while accepting its valid nonzero RVA / zero Size representation.
 - Require normal directory entries to use zero/zero or nonzero/nonzero pairs.
-- Treat Security (4) as a file offset. Validate 8-byte offset alignment, widened file bounds, bounded WIN_CERTIFICATE headers, supported revision/nonzero type, and padded record lengths that exactly consume the declared directory size. This is framing validation, not Authenticode cryptographic verification.
+- Treat Security (4) as a file offset. Validate 8-byte offset alignment, widened file bounds, bounded WIN_CERTIFICATE headers, supported revision/nonzero type, and padded record lengths that exactly consume the declared directory size. After section parsing, reject certificate-table ranges that alias PE headers or section raw data. This is structural/framing validation, not Authenticode cryptographic verification.
 - Fail closed with a named Stage0-profile diagnostic for nonzero unsupported directory types. This is not a claim that those directory types are universally invalid in PE/COFF.
 - Validate each supported RVA directory's widened end, SizeOfImage bound, section mapping and raw backing.
 - Preserve the existing detailed Import, IAT, Exception/unwind and Base Relocation checks. No blanket global data-directory overlap prohibition was added.
 
 ## Regression qualification
 
-`Tests/PEVerifier/Test-OptionalHeaderDataDirectoryRepair.ps1` compiles a fresh Stage0 PE and tests the clean baseline, physical-slot count overflow, both reserved slots, GlobalPointer size and valid encoding, unsupported Resource/Export entries, Import half-zero state, Exception RVA wrap and SizeOfImage crossing, bounded Security certificate framing, and Security file-offset out-of-file/overflow cases.
+`Tests/PEVerifier/Test-OptionalHeaderDataDirectoryFullMutationMatrix.ps1` compiles a fresh Stage0 PE and emits `Build/CA491FullMutationMatrix/ca4-9-1-full-mutation-matrix.v1.json`. The full matrix covers the clean baseline; directory counts below the Stage0 minimum, beyond physical slots, and beyond the Stage0 16-entry policy even when a 17th physical slot exists; optional-header extent beyond the file; all 16 directory indices and both half-zero shapes (with the reserved and GlobalPointer exceptions); unsupported nonzero directory policy; GlobalPointer positive/negative controls; Security file-offset bounds/alignment, truncated/invalid/padded WIN_CERTIFICATE framing, and an in-section certificate-table alias; a valid appended certificate-table positive control; and the existing Import, Exception, Base Relocation, and IAT guard controls.
 
-Malformed candidates are passed only to the verifier and are never executed. The test writes a machine-readable JSON report under `Build/CA491VerifierRepair`.
+Every malformed candidate is passed only to the verifier and is never executed. Each case checks acceptance/rejection and, for rejection, the expected diagnostic. The JSON report records per-case SHA-256 values and explicitly records that the frozen E.3.2 and historical M1-M6 references were not modified.
 
 ## Qualification gate
 
-The candidate is not accepted until the exact branch head passes its Windows workflow, the artifact/report is inspected, and all inherited regression/evidence gates are confirmed. A green run is required; this document does not claim a run has passed.
+The candidate is not accepted until the current exact branch head completes the Windows workflow, the `ca-4-9-1-verifier-repair-*` artifact is present, and its JSON report is downloaded and independently inspected. A green job without the expected artifact is insufficient. Inherited post-fix CA-2.2/CA-4.2/CA-4.4/CA-4.6/CA-4.8 checks, H.4.0 ABI/unwind checks, and E.3.2 evidence checks must also remain green.
+
+The original M1-M6 replay is expected to preserve its historical 79 executed / 36 passed / 43 failed / 0 skipped disposition. The separate E.3.2 Fix1 candidate must continue to prove 83 executed / 83 passed / 0 failed / 0 skipped. These are distinct evidence tracks and must never be conflated.
 
 No merge, default-branch change, frozen-baseline promotion, or release authorization is implied.
