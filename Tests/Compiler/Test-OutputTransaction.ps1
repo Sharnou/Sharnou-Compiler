@@ -195,6 +195,7 @@ $replacementObservation = [pscustomobject]@{
     root_source_unchanged=[bool]((Get-OutputAuditHash -Path $seedReplacementSource) -ceq $seedReplacementInputHash)
     replacement_source_unchanged=[bool]((Get-OutputAuditHash -Path $replacementSource) -ceq $replacementInputHash)
     temporary_files_remaining=[int]$caseThreeTempFiles.Count
+    destructive_publication_gap_reproduced=$false
 }
 $script:Observations.Add($replacementObservation)
 Assert-OutputAudit ($seedProcess.ExitCode -eq 0 -and $oldPublishedHash) 'Valid last-known-good output was seeded.'
