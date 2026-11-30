@@ -195,7 +195,7 @@ try {
     $baselineVerify = Invoke-AuditVerifier -Path $baselinePath
     Add-AuditCheck -Condition $baselineVerify.Accepted -Message 'Fresh compiler-generated baseline PE is accepted by the unchanged verifier.'
     Add-AuditCheck -Condition ($baselineLayout.EntryRva -eq $baselineLayout.FirstRuntimeFunction.BeginRva) -Message 'Baseline entry point begins at the first managed runtime-function record.'
-    Add-AuditCheck -Condition ($baselineLayout.StackProbeHelperRva -gt $baselineLayout.LastFunctionEndRva) -Message 'Private stack-probe helper is outside managed RUNTIME_FUNCTION ranges but remains in .text.'
+    Add-AuditCheck -Condition ($baselineLayout.StackProbeHelperRva -ge $baselineLayout.LastFunctionEndRva) -Message 'Private stack-probe helper begins at or after the exclusive final RUNTIME_FUNCTION end and remains in .text.'
 
     # Mutation 1: skip the one-byte PUSH RBP at the declared entry point. The
     # existing unwind record still describes PUSH RBP as the first prologue op.
