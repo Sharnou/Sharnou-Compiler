@@ -118,12 +118,22 @@ for ($directoryIndex = 0; $directoryIndex -lt [int]$directoryCount; $directoryIn
         if ($securityEnd -lt $address -or $securityEnd -gt [UInt64]$bytes.Length) { Fail-PE 'Security directory file-offset range exceeds file bounds.' }
         $certificateCursor = $address
         while ($certificateCursor -lt $securityEnd) {
+            if ($null -eq $seenCertificateRevisions) {
+                $seenCertificateRevisions = [System.Collections.Generic.HashSet[UInt16]]::new()
+                $seenCertificateTypes = [System.Collections.Generic.HashSet[UInt16]]::new()
+            }
             if (($certificateCursor + 8) -gt $securityEnd) { Fail-PE 'WIN_CERTIFICATE header is truncated.' }
             $certificateLength = [UInt64](Read-U32 -Bytes $bytes -Offset ([int]$certificateCursor))
             $certificateRevision = Read-U16 -Bytes $bytes -Offset ([int]($certificateCursor + 4))
             $certificateType = Read-U16 -Bytes $bytes -Offset ([int]($certificateCursor + 6))
             if ($certificateLength -lt 8 -or $certificateRevision -notin @(0x0100,0x0200) -or $certificateType -eq 0) {
                 Fail-PE 'WIN_CERTIFICATE header fields or dwLength are invalid.'
+            }
+            if (-not $seenCertificateRevisions.Add([UInt16]$certificateRevision)) {
+                Fail-PE 'WIN_CERTIFICATE wRevision values are not unique.'
+            }
+            if (-not $seenCertificateTypes.Add([UInt16]$certificateType)) {
+                Fail-PE 'WIN_CERTIFICATE wCertificateType values are not unique.'
             }
             $paddedLength = [UInt64]([Math]::Ceiling([double]$certificateLength / 8.0) * 8.0)
             if (($certificateCursor + $paddedLength) -gt $securityEnd) { Fail-PE 'WIN_CERTIFICATE padded length exceeds Security directory size.' }
@@ -182,6 +192,15 @@ if ($null -ne $securityDirectory) {
             Fail-PE 'Security directory file range overlaps PE headers or section raw data.'
         }
     }
+}
+
+# GlobalPointer is an RVA to an image value, not an extent: Size must remain zero,
+# but the nonzero RVA must still identify a raw-backed location in this Stage0 image.
+$globalPointerDirectory = $directoryEntries | Where-Object { $_.Index -eq 8 } | Select-Object -First 1
+if ($null -ne $globalPointerDirectory) {
+    $globalPointerRva = [UInt64]$globalPointerDirectory.Address
+    if ($globalPointerRva -ge [UInt64]$sizeImage) { Fail-PE 'GlobalPointer RVA is outside SizeOfImage.' }
+    $null = Convert-RvaToOffset -Rva $globalPointerRva -Size 1 -Sections $sections.ToArray() -FileSize $bytes.Length
 }
 foreach ($name in @('.text', '.rdata', '.idata', '.reloc', '.pdata', '.xdata')) { if (-not $seenNames.Contains($name)) { Fail-PE "Missing section '$name'." } }
 
