@@ -164,6 +164,25 @@ $expectedSizeHeaders = Align-Up-PE -Value $sectionTableEnd -Alignment $fileAlign
 if ($sizeHeaders -ne $expectedSizeHeaders -or ($sizeHeaders % $fileAlignment) -ne 0 -or $sizeHeaders -gt [UInt64]$bytes.Length) {
     Fail-PE 'SizeOfHeaders does not match the complete aligned PE header and section table.'
 }
+
+# The certificate table is a file-offset structure and is not mapped into the image.
+# Reject aliases into PE headers or section raw data; keep this distinct from RVA
+# directory mapping and from Authenticode signature verification.
+$securityDirectory = $directoryEntries | Where-Object { $_.Index -eq 4 } | Select-Object -First 1
+if ($null -ne $securityDirectory) {
+    $securityStart = [UInt64]$securityDirectory.Address
+    $securityEnd = $securityStart + [UInt64]$securityDirectory.Size
+    if ($securityStart -lt [UInt64]$sizeHeaders) {
+        Fail-PE 'Security directory file range overlaps PE headers or section raw data.'
+    }
+    foreach ($section in $sections) {
+        $rawStart = [UInt64]$section.RawPointer
+        $rawEnd = $rawStart + [UInt64]$section.RawSize
+        if ($securityStart -lt $rawEnd -and $rawStart -lt $securityEnd) {
+            Fail-PE 'Security directory file range overlaps PE headers or section raw data.'
+        }
+    }
+}
 foreach ($name in @('.text', '.rdata', '.idata', '.reloc', '.pdata', '.xdata')) { if (-not $seenNames.Contains($name)) { Fail-PE "Missing section '$name'." } }
 
 $text = $sections | Where-Object Name -eq '.text' | Select-Object -First 1
