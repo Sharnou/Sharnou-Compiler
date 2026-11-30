@@ -168,6 +168,30 @@ try {
             [bool]$forensicManifest.immutability.verifier_unchanged -ne $true) {
             throw 'Fresh same-run E.3.1 retained-PE evidence does not match the independently reviewed rejected image or immutability contract.'
         }
+        $forensicOutputDirectory = Split-Path -Parent $forensicManifestPath
+        $rejectedPePath = Join-Path $forensicOutputDirectory ([string]$forensicManifest.rejected_pe.file)
+        if (-not (Test-Path -LiteralPath $rejectedPePath -PathType Leaf) -or
+            (Get-Item -LiteralPath $rejectedPePath).Length -ne 4608 -or
+            (Get-E3Sha256 -Path $rejectedPePath) -cne 'a8fe26a8468412033141a52f5030bd228788a9fc4ee96aeb940ff8edcaebdc1e') {
+            throw 'Fix1 cannot start: the actual same-run rejected PE bytes are missing or do not match the independently reviewed image.'
+        }
+        $forensicReportPath = Join-Path $forensicOutputDirectory ([string]$forensicManifest.rejected_pe.parser_report)
+        if (-not (Test-Path -LiteralPath $forensicReportPath -PathType Leaf)) { throw 'Fix1 cannot start without the same-run bounded PE byte-parser report.' }
+        $forensicReport = Get-Content -LiteralPath $forensicReportPath -Raw | ConvertFrom-Json -ErrorAction Stop
+        $importDirectory = @($forensicReport.data_directories | Where-Object { $_.index -eq 1 })
+        $iatDirectory = @($forensicReport.data_directories | Where-Object { $_.index -eq 12 })
+        $lastDescriptor = $forensicReport.import_descriptors.records[8]
+        if ([string]$forensicReport.image_sha256 -cne 'a8fe26a8468412033141a52f5030bd228788a9fc4ee96aeb940ff8edcaebdc1e' -or
+            [int]$forensicReport.import_descriptors.scanned_slots -ne 9 -or
+            [bool]$forensicReport.import_descriptors.all_zero_terminator_found -ne $false -or
+            [int]$importDirectory.Count -ne 1 -or [string]$importDirectory[0].rva -cne '0x00003000' -or [int]$importDirectory[0].size -ne 180 -or
+            [int]$iatDirectory.Count -ne 1 -or [string]$iatDirectory[0].rva -cne '0x00003070' -or [int]$iatDirectory[0].size -ne 264 -or
+            [string]$lastDescriptor.raw_hex -cne 'b632000000000000c432000000000000d4320000' -or
+            [long]$lastDescriptor.Name -ne 0 -or [long]$lastDescriptor.FirstThunk -ne 13012 -or
+            [bool]$forensicReport.import_iat_intersection.overlaps -ne $true -or
+            [int]$forensicReport.import_iat_intersection.byte_count -ne 68) {
+            throw 'Same-run parser report does not reproduce the exact independently reviewed import/IAT collision bytes and ranges.'
+        }
         $historicalReplayPath = Join-Path $repoRoot 'Build\H4.0-E3-Evidence\e3-run-manifest.v1.json'
         if (-not (Test-Path -LiteralPath $historicalReplayPath -PathType Leaf)) { throw 'E.3.2 requires the same-run original E.3 historical failure manifest.' }
         $historicalReplay = Get-Content -LiteralPath $historicalReplayPath -Raw | ConvertFrom-Json -ErrorAction Stop
