@@ -17,6 +17,7 @@ on:
       - devagent-h4-e2-windows-real-archive-audit-20261129
       - devagent-h4-e3-1-pe-capture-20261130
       - devagent-h4-e3-2-import-layout-fix1-20261130
+      - devagent-compiler-audit-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -32,6 +33,7 @@ on:
       - devagent-h4-e-baseline-provenance-20261129
       - devagent-h4-e2-windows-real-archive-audit-20261129
       - devagent-h4-e3-2-import-layout-fix1-20261130
+      - devagent-compiler-audit-20261130
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -91,6 +93,8 @@ on:
       - 'Tests/RuntimeABI/D3D11ImportCompileOnly.sharnou'
       - 'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json'
       - 'Tools/SharnouPEVerify.ps1'
+      - 'Tests/PEVerifier/Test-PEVerifierIatIntegrity.ps1'
+      - 'Docs/COMPILER-INTEGRITY-AUDIT-2026-11-30.md'
       - 'Tests/Test-StackProbeUnwind.ps1'
       - 'Tests/Test-RuntimeABI.ps1'
       - 'Tests/RuntimeABI/RuntimeABICalls.sharnou'
@@ -128,6 +132,7 @@ jobs:
             'Docs/DGA-GFX-0.5H.4.0-D-WINDOWS-OS-UNWIND-QUALIFICATION.md',
             'Stage0/SharnouCompiler.ps1',
             'Tools/SharnouPEVerify.ps1',
+            'Tests/PEVerifier/Test-PEVerifierIatIntegrity.ps1',
             'Tests/Test-StackProbeUnwind.ps1',
             'Tests/Test-RuntimeABI.ps1',
             'Tests/RuntimeABI/RuntimeABICalls.sharnou',
@@ -269,6 +274,10 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ImportFix1.ps1
+      - name: Compiler integrity audit - capture pre-fix IAT verifier gaps
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\PEVerifier\\Test-PEVerifierIatIntegrity.ps1 -RecordExistingGaps
       - name: H.4.0-E.2 check package publication gate
         id: e2-input
         shell: powershell
