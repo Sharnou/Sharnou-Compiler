@@ -1,6 +1,6 @@
 # CA-4.4 — PE header extent and section permission repair
 
-**Status at source creation: isolated verifier candidate implemented; exact-head Windows qualification pending.**
+**Status: EXACT-HEAD WINDOWS QUALIFICATION PASS. Three pre-fix malformed section-header/permission mutations are rejected; clean baseline accepted.**
 
 ## Confirmed pre-fix evidence
 
@@ -35,6 +35,22 @@ The exact-head Windows workflow also reruns CA-2.2, CA-4.2 entrypoint/unwind mut
 
 The original pre-fix audit artifact remains immutable. The frozen E.3.2 archive, sidecar, archived verifier, original test drivers and accepted evidence are not rewritten. This is a separate repair candidate stacked on the CA-4.3 audit branch. It does not authorize baseline promotion, default-branch modification, merge or release.
 
+## Exact-head Windows qualification — PASS
+
+Exact-head Windows workflow [46429244052](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052) completed SUCCESS on tested code head `a669cfb823b96b5e85e1c13f4cdb98d1d5cc1151`. CA-4.4's post-fix mutation step, CA-4.2, CA-2.2, H.4.0-B/C/D, E.1/E.2, E.3.1 capture, the historical replay, the E.3.2 Fix1 replay and the final E.3.2 evidence gate all succeeded.
+
+Post-fix artifact [15384751649](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052/artifacts/15384751649): 6,990 bytes; ZIP SHA-256 `660225a0ef0de2b8b15f91ba77d1898753586d3368f30fa2043dbe9c24a07271`. Embedded JSON report `ca4-4-section-header-fix.v1.json` SHA-256 `88506817932d7e6b5ce188a0b5b0c3d71364ab3b38a0b0bead9bbcb0009633df`. The clean 7,680-byte compiler-generated baseline was accepted. All three exact pre-fix mutation images were rejected with their specific diagnostics; zero accepted, three rejected, seven assertions.
+
+The post-fix verifier source SHA-256 in the report is `283ac681456a63c277a81a73348efd606a5646711170d3dd77a622950c5d540a`. The compiler, verifier and frozen E.3.2 reference were not modified by the test harness.
+
+The same full workflow reran the frozen E.3.2 reference: artifact [15382838709](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052/artifacts/15382838709), 120,737 bytes, SHA-256 `4dc1e88a9f7939e70c6f6412d650cee30e9c96a378104b74fc9116f8d52b3f69`, exactly 83 executed, 83 passed, 0 failed, 0 skipped. All 44 generated-PE inventory records and 64 evidence-file inventory records independently matched ZIP member sizes and hashes. Original archive and sidecar verification passed; archived verifier and five original suite-driver hashes remained unchanged.
+
+The same run preserved the original unmodified M1-M6 failure in artifact [15383013425](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052/artifacts/15383013425), 59,233 bytes, SHA-256 `7dda6e103dbf1867d5c4a9b88c313ac7de05519295704dd57e3675d0e531828d`: 79 executed, 36 passed, 43 failed, 0 skipped.
+
 ## Current disposition
 
-CA-4.3 confirmed three verifier gaps. CA-4.4 is implemented as an isolated verifier candidate; exact-head Windows qualification and artifact inspection are pending.
+- CA-4.3 pre-fix audit: COMPLETE; three verifier gaps confirmed.
+- CA-4.4 section-header/permission repair: WINDOWS-QUALIFIED on isolated candidate PR #94.
+- CA-4.4 mutation suite: clean positive control accepted; all three negative mutations rejected with exact diagnostics.
+- E.3.2 frozen reference: 83/83 retained and rerun; original historical replay 79/36/43/0 retained.
+- PR #94 remains OPEN / DRAFT / UNMERGED. No default-branch update, baseline promotion, merge or release is authorized. CA-4 remains a broader audit family; relocation, data-directory, .pdata/.xdata and unwind metadata mutation families remain open.
