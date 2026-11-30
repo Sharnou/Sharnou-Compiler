@@ -55,6 +55,8 @@ for($i=0;$i -lt 16;$i++){
   Check 'GlobalPointer-Valid-Nonzero-RVA-Zero-Size' $b $true ''
   $b=Copy-Bytes $base;W32 $b $size ([UInt32]1)
   Check 'GlobalPointer-Invalid-Nonzero-Size' $b $false 'GlobalPointer data-directory Size must be zero.'
+  $b=Copy-Bytes $base;W32 $b $addr ([UInt32](U32 $base ($opt+56)))
+  Check 'GlobalPointer-RVA-Outside-SizeOfImage' $b $false 'GlobalPointer RVA is outside SizeOfImage.'
   continue
  }
  foreach($shape in @('AddressNonzeroSizeZero','AddressZeroSizeNonzero')){
@@ -105,11 +107,23 @@ $firstSectionRaw=[UInt64](U32 $base ($sectionTable+20))
 $b=Copy-Bytes $base;W32 $b $sec ([UInt32]$firstSectionRaw);W32 $b ($sec+4) ([UInt32]16)
 W32 $b ([int]$firstSectionRaw) ([UInt32]16);W16 $b ([int]$firstSectionRaw+4) ([UInt16]0x0200);W16 $b ([int]$firstSectionRaw+6) ([UInt16]2)
 Check 'Security-Certificate-Overlaps-Section-Raw-Data' $b $false 'Security directory file range overlaps PE headers or section raw data.'
+$b=Copy-Bytes $base;W32 $b $sec ([UInt32]0x200);W32 $b ($sec+4) ([UInt32]16)
+W32 $b 0x200 ([UInt32]16);W16 $b 0x204 ([UInt16]0x0200);W16 $b 0x206 ([UInt16]2)
+Check 'Security-Certificate-Overlaps-PE-Headers' $b $false 'Security directory file range overlaps PE headers or section raw data.'
 $offset=[UInt64]([Math]::Ceiling([double]$base.Length/8.0)*8.0)
 $extended=Copy-Bytes $base;[Array]::Resize([ref]$extended,[int]($offset+16))
 W32 $extended ([int]$offset) ([UInt32]16);W16 $extended ([int]($offset+4)) ([UInt16]0x0200);W16 $extended ([int]($offset+6)) ([UInt16]2)
 W32 $extended $sec ([UInt32]$offset);W32 $extended ($sec+4) ([UInt32]16)
 Check 'Security-Valid-Bounded-WIN-CERTIFICATE' $extended $true ''
+$multi=[byte[]]::new([int]($offset+32));[Buffer]::BlockCopy($base,0,$multi,0,$base.Length)
+W32 $multi ([int]$offset) ([UInt32]16);W16 $multi ([int]$offset+4) ([UInt16]0x0200);W16 $multi ([int]$offset+6) ([UInt16]2)
+W32 $multi ([int]$offset+16) ([UInt32]16);W16 $multi ([int]$offset+20) ([UInt16]0x0100);W16 $multi ([int]$offset+22) ([UInt16]1)
+W32 $multi $sec ([UInt32]$offset);W32 $multi ($sec+4) ([UInt32]32)
+Check 'Security-Valid-Multiple-Unique-Certificates' $multi $true ''
+$duplicateType=Copy-Bytes $multi;W16 $duplicateType ([int]$offset+22) ([UInt16]2)
+Check 'Security-Duplicate-Certificate-Type' $duplicateType $false 'WIN_CERTIFICATE wCertificateType values are not unique.'
+$duplicateRevision=Copy-Bytes $multi;W16 $duplicateRevision ([int]$offset+20) ([UInt16]0x0200)
+Check 'Security-Duplicate-Certificate-Revision' $duplicateRevision $false 'WIN_CERTIFICATE wRevision values are not unique.'
 # Existing supported-directory guard controls remain exact-diagnostic tests.
 foreach($g in @(
  @{name='Import-Outside-Idata';index=1;rva=[UInt32]0x6000;size=[UInt32]0x20;diag='Import directory is outside .idata.'},
