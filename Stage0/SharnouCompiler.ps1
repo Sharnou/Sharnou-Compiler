@@ -237,14 +237,22 @@ function Parse-Primary {
 }
 function Parse-Unary {
     $token = Get-CurrentToken
-    if ($token.Text -ceq '+' -or $token.Text -ceq '-') {
-        $operator = Move-NextToken; $next = Get-CurrentToken
-        if ($operator.Text -ceq '-' -and $next.Kind -eq 'Integer' -and $next.Text -ceq '2147483648') { Move-NextToken | Out-Null; return (New-IntegerNode -Value ([long]([int]::MinValue)) -Line $operator.Line -Column $operator.Column) }
-        $operand = Parse-Unary
-        if ($operand.Type -ne 'Integer') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Unary operator '{0}' requires an integer operand." -f $operator.Text) }
-        return (New-AstNode -Kind 'Unary' -Type 'Integer' -Operator ([string]$operator.Text) -Operand $operand -Line $operator.Line -Column $operator.Column)
+    if ($script:UnaryParseDepth -ge $script:MaxUnaryParseDepth) {
+        Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Maximum unary-operator nesting depth is {0}." -f $script:MaxUnaryParseDepth)
     }
-    return (Parse-Primary)
+    $script:UnaryParseDepth++
+    try {
+        if ($token.Text -ceq '+' -or $token.Text -ceq '-') {
+            $operator = Move-NextToken; $next = Get-CurrentToken
+            if ($operator.Text -ceq '-' -and $next.Kind -eq 'Integer' -and $next.Text -ceq '2147483648') { Move-NextToken | Out-Null; return (New-IntegerNode -Value ([long]([int]::MinValue)) -Line $operator.Line -Column $operator.Column) }
+            $operand = Parse-Unary
+            if ($operand.Type -ne 'Integer') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Unary operator '{0}' requires an integer operand." -f $operator.Text) }
+            return (New-AstNode -Kind 'Unary' -Type 'Integer' -Operator ([string]$operator.Text) -Operand $operand -Line $operator.Line -Column $operator.Column)
+        }
+        return (Parse-Primary)
+    } finally {
+        $script:UnaryParseDepth--
+    }
 }
 function Parse-Term {
     $value = Parse-Unary
@@ -265,69 +273,87 @@ function Parse-AdditiveExpression {
     return $value
 }
 function Parse-Expression {
-    $left = Parse-AdditiveExpression
-    $operatorToken = Get-CurrentToken
-    $comparisonOperators = @('<', '>', '<=', '>=', '==', '!=')
-    if ($comparisonOperators -contains $operatorToken.Text) {
-        $operator = Move-NextToken
-        $right = Parse-AdditiveExpression
-        if ($left.Type -ne 'Integer' -or $right.Type -ne 'Integer') {
-            Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Comparison '{0}' requires integer operands." -f $operator.Text)
-        }
-        $next = Get-CurrentToken
-        if ($comparisonOperators -contains $next.Text) {
-            Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Chained comparisons are not supported; use a nested if or while statement.'
-        }
-        return (New-AstNode -Kind 'Comparison' -Type 'Integer' -Operator ([string]$operator.Text) -Left $left -Right $right -Line $operator.Line -Column $operator.Column)
+    $token = Get-CurrentToken
+    if ($script:ExpressionParseDepth -ge $script:MaxExpressionParseDepth) {
+        Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Maximum nested expression depth is {0}." -f $script:MaxExpressionParseDepth)
     }
-    return $left
+    $script:ExpressionParseDepth++
+    try {
+        $left = Parse-AdditiveExpression
+        $operatorToken = Get-CurrentToken
+        $comparisonOperators = @('<', '>', '<=', '>=', '==', '!=')
+        if ($comparisonOperators -contains $operatorToken.Text) {
+            $operator = Move-NextToken
+            $right = Parse-AdditiveExpression
+            if ($left.Type -ne 'Integer' -or $right.Type -ne 'Integer') {
+                Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Comparison '{0}' requires integer operands." -f $operator.Text)
+            }
+            $next = Get-CurrentToken
+            if ($comparisonOperators -contains $next.Text) {
+                Throw-SourceError -Line $next.Line -Column $next.Column -Message 'Chained comparisons are not supported; use a nested if or while statement.'
+            }
+            return (New-AstNode -Kind 'Comparison' -Type 'Integer' -Operator ([string]$operator.Text) -Left $left -Right $right -Line $operator.Line -Column $operator.Column)
+        }
+        return $left
+    } finally {
+        $script:ExpressionParseDepth--
+    }
 }
 function Get-ConstantValue {
     param([object] $Node)
-    if ($Node.Kind -eq 'Integer') { return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [long]$Node.Value } }
-    if ($Node.Kind -eq 'String') { return [pscustomobject]@{ Known = $true; Type = 'String'; Value = [string]$Node.Value } }
-    if ($Node.Kind -eq 'Variable' -or $Node.Kind -eq 'Call') { return [pscustomobject]@{ Known = $false; Type = $Node.Type; Value = $null } }
-    if ($Node.Kind -eq 'Unary') {
-        $child = Get-ConstantValue -Node $Node.Operand
-        if (-not $child.Known) { return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null } }
-        $number = [long]$child.Value; if ($Node.Operator -eq '-') { $number = -$number }
-        if ($number -lt [int]::MinValue -or $number -gt [int]::MaxValue) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer result is outside the supported signed 32-bit range.' }
-        return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = $number }
+    if ($null -eq $Node) { return [pscustomobject]@{ Known = $false; Type = 'Unknown'; Value = $null } }
+    if ($script:ConstantEvaluationDepth -ge $script:MaxConstantEvaluationDepth) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Maximum constant-expression evaluation depth is {0}." -f $script:MaxConstantEvaluationDepth)
     }
-    if ($Node.Kind -eq 'Comparison') {
-        $left = Get-ConstantValue -Node $Node.Left
-        $right = Get-ConstantValue -Node $Node.Right
-        if (-not $left.Known -or -not $right.Known) {
-            return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null }
+    $script:ConstantEvaluationDepth++
+    try {
+        if ($Node.Kind -eq 'Integer') { return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [long]$Node.Value } }
+        if ($Node.Kind -eq 'String') { return [pscustomobject]@{ Known = $true; Type = 'String'; Value = [string]$Node.Value } }
+        if ($Node.Kind -eq 'Variable' -or $Node.Kind -eq 'Call') { return [pscustomobject]@{ Known = $false; Type = $Node.Type; Value = $null } }
+        if ($Node.Kind -eq 'Unary') {
+            $child = Get-ConstantValue -Node $Node.Operand
+            if (-not $child.Known) { return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null } }
+            $number = [long]$child.Value; if ($Node.Operator -eq '-') { $number = -$number }
+            if ($number -lt [int]::MinValue -or $number -gt [int]::MaxValue) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer result is outside the supported signed 32-bit range.' }
+            return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = $number }
         }
-        $a = [long]$left.Value
-        $b = [long]$right.Value
-        switch ($Node.Operator) {
-            '<'  { $result = ($a -lt $b) }
-            '>'  { $result = ($a -gt $b) }
-            '<=' { $result = ($a -le $b) }
-            '>=' { $result = ($a -ge $b) }
-            '==' { $result = ($a -eq $b) }
-            '!=' { $result = ($a -ne $b) }
-            default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported comparison operator '{0}'." -f $Node.Operator) }
+        if ($Node.Kind -eq 'Comparison') {
+            $left = Get-ConstantValue -Node $Node.Left
+            $right = Get-ConstantValue -Node $Node.Right
+            if (-not $left.Known -or -not $right.Known) {
+                return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null }
+            }
+            $a = [long]$left.Value
+            $b = [long]$right.Value
+            switch ($Node.Operator) {
+                '<'  { $result = ($a -lt $b) }
+                '>'  { $result = ($a -gt $b) }
+                '<=' { $result = ($a -le $b) }
+                '>=' { $result = ($a -ge $b) }
+                '==' { $result = ($a -eq $b) }
+                '!=' { $result = ($a -ne $b) }
+                default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported comparison operator '{0}'." -f $Node.Operator) }
+            }
+            return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [long]([int]$result) }
         }
-        return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [long]([int]$result) }
+        if ($Node.Kind -eq 'Binary') {
+            $left = Get-ConstantValue -Node $Node.Left; $right = Get-ConstantValue -Node $Node.Right
+            if (-not $left.Known -or -not $right.Known) { return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null } }
+            $a = [long]$left.Value; $b = [long]$right.Value
+            switch ($Node.Operator) {
+                '+' { $number = $a + $b }
+                '-' { $number = $a - $b }
+                '*' { $number = $a * $b }
+                '/' { if ($b -eq 0) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Division by zero is not allowed.' }; $number = [long][Math]::Truncate(([double]$a / [double]$b)) }
+                default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported operator '{0}'." -f $Node.Operator) }
+            }
+            if ($number -lt [int]::MinValue -or $number -gt [int]::MaxValue) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer result is outside the supported signed 32-bit range.' }
+            return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = $number }
+        }
+        return [pscustomobject]@{ Known = $false; Type = $Node.Type; Value = $null }
+    } finally {
+        $script:ConstantEvaluationDepth--
     }
-    if ($Node.Kind -eq 'Binary') {
-        $left = Get-ConstantValue -Node $Node.Left; $right = Get-ConstantValue -Node $Node.Right
-        if (-not $left.Known -or -not $right.Known) { return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null } }
-        $a = [long]$left.Value; $b = [long]$right.Value
-        switch ($Node.Operator) {
-            '+' { $number = $a + $b }
-            '-' { $number = $a - $b }
-            '*' { $number = $a * $b }
-            '/' { if ($b -eq 0) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Division by zero is not allowed.' }; $number = [long][Math]::Truncate(([double]$a / [double]$b)) }
-            default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported operator '{0}'." -f $Node.Operator) }
-        }
-        if ($number -lt [int]::MinValue -or $number -gt [int]::MaxValue) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer result is outside the supported signed 32-bit range.' }
-        return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = $number }
-    }
-    return [pscustomobject]@{ Known = $false; Type = $Node.Type; Value = $null }
 }
 function Validate-ConstantArithmetic { param([object] $Node) $null = Get-ConstantValue -Node $Node }
 function Load-Module {
@@ -448,16 +474,24 @@ function Collect-FunctionHeaders {
 }
 function Parse-BlockStatement {
     $open = Expect-Text -Text '{' -Description "'{' to start a lexical block"
-    Push-Scope; $script:BlockDepth++
-    $statements = [System.Collections.Generic.List[object]]::new()
-    while (-not (Test-CurrentText '}')) {
-        $token = Get-CurrentToken
-        if ($token.Kind -eq 'EOF') { Throw-SourceError -Line $open.Line -Column $open.Column -Message 'Unterminated block; expected }.' }
-        $statements.Add((Parse-Statement))
+    if ($script:BlockDepth -ge $script:MaxBlockDepth) {
+        Throw-SourceError -Line $open.Line -Column $open.Column -Message ("Maximum nested block depth is {0}." -f $script:MaxBlockDepth)
     }
-    $null = Expect-Text -Text '}' -Description "'}' to close a lexical block"
-    $script:BlockDepth--; Pop-Scope
-    return (New-Statement -Kind 'Block' -Statements ($statements.ToArray()) -Line $open.Line -Column $open.Column)
+    Push-Scope
+    $script:BlockDepth++
+    try {
+        $statements = [System.Collections.Generic.List[object]]::new()
+        while (-not (Test-CurrentText '}')) {
+            $token = Get-CurrentToken
+            if ($token.Kind -eq 'EOF') { Throw-SourceError -Line $open.Line -Column $open.Column -Message 'Unterminated block; expected }.' }
+            $statements.Add((Parse-Statement))
+        }
+        $null = Expect-Text -Text '}' -Description "'}' to close a lexical block"
+        return (New-Statement -Kind 'Block' -Statements ($statements.ToArray()) -Line $open.Line -Column $open.Column)
+    } finally {
+        $script:BlockDepth--
+        Pop-Scope
+    }
 }
 function Parse-Statement {
     $token = Get-CurrentToken
@@ -579,22 +613,41 @@ function Parse-Module {
 function Get-ExpressionNodeCount {
     param([object] $Node)
     if ($null -eq $Node) { return 0 }
-    $count = 1
-    if ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison') { $count += (Get-ExpressionNodeCount -Node $Node.Left); $count += (Get-ExpressionNodeCount -Node $Node.Right) }
-    elseif ($Node.Kind -eq 'Unary') { $count += (Get-ExpressionNodeCount -Node $Node.Operand) }
-    elseif ($Node.Kind -eq 'Call') { foreach ($arg in $Node.Arguments) { $count += (Get-ExpressionNodeCount -Node $arg) } }
-    return [int]$count
+    if ($script:ExpressionNodeCountDepth -ge $script:MaxExpressionNodeCountDepth) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Maximum expression AST traversal depth is {0}." -f $script:MaxExpressionNodeCountDepth)
+    }
+    $script:ExpressionNodeCountDepth++
+    try {
+        $count = 1
+        if ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison') { $count += (Get-ExpressionNodeCount -Node $Node.Left); $count += (Get-ExpressionNodeCount -Node $Node.Right) }
+        elseif ($Node.Kind -eq 'Unary') { $count += (Get-ExpressionNodeCount -Node $Node.Operand) }
+        elseif ($Node.Kind -eq 'Call') { foreach ($arg in $Node.Arguments) { $count += (Get-ExpressionNodeCount -Node $arg) } }
+        return [int]$count
+    } finally {
+        $script:ExpressionNodeCountDepth--
+    }
 }
 function Get-StatementsNodeCount {
     param([object[]] $Statements, [object] $ReturnExpression = $null)
-    $count = 0
-    foreach ($statement in $Statements) {
-        if ($null -ne $statement.Expression) { $count += (Get-ExpressionNodeCount -Node $statement.Expression) }
-        if ($null -ne $statement.Statements -and $statement.Statements.Count -gt 0) { $count += (Get-StatementsNodeCount -Statements $statement.Statements) }
-        if ($null -ne $statement.ElseStatements -and $statement.ElseStatements.Count -gt 0) { $count += (Get-StatementsNodeCount -Statements $statement.ElseStatements) }
+    if ($script:StatementNodeCountDepth -ge $script:MaxStatementNodeCountDepth) {
+        if ($Statements.Count -gt 0) {
+            Throw-SourceError -Line $Statements[0].Line -Column $Statements[0].Column -Message ("Maximum statement AST traversal depth is {0}." -f $script:MaxStatementNodeCountDepth)
+        }
+        throw ("Maximum statement AST traversal depth is {0}." -f $script:MaxStatementNodeCountDepth)
     }
-    if ($null -ne $ReturnExpression) { $count += (Get-ExpressionNodeCount -Node $ReturnExpression) }
-    return [int]$count
+    $script:StatementNodeCountDepth++
+    try {
+        $count = 0
+        foreach ($statement in $Statements) {
+            if ($null -ne $statement.Expression) { $count += (Get-ExpressionNodeCount -Node $statement.Expression) }
+            if ($null -ne $statement.Statements -and $statement.Statements.Count -gt 0) { $count += (Get-StatementsNodeCount -Statements $statement.Statements) }
+            if ($null -ne $statement.ElseStatements -and $statement.ElseStatements.Count -gt 0) { $count += (Get-StatementsNodeCount -Statements $statement.ElseStatements) }
+        }
+        if ($null -ne $ReturnExpression) { $count += (Get-ExpressionNodeCount -Node $ReturnExpression) }
+        return [int]$count
+    } finally {
+        $script:StatementNodeCountDepth--
+    }
 }
 function Align-Up {
     param([int] $Value, [int] $Alignment)
@@ -3855,6 +3908,18 @@ foreach ($spec in $script:NativeWin32Specs) {
         $script:NativeImports.Add($identity,[pscustomobject]@{ Module=$spec.Module; Name=$spec.Name; Signature=$signature; ManifestEntry=$null })
     }
 }
+$script:MaxExpressionParseDepth = 32
+$script:MaxUnaryParseDepth = 32
+$script:MaxBlockDepth = 32
+$script:MaxConstantEvaluationDepth = 64
+$script:MaxExpressionNodeCountDepth = 64
+$script:MaxStatementNodeCountDepth = 32
+$script:ExpressionParseDepth = 0
+$script:UnaryParseDepth = 0
+$script:BlockDepth = 0
+$script:ConstantEvaluationDepth = 0
+$script:ExpressionNodeCountDepth = 0
+$script:StatementNodeCountDepth = 0
 $script:Modules = [System.Collections.Generic.List[object]]::new()
 $script:ModuleMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:FunctionIndex = 0
