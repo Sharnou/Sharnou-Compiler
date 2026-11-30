@@ -1,4 +1,4 @@
-# CA-2.2 — Bounded Frontend, Semantic AST and Code-Generation Depth
+# CA-2.2 - Bounded Frontend, Semantic AST and Code-Generation Depth
 
 **Date:** 2026-11-30  
 **Repository:** `Sharnou/Sharnou-Compiler`  
