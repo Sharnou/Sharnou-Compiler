@@ -10,9 +10,7 @@
 
 `Tools/SharnouWin64Abi.psm1` classifies `U64` and `UINT64` as supported 64-bit unsigned integer ABI classes. The same module validates descriptor-kind `Immediate` values before `Stage0/SharnouCompiler.ps1` emits the native-call immediate.
 
-The reviewed implementation appears to convert each immediate to signed `Int64` in both validation and serialization. That representation is sufficient for signed I64 and the lower half of U64, but cannot express the entire unsigned 64-bit bit-pattern domain without an explicit unchecked bit-pattern conversion.
-
-This is a hypothesis until the exact Windows PowerShell 5.1 run records the behavior. The audit does not change production source.
+The reviewed implementation converted each immediate to signed `Int64` in both validation and serialization. Windows PowerShell 5.1 confirmed this rejects valid unsigned bit patterns at and above `0x8000000000000000`, despite the ABI descriptor advertising full U64 support. The audit itself remains read-only and did not change production source.
 
 ## Reproduction matrix
 
@@ -44,11 +42,11 @@ A finding is confirmed only if the run shows all of the following on Windows Pow
 4. Signed I64 minimum and maximum controls still pass.
 5. The report captures the exact source hashes and failure signatures.
 
-If any condition differs, retain the observation and revise the finding; do not manufacture a defect from static code alone.
+All five conditions were met by the exact-head Windows observation on run [46396428193](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46396428193). The recorded result is 2/2 valid high-bit U64 values rejected and 4/4 signed/low-range controls accepted.
 
 ## Separation from repair and frozen baseline
 
-If confirmed, the next step is a separate CA-3.2 repair PR that will:
+The defect was confirmed. The repair is isolated in CA-3.2 draft PR [#87](https://github.com/Sharnou/Sharnou-Compiler/pull/87). Its requirements are:
 - preserve signed I64 range checks;
 - represent U64 immediates as UInt64 bit patterns without signed narrowing;
 - validate the complete unsigned range before emission;
@@ -70,7 +68,9 @@ The E.3.2 reference remains a separate immutable gate:
 ## Current disposition
 
 - Static candidate identified: signed Int64 conversion on an advertised U64 path.
-- Windows PowerShell 5.1 reproduction: PENDING exact-head run.
-- Compiler/ABI source repair: NOT STARTED.
+- Windows PowerShell 5.1 reproduction: COMPLETE; run [46396428193](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46396428193) passed the six-case audit and final workflow gate.
+- Audit artifact [15366451913](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46396428193/artifacts/15366451913): ZIP 1,506 bytes, SHA-256 `479b7a870ce3ae8f342fa678c12d151f0d4814c6f0a11721b10ef243bb868808`; observation JSON SHA-256 `7522a684753b8cfd21b9a767d77f982d38e7e4718fded36c709208d32ab436b5`.
+- Exact-head Windows workflow also reran E.3.2 frozen M1-M6 reference: 83 executed, 83 passed, 0 failed, 0 skipped; Fix1 artifact [15368780783](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46396428193/artifacts/15368780783) inspected independently. Original unmodified replay remains 79 executed, 36 passed, 43 failed, 0 skipped.
+- Compiler/ABI source repair: implemented separately on isolated CA-3.2 PR #87; exact-head Windows qualification pending.
 - E.3.2 reference: FROZEN; no baseline promotion.
 - Default branch/release: unchanged.
