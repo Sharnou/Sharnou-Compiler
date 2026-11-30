@@ -399,7 +399,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ca-4-9-1-verifier-repair-${{ github.sha }}
-          path: Build/CA491VerifierRepair
+          path: Build/CA491FullMutationMatrix
           if-no-files-found: warn
           retention-days: 90
 
