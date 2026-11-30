@@ -99,7 +99,7 @@ function Convert-H4M1M6ImportFix1Source {
         $computedLayout.iat_directory_size -ne 0x108 -or $computedLayout.iat_directory_end -ne 0x1C0) {
         throw 'Fix1 computed import storage layout differs from its reviewed PE layout contract.'
     }
-    $rowPattern = [regex]::new('(?m)^\s*\[pscustomobject\]@\{ Descriptor = 0x([0-9A-Fa-f]+); Lookup = 0x([0-9A-Fa-f]+); Iat = 0x([0-9A-Fa-f]+); Dll = ''[^'']+''; Names = @\(([^\r\n]*)\) \},$')
+    $rowPattern = [regex]::new('(?m)^\s*\[pscustomobject\]@\{ Descriptor = 0x([0-9A-Fa-f]+); Lookup = 0x([0-9A-Fa-f]+); Iat = 0x([0-9A-Fa-f]+); Dll = ''[^'']+''; Names = @\(([^\r\n]*)\) \},?$')
     $rows = $rowPattern.Matches($oldImportBlock)
     if ($rows.Count -ne 8) { throw ('Fix1 expected exactly eight frozen import-set declarations, observed '+$rows.Count+'.') }
     for ($i = 0; $i -lt $rows.Count; $i++) {
