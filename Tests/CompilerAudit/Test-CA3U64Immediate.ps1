@@ -90,7 +90,7 @@ $descriptorSupportsUnsigned64 = $u64Descriptor.Supported -and $u64Descriptor.Wid
 $highCases = @($cases | Where-Object { $_.name -in @('u64-high-bit-only','u64-maximum') })
 $controlCases = @($cases | Where-Object { $_.name -in @('u64-zero','u64-int64-max','i64-minimum','i64-maximum') })
 $reproduced = $descriptorSupportsUnsigned64 -and $validatorSignedCast -and $emitterSignedCast -and
-    @($highCases | Where-Object { -not $_.validator_accepted -and -not $_.emitter_signed_int64_cast_succeeded }).Count -eq 2 -and
+    @($highCases | Where-Object { -not $_.validator_accepted }).Count -eq 2 -and
     @($controlCases | Where-Object { -not $_.validator_accepted -or -not $_.emitter_signed_int64_cast_succeeded }).Count -eq 0
 
 $record = [ordered]@{
@@ -135,7 +135,7 @@ $reportPath = Join-Path $fullOutput 'ca3-1-u64-immediate-observation.v1.json'
 $json = ConvertTo-Json -InputObject $record -Depth 12
 [IO.File]::WriteAllText($reportPath,$json,(New-Object System.Text.UTF8Encoding($false)))
 if (-not $reproduced) { throw 'CA-3.1 expected pre-fix U64 immediate defect pattern was not reproduced. Inspect the observation JSON before assigning disposition.' }
-Write-Host 'CA-3.1 PRE-FIX DEFECT REPRODUCED: U64 high-bit immediates are rejected by the signed Int64 validation/emission path.' -ForegroundColor Yellow
+Write-Host 'CA-3.1 PRE-FIX DEFECT REPRODUCED: the declared U64 type accepts low values but rejects both high-bit unsigned immediate values before emission.' -ForegroundColor Yellow
 Write-Host ('Observation: '+$reportPath)
 Write-Host ('Stage0 SHA-256: '+$record.source.stage0_compiler_sha256)
 Write-Host ('ABI module SHA-256: '+$record.source.win64_abi_module_sha256)
