@@ -32,6 +32,12 @@ function Get-CA49Hash {
     param([string]$Path)
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
+function Get-CA49BytesHash {
+    param([byte[]]$Bytes)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace('-','').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+}
 function Read-CA49U16 {
     param([byte[]]$Bytes,[int]$Offset)
     if ($Offset -lt 0 -or ($Offset + 2) -gt $Bytes.Length) { throw 'CA-4.9 U16 read outside file bounds.' }
@@ -168,7 +174,7 @@ function Add-CA49SecurityOverlayControl {
     param([byte[]]$BaselineBytes,[object]$Layout)
     $minimumOffset = [UInt64]$Layout.SizeOfImage + 0x100
     $fileEnd = [UInt64]$BaselineBytes.Length
-    $certificateOffset = [UInt64][Math]::Ceiling([double][Math]::Max($minimumOffset,$fileEnd) / 8.0) * 8
+    $certificateOffset = [UInt64]([Math]::Ceiling([double][Math]::Max($minimumOffset,$fileEnd) / 8.0) * 8.0)
     if ($certificateOffset -gt [UInt64][Int32]::MaxValue - 16) { throw 'CA-4.9 synthetic certificate offset exceeds supported test file size.' }
     $totalLength = [int]($certificateOffset + 16)
     $copy = [byte[]]::new($totalLength)
@@ -250,6 +256,8 @@ try {
 
     # Audit the count-versus-physical-array gap without moving the section table.
     $excessCount = [UInt32][Math]::Max(17,[int]$layout.DirectoryCount + 1)
+    $availableDirectorySlots = [int][Math]::Floor(($layout.OptionalHeaderSize - 112) / 8)
+    Assert-CA49 ([int]$excessCount -gt $availableDirectorySlots) 'The directory-count mutation truly exceeds the slots declared by SizeOfOptionalHeader.'
     Add-CA49Mutation -Name 'DirectoryCount-Exceeds-Declared-OptionalHeaderSlots' -Classification 'OPTIONAL_HEADER_EXTENT' -Rationale 'NumberOfRvaAndSizes claims at least one directory beyond the bytes declared by SizeOfOptionalHeader; the optional header still physically contains only 16 entries.' -BaselineBytes $baselineBytes -Mutator {
         param($bytes)
         Write-CA49U32 -Bytes $bytes -Offset ($layout.OptionalHeaderOffset + 108) -Value $excessCount
@@ -395,7 +403,7 @@ try {
             optional_header_offset=('0x{0:X8}' -f $layout.OptionalHeaderOffset)
             optional_header_size=$layout.OptionalHeaderSize
             optional_header_end=('0x{0:X8}' -f $layout.OptionalHeaderEnd)
-            optional_header_sha256=(Get-FileHash -InputStream ([IO.MemoryStream]::new([byte[]]$baselineBytes[$layout.OptionalHeaderOffset..($layout.OptionalHeaderEnd - 1)])) -Algorithm SHA256).Hash.ToLowerInvariant()
+            optional_header_sha256=(Get-CA49BytesHash -Bytes ([byte[]]$baselineBytes[$layout.OptionalHeaderOffset..($layout.OptionalHeaderEnd - 1)]))
             number_of_rva_and_sizes=$layout.DirectoryCount
             data_directory_table_end=('0x{0:X8}' -f ($layout.DirectoryOffset + 128))
             section_table_offset=('0x{0:X8}' -f $layout.SectionTableOffset)
@@ -411,7 +419,7 @@ try {
         invalid_mutations_rejected=$rejectedInvalid
         known_guard_expectation_mismatches=$guardFailures
         positive_control_failures=$positiveFailures
-        assertions=([int]($script:checks + 1))
+        assertions=([int]($script:checks + 3))
         mutations=$script:cases.ToArray()
         frozen_e3_2_reference_modified=$false
         historical_m1_m6_reference_modified=$false
@@ -424,15 +432,14 @@ try {
         [int]$parsed.invalid_mutations_accepted -ne $acceptedInvalid -or
         [int]$parsed.invalid_mutations_rejected -ne $rejectedInvalid -or
         [int]$parsed.known_guard_expectation_mismatches -ne $guardFailures -or
-        [int]$parsed.assertions -ne ([int]$script:checks + 1)) {
+        [int]$parsed.assertions -ne ([int]$script:checks + 3)) {
         throw 'CA-4.9 serialized audit report does not match observed cases and assertion totals.'
     }
     $script:checks++
-    Write-Host ('CA-4.9 disposition: {0}; invalid accepted={1}; invalid rejected={2}; guard mismatches={3}; assertions={4}.' -f $disposition,$acceptedInvalid,$rejectedInvalid,$guardFailures,$script:checks)
-    Write-Host ('Evidence: {0}' -f $reportPath)
-
     Assert-CA49 ($guardFailures -eq 0) 'Every established pre-existing verifier guard rejected its malformed control with the expected diagnostic.'
     Assert-CA49 ($positiveFailures -eq 0) 'The structurally bounded Security file-offset positive control was accepted.'
+    Write-Host ('CA-4.9 disposition: {0}; invalid accepted={1}; invalid rejected={2}; guard mismatches={3}; assertions={4}.' -f $disposition,$acceptedInvalid,$rejectedInvalid,$guardFailures,$script:checks)
+    Write-Host ('Evidence: {0}' -f $reportPath)
     Write-Host ('PASS: CA-4.9 pre-fix optional-header/data-directory audit completed; {0} candidate malformed variants were accepted by the unchanged verifier.' -f $acceptedInvalid)
 }
 catch {
