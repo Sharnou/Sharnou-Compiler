@@ -118,7 +118,9 @@ function Get-AuditPeLayout {
     if ($Bytes[$firstCodeOffset + 9] -ne 0xE8) { throw 'First generated function does not contain the expected stack-probe CALL at prologue offset 9.' }
     $probeDisplacement = Read-AuditI32 -Bytes $Bytes -Offset ($firstCodeOffset + 10)
     $probeHelperRva = [UInt64]([Int64]$first.BeginRva + 14 + [Int64]$probeDisplacement)
-    if ($probeHelperRva -le $lastEnd -or
+    # RUNTIME_FUNCTION.EndAddress is exclusive. A leaf helper whose first
+    # byte equals the final managed function's EndAddress is outside .pdata.
+    if ($probeHelperRva -lt $lastEnd -or
         $probeHelperRva -lt $textSection[0].Rva -or
         $probeHelperRva -ge ($textSection[0].Rva + $textSection[0].VirtualSize)) {
         throw 'Derived private stack-probe helper is not a .text leaf outside the managed runtime-function ranges.'
