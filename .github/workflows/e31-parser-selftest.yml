@@ -32,7 +32,7 @@ jobs:
       - name: Require Windows PowerShell 5.1 x64
         shell: powershell
         run: |
-          if ($PSVersionTable.PSVersion.ToString() -ne '5.1.26100.7705' -and $PSVersionTable.PSVersion.Major -ne 5) { throw 'Windows PowerShell 5.1 is required.' }
+          if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) { throw 'Windows PowerShell 5.1 is required.' }
           if (-not [Environment]::Is64BitProcess) { throw '64-bit Windows PowerShell is required.' }
           Write-Host ('PASS: {0}; x64={1}' -f $PSVersionTable.PSVersion, [Environment]::Is64BitProcess)
 
