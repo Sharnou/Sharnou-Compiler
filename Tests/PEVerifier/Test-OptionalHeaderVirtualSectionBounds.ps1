@@ -147,7 +147,7 @@ $reloc = $sections['.reloc']
 $bytes = Copy-Bytes $baseline
 W32 $bytes ($directories + (5 * 8)) ([UInt32]($reloc.Rva + $reloc.VirtualSize - 4))
 W32 $bytes ($directories + (5 * 8) + 4) ([UInt32]8)
-Check 'BaseRelocation-Range-Crosses-VirtualSize-Into-Raw-Padding' $bytes $false 'not backed by section data.'
+Check 'BaseRelocation-Range-Crosses-VirtualSize-Into-Raw-Padding' $bytes $false 'Relocation directory is outside .reloc.'
 
 # Import DLL name strings must terminate before the declared virtual extent.
 # A normal string wholly inside .rdata is a positive control.
