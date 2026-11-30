@@ -344,6 +344,7 @@ jobs:
           path: Build/CA4SectionHeaderAudit
           if-no-files-found: warn
           retention-days: 90
+      - name: CA-4.6 post-fix relocation PageRVA integrity mutation verification
         id: ca4-6-post
         if: github.head_ref == 'devagent-ca4-relocation-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-fix-20261130'
         shell: powershell
