@@ -79,10 +79,14 @@ function Invoke-CompilerChild {
                 $output = ''
                 if (Test-Path -LiteralPath $stdoutPath -PathType Leaf) { $output += [IO.File]::ReadAllText($stdoutPath) }
                 if (Test-Path -LiteralPath $stderrPath -PathType Leaf) { $output += [IO.File]::ReadAllText($stderrPath) }
-                if ($output -match '(?im)line\s+\d+,\s*column\s+\d+') {
+                if ($output -match '(?i)CallDepthOverflow|call depth overflow') {
+                    $status = 'CALL_DEPTH_OVERFLOW'
+                } elseif ($output -match '(?im)line\s+\d+,\s*column\s+\d+') {
                     $status = 'CONTROLLED_DIAGNOSTIC'
-                } else {
+                } elseif ($exitCode -ne 0) {
                     $status = 'ABNORMAL_EXIT'
+                } else {
+                    $status = 'UNCONTROLLED_FAILURE'
                 }
             }
         }
@@ -121,7 +125,7 @@ function Invoke-CompilerChild {
         stdout_sha256=$outHash
         stderr_sha256=$errHash
         diagnostic_has_line_column=([bool]($joined -match '(?im)line\s+\d+,\s*column\s+\d+'))
-        fatal_stack_signature=([bool]($joined -match '(?i)StackOverflowException|0xC00000FD|stack overflow|fatal execution engine error'))
+        fatal_stack_signature=([bool]($joined -match '(?i)StackOverflowException|0xC00000FD|stack overflow|CallDepthOverflow|call depth overflow|fatal execution engine error'))
         process_start_error=$failure
         stdout_path=$stdoutPath
         stderr_path=$stderrPath
@@ -140,8 +144,9 @@ function New-FrontendCases {
     $cases.Add([pscustomobject]@{ name='unary-recursion'; relative='unary-recursion.sharnou'; output='unary-recursion.exe'; source=('let value = ' + ('-' * $N) + '1;' + [Environment]::NewLine + 'print(value);'); category='unary_expression'; depth=$N })
     $cases.Add([pscustomobject]@{ name='parenthesized-expression'; relative='parenthesized-expression.sharnou'; output='parenthesized-expression.exe'; source=('let value = ' + ('(' * $N) + '1' + (')' * $N) + ';' + [Environment]::NewLine + 'print(value);'); category='nested_expression'; depth=$N })
     $cases.Add([pscustomobject]@{ name='nested-blocks'; relative='nested-blocks.sharnou'; output='nested-blocks.exe'; source=(('if (1) {' + [Environment]::NewLine) * $N + 'print(1);' + [Environment]::NewLine + ('}' + [Environment]::NewLine) * $N); category='nested_statement'; depth=$N })
-    $additions = @('1') + @(('1') * ($N - 1))
-    $cases.Add([pscustomobject]@{ name='left-deep-constant-expression'; relative='left-deep-constant-expression.sharnou'; output='left-deep-constant-expression.exe'; source=('let value = ' + ($additions -join ' + ') + ';' + [Environment]::NewLine + 'print(value);'); category='semantic_ast_recursion'; depth=$N })
+    $terms = New-Object 'System.Collections.Generic.List[string]'
+    for ($i = 0; $i -lt $N; $i++) { $terms.Add('1') }
+    $cases.Add([pscustomobject]@{ name='left-deep-constant-expression'; relative='left-deep-constant-expression.sharnou'; output='left-deep-constant-expression.exe'; source=('let value = ' + ($terms.ToArray() -join ' + ') + ';' + [Environment]::NewLine + 'print(value);'); category='semantic_ast_recursion'; depth=$N })
     return $cases.ToArray()
 }
 
@@ -150,6 +155,27 @@ try {
     else { Write-Host 'CA-2.1 POST-FIX QUALIFICATION: bounded depth diagnostics are required.' }
 
     $cases = @(New-FrontendCases -N $Depth)
+    $moduleDirectory = Join-Path $buildRoot 'module-chain'
+    New-Item -ItemType Directory -Path $moduleDirectory -Force | Out-Null
+    for ($moduleIndex = 0; $moduleIndex -lt $Depth; $moduleIndex++) {
+        $moduleName = 'm' + $moduleIndex.ToString('D4') + '.sharnou'
+        $modulePath = Join-Path $moduleDirectory $moduleName
+        if ($moduleIndex -lt ($Depth - 1)) {
+            $nextName = 'm' + ($moduleIndex + 1).ToString('D4') + '.sharnou'
+            $moduleSource = "import '$nextName';"
+        } else { $moduleSource = '' }
+        Write-AsciiSource -Path $modulePath -Text $moduleSource
+    }
+    $moduleRoot = Join-Path $moduleDirectory 'root.sharnou'
+    Write-AsciiSource -Path $moduleRoot -Text ("import 'm0000.sharnou';" + [Environment]::NewLine + 'print(1);')
+    $cases += [pscustomobject]@{
+        name='acyclic-module-import-chain'
+        relative='module-chain\root.sharnou'
+        output='module-chain.exe'
+        source=(Get-Content -LiteralPath $moduleRoot -Raw)
+        category='module_loader_recursion'
+        depth=$Depth
+    }
     foreach ($case in $cases) {
         $sourcePath = Join-Path $buildRoot $case.relative
         $outputPath = Join-Path $buildRoot $case.output
@@ -162,12 +188,13 @@ try {
 
     $failures = New-Object 'System.Collections.Generic.List[string]'
     $deep = @($script:Results | Where-Object { $_.category -ne 'control' })
-    $gapCount = @($deep | Where-Object { $_.status -in @('TIMED_OUT','ABNORMAL_EXIT','PROCESS_START_FAILED') -or $_.fatal_stack_signature }).Count
+    $gapCount = @($deep | Where-Object { $_.status -in @('TIMED_OUT','ABNORMAL_EXIT','UNCONTROLLED_FAILURE','CALL_DEPTH_OVERFLOW','PROCESS_START_FAILED') -or $_.fatal_stack_signature }).Count
     $compiledDeep = @($deep | Where-Object { $_.status -eq 'COMPILED' }).Count
     $controlledDeep = @($deep | Where-Object { $_.status -eq 'CONTROLLED_DIAGNOSTIC' }).Count
 
     if ($RecordExistingGaps) {
         if ($script:Results[0].status -ne 'COMPILED') { $failures.Add('Shallow control did not compile; child-process harness invalid.') }
+        if ($gapCount -eq 0) { $failures.Add('No uncontrolled deep-input failure was reproduced; do not claim a confirmed CA-2.1 defect.') }
         $document = [ordered]@{
             schema_version=1; audit='CA-2.1-FRONTEND-DEPTH-AND-STACK-SAFETY'; mode='PRE_FIX'
             compiler_sha256=(Get-FileHash -LiteralPath $compiler -Algorithm SHA256).Hash.ToLowerInvariant()
