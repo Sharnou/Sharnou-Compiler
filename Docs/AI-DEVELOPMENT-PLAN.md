@@ -3,20 +3,20 @@
 **Last maintained:** 2026-11-30 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** H.4.0-E.3.2 - isolated import-layout Fix1 qualified 83/83; baseline promotion remains unauthorized  
+**Current focus:** CA-2026-11-30 compiler integrity audit; CA-1 verifier + Stage0 IAT repairs Windows-qualified on isolated PR #79/#80 stack; CA-2–CA-6 remain open  
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
 
-## Current qualification gate - 2026-11-30
+## Current qualification gate — 2026-11-30
 
-PR #75 (E.3.1 forensic capture) and PR #76 (E.3.2 isolated Fix1) are stacked, OPEN, DRAFT and UNMERGED. Exact-head Windows workflow [46333190686](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333190686) passed on branch head `244b7ae83b059b5f40399989b965c69a68cb42af`. E.3.2 replay passed exactly 83/83 (Stage2 25/25, Stage4 20/20, PE verifier 4/4, Stage5 25/25, Stage6 9/9). The candidate artifact [15338912261](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333190686/artifacts/15338912261) and generated Hello.exe were inspected; PE hash `8371aad207135aa2213e963b9223dec006ca2db8578bdb215e68bd59dbe4d23e`.
+PR #75/#76 preserve the E.3 forensic and isolated Fix1 work. The frozen E.3.2 candidate passed **83/83** in exact-head Windows run [46333190686](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333190686). That 83-case result remains a separate frozen reference and its original historical 79/83 failure remains preserved.
 
-E.3.1 retained the actual rejected PE, and independent byte review identified the defect: IAT storage overlapped the import-descriptor array, with the third import set overwriting the required all-zero descriptor at RVA `0x30A0`. The 68-byte overlap and raw malformed descriptor are documented in `Docs/H4-E3.1-INDEPENDENT-PE-REVIEW-2026-11-30.md`.
+The broader compiler integrity audit is tracked in draft PR #78 and issue #77. CA-1 pre-fix mutation run [46385155224](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46385155224) confirmed five malformed PE cases were accepted by the old verifier. CA-1.1 verifier hardening is in PR #79; it exposed an additional Stage0 FirstThunk overlap (IsWindow terminator at `.idata+0x178` collided with process-query IAT starting at `.idata+0x170`). CA-1.2 fixes that generator defect separately in PR #80 by moving the process-query IAT to `.idata+0x178` and synchronizing all native-import offsets.
 
-E.3.2 relocates all IATs to a non-overlapping allocator-generated range and remaps call fixups through one map. Only the disposable execution-tree compiler is transformed; the original archive, sidecar, archived verifier and five original suite drivers remain hash-pinned and unchanged. A separate exact-head replay of the unmodified original compiler still reproduces 79 executed, 36 passed, 43 failed, 0 skipped. This historical failure remains preserved and is not substituted with Fix1 evidence.
+Combined exact-head Windows runs [46387172493](https://github.com/Sharnou/Sharnou/Sharnou-Compiler/actions/runs/46387172493) and [46387209850](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387209850) passed on `b1fb9a703e44a691d76726d5472444bd68dfcd2e`. The CA-1 test passed 119 assertions; clean PE accepted; all five malformed variants rejected with intended diagnostics; observation JSON says 0/5 malformed images accepted. Artifact [15361222219](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387172493/artifacts/15361222219) was independently inspected. Its baseline PE has 11 disjoint section-backed FirstThunk arrays, 33 imports, matching IAT/lookup entries and zero terminators. The same combined workflow passed H.4.0-B and reran frozen E.3.2 at 83/83; original historical replay remains 79/83 and separate.
 
-**Current disposition:** confirmed E.3 import-layout defect repaired in isolated Fix1; exact-head Windows qualification PASS 83/83; baseline authorization NOT GRANTED; E.4 NOT STARTED; H.4.0-F CLOSED. Do not merge either PR, change the default branch or release without explicit owner authorization. This result does not claim that every possible compiler defect has already been found.
+**Current disposition:** CA-1 verifier + Stage0 emitter repairs are Windows-qualified on the isolated PR #79/#80 stack; PRs #78–#80 remain open/draft/unmerged; baseline authorization NOT GRANTED; default branch unchanged. CA-2 through CA-6 remain planned/not executed. E.4 remains NOT STARTED; H.4.0-F remains CLOSED. Do not merge, promote baseline or release without explicit owner authorization. This does not claim all possible compiler defects have been discovered.
 
 ## 1. Product objective
 
@@ -519,3 +519,15 @@ E.3.2 is an isolated compiler-candidate repair, not a historical-baseline rewrit
 Exact-head Windows workflow [46333190686](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333190686) on `244b7ae83b059b5f40399989b965c69a68cb42af` completed SUCCESS. The isolated Fix1 replay passed 83 executed, 83 passed, 0 failed, 0 skipped; the generated Hello.exe SHA-256 is `8371aad207135aa2213e963b9223dec006ca2db8578bdb215e68bd59dbe4d23e`. Independent byte inspection confirmed eight descriptors, a full zero terminator, separate import/IAT directory ranges, eight terminated IAT and lookup arrays, and 25 imports. The original replay in that same workflow still reproduces 79/83 (36 pass, 43 fail, 0 skipped), preserving the historical result.
 
 E.3.2 candidate qualification: PASS. Baseline promotion and release remain unauthorized; PR #75/#76 remain draft. E.4 remains NOT STARTED; H.4.0-F remains CLOSED.
+
+## Latest engineering session — CA-2026-11-30 compiler integrity audit — 2026-11-30
+
+CA-1 is qualified on the isolated PR #79/#80 stack. Pre-fix Windows mutation run [46385155224](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46385155224) proved five IAT/import-descriptor verifier gaps. Verifier hardening now rejects IAT directory under-reporting, directory overlap, FirstThunk/lookup mismatch, nonzero IAT terminators, and overlapping FirstThunk arrays.
+
+The new verifier exposed a genuine Stage0 emitter overlap: USER32 IsWindow's IAT at `.idata+0x168` consumed its zero terminator at `0x170`; the process-query IAT began at `0x170`. CA-1.2 moved the whole process-query table to `0x178` and updated the native smoke-import map, typed import registry, generated import-set and standard-library offset table.
+
+Combined source head `b1fb9a703e44a691d76726d5472444bd68dfcd2e` passed exact-head Windows push run [46387172493](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387172493) and PR run [46387209850](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387209850). CA-1 passed 119 assertions, with all five malformed PE mutations rejected for their intended diagnostics. The post-fix artifact [15361222219](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387172493/artifacts/15361222219) was downloaded and independently parsed: baseline PE SHA-256 `c43ec6a671c47110114ea40e099c99e28ec3d7ab1dd02611a21e9a3fac470aff`; 11 disjoint section-backed IAT arrays, 33 imports, matching lookup values and zero terminators.
+
+The combined run also passed H.4.0-B and the unchanged E.3.2 Fix1 reference at 83/83. The unmodified original M1-M6 replay still reports 79 executed, 36 passed, 43 failed, zero skipped. Historical evidence and frozen archives remain unchanged.
+
+PR #78 is the audit evidence PR; PR #79 is the verifier fix; PR #80 is the Stage0 generator fix. All remain OPEN / DRAFT / UNMERGED. CA-1 is qualified, CA-2 through CA-6 remain PLANNED / NOT EXECUTED, and the broad compiler audit is not complete. No default-branch, baseline or release promotion is authorized.
