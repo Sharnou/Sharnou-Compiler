@@ -211,10 +211,10 @@ try {
         $observationPath = Join-Path $buildRoot 'pe-verifier-pre-fix-observations.v1.json'
         [IO.File]::WriteAllText($observationPath,(@{
             schema_version=1
-            audit='H.4.0-E.4.1-PE-VERIFIER-IAT-INTEGRITY'
+            audit='CA-1-PE-VERIFIER-IAT-INTEGRITY'
             baseline_executable_sha256=(Get-FileHash -LiteralPath $basePath -Algorithm SHA256).Hash.ToLowerInvariant()
             record_mode='PRE_FIX'
-            observations=@($script:Observations)
+            observations=$script:Observations.ToArray()
             clean_baseline_accepted=$baselineResult.Accepted
         } | ConvertTo-Json -Depth 8),([Text.UTF8Encoding]::new($false)))
     }
