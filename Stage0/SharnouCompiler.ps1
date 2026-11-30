@@ -9,6 +9,12 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Bounded front-end recursion budgets: keep PowerShell stack use deterministic.
+$script:MaxExpressionNesting = 24
+$script:MaxUnaryOperators = 64
+$script:MaxBlockNesting = 64
+$script:MaxAstDepth = 64
+
 $abiModulePath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouWin64Abi.psm1'))
 if (-not (Test-Path -LiteralPath $abiModulePath -PathType Leaf)) { throw "Required Win64 ABI module is missing: $abiModulePath" }
 Import-Module -Name $abiModulePath -Force -ErrorAction Stop
@@ -178,6 +184,7 @@ function Declare-Variable {
     return $symbol
 }
 function Parse-Primary {
+    param([int] $ExpressionDepth = 0)
     $token = Get-CurrentToken
     if ($token.Kind -eq 'Integer') {
         Move-NextToken | Out-Null
@@ -195,7 +202,10 @@ function Parse-Primary {
             $callArguments = [System.Collections.Generic.List[object]]::new()
             if (-not (Test-CurrentText ')')) {
                 while ($true) {
-                    $callArguments.Add((Parse-Expression))
+                    if ($ExpressionDepth -ge $script:MaxExpressionNesting) {
+                        Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Expression nesting exceeds the supported maximum of {0}." -f $script:MaxExpressionNesting)
+                    }
+                    $callArguments.Add((Parse-Expression -ExpressionDepth ($ExpressionDepth + 1)))
                     if (Test-CurrentText ',') { Move-NextToken | Out-Null; continue }
                     break
                 }
@@ -232,45 +242,64 @@ function Parse-Primary {
         if ($null -eq $symbol) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined variable '{0}'." -f $name) }
         return (New-AstNode -Kind 'Variable' -Type $symbol.Type -Name $name -Slot $symbol.Slot -Line $token.Line -Column $token.Column)
     }
-    if ($token.Text -ceq '(') { Move-NextToken | Out-Null; $value = Parse-Expression; $null = Expect-Text -Text ')' -Description "')'"; return $value }
+    if ($token.Text -ceq '(') {
+        if ($ExpressionDepth -ge $script:MaxExpressionNesting) {
+            Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Expression nesting exceeds the supported maximum of {0}." -f $script:MaxExpressionNesting)
+        }
+        Move-NextToken | Out-Null
+        $value = Parse-Expression -ExpressionDepth ($ExpressionDepth + 1)
+        $null = Expect-Text -Text ')' -Description "')'"
+        return $value
+    }
     Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Expected an integer, string, variable, function call, or parenthesized expression; found '{0}'." -f $token.Text)
 }
 function Parse-Unary {
+    param([int] $UnaryDepth = 0, [int] $ExpressionDepth = 0)
     $token = Get-CurrentToken
     if ($token.Text -ceq '+' -or $token.Text -ceq '-') {
+        if ($UnaryDepth -ge $script:MaxUnaryOperators) {
+            Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Unary operator nesting exceeds the supported maximum of {0}." -f $script:MaxUnaryOperators)
+        }
         $operator = Move-NextToken; $next = Get-CurrentToken
         if ($operator.Text -ceq '-' -and $next.Kind -eq 'Integer' -and $next.Text -ceq '2147483648') { Move-NextToken | Out-Null; return (New-IntegerNode -Value ([long]([int]::MinValue)) -Line $operator.Line -Column $operator.Column) }
-        $operand = Parse-Unary
+        $operand = Parse-Unary -UnaryDepth ($UnaryDepth + 1) -ExpressionDepth $ExpressionDepth
         if ($operand.Type -ne 'Integer') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Unary operator '{0}' requires an integer operand." -f $operator.Text) }
         return (New-AstNode -Kind 'Unary' -Type 'Integer' -Operator ([string]$operator.Text) -Operand $operand -Line $operator.Line -Column $operator.Column)
     }
-    return (Parse-Primary)
+    return (Parse-Primary -ExpressionDepth $ExpressionDepth)
 }
 function Parse-Term {
-    $value = Parse-Unary
+    param([int] $ExpressionDepth = 0)
+    $value = Parse-Unary -ExpressionDepth $ExpressionDepth
     while ((Test-CurrentText '*') -or (Test-CurrentText '/')) {
-        $operator = Move-NextToken; $right = Parse-Unary
+        $operator = Move-NextToken; $right = Parse-Unary -ExpressionDepth $ExpressionDepth
         if ($value.Type -ne 'Integer' -or $right.Type -ne 'Integer') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Operator '{0}' requires integer operands." -f $operator.Text) }
         $value = New-AstNode -Kind 'Binary' -Type 'Integer' -Operator ([string]$operator.Text) -Left $value -Right $right -Line $operator.Line -Column $operator.Column
     }
     return $value
 }
 function Parse-AdditiveExpression {
-    $value = Parse-Term
+    param([int] $ExpressionDepth = 0)
+    $value = Parse-Term -ExpressionDepth $ExpressionDepth
     while ((Test-CurrentText '+') -or (Test-CurrentText '-')) {
-        $operator = Move-NextToken; $right = Parse-Term
+        $operator = Move-NextToken; $right = Parse-Term -ExpressionDepth $ExpressionDepth
         if ($value.Type -ne 'Integer' -or $right.Type -ne 'Integer') { Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Operator '{0}' requires integer operands." -f $operator.Text) }
         $value = New-AstNode -Kind 'Binary' -Type 'Integer' -Operator ([string]$operator.Text) -Left $value -Right $right -Line $operator.Line -Column $operator.Column
     }
     return $value
 }
 function Parse-Expression {
-    $left = Parse-AdditiveExpression
+    param([int] $ExpressionDepth = 0)
+    if ($ExpressionDepth -gt $script:MaxExpressionNesting) {
+        $token = Get-CurrentToken
+        Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Expression nesting exceeds the supported maximum of {0}." -f $script:MaxExpressionNesting)
+    }
+    $left = Parse-AdditiveExpression -ExpressionDepth $ExpressionDepth
     $operatorToken = Get-CurrentToken
     $comparisonOperators = @('<', '>', '<=', '>=', '==', '!=')
     if ($comparisonOperators -contains $operatorToken.Text) {
         $operator = Move-NextToken
-        $right = Parse-AdditiveExpression
+        $right = Parse-AdditiveExpression -ExpressionDepth $ExpressionDepth
         if ($left.Type -ne 'Integer' -or $right.Type -ne 'Integer') {
             Throw-SourceError -Line $operator.Line -Column $operator.Column -Message ("Comparison '{0}' requires integer operands." -f $operator.Text)
         }
@@ -283,20 +312,23 @@ function Parse-Expression {
     return $left
 }
 function Get-ConstantValue {
-    param([object] $Node)
+    param([object] $Node, [int] $Depth = 0)
+    if ($Depth -gt $script:MaxAstDepth) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Semantic expression depth exceeds the supported maximum of {0}." -f $script:MaxAstDepth)
+    }
     if ($Node.Kind -eq 'Integer') { return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [long]$Node.Value } }
     if ($Node.Kind -eq 'String') { return [pscustomobject]@{ Known = $true; Type = 'String'; Value = [string]$Node.Value } }
     if ($Node.Kind -eq 'Variable' -or $Node.Kind -eq 'Call') { return [pscustomobject]@{ Known = $false; Type = $Node.Type; Value = $null } }
     if ($Node.Kind -eq 'Unary') {
-        $child = Get-ConstantValue -Node $Node.Operand
+        $child = Get-ConstantValue -Node $Node.Operand -Depth ($Depth + 1)
         if (-not $child.Known) { return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null } }
         $number = [long]$child.Value; if ($Node.Operator -eq '-') { $number = -$number }
         if ($number -lt [int]::MinValue -or $number -gt [int]::MaxValue) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer result is outside the supported signed 32-bit range.' }
         return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = $number }
     }
     if ($Node.Kind -eq 'Comparison') {
-        $left = Get-ConstantValue -Node $Node.Left
-        $right = Get-ConstantValue -Node $Node.Right
+        $left = Get-ConstantValue -Node $Node.Left -Depth ($Depth + 1)
+        $right = Get-ConstantValue -Node $Node.Right -Depth ($Depth + 1)
         if (-not $left.Known -or -not $right.Known) {
             return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null }
         }
@@ -314,7 +346,7 @@ function Get-ConstantValue {
         return [pscustomobject]@{ Known = $true; Type = 'Integer'; Value = [long]([int]$result) }
     }
     if ($Node.Kind -eq 'Binary') {
-        $left = Get-ConstantValue -Node $Node.Left; $right = Get-ConstantValue -Node $Node.Right
+        $left = Get-ConstantValue -Node $Node.Left -Depth ($Depth + 1); $right = Get-ConstantValue -Node $Node.Right -Depth ($Depth + 1)
         if (-not $left.Known -or -not $right.Known) { return [pscustomobject]@{ Known = $false; Type = 'Integer'; Value = $null } }
         $a = [long]$left.Value; $b = [long]$right.Value
         switch ($Node.Operator) {
@@ -447,17 +479,26 @@ function Collect-FunctionHeaders {
     }
 }
 function Parse-BlockStatement {
-    $open = Expect-Text -Text '{' -Description "'{' to start a lexical block"
-    Push-Scope; $script:BlockDepth++
-    $statements = [System.Collections.Generic.List[object]]::new()
-    while (-not (Test-CurrentText '}')) {
-        $token = Get-CurrentToken
-        if ($token.Kind -eq 'EOF') { Throw-SourceError -Line $open.Line -Column $open.Column -Message 'Unterminated block; expected }.' }
-        $statements.Add((Parse-Statement))
+    $openingToken = Get-CurrentToken
+    if ($script:BlockDepth -ge $script:MaxBlockNesting) {
+        Throw-SourceError -Line $openingToken.Line -Column $openingToken.Column -Message ("Statement block nesting exceeds the supported maximum of {0}." -f $script:MaxBlockNesting)
     }
-    $null = Expect-Text -Text '}' -Description "'}' to close a lexical block"
-    $script:BlockDepth--; Pop-Scope
-    return (New-Statement -Kind 'Block' -Statements ($statements.ToArray()) -Line $open.Line -Column $open.Column)
+    $open = Expect-Text -Text '{' -Description "'{' to start a lexical block"
+    Push-Scope
+    $script:BlockDepth++
+    try {
+        $statements = [System.Collections.Generic.List[object]]::new()
+        while (-not (Test-CurrentText '}')) {
+            $token = Get-CurrentToken
+            if ($token.Kind -eq 'EOF') { Throw-SourceError -Line $open.Line -Column $open.Column -Message 'Unterminated block; expected }.' }
+            $statements.Add((Parse-Statement))
+        }
+        $null = Expect-Text -Text '}' -Description "'}' to close a lexical block"
+        return (New-Statement -Kind 'Block' -Statements ($statements.ToArray()) -Line $open.Line -Column $open.Column)
+    } finally {
+        $script:BlockDepth--
+        Pop-Scope
+    }
 }
 function Parse-Statement {
     $token = Get-CurrentToken
@@ -577,21 +618,27 @@ function Parse-Module {
     }
 }
 function Get-ExpressionNodeCount {
-    param([object] $Node)
+    param([object] $Node, [int] $Depth = 0)
     if ($null -eq $Node) { return 0 }
+    if ($Depth -gt $script:MaxAstDepth) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("AST expression traversal exceeds the supported maximum depth of {0}." -f $script:MaxAstDepth)
+    }
     $count = 1
-    if ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison') { $count += (Get-ExpressionNodeCount -Node $Node.Left); $count += (Get-ExpressionNodeCount -Node $Node.Right) }
-    elseif ($Node.Kind -eq 'Unary') { $count += (Get-ExpressionNodeCount -Node $Node.Operand) }
-    elseif ($Node.Kind -eq 'Call') { foreach ($arg in $Node.Arguments) { $count += (Get-ExpressionNodeCount -Node $arg) } }
+    if ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison') { $count += (Get-ExpressionNodeCount -Node $Node.Left -Depth ($Depth + 1)); $count += (Get-ExpressionNodeCount -Node $Node.Right -Depth ($Depth + 1)) }
+    elseif ($Node.Kind -eq 'Unary') { $count += (Get-ExpressionNodeCount -Node $Node.Operand -Depth ($Depth + 1)) }
+    elseif ($Node.Kind -eq 'Call') { foreach ($arg in $Node.Arguments) { $count += (Get-ExpressionNodeCount -Node $arg -Depth ($Depth + 1)) } }
     return [int]$count
 }
 function Get-StatementsNodeCount {
-    param([object[]] $Statements, [object] $ReturnExpression = $null)
+    param([object[]] $Statements, [object] $ReturnExpression = $null, [int] $Depth = 0)
     $count = 0
     foreach ($statement in $Statements) {
+        if ($Depth -gt $script:MaxAstDepth) {
+            Throw-SourceError -Line $statement.Line -Column $statement.Column -Message ("AST statement traversal exceeds the supported maximum depth of {0}." -f $script:MaxAstDepth)
+        }
         if ($null -ne $statement.Expression) { $count += (Get-ExpressionNodeCount -Node $statement.Expression) }
-        if ($null -ne $statement.Statements -and $statement.Statements.Count -gt 0) { $count += (Get-StatementsNodeCount -Statements $statement.Statements) }
-        if ($null -ne $statement.ElseStatements -and $statement.ElseStatements.Count -gt 0) { $count += (Get-StatementsNodeCount -Statements $statement.ElseStatements) }
+        if ($null -ne $statement.Statements -and $statement.Statements.Count -gt 0) { $count += (Get-StatementsNodeCount -Statements $statement.Statements -Depth ($Depth + 1)) }
+        if ($null -ne $statement.ElseStatements -and $statement.ElseStatements.Count -gt 0) { $count += (Get-StatementsNodeCount -Statements $statement.ElseStatements -Depth ($Depth + 1)) }
     }
     if ($null -ne $ReturnExpression) { $count += (Get-ExpressionNodeCount -Node $ReturnExpression) }
     return [int]$count
@@ -3264,7 +3311,10 @@ function Emit-Win64NativeDescriptorCall {
 
 
 function Emit-IntegerExpression {
-    param([object] $Node)
+    param([object] $Node, [int] $Depth = 0)
+    if ($Depth -gt $script:MaxAstDepth) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Code-generation expression depth exceeds the supported maximum of {0}." -f $script:MaxAstDepth)
+    }
     switch ($Node.Kind) {
         'Integer' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([long]$Node.Value); return }
         'Variable' {
@@ -3274,13 +3324,13 @@ function Emit-IntegerExpression {
             Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Internal type error: unsupported scalar expression type '$($Node.Type)'."
         }
         'FrameDword' { Emit-LoadEaxFrame -SlotPosition ([int]$Node.SlotPosition); return }
-        'Unary' { Emit-IntegerExpression -Node $Node.Operand; if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }; return }
+        'Unary' { Emit-IntegerExpression -Node $Node.Operand -Depth ($Depth + 1); if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }; return }
         'Comparison' {
-            Emit-IntegerExpression -Node $Node.Left
+            Emit-IntegerExpression -Node $Node.Left -Depth ($Depth + 1)
             $tempSlot = Get-TempSlotPosition -Depth $script:TempDepth
             Emit-StoreEaxFrame -SlotPosition $tempSlot
             $script:TempDepth++
-            Emit-IntegerExpression -Node $Node.Right
+            Emit-IntegerExpression -Node $Node.Right -Depth ($Depth + 1)
             $script:TempDepth--
             Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) # mov ecx,eax
             Emit-LoadEaxFrame -SlotPosition $tempSlot
@@ -3298,9 +3348,9 @@ function Emit-IntegerExpression {
             return
         }
         'Binary' {
-            Emit-IntegerExpression -Node $Node.Left
+            Emit-IntegerExpression -Node $Node.Left -Depth ($Depth + 1)
             $tempSlot = Get-TempSlotPosition -Depth $script:TempDepth; Emit-StoreEaxFrame -SlotPosition $tempSlot; $script:TempDepth++
-            Emit-IntegerExpression -Node $Node.Right; $script:TempDepth--
+            Emit-IntegerExpression -Node $Node.Right -Depth ($Depth + 1); $script:TempDepth--
             Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)); Emit-LoadEaxFrame -SlotPosition $tempSlot
             switch ($Node.Operator) {
                 '+' { Emit-Bytes -Bytes ([byte[]]@(0x01, 0xC8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }
@@ -3393,7 +3443,10 @@ function Emit-PrintFrameDword {
     Emit-PrintInteger -Node ([pscustomobject]@{ Kind='FrameDword'; SlotPosition=$SlotPosition })
 }
 function Emit-Statement {
-    param([object] $Statement)
+    param([object] $Statement, [int] $Depth = 0)
+    if ($Depth -gt $script:MaxAstDepth) {
+        Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ("Code-generation statement depth exceeds the supported maximum of {0}." -f $script:MaxAstDepth)
+    }
     switch ($Statement.Kind) {
         'Let' {
             $slot = 0x80 + ([int]$Statement.Slot * 16)
@@ -3410,7 +3463,7 @@ function Emit-Statement {
             return
         }
         'Print' { if ($Statement.Expression.Type -eq 'Integer') { Emit-PrintInteger -Node $Statement.Expression } else { Emit-PrintString -Node $Statement.Expression }; return }
-        'Block' { foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child }; return }
+        'Block' { foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child -Depth ($Depth + 1) }; return }
         'If' {
             $elseLabel = New-UniqueLabel -Prefix 'if_else'
             $doneLabel = New-UniqueLabel -Prefix 'if_done'
@@ -3418,14 +3471,14 @@ function Emit-Statement {
             Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)) # test eax,eax
             if ($Statement.ElseStatements.Count -gt 0) {
                 Emit-JumpConditional -ConditionCode 0x84 -Label $elseLabel # jz else
-                foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child }
+                foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child -Depth ($Depth + 1) }
                 Emit-Jump -Label $doneLabel
                 Mark-CodeLabel -Label $elseLabel
-                foreach ($child in $Statement.ElseStatements) { Emit-Statement -Statement $child }
+                foreach ($child in $Statement.ElseStatements) { Emit-Statement -Statement $child -Depth ($Depth + 1) }
                 Mark-CodeLabel -Label $doneLabel
             } else {
                 Emit-JumpConditional -ConditionCode 0x84 -Label $doneLabel
-                foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child }
+                foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child -Depth ($Depth + 1) }
                 Mark-CodeLabel -Label $doneLabel
             }
             return
@@ -3437,7 +3490,7 @@ function Emit-Statement {
             Emit-IntegerExpression -Node $Statement.Expression
             Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)) # test eax,eax
             Emit-JumpConditional -ConditionCode 0x84 -Label $loopDone # jz done
-            foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child }
+            foreach ($child in $Statement.Statements) { Emit-Statement -Statement $child -Depth ($Depth + 1) }
             Emit-Jump -Label $loopStart
             Mark-CodeLabel -Label $loopDone
             return
@@ -3446,31 +3499,37 @@ function Emit-Statement {
     }
 }
 function Test-ExpressionContainsBuiltin {
-    param([object] $Node, [string] $BuiltinName)
+    param([object] $Node, [string] $BuiltinName, [int] $Depth = 0)
     if ($null -eq $Node) { return $false }
+    if ($Depth -gt $script:MaxAstDepth) {
+        Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Builtin scan expression depth exceeds the supported maximum of {0}." -f $script:MaxAstDepth)
+    }
     if ($Node.Kind -eq 'Call' -and [string]$Node.Builtin -ceq $BuiltinName) { return $true }
     if ($Node.Kind -eq 'Call') {
         foreach ($argument in $Node.Arguments) {
-            if (Test-ExpressionContainsBuiltin -Node $argument -BuiltinName $BuiltinName) { return $true }
+            if (Test-ExpressionContainsBuiltin -Node $argument -BuiltinName $BuiltinName -Depth ($Depth + 1)) { return $true }
         }
     }
     if ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison') {
-        if (Test-ExpressionContainsBuiltin -Node $Node.Left -BuiltinName $BuiltinName) { return $true }
-        if (Test-ExpressionContainsBuiltin -Node $Node.Right -BuiltinName $BuiltinName) { return $true }
+        if (Test-ExpressionContainsBuiltin -Node $Node.Left -BuiltinName $BuiltinName -Depth ($Depth + 1)) { return $true }
+        if (Test-ExpressionContainsBuiltin -Node $Node.Right -BuiltinName $BuiltinName -Depth ($Depth + 1)) { return $true }
     }
     if ($Node.Kind -eq 'Unary') {
-        return (Test-ExpressionContainsBuiltin -Node $Node.Operand -BuiltinName $BuiltinName)
+        return (Test-ExpressionContainsBuiltin -Node $Node.Operand -BuiltinName $BuiltinName -Depth ($Depth + 1))
     }
     return $false
 }
 function Test-StatementsContainBuiltin {
-    param([object[]] $Statements, [string] $BuiltinName)
+    param([object[]] $Statements, [string] $BuiltinName, [int] $Depth = 0)
     foreach ($statement in $Statements) {
+        if ($Depth -gt $script:MaxAstDepth) {
+            Throw-SourceError -Line $statement.Line -Column $statement.Column -Message ("Builtin scan statement depth exceeds the supported maximum of {0}." -f $script:MaxAstDepth)
+        }
         if (Test-ExpressionContainsBuiltin -Node $statement.Expression -BuiltinName $BuiltinName) { return $true }
         if ($null -ne $statement.Statements -and
-            (Test-StatementsContainBuiltin -Statements $statement.Statements -BuiltinName $BuiltinName)) { return $true }
+            (Test-StatementsContainBuiltin -Statements $statement.Statements -BuiltinName $BuiltinName -Depth ($Depth + 1))) { return $true }
         if ($null -ne $statement.ElseStatements -and
-            (Test-StatementsContainBuiltin -Statements $statement.ElseStatements -BuiltinName $BuiltinName)) { return $true }
+            (Test-StatementsContainBuiltin -Statements $statement.ElseStatements -BuiltinName $BuiltinName -Depth ($Depth + 1))) { return $true }
     }
     return $false
 }
