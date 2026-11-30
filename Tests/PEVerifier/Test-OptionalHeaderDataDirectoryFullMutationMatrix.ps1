@@ -38,6 +38,21 @@ for($sectionIndex=0;$sectionIndex -lt $sectionCount;$sectionIndex++){
  if($sectionName -eq '.rdata'){$globalPointerRva=[UInt32](U32 $base ($sectionHeader+12));break}
 }
 if($globalPointerRva -eq 0){throw 'Fixture has no raw-backed .rdata section for the GlobalPointer positive control.'}
+$textRva=[UInt64]0;$textRawSize=[UInt64]0;$nextSectionRva=[UInt64]::MaxValue
+for($sectionIndex=0;$sectionIndex -lt $sectionCount;$sectionIndex++){
+ $sectionHeader=$sectionTable+($sectionIndex*40)
+ $sectionName=[Text.Encoding]::ASCII.GetString($base,$sectionHeader,8).Trim([char[]]@(0))
+ $sectionRva=[UInt64](U32 $base ($sectionHeader+12))
+ if($sectionName -eq '.text'){$textRva=$sectionRva;$textRawSize=[UInt64](U32 $base ($sectionHeader+16))}
+}
+if($textRva -eq 0 -or $textRawSize -eq 0){throw 'Fixture has no non-empty .text section for RVA backing-boundary controls.'}
+$unbackedRva=$textRva+$textRawSize
+for($sectionIndex=0;$sectionIndex -lt $sectionCount;$sectionIndex++){
+ $sectionHeader=$sectionTable+($sectionIndex*40)
+ $sectionRva=[UInt64](U32 $base ($sectionHeader+12))
+ if($sectionRva -gt $textRva -and $sectionRva -lt $nextSectionRva){$nextSectionRva=$sectionRva}
+}
+if($unbackedRva -ge $nextSectionRva -or $unbackedRva -ge [UInt64](U32 $base ($opt+56))){throw 'Fixture has no in-image unbacked RVA gap after .text.'}
 $script:baselinePath=Join-Path $out 'baseline.exe'
 Check 'Clean-Stage0-Baseline' (Copy-Bytes $base) $true ''
 $b=Copy-Bytes $base;W32 $b ($opt+108) ([UInt32]17)
@@ -85,6 +100,19 @@ foreach($case in @(
 )){
  $b=Copy-Bytes $base;W32 $b $dirs $case.rva;W32 $b ($dirs+4) $case.size
  Check $case.name $b $false "Stage0 PE profile does not support nonzero 'Export' data directory."
+}
+
+# Verify common RVA extent arithmetic and raw backing for every supported RVA directory,
+# rather than relying only on type-specific Import/.pdata/.reloc/IAT section checks.
+foreach($entryIndex in @(1,3,5,12)){
+ $entryName=$names[$entryIndex];$entryOffset=$dirs+($entryIndex*8)
+ $expectedRangeDiag="$entryName directory RVA range overflows or exceeds SizeOfImage."
+ $b=Copy-Bytes $base;W32 $b $entryOffset ([UInt32]4294967280);W32 $b ($entryOffset+4) ([UInt32]0x40)
+ Check "$entryName-RVA-32Bit-Overflow" $b $false $expectedRangeDiag
+ $b=Copy-Bytes $base;W32 $b $entryOffset ([UInt32]([UInt64](U32 $base ($opt+56))-8));W32 $b ($entryOffset+4) ([UInt32]0x20)
+ Check "$entryName-RVA-Crosses-SizeOfImage" $b $false $expectedRangeDiag
+ $b=Copy-Bytes $base;W32 $b $entryOffset ([UInt32]$unbackedRva);W32 $b ($entryOffset+4) ([UInt32]1)
+ Check "$entryName-RVA-Not-Raw-Backed" $b $false 'is not backed by section data.'
 }
 $sec=$dirs+4*8
 $b=Copy-Bytes $base;W32 $b $sec ([UInt32]4294967280);W32 $b ($sec+4) ([UInt32]64)
