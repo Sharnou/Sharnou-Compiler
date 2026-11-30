@@ -469,6 +469,7 @@ $relocOffset = Convert-RvaToOffset -Rva $relocRva -Size $relocSize -Sections $se
 $pageRva = [UInt64](Read-U32 -Bytes $bytes -Offset $relocOffset)
 $blockSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($relocOffset + 4))
 if ($blockSize -ne 12 -or $relocSize -ne 12) { Fail-PE 'Expected one 12-byte base-relocation block.' }
+if (($pageRva % 0x1000) -ne 0) { Fail-PE 'Base relocation block PageRVA is not 4-KiB aligned.' }
 $entry = Read-U16 -Bytes $bytes -Offset ($relocOffset + 8)
 $padding = Read-U16 -Bytes $bytes -Offset ($relocOffset + 10)
 $relocType = $entry -shr 12
