@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$RequireRejection)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
@@ -171,6 +171,7 @@ function Write-Mutation {
         stack_probe_helper_rva=('0x{0:X8}' -f $Layout.StackProbeHelperRva)
         verifier_accepted=[bool]$verify.Accepted
         verifier_diagnostic=$verify.Diagnostic
+        expected_rejection_diagnostic='Entry point does not match the first RUNTIME_FUNCTION.BeginAddress.'
         bytes=[long](Get-Item -LiteralPath $path).Length
         sha256=(Get-AuditSha256 -Path $path)
     }
@@ -208,12 +209,22 @@ try {
 
     $confirmed = @($script:Observations | Where-Object { $_.verifier_accepted }).Count
     $rejected = @($script:Observations | Where-Object { -not $_.verifier_accepted }).Count
-    $finding = if ($confirmed -gt 0) { 'ENTRYPOINT_UNWIND_CONSISTENCY_GAP_CONFIRMED' } else { 'NO_ENTRYPOINT_UNWIND_GAP_REPRODUCED' }
+    if ($RequireRejection) {
+        foreach ($observation in $script:Observations) {
+            Add-AuditCheck -Condition (-not [bool]$observation.verifier_accepted) -Message ($observation.name + ' is rejected by the post-fix verifier.')
+            Add-AuditCheck -Condition (([string]$observation.verifier_diagnostic).Contains([string]$observation.expected_rejection_diagnostic)) -Message ($observation.name + ' contains the specific entrypoint/unwind diagnostic in the verifier exception text.')
+        }
+        $finding = if ($confirmed -eq 0 -and $rejected -eq 2) { 'ENTRYPOINT_UNWIND_CONSISTENCY_ENFORCED' } else { 'ENTRYPOINT_UNWIND_CONSISTENCY_FIX_FAILED' }
+        $auditMode = 'POST_FIX_WINDOWS_REJECTION_VERIFICATION'
+    } else {
+        $finding = if ($confirmed -gt 0) { 'ENTRYPOINT_UNWIND_CONSISTENCY_GAP_CONFIRMED' } else { 'NO_ENTRYPOINT_UNWIND_GAP_REPRODUCED' }
+        $auditMode = 'PRE_FIX_WINDOWS_MUTATION_OBSERVATION'
+    }
     $report = [ordered]@{
         schema_version=1
         audit='CA-4.1-ENTRYPOINT-UNWIND-CONSISTENCY'
         disposition=$finding
-        mode='PRE_FIX_WINDOWS_MUTATION_OBSERVATION'
+        mode=$auditMode
         repository='Sharnou/Sharnou-Compiler'
         compiler_source_sha256=(Get-AuditSha256 -Path $compilerPath)
         verifier_source_sha256=(Get-AuditSha256 -Path $verifierPath)
@@ -247,8 +258,15 @@ try {
     $null = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json -ErrorAction Stop
     Write-Host ("CA-4.1 disposition: {0}; accepted malformed entry-point mutations: {1}/{2}." -f $finding,$confirmed,$script:Observations.Count)
     Write-Host ("Evidence: {0}" -f $reportPath)
-    if ($script:Observations.Count -ne 2 -or -not $baselineVerify.Accepted) { throw 'CA-4.1 mutation execution did not complete against a verifier-accepted baseline.' }
-    Write-Host 'PASS: CA-4.1 pre-fix entry-point/unwind mutation observations captured.'
+    if ($script:Observations.Count -ne 2 -or -not $baselineVerify.Accepted) { throw 'CA-4.1/CA-4.2 mutation execution did not complete against a verifier-accepted baseline.' }
+    if ($RequireRejection) {
+        if ($confirmed -ne 0 -or $rejected -ne 2 -or $finding -cne 'ENTRYPOINT_UNWIND_CONSISTENCY_ENFORCED') {
+            throw 'CA-4.2 acceptance requires both malformed entrypoint mutations to be rejected by the specific invariant.'
+        }
+        Write-Host 'PASS: CA-4.2 post-fix verifier rejected both malformed entrypoint mutations with the expected diagnostic.'
+    } else {
+        Write-Host 'PASS: CA-4.1 pre-fix entry-point/unwind mutation observations captured.'
+    }
 } catch {
     Write-Host ('CA-4.1 entry-point/unwind audit failed: ' + $_.Exception.Message) -ForegroundColor Red
     throw
