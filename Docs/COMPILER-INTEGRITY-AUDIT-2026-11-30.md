@@ -175,16 +175,32 @@ For each confirmed defect:
 8. Record before/after source and executable SHA-256, exact workflow/run IDs and result totals.
 9. Keep the candidate draft until review. Never automatically promote it to baseline/default/release.
 
-## 5. Current campaign state
+## 5. Current campaign state — 2026-11-30
 
-- E.3.1 rejected-PE capture and independent root-cause identification: COMPLETE.
-- E.3.2 isolated import-layout Fix1 Windows qualification: PASS 83/83.
-- Frozen historical original M1-M6 failure: PRESERVED.
-- CA-1 pre-fix evidence: 5/5 malformed PE verifier gaps confirmed in Windows run #46385155224; artifact #15360303530 retained.
-- CA-1.1 verifier hardening (PR #79) + CA-1.2 Stage0 FirstThunk layout fix (PR #80): exact-head Windows push run #46387172493 and PR run #46387209850 both PASS on `b1fb9a703e44a691d76726d5472444bd68dfcd2e`; mutation suite 119 assertions passed; clean PE accepted; all five malformed mutations rejected for their intended diagnostics; artifact #15361222219 independently inspected.
-- The same combined candidate passed H.4.0-B and the unchanged E.3.2 frozen candidate replay at 83/83. The original unmodified M1-M6 historical failure remains separately preserved (79 executed, 36 passed, 43 failed, 0 skipped).
-- CA-1: WINDOWS-QUALIFIED ON ISOLATED STACK; PR #79/#80 remain OPEN / DRAFT / UNMERGED; default branch and frozen baseline unchanged; no promotion authorized.
-- CA-2 through CA-6: PLANNED, NOT YET EXECUTED.
-- Default branch, frozen baseline, PR #76 and release: unchanged / no promotion authorized.
+### Frozen reference and historical record
 
-**Do not report the broad audit complete until every workstream has explicit test evidence. CA-1 is qualified in its isolated candidate stack; CA-2 through CA-6 remain open. No baseline or release promotion is authorized.**
+- E.3.2 Fix1 remains the frozen 83-case candidate reference. The current CA-4.4 full Windows workflow [46429244052](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052) reran it successfully: artifact [15382838709](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052/artifacts/15382838709), 120,737 bytes, SHA-256 `4dc1e88a9f7939e70c6f6412d650cee30e9c96a378104b74fc9116f8d52b3f69`; exactly 83 executed, 83 passed, zero failed, zero skipped. All 44 generated-PE inventory entries and 64 evidence inventory entries matched actual ZIP member bytes and SHA-256.
+- The original unmodified M1-M6 compiler replay remains FAILED_PRESERVED: 79 executed, 36 passed, 43 failed, zero skipped. Current workflow artifact [15383013425](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052/artifacts/15383013425). This historical failure is never replaced by candidate results.
+- Original archive, sidecar, archived verifier and five original suite-driver sources remain hash-pinned; no baseline promotion, default-branch update or release is authorized.
+
+### Audit workstream dispositions
+
+- **CA-1 — PE IAT/import integrity:** five pre-fix malformed-image gaps confirmed; CA-1.1 verifier and CA-1.2 Stage0 FirstThunk layout fixes passed 119 post-fix assertions in exact-head runs #46387172493 / #46387209850. PRs #79/#80 remain OPEN / DRAFT / UNMERGED.
+- **CA-2 — frontend/resource recursion:** CA-2.1 reproduced four PowerShell CallDepthOverflow cases at depth 768; 768-module acyclic control succeeded. CA-2.2 bounded parser/AST depth repair passed 13/13 adversarial cases in run #46405082448. PRs #85/#89 remain draft.
+- **CA-3 — U64 immediate/codegen boundary:** CA-3.1 reproduced high-bit U64 immediate lowering failures; CA-3.2 candidate added unsigned-preserving immediate encoding and passed the relevant Windows high-bit patterns, 81 ABI planner cases and frozen 83-case replay. PRs #86/#87 remain draft pending review.
+- **CA-4.1 — entrypoint/unwind consistency:** two self-consistent malformed AddressOfEntryPoint mutations were accepted pre-fix (entry 0x1001 skipped PUSH RBP; entry 0x13C2 targeted an unwind-unlisted leaf helper). Audit PR #91; pre-fix run #46415337556.
+- **CA-4.2 — entrypoint/unwind repair:** verifier now binds the Stage0 entry RVA to the first bounded RUNTIME_FUNCTION.BeginAddress. Both previous mutations reject with the intended diagnostic; run #46426176499 succeeded and reran frozen E.3.2 83/83. PR #92 remains draft.
+- **CA-4.3 — SizeOfHeaders/section permissions audit:** run #46428342466 confirmed three pre-fix gaps: SizeOfHeaders 0x200 under-reported section table end 0x278; executable .idata accepted; writable .reloc accepted. Artifact #15383715990 retains baseline and all three one-field mutants. PR #93 is audit-only and draft.
+- **CA-4.4 — header/permission repair:** SizeOfHeaders now equals the FileAlignment-rounded complete header/section-table extent; .idata must be read/write and non-executable; .reloc must be read-only initialized discardable data. Full Windows workflow [46429244052](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052) succeeded on code head `a669cfb823b96b5e85e1c13f4cdb98d1d5cc1151`. Artifact [15384751649](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052/artifacts/15384751649) records clean baseline accepted, 3/3 malformed images rejected, zero accepted, seven assertions. PR #94 remains draft.
+- **CA-5 — output transaction:** CA-5.1 reproduced destructive output overwrite/alias cases; CA-5.2 atomic last-known-good output publication repair passed Windows run #46403116332. PRs #84/#88 remain draft.
+- **CA-6 — cross-component/provenance consistency:** NOT YET EXECUTED; remains open.
+
+### Next audit targets
+
+CA-4 is not complete. The next bounded pre-fix audit should cover base-relocation block PageRVA alignment and block/range arithmetic, then data-directory containment/overlap and SizeOfImage/section arithmetic. Later CA-4 probes must exercise full .pdata/.xdata extent, unwind opcode slot ordering/padding, chained unwind and handler relationships. Each pre-fix finding requires actual Windows mutation evidence before a separately hashed repair PR is created.
+
+### Promotion controls
+
+- Audit and repair PRs #78–#94 in the active stacks remain OPEN / DRAFT / UNMERGED unless individually stated otherwise; do not merge automatically.
+- CA-1 through CA-5 have bounded findings/repairs under isolated candidates. CA-6 remains open, so the **overall compiler audit is NOT COMPLETE**.
+- Frozen E.3.2 stays 83/83. Historical original M1-M6 replay stays 79/36/43/0. No test source, archive, sidecar, default branch, baseline approval or release may be modified/promoted without explicit owner authorization.
