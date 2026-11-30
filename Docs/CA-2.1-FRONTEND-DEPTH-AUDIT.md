@@ -1,8 +1,8 @@
-# CA-2.1 — Frontend recursion and depth audit
+# CA-2.1 - Frontend recursion and depth audit
 
 **Date:** 2026-11-30  
 **Campaign:** CA-2026-11-30 compiler integrity audit  
-**Tracking issue:** [#83 — Reproduce and bound frontend/parser recursion depth](https://github.com/Sharnou/Sharnou-Compiler/issues/83)  
+**Tracking issue:** [#83 - Reproduce and bound frontend/parser recursion depth](https://github.com/Sharnou/Sharnou-Compiler/issues/83)  
 **Candidate branch:** `devagent-ca2-frontend-depth-audit-20261130`  
 **Parent code head:** `c395ce4174cacf557fcad2a53d0d9464af6aebe2` on the CA-1.2 isolated candidate stack.
 
@@ -12,7 +12,7 @@ The E.3.2 isolated Fix1 candidate passed the original five M1-M6 suites exactly 
 
 The historical original M1-M6 replay remains separately recorded at 79 executed, 36 passed, 43 failed, 0 skipped. It must never be overwritten by candidate evidence.
 
-## 2. Initial static observations — not yet a confirmed defect
+## 2. Initial static observations - not yet a confirmed defect
 
 Review of `Stage0/SharnouCompiler.ps1` identified potentially unbounded recursive paths:
 
