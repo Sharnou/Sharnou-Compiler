@@ -141,6 +141,69 @@ $moduleText = 'fn imported_value() {' + [Environment]::NewLine + '    return 7;'
 [IO.File]::WriteAllText($caseTwoModule,$moduleText,[Text.Encoding]::ASCII)
 Invoke-CompilerOutputAuditCase -Name 'output-path-aliases-imported-module' -SourcePath $caseTwoRoot -OutputPath $caseTwoModule -LogPath $caseTwoLog -InputFilePath $caseTwoModule -UseExistingOutput
 
+# A failed compilation must also leave no transaction-owned temporary files.
+foreach ($caseDirectory in @($caseOne,$caseTwo)) {
+    $leftovers = @(Get-ChildItem -LiteralPath $caseDirectory -Filter '.sharnou-txn-*.tmp' -File -Force -ErrorAction Stop)
+    Assert-OutputAudit ($leftovers.Count -eq 0) ("Failed build cleaned its owned temporary output: "+(Split-Path -Leaf $caseDirectory))
+}
+
+# Case 3: successfully replace a known-good PE only after the new PE verifies.
+$caseThree = Join-Path $buildRoot 'SuccessfulAtomicReplacement'
+$caseThreeOutput = Join-Path $caseThree 'Published.exe'
+$caseThreeSeedLog = Join-Path $caseThree 'seed.stdout.log'
+$caseThreeSeedErr = Join-Path $caseThree 'seed.stderr.log'
+$caseThreeCompileLog = Join-Path $caseThree 'compile.stdout.log'
+$caseThreeCompileErr = Join-Path $caseThree 'compile.stderr.log'
+$caseThreeVerifyLog = Join-Path $caseThree 'verify.stdout.log'
+$caseThreeVerifyErr = Join-Path $caseThree 'verify.stderr.log'
+[IO.Directory]::CreateDirectory($caseThree) | Out-Null
+$seedReplacementSource = Join-Path $repoRoot 'Examples\ControlFlow\IfElse.sharnou'
+$replacementSource = Join-Path $repoRoot 'Examples\ControlFlow\WhileLoop.sharnou'
+foreach ($requiredSource in @($seedReplacementSource,$replacementSource)) {
+    if (-not (Test-Path -LiteralPath $requiredSource -PathType Leaf)) { throw ("Successful publication source is missing: "+$requiredSource) }
+}
+$seedReplacementInputHash = Get-OutputAuditHash -Path $seedReplacementSource
+$replacementInputHash = Get-OutputAuditHash -Path $replacementSource
+$seedArgs = @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$compilerPath,'-Source',$seedReplacementSource,'-Output',$caseThreeOutput)
+$seedProcess = Start-Process -FilePath $powerShellExe -ArgumentList $seedArgs -Wait -PassThru -NoNewWindow -RedirectStandardOutput $caseThreeSeedLog -RedirectStandardError $caseThreeSeedErr
+if ($seedProcess.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $caseThreeOutput -PathType Leaf)) {
+    throw ("Unable to create a valid replacement seed executable; exit code: "+$seedProcess.ExitCode)
+}
+$oldPublishedHash = Get-OutputAuditHash -Path $caseThreeOutput
+$oldPublishedBytes = [long](Get-Item -LiteralPath $caseThreeOutput).Length
+$compileArgs = @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$compilerPath,'-Source',$replacementSource,'-Output',$caseThreeOutput)
+$compileProcess = Start-Process -FilePath $powerShellExe -ArgumentList $compileArgs -Wait -PassThru -NoNewWindow -RedirectStandardOutput $caseThreeCompileLog -RedirectStandardError $caseThreeCompileErr
+$newPublishedHash = Get-OutputAuditHash -Path $caseThreeOutput
+$newPublishedBytes = if (Test-Path -LiteralPath $caseThreeOutput -PathType Leaf) { [long](Get-Item -LiteralPath $caseThreeOutput).Length } else { [long]-1 }
+$verifyProcess = $null
+if ($compileProcess.ExitCode -eq 0 -and $null -ne $newPublishedHash) {
+    $verifyArgs = @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',(Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1'),'-Path',$caseThreeOutput)
+    $verifyProcess = Start-Process -FilePath $powerShellExe -ArgumentList $verifyArgs -Wait -PassThru -NoNewWindow -RedirectStandardOutput $caseThreeVerifyLog -RedirectStandardError $caseThreeVerifyErr
+}
+$caseThreeTempFiles = @(Get-ChildItem -LiteralPath $caseThree -Filter '.sharnou-txn-*.tmp' -File -Force -ErrorAction Stop)
+$replacementObservation = [pscustomobject]@{
+    case='successful-verified-output-replacement'
+    seed_exit_code=[int]$seedProcess.ExitCode
+    compile_exit_code=[int]$compileProcess.ExitCode
+    verify_exit_code=[int]$(if ($null -ne $verifyProcess) { $verifyProcess.ExitCode } else { -1 })
+    old_output_sha256=$oldPublishedHash
+    old_output_bytes=$oldPublishedBytes
+    new_output_sha256=$newPublishedHash
+    new_output_bytes=$newPublishedBytes
+    output_replaced_with_distinct_candidate=[bool]($null -ne $newPublishedHash -and $newPublishedHash -cne $oldPublishedHash)
+    output_verified=[bool]($null -ne $verifyProcess -and $verifyProcess.ExitCode -eq 0)
+    root_source_unchanged=[bool]((Get-OutputAuditHash -Path $seedReplacementSource) -ceq $seedReplacementInputHash)
+    replacement_source_unchanged=[bool]((Get-OutputAuditHash -Path $replacementSource) -ceq $replacementInputHash)
+    temporary_files_remaining=[int]$caseThreeTempFiles.Count
+}
+$script:Observations.Add($replacementObservation)
+Assert-OutputAudit ($seedProcess.ExitCode -eq 0 -and $oldPublishedHash) 'Valid last-known-good output was seeded.'
+Assert-OutputAudit ($compileProcess.ExitCode -eq 0) 'Valid replacement compilation completed successfully.'
+Assert-OutputAudit ($newPublishedHash -and $newPublishedHash -cne $oldPublishedHash -and $newPublishedBytes -gt 0) 'Successful build atomically replaced the prior output with distinct bytes.'
+Assert-OutputAudit ($null -ne $verifyProcess -and $verifyProcess.ExitCode -eq 0) 'Published replacement PE passed the independent PE verifier.'
+Assert-OutputAudit ($replacementObservation.root_source_unchanged -and $replacementObservation.replacement_source_unchanged) 'Successful output publication preserved both source inputs.'
+Assert-OutputAudit ($caseThreeTempFiles.Count -eq 0) 'Successful publication left no transaction-owned temporary files.'
+
 $observations = [object[]]$script:Observations.ToArray()
 $gapCount = @($observations | Where-Object { $_.destructive_publication_gap_reproduced }).Count
 $recordMode = if ($RecordExistingGaps) { 'PRE_FIX' } else { 'POST_FIX' }
