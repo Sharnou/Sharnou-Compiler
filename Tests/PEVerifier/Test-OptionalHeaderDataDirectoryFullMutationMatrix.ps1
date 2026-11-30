@@ -6,7 +6,7 @@ $root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $compiler=Join-Path $root 'Stage0\SharnouCompiler.ps1'
 $verifier=Join-Path $root 'Tools\SharnouPEVerify.ps1'
 $fixture=Join-Path $root 'Examples\ControlFlow\ComparisonPrecedence.sharnou'
-$out=Join-Path $root 'Build\CA491FullMutationMatrix'
+$out=Join-Path $root 'Build\CA491VerifierRepair'
 if(Test-Path $out){Remove-Item $out -Recurse -Force}
 New-Item -ItemType Directory -Path $out -Force|Out-Null
 function U16([byte[]]$b,[int]$o){[BitConverter]::ToUInt16($b,$o)}
