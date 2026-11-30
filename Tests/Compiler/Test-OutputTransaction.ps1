@@ -144,7 +144,9 @@ Invoke-CompilerOutputAuditCase -Name 'output-path-aliases-imported-module' -Sour
 # A failed compilation must also leave no transaction-owned temporary files.
 foreach ($caseDirectory in @($caseOne,$caseTwo)) {
     $leftovers = @(Get-ChildItem -LiteralPath $caseDirectory -Filter '.sharnou-txn-*.tmp' -File -Force -ErrorAction Stop)
+    $backupLeftovers = @(Get-ChildItem -LiteralPath $caseDirectory -Filter '.sharnou-backup-*.bak' -File -Force -ErrorAction Stop)
     Assert-OutputAudit ($leftovers.Count -eq 0) ("Failed build cleaned its owned temporary output: "+(Split-Path -Leaf $caseDirectory))
+    Assert-OutputAudit ($backupLeftovers.Count -eq 0) ("Failed build did not leave a transaction backup: "+(Split-Path -Leaf $caseDirectory))
 }
 
 # Case 3: successfully replace a known-good PE only after the new PE verifies.
@@ -181,6 +183,7 @@ if ($compileProcess.ExitCode -eq 0 -and $null -ne $newPublishedHash) {
     $verifyProcess = Start-Process -FilePath $powerShellExe -ArgumentList $verifyArgs -Wait -PassThru -NoNewWindow -RedirectStandardOutput $caseThreeVerifyLog -RedirectStandardError $caseThreeVerifyErr
 }
 $caseThreeTempFiles = @(Get-ChildItem -LiteralPath $caseThree -Filter '.sharnou-txn-*.tmp' -File -Force -ErrorAction Stop)
+$caseThreeBackupFiles = @(Get-ChildItem -LiteralPath $caseThree -Filter '.sharnou-backup-*.bak' -File -Force -ErrorAction Stop)
 $replacementObservation = [pscustomobject]@{
     case='successful-verified-output-replacement'
     seed_exit_code=[int]$seedProcess.ExitCode
@@ -195,6 +198,7 @@ $replacementObservation = [pscustomobject]@{
     root_source_unchanged=[bool]((Get-OutputAuditHash -Path $seedReplacementSource) -ceq $seedReplacementInputHash)
     replacement_source_unchanged=[bool]((Get-OutputAuditHash -Path $replacementSource) -ceq $replacementInputHash)
     temporary_files_remaining=[int]$caseThreeTempFiles.Count
+    transaction_backup_files_remaining=[int]$caseThreeBackupFiles.Count
     destructive_publication_gap_reproduced=$false
 }
 $script:Observations.Add($replacementObservation)
@@ -204,6 +208,7 @@ Assert-OutputAudit ($newPublishedHash -and $newPublishedHash -cne $oldPublishedH
 Assert-OutputAudit ($null -ne $verifyProcess -and $verifyProcess.ExitCode -eq 0) 'Published replacement PE passed the independent PE verifier.'
 Assert-OutputAudit ($replacementObservation.root_source_unchanged -and $replacementObservation.replacement_source_unchanged) 'Successful output publication preserved both source inputs.'
 Assert-OutputAudit ($caseThreeTempFiles.Count -eq 0) 'Successful publication left no transaction-owned temporary files.'
+Assert-OutputAudit ($caseThreeBackupFiles.Count -eq 0) 'Successful atomic replacement removed its transaction-owned backup file.'
 
 $observations = [object[]]$script:Observations.ToArray()
 $gapCount = @($observations | Where-Object { $_.destructive_publication_gap_reproduced }).Count
