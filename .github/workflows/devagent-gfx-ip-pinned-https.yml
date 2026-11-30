@@ -16,6 +16,7 @@ on:
       - devagent-h4-e-baseline-provenance-20261129
       - devagent-h4-e2-windows-real-archive-audit-20261129
       - devagent-h4-e3-1-pe-capture-20261130
+      - devagent-h4-e3-2-import-layout-fix1-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -30,6 +31,7 @@ on:
       - devagent-h4-d5-leaf-large-frame-20261129
       - devagent-h4-e-baseline-provenance-20261129
       - devagent-h4-e2-windows-real-archive-audit-20261129
+      - devagent-h4-e3-2-import-layout-fix1-20261130
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -69,6 +71,9 @@ on:
       - 'Tools/BaselineProvenance/Run-H4BaselineProvenance.ps1'
       - 'Tools/BaselineProvenance/H4M1M6Replay.psm1'
       - 'Tools/BaselineProvenance/Invoke-H4M1M6OriginalReplay.ps1'
+      - 'Tools/BaselineProvenance/H4M1M6ImportFix1.psm1'
+      - 'Tests/BaselineProvenance/Test-H4M1M6ImportFix1.ps1'
+      - 'Tests/BaselineProvenance/independent-import-review.v1.json'
       - 'Tools/BaselineProvenance/Invoke-H4M1M6ImportForensics.ps1'
       - 'Tests/BaselineProvenance/Test-H4M1M6ImportForensicsPreflight.ps1'
       - 'Docs/DGA-GFX-0.5H.4.0-E.3.1-IMPORT-DESCRIPTOR-FORENSICS.md'
@@ -260,6 +265,10 @@ jobs:
         shell: powershell
         timeout-minutes: 4
         run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ReplayPreflight.ps1
+      - name: H.4.0-E.3.2 import layout Fix1 transformation regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ImportFix1.ps1
       - name: H.4.0-E.2 check package publication gate
         id: e2-input
         shell: powershell
@@ -310,7 +319,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
       - name: H.4.0-E.3 original M1-M6 Windows PowerShell 5.1 83-case replay
+        id: e3-original
         if: steps.e2-input.outputs.ready == 'true' && steps.e2-audit.outcome == 'success' && steps.e2-audit.outputs.m1_m6_archive_path != ''
+        continue-on-error: true
         shell: powershell
         timeout-minutes: 120
         env:
@@ -324,6 +335,35 @@ jobs:
           path: Build/H4.0-E3-Evidence
           if-no-files-found: warn
           retention-days: 90
+      - name: H.4.0-E.3.2 isolated Fix1 candidate replay of original M1-M6 suites
+        id: e3-2-fix1
+        if: always() && steps.e2-input.outputs.ready == 'true' && steps.e2-audit.outcome == 'success' && steps.e2-audit.outputs.m1_m6_archive_path != '' && steps.e3-1-forensics.outcome == 'success' && steps.e3-original.outcome == 'failure'
+        shell: powershell
+        timeout-minutes: 120
+        env:
+          M1M6_ARCHIVE_PATH: ${{ steps.e2-audit.outputs.m1_m6_archive_path }}
+        run: .\\Tools\\BaselineProvenance\\Invoke-H4M1M6OriginalReplay.ps1 -ArchivePath $env:M1M6_ARCHIVE_PATH -OutputDirectory Build/H4.0-E3.2-Fix1-Evidence -Fix1ImportLayout
+      - name: Upload H.4.0-E.3.2 Fix1 candidate evidence
+        if: always() && steps.e2-input.outputs.ready == 'true' && steps.e2-audit.outcome == 'success' && steps.e2-audit.outputs.m1_m6_archive_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: h4-0-e3-2-fix1-m1-m6-${{ github.sha }}
+          path: Build/H4.0-E3.2-Fix1-Evidence
+          if-no-files-found: warn
+          retention-days: 90
+      - name: H.4.0-E.3.2 final evidence gate
+        if: always() && steps.e2-input.outputs.ready == 'true' && steps.e2-audit.outcome == 'success'
+        shell: powershell
+        run: |
+          if ('${{ steps.e3-1-forensics.outcome }}' -ne 'success') { throw 'The same-run forensic capture of the retained rejected PE did not pass.' }
+          if ('${{ steps.e3-original.outcome }}' -ne 'failure') { throw 'The pinned original M1-M6 historical failure did not reproduce; do not silently change the frozen historical disposition.' }
+          $historical = Get-Content -Raw -LiteralPath 'Build/H4.0-E3-Evidence/e3-run-manifest.v1.json' | ConvertFrom-Json
+          if ($historical.disposition -ne 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_FAILED' -or $historical.results.executed -ne 79 -or $historical.results.passed -ne 36 -or $historical.results.failed -ne 43 -or $historical.results.skipped -ne 0) { throw 'Original M1-M6 run no longer matches the preserved 79/83 historical failure.' }
+          if ('${{ steps.e3-2-fix1.outcome }}' -ne 'success') { throw 'The isolated Fix1 83-case replay has not passed.' }
+          $fix1 = Get-Content -Raw -LiteralPath 'Build/H4.0-E3.2-Fix1-Evidence/e3-run-manifest.v1.json' | ConvertFrom-Json
+          if ($fix1.milestone -ne 'H.4.0-E.3.2' -or $fix1.disposition -ne 'WINDOWS_M1_M6_FIX1_83_CASE_REPLAY_PASS' -or $fix1.results.executed -ne 83 -or $fix1.results.passed -ne 83 -or $fix1.results.failed -ne 0 -or $fix1.results.skipped -ne 0) { throw 'Fix1 evidence did not satisfy the exact 83/83 Windows acceptance contract.' }
+          if ($fix1.compiler.archived_original_executed -ne $false -or $fix1.compiler.execution_tree_is_fix1_candidate -ne $true -or $fix1.setup.archive_verifier_used -ne $true -or $fix1.execution_policy.fix1_evidence_substituted -ne $true -or $fix1.execution_policy.baseline_authorization_granted -ne $false) { throw 'Fix1 compiler/verifier provenance or historical isolation is invalid.' }
+          Write-Host 'PASS: historical baseline failure preserved; isolated Fix1 candidate passes all 83 original cases.'
       - name: Keep model readiness blocked
         shell: powershell
         run: |

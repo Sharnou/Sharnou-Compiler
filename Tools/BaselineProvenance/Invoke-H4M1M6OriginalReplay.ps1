@@ -1,12 +1,14 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$ArchivePath,
-    [Parameter(Mandatory=$true)][string]$OutputDirectory
+    [Parameter(Mandatory=$true)][string]$OutputDirectory,
+    [switch]$Fix1ImportLayout
 )
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'H4M1M6Replay.psm1') -Force -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'SharnouBaselineArchiveAudit.psm1') -Force -ErrorAction Stop
+Import-Module (Join-Path $PSScriptRoot 'H4M1M6ImportFix1.psm1') -Force -ErrorAction Stop
 
 function Get-E3Sha256 {
     param([Parameter(Mandatory=$true)][string]$Path)
@@ -123,6 +125,7 @@ $processEvidence = New-Object 'System.Collections.Generic.List[object]'
 $pristineRecords = @()
 $generatedPe = @()
 $e2Manifest = $null
+$fix1PatchRecord = $null
 try {
     if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) { throw 'E.3 requires Windows PowerShell 5.1.' }
     if (-not [Environment]::Is64BitProcess -or -not [Environment]::Is64BitOperatingSystem) { throw 'E.3 requires 64-bit Windows PowerShell on 64-bit Windows.' }
@@ -139,6 +142,69 @@ try {
     if ($e2Manifest.milestone -cne 'H.4.0-E.2' -or $e2Manifest.disposition -cne 'WINDOWS_REAL_ARCHIVE_AUDIT_PASS') { throw 'Same-run E.2 real-archive disposition is not PASS.' }
     if ([string]$e2Manifest.commit -cne $commit -or [string]$e2Manifest.branch -cne $branch -or [string]$e2Manifest.workflow_run_id -cne [string]$env:GITHUB_RUN_ID) { throw 'E.2 evidence does not bind to the current branch, checkout SHA and workflow run.' }
     if ([string]$e2Manifest.inputs.m1_m6_sha256 -cne '0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164') { throw 'E.2 original M1-M6 archive identity does not match the E.3 source pin.' }
+    if ($Fix1ImportLayout) {
+        $reviewPath = Join-Path $repoRoot 'Tests\BaselineProvenance\independent-import-review.v1.json'
+        if (-not (Test-Path -LiteralPath $reviewPath -PathType Leaf)) { throw 'E.3.2 requires the independently reviewed E.3.1 PE evidence record.' }
+        $review = Get-Content -LiteralPath $reviewPath -Raw | ConvertFrom-Json -ErrorAction Stop
+        if ([string]$review.disposition -cne 'INDEPENDENT_REVIEW_CONFIRMS_IMPORT_DESCRIPTOR_IAT_LAYOUT_COLLISION' -or
+            [string]$review.independent_review.result -cne 'ROOT_CAUSE_IDENTIFIED' -or
+            [string]$review.rejected_image.sha256 -cne 'a8fe26a8468412033141a52f5030bd228788a9fc4ee96aeb940ff8edcaebdc1e' -or
+            [bool]$review.reproduction.original_archive_unchanged -ne $true -or
+            [bool]$review.independent_review.compiler_repair_started -ne $false) {
+            throw 'E.3.2 source gate does not match the independently inspected rejected PE and immutable historical archive.'
+        }
+        $forensicManifestPath = Join-Path $repoRoot 'Build\H4.0-E3.1-Forensics\e3-1-forensic-manifest.v1.json'
+        if (-not (Test-Path -LiteralPath $forensicManifestPath -PathType Leaf)) { throw 'E.3.2 requires a successful same-run E.3.1 forensic capture manifest.' }
+        $forensicManifest = Get-Content -LiteralPath $forensicManifestPath -Raw | ConvertFrom-Json -ErrorAction Stop
+        if ([string]$forensicManifest.disposition -cne 'REJECTED_PE_RETAINED_AND_PARSED_ROOT_CAUSE_UNIDENTIFIED' -or
+            [string]$forensicManifest.commit -cne $commit -or
+            [string]$forensicManifest.workflow_run_id -cne [string]$env:GITHUB_RUN_ID -or
+            [string]$forensicManifest.inputs.archive_sha256_before -cne '0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164' -or
+            [long]$forensicManifest.rejected_pe.bytes -ne 4608 -or
+            [string]$forensicManifest.rejected_pe.sha256 -cne 'a8fe26a8468412033141a52f5030bd228788a9fc4ee96aeb940ff8edcaebdc1e' -or
+            [bool]$forensicManifest.compiler_process.original_failure_signature_observed -ne $true -or
+            [bool]$forensicManifest.immutability.archive_unchanged -ne $true -or
+            [bool]$forensicManifest.immutability.compiler_unchanged -ne $true -or
+            [bool]$forensicManifest.immutability.verifier_unchanged -ne $true) {
+            throw 'Fresh same-run E.3.1 retained-PE evidence does not match the independently reviewed rejected image or immutability contract.'
+        }
+        $forensicOutputDirectory = Split-Path -Parent $forensicManifestPath
+        $rejectedPePath = Join-Path $forensicOutputDirectory ([string]$forensicManifest.rejected_pe.file)
+        if (-not (Test-Path -LiteralPath $rejectedPePath -PathType Leaf) -or
+            (Get-Item -LiteralPath $rejectedPePath).Length -ne 4608 -or
+            (Get-E3Sha256 -Path $rejectedPePath) -cne 'a8fe26a8468412033141a52f5030bd228788a9fc4ee96aeb940ff8edcaebdc1e') {
+            throw 'Fix1 cannot start: the actual same-run rejected PE bytes are missing or do not match the independently reviewed image.'
+        }
+        $forensicReportPath = Join-Path $forensicOutputDirectory ([string]$forensicManifest.rejected_pe.parser_report)
+        if (-not (Test-Path -LiteralPath $forensicReportPath -PathType Leaf)) { throw 'Fix1 cannot start without the same-run bounded PE byte-parser report.' }
+        $forensicReport = Get-Content -LiteralPath $forensicReportPath -Raw | ConvertFrom-Json -ErrorAction Stop
+        $importDirectory = @($forensicReport.data_directories | Where-Object { $_.index -eq 1 })
+        $iatDirectory = @($forensicReport.data_directories | Where-Object { $_.index -eq 12 })
+        $lastDescriptor = $forensicReport.import_descriptors.records[8]
+        if ([string]$forensicReport.image_sha256 -cne 'a8fe26a8468412033141a52f5030bd228788a9fc4ee96aeb940ff8edcaebdc1e' -or
+            [int]$forensicReport.import_descriptors.scanned_slots -ne 9 -or
+            [bool]$forensicReport.import_descriptors.all_zero_terminator_found -ne $false -or
+            [int]$importDirectory.Count -ne 1 -or [string]$importDirectory[0].rva -cne '0x00003000' -or [int]$importDirectory[0].size -ne 180 -or
+            [int]$iatDirectory.Count -ne 1 -or [string]$iatDirectory[0].rva -cne '0x00003070' -or [int]$iatDirectory[0].size -ne 264 -or
+            [string]$lastDescriptor.raw_hex -cne 'b632000000000000c432000000000000d4320000' -or
+            [long]$lastDescriptor.Name -ne 0 -or [long]$lastDescriptor.FirstThunk -ne 13012 -or
+            [bool]$forensicReport.import_iat_intersection.overlaps -ne $true -or
+            [int]$forensicReport.import_iat_intersection.byte_count -ne 68) {
+            throw 'Same-run parser report does not reproduce the exact independently reviewed import/IAT collision bytes and ranges.'
+        }
+        $historicalReplayPath = Join-Path $repoRoot 'Build\H4.0-E3-Evidence\e3-run-manifest.v1.json'
+        if (-not (Test-Path -LiteralPath $historicalReplayPath -PathType Leaf)) { throw 'E.3.2 requires the same-run original E.3 historical failure manifest.' }
+        $historicalReplay = Get-Content -LiteralPath $historicalReplayPath -Raw | ConvertFrom-Json -ErrorAction Stop
+        if ([string]$historicalReplay.disposition -cne 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_FAILED' -or
+            [string]$historicalReplay.commit -cne $commit -or
+            [string]$historicalReplay.workflow_run_id -cne [string]$env:GITHUB_RUN_ID -or
+            [int]$historicalReplay.results.executed -ne 79 -or
+            [int]$historicalReplay.results.passed -ne 36 -or
+            [int]$historicalReplay.results.failed -ne 43 -or
+            [int]$historicalReplay.results.skipped -ne 0) {
+            throw 'E.3.2 historical replay evidence did not reproduce the pinned 79/83, 36-pass, 43-fail observation.'
+        }
+    }
     if ([long]$e2Manifest.evidence_package.bytes -ne 1639853 -or [string]$e2Manifest.evidence_package.sha256 -cne '6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6') { throw 'Same-run E.2 outer evidence package byte identity does not match its immutable pin.' }
     $e2ToolPins = [ordered]@{
         archive_audit_module = Join-Path $repoRoot 'Tools\BaselineProvenance\SharnouBaselineArchiveAudit.psm1'
@@ -255,6 +321,28 @@ try {
     $executionVerifierHash = Get-E3Sha256 -Path $executionVerifierPath
     if ($executionCompilerHash -cne $originalCompilerHash) { throw 'Execution-tree compiler is not the exact original M1-M6 compiler.' }
     if ($executionVerifierHash -cne $originalVerifierHash) { throw 'Execution-tree PE verifier is not the exact original M1-M6 verifier.' }
+    if ($Fix1ImportLayout) {
+        $fix1PatchRecord = Invoke-H4M1M6ImportFix1Patch -CompilerPath $executionCompilerPath -ExpectedOriginalSha256 $originalCompilerHash
+        $executionCompilerHash = Get-E3Sha256 -Path $executionCompilerPath
+        if ($executionCompilerHash -cne [string]$fix1PatchRecord.patched_sha256 -or $executionCompilerHash -ceq $originalCompilerHash) {
+            throw 'Fix1 execution compiler hash does not match the independently recorded transformed source.'
+        }
+        if ((Get-E3Sha256 -Path $executionVerifierPath) -cne $originalVerifierHash) {
+            throw 'Fix1 unexpectedly changed the original archived PE verifier.'
+        }
+        Write-E3Json -Path (Join-Path $outputFull 'fix1-compiler-transformation.v1.json') -Value ([ordered]@{
+            schema_version=1; transform='H4M1M6_IMPORT_LAYOUT_FIX1'
+            source_path='Stage0/SharnouCompiler.ps1'
+            source_bytes=[long]$fix1PatchRecord.bytes
+            original_archive_compiler_sha256=$originalCompilerHash
+            fix1_execution_compiler_sha256=$executionCompilerHash
+            layout=$fix1PatchRecord.layout
+            verifier_source_changed=$false
+            five_original_test_drivers_changed=$false
+            original_archive_changed=$false
+            pristine_source_tree_changed=$false
+        })
+    }
 
     $expectedHarnessHashes = [ordered]@{
         'Tests\Test-Stage2.ps1'='8735426e7ce1f27137827a726b245ea78f9aac0262fa1410db73a5fa43a0f891'
@@ -344,7 +432,7 @@ try {
             [IO.File]::Copy($exe.FullName,$target,$false)
             $hash = Get-E3Sha256 -Path $exe.FullName
             if ((Get-E3Sha256 -Path $target) -cne $hash) { throw ('Generated PE evidence copy hash mismatch: '+$relative) }
-            $generatedPe += [pscustomobject]@{ execution_relative_path=('Build/'+$relative.Replace('\','/')); evidence_relative_path=('GeneratedPE/'+$relative.Replace('\','/')); bytes=[long]$exe.Length; sha256=$hash; producer='original M1-M6 compiler and original test harness' }
+            $generatedPe += [pscustomobject]@{ execution_relative_path=('Build/'+$relative.Replace('\','/')); evidence_relative_path=('GeneratedPE/'+$relative.Replace('\','/')); bytes=[long]$exe.Length; sha256=$hash; producer=[string]$(if ($Fix1ImportLayout) { 'Fix1-transformed compiler with original M1-M6 test harness' } else { 'original M1-M6 compiler and original test harness' }) }
         }
     }
     Write-E3Json -Path (Join-Path $outputFull 'generated-pe-inventory.v1.json') -Value ([pscustomobject]@{ generated_pe_files=$generatedPe.Count; files=@($generatedPe) })
@@ -359,8 +447,8 @@ try {
     $os = Get-CimInstance -ClassName Win32_OperatingSystem
     $e3Run = [ordered]@{
         schema_version=1
-        milestone='H.4.0-E.3'
-        disposition=[string]$(if ($allPass) { 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_PASS' } else { 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_FAILED' })
+        milestone=[string]$(if ($Fix1ImportLayout) { 'H.4.0-E.3.2' } else { 'H.4.0-E.3' })
+        disposition=[string]$(if ($Fix1ImportLayout) { if ($allPass) { 'WINDOWS_M1_M6_FIX1_83_CASE_REPLAY_PASS' } else { 'WINDOWS_M1_M6_FIX1_83_CASE_REPLAY_FAILED' } } elseif ($allPass) { 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_PASS' } else { 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_FAILED' })
         repository='Sharnou/Sharnou-Compiler'; branch=$branch; commit=$commit
         workflow_run_id=$env:GITHUB_RUN_ID; workflow_attempt=$env:GITHUB_RUN_ATTEMPT; runner_name=$env:RUNNER_NAME
         windows=[ordered]@{ caption=$os.Caption; version=$os.Version; build=$os.BuildNumber; process_bits=64 }
@@ -368,9 +456,10 @@ try {
         source_archive=[ordered]@{ filename='Sharnou-Compiler-Milestone6-D3D11-Release.zip'; bytes=95939; sha256='0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164'; archive_entries=126; extracted_files=126; extraction_sha256_verified=126 }
         original_sidecar=[ordered]@{ archive_path='Sharnou-Compiler-Milestone6/SHA256SUMS.txt'; bytes=12820; sha256='61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9'; rows=125; verified=125; failed=0 }
         same_run_e2=[ordered]@{ disposition=$e2Manifest.disposition; commit=$e2Manifest.commit; workflow_run_id=$e2Manifest.workflow_run_id; evidence_package_sha256=$e2Manifest.evidence_package.sha256 }
-        compiler=[ordered]@{ archived_original_sha256=$originalCompilerHash; archived_original_executed=$true; execution_tree_sha256=$executionCompilerHash; current_h4_compiler_used=$false }
+        compiler=[ordered]@{ archived_original_sha256=$originalCompilerHash; archived_original_executed=([bool](-not $Fix1ImportLayout)); execution_tree_sha256=$executionCompilerHash; execution_tree_is_fix1_candidate=([bool]$Fix1ImportLayout); fix1_transform_sha256=(Get-E3Sha256 -Path (Join-Path $PSScriptRoot 'H4M1M6ImportFix1.psm1')); current_h4_compiler_used=$false }
         pe_verifier=[ordered]@{ archived_original_sha256=$originalVerifierHash; archived_original_executed=$true; execution_tree_sha256=$executionVerifierHash; current_h4_pe_verifier_used=$false }
-        original_archive_toolchain_used=$true
+        original_archive_toolchain_used=([bool](-not $Fix1ImportLayout))
+        original_archive_compiler_source_used_as_fix1_base=([bool]$Fix1ImportLayout)
         test_harnesses=[ordered]@{
             original_source_sha256=[ordered]@{
                 stage2='8735426e7ce1f27137827a726b245ea78f9aac0262fa1410db73a5fa43a0f891'
@@ -379,16 +468,19 @@ try {
                 stage5='19ab99ec45d5f71527d5b8fc65b26430c89c1585cbe40487e8f92df7b4c71d6b'
                 stage6='5f7a0ab63f6947ae98d872682fb60302c60103770576a18f39de604000dd25f0'
             }
-            execution_tree_original_sources_byte_identical=$true
+            execution_tree_original_sources_byte_identical=([bool](-not $Fix1ImportLayout))
+            five_original_suite_drivers_byte_identical=$true
+            execution_compiler_is_separately_hashed_fix1_candidate=([bool]$Fix1ImportLayout)
             executed_suite_sources=@($suiteResults | ForEach-Object { $_.runner })
         }
         compatibility_adapter_used=$false
         results=[ordered]@{ expected=83; executed=$executedTotal; passed=$passedTotal; failed=$failedTotal; skipped=$skippedTotal; suite_results=@($suiteResults.ToArray()); case_results=@($caseResultsAll.ToArray()) }
-        setup=[ordered]@{ hello_prebuild_exit_code=$helloBuild.exit_code; hello_prebuild_succeeded=$helloBuildOkay; current_h4_compiler_used=$false; current_h4_pe_verifier_used=$false; archive_compiler_used=$true; archive_verifier_used=$true; archive_contained_executables_executed=$false; original_archive_script_members_executed=$true; archived_build_run_dev_test_wrappers_executed=$false }
-        execution_policy=[ordered]@{ original_archive_bytes_modified=$false; pristine_source_tree_modified=$false; execution_tree_original_files_verified_before_execution=$true; compatibility_adapter_used=$false; network_access_requested=$false; historical_m6_import_table_gate='FAILED_PRESERVED'; fix1_evidence_substituted=$false; baseline_authorization_granted=$false }
+        setup=[ordered]@{ hello_prebuild_exit_code=$helloBuild.exit_code; hello_prebuild_succeeded=$helloBuildOkay; current_h4_compiler_used=$false; current_h4_pe_verifier_used=$false; archive_compiler_used=([bool](-not $Fix1ImportLayout)); archive_compiler_source_used_as_fix1_base=([bool]$Fix1ImportLayout); archive_verifier_used=$true; fix1_compiler_executed=([bool]$Fix1ImportLayout); archive_contained_executables_executed=$false; original_archive_script_members_executed=([bool](-not $Fix1ImportLayout)); original_five_suite_drivers_executed=$true; archived_build_run_dev_test_wrappers_executed=$false }
+        execution_policy=[ordered]@{ original_archive_bytes_modified=$false; pristine_source_tree_modified=$false; execution_tree_original_files_verified_before_execution=$true; compatibility_adapter_used=$false; network_access_requested=$false; historical_m6_import_table_gate='FAILED_PRESERVED'; fix1_evidence_substituted=([bool]$Fix1ImportLayout); baseline_authorization_granted=$false }
         generated_pe_inventory=[ordered]@{ files=$generatedPe.Count; entries=@($generatedPe) }
         tool_sha256=[ordered]@{
             replay_runner=Get-E3Sha256 -Path $PSCommandPath
+            fix1_transform_module=Get-E3Sha256 -Path (Join-Path $PSScriptRoot 'H4M1M6ImportFix1.psm1')
             replay_module=Get-E3Sha256 -Path (Join-Path $PSScriptRoot 'H4M1M6Replay.psm1')
             archive_audit_module=Get-E3Sha256 -Path (Join-Path $PSScriptRoot 'SharnouBaselineArchiveAudit.psm1')
             e2_intake_runner=Get-E3Sha256 -Path (Join-Path $repoRoot 'Tools\BaselineProvenance\Invoke-H4EvidencePackage.ps1')
@@ -408,18 +500,18 @@ try {
     $manifestInfo = Get-Item -LiteralPath $e3ManifestPath
     $evidenceList.Add([pscustomobject]@{ path='e3-run-manifest.v1.json'; bytes=[long]$manifestInfo.Length; sha256=(Get-E3Sha256 -Path $e3ManifestPath) })
     Write-E3Json -Path (Join-Path $outputFull 'evidence-file-inventory.v1.json') -Value ([pscustomobject]@{ files=@($evidenceList.ToArray()) })
-    Write-Host ('H.4.0-E.3 replay result: '+$e3Run.disposition)
+    Write-Host ([string]$(if ($Fix1ImportLayout) { 'H.4.0-E.3.2 Fix1 replay result: '+$e3Run.disposition } else { 'H.4.0-E.3 replay result: '+$e3Run.disposition }))
     Write-Host ('Original M1-M6 cases: executed '+$executedTotal+'; passed '+$passedTotal+'; failed '+$failedTotal+'; skipped '+$skippedTotal+'.')
     foreach ($suiteResult in $suiteResults) { Write-Host ($suiteResult.suite+': '+$suiteResult.result+' ('+$suiteResult.passed+'/'+$suiteResult.expected_cases+')') }
-    Write-Host 'Original M6 import-table historical gate: FAILED (preserved).'
-    if (-not $allPass) { throw 'E.3 acceptance requires exactly 83 executed, 83 passed, 0 failed and 0 skipped across the five independent suites.' }
+    Write-Host ([string]$(if ($Fix1ImportLayout) { 'Original M6 import-table historical gate: FAILED (preserved); Fix1 candidate is reported separately.' } else { 'Original M6 import-table historical gate: FAILED (preserved).' }))
+    if (-not $allPass) { throw [string]$(if ($Fix1ImportLayout) { 'E.3.2 Fix1 acceptance requires exactly 83 executed, 83 passed, 0 failed and 0 skipped across the five original independent suites.' } else { 'E.3 acceptance requires exactly 83 executed, 83 passed, 0 failed and 0 skipped across the five independent suites.' }) }
 }
 catch {
     $failure = $_.Exception.Message
     if ($outputCreated -and $null -ne $outputFull -and (Test-Path -LiteralPath $outputFull -PathType Container)) {
         try {
             Write-E3Json -Path (Join-Path $outputFull 'e3-failure-report.v1.json') -Value ([ordered]@{
-                schema_version=1; milestone='H.4.0-E.3'; disposition='WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_FAILED'
+                schema_version=1; milestone=[string]$(if ($Fix1ImportLayout) { 'H.4.0-E.3.2' } else { 'H.4.0-E.3' }); disposition=[string]$(if ($Fix1ImportLayout) { 'WINDOWS_M1_M6_FIX1_83_CASE_REPLAY_FAILED' } else { 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_FAILED' })
                 repository='Sharnou/Sharnou-Compiler'; branch=$env:GITHUB_REF_NAME; commit=$env:GITHUB_SHA
                 workflow_run_id=$env:GITHUB_RUN_ID; failure_stage=$stage; failure_message=$failure
                 suite_results=@($suiteResults.ToArray()); archive_bytes_modified=$false
@@ -427,7 +519,7 @@ catch {
             })
         } catch { Write-Warning ('Could not persist E.3 failure report: '+$_.Exception.Message) }
     }
-    Write-Error ('H.4.0-E.3 failed closed at '+$stage+': '+$failure)
+    Write-Error ([string]$(if ($Fix1ImportLayout) { 'H.4.0-E.3.2 Fix1 failed closed at '+$stage+': '+$failure } else { 'H.4.0-E.3 failed closed at '+$stage+': '+$failure }))
     throw
 }
 finally {

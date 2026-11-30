@@ -7,14 +7,16 @@ This register separates active blockers from historical findings. Do not close a
 
 ## Active blockers
 
-### E3 - Original M1-M6 replay blocked by import-descriptor validation; E.3.1 forensics pending
+### E3 - Import-descriptor/IAT collision: isolated Fix1 qualified; baseline promotion pending
 
-- Tracking issue #71; PR #72 remains DRAFT / OPEN / UNMERGED.
-- Latest observed exact-head run #46313284224 failed during the original compiler Hello.exe prerequisite. Accounting: 83 expected, 79 executed, 36 passed, 43 failed, 0 skipped; four PE-verifier cases were blocked.
-- Original compiler, verifier and all five frozen harnesses matched their archive-derived SHA-256 pins. The original M1-M6 archive was not modified. The archived compiler deleted the rejected PE after the verifier returned `Import descriptor has a missing name or IAT`, preventing direct byte forensics.
-- E.3.1 forensic source and workflow integration are prepared but not yet executed or qualified. Do not mark the source-layout overlap hypothesis as proven until the retained PE artifact is inspected.
-- E.3.2 is blocked on E.3.1 byte-level evidence. Any repair must be separate from the archived compiler and must not substitute R25-R4, Fix1 or current-H.4 components.
-- **Status: E.3 FAILED; E.3.1 IMPLEMENTED_NOT_YET_EXECUTED; E.3.2 BLOCKED ON FORENSIC EVIDENCE; E.4 NOT_STARTED; H.4.0-F CLOSED.**
+- Tracking issue #71; historical PR #72 and forensic PR #75 remain DRAFT / OPEN / UNMERGED. Isolated repair PR #76 is also DRAFT / OPEN / UNMERGED, stacked on PR #75.
+- E.3.1 retained the actual rejected PE (4,608 bytes; SHA-256 `a8fe26a8468412033141a52f5030bd228788a9fc4ee96aeb940ff8edcaebdc1e`). Independent byte inspection proved the import directory `0x3000..0x30B4` overlaps the IAT directory `0x3070..0x3178` by 68 bytes. Third import-set FirstThunk points to RVA `0x30A0`, the required all-zero descriptor slot; raw slot bytes were not zero.
+- E.3.2 isolated Fix1 relocates the IAT arrays to `.idata + 0xB8`, derives the directory extent from one map and remaps every archived IAT code fixup through the generated old-slot/new-slot map. Only the disposable compiler execution-tree copy is transformed. Original archive, sidecar, archived verifier and five suite-driver sources remain hash-pinned.
+- Exact-head Windows run [46333190686](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333190686), current candidate head `244b7ae83b059b5f40399989b965c69a68cb42af`, completed SUCCESS. Fix1 passed exactly 83/83 (Stage2 25, Stage4 20, PE verifier 4, Stage5 25, Stage6 9); the unchanged archived verifier accepted Hello.exe.
+- Candidate artifact [15338912261](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333190686/artifacts/15338912261), 120,749 bytes, SHA-256 `30a9e022673665691c18e5bad095400c0574646f5166f6b26681bd8e9a886806`. All 44 generated-PE entries and 64 evidence inventory entries were independently matched to ZIP member sizes and hashes. Hello.exe SHA-256: `8371aad207135aa2213e963b9223dec006ca2db8578bdb215e68bd59dbe4d23e`; a separate byte parser confirmed the zero descriptor terminator, disjoint import/IAT directories, eight terminated thunk pairs, 25 imports and `.idata` backing.
+- The same exact-head workflow reran the original unmodified compiler and reproduced the historical failure: 79 executed, 36 passed, 43 failed, zero skipped. The historical failure is preserved, not overwritten by candidate results.
+- Original archive SHA-256 `0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164`; sidecar SHA-256 `61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9`; archived verifier SHA-256 `613593ce105c3cb7ab892d6d9182f83e7070e85cdcd04478a10b525a7680eb80`; Fix1 compiler SHA-256 `3fc07abc876686820569a30b078a57dc34638a505a9df8f2232114ad07cd9d13`.
+- **Status: IMPORT DEFECT IDENTIFIED; ISOLATED FIX1 WINDOWS 83/83 PASS; HISTORICAL E.3 FAILURE PRESERVED; BASELINE AUTHORIZATION NOT GRANTED; E.4 NOT_STARTED; H.4.0-F CLOSED.** Do not merge PR #76, replace the historical baseline, update the default branch or release without owner authorization. This qualifies the confirmed defect fix, not a claim that every possible compiler defect has been discovered.
 
 
 ### B1 - Frozen 83-case M1-M6 baseline not integrated into the default branch
@@ -871,3 +873,14 @@ E.3 adds an original 83-case Windows PowerShell 5.1 replay: Stage 2 25, Stage 4 
 - Seven synthetic PE parser cases are integrated into the Windows PowerShell 5.1 source preflight. Static inspection has passed; exact-head Windows qualification is not yet complete.
 - Latest exact-head push workflow #46326033258 on `a84377de525d30937c52d0c0450ade1118b2c373` was observed IN_PROGRESS at H.4.0-B. E.3.1 steps had not yet executed at that observation. No exact-head pass is claimed.
 - Rejected PE retention: NOT YET DEMONSTRATED. Actual import descriptor defect: UNIDENTIFIED. Compiler repair: NOT STARTED. E.3.2/E.4/H.4.0-F remain blocked until the PE is retained and independently inspected.
+
+
+## H.4.0-E.3.1 / E.3.2 — current issue disposition — 2026-11-30
+
+- **E.3.1 rejected-PE capture:** COMPLETE. Windows run [46327171218](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46327171218), artifact [15336187946](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46327171218/artifacts/15336187946), retained PE SHA-256 `a8fe26a8468412033141a52f5030bd228788a9fc4ee96aeb940ff8edcaebdc1e`.
+- **Import root cause:** IDENTIFIED. Import descriptors occupy `0x3000..0x30B4`; IAT occupies `0x3070..0x3178`. They overlap by 68 bytes. Descriptor slot 8 at RVA `0x30A0` was overwritten by the third IAT and is not a null terminator. The archived compiler source independently confirms hard-coded IAT offset `0xA0` for that import set.
+- **E.3.2 Fix1 candidate:** IMPLEMENTED ON ISOLATED BRANCH `devagent-h4-e3-2-import-layout-fix1-20261130`, draft PR #76. Compiler transformation is separately hashed and limited to an execution-tree copy. The original verifier, archive, sidecar and five original suite drivers are preserved.
+- **Additional gate hardening:** Fix1 replay checks the actual same-run rejected PE bytes and bounded parser report before changing the execution-tree compiler. A regression-test failure on run #46332487724 identified an EOF/newline edge case in the StdLib IAT-block recognizer; the recognizer was corrected, and the next exact-head run was started.
+- **Latest exact-head run:** [46333190686](https://github.com/Sharnou/Sharnou-Compiler), commit `244b7ae83b059b5f40399989b965c69a68cb42af`, SUCCESS. Fix1 artifact [15338912261](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333190686/artifacts/15338912261) inspected; 83 executed, 83 passed, zero failed, zero skipped; all 44 generated-PE and 64 evidence inventory entries matched actual member hashes. Independent Hello.exe byte review confirms correct descriptor terminator and disjoint, terminated IAT/lookup ranges.
+- **Historical original replay:** FAILED_PRESERVED (79 executed, 36 passed, 43 failed, 0 skipped) in the same run. Do not replace it with candidate evidence.
+- **Disposition:** E.3.1 forensic root cause IDENTIFIED; E.3.2 isolated Fix1 Windows qualification PASS; baseline authorization NOT GRANTED. PR #76 remains open/draft; E.4 remains NOT STARTED; H.4.0-F remains CLOSED. Default branch, baseline, merge and release remain unchanged and unauthorized.
