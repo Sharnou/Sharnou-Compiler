@@ -871,3 +871,15 @@ E.3 adds an original 83-case Windows PowerShell 5.1 replay: Stage 2 25, Stage 4 
 - Seven synthetic PE parser cases are integrated into the Windows PowerShell 5.1 source preflight. Static inspection has passed; exact-head Windows qualification is not yet complete.
 - Latest exact-head push workflow #46326033258 on `a84377de525d30937c52d0c0450ade1118b2c373` was observed IN_PROGRESS at H.4.0-B. E.3.1 steps had not yet executed at that observation. No exact-head pass is claimed.
 - Rejected PE retention: NOT YET DEMONSTRATED. Actual import descriptor defect: UNIDENTIFIED. Compiler repair: NOT STARTED. E.3.2/E.4/H.4.0-F remain blocked until the PE is retained and independently inspected.
+
+
+## H.4.0-E.3.1 / E.3.2 — current issue disposition — 2026-11-30
+
+- **E.3.1 rejected-PE capture:** COMPLETE. Windows run [46327171218](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46327171218), artifact [15336187946](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46327171218/artifacts/15336187946), retained PE SHA-256 `a8fe26a8468412033141a52f5030bd228788a9fc4ee96aeb940ff8edcaebdc1e`.
+- **Import root cause:** IDENTIFIED. Import descriptors occupy `0x3000..0x30B4`; IAT occupies `0x3070..0x3178`. They overlap by 68 bytes. Descriptor slot 8 at RVA `0x30A0` was overwritten by the third IAT and is not a null terminator. The archived compiler source independently confirms hard-coded IAT offset `0xA0` for that import set.
+- **E.3.2 Fix1 candidate:** IMPLEMENTED ON ISOLATED BRANCH `devagent-h4-e3-2-import-layout-fix1-20261130`, draft PR #76. Compiler transformation is separately hashed and limited to an execution-tree copy. The original verifier, archive, sidecar and five original suite drivers are preserved.
+- **Additional gate hardening:** Fix1 replay checks the actual same-run rejected PE bytes and bounded parser report before changing the execution-tree compiler. A regression-test failure on run #46332487724 identified an EOF/newline edge case in the StdLib IAT-block recognizer; the recognizer was corrected, and the next exact-head run was started.
+- **Latest run at this record:** [46333090126](https://github.com/Sharnou/Sharnou-Compiler), commit `ca0c953933bb727307a1f9c6dbe3f91a87296b44`, was IN_PROGRESS before the E.3.2 regression step. No 83/83 Fix1 result has been demonstrated yet.
+- **Historical M1-M6 result:** FAILED_PRESERVED (79 executed, 36 passed, 43 failed, 0 skipped). Do not replace it with candidate evidence.
+- **Remaining acceptance:** exact-head Windows Fix1 replay must pass all 83 original cases (25 + 20 + 4 + 25 + 9), unchanged archived verifier must accept Hello.exe, original source/test/archive hashes must remain intact, and candidate PE/evidence artifacts must be independently inspected.
+- E.4 remains NOT STARTED; H.4.0-F remains CLOSED. Default branch, baseline, merge and release remain unchanged and unauthorized.

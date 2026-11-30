@@ -504,3 +504,14 @@ E.3 awaits exact-head Windows qualification with the original archived compiler/
 ### E.3.1 payload-integrity regression
 
 Run #46321679625 failed in preflight because the committed gzip forensic source payload failed CRC validation. The gate correctly stopped before touching the frozen archive. Reissue and hash-verify the payload before restarting E.3.1; no PE evidence or root-cause claim exists.
+
+
+## H.4.0-E.3.1 / E.3.2 status update — 2026-11-30
+
+E.3.1 has now retained the actual rejected Windows PE and completed an independent byte-level review. The defect is identified: the M1-M6 import builder allocates the IAT at offsets that overlap the IMAGE_IMPORT_DESCRIPTOR array. The third import-set IAT aliases the required all-zero descriptor at RVA `0x30A0`; the Import and IAT directories overlap by 68 bytes. See `Docs/H4-E3.1-INDEPENDENT-PE-REVIEW-2026-11-30.md`.
+
+E.3.2 is an isolated compiler-candidate repair, not a historical-baseline rewrite. It computes descriptors plus the null terminator first, starts all IAT arrays at aligned .idata offset `0xB8`, derives the IAT directory range from one allocation map, and relocates all existing code-call IAT fixups through that map. The original archived PE verifier and five test drivers remain unchanged. Transformation tests and a same-run gate for the actual retained PE bytes/parser report are integrated in branch `devagent-h4-e3-2-import-layout-fix1-20261130`, draft PR #76.
+
+Windows acceptance is still pending. Exact-head run [46333090126](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333090126) on `ca0c953933bb727307a1f9c6dbe3f91a87296b44` was IN_PROGRESS before the Fix1 regression step at the last observation. A previous regression run exposed and led to correction of an EOF/newline assumption in the source-transform test. Do not call the compiler fixed until a same-head Windows run reports 83 executed, 83 passed, zero failed, zero skipped, and its PE/artifact hashes and unchanged historical inputs have been inspected.
+
+The historical E.3 failure remains 79/83 (36 pass, 43 fail, 0 skipped). E.4 remains NOT STARTED; H.4.0-F remains CLOSED. No baseline substitution, merge, default-branch change or release is authorized.
