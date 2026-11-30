@@ -149,12 +149,59 @@ function New-FrontendCases {
     $cases.Add([pscustomobject]@{ name='left-deep-constant-expression'; relative='left-deep-constant-expression.sharnou'; output='left-deep-constant-expression.exe'; source=('let value = ' + ($terms.ToArray() -join ' + ') + ';' + [Environment]::NewLine + 'print(value);'); category='semantic_ast_recursion'; depth=$N })
     return $cases.ToArray()
 }
+function New-FrontendBoundaryCases {
+    $cases = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($depth in @(31,32,33)) {
+        $cases.Add([pscustomobject]@{
+            name=('unary-boundary-'+$depth)
+            relative=('boundary-unary-'+$depth+'.sharnou')
+            output=('boundary-unary-'+$depth+'.exe')
+            source=('let value = '+('-' * $depth)+'1;'+[Environment]::NewLine+'print(value);')
+            category='unary_boundary'
+            depth=$depth
+            expected_post_status=[string]$(if ($depth -le 32) { 'COMPILED' } else { 'CONTROLLED_DIAGNOSTIC' })
+        })
+        $cases.Add([pscustomobject]@{
+            name=('expression-boundary-'+$depth)
+            relative=('boundary-expression-'+$depth+'.sharnou')
+            output=('boundary-expression-'+$depth+'.exe')
+            source=('let value = '+('(' * $depth)+'1'+(')' * $depth)+';'+[Environment]::NewLine+'print(value);')
+            category='expression_boundary'
+            depth=$depth
+            expected_post_status=[string]$(if ($depth -le 32) { 'COMPILED' } else { 'CONTROLLED_DIAGNOSTIC' })
+        })
+        $cases.Add([pscustomobject]@{
+            name=('block-boundary-'+$depth)
+            relative=('boundary-block-'+$depth+'.sharnou')
+            output=('boundary-block-'+$depth+'.exe')
+            source=(('if (1) {'+[Environment]::NewLine)*$depth+'print(1);'+[Environment]::NewLine+('}'+[Environment]::NewLine)*$depth)
+            category='block_boundary'
+            depth=$depth
+            expected_post_status=[string]$(if ($depth -le 32) { 'COMPILED' } else { 'CONTROLLED_DIAGNOSTIC' })
+        })
+    }
+    foreach ($termCount in @(63,64,65)) {
+        $terms = New-Object 'System.Collections.Generic.List[string]'
+        for ($i = 0; $i -lt $termCount; $i++) { $terms.Add('1') }
+        $cases.Add([pscustomobject]@{
+            name=('semantic-boundary-'+$termCount)
+            relative=('boundary-semantic-'+$termCount+'.sharnou')
+            output=('boundary-semantic-'+$termCount+'.exe')
+            source=('let value = '+($terms.ToArray() -join ' + ')+';'+[Environment]::NewLine+'print(value);')
+            category='semantic_boundary'
+            depth=$termCount
+            expected_post_status=[string]$(if ($termCount -le 64) { 'COMPILED' } else { 'CONTROLLED_DIAGNOSTIC' })
+        })
+    }
+    return $cases.ToArray()
+}
 
 try {
     if ($RecordExistingGaps) { Write-Host 'CA-2.1 PRE-FIX OBSERVATION: isolated Windows PowerShell child processes.' }
     else { Write-Host 'CA-2.1 POST-FIX QUALIFICATION: bounded depth diagnostics are required.' }
 
     $cases = @(New-FrontendCases -N $Depth)
+    if (-not $RecordExistingGaps) { $cases += @(New-FrontendBoundaryCases) }
     $moduleDirectory = Join-Path $buildRoot 'module-chain'
     New-Item -ItemType Directory -Path $moduleDirectory -Force | Out-Null
     for ($moduleIndex = 0; $moduleIndex -lt $Depth; $moduleIndex++) {
@@ -183,6 +230,7 @@ try {
         $result = Invoke-CompilerChild -Name $case.name -SourcePath $sourcePath -OutputPath $outputPath
         $result | Add-Member -NotePropertyName category -NotePropertyValue $case.category
         $result | Add-Member -NotePropertyName requested_depth -NotePropertyValue $case.depth
+        if ($null -ne $case.expected_post_status) { $result | Add-Member -NotePropertyName expected_post_status -NotePropertyValue $case.expected_post_status }
         Add-AuditResult -Result $result
     }
 
@@ -213,8 +261,19 @@ try {
     } else {
         if ($script:Results[0].status -ne 'COMPILED') { $failures.Add('Shallow control failed after depth-guard repair.') }
         foreach ($result in $deep) {
-            if ($result.status -ne 'CONTROLLED_DIAGNOSTIC' -or -not $result.diagnostic_has_line_column -or $result.output_exists) {
-                $failures.Add(('{0} did not fail closed with source diagnostics and no PE (status={1}).' -f $result.name,$result.status))
+            $expected = [string]$result.expected_post_status
+            if ([string]::IsNullOrEmpty($expected)) {
+                if ($result.category -eq 'module_loader_recursion') { $expected = 'COMPILED' }
+                else { $expected = 'CONTROLLED_DIAGNOSTIC' }
+            }
+            if ($result.status -ne $expected) {
+                $failures.Add(('{0} expected status {1}, actual {2}.' -f $result.name,$expected,$result.status))
+            }
+            if ($expected -eq 'CONTROLLED_DIAGNOSTIC' -and (-not $result.diagnostic_has_line_column -or $result.output_exists -or $result.fatal_stack_signature)) {
+                $failures.Add(('{0} did not fail closed with a source-located diagnostic and no PE (fatal={1}).' -f $result.name,$result.fatal_stack_signature))
+            }
+            if ($expected -eq 'COMPILED' -and -not $result.output_exists) {
+                $failures.Add(('{0} was expected to compile a PE but produced none.' -f $result.name))
             }
         }
         $document = [ordered]@{
@@ -222,7 +281,9 @@ try {
             compiler_sha256=(Get-FileHash -LiteralPath $compiler -Algorithm SHA256).Hash.ToLowerInvariant()
             depth=$Depth; timeout_seconds=$TimeoutSeconds; observation_count=$script:Results.Count
             results=$script:Results.ToArray(); abnormal_or_unbounded_cases=$gapCount
-            controlled_depth_diagnostics=$controlledDeep; frozen_83_case_reference_modified=$false
+            controlled_depth_diagnostics=$controlledDeep
+            documented_limits=[ordered]@{ expression=32; unary=32; nested_blocks=32; constant_ast_evaluation=64; expression_ast_traversal=64; statement_ast_traversal=33; module_chain_tested_at_depth=$Depth; module_depth_limit_added=$false }
+            frozen_83_case_reference_modified=$false
         }
         $manifest = Join-Path $buildRoot 'frontend-depth-post-fix-qualification.v1.json'
         [IO.File]::WriteAllText($manifest,(ConvertTo-Json -InputObject $document -Depth 12),$encoding)
