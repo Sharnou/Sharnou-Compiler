@@ -20,6 +20,7 @@ on:
       - devagent-compiler-audit-20261130
       - devagent-peverifier-iat-fix-20261130
       - devagent-stage0-iat-array-layout-fix-20261130
+      - devagent-compiler-output-transaction-audit-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -37,6 +38,8 @@ on:
       - devagent-h4-e3-2-import-layout-fix1-20261130
       - devagent-compiler-audit-20261130
       - devagent-peverifier-iat-fix-20261130
+      - devagent-stage0-iat-array-layout-fix-20261130
+      - devagent-compiler-output-transaction-audit-20261130
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -97,6 +100,8 @@ on:
       - 'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json'
       - 'Tools/SharnouPEVerify.ps1'
       - 'Tests/PEVerifier/Test-PEVerifierIatIntegrity.ps1'
+      - 'Tests/Compiler/Test-OutputTransaction.ps1'
+      - 'Docs/COMPILER-INTEGRITY-AUDIT-2026-11-30.md'
       - 'Docs/COMPILER-INTEGRITY-AUDIT-2026-11-30.md'
       - 'Tests/Test-StackProbeUnwind.ps1'
       - 'Tests/Test-RuntimeABI.ps1'
@@ -136,6 +141,7 @@ jobs:
             'Stage0/SharnouCompiler.ps1',
             'Tools/SharnouPEVerify.ps1',
             'Tests/PEVerifier/Test-PEVerifierIatIntegrity.ps1',
+            'Tests/Compiler/Test-OutputTransaction.ps1',
             'Tests/Test-StackProbeUnwind.ps1',
             'Tests/Test-RuntimeABI.ps1',
             'Tests/RuntimeABI/RuntimeABICalls.sharnou',
@@ -287,6 +293,18 @@ jobs:
         with:
           name: ca-1-pe-verifier-post-fix-${{ github.sha }}
           path: Build/PEVerifierAudit
+          if-no-files-found: warn
+          retention-days: 90
+      - name: CA-5 compiler output publication - capture pre-fix destructive behavior
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\Compiler\Test-OutputTransaction.ps1 -RecordExistingGaps
+      - name: Upload CA-5 pre-fix output-transaction evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ca-5-output-transaction-pre-fix-${{ github.sha }}
+          path: Build/CompilerOutputTransactionAudit
           if-no-files-found: warn
           retention-days: 90
       - name: H.4.0-E.2 check package publication gate
