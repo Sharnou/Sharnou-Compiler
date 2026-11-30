@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$RequirePageAlignment)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
@@ -127,7 +127,7 @@ function Invoke-AuditVerifier {
     }
 }
 function Add-AuditMutation {
-    param([string]$Name,[byte[]]$BaselineBytes,[scriptblock]$Mutator,[string]$Rationale,[bool]$ExpectedAccepted)
+    param([string]$Name,[byte[]]$BaselineBytes,[scriptblock]$Mutator,[string]$Rationale,[bool]$ExpectedAccepted,[string]$ExpectedDiagnostic)
     $copy = [byte[]]::new($BaselineBytes.Length)
     [Buffer]::BlockCopy($BaselineBytes,0,$copy,0,$BaselineBytes.Length)
     & $Mutator $copy
@@ -138,6 +138,7 @@ function Add-AuditMutation {
         name=$Name
         rationale=$Rationale
         expected_verifier_acceptance=$ExpectedAccepted
+        expected_rejection_diagnostic=$ExpectedDiagnostic
         verifier_accepted=[bool]$verify.Accepted
         verifier_diagnostic=$verify.Diagnostic
         bytes=[long]$copy.Length
@@ -166,20 +167,20 @@ try {
         throw 'CA-4.5 crafted PageRVA mutation does not preserve the DIR64 target while violating 4-KiB alignment.'
     }
     Write-Host ('Clean relocation block: PageRVA=0x{0:X8}, SizeOfBlock=0x{1:X}, target=0x{2:X8}.' -f $layout.RelocPageRva,$layout.RelocBlockSize,$layout.RelocTargetRva)
-    Add-AuditMutation -Name 'Reloc-PageRva-Unaligned-TargetPreserved' -BaselineBytes $baselineBytes -Rationale 'Change PageRVA to .rdata RVA minus eight and change the DIR64 low-12-bit offset to eight. The effective target remains exactly .rdata, but IMAGE_BASE_RELOCATION.VirtualAddress is no longer 4-KiB page-aligned.' -ExpectedAccepted $true -Mutator {
+    Add-AuditMutation -Name 'Reloc-PageRva-Unaligned-TargetPreserved' -BaselineBytes $baselineBytes -Rationale 'Change PageRVA to .rdata RVA minus eight and change the DIR64 low-12-bit offset to eight. The effective target remains exactly .rdata, but IMAGE_BASE_RELOCATION.VirtualAddress is no longer 4-KiB page-aligned.' -ExpectedAccepted ([bool](-not $RequirePageAlignment)) -ExpectedDiagnostic 'Base relocation block PageRVA is not 4-KiB aligned.' -Mutator {
         param($bytes)
         Write-AuditU32 -Bytes $bytes -Offset $layout.RelocOffset -Value $misalignedPageRva
         Write-AuditU16 -Bytes $bytes -Offset ($layout.RelocOffset + 8) -Value $misalignedEntry
     }
-    Add-AuditMutation -Name 'Reloc-BlockSize-TooSmall' -BaselineBytes $baselineBytes -Rationale 'Set SizeOfBlock to eight bytes, below the minimum eight-byte header plus the required DIR64 relocation entry and padding.' -ExpectedAccepted $false -Mutator {
+    Add-AuditMutation -Name 'Reloc-BlockSize-TooSmall' -BaselineBytes $baselineBytes -Rationale 'Set SizeOfBlock to eight bytes, below the minimum eight-byte header plus the required DIR64 relocation entry and padding.' -ExpectedAccepted $false -ExpectedDiagnostic 'Expected one 12-byte base-relocation block.' -Mutator {
         param($bytes)
         Write-AuditU32 -Bytes $bytes -Offset ($layout.RelocOffset + 4) -Value ([UInt32]8)
     }
-    Add-AuditMutation -Name 'Reloc-BlockSize-Odd' -BaselineBytes $baselineBytes -Rationale 'Set SizeOfBlock to eleven, an odd byte count, while leaving the directory range and relocation entries unchanged.' -ExpectedAccepted $false -Mutator {
+    Add-AuditMutation -Name 'Reloc-BlockSize-Odd' -BaselineBytes $baselineBytes -Rationale 'Set SizeOfBlock to eleven, an odd byte count, while leaving the directory range and relocation entries unchanged.' -ExpectedAccepted $false -ExpectedDiagnostic 'Expected one 12-byte base-relocation block.' -Mutator {
         param($bytes)
         Write-AuditU32 -Bytes $bytes -Offset ($layout.RelocOffset + 4) -Value ([UInt32]11)
     }
-    Add-AuditMutation -Name 'Reloc-Type-Unsupported' -BaselineBytes $baselineBytes -Rationale 'Change the entry type from DIR64 (10) to HIGHLOW (3) while preserving the offset and target bytes.' -ExpectedAccepted $false -Mutator {
+    Add-AuditMutation -Name 'Reloc-Type-Unsupported' -BaselineBytes $baselineBytes -Rationale 'Change the entry type from DIR64 (10) to HIGHLOW (3) while preserving the offset and target bytes.' -ExpectedAccepted $false -ExpectedDiagnostic 'Base relocation does not contain one DIR64 relocation for the .rdata anchor.' -Mutator {
         param($bytes)
         Write-AuditU16 -Bytes $bytes -Offset ($layout.RelocOffset + 8) -Value ([UInt16]0x3000)
     }
@@ -194,11 +195,16 @@ try {
     $accepted = @($script:observations | Where-Object { $_.verifier_accepted }).Count
     $rejected = @($script:observations | Where-Object { -not $_.verifier_accepted }).Count
     $expectationMismatch = @($script:observations | Where-Object { [bool]$_.verifier_accepted -ne [bool]$_.expected_verifier_acceptance }).Count
+    $diagnosticMismatch = @($script:observations | Where-Object { -not $_.verifier_accepted -and -not ([string]$_.verifier_diagnostic).Contains([string]$_.expected_rejection_diagnostic) }).Count
+    $expectedAccepted = if ($RequirePageAlignment) { 0 } else { 1 }
+    $expectedRejected = 4 - $expectedAccepted
+    $mode = if ($RequirePageAlignment) { 'POST_FIX_WINDOWS_REJECTION_VERIFICATION' } else { 'PRE_FIX_WINDOWS_MUTATION_OBSERVATION' }
+    $disposition = if ($RequirePageAlignment) { if ($accepted -eq 0 -and $rejected -eq 4 -and $expectationMismatch -eq 0 -and $diagnosticMismatch -eq 0) { 'ALL_RELOCATION_MUTATIONS_REJECTED' } else { 'RELOCATION_PAGE_RVA_REPAIR_FAILED' } } elseif ($expectationMismatch -eq 0 -and $diagnosticMismatch -eq 0 -and $accepted -eq 1) { 'UNALIGNED_PAGERVA_ACCEPTED; OTHER_BLOCK_GUARDS_REJECTED' } else { 'RELOCATION_OBSERVATION_DIVERGED_FROM_EXPECTATION' }
     $report = [ordered]@{
         schema_version=1
         audit='CA-4.5-BASE-RELOCATION-BLOCK-INTEGRITY'
-        mode='PRE_FIX_WINDOWS_MUTATION_OBSERVATION'
-        disposition=[string]$(if ($expectationMismatch -eq 0 -and $accepted -eq 1) { 'UNALIGNED_PAGERVA_ACCEPTED; OTHER_BLOCK_GUARDS_REJECTED' } else { 'RELOCATION_OBSERVATION_DIVERGED_FROM_EXPECTATION' })
+        mode=$mode
+        disposition=$disposition
         repository='Sharnou/Sharnou-Compiler'
         compiler_source_sha256=$compilerHashBefore
         compiler_source_sha256_after=$compilerHashAfter
@@ -223,7 +229,10 @@ try {
         mutation_count=$script:observations.Count
         accepted_mutations=$accepted
         rejected_mutations=$rejected
+        expected_accepted_mutations=$expectedAccepted
+        expected_rejected_mutations=$expectedRejected
         expectation_mismatches=$expectationMismatch
+        diagnostic_mismatches=$diagnosticMismatch
         assertions=$script:checks
         mutations=$script:observations.ToArray()
         compiler_modified=([bool](-not $compilerUnchanged))
@@ -231,14 +240,17 @@ try {
         fixture_modified=([bool](-not $fixtureUnchanged))
         frozen_e3_2_reference_modified=$false
     }
-    $reportPath = Join-Path $buildRoot 'ca4-5-relocation-block-audit.v1.json'
+    $reportName = if ($RequirePageAlignment) { 'ca4-6-relocation-block-fix.v1.json' } else { 'ca4-5-relocation-block-audit.v1.json' }
+    $reportPath = Join-Path $buildRoot $reportName
     [IO.File]::WriteAllText($reportPath,(ConvertTo-Json -InputObject $report -Depth 12),$encoding)
     $null = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json -ErrorAction Stop
-    Write-Host ('CA-4.5 finding: {0}; accepted={1}, rejected={2}, expectation mismatches={3}.' -f $report.disposition,$accepted,$rejected,$expectationMismatch)
+    Write-Host ('{0} result: {1}; accepted={2}, rejected={3}, expectation mismatches={4}, diagnostic mismatches={5}.' -f $mode,$disposition,$accepted,$rejected,$expectationMismatch,$diagnosticMismatch)
     Write-Host ('Evidence: {0}' -f $reportPath)
     $script:checks++
-    if ($expectationMismatch -ne 0 -or $accepted -ne 1 -or $rejected -ne 3) { throw 'CA-4.5 pre-fix audit did not reproduce exactly one unaligned-PageRVA acceptance and three bounded guard rejections.' }
-    Write-Host 'PASS: CA-4.5 pre-fix relocation PageRVA alignment gap reproduced; block-size/type guards remain active.'
+    if ($expectationMismatch -ne 0 -or $diagnosticMismatch -ne 0 -or $accepted -ne $expectedAccepted -or $rejected -ne $expectedRejected) {
+        throw ([string]$(if ($RequirePageAlignment) { 'CA-4.6 requires clean PE accepted and all four malformed relocation mutants rejected with specific diagnostics.' } else { 'CA-4.5 pre-fix audit expected one unaligned PageRVA acceptance and three existing guard rejections.' }))
+    }
+    Write-Host ([string]$(if ($RequirePageAlignment) { 'PASS: CA-4.6 rejects the unaligned PageRVA mutation and retains all relocation guards.' } else { 'PASS: CA-4.5 pre-fix relocation PageRVA alignment gap reproduced; block-size/type guards remain active.' }))
 }
 catch {
     Write-Host ('CA-4.5 relocation audit failed: ' + $_.Exception.Message) -ForegroundColor Red
