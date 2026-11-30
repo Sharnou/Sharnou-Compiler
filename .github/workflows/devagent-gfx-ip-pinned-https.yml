@@ -28,6 +28,7 @@ on:
       - devagent-ca4-section-header-audit-20261130
       - devagent-ca4-section-header-fix-20261130
       - devagent-ca4-relocation-audit-20261130
+      - devagent-ca4-relocation-fix-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -73,6 +74,7 @@ on:
       - 'Tests/PEVerifier/Test-EntryPointUnwindConsistencyAudit.ps1'
       - 'Tests/PEVerifier/Test-SectionHeaderIntegrityAudit.ps1'
       - 'Tests/PEVerifier/Test-RelocationBlockIntegrityAudit.ps1'
+      - 'Docs/CA-4.6-BASE-RELOCATION-PAGERVA-REPAIR.md'
       - 'Docs/CA-4.5-BASE-RELOCATION-BLOCK-AUDIT.md'
       - 'Docs/CA-4.3-SECTION-HEADER-INTEGRITY-AUDIT.md'
       - 'Docs/CA-4.4-SECTION-HEADER-INTEGRITY-REPAIR.md'
@@ -126,6 +128,7 @@ on:
       - 'Tests/PEVerifier/Test-EntryPointUnwindConsistencyAudit.ps1'
       - 'Tests/PEVerifier/Test-SectionHeaderIntegrityAudit.ps1'
       - 'Tests/PEVerifier/Test-RelocationBlockIntegrityAudit.ps1'
+      - 'Docs/CA-4.6-BASE-RELOCATION-PAGERVA-REPAIR.md'
       - 'Docs/CA-4.5-BASE-RELOCATION-BLOCK-AUDIT.md'
       - 'Docs/CA-4.3-SECTION-HEADER-INTEGRITY-AUDIT.md'
       - 'Docs/CA-4.4-SECTION-HEADER-INTEGRITY-REPAIR.md'
@@ -259,12 +262,12 @@ jobs:
         run: .\Tests\Test-GfxGitHubAdapter.ps1
       - name: CA-2.1 pre-fix frontend depth and stack-safety observation
         id: ca2-1-pre
-        if: github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.head_ref != 'devagent-ca4-section-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-audit-20261130' && github.head_ref != 'devagent-ca4-section-header-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-fix-20261130' && github.head_ref != 'devagent-ca4-relocation-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-audit-20261130'
+        if: github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.head_ref != 'devagent-ca4-section-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-audit-20261130' && github.head_ref != 'devagent-ca4-section-header-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-fix-20261130' && github.head_ref != 'devagent-ca4-relocation-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-audit-20261130' && github.head_ref != 'devagent-ca4-relocation-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-fix-20261130'
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Frontend\\Test-FrontendDepthIntegrity.ps1 -RecordExistingGaps -Depth 768 -TimeoutSeconds 20
       - name: Upload CA-2.1 pre-fix frontend observations
-        if: always() && github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.head_ref != 'devagent-ca4-section-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-audit-20261130' && github.head_ref != 'devagent-ca4-section-header-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-fix-20261130' && github.head_ref != 'devagent-ca4-relocation-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-audit-20261130'
+        if: always() && github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.head_ref != 'devagent-ca4-section-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-audit-20261130' && github.head_ref != 'devagent-ca4-section-header-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-fix-20261130' && github.head_ref != 'devagent-ca4-relocation-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-audit-20261130' && github.head_ref != 'devagent-ca4-relocation-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-fix-20261130'
         uses: actions/upload-artifact@v4
         with:
           name: ca-2-1-frontend-depth-pre-fix-${{ github.sha }}
@@ -273,12 +276,12 @@ jobs:
           retention-days: 90
       - name: CA-2.2 bounded frontend and AST depth regression
         id: ca2-2-post
-        if: github.head_ref == 'devagent-ca2-frontend-depth-fix-20261130' || github.ref == 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-section-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130'
+        if: github.head_ref == 'devagent-ca2-frontend-depth-fix-20261130' || github.ref == 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-section-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-fix-20261130'
         shell: powershell
         timeout-minutes: 18
         run: .\Tests\Frontend\Test-FrontendDepthGuards.ps1 -TimeoutSeconds 30 -AcyclicModuleCount 768
       - name: Upload CA-2.2 frontend depth boundary evidence
-        if: always() && (github.head_ref == 'devagent-ca2-frontend-depth-fix-20261130' || github.ref == 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-section-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130')
+        if: always() && (github.head_ref == 'devagent-ca2-frontend-depth-fix-20261130' || github.ref == 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-section-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-fix-20261130')
         uses: actions/upload-artifact@v4
         with:
           name: ca-2-2-frontend-depth-guards-${{ github.sha }}
@@ -315,12 +318,12 @@ jobs:
           retention-days: 90
       - name: CA-4.2 post-fix PE entry-point and unwind consistency mutation verification
         id: ca4-2-post
-        if: github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-section-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130'
+        if: github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-section-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-fix-20261130'
         shell: powershell
         timeout-minutes: 8
         run: .\Tests\PEVerifier\Test-EntryPointUnwindConsistencyAudit.ps1 -RequireRejection
       - name: Upload CA-4.2 post-fix entry-point/unwind evidence
-        if: always() && (github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-section-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130')
+        if: always() && (github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-section-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-fix-20261130')
         uses: actions/upload-artifact@v4
         with:
           name: ca-4-2-entrypoint-unwind-fix-${{ github.sha }}
@@ -329,16 +332,29 @@ jobs:
           retention-days: 90
       - name: CA-4.4 post-fix PE section-header and permission mutation verification
         id: ca4-4-post
-        if: github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130'
+        if: github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-fix-20261130'
         shell: powershell
         timeout-minutes: 8
         run: .\Tests\PEVerifier\Test-SectionHeaderIntegrityAudit.ps1 -RequireRejection
       - name: Upload CA-4.4 section-header repair evidence
-        if: always() && (github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130')
+        if: always() && (github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-fix-20261130')
         uses: actions/upload-artifact@v4
         with:
           name: ca-4-4-section-header-fix-${{ github.sha }}
           path: Build/CA4SectionHeaderAudit
+          if-no-files-found: warn
+          retention-days: 90
+        id: ca4-6-post
+        if: github.head_ref == 'devagent-ca4-relocation-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-fix-20261130'
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\PEVerifier\Test-RelocationBlockIntegrityAudit.ps1 -RequirePageAlignment
+      - name: Upload CA-4.6 relocation PageRVA repair evidence
+        if: always() && (github.head_ref == 'devagent-ca4-relocation-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-fix-20261130')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ca-4-6-relocation-block-fix-${{ github.sha }}
+          path: Build/CA4RelocationAudit
           if-no-files-found: warn
           retention-days: 90
       - name: CA-4.5 pre-fix base-relocation block integrity mutation audit
