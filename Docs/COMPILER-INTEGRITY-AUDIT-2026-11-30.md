@@ -156,7 +156,7 @@ Audit source/module file handling and compiler publication behavior:
 - temporary output ownership, pre-existing destination handling, build failure cleanup, atomic replacement and last-known-good output preservation;
 - deterministic diagnostics and no partially written executable after failure.
 
-A separate test will determine whether the compiler removes an existing output before compilation is known to succeed; this is currently a review question, not a confirmed finding.
+**CA-5.1 static review finding — pending Windows reproduction:** `Stage0/SharnouCompiler.ps1` resolves the output path and immediately deletes any existing destination at line 3742, before module loading, parsing, semantic analysis, code generation, or PE verification. Later it writes directly to the final path and deletes that path if post-write verification fails (lines 4146–4150). The only early identity guard compares the output path to the root source file; it does not compare against transitive imported module paths. This creates two specific hypotheses: (1) a syntax/semantic error destroys a previous last-known-good executable; (2) selecting an imported module as the output path destroys that source before the module loader reads it. Tracking issue #82 and `Tests/Compiler/Test-OutputTransaction.ps1` now exercise both scenarios. Pre-fix Windows run [46389376863](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46389376863) is in progress; neither hypothesis is marked confirmed until its observation artifact is inspected.
 
 ### CA-6 — Cross-component and regression consistency
 
@@ -184,7 +184,8 @@ For each confirmed defect:
 - CA-1.1 verifier hardening (PR #79) + CA-1.2 Stage0 FirstThunk layout fix (PR #80): exact-head Windows push run #46387172493 and PR run #46387209850 both PASS on `b1fb9a703e44a691d76726d5472444bd68dfcd2e`; mutation suite 119 assertions passed; clean PE accepted; all five malformed mutations rejected for their intended diagnostics; artifact #15361222219 independently inspected.
 - The same combined candidate passed H.4.0-B and the unchanged E.3.2 frozen candidate replay at 83/83. The original unmodified M1-M6 historical failure remains separately preserved (79 executed, 36 passed, 43 failed, 0 skipped).
 - CA-1: WINDOWS-QUALIFIED ON ISOLATED STACK; PR #79/#80 remain OPEN / DRAFT / UNMERGED; default branch and frozen baseline unchanged; no promotion authorized.
-- CA-2 through CA-6: PLANNED, NOT YET EXECUTED.
+- CA-5.1 output transaction pre-fix audit: source-level destructive behavior identified; Windows mutation harness added for two cases; run #46389376863 IN_PROGRESS; issue #82 tracks the finding; no repair started.
+- CA-2 through CA-6 (remaining sub-workstreams): PLANNED, NOT YET EXECUTED.
 - Default branch, frozen baseline, PR #76 and release: unchanged / no promotion authorized.
 
 **Do not report the broad audit complete until every workstream has explicit test evidence. CA-1 is qualified in its isolated candidate stack; CA-2 through CA-6 remain open. No baseline or release promotion is authorized.**
