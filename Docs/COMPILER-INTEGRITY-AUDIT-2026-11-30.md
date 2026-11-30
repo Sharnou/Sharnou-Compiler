@@ -165,8 +165,8 @@ For each confirmed defect:
 - E.3.1 rejected-PE capture and independent root-cause identification: COMPLETE.
 - E.3.2 isolated import-layout Fix1 Windows qualification: PASS 83/83.
 - Frozen historical original M1-M6 failure: PRESERVED.
-- CA-1 IAT/descriptor verifier mutation harness: ADDED; pre-fix Windows execution PENDING.
+- CA-1 IAT/descriptor verifier mutation harness: WINDOWS PRE-FIX REPRODUCTION COMPLETE; 5/5 malformed PE gaps confirmed; evidence artifact #15360303530 retained. Separate verifier repair candidate is next.
 - CA-2 through CA-6: PLANNED, NOT YET EXECUTED.
 - Default branch, frozen baseline, PR #76 and release: unchanged / no promotion authorized.
 
-**Do not report the broad audit complete until every workstream has explicit test evidence. Do not claim a defect is fixed based on source edits alone.**
+**Do not report the broad audit complete until every workstream has explicit test evidence. Do not claim a defect is fixed based on source edits alone. The five CA-1 verifier gaps are confirmed but not yet repaired.**
