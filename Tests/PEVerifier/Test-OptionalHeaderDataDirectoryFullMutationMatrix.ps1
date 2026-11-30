@@ -372,6 +372,48 @@ try {
         Write-CA49U32 -Bytes $bytes -Offset $securityOffset -Value ([UInt32]4294967288)
         Write-CA49U32 -Bytes $bytes -Offset ($securityOffset + 4) -Value ([UInt32]0x20)
     }
+    Add-CA49Mutation -Name 'SecurityDirectory-FileOffset-Misaligned' -Classification 'SECURITY_FILE_ALIGNMENT' -Rationale 'Security directory file offsets must be 8-byte aligned.' -BaselineBytes $baselineBytes -Mutator {
+        param($bytes)
+        Write-CA49U32 -Bytes $bytes -Offset $securityOffset -Value ([UInt32]0x1DF1)
+        Write-CA49U32 -Bytes $bytes -Offset ($securityOffset + 4) -Value ([UInt32]8)
+    }
+    Add-CA49Mutation -Name 'SecurityDirectory-CertificateHeader-Truncated' -Classification 'SECURITY_CERTIFICATE_FRAMING' -Rationale 'A bounded Security directory shorter than a WIN_CERTIFICATE header must be rejected.' -BaselineBytes $baselineBytes -Mutator {
+        param($bytes)
+        Write-CA49U32 -Bytes $bytes -Offset $securityOffset -Value ([UInt32]0x1DF8)
+        Write-CA49U32 -Bytes $bytes -Offset ($securityOffset + 4) -Value ([UInt32]4)
+    }
+    Add-CA49Mutation -Name 'SecurityDirectory-CertificateLength-Zero' -Classification 'SECURITY_CERTIFICATE_FRAMING' -Rationale 'WIN_CERTIFICATE dwLength must include its complete header.' -BaselineBytes $baselineBytes -Mutator {
+        param($bytes)
+        Write-CA49U32 -Bytes $bytes -Offset $securityOffset -Value ([UInt32]0x1DF0)
+        Write-CA49U32 -Bytes $bytes -Offset ($securityOffset + 4) -Value ([UInt32]8)
+        Write-CA49U32 -Bytes $bytes -Offset 0x1DF0 -Value ([UInt32]0)
+        Write-CA49U16 -Bytes $bytes -Offset 0x1DF4 -Value ([UInt16]0x0200)
+        Write-CA49U16 -Bytes $bytes -Offset 0x1DF6 -Value ([UInt16]2)
+    }
+    Add-CA49Mutation -Name 'SecurityDirectory-CertificateRevision-Invalid' -Classification 'SECURITY_CERTIFICATE_FRAMING' -Rationale 'WIN_CERTIFICATE revision must use a supported revision value.' -BaselineBytes $baselineBytes -Mutator {
+        param($bytes)
+        Write-CA49U32 -Bytes $bytes -Offset $securityOffset -Value ([UInt32]0x1DF0)
+        Write-CA49U32 -Bytes $bytes -Offset ($securityOffset + 4) -Value ([UInt32]8)
+        Write-CA49U32 -Bytes $bytes -Offset 0x1DF0 -Value ([UInt32]8)
+        Write-CA49U16 -Bytes $bytes -Offset 0x1DF4 -Value ([UInt16]0x0101)
+        Write-CA49U16 -Bytes $bytes -Offset 0x1DF6 -Value ([UInt16]2)
+    }
+    Add-CA49Mutation -Name 'SecurityDirectory-CertificateType-Zero' -Classification 'SECURITY_CERTIFICATE_FRAMING' -Rationale 'WIN_CERTIFICATE certificate type must be nonzero.' -BaselineBytes $baselineBytes -Mutator {
+        param($bytes)
+        Write-CA49U32 -Bytes $bytes -Offset $securityOffset -Value ([UInt32]0x1DF0)
+        Write-CA49U32 -Bytes $bytes -Offset ($securityOffset + 4) -Value ([UInt32]8)
+        Write-CA49U32 -Bytes $bytes -Offset 0x1DF0 -Value ([UInt32]8)
+        Write-CA49U16 -Bytes $bytes -Offset 0x1DF4 -Value ([UInt16]0x0200)
+        Write-CA49U16 -Bytes $bytes -Offset 0x1DF6 -Value ([UInt16]0)
+    }
+    Add-CA49Mutation -Name 'SecurityDirectory-CertificatePaddedLength-ExceedsDirectory' -Classification 'SECURITY_CERTIFICATE_FRAMING' -Rationale 'Eight-byte padded WIN_CERTIFICATE framing must fit entirely inside the declared Security directory size.' -BaselineBytes $baselineBytes -Mutator {
+        param($bytes)
+        Write-CA49U32 -Bytes $bytes -Offset $securityOffset -Value ([UInt32]0x1DF0)
+        Write-CA49U32 -Bytes $bytes -Offset ($securityOffset + 4) -Value ([UInt32]9)
+        Write-CA49U32 -Bytes $bytes -Offset 0x1DF0 -Value ([UInt32]9)
+        Write-CA49U16 -Bytes $bytes -Offset 0x1DF4 -Value ([UInt16]0x0200)
+        Write-CA49U16 -Bytes $bytes -Offset 0x1DF6 -Value ([UInt16]2)
+    }
     Add-CA49SecurityOverlayControl -BaselineBytes $baselineBytes -Layout $layout
 
     # Existing supported-directory checks are retained as explicit guard controls.
@@ -497,6 +539,13 @@ catch {
             'DIRECTORY_ARITHMETIC' { $Expectation='MUST_REJECT'; $ExpectedDiagnostic="Stage0 PE profile does not support nonzero 'Export' data directory." }
             'DIRECTORY_RAW_BACKING' { $Expectation='MUST_REJECT'; $ExpectedDiagnostic="Stage0 PE profile does not support nonzero 'Export' data directory." }
             'SECURITY_FILE_BOUNDS' { $Expectation='MUST_REJECT'; $ExpectedDiagnostic='Security directory file-offset range exceeds file bounds.' }
+            'SECURITY_FILE_ALIGNMENT' { $Expectation='MUST_REJECT'; $ExpectedDiagnostic='Security directory file offset is not 8-byte aligned.' }
+            'SECURITY_CERTIFICATE_FRAMING' {
+                $Expectation='MUST_REJECT'
+                if ($Name -match 'Header-Truncated') { $ExpectedDiagnostic='WIN_CERTIFICATE header is truncated.' }
+                else { $ExpectedDiagnostic='WIN_CERTIFICATE header fields or dwLength are invalid.' }
+                if ($Name -match 'PaddedLength') { $ExpectedDiagnostic='WIN_CERTIFICATE padded length exceeds Security directory size.' }
+            }
             default { throw "CA-4.9.1 mutation lacks an acceptance policy: $Name ($Classification)" }
         }
     }
