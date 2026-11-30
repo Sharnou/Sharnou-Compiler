@@ -33,10 +33,15 @@ function Align-Up-PE {
 }
 function Convert-RvaToOffset {
     param([UInt64] $Rva, [UInt64] $Size, [object[]] $Sections, [int] $FileSize)
+    if ($Size -eq 0 -or $Rva -gt ([UInt64]::MaxValue - $Size)) {
+        Fail-PE 'RVA mapping range is empty or overflows 64-bit arithmetic.'
+    }
+    $requestedEnd = [UInt64]($Rva + $Size)
     foreach ($section in $Sections) {
         $start = [UInt64]$section.Rva
-        $span = [UInt64]$section.RawSize
-        if ($Rva -ge $start -and ($Rva + $Size) -le ($start + $span)) {
+        $virtualEnd = $start + [UInt64]$section.VirtualSize
+        $rawEnd = $start + [UInt64]$section.RawSize
+        if ($Rva -ge $start -and $requestedEnd -le $virtualEnd -and $requestedEnd -le $rawEnd) {
             $offset = [UInt64]$section.RawPointer + ($Rva - $start)
             if (($offset + $Size) -gt [UInt64]$FileSize) { Fail-PE 'RVA resolves past end of file.' }
             return [int]$offset
@@ -47,13 +52,20 @@ function Convert-RvaToOffset {
 function Read-AsciiZAtRva {
     param([UInt64] $Rva, [object[]] $Sections, [byte[]] $Bytes)
     $offset = Convert-RvaToOffset -Rva $Rva -Size 1 -Sections $Sections -FileSize $Bytes.Length
-    $end = $Bytes.Length
+    $end = -1
     foreach ($section in $Sections) {
-        if ($Rva -ge [UInt64]$section.Rva -and $Rva -lt ([UInt64]$section.Rva + [UInt64]$section.RawSize)) {
-            $end = [int]([UInt64]$section.RawPointer + [UInt64]$section.RawSize)
+        $sectionStart = [UInt64]$section.Rva
+        $availableSize = [UInt64]$section.VirtualSize
+        if ([UInt64]$section.RawSize -lt $availableSize) {
+            $availableSize = [UInt64]$section.RawSize
+        }
+        $sectionEnd = $sectionStart + $availableSize
+        if ($Rva -ge $sectionStart -and $Rva -lt $sectionEnd) {
+            $end = [int]([UInt64]$section.RawPointer + $availableSize)
             break
         }
     }
+    if ($end -lt $offset) { Fail-PE 'Import string has no bounded virtual and raw-backed section extent.' }
     $builder = [System.Text.StringBuilder]::new()
     for ($i = $offset; $i -lt $end; $i++) {
         if ($Bytes[$i] -eq 0) { return $builder.ToString() }
