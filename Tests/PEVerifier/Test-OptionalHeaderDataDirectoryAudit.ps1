@@ -132,7 +132,7 @@ function Add-CA49Mutation {
         [string]$Rationale,
         [byte[]]$BaselineBytes,
         [scriptblock]$Mutator,
-        [ValidateSet('OBSERVE','MUST_REJECT')][string]$Expectation='OBSERVE',
+        [ValidateSet('OBSERVE','MUST_REJECT','MUST_ACCEPT')][string]$Expectation='OBSERVE',
         [string]$ExpectedDiagnostic=''
     )
     $copy = [byte[]]::new($BaselineBytes.Length)
@@ -152,6 +152,9 @@ function Add-CA49Mutation {
     $mismatch = $false
     if ($Expectation -eq 'MUST_REJECT') {
         $mismatch = [bool]$actual.Accepted -or (-not $diagnosticMatches)
+    }
+    elseif ($Expectation -eq 'MUST_ACCEPT') {
+        $mismatch = [bool](-not $actual.Accepted)
     }
     $record = [pscustomobject]@{
         name=$Name
@@ -271,10 +274,20 @@ try {
         $index = [int]$directory.Index
         $addressField = [int]$directory.Offset
         $sizeField = [int]($directory.Offset + 4)
-        Add-CA49Mutation -Name ("Directory-{0:D2}-{1}-AddressNonzeroSizeZero" -f $index,$entryName) -Classification 'DIRECTORY_ZERO_PAIR' -Rationale 'A directory with a nonzero address and zero size is not a valid absent/present pair.' -BaselineBytes $baselineBytes -Mutator {
-            param($bytes)
-            if ($directory.Size -eq 0) { Write-CA49U32 -Bytes $bytes -Offset $addressField -Value $nonzeroAddress }
-            else { Write-CA49U32 -Bytes $bytes -Offset $sizeField -Value ([UInt32]0) }
+        if ($index -eq 8) {
+            # IMAGE_DIRECTORY_ENTRY_GLOBALPTR is exceptional: the PE format defines
+            # VirtualAddress as the RVA of the global-pointer value and requires Size=0.
+            Add-CA49Mutation -Name 'Directory-08-GlobalPointer-SpecValid-AddressWithZeroSize' -Classification 'SPECIAL_VALID_DIRECTORY_SHAPE' -Rationale 'The Global Ptr data-directory entry is a documented exception to paired nonzero address/size: the RVA is meaningful while Size must be zero. Point it at a raw-backed .rdata value and retain zero Size.' -BaselineBytes $baselineBytes -Expectation 'MUST_ACCEPT' -Mutator {
+                param($bytes)
+                Write-CA49U32 -Bytes $bytes -Offset $addressField -Value ([UInt32]$sections['.rdata'].Rva)
+            }
+        }
+        else {
+            Add-CA49Mutation -Name ("Directory-{0:D2}-{1}-AddressNonzeroSizeZero" -f $index,$entryName) -Classification 'DIRECTORY_ZERO_PAIR' -Rationale 'A directory with a nonzero address and zero size is not a valid absent/present pair for this directory type.' -BaselineBytes $baselineBytes -Mutator {
+                param($bytes)
+                if ($directory.Size -eq 0) { Write-CA49U32 -Bytes $bytes -Offset $addressField -Value $nonzeroAddress }
+                else { Write-CA49U32 -Bytes $bytes -Offset $sizeField -Value ([UInt32]0) }
+            }
         }
         Add-CA49Mutation -Name ("Directory-{0:D2}-{1}-AddressZeroSizeNonzero" -f $index,$entryName) -Classification 'DIRECTORY_ZERO_PAIR' -Rationale 'A directory with zero address and nonzero size is not a valid absent/present pair.' -BaselineBytes $baselineBytes -Mutator {
             param($bytes)
@@ -372,9 +385,10 @@ try {
     Assert-CA49 ($testHashBefore -ceq $testHashAfter) 'Audit test source remained byte-identical during execution.'
 
     $guardFailures = @($script:cases | Where-Object { $_.expectation_mismatch }).Count
-    $acceptedInvalid = @($script:cases | Where-Object { $_.classification -ne 'EXISTING_GUARD_CONTROL' -and $_.classification -ne 'POSITIVE_CONTROL' -and $_.verifier_accepted }).Count
-    $rejectedInvalid = @($script:cases | Where-Object { $_.classification -ne 'EXISTING_GUARD_CONTROL' -and $_.classification -ne 'POSITIVE_CONTROL' -and -not $_.verifier_accepted }).Count
-    $positiveFailures = @($script:cases | Where-Object { $_.classification -eq 'POSITIVE_CONTROL' -and -not $_.verifier_accepted }).Count
+    $acceptedInvalid = @($script:cases | Where-Object { $_.classification -notin @('EXISTING_GUARD_CONTROL','POSITIVE_CONTROL','SPECIAL_VALID_DIRECTORY_SHAPE') -and $_.verifier_accepted }).Count
+    $rejectedInvalid = @($script:cases | Where-Object { $_.classification -notin @('EXISTING_GUARD_CONTROL','POSITIVE_CONTROL','SPECIAL_VALID_DIRECTORY_SHAPE') -and -not $_.verifier_accepted }).Count
+    $positiveFailures = @($script:cases | Where-Object { $_.classification -in @('POSITIVE_CONTROL','SPECIAL_VALID_DIRECTORY_SHAPE') -and -not $_.verifier_accepted }).Count
+    $positiveControlCount = @($script:cases | Where-Object { $_.classification -in @('POSITIVE_CONTROL','SPECIAL_VALID_DIRECTORY_SHAPE') }).Count
     $disposition = if ($acceptedInvalid -gt 0) { 'OPTIONAL_HEADER_OR_DIRECTORY_GAPS_CONFIRMED' } else { 'NO_OPTIONAL_HEADER_OR_DIRECTORY_GAP_REPRODUCED' }
     $report = [ordered]@{
         schema_version=1
@@ -419,6 +433,7 @@ try {
         invalid_mutations_accepted=$acceptedInvalid
         invalid_mutations_rejected=$rejectedInvalid
         known_guard_expectation_mismatches=$guardFailures
+        positive_control_count=$positiveControlCount
         positive_control_failures=$positiveFailures
         assertions=([int]($script:checks + 3))
         mutations=$script:cases.ToArray()
@@ -433,6 +448,8 @@ try {
         [int]$parsed.invalid_mutations_accepted -ne $acceptedInvalid -or
         [int]$parsed.invalid_mutations_rejected -ne $rejectedInvalid -or
         [int]$parsed.known_guard_expectation_mismatches -ne $guardFailures -or
+        [int]$parsed.positive_control_count -ne $positiveControlCount -or
+        [int]$parsed.positive_control_failures -ne $positiveFailures -or
         [int]$parsed.assertions -ne ([int]$script:checks + 3)) {
         throw 'CA-4.9 serialized audit report does not match observed cases and assertion totals.'
     }
