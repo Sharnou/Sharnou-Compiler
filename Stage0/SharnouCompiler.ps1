@@ -3988,24 +3988,6 @@ for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionSpecs.Count; $runtimeI
     [System.Buffer]::BlockCopy($runtimeFunction.UnwindBytes, 0, $xdataBytes, $runtimeFunction.UnwindOffset, $runtimeFunction.UnwindBytes.Length)
 }
 
-# Patch RIP-relative data references, IAT calls, conditional branches, and internal rel32 calls.
-foreach ($fixup in $script:CodeFixups) {
-    if ($fixup.Kind -eq 'Data') { $targetRva = [long]$dataRva + [long]$fixup.Target.Offset }
-    elseif ($fixup.Kind -eq 'Iat') {
-        $targetOffset = [int]$fixup.TargetOffset
-        if (-not $iatSlotOffsetMap.ContainsKey($targetOffset)) { throw ('Unmapped canonical IAT fixup: 0x{0:X}.' -f $targetOffset) }
-        $targetRva = [long]$idataRva + [long]$targetOffset
-    }
-    elseif ($fixup.Kind -eq 'Code' -or $fixup.Kind -eq 'Call') {
-        if (-not $script:CodeLabels.ContainsKey([string]$fixup.Target)) { throw "Unresolved internal linker symbol: $($fixup.Target)" }
-        $targetRva = [long]$textRva + [long]$script:CodeLabels[[string]$fixup.Target]
-    } else { throw "Unknown code fixup kind: $($fixup.Kind)" }
-    $nextRva = [long]0x1000 + [long]$fixup.DispOffset + 4; $displacement = $targetRva - $nextRva
-    if ($displacement -lt [int]::MinValue -or $displacement -gt [int]::MaxValue) { throw "RIP-relative/call displacement is out of range: $displacement" }
-    $dispBytes = [BitConverter]::GetBytes([int32]$displacement)
-    for ($j = 0; $j -lt 4; $j++) { $script:Code[$fixup.DispOffset + $j] = $dispBytes[$j] }
-}
-$codeBytes = $script:Code.ToArray()
 $dataBytes = [byte[]]::new([Math]::Max(8, $script:DataLength))
 # Relocated pointer used by the linker's relocation/verification self-check.
 Set-U64 -Buffer $dataBytes -Offset 0 -Value ([UInt64]([Int64]0x140001000))
@@ -4145,6 +4127,26 @@ foreach ($fixup in @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' })) {
         throw ('Code IAT fixup targets an unallocated or terminator slot: 0x{0:X}.' -f $targetOffset)
     }
 }
+# Patch every code reference only after the canonical import map has been built and checked.
+foreach ($fixup in $script:CodeFixups) {
+    if ($fixup.Kind -eq 'Data') { $targetRva = [long]$dataRva + [long]$fixup.Target.Offset }
+    elseif ($fixup.Kind -eq 'Iat') {
+        $targetOffset = [int]$fixup.TargetOffset
+        if (-not $iatSlotOffsetMap.ContainsKey($targetOffset)) { throw ('Unmapped canonical IAT fixup: 0x{0:X}.' -f $targetOffset) }
+        $targetRva = [long]$idataRva + [long]$targetOffset
+    }
+    elseif ($fixup.Kind -eq 'Code' -or $fixup.Kind -eq 'Call') {
+        if (-not $script:CodeLabels.ContainsKey([string]$fixup.Target)) { throw "Unresolved internal linker symbol: $($fixup.Target)" }
+        $targetRva = [long]$textRva + [long]$script:CodeLabels[[string]$fixup.Target]
+    } else { throw "Unknown code fixup kind: $($fixup.Kind)" }
+    $nextRva = [long]0x1000 + [long]$fixup.DispOffset + 4
+    $displacement = $targetRva - $nextRva
+    if ($displacement -lt [int]::MinValue -or $displacement -gt [int]::MaxValue) { throw "RIP-relative/call displacement is out of range: $displacement" }
+    $dispBytes = [BitConverter]::GetBytes([int32]$displacement)
+    for ($j = 0; $j -lt 4; $j++) { $script:Code[$fixup.DispOffset + $j] = $dispBytes[$j] }
+}
+$codeBytes = $script:Code.ToArray()
+
 $apiNameRvas = @{}
 $nameCursor = 0x800
 foreach ($set in $importSets) {
