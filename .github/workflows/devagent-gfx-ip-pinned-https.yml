@@ -21,6 +21,7 @@ on:
       - devagent-peverifier-iat-fix-20261130
       - devagent-stage0-iat-array-layout-fix-20261130
       - devagent-ca2-frontend-depth-audit-20261130
+      - devagent-ca2-1-frontend-depth-guards-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -40,6 +41,7 @@ on:
       - devagent-peverifier-iat-fix-20261130
       - devagent-stage0-iat-array-layout-fix-20261130
       - devagent-ca2-frontend-depth-audit-20261130
+      - devagent-ca2-1-frontend-depth-guards-20261130
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -224,16 +226,16 @@ jobs:
       - name: DGA-GFX-0.4 read-only GitHub adapter regression
         shell: powershell
         run: .\Tests\Test-GfxGitHubAdapter.ps1
-      - name: CA-2.1 pre-fix frontend depth and stack-safety observation
-        id: ca2-1-pre
+      - name: CA-2.1 Fix1 parser, block and semantic depth boundary matrix
+        id: ca2-1-fix
         shell: powershell
-        timeout-minutes: 8
-        run: .\\Tests\\Frontend\\Test-FrontendDepthIntegrity.ps1 -RecordExistingGaps -Depth 768 -TimeoutSeconds 20
-      - name: Upload CA-2.1 pre-fix frontend observations
+        timeout-minutes: 12
+        run: .\\Tests\\Frontend\\Test-FrontendDepthIntegrity.ps1 -Depth 768 -TimeoutSeconds 20
+      - name: Upload CA-2.1 Fix1 depth qualification evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ca-2-1-frontend-depth-pre-fix-${{ github.sha }}
+          name: ca-2-1-frontend-depth-fix1-${{ github.sha }}
           path: Build/FrontendDepthAudit
           if-no-files-found: warn
           retention-days: 90
