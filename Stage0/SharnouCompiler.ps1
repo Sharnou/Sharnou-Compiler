@@ -3788,10 +3788,10 @@ foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.
 # identity queries and the Winsock thread-local error accessor. Network startup,
 # name resolution, socket creation, TLS and certificate APIs are not callable here.
 $nativeSmokeDefinitions = @(
-    [pscustomobject]@{ Alias='native_GetCurrentProcess'; Module='KERNEL32.dll'; Name='GetCurrentProcess'; Parameters=@(); Return='HANDLE'; IatOffset=0x170 },
-    [pscustomobject]@{ Alias='native_GetProcessId'; Module='KERNEL32.dll'; Name='GetProcessId'; Parameters=@('HANDLE'); Return='DWORD'; IatOffset=0x178 },
-    [pscustomobject]@{ Alias='native_GetCurrentProcessId'; Module='KERNEL32.dll'; Name='GetCurrentProcessId'; Parameters=@(); Return='DWORD'; IatOffset=0x180 },
-    [pscustomobject]@{ Alias='native_IsProcessorFeaturePresent'; Module='KERNEL32.dll'; Name='IsProcessorFeaturePresent'; Parameters=@('DWORD'); Return='BOOL'; IatOffset=0x188 }
+    [pscustomobject]@{ Alias='native_GetCurrentProcess'; Module='KERNEL32.dll'; Name='GetCurrentProcess'; Parameters=@(); Return='HANDLE'; IatOffset=0x178 },
+    [pscustomobject]@{ Alias='native_GetProcessId'; Module='KERNEL32.dll'; Name='GetProcessId'; Parameters=@('HANDLE'); Return='DWORD'; IatOffset=0x180 },
+    [pscustomobject]@{ Alias='native_GetCurrentProcessId'; Module='KERNEL32.dll'; Name='GetCurrentProcessId'; Parameters=@(); Return='DWORD'; IatOffset=0x188 },
+    [pscustomobject]@{ Alias='native_IsProcessorFeaturePresent'; Module='KERNEL32.dll'; Name='IsProcessorFeaturePresent'; Parameters=@('DWORD'); Return='BOOL'; IatOffset=0x190 }
 )
 foreach ($safeImport in $nativeSmokeDefinitions) {
     $signature = New-CompilerNativeSignature -Module $safeImport.Module -Name $safeImport.Name -ParameterTypeNames $safeImport.Parameters -ReturnTypeName $safeImport.Return -ImportRva ([UInt32](0x3000 + $safeImport.IatOffset))
@@ -3826,10 +3826,10 @@ $script:NativeWin32Specs = @(
     [pscustomobject]@{ Module='KERNEL32.dll'; Name='WaitForSingleObject'; Types=@('HANDLE','DWORD'); Return='DWORD'; Iat=0xD0 },
     [pscustomobject]@{ Module='KERNEL32.dll'; Name='CreateMutexA'; Types=@('LPSECURITY_ATTRIBUTES','BOOL','LPCSTR'); Return='HANDLE'; Iat=0xD8 },
     [pscustomobject]@{ Module='KERNEL32.dll'; Name='ReleaseMutex'; Types=@('HANDLE'); Return='BOOL'; Iat=0xE0 },
-    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetCurrentProcess'; Types=@(); Return='HANDLE'; Iat=0x170 },
-    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetProcessId'; Types=@('HANDLE'); Return='DWORD'; Iat=0x178 },
-    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetCurrentProcessId'; Types=@(); Return='DWORD'; Iat=0x180 },
-    [pscustomobject]@{ Module='KERNEL32.dll'; Name='IsProcessorFeaturePresent'; Types=@('DWORD'); Return='BOOL'; Iat=0x188 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetCurrentProcess'; Types=@(); Return='HANDLE'; Iat=0x178 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetProcessId'; Types=@('HANDLE'); Return='DWORD'; Iat=0x180 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetCurrentProcessId'; Types=@(); Return='DWORD'; Iat=0x188 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='IsProcessorFeaturePresent'; Types=@('DWORD'); Return='BOOL'; Iat=0x190 },
     [pscustomobject]@{ Module='USER32.dll'; Name='CreateWindowExA'; Types=@('DWORD','LPCSTR','LPCSTR','DWORD','INT32','INT32','INT32','INT32','HWND','HMENU','HINSTANCE','LPVOID'); Return='HWND'; Iat=0xF0 },
     [pscustomobject]@{ Module='USER32.dll'; Name='ShowWindow'; Types=@('HWND','INT32'); Return='BOOL'; Iat=0xF8 },
     [pscustomobject]@{ Module='USER32.dll'; Name='UpdateWindow'; Types=@('HWND'); Return='BOOL'; Iat=0x100 },
@@ -4015,6 +4015,8 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 # no lookup table may overlap any IAT slot or import-by-name string. Emit-CallIat rebases target RVAs after section placement.
 $idata = [byte[]]::new(0xC00)
 # Keep eleven reviewed 20-byte IMAGE_IMPORT_DESCRIPTOR rows and the null terminator in a dedicated region.
+# Each FirstThunk allocation includes its zero qword; IsWindow at 0x168 ends at 0x178, so the
+# four-entry process-query group begins at 0x178 and ends at 0x1A0 before the Ws2_32 group.
 # The lookup tables end at 0x658; descriptors start at 0x680; import names start at 0x800.
 $descriptorBase = 0x680
 $importDirectorySize = 0xF0
@@ -4028,7 +4030,7 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x64; Lookup = 0x5D0; Iat = 0x140; Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory') },
     [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
     [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
-    [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x610; Iat = 0x170; Dll = 'KERNEL32.dll'; Names = @('GetCurrentProcess', 'GetProcessId', 'GetCurrentProcessId', 'IsProcessorFeaturePresent') },
+    [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x610; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetCurrentProcess', 'GetProcessId', 'GetCurrentProcessId', 'IsProcessorFeaturePresent') },
     [pscustomobject]@{ Descriptor = 0xB4; Lookup = 0x650; Iat = 0x1A0; Dll = 'Ws2_32.dll'; Names = @('WSAGetLastError') },
     [pscustomobject]@{ Descriptor = 0xC8; Lookup = 0x660; Iat = 0x1B0; Dll = 'KERNEL32.dll'; Names = @('RtlCaptureContext','RtlLookupFunctionEntry','RtlVirtualUnwind') }
 )
@@ -4079,7 +4081,7 @@ $script:StdLibIatOffsets = @{
     'PeekMessageA' = [UInt32]0x108; 'TranslateMessage' = [UInt32]0x110; 'DispatchMessageA' = [UInt32]0x118; 'DestroyWindow' = [UInt32]0x120
     'D3D11CreateDeviceAndSwapChain' = [UInt32]0x130; 'CreateDXGIFactory' = [UInt32]0x140
     'QueryPerformanceCounter' = [UInt32]0x150; 'QueryPerformanceFrequency' = [UInt32]0x158; 'IsWindow' = [UInt32]0x168
-    'GetCurrentProcess' = [UInt32]0x170; 'GetProcessId' = [UInt32]0x178; 'GetCurrentProcessId' = [UInt32]0x180; 'IsProcessorFeaturePresent' = [UInt32]0x188
+    'GetCurrentProcess' = [UInt32]0x178; 'GetProcessId' = [UInt32]0x180; 'GetCurrentProcessId' = [UInt32]0x188; 'IsProcessorFeaturePresent' = [UInt32]0x190
     'WSAGetLastError' = [UInt32]0x1A0; 'RtlCaptureContext' = [UInt32]0x1B0; 'RtlLookupFunctionEntry' = [UInt32]0x1B8; 'RtlVirtualUnwind' = [UInt32]0x1C0
 }
 
