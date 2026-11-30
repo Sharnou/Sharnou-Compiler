@@ -1,0 +1,163 @@
+[CmdletBinding()]
+param(
+    [switch]$RecordExistingGaps
+)
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+$compilerPath = Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
+$buildRoot = Join-Path $repoRoot 'Build\CompilerOutputTransactionAudit'
+$powerShellExe = Join-Path $PSHOME 'powershell.exe'
+foreach ($required in @($compilerPath,$powerShellExe)) {
+    if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required output-transaction audit input is missing: $required" }
+}
+if (Test-Path -LiteralPath $buildRoot -PathType Container) {
+    Remove-Item -LiteralPath $buildRoot -Recurse -Force
+}
+New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
+
+$script:Checks = 0
+$script:Failures = New-Object 'System.Collections.Generic.List[string]'
+$script:Observations = New-Object 'System.Collections.Generic.List[object]'
+function Assert-OutputAudit {
+    param([bool]$Condition,[string]$Message)
+    $script:Checks++
+    if ($Condition) {
+        Write-Host "PASS: $Message"
+    } else {
+        $script:Failures.Add($Message)
+        Write-Host "FAIL: $Message"
+    }
+}
+function Get-OutputAuditHash {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
+    return ([string](Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash).ToLowerInvariant()
+}
+function Invoke-CompilerOutputAuditCase {
+    param(
+        [string]$Name,
+        [string]$SourcePath,
+        [string]$OutputPath,
+        [string]$LogPath,
+        [string]$SentinelText,
+        [string]$InputFilePath = ''
+    )
+    if (-not (Test-Path -LiteralPath $SourcePath -PathType Leaf)) { throw "Audit source file is missing for case '$Name'." }
+    $outputDirectory = [IO.Path]::GetDirectoryName($OutputPath)
+    New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
+    if (Test-Path -LiteralPath $OutputPath -PathType Leaf) { Remove-Item -LiteralPath $OutputPath -Force }
+    [IO.File]::WriteAllText($OutputPath,$SentinelText,[Text.Encoding]::ASCII)
+    $beforeHash = Get-OutputAuditHash -Path $OutputPath
+    $beforeBytes = [long](Get-Item -LiteralPath $OutputPath).Length
+    $inputBeforeHash = if (-not [string]::IsNullOrWhiteSpace($InputFilePath)) { Get-OutputAuditHash -Path $InputFilePath } else { $null }
+    if (Test-Path -LiteralPath $LogPath -PathType Leaf) { Remove-Item -LiteralPath $LogPath -Force }
+
+    $arguments = @(
+        '-NoLogo',
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        $compilerPath,
+        '-Source',
+        $SourcePath,
+        '-Output',
+        $OutputPath
+    )
+    & $powerShellExe @arguments *> $LogPath
+    $exitCode = [int]$LASTEXITCODE
+    $afterHash = Get-OutputAuditHash -Path $OutputPath
+    $afterBytes = if (Test-Path -LiteralPath $OutputPath -PathType Leaf) { [long](Get-Item -LiteralPath $OutputPath).Length } else { [long]-1 }
+    $inputAfterHash = if (-not [string]::IsNullOrWhiteSpace($InputFilePath)) { Get-OutputAuditHash -Path $InputFilePath } else { $null }
+    $logHash = Get-OutputAuditHash -Path $LogPath
+    $failedAsExpected = ($exitCode -ne 0)
+    $outputPreserved = ($null -ne $afterHash -and $afterHash -ceq $beforeHash -and $afterBytes -eq $beforeBytes)
+    $inputPreserved = ([string]::IsNullOrWhiteSpace($InputFilePath) -or ($null -ne $inputAfterHash -and $inputAfterHash -ceq $inputBeforeHash))
+    $destructiveGap = ($failedAsExpected -and (-not $outputPreserved -or -not $inputPreserved))
+    $diagnostic = if (Test-Path -LiteralPath $LogPath -PathType Leaf) {
+        [string](Get-Content -LiteralPath $LogPath -Raw)
+    } else { '' }
+    $observation = [pscustomobject]@{
+        case = $Name
+        compiler_exit_code = $exitCode
+        compiler_failed_as_expected = [bool]$failedAsExpected
+        output_path = $OutputPath
+        output_existed_before = $true
+        output_sha256_before = $beforeHash
+        output_bytes_before = $beforeBytes
+        output_existed_after = [bool]($null -ne $afterHash)
+        output_sha256_after = $afterHash
+        output_bytes_after = $afterBytes
+        output_preserved_byte_for_byte = [bool]$outputPreserved
+        input_path = $InputFilePath
+        input_sha256_before = $inputBeforeHash
+        input_sha256_after = $inputAfterHash
+        input_preserved_byte_for_byte = [bool]$inputPreserved
+        destructive_publication_gap_reproduced = [bool]$destructiveGap
+        compiler_log_sha256 = $logHash
+        diagnostic = $diagnostic
+    }
+    $script:Observations.Add($observation)
+    Assert-OutputAudit $failedAsExpected ("Compiler failed for the intended negative case: $Name")
+    if ($RecordExistingGaps) {
+        Assert-OutputAudit $destructiveGap ("Pre-fix destructive output-publication gap reproduced: $Name")
+    } else {
+        Assert-OutputAudit $outputPreserved ("Existing output preserved byte-for-byte after failed build: $Name")
+        Assert-OutputAudit $inputPreserved ("All source inputs preserved byte-for-byte after failed build: $Name")
+    }
+}
+
+# Case 1: parser failure must not delete an existing last-known-good executable.
+$caseOne = Join-Path $buildRoot 'ExistingOutput'
+$caseOneSource = Join-Path $caseOne 'invalid.sharnou'
+$caseOneOutput = Join-Path $caseOne 'LastKnownGood.exe'
+$caseOneLog = Join-Path $caseOne 'compiler.log'
+[IO.Directory]::CreateDirectory($caseOne) | Out-Null
+[IO.File]::WriteAllText($caseOneSource,'let preserved = ;' + [Environment]::NewLine,[Text.Encoding]::ASCII)
+Invoke-CompilerOutputAuditCase -Name 'syntax-failure-preserves-existing-output' -SourcePath $caseOneSource -OutputPath $caseOneOutput -LogPath $caseOneLog -SentinelText 'SHARNOU-LAST-KNOWN-GOOD-OUTPUT-v1'
+
+# Case 2: output must not alias or delete a transitive imported module source.
+$caseTwo = Join-Path $buildRoot 'ImportedModuleAlias'
+$caseTwoRoot = Join-Path $caseTwo 'root.sharnou'
+$caseTwoModule = Join-Path $caseTwo 'module.sharnou'
+$caseTwoLog = Join-Path $caseTwo 'compiler.log'
+[IO.Directory]::CreateDirectory($caseTwo) | Out-Null
+[IO.File]::WriteAllText($caseTwoRoot,('import "module.sharnou";' + [Environment]::NewLine),[Text.Encoding]::ASCII)
+$moduleText = 'fn imported_value() {' + [Environment]::NewLine + '    return 7;' + [Environment]::NewLine + '}' + [Environment]::NewLine
+[IO.File]::WriteAllText($caseTwoModule,$moduleText,[Text.Encoding]::ASCII)
+Invoke-CompilerOutputAuditCase -Name 'output-path-aliases-imported-module' -SourcePath $caseTwoRoot -OutputPath $caseTwoModule -LogPath $caseTwoLog -SentinelText $moduleText -InputFilePath $caseTwoModule
+
+$observations = [object[]]$script:Observations.ToArray()
+$gapCount = @($observations | Where-Object { $_.destructive_publication_gap_reproduced }).Count
+$recordMode = if ($RecordExistingGaps) { 'PRE_FIX' } else { 'POST_FIX' }
+$observationDocument = [pscustomobject]@{
+    schema_version = 1
+    audit = 'CA-5-COMPILER-OUTPUT-TRANSACTION'
+    record_mode = [string]$recordMode
+    compiler_source_sha256 = (Get-OutputAuditHash -Path $compilerPath)
+    test_source_sha256 = (Get-OutputAuditHash -Path $PSCommandPath)
+    cases = $observations
+    destructive_cases_reproduced = [int]$gapCount
+    cases_tested = [int]$observations.Count
+}
+$observationPath = Join-Path $buildRoot 'compiler-output-transaction-observations.v1.json'
+$json = ConvertTo-Json -InputObject $observationDocument -Depth 12
+[IO.File]::WriteAllText($observationPath,[string]$json,[Text.UTF8Encoding]::new($false))
+$null = Get-Content -LiteralPath $observationPath -Raw | ConvertFrom-Json -ErrorAction Stop
+Write-Host ("Output transaction audit: {0}/{1} destructive cases reproduced." -f $gapCount,$observations.Count)
+Write-Host "Observation report: $observationPath"
+
+if ($RecordExistingGaps) {
+    Assert-OutputAudit ($gapCount -eq $observations.Count) 'Both pre-fix output-destruction gaps are reproducible.'
+} else {
+    Assert-OutputAudit ($gapCount -eq 0) 'No failed build destroys an existing output or source input.'
+}
+if ($script:Failures.Count -gt 0) {
+    Write-Host ('Compiler output transaction audit: {0} checks, {1} failures.' -f $script:Checks,$script:Failures.Count)
+    foreach ($failure in $script:Failures) { Write-Host (' - ' + $failure) }
+    throw 'Compiler output transaction audit failed.'
+}
+Write-Host ('Compiler output transaction audit: {0} checks passed.' -f $script:Checks)
