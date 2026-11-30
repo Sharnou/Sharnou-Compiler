@@ -21,6 +21,7 @@ on:
       - devagent-peverifier-iat-fix-20261130
       - devagent-stage0-iat-array-layout-fix-20261130
       - devagent-ca2-frontend-depth-audit-20261130
+      - devagent-ca2-frontend-depth-fix-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -54,7 +55,9 @@ on:
       - 'Docs/DGA-GFX-0.5H.4.0-D-WINDOWS-OS-UNWIND-QUALIFICATION.md'
       - 'Stage0/SharnouCompiler.ps1'
       - 'Tests/Frontend/Test-FrontendDepthIntegrity.ps1'
+      - 'Tests/Frontend/Test-FrontendDepthGuards.ps1'
       - 'Docs/CA-2.1-FRONTEND-DEPTH-AUDIT.md'
+      - 'Docs/CA-2.2-FRONTEND-DEPTH-GUARDS.md'
       - 'Tests/Test-SignatureMarshalling.ps1'
       - 'Tests/RuntimeABI/SignatureMarshalling.sharnou'
       - 'Tools/SharnouWin64Abi.psm1'
@@ -226,15 +229,30 @@ jobs:
         run: .\Tests\Test-GfxGitHubAdapter.ps1
       - name: CA-2.1 pre-fix frontend depth and stack-safety observation
         id: ca2-1-pre
+        if: github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130'
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Frontend\\Test-FrontendDepthIntegrity.ps1 -RecordExistingGaps -Depth 768 -TimeoutSeconds 20
       - name: Upload CA-2.1 pre-fix frontend observations
-        if: always()
+        if: always() && github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130'
         uses: actions/upload-artifact@v4
         with:
           name: ca-2-1-frontend-depth-pre-fix-${{ github.sha }}
           path: Build/FrontendDepthAudit
+          if-no-files-found: warn
+          retention-days: 90
+      - name: CA-2.2 bounded frontend and AST depth regression
+        id: ca2-2-post
+        if: github.head_ref == 'devagent-ca2-frontend-depth-fix-20261130' || github.ref == 'refs/heads/devagent-ca2-frontend-depth-fix-20261130'
+        shell: powershell
+        timeout-minutes: 18
+        run: .\Tests\Frontend\Test-FrontendDepthGuards.ps1 -TimeoutSeconds 30 -AcyclicModuleCount 768
+      - name: Upload CA-2.2 frontend depth boundary evidence
+        if: always() && (github.head_ref == 'devagent-ca2-frontend-depth-fix-20261130' || github.ref == 'refs/heads/devagent-ca2-frontend-depth-fix-20261130')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ca-2-2-frontend-depth-guards-${{ github.sha }}
+          path: Build/FrontendDepthGuards
           if-no-files-found: warn
           retention-days: 90
       - name: H.4.0-B Windows x64 stack-probe and unwind regression
