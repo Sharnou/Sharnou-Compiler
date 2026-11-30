@@ -86,7 +86,58 @@ $sizeHeaders = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 60))
 $characteristics = [UInt16](Read-U16 -Bytes $bytes -Offset ($opt + 70))
 if ($sectionAlignment -ne 0x1000 -or $fileAlignment -ne 0x200) { Fail-PE 'Unexpected PE section or file alignment.' }
 if (($characteristics -band 0x0100) -eq 0 -or ($characteristics -band 0x0040) -eq 0) { Fail-PE 'NX or DYNAMIC_BASE is not enabled.' }
-if ((Read-U32 -Bytes $bytes -Offset ($opt + 108)) -lt 16) { Fail-PE 'PE data-directory count is less than 16.' }
+if (($opt + $optionalSize) -gt $bytes.Length) { Fail-PE 'Optional header extends beyond end of file.' }
+$directoryCount = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 108))
+$directoryBytes = [UInt64]($optionalSize - 112)
+$physicalDirectorySlots = [UInt64][Math]::Floor([double]$directoryBytes / 8.0)
+if ($directoryCount -lt 16) { Fail-PE 'PE data-directory count is less than 16.' }
+if ($directoryCount -gt $physicalDirectorySlots) { Fail-PE 'NumberOfRvaAndSizes exceeds complete data-directory slots in SizeOfOptionalHeader.' }
+if ($directoryCount -gt 16) { Fail-PE 'Stage0 PE profile supports exactly the standard 16 data-directory entries.' }
+
+$directoryNames = @('Export','Import','Resource','Exception','Security','BaseRelocation','Debug','Architecture','GlobalPointer','TLS','LoadConfiguration','BoundImport','IAT','DelayImport','CLR','Reserved')
+$directoryEntries = New-Object 'System.Collections.Generic.List[object]'
+for ($directoryIndex = 0; $directoryIndex -lt [int]$directoryCount; $directoryIndex++) {
+    $directoryOffset = $opt + 112 + ($directoryIndex * 8)
+    $address = [UInt64](Read-U32 -Bytes $bytes -Offset $directoryOffset)
+    $directorySize = [UInt64](Read-U32 -Bytes $bytes -Offset ($directoryOffset + 4))
+    if ($directoryIndex -in @(7,15) -and ($address -ne 0 -or $directorySize -ne 0)) {
+        Fail-PE ("Reserved PE data-directory entry '$($directoryNames[$directoryIndex])' must be zero.")
+    }
+    if ($directoryIndex -eq 8) {
+        if ($directorySize -ne 0) { Fail-PE 'GlobalPointer data-directory Size must be zero.' }
+        if ($address -ne 0) { $directoryEntries.Add([pscustomobject]@{ Index=$directoryIndex; Name='GlobalPointer'; Address=$address; Size=$directorySize }) }
+        continue
+    }
+    if (($address -eq 0) -xor ($directorySize -eq 0)) {
+        Fail-PE ("PE data-directory entry '$($directoryNames[$directoryIndex])' has a half-zero address/size pair.")
+    }
+    if ($address -eq 0 -and $directorySize -eq 0) { continue }
+    if ($directoryIndex -eq 4) {
+        if (($address % 8) -ne 0) { Fail-PE 'Security directory file offset is not 8-byte aligned.' }
+        $securityEnd = $address + $directorySize
+        if ($securityEnd -lt $address -or $securityEnd -gt [UInt64]$bytes.Length) { Fail-PE 'Security directory file-offset range exceeds file bounds.' }
+        $certificateCursor = $address
+        while ($certificateCursor -lt $securityEnd) {
+            if (($certificateCursor + 8) -gt $securityEnd) { Fail-PE 'WIN_CERTIFICATE header is truncated.' }
+            $certificateLength = [UInt64](Read-U32 -Bytes $bytes -Offset ([int]$certificateCursor))
+            $certificateRevision = Read-U16 -Bytes $bytes -Offset ([int]($certificateCursor + 4))
+            $certificateType = Read-U16 -Bytes $bytes -Offset ([int]($certificateCursor + 6))
+            if ($certificateLength -lt 8 -or $certificateRevision -notin @(0x0100,0x0200) -or $certificateType -eq 0) {
+                Fail-PE 'WIN_CERTIFICATE header fields or dwLength are invalid.'
+            }
+            $paddedLength = [UInt64]([Math]::Ceiling([double]$certificateLength / 8.0) * 8.0)
+            if (($certificateCursor + $paddedLength) -gt $securityEnd) { Fail-PE 'WIN_CERTIFICATE padded length exceeds Security directory size.' }
+            $certificateCursor += $paddedLength
+        }
+        if ($certificateCursor -ne $securityEnd) { Fail-PE 'WIN_CERTIFICATE padded lengths do not sum to Security directory size.' }
+        $directoryEntries.Add([pscustomobject]@{ Index=4; Name='Security'; Address=$address; Size=$directorySize })
+        continue
+    }
+    if ($directoryIndex -notin @(1,3,5,12)) {
+        Fail-PE ("Stage0 PE profile does not support nonzero '$($directoryNames[$directoryIndex])' data directory.")
+    }
+    $directoryEntries.Add([pscustomobject]@{ Index=$directoryIndex; Name=$directoryNames[$directoryIndex]; Address=$address; Size=$directorySize })
+}
 
 $sectionTable = $opt + $optionalSize
 $sections = [System.Collections.Generic.List[object]]::new()
@@ -145,6 +196,20 @@ if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472 -or ($idata.F
 if (($reloc.Flags -band 0x40) -eq 0 -or ($reloc.Flags -band 0x40000000) -eq 0 -or ($reloc.Flags -band 0xA0000000) -ne 0 -or ($reloc.Flags -band 0x02000000) -eq 0) { Fail-PE '.reloc must be read-only initialized data and discardable.' }
 foreach ($section in @($pdata, $xdata)) { if (($section.Flags -band 0x40000000) -eq 0 -or ($section.Flags -band 0xA0000000) -ne 0) { Fail-PE "$($section.Name) must be read-only initialized data." } }
 if ($entryRva -lt $text.Rva -or $entryRva -ge ($text.Rva + $text.VirtualSize)) { Fail-PE 'Entry point is outside .text.' }
+
+# Every supported RVA-based Stage0 directory must have a checked, image-bounded,
+# section-mapped and raw-backed extent. Do not impose a blanket overlap rule:
+# the individual Import/IAT and table parsers below enforce their own semantics.
+foreach ($directory in $directoryEntries) {
+    if ($directory.Index -eq 4 -or $directory.Index -eq 8) { continue }
+    $startRva = [UInt64]$directory.Address
+    $rangeSize = [UInt64]$directory.Size
+    $endRva = $startRva + $rangeSize
+    if ($endRva -le $startRva -or $endRva -gt [UInt64]$sizeImage) {
+        Fail-PE ("$($directory.Name) directory RVA range overflows or exceeds SizeOfImage.")
+    }
+    $null = Convert-RvaToOffset -Rva $startRva -Size $rangeSize -Sections $sections.ToArray() -FileSize $bytes.Length
+}
 
 $exceptionRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 136))
 $exceptionSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 140))
