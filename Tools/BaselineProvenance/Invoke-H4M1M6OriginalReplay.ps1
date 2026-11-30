@@ -282,6 +282,28 @@ try {
     $executionVerifierHash = Get-E3Sha256 -Path $executionVerifierPath
     if ($executionCompilerHash -cne $originalCompilerHash) { throw 'Execution-tree compiler is not the exact original M1-M6 compiler.' }
     if ($executionVerifierHash -cne $originalVerifierHash) { throw 'Execution-tree PE verifier is not the exact original M1-M6 verifier.' }
+    if ($Fix1ImportLayout) {
+        $fix1PatchRecord = Invoke-H4M1M6ImportFix1Patch -CompilerPath $executionCompilerPath -ExpectedOriginalSha256 $originalCompilerHash
+        $executionCompilerHash = Get-E3Sha256 -Path $executionCompilerPath
+        if ($executionCompilerHash -cne [string]$fix1PatchRecord.patched_sha256 -or $executionCompilerHash -ceq $originalCompilerHash) {
+            throw 'Fix1 execution compiler hash does not match the independently recorded transformed source.'
+        }
+        if ((Get-E3Sha256 -Path $executionVerifierPath) -cne $originalVerifierHash) {
+            throw 'Fix1 unexpectedly changed the original archived PE verifier.'
+        }
+        Write-E3Json -Path (Join-Path $outputFull 'fix1-compiler-transformation.v1.json') -Value ([ordered]@{
+            schema_version=1; transform='H4M1M6_IMPORT_LAYOUT_FIX1'
+            source_path='Stage0/SharnouCompiler.ps1'
+            source_bytes=[long]$fix1PatchRecord.bytes
+            original_archive_compiler_sha256=$originalCompilerHash
+            fix1_execution_compiler_sha256=$executionCompilerHash
+            layout=$fix1PatchRecord.layout
+            verifier_source_changed=$false
+            five_original_test_drivers_changed=$false
+            original_archive_changed=$false
+            pristine_source_tree_changed=$false
+        })
+    }
 
     $expectedHarnessHashes = [ordered]@{
         'Tests\Test-Stage2.ps1'='8735426e7ce1f27137827a726b245ea78f9aac0262fa1410db73a5fa43a0f891'
