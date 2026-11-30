@@ -901,12 +901,26 @@ E.3 adds an original 83-case Windows PowerShell 5.1 replay: Stage 2 25, Stage 4 
 - **Historical original replay:** FAILED_PRESERVED (79 executed, 36 passed, 43 failed, 0 skipped) in the same run. Do not replace it with candidate evidence.
 - **Disposition:** E.3.1 forensic root cause IDENTIFIED; E.3.2 isolated Fix1 Windows qualification PASS; baseline authorization NOT GRANTED. PR #76 remains open/draft; E.4 remains NOT STARTED; H.4.0-F remains CLOSED. Default branch, baseline, merge and release remain unchanged and unauthorized.
 
-## Latest CA-2026-11-30 audit update
+## Latest CA-2026-11-30 audit update — 2026-11-30
 
-- CA-1 verifier and Stage0 IAT repair: isolated Windows qualification PASS (119 assertions), PRs #79/#80.
-- CA-2.1 pre-fix: four real PowerShell CallDepthOverflow cases reproduced at depth 768; 768-module acyclic import chain compiled.
-- CA-2.2 repair: isolated PR #89 exact-head Windows PASS, 13/13, run #46405082448, artifact #15370849472. Frozen E.3.2 rerun remained 83/83 in artifact #15371399658; historical original replay remained 79/83 (36 pass / 43 fail / 0 skip).
-- CA-3 U64 immediate PRs #86/#87 remain subject to independent evidence review.
-- CA-4.1 entry-point/unwind coverage is the next audit-only objective; static suspicion only, no confirmed finding or repair yet.
-- CA-5.2 output transaction repair PR #88: Windows-qualified in run #46403116332; keep PR draft.
-- CA-6 remains open. The overall audit is NOT COMPLETE. All candidates remain unmerged/draft; baseline/default branch/release remain unchanged and unauthorized.
+- **CA-1 — PE IAT/import integrity:** five pre-fix verifier gaps reproduced. CA-1.1 verifier hardening and CA-1.2 Stage0 FirstThunk layout repair passed 119 post-fix assertions in exact-head Windows runs #46387172493 / #46387209850. PRs #79/#80 remain draft/open/unmerged.
+- **CA-2 — frontend/resource recursion:** CA-2.1 reproduced four PowerShell CallDepthOverflow families at depth 768; 768-module acyclic graph control passed, two-module cycle rejected. CA-2.2 bounded recursion repair passed 13/13 adversarial Windows tests on run #46405082448. Limits: expression/call 24, unary 64, block 64, semantic/AST 64. PR #89 remains draft.
+- **CA-3 — unsigned 64-bit immediate handling:** pre-fix high-bit U64 patterns were rejected by the signed Int64 path. CA-3.2 now validates signed/unsigned widths separately and serializes exact UInt64 little-endian values; exact-head runs #46397998771 / #46398042379 passed 81 ABI planner tests and boundary checks. Frozen E.3.2 also reran 83/83. PR #87 remains draft.
+- **CA-4.1 — entrypoint/unwind audit:** two self-consistent malformed AddressOfEntryPoint mutations were accepted pre-fix (entry 0x1001 skips PUSH RBP; entry 0x13C2 targets unwind-unlisted probe helper). Audit run #46415337556, PR #91.
+- **CA-4.2 — entrypoint/unwind repair:** Stage0 verifier requires AddressOfEntryPoint equal the first bounded RUNTIME_FUNCTION.BeginAddress; both CA-4.1 mutations reject with specific diagnostic. Run #46426176499, artifact #15382625228, PR #92.
+- **CA-4.3 — section-header/permission audit:** run #46428342466 confirmed three pre-fix gaps: SizeOfHeaders 0x200 although the section-table end is 0x278, executable .idata, and writable .reloc. Artifact #15383715990 retains the baseline and all three mutants; PR #93 is audit-only.
+- **CA-4.4 — header/permission repair:** verifier enforces FileAlignment-rounded complete SizeOfHeaders, non-executable .idata, and read-only initialized discardable .reloc. Full exact-head Windows workflow #46429244052 completed SUCCESS on tested code head `a669cfb823b96b5e85e1c13f4cdb98d1d5cc1151`. Artifact #15384751649 records clean baseline accepted and all three exact malformed mutants rejected with intended diagnostics (0 accepted, 3 rejected, 7 assertions). PR #94 remains draft/open/unmerged.
+- **CA-5.2 — output transaction:** compile output publication is staged, verified, and atomically replaced; failure preserves last-known-good output, input aliasing rejected, no temp leaks. Windows run #46403116332 passed. PR #88 remains draft.
+- **CA-6 — cross-component/provenance:** NOT YET EXECUTED; remains open.
+
+### Frozen M1-M6 reference and historical replay
+
+- Frozen E.3.2 candidate reference in latest full workflow #46429244052: artifact [15382838709](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052/artifacts/15382838709), 120,737 bytes, SHA-256 `4dc1e88a9f7939e70c6f6412d650cee30e9c96a378104b74fc9116f8d52b3f69`; exactly 83 executed, 83 passed, 0 failed, 0 skipped. All 44 generated-PE and 64 evidence inventory entries matched actual archive member sizes and hashes.
+- The same workflow preserves the original, unmodified M1-M6 replay as 79 executed, 36 passed, 43 failed, 0 skipped in artifact [15383013425](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052/artifacts/15383013425). This historical result is never replaced by Fix1 candidate results.
+- Original archive, sidecar, archived verifier and five original suite-driver sources remain unchanged. Frozen reference promotion remains unauthorized.
+
+### Next audit target
+
+CA-4.5 should audit base-relocation blocks before code repair: PageRVA alignment, SizeOfBlock minimum/evenness/file-backed range, block ordering/overlap, relocation entry types and target bounds. Use a fresh compiler-generated PE and one-field mutations against the unchanged CA-4.4 verifier. Only verifier-accepted malformed images count as findings. Follow with remaining data-directory/section arithmetic, SizeOfImage/header bounds, complete .pdata/.xdata coverage, unwind opcode/slot/padding rules, chained unwind and handler relationships. CA-6 cross-component/provenance audit follows.
+
+**Overall campaign state:** CA-1 through CA-5.2 have isolated, bounded audit results and repairs; CA-4.4 is now Windows-qualified. CA-4.5 and CA-6 remain open. The complete compiler audit is NOT COMPLETE. PRs remain open/draft/unmerged; default branch, frozen baseline and release remain unchanged and unauthorized.
