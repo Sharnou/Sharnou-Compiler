@@ -135,6 +135,20 @@ $bytes = Copy-Bytes $baseline
 W32 $bytes ($directories + (8 * 8)) ([UInt32]($text.Rva + $text.VirtualSize + 0x40))
 Check 'GlobalPointer-Interior-Text-Raw-Padding' $bytes $false 'not backed by section data.'
 
+# The inter-section alignment gap is not owned by either section and must not
+# become RVA-backed merely because its address falls below SizeOfImage.
+$bytes = Copy-Bytes $baseline
+W32 $bytes ($directories + (8 * 8)) ([UInt32]0x1800)
+Check 'GlobalPointer-Inter-Section-Alignment-Gap' $bytes $false 'not backed by section data.'
+
+# A directory extent may start in file-backed raw data and still be invalid
+# when its end crosses the section's declared virtual extent.
+$reloc = $sections['.reloc']
+$bytes = Copy-Bytes $baseline
+W32 $bytes ($directories + (5 * 8)) ([UInt32]($reloc.Rva + $reloc.VirtualSize - 4))
+W32 $bytes ($directories + (5 * 8) + 4) ([UInt32]8)
+Check 'BaseRelocation-Range-Crosses-VirtualSize-Into-Raw-Padding' $bytes $false 'not backed by section data.'
+
 # Import DLL name strings must terminate before the declared virtual extent.
 # A normal string wholly inside .rdata is a positive control.
 $bytes = Copy-Bytes $baseline
