@@ -18,6 +18,7 @@ on:
       - devagent-h4-e3-1-pe-capture-20261130
       - devagent-h4-e3-2-import-layout-fix1-20261130
       - devagent-compiler-audit-20261130
+      - devagent-peverifier-iat-fix-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -34,6 +35,7 @@ on:
       - devagent-h4-e2-windows-real-archive-audit-20261129
       - devagent-h4-e3-2-import-layout-fix1-20261130
       - devagent-compiler-audit-20261130
+      - devagent-peverifier-iat-fix-20261130
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -274,15 +276,15 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ImportFix1.ps1
-      - name: Compiler integrity audit - capture pre-fix IAT verifier gaps
+      - name: Compiler integrity audit - reject malformed IAT/descriptor mutations
         shell: powershell
         timeout-minutes: 8
-        run: .\\Tests\\PEVerifier\\Test-PEVerifierIatIntegrity.ps1 -RecordExistingGaps
-      - name: Upload compiler integrity audit pre-fix observations
+        run: .\\Tests\\PEVerifier\\Test-PEVerifierIatIntegrity.ps1
+      - name: Upload compiler integrity audit post-fix observations
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ca-1-pe-verifier-pre-fix-${{ github.sha }}
+          name: ca-1-pe-verifier-post-fix-${{ github.sha }}
           path: Build/PEVerifierAudit
           if-no-files-found: warn
           retention-days: 90

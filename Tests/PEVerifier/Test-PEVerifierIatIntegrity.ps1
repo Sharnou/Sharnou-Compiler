@@ -155,19 +155,25 @@ function Invoke-AuditVerifier {
     }
 }
 function Invoke-AuditMutation {
-    param([string]$Name,[scriptblock]$Mutation)
+    param([string]$Name,[scriptblock]$Mutation,[string]$ExpectedDiagnostic)
     $image = [IO.File]::ReadAllBytes($basePath)
     $layout = Get-AuditPeLayout -Bytes $image
     & $Mutation $image $layout
     $mutatedPath = Join-Path $buildRoot ($Name + '.exe')
     [IO.File]::WriteAllBytes($mutatedPath,$image)
     $observed = Invoke-AuditVerifier -Path $mutatedPath
+    $script:Observations.Add([pscustomobject]@{
+        case = $Name
+        verifier_accepted_malformed_image = [bool]$observed.Accepted
+        diagnostic = [string]$observed.Message
+    })
     if ($RecordExistingGaps) {
         $gap = $observed.Accepted
-        $script:Observations.Add([pscustomobject]@{ case=$Name; verifier_accepted_malformed_image=$gap; diagnostic=$observed.Message })
         Assert-Audit $gap ("Pre-fix gap reproduced: verifier accepted malformed PE: $Name")
     } else {
-        Assert-Audit (-not $observed.Accepted -and $observed.Message -match 'PE verification failed:') ("Malformed PE rejected: $Name")
+        Assert-Audit (-not $observed.Accepted -and
+            $observed.Message -match 'PE verification failed:' -and
+            $observed.Message.IndexOf($ExpectedDiagnostic,[StringComparison]::OrdinalIgnoreCase) -ge 0) ("Malformed PE rejected with expected diagnostic: $Name")
     }
 }
 $baselineResult = Invoke-AuditVerifier -Path $basePath
@@ -183,49 +189,51 @@ try {
     Assert-Audit (($layout.IatRva -ge $idataSection[0].Rva) -and
         (($layout.IatRva + $layout.IatSize) -le ($idataSection[0].Rva + $idataSection[0].VirtualSize))) 'Baseline IAT directory is section-backed.'
 
-    Invoke-AuditMutation -Name 'IAT-directory-underreported' -Mutation {
+    Invoke-AuditMutation -Name 'IAT-directory-underreported' -ExpectedDiagnostic 'IAT directory does not cover the complete FirstThunk array and null terminator' -Mutation {
         param($image,$info)
         Set-AuditU32 -Bytes $image -Offset ($info.OptionalHeaderOffset + 212) -Value ([UInt32]8)
     }
-    Invoke-AuditMutation -Name 'IAT-directory-overlaps-import-directory' -Mutation {
+    Invoke-AuditMutation -Name 'IAT-directory-overlaps-import-directory' -ExpectedDiagnostic 'Import and IAT data directories overlap' -Mutation {
         param($image,$info)
         Set-AuditU32 -Bytes $image -Offset ($info.OptionalHeaderOffset + 208) -Value ([UInt32]$info.ImportRva)
     }
-    Invoke-AuditMutation -Name 'IAT-entry-does-not-match-lookup' -Mutation {
+    Invoke-AuditMutation -Name 'IAT-entry-does-not-match-lookup' -ExpectedDiagnostic 'does not match its lookup entry' -Mutation {
         param($image,$info)
         Set-AuditU64 -Bytes $image -Offset $info.Descriptors[0].IatOffset -Value ([UInt64]0x12345678)
     }
-    Invoke-AuditMutation -Name 'IAT-null-terminator-overwritten' -Mutation {
+    Invoke-AuditMutation -Name 'IAT-null-terminator-overwritten' -ExpectedDiagnostic 'has a nonzero null terminator' -Mutation {
         param($image,$info)
         Set-AuditU64 -Bytes $image -Offset $info.Descriptors[0].IatTerminatorOffset -Value ([UInt64]1)
     }
-    Invoke-AuditMutation -Name 'FirstThunk-arrays-overlap' -Mutation {
+    Invoke-AuditMutation -Name 'FirstThunk-arrays-overlap' -ExpectedDiagnostic 'FirstThunk arrays for import descriptor indices' -Mutation {
         param($image,$info)
         if ($info.Descriptors.Count -lt 2) { throw 'Overlap mutation requires at least two import descriptors.' }
         Set-AuditU32 -Bytes $image -Offset ($info.Descriptors[1].DescriptorOffset + 16) -Value ([UInt32]$info.Descriptors[0].FirstThunkRva)
     }
 
-    if ($RecordExistingGaps) {
-        $gaps = @($script:Observations | Where-Object verifier_accepted_malformed_image)
-        Write-Host ('PRE-FIX AUDIT OBSERVATION: {0}/{1} malformed-image gaps reproduced.' -f $gaps.Count,$script:Observations.Count)
-        $observationPath = Join-Path $buildRoot 'pe-verifier-pre-fix-observations.v1.json'
-        $observationDocument = [pscustomobject]@{
-            schema_version = 1
-            audit = 'CA-1-PE-VERIFIER-IAT-INTEGRITY'
-            baseline_executable_sha256 = [string]((Get-FileHash -LiteralPath $basePath -Algorithm SHA256).Hash.ToLowerInvariant())
-            record_mode = 'PRE_FIX'
-            observations = [object[]]$script:Observations.ToArray()
-            clean_baseline_accepted = [bool]$baselineResult.Accepted
-        }
-        $observationJson = ConvertTo-Json -InputObject $observationDocument -Depth 8
-        if ($observationJson -isnot [string] -or [string]::IsNullOrWhiteSpace($observationJson)) {
-            throw 'Pre-fix observation serialization did not produce a non-empty JSON string.'
-        }
-        [System.IO.File]::WriteAllText($observationPath,[string]$observationJson,[System.Text.UTF8Encoding]::new($false))
-        if (-not (Test-Path -LiteralPath $observationPath -PathType Leaf)) { throw 'Pre-fix observation JSON was not persisted.' }
-        $null = Get-Content -LiteralPath $observationPath -Raw | ConvertFrom-Json -ErrorAction Stop
-        Write-Host 'Pre-fix observation JSON was written and parsed successfully.'
+    $observationsArray = [object[]]$script:Observations.ToArray()
+    $gapCount = @($observationsArray | Where-Object { $_.verifier_accepted_malformed_image }).Count
+    $recordMode = if ($RecordExistingGaps) { 'PRE_FIX' } else { 'POST_FIX' }
+    Write-Host ('{0} AUDIT OBSERVATION: {1}/{2} malformed images accepted by verifier.' -f $recordMode,$gapCount,$observationsArray.Count)
+    $observationPath = Join-Path $buildRoot 'pe-verifier-iat-integrity-observations.v1.json'
+    $observationDocument = [pscustomobject]@{
+        schema_version = 1
+        audit = 'CA-1-PE-VERIFIER-IAT-INTEGRITY'
+        baseline_executable_sha256 = [string]((Get-FileHash -LiteralPath $basePath -Algorithm SHA256).Hash.ToLowerInvariant())
+        record_mode = [string]$recordMode
+        observations = $observationsArray
+        malformed_images_accepted = [int]$gapCount
+        malformed_images_tested = [int]$observationsArray.Count
+        clean_baseline_accepted = [bool]$baselineResult.Accepted
     }
+    $observationJson = ConvertTo-Json -InputObject $observationDocument -Depth 8
+    if ($observationJson -isnot [string] -or [string]::IsNullOrWhiteSpace($observationJson)) {
+        throw 'IAT integrity observation serialization did not produce a non-empty JSON string.'
+    }
+    [System.IO.File]::WriteAllText($observationPath,[string]$observationJson,[System.Text.UTF8Encoding]::new($false))
+    if (-not (Test-Path -LiteralPath $observationPath -PathType Leaf)) { throw 'IAT integrity observation JSON was not persisted.' }
+    $null = Get-Content -LiteralPath $observationPath -Raw | ConvertFrom-Json -ErrorAction Stop
+    Write-Host 'IAT integrity observation JSON was written and parsed successfully.'
 } catch {
     $script:Failures.Add(("AUDIT EXECUTION ERROR: " + $_.Exception.Message))
     if (-not [string]::IsNullOrWhiteSpace([string]$_.ScriptStackTrace)) { Write-Host ('AUDIT STACK: ' + [string]$_.ScriptStackTrace) }

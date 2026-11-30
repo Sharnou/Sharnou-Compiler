@@ -359,10 +359,16 @@ $iatSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 212))
 if ($importSize -lt 20 -or $relocSize -lt 12 -or $iatSize -lt 8) { Fail-PE 'Import, IAT, or relocation directory is missing.' }
 if ($importRva -lt $idata.Rva -or ($importRva + $importSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'Import directory is outside .idata.' }
 if ($iatRva -lt $idata.Rva -or ($iatRva + $iatSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'IAT directory is outside .idata.' }
+$importDirectoryEnd = [UInt64]($importRva + $importSize)
+$iatDirectoryEnd = [UInt64]($iatRva + $iatSize)
+if ($importRva -lt $iatDirectoryEnd -and $iatRva -lt $importDirectoryEnd) {
+    Fail-PE 'Import and IAT data directories overlap.'
+}
 if ($relocRva -lt $reloc.Rva -or ($relocRva + $relocSize) -gt ($reloc.Rva + $reloc.VirtualSize)) { Fail-PE 'Relocation directory is outside .reloc.' }
 $importOffset = Convert-RvaToOffset -Rva $importRva -Size $importSize -Sections $sections.ToArray() -FileSize $bytes.Length
 $foundDlls = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $foundImports = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+$iatRanges = New-Object 'System.Collections.Generic.List[object]'
 $descriptorIndex = 0
 while ($true) {
     if ($descriptorIndex -gt 15) { Fail-PE 'Import descriptor array has no null terminator.' }
@@ -383,6 +389,10 @@ while ($true) {
     $dllName = Read-AsciiZAtRva -Rva $nameRva -Sections $sections.ToArray() -Bytes $bytes
     $null = $foundDlls.Add($dllName)
     $lookupRva = if ($oft -ne 0) { $oft } else { $firstThunk }
+    if (($lookupRva % 8) -ne 0 -or ($firstThunk % 8) -ne 0) {
+        Fail-PE "Import lookup and FirstThunk tables for '$dllName' are not eight-byte aligned."
+    }
+    $lookupValues = New-Object 'System.Collections.Generic.List[UInt64]'
     $thunkTerminated = $false
     for ($thunkIndex = 0; $thunkIndex -lt 128; $thunkIndex++) {
         $thunkRva = $lookupRva + ([UInt64]$thunkIndex * 8)
@@ -394,11 +404,48 @@ while ($true) {
         $importName = Read-AsciiZAtRva -Rva ($thunkValue + 2) -Sections $sections.ToArray() -Bytes $bytes
         if ([string]::IsNullOrWhiteSpace($importName)) { Fail-PE 'Import-by-name record has an empty API name.' }
         $null = $foundImports.Add($importName)
-        $iatEntryRva = $firstThunk + ([UInt64]$thunkIndex * 8)
-        $null = Convert-RvaToOffset -Rva $iatEntryRva -Size 8 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $lookupValues.Add([UInt64]$thunkValue)
     }
     if (-not $thunkTerminated) { Fail-PE "Import lookup table for '$dllName' has no null thunk." }
+    $iatArraySize = [UInt64](($lookupValues.Count + 1) * 8)
+    $iatEndRva = [UInt64]($firstThunk + $iatArraySize)
+    if ($firstThunk -lt $iatRva -or $iatEndRva -gt $iatDirectoryEnd) {
+        Fail-PE ("IAT directory does not cover the complete FirstThunk array and null terminator for import descriptor index {0}." -f $descriptorIndex)
+    }
+    $iatOffset = Convert-RvaToOffset -Rva $firstThunk -Size $iatArraySize -Sections $sections.ToArray() -FileSize $bytes.Length
+    $iatRanges.Add([pscustomobject]@{
+        DescriptorIndex = $descriptorIndex
+        Dll = $dllName
+        StartRva = $firstThunk
+        EndRva = $iatEndRva
+        RawOffset = $iatOffset
+        ApiCount = $lookupValues.Count
+        LookupValues = $lookupValues.ToArray()
+    })
     $descriptorIndex++
+}
+for ($left = 0; $left -lt $iatRanges.Count; $left++) {
+    for ($right = $left + 1; $right -lt $iatRanges.Count; $right++) {
+        if ($iatRanges[$left].StartRva -lt $iatRanges[$right].EndRva -and
+            $iatRanges[$right].StartRva -lt $iatRanges[$left].EndRva) {
+            Fail-PE ("FirstThunk arrays for import descriptor indices {0} and {1} overlap." -f $iatRanges[$left].DescriptorIndex, $iatRanges[$right].DescriptorIndex)
+        }
+    }
+}
+foreach ($iatRange in $iatRanges) {
+    for ($thunkIndex = 0; $thunkIndex -lt $iatRange.ApiCount; $thunkIndex++) {
+        $iatEntryOffset = $iatRange.RawOffset + ($thunkIndex * 8)
+        $iatValue = Read-U64 -Bytes $bytes -Offset $iatEntryOffset
+        $lookupValue = [UInt64]$iatRange.LookupValues[$thunkIndex]
+        if ($iatValue -ne $lookupValue) {
+            Fail-PE ("IAT entry {0} for import descriptor index {1} does not match its lookup entry." -f $thunkIndex, $iatRange.DescriptorIndex)
+        }
+    }
+    $iatTerminatorOffset = $iatRange.RawOffset + ($iatRange.ApiCount * 8)
+    $iatTerminator = Read-U64 -Bytes $bytes -Offset $iatTerminatorOffset
+    if ($iatTerminator -ne 0) {
+        Fail-PE ("IAT array for import descriptor index {0} has a nonzero null terminator." -f $iatRange.DescriptorIndex)
+    }
 }
 if ($foundDlls.Count -ne 5) { Fail-PE ("Expected exactly five reviewed Windows system DLL import descriptors, found {0}." -f $foundDlls.Count) }
 foreach ($dll in @('KERNEL32.dll', 'USER32.dll', 'D3D11.dll', 'DXGI.dll', 'Ws2_32.dll')) { if (-not $foundDlls.Contains($dll)) { Fail-PE "Missing required DLL '$dll'." } }
