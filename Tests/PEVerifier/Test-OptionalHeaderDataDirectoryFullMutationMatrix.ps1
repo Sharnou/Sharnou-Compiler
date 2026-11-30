@@ -29,6 +29,15 @@ $base=[IO.File]::ReadAllBytes((Join-Path $out 'baseline.exe'))
 $pe=[int](U32 $base 0x3c);$opt=$pe+24;$optSize=[int](U16 $base ($pe+20));$dirs=$opt+112
 if((U16 $base $opt)-ne 0x20b -or $optSize -lt 240){throw 'Fixture must be a complete PE32+ image.'}
 $names=@('Export','Import','Resource','Exception','Security','BaseRelocation','Debug','Architecture','GlobalPointer','TLS','LoadConfiguration','BoundImport','IAT','DelayImport','CLR','Reserved')
+$sectionTable=$opt+$optSize
+$sectionCount=[int](U16 $base ($pe+6))
+$globalPointerRva=[UInt32]0
+for($sectionIndex=0;$sectionIndex -lt $sectionCount;$sectionIndex++){
+ $sectionHeader=$sectionTable+($sectionIndex*40)
+ $sectionName=[Text.Encoding]::ASCII.GetString($base,$sectionHeader,8).Trim([char[]]@(0))
+ if($sectionName -eq '.rdata'){$globalPointerRva=[UInt32](U32 $base ($sectionHeader+12));break}
+}
+if($globalPointerRva -eq 0){throw 'Fixture has no raw-backed .rdata section for the GlobalPointer positive control.'}
 $script:baselinePath=Join-Path $out 'baseline.exe'
 Check 'Clean-Stage0-Baseline' (Copy-Bytes $base) $true ''
 $b=Copy-Bytes $base;W32 $b ($opt+108) ([UInt32]17)
@@ -42,7 +51,7 @@ Check 'OptionalHeader-Extends-Past-File' $b $false 'Optional header extends beyo
 for($i=0;$i -lt 16;$i++){
  $entry=$names[$i];$addr=$dirs+($i*8);$size=$addr+4
  if($i -eq 8){
-  $b=Copy-Bytes $base;W32 $b $addr ([UInt32]0x2000)
+  $b=Copy-Bytes $base;W32 $b $addr $globalPointerRva
   Check 'GlobalPointer-Valid-Nonzero-RVA-Zero-Size' $b $true ''
   $b=Copy-Bytes $base;W32 $b $size ([UInt32]1)
   Check 'GlobalPointer-Invalid-Nonzero-Size' $b $false 'GlobalPointer data-directory Size must be zero.'
@@ -92,7 +101,6 @@ foreach($cert in @(
  Check ("Security-Certificate-"+$cert.name) $b $false $cert.diag
 }
 # Certificate-table file offsets must not alias bytes mapped as PE headers or section data.
-$sectionTable=$opt+$optSize
 $firstSectionRaw=[UInt64](U32 $base ($sectionTable+20))
 $b=Copy-Bytes $base;W32 $b $sec ([UInt32]$firstSectionRaw);W32 $b ($sec+4) ([UInt32]16)
 W32 $b ([int]$firstSectionRaw) ([UInt32]16);W16 $b ([int]$firstSectionRaw+4) ([UInt16]0x0200);W16 $b ([int]$firstSectionRaw+6) ([UInt16]2)
@@ -112,7 +120,24 @@ foreach($g in @(
  $b=Copy-Bytes $base;$o=$dirs+($g.index*8);W32 $b $o $g.rva;W32 $b ($o+4) $g.size
  Check $g.name $b $false $g.diag
 }
-$report=[pscustomobject]@{schema='ca4-9-1-full-mutation-matrix.v1';case_count=$script:results.Count;passed=$script:results.Count;failed=0;cases=$script:results.ToArray();frozen_e3_2_reference_modified=$false;historical_m1_m6_reference_modified=$false}
+$report=[pscustomobject]@{
+ schema='ca4-9-1-full-mutation-matrix.v1'
+ repository='Sharnou/Sharnou-Compiler'
+ tested_commit=[string]$env:GITHUB_SHA
+ workflow_run_id=[string]$env:GITHUB_RUN_ID
+ workflow_run_attempt=[string]$env:GITHUB_RUN_ATTEMPT
+ runner_os=[string]$env:RUNNER_OS
+ powershell_version=$PSVersionTable.PSVersion.ToString()
+ verifier_sha256=(Get-FileHash -LiteralPath $verifier -Algorithm SHA256).Hash.ToLowerInvariant()
+ test_driver_sha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant()
+ baseline=[pscustomobject]@{byte_length=$base.Length;sha256=(Get-FileHash -LiteralPath (Join-Path $out 'baseline.exe') -Algorithm SHA256).Hash.ToLowerInvariant();pe_machine=('0x{0:X4}' -f (U16 $base ($pe+4)));optional_header_magic=('0x{0:X4}' -f (U16 $base $opt));size_of_optional_header=$optSize;number_of_rva_and_sizes=(U32 $base ($opt+108));size_of_image=(U32 $base ($opt+56))}
+ case_count=$script:results.Count
+ passed=$script:results.Count
+ failed=0
+ cases=$script:results.ToArray()
+ frozen_e3_2_reference_modified=$false
+ historical_m1_m6_reference_modified=$false
+}
 $reportPath=Join-Path $out 'ca4-9-1-full-mutation-matrix.v1.json'
 $report|ConvertTo-Json -Depth 10|Set-Content -LiteralPath $reportPath -Encoding UTF8
 Write-Host "CA-4.9.1 PASS: $($script:results.Count) complete matrix cases."
