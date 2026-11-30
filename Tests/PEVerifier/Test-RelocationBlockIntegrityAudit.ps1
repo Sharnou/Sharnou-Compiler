@@ -11,6 +11,9 @@ $buildRoot = Join-Path $root 'Build\CA4RelocationAudit'
 $encoding = [System.Text.UTF8Encoding]::new($false,$true)
 $script:checks = 0
 $script:observations = New-Object 'System.Collections.Generic.List[object]'
+$compilerHashBefore = (Get-FileHash -LiteralPath $compilerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$verifierHashBefore = (Get-FileHash -LiteralPath $verifierPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$fixtureHashBefore = (Get-FileHash -LiteralPath $fixturePath -Algorithm SHA256).Hash.ToLowerInvariant()
 
 foreach ($required in @($compilerPath,$verifierPath,$fixturePath)) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Missing CA-4.5 relocation audit input: $required" }
@@ -180,6 +183,14 @@ try {
         param($bytes)
         Write-AuditU16 -Bytes $bytes -Offset ($layout.RelocOffset + 8) -Value ([UInt16]0x3000)
     }
+    $compilerHashAfter = (Get-FileHash -LiteralPath $compilerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $verifierHashAfter = (Get-FileHash -LiteralPath $verifierPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $fixtureHashAfter = (Get-FileHash -LiteralPath $fixturePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $compilerUnchanged = $compilerHashBefore -ceq $compilerHashAfter
+    $verifierUnchanged = $verifierHashBefore -ceq $verifierHashAfter
+    $fixtureUnchanged = $fixtureHashBefore -ceq $fixtureHashAfter
+    $script:checks += 3
+    if (-not $compilerUnchanged -or -not $verifierUnchanged -or -not $fixtureUnchanged) { throw 'CA-4.5 audit modified or unexpectedly changed a pinned source input.' }
     $accepted = @($script:observations | Where-Object { $_.verifier_accepted }).Count
     $rejected = @($script:observations | Where-Object { -not $_.verifier_accepted }).Count
     $expectationMismatch = @($script:observations | Where-Object { [bool]$_.verifier_accepted -ne [bool]$_.expected_verifier_acceptance }).Count
@@ -187,11 +198,14 @@ try {
         schema_version=1
         audit='CA-4.5-BASE-RELOCATION-BLOCK-INTEGRITY'
         mode='PRE_FIX_WINDOWS_MUTATION_OBSERVATION'
-        disposition=[string]$(if ($expectationMismatch -eq 0 -and $accepted -eq 1) { 'UNALIGNED_PAGERA_ACCEPTED; OTHER_BLOCK_GUARDS_REJECTED' } else { 'RELOCATION_OBSERVATION_DIVERGED_FROM_EXPECTATION' })
+        disposition=[string]$(if ($expectationMismatch -eq 0 -and $accepted -eq 1) { 'UNALIGNED_PAGERVA_ACCEPTED; OTHER_BLOCK_GUARDS_REJECTED' } else { 'RELOCATION_OBSERVATION_DIVERGED_FROM_EXPECTATION' })
         repository='Sharnou/Sharnou-Compiler'
-        compiler_source_sha256=(Get-AuditHash $compilerPath)
-        verifier_source_sha256=(Get-AuditHash $verifierPath)
-        fixture_source_sha256=(Get-AuditHash $fixturePath)
+        compiler_source_sha256=$compilerHashBefore
+        compiler_source_sha256_after=$compilerHashAfter
+        verifier_source_sha256=$verifierHashBefore
+        verifier_source_sha256_after=$verifierHashAfter
+        fixture_source_sha256=$fixtureHashBefore
+        fixture_source_sha256_after=$fixtureHashAfter
         baseline=[ordered]@{
             bytes=[long]$baselineBytes.Length
             sha256=(Get-AuditHash $baselinePath)
@@ -212,8 +226,9 @@ try {
         expectation_mismatches=$expectationMismatch
         assertions=$script:checks
         mutations=$script:observations.ToArray()
-        compiler_modified=$false
-        verifier_modified=$false
+        compiler_modified=([bool](-not $compilerUnchanged))
+        verifier_modified=([bool](-not $verifierUnchanged))
+        fixture_modified=([bool](-not $fixtureUnchanged))
         frozen_e3_2_reference_modified=$false
     }
     $reportPath = Join-Path $buildRoot 'ca4-5-relocation-block-audit.v1.json'
