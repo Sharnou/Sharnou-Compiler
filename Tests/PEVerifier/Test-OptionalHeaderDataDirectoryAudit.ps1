@@ -196,6 +196,7 @@ function Add-CA49SecurityOverlayControl {
         classification='POSITIVE_CONTROL'
         rationale='Security directory address is a file offset, not an RVA; a bounded WIN_CERTIFICATE framing record is appended beyond SizeOfImage. Signature cryptography is intentionally not validated by this structural parser test.'
         expectation='MUST_ACCEPT'
+        expectation_mismatch=([bool](-not $actual.Accepted))
         verifier_accepted=[bool]$actual.Accepted
         verifier_diagnostic=$actual.Diagnostic
         certificate_file_offset=('0x{0:X}' -f $certificateOffset)
