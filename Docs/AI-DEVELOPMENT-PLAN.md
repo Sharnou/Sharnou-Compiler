@@ -3,7 +3,7 @@
 **Last maintained:** 2026-11-30 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** CA-2026-11-30 compiler integrity audit; CA-1 through CA-5 have isolated qualified repairs; CA-4.5 relocation-block audit and CA-6 remain open  
+**Current focus:** CA-2026-11-30 compiler integrity audit; CA-4.6 PageRVA and CA-4.8 ImageBase repair candidates Windows-qualified; CA-4.9–CA-4.12 and CA-6 remain open  
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -549,3 +549,28 @@ CA-4.3 Windows mutation audit run [46428342466](https://github.com/Sharnou/Sharn
 CA-4.4 verifier repair PR #94 requires the complete FileAlignment-rounded SizeOfHeaders extent, forbids execute on .idata, and requires .reloc to be read-only initialized discardable data. Full Windows workflow [46429244052](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052) completed SUCCESS; the clean baseline passed and all three exact pre-fix mutants were rejected with intended diagnostics. Artifact #15384751649 records 3 rejected, 0 accepted, 7 assertions.
 
 That same exact-head workflow reran frozen E.3.2 at 83/83 and preserved the original compiler replay at 79 executed / 36 passed / 43 failed / 0 skipped. CA-4.4 is qualified only on its isolated draft branch; no default branch or baseline promotion. CA-4.5 relocation-block audit is next; CA-6 remains open.
+
+## Latest engineering sequence — CA-4.6, CA-4.8, remaining PE checks and CA-6 — 2026-11-30
+
+CA-4.6 is Windows-qualified on the inherited CA-4.8 candidate stack. Run [46445275264](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445275264) passed at exact tested head `a92516f52a6313be5405bf78fc41ceb323642de7`. Artifact [15391182336](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445275264/artifacts/15391182336), 8,562 bytes, SHA-256 `3586f3e36b20469a7b3de1bc5a1730bc09d61306f168531661c913b86be328b3`, records the clean PE accepted and all four malformed relocation variants rejected: unaligned PageRVA while preserving the DIR64 target, SizeOfBlock 8, SizeOfBlock 11, and HIGHLOW instead of DIR64. Zero expectation and diagnostic mismatches. The repair closes only PageRVA alignment; PR #96 / issue #97 remain open/draft/unmerged.
+
+CA-4.7 found that the unchanged verifier accepted an unaligned ImageBase when the .rdata relocation anchor was correspondingly adjusted. CA-4.8 now enforces 64-KiB ImageBase alignment. Exact-head PR run [46445287776](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445287776) and push run [46445275264](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445275264) both completed SUCCESS on `a92516f52a6313be5405bf78fc41ceb323642de7`. Artifact [15391880559](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445275264/artifacts/15391880559), 6,971 bytes, SHA-256 `416090a3ddf68fffa0cd770585d763c52eff1ee811a73852c9933ebf69181f84`, records 25 assertions: clean PE accepted; aligned +64-KiB control accepted; unaligned +0x1000 ImageBase with updated anchor rejected by the new alignment diagnostic; aligned stale-anchor control rejected by the existing anchor diagnostic. The evidence-report code now counts and validates the JSON round-trip assertion, so report and console counts agree.
+
+Inherited CA-4.2, CA-4.4, CA-4.6, H.4.0-B/C/D, E.1/E.2/E.3.1, original replay wrapper, E.3.2 candidate replay and final evidence gate all passed. The E.3.2 Fix1 artifact [15391936135](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445275264/artifacts/15391936135), 120,753 bytes, SHA-256 `d70ac0825c78aa875284cb0ade9f6740200ef65d45c7a694b84f0a6c7d6422d3`, reports exactly 83/83/0/0, bound to the tested branch/commit/workflow run, with 44 generated-PE and 64 evidence-file inventory entries. The original historical replay artifact [15392535113](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445275264/artifacts/15392535113), 59,240 bytes, SHA-256 `4962f73988f313fb1403e1b3cb79a0c6f14299630be1d28f726ed3e36a26fa47`, remains separately at 79 executed / 36 passed / 43 failed / 0 skipped.
+
+### Remaining PE-verifier sequence
+
+1. **CA-4.9 — issue #102:** optional-header length and all 16 data-directory entries; zero-pair semantics, declared count bounds, raw-backed ranges, overlap, unsupported nonzero directories, and Security directory file-offset rules.
+2. **CA-4.10 — issue #103:** section-table ordering; raw-pointer/file and virtual RVA/image bounds; optional-header summary fields; COFF/subsystem/DLL flags; header slack, overlay and overflow cases.
+3. **CA-4.11 — issue #104:** .pdata/.xdata DWORD alignment and topology; RUNTIME_FUNCTION/UNWIND_INFO bounds, aliases, overlap, ordering and orphaned records; unwind opcodes, slots and padding; actual Windows OS-unwind comparison.
+4. **CA-4.12 — issue #105:** integrated exact-head differential run of prior clean and malformed cases, including cross-invariant combinations.
+
+Every audit starts with fresh Stage0-generated PE fixtures and disposable mutations against the unchanged verifier. Record input/source/PE hashes, changed offsets, expected and observed acceptance, and exact diagnostic. Only demonstrated acceptance of an invalid Stage0-profile image justifies a repair; every repair remains isolated and requires Windows qualification.
+
+### CA-6 — provenance consistency
+
+After CA-4.12, execute issue #106. Map existing E.2/E.3 checks first. Then mutate cross-run/commit manifests, source/compiler/verifier/fixture hashes, PE producer identity, evidence inventories and cardinality, case totals/disposition, artifact ID/digest/bytes, and workflow attempt/retry boundaries. Recompute hashes/sizes from actual bytes at each boundary. This proves traceability within the GitHub Actions trust boundary; it is not independent cryptographic attestation.
+
+### Promotion boundary
+
+PR #96 and PR #101 remain OPEN / DRAFT / UNMERGED. CA-4.6 and CA-4.8 are candidate Windows qualifications, not CA-4 closure. No merge, default-branch update, baseline promotion or release is authorized.
