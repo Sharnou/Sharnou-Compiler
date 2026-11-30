@@ -3,16 +3,20 @@
 **Last maintained:** 2026-11-30 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** H.4.0-E.3.1 - original M1-M6 import-descriptor forensic capture  
+**Current focus:** H.4.0-E.3.2 - isolated import-layout Fix1 qualified 83/83; baseline promotion remains unauthorized  
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
 
 ## Current qualification gate - 2026-11-30
 
-PR #72 and the stacked forensic PR #75 remain draft, open and unmerged. E.1/E.2 have prior accepted evidence. Original M1-M6 replay run #46313284224 executed 79/83, passed 36, failed 43, and blocked the four PE-verifier cases because the archived compiler's Hello.exe prebuild failed with `Import descriptor has a missing name or IAT.`. The rejected PE was deleted by the original cleanup path, so the descriptor-level defect remains unidentified.
+PR #75 (E.3.1 forensic capture) and PR #76 (E.3.2 isolated Fix1) are stacked, OPEN, DRAFT and UNMERGED. Exact-head Windows workflow [46333190686](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333190686) passed on branch head `244b7ae83b059b5f40399989b965c69a68cb42af`. E.3.2 replay passed exactly 83/83 (Stage2 25/25, Stage4 20/20, PE verifier 4/4, Stage5 25/25, Stage6 9/9). The candidate artifact [15338912261](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333190686/artifacts/15338912261) and generated Hello.exe were inspected; PE hash `8371aad207135aa2213e963b9223dec006ca2db8578bdb215e68bd59dbe4d23e`.
 
-E.3.1 now has a plain-source, bounded PE32+ forensic runner and seven synthetic parser cases. Its gzip predecessor was removed after a raw-DEFLATE recovery showed corrupted expanded source bytes. Exact-head Windows push run #46326033258 on `a84377de525d30937c52d0c0450ade1118b2c373` was still in progress at H.4.0-B when last checked; E.3.1 Windows preflight/capture and artifact review are pending. No rejected PE has yet been demonstrated by the replacement runner. Do not modify compiler source until the real rejected PE is retained and independently inspected. E.3.2, E.4 and H.4.0-F remain blocked; no historical compiler or baseline repair is claimed.
+E.3.1 retained the actual rejected PE, and independent byte review identified the defect: IAT storage overlapped the import-descriptor array, with the third import set overwriting the required all-zero descriptor at RVA `0x30A0`. The 68-byte overlap and raw malformed descriptor are documented in `Docs/H4-E3.1-INDEPENDENT-PE-REVIEW-2026-11-30.md`.
+
+E.3.2 relocates all IATs to a non-overlapping allocator-generated range and remaps call fixups through one map. Only the disposable execution-tree compiler is transformed; the original archive, sidecar, archived verifier and five original suite drivers remain hash-pinned and unchanged. A separate exact-head replay of the unmodified original compiler still reproduces 79 executed, 36 passed, 43 failed, 0 skipped. This historical failure remains preserved and is not substituted with Fix1 evidence.
+
+**Current disposition:** confirmed E.3 import-layout defect repaired in isolated Fix1; exact-head Windows qualification PASS 83/83; baseline authorization NOT GRANTED; E.4 NOT STARTED; H.4.0-F CLOSED. Do not merge either PR, change the default branch or release without explicit owner authorization. This result does not claim that every possible compiler defect has already been found.
 
 ## 1. Product objective
 
@@ -512,6 +516,6 @@ E.3.1 has now retained the actual rejected Windows PE and completed an independe
 
 E.3.2 is an isolated compiler-candidate repair, not a historical-baseline rewrite. It computes descriptors plus the null terminator first, starts all IAT arrays at aligned .idata offset `0xB8`, derives the IAT directory range from one allocation map, and relocates all existing code-call IAT fixups through that map. The original archived PE verifier and five test drivers remain unchanged. Transformation tests and a same-run gate for the actual retained PE bytes/parser report are integrated in branch `devagent-h4-e3-2-import-layout-fix1-20261130`, draft PR #76.
 
-Windows acceptance is still pending. Exact-head run [46333090126](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333090126) on `ca0c953933bb727307a1f9c6dbe3f91a87296b44` was IN_PROGRESS before the Fix1 regression step at the last observation. A previous regression run exposed and led to correction of an EOF/newline assumption in the source-transform test. Do not call the compiler fixed until a same-head Windows run reports 83 executed, 83 passed, zero failed, zero skipped, and its PE/artifact hashes and unchanged historical inputs have been inspected.
+Exact-head Windows workflow [46333190686](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333190686) on `244b7ae83b059b5f40399989b965c69a68cb42af` completed SUCCESS. The isolated Fix1 replay passed 83 executed, 83 passed, 0 failed, 0 skipped; the generated Hello.exe SHA-256 is `8371aad207135aa2213e963b9223dec006ca2db8578bdb215e68bd59dbe4d23e`. Independent byte inspection confirmed eight descriptors, a full zero terminator, separate import/IAT directory ranges, eight terminated IAT and lookup arrays, and 25 imports. The original replay in that same workflow still reproduces 79/83 (36 pass, 43 fail, 0 skipped), preserving the historical result.
 
-The historical E.3 failure remains 79/83 (36 pass, 43 fail, 0 skipped). E.4 remains NOT STARTED; H.4.0-F remains CLOSED. No baseline substitution, merge, default-branch change or release is authorized.
+E.3.2 candidate qualification: PASS. Baseline promotion and release remain unauthorized; PR #75/#76 remain draft. E.4 remains NOT STARTED; H.4.0-F remains CLOSED.
