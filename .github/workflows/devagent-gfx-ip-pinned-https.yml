@@ -54,6 +54,7 @@ on:
       - devagent-ca4-entrypoint-unwind-fix-r2-20261130
       - devagent-ca4-section-header-audit-20261130
       - devagent-ca4-section-header-fix-20261130
+      - devagent-ca4-relocation-audit-20261130
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
