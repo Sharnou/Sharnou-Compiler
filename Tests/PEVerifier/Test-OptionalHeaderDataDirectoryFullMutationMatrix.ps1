@@ -107,8 +107,10 @@ $firstSectionRaw=[UInt64](U32 $base ($sectionTable+20))
 $b=Copy-Bytes $base;W32 $b $sec ([UInt32]$firstSectionRaw);W32 $b ($sec+4) ([UInt32]16)
 W32 $b ([int]$firstSectionRaw) ([UInt32]16);W16 $b ([int]$firstSectionRaw+4) ([UInt16]0x0200);W16 $b ([int]$firstSectionRaw+6) ([UInt16]2)
 Check 'Security-Certificate-Overlaps-Section-Raw-Data' $b $false 'Security directory file range overlaps PE headers or section raw data.'
-$b=Copy-Bytes $base;W32 $b $sec ([UInt32]0x200);W32 $b ($sec+4) ([UInt32]16)
-W32 $b 0x200 ([UInt32]16);W16 $b 0x204 ([UInt16]0x0200);W16 $b 0x206 ([UInt16]2)
+$headerOverlapOffset=[UInt32]([Math]::Floor(([double]((U32 $base ($opt+60))-16))/8.0)*8.0)
+if($headerOverlapOffset -lt ($sectionTable+($sectionCount*40))){throw 'No aligned header slack is available for the Security overlap control.'}
+$b=Copy-Bytes $base;W32 $b $sec $headerOverlapOffset;W32 $b ($sec+4) ([UInt32]16)
+W32 $b ([int]$headerOverlapOffset) ([UInt32]16);W16 $b ([int]$headerOverlapOffset+4) ([UInt16]0x0200);W16 $b ([int]$headerOverlapOffset+6) ([UInt16]2)
 Check 'Security-Certificate-Overlaps-PE-Headers' $b $false 'Security directory file range overlaps PE headers or section raw data.'
 $offset=[UInt64]([Math]::Ceiling([double]$base.Length/8.0)*8.0)
 $extended=Copy-Bytes $base;[Array]::Resize([ref]$extended,[int]($offset+16))
