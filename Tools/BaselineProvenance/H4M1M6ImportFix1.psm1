@@ -94,6 +94,11 @@ function Convert-H4M1M6ImportFix1Source {
     $expectedLookups = @(0x500,0x520,0x530,0x580,0x5C0,0x5D0,0x5E0,0x600)
     $expectedLegacyIat = @(0x70,0x90,0xA0,0xF0,0x130,0x140,0x150,0x168)
     $expectedCounts = @(3,1,9,7,1,1,2,1)
+    $computedLayout = Get-H4M1M6ImportFix1Layout -LegacyIatOffsets $expectedLegacyIat -ApiCounts $expectedCounts
+    if ($computedLayout.descriptor_bytes -ne 0xB4 -or $computedLayout.iat_directory_offset -ne 0xB8 -or
+        $computedLayout.iat_directory_size -ne 0x108 -or $computedLayout.iat_directory_end -ne 0x1C0) {
+        throw 'Fix1 computed import storage layout differs from its reviewed PE layout contract.'
+    }
     $rowPattern = [regex]::new('(?m)^\s*\[pscustomobject\]@\{ Descriptor = 0x([0-9A-Fa-f]+); Lookup = 0x([0-9A-Fa-f]+); Iat = 0x([0-9A-Fa-f]+); Dll = ''[^'']+''; Names = @\(([^\r\n]*)\) \},$')
     $rows = $rowPattern.Matches($oldImportBlock)
     if ($rows.Count -ne 8) { throw ('Fix1 expected exactly eight frozen import-set declarations, observed '+$rows.Count+'.') }
@@ -191,7 +196,6 @@ foreach ($set in $importSets) {
     $layoutValidator = @'
 # Fail closed if any generated import storage range overlaps another range.
 $lookupRanges = New-Object 'System.Collections.Generic.List[object]'
-$iatRanges = New-Object 'System.Collections.Generic.List[object]'
 $descriptorRange = [pscustomobject]@{ name='import-descriptors-plus-null'; start=0; end=$descriptorDirectorySize }
 $dllNameRange = [pscustomobject]@{ name='dll-names'; start=0x250; end=0x27B }
 $apiNameRange = [pscustomobject]@{ name='import-by-name'; start=0x280; end=$nameCursor }
@@ -216,12 +220,22 @@ for ($setIndex = 0; $setIndex -lt $importSets.Count; $setIndex++) {
         if ($idata[[int]$set.Iat + ($set.Names.Count * 8) + $byteIndex] -ne 0) { throw 'Import address table is missing its zero terminator.' }
     }
     $descriptorLookup = [BitConverter]::ToUInt32($idata,[int]$set.Descriptor)
+    $descriptorTimestamp = [BitConverter]::ToUInt32($idata,[int]$set.Descriptor + 4)
+    $descriptorForwarder = [BitConverter]::ToUInt32($idata,[int]$set.Descriptor + 8)
     $descriptorName = [BitConverter]::ToUInt32($idata,[int]$set.Descriptor + 12)
     $descriptorFirstThunk = [BitConverter]::ToUInt32($idata,[int]$set.Descriptor + 16)
+    switch ($set.Dll) {
+        'KERNEL32.dll' { $expectedDllNameRva = [UInt32]([long]$idataRva + 0x250) }
+        'USER32.dll' { $expectedDllNameRva = [UInt32]([long]$idataRva + 0x25D) }
+        'D3D11.dll' { $expectedDllNameRva = [UInt32]([long]$idataRva + 0x268) }
+        'DXGI.dll' { $expectedDllNameRva = [UInt32]([long]$idataRva + 0x272) }
+        default { throw ('Unsupported DLL in Fix1 import map: '+$set.Dll) }
+    }
     if ($descriptorLookup -ne ([UInt32]([long]$idataRva + [long]$set.Lookup)) -or
-        $descriptorName -eq 0 -or
+        $descriptorTimestamp -ne 0 -or $descriptorForwarder -ne 0 -or
+        $descriptorName -ne $expectedDllNameRva -or
         $descriptorFirstThunk -ne ([UInt32]([long]$idataRva + [long]$set.Iat))) {
-        throw 'Generated import descriptor does not point to its allocated lookup table, DLL name and IAT.'
+        throw 'Generated import descriptor does not exactly match its allocated lookup table, DLL name and IAT.'
     }
 }
 if ($iatExpectedCursor -ne ($iatDirectoryOffset + $iatDirectorySize)) { throw 'IAT directory extent does not exactly cover its generated arrays and terminators.' }
@@ -260,10 +274,10 @@ if ($iatDirectoryOffset -lt $descriptorDirectorySize -or ($iatDirectoryOffset + 
         patched_sha256=$patchedHash
         transform='H4M1M6_IMPORT_LAYOUT_FIX1'
         descriptor_count=8
-        descriptor_directory_bytes=0xB4
-        iat_directory_offset=0xB8
-        iat_directory_bytes=0x108
-        iat_directory_end=0x1C0
+        descriptor_directory_bytes=$computedLayout.descriptor_bytes
+        iat_directory_offset=$computedLayout.iat_directory_offset
+        iat_directory_bytes=$computedLayout.iat_directory_size
+        iat_directory_end=$computedLayout.iat_directory_end
         legacy_iat_base_offsets=$expectedLegacyIat
         api_counts=$expectedCounts
         direct_iat_call_sites_remapped_by_generated_fixup_map=$true
