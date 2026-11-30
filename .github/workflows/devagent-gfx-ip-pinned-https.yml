@@ -241,12 +241,12 @@ jobs:
         run: .\Tests\Test-GfxGitHubAdapter.ps1
       - name: CA-2.1 pre-fix frontend depth and stack-safety observation
         id: ca2-1-pre
-        if: github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130'
+        if: github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130'
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Frontend\\Test-FrontendDepthIntegrity.ps1 -RecordExistingGaps -Depth 768 -TimeoutSeconds 20
       - name: Upload CA-2.1 pre-fix frontend observations
-        if: always() && github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130'
+        if: always() && github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130'
         uses: actions/upload-artifact@v4
         with:
           name: ca-2-1-frontend-depth-pre-fix-${{ github.sha }}
@@ -255,7 +255,7 @@ jobs:
           retention-days: 90
       - name: CA-2.2 bounded frontend and AST depth regression
         id: ca2-2-post
-        if: github.head_ref == 'devagent-ca2-frontend-depth-fix-20261130' || github.ref == 'refs/heads/devagent-ca2-frontend-depth-fix-20261130'
+        if: github.head_ref == 'devagent-ca2-frontend-depth-fix-20261130' || github.ref == 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130'
         shell: powershell
         timeout-minutes: 18
         run: .\Tests\Frontend\Test-FrontendDepthGuards.ps1 -TimeoutSeconds 30 -AcyclicModuleCount 768
