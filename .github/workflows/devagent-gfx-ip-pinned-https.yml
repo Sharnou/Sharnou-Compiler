@@ -96,6 +96,7 @@ on:
       - 'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json'
       - 'Tools/SharnouPEVerify.ps1'
       - 'Tests/PEVerifier/Test-PEVerifierIatIntegrity.ps1'
+      - 'Tests/PEVerifier/Test-CompilerIatLayout.ps1'
       - 'Docs/COMPILER-INTEGRITY-AUDIT-2026-11-30.md'
       - 'Tests/Test-StackProbeUnwind.ps1'
       - 'Tests/Test-RuntimeABI.ps1'
@@ -135,6 +136,7 @@ jobs:
             'Stage0/SharnouCompiler.ps1',
             'Tools/SharnouPEVerify.ps1',
             'Tests/PEVerifier/Test-PEVerifierIatIntegrity.ps1',
+             'Tests/PEVerifier/Test-CompilerIatLayout.ps1',
             'Tests/Test-StackProbeUnwind.ps1',
             'Tests/Test-RuntimeABI.ps1',
             'Tests/RuntimeABI/RuntimeABICalls.sharnou',
@@ -216,6 +218,10 @@ jobs:
       - name: DGA-GFX-0.4 read-only GitHub adapter regression
         shell: powershell
         run: .\Tests\Test-GfxGitHubAdapter.ps1
+      - name: CA-1.2 generated PE canonical IAT layout regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\PEVerifier\\Test-CompilerIatLayout.ps1
       - name: H.4.0-B Windows x64 stack-probe and unwind regression
         shell: powershell
         timeout-minutes: 8
