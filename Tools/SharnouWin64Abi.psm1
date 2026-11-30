@@ -173,6 +173,97 @@ function Get-SharnouWin64CallPlan {
     }
 }
 
+function Get-SharnouWin64ImmediateValue {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][object] $Parameter,
+        [Parameter(Mandatory = $true)][object] $Descriptor
+    )
+
+    $typeDescriptor = $null
+    if ($null -ne $Parameter.PSObject.Properties['TypeDescriptor']) {
+        $typeDescriptor = $Parameter.TypeDescriptor
+    }
+    if ($null -eq $typeDescriptor) {
+        $typeDescriptor = Get-SharnouWin64TypeDescriptor -TypeName ([string]$Parameter.CanonicalType)
+    }
+    if (-not $typeDescriptor.Supported -or $typeDescriptor.AbiClass -ne 'Integer') {
+        throw "Immediate constants require a supported integer ABI type, not '$($typeDescriptor.AbiClass)'."
+    }
+    if ($null -eq $Descriptor.Value) {
+        throw "Immediate value for '$($Parameter.CanonicalType)' cannot be null."
+    }
+
+    $runtimeType = $Descriptor.Value.GetType().FullName
+    $integralTypes = @(
+        'System.SByte','System.Byte','System.Int16','System.UInt16',
+        'System.Int32','System.UInt32','System.Int64','System.UInt64'
+    )
+    if ($integralTypes -notcontains $runtimeType) {
+        throw "Immediate value for '$($Parameter.CanonicalType)' must be an integral scalar; received '$runtimeType'."
+    }
+    $culture = [Globalization.CultureInfo]::InvariantCulture
+    $style = [Globalization.NumberStyles]::Integer
+    $text = $Descriptor.Value.ToString($culture)
+    $width = [int]$typeDescriptor.WidthBits
+
+    if ($typeDescriptor.Signed) {
+        [Int64]$signedValue = 0
+        if (-not [Int64]::TryParse($text,$style,$culture,[ref]$signedValue)) {
+            throw "Immediate '$text' is outside the signed 64-bit range for '$($Parameter.CanonicalType)'."
+        }
+        if ($width -lt 64) {
+            switch ($width) {
+                8  { $minimum=[Int64]-128; $maximum=[Int64]127 }
+                16 { $minimum=[Int64]-32768; $maximum=[Int64]32767 }
+                32 { $minimum=[Int64]-2147483648; $maximum=[Int64]2147483647 }
+                default { throw "Unsupported signed immediate width $width for '$($Parameter.CanonicalType)'." }
+            }
+            if ($signedValue -lt $minimum -or $signedValue -gt $maximum) {
+                throw "Immediate $text is outside signed $width-bit range for '$($Parameter.CanonicalType)'."
+            }
+        }
+        return $signedValue
+    }
+
+    [UInt64]$unsignedValue = 0
+    if (-not [UInt64]::TryParse($text,$style,$culture,[ref]$unsignedValue)) {
+        throw "Immediate '$text' is outside the unsigned 64-bit range for '$($Parameter.CanonicalType)'."
+    }
+    if ($width -lt 64) {
+        switch ($width) {
+            8  { [UInt64]$maximum = 255 }
+            16 { [UInt64]$maximum = 65535 }
+            32 { [UInt64]$maximum = 4294967295 }
+            default { throw "Unsupported unsigned immediate width $width for '$($Parameter.CanonicalType)'." }
+        }
+        if ($unsignedValue -gt $maximum) {
+            throw "Immediate $text is outside unsigned $width-bit range for '$($Parameter.CanonicalType)'."
+        }
+    }
+    return $unsignedValue
+}
+
+function Convert-SharnouWin64ImmediateToBytes {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][object] $Parameter,
+        [Parameter(Mandatory = $true)][object] $Descriptor
+    )
+    $value = Get-SharnouWin64ImmediateValue -Parameter $Parameter -Descriptor $Descriptor
+    $typeDescriptor = $null
+    if ($null -ne $Parameter.PSObject.Properties['TypeDescriptor']) {
+        $typeDescriptor = $Parameter.TypeDescriptor
+    }
+    if ($null -eq $typeDescriptor) {
+        $typeDescriptor = Get-SharnouWin64TypeDescriptor -TypeName ([string]$Parameter.CanonicalType)
+    }
+    if ($typeDescriptor.Signed) {
+        return [BitConverter]::GetBytes([Int64]$value)
+    }
+    return [BitConverter]::GetBytes([UInt64]$value)
+}
+
 function Assert-SharnouWin64ArgumentDescriptor {
     [CmdletBinding()]
     param(
@@ -197,27 +288,7 @@ function Assert-SharnouWin64ArgumentDescriptor {
             if ($typeDescriptor.AbiClass -ne 'Integer') {
                 throw "Immediate constants cannot represent native pointer/handle parameter '$($Parameter.CanonicalType)'."
             }
-            $value = [Int64]$Descriptor.Value
-            $width = [int]$typeDescriptor.WidthBits
-            if ($typeDescriptor.Signed) {
-                if ($width -lt 64) {
-                    $minimum = -([Int64][Math]::Pow(2,($width - 1)))
-                    $maximum = ([Int64][Math]::Pow(2,($width - 1))) - 1
-                    if ($value -lt $minimum -or $value -gt $maximum) {
-                        throw "Immediate $value is outside signed $width-bit range for '$($Parameter.CanonicalType)'."
-                    }
-                }
-            } else {
-                if ($value -lt 0) {
-                    throw "Negative immediate $value is not valid for unsigned '$($Parameter.CanonicalType)'; provide its explicit unsigned bit pattern."
-                }
-                if ($width -lt 64) {
-                    $maximum = ([UInt64]([Math]::Pow(2,$width))) - 1
-                    if ([UInt64]$value -gt $maximum) {
-                        throw "Immediate $value is outside unsigned $width-bit range for '$($Parameter.CanonicalType)'."
-                    }
-                }
-            }
+            $null = Get-SharnouWin64ImmediateValue -Parameter $Parameter -Descriptor $Descriptor
         }
         'Null' {
             if ($typeDescriptor.AbiClass -ne 'Pointer') {
@@ -259,4 +330,4 @@ function Assert-SharnouWin64ArgumentDescriptor {
     return $true
 }
 
-Export-ModuleMember -Function Get-SharnouWin64TypeDescriptor, Get-SharnouWin64CallPlan, Assert-SharnouWin64ArgumentDescriptor
+Export-ModuleMember -Function Get-SharnouWin64TypeDescriptor, Get-SharnouWin64CallPlan, Assert-SharnouWin64ArgumentDescriptor, Convert-SharnouWin64ImmediateToBytes
