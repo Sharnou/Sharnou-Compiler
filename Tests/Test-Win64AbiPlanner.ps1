@@ -152,6 +152,19 @@ try {
     Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $i64Parameter -Descriptor @{Kind='Immediate';Value=$u64Maximum} } 'UInt64 above signed range rejected for I64'
     Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $u32Parameter -Descriptor @{Kind='Immediate';Value=([Int64]-1)} } 'negative input rejected for U32'
 
+    $u8Parameter = (New-TestSignature -ParameterTypes @('U8')).Parameters[0]
+    $i8Parameter = (New-TestSignature -ParameterTypes @('I8')).Parameters[0]
+    $u8Descriptor = @{Kind='Immediate';Value=([UInt64]255)}
+    $u8Bytes = [byte[]](Convert-SharnouWin64ImmediateToBytes -Parameter $u8Parameter -Descriptor $u8Descriptor)
+    Assert-Plan ([bool](Assert-SharnouWin64ArgumentDescriptor -Parameter $u8Parameter -Descriptor $u8Descriptor)) 'U8 maximum accepted'
+    Assert-Plan (([BitConverter]::ToString($u8Bytes)).Replace('-','').ToLowerInvariant() -ceq 'ff00000000000000') 'U8 maximum zero-extended to the 64-bit argument bit pattern'
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $u8Parameter -Descriptor @{Kind='Immediate';Value=([UInt64]256)} } 'U8 value above maximum rejected'
+    Assert-Plan ([bool](Assert-SharnouWin64ArgumentDescriptor -Parameter $i8Parameter -Descriptor @{Kind='Immediate';Value=([Int64]-128)})) 'I8 minimum accepted'
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $i8Parameter -Descriptor @{Kind='Immediate';Value=([Int64]128)} } 'I8 value above signed maximum rejected'
+    $u32MaxDescriptor = @{Kind='Immediate';Value=([UInt64]4294967295)}
+    $u32MaxBytes = [byte[]](Convert-SharnouWin64ImmediateToBytes -Parameter $u32Parameter -Descriptor $u32MaxDescriptor)
+    Assert-Plan (([BitConverter]::ToString($u32MaxBytes)).Replace('-','').ToLowerInvariant() -ceq 'ffffffff00000000') 'U32 maximum zero-extended to the 64-bit argument bit pattern'
+
     Write-Host ''
     Write-Host ("Win64 typed ABI planner: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
     if($script:Failed -ne 0){ exit 1 }
