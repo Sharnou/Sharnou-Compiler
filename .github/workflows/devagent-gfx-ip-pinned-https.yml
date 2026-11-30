@@ -20,6 +20,7 @@ on:
       - devagent-compiler-audit-20261130
       - devagent-peverifier-iat-fix-20261130
       - devagent-stage0-iat-array-layout-fix-20261130
+      - devagent-ca3-u64-immediate-audit-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -37,6 +38,7 @@ on:
       - devagent-h4-e3-2-import-layout-fix1-20261130
       - devagent-compiler-audit-20261130
       - devagent-peverifier-iat-fix-20261130
+      - devagent-stage0-iat-array-layout-fix-20261130
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -53,6 +55,7 @@ on:
       - 'Tests/Test-SignatureMarshalling.ps1'
       - 'Tests/RuntimeABI/SignatureMarshalling.sharnou'
       - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tests/CompilerAudit/Test-CA3U64Immediate.ps1'
       - 'Tools/SharnouWin64OsUnwind.psm1'
       - 'Tests/Test-Win64OsUnwindD1.ps1'
       - 'Tests/RuntimeABI/Win64OsUnwindD1.sharnou'
@@ -229,6 +232,18 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Test-Win64AbiPlanner.ps1
+      - name: CA-3.1 pre-fix U64 immediate boundary reproduction
+        shell: powershell
+        timeout-minutes: 5
+        run: .\\Tests\\CompilerAudit\\Test-CA3U64Immediate.ps1
+      - name: Upload CA-3.1 U64 immediate audit observation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ca-3-1-u64-immediate-audit-${{ github.sha }}
+          path: Build/CompilerAudit/CA3-1-U64-Immediate
+          if-no-files-found: warn
+          retention-days: 90
       - name: H.4.0-C signature-driven generated call marshalling
         shell: powershell
         timeout-minutes: 8
