@@ -2,10 +2,11 @@
 
 **Audit campaign:** CA-2026-11-30  
 **Repair milestone:** CA-1.1  
-**Repair branch:** `devagent-peverifier-iat-fix-20261130`  
+**Verifier branch:** `devagent-peverifier-iat-fix-20261130` (PR #79)  
+**Stage0 companion branch:** `devagent-stage0-iat-array-layout-fix-20261130` (PR #80)  
 **Parent audit PR:** #78  
 **Related issue:** #77  
-**Status at source creation:** IMPLEMENTED; exact-head Windows qualification PENDING.
+**Status:** CA-1.1 verifier hardening + CA-1.2 Stage0 FirstThunk layout repair — exact-head Windows qualification PASS.
 
 ## 1. Pre-fix evidence
 
@@ -63,13 +64,34 @@ The fix branch is stacked on audit branch `devagent-compiler-audit-20261130`. It
 
 The independent frozen-reference requirement remains **83 executed, 83 passed, 0 failed, 0 skipped**. The workflow also preserves the original compiler's historical 79/83 failure. Passing CA-1 does not authorize the default branch, baseline promotion, PR #76 merge, E.4, H.4.0-F, or a release.
 
-## 5. Exact-head qualification required
+## 5. Exact-head Windows qualification — PASS
 
-The current candidate source is only qualified after Windows PowerShell 5.1 runs the modified verifier through:
-- clean PE build and verification;
-- all five malformed mutation cases with their specific diagnostics;
-- the full unchanged E.3.2 Fix1 83-case replay;
-- the unchanged original M1-M6 historical replay with its expected 79/83 failure preserved;
-- evidence inventory/hash verification and independent PE byte inspection.
+The verifier hardening and the separately scoped Stage0 generator correction were tested together at exact source head:
 
-Do not mark CA-1 resolved from the source patch alone. The PR remains draft until the exact tested head and observation artifact are inspected.
+`b1fb9a703e44a691d76726d5472444bd68dfcd2e`
+
+Both exact-head Windows events passed:
+- Push [46387172493](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387172493) — SUCCESS.
+- PR [46387209850](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387209850) — SUCCESS.
+
+The Stage0 defect exposed by the verifier was descriptor index 7's USER32 `IsWindow` FirstThunk `[.idata+0x168, .idata+0x178)` overlapping descriptor index 8's KERNEL32 process-query FirstThunk beginning at `.idata+0x170`. PR #80 moved the latter group to `.idata+0x178` and synchronized all native-smoke, typed-API, import-set and standard-library symbol-offset mappings. The process-query group now occupies `[0x178,0x1A0)`; Ws2_32 remains at `0x1A0`; unwind imports remain at `0x1B0`.
+
+CA-1 post-fix mutation test result:
+- **119 assertions passed**.
+- Clean Stage0 compiler-produced PE accepted.
+- All five malformed mutations rejected with their expected specific diagnostics.
+- Observation JSON records `clean_baseline_accepted=true`, `malformed_images_tested=5`, `malformed_images_accepted=0`.
+
+Post-fix artifact [15361222219](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387172493/artifacts/15361222219):
+- 9,783 bytes; SHA-256 `c5402c6e1c349732be6038bff44f508a61902788647036a22396c3368a8406e8`.
+- Baseline PE `AuditBaseline.exe`: 8,704 bytes; SHA-256 `c43ec6a671c47110114ea40e099c99e28ec3d7ab1dd02611a21e9a3fac470aff`.
+- Five mutated PE files and `pe-verifier-iat-integrity-observations.v1.json`.
+
+Independent read-only PE parsing of the downloaded baseline confirmed AMD64/PE32+, 11 import descriptors, fully zero descriptor terminator at RVA `0x375C`, import directory `[0x3680,0x3770)`, IAT directory `[0x3070,0x31D0)`, 33 API imports, 11 FirstThunk arrays fully backed and pairwise disjoint, each IAT qword equal to its lookup qword, and each IAT ending with a zero qword terminator. The 5/5 mutation report also records each intended rejection diagnostic.
+
+The same workflow ran:
+- H.4.0-B Windows stack-probe/unwind regression — PASS.
+- E.3.2 frozen candidate replay — **83 executed, 83 passed, 0 failed, 0 skipped**.
+- Original unmodified M1-M6 historical replay — 79 executed, 36 passed, 43 failed, 0 skipped, preserved separately.
+
+CA-1.1 verifier logic (PR #79) and CA-1.2 Stage0 emitter fix (PR #80) are separate source changes and separately reviewed pull requests; both remain OPEN / DRAFT / UNMERGED. The combined candidate is Windows-qualified, but default-branch integration, frozen-baseline promotion and release remain unauthorized.

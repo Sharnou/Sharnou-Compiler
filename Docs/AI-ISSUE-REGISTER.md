@@ -1,6 +1,6 @@
 # AI Issue Register - Sharnou Compiler
 
-**Last reviewed:** 2026-11-26
+**Last reviewed:** 2026-11-30
 **Live session tracker:** [Issue #8 - AI Development Plan and Live Session State](https://github.com/Sharnou/Sharnou-Compiler/issues/8)
 
 This register separates active blockers from historical findings. Do not close an issue or mark a risk resolved without the stated evidence.
@@ -17,6 +17,18 @@ This register separates active blockers from historical findings. Do not close a
 - The same exact-head workflow reran the original unmodified compiler and reproduced the historical failure: 79 executed, 36 passed, 43 failed, zero skipped. The historical failure is preserved, not overwritten by candidate results.
 - Original archive SHA-256 `0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164`; sidecar SHA-256 `61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9`; archived verifier SHA-256 `613593ce105c3cb7ab892d6d9182f83e7070e85cdcd04478a10b525a7680eb80`; Fix1 compiler SHA-256 `3fc07abc876686820569a30b078a57dc34638a505a9df8f2232114ad07cd9d13`.
 - **Status: IMPORT DEFECT IDENTIFIED; ISOLATED FIX1 WINDOWS 83/83 PASS; HISTORICAL E.3 FAILURE PRESERVED; BASELINE AUTHORIZATION NOT GRANTED; E.4 NOT_STARTED; H.4.0-F CLOSED.** Do not merge PR #76, replace the historical baseline, update the default branch or release without owner authorization. This qualifies the confirmed defect fix, not a claim that every possible compiler defect has been discovered.
+
+
+### CA1 - PE verifier IAT integrity and Stage0 FirstThunk layout (qualified candidate; not merged)
+
+- Tracking issue #77 (verifier integrity); companion Stage0 issue #81. Audit PR #78, verifier PR #79, and Stage0 emitter PR #80 remain OPEN / DRAFT / UNMERGED.
+- Pre-fix Windows run [46385155224](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46385155224) confirmed five malformed-PE acceptance gaps in the original verifier. Artifact #15360303530 captured the clean baseline and all five independently mutated files.
+- PR #79 hardens `Tools/SharnouPEVerify.ps1` to reject import/IAT directory overlap, incomplete FirstThunk IAT-directory coverage, unaligned or raw-unbacked arrays, overlapping FirstThunk ranges, IAT/lookup value mismatch, and nonzero IAT terminators.
+- The hardened verifier exposed a second actual Stage0 defect: USER32 IsWindow FirstThunk at `.idata+0x168` occupied `[0x168,0x178)` including its zero terminator, while the following four-entry KERNEL32 process-query table started at `.idata+0x170`. PR #80 moves that process-query group to `0x178` and synchronizes native-smoke signatures, typed imports, generated import set and standard-library IAT offsets. The group terminates at `0x1A0`, where Ws2_32 begins.
+- Combined tested source head `b1fb9a703e44a691d76726d5472444bd68dfcd2e`: Windows push run [46387172493](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387172493) and PR run [46387209850](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387209850) both SUCCESS.
+- CA-1 post-fix suite passed 119 assertions: clean compiler PE accepted; five malformed mutations all rejected for their intended diagnostics; observation JSON parsed with 0/5 malformed images accepted. Artifact #15361222219 (9,783 bytes, SHA-256 `c5402c6e1c349732be6038bff44f508a61902788647036a22396c3368a8406e8`) was downloaded and independently inspected. Baseline PE SHA-256 `c43ec6a671c47110114ea40e099c99e28ec3d7ab1dd02611a21e9a3fac470aff`; 11 disjoint, section-backed FirstThunk arrays; 33 imports; all IAT/lookup entries equal and all terminators zero.
+- The combined workflow also passed H.4.0-B and reran the unchanged E.3.2 Fix1 reference at 83/83. The historical original M1-M6 replay remains preserved at 79 executed, 36 passed, 43 failed, 0 skipped. Archives, sidecar, archived verifier and original five suite drivers remain unchanged.
+- **Status: CA-1 WINDOWS-QUALIFIED ON ISOLATED PR #79/#80 STACK; BASELINE/DEFAULT-BRANCH PROMOTION NOT AUTHORIZED.** CA-2 through CA-6 remain NOT STARTED. Keep #78–#80 draft pending owner review; do not merge or release without explicit approval.
 
 
 ### B1 - Frozen 83-case M1-M6 baseline not integrated into the default branch

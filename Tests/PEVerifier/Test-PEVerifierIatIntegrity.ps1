@@ -188,6 +188,28 @@ try {
     if ($idataSection.Count -ne 1) { throw 'Audit baseline has no unique .idata section.' }
     Assert-Audit (($layout.IatRva -ge $idataSection[0].Rva) -and
         (($layout.IatRva + $layout.IatSize) -le ($idataSection[0].Rva + $idataSection[0].VirtualSize))) 'Baseline IAT directory is section-backed.'
+    $baselineBytes = [IO.File]::ReadAllBytes($basePath)
+    $iatDirectoryEnd = [UInt64]($layout.IatRva + $layout.IatSize)
+    foreach ($descriptor in $layout.Descriptors) {
+        $descriptorIatEnd = [UInt64]($descriptor.FirstThunkRva + $descriptor.IatSpan)
+        Assert-Audit (($descriptor.FirstThunkRva -ge $layout.IatRva) -and ($descriptorIatEnd -le $iatDirectoryEnd)) ("Complete FirstThunk array and terminator are inside the IAT directory for descriptor " + $descriptor.Index)
+        for ($thunkIndex = 0; $thunkIndex -lt $descriptor.ApiCount; $thunkIndex++) {
+            $lookupValue = Read-AuditU64 -Bytes $baselineBytes -Offset ($descriptor.LookupOffset + ($thunkIndex * 8))
+            $iatValue = Read-AuditU64 -Bytes $baselineBytes -Offset ($descriptor.IatOffset + ($thunkIndex * 8))
+            Assert-Audit ($lookupValue -eq $iatValue) ("Baseline IAT/lookup entry matches for descriptor " + $descriptor.Index + " API " + $thunkIndex)
+        }
+        $iatTerminator = Read-AuditU64 -Bytes $baselineBytes -Offset $descriptor.IatTerminatorOffset
+        Assert-Audit ($iatTerminator -eq 0) ("Baseline IAT has a zero terminator for descriptor " + $descriptor.Index)
+    }
+    for ($left = 0; $left -lt $layout.Descriptors.Count; $left++) {
+        for ($right = $left + 1; $right -lt $layout.Descriptors.Count; $right++) {
+            $leftStart = [UInt64]$layout.Descriptors[$left].FirstThunkRva
+            $leftEnd = [UInt64]($leftStart + $layout.Descriptors[$left].IatSpan)
+            $rightStart = [UInt64]$layout.Descriptors[$right].FirstThunkRva
+            $rightEnd = [UInt64]($rightStart + $layout.Descriptors[$right].IatSpan)
+            Assert-Audit (-not ($leftStart -lt $rightEnd -and $rightStart -lt $leftEnd)) ("Baseline FirstThunk arrays are disjoint: descriptors " + $left + " and " + $right)
+        }
+    }
 
     Invoke-AuditMutation -Name 'IAT-directory-underreported' -ExpectedDiagnostic 'IAT directory does not cover the complete FirstThunk array and null terminator' -Mutation {
         param($image,$info)

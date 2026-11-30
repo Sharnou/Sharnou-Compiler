@@ -2,6 +2,9 @@
 
 **Campaign:** CA-2026-11-30  
 **Audit branch:** `devagent-compiler-audit-20261130`  
+**CA-1.1 verifier branch:** `devagent-peverifier-iat-fix-20261130` (PR #79)  
+**CA-1.2 Stage0 branch:** `devagent-stage0-iat-array-layout-fix-20261130` (PR #80)  
+**CA-1 tested source head:** `b1fb9a703e44a691d76726d5472444bd68dfcd2e`  
 **Parent candidate:** `devagent-h4-e3-2-import-layout-fix1-20261130`  
 **Parent source head:** `db54343c486903c051d9e6aaf60555176489f2fb`  
 **Tracking issue:** [#77 — Compiler integrity audit: IAT verifier integrity](https://github.com/Sharnou/Sharnou-Compiler/issues/77)
@@ -91,7 +94,13 @@ Initial source review identified that the verifier only checked the IAT data-dir
 
 Pre-fix evidence artifact [15360303530](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46385155224/artifacts/15360303530), 9,643 bytes, SHA-256 `a22d2d3abe3b0086ba7d304f53e9986267136a2e4ccd2ed67faaa1d763a705d0`, includes the clean baseline, five mutated executables, and `pe-verifier-pre-fix-observations.v1.json`. The JSON records clean baseline accepted and all five malformed cases accepted by the pre-fix verifier.
 
-A separate repair candidate on `devagent-peverifier-iat-fix-20261130` now adds directory disjointness, full FirstThunk coverage including zero terminators, alignment and raw backing checks, pairwise IAT range validation, IAT/lookup byte equality, and IAT terminator checks. The post-fix mutation suite asserts each malformed input is rejected with its expected diagnostic. Exact-head Windows qualification is pending.
+CA-1.1 verifier hardening was implemented separately in PR #79: directory disjointness, complete FirstThunk coverage including zero terminators, alignment/raw backing, pairwise FirstThunk range validation, IAT/lookup byte identity and IAT terminator checks.
+
+The first candidate run exposed a second confirmed generator defect in Stage0: descriptor 7's USER32 IsWindow array at `.idata+0x168` includes a zero qword at `0x170`, while descriptor 8's KERNEL32 process-query table was incorrectly placed at `.idata+0x170`. CA-1.2 fixed this separately in PR #80 by moving the four-process-API group to `.idata+0x178` and updating every native-smoke, typed API, import-set and stdlib IAT mapping.
+
+The combined exact-head candidate `b1fb9a703e44a691d76726d5472444bd68dfcd2e` passed Windows push run [46387172493](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387172493) and PR run [46387209850](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387209850). CA-1 mutation tests passed **119 assertions**; clean PE accepted; all five malformed mutations rejected with their specific diagnostics; report JSON recorded zero malformed images accepted. Artifact [15361222219](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387172493/artifacts/15361222219) was downloaded and independently inspected: 11 disjoint section-backed FirstThunk arrays, 33 imports, matching IAT/lookup qwords and zero terminators.
+
+The same candidate workflow passed H.4.0-B and the unchanged E.3.2 candidate replay at 83/83; the separate unmodified historical M1-M6 failure remains preserved. CA-1 is now Windows-qualified on the isolated PR #79/#80 stack, but neither PR is merged or baseline-authorized.
 
 Mutation cases:
 - under-reported IAT directory;
@@ -171,8 +180,11 @@ For each confirmed defect:
 - E.3.1 rejected-PE capture and independent root-cause identification: COMPLETE.
 - E.3.2 isolated import-layout Fix1 Windows qualification: PASS 83/83.
 - Frozen historical original M1-M6 failure: PRESERVED.
-- CA-1 IAT/descriptor verifier: pre-fix Windows mutation campaign confirmed 5/5 malformed PE gaps; artifact #15360303530 retained. Separate repair candidate branch `devagent-peverifier-iat-fix-20261130` implements the required fail-closed checks; exact-head post-fix Windows qualification is pending.
+- CA-1 pre-fix evidence: 5/5 malformed PE verifier gaps confirmed in Windows run #46385155224; artifact #15360303530 retained.
+- CA-1.1 verifier hardening (PR #79) + CA-1.2 Stage0 FirstThunk layout fix (PR #80): exact-head Windows push run #46387172493 and PR run #46387209850 both PASS on `b1fb9a703e44a691d76726d5472444bd68dfcd2e`; mutation suite 119 assertions passed; clean PE accepted; all five malformed mutations rejected for their intended diagnostics; artifact #15361222219 independently inspected.
+- The same combined candidate passed H.4.0-B and the unchanged E.3.2 frozen candidate replay at 83/83. The original unmodified M1-M6 historical failure remains separately preserved (79 executed, 36 passed, 43 failed, 0 skipped).
+- CA-1: WINDOWS-QUALIFIED ON ISOLATED STACK; PR #79/#80 remain OPEN / DRAFT / UNMERGED; default branch and frozen baseline unchanged; no promotion authorized.
 - CA-2 through CA-6: PLANNED, NOT YET EXECUTED.
 - Default branch, frozen baseline, PR #76 and release: unchanged / no promotion authorized.
 
-**Do not report the broad audit complete until every workstream has explicit test evidence. Do not claim a defect is fixed based on source edits alone. The five CA-1 verifier gaps are confirmed; the candidate repair remains unqualified until exact-head Windows mutation and frozen-reference tests pass.**
+**Do not report the broad audit complete until every workstream has explicit test evidence. CA-1 is qualified in its isolated candidate stack; CA-2 through CA-6 remain open. No baseline or release promotion is authorized.**
