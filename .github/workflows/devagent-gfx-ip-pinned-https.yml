@@ -86,6 +86,7 @@ on:
       - 'Tests/PEVerifier/Test-ImageBaseAlignmentFix.ps1'
       - 'Tests/PEVerifier/Test-OptionalHeaderDataDirectoryAudit.ps1'
       - 'Tests/PEVerifier/Test-OptionalHeaderDataDirectoryRepair.ps1'
+      - 'Tests/PEVerifier/Test-OptionalHeaderDataDirectoryFullMutationMatrix.ps1'
       - 'Docs/CA-4.9-OPTIONAL-HEADER-DATA-DIRECTORY-AUDIT.md'
       - 'Docs/CA-4.6-BASE-RELOCATION-PAGERVA-REPAIR.md'
       - 'Docs/CA-4.5-BASE-RELOCATION-BLOCK-AUDIT.md'
@@ -392,7 +393,7 @@ jobs:
         if: github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130'
         shell: powershell
         timeout-minutes: 10
-        run: .\\Tests\\PEVerifier\\Test-OptionalHeaderDataDirectoryRepair.ps1
+        run: .\\Tests\\PEVerifier\\Test-OptionalHeaderDataDirectoryFullMutationMatrix.ps1
       - name: Upload CA-4.9.1 verifier repair evidence
         if: always() && (github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130')
         uses: actions/upload-artifact@v4
