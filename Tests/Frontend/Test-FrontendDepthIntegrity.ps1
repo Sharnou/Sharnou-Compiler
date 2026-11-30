@@ -162,12 +162,12 @@ try {
         $modulePath = Join-Path $moduleDirectory $moduleName
         if ($moduleIndex -lt ($Depth - 1)) {
             $nextName = 'm' + ($moduleIndex + 1).ToString('D4') + '.sharnou'
-            $moduleSource = "import '$nextName';"
+            $moduleSource = 'import "' + $nextName + '";'
         } else { $moduleSource = '' }
         Write-AsciiSource -Path $modulePath -Text $moduleSource
     }
     $moduleRoot = Join-Path $moduleDirectory 'root.sharnou'
-    Write-AsciiSource -Path $moduleRoot -Text ("import 'm0000.sharnou';" + [Environment]::NewLine + 'print(1);')
+    Write-AsciiSource -Path $moduleRoot -Text ('import "m0000.sharnou";' + [Environment]::NewLine + 'print(1);')
     $cases += [pscustomobject]@{
         name='acyclic-module-import-chain'
         relative='module-chain\root.sharnou'
