@@ -21,6 +21,7 @@ on:
       - devagent-peverifier-iat-fix-20261130
       - devagent-stage0-iat-array-layout-fix-20261130
       - devagent-compiler-output-transaction-audit-20261130
+      - devagent-ca5-output-transaction-fix-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -40,6 +41,7 @@ on:
       - devagent-peverifier-iat-fix-20261130
       - devagent-stage0-iat-array-layout-fix-20261130
       - devagent-compiler-output-transaction-audit-20261130
+      - devagent-ca5-output-transaction-fix-20261130
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -295,15 +297,29 @@ jobs:
           path: Build/PEVerifierAudit
           if-no-files-found: warn
           retention-days: 90
-      - name: CA-5 compiler output publication - capture pre-fix destructive behavior
+      - name: CA-5.1 compiler output publication - capture pre-fix destructive behavior
+        if: github.head_ref != 'devagent-ca5-output-transaction-fix-20261130' && github.ref != 'refs/heads/devagent-ca5-output-transaction-fix-20261130'
         shell: powershell
         timeout-minutes: 8
         run: .\Tests\Compiler\Test-OutputTransaction.ps1 -RecordExistingGaps
-      - name: Upload CA-5 pre-fix output-transaction evidence
-        if: always()
+      - name: Upload CA-5.1 pre-fix output-transaction evidence
+        if: always() && github.head_ref != 'devagent-ca5-output-transaction-fix-20261130' && github.ref != 'refs/heads/devagent-ca5-output-transaction-fix-20261130'
         uses: actions/upload-artifact@v4
         with:
           name: ca-5-output-transaction-pre-fix-${{ github.sha }}
+          path: Build/CompilerOutputTransactionAudit
+          if-no-files-found: warn
+          retention-days: 90
+      - name: CA-5.2 compiler output transaction post-fix regression
+        if: github.head_ref == 'devagent-ca5-output-transaction-fix-20261130' || github.ref == 'refs/heads/devagent-ca5-output-transaction-fix-20261130'
+        shell: powershell
+        timeout-minutes: 12
+        run: .\Tests\Compiler\Test-OutputTransaction.ps1
+      - name: Upload CA-5.2 post-fix output-transaction evidence
+        if: always() && (github.head_ref == 'devagent-ca5-output-transaction-fix-20261130' || github.ref == 'refs/heads/devagent-ca5-output-transaction-fix-20261130')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ca-5-2-output-transaction-post-fix-${{ github.sha }}
           path: Build/CompilerOutputTransactionAudit
           if-no-files-found: warn
           retention-days: 90

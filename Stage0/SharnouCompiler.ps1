@@ -3734,12 +3734,135 @@ function Test-ImageBasic {
     if ($exceptionRva -eq 0 -or $exceptionSize -lt 12 -or ($exceptionSize % 12) -ne 0) { throw 'Internal linker validation: x64 exception/unwind directory is missing or malformed.' }
 }
 
+function Get-SharnouNormalizedInputPath {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string]$Path)
+
+    $fullPath = [System.IO.Path]::GetFullPath($Path)
+    if (Test-Path -LiteralPath $fullPath -ErrorAction SilentlyContinue) {
+        try {
+            $resolved = Resolve-Path -LiteralPath $fullPath -ErrorAction Stop
+            if ($null -ne $resolved.ProviderPath) {
+                $fullPath = [System.IO.Path]::GetFullPath([string]$resolved.ProviderPath)
+            }
+        } catch {
+            throw ("Unable to canonicalize compiler input path '{0}': {1}" -f $Path,$_.Exception.Message)
+        }
+    }
+    return $fullPath
+}
+
+function Assert-SharnouOutputDoesNotAliasInputs {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][string]$OutputPath,
+        [Parameter(Mandatory=$true)][string[]]$InputPaths
+    )
+
+    $outputCanonical = Get-SharnouNormalizedInputPath -Path $OutputPath
+    if (Test-Path -LiteralPath $outputCanonical -PathType Container) {
+        throw ("Compiler output path is a directory and cannot be published: {0}" -f $outputCanonical)
+    }
+
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($inputPath in $InputPaths) {
+        if ([string]::IsNullOrWhiteSpace($inputPath)) { continue }
+        $inputCanonical = Get-SharnouNormalizedInputPath -Path $inputPath
+        if (-not $seen.Add($inputCanonical)) { continue }
+        if ([string]::Equals($outputCanonical,$inputCanonical,[System.StringComparison]::OrdinalIgnoreCase)) {
+            throw ("Compiler output path aliases a protected source or tool input: {0}" -f $inputCanonical)
+        }
+    }
+    return $outputCanonical
+}
+
+function Publish-SharnouVerifiedOutput {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][string]$DestinationPath,
+        [Parameter(Mandatory=$true)][byte[]]$ImageBytes,
+        [Parameter(Mandatory=$true)][string]$VerifierPath
+    )
+
+    $destination = [System.IO.Path]::GetFullPath($DestinationPath)
+    $directory = [System.IO.Path]::GetDirectoryName($destination)
+    if ([string]::IsNullOrWhiteSpace($directory)) { throw 'Compiler output destination has no parent directory.' }
+    [System.IO.Directory]::CreateDirectory($directory) | Out-Null
+
+    if (-not (Test-Path -LiteralPath $VerifierPath -PathType Leaf)) {
+        throw ("PE verifier is missing: {0}" -f $VerifierPath)
+    }
+
+    $transactionId = [Guid]::NewGuid().ToString('N')
+    $temporaryPath = Join-Path $directory ('.sharnou-txn-' + $transactionId + '.tmp')
+    $backupPath = Join-Path $directory ('.sharnou-backup-' + $transactionId + '.bak')
+    $published = $false
+    try {
+        $stream = [System.IO.File]::Open(
+            $temporaryPath,
+            [System.IO.FileMode]::CreateNew,
+            [System.IO.FileAccess]::Write,
+            [System.IO.FileShare]::None
+        )
+        try {
+            $stream.Write($ImageBytes,0,$ImageBytes.Length)
+            $stream.Flush($true)
+        } finally {
+            $stream.Dispose()
+        }
+
+        # Verify the complete candidate while the destination remains untouched.
+        & $VerifierPath -Path $temporaryPath
+
+        if ([System.IO.File]::Exists($destination)) {
+            # .NET Framework on Windows requires a valid same-directory backup path
+            # for this overload. File.Replace atomically installs the candidate and
+            # preserves the old destination at backupPath until cleanup succeeds.
+            [System.IO.File]::Replace($temporaryPath,$destination,$backupPath,$true)
+            $published = $true
+            if (-not [System.IO.File]::Exists($destination)) {
+                throw 'Atomic replacement returned without a destination file.'
+            }
+            if (-not [System.IO.File]::Exists($backupPath)) {
+                throw 'Atomic replacement did not retain the previous destination in its transaction backup.'
+            }
+            # The candidate is published and verified; remove only this transaction's backup.
+            [System.IO.File]::Delete($backupPath)
+        } else {
+            # Same-volume File.Move publishes a new destination atomically.
+            [System.IO.File]::Move($temporaryPath,$destination)
+            $published = $true
+        }
+    } catch {
+        $failure = $_.Exception.Message
+        if ([System.IO.File]::Exists($temporaryPath)) {
+            try { [System.IO.File]::Delete($temporaryPath) } catch {
+                throw ("Compiler output transaction failed ({0}); owned temporary file cleanup also failed ({1})." -f $failure,$_.Exception.Message)
+            }
+        }
+        if ($published) {
+            throw ("Compiler output candidate was published, but transaction backup cleanup/validation failed; preserved recovery backup '{0}': {1}" -f $backupPath,$failure)
+        }
+        if ([System.IO.File]::Exists($backupPath)) {
+            throw ("Compiler output transaction failed before publication; prior destination backup was preserved at '{0}': {1}" -f $backupPath,$failure)
+        }
+        throw ("Compiler output transaction failed; existing destination was preserved: {0}" -f $failure)
+    }
+
+    if (-not $published -or -not [System.IO.File]::Exists($destination)) {
+        throw 'Compiler output transaction completed without a published destination file.'
+    }
+    return $destination
+}
+
 if (-not [Environment]::Is64BitOperatingSystem) { throw 'The Sharnou compiler emits x64 PE32+ executables and requires 64-bit Windows.' }
 $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
-$sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
-if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force }
+$sourceFullPath = Get-SharnouNormalizedInputPath -Path $sourceItem.FullName
+$outputFullPath = Get-SharnouNormalizedInputPath -Path $Output
+if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw 'The output path must not overwrite the root source file.'
+}
 
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
@@ -3860,6 +3983,18 @@ $script:ModuleMap = [System.Collections.Generic.Dictionary[string, object]]::new
 $script:FunctionIndex = 0
 $script:SourceDisplay = $sourceFullPath
 $rootModule = Load-Module -Path $sourceFullPath -IsRoot $true
+
+# Protect every root/transitive source plus the compiler's own loaded tooling
+# and manifest inputs from destination aliasing before any output transaction.
+$protectedCompilerInputs = [System.Collections.Generic.List[string]]::new()
+$protectedCompilerInputs.Add($sourceFullPath)
+foreach ($loadedModule in $script:Modules) { $protectedCompilerInputs.Add([string]$loadedModule.Path) }
+$protectedCompilerInputs.Add([string]$PSCommandPath)
+$protectedCompilerInputs.Add([string]$abiModulePath)
+$protectedCompilerInputs.Add([string]$osUnwindModulePath)
+$protectedCompilerInputs.Add([System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Projects\DevAgent\Abi\GfxNativeWin64NetworkAbi.v1.json')))
+$protectedCompilerInputs.Add([System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouPEVerify.ps1')))
+$outputFullPath = Assert-SharnouOutputDoesNotAliasInputs -OutputPath $outputFullPath -InputPaths $protectedCompilerInputs.ToArray()
 foreach ($module in $script:Modules) { $script:SourceDisplay = $module.Path; Collect-FunctionHeaders -Module $module }
 
 $script:MainStatements = [System.Collections.Generic.List[object]]::new()
@@ -4139,19 +4274,10 @@ $sectionXdata = 0x250
 Set-Ascii -Buffer $image -Offset $sectionXdata -Value '.xdata'; Set-U32 -Buffer $image -Offset ($sectionXdata + 8) -Value $xdataBytes.Length; Set-U32 -Buffer $image -Offset ($sectionXdata + 12) -Value $xdataRva; Set-U32 -Buffer $image -Offset ($sectionXdata + 16) -Value $xdataRawSize; Set-U32 -Buffer $image -Offset ($sectionXdata + 20) -Value $xdataRawPointer; Set-U32 -Buffer $image -Offset ($sectionXdata + 36) -Value 0x40000040
 Test-ImageBasic -Image $image
 
-$outputDirectory = [System.IO.Path]::GetDirectoryName($outputFullPath)
-[System.IO.Directory]::CreateDirectory($outputDirectory) | Out-Null
 $verifierPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouPEVerify.ps1'))
-try {
-    [System.IO.File]::WriteAllBytes($outputFullPath, $image)
-    if (-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { throw "PE verifier is missing: $verifierPath" }
-    & $verifierPath -Path $outputFullPath
-} catch {
-    if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue }
-    throw ("Linked image failed post-write validation: {0}" -f $_.Exception.Message)
-}
-$sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash
-Write-Host "Created native x64 PE32+ executable: $outputFullPath"
+$publishedOutputPath = Publish-SharnouVerifiedOutput -DestinationPath $outputFullPath -ImageBytes $image -VerifierPath $verifierPath
+$sha256 = (Get-FileHash -LiteralPath $publishedOutputPath -Algorithm SHA256).Hash
+Write-Host "Created native x64 PE32+ executable: $publishedOutputPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
 Write-Host 'Sections: .text, .rdata, .idata, .reloc, .pdata, .xdata; imports: KERNEL32.dll, USER32.dll, D3D11.dll, DXGI.dll, and Ws2_32.dll'
 Write-Host "SHA-256: $sha256"
