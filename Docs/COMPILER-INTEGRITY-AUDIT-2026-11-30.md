@@ -85,7 +85,13 @@ Audit invariants:
 7. Relocation directory blocks, entries, and targets are bounded and match actual relocation-bearing fields.
 8. Section raw/virtual ranges, alignment, characteristics, image/header sizes and data directories remain internally consistent.
 
-Initial source-review finding: the current verifier confirms the IAT data-directory range is located within `.idata` and at least eight bytes long, and checks that FirstThunk entries are individually section-backed. It does not currently appear to require the directory to cover every entire FirstThunk array, compare IAT values with lookup values, or validate the IAT zero terminator. This is a **STATIC REVIEW FINDING PENDING WINDOWS MUTATION REPRODUCTION**, not yet a confirmed defect. The initial mutation test runs in `-RecordExistingGaps` mode to capture actual verifier behavior before changing it.
+Initial source review identified that the verifier only checked the IAT data-directory range was within `.idata` and at least eight bytes long, while checking that individual FirstThunk slots were section-backed.
+
+**CONFIRMED BY WINDOWS POWER SHELL 5.1 MUTATION REPRODUCTION:** exact-head run [46385155224](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46385155224), tested commit `faf2d1e3dec6943bdcd20051908afc8e251e6ee3`, compiled and verified a clean baseline PE, then independently mutated copies. The unchanged verifier accepted all five malformed images: under-reported IAT directory, import/IAT directory overlap, FirstThunk/lookup value mismatch, nonzero IAT terminator, and overlapping FirstThunk arrays. The run reported 5/5 reproduced and 9 audit assertions passed.
+
+Pre-fix evidence artifact [15360303530](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46385155224/artifacts/15360303530), 9,643 bytes, SHA-256 `a22d2d3abe3b0086ba7d304f53e9986267136a2e4ccd2ed67faaa1d763a705d0`, includes the clean baseline, five mutated executables, and `pe-verifier-pre-fix-observations.v1.json`. The JSON records clean baseline accepted and all five malformed cases accepted by the pre-fix verifier.
+
+A separate repair candidate on `devagent-peverifier-iat-fix-20261130` now adds directory disjointness, full FirstThunk coverage including zero terminators, alignment and raw backing checks, pairwise IAT range validation, IAT/lookup byte equality, and IAT terminator checks. The post-fix mutation suite asserts each malformed input is rejected with its expected diagnostic. Exact-head Windows qualification is pending.
 
 Mutation cases:
 - under-reported IAT directory;
@@ -165,8 +171,8 @@ For each confirmed defect:
 - E.3.1 rejected-PE capture and independent root-cause identification: COMPLETE.
 - E.3.2 isolated import-layout Fix1 Windows qualification: PASS 83/83.
 - Frozen historical original M1-M6 failure: PRESERVED.
-- CA-1 IAT/descriptor verifier mutation harness: WINDOWS PRE-FIX REPRODUCTION COMPLETE; 5/5 malformed PE gaps confirmed; evidence artifact #15360303530 retained. Separate verifier repair candidate is next.
+- CA-1 IAT/descriptor verifier: pre-fix Windows mutation campaign confirmed 5/5 malformed PE gaps; artifact #15360303530 retained. Separate repair candidate branch `devagent-peverifier-iat-fix-20261130` implements the required fail-closed checks; exact-head post-fix Windows qualification is pending.
 - CA-2 through CA-6: PLANNED, NOT YET EXECUTED.
 - Default branch, frozen baseline, PR #76 and release: unchanged / no promotion authorized.
 
-**Do not report the broad audit complete until every workstream has explicit test evidence. Do not claim a defect is fixed based on source edits alone. The five CA-1 verifier gaps are confirmed but not yet repaired.**
+**Do not report the broad audit complete until every workstream has explicit test evidence. Do not claim a defect is fixed based on source edits alone. The five CA-1 verifier gaps are confirmed; the candidate repair remains unqualified until exact-head Windows mutation and frozen-reference tests pass.**
