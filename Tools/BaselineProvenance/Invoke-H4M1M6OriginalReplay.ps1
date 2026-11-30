@@ -1,12 +1,14 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$ArchivePath,
-    [Parameter(Mandatory=$true)][string]$OutputDirectory
+    [Parameter(Mandatory=$true)][string]$OutputDirectory,
+    [switch]$Fix1ImportLayout
 )
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'H4M1M6Replay.psm1') -Force -ErrorAction Stop
 Import-Module (Join-Path $PSScriptRoot 'SharnouBaselineArchiveAudit.psm1') -Force -ErrorAction Stop
+Import-Module (Join-Path $PSScriptRoot 'H4M1M6ImportFix1.psm1') -Force -ErrorAction Stop
 
 function Get-E3Sha256 {
     param([Parameter(Mandatory=$true)][string]$Path)
@@ -123,6 +125,7 @@ $processEvidence = New-Object 'System.Collections.Generic.List[object]'
 $pristineRecords = @()
 $generatedPe = @()
 $e2Manifest = $null
+$fix1PatchRecord = $null
 try {
     if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) { throw 'E.3 requires Windows PowerShell 5.1.' }
     if (-not [Environment]::Is64BitProcess -or -not [Environment]::Is64BitOperatingSystem) { throw 'E.3 requires 64-bit Windows PowerShell on 64-bit Windows.' }
