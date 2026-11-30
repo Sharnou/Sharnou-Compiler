@@ -70,4 +70,12 @@ Acceptance requires the clean PE to pass, both mutated PEs to fail with the exac
 - The repair is a separate CA-4.2 candidate; CA-4.1 remains the pre-fix reproduction record.
 - No default-branch change, baseline promotion, merge or release is authorized by this work.
 
-**Status at document creation:** repair implemented; exact-head Windows qualification pending.
+## Exact-head Windows qualification — PASS
+
+Workflow [46426176499](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46426176499) completed SUCCESS on exact code head `67e0609098a79e7e78db2f62a403ca63d1751b28`. The CA-4.2 mutation step and all inherited regression steps passed, including CA-2.2, H.4.0-B/C/D, E.1/E.2, E.3.1 capture, the historical replay, the isolated E.3.2 Fix1 replay and final evidence gate.
+
+CA-4.2 artifact [15382625228](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46426176499/artifacts/15382625228): 5,494 bytes; ZIP SHA-256 `659e555bd205458bd4e94a236c35a65131ab5e2267d196908e1d760ba90024a6`; report SHA-256 `fb14518e23af0d84b9f1589603e6f2341b74b777afc69580542fd8b54150f053`. Clean baseline accepted; two malformed mutations rejected; zero accepted; seven assertions passed. Both rejections contain the required PE verifier diagnostic.
+
+The same exact-head run preserved the E.3.2 frozen reference: artifact [15380958350](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46426176499/artifacts/15380958350), 120,752 bytes, SHA-256 `34e9b0033843a77f7d31a0c8a18035f42acc6064e0d3100d69672d1949928c4e`, exactly 83/83. Original unmodified replay artifact #15381377348 preserves 79 executed / 36 passed / 43 failed / 0 skipped.
+
+**Disposition:** CA-4.2 targeted repair is WINDOWS-QUALIFIED on this isolated branch. PR #92 remains OPEN / DRAFT / UNMERGED. No baseline promotion, default-branch change or release is authorized.
