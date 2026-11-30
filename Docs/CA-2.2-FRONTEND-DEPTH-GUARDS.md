@@ -65,20 +65,17 @@ The H.4.0-E.3.2 isolated Fix1 reference remains untouched:
 
 CA-2.2 adds tests; it does not rewrite or replace this frozen reference, the original archive/sidecar, or the five original M1-M6 suite drivers. The full Windows workflow must rerun the unchanged E.3.2 replay and its final evidence gate.
 
-## 5. Acceptance status
+## 5. Exact-head Windows qualification - PASS
 
-**Source implementation and test/workflow integration are staged; exact-head Windows qualification is PENDING.**
+Workflow [46405082448](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46405082448) completed SUCCESS on exact code/workflow head `db60699bceb25f1b2eeaaba77715177fbe95dd8f`.
 
-Acceptance requires:
-1. All CA-2.2 depth-boundary cases satisfy their expected result.
-2. No timeout, `CallDepthOverflow`, abnormal exit or PE emitted after an over-limit diagnostic.
-3. Every accepted PE independently passes the verifier.
-4. The 768-module acyclic control remains compiled and the import cycle is rejected.
-5. The exact same workflow head passes H.4 ABI/unwind gates and the unchanged E.3.2 frozen 83/83 final evidence gate.
-6. The historical original 79/83 failure remains preserved.
-7. Candidate source, test, workflow, artifacts and results have exact commit/hash provenance.
+Boundary artifact [15370849472](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46405082448/artifacts/15370849472), 173,917 bytes, SHA-256 `d875973af1e7ce29edc37000ea6ee3537ea29bf0db188eb7384741fd1c449073`, reports 13 cases and 13 assertions passed, zero failed. The compiler source SHA-256 is `029976fe8be1022855de2f2fed0cdb9fd1bbae84584fa4e8825017aa0512a906`; the test source SHA-256 is `58cdfea50a0050ca85416c4a899398ed0d74d4fd5cf8c36b417ab9d486650ba1`.
 
-PR #85 remains the pre-fix audit evidence. CA-2.2 is a separate repair candidate. No default-branch update, baseline promotion, merge or release is authorized by this engineering work.
+The accepted boundary values compiled and their PEs passed the independent verifier. The over-limit cases returned controlled source-located diagnostics and emitted no PE. The 768-module acyclic chain compiled; the two-module cycle was rejected. No timeout, CallDepthOverflow or abnormal child exit occurred.
+
+The same full workflow reran the unchanged E.3.2 frozen reference. Artifact [15371399658](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46405082448/artifacts/15371399658), 120,747 bytes, SHA-256 `6c6ba482c81448864cdb735c434193de1045c9792623c2d317bcc902b0aafff6`, records exactly 83 executed, 83 passed, zero failed, zero skipped. The original unmodified M1-M6 replay remains preserved at 79 executed, 36 passed, 43 failed, zero skipped.
+
+PR #85 remains the pre-fix audit evidence. CA-2.2 is a separate repair candidate in PR #89, OPEN / DRAFT / UNMERGED. It has not changed the E.3.2 artifact, frozen five suite drivers, original archive, sidecar or default branch. No baseline promotion or release is authorized.
 
 ## 6. Remaining compiler audit work
 
