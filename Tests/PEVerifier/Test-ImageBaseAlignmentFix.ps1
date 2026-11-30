@@ -233,7 +233,7 @@ try {
         accepted_mutations=$accepted
         rejected_mutations=$rejected
         expectation_mismatches=$mismatches
-        assertions=$script:assertions
+        assertions=([int]($script:assertions + 1))
         mutations=$script:cases.ToArray()
         compiler_modified=$false
         verifier_modified=$false
@@ -242,7 +242,16 @@ try {
     }
     $reportPath = Join-Path $buildRoot 'ca4-8-imagebase-fix.v1.json'
     [IO.File]::WriteAllText($reportPath,(ConvertTo-Json -InputObject $report -Depth 12),$encoding)
-    $null = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json -ErrorAction Stop
+    $parsedReport = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json -ErrorAction Stop
+    if ([string]$parsedReport.audit -cne [string]$report.audit -or
+        [string]$parsedReport.disposition -cne [string]$report.disposition -or
+        [int]$parsedReport.assertions -ne ([int]$script:assertions + 1) -or
+        [int]$parsedReport.mutation_count -ne $script:cases.Count -or
+        [int]$parsedReport.accepted_mutations -ne $accepted -or
+        [int]$parsedReport.rejected_mutations -ne $rejected -or
+        [int]$parsedReport.expectation_mismatches -ne $mismatches) {
+        throw 'CA-4.8 serialized evidence report does not match the observed mutation results or assertion total.'
+    }
     $script:assertions++
     Write-Host ('CA-4.8 finding: {0}; accepted={1}, rejected={2}, mismatches={3}; assertions={4}.' -f $report.disposition,$accepted,$rejected,$mismatches,$script:assertions)
     Write-Host ('Evidence: {0}' -f $reportPath)
