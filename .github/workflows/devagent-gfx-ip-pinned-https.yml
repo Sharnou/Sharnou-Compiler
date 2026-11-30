@@ -23,6 +23,7 @@ on:
       - devagent-ca2-frontend-depth-audit-20261130
       - devagent-ca2-frontend-depth-fix-20261130
       - devagent-ca4-entrypoint-unwind-audit-20261130
+      - devagent-ca4-entrypoint-unwind-fix-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -43,6 +44,7 @@ on:
       - devagent-stage0-iat-array-layout-fix-20261130
       - devagent-ca2-frontend-depth-audit-20261130
       - devagent-ca2-frontend-depth-fix-20261130
+      - devagent-ca4-entrypoint-unwind-fix-20261130
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -108,6 +110,8 @@ on:
       - 'Tests/RuntimeABI/D3D11ImportCompileOnly.sharnou'
       - 'Projects/DevAgent/Abi/GfxNativeWin64NetworkAbi.v1.json'
       - 'Tools/SharnouPEVerify.ps1'
+      - 'Tests/PEVerifier/Test-EntryPointUnwindConsistencyAudit.ps1'
+      - 'Docs/CA-4.2-ENTRYPOINT-UNWIND-VERIFIER-REPAIR.md'
       - 'Tests/PEVerifier/Test-PEVerifierIatIntegrity.ps1'
       - 'Docs/COMPILER-INTEGRITY-AUDIT-2026-11-30.md'
       - 'Tests/Test-StackProbeUnwind.ps1'
@@ -274,6 +278,20 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ca-4-1-entrypoint-unwind-audit-${{ github.sha }}
+          path: Build/CA4EntryPointAudit
+          if-no-files-found: warn
+          retention-days: 90
+      - name: CA-4.2 post-fix PE entry-point and unwind consistency mutation verification
+        id: ca4-2-post
+        if: github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130'
+        shell: powershell
+        timeout-minutes: 8
+        run: .\Tests\PEVerifier\Test-EntryPointUnwindConsistencyAudit.ps1 -RequireRejection
+      - name: Upload CA-4.2 post-fix entry-point/unwind evidence
+        if: always() && (github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ca-4-2-entrypoint-unwind-fix-${{ github.sha }}
           path: Build/CA4EntryPointAudit
           if-no-files-found: warn
           retention-days: 90
