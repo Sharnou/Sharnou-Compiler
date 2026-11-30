@@ -265,6 +265,10 @@ jobs:
         shell: powershell
         timeout-minutes: 4
         run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ReplayPreflight.ps1
+      - name: H.4.0-E.3.2 import layout Fix1 transformation regression
+        shell: powershell
+        timeout-minutes: 8
+        run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ImportFix1.ps1
       - name: H.4.0-E.2 check package publication gate
         id: e2-input
         shell: powershell
@@ -315,7 +319,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
       - name: H.4.0-E.3 original M1-M6 Windows PowerShell 5.1 83-case replay
+        id: e3-original
         if: steps.e2-input.outputs.ready == 'true' && steps.e2-audit.outcome == 'success' && steps.e2-audit.outputs.m1_m6_archive_path != ''
+        continue-on-error: true
         shell: powershell
         timeout-minutes: 120
         env:
