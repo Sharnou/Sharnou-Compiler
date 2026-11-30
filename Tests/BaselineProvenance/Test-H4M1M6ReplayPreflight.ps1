@@ -63,15 +63,20 @@ $runnerContracts = @(
     '61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9',
     'ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9',
     '613593ce105c3cb7ab892d6d9182f83e7070e85cdcd04478a10b525a7680eb80',
-    'archived_original_executed=$true',
-    'original_archive_toolchain_used=$true',
+    'archived_original_executed=([bool](-not $Fix1ImportLayout))',
+    'original_archive_toolchain_used=([bool](-not $Fix1ImportLayout))',
     'M1-M6-execution-tree-copy.v1.json',
     'duplicateCaseNames -eq 0',
     'successMarkerMatches.Count -eq 1',
     'ReadToEndAsync()',
     'WaitForExit($TimeoutSeconds * 1000)',
     'case_results=@($caseResultsAll.ToArray())',
-    'evidence-file-inventory.v1.json'
+    'evidence-file-inventory.v1.json',
+    'Fix1ImportLayout',
+    'H4M1M6ImportFix1.psm1',
+    'WINDOWS_M1_M6_FIX1_83_CASE_REPLAY_PASS',
+    'execution_tree_is_fix1_candidate',
+    'fix1_evidence_substituted=([bool]$Fix1ImportLayout)'
 )
 foreach ($contractText in $runnerContracts) {
     Assert-E3 ($runnerText.Contains($contractText)) ('E.3 runner must preserve original-toolchain and provenance contract: '+$contractText)
@@ -81,6 +86,9 @@ foreach ($forbidden in @('Invoke-Expression','H4Compatibility','elif (1)','Test.
 }
 Assert-E3 ($runnerText.Contains("original_source_sha256")) 'E.3 run manifest includes original test-harness source hashes.'
 Assert-E3 ($runnerText.Contains("GeneratedPE")) 'E.3 run manifest includes generated PE hashes.'
+Assert-E3 ($runnerText.Contains('if ($Fix1ImportLayout)')) 'E.3.2 Fix1 is an explicit opt-in branch; original E.3 remains the default.'
+Assert-E3 ($runnerText.Contains('Invoke-H4M1M6ImportFix1Patch')) 'E.3.2 applies Fix1 only to the isolated execution-tree compiler.'
+Assert-E3 ($runnerText.Contains('five_original_suite_drivers_byte_identical=$true')) 'E.3.2 preserves the exact original five test drivers.'
 $archiveInvariantToken = 'original_archive_bytes_modified=$false'
 Assert-E3 ($runnerText.Contains($archiveInvariantToken)) 'E.3 preserves original archive bytes.'
 $compilerPathToken = 'Join-Path $pristineRoot ''Stage0\SharnouCompiler.ps1'''
