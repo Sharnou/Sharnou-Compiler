@@ -88,10 +88,18 @@ Assert-E31 ($source.Contains('if($archiveHashAfter -cne $archiveHashBefore')) 'O
 Assert-E31 ($source.Contains('if(-not $failureObserved)')) 'Capture must verify the original rejection signature rather than infer it from parser shape.'
 
 $powershellExe = Join-Path $PSHOME 'powershell.exe'
-$parserOutput = & $powershellExe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $runner -ParserSelfTest 2>&1
+$previousErrorActionPreference = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+$parserOutput = @(& $powershellExe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $runner -ParserSelfTest 2>&1)
 $parserExitCode = $LASTEXITCODE
+$ErrorActionPreference = $previousErrorActionPreference
 if ($parserExitCode -ne 0) {
-    $detail = @($parserOutput | ForEach-Object { [string]$_ }) -join [Environment]::NewLine
+    $detail = @($parserOutput | ForEach-Object {
+        if ($_ -is [System.Management.Automation.ErrorRecord]) {
+            [string]$_.ToString() + [Environment]::NewLine + [string]$_.Exception.ToString()
+        }
+        else { [string]$_ }
+    }) -join [Environment]::NewLine
     throw ('Synthetic PE parser qualification failed with exit code '+$parserExitCode+': '+$detail)
 }
 Write-Host (@($parserOutput | ForEach-Object { [string]$_ }) -join [Environment]::NewLine)
