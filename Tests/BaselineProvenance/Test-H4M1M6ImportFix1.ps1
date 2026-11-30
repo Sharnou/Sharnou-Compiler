@@ -54,6 +54,7 @@ Assert-Fix1 (($layout.iat_directory_offset + $layout.iat_directory_size) -le 0x2
 
 Assert-Fix1Throws { Get-H4M1M6ImportFix1Layout -LegacyIatOffsets @(0x70,0x70) -ApiCounts @(1,1) -DescriptorCount 2 } 'Duplicate legacy IAT bases must fail closed.'
 Assert-Fix1Throws { Get-H4M1M6ImportFix1Layout -LegacyIatOffsets @(0x71) -ApiCounts @(1) -DescriptorCount 1 } 'Unaligned legacy IAT bases must fail closed.'
+Assert-Fix1Throws { Get-H4M1M6ImportFix1Layout -LegacyIatOffsets @(0x38) -ApiCounts @(2) -DescriptorCount 1 -IdataCapacity 0x40 } 'Legacy IAT source slot ranges must remain inside .idata.'
 Assert-Fix1Throws { Get-H4M1M6ImportFix1Layout -LegacyIatOffsets @(0x70) -ApiCounts @(0) -DescriptorCount 1 } 'Empty IAT groups must fail closed.'
 Assert-Fix1Throws { Get-H4M1M6ImportFix1Layout -LegacyIatOffsets @(0x70) -ApiCounts @(2) -DescriptorCount 1 -IdataCapacity 0x38 } 'An IAT allocation outside .idata must fail closed.'
 Assert-Fix1Throws { Get-H4M1M6ImportFix1Layout -LegacyIatOffsets @(0x70) -ApiCounts @(1) -DescriptorCount 2 } 'Descriptor/import-set cardinality mismatch must fail closed.'
