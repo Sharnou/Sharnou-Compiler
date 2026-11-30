@@ -19,6 +19,7 @@ on:
       - devagent-h4-e3-2-import-layout-fix1-20261130
       - devagent-compiler-audit-20261130
       - devagent-peverifier-iat-fix-20261130
+      - devagent-ca1-2-canonical-iat-layout-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
