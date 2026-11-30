@@ -582,29 +582,35 @@ function Parse-FunctionDeclaration {
     for ($i = 0; $i -lt $paramNames.Count; $i++) { if ($paramNames[$i] -cne $func.Parameters[$i].Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function parameter list changed between declaration scan and parse.' } }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope; $script:BlockDepth = 0; $script:CurrentFunction = $func
-    $context = [pscustomobject]@{ Name = $name; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = [System.Collections.Generic.List[object]]::new() }
-    $script:ActiveContext = $context
-    for ($i = 0; $i -lt $paramNames.Count; $i++) {
-        $pt = $func.Parameters[$i]
-        $symbol = Declare-Variable -Name $paramNames[$i] -Type 'Integer' -Line $pt.Line -Column $pt.Column
-        if ($symbol.Slot -ne $i) { throw 'Internal parameter slot assignment error.' }
-    }
-    $returnExpression = $null
-    while (-not (Test-CurrentText '}')) {
-        $current = Get-CurrentToken
-        if ($current.Kind -eq 'EOF') { Throw-SourceError -Line $open.Line -Column $open.Column -Message 'Unterminated function body; expected }.' }
-        $statement = Parse-Statement
-        if ($statement.Kind -eq 'Return') {
-            $returnExpression = $statement.Expression
-            if (-not (Test-CurrentText '}')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message 'return must be the final statement in a function in the current language subset.' }
-            break
+    try {
+        $context = [pscustomobject]@{ Name = $name; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = [System.Collections.Generic.List[object]]::new() }
+        $script:ActiveContext = $context
+        for ($i = 0; $i -lt $paramNames.Count; $i++) {
+            $pt = $func.Parameters[$i]
+            $symbol = Declare-Variable -Name $paramNames[$i] -Type 'Integer' -Line $pt.Line -Column $pt.Column
+            if ($symbol.Slot -ne $i) { throw 'Internal parameter slot assignment error.' }
         }
-        $context.Statements.Add($statement)
+        $returnExpression = $null
+        while (-not (Test-CurrentText '}')) {
+            $current = Get-CurrentToken
+            if ($current.Kind -eq 'EOF') { Throw-SourceError -Line $open.Line -Column $open.Column -Message 'Unterminated function body; expected }.' }
+            $statement = Parse-Statement
+            if ($statement.Kind -eq 'Return') {
+                $returnExpression = $statement.Expression
+                if (-not (Test-CurrentText '}')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message 'return must be the final statement in a function in the current language subset.' }
+                break
+            }
+            $context.Statements.Add($statement)
+        }
+        $null = Expect-Text -Text '}' -Description "'}' after function body"
+        if ($null -eq $returnExpression) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' must end with 'return integerExpression;'." -f $name) }
+        $func.Context = $context; $func.BodyStatements = $context.Statements.ToArray(); $func.ReturnExpression = $returnExpression
+    } finally {
+        $script:Scopes = $oldScopes
+        $script:ActiveContext = $oldContext
+        $script:CurrentFunction = $oldFunction
+        $script:BlockDepth = $oldBlockDepth
     }
-    $null = Expect-Text -Text '}' -Description "'}' after function body"
-    if ($null -eq $returnExpression) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' must end with 'return integerExpression;'." -f $name) }
-    $func.Context = $context; $func.BodyStatements = $context.Statements.ToArray(); $func.ReturnExpression = $returnExpression
-    $script:Scopes = $oldScopes; $script:ActiveContext = $oldContext; $script:CurrentFunction = $oldFunction; $script:BlockDepth = $oldBlockDepth
 }
 function Parse-Module {
     param([object] $Module)
