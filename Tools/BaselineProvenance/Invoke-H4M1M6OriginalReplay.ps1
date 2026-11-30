@@ -393,7 +393,7 @@ try {
             [IO.File]::Copy($exe.FullName,$target,$false)
             $hash = Get-E3Sha256 -Path $exe.FullName
             if ((Get-E3Sha256 -Path $target) -cne $hash) { throw ('Generated PE evidence copy hash mismatch: '+$relative) }
-            $generatedPe += [pscustomobject]@{ execution_relative_path=('Build/'+$relative.Replace('\','/')); evidence_relative_path=('GeneratedPE/'+$relative.Replace('\','/')); bytes=[long]$exe.Length; sha256=$hash; producer='original M1-M6 compiler and original test harness' }
+            $generatedPe += [pscustomobject]@{ execution_relative_path=('Build/'+$relative.Replace('\','/')); evidence_relative_path=('GeneratedPE/'+$relative.Replace('\','/')); bytes=[long]$exe.Length; sha256=$hash; producer=[string]$(if ($Fix1ImportLayout) { 'Fix1-transformed compiler with original M1-M6 test harness' } else { 'original M1-M6 compiler and original test harness' }) }
         }
     }
     Write-E3Json -Path (Join-Path $outputFull 'generated-pe-inventory.v1.json') -Value ([pscustomobject]@{ generated_pe_files=$generatedPe.Count; files=@($generatedPe) })
@@ -408,8 +408,8 @@ try {
     $os = Get-CimInstance -ClassName Win32_OperatingSystem
     $e3Run = [ordered]@{
         schema_version=1
-        milestone='H.4.0-E.3'
-        disposition=[string]$(if ($allPass) { 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_PASS' } else { 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_FAILED' })
+        milestone=[string]$(if ($Fix1ImportLayout) { 'H.4.0-E.3.2' } else { 'H.4.0-E.3' })
+        disposition=[string]$(if ($Fix1ImportLayout) { if ($allPass) { 'WINDOWS_M1_M6_FIX1_83_CASE_REPLAY_PASS' } else { 'WINDOWS_M1_M6_FIX1_83_CASE_REPLAY_FAILED' } } elseif ($allPass) { 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_PASS' } else { 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_FAILED' })
         repository='Sharnou/Sharnou-Compiler'; branch=$branch; commit=$commit
         workflow_run_id=$env:GITHUB_RUN_ID; workflow_attempt=$env:GITHUB_RUN_ATTEMPT; runner_name=$env:RUNNER_NAME
         windows=[ordered]@{ caption=$os.Caption; version=$os.Version; build=$os.BuildNumber; process_bits=64 }
@@ -417,9 +417,10 @@ try {
         source_archive=[ordered]@{ filename='Sharnou-Compiler-Milestone6-D3D11-Release.zip'; bytes=95939; sha256='0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164'; archive_entries=126; extracted_files=126; extraction_sha256_verified=126 }
         original_sidecar=[ordered]@{ archive_path='Sharnou-Compiler-Milestone6/SHA256SUMS.txt'; bytes=12820; sha256='61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9'; rows=125; verified=125; failed=0 }
         same_run_e2=[ordered]@{ disposition=$e2Manifest.disposition; commit=$e2Manifest.commit; workflow_run_id=$e2Manifest.workflow_run_id; evidence_package_sha256=$e2Manifest.evidence_package.sha256 }
-        compiler=[ordered]@{ archived_original_sha256=$originalCompilerHash; archived_original_executed=$true; execution_tree_sha256=$executionCompilerHash; current_h4_compiler_used=$false }
+        compiler=[ordered]@{ archived_original_sha256=$originalCompilerHash; archived_original_executed=([bool](-not $Fix1ImportLayout)); execution_tree_sha256=$executionCompilerHash; execution_tree_is_fix1_candidate=([bool]$Fix1ImportLayout); fix1_transform_sha256=(Get-E3Sha256 -Path (Join-Path $PSScriptRoot 'H4M1M6ImportFix1.psm1')); current_h4_compiler_used=$false }
         pe_verifier=[ordered]@{ archived_original_sha256=$originalVerifierHash; archived_original_executed=$true; execution_tree_sha256=$executionVerifierHash; current_h4_pe_verifier_used=$false }
-        original_archive_toolchain_used=$true
+        original_archive_toolchain_used=([bool](-not $Fix1ImportLayout))
+        original_archive_compiler_source_used_as_fix1_base=([bool]$Fix1ImportLayout)
         test_harnesses=[ordered]@{
             original_source_sha256=[ordered]@{
                 stage2='8735426e7ce1f27137827a726b245ea78f9aac0262fa1410db73a5fa43a0f891'
@@ -428,16 +429,19 @@ try {
                 stage5='19ab99ec45d5f71527d5b8fc65b26430c89c1585cbe40487e8f92df7b4c71d6b'
                 stage6='5f7a0ab63f6947ae98d872682fb60302c60103770576a18f39de604000dd25f0'
             }
-            execution_tree_original_sources_byte_identical=$true
+            execution_tree_original_sources_byte_identical=([bool](-not $Fix1ImportLayout))
+            five_original_suite_drivers_byte_identical=$true
+            execution_compiler_is_separately_hashed_fix1_candidate=([bool]$Fix1ImportLayout)
             executed_suite_sources=@($suiteResults | ForEach-Object { $_.runner })
         }
         compatibility_adapter_used=$false
         results=[ordered]@{ expected=83; executed=$executedTotal; passed=$passedTotal; failed=$failedTotal; skipped=$skippedTotal; suite_results=@($suiteResults.ToArray()); case_results=@($caseResultsAll.ToArray()) }
-        setup=[ordered]@{ hello_prebuild_exit_code=$helloBuild.exit_code; hello_prebuild_succeeded=$helloBuildOkay; current_h4_compiler_used=$false; current_h4_pe_verifier_used=$false; archive_compiler_used=$true; archive_verifier_used=$true; archive_contained_executables_executed=$false; original_archive_script_members_executed=$true; archived_build_run_dev_test_wrappers_executed=$false }
-        execution_policy=[ordered]@{ original_archive_bytes_modified=$false; pristine_source_tree_modified=$false; execution_tree_original_files_verified_before_execution=$true; compatibility_adapter_used=$false; network_access_requested=$false; historical_m6_import_table_gate='FAILED_PRESERVED'; fix1_evidence_substituted=$false; baseline_authorization_granted=$false }
+        setup=[ordered]@{ hello_prebuild_exit_code=$helloBuild.exit_code; hello_prebuild_succeeded=$helloBuildOkay; current_h4_compiler_used=$false; current_h4_pe_verifier_used=$false; archive_compiler_used=([bool](-not $Fix1ImportLayout)); archive_compiler_source_used_as_fix1_base=([bool]$Fix1ImportLayout); archive_verifier_used=$true; fix1_compiler_executed=([bool]$Fix1ImportLayout); archive_contained_executables_executed=$false; original_archive_script_members_executed=([bool](-not $Fix1ImportLayout)); original_five_suite_drivers_executed=$true; archived_build_run_dev_test_wrappers_executed=$false }
+        execution_policy=[ordered]@{ original_archive_bytes_modified=$false; pristine_source_tree_modified=$false; execution_tree_original_files_verified_before_execution=$true; compatibility_adapter_used=$false; network_access_requested=$false; historical_m6_import_table_gate='FAILED_PRESERVED'; fix1_evidence_substituted=([bool]$Fix1ImportLayout); baseline_authorization_granted=$false }
         generated_pe_inventory=[ordered]@{ files=$generatedPe.Count; entries=@($generatedPe) }
         tool_sha256=[ordered]@{
             replay_runner=Get-E3Sha256 -Path $PSCommandPath
+            fix1_transform_module=Get-E3Sha256 -Path (Join-Path $PSScriptRoot 'H4M1M6ImportFix1.psm1')
             replay_module=Get-E3Sha256 -Path (Join-Path $PSScriptRoot 'H4M1M6Replay.psm1')
             archive_audit_module=Get-E3Sha256 -Path (Join-Path $PSScriptRoot 'SharnouBaselineArchiveAudit.psm1')
             e2_intake_runner=Get-E3Sha256 -Path (Join-Path $repoRoot 'Tools\BaselineProvenance\Invoke-H4EvidencePackage.ps1')
