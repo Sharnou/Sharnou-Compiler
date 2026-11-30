@@ -6,7 +6,7 @@ $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $compilerPath = Join-Path $root 'Stage0\SharnouCompiler.ps1'
 $verifierPath = Join-Path $root 'Tools\SharnouPEVerify.ps1'
 $fixturePath = Join-Path $root 'Examples\ControlFlow\ComparisonPrecedence.sharnou'
-$buildRoot = Join-Path $root 'Build\CA48ImageBaseAudit'
+$buildRoot = Join-Path $root 'Build\CA48ImageBaseFix'
 $encoding = [System.Text.UTF8Encoding]::new($false,$true)
 foreach ($required in @($compilerPath,$verifierPath,$fixturePath)) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Missing CA-4.8 input: $required" }
@@ -204,7 +204,7 @@ try {
     $accepted = @($script:cases | Where-Object { $_.verifier_accepted }).Count
     $rejected = @($script:cases | Where-Object { -not $_.verifier_accepted }).Count
     $mismatches = @($script:cases | Where-Object { [bool]$_.verifier_accepted -ne [bool]$_.expected_verifier_acceptance }).Count
-    Assert-CA48 ($accepted -eq 1 -and $rejected -eq 2 -and $mismatches -eq 0) ("CA-4.8 pre-fix observation mismatch: accepted=$accepted rejected=$rejected mismatches=$mismatches.")
+    Assert-CA48 ($accepted -eq 1 -and $rejected -eq 2 -and $mismatches -eq 0) ("CA-4.8 post-fix observation mismatch: accepted=$accepted rejected=$rejected mismatches=$mismatches.")
     $report = [ordered]@{
         schema_version=1
         audit='CA-4.8-IMAGEBASE-64K-ALIGNMENT-FIX'
