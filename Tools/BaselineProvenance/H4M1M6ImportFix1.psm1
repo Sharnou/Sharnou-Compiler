@@ -76,7 +76,7 @@ function Convert-H4M1M6ImportFix1Source {
         [Parameter(Mandatory=$true)][string]$SourceText,
         [Parameter(Mandatory=$true)][string]$ExpectedOriginalSha256
     )
-    $encoding = New-Object System.Text.UTF8Encoding($false,$true)
+    $encoding = [System.Text.UTF8Encoding]::new($false,$true)
     $originalBytes = $encoding.GetBytes($SourceText)
     $sha = [Security.Cryptography.SHA256]::Create()
     try { $observedHash = ([BitConverter]::ToString($sha.ComputeHash($originalBytes))).Replace('-','').ToLowerInvariant() }
@@ -113,8 +113,7 @@ function Convert-H4M1M6ImportFix1Source {
         param($m)
         return ('LegacyIat = '+$m.Groups[1].Value+'; Iat = 0; Dll =')
     })
-    $newImportBlock = $newImportBlock.Replace('Descriptor =','Descriptor =')
-
+    
     $allocator = @'
 # H.4.0-E.3.2 Fix1: build one canonical descriptor/IAT allocation map before applying IAT fixups.
 $descriptorDirectorySize = [int](($importSets.Count + 1) * 20)
@@ -152,7 +151,7 @@ foreach ($fixup in @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' })) {
     $insertion = $newImportBlock + $newline + $allocator + $newline + $fixupMarker
     $patched = $withoutImportBlock.Replace($fixupMarker,$insertion)
 
-    $oldFixup = "elseif ($fixup.Kind -eq 'Iat') { $targetRva = [long]$idataRva + [long]$fixup.TargetOffset }"
+    $oldFixup = 'elseif ($fixup.Kind -eq ''Iat'') { $targetRva = [long]$idataRva + [long]$fixup.TargetOffset }'
     $newFixup = @'
 elseif ($fixup.Kind -eq 'Iat') {
         $legacyOffset = [int]$fixup.TargetOffset
@@ -196,12 +195,15 @@ $iatRanges = New-Object 'System.Collections.Generic.List[object]'
 $descriptorRange = [pscustomobject]@{ name='import-descriptors-plus-null'; start=0; end=$descriptorDirectorySize }
 $dllNameRange = [pscustomobject]@{ name='dll-names'; start=0x250; end=0x27B }
 $apiNameRange = [pscustomobject]@{ name='import-by-name'; start=0x280; end=$nameCursor }
-foreach ($set in $importSets) {
-    if ($set.Descriptor -ne ($set.Index * 20)) { throw 'Import descriptor records are not contiguous and ordered.' }
+$iatExpectedCursor = $iatDirectoryOffset
+for ($setIndex = 0; $setIndex -lt $importSets.Count; $setIndex++) {
+    $set = $importSets[$setIndex]
+    if ($set.Descriptor -ne ($setIndex * 20)) { throw 'Import descriptor records are not contiguous and ordered.' }
+    if ($set.Iat -ne $iatExpectedCursor) { throw 'IAT arrays are not packed contiguously after their null terminators.' }
     $lookupEnd = [int]$set.Lookup + (($set.Names.Count + 1) * 8)
     $iatEnd = [int]$set.Iat + (($set.Names.Count + 1) * 8)
+    $iatExpectedCursor = $iatEnd
     $lookupRanges.Add([pscustomobject]@{ name=('lookup-'+$set.Dll+'-'+$set.Descriptor); start=[int]$set.Lookup; end=$lookupEnd })
-    $iatRanges.Add([pscustomobject]@{ name=('iat-'+$set.Dll+'-'+$set.Descriptor); start=[int]$set.Iat; end=$iatEnd })
     if ($lookupEnd -gt $idata.Length -or $iatEnd -gt $idata.Length) { throw 'Import thunk allocation exceeds .idata.' }
     if (($set.Lookup % 8) -ne 0 -or ($set.Iat % 8) -ne 0) { throw 'Import lookup/IAT table alignment is invalid.' }
     for ($apiIndex = 0; $apiIndex -lt $set.Names.Count; $apiIndex++) {
@@ -213,10 +215,16 @@ foreach ($set in $importSets) {
         if ($idata[[int]$set.Lookup + ($set.Names.Count * 8) + $byteIndex] -ne 0) { throw 'Import lookup table is missing its zero terminator.' }
         if ($idata[[int]$set.Iat + ($set.Names.Count * 8) + $byteIndex] -ne 0) { throw 'Import address table is missing its zero terminator.' }
     }
+    $descriptorLookup = [BitConverter]::ToUInt32($idata,[int]$set.Descriptor)
     $descriptorName = [BitConverter]::ToUInt32($idata,[int]$set.Descriptor + 12)
     $descriptorFirstThunk = [BitConverter]::ToUInt32($idata,[int]$set.Descriptor + 16)
-    if ($descriptorName -eq 0 -or $descriptorFirstThunk -ne ([UInt32]([long]$idataRva + [long]$set.Iat))) { throw 'Generated import descriptor does not point to its allocated DLL name and IAT.' }
+    if ($descriptorLookup -ne ([UInt32]([long]$idataRva + [long]$set.Lookup)) -or
+        $descriptorName -eq 0 -or
+        $descriptorFirstThunk -ne ([UInt32]([long]$idataRva + [long]$set.Iat))) {
+        throw 'Generated import descriptor does not point to its allocated lookup table, DLL name and IAT.'
+    }
 }
+if ($iatExpectedCursor -ne ($iatDirectoryOffset + $iatDirectorySize)) { throw 'IAT directory extent does not exactly cover its generated arrays and terminators.' }
 $terminatorOffset = $importSets.Count * 20
 for ($byteIndex = 0; $byteIndex -lt 20; $byteIndex++) {
     if ($idata[$terminatorOffset + $byteIndex] -ne 0) { throw 'Import descriptor array is missing its complete all-zero null terminator.' }
@@ -268,8 +276,7 @@ function Invoke-H4M1M6ImportFix1Patch {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory=$true)][string]$CompilerPath,
-        [string]$ExpectedOriginalSha256='ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9
-'
+        [string]$ExpectedOriginalSha256='ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9'
     )
     $full = [IO.Path]::GetFullPath($CompilerPath)
     if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { throw 'Fix1 compiler copy does not exist.' }
@@ -277,10 +284,10 @@ function Invoke-H4M1M6ImportFix1Patch {
     if ($bytes.Length -lt 1000 -or ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)) {
         throw 'Fix1 compiler source size or UTF-8 BOM policy is invalid.'
     }
-    $strictUtf8 = New-Object System.Text.UTF8Encoding($false,$true)
+    $strictUtf8 = [System.Text.UTF8Encoding]::new($false,$true)
     $source = $strictUtf8.GetString($bytes)
     $result = Convert-H4M1M6ImportFix1Source -SourceText $source -ExpectedOriginalSha256 $ExpectedOriginalSha256
-    [IO.File]::WriteAllText($full,$result.source,(New-Object System.Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($full,$result.source,([System.Text.UTF8Encoding]::new($false)))
     $observed = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($observed -cne $result.patched_sha256) { throw 'Fix1 compiler file hash after write differs from the transformed source hash.' }
     return [pscustomobject]@{
