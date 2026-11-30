@@ -1,6 +1,6 @@
 # CA-4.3 — PE section-header extent and permission integrity audit
 
-**Status at source creation: PRE-FIX WINDOWS MUTATION AUDIT PENDING. Audit-only; no verifier repair is included.**
+**Status: PRE-FIX WINDOWS AUDIT COMPLETE — 3/3 malformed mutations accepted by the unchanged verifier. Audit-only; no verifier repair is included.**
 
 ## Objective
 
@@ -26,6 +26,17 @@ These are separate compiler-contract probes. The audit does not assume a finding
 
 If Windows reproduces accepted malformed images, repair them in a new CA-4.4 PR, not in this audit. The repair must enforce the complete PE header/section-table extent and the reviewed Stage0 section permission contract, then convert each pre-fix mutation into a specific negative test while retaining a clean compiler-generated positive control. Require exact-head Windows qualification and the unchanged E.3.2 83/83 frozen reference before marking a repair qualified.
 
+## Exact-head Windows result and raw evidence inspection
+
+Exact-head Windows workflow [46428342466](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46428342466) completed SUCCESS on tested audit head `0be3d0af3d566df7a8117cf8aa1407bc3423137b`. CA-4.3's mutation step passed and all three one-DWORD mutants were accepted by the unchanged verifier.
+
+Artifact [15383715990](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46428342466/artifacts/15383715990) is 6,872 bytes, SHA-256 `e0bceba17275279c2557f75ed965836274a5e63b0f228322775754100792c138`. Its report `ca4-3-section-header-audit.v1.json` SHA-256 is `7eca0d55b7f489c3d10c9a0a6c07a74af71f89b8e37a879296db3ce76c7d93c0`. The ZIP contains the baseline and all three mutated PE images; each image's actual bytes and SHA-256 were independently verified against the report. Disposition: `THREE_SECTION_HEADER_GAPS_CONFIRMED`, 3 accepted, 0 rejected.
+
+The same complete Windows workflow reran the E.3.2 frozen reference at **83/83** in artifact [15384026825](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46428342466/artifacts/15384026825). The unmodified historical M1-M6 replay remains separately preserved at 79 executed / 36 passed / 43 failed / 0 skipped in artifact [15384566782](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46428342466/artifacts/15384566782).
+
 ## Current disposition
 
-CA-4.3 is an audit-only candidate. No defect is confirmed until the exact-head Windows mutation report and its raw executable bytes are inspected.
+- CA-4.3 pre-fix audit: COMPLETE; three verifier contract gaps confirmed on Windows.
+- CA-4.4 isolated repair: separate draft PR #94; it must reject all three exact mutants while preserving acceptance of the clean compiler-generated PE.
+- The E.3.2 83/83 frozen reference is unchanged; the historical 79/36/43/0 replay is preserved.
+- PR #93 remains OPEN / DRAFT / UNMERGED. No verifier repair is included in this audit PR; no baseline promotion, default-branch change, merge or release is authorized.
