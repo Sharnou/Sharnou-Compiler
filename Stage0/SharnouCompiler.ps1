@@ -3793,7 +3793,9 @@ function Publish-SharnouVerifiedOutput {
         throw ("PE verifier is missing: {0}" -f $VerifierPath)
     }
 
-    $temporaryPath = Join-Path $directory ('.sharnou-txn-' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    $transactionId = [Guid]::NewGuid().ToString('N')
+    $temporaryPath = Join-Path $directory ('.sharnou-txn-' + $transactionId + '.tmp')
+    $backupPath = Join-Path $directory ('.sharnou-backup-' + $transactionId + '.bak')
     $published = $false
     try {
         $stream = [System.IO.File]::Open(
@@ -3813,19 +3815,36 @@ function Publish-SharnouVerifiedOutput {
         & $VerifierPath -Path $temporaryPath
 
         if ([System.IO.File]::Exists($destination)) {
-            # Same-directory File.Replace is the Windows atomic replacement path.
-            [System.IO.File]::Replace($temporaryPath,$destination,$null,$true)
+            # .NET Framework on Windows requires a valid same-directory backup path
+            # for this overload. File.Replace atomically installs the candidate and
+            # preserves the old destination at backupPath until cleanup succeeds.
+            [System.IO.File]::Replace($temporaryPath,$destination,$backupPath,$true)
+            $published = $true
+            if (-not [System.IO.File]::Exists($destination)) {
+                throw 'Atomic replacement returned without a destination file.'
+            }
+            if (-not [System.IO.File]::Exists($backupPath)) {
+                throw 'Atomic replacement did not retain the previous destination in its transaction backup.'
+            }
+            # The candidate is published and verified; remove only this transaction's backup.
+            [System.IO.File]::Delete($backupPath)
         } else {
             # Same-volume File.Move publishes a new destination atomically.
             [System.IO.File]::Move($temporaryPath,$destination)
+            $published = $true
         }
-        $published = $true
     } catch {
         $failure = $_.Exception.Message
         if ([System.IO.File]::Exists($temporaryPath)) {
             try { [System.IO.File]::Delete($temporaryPath) } catch {
-                throw ("Compiler output transaction failed ({0}); owned temporary file cleanup also failed ({1}). Destination was not intentionally modified." -f $failure,$_.Exception.Message)
+                throw ("Compiler output transaction failed ({0}); owned temporary file cleanup also failed ({1})." -f $failure,$_.Exception.Message)
             }
+        }
+        if ($published) {
+            throw ("Compiler output candidate was published, but transaction backup cleanup/validation failed; preserved recovery backup '{0}': {1}" -f $backupPath,$failure)
+        }
+        if ([System.IO.File]::Exists($backupPath)) {
+            throw ("Compiler output transaction failed before publication; prior destination backup was preserved at '{0}': {1}" -f $backupPath,$failure)
         }
         throw ("Compiler output transaction failed; existing destination was preserved: {0}" -f $failure)
     }
