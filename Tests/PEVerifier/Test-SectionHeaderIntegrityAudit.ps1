@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$RequireRejection)
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
@@ -49,7 +49,7 @@ function Invoke-AuditVerifier {
     catch { [pscustomobject]@{ Accepted=$false; Diagnostic=[string]$_.Exception.Message; Output='' } }
 }
 function Add-AuditMutation {
-    param([string]$Name,[byte[]]$BaselineBytes,[int]$Offset,[UInt32]$NewValue,[string]$Field,[string]$Rationale)
+    param([string]$Name,[byte[]]$BaselineBytes,[int]$Offset,[UInt32]$NewValue,[string]$Field,[string]$Rationale,[string]$ExpectedDiagnostic)
     $copy = [byte[]]::new($BaselineBytes.Length)
     [Buffer]::BlockCopy($BaselineBytes,0,$copy,0,$BaselineBytes.Length)
     $oldValue = [UInt32](Read-AuditU32 $copy $Offset)
@@ -57,7 +57,7 @@ function Add-AuditMutation {
     $path = Join-Path $buildRoot ($Name + '.exe')
     [IO.File]::WriteAllBytes($path,$copy)
     $verify = Invoke-AuditVerifier -Path $path
-    $record = [pscustomobject]@{ name=$Name; field=$Field; rationale=$Rationale; old_value=('0x{0:X8}' -f $oldValue); new_value=('0x{0:X8}' -f $NewValue); verifier_accepted=[bool]$verify.Accepted; verifier_diagnostic=$verify.Diagnostic; bytes=[long]$copy.Length; sha256=(Get-AuditHash $path) }
+    $record = [pscustomobject]@{ name=$Name; field=$Field; rationale=$Rationale; old_value=('0x{0:X8}' -f $oldValue); new_value=('0x{0:X8}' -f $NewValue); verifier_accepted=[bool]$verify.Accepted; verifier_diagnostic=$verify.Diagnostic; expected_rejection_diagnostic=$ExpectedDiagnostic; bytes=[long]$copy.Length; sha256=(Get-AuditHash $path) }
     $script:observations.Add($record)
     Write-Host ('{0}: verifier {1}; {2} {3} -> {4}' -f $Name,$(if ($verify.Accepted) { 'ACCEPTED' } else { 'REJECTED' }),$Field,$record.old_value,$record.new_value)
 }
@@ -80,20 +80,34 @@ try {
         $rawPointer = [UInt32](Read-AuditU32 $baselineBytes ($section.HeaderOffset + 20))
         if ($rawPointer -lt $underReportedHeaders) { throw 'SizeOfHeaders mutation would cause a section raw pointer to precede the mutated header extent.' }
     }
-    Add-AuditMutation -Name 'SizeOfHeaders-UnderReportsSectionTable' -BaselineBytes $baselineBytes -Offset ($layout.OptionalHeaderOffset + 60) -NewValue $underReportedHeaders -Field 'OptionalHeader.SizeOfHeaders' -Rationale 'The declared header extent ends before the complete section-header table while all raw section pointers remain at or after the declared value.'
+    Add-AuditMutation -Name 'SizeOfHeaders-UnderReportsSectionTable' -BaselineBytes $baselineBytes -Offset ($layout.OptionalHeaderOffset + 60) -NewValue $underReportedHeaders -Field 'OptionalHeader.SizeOfHeaders' -Rationale 'The declared header extent ends before the complete section-header table while all raw section pointers remain at or after the declared value.' -ExpectedDiagnostic 'SizeOfHeaders does not match the complete aligned PE header and section table.'
     $idata = @($layout.Sections | Where-Object { $_.Name -eq '.idata' })
     $reloc = @($layout.Sections | Where-Object { $_.Name -eq '.reloc' })
     if ($idata.Count -ne 1 -or $reloc.Count -ne 1) { throw 'Expected one .idata and one .reloc section.' }
-    Add-AuditMutation -Name 'Idata-ExecutablePermission' -BaselineBytes $baselineBytes -Offset ($idata[0].HeaderOffset + 36) -NewValue ([UInt32]($idata[0].Flags -bor 0x20000000)) -Field '.idata.Characteristics' -Rationale 'Import data remains readable/writable but is additionally marked executable.'
-    Add-AuditMutation -Name 'Reloc-WritablePermission' -BaselineBytes $baselineBytes -Offset ($reloc[0].HeaderOffset + 36) -NewValue ([UInt32]($reloc[0].Flags -bor 0x80000000)) -Field '.reloc.Characteristics' -Rationale 'Relocation data retains its original flags but is additionally marked writable.'
+    Add-AuditMutation -Name 'Idata-ExecutablePermission' -BaselineBytes $baselineBytes -Offset ($idata[0].HeaderOffset + 36) -NewValue ([UInt32]($idata[0].Flags -bor 0x20000000)) -Field '.idata.Characteristics' -Rationale 'Import data remains readable/writable but is additionally marked executable.' -ExpectedDiagnostic '.idata must be readable and writable but not executable.'
+    Add-AuditMutation -Name 'Reloc-WritablePermission' -BaselineBytes $baselineBytes -Offset ($reloc[0].HeaderOffset + 36) -NewValue ([UInt32]($reloc[0].Flags -bor 0x80000000)) -Field '.reloc.Characteristics' -Rationale 'Relocation data retains its original flags but is additionally marked writable.' -ExpectedDiagnostic '.reloc must be read-only initialized data and discardable.'
     $accepted = @($script:observations | Where-Object { $_.verifier_accepted }).Count
     $rejected = @($script:observations | Where-Object { -not $_.verifier_accepted }).Count
-    $report = [ordered]@{ schema_version=1; audit='CA-4.3-SECTION-HEADER-INTEGRITY'; mode='PRE_FIX_WINDOWS_MUTATION_OBSERVATION'; disposition=[string]$(if ($accepted -eq 3) { 'THREE_SECTION_HEADER_GAPS_CONFIRMED' } else { 'PARTIAL_OR_NO_GAP_REPRODUCTION' }); repository='Sharnou/Sharnou-Compiler'; compiler_source_sha256=(Get-AuditHash $compilerPath); verifier_source_sha256=(Get-AuditHash $verifierPath); fixture_source_sha256=(Get-AuditHash $fixturePath); baseline=[ordered]@{ bytes=[long]$baselineBytes.Length; sha256=(Get-AuditHash $baselinePath); pe_offset=$layout.PeOffset; optional_header_offset=$layout.OptionalHeaderOffset; optional_header_size=$layout.OptionalHeaderSize; section_table_offset=$layout.SectionTableOffset; section_table_end=$layout.SectionTableEnd; file_alignment=$layout.FileAlignment; size_of_headers=$layout.SizeOfHeaders; size_of_image=$layout.SizeOfImage; verifier_accepted=$baselineVerify.Accepted }; mutation_count=$script:observations.Count; accepted_mutations=$accepted; rejected_mutations=$rejected; assertions=$script:checks; mutations=$script:observations.ToArray(); compiler_modified=$false; verifier_modified=$false; frozen_e3_2_reference_modified=$false }
-    $reportPath = Join-Path $buildRoot 'ca4-3-section-header-audit.v1.json'
+    if ($RequireRejection) {
+        foreach ($observation in $script:observations) {
+            $script:checks++
+            if ([bool]$observation.verifier_accepted) { throw ('CA-4.4 verifier accepted malformed mutation: ' + $observation.name) }
+            $script:checks++
+            if (-not ([string]$observation.verifier_diagnostic).Contains([string]$observation.expected_rejection_diagnostic)) { throw ('CA-4.4 mutation did not return its specific diagnostic: ' + $observation.name + '; observed=' + [string]$observation.verifier_diagnostic) }
+            Write-Host ('PASS: {0} rejected with its specific diagnostic.' -f $observation.name)
+        }
+    }
+    $mode = if ($RequireRejection) { 'POST_FIX_WINDOWS_REJECTION_VERIFICATION' } else { 'PRE_FIX_WINDOWS_MUTATION_OBSERVATION' }
+    $disposition = if ($RequireRejection) { if ($rejected -eq 3) { 'ALL_THREE_SECTION_HEADER_MUTATIONS_REJECTED' } else { 'SECTION_HEADER_REPAIR_FAILED' } } elseif ($accepted -eq 3) { 'THREE_SECTION_HEADER_GAPS_CONFIRMED' } else { 'PARTIAL_OR_NO_GAP_REPRODUCTION' }
+    $report = [ordered]@{ schema_version=1; audit='CA-4.3-SECTION-HEADER-INTEGRITY'; mode=$mode; disposition=$disposition; repository='Sharnou/Sharnou-Compiler'; compiler_source_sha256=(Get-AuditHash $compilerPath); verifier_source_sha256=(Get-AuditHash $verifierPath); fixture_source_sha256=(Get-AuditHash $fixturePath); baseline=[ordered]@{ bytes=[long]$baselineBytes.Length; sha256=(Get-AuditHash $baselinePath); pe_offset=$layout.PeOffset; optional_header_offset=$layout.OptionalHeaderOffset; optional_header_size=$layout.OptionalHeaderSize; section_table_offset=$layout.SectionTableOffset; section_table_end=$layout.SectionTableEnd; file_alignment=$layout.FileAlignment; size_of_headers=$layout.SizeOfHeaders; size_of_image=$layout.SizeOfImage; verifier_accepted=$baselineVerify.Accepted }; mutation_count=$script:observations.Count; accepted_mutations=$accepted; rejected_mutations=$rejected; assertions=$script:checks; mutations=$script:observations.ToArray(); compiler_modified=$false; verifier_modified=$false; frozen_e3_2_reference_modified=$false }
+    $reportName = if ($RequireRejection) { 'ca4-4-section-header-fix.v1.json' } else { 'ca4-3-section-header-audit.v1.json' }
+    $reportPath = Join-Path $buildRoot $reportName
     [IO.File]::WriteAllText($reportPath,(ConvertTo-Json -InputObject $report -Depth 12),$encoding)
     $null = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json -ErrorAction Stop
-    Write-Host ('CA-4.3 finding: {0}; verifier-accepted mutations: {1}/{2}.' -f $report.disposition,$accepted,$script:observations.Count)
+    Write-Host ('{0} result: {1}; accepted={2}, rejected={3}.' -f $report.mode,$report.disposition,$accepted,$rejected)
     Write-Host ('Evidence: {0}' -f $reportPath)
-    if ($script:observations.Count -ne 3 -or $accepted -ne 3) { throw 'CA-4.3 pre-fix audit expected all three bounded malformed section-header mutations to be accepted; inspect the observation report.' }
-    Write-Host 'PASS: CA-4.3 pre-fix section-header/permission mutation gaps reproduced.'
+    if ($script:observations.Count -ne 3) { throw 'CA-4 section-header audit requires exactly three independently mutated images.' }
+    if ($RequireRejection -and $rejected -ne 3) { throw 'CA-4.4 acceptance requires all three malformed section-header/permission images to be rejected.' }
+    if (-not $RequireRejection -and $accepted -ne 3) { throw 'CA-4.3 pre-fix audit expected all three malformed section-header/permission mutations to be accepted.' }
+    Write-Host ([string]$(if ($RequireRejection) { 'PASS: CA-4.4 rejected all three previously accepted section-header/permission mutations.' } else { 'PASS: CA-4.3 pre-fix section-header/permission mutation gaps reproduced.' }))
 } catch { Write-Host ('CA-4.3 section-header audit failed: ' + $_.Exception.Message) -ForegroundColor Red; throw }

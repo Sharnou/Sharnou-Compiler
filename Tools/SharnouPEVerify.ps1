@@ -106,6 +106,12 @@ for ($index = 0; $index -lt $sectionCount; $index++) {
     if (($rawPointer + $rawSize) -gt [UInt64]$bytes.Length -or ($rva + $virtualSize) -gt $sizeImage) { Fail-PE "Section '$name' exceeds its image bounds." }
     $sections.Add([pscustomobject]@{ Name = $name; VirtualSize = $virtualSize; Rva = $rva; RawSize = $rawSize; RawPointer = $rawPointer; Flags = $flags })
 }
+$sectionTableEnd = [UInt64]($sectionTable + ($sectionCount * 40))
+if ($sectionTableEnd -gt [UInt64]$bytes.Length) { Fail-PE 'Complete section-header table is outside the file.' }
+$expectedSizeHeaders = Align-Up-PE -Value $sectionTableEnd -Alignment $fileAlignment
+if ($sizeHeaders -ne $expectedSizeHeaders -or ($sizeHeaders % $fileAlignment) -ne 0 -or $sizeHeaders -gt [UInt64]$bytes.Length) {
+    Fail-PE 'SizeOfHeaders does not match the complete aligned PE header and section table.'
+}
 foreach ($name in @('.text', '.rdata', '.idata', '.reloc', '.pdata', '.xdata')) { if (-not $seenNames.Contains($name)) { Fail-PE "Missing section '$name'." } }
 
 $text = $sections | Where-Object Name -eq '.text' | Select-Object -First 1
@@ -134,8 +140,8 @@ foreach ($a in $sections) {
 }
 if (($text.Flags -band 0x60000000) -ne 0x60000000 -or ($text.Flags -band 0x80000000) -ne 0) { Fail-PE '.text must be read/execute and not writable.' }
 if (($rdata.Flags -band 0x40000000) -eq 0 -or ($rdata.Flags -band 0xA0000000) -ne 0) { Fail-PE '.rdata must be read-only data.' }
-if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472) { Fail-PE '.idata must be readable and writable.' }
-if (($reloc.Flags -band 0x02000000) -eq 0) { Fail-PE '.reloc must be discardable.' }
+if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472 -or ($idata.Flags -band 0x20000000) -ne 0) { Fail-PE '.idata must be readable and writable but not executable.' }
+if (($reloc.Flags -band 0x40) -eq 0 -or ($reloc.Flags -band 0x40000000) -eq 0 -or ($reloc.Flags -band 0xA0000000) -ne 0 -or ($reloc.Flags -band 0x02000000) -eq 0) { Fail-PE '.reloc must be read-only initialized data and discardable.' }
 foreach ($section in @($pdata, $xdata)) { if (($section.Flags -band 0x40000000) -eq 0 -or ($section.Flags -band 0xA0000000) -ne 0) { Fail-PE "$($section.Name) must be read-only initialized data." } }
 if ($entryRva -lt $text.Rva -or $entryRva -ge ($text.Rva + $text.VirtualSize)) { Fail-PE 'Entry point is outside .text.' }
 
