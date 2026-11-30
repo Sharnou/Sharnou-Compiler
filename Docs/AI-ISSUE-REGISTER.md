@@ -1,6 +1,6 @@
 # AI Issue Register - Sharnou Compiler
 
-**Last reviewed:** 2026-11-26
+**Last reviewed:** 2026-11-30
 **Live session tracker:** [Issue #8 - AI Development Plan and Live Session State](https://github.com/Sharnou/Sharnou-Compiler/issues/8)
 
 This register separates active blockers from historical findings. Do not close an issue or mark a risk resolved without the stated evidence.
@@ -18,6 +18,22 @@ This register separates active blockers from historical findings. Do not close a
 - Original archive SHA-256 `0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164`; sidecar SHA-256 `61539cb577b3c116d25739cdb8286e3de38410af1d1a39fa1418893799f3c9c9`; archived verifier SHA-256 `613593ce105c3cb7ab892d6d9182f83e7070e85cdcd04478a10b525a7680eb80`; Fix1 compiler SHA-256 `3fc07abc876686820569a30b078a57dc34638a505a9df8f2232114ad07cd9d13`.
 - **Status: IMPORT DEFECT IDENTIFIED; ISOLATED FIX1 WINDOWS 83/83 PASS; HISTORICAL E.3 FAILURE PRESERVED; BASELINE AUTHORIZATION NOT GRANTED; E.4 NOT_STARTED; H.4.0-F CLOSED.** Do not merge PR #76, replace the historical baseline, update the default branch or release without owner authorization. This qualifies the confirmed defect fix, not a claim that every possible compiler defect has been discovered.
 
+
+### CA2 - Frontend recursion and resource robustness
+
+- Tracking issue #83; pre-fix audit PR #85 and isolated CA-2.2 repair PR #89 remain OPEN / DRAFT / UNMERGED.
+- CA-2.1 Windows run [46390517541](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46390517541) reproduced four PowerShell CallDepthOverflow failures at depth 768: repeated unary operators, nested parentheses, nested blocks, and a left-deep constant AST. This was not evidence of a CLR StackOverflowException. A 768-module acyclic import chain compiled; no module-loader defect is claimed at that tested depth.
+- CA-2.2 added pre-recursion budgets (expression/call 24, unary 64, block 64, semantic/AST 64) and explicit depth propagation through parser, semantic traversals and code generation. Parser scopes/depth and function context are restored in finally paths.
+- Exact-head Windows run [46405082448](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46405082448), head `db60699bceb25f1b2eeaaba77715177fbe95dd8f`, passed CA-2.2 at 13/13 cases and assertions. Artifact [15370849472](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46405082448/artifacts/15370849472). Positive boundary images passed the PE verifier; over-limit cases returned source-located diagnostics and emitted no PE; 768-module chain compiled; two-module cycle rejected.
+- The same workflow reran frozen E.3.2 at 83/83 in artifact #15371399658. The original unmodified replay remains 79 executed, 36 passed, 43 failed, 0 skipped. No frozen suite inputs were modified.
+- **Status: FOUR REPRODUCED DEPTH FAILURES BOUNDED AND WINDOWS-QUALIFIED AT DOCUMENTED LIMITS; broader CA-2 remains OPEN.** Source/token count ceilings, lexer/input limits, path canonicalization, diagnostic/exit-code consistency and further semantic cases remain to audit. Do not close issue #83 or promote PR #89 until review and broader CA-2 exit criteria are met.
+
+### CA4 - PE emission, entry-point and unwind consistency
+
+- **Next audit-only workstream.** Initial static review suggests the verifier checks AddressOfEntryPoint lies in .text and separately validates RUNTIME_FUNCTION ranges, but may not require the entry point to be the start of or covered by the first .pdata function. This is a hypothesis, not a confirmed defect.
+- Reproduce only by mutating a fresh compiler-generated PE and running the unchanged verifier on Windows. Candidate mutations: set AddressOfEntryPoint to .text+1 (inside the prologue) and to the private stack-probe helper after the managed RUNTIME_FUNCTION ranges. Record accept/reject, bytes, PE hash and verifier output.
+- No verifier/compiler patch is authorized until mutation behavior demonstrates a gap. A repair, if needed, must be a separate branch/PR and rerun the frozen E.3.2 83/83 reference without altering it.
+- Relocation, section/image-size arithmetic, .pdata/.xdata range/order, unwind slot count/padding, and entry-point coverage remain separate CA-4 tests. CA-4 is NOT STARTED pending the mutation runner.
 
 ### B1 - Frozen 83-case M1-M6 baseline not integrated into the default branch
 
@@ -884,3 +900,13 @@ E.3 adds an original 83-case Windows PowerShell 5.1 replay: Stage 2 25, Stage 4 
 - **Latest exact-head run:** [46333190686](https://github.com/Sharnou/Sharnou-Compiler), commit `244b7ae83b059b5f40399989b965c69a68cb42af`, SUCCESS. Fix1 artifact [15338912261](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46333190686/artifacts/15338912261) inspected; 83 executed, 83 passed, zero failed, zero skipped; all 44 generated-PE and 64 evidence inventory entries matched actual member hashes. Independent Hello.exe byte review confirms correct descriptor terminator and disjoint, terminated IAT/lookup ranges.
 - **Historical original replay:** FAILED_PRESERVED (79 executed, 36 passed, 43 failed, 0 skipped) in the same run. Do not replace it with candidate evidence.
 - **Disposition:** E.3.1 forensic root cause IDENTIFIED; E.3.2 isolated Fix1 Windows qualification PASS; baseline authorization NOT GRANTED. PR #76 remains open/draft; E.4 remains NOT STARTED; H.4.0-F remains CLOSED. Default branch, baseline, merge and release remain unchanged and unauthorized.
+
+## Latest CA-2026-11-30 audit update
+
+- CA-1 verifier and Stage0 IAT repair: isolated Windows qualification PASS (119 assertions), PRs #79/#80.
+- CA-2.1 pre-fix: four real PowerShell CallDepthOverflow cases reproduced at depth 768; 768-module acyclic import chain compiled.
+- CA-2.2 repair: isolated PR #89 exact-head Windows PASS, 13/13, run #46405082448, artifact #15370849472. Frozen E.3.2 rerun remained 83/83 in artifact #15371399658; historical original replay remained 79/83 (36 pass / 43 fail / 0 skip).
+- CA-3 U64 immediate PRs #86/#87 remain subject to independent evidence review.
+- CA-4.1 entry-point/unwind coverage is the next audit-only objective; static suspicion only, no confirmed finding or repair yet.
+- CA-5.2 output transaction repair PR #88: Windows-qualified in run #46403116332; keep PR draft.
+- CA-6 remains open. The overall audit is NOT COMPLETE. All candidates remain unmerged/draft; baseline/default branch/release remain unchanged and unauthorized.

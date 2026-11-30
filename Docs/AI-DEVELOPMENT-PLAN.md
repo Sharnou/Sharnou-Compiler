@@ -3,7 +3,7 @@
 **Last maintained:** 2026-11-30 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** CA-2026-11-30 compiler integrity audit; CA-1 verifier + Stage0 IAT repairs Windows-qualified on isolated PR #79/#80 stack; CA-2–CA-6 remain open  
+**Current focus:** CA-2026-11-30 compiler integrity audit; CA-1 and CA-2.2 Windows-qualified on isolated candidate stacks; CA-4.1 PE entry-point/unwind mutation audit is next  
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -16,7 +16,7 @@ The broader compiler integrity audit is tracked in draft PR #78 and issue #77. C
 
 Combined exact-head Windows runs [46387172493](https://github.com/Sharnou/Sharnou/Sharnou-Compiler/actions/runs/46387172493) and [46387209850](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387209850) passed on `b1fb9a703e44a691d76726d5472444bd68dfcd2e`. The CA-1 test passed 119 assertions; clean PE accepted; all five malformed variants rejected with intended diagnostics; observation JSON says 0/5 malformed images accepted. Artifact [15361222219](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46387172493/artifacts/15361222219) was independently inspected. Its baseline PE has 11 disjoint section-backed FirstThunk arrays, 33 imports, matching IAT/lookup entries and zero terminators. The same combined workflow passed H.4.0-B and reran frozen E.3.2 at 83/83; original historical replay remains 79/83 and separate.
 
-**Current disposition:** CA-1 verifier + Stage0 emitter repairs are Windows-qualified on the isolated PR #79/#80 stack; PRs #78–#80 remain open/draft/unmerged; baseline authorization NOT GRANTED; default branch unchanged. CA-2 through CA-6 remain planned/not executed. E.4 remains NOT STARTED; H.4.0-F remains CLOSED. Do not merge, promote baseline or release without explicit owner authorization. This does not claim all possible compiler defects have been discovered.
+**Current disposition:** CA-1 verifier/Stage0 repairs are Windows-qualified on the isolated PR #79/#80 stack. CA-2.1 reproduced four PowerShell CallDepthOverflow cases at depth 768; CA-2.2 separate fix PR #89 passed 13/13 depth-boundary tests on exact-head Windows run [46405082448](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46405082448). That same workflow reran frozen E.3.2 at 83/83 in artifact #15371399658 and preserved the original unmodified 79/83 replay. CA-5.2 output transaction repair PR #88 is Windows-qualified. CA-3 PRs #86/#87 still need evidence review. CA-4.1 is the next audit-only target: mutate a fresh PE's entry-point/unwind relationship and observe the unchanged verifier before any code repair. CA-6 remains open. All candidates remain isolated/draft/unmerged; baseline authorization NOT GRANTED; default branch unchanged. E.4 NOT STARTED; H.4.0-F CLOSED. Do not merge, promote baseline or release without explicit owner authorization. This does not claim all possible compiler defects have been discovered.
 
 ## 1. Product objective
 
@@ -531,3 +531,12 @@ Combined source head `b1fb9a703e44a691d76726d5472444bd68dfcd2e` passed exact-hea
 The combined run also passed H.4.0-B and the unchanged E.3.2 Fix1 reference at 83/83. The unmodified original M1-M6 replay still reports 79 executed, 36 passed, 43 failed, zero skipped. Historical evidence and frozen archives remain unchanged.
 
 PR #78 is the audit evidence PR; PR #79 is the verifier fix; PR #80 is the Stage0 generator fix. All remain OPEN / DRAFT / UNMERGED. CA-1 is qualified, CA-2 through CA-6 remain PLANNED / NOT EXECUTED, and the broad compiler audit is not complete. No default-branch, baseline or release promotion is authorized.
+
+
+## Latest compiler-audit progression - 2026-11-30
+
+CA-2.2 bounded recursion repair is Windows-qualified on isolated PR #89: run [46405082448](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46405082448), head `db60699bceb25f1b2eeaaba77715177fbe95dd8f`, 13/13 adversarial cases/assertions passed. This tests unary 64/65, expression/call nesting 24/25, block nesting 64/65, semantic AST depth 64/65, the 768-module acyclic chain and a two-module cycle. Positive boundary cases pass the independent PE verifier; over-limit cases emit source-located errors and no executable.
+
+The same full workflow reran the frozen E.3.2 Fix1 reference, exactly 83/83, artifact #15371399658. The original unmodified historical M1-M6 replay remains 79/83, 36 pass / 43 fail / 0 skipped. Frozen reference and historical failure are not changed.
+
+CA-4.1 is the next audit-only workstream: independently test whether the PE verifier ties AddressOfEntryPoint to a valid RUNTIME_FUNCTION range/prologue in .pdata. Current static observation is a hypothesis only; a fresh compiler-generated PE mutation and Windows unchanged-verifier observation are required before any verifier patch. CA-6 cross-component provenance remains open. The broad audit is not complete.
