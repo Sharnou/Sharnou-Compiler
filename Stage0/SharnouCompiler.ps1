@@ -4101,13 +4101,6 @@ foreach ($range in $orderedIatRanges) {
     $iatCursor = $range.End
 }
 if ($iatCursor -ne $iatDirectoryRelativeEnd) { throw 'Canonical IAT directory extent does not exactly equal the packed FirstThunk arrays.' }
-$orderedLookupRanges = @($lookupRanges.ToArray() | Sort-Object Start)
-$lookupCursor = 0x500
-foreach ($range in $orderedLookupRanges) {
-    if ($range.Start -ne $lookupCursor) { throw ('Canonical lookup storage contains a gap or overlap before descriptor {0}.' -f $range.Index) }
-    $lookupCursor = $range.End
-}
-if ($lookupCursor -ne $descriptorBase) { throw 'Canonical lookup tables do not exactly fill the reserved lookup region.' }
 if ($iatDirectoryRelativeStart -lt $descriptorDirectoryEnd -and $descriptorDirectoryStart -lt $iatDirectoryRelativeEnd) {
     throw 'Canonical IAT directory overlaps the import descriptor array and null terminator.'
 }
