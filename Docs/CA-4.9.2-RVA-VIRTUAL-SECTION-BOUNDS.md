@@ -45,7 +45,7 @@ This is a Stage0 profile hardening objective. It is not a claim that every PE/CO
 
 - clean image acceptance;
 - positive GlobalPointer targets on the final declared virtual byte for .text, .rdata, .reloc, .pdata, and .xdata;
-- rejection of the first raw-padding byte for each of those sections and an interior .text raw-padding target;
+- rejection of the first raw-padding byte for each of those sections, an interior .text raw-padding target, and an inter-section alignment-gap RVA;
 - a positive import DLL name wholly contained within .rdata VirtualSize;
 - rejection when a DLL name begins in raw padding;
 - rejection when a DLL name begins within VirtualSize but its NUL terminator exists only in raw padding.
