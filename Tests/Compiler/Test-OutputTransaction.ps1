@@ -41,14 +41,19 @@ function Invoke-CompilerOutputAuditCase {
         [string]$SourcePath,
         [string]$OutputPath,
         [string]$LogPath,
-        [string]$SentinelText,
-        [string]$InputFilePath = ''
+        [string]$SentinelText = '',
+        [string]$InputFilePath = '',
+        [switch]$UseExistingOutput
     )
     if (-not (Test-Path -LiteralPath $SourcePath -PathType Leaf)) { throw "Audit source file is missing for case '$Name'." }
     $outputDirectory = [IO.Path]::GetDirectoryName($OutputPath)
     New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
-    if (Test-Path -LiteralPath $OutputPath -PathType Leaf) { Remove-Item -LiteralPath $OutputPath -Force }
-    [IO.File]::WriteAllText($OutputPath,$SentinelText,[Text.Encoding]::ASCII)
+    if ($UseExistingOutput) {
+        if (-not (Test-Path -LiteralPath $OutputPath -PathType Leaf)) { throw "Pre-existing output is missing for case '$Name'." }
+    } else {
+        if (Test-Path -LiteralPath $OutputPath -PathType Leaf) { Remove-Item -LiteralPath $OutputPath -Force }
+        [IO.File]::WriteAllText($OutputPath,$SentinelText,[Text.Encoding]::ASCII)
+    }
     $beforeHash = Get-OutputAuditHash -Path $OutputPath
     $beforeBytes = [long](Get-Item -LiteralPath $OutputPath).Length
     $inputBeforeHash = if (-not [string]::IsNullOrWhiteSpace($InputFilePath)) { Get-OutputAuditHash -Path $InputFilePath } else { $null }
@@ -116,8 +121,18 @@ $caseOneSource = Join-Path $caseOne 'invalid.sharnou'
 $caseOneOutput = Join-Path $caseOne 'LastKnownGood.exe'
 $caseOneLog = Join-Path $caseOne 'compiler.log'
 [IO.Directory]::CreateDirectory($caseOne) | Out-Null
+$seedSource = Join-Path $repoRoot 'Examples\ControlFlow\IfElse.sharnou'
+if (-not (Test-Path -LiteralPath $seedSource -PathType Leaf)) { throw "Known-good output seed source is missing: $seedSource" }
+$seedLog = Join-Path $caseOne 'seed-compiler.log'
+$seedArguments = @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$compilerPath,'-Source',$seedSource,'-Output',$caseOneOutput)
+& $powerShellExe @seedArguments *> $seedLog
+$seedExitCode = [int]$LASTEXITCODE
+if ($seedExitCode -ne 0 -or -not (Test-Path -LiteralPath $caseOneOutput -PathType Leaf)) {
+    throw "Unable to create a valid pre-existing executable for the output-preservation test; compiler exit code: $seedExitCode."
+}
+$seedOutputHash = Get-OutputAuditHash -Path $caseOneOutput
 [IO.File]::WriteAllText($caseOneSource,'let preserved = ;' + [Environment]::NewLine,[Text.Encoding]::ASCII)
-Invoke-CompilerOutputAuditCase -Name 'syntax-failure-preserves-existing-output' -SourcePath $caseOneSource -OutputPath $caseOneOutput -LogPath $caseOneLog -SentinelText 'SHARNOU-LAST-KNOWN-GOOD-OUTPUT-v1'
+Invoke-CompilerOutputAuditCase -Name 'syntax-failure-preserves-existing-output' -SourcePath $caseOneSource -OutputPath $caseOneOutput -LogPath $caseOneLog -UseExistingOutput
 
 # Case 2: output must not alias or delete a transitive imported module source.
 $caseTwo = Join-Path $buildRoot 'ImportedModuleAlias'
@@ -128,7 +143,7 @@ $caseTwoLog = Join-Path $caseTwo 'compiler.log'
 [IO.File]::WriteAllText($caseTwoRoot,('import "module.sharnou";' + [Environment]::NewLine),[Text.Encoding]::ASCII)
 $moduleText = 'fn imported_value() {' + [Environment]::NewLine + '    return 7;' + [Environment]::NewLine + '}' + [Environment]::NewLine
 [IO.File]::WriteAllText($caseTwoModule,$moduleText,[Text.Encoding]::ASCII)
-Invoke-CompilerOutputAuditCase -Name 'output-path-aliases-imported-module' -SourcePath $caseTwoRoot -OutputPath $caseTwoModule -LogPath $caseTwoLog -SentinelText $moduleText -InputFilePath $caseTwoModule
+Invoke-CompilerOutputAuditCase -Name 'output-path-aliases-imported-module' -SourcePath $caseTwoRoot -OutputPath $caseTwoModule -LogPath $caseTwoLog -InputFilePath $caseTwoModule -UseExistingOutput
 
 $observations = [object[]]$script:Observations.ToArray()
 $gapCount = @($observations | Where-Object { $_.destructive_publication_gap_reproduced }).Count
@@ -137,6 +152,7 @@ $observationDocument = [pscustomobject]@{
     schema_version = 1
     audit = 'CA-5-COMPILER-OUTPUT-TRANSACTION'
     record_mode = [string]$recordMode
+    known_good_seed_executable_sha256 = [string]$seedOutputHash
     compiler_source_sha256 = (Get-OutputAuditHash -Path $compilerPath)
     test_source_sha256 = (Get-OutputAuditHash -Path $PSCommandPath)
     cases = $observations
