@@ -305,7 +305,7 @@ jobs:
           retention-days: 90
       - name: CA-4.1 pre-fix PE entry-point and unwind consistency mutation audit
         id: ca4-1-pre
-        if: github.head_ref == 'devagent-ca4-entrypoint-unwind-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' || github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130'
+        if: github.head_ref == 'devagent-ca4-entrypoint-unwind-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130'
         shell: powershell
         timeout-minutes: 8
         run: .\Tests\PEVerifier\Test-EntryPointUnwindConsistencyAudit.ps1
@@ -319,7 +319,7 @@ jobs:
           retention-days: 90
       - name: CA-4.3 pre-fix PE section-header and permission mutation audit
         id: ca4-3-pre
-        if: github.head_ref == 'devagent-ca4-section-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-audit-20261130' || github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130'
+        if: github.head_ref == 'devagent-ca4-section-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-audit-20261130'
         shell: powershell
         timeout-minutes: 8
         run: .\Tests\PEVerifier\Test-SectionHeaderIntegrityAudit.ps1
@@ -405,7 +405,7 @@ jobs:
 
       - name: CA-4.9 pre-fix PE32+ optional-header and data-directory mutation audit
         id: ca4-9-pre
-        if: github.head_ref == 'devagent-ca4-optional-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-optional-header-audit-20261130' || github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130'
+        if: github.head_ref == 'devagent-ca4-optional-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-optional-header-audit-20261130'
         shell: powershell
         timeout-minutes: 10
         run: .\\Tests\\PEVerifier\\Test-OptionalHeaderDataDirectoryAudit.ps1
@@ -420,7 +420,7 @@ jobs:
 
       - name: CA-4.7 pre-fix ImageBase alignment mutation audit
         id: ca4-7-pre
-        if: github.head_ref == 'devagent-ca4-imagebase-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-imagebase-audit-20261130' || github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130'
+        if: github.head_ref == 'devagent-ca4-imagebase-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-imagebase-audit-20261130'
         shell: powershell
         timeout-minutes: 8
         run: .\Tests\PEVerifier\Test-ImageBaseAlignmentAudit.ps1
@@ -434,7 +434,7 @@ jobs:
           retention-days: 90
       - name: CA-4.5 pre-fix base-relocation block integrity mutation audit
         id: ca4-5-pre
-        if: github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130' || github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130'
+        if: github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130'
         shell: powershell
         timeout-minutes: 8
         run: .\Tests\PEVerifier\Test-RelocationBlockIntegrityAudit.ps1
