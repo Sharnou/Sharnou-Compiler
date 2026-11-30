@@ -153,6 +153,21 @@ try {
             [bool]$review.independent_review.compiler_repair_started -ne $false) {
             throw 'E.3.2 source gate does not match the independently inspected rejected PE and immutable historical archive.'
         }
+        $forensicManifestPath = Join-Path $repoRoot 'Build\H4.0-E3.1-Forensics\e3-1-forensic-manifest.v1.json'
+        if (-not (Test-Path -LiteralPath $forensicManifestPath -PathType Leaf)) { throw 'E.3.2 requires a successful same-run E.3.1 forensic capture manifest.' }
+        $forensicManifest = Get-Content -LiteralPath $forensicManifestPath -Raw | ConvertFrom-Json -ErrorAction Stop
+        if ([string]$forensicManifest.disposition -cne 'REJECTED_PE_RETAINED_AND_PARSED_ROOT_CAUSE_UNIDENTIFIED' -or
+            [string]$forensicManifest.commit -cne $commit -or
+            [string]$forensicManifest.workflow_run_id -cne [string]$env:GITHUB_RUN_ID -or
+            [string]$forensicManifest.inputs.archive_sha256_before -cne '0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164' -or
+            [long]$forensicManifest.rejected_pe.bytes -ne 4608 -or
+            [string]$forensicManifest.rejected_pe.sha256 -cne 'a8fe26a8468412033141a52f5030bd228788a9fc4ee96aeb940ff8edcaebdc1e' -or
+            [bool]$forensicManifest.compiler_process.original_failure_signature_observed -ne $true -or
+            [bool]$forensicManifest.immutability.archive_unchanged -ne $true -or
+            [bool]$forensicManifest.immutability.compiler_unchanged -ne $true -or
+            [bool]$forensicManifest.immutability.verifier_unchanged -ne $true) {
+            throw 'Fresh same-run E.3.1 retained-PE evidence does not match the independently reviewed rejected image or immutability contract.'
+        }
         $historicalReplayPath = Join-Path $repoRoot 'Build\H4.0-E3-Evidence\e3-run-manifest.v1.json'
         if (-not (Test-Path -LiteralPath $historicalReplayPath -PathType Leaf)) { throw 'E.3.2 requires the same-run original E.3 historical failure manifest.' }
         $historicalReplay = Get-Content -LiteralPath $historicalReplayPath -Raw | ConvertFrom-Json -ErrorAction Stop
