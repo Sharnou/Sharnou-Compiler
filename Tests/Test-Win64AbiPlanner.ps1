@@ -117,6 +117,41 @@ try {
     Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $u32Parameter -Descriptor @{Kind='Immediate';Value=-11} } 'negative value rejected for unsigned DWORD parameter'
     Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $u32Parameter -Descriptor @{Kind='Immediate';Value=4294967296} } 'overflow rejected for unsigned DWORD parameter'
 
+    # Full-width unsigned and signed immediate boundaries must survive validation
+    # and serialize as exact little-endian bit patterns.
+    $u64Parameter = (New-TestSignature -ParameterTypes @('U64')).Parameters[0]
+    $i64Parameter = (New-TestSignature -ParameterTypes @('I64')).Parameters[0]
+    $u64HighBit = [UInt64]::Parse('9223372036854775808',[Globalization.CultureInfo]::InvariantCulture)
+    $u64Maximum = [UInt64]::MaxValue
+    $u64ImmediateCases = @(
+        [pscustomobject]@{ Name='U64 zero'; Value=[UInt64]0; Hex='0000000000000000' },
+        [pscustomobject]@{ Name='U64 Int64 maximum'; Value=[UInt64][Int64]::MaxValue; Hex='ffffffffffffff7f' },
+        [pscustomobject]@{ Name='U64 high bit only'; Value=$u64HighBit; Hex='0000000000000080' },
+        [pscustomobject]@{ Name='U64 maximum'; Value=$u64Maximum; Hex='ffffffffffffffff' }
+    )
+    foreach ($case in $u64ImmediateCases) {
+        $descriptor = @{Kind='Immediate';Value=$case.Value}
+        Assert-Plan ([bool](Assert-SharnouWin64ArgumentDescriptor -Parameter $u64Parameter -Descriptor $descriptor)) ($case.Name+' accepted')
+        $bytes = [byte[]](Convert-SharnouWin64ImmediateToBytes -Parameter $u64Parameter -Descriptor $descriptor)
+        $hex = ([BitConverter]::ToString($bytes)).Replace('-','').ToLowerInvariant()
+        Assert-Plan ($hex -ceq $case.Hex) ($case.Name+' exact eight-byte little-endian encoding')
+    }
+    $signedImmediateCases = @(
+        [pscustomobject]@{ Name='I64 minimum'; Value=[Int64]::MinValue; Hex='0000000000000080' },
+        [pscustomobject]@{ Name='I64 maximum'; Value=[Int64]::MaxValue; Hex='ffffffffffffff7f' }
+    )
+    foreach ($case in $signedImmediateCases) {
+        $descriptor = @{Kind='Immediate';Value=$case.Value}
+        Assert-Plan ([bool](Assert-SharnouWin64ArgumentDescriptor -Parameter $i64Parameter -Descriptor $descriptor)) ($case.Name+' accepted')
+        $bytes = [byte[]](Convert-SharnouWin64ImmediateToBytes -Parameter $i64Parameter -Descriptor $descriptor)
+        $hex = ([BitConverter]::ToString($bytes)).Replace('-','').ToLowerInvariant()
+        Assert-Plan ($hex -ceq $case.Hex) ($case.Name+' exact eight-byte two-complement encoding')
+    }
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $u64Parameter -Descriptor @{Kind='Immediate';Value=([Int64]-1)} } 'negative signed input rejected for U64'
+    Assert-Rejected { Convert-SharnouWin64ImmediateToBytes -Parameter $u64Parameter -Descriptor @{Kind='Immediate';Value=([Decimal]1)} } 'non-integral runtime type rejected for U64 immediate'
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $i64Parameter -Descriptor @{Kind='Immediate';Value=$u64Maximum} } 'UInt64 above signed range rejected for I64'
+    Assert-Rejected { Assert-SharnouWin64ArgumentDescriptor -Parameter $u32Parameter -Descriptor @{Kind='Immediate';Value=([Int64]-1)} } 'negative input rejected for U32'
+
     Write-Host ''
     Write-Host ("Win64 typed ABI planner: {0} passed, {1} failed, {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
     if($script:Failed -ne 0){ exit 1 }
