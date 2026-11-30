@@ -178,7 +178,10 @@ try {
     $layout = Get-AuditPeLayout -Bytes ([IO.File]::ReadAllBytes($basePath))
     Assert-Audit ($layout.Descriptors.Count -ge 2) 'Baseline PE contains multiple independent import descriptors.'
     Assert-Audit ($layout.IatSize -gt 8) 'Baseline IAT directory contains multiple qword entries.'
-    Assert-Audit (($layout.IatRva + $layout.IatSize) -le ($layout.Sections | Where-Object Name -eq '.idata' | Select-Object -First 1 -ExpandProperty Rva) + ($layout.Sections | Where-Object Name -eq '.idata' | Select-Object -First 1 -ExpandProperty VirtualSize)) 'Baseline IAT directory is section-backed.'
+    $idataSection = @($layout.Sections | Where-Object Name -eq '.idata')
+    if ($idataSection.Count -ne 1) { throw 'Audit baseline has no unique .idata section.' }
+    Assert-Audit (($layout.IatRva -ge $idataSection[0].Rva) -and
+        (($layout.IatRva + $layout.IatSize) -le ($idataSection[0].Rva + $idataSection[0].VirtualSize))) 'Baseline IAT directory is section-backed.'
 
     Invoke-AuditMutation -Name 'IAT-directory-underreported' -Mutation {
         param($image,$info)
