@@ -89,7 +89,7 @@ try {
     if ($compilerText -notmatch 'Convert-SharnouWin64ImmediateToBytes') {
         throw 'Stage0 native immediate emission is not connected to the signedness-aware ABI encoder.'
     }
-    if ($compilerText -match '\\[BitConverter\\]::GetBytes\\(\\[Int64\\]\\$descriptor\\.Value\\)') {
+    if ($compilerText.Contains('[BitConverter]::GetBytes([Int64]$descriptor.Value)')) {
         throw 'Stage0 still serializes native immediates by narrowing every value through Int64.'
     }
     if ($compilerText -match 'native_(WSAStartup|GetAddrInfoW|socket|connect|send|recv|AcquireCredentialsHandleW|InitializeSecurityContextW|CertGetCertificateChain)') {
