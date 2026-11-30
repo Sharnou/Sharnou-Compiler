@@ -33,6 +33,12 @@ $script:baselinePath=Join-Path $out 'baseline.exe'
 Check 'Clean-Stage0-Baseline' (Copy-Bytes $base) $true ''
 $b=Copy-Bytes $base;W32 $b ($opt+108) ([UInt32]17)
 Check 'DirectoryCount-Exceeds-Physical-Slots' $b $false 'NumberOfRvaAndSizes exceeds complete data-directory slots'
+$b=Copy-Bytes $base;W32 $b ($opt+108) ([UInt32]15)
+Check 'DirectoryCount-Below-Stage0-Minimum' $b $false 'PE data-directory count is less than 16.'
+$b=Copy-Bytes $base;W16 $b ($pe+20) ([UInt16]248);W32 $b ($opt+108) ([UInt32]17)
+Check 'DirectoryCount-Within-Physical-Slots-But-Outside-Stage0-Profile' $b $false 'Stage0 PE profile supports exactly the standard 16 data-directory entries.'
+$b=Copy-Bytes $base;W16 $b ($pe+20) ([UInt16]65535)
+Check 'OptionalHeader-Extends-Past-File' $b $false 'Optional header extends beyond end of file.'
 for($i=0;$i -lt 16;$i++){
  $entry=$names[$i];$addr=$dirs+($i*8);$size=$addr+4
  if($i -eq 8){
@@ -85,6 +91,12 @@ foreach($cert in @(
  $b=Copy-Bytes $base;W32 $b $sec ([UInt32]0x1df0);W32 $b ($sec+4) $cert.size;W32 $b 0x1df0 $cert.length;W16 $b 0x1df4 $cert.revision;W16 $b 0x1df6 $cert.type
  Check ("Security-Certificate-"+$cert.name) $b $false $cert.diag
 }
+# Certificate-table file offsets must not alias bytes mapped as PE headers or section data.
+$sectionTable=$opt+$optSize
+$firstSectionRaw=[UInt64](U32 $base ($sectionTable+20))
+$b=Copy-Bytes $base;W32 $b $sec ([UInt32]$firstSectionRaw);W32 $b ($sec+4) ([UInt32]16)
+W32 $b ([int]$firstSectionRaw) ([UInt32]16);W16 $b ([int]$firstSectionRaw+4) ([UInt16]0x0200);W16 $b ([int]$firstSectionRaw+6) ([UInt16]2)
+Check 'Security-Certificate-Overlaps-Section-Raw-Data' $b $false 'Security directory file range overlaps PE headers or section raw data.'
 $offset=[UInt64]([Math]::Ceiling([double]$base.Length/8.0)*8.0)
 $extended=Copy-Bytes $base;[Array]::Resize([ref]$extended,[int]($offset+16))
 W32 $extended ([int]$offset) ([UInt32]16);W16 $extended ([int]($offset+4)) ([UInt16]0x0200);W16 $extended ([int]($offset+6)) ([UInt16]2)
