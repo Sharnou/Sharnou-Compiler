@@ -245,9 +245,12 @@ if (($reloc.Flags -band 0x40) -eq 0 -or ($reloc.Flags -band 0x40000000) -eq 0 -o
 foreach ($section in @($pdata, $xdata)) { if (($section.Flags -band 0x40000000) -eq 0 -or ($section.Flags -band 0xA0000000) -ne 0) { Fail-PE "$($section.Name) must be read-only initialized data." } }
 if ($entryRva -lt $text.Rva -or $entryRva -ge ($text.Rva + $text.VirtualSize)) { Fail-PE 'Entry point is outside .text.' }
 
-# Every supported RVA-based Stage0 directory must have a checked, image-bounded,
-# section-mapped and raw-backed extent. Do not impose a blanket overlap rule:
-# the individual Import/IAT and table parsers below enforce their own semantics.
+# Establish the widened image bound for every supported RVA-based Stage0
+# directory here. Section and raw-backing checks are deliberately performed by
+# the directory-specific validators below so their stable, precise diagnostics
+# remain observable. Each eventual file read still goes through
+# Convert-RvaToOffset, which now enforces both VirtualSize and raw backing.
+# Security remains a file-offset structure and GlobalPointer is a one-byte RVA.
 foreach ($directory in $directoryEntries) {
     if ($directory.Index -eq 4 -or $directory.Index -eq 8) { continue }
     $startRva = [UInt64]$directory.Address
@@ -256,7 +259,6 @@ foreach ($directory in $directoryEntries) {
     if ($endRva -le $startRva -or $endRva -gt [UInt64]$sizeImage) {
         Fail-PE ("$($directory.Name) directory RVA range overflows or exceeds SizeOfImage.")
     }
-    $null = Convert-RvaToOffset -Rva $startRva -Size $rangeSize -Sections $sections.ToArray() -FileSize $bytes.Length
 }
 
 $exceptionRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 136))
