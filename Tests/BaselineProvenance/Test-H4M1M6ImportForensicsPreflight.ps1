@@ -81,7 +81,7 @@ Assert-E31 ($source.Contains('if($patchCount -ne 1)')) 'Diagnostic patch must be
 Assert-E31 ($source.Contains('if($zero)')) 'Descriptor terminator must be discovered from all five zero-valued fields.'
 Assert-E31 ($source.Contains('if($f[3] -ne 0)')) 'DLL name parsing must use the observed Name RVA.'
 Assert-E31 ($source.Contains("FirstThunk -ne 0")) 'IAT thunk parsing must use the observed FirstThunk RVA.'
-Assert-E31 ($source.Contains('if($end -gt $st)')) 'Directory overlap must be calculated from observed ranges.'
+Assert-E31 ($source.Contains('if($en -gt $st)')) 'Directory overlap must be calculated from observed ranges.'
 Assert-E31 (-not $source.Contains("-eq 68")) 'No fixed 68-byte overlap assertion may be present.'
 Assert-E31 (-not $source.Contains("-ne 68")) 'No fixed 68-byte overlap assertion may be present.'
 Assert-E31 ($source.Contains('if($archiveHashAfter -cne $archiveHashBefore')) 'Original source archive must be rehashed after forensic capture.'
