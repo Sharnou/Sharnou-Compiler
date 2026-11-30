@@ -46,6 +46,8 @@ $b=Copy-Bytes $base;W32 $b ($opt+108) ([UInt32]15)
 Check 'DirectoryCount-Below-Stage0-Minimum' $b $false 'PE data-directory count is less than 16.'
 $b=Copy-Bytes $base;W16 $b ($pe+20) ([UInt16]248);W32 $b ($opt+108) ([UInt32]17)
 Check 'DirectoryCount-Within-Physical-Slots-But-Outside-Stage0-Profile' $b $false 'Stage0 PE profile supports exactly the standard 16 data-directory entries.'
+$b=Copy-Bytes $base;W16 $b ($pe+20) ([UInt16]239)
+Check 'OptionalHeader-Below-Complete-PE32Plus-Size' $b $false 'Expected six sections including x64 unwind tables and a complete PE32+ optional header.'
 $b=Copy-Bytes $base;W16 $b ($pe+20) ([UInt16]65535)
 Check 'OptionalHeader-Extends-Past-File' $b $false 'Optional header extends beyond end of file.'
 for($i=0;$i -lt 16;$i++){
