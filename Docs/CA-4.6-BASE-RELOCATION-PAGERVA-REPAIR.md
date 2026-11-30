@@ -1,6 +1,6 @@
 # CA-4.6 - Base-relocation PageRVA alignment repair
 
-**Status at source creation: isolated verifier-only repair implemented; exact-head Windows qualification pending.**
+**Status: EXACT-HEAD WINDOWS QUALIFICATION PASS — ISOLATED CANDIDATE ONLY. PR #96 remains OPEN / DRAFT / UNMERGED.**
 
 ## Confirmed pre-fix evidence
 
@@ -36,3 +36,11 @@ Do not mark CA-4.6 qualified until the exact-head Windows run completes SUCCESS 
 ## Scope and promotion controls
 
 CA-4.5 remains an immutable pre-fix audit record in PR #95. CA-4.6 is a separate verifier-only repair candidate stacked on that audit. No compiler source, archive, sidecar, frozen suite driver, default branch, baseline authorization or release is changed by the candidate. PR #96 remains draft/open/unmerged unless the owner separately authorizes promotion.
+
+## Additional exact-head Windows qualification — 2026-11-30
+
+The CA-4.6 repair was rerun as an inherited post-fix gate on the CA-4.8 candidate stack at exact code head `a92516f52a6313be5405bf78fc41ceb323642de7`, Windows push workflow [46445275264](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445275264). The CA-4.6 test and artifact-upload steps both completed SUCCESS.
+
+Artifact [15391182336](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445275264/artifacts/15391182336) is 8,562 bytes; SHA-256 `3586f3e36b20469a7b3de1bc5a1730bc09d61306f168531661c913b86be328b3`. It records the clean compiler-generated PE accepted and all four relocation mutations rejected: unaligned PageRVA with preserved effective DIR64 target, SizeOfBlock 8, SizeOfBlock 11, and HIGHLOW instead of DIR64. The new PageRVA diagnostic was observed for the unaligned mutant; the existing exact-size and DIR64-anchor diagnostics remained effective. Result: zero accepted mutants, zero expectation mismatches, zero diagnostic mismatches. The same exact-head workflow passed E.3.2 at 83/83 and preserved the original replay at 79/36/43/0.
+
+The candidate's broader exact-head PR and push workflows [46445287776](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445287776) and [46445275264](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445275264) both completed SUCCESS. CA-4.6 remains a narrow, isolated verifier qualification; CA-4.9–CA-4.12 and CA-6 remain open. No merge, default-branch update, baseline promotion or release is authorized.

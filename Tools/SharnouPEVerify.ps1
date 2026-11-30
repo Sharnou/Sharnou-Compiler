@@ -78,6 +78,7 @@ $opt = $pe + 24
 if ((Read-U16 -Bytes $bytes -Offset $opt) -ne 0x020B) { Fail-PE 'Optional header is not PE32+.' }
 $entryRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 16))
 $imageBase = Read-U64 -Bytes $bytes -Offset ($opt + 24)
+if (($imageBase % 0x10000) -ne 0) { Fail-PE 'ImageBase is not 64-KiB aligned.' }
 $sectionAlignment = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 32))
 $fileAlignment = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 36))
 $sizeImage = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 56))
