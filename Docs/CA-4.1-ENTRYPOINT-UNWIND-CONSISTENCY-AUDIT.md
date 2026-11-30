@@ -68,4 +68,4 @@ CA-4.1 acceptance requires:
 
 No verifier/compiler repair, baseline replacement, default-branch modification, merge or release is part of CA-4.1. The audit is incomplete until the remaining CA-4 mutation categories and CA-6 cross-component provenance are independently tested.
 
-**Initial status:** IMPLEMENTED AS AUDIT-ONLY CANDIDATE; EXACT-HEAD WINDOWS OBSERVATION PENDING.
+**Initial status:** IMPLEMENTED AS AUDIT-ONLY CANDIDATE. First Windows attempt stopped before mutation because the harness treated the final `RUNTIME_FUNCTION.EndAddress` as inclusive; the PE format defines it as exclusive. The harness now accepts a leaf helper beginning exactly at the final end RVA and will be requalified before any finding is reported.
