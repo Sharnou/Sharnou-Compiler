@@ -124,7 +124,7 @@ function New-FxSyntheticPe([string]$Path,[string]$Mode){
         'Overlap' {Set-FxU32 $b ($o+112+12) 0x80}
         'TruncatedTable' {Set-FxU32 $b ($o+112+8) 0x15f8;Set-FxU32 $b ($o+112+12) 20}
         'MissingTerminator' {Set-FxU32 $b ($base+20) 0x1080;Set-FxU32 $b ($base+32) 0x10a0;Set-FxU32 $b ($base+36) 0x10c0}
-        'InvalidNameRva' {Set-FxU32 $b ($base+12) 0xdeadbeef}
+        'InvalidNameRva' {Set-FxU32 $b ($base+12) ([uint32]::Parse('3735928559'))}
     }
     [IO.File]::WriteAllBytes($Path,$b)
 }
