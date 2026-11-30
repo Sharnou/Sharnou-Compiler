@@ -186,7 +186,7 @@ elseif ($fixup.Kind -eq 'Iat') {
     if ([regex]::Matches($patched,[regex]::Escape($oldIatDirectory)).Count -ne 1) { throw 'Fix1 expected exactly one original IAT-directory write.' }
     $patched = $patched.Replace($oldIatDirectory,$newIatDirectory)
 
-    $oldStdLibPattern = [regex]::new('(?ms)^\$script:StdLibIatOffsets = @\{\r?\n.*?^\}\r?\n')
+    $oldStdLibPattern = [regex]::new('(?ms)^\$script:StdLibIatOffsets = @\{\r?\n.*?^\}(?:\r?\n|$)')
     $stdLibMatches = $oldStdLibPattern.Matches($patched)
     if ($stdLibMatches.Count -ne 1) { throw 'Fix1 expected exactly one original standard-library IAT offset table.' }
     $newStdLib = @'
