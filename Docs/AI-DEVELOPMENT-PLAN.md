@@ -3,12 +3,12 @@
 **Last maintained:** 2026-11-30 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** CA-2026-11-30 compiler integrity audit; CA-4.6 PageRVA and CA-4.8 ImageBase repair candidates Windows-qualified; CA-4.9–CA-4.12 and CA-6 remain open  
+**Current focus:** CA-2026-11-30 compiler integrity audit; CA-4.6 PageRVA, CA-4.8 ImageBase and CA-4.9 optional-header/data-directory audit have Windows evidence; CA-4.9.1 verifier repair next, followed by CA-4.10-CA-4.12 and CA-6  
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
 
-## Current qualification gate — 2026-11-30
+## Current qualification gate - 2026-11-30
 
 PR #75/#76 preserve the E.3 forensic and isolated Fix1 work. The E.3.2 candidate remains the frozen 83-case reference. Its latest exact-head rerun in Windows workflow [46429244052](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052) passed exactly 83 executed, 83 passed, 0 failed, 0 skipped (artifact [15382838709](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052/artifacts/15382838709)). The unmodified historical original M1-M6 replay remains separately preserved at 79 executed, 36 passed, 43 failed, 0 skipped (artifact [15383013425](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46429244052/artifacts/15383013425)).
 
@@ -18,7 +18,7 @@ CA-4 has now progressed through four evidence-backed increments. CA-4.1 reproduc
 
 The same full CA-4.4 workflow passed the inherited CA-2.2, CA-4.2, H.4.0-B/C/D, E.1/E.2/E.3.1, original M1-M6 replay and frozen E.3.2 final evidence gate. This is an isolated candidate qualification; PR #94 and all other audit/repair PRs remain draft/open/unmerged.
 
-**Current disposition:** CA-1 through CA-5.2 contain individually tested candidate repairs, including CA-4.4. The overall compiler audit is NOT COMPLETE: CA-4.5 relocation-block validation and CA-6 cross-component/provenance consistency remain open. Next action is a pre-fix CA-4.5 Windows mutation audit of base-relocation block alignment, block size/range arithmetic, ordering/overlap and relocation target bounds; do not change code until malformed PE acceptance is demonstrated. Follow with remaining directory/section arithmetic, complete .pdata/.xdata, unwind opcode/padding and handler/chaining mutation families. E.3.2 stays frozen at 83/83; original historical 79/36/43/0 remains preserved. Baseline promotion, default-branch change, merge and release are not authorized. E.4 NOT STARTED; H.4.0-F CLOSED.
+**Current disposition:** CA-4.6 PageRVA, CA-4.8 ImageBase and CA-4.9 optional-header/data-directory audit have Windows evidence on isolated candidate branches. CA-4.9 confirmed accepted invalid or Stage0-profile-inconsistent directory candidates; findings are in issue #102 and PR #107. Next code-bearing work is CA-4.9.1 verifier-only repair in issue #108. It must preserve GlobalPointer Size=0 and Security file-offset semantics and distinguish normative PE requirements from the Stage0 support policy. Follow with CA-4.10 section-table/image/file bounds, CA-4.11 .pdata/.xdata/UNWIND_INFO, CA-4.12 integrated PE qualification, then CA-6 provenance. E.3.2 stays frozen at 83/83; original historical 79/36/43/0 remains preserved. Baseline promotion, default-branch change, merge and release are not authorized. E.4 NOT STARTED; H.4.0-F CLOSED.
 ## 1. Product objective
 
 Build a self-contained development stack:
@@ -392,7 +392,7 @@ The final qualification includes a regression fix for root JSON array preservati
 **Next implementation:** DGA-GFX-0.5 - genuine Sharnou-owned in-process local inference. It must load an explicitly versioned/licensed model as data, perform real inference inside the native DevAgent process, enforce bounded context/token/resource limits, expose no unrestricted tool authority, and fail closed without a process-launch fallback. This is not authorization to activate model-facing process execution; Phase 2B.8/R5 remains a separate security gate.
 
 
-## DGA-GFX-0.5H.4 — manifest-backed native Win64 typed imports (design candidate)
+## DGA-GFX-0.5H.4 - manifest-backed native Win64 typed imports (design candidate)
 
 Tracking issue: [#56](https://github.com/Sharnou/Sharnou-Compiler/issues/56). The H.4 design branch starts from H.3's exact Windows-qualified candidate head `34c710f6ae49dab1d6f9e665808c5d0d3f091dca` and proposes converting the H.1 53-type / 17-structure / 21-import ABI manifest into a compiler-enforced closed import system.
 
@@ -511,7 +511,7 @@ E.3 awaits exact-head Windows qualification with the original archived compiler/
 Run #46321679625 failed in preflight because the committed gzip forensic source payload failed CRC validation. The gate correctly stopped before touching the frozen archive. Reissue and hash-verify the payload before restarting E.3.1; no PE evidence or root-cause claim exists.
 
 
-## H.4.0-E.3.1 / E.3.2 status update — 2026-11-30
+## H.4.0-E.3.1 / E.3.2 status update - 2026-11-30
 
 E.3.1 has now retained the actual rejected Windows PE and completed an independent byte-level review. The defect is identified: the M1-M6 import builder allocates the IAT at offsets that overlap the IMAGE_IMPORT_DESCRIPTOR array. The third import-set IAT aliases the required all-zero descriptor at RVA `0x30A0`; the Import and IAT directories overlap by 68 bytes. See `Docs/H4-E3.1-INDEPENDENT-PE-REVIEW-2026-11-30.md`.
 
@@ -521,7 +521,7 @@ Exact-head Windows workflow [46333190686](https://github.com/Sharnou/Sharnou-Com
 
 E.3.2 candidate qualification: PASS. Baseline promotion and release remain unauthorized; PR #75/#76 remain draft. E.4 remains NOT STARTED; H.4.0-F remains CLOSED.
 
-## Latest engineering session — CA-2026-11-30 compiler integrity audit — 2026-11-30
+## Latest engineering session - CA-2026-11-30 compiler integrity audit - 2026-11-30
 
 CA-1 is qualified on the isolated PR #79/#80 stack. Pre-fix Windows mutation run [46385155224](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46385155224) proved five IAT/import-descriptor verifier gaps. Verifier hardening now rejects IAT directory under-reporting, directory overlap, FirstThunk/lookup mismatch, nonzero IAT terminators, and overlapping FirstThunk arrays.
 
@@ -542,7 +542,7 @@ The same full workflow reran the frozen E.3.2 Fix1 reference, exactly 83/83, art
 
 CA-4.1 is the next audit-only workstream: independently test whether the PE verifier ties AddressOfEntryPoint to a valid RUNTIME_FUNCTION range/prologue in .pdata. Current static observation is a hypothesis only; a fresh compiler-generated PE mutation and Windows unchanged-verifier observation are required before any verifier patch. CA-6 cross-component provenance remains open. The broad audit is not complete.
 
-## Latest engineering session — CA-4.3 / CA-4.4 PE section-header integrity — 2026-11-30
+## Latest engineering session - CA-4.3 / CA-4.4 PE section-header integrity - 2026-11-30
 
 CA-4.3 Windows mutation audit run [46428342466](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46428342466) confirmed that the pre-fix verifier accepted three malformed PE variants: SizeOfHeaders below the complete header/section-table extent, executable .idata and writable .reloc. Artifact #15383715990 retains the clean baseline and the three one-DWORD mutants.
 
@@ -550,7 +550,7 @@ CA-4.4 verifier repair PR #94 requires the complete FileAlignment-rounded SizeOf
 
 That same exact-head workflow reran frozen E.3.2 at 83/83 and preserved the original compiler replay at 79 executed / 36 passed / 43 failed / 0 skipped. CA-4.4 is qualified only on its isolated draft branch; no default branch or baseline promotion. CA-4.5 relocation-block audit is next; CA-6 remains open.
 
-## Latest engineering sequence — CA-4.6, CA-4.8, remaining PE checks and CA-6 — 2026-11-30
+## Latest engineering sequence - CA-4.6, CA-4.8, remaining PE checks and CA-6 - 2026-11-30
 
 CA-4.6 is Windows-qualified on the inherited CA-4.8 candidate stack. Run [46445275264](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445275264) passed at exact tested head `a92516f52a6313be5405bf78fc41ceb323642de7`. Artifact [15391182336](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46445275264/artifacts/15391182336), 8,562 bytes, SHA-256 `3586f3e36b20469a7b3de1bc5a1730bc09d61306f168531661c913b86be328b3`, records the clean PE accepted and all four malformed relocation variants rejected: unaligned PageRVA while preserving the DIR64 target, SizeOfBlock 8, SizeOfBlock 11, and HIGHLOW instead of DIR64. Zero expectation and diagnostic mismatches. The repair closes only PageRVA alignment; PR #96 / issue #97 remain open/draft/unmerged.
 
@@ -560,17 +560,30 @@ Inherited CA-4.2, CA-4.4, CA-4.6, H.4.0-B/C/D, E.1/E.2/E.3.1, original replay wr
 
 ### Remaining PE-verifier sequence
 
-1. **CA-4.9 — issue #102:** optional-header length and all 16 data-directory entries; zero-pair semantics, declared count bounds, raw-backed ranges, overlap, unsupported nonzero directories, and Security directory file-offset rules.
-2. **CA-4.10 — issue #103:** section-table ordering; raw-pointer/file and virtual RVA/image bounds; optional-header summary fields; COFF/subsystem/DLL flags; header slack, overlay and overflow cases.
-3. **CA-4.11 — issue #104:** .pdata/.xdata DWORD alignment and topology; RUNTIME_FUNCTION/UNWIND_INFO bounds, aliases, overlap, ordering and orphaned records; unwind opcodes, slots and padding; actual Windows OS-unwind comparison.
-4. **CA-4.12 — issue #105:** integrated exact-head differential run of prior clean and malformed cases, including cross-invariant combinations.
+1. **CA-4.9 - issue #102:** optional-header length and all 16 data-directory entries; zero-pair semantics, declared count bounds, raw-backed ranges, overlap, unsupported nonzero directories, and Security directory file-offset rules.
+2. **CA-4.10 - issue #103:** section-table ordering; raw-pointer/file and virtual RVA/image bounds; optional-header summary fields; COFF/subsystem/DLL flags; header slack, overlay and overflow cases.
+3. **CA-4.11 - issue #104:** .pdata/.xdata DWORD alignment and topology; RUNTIME_FUNCTION/UNWIND_INFO bounds, aliases, overlap, ordering and orphaned records; unwind opcodes, slots and padding; actual Windows OS-unwind comparison.
+4. **CA-4.12 - issue #105:** integrated exact-head differential run of prior clean and malformed cases, including cross-invariant combinations.
 
 Every audit starts with fresh Stage0-generated PE fixtures and disposable mutations against the unchanged verifier. Record input/source/PE hashes, changed offsets, expected and observed acceptance, and exact diagnostic. Only demonstrated acceptance of an invalid Stage0-profile image justifies a repair; every repair remains isolated and requires Windows qualification.
 
-### CA-6 — provenance consistency
+### CA-6 - provenance consistency
 
 After CA-4.12, execute issue #106. Map existing E.2/E.3 checks first. Then mutate cross-run/commit manifests, source/compiler/verifier/fixture hashes, PE producer identity, evidence inventories and cardinality, case totals/disposition, artifact ID/digest/bytes, and workflow attempt/retry boundaries. Recompute hashes/sizes from actual bytes at each boundary. This proves traceability within the GitHub Actions trust boundary; it is not independent cryptographic attestation.
 
 ### Promotion boundary
 
 PR #96 and PR #101 remain OPEN / DRAFT / UNMERGED. CA-4.6 and CA-4.8 are candidate Windows qualifications, not CA-4 closure. No merge, default-branch update, baseline promotion or release is authorized.
+
+
+## Latest engineering session - CA-4.9 PE32+ optional-header and data-directory audit - 2026-11-30
+
+CA-4.9 is complete as an audit-only Windows-qualified milestone on branch `devagent-ca4-optional-header-audit-20261130`, exact tested code head `f46a5133e8da119aafb0b2476bc21b2b35c90d96`. Both full exact-head workflows passed: PR [46453628479](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46453628479) and push [46453612144](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46453612144). The unchanged PE verifier and Stage0 compiler were not modified.
+
+The CA-4.9 artifact [15394504751](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46453612144/artifacts/15394504751) is 90,501 bytes, SHA-256 `0d09dc41b94cdeaf0f1fde5c1c7f768562a2472ce53997a259c9f1d1e3fe872e`. Its embedded report SHA-256 is `98da2a2ed7a79a0fd2aa8f1d4bea05182e32fb1ffd8670d3c56f889f9213aba7`. The audit recorded 57 mutations, 41 accepted invalid or Stage0-profile-inconsistent candidates, 8 rejected, 2 valid positive controls, 6 existing guard controls, zero mismatches and 26 assertions. Independent archive verification matched the clean PE and all 57 mutants (58/58 PE hashes).
+
+Findings include a directory-count/physical-slot mismatch, nonzero reserved entries, invalid GlobalPointer Size, unsupported Stage0-profile directory entries, Export overlap and RVA extent defects, and Security file-offset out-of-file/overflow acceptance. Correct PE special semantics were retained: GlobalPointer may have a nonzero RVA with Size=0; Security uses a file offset, not an RVA. A bounded Security certificate-table positive control passed. Not every accepted optional extension-directory candidate is universally forbidden; the follow-on repair must distinguish normative PE rules from Stage0 directory policy.
+
+The same full workflows passed CA-2.2, CA-4.2/4.4/4.6/4.8, H.4.0-B/C/D including real Windows OS-unwind checks, E.1/E.2/E.3.1 and E.3.2. E.3.2 artifact [15396490234](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46453612144/artifacts/15396490234) is 120,752 bytes, SHA-256 `2fa3760912b77c1a32660f4795cf25238464e774668818605bd058f230316c12`, exactly 83 executed / 83 passed / 0 failed / 0 skipped. Original replay artifact [15395271909](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46453612144/artifacts/15395271909) remains 79 executed / 36 passed / 43 failed / 0 skipped.
+
+Next is CA-4.9.1 verifier-only repair [issue #108](https://github.com/Sharnou/Sharnou-Compiler/issues/108). It must validate physical directory slots, reserved entries, GlobalPointer, Security file-offset/certificate-table bounds, explicit Stage0 directory policy, and overflow-safe/raw-backed extents. After review and exact-head Windows qualification, proceed to CA-4.10 [#103], CA-4.11 [#104], CA-4.12 [#105], then CA-6 [#106]. PR #107 remains draft/open/unmerged; no default-branch update, merge, baseline promotion or release is authorized.
