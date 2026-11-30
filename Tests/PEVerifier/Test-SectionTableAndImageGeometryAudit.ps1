@@ -173,6 +173,7 @@ try {
     $baselineVerification = Invoke-Verifier $baselinePath
     if (-not $baselineVerification.accepted) { throw ('Clean Stage0 PE was rejected by the current verifier: ' + $baselineVerification.diagnostic) }
     Add-Case -Name 'Clean-Stage0-Baseline' -Bytes (Copy-Bytes $script:baseline) -Expectation ACCEPT -Classification 'POSITIVE_CONTROL' -Rationale 'Unmodified Stage0 output must remain accepted.' 
+    Add-Case 'Xdata-RawExtent-Ends-Exactly-At-EOF' (Copy-Bytes $script:baseline) ACCEPT -Classification 'POSITIVE_CONTROL_RAW_END_AT_EOF' -Rationale 'The final .xdata section raw extent ends exactly at file EOF (0x1E00); this is a valid boundary, not an out-of-file range.'
 
     # Section-header table order is independently constrained for images: headers
     # must follow ascending section RVA. Swap the complete .text and .rdata rows.
@@ -200,7 +201,7 @@ try {
     
     # The verifier should reject duplicate section identities and impossible counts.
     $b = Copy-Bytes $script:baseline
-    [Buffer]::BlockCopy([Text.Encoding]::ASCII.GetBytes('.text'),0,$b,$sections['.rdata'].header,5)
+    [Buffer]::BlockCopy($b,$sections['.text'].header,$b,$sections['.rdata'].header,8)
     Add-Case -Name 'SectionTable-Duplicate-Text-Name' -Bytes $b -Expectation REJECT -ExpectedDiagnostic "Duplicate section '.text'." -Mutations @((Mutation 'IMAGE_SECTION_HEADER.Name (.rdata)' $sections['.rdata'].header '.rdata' '.text'))
     foreach ($count in @(5,7)) {
         $b = Copy-Bytes $script:baseline; W16 $b ($pe+6) ([UInt16]$count)
@@ -299,7 +300,7 @@ try {
     Add-Case 'HeaderSlack-Nonzero-Byte' $b OBSERVE -Classification 'LEGAL_PE_PADDING_OBSERVATION' -Rationale 'Nonzero data in the unused aligned header gap is not automatically a PE structural violation. Record the current verifier behavior without imposing a zero-padding rule.' -Mutations @((Mutation 'Header slack byte' 0x280 0 0xa5))
     $b=[byte[]]::new($script:baseline.Length+16)
     [Buffer]::BlockCopy($script:baseline,0,$b,0,$script:baseline.Length)
-    [Buffer]::BlockCopy([Text.Encoding]::ASCII.GetBytes('SHARNOU-OVERLAY!!'),0,$b,$script:baseline.Length,16)
+    [Buffer]::BlockCopy([Text.Encoding]::ASCII.GetBytes('SHARNOU-OVERLAY!'),0,$b,$script:baseline.Length,16)
     Add-Case 'FileOverlay-Unreferenced-16-Bytes' $b OBSERVE -Classification 'LEGAL_PE_OVERLAY_OBSERVATION' -Rationale 'An unreferenced trailing overlay is reported as an observation; do not equate it with section raw data or the Security certificate table.' -Mutations @((Mutation 'Trailing overlay' $script:baseline.Length 'EOF' '16 unreferenced bytes'))
 
     # COFF and optional-header summary expectations are explicitly Stage0 contract
@@ -342,7 +343,7 @@ try {
             section_table_end=('0x{0:X}' -f $tableEnd)
             size_of_image=('0x{0:X}' -f (U32 $script:baseline ($opt+56)))
             size_of_headers=('0x{0:X}' -f (U32 $script:baseline ($opt+60)))
-            sections=@($sections.GetEnumerator() | Sort-Object Name | ForEach-Object { [pscustomobject]@{name=$_.Key;header_offset=('0x{0:X}' -f $_.Value.header);virtual_size=('0x{0:X}' -f $_.Value.virtual_size);rva=('0x{0:X}' -f $_.Value.rva);raw_size=('0x{0:X}' -f $_.Value.raw_size);raw_pointer=('0x{0:X}' -f $_.Value.raw_pointer);raw_end=('0x{0:X}' -f ([UInt64]$_.Value.raw_pointer+[UInt64]$_.Value.raw_size));characteristics=('0x{0:X8}' -f $_.Value.characteristics) } })
+            sections=@($sections.GetEnumerator() | Sort-Object Key | ForEach-Object { [pscustomobject]@{name=$_.Key;header_offset=('0x{0:X}' -f $_.Value.header);virtual_size=('0x{0:X}' -f $_.Value.virtual_size);rva=('0x{0:X}' -f $_.Value.rva);raw_size=('0x{0:X}' -f $_.Value.raw_size);raw_pointer=('0x{0:X}' -f $_.Value.raw_pointer);raw_end=('0x{0:X}' -f ([UInt64]$_.Value.raw_pointer+[UInt64]$_.Value.raw_size));characteristics=('0x{0:X8}' -f $_.Value.characteristics) } })
         }
         case_count=$script:cases.Count
         assertions=$script:assertions
