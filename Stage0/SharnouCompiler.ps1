@@ -3230,7 +3230,7 @@ function Emit-Win64NativeDescriptorCall {
         switch ($kind) {
             'Immediate' {
                 Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8))
-                Emit-Bytes -Bytes ([BitConverter]::GetBytes([Int64]$descriptor.Value))
+                Emit-Bytes -Bytes (Convert-SharnouWin64ImmediateToBytes -Parameter $parameter -Descriptor $descriptor)
             }
             'Null' {
                 Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
