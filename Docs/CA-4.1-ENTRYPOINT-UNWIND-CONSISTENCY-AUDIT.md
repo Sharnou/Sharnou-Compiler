@@ -65,7 +65,7 @@ The JSON reports:
 
 The first two Windows attempts failed before recording mutation observations because the audit harness used an inclusive comparison for the final `RUNTIME_FUNCTION.EndAddress`. The format uses an exclusive end. The test-only boundary check and its positive assertion were corrected; the successful 2/2 observations above were recorded only after that correction.
 
-Tracking issue: [#90 — CA-4.1 entrypoint/unwind consistency](https://github.com/Sharnou/Sharnou-Compiler/issues/90).
+Tracking issue: [#90 - CA-4.1 entrypoint/unwind consistency](https://github.com/Sharnou/Sharnou-Compiler/issues/90).
 
 ## 4. Interpretation and follow-up gate
 
