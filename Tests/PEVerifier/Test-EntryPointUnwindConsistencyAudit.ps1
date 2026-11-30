@@ -212,7 +212,7 @@ try {
     if ($RequireRejection) {
         foreach ($observation in $script:Observations) {
             Add-AuditCheck -Condition (-not [bool]$observation.verifier_accepted) -Message ($observation.name + ' is rejected by the post-fix verifier.')
-            Add-AuditCheck -Condition ([string]$observation.verifier_diagnostic -ceq [string]$observation.expected_rejection_diagnostic) -Message ($observation.name + ' has the specific entrypoint/unwind diagnostic.')
+            Add-AuditCheck -Condition (([string]$observation.verifier_diagnostic).Contains([string]$observation.expected_rejection_diagnostic)) -Message ($observation.name + ' contains the specific entrypoint/unwind diagnostic in the verifier exception text.')
         }
         $finding = if ($confirmed -eq 0 -and $rejected -eq 2) { 'ENTRYPOINT_UNWIND_CONSISTENCY_ENFORCED' } else { 'ENTRYPOINT_UNWIND_CONSISTENCY_FIX_FAILED' }
         $auditMode = 'POST_FIX_WINDOWS_REJECTION_VERIFICATION'
