@@ -142,6 +142,30 @@ try {
     if ($e2Manifest.milestone -cne 'H.4.0-E.2' -or $e2Manifest.disposition -cne 'WINDOWS_REAL_ARCHIVE_AUDIT_PASS') { throw 'Same-run E.2 real-archive disposition is not PASS.' }
     if ([string]$e2Manifest.commit -cne $commit -or [string]$e2Manifest.branch -cne $branch -or [string]$e2Manifest.workflow_run_id -cne [string]$env:GITHUB_RUN_ID) { throw 'E.2 evidence does not bind to the current branch, checkout SHA and workflow run.' }
     if ([string]$e2Manifest.inputs.m1_m6_sha256 -cne '0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164') { throw 'E.2 original M1-M6 archive identity does not match the E.3 source pin.' }
+    if ($Fix1ImportLayout) {
+        $reviewPath = Join-Path $repoRoot 'Tests\BaselineProvenance\independent-import-review.v1.json'
+        if (-not (Test-Path -LiteralPath $reviewPath -PathType Leaf)) { throw 'E.3.2 requires the independently reviewed E.3.1 PE evidence record.' }
+        $review = Get-Content -LiteralPath $reviewPath -Raw | ConvertFrom-Json -ErrorAction Stop
+        if ([string]$review.disposition -cne 'INDEPENDENT_REVIEW_CONFIRMS_IMPORT_DESCRIPTOR_IAT_LAYOUT_COLLISION' -or
+            [string]$review.independent_review.result -cne 'ROOT_CAUSE_IDENTIFIED' -or
+            [string]$review.rejected_image.sha256 -cne 'a8fe26a8468412033141a52f5030bd228788a9fc4ee96aeb940ff8edcaebdc1e' -or
+            [bool]$review.reproduction.original_archive_unchanged -ne $true -or
+            [bool]$review.independent_review.compiler_repair_started -ne $false) {
+            throw 'E.3.2 source gate does not match the independently inspected rejected PE and immutable historical archive.'
+        }
+        $historicalReplayPath = Join-Path $repoRoot 'Build\H4.0-E3-Evidence\e3-run-manifest.v1.json'
+        if (-not (Test-Path -LiteralPath $historicalReplayPath -PathType Leaf)) { throw 'E.3.2 requires the same-run original E.3 historical failure manifest.' }
+        $historicalReplay = Get-Content -LiteralPath $historicalReplayPath -Raw | ConvertFrom-Json -ErrorAction Stop
+        if ([string]$historicalReplay.disposition -cne 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_FAILED' -or
+            [string]$historicalReplay.commit -cne $commit -or
+            [string]$historicalReplay.workflow_run_id -cne [string]$env:GITHUB_RUN_ID -or
+            [int]$historicalReplay.results.executed -ne 79 -or
+            [int]$historicalReplay.results.passed -ne 36 -or
+            [int]$historicalReplay.results.failed -ne 43 -or
+            [int]$historicalReplay.results.skipped -ne 0) {
+            throw 'E.3.2 historical replay evidence did not reproduce the pinned 79/83, 36-pass, 43-fail observation.'
+        }
+    }
     if ([long]$e2Manifest.evidence_package.bytes -ne 1639853 -or [string]$e2Manifest.evidence_package.sha256 -cne '6e9e7e496e2ac718234c6688108a1534f8828098e6517d546817ad0d638f6be6') { throw 'Same-run E.2 outer evidence package byte identity does not match its immutable pin.' }
     $e2ToolPins = [ordered]@{
         archive_audit_module = Join-Path $repoRoot 'Tools\BaselineProvenance\SharnouBaselineArchiveAudit.psm1'
