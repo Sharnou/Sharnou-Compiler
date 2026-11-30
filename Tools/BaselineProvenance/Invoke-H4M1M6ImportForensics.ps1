@@ -113,7 +113,7 @@ function New-FxSyntheticPe([string]$Path,[string]$Mode){
     Set-FxU32 $b ($o+112+8) 0x1000;Set-FxU32 $b ($o+112+12) 40
     Set-FxU32 $b ($o+112+96) 0x1040;Set-FxU32 $b ($o+112+100) 16
     $s=0x188;$name=[Text.Encoding]::ASCII.GetBytes('.idata');[Array]::Copy($name,0,$b,$s,$name.Length)
-    Set-FxU32 $b ($s+8) 0x600;Set-FxU32 $b ($s+12) 0x1000;Set-FxU32 $b ($s+16) 0x600;Set-FxU32 $b ($s+20) 0x200;Set-FxU32 $b ($s+36) 0xc0000040
+    Set-FxU32 $b ($s+8) 0x600;Set-FxU32 $b ($s+12) 0x1000;Set-FxU32 $b ($s+16) 0x600;Set-FxU32 $b ($s+20) 0x200;Set-FxU32 $b ($s+36) ([uint32]::Parse('3221225536'))
     $base=0x200;Set-FxU32 $b $base 0x1080;Set-FxU32 $b ($base+12) 0x10a0;Set-FxU32 $b ($base+16) 0x10c0
     Set-FxU64 $b 0x280 ([UInt64]0x10b0);Set-FxU64 $b 0x288 ([UInt64]0)
     Set-FxU64 $b 0x2c0 ([UInt64]0x10b0);Set-FxU64 $b 0x2c8 ([UInt64]0)
