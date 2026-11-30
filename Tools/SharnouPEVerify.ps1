@@ -146,6 +146,13 @@ if ($exceptionRva -ne [UInt64]$pdata.Rva -or $exceptionSize -ne [UInt64]$pdata.V
 }
 $exceptionOffset = Convert-RvaToOffset -Rva $exceptionRva -Size $exceptionSize -Sections $sections.ToArray() -FileSize $bytes.Length
 $runtimeFunctionCount = [int]($exceptionSize / 12)
+# Stage0's current PE contract emits __entry as the first code range and the
+# first RUNTIME_FUNCTION. Reject entrypoints that skip its prologue or target
+# a private leaf helper with no managed unwind record.
+$firstRuntimeFunctionBeginRva = [UInt64](Read-U32 -Bytes $bytes -Offset $exceptionOffset)
+if ($entryRva -ne $firstRuntimeFunctionBeginRva) {
+    Fail-PE 'Entry point does not match the first RUNTIME_FUNCTION.BeginAddress.'
+}
 $previousEndRva = [UInt64]0
 $stackProbeInstructionPrefix = [byte[]]@(0x55, 0x48, 0x89, 0xE5, 0xB8)
 $stackAllocOpcode = [byte[]]@(0x48, 0x81, 0xEC)
