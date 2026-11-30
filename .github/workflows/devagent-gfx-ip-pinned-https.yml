@@ -337,7 +337,7 @@ jobs:
           retention-days: 90
       - name: H.4.0-E.3.2 isolated Fix1 candidate replay of original M1-M6 suites
         id: e3-2-fix1
-        if: always() && steps.e2-input.outputs.ready == 'true' && steps.e2-audit.outcome == 'success' && steps.e2-audit.outputs.m1_m6_archive_path != '' && steps.e3-original.outcome == 'failure'
+        if: always() && steps.e2-input.outputs.ready == 'true' && steps.e2-audit.outcome == 'success' && steps.e2-audit.outputs.m1_m6_archive_path != '' && steps.e3-1-forensics.outcome == 'success' && steps.e3-original.outcome == 'failure'
         shell: powershell
         timeout-minutes: 120
         env:
@@ -355,6 +355,7 @@ jobs:
         if: always() && steps.e2-input.outputs.ready == 'true' && steps.e2-audit.outcome == 'success'
         shell: powershell
         run: |
+          if ('${{ steps.e3-1-forensics.outcome }}' -ne 'success') { throw 'The same-run forensic capture of the retained rejected PE did not pass.' }
           if ('${{ steps.e3-original.outcome }}' -ne 'failure') { throw 'The pinned original M1-M6 historical failure did not reproduce; do not silently change the frozen historical disposition.' }
           $historical = Get-Content -Raw -LiteralPath 'Build/H4.0-E3-Evidence/e3-run-manifest.v1.json' | ConvertFrom-Json
           if ($historical.disposition -ne 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_FAILED' -or $historical.results.executed -ne 79 -or $historical.results.passed -ne 36 -or $historical.results.failed -ne 43 -or $historical.results.skipped -ne 0) { throw 'Original M1-M6 run no longer matches the preserved 79/83 historical failure.' }
