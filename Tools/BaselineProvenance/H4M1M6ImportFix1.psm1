@@ -27,7 +27,7 @@ function Get-H4M1M6ImportFix1Layout {
         $count = [int]$ApiCounts[$i]
         $legacy = [int]$LegacyIatOffsets[$i]
         if ($count -lt 1 -or $count -gt 4096) { throw ('Invalid API count for import set '+$i+'.') }
-        if ($legacy -lt 0 -or $legacy -gt ($IdataCapacity - 8)) { throw ('Legacy IAT base is outside the bounded .idata section for import set '+$i+'.') }
+        if ($legacy -lt 0 -or ($legacy + ($count * 8)) -gt $IdataCapacity) { throw ('Legacy IAT source slot range is outside the bounded .idata section for import set '+$i+'.') }
         if (($legacy % 8) -ne 0 -or -not $legacySeen.Add($legacy)) { throw ('Legacy IAT base is duplicate or misaligned for import set '+$i+'.') }
         $newStart = $cursor
         for ($apiIndex = 0; $apiIndex -lt $count; $apiIndex++) {
