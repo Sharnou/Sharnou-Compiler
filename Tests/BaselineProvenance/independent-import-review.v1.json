@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "milestone": "H.4.0-E.3.1",
+  "disposition": "INDEPENDENT_REVIEW_CONFIRMS_IMPORT_DESCRIPTOR_IAT_LAYOUT_COLLISION",
+  "review_date": "2026-11-30",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "evidence_source": {
+    "workflow_run_id": 46327171218,
+    "source_commit": "518b007f47923e21fae5b50905f5c700b7fe2d60",
+    "branch": "devagent-h4-e3-1-pe-capture-20261130",
+    "artifact_id": 15336187946,
+    "artifact_name": "h4-0-e3-1-import-forensics-518b007f47923e21fae5b50905f5c700b7fe2d60",
+    "artifact_bytes": 31369,
+    "artifact_sha256": "c56e60363bf46697b2325a85cdf3d128598ee3858e630dddc336aac6d965d3f3"
+  },
+  "rejected_image": {
+    "file": "Rejected-Hello.exe",
+    "bytes": 4608,
+    "sha256": "a8fe26a8468412033141a52f5030bd228788a9fc4ee96aeb940ff8edcaebdc1e",
+    "machine": "AMD64",
+    "optional_header": "PE32+",
+    "section": {
+      "name": ".idata",
+      "rva": "0x00003000",
+      "raw_pointer": "0x00000800",
+      "raw_size": "0x00000800"
+    }
+  },
+  "directories": {
+    "import": {
+      "index": 1,
+      "rva": "0x00003000",
+      "size": "0x000000B4",
+      "descriptor_slot_count": 9,
+      "descriptor_size": 20
+    },
+    "iat": {
+      "index": 12,
+      "rva": "0x00003070",
+      "size": "0x00000108"
+    },
+    "intersection": {
+      "start_rva": "0x00003070",
+      "end_rva_exclusive": "0x000030B4",
+      "bytes": 68
+    }
+  },
+  "descriptor_scan": {
+    "complete_descriptors_before_failure": 8,
+    "all_zero_terminator_found": false,
+    "first_incomplete_slot": {
+      "index_zero_based": 8,
+      "rva": "0x000030A0",
+      "file_offset": "0x000008A0",
+      "raw_hex": "b632000000000000c432000000000000d4320000",
+      "fields": {
+        "OriginalFirstThunk": "0x000032B6",
+        "TimeDateStamp": "0x00000000",
+        "ForwarderChain": "0x000032C4",
+        "Name": "0x00000000",
+        "FirstThunk": "0x000032D4"
+      },
+      "failure_condition": "Name is zero while FirstThunk is nonzero; the row is not an all-zero terminator."
+    }
+  },
+  "collision": {
+    "cause": "The IAT for import descriptor index 2 starts at RVA 0x000030A0, exactly where descriptor slot index 8 (the required all-zero terminator) begins.",
+    "descriptor_index_zero_based": 2,
+    "descriptor_rva": "0x00003028",
+    "descriptor_first_thunk_rva": "0x000030A0",
+    "colliding_descriptor_slot_index_zero_based": 8,
+    "colliding_descriptor_slot_rva": "0x000030A0",
+    "exact_rva_alias": true,
+    "additional_effect": "The IAT directory overlaps the import directory for 68 bytes, beginning at RVA 0x00003070; earlier IAT arrays also occupy bytes belonging to descriptor rows 5 through 7."
+  },
+  "archived_compiler_source_correlation": {
+    "original_archive_compiler_sha256": "ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9",
+    "diagnostic_copy_sha256": "026db40f90d73de786520389098bddf841a51b4a13243b241a684b2debf0766f",
+    "cleanup_patch_exact_match_count": 1,
+    "original_compiler_modified": false,
+    "source_layout": {
+      "descriptor_offsets": ["0x00", "0x14", "0x28", "0x3C", "0x50", "0x64", "0x78", "0x8C"],
+      "iat_offsets": ["0x70", "0x90", "0xA0", "0xF0", "0x130", "0x140", "0x150", "0x168"],
+      "iat_directory_relative_start": "0x70",
+      "iat_directory_size": "0x108",
+      "import_directory_size": "0xB4",
+      "third_import_set_iat_offset": "0xA0"
+    },
+    "source_ranges": {
+      "import_set_declarations": "diagnostic-only-SharnouCompiler.ps1 lines 1346-1354",
+      "descriptor_and_thunk_writes": "diagnostic-only-SharnouCompiler.ps1 lines 1373-1389",
+      "data_directory_writes": "diagnostic-only-SharnouCompiler.ps1 lines 1425-1427"
+    }
+  },
+  "reproduction": {
+    "diagnostic_exit_code": 1,
+    "timed_out": false,
+    "stderr_signature": "PE verification failed: Import descriptor has a missing name or IAT.",
+    "original_archive_sha256_before": "0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164",
+    "original_archive_sha256_after": "0b6bf15445a5dfd8cbf93450af7fd2f5fd6239d4ed082ab18b09878a94b8b164",
+    "original_archive_unchanged": true
+  },
+  "independent_review": {
+    "method": "Separate read-only byte parser using explicit PE header reads, section-backed RVA mapping and little-endian 20-byte descriptor decoding; did not consume the in-repository parser JSON as its source of truth.",
+    "result": "ROOT_CAUSE_IDENTIFIED",
+    "root_cause": "The archived compiler places IAT tables inside the import-descriptor array. The third import set's IAT begins at relative offset 0xA0, replacing the required null descriptor at descriptor slot 8. The complete import/IAT directory intersection is 68 bytes.",
+    "compiler_repair_started": false
+  },
+  "next_gate": {
+    "milestone": "H.4.0-E.3.2",
+    "objective": "Implement a new, separately hashed Fix1 candidate with disjoint import-descriptor, IAT, lookup-table and import-name ranges; derive all IAT call targets from one import-layout map; validate before PE emission; rerun the unchanged original 83-case suite.",
+    "historical_archive_mutation_allowed": false,
+    "acceptance_requires": [
+      "Original M1-M6 ZIP and embedded sidecar remain byte-identical.",
+      "Fix1 compiler source and transformation are separately hashed and reproducible.",
+      "The import directory contains eight complete descriptors followed by a fully zeroed 20-byte terminator.",
+      "The IAT directory does not overlap the import directory or any lookup/name range.",
+      "Every descriptor's lookup and IAT tables are independently null-terminated and section-backed.",
+      "All direct and standard-library IAT call sites resolve to the canonical generated slots.",
+      "The original verifier passes the repaired PE.",
+      "Windows exact-head replay reports 83 executed, 83 passed, zero failed, zero skipped, with complete artifacts and hashes."
+    ]
+  }
+}
