@@ -319,7 +319,7 @@ try {
     }
     Add-CA49Mutation -Name 'ExportDirectory-RVA-Size32Overflow' -Classification 'DIRECTORY_ARITHMETIC' -Rationale 'The Export directory RVA plus size exceeds the 32-bit RVA address space.' -BaselineBytes $baselineBytes -Mutator {
         param($bytes)
-        Write-CA49U32 -Bytes $bytes -Offset $exportOffset -Value ([UInt32]0xFFFFFFF0)
+        Write-CA49U32 -Bytes $bytes -Offset $exportOffset -Value ([UInt32]4294967280)
         Write-CA49U32 -Bytes $bytes -Offset ($exportOffset + 4) -Value ([UInt32]0x40)
     }
     Add-CA49Mutation -Name 'ExportDirectory-RVA-NotBackedByAnySection' -Classification 'DIRECTORY_RAW_BACKING' -Rationale 'The Export directory points to the first byte after .text raw data, in a gap before the next section RVA.' -BaselineBytes $baselineBytes -Mutator {
@@ -338,7 +338,7 @@ try {
     }
     Add-CA49Mutation -Name 'SecurityDirectory-FileOffset-Overflow' -Classification 'SECURITY_FILE_BOUNDS' -Rationale 'The Security directory file offset and size overflow the 32-bit file-offset range.' -BaselineBytes $baselineBytes -Mutator {
         param($bytes)
-        Write-CA49U32 -Bytes $bytes -Offset $securityOffset -Value ([UInt32]0xFFFFFFF8)
+        Write-CA49U32 -Bytes $bytes -Offset $securityOffset -Value ([UInt32]4294967288)
         Write-CA49U32 -Bytes $bytes -Offset ($securityOffset + 4) -Value ([UInt32]0x20)
     }
     Add-CA49SecurityOverlayControl -BaselineBytes $baselineBytes -Layout $layout
@@ -346,19 +346,19 @@ try {
     # Existing supported-directory checks are retained as explicit guard controls.
     Add-CA49Mutation -Name 'ImportDirectory-RVA-Outside-Idata' -Classification 'EXISTING_GUARD_CONTROL' -Rationale 'The supported Import directory is moved beyond the .idata virtual extent.' -BaselineBytes $baselineBytes -Expectation 'MUST_REJECT' -ExpectedDiagnostic 'Import directory is outside .idata.' -Mutator {
         param($bytes)
-        Write-CA49U32 -Bytes $bytes -Offset ([int]$importEntry.Offset) -Value ([UInt32]0xFFFFFFF0)
+        Write-CA49U32 -Bytes $bytes -Offset ([int]$importEntry.Offset) -Value ([UInt32]4294967280)
     }
     Add-CA49Mutation -Name 'ExceptionDirectory-RVA-DoesNotMatch-Pdata' -Classification 'EXISTING_GUARD_CONTROL' -Rationale 'The supported Exception directory no longer starts at .pdata.' -BaselineBytes $baselineBytes -Expectation 'MUST_REJECT' -ExpectedDiagnostic 'x64 exception directory must cover the complete .pdata runtime-function table.' -Mutator {
         param($bytes)
-        Write-CA49U32 -Bytes $bytes -Offset ([int]$layout.Directories[3].Offset) -Value ([UInt32]0xFFFFFFF0)
+        Write-CA49U32 -Bytes $bytes -Offset ([int]$layout.Directories[3].Offset) -Value ([UInt32]4294967280)
     }
     Add-CA49Mutation -Name 'BaseRelocationDirectory-RVA-Outside-Reloc' -Classification 'EXISTING_GUARD_CONTROL' -Rationale 'The supported Base Relocation directory is moved beyond the .reloc virtual extent.' -BaselineBytes $baselineBytes -Expectation 'MUST_REJECT' -ExpectedDiagnostic 'Relocation directory is outside .reloc.' -Mutator {
         param($bytes)
-        Write-CA49U32 -Bytes $bytes -Offset ([int]$layout.Directories[5].Offset) -Value ([UInt32]0xFFFFFFF0)
+        Write-CA49U32 -Bytes $bytes -Offset ([int]$layout.Directories[5].Offset) -Value ([UInt32]4294967280)
     }
     Add-CA49Mutation -Name 'IATDirectory-RVA-Outside-Idata' -Classification 'EXISTING_GUARD_CONTROL' -Rationale 'The supported IAT directory is moved beyond the .idata virtual extent.' -BaselineBytes $baselineBytes -Expectation 'MUST_REJECT' -ExpectedDiagnostic 'IAT directory is outside .idata.' -Mutator {
         param($bytes)
-        Write-CA49U32 -Bytes $bytes -Offset ([int]$layout.Directories[12].Offset) -Value ([UInt32]0xFFFFFFF0)
+        Write-CA49U32 -Bytes $bytes -Offset ([int]$layout.Directories[12].Offset) -Value ([UInt32]4294967280)
     }
 
     $compilerHashAfter = (Get-FileHash -LiteralPath $compilerPath -Algorithm SHA256).Hash.ToLowerInvariant()
