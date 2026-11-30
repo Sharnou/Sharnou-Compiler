@@ -1,0 +1,42 @@
+name: H.4.0-E.3.1 Windows PowerShell parser qualification
+
+on:
+  push:
+    branches:
+      - devagent-h4-e3-1-pe-capture-20261130
+    paths:
+      - 'Tools/BaselineProvenance/Invoke-H4M1M6ImportForensics.ps1'
+      - 'Tests/BaselineProvenance/Test-H4M1M6ImportForensicsPreflight.ps1'
+      - '.github/workflows/e31-parser-selftest.yml'
+  pull_request:
+    branches:
+      - devagent-h4-e2-windows-real-archive-audit-20261129
+    paths:
+      - 'Tools/BaselineProvenance/Invoke-H4M1M6ImportForensics.ps1'
+      - 'Tests/BaselineProvenance/Test-H4M1M6ImportForensicsPreflight.ps1'
+      - '.github/workflows/e31-parser-selftest.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-powershell-51:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Require Windows PowerShell 5.1 x64
+        shell: powershell
+        run: |
+          if ($PSVersionTable.PSVersion.ToString() -ne '5.1.26100.7705' -and $PSVersionTable.PSVersion.Major -ne 5) { throw 'Windows PowerShell 5.1 is required.' }
+          if (-not [Environment]::Is64BitProcess) { throw '64-bit Windows PowerShell is required.' }
+          Write-Host ('PASS: {0}; x64={1}' -f $PSVersionTable.PSVersion, [Environment]::Is64BitProcess)
+
+      - name: Parse source and execute synthetic PE parser qualification
+        shell: powershell
+        timeout-minutes: 3
+        run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ImportForensicsPreflight.ps1
