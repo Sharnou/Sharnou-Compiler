@@ -100,7 +100,25 @@ function Convert-H4M1M6ImportFix1Source {
         $computedLayout.iat_directory_size -ne 0x108 -or $computedLayout.iat_directory_end -ne 0x1C0) {
         throw 'Fix1 computed import storage layout differs from its reviewed PE layout contract.'
     }
-    $rowPattern = [regex]::new('^\s*\[pscustomobject\]@\{\s*Descriptor\s*=\s*0x([0-9A-Fa-f]+);\s*Lookup\s*=\s*0x([0-9A-Fa-f]+);\s*Iat\s*=\s*0x([0-9A-Fa-f]+);\s*Dll\s*=\s*\x27[^\x27]+\x27;\s*Names\s*=\s*@\((.*)\)\s*\},?
+    $rowPattern = [regex]::new('^\s*\[pscustomobject\]@\{\s*Descriptor\s*=\s*0x([0-9A-Fa-f]+);\s*Lookup\s*=\s*0x([0-9A-Fa-f]+);\s*Iat\s*=\s*0x([0-9A-Fa-f]+);\s*Dll\s*=\s*\x27[^\x27]+\x27;\s*Names\s*=\s*@\((.*)\)\s*\},?$')
+    $rows = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($sourceLine in [regex]::Split($oldImportBlock,'\r?\n')) {
+        if ($sourceLine -match '^\s*\[pscustomobject\]@\{') {
+            $rowMatch = $rowPattern.Match($sourceLine)
+            if (-not $rowMatch.Success) { throw ('Fix1 import-set row syntax differs from the reviewed archive: '+$sourceLine) }
+            $rows.Add($rowMatch)
+        }
+    }
+    if ($rows.Count -ne 8) { throw ('Fix1 expected exactly eight frozen import-set declarations, observed '+$rows.Count+'.') }
+    for ($i = 0; $i -lt $rows.Count; $i++) {
+        if ([Convert]::ToInt32($rows[$i].Groups[1].Value,16) -ne $expectedDescriptors[$i] -or
+            [Convert]::ToInt32($rows[$i].Groups[2].Value,16) -ne $expectedLookups[$i] -or
+            [Convert]::ToInt32($rows[$i].Groups[3].Value,16) -ne $expectedLegacyIat[$i]) {
+            throw ('Fix1 import-set source layout changed at row '+$i+'.')
+        }
+        $nameMatches = [regex]::Matches($rows[$i].Groups[4].Value, '\x27[^\x27]+\x27')
+        if ($nameMatches.Count -ne $expectedCounts[$i]) { throw ('Fix1 API count changed at import-set row '+$i+'.') }
+    }
 
     $iatPropertyPattern = [regex]::new('\bIat = (0x[0-9A-Fa-f]+); Dll =')
     if ($iatPropertyPattern.Matches($oldImportBlock).Count -ne 8) { throw 'Fix1 did not find exactly eight legacy IAT bases.' }
