@@ -64,7 +64,20 @@ function Get-FxPeForensics([string]$Path){
     $sections=New-Object 'System.Collections.Generic.List[object]'
     for($i=0;$i -lt $count;$i++){$o=$secOff+([long]$i*40);$nb=New-Object byte[] 8;[Array]::Copy($b,[int]$o,$nb,0,8);$sections.Add([pscustomobject]@{index=$i;name=[Text.Encoding]::ASCII.GetString($nb).Trim([char]0);virtual_size=[long](Read-FxU32 $b ($o+8));virtual_address=[long](Read-FxU32 $b ($o+12));raw_size=[long](Read-FxU32 $b ($o+16));raw_pointer=[long](Read-FxU32 $b ($o+20));characteristics=('0x{0:x8}' -f (Read-FxU32 $b ($o+36)))})}
     $sa=@($sections.ToArray());$names=@('EXPORT','IMPORT','RESOURCE','EXCEPTION','SECURITY','BASERELOC','DEBUG','ARCHITECTURE','GLOBALPTR','TLS','LOAD_CONFIG','BOUND_IMPORT','IAT','DELAY_IMPORT','COM_DESCRIPTOR','RESERVED');$dirs=New-Object 'System.Collections.Generic.List[object]'
-    for($i=0;$i -lt $dirCount;$i++){$o=$dirOff+([long]$i*8);$r=[long](Read-FxU32 $b $o);$sz=[long](Read-FxU32 $b ($o+4));$map=$null;if($r -ne 0 -and $sz -gt 0){$map=Get-FxRvaMapping $r 1 $sizeHeaders $sa $b.LongLength};$dirs.Add([pscustomobject]@{index=$i;name=$names[$i];rva=('0x{0:x8}' -f $r);size=$sz;file_mapping=$map})}
+    for($i=0;$i -lt $dirCount;$i++){
+        $o=$dirOff+([long]$i*8);$r=[long](Read-FxU32 $b $o);$sz=[long](Read-FxU32 $b ($o+4))
+        $addressKind=if($i -eq 4){'FILE_OFFSET'}else{'RVA'}
+        $rvaValue=if($i -eq 4){$null}else{('0x{0:x8}' -f $r)}
+        $map=$null
+        if($r -ne 0 -and $sz -gt 0){
+            if($i -eq 4){
+                if($r -le $b.LongLength -and $sz -le ($b.LongLength-$r)){$map=[pscustomobject]@{valid=$true;file_offset=$r;size=$sz;section='FILE';error=$null}}
+                else{$map=[pscustomobject]@{valid=$false;file_offset=$null;size=$sz;section='FILE';error='CERTIFICATE_TABLE_FILE_RANGE_OUT_OF_BOUNDS'}}
+            }
+            else{$map=Get-FxRvaMapping $r 1 $sizeHeaders $sa $b.LongLength}
+        }
+        $dirs.Add([pscustomobject]@{index=$i;name=$names[$i];address_kind=$addressKind;address_value=('0x{0:x8}' -f $r);rva=$rvaValue;size=$sz;file_mapping=$map})
+    }
     $imp=$null;$iat=$null;if($dirCount -gt 1){$imp=$dirs[1]};if($dirCount -gt 12){$iat=$dirs[12]}
     $overlap=[ordered]@{overlaps=$false;rva_start=$null;rva_end_exclusive=$null;byte_count=0;file_overlap_start=$null;file_overlap_end_exclusive=$null;file_overlap_bytes=0;import_rva=$null;import_size=0;iat_rva=$null;iat_size=0;mapping_error=$null}
     if($null -ne $imp -and $null -ne $iat){
@@ -111,6 +124,7 @@ function New-FxSyntheticPe([string]$Path,[string]$Mode){
     [Array]::Copy([BitConverter]::GetBytes([UInt64]::Parse('5368709120')),0,$b,$o+24,8)
     Set-FxU32 $b ($o+56) 0x2000;Set-FxU32 $b ($o+60) 0x200;Set-FxU32 $b ($o+108) 16
     Set-FxU32 $b ($o+112+8) 0x1000;Set-FxU32 $b ($o+112+12) 40
+    Set-FxU32 $b ($o+112+32) 0x700;Set-FxU32 $b ($o+112+36) 0x20
     Set-FxU32 $b ($o+112+96) 0x1040;Set-FxU32 $b ($o+112+100) 16
     $s=0x188;$name=[Text.Encoding]::ASCII.GetBytes('.idata');[Array]::Copy($name,0,$b,$s,$name.Length)
     Set-FxU32 $b ($s+8) 0x600;Set-FxU32 $b ($s+12) 0x1000;Set-FxU32 $b ($s+16) 0x600;Set-FxU32 $b ($s+20) 0x200;Set-FxU32 $b ($s+36) ([uint32]::Parse('3221225536'))
@@ -135,6 +149,8 @@ if($ParserSelfTest){
     try{
         $valid=Join-Path $temp 'valid.exe';New-FxSyntheticPe $valid 'Valid';$p=Get-FxPeForensics $valid
         if(-not $p.import_descriptors.all_zero_terminator_found -or $p.import_descriptors.records.Count -ne 2){throw 'Valid descriptor/terminator test failed'};$passed++
+        $security=@($p.data_directories|Where-Object{$_.index -eq 4})[0]
+        if($security.address_kind -cne 'FILE_OFFSET' -or $null -ne $security.rva -or -not $security.file_mapping.valid -or $security.file_mapping.file_offset -ne 0x700){throw 'Security directory file-offset semantics test failed'};$passed++
         $missingName=Join-Path $temp 'missing-name.exe';New-FxSyntheticPe $missingName 'MissingName';$p=Get-FxPeForensics $missingName
         if($p.import_descriptors.records[0].Name -ne 0 -or $p.import_descriptors.records[0].FirstThunk -eq 0){throw 'Missing Name observation test failed'};$passed++
         $missingThunk=Join-Path $temp 'missing-first-thunk.exe';New-FxSyntheticPe $missingThunk 'MissingFirstThunk';$p=Get-FxPeForensics $missingThunk
@@ -147,9 +163,9 @@ if($ParserSelfTest){
         if($p.import_descriptors.all_zero_terminator_found){throw 'Missing terminator report test failed'};$passed++
         $badName=Join-Path $temp 'invalid-name.exe';New-FxSyntheticPe $badName 'InvalidNameRva';$p=Get-FxPeForensics $badName
         if($null -eq $p.import_descriptors.records[0].dll_name_error){throw 'Unmapped Name RVA observation test failed'};$passed++
-        Write-Host ('E.3.1 synthetic PE parser tests: '+$passed+'/7 PASS.')
+        Write-Host ('E.3.1 synthetic PE parser tests: '+$passed+'/8 PASS.')
     }finally{Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue}
-    if($passed -ne 7){throw 'Synthetic PE parser tests did not reach 7/7.'}
+    if($passed -ne 8){throw 'Synthetic PE parser tests did not reach 8/8.'}
     exit 0
 }
 
