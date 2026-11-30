@@ -461,18 +461,18 @@ try {
     $manifestInfo = Get-Item -LiteralPath $e3ManifestPath
     $evidenceList.Add([pscustomobject]@{ path='e3-run-manifest.v1.json'; bytes=[long]$manifestInfo.Length; sha256=(Get-E3Sha256 -Path $e3ManifestPath) })
     Write-E3Json -Path (Join-Path $outputFull 'evidence-file-inventory.v1.json') -Value ([pscustomobject]@{ files=@($evidenceList.ToArray()) })
-    Write-Host ('H.4.0-E.3 replay result: '+$e3Run.disposition)
+    Write-Host ([string]$(if ($Fix1ImportLayout) { 'H.4.0-E.3.2 Fix1 replay result: '+$e3Run.disposition } else { 'H.4.0-E.3 replay result: '+$e3Run.disposition }))
     Write-Host ('Original M1-M6 cases: executed '+$executedTotal+'; passed '+$passedTotal+'; failed '+$failedTotal+'; skipped '+$skippedTotal+'.')
     foreach ($suiteResult in $suiteResults) { Write-Host ($suiteResult.suite+': '+$suiteResult.result+' ('+$suiteResult.passed+'/'+$suiteResult.expected_cases+')') }
-    Write-Host 'Original M6 import-table historical gate: FAILED (preserved).'
-    if (-not $allPass) { throw 'E.3 acceptance requires exactly 83 executed, 83 passed, 0 failed and 0 skipped across the five independent suites.' }
+    Write-Host ([string]$(if ($Fix1ImportLayout) { 'Original M6 import-table historical gate: FAILED (preserved); Fix1 candidate is reported separately.' } else { 'Original M6 import-table historical gate: FAILED (preserved).' }))
+    if (-not $allPass) { throw [string]$(if ($Fix1ImportLayout) { 'E.3.2 Fix1 acceptance requires exactly 83 executed, 83 passed, 0 failed and 0 skipped across the five original independent suites.' } else { 'E.3 acceptance requires exactly 83 executed, 83 passed, 0 failed and 0 skipped across the five independent suites.' }) }
 }
 catch {
     $failure = $_.Exception.Message
     if ($outputCreated -and $null -ne $outputFull -and (Test-Path -LiteralPath $outputFull -PathType Container)) {
         try {
             Write-E3Json -Path (Join-Path $outputFull 'e3-failure-report.v1.json') -Value ([ordered]@{
-                schema_version=1; milestone='H.4.0-E.3'; disposition='WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_FAILED'
+                schema_version=1; milestone=[string]$(if ($Fix1ImportLayout) { 'H.4.0-E.3.2' } else { 'H.4.0-E.3' }); disposition=[string]$(if ($Fix1ImportLayout) { 'WINDOWS_M1_M6_FIX1_83_CASE_REPLAY_FAILED' } else { 'WINDOWS_ORIGINAL_M1_M6_83_CASE_REPLAY_FAILED' })
                 repository='Sharnou/Sharnou-Compiler'; branch=$env:GITHUB_REF_NAME; commit=$env:GITHUB_SHA
                 workflow_run_id=$env:GITHUB_RUN_ID; failure_stage=$stage; failure_message=$failure
                 suite_results=@($suiteResults.ToArray()); archive_bytes_modified=$false
@@ -480,7 +480,7 @@ catch {
             })
         } catch { Write-Warning ('Could not persist E.3 failure report: '+$_.Exception.Message) }
     }
-    Write-Error ('H.4.0-E.3 failed closed at '+$stage+': '+$failure)
+    Write-Error ([string]$(if ($Fix1ImportLayout) { 'H.4.0-E.3.2 Fix1 failed closed at '+$stage+': '+$failure } else { 'H.4.0-E.3 failed closed at '+$stage+': '+$failure }))
     throw
 }
 finally {
