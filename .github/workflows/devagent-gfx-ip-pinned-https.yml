@@ -278,6 +278,14 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\PEVerifier\\Test-PEVerifierIatIntegrity.ps1 -RecordExistingGaps
+      - name: Upload compiler integrity audit pre-fix observations
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ca-1-pe-verifier-pre-fix-${{ github.sha }}
+          path: Build/PEVerifierAudit
+          if-no-files-found: warn
+          retention-days: 90
       - name: H.4.0-E.2 check package publication gate
         id: e2-input
         shell: powershell
