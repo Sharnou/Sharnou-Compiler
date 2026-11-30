@@ -21,6 +21,7 @@ on:
       - devagent-peverifier-iat-fix-20261130
       - devagent-stage0-iat-array-layout-fix-20261130
       - devagent-ca3-u64-immediate-audit-20261130
+      - devagent-ca3-u64-immediate-fix-20261130
   pull_request:
     branches:
       - devagent-gfx-owned-web-search-20261129
@@ -39,6 +40,7 @@ on:
       - devagent-compiler-audit-20261130
       - devagent-peverifier-iat-fix-20261130
       - devagent-stage0-iat-array-layout-fix-20261130
+      - devagent-ca3-u64-immediate-audit-20261130
     paths:
       - 'Tools/DevAgent/GfxOwnedWebSearch.psm1'
       - 'Tests/Test-GfxNativeWin64AbiContract.ps1'
@@ -233,11 +235,12 @@ jobs:
         timeout-minutes: 8
         run: .\\Tests\\Test-Win64AbiPlanner.ps1
       - name: CA-3.1 pre-fix U64 immediate boundary reproduction
+        if: github.head_ref != 'devagent-ca3-u64-immediate-fix-20261130' && github.ref != 'refs/heads/devagent-ca3-u64-immediate-fix-20261130'
         shell: powershell
         timeout-minutes: 5
         run: .\\Tests\\CompilerAudit\\Test-CA3U64Immediate.ps1
       - name: Upload CA-3.1 U64 immediate audit observation
-        if: always()
+        if: always() && github.head_ref != 'devagent-ca3-u64-immediate-fix-20261130' && github.ref != 'refs/heads/devagent-ca3-u64-immediate-fix-20261130'
         uses: actions/upload-artifact@v4
         with:
           name: ca-3-1-u64-immediate-audit-${{ github.sha }}
