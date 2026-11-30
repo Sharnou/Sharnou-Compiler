@@ -4094,6 +4094,24 @@ foreach ($lookupRange in $lookupRanges) {
         }
     }
 }
+$orderedIatRanges = @($iatRanges.ToArray() | Sort-Object Start)
+$iatCursor = $iatDirectoryRelativeStart
+foreach ($range in $orderedIatRanges) {
+    if ($range.Start -ne $iatCursor) { throw ('Canonical IAT storage contains a gap or overlap before descriptor {0}.' -f $range.Index) }
+    $iatCursor = $range.End
+}
+if ($iatCursor -ne $iatDirectoryRelativeEnd) { throw 'Canonical IAT directory extent does not exactly equal the packed FirstThunk arrays.' }
+$orderedLookupRanges = @($lookupRanges.ToArray() | Sort-Object Start)
+$lookupCursor = 0x500
+foreach ($range in $orderedLookupRanges) {
+    if ($range.Start -ne $lookupCursor) { throw ('Canonical lookup storage contains a gap or overlap before descriptor {0}.' -f $range.Index) }
+    $lookupCursor = $range.End
+}
+if ($lookupCursor -ne $descriptorBase) { throw 'Canonical lookup tables do not exactly fill the reserved lookup region.' }
+if ($iatDirectoryRelativeStart -lt $descriptorDirectoryEnd -and $descriptorDirectoryStart -lt $iatDirectoryRelativeEnd) {
+    throw 'Canonical IAT directory overlaps the import descriptor array and null terminator.'
+}
+if ($iatDirectoryRelativeEnd -gt 0x250) { throw 'Canonical IAT directory overlaps the fixed DLL-name region.' }
 
 # Bind every producer-side API/signature table to the same emitted name-to-slot map.
 foreach ($definition in $nativeSmokeDefinitions) {
@@ -4198,6 +4216,22 @@ $script:StdLibIatOffsets = @{
     'QueryPerformanceCounter' = [UInt32]0x150; 'QueryPerformanceFrequency' = [UInt32]0x158; 'IsWindow' = [UInt32]0x168
     'GetCurrentProcess' = [UInt32]0x178; 'GetProcessId' = [UInt32]0x180; 'GetCurrentProcessId' = [UInt32]0x188; 'IsProcessorFeaturePresent' = [UInt32]0x190
     'WSAGetLastError' = [UInt32]0x1A0; 'RtlCaptureContext' = [UInt32]0x1B0; 'RtlLookupFunctionEntry' = [UInt32]0x1B8; 'RtlVirtualUnwind' = [UInt32]0x1C0
+}
+foreach ($apiName in $script:StdLibIatOffsets.Keys) {
+    if (-not $iatNameOffsetMap.ContainsKey([string]$apiName) -or
+        [int]$script:StdLibIatOffsets[$apiName] -ne [int]$iatNameOffsetMap[[string]$apiName]) {
+        throw ('Standard-library IAT offset does not match the canonical emitted slot: '+[string]$apiName)
+    }
+}
+foreach ($nativeEntry in $script:NativeImports.Values) {
+    $signatureRva = [UInt32]$nativeEntry.Signature.ImportRva
+    if ($signatureRva -ge 0x3000 -and $signatureRva -lt 0x4000) {
+        $signatureOffset = [int]($signatureRva - 0x3000)
+        if (-not $iatSlotOffsetMap.ContainsKey($signatureOffset) -or
+            $iatSlotOffsetMap[$signatureOffset] -cne [string]$nativeEntry.Name) {
+            throw ('Native import signature does not resolve to its canonical emitted IAT slot: '+[string]$nativeEntry.Module+'!'+[string]$nativeEntry.Name)
+        }
+    }
 }
 
 # One DIR64 relocation patches the absolute image-base + entry-point pointer at the dynamic .rdata RVA.
