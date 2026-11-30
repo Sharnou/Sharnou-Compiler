@@ -221,7 +221,7 @@ try {
     }
     $moduleRoot = Join-Path $moduleDirectory 'root.sharnou'
     Write-AsciiSource -Path $moduleRoot -Text ('import "m0000.sharnou";' + [Environment]::NewLine + 'print(1);')
-    Invoke-CompilerCase -Name 'acyclic-module-chain-control' -SourceText (Get-Content -LiteralPath $moduleRoot -Raw) -ExpectedStatus 'COMPILED' -Category 'module-loader-control' -RequestedDepth $AcyclicModuleCount
+    Invoke-CompilerCase -Name 'acyclic-module-chain-control' -SourceText ('import "acyclic-module-chain/m0000.sharnou";' + [Environment]::NewLine + 'print(1);') -ExpectedStatus 'COMPILED' -Category 'module-loader-control' -RequestedDepth $AcyclicModuleCount
 
     $cycleDirectory = Join-Path $buildRoot 'module-cycle'
     New-Item -ItemType Directory -Path $cycleDirectory -Force | Out-Null
@@ -231,7 +231,7 @@ try {
     Write-AsciiSource -Path $cycleA -Text ('import "b.sharnou";' + [Environment]::NewLine)
     Write-AsciiSource -Path $cycleB -Text ('import "a.sharnou";' + [Environment]::NewLine)
     Write-AsciiSource -Path $cycleRoot -Text ('import "a.sharnou";' + [Environment]::NewLine + 'print(1);')
-    Invoke-CompilerCase -Name 'module-cycle-control' -SourceText (Get-Content -LiteralPath $cycleRoot -Raw) -ExpectedStatus 'EXPECTED_MODULE_CYCLE_REJECTION' -ExpectedDiagnostic 'Cyclic module import detected' -Category 'module-cycle' -RequestedDepth 2
+    Invoke-CompilerCase -Name 'module-cycle-control' -SourceText ('import "module-cycle/a.sharnou";' + [Environment]::NewLine + 'print(1);') -ExpectedStatus 'EXPECTED_MODULE_CYCLE_REJECTION' -ExpectedDiagnostic 'Cyclic module import detected' -Category 'module-cycle' -RequestedDepth 2
 
     $document = [ordered]@{
         schema_version=1
