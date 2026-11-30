@@ -126,6 +126,28 @@ try {
     $script:baseline = [IO.File]::ReadAllBytes($baselinePath)
     $script:baselineHash = Hash-Bytes $script:baseline
     if ($script:baseline.Length -lt 0x400) { throw 'Stage0 baseline is shorter than the minimum PE header region.' }
+    $expectedSizeOfCode=[UInt64]0
+    $expectedInitializedData=[UInt64]0
+    $expectedBaseOfCode=[UInt64]::MaxValue
+    $expectedUninitializedData=[UInt64]0
+    $codeSections=New-Object 'System.Collections.Generic.List[object]'
+    foreach($sectionName in @('.text','.rdata','.idata','.reloc','.pdata','.xdata')){
+        $sectionHeader=Get-SectionHeaderOffset -Bytes $script:baseline -Wanted $sectionName
+        $sectionFlags=[UInt32](U32 $script:baseline ($sectionHeader+36))
+        $sectionRawSize=[UInt64](U32 $script:baseline ($sectionHeader+16))
+        $sectionRva=[UInt64](U32 $script:baseline ($sectionHeader+12))
+        if(($sectionFlags -band 0x20) -ne 0){
+            $expectedSizeOfCode += $sectionRawSize
+            if($sectionRva -lt $expectedBaseOfCode){$expectedBaseOfCode=$sectionRva}
+            $codeSections.Add($sectionName)
+        }
+        if(($sectionFlags -band 0x40) -ne 0){$expectedInitializedData += $sectionRawSize}
+    }
+    if($expectedBaseOfCode -eq [UInt64]::MaxValue){throw 'Stage0 baseline has no IMAGE_SCN_CNT_CODE section.'}
+    if((U32 $script:baseline ($opt+4)) -ne $expectedSizeOfCode){throw 'Stage0 SizeOfCode does not equal the summed raw size of its code sections.'}
+    if((U32 $script:baseline ($opt+8)) -ne $expectedInitializedData){throw 'Stage0 SizeOfInitializedData does not equal the summed raw size of initialized-data sections.'}
+    if((U32 $script:baseline ($opt+12)) -ne $expectedUninitializedData){throw 'Stage0 SizeOfUninitializedData does not match its empty uninitialized-data section set.'}
+    if((U32 $script:baseline ($opt+20)) -ne $expectedBaseOfCode){throw 'Stage0 BaseOfCode does not match the lowest-RVA code section.'}
     if ($script:baseline[0] -ne 0x4d -or $script:baseline[1] -ne 0x5a) { throw 'Stage0 baseline has no MZ signature.' }
     $pe = [int](U32 $script:baseline 0x3c)
     $opt = $pe + 24
@@ -160,6 +182,21 @@ try {
     [Buffer]::BlockCopy($b,$sections['.rdata'].header,$b,$sections['.text'].header,40)
     [Buffer]::BlockCopy($tmp,0,$b,$sections['.rdata'].header,40)
     Add-Case -Name 'SectionTable-TextRdata-Rows-Reordered' -Bytes $b -Expectation REJECT -Classification 'PE_NORMATIVE_SECTION_TABLE_ORDER' -Rationale 'PE image section headers are required to appear in ascending RVA order, as does the section data. The mutation reorders records without altering any record contents.' -ExpectedDiagnostic 'Section headers are not in ascending RVA order.' -Mutations @((Mutation 'IMAGE_SECTION_HEADER row order' $sections['.text'].header '.text before .rdata' '.rdata before .text' 'Two complete 40-byte records exchanged.'))
+    # Keep every section's raw payload intact while relocating them into a file
+    # order that contradicts their ascending RVA order (.rdata precedes .text).
+    $b=[byte[]]::new($script:baseline.Length+0x400)
+    [Buffer]::BlockCopy($script:baseline,0,$b,0,0x400)
+    [Buffer]::BlockCopy($script:baseline,0xA00,$b,0x400,0x200)
+    [Buffer]::BlockCopy($script:baseline,0x400,$b,0xA00,0x600)
+    [Buffer]::BlockCopy($script:baseline,0xC00,$b,0x1000,0x600)
+    [Buffer]::BlockCopy($script:baseline,0x1800,$b,0x1C00,0x200)
+    [Buffer]::BlockCopy($script:baseline,0x1A00,$b,0x1E00,0x200)
+    [Buffer]::BlockCopy($script:baseline,0x1C00,$b,0x2000,0x200)
+    foreach($rawMove in @(
+        @{name='.text';pointer=0xA00},@{name='.rdata';pointer=0x400},@{name='.idata';pointer=0x1000},
+        @{name='.reloc';pointer=0x1C00},@{name='.pdata';pointer=0x1E00},@{name='.xdata';pointer=0x2000}
+    )) { W32 $b ($sections[$rawMove.name].header+20) ([UInt32]$rawMove.pointer) }
+    Add-Case 'SectionRawData-TextRdata-Payloads-Reordered' $b REJECT 'Section raw data is not in ascending RVA order.' -Classification 'PE_NORMATIVE_SECTION_FILE_ORDER' -Rationale 'All six section payloads are preserved byte-for-byte and remain aligned, bounded and non-overlapping, but the file order of .rdata and .text is reversed relative to their RVAs.' -Mutations @((Mutation 'IMAGE_SECTION_HEADER.PointerToRawData (.text/.rdata/.idata/.reloc/.pdata/.xdata)' $sections['.text'].header '0x400/0xA00/0xC00/0x1800/0x1A00/0x1C00' '0xA00/0x400/0x1000/0x1C00/0x1E00/0x2000' 'Section payloads moved together; this is a coordinated layout mutation with original content preserved.')))
     
     # The verifier should reject duplicate section identities and impossible counts.
     $b = Copy-Bytes $script:baseline
@@ -169,6 +206,9 @@ try {
         $b = Copy-Bytes $script:baseline; W16 $b ($pe+6) ([UInt16]$count)
         Add-Case -Name "COFF-NumberOfSections-$count" -Bytes $b -Expectation REJECT -ExpectedDiagnostic 'Expected six sections including x64 unwind tables and a complete PE32+ optional header.' -Mutations @((Mutation 'IMAGE_FILE_HEADER.NumberOfSections' ($pe+6) 6 $count))
     }
+
+    $b=Copy-Bytes $script:baseline; W16 $b ($pe+20) ([UInt16]7500)
+    Add-Case 'OptionalHeader-Fits-But-SectionTable-Truncated' $b REJECT 'Section header lies outside the file.' -Mutations @((Mutation 'IMAGE_FILE_HEADER.SizeOfOptionalHeader' ($pe+20) $optionalSize 7500 'Optional header ends before EOF, but the shifted complete section table cannot fit.'))
 
     # Section RVA/virtual-size and raw-offset/file-extent boundaries.
     $b=Copy-Bytes $script:baseline; W32 $b ($sections['.text'].header+8) ([UInt32]0)
@@ -214,13 +254,13 @@ try {
     $b=Copy-Bytes $script:baseline; W32 $b $loaderFlagsOffset ([UInt32]1)
     Add-Case 'OptionalHeader-LoaderFlags-Reserved' $b REJECT 'LoaderFlags is reserved and must be zero.' -Classification 'PE_NORMATIVE_RESERVED_FIELD' -Mutations @((Mutation 'IMAGE_OPTIONAL_HEADER.LoaderFlags' $loaderFlagsOffset 0 1))
     foreach($item in @(
-        @{name='SizeOfCode';offset=$opt+4;old='0x600';new='0x800';value=[UInt32]0x800},
-        @{name='SizeOfInitializedData';offset=$opt+8;old='0x1400';new='0x1200';value=[UInt32]0x1200},
-        @{name='SizeOfUninitializedData';offset=$opt+12;old='0';new='0x200';value=[UInt32]0x200},
-        @{name='BaseOfCode';offset=$opt+20;old='0x1000';new='0x2000';value=[UInt32]0x2000}
+        @{name='SizeOfCode';offset=$opt+4;old=('0x{0:X}' -f $expectedSizeOfCode);new=('0x{0:X}' -f ($expectedSizeOfCode+0x200));value=[UInt32]($expectedSizeOfCode+0x200)},
+        @{name='SizeOfInitializedData';offset=$opt+8;old=('0x{0:X}' -f $expectedInitializedData);new=('0x{0:X}' -f ($expectedInitializedData-0x200));value=[UInt32]($expectedInitializedData-0x200)},
+        @{name='SizeOfUninitializedData';offset=$opt+12;old=('0x{0:X}' -f $expectedUninitializedData);new='0x200';value=[UInt32]0x200},
+        @{name='BaseOfCode';offset=$opt+20;old=('0x{0:X}' -f $expectedBaseOfCode);new=('0x{0:X}' -f ($expectedBaseOfCode+0x1000));value=[UInt32]($expectedBaseOfCode+0x1000)}
     )){
         $b=Copy-Bytes $script:baseline; W32 $b $item.offset $item.value
-        Add-Case "OptionalHeader-$($item.name)-Summary-Mismatch" $b REJECT "Stage0 $($item.name) does not match the emitted section layout." -Classification 'STAGE0_EMITTER_SUMMARY_CONSISTENCY' -Rationale 'Expected value is derived from the clean Stage0 PE section table; PE32+ does not contain BaseOfData.' -Mutations @((Mutation "IMAGE_OPTIONAL_HEADER.$($item.name)" $item.offset $item.old $item.new))
+        Add-Case "OptionalHeader-$($item.name)-Summary-Mismatch" $b REJECT "Stage0 $($item.name) does not match the emitted section layout." -Classification 'STAGE0_EMITTER_SUMMARY_CONSISTENCY' -Rationale 'Expected value is computed from the actual clean Stage0 section table and characteristics; PE32+ does not contain BaseOfData.' -Mutations @((Mutation "IMAGE_OPTIONAL_HEADER.$($item.name)" $item.offset $item.old $item.new))
     }
     $checksumOffset=$opt+64
     $b=Copy-Bytes $script:baseline; W32 $b $checksumOffset ([UInt32]0x12345678)
