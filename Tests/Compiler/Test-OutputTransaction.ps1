@@ -57,23 +57,13 @@ function Invoke-CompilerOutputAuditCase {
     $beforeHash = Get-OutputAuditHash -Path $OutputPath
     $beforeBytes = [long](Get-Item -LiteralPath $OutputPath).Length
     $inputBeforeHash = if (-not [string]::IsNullOrWhiteSpace($InputFilePath)) { Get-OutputAuditHash -Path $InputFilePath } else { $null }
-    if (Test-Path -LiteralPath $LogPath -PathType Leaf) { Remove-Item -LiteralPath $LogPath -Force }
-
-    $arguments = @(
-        '-NoLogo',
-        '-NoProfile',
-        '-NonInteractive',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-File',
-        $compilerPath,
-        '-Source',
-        $SourcePath,
-        '-Output',
-        $OutputPath
-    )
-    & $powerShellExe @arguments *> $LogPath
-    $exitCode = [int]$LASTEXITCODE
+    $stderrPath = [IO.Path]::ChangeExtension($LogPath,'.stderr.log')
+    foreach ($logFile in @($LogPath,$stderrPath)) {
+        if (Test-Path -LiteralPath $logFile -PathType Leaf) { Remove-Item -LiteralPath $logFile -Force }
+    }
+    $argumentLine = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -Source "{1}" -Output "{2}"' -f $compilerPath,$SourcePath,$OutputPath
+    $process = Start-Process -FilePath $powerShellExe -ArgumentList $argumentLine -Wait -PassThru -NoNewWindow -RedirectStandardOutput $LogPath -RedirectStandardError $stderrPath
+    $exitCode = [int]$process.ExitCode
     $afterHash = Get-OutputAuditHash -Path $OutputPath
     $afterBytes = if (Test-Path -LiteralPath $OutputPath -PathType Leaf) { [long](Get-Item -LiteralPath $OutputPath).Length } else { [long]-1 }
     $inputAfterHash = if (-not [string]::IsNullOrWhiteSpace($InputFilePath)) { Get-OutputAuditHash -Path $InputFilePath } else { $null }
@@ -82,9 +72,13 @@ function Invoke-CompilerOutputAuditCase {
     $outputPreserved = ($null -ne $afterHash -and $afterHash -ceq $beforeHash -and $afterBytes -eq $beforeBytes)
     $inputPreserved = ([string]::IsNullOrWhiteSpace($InputFilePath) -or ($null -ne $inputAfterHash -and $inputAfterHash -ceq $inputBeforeHash))
     $destructiveGap = ($failedAsExpected -and (-not $outputPreserved -or -not $inputPreserved))
-    $diagnostic = if (Test-Path -LiteralPath $LogPath -PathType Leaf) {
-        [string](Get-Content -LiteralPath $LogPath -Raw)
-    } else { '' }
+    $diagnosticParts = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($logFile in @($LogPath,$stderrPath)) {
+        if (Test-Path -LiteralPath $logFile -PathType Leaf) {
+            $diagnosticParts.Add([string](Get-Content -LiteralPath $logFile -Raw))
+        }
+    }
+    $diagnostic = [string]::Join([Environment]::NewLine,$diagnosticParts.ToArray())
     $observation = [pscustomobject]@{
         case = $Name
         compiler_exit_code = $exitCode
@@ -103,6 +97,8 @@ function Invoke-CompilerOutputAuditCase {
         input_preserved_byte_for_byte = [bool]$inputPreserved
         destructive_publication_gap_reproduced = [bool]$destructiveGap
         compiler_log_sha256 = $logHash
+        compiler_stderr_sha256 = (Get-OutputAuditHash -Path $stderrPath)
+        process_id = [int]$process.Id
         diagnostic = $diagnostic
     }
     $script:Observations.Add($observation)
