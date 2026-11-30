@@ -3788,10 +3788,10 @@ foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.
 # identity queries and the Winsock thread-local error accessor. Network startup,
 # name resolution, socket creation, TLS and certificate APIs are not callable here.
 $nativeSmokeDefinitions = @(
-    [pscustomobject]@{ Alias='native_GetCurrentProcess'; Module='KERNEL32.dll'; Name='GetCurrentProcess'; Parameters=@(); Return='HANDLE'; IatOffset=0x170 },
-    [pscustomobject]@{ Alias='native_GetProcessId'; Module='KERNEL32.dll'; Name='GetProcessId'; Parameters=@('HANDLE'); Return='DWORD'; IatOffset=0x178 },
-    [pscustomobject]@{ Alias='native_GetCurrentProcessId'; Module='KERNEL32.dll'; Name='GetCurrentProcessId'; Parameters=@(); Return='DWORD'; IatOffset=0x180 },
-    [pscustomobject]@{ Alias='native_IsProcessorFeaturePresent'; Module='KERNEL32.dll'; Name='IsProcessorFeaturePresent'; Parameters=@('DWORD'); Return='BOOL'; IatOffset=0x188 }
+    [pscustomobject]@{ Alias='native_GetCurrentProcess'; Module='KERNEL32.dll'; Name='GetCurrentProcess'; Parameters=@(); Return='HANDLE'; IatOffset=0x178 },
+    [pscustomobject]@{ Alias='native_GetProcessId'; Module='KERNEL32.dll'; Name='GetProcessId'; Parameters=@('HANDLE'); Return='DWORD'; IatOffset=0x180 },
+    [pscustomobject]@{ Alias='native_GetCurrentProcessId'; Module='KERNEL32.dll'; Name='GetCurrentProcessId'; Parameters=@(); Return='DWORD'; IatOffset=0x188 },
+    [pscustomobject]@{ Alias='native_IsProcessorFeaturePresent'; Module='KERNEL32.dll'; Name='IsProcessorFeaturePresent'; Parameters=@('DWORD'); Return='BOOL'; IatOffset=0x190 }
 )
 foreach ($safeImport in $nativeSmokeDefinitions) {
     $signature = New-CompilerNativeSignature -Module $safeImport.Module -Name $safeImport.Name -ParameterTypeNames $safeImport.Parameters -ReturnTypeName $safeImport.Return -ImportRva ([UInt32](0x3000 + $safeImport.IatOffset))
@@ -3826,10 +3826,10 @@ $script:NativeWin32Specs = @(
     [pscustomobject]@{ Module='KERNEL32.dll'; Name='WaitForSingleObject'; Types=@('HANDLE','DWORD'); Return='DWORD'; Iat=0xD0 },
     [pscustomobject]@{ Module='KERNEL32.dll'; Name='CreateMutexA'; Types=@('LPSECURITY_ATTRIBUTES','BOOL','LPCSTR'); Return='HANDLE'; Iat=0xD8 },
     [pscustomobject]@{ Module='KERNEL32.dll'; Name='ReleaseMutex'; Types=@('HANDLE'); Return='BOOL'; Iat=0xE0 },
-    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetCurrentProcess'; Types=@(); Return='HANDLE'; Iat=0x170 },
-    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetProcessId'; Types=@('HANDLE'); Return='DWORD'; Iat=0x178 },
-    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetCurrentProcessId'; Types=@(); Return='DWORD'; Iat=0x180 },
-    [pscustomobject]@{ Module='KERNEL32.dll'; Name='IsProcessorFeaturePresent'; Types=@('DWORD'); Return='BOOL'; Iat=0x188 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetCurrentProcess'; Types=@(); Return='HANDLE'; Iat=0x178 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetProcessId'; Types=@('HANDLE'); Return='DWORD'; Iat=0x180 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='GetCurrentProcessId'; Types=@(); Return='DWORD'; Iat=0x188 },
+    [pscustomobject]@{ Module='KERNEL32.dll'; Name='IsProcessorFeaturePresent'; Types=@('DWORD'); Return='BOOL'; Iat=0x190 },
     [pscustomobject]@{ Module='USER32.dll'; Name='CreateWindowExA'; Types=@('DWORD','LPCSTR','LPCSTR','DWORD','INT32','INT32','INT32','INT32','HWND','HMENU','HINSTANCE','LPVOID'); Return='HWND'; Iat=0xF0 },
     [pscustomobject]@{ Module='USER32.dll'; Name='ShowWindow'; Types=@('HWND','INT32'); Return='BOOL'; Iat=0xF8 },
     [pscustomobject]@{ Module='USER32.dll'; Name='UpdateWindow'; Types=@('HWND'); Return='BOOL'; Iat=0x100 },
@@ -3991,7 +3991,11 @@ for ($runtimeIndex = 0; $runtimeIndex -lt $runtimeFunctionSpecs.Count; $runtimeI
 # Patch RIP-relative data references, IAT calls, conditional branches, and internal rel32 calls.
 foreach ($fixup in $script:CodeFixups) {
     if ($fixup.Kind -eq 'Data') { $targetRva = [long]$dataRva + [long]$fixup.Target.Offset }
-    elseif ($fixup.Kind -eq 'Iat') { $targetRva = [long]$idataRva + [long]$fixup.TargetOffset }
+    elseif ($fixup.Kind -eq 'Iat') {
+        $targetOffset = [int]$fixup.TargetOffset
+        if (-not $iatSlotOffsetMap.ContainsKey($targetOffset)) { throw ('Unmapped canonical IAT fixup: 0x{0:X}.' -f $targetOffset) }
+        $targetRva = [long]$idataRva + [long]$targetOffset
+    }
     elseif ($fixup.Kind -eq 'Code' -or $fixup.Kind -eq 'Call') {
         if (-not $script:CodeLabels.ContainsKey([string]$fixup.Target)) { throw "Unresolved internal linker symbol: $($fixup.Target)" }
         $targetRva = [long]$textRva + [long]$script:CodeLabels[[string]$fixup.Target]
@@ -4028,10 +4032,119 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x64; Lookup = 0x5D0; Iat = 0x140; Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory') },
     [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
     [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
-    [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x610; Iat = 0x170; Dll = 'KERNEL32.dll'; Names = @('GetCurrentProcess', 'GetProcessId', 'GetCurrentProcessId', 'IsProcessorFeaturePresent') },
+    [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x610; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetCurrentProcess', 'GetProcessId', 'GetCurrentProcessId', 'IsProcessorFeaturePresent') },
     [pscustomobject]@{ Descriptor = 0xB4; Lookup = 0x650; Iat = 0x1A0; Dll = 'Ws2_32.dll'; Names = @('WSAGetLastError') },
     [pscustomobject]@{ Descriptor = 0xC8; Lookup = 0x660; Iat = 0x1B0; Dll = 'KERNEL32.dll'; Names = @('RtlCaptureContext','RtlLookupFunctionEntry','RtlVirtualUnwind') }
 )
+# CA-1.2: validate the complete canonical IAT layout before emitting descriptors,
+# thunks or code fixups. Every FirstThunk range includes its terminating qword.
+$importDirectorySize = [UInt32](($importSets.Count + 1) * 20)
+if ($importDirectorySize -ne 0xF0) { throw 'Canonical import descriptor count differs from the reviewed eleven-import-set contract.' }
+$descriptorDirectoryStart = [int]$descriptorBase
+$descriptorDirectoryEnd = $descriptorDirectoryStart + [int]$importDirectorySize
+if ($descriptorDirectoryEnd -gt $idata.Length) { throw 'Canonical import descriptor array and terminator exceed .idata.' }
+
+$iatRanges = New-Object 'System.Collections.Generic.List[object]'
+$lookupRanges = New-Object 'System.Collections.Generic.List[object]'
+$iatSlotOffsetMap = @{}
+$iatNameOffsetMap = @{}
+$iatDirectoryRelativeStart = [int]::MaxValue
+$iatDirectoryRelativeEnd = 0
+
+for ($setIndex = 0; $setIndex -lt $importSets.Count; $setIndex++) {
+    $set = $importSets[$setIndex]
+    if ([int]$set.Descriptor -ne ($setIndex * 20)) { throw ('Import descriptor {0} is not in canonical contiguous order.' -f $setIndex) }
+    if ($set.Names.Count -lt 1 -or $set.Names.Count -gt 127) { throw ('Import set {0} has an unsupported API count.' -f $setIndex) }
+    if (($set.Lookup % 8) -ne 0 -or ($set.Iat % 8) -ne 0) { throw ('Import set {0} lookup/IAT is not eight-byte aligned.' -f $setIndex) }
+
+    $tableBytes = [int](($set.Names.Count + 1) * 8)
+    $lookupStart = [int]$set.Lookup
+    $lookupEnd = $lookupStart + $tableBytes
+    $iatStart = [int]$set.Iat
+    $iatEnd = $iatStart + $tableBytes
+    if ($lookupStart -lt 0x500 -or $lookupEnd -gt $descriptorBase) {
+        throw ('Lookup table for import descriptor {0} is outside the reserved lookup region.' -f $setIndex)
+    }
+    if ($iatStart -lt 0 -or $iatEnd -gt $idata.Length) {
+        throw ('IAT table for import descriptor {0} is outside .idata.' -f $setIndex)
+    }
+
+    if ($iatStart -lt $iatDirectoryRelativeStart) { $iatDirectoryRelativeStart = $iatStart }
+    if ($iatEnd -gt $iatDirectoryRelativeEnd) { $iatDirectoryRelativeEnd = $iatEnd }
+    $iatRanges.Add([pscustomobject]@{ Index=$setIndex; Dll=[string]$set.Dll; Start=$iatStart; End=$iatEnd; ApiCount=$set.Names.Count })
+    $lookupRanges.Add([pscustomobject]@{ Index=$setIndex; Dll=[string]$set.Dll; Start=$lookupStart; End=$lookupEnd })
+
+    for ($apiIndex = 0; $apiIndex -lt $set.Names.Count; $apiIndex++) {
+        $apiName = [string]$set.Names[$apiIndex]
+        $slotOffset = $iatStart + ($apiIndex * 8)
+        if ($iatSlotOffsetMap.ContainsKey($slotOffset)) { throw ('Canonical IAT slot 0x{0:X} is assigned more than once.' -f $slotOffset) }
+        if ($iatNameOffsetMap.ContainsKey($apiName)) { throw ('Canonical import API name is duplicated across descriptors: '+$apiName) }
+        $iatSlotOffsetMap[$slotOffset] = $apiName
+        $iatNameOffsetMap[$apiName] = $slotOffset
+    }
+}
+if ($iatDirectoryRelativeStart -eq [int]::MaxValue -or $iatDirectoryRelativeEnd -le $iatDirectoryRelativeStart) {
+    throw 'Canonical IAT directory has no valid allocated extent.'
+}
+$iatDirectorySize = [UInt32]($iatDirectoryRelativeEnd - $iatDirectoryRelativeStart)
+if (($iatDirectoryRelativeStart % 8) -ne 0 -or ($iatDirectorySize % 8) -ne 0) {
+    throw 'Canonical IAT data directory is not eight-byte aligned.'
+}
+
+# No FirstThunk array may overlap another array, and each lookup table must be
+# disjoint from every IAT table. Terminator qwords are included in each range.
+for ($left = 0; $left -lt $iatRanges.Count; $left++) {
+    for ($right = $left + 1; $right -lt $iatRanges.Count; $right++) {
+        if ($iatRanges[$left].Start -lt $iatRanges[$right].End -and
+            $iatRanges[$right].Start -lt $iatRanges[$left].End) {
+            throw ('Canonical FirstThunk ranges for descriptors {0} and {1} overlap.' -f $iatRanges[$left].Index,$iatRanges[$right].Index)
+        }
+        if ($lookupRanges[$left].Start -lt $lookupRanges[$right].End -and
+            $lookupRanges[$right].Start -lt $lookupRanges[$left].End) {
+            throw ('Canonical lookup ranges for descriptors {0} and {1} overlap.' -f $lookupRanges[$left].Index,$lookupRanges[$right].Index)
+        }
+    }
+}
+foreach ($lookupRange in $lookupRanges) {
+    foreach ($iatRange in $iatRanges) {
+        if ($lookupRange.Start -lt $iatRange.End -and $iatRange.Start -lt $lookupRange.End) {
+            throw ('Lookup table {0} overlaps FirstThunk array {1}.' -f $lookupRange.Index,$iatRange.Index)
+        }
+    }
+}
+
+# Bind every producer-side API/signature table to the same emitted name-to-slot map.
+foreach ($definition in $nativeSmokeDefinitions) {
+    $name = [string]$definition.Name
+    if (-not $iatNameOffsetMap.ContainsKey($name) -or [int]$iatNameOffsetMap[$name] -ne [int]$definition.IatOffset) {
+        throw ('Native smoke signature IAT offset disagrees with emitted import layout: '+$name)
+    }
+}
+foreach ($spec in $script:NativeWin32Specs) {
+    $name = [string]$spec.Name
+    if (-not $iatNameOffsetMap.ContainsKey($name) -or [int]$iatNameOffsetMap[$name] -ne [int]$spec.Iat) {
+        throw ('Native Win32 signature IAT offset disagrees with emitted import layout: '+$name)
+    }
+}
+foreach ($osImport in $script:NativeOsUnwindManifest.Imports) {
+    $name = [string]$osImport.Name
+    if (-not $iatNameOffsetMap.ContainsKey($name) -or [int]$iatNameOffsetMap[$name] -ne [int]$osImport.IatOffset) {
+        throw ('OS unwind signature IAT offset disagrees with emitted import layout: '+$name)
+    }
+}
+$wsaOffset = [int]$wsaSignature.ImportRva - 0x3000
+if (-not $iatSlotOffsetMap.ContainsKey($wsaOffset) -or $iatSlotOffsetMap[$wsaOffset] -cne 'WSAGetLastError') {
+    throw 'WSAGetLastError native signature does not resolve to its canonical IAT slot.'
+}
+if (-not $iatNameOffsetMap.ContainsKey('wsprintfA') -or [int]$iatNameOffsetMap['wsprintfA'] -ne 0x90) {
+    throw 'wsprintfA variadic descriptor call does not resolve to its canonical IAT slot.'
+}
+foreach ($fixup in @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' })) {
+    $targetOffset = [int]$fixup.TargetOffset
+    if (-not $iatSlotOffsetMap.ContainsKey($targetOffset)) {
+        throw ('Code IAT fixup targets an unallocated or terminator slot: 0x{0:X}.' -f $targetOffset)
+    }
+}
 $apiNameRvas = @{}
 $nameCursor = 0x800
 foreach ($set in $importSets) {
@@ -4070,6 +4183,8 @@ foreach ($set in $importSets) {
         Set-U64 -Buffer $idata -Offset ($set.Lookup + ($apiIndex * 8)) -Value ([UInt64]$hintRva)
         Set-U64 -Buffer $idata -Offset ($set.Iat + ($apiIndex * 8)) -Value ([UInt64]$hintRva)
     }
+    Set-U64 -Buffer $idata -Offset ($set.Lookup + ($set.Names.Count * 8)) -Value ([UInt64]0)
+    Set-U64 -Buffer $idata -Offset ($set.Iat + ($set.Names.Count * 8)) -Value ([UInt64]0)
 }
 $script:StdLibIatOffsets = @{
     'GetStdHandle' = [UInt32]0x70; 'WriteFile' = [UInt32]0x78; 'ExitProcess' = [UInt32]0x80; 'wsprintfA' = [UInt32]0x90
@@ -4079,7 +4194,7 @@ $script:StdLibIatOffsets = @{
     'PeekMessageA' = [UInt32]0x108; 'TranslateMessage' = [UInt32]0x110; 'DispatchMessageA' = [UInt32]0x118; 'DestroyWindow' = [UInt32]0x120
     'D3D11CreateDeviceAndSwapChain' = [UInt32]0x130; 'CreateDXGIFactory' = [UInt32]0x140
     'QueryPerformanceCounter' = [UInt32]0x150; 'QueryPerformanceFrequency' = [UInt32]0x158; 'IsWindow' = [UInt32]0x168
-    'GetCurrentProcess' = [UInt32]0x170; 'GetProcessId' = [UInt32]0x178; 'GetCurrentProcessId' = [UInt32]0x180; 'IsProcessorFeaturePresent' = [UInt32]0x188
+    'GetCurrentProcess' = [UInt32]0x178; 'GetProcessId' = [UInt32]0x180; 'GetCurrentProcessId' = [UInt32]0x188; 'IsProcessorFeaturePresent' = [UInt32]0x190
     'WSAGetLastError' = [UInt32]0x1A0; 'RtlCaptureContext' = [UInt32]0x1B0; 'RtlLookupFunctionEntry' = [UInt32]0x1B8; 'RtlVirtualUnwind' = [UInt32]0x1C0
 }
 
@@ -4122,7 +4237,7 @@ Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Of
 Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
 Set-U32 -Buffer $image -Offset ($opt + 136) -Value $pdataRva; Set-U32 -Buffer $image -Offset ($opt + 140) -Value $pdataBytes.Length
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
-Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x160
+Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + [long]$iatDirectoryRelativeStart)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value $iatDirectorySize
 $sectionText = 0x188
 Set-Ascii -Buffer $image -Offset $sectionText -Value '.text'; Set-U32 -Buffer $image -Offset ($sectionText + 8) -Value $codeBytes.Length; Set-U32 -Buffer $image -Offset ($sectionText + 12) -Value $textRva; Set-U32 -Buffer $image -Offset ($sectionText + 16) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($sectionText + 20) -Value $textRawPointer; Set-U32 -Buffer $image -Offset ($sectionText + 36) -Value 0x60000020
 $sectionData = 0x1B0
