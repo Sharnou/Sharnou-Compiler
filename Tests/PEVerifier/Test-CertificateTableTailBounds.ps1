@@ -156,7 +156,7 @@ function Observe {
 
 Observe 'Clean-Unsigned-Stage0-Baseline' (Copy-Bytes $baseline) $true '' @()
 Observe 'Security-Valid-Single-Certificate-At-EOF' (New-CertificateImage -Base $baseline) $true '' @(
-    ('0x{0:X8}-0x{1:X8}' -f $directories + 32, $directories + 39),
+    ('0x{0:X8}-0x{1:X8}' -f ($directories + 32), ($directories + 39)),
     ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, $canonicalCertificateOffset + 15)
 )
 Observe 'Security-Valid-Multiple-Unique-Certificates-At-EOF' (New-CertificateImage -Base $baseline -Multiple $true) $true '' @(
