@@ -147,6 +147,13 @@ for ($directoryIndex = 0; $directoryIndex -lt [int]$directoryCount; $directoryIn
             }
             $paddedLength = [UInt64]([Math]::Ceiling([double]$certificateLength / 8.0) * 8.0)
             if (($certificateCursor + $paddedLength) -gt $securityEnd) { Fail-PE 'WIN_CERTIFICATE padded length exceeds Security directory size.' }
+            $recordEnd = $certificateCursor + $certificateLength
+            $paddedEnd = $certificateCursor + $paddedLength
+            for ($paddingCursor = $recordEnd; $paddingCursor -lt $paddedEnd; $paddingCursor++) {
+                if ($bytes[[int]$paddingCursor] -ne 0) {
+                    Fail-PE 'WIN_CERTIFICATE alignment padding must be zero.'
+                }
+            }
             $certificateCursor += $paddedLength
         }
         if ($certificateCursor -ne $securityEnd) { Fail-PE 'WIN_CERTIFICATE padded lengths do not sum to Security directory size.' }
@@ -201,6 +208,31 @@ if ($null -ne $securityDirectory) {
         if ($securityStart -lt $rawEnd -and $rawStart -lt $securityEnd) {
             Fail-PE 'Security directory file range overlaps PE headers or section raw data.'
         }
+    }
+
+    # Stage0 emits no Debug directory and does not define an overlay region.
+    # Its attribute certificate table therefore starts at the 8-byte-aligned
+    # end of section raw data and terminates the image file. Keep this a
+    # Stage0-profile rule; the general PE format permits Debug data immediately
+    # after the certificate table when a supported Debug directory is present.
+    $maximumSectionRawEnd = [UInt64]0
+    foreach ($section in $sections) {
+        $sectionRawEnd = [UInt64]$section.RawPointer + [UInt64]$section.RawSize
+        if ($sectionRawEnd -gt $maximumSectionRawEnd) {
+            $maximumSectionRawEnd = $sectionRawEnd
+        }
+    }
+    $expectedSecurityStart = Align-Up-PE -Value $maximumSectionRawEnd -Alignment ([UInt64]8)
+    if ($securityStart -ne $expectedSecurityStart) {
+        Fail-PE 'Security directory must begin at the 8-byte-aligned end of section raw data.'
+    }
+    for ($alignmentOffset = $maximumSectionRawEnd; $alignmentOffset -lt $securityStart; $alignmentOffset++) {
+        if ($bytes[[int]$alignmentOffset] -ne 0) {
+            Fail-PE 'Security directory alignment padding must be zero.'
+        }
+    }
+    if ($securityEnd -ne [UInt64]$bytes.Length) {
+        Fail-PE 'Security directory must terminate at end of file.'
     }
 }
 
