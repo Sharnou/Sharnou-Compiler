@@ -27,7 +27,10 @@ trap {
         Remove-Item -LiteralPath $script:CompilerOutputPath -Force -ErrorAction SilentlyContinue
     }
     [Console]::Error.WriteLine(('Sharnou compiler error: {0}' -f $failureMessage))
-    exit 1
+    [Console]::Error.Flush()
+    # Exit the process itself. PowerShell's `exit` inside a trap can be
+    # consumed by trap/script-scope unwinding and leave powershell.exe at 0.
+    [System.Environment]::Exit(1)
 }
 
 # Bounded front-end recursion budgets: keep PowerShell stack use deterministic.
