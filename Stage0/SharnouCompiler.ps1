@@ -9,6 +9,30 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Explicit process boundary: all compiler work executes inside one child
+# script scope. A terminating error escapes this scope and is converted exactly
+# once into a stable stderr diagnostic and a nonzero process exit status.
+$script:CompilerOutputPath = $null
+$script:CompilerSourcePath = $null
+$script:CompilerOutputIsSource = $false
+$script:CompilerInvocationLine = [string]$MyInvocation.Line
+$script:CompilerInvocationName = [string]$MyInvocation.InvocationName
+$script:CompilerWasCalledFromPowerShell = (
+    $script:CompilerInvocationName -eq '&' -or
+    -not [string]::IsNullOrWhiteSpace($script:CompilerInvocationLine)
+)
+try {
+    $script:CompilerOutputPath = [System.IO.Path]::GetFullPath($Output)
+    $script:CompilerSourcePath = [System.IO.Path]::GetFullPath($Source)
+    $script:CompilerOutputIsSource = [System.String]::Equals(
+        $script:CompilerOutputPath,
+        $script:CompilerSourcePath,
+        [System.StringComparison]::OrdinalIgnoreCase
+    )
+    if ($script:CompilerOutputIsSource) {
+        throw 'Source and output paths must be different.'
+    }
+    & {
 # Bounded front-end recursion budgets: keep PowerShell stack use deterministic.
 $script:MaxExpressionNesting = 24
 $script:MaxUnaryOperators = 64
@@ -364,6 +388,10 @@ function Get-ConstantValue {
 function Validate-ConstantArithmetic { param([object] $Node) $null = Get-ConstantValue -Node $Node }
 function Load-Module {
     param([string] $Path, [bool] $IsRoot = $false)
+
+    # Explicit depth-first traversal: module-graph depth no longer consumes
+    # PowerShell function-call depth. A frame is the suspended state of one
+    # module while its next dependency is visited.
     $full = [System.IO.Path]::GetFullPath($Path)
     if ($script:ModuleMap.ContainsKey($full)) {
         $existing = $script:ModuleMap[$full]
@@ -372,33 +400,75 @@ function Load-Module {
         return $existing
     }
     if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { throw "Imported module was not found: $full" }
-    $module = [pscustomobject]@{ Path = $full; Tokens = $null; Imports = [System.Collections.Generic.List[string]]::new(); BodyStartIndex = 0; IsRoot = $IsRoot; State = 'Loading' }
-    $script:ModuleMap.Add($full, $module); $script:Modules.Add($module)
+
+    $rootModule = [pscustomobject]@{ Path = $full; Tokens = $null; Imports = [System.Collections.Generic.List[string]]::new(); BodyStartIndex = 0; IsRoot = $IsRoot; State = 'Loading' }
+    $script:ModuleMap.Add($full, $rootModule)
+    $script:Modules.Add($rootModule)
+
+    $frames = [System.Collections.Generic.List[object]]::new()
     $script:SourceDisplay = $full
     $sourceText = [System.IO.File]::ReadAllText($full, [System.Text.Encoding]::UTF8)
     Initialize-Tokens -Text $sourceText
-    $module.Tokens = $script:Tokens.ToArray()
-    $index = 0
-    while ($index -lt $module.Tokens.Length -and $module.Tokens[$index].Kind -ne 'EOF') {
-        $script:SourceDisplay = $full
+    $rootModule.Tokens = $script:Tokens.ToArray()
+    $frames.Add([pscustomobject]@{ Module = $rootModule; Index = 0 })
+
+    while ($frames.Count -gt 0) {
+        $frameIndex = $frames.Count - 1
+        $frame = $frames[$frameIndex]
+        $module = $frame.Module
+        $index = [int]$frame.Index
+
+        if ($index -ge $module.Tokens.Length -or $module.Tokens[$index].Kind -eq 'EOF') {
+            $module.BodyStartIndex = $index
+            $module.State = 'Loaded'
+            $frames.RemoveAt($frameIndex)
+            continue
+        }
+
+        $script:SourceDisplay = $module.Path
         $token = $module.Tokens[$index]
-        if ($token.Kind -ne 'Identifier' -or $token.Text -cne 'import') { break }
+        if ($token.Kind -ne 'Identifier' -or $token.Text -cne 'import') {
+            $module.BodyStartIndex = $index
+            $module.State = 'Loaded'
+            $frames.RemoveAt($frameIndex)
+            continue
+        }
         if (($index + 2) -ge $module.Tokens.Length) {
             Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected import 'relative-module.sharnou'; at the start of a module."
         }
         if ($module.Tokens[$index + 1].Kind -ne 'String' -or $module.Tokens[$index + 2].Text -cne ';') {
             Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected import 'relative-module.sharnou'; at the start of a module."
         }
-        $importName = [string]$module.Tokens[$index + 1].Value
-        if ([System.IO.Path]::IsPathRooted($importName)) { Throw-SourceError -Line $module.Tokens[$index + 1].Line -Column $module.Tokens[$index + 1].Column -Message 'Module imports must be relative paths.' }
-        $target = [System.IO.Path]::GetFullPath((Join-Path ([System.IO.Path]::GetDirectoryName($full)) $importName))
+
+        $importToken = $module.Tokens[$index + 1]
+        $importName = [string]$importToken.Value
+        if ([System.IO.Path]::IsPathRooted($importName)) {
+            Throw-SourceError -Line $importToken.Line -Column $importToken.Column -Message 'Module imports must be relative paths.'
+        }
+        $target = [System.IO.Path]::GetFullPath((Join-Path ([System.IO.Path]::GetDirectoryName($module.Path)) $importName))
         $module.Imports.Add($target)
-        $null = Load-Module -Path $target -IsRoot $false
-        $index += 3
+
+        # Advance the suspended parent before descending. Duplicate imports
+        # preserve the Imports list but reuse the already Loaded module.
+        $frame.Index = $index + 3
+        if ($script:ModuleMap.ContainsKey($target)) {
+            $existing = $script:ModuleMap[$target]
+            if ($existing.State -eq 'Loading') { throw "Cyclic module import detected at: $target" }
+            continue
+        }
+        if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw "Imported module was not found: $target" }
+
+        $child = [pscustomobject]@{ Path = $target; Tokens = $null; Imports = [System.Collections.Generic.List[string]]::new(); BodyStartIndex = 0; IsRoot = $false; State = 'Loading' }
+        $script:ModuleMap.Add($target, $child)
+        $script:Modules.Add($child)
+        $script:SourceDisplay = $target
+        $childText = [System.IO.File]::ReadAllText($target, [System.Text.Encoding]::UTF8)
+        Initialize-Tokens -Text $childText
+        $child.Tokens = $script:Tokens.ToArray()
+        $frames.Add([pscustomobject]@{ Module = $child; Index = 0 })
     }
-    $module.BodyStartIndex = $index
-    $module.State = 'Loaded'
-    return $module
+
+    return $rootModule
 }
 function Collect-FunctionHeaders {
     param([object] $Module)
@@ -4220,4 +4290,25 @@ Write-Host "Created native x64 PE32+ executable: $outputFullPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
 Write-Host 'Sections: .text, .rdata, .idata, .reloc, .pdata, .xdata; imports: KERNEL32.dll, USER32.dll, D3D11.dll, DXGI.dll, and Ws2_32.dll'
 Write-Host "SHA-256: $sha256"
-Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.' 
+Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.'
+    }
+} catch {
+    $failureMessage = [string]$_.Exception.GetBaseException().Message
+    if ([string]::IsNullOrWhiteSpace($failureMessage)) { $failureMessage = 'Compilation failed.' }
+    $failureMessage = [System.Text.RegularExpressions.Regex]::Replace($failureMessage, '\s+', ' ').Trim()
+    if (-not $script:CompilerOutputIsSource -and
+        -not [string]::IsNullOrWhiteSpace($script:CompilerOutputPath) -and
+        (Test-Path -LiteralPath $script:CompilerOutputPath -PathType Leaf)) {
+        try { Remove-Item -LiteralPath $script:CompilerOutputPath -Force -ErrorAction Stop } catch {}
+    }
+    [Console]::Error.WriteLine(('Sharnou compiler error: {0}' -f $failureMessage))
+    [Console]::Error.Flush()
+    # Preserve the script API for callers that invoke the compiler with
+    # PowerShell's call operator: they receive a catchable terminating error.
+    # A standalone -File invocation owns the process and must return status 1.
+    if ($script:CompilerWasCalledFromPowerShell) {
+        throw [System.Exception]::new($failureMessage)
+    }
+    $host.SetShouldExit(1)
+    exit 1
+}
