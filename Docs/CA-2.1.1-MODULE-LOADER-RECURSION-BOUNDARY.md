@@ -47,6 +47,20 @@ Every successful compiler output is independently passed through <code>Tools/Sha
 
 The matrix is observational. It does not choose an arbitrary production limit. If all points succeed, the supported statement is only that the tested range completed. If a failure is observed, the result brackets the next investigation; it does not automatically prove the exact maximum safe depth.
 
+### Adaptive boundary refinement
+
+When the coarse matrix contains at least one independently verified success and a greater depth classified specifically as PowerShell `CallDepthOverflow`, the harness performs an adaptive binary search between the greatest successful coarse point and the smallest greater CallDepthOverflow point.
+
+Each midpoint is a newly generated acyclic chain and runs in a fresh Windows PowerShell child process. A midpoint advances the lower bound only when compilation succeeds and independent PE verification passes. It advances the upper bound only when the same PowerShell CallDepthOverflow signature is observed, no output executable exists, and child termination is confirmed. A timeout, abnormal exit, controlled diagnostic, PE-verifier failure, or other unexpected result stops refinement and is retained as a distinct outcome rather than being treated as a stack boundary.
+
+The refinement is capped at 12 midpoint probes. The harness reports the lower verified imported-module count, the upper CallDepthOverflow imported-module count, whether they are adjacent, the number of probes, and the reason refinement stopped. This establishes an observed transition for this specific Windows PowerShell/runtime environment and generated linear graph; it is not automatically a portable or production-safe limit.
+
+### Preliminary result requiring requalification
+
+A preliminary coarse run at head `da80114717bb6f67fb328de03e38fb6d6123026d` (run 801, artifact `15474473994`) showed that 64, 256, and 768 imported modules compiled and passed PE verification, while 1,024, 2,048, and 4,096 produced the PowerShell `CallDepthOverflow` diagnostic. The same archive showed the cycle controls reaching the expected cycle-rejection diagnostic.
+
+That preliminary run is not an accepted CA-2.1.1 evidence package: the observations were generated, but a harness-scope error prevented the final JSON report and canonical input inventory from being written. The evidence is therefore retained as a development diagnostic only. The corrected harness reruns the complete matrix, writes the report and inventory, and refines the 768-to-1,024 interval. No final boundary is claimed from the preliminary run.
+
 ## 4. Independent cycle tests
 
 The harness tests a two-module cycle and a 64-module ring cycle independently from the acyclic matrix. Both must be rejected by the existing <code>Loading</code>-state cycle detection, and neither may leave an executable.
@@ -99,7 +113,7 @@ An uncontrolled failure makes the investigation report valuable but leaves the a
 
 ## 8. Next decision after the evidence
 
-If the matrix exposes a transition between the greatest verified depth and the first failing depth, the follow-up must refine that interval with isolated midpoint probes and distinguish:
+The harness now performs isolated midpoint probes automatically when a verified depth and a higher PowerShell CallDepthOverflow outcome establish a valid bracket. The resulting report must distinguish:
 
 - an explicit compiler diagnostic,
 - PowerShell <code>CallDepthOverflow</code>,
