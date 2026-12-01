@@ -1,4 +1,4 @@
-# CA-4.9.4 — Non-null import descriptor TimeDateStamp enforcement
+# CA-4.9.4 - Non-null import descriptor TimeDateStamp enforcement
 
 ## Scope
 
