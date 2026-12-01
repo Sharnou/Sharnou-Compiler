@@ -216,9 +216,15 @@ function Invoke-CompilerCase {
     $outputHash = if ($outputExists) { Get-FileSha256 -Path $OutputPath } else { $null }
     $compileOutcome = Get-CompileOutcome -Process $compile -OutputExists $outputExists
 
-    if ($ExpectedCycle -and $compileOutcome -eq 'EXPECTED_CYCLE_REJECTION' -and -not $outputExists) {
-        $finalOutcome = 'EXPECTED_CYCLE_REJECTION'
+    if ($compileOutcome -eq 'EXPECTED_CYCLE_REJECTION') {
         $verify = $null
+        if ($ExpectedCycle -and -not $outputExists) {
+            $finalOutcome = 'EXPECTED_CYCLE_REJECTION'
+        } elseif ($ExpectedCycle -and $outputExists) {
+            $finalOutcome = 'UNEXPECTED_CYCLE_WITH_EXECUTABLE'
+        } else {
+            $finalOutcome = 'UNEXPECTED_CYCLE_DETECTED'
+        }
     } elseif ($compileOutcome -eq 'COMPILED') {
         $verify = Invoke-IsolatedPowerShell -Name ($Name + '.peverify') -Timeout $VerifierTimeoutSeconds -Arguments @(
             '-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
@@ -394,7 +400,7 @@ $allDepthsVerified = ($orderedCases.Count -eq $Depths.Count -and @($orderedCases
 $uncontrolledOutcomes = @($orderedCases | Where-Object {
     $_.outcome -in @('CALL_DEPTH_OVERFLOW', 'FATAL_STACK_FAILURE', 'TIMED_OUT',
         'ABNORMAL_EXIT', 'PROCESS_START_FAILED', 'PROCESS_TERMINATION_UNCONFIRMED',
-        'EXIT_ZERO_WITHOUT_EXECUTABLE', 'PE_VERIFICATION_FAILED')
+        'EXIT_ZERO_WITHOUT_EXECUTABLE', 'PE_VERIFICATION_FAILED', 'UNEXPECTED_CYCLE_DETECTED', 'UNEXPECTED_CYCLE_WITH_EXECUTABLE')
 }).Count
 $outputAfterFailureCount = @($script:Results | Where-Object { $_.output_present_after_failure }).Count
 $cyclesPassed = ($cycleCases.Count -eq 2 -and @($cycleCases | Where-Object {
@@ -403,6 +409,7 @@ $cyclesPassed = ($cycleCases.Count -eq 2 -and @($cycleCases | Where-Object {
 $shallowPassed = ($orderedCases.Count -gt 0 -and $orderedCases[0].requested_module_depth -eq 64 -and
     $orderedCases[0].outcome -eq 'COMPILED_AND_VERIFIED')
 
+Add-Assertion -Passed ($compilerCases.Count -eq $Depths.Count) -Name 'all_requested_depths_recorded' -Detail 'Every configured module depth must have a retained result.'
 Add-Assertion -Passed $shallowPassed -Name 'shallow_module_chain_compiles_and_verifies' -Detail 'The 64-module baseline is the harness sanity control.'
 Add-Assertion -Passed $cyclesPassed -Name 'module_cycles_rejected_without_output' -Detail 'Two-node and ring cycles must be rejected without an executable.'
 Add-Assertion -Passed ($outputAfterFailureCount -eq 0) -Name 'no_executable_after_failed_compile' -Detail 'Every non-success outcome must leave no output executable.'
