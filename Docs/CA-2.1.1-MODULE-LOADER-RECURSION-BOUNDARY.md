@@ -113,7 +113,31 @@ CA-2.1.1 is evidence-complete only when:
 
 A PowerShell CallDepthOverflow can be an accepted boundary observation only when its child terminated, no executable was left, and adaptive refinement reduced the lower-success/upper-overflow interval to adjacent imported-module counts. Fatal native/CLR stack failures, timeouts, abnormal exits, verifier failures, incomplete matrix coverage, invalid cycle controls, or an unrefined CallDepthOverflow bracket leave the acceptance gate red. A red run must be inspected; it must not trigger a production change by itself.
 
-## 8. Next decision after the evidence
+## 8. Observed Windows qualification results
+
+Three independent Windows Actions runs measured a narrow but non-identical PowerShell recursion transition. All three used Windows build `10.0.26100.0`, Windows PowerShell Desktop `5.1.26100.33822`, x64. The Stage0 compiler hash remained `029976fe8be1022855de2f2fed0cdb9fd1bbae84584fa4e8825017aa0512a906`; the PE verifier hash remained `03ab6e8cf1246cdf5df0f9670c214a29bda3832dcdc1cb1a02328c5b17d456ee`.
+
+| Actions run | Exact tested head | Highest verified imported-module count | First adjacent CallDepthOverflow count | Evidence result |
+| ---: | --- | ---: | ---: | --- |
+| 804 | `608e89bbddb4726c93f912455032a2135a61d7fb` | 817 | 818 | Complete report and inventory; first version of the harness still counted the expected CallDepthOverflow as an uncontrolled outcome, so one audit assertion failed. |
+| 806 | `ba09f616ea322dbf7ab558c5464c91c4f04b6337` | 821 | 822 | 10/10 harness assertions passed; frontend-depth requalification passed 13/13. |
+| 807 | `6fdf7c55a86db1af23ea9c88455e421e20804ba1` | 819 | 820 | 10/10 harness assertions passed; frontend-depth requalification passed 13/13. |
+
+Artifacts retained: run 804 artifact `15476366034` (SHA-256 `ff75e9c600b27ae2552c489a3755c171d0cc64ab34fc00b68916c6ea280b82e8`); run 806 artifact `15477076803` (SHA-256 `bf858f8a5a085552b3ef0a7cd35e06ee66c93c4d3c21923355f5ff70f3526822`); run 807 artifact `15479170393` (SHA-256 `9dda381a6db63e3f66c66ad3a661429bf954d73d69cf00bb68501ef6fe1f034a`). Independent archive inspection of the accepted run 806 and run 807 packages found every generated input file, matched all recorded byte counts and SHA-256 values, and reproduced each canonical inventory digest.
+
+The threshold moved across runs: 817/818, 821/822, then 819/820. Therefore the bisection identifies an adjacent transition for each individual child-process run, but the transition is not a fixed imported-module count across separate Windows Actions executions. The stable conclusion is that this PowerShell 5.1 environment begins to exhaust its script call-depth allowance at approximately 818-822 imported modules in the tested linear graph; do not turn any one observed count into a production limit.
+
+Across these accepted measurements:
+
+- No native/CLR stack-overflow signature was observed (`fatal_stack_failure_count=0`).
+- Each PowerShell CallDepthOverflow child terminated, timed out false, and left no executable output.
+- The 2-node and 64-node cycles were rejected without executable output.
+- The existing frontend-depth regression remained 13/13.
+- A noteworthy command-line contract defect was observed: PowerShell child processes emitted CallDepthOverflow or cycle-rejection errors to standard error but reported process exit code 0. Therefore an exit code alone is not a reliable compiler-success signal for these failure paths; output existence and independent PE verification were required to classify success.
+
+These measurements establish an environment-specific recursion ceiling and its run-to-run variability. They do not establish a stable portable safe depth. The production path should not rely on the PowerShell recursion ceiling.
+
+## 9. Next decision after the evidence
 
 The harness now performs isolated midpoint probes automatically when a verified depth and a higher PowerShell CallDepthOverflow outcome establish a valid bracket. The resulting report must distinguish:
 
