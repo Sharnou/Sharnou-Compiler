@@ -147,18 +147,18 @@ foreach ($entry in $generatedFiles) {
     $hash = Get-E33HashBytes -Bytes $bytes
     if ($hash -cne ([string]$entry.sha256).ToLowerInvariant() -or $bytes.Length -ne [long]$entry.bytes) { throw ('PE file hash/size differs from E.3.2 inventory: '+$relative) }
 
-    if ($relative.StartsWith('VerifierTests\',[StringComparison]::OrdinalIgnoreCase)) {
+    if ($relative.StartsWith('GeneratedPE\VerifierTests\',[StringComparison]::OrdinalIgnoreCase)) {
         $header = $null
         $fixtureResult = $null
-        if ($relative -eq 'VerifierTests\BadMZ.exe') {
+        if ($relative -eq 'GeneratedPE\VerifierTests\BadMZ.exe') {
             if ((Read-E33U16 $bytes 0) -eq 0x5A4D) { throw 'BadMZ negative fixture unexpectedly has a valid MZ signature.' }
             $fixtureResult = 'BAD_DOS_SIGNATURE_CONFIRMED'
-        } elseif ($relative -eq 'VerifierTests\MissingRelocations.exe') {
+        } elseif ($relative -eq 'GeneratedPE\VerifierTests\MissingRelocations.exe') {
             $header = Get-E33PeHeader -Bytes $bytes
             $directoryBase = $header.optional_header_offset + 112 + (5 * 8)
             if ((Read-E33U32 $bytes $directoryBase) -ne 0 -or (Read-E33U32 $bytes ($directoryBase + 4)) -ne 0) { throw 'MissingRelocations fixture unexpectedly has a relocation data directory.' }
             $fixtureResult = 'MISSING_BASE_RELOCATION_DIRECTORY_CONFIRMED'
-        } elseif ($relative -eq 'VerifierTests\OverlappingSections.exe') {
+        } elseif ($relative -eq 'GeneratedPE\VerifierTests\OverlappingSections.exe') {
             $header = Get-E33PeHeader -Bytes $bytes
             $overlap = $false
             for ($i = 0; $i -lt $header.sections.Count; $i++) {
