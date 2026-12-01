@@ -94,7 +94,9 @@ function Invoke-IsolatedPowerShell {
         Quote-ProcessArgument -Value ([string]$_)
     }) -join ' '
 
-    $startedUtc = [DateTime]::UtcNow
+    New-Item -ItemType Directory -Path (Join-Path $buildRoot 'outputs') -Force | Out-Null
+
+$startedUtc = [DateTime]::UtcNow
     $process = $null
     $exitCode = $null
     $timedOut = $false
@@ -273,7 +275,8 @@ function Invoke-CompilerCase {
         output_exists = [bool]$outputExists
         output_bytes = $outputBytes
         output_sha256 = $outputHash
-        output_present_after_failure = [bool]($finalOutcome -notin @('COMPILED_AND_VERIFIED', 'EXPECTED_CYCLE_REJECTION') -and $outputExists)
+        output_present_after_failure = [bool]($compileOutcome -ne 'COMPILED' -and $outputExists)
+        pe_output_unverified = [bool]($finalOutcome -eq 'PE_VERIFICATION_FAILED' -and $outputExists)
         diagnostic_has_source_location = [bool]($combined -match '(?im)line\s+\d+,\s*column\s+\d+')
         fatal_stack_signature = [bool]($combined -match '(?i)CallDepthOverflow|call depth overflow|StackOverflowException|0xC00000FD|fatal execution engine error|stack overflow')
         compiler_stdout_path = $compile.stdout_path
