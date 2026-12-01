@@ -233,12 +233,15 @@ try {
     $postWriteClean = Test-CleanCompilerDiagnostic -Text $postWriteFirst.stderr
     $postWriteDeterministic = ($postWriteFirst.stderr -ceq $postWriteRepeat.stderr)
     $postWriteHashValid = ($null -ne $firstObservedHash -and $firstObservedHash.Length -eq 64 -and $null -ne $repeatObservedHash -and $repeatObservedHash.Length -eq 64)
+    $firstHashValid = ($null -ne $firstObservedHash -and $firstObservedHash.Length -eq 64 -and $firstObservedHash -notmatch '[^A-Fa-f0-9]')
+    $repeatHashValid = ($null -ne $repeatObservedHash -and $repeatObservedHash.Length -eq 64 -and $repeatObservedHash -notmatch '[^A-Fa-f0-9]')
     $postWritePassed = ($null -ne $postWriteFirst.exit_code -and $postWriteFirst.exit_code -ne 0 -and -not $postWriteFirst.timed_out -and
         $null -ne $postWriteRepeat.exit_code -and $postWriteRepeat.exit_code -ne 0 -and -not $postWriteRepeat.timed_out -and
-        $firstOutputObserved -and $repeatOutputObserved -and $postWriteHashValid -and
+        $firstOutputObserved -and $repeatOutputObserved -and
+        $firstHashValid -and $repeatHashValid -and
         $firstObservedHash -ceq $repeatObservedHash -and $firstOutputRemoved -and $repeatOutputRemoved -and
         $postWriteClean -and $postWriteDeterministic)
-    Assert-CA212 -Condition $postWritePassed -Name 'post-write-verifier-failure-removes-partial-output' -Detail ("exit={0}; repeat_exit={1}; verifier_observed={2}/{3}; hash_match={4}; output_removed={5}/{6}; clean={7}; deterministic={8}; stderr={9}" -f $postWriteFirst.exit_code,$postWriteRepeat.exit_code,$firstOutputObserved,$repeatOutputObserved,($firstObservedHash -ceq $repeatObservedHash),$firstOutputRemoved,$repeatOutputRemoved,$postWriteClean,$postWriteDeterministic,$postWriteFirst.stderr)
+    Assert-CA212 -Condition $postWritePassed -Name 'post-write-verifier-failure-removes-partial-output' -Detail ("exit={0}; repeat_exit={1}; verifier_observed={2}/{3}; observed_hashes_match={4}; output_removed={5}/{6}; clean={7}; deterministic={8}; stderr={9}" -f $postWriteFirst.exit_code,$postWriteRepeat.exit_code,$firstOutputObserved,$repeatOutputObserved,($firstObservedHash -ceq $repeatObservedHash),$firstOutputRemoved,$repeatOutputRemoved,$postWriteClean,$postWriteDeterministic,$postWriteFirst.stderr)
     $script:Results.Add([pscustomobject]@{
         name='post-write-verifier-failure-removes-partial-output'; passed=$postWritePassed
         compile_exit_code=$postWriteFirst.exit_code; repeat_exit_code=$postWriteRepeat.exit_code
