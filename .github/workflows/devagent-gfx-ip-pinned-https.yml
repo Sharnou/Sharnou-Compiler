@@ -34,9 +34,11 @@ on:
       - devagent-ca4-optional-header-audit-20261130
       - devagent-ca491-pe-directory-verifier-repair-20261130
       - devagent-ca492-rva-virtual-section-bounds-20261201
+      - devagent-ca493-import-descriptor-metadata-audit-20261201
   pull_request:
     branches:
       - devagent-ca491-pe-directory-verifier-repair-20261130
+      - devagent-ca492-rva-virtual-section-bounds-20261201
       - devagent-gfx-owned-web-search-20261129
       - devagent-gfx-ip-pinned-https-20261129
       - devagent-gfx-h3-tls-interoperability-20261129
@@ -91,6 +93,8 @@ on:
       - 'Tests/PEVerifier/Test-OptionalHeaderDataDirectoryFullMutationMatrix.ps1'
       - 'Tests/PEVerifier/Test-OptionalHeaderVirtualSectionBounds.ps1'
       - 'Docs/CA-4.9.2-RVA-VIRTUAL-SECTION-BOUNDS.md'
+      - 'Tests/PEVerifier/Test-ImportDescriptorMetadataAudit.ps1'
+      - 'Docs/CA-4.9.3-IMPORT-DESCRIPTOR-METADATA-AUDIT.md'
       - 'Docs/CA-4.9-OPTIONAL-HEADER-DATA-DIRECTORY-AUDIT.md'
       - 'Docs/CA-4.6-BASE-RELOCATION-PAGERVA-REPAIR.md'
       - 'Docs/CA-4.5-BASE-RELOCATION-BLOCK-AUDIT.md'
@@ -199,6 +203,8 @@ jobs:
             'Tests/PEVerifier/Test-OptionalHeaderDataDirectoryAudit.ps1',
             'Tests/PEVerifier/Test-OptionalHeaderVirtualSectionBounds.ps1',
             'Docs/CA-4.9.2-RVA-VIRTUAL-SECTION-BOUNDS.md',
+            'Tests/PEVerifier/Test-ImportDescriptorMetadataAudit.ps1',
+            'Docs/CA-4.9.3-IMPORT-DESCRIPTOR-METADATA-AUDIT.md',
             'Tests/PEVerifier/Test-PEVerifierIatIntegrity.ps1',
             'Tests/Test-StackProbeUnwind.ps1',
             'Tests/Test-RuntimeABI.ps1',
@@ -283,7 +289,7 @@ jobs:
         run: .\Tests\Test-GfxGitHubAdapter.ps1
       - name: CA-2.1 pre-fix frontend depth and stack-safety observation
         id: ca2-1-pre
-        if: github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.head_ref != 'devagent-ca4-section-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-audit-20261130' && github.head_ref != 'devagent-ca4-section-header-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-fix-20261130' && github.head_ref != 'devagent-ca4-relocation-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-audit-20261130' && github.head_ref != 'devagent-ca4-relocation-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-fix-20261130' && github.head_ref != 'devagent-ca4-imagebase-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-imagebase-audit-20261130' && github.head_ref != 'devagent-ca4-imagebase-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-imagebase-fix-20261130' && github.head_ref != 'devagent-ca4-optional-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-optional-header-audit-20261130' && github.head_ref != 'devagent-ca491-pe-directory-verifier-repair-20261130' && github.ref != 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130' && github.head_ref != 'devagent-ca492-rva-virtual-section-bounds-20261201' && github.ref != 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201'
+        if: github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.head_ref != 'devagent-ca4-section-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-audit-20261130' && github.head_ref != 'devagent-ca4-section-header-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-fix-20261130' && github.head_ref != 'devagent-ca4-relocation-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-audit-20261130' && github.head_ref != 'devagent-ca4-relocation-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-fix-20261130' && github.head_ref != 'devagent-ca4-imagebase-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-imagebase-audit-20261130' && github.head_ref != 'devagent-ca4-imagebase-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-imagebase-fix-20261130' && github.head_ref != 'devagent-ca4-optional-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-optional-header-audit-20261130' && github.head_ref != 'devagent-ca491-pe-directory-verifier-repair-20261130' && github.ref != 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130' && github.head_ref != 'devagent-ca492-rva-virtual-section-bounds-20261201' && github.ref != 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201' && github.head_ref != 'devagent-ca493-import-descriptor-metadata-audit-20261201' && github.ref != 'refs/heads/devagent-ca493-import-descriptor-metadata-audit-20261201'
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Frontend\\Test-FrontendDepthIntegrity.ps1 -RecordExistingGaps -Depth 768 -TimeoutSeconds 20
@@ -297,7 +303,7 @@ jobs:
           retention-days: 90
       - name: CA-2.2 bounded frontend and AST depth regression
         id: ca2-2-post
-        if: github.head_ref == 'devagent-ca2-frontend-depth-fix-20261130' || github.ref == 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-section-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-fix-20261130' || github.head_ref == 'devagent-ca4-imagebase-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-imagebase-audit-20261130' || github.head_ref == 'devagent-ca4-optional-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-optional-header-audit-20261130' || (github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130') || (github.head_ref == 'devagent-ca492-rva-virtual-section-bounds-20261201' || github.ref == 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201')
+        if: github.head_ref == 'devagent-ca2-frontend-depth-fix-20261130' || github.ref == 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' || github.head_ref == 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.ref == 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' || github.head_ref == 'devagent-ca4-section-header-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-fix-20261130' || github.head_ref == 'devagent-ca4-section-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-section-header-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-audit-20261130' || github.head_ref == 'devagent-ca4-relocation-fix-20261130' || github.ref == 'refs/heads/devagent-ca4-relocation-fix-20261130' || github.head_ref == 'devagent-ca4-imagebase-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-imagebase-audit-20261130' || github.head_ref == 'devagent-ca4-optional-header-audit-20261130' || github.ref == 'refs/heads/devagent-ca4-optional-header-audit-20261130' || (github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130') || ((github.head_ref == 'devagent-ca492-rva-virtual-section-bounds-20261201' || github.ref == 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201') || (github.head_ref == 'devagent-ca493-import-descriptor-metadata-audit-20261201' || github.ref == 'refs/heads/devagent-ca493-import-descriptor-metadata-audit-20261201'))
         shell: powershell
         timeout-minutes: 18
         run: .\Tests\Frontend\Test-FrontendDepthGuards.ps1 -TimeoutSeconds 30 -AcyclicModuleCount 768
@@ -421,6 +427,21 @@ jobs:
         with:
           name: ca-4-9-2-virtual-section-bounds-${{ github.sha }}
           path: Build/CA492VirtualSectionBounds
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: CA-4.9.3 import descriptor binding and forwarder metadata audit
+        id: ca4-9-3-import-metadata
+        if: github.head_ref == 'devagent-ca493-import-descriptor-metadata-audit-20261201' || github.ref == 'refs/heads/devagent-ca493-import-descriptor-metadata-audit-20261201'
+        shell: powershell
+        timeout-minutes: 10
+        run: .\\Tests\\PEVerifier\\Test-ImportDescriptorMetadataAudit.ps1
+      - name: Upload CA-4.9.3 import descriptor metadata audit evidence
+        if: always() && (github.head_ref == 'devagent-ca493-import-descriptor-metadata-audit-20261201' || github.ref == 'refs/heads/devagent-ca493-import-descriptor-metadata-audit-20261201')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ca-4-9-3-import-descriptor-metadata-\${{ github.sha }}
+          path: Build/CA493ImportDescriptorMetadata
           if-no-files-found: error
           retention-days: 90
 
