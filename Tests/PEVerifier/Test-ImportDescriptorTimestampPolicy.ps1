@@ -326,7 +326,27 @@ try {
         cases=@($script:cases.ToArray())
     }
     $reportPath = Join-Path $out 'ca4-9-4-import-descriptor-timestamp-policy.v2.json'
+    $report.evidence_directory_file_count = $caseCount + 2
     $report | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $reportPath -Encoding UTF8
+
+    # Validate the serialized report and the complete contents of the dedicated
+    # evidence directory, not just the in-memory objects used to create them.
+    $writtenReport = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+    if ($writtenReport.schema -ne 'ca4-9-4-import-descriptor-timestamp-policy.v2' -or
+        [int]$writtenReport.case_count -ne $caseCount -or
+        [int]$writtenReport.mutation_count -ne $mutationCount -or
+        [int]$writtenReport.positive_control_count -ne $positiveControlCount -or
+        $writtenReport.reference_integrity_scope.status -ne 'NOT_INSPECTED_OUT_OF_SCOPE') {
+        throw 'CA-4.9.4 serialized v2 report failed its round-trip semantics check.'
+    }
+    if ($writtenReport.PSObject.Properties.Name -contains 'frozen_e3_2_reference_modified' -or
+        $writtenReport.PSObject.Properties.Name -contains 'historical_m1_m6_reference_modified') {
+        throw 'CA-4.9.4 v2 report contains a legacy hard-coded historical-reference claim.'
+    }
+    $evidenceFiles = @(Get-ChildItem -LiteralPath $out -File)
+    if ($evidenceFiles.Count -ne ($caseCount + 2)) {
+        throw ("CA-4.9.4 evidence directory contains {0} files; expected {1} (case files + baseline + report)." -f $evidenceFiles.Count,($caseCount + 2))
+    }
     Write-Host ("CA-4.9.4 PASS: {0} cases; {1} mutated PE files; {2} positive control; {3} accepted; {4} rejected; {5} required-control failures." -f $caseCount,$mutationCount,$positiveControlCount,$report.verifier_accepted_count,$report.verifier_rejected_count,$expectationFailures.Count)
     Write-Host ("CA-4.9.4 report: {0}" -f $reportPath)
 } catch {
