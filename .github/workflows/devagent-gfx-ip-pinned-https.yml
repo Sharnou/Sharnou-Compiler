@@ -352,7 +352,32 @@ jobs:
         timeout-minutes: 40
         env:
           CA211_REPOSITORY_HEAD: ${{ github.sha }}
-        run: .\Tests\Frontend\Test-ModuleLoaderRecursionBoundary.ps1 -TimeoutSeconds 60 -VerifierTimeoutSeconds 30 -CycleRingCount 64
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $diagnosticRoot = Join-Path $PWD 'Build\CA211Diagnostics'
+          New-Item -ItemType Directory -Path $diagnosticRoot -Force | Out-Null
+          $scriptPath = Join-Path $PWD 'Tests\Frontend\Test-ModuleLoaderRecursionBoundary.ps1'
+          $tokens = $null
+          $parseErrors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$parseErrors)
+          $parseReport = if ($parseErrors.Count -gt 0) {
+            ($parseErrors | ForEach-Object {
+              '{0}:{1}: {2}' -f $_.Extent.StartLineNumber, $_.Extent.StartColumnNumber, $_.Message
+            }) -join [Environment]::NewLine
+          } else {
+            'No PowerShell parser errors.'
+          }
+          [IO.File]::WriteAllText((Join-Path $diagnosticRoot 'parser-report.txt'), $parseReport, (New-Object System.Text.UTF8Encoding($false)))
+          Write-Host $parseReport
+          if ($parseErrors.Count -gt 0) { throw 'CA-2.1.1 harness has PowerShell syntax errors.' }
+          try {
+            & $scriptPath -TimeoutSeconds 60 -VerifierTimeoutSeconds 30 -CycleRingCount 64
+          } catch {
+            $details = ($_ | Format-List * -Force | Out-String)
+            [IO.File]::WriteAllText((Join-Path $diagnosticRoot 'runner-exception.txt'), $details, (New-Object System.Text.UTF8Encoding($false)))
+            Write-Host $details
+            throw
+          }
       - name: CA-2.1.1 existing frontend depth-guard requalification
         id: ca2-1-1-frontend-depth-requalification
         if: always() && (github.head_ref == 'devagent-ca211-module-loader-boundary-20261201' || github.ref == 'refs/heads/devagent-ca211-module-loader-boundary-20261201')
@@ -366,6 +391,7 @@ jobs:
           name: ca-2-1-1-module-loader-boundary-${{ github.sha }}
           path: |
             Build/CA211ModuleLoaderBoundary
+            Build/CA211Diagnostics
             Build/FrontendDepthGuards
           if-no-files-found: warn
           retention-days: 90
