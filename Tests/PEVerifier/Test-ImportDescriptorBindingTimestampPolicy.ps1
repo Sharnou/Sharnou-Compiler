@@ -53,6 +53,7 @@ Require ($audit.runner_os -eq 'Windows' -and $audit.powershell_version.StartsWit
 Require ($audit.baseline.descriptor_count -ge 1) 'CA-4.9.3 baseline has no non-null descriptors.'
 Require ($audit.cases.Count -eq (1 + ($audit.baseline.descriptor_count * 4) + 2)) 'CA-4.9.3 case count does not match the descriptor matrix.'
 Require ($audit.verifier_sha256 -eq '92bfb608c239d8c8582676013772ecd2e6fe537601c94fc46062c3a02511322b') 'Pre-repair verifier hash does not match the pinned CA-4.9.3 identity.'
+Require ((Get-Hash $auditReportPath) -eq '97a03bf76a6b7cf2e555c549206ba8363ea3ffa056db3621aabc0ccf07425916') 'CA-4.9.3 report SHA-256 does not match the pinned archived evidence.'
 Require ($audit.test_driver_sha256 -eq 'd6b4648890b926cccaea00bb2c907b314ad38e8890813bd346b8ce88610b7053') 'CA-4.9.3 audit driver hash does not match its pinned identity.'
 Require ((Get-Hash $compilerPath) -eq $audit.compiler_sha256) 'Stage0 compiler differs from the compiler that emitted the archived CA-4.9.3 images.'
 Require ((Get-Hash $fixturePath) -eq $audit.fixture_sha256) 'Fixture differs from the source used to emit the archived CA-4.9.3 images.'

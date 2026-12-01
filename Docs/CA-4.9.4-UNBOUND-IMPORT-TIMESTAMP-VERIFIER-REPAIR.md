@@ -6,7 +6,7 @@
 
 CA-4.9.3 completed on exact commit **256f109b309898e34c12ed65fcd2e189b3f3d5f3**, Windows run **46607268288**, Windows PowerShell **5.1.26100.33822**. Its audit enumerated 11 non-null import descriptors. Every baseline descriptor had TimeDateStamp=0 and ForwarderChain=0. The unchanged verifier accepted all 44 isolated non-null metadata probes: both fields set independently to 1 and 0xFFFFFFFF on every descriptor. It rejected both nonzero null-terminator controls.
 
-The CA-4.9.3 artifact SHA-256 is **d5b7a51429daf31cfb4a23cfc7296f076c6f9b4f1cd603a284e8e44883a833b3**. Its 49 members contain the report, 47 report-case PE files, and the retained compiler-output baseline.exe copy. The full archive inventory and every case PE length/SHA-256, changed-byte offset and target DWORD value were independently checked.
+The CA-4.9.3 artifact ID is **15467031356** and its ZIP SHA-256 is **d5b7a51429daf31cfb4a23cfc7296f076c6f9b4f1cd603a284e8e44883a833b3**. The extracted audit report SHA-256 is **97a03bf76a6b7cf2e555c549206ba8363ea3ffa056db3621aabc0ccf07425916**; CA-4.9.4 pins this report hash and every retained PE hash. Its 49 members contain the report, 47 report-case PE files, and the retained compiler-output baseline.exe copy. The full archive inventory and every case PE length/SHA-256, changed-byte offset and target DWORD value were independently checked.
 
 ## Confirmed Stage0-profile violation
 
