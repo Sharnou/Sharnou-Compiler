@@ -211,13 +211,13 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'Projects\DevAgent\Abi\GfxNativeWin64NetworkAbi.v1.json') -Destination (Join-Path $sandboxManifestDir 'GfxNativeWin64NetworkAbi.v1.json') -Force
     $markerPath = Join-Path $postWriteSandbox 'verifier-observed-output.sha256'
     $markerLiteral = $markerPath.Replace("'","''")
-    $failingVerifier = @'
-param([string]$Path)
-if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw 'Verifier did not observe an emitted executable.' }
-$observedHash = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
-[IO.File]::WriteAllText('__MARKER_PATH__', $observedHash, [Text.Encoding]::ASCII)
-throw 'Injected post-write verifier rejection.'
-'@
+    $failingVerifier = @(
+        'param([string]$Path)'
+        'if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw ''Verifier did not observe an emitted executable.'' }'
+        '$observedHash = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash'
+        '[IO.File]::WriteAllText(''__MARKER_PATH__'', $observedHash, [Text.Encoding]::ASCII)'
+        'throw ''Injected post-write verifier rejection.'''
+    ) -join [Environment]::NewLine
     $failingVerifier = $failingVerifier.Replace('__MARKER_PATH__',$markerLiteral)
     [IO.File]::WriteAllText((Join-Path $sandboxTools 'SharnouPEVerify.ps1'),$failingVerifier,(New-Object System.Text.UTF8Encoding($false)))
     $postWriteSource = Join-Path $build 'post-write-verifier-failure.sharnou'
