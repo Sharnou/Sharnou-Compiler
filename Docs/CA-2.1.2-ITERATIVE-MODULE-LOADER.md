@@ -1,6 +1,6 @@
 # CA-2.1.2 - Iterative Module-Graph Loading and Deterministic CLI Failure Semantics
 
-**Status:** CA-2.1.2.1 implementation candidate; exact-head Windows qualification pending.  
+**Status:** CA-2.1.2.1 exact-head Windows qualification passed; PR remains draft and unmerged.  
 **Parent:** CA-2.1.1 branch head `54efbaa985ada82680b4e093e80f12eebf727a78`.  
 **Candidate branch:** `devagent-ca212-iterative-module-loader-20261201`.
 
@@ -28,7 +28,7 @@ The intended observable contract is unchanged: relative import resolution, case-
 
 ## 3. Deterministic process failure - CA-2.1.2.1
 
-An explicit outer `try/catch` owns the process boundary. Compiler work runs inside a child script scope; terminating errors escape to the outer catch, which emits one normalized `Sharnou compiler error:` line, removes partial output when safe, flushes stderr, and exits with status 1. Source/output canonical-path collisions are rejected before compilation and the source path is excluded from cleanup. This covers failures occurring before and during linking as well as the existing post-write verifier failure path. Success remains status 0 and requires the normal output generation and verifier path.
+An explicit outer `try/catch` owns the process boundary. Compiler work runs inside a child script scope; terminating errors escape to the outer catch, which emits one normalized `Sharnou compiler error:` line, removes partial output when safe, flushes stderr, and returns process status 1 for standalone `-File` invocation. When called in-process with PowerShell's call operator, the compiler rethrows a catchable terminating error instead of terminating the caller's host. Source/output canonical-path collisions are rejected before compilation and the source path is excluded from cleanup. This covers failures occurring before and during linking as well as the existing post-write verifier failure path. Success remains status 0 and requires the normal output generation and verifier path.
 
 The process contract is explicit. Path normalization and collision detection are inside the same outer error boundary, so path-preflight failures also receive the stable process-level diagnostic. The old script-level trap is removed; it is not used as the process exit mechanism.
 
@@ -38,14 +38,14 @@ The process contract is:
 
 ## 4. Qualification added - seven cases, deterministic diagnostics and source preservation
 
-`Tests/Frontend/Test-ModuleLoaderIterative.ps1` runs each compiler and verifier invocation in a separate Windows PowerShell process. It creates linear chains of 64, 1,024, and 4,096 imported modules, a diamond graph with repeated imports and a relative path alias, a missing-import failure, and a cyclic graph. Each failure case is repeated to compare stderr byte-for-byte and rejects PowerShell stack/record formatting. The source/output collision case records and compares the source SHA-256 before and after both attempts; the source file is not misclassified as a generated output. Successful outputs are independently verified. Failure cases require nonzero exit, the deterministic diagnostic prefix, and no executable.
+`Tests/Frontend/Test-ModuleLoaderIterative.ps1` runs each compiler and verifier invocation in a separate Windows PowerShell process using `System.Diagnostics.ProcessStartInfo`, asynchronous stdout/stderr draining, and the actual process handle exit code. An independent child that calls `Environment.Exit(37)` verifies the harness reports 37 rather than fabricating a status. The compiler also records both `-File` and call-operator invocation context to verify CLI and in-process error behavior. It creates linear chains of 64, 1,024, and 4,096 imported modules, a diamond graph with repeated imports and a relative path alias, a missing-import failure, and a cyclic graph. Each failure case is repeated to compare stderr byte-for-byte and rejects PowerShell stack/record formatting. The source/output collision case records and compares the source SHA-256 before and after both attempts; the source file is not misclassified as a generated output. Successful outputs are independently verified. Failure cases require nonzero exit, the deterministic diagnostic prefix, and no executable.
 
-The Windows workflow runs this suite on the exact CA-2.1.2 branch head and retains `Build/CA212` as an artifact. Existing frontend guard requalification and the frozen baseline remain separate controls.
+The Windows workflow ran this suite on exact head `8a33309bc3930ba5dcbc0211f29b3db7ce81e3c0` (run `46642243320`). The retained CA-2.1.2.1 report records 7/7 checks passed. Missing imports, cycles and source/output collisions each returned exit 1 on repeated runs; diagnostics were byte-for-byte deterministic and clean. The source/output collision SHA-256 remained `3103A63A40EF641B3CF71E08325567A36F3FF5221B52912F22A2B2BF340C6D6F`. All four successful graph cases independently passed PE verification. The retained frontend artifact records 13/13 passed with limits 24/64/64/64. The full workflow also completed successfully, including the H.4.0-C signature-marshalling regression and the separate historical M1-M6 replay.
 
-## 5. Explicit non-goals and remaining evidence
+## 5. Explicit non-goals and verified baseline scope
 
 No module-count, module-depth, path-depth, source-byte, token-count, or memory ceiling is introduced in this change. Resource budgets, if required, must be separately specified from measured resource behavior and must not masquerade as call-stack protection.
 
-Before acceptance, inspect the exact-head Windows run and retained report/logs. Verify all linear chains and graph shapes, all failure exit codes and output cleanup, independent PE verification, frontend guard results, unchanged compiler/verifier source hashes except for the intended compiler patch, and unchanged frozen 83/83 reference bytes/hash. A green workflow summary alone is insufficient.
+Retained CA-2.1.2.1 artifact: ID `15485923737`, SHA-256 `dffc1e1d5f0a11893c4c635d80c85003e28a897f0c5525592b7ee671e06d198d`. Retained frontend artifact: ID `15486545203`, SHA-256 `25b9581256ab76328fff02170aa62844fd0de9d5fa0bd8973a3a75b379f94682`. The base-to-head changed-file comparison contains only the workflow, this documentation, `Stage0/SharnouCompiler.ps1`, and `Tests/Frontend/Test-ModuleLoaderIterative.ps1`; no frozen 83/83 reference path is changed. The frontend artifact independently records `frozen_e3_2_reference_modified=false` and identifies the unchanged historical reference run/artifact `46333190686` / `15338912261`.
 
 No merge, baseline promotion, or release is authorized by this candidate.
