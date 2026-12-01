@@ -46,6 +46,7 @@ on:
       - devagent-ca493-import-descriptor-metadata-audit-20261201
       - devagent-ca494-import-timestamp-policy-20261201
       - devagent-ca4941-evidence-report-correction-20261201
+      - devagent-ca211-module-loader-boundary-20261201
       - devagent-gfx-owned-web-search-20261129
       - devagent-gfx-ip-pinned-https-20261129
       - devagent-gfx-h3-tls-interoperability-20261129
@@ -93,6 +94,7 @@ on:
       - 'Tests/Frontend/Test-ModuleLoaderRecursionBoundary.ps1'
       - 'Tests/Frontend/Test-ModuleLoaderIterative.ps1'
       - 'Docs/CA-2.1.1-MODULE-LOADER-RECURSION-BOUNDARY.md'
+      - 'Docs/CA-2.1.2-ITERATIVE-MODULE-LOADER.md'
       - 'Tests/PEVerifier/Test-EntryPointUnwindConsistencyAudit.ps1'
       - 'Tests/PEVerifier/Test-SectionHeaderIntegrityAudit.ps1'
       - 'Tests/PEVerifier/Test-RelocationBlockIntegrityAudit.ps1'
@@ -212,6 +214,7 @@ jobs:
             'Tests/Frontend/Test-ModuleLoaderRecursionBoundary.ps1',
             'Tests/Frontend/Test-ModuleLoaderIterative.ps1',
             'Docs/CA-2.1.1-MODULE-LOADER-RECURSION-BOUNDARY.md',
+            'Docs/CA-2.1.2-ITERATIVE-MODULE-LOADER.md',
             'Tests/PEVerifier/Test-EntryPointUnwindConsistencyAudit.ps1',
             'Docs/CA-4.1-ENTRYPOINT-UNWIND-CONSISTENCY-AUDIT.md',
             'Tools/SharnouPEVerify.ps1',
