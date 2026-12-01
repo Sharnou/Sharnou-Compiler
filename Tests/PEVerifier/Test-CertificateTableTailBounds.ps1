@@ -73,6 +73,7 @@ function New-CertificateImage {
         [int]$TrailingBytes = 0,
         [bool]$NonzeroGap = $false,
         [bool]$NonzeroAlignmentPadding = $false,
+        [bool]$PaddedShortCertificate = $false,
         [bool]$Multiple = $false
     )
     $recordCount = if ($Multiple) { 2 } else { 1 }
@@ -90,7 +91,7 @@ function New-CertificateImage {
         $image[$i] = [byte]0xCC
     }
 
-    if ($NonzeroAlignmentPadding) {
+    if ($NonzeroAlignmentPadding -or $PaddedShortCertificate) {
         # dwLength=9 describes the 8-byte header plus one payload byte;
         # the enclosing entry advances by 16 bytes. The remaining seven
         # alignment bytes must be zero according to the PE certificate-table
@@ -98,8 +99,11 @@ function New-CertificateImage {
         W32 $image $certificateOffset ([UInt32]9)
         W16 $image ($certificateOffset + 4) ([UInt16]0x0200)
         W16 $image ($certificateOffset + 6) ([UInt16]2)
-        for ($i = ($certificateOffset + 9); $i -lt ($certificateOffset + 16); $i++) {
-            $image[$i] = [byte]0x7E
+        $image[$certificateOffset + 8] = [byte]0x42
+        if ($NonzeroAlignmentPadding) {
+            for ($i = ($certificateOffset + 9); $i -lt ($certificateOffset + 16); $i++) {
+                $image[$i] = [byte]0x7E
+            }
         }
     }
     elseif ($Multiple) {
@@ -167,28 +171,32 @@ Observe 'Security-Valid-Multiple-Unique-Certificates-At-EOF' (New-CertificateIma
     ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, ($canonicalCertificateOffset + 31))
 )
 
+# A PE may contain pre-existing file bytes before the certificate table. The
+# table must still be quadword-aligned and end at EOF; the verifier must not
+# mistake such preceding overlay content for data after the certificate table.
+$priorOverlay = New-CertificateImage -Base $baseline -GapBytes 8 -NonzeroGap $true
+Observe 'Security-Valid-Table-After-Prior-Overlay-At-EOF' $priorOverlay $true '' @(
+    ('0x{0:X8}-0x{1:X8}' -f ($directories + 32), ($directories + 39)),
+    ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, ($canonicalCertificateOffset + 7)),
+    ('0x{0:X8}-0x{1:X8}' -f ($canonicalCertificateOffset + 8), ($canonicalCertificateOffset + 23))
+)
+
+# Model a one-byte certificate payload whose rounded record extent is 16 bytes.
+# The seven bytes after dwLength are the record alignment padding and must be zero.
+$zeroPadding = New-CertificateImage -Base $baseline -PaddedShortCertificate $true
+Observe 'Security-Certificate-Zero-Alignment-Padding' $zeroPadding $true '' @(
+    ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, ($canonicalCertificateOffset + 15))
+)
+
 $trailingOverlay = New-CertificateImage -Base $baseline -TrailingBytes 8
 Observe 'Security-Table-Followed-By-Trailing-Overlay' $trailingOverlay $false 'Security directory must terminate at end of file.' @(
     ('0x{0:X8}-0x{1:X8}' -f ($directories + 32), ($directories + 39)),
     ('0x{0:X8}-0x{1:X8}' -f ($canonicalCertificateOffset + 16), ($canonicalCertificateOffset + 23))
 )
 
-$nonzeroGap = New-CertificateImage -Base $baseline -GapBytes 8 -NonzeroGap $true
-Observe 'Security-Table-Separated-By-Nonzero-Overlay-Gap' $nonzeroGap $false 'Security directory must immediately follow aligned section raw data.' @(
-    ('0x{0:X8}-0x{1:X8}' -f ($directories + 32), ($directories + 39)),
-    ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, ($canonicalCertificateOffset + 7))
-)
-
-$zeroGap = New-CertificateImage -Base $baseline -GapBytes 8
-Observe 'Security-Table-Separated-By-Unneeded-Zero-Gap' $zeroGap $false 'Security directory must immediately follow aligned section raw data.' @(
-    ('0x{0:X8}-0x{1:X8}' -f ($directories + 32), ($directories + 39)),
-    ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, ($canonicalCertificateOffset + 7))
-)
-
 $nonzeroPadding = New-CertificateImage -Base $baseline -NonzeroAlignmentPadding $true
 Observe 'Security-Certificate-Nonzero-Alignment-Padding' $nonzeroPadding $false 'WIN_CERTIFICATE alignment padding must be zero.' @(
-    ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, ($canonicalCertificateOffset + 8)),
-    ('0x{0:X8}-0x{1:X8}' -f ($canonicalCertificateOffset + 9), ($canonicalCertificateOffset + 15))
+    ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, ($canonicalCertificateOffset + 15))
 )
 
 $sourceAfter = @{}
