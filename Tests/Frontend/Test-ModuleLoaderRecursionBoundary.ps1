@@ -18,6 +18,7 @@ if ((@($Depths | Sort-Object) -join ',') -ne (@($Depths) -join ',')) { throw 'De
 if ($TimeoutSeconds -lt 5 -or $TimeoutSeconds -gt 180) { throw 'TimeoutSeconds must be between 5 and 180.' }
 if ($VerifierTimeoutSeconds -lt 5 -or $VerifierTimeoutSeconds -gt 90) { throw 'VerifierTimeoutSeconds must be between 5 and 90.' }
 if ($CycleRingCount -lt 2 -or $CycleRingCount -gt 256) { throw 'CycleRingCount must be between 2 and 256.' }
+$repositoryHead = if (-not [string]::IsNullOrWhiteSpace($env:CA211_REPOSITORY_HEAD)) { $env:CA211_REPOSITORY_HEAD } else { $env:GITHUB_SHA }
 
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $compiler = Join-Path $root 'Stage0\SharnouCompiler.ps1'
@@ -38,6 +39,7 @@ if (Test-Path -LiteralPath $buildRoot -PathType Container) {
     Remove-Item -LiteralPath $buildRoot -Recurse -Force
 }
 New-Item -ItemType Directory -Path $buildRoot -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $buildRoot 'outputs') -Force | Out-Null
 
 function Get-FileSha256 {
     param([string]$Path)
@@ -96,9 +98,6 @@ function Invoke-IsolatedPowerShell {
         Quote-ProcessArgument -Value ([string]$_)
     }) -join ' '
 
-    New-Item -ItemType Directory -Path (Join-Path $buildRoot 'outputs') -Force | Out-Null
-
-$repositoryHead = if (-not [string]::IsNullOrWhiteSpace($env:CA211_REPOSITORY_HEAD)) { $env:CA211_REPOSITORY_HEAD } else { $env:GITHUB_SHA }
 $startedUtc = [DateTime]::UtcNow
     $process = $null
     $exitCode = $null
@@ -287,7 +286,8 @@ function Invoke-CompilerCase {
         output_present_after_failure = [bool]($compileOutcome -ne 'COMPILED' -and $outputExists)
         pe_output_unverified = [bool]($finalOutcome -eq 'PE_VERIFICATION_FAILED' -and $outputExists)
         diagnostic_has_source_location = [bool]($combined -match '(?im)line\s+\d+,\s*column\s+\d+')
-        fatal_stack_signature = [bool]($compile.exit_code -eq -1073741571 -or $combined -match '(?i)CallDepthOverflow|call depth overflow|StackOverflowException|0xC00000FD|fatal execution engine error|stack overflow')
+        fatal_stack_signature = [bool]($compile.exit_code -eq -1073741571 -or $combined -match '(?i)StackOverflowException|0xC00000FD|fatal execution engine error|stack overflow')
+        call_depth_overflow_signature = [bool]($combined -match '(?i)CallDepthOverflow|call depth overflow')
         compiler_stdout_path = $compile.stdout_path
         compiler_stderr_path = $compile.stderr_path
         compiler_diagnostic = $combined
@@ -356,7 +356,16 @@ $startedUtc = [DateTime]::UtcNow
 $compilerHashBefore = Get-FileSha256 -Path $compiler
 $verifierHashBefore = Get-FileSha256 -Path $verifier
 $compilerCases = New-Object 'System.Collections.Generic.List[object]'
+$boundaryRefinementCases = New-Object 'System.Collections.Generic.List[object]'
 $cycleCases = New-Object 'System.Collections.Generic.List[object]'
+$boundaryRefinementSummary = [ordered]@{
+    attempted = $false
+    lower_success_module_depth = $null
+    upper_call_depth_overflow_module_depth = $null
+    exact_adjacent_boundary = $false
+    refinement_probe_count = 0
+    stop_reason = 'NO_CALL_DEPTH_OVERFLOW_BRACKET'
+}
 $harnessError = ''
 
 try {
@@ -368,6 +377,52 @@ try {
         $outputPath = Join-Path $buildRoot ('outputs\chain-' + $depth.ToString('D4') + '.exe')
         $case = Invoke-CompilerCase -Name ('acyclic-chain-' + $depth.ToString('D4')) -SourcePath $sourcePath -OutputPath $outputPath -RequestedDepth $depth -Category 'acyclic_module_chain'
         $compilerCases.Add($case)
+    }
+
+    $coarseSuccesses = @($compilerCases | Where-Object { $_.outcome -eq 'COMPILED_AND_VERIFIED' })
+    if ($coarseSuccesses.Count -gt 0) {
+        $lowerCandidate = $coarseSuccesses | Sort-Object { [int]$_.requested_module_depth } -Descending | Select-Object -First 1
+        $lowerDepth = [int]$lowerCandidate.requested_module_depth
+        $overflowCandidates = @($compilerCases | Where-Object {
+            $_.outcome -eq 'CALL_DEPTH_OVERFLOW' -and [int]$_.requested_module_depth -gt $lowerDepth
+        } | Sort-Object { [int]$_.requested_module_depth })
+        if ($overflowCandidates.Count -gt 0) {
+            $upperDepth = [int]$overflowCandidates[0].requested_module_depth
+            $stopReason = 'REFINING_CALL_DEPTH_OVERFLOW_INTERVAL'
+            while (($upperDepth - $lowerDepth) -gt 1 -and $boundaryRefinementCases.Count -lt 12) {
+                $midDepth = [int][Math]::Floor(($lowerDepth + $upperDepth) / 2)
+                $midSource = New-ModuleChain -Count $midDepth
+                $midOutput = Join-Path $buildRoot ('outputs\refinement-chain-' + $midDepth.ToString('D4') + '.exe')
+                $midCase = Invoke-CompilerCase -Name ('boundary-refinement-' + $midDepth.ToString('D4')) -SourcePath $midSource -OutputPath $midOutput -RequestedDepth $midDepth -Category 'acyclic_module_chain_boundary_refinement'
+                $boundaryRefinementCases.Add($midCase)
+
+                if ($midCase.outcome -eq 'COMPILED_AND_VERIFIED') {
+                    $lowerDepth = $midDepth
+                    $stopReason = 'REFINING_CALL_DEPTH_OVERFLOW_INTERVAL'
+                } elseif ($midCase.outcome -eq 'CALL_DEPTH_OVERFLOW' -and -not $midCase.output_exists -and $midCase.compiler_process.process_termination_confirmed) {
+                    $upperDepth = $midDepth
+                    $stopReason = 'REFINING_CALL_DEPTH_OVERFLOW_INTERVAL'
+                } else {
+                    $stopReason = 'REFINEMENT_STOPPED_ON_NON_BOUNDARY_OUTCOME:' + [string]$midCase.outcome
+                    break
+                }
+            }
+
+            if (($upperDepth - $lowerDepth) -eq 1) {
+                $stopReason = 'ADJACENT_MODULE_COUNTS_BRACKETED'
+            } elseif ($boundaryRefinementCases.Count -ge 12) {
+                $stopReason = 'REFINEMENT_PROBE_BUDGET_EXHAUSTED'
+            }
+
+            $boundaryRefinementSummary = [ordered]@{
+                attempted = $true
+                lower_success_module_depth = $lowerDepth
+                upper_call_depth_overflow_module_depth = $upperDepth
+                exact_adjacent_boundary = (($upperDepth - $lowerDepth) -eq 1)
+                refinement_probe_count = $boundaryRefinementCases.Count
+                stop_reason = $stopReason
+            }
+        }
     }
 
     $twoNodeRoot = New-CycleGraph -Count 2 -Name 'two-node-ring'
@@ -388,7 +443,8 @@ $verifierHashAfter = Get-FileSha256 -Path $verifier
 Add-Assertion -Passed ($compilerHashBefore -eq $compilerHashAfter) -Name 'compiler_source_unchanged' -Detail 'Stage0/SharnouCompiler.ps1 SHA-256 before/after'
 Add-Assertion -Passed ($verifierHashBefore -eq $verifierHashAfter) -Name 'verifier_source_unchanged' -Detail 'Tools/SharnouPEVerify.ps1 SHA-256 before/after'
 
-$orderedCases = @($compilerCases.ToArray() | Sort-Object { [int]$_.requested_module_depth })
+$allObservedAcyclicCases = @($compilerCases.ToArray() + $boundaryRefinementCases.ToArray())
+$orderedCases = @($allObservedAcyclicCases | Sort-Object { [int]$_.requested_module_depth })
 $contiguousVerifiedDepth = 0
 foreach ($case in $orderedCases) {
     if ($case.outcome -eq 'COMPILED_AND_VERIFIED') {
@@ -399,12 +455,14 @@ foreach ($case in $orderedCases) {
 }
 
 $firstNonVerified = $orderedCases | Where-Object { $_.outcome -ne 'COMPILED_AND_VERIFIED' } | Select-Object -First 1
-$allDepthsVerified = ($orderedCases.Count -eq $Depths.Count -and @($orderedCases | Where-Object { $_.outcome -ne 'COMPILED_AND_VERIFIED' }).Count -eq 0)
+$allDepthsVerified = ($compilerCases.Count -eq $Depths.Count -and @($compilerCases | Where-Object { $_.outcome -ne 'COMPILED_AND_VERIFIED' }).Count -eq 0)
 $uncontrolledOutcomes = @($orderedCases | Where-Object {
     $_.outcome -in @('CALL_DEPTH_OVERFLOW', 'FATAL_STACK_FAILURE', 'TIMED_OUT',
         'ABNORMAL_EXIT', 'PROCESS_START_FAILED', 'PROCESS_TERMINATION_UNCONFIRMED',
         'EXIT_ZERO_WITHOUT_EXECUTABLE', 'PE_VERIFICATION_FAILED', 'UNEXPECTED_CYCLE_DETECTED', 'UNEXPECTED_CYCLE_WITH_EXECUTABLE')
 }).Count
+$callDepthOverflowCount = @($orderedCases | Where-Object { $_.outcome -eq 'CALL_DEPTH_OVERFLOW' }).Count
+$fatalStackFailureCount = @($orderedCases | Where-Object { $_.outcome -eq 'FATAL_STACK_FAILURE' }).Count
 $outputAfterFailureCount = @($script:Results | Where-Object { $_.output_present_after_failure }).Count
 $cyclesPassed = ($cycleCases.Count -eq 2 -and @($cycleCases | Where-Object {
     $_.outcome -ne 'EXPECTED_CYCLE_REJECTION' -or $_.output_exists
@@ -413,6 +471,7 @@ $shallowPassed = ($orderedCases.Count -gt 0 -and $orderedCases[0].requested_modu
     $orderedCases[0].outcome -eq 'COMPILED_AND_VERIFIED')
 
 Add-Assertion -Passed ($compilerCases.Count -eq $Depths.Count) -Name 'all_requested_depths_recorded' -Detail 'Every configured module depth must have a retained result.'
+Add-Assertion -Passed ($callDepthOverflowCount -eq 0 -or $boundaryRefinementSummary.exact_adjacent_boundary) -Name 'call_depth_overflow_boundary_refined_to_adjacent_counts' -Detail 'A reproduced PowerShell call-depth overflow must be bracketed to adjacent imported-module counts.'
 Add-Assertion -Passed $shallowPassed -Name 'shallow_module_chain_compiles_and_verifies' -Detail 'The 64-module baseline is the harness sanity control.'
 Add-Assertion -Passed $cyclesPassed -Name 'module_cycles_rejected_without_output' -Detail 'Two-node and ring cycles must be rejected without an executable.'
 Add-Assertion -Passed ($outputAfterFailureCount -eq 0) -Name 'no_executable_after_failed_compile' -Detail 'Every non-success outcome must leave no output executable.'
@@ -435,7 +494,11 @@ $inventoryLines = @($script:InputInventory | Sort-Object relative_path | ForEach
 })
 $inventoryDigest = Get-TextSha256 -Text (($inventoryLines -join [Environment]::NewLine) + [Environment]::NewLine)
 $finishedUtc = [DateTime]::UtcNow
-$summaryOutcome = if ($uncontrolledOutcomes -gt 0) {
+$summaryOutcome = if ($callDepthOverflowCount -gt 0 -and $boundaryRefinementSummary.exact_adjacent_boundary) {
+    'CALL_DEPTH_OVERFLOW_BOUNDARY_BRACKETED_TO_ONE_MODULE'
+} elseif ($callDepthOverflowCount -gt 0) {
+    'CALL_DEPTH_OVERFLOW_OBSERVED'
+} elseif ($uncontrolledOutcomes -gt 0) {
     'UNCONTROLLED_FAILURE_OBSERVED'
 } elseif ($firstNonVerified) {
     'CONTROLLED_REJECTION_OBSERVED'
@@ -468,6 +531,8 @@ $document = [ordered]@{
     }
     test_parameters = [ordered]@{
         acyclic_module_depths = $Depths
+        adaptive_call_depth_boundary_refinement = $true
+        maximum_refinement_probes = 12
         compile_timeout_seconds = $TimeoutSeconds
         verifier_timeout_seconds = $VerifierTimeoutSeconds
         cycle_ring_count = $CycleRingCount
@@ -481,11 +546,15 @@ $document = [ordered]@{
         preserved_as_historical_evidence = $true
     }
     acyclic_results = $compilerCases.ToArray()
+    boundary_refinement_results = $boundaryRefinementCases.ToArray()
     cycle_results = $cycleCases.ToArray()
     summary = [ordered]@{
         outcome = $summaryOutcome
         max_contiguous_verified_module_depth = $contiguousVerifiedDepth
-        max_tested_module_depth = [int](($Depths | Measure-Object -Maximum).Maximum)
+        max_tested_module_depth = [int](($allObservedAcyclicCases | Measure-Object -Property requested_module_depth -Maximum).Maximum)
+        boundary_refinement = $boundaryRefinementSummary
+        call_depth_overflow_count = $callDepthOverflowCount
+        fatal_stack_failure_count = $fatalStackFailureCount
         first_non_verified_depth = $(if ($firstNonVerified) { [int]$firstNonVerified.requested_module_depth } else { $null })
         first_non_verified_outcome = $(if ($firstNonVerified) { [string]$firstNonVerified.outcome } else { $null })
         all_depths_compiled_and_verified = $allDepthsVerified
@@ -513,8 +582,10 @@ $reportJson = ConvertTo-Json -InputObject $document -Depth 18
 [IO.File]::WriteAllText($reportPath, $reportJson, $encoding)
 $null = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json -ErrorAction Stop
 
-Write-Host ('CA-2.1.1 summary: {0}; contiguous verified depth={1}; first non-verified={2}; uncontrolled={3}; output-after-failure={4}.' -f
-    $summaryOutcome, $contiguousVerifiedDepth,
+Write-Host ('CA-2.1.1 summary: {0}; contiguous verified depth={1}; call-depth overflows={2}; refined interval={3}..{4}; first non-verified={5}; uncontrolled={6}; output-after-failure={7}.' -f
+    $summaryOutcome, $contiguousVerifiedDepth, $callDepthOverflowCount,
+    $(if ($boundaryRefinementSummary.lower_success_module_depth) { $boundaryRefinementSummary.lower_success_module_depth } else { 'n/a' }),
+    $(if ($boundaryRefinementSummary.upper_call_depth_overflow_module_depth) { $boundaryRefinementSummary.upper_call_depth_overflow_module_depth } else { 'n/a' }),
     $(if ($firstNonVerified) { $firstNonVerified.requested_module_depth } else { 'none' }),
     $uncontrolledOutcomes, $outputAfterFailureCount)
 Write-Host ('Evidence report: {0}' -f $reportPath)
