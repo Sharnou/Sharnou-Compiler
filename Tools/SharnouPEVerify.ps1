@@ -541,6 +541,15 @@ while ($true) {
     if ($nameRva -eq 0 -or $firstThunk -eq 0) {
         Fail-PE ("Import descriptor index {0} has missing fields: OFT=0x{1:X8}, NameRva=0x{2:X8}, FirstThunk=0x{3:X8}, descriptorOffset=0x{4:X}." -f $descriptorIndex, $oft, $nameRva, $firstThunk, ($descriptorIndex * 20))
     }
+    # Stage0 emits an unbound import profile: the on-disk IAT remains equal
+    # to the lookup table and the BoundImport data directory is unsupported.
+    # PE defines TimeDateStamp as zero until the image is bound. A nonzero
+    # timestamp describes binding metadata that this profile cannot emit
+    # or validate, so reject it on every non-null descriptor.
+    $timestamp = [UInt32](Read-U32 -Bytes $bytes -Offset ($d + 4))
+    if ($timestamp -ne 0) {
+        Fail-PE ("Import descriptor index {0} has nonzero TimeDateStamp 0x{1:X8}; Stage0 unbound import profile requires zero." -f $descriptorIndex, $timestamp)
+    }
     $dllName = Read-AsciiZAtRva -Rva $nameRva -Sections $sections.ToArray() -Bytes $bytes
     $null = $foundDlls.Add($dllName)
     $lookupRva = if ($oft -ne 0) { $oft } else { $firstThunk }
