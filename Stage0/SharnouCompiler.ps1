@@ -12,14 +12,17 @@ $ErrorActionPreference = 'Stop'
 # Explicit process boundary: all compiler work executes inside one child
 # script scope. A terminating error escapes this scope and is converted exactly
 # once into a stable stderr diagnostic and a nonzero process exit status.
-$script:CompilerOutputPath = [System.IO.Path]::GetFullPath($Output)
-$script:CompilerSourcePath = [System.IO.Path]::GetFullPath($Source)
-$script:CompilerOutputIsSource = [System.String]::Equals(
-    $script:CompilerOutputPath,
-    $script:CompilerSourcePath,
-    [System.StringComparison]::OrdinalIgnoreCase
-)
+$script:CompilerOutputPath = $null
+$script:CompilerSourcePath = $null
+$script:CompilerOutputIsSource = $false
 try {
+    $script:CompilerOutputPath = [System.IO.Path]::GetFullPath($Output)
+    $script:CompilerSourcePath = [System.IO.Path]::GetFullPath($Source)
+    $script:CompilerOutputIsSource = [System.String]::Equals(
+        $script:CompilerOutputPath,
+        $script:CompilerSourcePath,
+        [System.StringComparison]::OrdinalIgnoreCase
+    )
     if ($script:CompilerOutputIsSource) {
         throw 'Source and output paths must be different.'
     }
