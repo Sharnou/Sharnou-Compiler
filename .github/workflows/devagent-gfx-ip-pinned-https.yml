@@ -351,7 +351,7 @@ jobs:
         shell: powershell
         timeout-minutes: 40
         env:
-          CA211_REPOSITORY_HEAD: ${{ github.sha }}
+          CA211_REPOSITORY_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           $ErrorActionPreference = 'Stop'
           $diagnosticRoot = Join-Path $PWD 'Build\CA211Diagnostics'
@@ -388,7 +388,7 @@ jobs:
         if: always() && (github.head_ref == 'devagent-ca211-module-loader-boundary-20261201' || github.ref == 'refs/heads/devagent-ca211-module-loader-boundary-20261201')
         uses: actions/upload-artifact@v4
         with:
-          name: ca-2-1-1-module-loader-boundary-${{ github.sha }}
+          name: ca-2-1-1-module-loader-boundary-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             Build/CA211ModuleLoaderBoundary
             Build/CA211Diagnostics
