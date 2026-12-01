@@ -37,11 +37,13 @@ on:
       - devagent-ca493-import-descriptor-metadata-audit-20261201
       - devagent-ca493-import-descriptor-metadata-audit-20261201
       - devagent-ca494-import-timestamp-policy-20261201
+      - devagent-ca4941-evidence-report-correction-20261201
   pull_request:
     branches:
       - devagent-ca491-pe-directory-verifier-repair-20261130
       - devagent-ca492-rva-virtual-section-bounds-20261201
       - devagent-ca493-import-descriptor-metadata-audit-20261201
+      - devagent-ca494-import-timestamp-policy-20261201
       - devagent-gfx-owned-web-search-20261129
       - devagent-gfx-ip-pinned-https-20261129
       - devagent-gfx-h3-tls-interoperability-20261129
@@ -296,12 +298,12 @@ jobs:
         run: .\Tests\Test-GfxGitHubAdapter.ps1
       - name: CA-4.9.4 non-null import descriptor timestamp enforcement
         id: ca4-9-4-import-timestamp
-        if: github.head_ref == 'devagent-ca494-import-timestamp-policy-20261201' || github.ref == 'refs/heads/devagent-ca494-import-timestamp-policy-20261201'
+        if: github.head_ref == 'devagent-ca494-import-timestamp-policy-20261201' || github.ref == 'refs/heads/devagent-ca494-import-timestamp-policy-20261201' || github.head_ref == 'devagent-ca4941-evidence-report-correction-20261201' || github.ref == 'refs/heads/devagent-ca4941-evidence-report-correction-20261201'
         shell: powershell
         timeout-minutes: 10
         run: .\\Tests\\PEVerifier\\Test-ImportDescriptorTimestampPolicy.ps1
       - name: Upload CA-4.9.4 import descriptor timestamp policy evidence
-        if: always() && (github.head_ref == 'devagent-ca494-import-timestamp-policy-20261201' || github.ref == 'refs/heads/devagent-ca494-import-timestamp-policy-20261201')
+        if: always() && (github.head_ref == 'devagent-ca494-import-timestamp-policy-20261201' || github.ref == 'refs/heads/devagent-ca494-import-timestamp-policy-20261201' || github.head_ref == 'devagent-ca4941-evidence-report-correction-20261201' || github.ref == 'refs/heads/devagent-ca4941-evidence-report-correction-20261201')
         uses: actions/upload-artifact@v4
         with:
           name: ca-4-9-4-import-descriptor-timestamp-policy-${{ github.sha }}
