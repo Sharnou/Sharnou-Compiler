@@ -33,10 +33,15 @@ function Align-Up-PE {
 }
 function Convert-RvaToOffset {
     param([UInt64] $Rva, [UInt64] $Size, [object[]] $Sections, [int] $FileSize)
+    if ($Size -eq 0 -or $Rva -gt ([UInt64]::MaxValue - $Size)) {
+        Fail-PE 'RVA mapping range is empty or overflows 64-bit arithmetic.'
+    }
+    $requestedEnd = [UInt64]($Rva + $Size)
     foreach ($section in $Sections) {
         $start = [UInt64]$section.Rva
-        $span = [UInt64]$section.RawSize
-        if ($Rva -ge $start -and ($Rva + $Size) -le ($start + $span)) {
+        $virtualEnd = $start + [UInt64]$section.VirtualSize
+        $rawEnd = $start + [UInt64]$section.RawSize
+        if ($Rva -ge $start -and $requestedEnd -le $virtualEnd -and $requestedEnd -le $rawEnd) {
             $offset = [UInt64]$section.RawPointer + ($Rva - $start)
             if (($offset + $Size) -gt [UInt64]$FileSize) { Fail-PE 'RVA resolves past end of file.' }
             return [int]$offset
@@ -47,13 +52,20 @@ function Convert-RvaToOffset {
 function Read-AsciiZAtRva {
     param([UInt64] $Rva, [object[]] $Sections, [byte[]] $Bytes)
     $offset = Convert-RvaToOffset -Rva $Rva -Size 1 -Sections $Sections -FileSize $Bytes.Length
-    $end = $Bytes.Length
+    $end = -1
     foreach ($section in $Sections) {
-        if ($Rva -ge [UInt64]$section.Rva -and $Rva -lt ([UInt64]$section.Rva + [UInt64]$section.RawSize)) {
-            $end = [int]([UInt64]$section.RawPointer + [UInt64]$section.RawSize)
+        $sectionStart = [UInt64]$section.Rva
+        $availableSize = [UInt64]$section.VirtualSize
+        if ([UInt64]$section.RawSize -lt $availableSize) {
+            $availableSize = [UInt64]$section.RawSize
+        }
+        $sectionEnd = $sectionStart + $availableSize
+        if ($Rva -ge $sectionStart -and $Rva -lt $sectionEnd) {
+            $end = [int]([UInt64]$section.RawPointer + $availableSize)
             break
         }
     }
+    if ($end -lt $offset) { Fail-PE 'Import string has no bounded virtual and raw-backed section extent.' }
     $builder = [System.Text.StringBuilder]::new()
     for ($i = $offset; $i -lt $end; $i++) {
         if ($Bytes[$i] -eq 0) { return $builder.ToString() }
@@ -233,9 +245,16 @@ if (($reloc.Flags -band 0x40) -eq 0 -or ($reloc.Flags -band 0x40000000) -eq 0 -o
 foreach ($section in @($pdata, $xdata)) { if (($section.Flags -band 0x40000000) -eq 0 -or ($section.Flags -band 0xA0000000) -ne 0) { Fail-PE "$($section.Name) must be read-only initialized data." } }
 if ($entryRva -lt $text.Rva -or $entryRva -ge ($text.Rva + $text.VirtualSize)) { Fail-PE 'Entry point is outside .text.' }
 
-# Every supported RVA-based Stage0 directory must have a checked, image-bounded,
-# section-mapped and raw-backed extent. Do not impose a blanket overlap rule:
-# the individual Import/IAT and table parsers below enforce their own semantics.
+# Validate every supported RVA directory before consumers read it. First
+# retain widened image bounds, then preserve directory ownership diagnostics,
+# and finally require the complete range to be virtual and raw-backed.
+# Security is a file-offset structure; GlobalPointer is handled as a one-byte RVA.
+$directoryOwners = @{
+    1  = [pscustomobject]@{ Name='.idata'; Diagnostic='Import directory is outside .idata.' }
+    3  = [pscustomobject]@{ Name='.pdata'; Diagnostic='x64 exception directory must cover the complete .pdata runtime-function table.' }
+    5  = [pscustomobject]@{ Name='.reloc'; Diagnostic='Relocation directory is outside .reloc.' }
+    12 = [pscustomobject]@{ Name='.idata'; Diagnostic='IAT directory is outside .idata.' }
+}
 foreach ($directory in $directoryEntries) {
     if ($directory.Index -eq 4 -or $directory.Index -eq 8) { continue }
     $startRva = [UInt64]$directory.Address
@@ -244,6 +263,19 @@ foreach ($directory in $directoryEntries) {
     if ($endRva -le $startRva -or $endRva -gt [UInt64]$sizeImage) {
         Fail-PE ("$($directory.Name) directory RVA range overflows or exceeds SizeOfImage.")
     }
+    $owner = $directoryOwners[[int]$directory.Index]
+    if ($null -eq $owner) { continue }
+    $startSection = $sections |
+        Where-Object { $startRva -ge [UInt64]$_.Rva -and $startRva -lt ([UInt64]$_.Rva + [UInt64]$_.VirtualSize) } |
+        Select-Object -First 1
+    if ($null -eq $startSection) {
+        # A raw-padding or inter-section-gap RVA remains a generic mapping error.
+        $null = Convert-RvaToOffset -Rva $startRva -Size $rangeSize -Sections $sections.ToArray() -FileSize $bytes.Length
+        continue
+    }
+    if ($startSection.Name -ne $owner.Name) { Fail-PE $owner.Diagnostic }
+    $ownerEnd = [UInt64]$startSection.Rva + [UInt64]$startSection.VirtualSize
+    if ($endRva -gt $ownerEnd) { Fail-PE $owner.Diagnostic }
     $null = Convert-RvaToOffset -Rva $startRva -Size $rangeSize -Sections $sections.ToArray() -FileSize $bytes.Length
 }
 
@@ -472,10 +504,18 @@ $relocSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 156))
 $iatRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 208))
 $iatSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 212))
 if ($importSize -lt 20 -or $relocSize -lt 12 -or $iatSize -lt 8) { Fail-PE 'Import, IAT, or relocation directory is missing.' }
-if ($importRva -lt $idata.Rva -or ($importRva + $importSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'Import directory is outside .idata.' }
-if ($iatRva -lt $idata.Rva -or ($iatRva + $iatSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'IAT directory is outside .idata.' }
-$importDirectoryEnd = [UInt64]($importRva + $importSize)
-$iatDirectoryEnd = [UInt64]($iatRva + $iatSize)
+# Keep these semantic ownership checks explicit and widened before any raw-backed
+# mapping is attempted. This preserves stable directory-specific diagnostics.
+$idataStartRva = [UInt64]$idata.Rva
+$idataVirtualEndRva = [UInt64]($idataStartRva + [UInt64]$idata.VirtualSize)
+$importDirectoryEnd = [UInt64]([UInt64]$importRva + [UInt64]$importSize)
+$iatDirectoryEnd = [UInt64]([UInt64]$iatRva + [UInt64]$iatSize)
+if ([UInt64]$importRva -lt $idataStartRva -or $importDirectoryEnd -gt $idataVirtualEndRva) {
+    Fail-PE 'Import directory is outside .idata.'
+}
+if ([UInt64]$iatRva -lt $idataStartRva -or $iatDirectoryEnd -gt $idataVirtualEndRva) {
+    Fail-PE 'IAT directory is outside .idata.'
+}
 if ($importRva -lt $iatDirectoryEnd -and $iatRva -lt $importDirectoryEnd) {
     Fail-PE 'Import and IAT data directories overlap.'
 }
