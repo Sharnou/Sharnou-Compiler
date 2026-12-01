@@ -96,6 +96,7 @@ function Invoke-IsolatedPowerShell {
 
     New-Item -ItemType Directory -Path (Join-Path $buildRoot 'outputs') -Force | Out-Null
 
+$repositoryHead = if (-not [string]::IsNullOrWhiteSpace($env:CA211_REPOSITORY_HEAD)) { $env:CA211_REPOSITORY_HEAD } else { $env:GITHUB_SHA }
 $startedUtc = [DateTime]::UtcNow
     $process = $null
     $exitCode = $null
@@ -419,7 +420,7 @@ Add-Assertion -Passed ($harnessError.Length -eq 0) -Name 'harness_completed' -De
 $inputManifestPath = Join-Path $buildRoot 'module-input-inventory.v1.json'
 $inputManifestDocument = [ordered]@{
     schema_version = 1
-    repository_head = $env:GITHUB_SHA
+    repository_head = $repositoryHead
     file_count = $script:InputInventory.Count
     files = $script:InputInventory.ToArray()
 }
@@ -444,7 +445,7 @@ $document = [ordered]@{
     schema_version = 1
     audit = 'CA-2.1.1-MODULE-LOADER-RECURSION-BOUNDARY-AND-FRONTEND-DEPTH-REQUALIFICATION'
     mode = 'EVIDENCE_ONLY_NO_COMPILER_SOURCE_MODIFICATION'
-    repository_head = $env:GITHUB_SHA
+    repository_head = $repositoryHead
     started_utc = $startedUtc.ToString('o')
     finished_utc = $finishedUtc.ToString('o')
     platform = [ordered]@{
