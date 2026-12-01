@@ -1,4 +1,4 @@
-# CA-4.9.3 — Stage0 Import-Descriptor Binding and Forwarder Metadata Audit
+# CA-4.9.3 - Stage0 Import-Descriptor Binding and Forwarder Metadata Audit
 
 **Status: audit candidate; Windows qualification pending. Audit-only.**
 
@@ -6,7 +6,7 @@
 
 CA-4.9.2 is evidence-qualified on exact head `12cd5d4e4390164dc31414cf2873be4de56dd639`. This branch is created directly from that qualified head. CA-4.9.1's 83-case matrix and CA-4.9.2's 17-case matrix must remain independently rerun as inherited gates.
 
-The frozen E.3.2 Fix1 reference remains 83/83/0/0. The original M1–M6 replay remains 79/36/43/0 with its original import-table failure preserved. These are separate evidence tracks.
+The frozen E.3.2 Fix1 reference remains 83/83/0/0. The original M1-M6 replay remains 79/36/43/0 with its original import-table failure preserved. These are separate evidence tracks.
 
 ## Finding to investigate
 
@@ -45,7 +45,7 @@ The probe values are observations, not universal invalidity assertions. The only
 - Independently inspect the report and ZIP: exact commit/run, all case members, no missing/extra case PE, and every PE SHA-256 matches the report.
 - CA-4.9.1 83/83 and CA-4.9.2 17/17 inherited mutation artifacts pass.
 - All inherited CA-2.2, CA-4.2/4.4/4.6/4.8, H.1/H.2/H.3, DGA-GFX, H.4.0 ABI/unwind and provenance gates remain green.
-- E.3.2 Fix1 remains 83/83/0/0; original M1–M6 remains separately 79/36/43/0 and `FAILED_PRESERVED`.
+- E.3.2 Fix1 remains 83/83/0/0; original M1-M6 remains separately 79/36/43/0 and `FAILED_PRESERVED`.
 
 ## Decision rule
 
