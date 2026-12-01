@@ -53,6 +53,8 @@ When the coarse matrix contains at least one independently verified success and 
 
 Each midpoint is a newly generated acyclic chain and runs in a fresh Windows PowerShell child process. A midpoint advances the lower bound only when compilation succeeds and independent PE verification passes. It advances the upper bound only when the same PowerShell CallDepthOverflow signature is observed, no output executable exists, and child termination is confirmed. A timeout, abnormal exit, controlled diagnostic, PE-verifier failure, or other unexpected result stops refinement and is retained as a distinct outcome rather than being treated as a stack boundary.
 
+A PowerShell `CallDepthOverflow` that terminates its child process and leaves no output is the measured upper boundary, not a native process crash. Once the adjacent lower-success/upper-CallDepthOverflow pair is established, that observation is a successful completion of the boundary-measurement objective. The compiler invocation at the upper point remains a failed compilation, but the audit itself need not be red merely because the environment's recursion ceiling has been measured. Fatal native/CLR stack failure, timeout, abnormal exit, unverified output, or an unrefined boundary remains a failed audit.
+
 The refinement is capped at 12 midpoint probes. The harness reports the lower verified imported-module count, the upper CallDepthOverflow imported-module count, whether they are adjacent, the number of probes, and the reason refinement stopped. This establishes an observed transition for this specific Windows PowerShell/runtime environment and generated linear graph; it is not automatically a portable or production-safe limit.
 
 ### Preliminary result requiring requalification
@@ -109,7 +111,7 @@ CA-2.1.1 is evidence-complete only when:
 7. The existing CA-2.2 frontend depth guard suite passes unchanged.
 8. The frozen 83/83 reference and historical artifacts remain untouched.
 
-An uncontrolled failure makes the investigation report valuable but leaves the acceptance gate red. A red run must be inspected; it must not trigger a production change by itself.
+A PowerShell CallDepthOverflow can be an accepted boundary observation only when its child terminated, no executable was left, and adaptive refinement reduced the lower-success/upper-overflow interval to adjacent imported-module counts. Fatal native/CLR stack failures, timeouts, abnormal exits, verifier failures, incomplete matrix coverage, invalid cycle controls, or an unrefined CallDepthOverflow bracket leave the acceptance gate red. A red run must be inspected; it must not trigger a production change by itself.
 
 ## 8. Next decision after the evidence
 
