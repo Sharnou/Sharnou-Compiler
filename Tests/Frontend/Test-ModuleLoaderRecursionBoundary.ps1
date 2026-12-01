@@ -185,7 +185,7 @@ function Get-CompileOutcome {
     if ($Process.timed_out) { return 'TIMED_OUT' }
     if (-not $Process.process_termination_confirmed) { return 'PROCESS_TERMINATION_UNCONFIRMED' }
     if ($combined -match '(?i)CallDepthOverflow|call depth overflow') { return 'CALL_DEPTH_OVERFLOW' }
-    if ($combined -match '(?i)StackOverflowException|0xC00000FD|fatal execution engine error|stack overflow') { return 'FATAL_STACK_FAILURE' }
+    if ($Process.exit_code -eq -1073741571 -or $combined -match '(?i)StackOverflowException|0xC00000FD|fatal execution engine error|stack overflow') { return 'FATAL_STACK_FAILURE' }
     if ($combined -match '(?i)Cyclic module import detected') { return 'EXPECTED_CYCLE_REJECTION' }
     if ($Process.exit_code -eq 0 -and $OutputExists) { return 'COMPILED' }
     if ($combined -match '(?im)line\s+\d+,\s*column\s+\d+') { return 'CONTROLLED_DIAGNOSTIC' }
@@ -285,7 +285,7 @@ function Invoke-CompilerCase {
         output_present_after_failure = [bool]($compileOutcome -ne 'COMPILED' -and $outputExists)
         pe_output_unverified = [bool]($finalOutcome -eq 'PE_VERIFICATION_FAILED' -and $outputExists)
         diagnostic_has_source_location = [bool]($combined -match '(?im)line\s+\d+,\s*column\s+\d+')
-        fatal_stack_signature = [bool]($combined -match '(?i)CallDepthOverflow|call depth overflow|StackOverflowException|0xC00000FD|fatal execution engine error|stack overflow')
+        fatal_stack_signature = [bool]($compile.exit_code -eq -1073741571 -or $combined -match '(?i)CallDepthOverflow|call depth overflow|StackOverflowException|0xC00000FD|fatal execution engine error|stack overflow')
         compiler_stdout_path = $compile.stdout_path
         compiler_stderr_path = $compile.stderr_path
         compiler_diagnostic = $combined
@@ -500,7 +500,8 @@ $document = [ordered]@{
         canonical_inventory_sha256 = $inventoryDigest
     }
     harness_errors = $script:HarnessErrors.ToArray()
-    frozen_83_case_reference_modified = $false
+    frozen_83_case_reference_modified_by_this_harness = $false
+    frozen_83_case_reference_integrity = 'NOT_INSPECTED_OUT_OF_SCOPE'
     production_compiler_modified = $false
     production_depth_limit_introduced = $false
 }
