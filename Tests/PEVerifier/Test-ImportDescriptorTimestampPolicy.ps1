@@ -300,6 +300,7 @@ try {
         mutation_count=$mutationCount
         positive_control_count=$positiveControlCount
         retained_case_file_count=$caseCount
+        evidence_directory_file_count=($caseCount + 2)
         retained_case_files_hash_verified=$true
         retained_case_file_hash_failures=$retainedFileHashFailures.Count
         verifier_accepted_count=@($script:cases | Where-Object { $_.verifier_accepted }).Count
@@ -326,7 +327,6 @@ try {
         cases=@($script:cases.ToArray())
     }
     $reportPath = Join-Path $out 'ca4-9-4-import-descriptor-timestamp-policy.v2.json'
-    $report.evidence_directory_file_count = $caseCount + 2
     $report | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $reportPath -Encoding UTF8
 
     # Validate the serialized report and the complete contents of the dedicated
