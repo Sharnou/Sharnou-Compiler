@@ -147,6 +147,13 @@ for ($directoryIndex = 0; $directoryIndex -lt [int]$directoryCount; $directoryIn
             }
             $paddedLength = [UInt64]([Math]::Ceiling([double]$certificateLength / 8.0) * 8.0)
             if (($certificateCursor + $paddedLength) -gt $securityEnd) { Fail-PE 'WIN_CERTIFICATE padded length exceeds Security directory size.' }
+            $recordEnd = $certificateCursor + $certificateLength
+            $paddedEnd = $certificateCursor + $paddedLength
+            for ($paddingCursor = $recordEnd; $paddingCursor -lt $paddedEnd; $paddingCursor++) {
+                if ($bytes[[int]$paddingCursor] -ne 0) {
+                    Fail-PE 'WIN_CERTIFICATE alignment padding must be zero.'
+                }
+            }
             $certificateCursor += $paddedLength
         }
         if ($certificateCursor -ne $securityEnd) { Fail-PE 'WIN_CERTIFICATE padded lengths do not sum to Security directory size.' }
@@ -201,6 +208,15 @@ if ($null -ne $securityDirectory) {
         if ($securityStart -lt $rawEnd -and $rawStart -lt $securityEnd) {
             Fail-PE 'Security directory file range overlaps PE headers or section raw data.'
         }
+    }
+
+    # The Certificate Table is a file-offset structure and belongs at the
+    # end of an image. Stage0 rejects a nonzero Debug directory, so this profile
+    # has no supported Debug data after the table. Bytes before the table may
+    # include pre-existing file overlay data; do not confuse that legal
+    # pre-certificate content with the table's required terminal placement.
+    if ($securityEnd -ne [UInt64]$bytes.Length) {
+        Fail-PE 'Security directory must terminate at end of file.'
     }
 }
 
