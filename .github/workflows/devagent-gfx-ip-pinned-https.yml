@@ -294,6 +294,21 @@ jobs:
       - name: DGA-GFX-0.4 read-only GitHub adapter regression
         shell: powershell
         run: .\Tests\Test-GfxGitHubAdapter.ps1
+      - name: CA-4.9.4 non-null import descriptor timestamp enforcement
+        id: ca4-9-4-import-timestamp
+        if: github.head_ref == 'devagent-ca494-import-timestamp-policy-20261201' || github.ref == 'refs/heads/devagent-ca494-import-timestamp-policy-20261201'
+        shell: powershell
+        timeout-minutes: 10
+        run: .\\Tests\\PEVerifier\\Test-ImportDescriptorTimestampPolicy.ps1
+      - name: Upload CA-4.9.4 import descriptor timestamp policy evidence
+        if: always() && (github.head_ref == 'devagent-ca494-import-timestamp-policy-20261201' || github.ref == 'refs/heads/devagent-ca494-import-timestamp-policy-20261201')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ca-4-9-4-import-descriptor-timestamp-policy-${{ github.sha }}
+          path: Build/CA494ImportDescriptorTimestampPolicy
+          if-no-files-found: error
+          retention-days: 90
+
       - name: CA-2.1 pre-fix frontend depth and stack-safety observation
         id: ca2-1-pre
         if: github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.head_ref != 'devagent-ca4-section-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-audit-20261130' && github.head_ref != 'devagent-ca4-section-header-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-fix-20261130' && github.head_ref != 'devagent-ca4-relocation-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-audit-20261130' && github.head_ref != 'devagent-ca4-relocation-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-fix-20261130' && github.head_ref != 'devagent-ca4-imagebase-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-imagebase-audit-20261130' && github.head_ref != 'devagent-ca4-imagebase-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-imagebase-fix-20261130' && github.head_ref != 'devagent-ca4-optional-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-optional-header-audit-20261130' && github.head_ref != 'devagent-ca491-pe-directory-verifier-repair-20261130' && github.ref != 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130' && github.head_ref != 'devagent-ca492-rva-virtual-section-bounds-20261201' && github.ref != 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201' && github.head_ref != 'devagent-ca493-import-descriptor-metadata-audit-20261201' && github.ref != 'refs/heads/devagent-ca493-import-descriptor-metadata-audit-20261201'
@@ -452,20 +467,6 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: CA-4.9.4 non-null import descriptor timestamp enforcement
-        id: ca4-9-4-import-timestamp
-        if: github.head_ref == 'devagent-ca494-import-timestamp-policy-20261201' || github.ref == 'refs/heads/devagent-ca494-import-timestamp-policy-20261201'
-        shell: powershell
-        timeout-minutes: 10
-        run: .\\Tests\\PEVerifier\\Test-ImportDescriptorTimestampPolicy.ps1
-      - name: Upload CA-4.9.4 import descriptor timestamp policy evidence
-        if: always() && (github.head_ref == 'devagent-ca494-import-timestamp-policy-20261201' || github.ref == 'refs/heads/devagent-ca494-import-timestamp-policy-20261201')
-        uses: actions/upload-artifact@v4
-        with:
-          name: ca-4-9-4-import-descriptor-timestamp-policy-${{ github.sha }}
-          path: Build/CA494ImportDescriptorTimestampPolicy
-          if-no-files-found: error
-          retention-days: 90
 
       - name: CA-4.9 pre-fix PE32+ optional-header and data-directory mutation audit
         id: ca4-9-pre
