@@ -486,10 +486,18 @@ $relocSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 156))
 $iatRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 208))
 $iatSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 212))
 if ($importSize -lt 20 -or $relocSize -lt 12 -or $iatSize -lt 8) { Fail-PE 'Import, IAT, or relocation directory is missing.' }
-if ($importRva -lt $idata.Rva -or ($importRva + $importSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'Import directory is outside .idata.' }
-if ($iatRva -lt $idata.Rva -or ($iatRva + $iatSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'IAT directory is outside .idata.' }
-$importDirectoryEnd = [UInt64]($importRva + $importSize)
-$iatDirectoryEnd = [UInt64]($iatRva + $iatSize)
+# Keep these semantic ownership checks explicit and widened before any raw-backed
+# mapping is attempted. This preserves stable directory-specific diagnostics.
+$idataStartRva = [UInt64]$idata.Rva
+$idataVirtualEndRva = [UInt64]($idataStartRva + [UInt64]$idata.VirtualSize)
+$importDirectoryEnd = [UInt64]([UInt64]$importRva + [UInt64]$importSize)
+$iatDirectoryEnd = [UInt64]([UInt64]$iatRva + [UInt64]$iatSize)
+if ([UInt64]$importRva -lt $idataStartRva -or $importDirectoryEnd -gt $idataVirtualEndRva) {
+    Fail-PE 'Import directory is outside .idata.'
+}
+if ([UInt64]$iatRva -lt $idataStartRva -or $iatDirectoryEnd -gt $idataVirtualEndRva) {
+    Fail-PE 'IAT directory is outside .idata.'
+}
 if ($importRva -lt $iatDirectoryEnd -and $iatRva -lt $importDirectoryEnd) {
     Fail-PE 'Import and IAT data directories overlap.'
 }
