@@ -317,4 +317,4 @@ function Get-E33DirectIatCallsiteAudit {
         one_to_one_slot_map_entries=$ImportAudit.symbol_slots.Count; callsites=@($callSites.ToArray())
     }
 }
-Export-ModuleMember -Function Get-E33HashBytes,Get-H4M1M6Fix1CallsiteMap,Get-E33CandidateImportAudit,Get-E33OriginalRootCauseAudit,Get-E33DirectIatCallsiteAudit
+Export-ModuleMember -Function Get-E33HashBytes,Read-E33U16,Read-E33U32,Get-E33PeHeader,Get-H4M1M6Fix1CallsiteMap,Get-E33CandidateImportAudit,Get-E33OriginalRootCauseAudit,Get-E33DirectIatCallsiteAudit
