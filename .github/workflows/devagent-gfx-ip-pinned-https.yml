@@ -352,7 +352,7 @@ jobs:
           retention-days: 90
       - name: CA-2.1.2 iterative module-loader and deterministic CLI qualification
         id: ca2-1-2-iterative-loader
-        if: github.head_ref == 'devagent-ca212-iterative-module-loader-20261201' || github.ref == 'refs/heads/devagent-ca212-iterative-module-loader-20261201'
+        if: always() && (github.head_ref == 'devagent-ca212-iterative-module-loader-20261201' || github.ref == 'refs/heads/devagent-ca212-iterative-module-loader-20261201')
         shell: powershell
         timeout-minutes: 45
         run: .\Tests\Frontend\Test-ModuleLoaderIterative.ps1 -TimeoutSeconds 180
