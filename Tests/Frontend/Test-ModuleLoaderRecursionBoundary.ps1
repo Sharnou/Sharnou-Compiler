@@ -262,7 +262,7 @@ function Invoke-CompilerCase {
             stderr_path = $compile.stderr_path
             process_start_error = $compile.process_start_error
         }
-        verifier_process = if ($null -ne $verify) {
+        verifier_process = $(if ($null -ne $verify) {
             [pscustomobject]@{
                 process_id = $verify.process_id
                 exit_code = $verify.exit_code
@@ -275,7 +275,7 @@ function Invoke-CompilerCase {
                 stderr_path = $verify.stderr_path
                 process_start_error = $verify.process_start_error
             }
-        } else { $null }
+        } else { $null })
         source_path = $SourcePath
         source_bytes = [long](Get-Item -LiteralPath $SourcePath).Length
         source_sha256 = Get-FileSha256 -Path $SourcePath
@@ -484,8 +484,8 @@ $document = [ordered]@{
         outcome = $summaryOutcome
         max_contiguous_verified_module_depth = $contiguousVerifiedDepth
         max_tested_module_depth = [int](($Depths | Measure-Object -Maximum).Maximum)
-        first_non_verified_depth = if ($firstNonVerified) { [int]$firstNonVerified.requested_module_depth } else { $null }
-        first_non_verified_outcome = if ($firstNonVerified) { [string]$firstNonVerified.outcome } else { $null }
+        first_non_verified_depth = $(if ($firstNonVerified) { [int]$firstNonVerified.requested_module_depth } else { $null })
+        first_non_verified_outcome = $(if ($firstNonVerified) { [string]$firstNonVerified.outcome } else { $null })
         all_depths_compiled_and_verified = $allDepthsVerified
         uncontrolled_outcome_count = $uncontrolledOutcomes
         output_present_after_failure_count = $outputAfterFailureCount
