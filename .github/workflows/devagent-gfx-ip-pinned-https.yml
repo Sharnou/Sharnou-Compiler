@@ -39,6 +39,7 @@ on:
       - devagent-ca494-import-timestamp-policy-20261201
       - devagent-ca4941-evidence-report-correction-20261201
       - devagent-ca212-iterative-module-loader-20261201
+      - devagent-h4-e3-3-import-layout-root-cause-audit-20261201
   pull_request:
     branches:
       - devagent-ca491-pe-directory-verifier-repair-20261130
@@ -47,6 +48,7 @@ on:
       - devagent-ca494-import-timestamp-policy-20261201
       - devagent-ca4941-evidence-report-correction-20261201
       - devagent-ca211-module-loader-boundary-20261201
+      - devagent-ca212-iterative-module-loader-20261201
       - devagent-gfx-owned-web-search-20261129
       - devagent-gfx-ip-pinned-https-20261129
       - devagent-gfx-h3-tls-interoperability-20261129
@@ -108,6 +110,11 @@ on:
       - 'Tests/PEVerifier/Test-ImportDescriptorMetadataAudit.ps1'
       - 'Tests/PEVerifier/Test-ImportDescriptorTimestampPolicy.ps1'
       - 'Docs/CA-4.9.4-IMPORT-DESCRIPTOR-TIMESTAMP-POLICY.md'
+      - 'Tools/BaselineProvenance/H4M1M6ImportPEAudit.psm1'
+      - 'Tools/BaselineProvenance/Invoke-H4M1M6ImportLayoutRootCauseAudit.ps1'
+      - 'Tests/BaselineProvenance/Test-H4M1M6ImportPEAudit.ps1'
+      - 'Docs/H4-E3.3-FIX1-IMPORT-LAYOUT-ROOT-CAUSE-CLOSURE.md'
+      - '.github/workflows/devagent-gfx-ip-pinned-https.yml'
       - 'Docs/CA-4.9.3-IMPORT-DESCRIPTOR-METADATA-AUDIT.md'
       - 'Docs/CA-4.9-OPTIONAL-HEADER-DATA-DIRECTORY-AUDIT.md'
       - 'Docs/CA-4.6-BASE-RELOCATION-PAGERVA-REPAIR.md'
@@ -324,12 +331,12 @@ jobs:
 
       - name: CA-2.1 pre-fix frontend depth and stack-safety observation
         id: ca2-1-pre
-        if: github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.head_ref != 'devagent-ca4-section-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-audit-20261130' && github.head_ref != 'devagent-ca4-section-header-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-fix-20261130' && github.head_ref != 'devagent-ca4-relocation-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-audit-20261130' && github.head_ref != 'devagent-ca4-relocation-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-fix-20261130' && github.head_ref != 'devagent-ca4-imagebase-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-imagebase-audit-20261130' && github.head_ref != 'devagent-ca4-imagebase-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-imagebase-fix-20261130' && github.head_ref != 'devagent-ca4-optional-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-optional-header-audit-20261130' && github.head_ref != 'devagent-ca491-pe-directory-verifier-repair-20261130' && github.ref != 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130' && github.head_ref != 'devagent-ca492-rva-virtual-section-bounds-20261201' && github.ref != 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201' && github.head_ref != 'devagent-ca493-import-descriptor-metadata-audit-20261201' && github.ref != 'refs/heads/devagent-ca493-import-descriptor-metadata-audit-20261201' && github.head_ref != 'devagent-ca211-module-loader-boundary-20261201' && github.ref != 'refs/heads/devagent-ca211-module-loader-boundary-20261201' && github.head_ref != 'devagent-ca212-iterative-module-loader-20261201' && github.ref != 'refs/heads/devagent-ca212-iterative-module-loader-20261201'
+        if: github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.head_ref != 'devagent-ca4-section-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-audit-20261130' && github.head_ref != 'devagent-ca4-section-header-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-fix-20261130' && github.head_ref != 'devagent-ca4-relocation-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-audit-20261130' && github.head_ref != 'devagent-ca4-relocation-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-fix-20261130' && github.head_ref != 'devagent-ca4-imagebase-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-imagebase-audit-20261130' && github.head_ref != 'devagent-ca4-imagebase-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-imagebase-fix-20261130' && github.head_ref != 'devagent-ca4-optional-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-optional-header-audit-20261130' && github.head_ref != 'devagent-ca491-pe-directory-verifier-repair-20261130' && github.ref != 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130' && github.head_ref != 'devagent-ca492-rva-virtual-section-bounds-20261201' && github.ref != 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201' && github.head_ref != 'devagent-ca493-import-descriptor-metadata-audit-20261201' && github.ref != 'refs/heads/devagent-ca493-import-descriptor-metadata-audit-20261201' && github.head_ref != 'devagent-ca211-module-loader-boundary-20261201' && github.ref != 'refs/heads/devagent-ca211-module-loader-boundary-20261201' && github.head_ref != 'devagent-ca212-iterative-module-loader-20261201' && github.ref != 'refs/heads/devagent-ca212-iterative-module-loader-20261201' && github.head_ref != 'devagent-h4-e3-3-import-layout-root-cause-audit-20261201' && github.ref != 'refs/heads/devagent-h4-e3-3-import-layout-root-cause-audit-20261201'
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\Frontend\\Test-FrontendDepthIntegrity.ps1 -RecordExistingGaps -Depth 768 -TimeoutSeconds 20
       - name: Upload CA-2.1 pre-fix frontend observations
-        if: always() && github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.head_ref != 'devagent-ca4-section-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-audit-20261130' && github.head_ref != 'devagent-ca4-section-header-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-fix-20261130' && github.head_ref != 'devagent-ca4-relocation-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-audit-20261130' && github.head_ref != 'devagent-ca4-relocation-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-fix-20261130' && github.head_ref != 'devagent-ca4-imagebase-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-imagebase-fix-20261130' && github.head_ref != 'devagent-ca4-optional-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-optional-header-audit-20261130' && github.head_ref != 'devagent-ca491-pe-directory-verifier-repair-20261130' && github.ref != 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130' && github.head_ref != 'devagent-ca492-rva-virtual-section-bounds-20261201' && github.ref != 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201' && github.head_ref != 'devagent-ca211-module-loader-boundary-20261201' && github.ref != 'refs/heads/devagent-ca211-module-loader-boundary-20261201' && github.head_ref != 'devagent-ca212-iterative-module-loader-20261201' && github.ref != 'refs/heads/devagent-ca212-iterative-module-loader-20261201'
+        if: always() && github.head_ref != 'devagent-ca2-frontend-depth-fix-20261130' && github.ref != 'refs/heads/devagent-ca2-frontend-depth-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-audit-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-20261130' && github.head_ref != 'devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.ref != 'refs/heads/devagent-ca4-entrypoint-unwind-fix-r2-20261130' && github.head_ref != 'devagent-ca4-section-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-audit-20261130' && github.head_ref != 'devagent-ca4-section-header-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-section-header-fix-20261130' && github.head_ref != 'devagent-ca4-relocation-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-audit-20261130' && github.head_ref != 'devagent-ca4-relocation-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-relocation-fix-20261130' && github.head_ref != 'devagent-ca4-imagebase-fix-20261130' && github.ref != 'refs/heads/devagent-ca4-imagebase-fix-20261130' && github.head_ref != 'devagent-ca4-optional-header-audit-20261130' && github.ref != 'refs/heads/devagent-ca4-optional-header-audit-20261130' && github.head_ref != 'devagent-ca491-pe-directory-verifier-repair-20261130' && github.ref != 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130' && github.head_ref != 'devagent-ca492-rva-virtual-section-bounds-20261201' && github.ref != 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201' && github.head_ref != 'devagent-ca211-module-loader-boundary-20261201' && github.ref != 'refs/heads/devagent-ca211-module-loader-boundary-20261201' && github.head_ref != 'devagent-ca212-iterative-module-loader-20261201' && github.ref != 'refs/heads/devagent-ca212-iterative-module-loader-20261201' && github.head_ref != 'devagent-h4-e3-3-import-layout-root-cause-audit-20261201' && github.ref != 'refs/heads/devagent-h4-e3-3-import-layout-root-cause-audit-20261201'
         uses: actions/upload-artifact@v4
         with:
           name: ca-2-1-frontend-depth-pre-fix-${{ github.sha }}
@@ -650,6 +657,11 @@ jobs:
         shell: powershell
         timeout-minutes: 8
         run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ImportFix1.ps1
+      - name: H.4.0-E.3.3 independent import and call-site audit preflight
+        if: github.head_ref == 'devagent-h4-e3-3-import-layout-root-cause-audit-20261201' || github.ref == 'refs/heads/devagent-h4-e3-3-import-layout-root-cause-audit-20261201'
+        shell: powershell
+        timeout-minutes: 5
+        run: .\\Tests\\BaselineProvenance\\Test-H4M1M6ImportPEAudit.ps1
       - name: Compiler integrity audit - reject malformed IAT/descriptor mutations
         shell: powershell
         timeout-minutes: 8
@@ -757,6 +769,32 @@ jobs:
           if ($fix1.milestone -ne 'H.4.0-E.3.2' -or $fix1.disposition -ne 'WINDOWS_M1_M6_FIX1_83_CASE_REPLAY_PASS' -or $fix1.results.executed -ne 83 -or $fix1.results.passed -ne 83 -or $fix1.results.failed -ne 0 -or $fix1.results.skipped -ne 0) { throw 'Fix1 evidence did not satisfy the exact 83/83 Windows acceptance contract.' }
           if ($fix1.compiler.archived_original_executed -ne $false -or $fix1.compiler.execution_tree_is_fix1_candidate -ne $true -or $fix1.setup.archive_verifier_used -ne $true -or $fix1.execution_policy.fix1_evidence_substituted -ne $true -or $fix1.execution_policy.baseline_authorization_granted -ne $false) { throw 'Fix1 compiler/verifier provenance or historical isolation is invalid.' }
           Write-Host 'PASS: historical baseline failure preserved; isolated Fix1 candidate passes all 83 original cases.'
+      - name: H.4.0-E.3.3 Fix1 import-layout root-cause and promotion-readiness audit
+        id: e3-3-audit
+        if: always() && steps.e2-input.outputs.ready == 'true' && steps.e2-audit.outcome == 'success' && steps.e3-1-forensics.outcome == 'success' && steps.e3-original.outcome == 'failure' && steps.e3-2-fix1.outcome == 'success'
+        shell: powershell
+        timeout-minutes: 30
+        env:
+          M1M6_ARCHIVE_PATH: ${{ steps.e2-audit.outputs.m1_m6_archive_path }}
+        run: .\\Tools\\BaselineProvenance\\Invoke-H4M1M6ImportLayoutRootCauseAudit.ps1 -ArchivePath $env:M1M6_ARCHIVE_PATH -OriginalEvidenceDirectory Build/H4.0-E3-Evidence -ForensicsDirectory Build/H4.0-E3.1-Forensics -Fix1EvidenceDirectory Build/H4.0-E3.2-Fix1-Evidence -OutputDirectory Build/H4.0-E3.3-Audit
+      - name: Upload H.4.0-E.3.3 independent audit evidence
+        if: always() && steps.e2-audit.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: h4-0-e3-3-fix1-import-layout-audit-${{ github.sha }}
+          path: Build/H4.0-E3.3-Audit
+          if-no-files-found: warn
+          retention-days: 90
+      - name: H.4.0-E.3.3 promotion-readiness decision gate
+        if: always() && steps.e2-audit.outcome == 'success'
+        shell: powershell
+        run: |
+          if ('${{ steps.e3-3-audit.outcome }}' -ne 'success') { throw 'E.3.3 independent root-cause and promotion-readiness audit did not pass.' }
+          $decision = Get-Content -Raw -LiteralPath 'Build/H4.0-E3.3-Audit/e33-promotion-readiness-decision.json' | ConvertFrom-Json
+          if ($decision.disposition -ne 'QUALIFIED_CANDIDATE' -or $decision.promotion_authorized -ne $false -or $decision.baseline_replacement_authorized -ne $false -or $decision.devagent_readiness -ne 'BLOCKED') { throw 'E.3.3 promotion/readiness boundary was not preserved.' }
+          $lock = Get-Content -Raw -LiteralPath 'Projects/DevAgent/Models/SmolLM2-135M-Instruct.artifact-lock.v1.json' | ConvertFrom-Json
+          if ($lock.artifacts.tokenizer.state -ne 'REVISION_PINNED_HASH_PENDING' -or $lock.artifacts.tokenizerConfig.state -ne 'REVISION_PINNED_HASH_PENDING' -or $lock.qualification.allArtifactsQualified -ne $false) { throw 'Tokenizer revision pins or overall DevAgent readiness unexpectedly changed.' }
+          Write-Host 'PASS: E.3.3 qualifies only the isolated Fix1 candidate; no promotion or DevAgent readiness is authorized.'
       - name: Keep model readiness blocked
         shell: powershell
         run: |
