@@ -440,7 +440,7 @@ jobs:
         if: always() && (github.head_ref == 'devagent-ca493-import-descriptor-metadata-audit-20261201' || github.ref == 'refs/heads/devagent-ca493-import-descriptor-metadata-audit-20261201')
         uses: actions/upload-artifact@v4
         with:
-          name: ca-4-9-3-import-descriptor-metadata-\${{ github.sha }}
+          name: ca-4-9-3-import-descriptor-metadata-${{ github.sha }}
           path: Build/CA493ImportDescriptorMetadata
           if-no-files-found: error
           retention-days: 90
