@@ -2,7 +2,7 @@
 param()
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
-$root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..'))
+$root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $modulePath = Join-Path $root 'Tools\BaselineProvenance\H4M1M6ImportPEAudit.psm1'
 $runnerPath = Join-Path $root 'Tools\BaselineProvenance\Invoke-H4M1M6ImportLayoutRootCauseAudit.ps1'
 $script:passed = 0
