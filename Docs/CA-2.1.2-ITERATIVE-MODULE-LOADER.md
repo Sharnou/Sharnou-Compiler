@@ -1,6 +1,6 @@
 # CA-2.1.2 - Iterative Module-Graph Loading and Deterministic CLI Failure Semantics
 
-**Status:** Implementation candidate; exact-head Windows qualification pending.  
+**Status:** CA-2.1.2.1 implementation candidate; exact-head Windows qualification pending.  
 **Parent:** CA-2.1.1 branch head `54efbaa985ada82680b4e093e80f12eebf727a78`.  
 **Candidate branch:** `devagent-ca212-iterative-module-loader-20261201`.
 
@@ -28,7 +28,7 @@ The intended observable contract is unchanged: relative import resolution, case-
 
 ## 3. Deterministic process failure
 
-A script-level terminating-error trap now emits a stable `Sharnou compiler error:` diagnostic, removes the output path if an executable exists, and exits with status 1. This covers failures occurring before and during linking as well as the existing post-write verifier failure path. Success remains status 0 and requires the normal output generation and verifier path.
+An explicit outer `try/catch` owns the process boundary. Compiler work runs inside a child script scope; terminating errors escape to the outer catch, which emits one normalized `Sharnou compiler error:` line, removes partial output when safe, flushes stderr, and exits with status 1. Source/output canonical-path collisions are rejected before compilation and the source path is excluded from cleanup. This covers failures occurring before and during linking as well as the existing post-write verifier failure path. Success remains status 0 and requires the normal output generation and verifier path.
 
 The process contract is explicit:
 - successful compile: exit code 0 and a PE output independently accepted by `Tools/SharnouPEVerify.ps1`;
@@ -36,7 +36,7 @@ The process contract is explicit:
 
 ## 4. Qualification added
 
-`Tests/Frontend/Test-ModuleLoaderIterative.ps1` runs each compiler and verifier invocation in a separate Windows PowerShell process. It creates linear chains of 64, 1,024, and 4,096 imported modules, a diamond graph with repeated imports and a relative path alias, a missing-import failure, and a cyclic graph. Successful outputs are independently verified. Failure cases require nonzero exit, the deterministic diagnostic prefix, and no executable.
+`Tests/Frontend/Test-ModuleLoaderIterative.ps1` runs each compiler and verifier invocation in a separate Windows PowerShell process. It creates linear chains of 64, 1,024, and 4,096 imported modules, a diamond graph with repeated imports and a relative path alias, a missing-import failure, and a cyclic graph. Each failure case is repeated to compare stderr byte-for-byte and rejects PowerShell stack/record formatting. The source/output collision case records and compares the source SHA-256 before and after both attempts; the source file is not misclassified as a generated output. Successful outputs are independently verified. Failure cases require nonzero exit, the deterministic diagnostic prefix, and no executable.
 
 The Windows workflow runs this suite on the exact CA-2.1.2 branch head and retains `Build/CA212` as an artifact. Existing frontend guard requalification and the frozen baseline remain separate controls.
 
