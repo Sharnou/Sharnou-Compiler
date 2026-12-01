@@ -10,8 +10,10 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 if ($Depths.Count -lt 2) { throw 'At least two module-chain depths are required.' }
-if (($Depths | Where-Object { $_ -lt 2 -or $_ -gt 4096 }).Count -gt 0) { throw 'Every depth must be between 2 and 4096 modules.' }
-if (($Depths | Select-Object -Unique).Count -ne $Depths.Count) { throw 'Depth values must be unique.' }
+$invalidDepths = @($Depths | Where-Object { $_ -lt 2 -or $_ -gt 4096 })
+if ($invalidDepths.Count -gt 0) { throw 'Every depth must be between 2 and 4096 modules.' }
+$uniqueDepths = @($Depths | Select-Object -Unique)
+if ($uniqueDepths.Count -ne $Depths.Count) { throw 'Depth values must be unique.' }
 if ((@($Depths | Sort-Object) -join ',') -ne (@($Depths) -join ',')) { throw 'Depth values must be in ascending order.' }
 if ($TimeoutSeconds -lt 5 -or $TimeoutSeconds -gt 180) { throw 'TimeoutSeconds must be between 5 and 180.' }
 if ($VerifierTimeoutSeconds -lt 5 -or $VerifierTimeoutSeconds -gt 90) { throw 'VerifierTimeoutSeconds must be between 5 and 90.' }
