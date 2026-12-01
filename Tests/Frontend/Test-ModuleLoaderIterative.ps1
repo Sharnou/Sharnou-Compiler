@@ -62,7 +62,7 @@ try {
         $dir = Join-Path $build ('linear-' + $count)
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
         for ($i=0; $i -lt $count; $i++) {
-            $next = if ($i -eq ($count - 1)) { 'print(7);' } else { 'import "m' + ($i + 1) + '.sharnou";' }
+            $next = if ($i -eq ($count - 1)) { '' } else { 'import "m' + ($i + 1) + '.sharnou";' }
             Write-Source -Path (Join-Path $dir ('m' + $i + '.sharnou')) -Text $next
         }
         $rootSource = Join-Path $dir 'root.sharnou'
@@ -72,7 +72,7 @@ try {
 
     $dag = Join-Path $build 'diamond'
     New-Item -ItemType Directory -Path $dag -Force | Out-Null
-    Write-Source (Join-Path $dag 'leaf.sharnou') 'print(3);'
+    Write-Source (Join-Path $dag 'leaf.sharnou') ''
     Write-Source (Join-Path $dag 'left.sharnou') 'import "leaf.sharnou";'
     Write-Source (Join-Path $dag 'right.sharnou') 'import "leaf.sharnou";'
     Write-Source (Join-Path $dag 'root.sharnou') ('import "left.sharnou";' + [Environment]::NewLine + 'import "right.sharnou";' + [Environment]::NewLine + 'import "./left.sharnou";' + [Environment]::NewLine + 'print(1);')
