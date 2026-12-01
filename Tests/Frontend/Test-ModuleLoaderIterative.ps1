@@ -96,7 +96,14 @@ function Invoke-CompileAndVerify {
     })
 }
 
+$exitProbePath = Join-Path $build 'process-exit-probe.ps1'
+Write-Source -Path $exitProbePath -Text "[Console]::Error.WriteLine('exit-probe'); [Console]::Error.Flush(); [System.Environment]::Exit(37)"
+$processExitProbe = Invoke-Child -Name 'process-exit-probe' -Arguments @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$exitProbePath)
+
 try {
+    if ($processExitProbe.exit_code -ne 37 -or $processExitProbe.timed_out) {
+        throw ("Start-Process exit-code capture probe failed: expected 37, got {0}." -f $processExitProbe.exit_code)
+    }
     if (-not (Test-Path -LiteralPath $compiler -PathType Leaf) -or -not (Test-Path -LiteralPath $verifier -PathType Leaf)) {
         throw 'Compiler or independent PE verifier is missing.'
     }
@@ -155,7 +162,7 @@ try {
     Invoke-CompileAndVerify -Name 'cycle-nonzero-no-output' -SourcePath (Join-Path $cycle 'a.sharnou') -ExpectSuccess $false
 
     $report = [ordered]@{
-        schema_version=2; milestone='CA-2.1.2.1'; checks=$script:Checks
+        schema_version=3; milestone='CA-2.1.2.1'; process_exit_probe=$processExitProbe; checks=$script:Checks
         passed=($script:Failures.Count -eq 0); failures=$script:Failures.ToArray()
         results=$script:Results.ToArray(); frozen_83_case_reference_modified=$false
     }
