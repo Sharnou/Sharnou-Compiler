@@ -9,31 +9,21 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# Establish a deterministic command-line failure contract. The script-level
-# trap covers terminating errors from imports, lexing, parsing, graph loading,
-# code generation, and post-write validation.
-$script:CompilerOutputPath = $null
-$script:CompilerSourcePath = $null
-try { $script:CompilerOutputPath = [System.IO.Path]::GetFullPath($Output) } catch {}
-try { $script:CompilerSourcePath = [System.IO.Path]::GetFullPath($Source) } catch {}
-trap {
-    $failureMessage = [string]$_.Exception.Message
-    if ([string]::IsNullOrWhiteSpace($failureMessage)) { $failureMessage = 'Compilation failed.' }
-    $outputIsSource = (-not [string]::IsNullOrWhiteSpace($script:CompilerOutputPath) -and
-        -not [string]::IsNullOrWhiteSpace($script:CompilerSourcePath) -and
-        [string]::Equals($script:CompilerOutputPath,$script:CompilerSourcePath,[System.StringComparison]::OrdinalIgnoreCase))
-    if (-not $outputIsSource -and -not [string]::IsNullOrWhiteSpace($script:CompilerOutputPath) -and
-        (Test-Path -LiteralPath $script:CompilerOutputPath -PathType Leaf)) {
-        Remove-Item -LiteralPath $script:CompilerOutputPath -Force -ErrorAction SilentlyContinue
+# Explicit process boundary: all compiler work executes inside one child
+# script scope. A terminating error escapes this scope and is converted exactly
+# once into a stable stderr diagnostic and a nonzero process exit status.
+$script:CompilerOutputPath = [System.IO.Path]::GetFullPath($Output)
+$script:CompilerSourcePath = [System.IO.Path]::GetFullPath($Source)
+$script:CompilerOutputIsSource = [System.String]::Equals(
+    $script:CompilerOutputPath,
+    $script:CompilerSourcePath,
+    [System.StringComparison]::OrdinalIgnoreCase
+)
+try {
+    if ($script:CompilerOutputIsSource) {
+        throw 'Source and output paths must be different.'
     }
-    [Console]::Error.WriteLine(('Sharnou compiler error: {0}' -f $failureMessage))
-    [Console]::Error.Flush()
-    # In a PowerShell trap, `break` rethrows the trapped error to the
-    # parent scope and aborts this script. A plain `throw` is handled by the
-    # same trap and can let -File finish with exit code 0.
-    break
-}
-
+    & {
 # Bounded front-end recursion budgets: keep PowerShell stack use deterministic.
 $script:MaxExpressionNesting = 24
 $script:MaxUnaryOperators = 64
@@ -4291,4 +4281,18 @@ Write-Host "Created native x64 PE32+ executable: $outputFullPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
 Write-Host 'Sections: .text, .rdata, .idata, .reloc, .pdata, .xdata; imports: KERNEL32.dll, USER32.dll, D3D11.dll, DXGI.dll, and Ws2_32.dll'
 Write-Host "SHA-256: $sha256"
-Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.' 
+Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.'
+    }
+} catch {
+    $failureMessage = [string]$_.Exception.GetBaseException().Message
+    if ([string]::IsNullOrWhiteSpace($failureMessage)) { $failureMessage = 'Compilation failed.' }
+    $failureMessage = [System.Text.RegularExpressions.Regex]::Replace($failureMessage, '\s+', ' ').Trim()
+    if (-not $script:CompilerOutputIsSource -and
+        -not [string]::IsNullOrWhiteSpace($script:CompilerOutputPath) -and
+        (Test-Path -LiteralPath $script:CompilerOutputPath -PathType Leaf)) {
+        try { Remove-Item -LiteralPath $script:CompilerOutputPath -Force -ErrorAction Stop } catch {}
+    }
+    [Console]::Error.WriteLine(('Sharnou compiler error: {0}' -f $failureMessage))
+    [Console]::Error.Flush()
+    exit 1
+}
