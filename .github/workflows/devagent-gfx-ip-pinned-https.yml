@@ -38,6 +38,7 @@ on:
       - devagent-ca493-import-descriptor-metadata-audit-20261201
       - devagent-ca494-import-timestamp-policy-20261201
       - devagent-ca4941-evidence-report-correction-20261201
+      - devagent-ca212-iterative-module-loader-20261201
   pull_request:
     branches:
       - devagent-ca491-pe-directory-verifier-repair-20261130
@@ -90,6 +91,7 @@ on:
       - 'Docs/CA-2.1-FRONTEND-DEPTH-AUDIT.md'
       - 'Docs/CA-2.2-FRONTEND-DEPTH-GUARDS.md'
       - 'Tests/Frontend/Test-ModuleLoaderRecursionBoundary.ps1'
+      - 'Tests/Frontend/Test-ModuleLoaderIterative.ps1'
       - 'Docs/CA-2.1.1-MODULE-LOADER-RECURSION-BOUNDARY.md'
       - 'Tests/PEVerifier/Test-EntryPointUnwindConsistencyAudit.ps1'
       - 'Tests/PEVerifier/Test-SectionHeaderIntegrityAudit.ps1'
@@ -208,6 +210,7 @@ jobs:
             'Docs/CA-2.1-FRONTEND-DEPTH-AUDIT.md',
             'Docs/CA-2.2-FRONTEND-DEPTH-GUARDS.md',
             'Tests/Frontend/Test-ModuleLoaderRecursionBoundary.ps1',
+            'Tests/Frontend/Test-ModuleLoaderIterative.ps1',
             'Docs/CA-2.1.1-MODULE-LOADER-RECURSION-BOUNDARY.md',
             'Tests/PEVerifier/Test-EntryPointUnwindConsistencyAudit.ps1',
             'Docs/CA-4.1-ENTRYPOINT-UNWIND-CONSISTENCY-AUDIT.md',
@@ -344,6 +347,21 @@ jobs:
           path: Build/FrontendDepthGuards
           if-no-files-found: warn
           retention-days: 90
+      - name: CA-2.1.2 iterative module-loader and deterministic CLI qualification
+        id: ca2-1-2-iterative-loader
+        if: github.head_ref == 'devagent-ca212-iterative-module-loader-20261201' || github.ref == 'refs/heads/devagent-ca212-iterative-module-loader-20261201'
+        shell: powershell
+        timeout-minutes: 45
+        run: .\Tests\Frontend\Test-ModuleLoaderIterative.ps1 -TimeoutSeconds 180
+      - name: Upload CA-2.1.2 iterative-loader evidence
+        if: always() && (github.head_ref == 'devagent-ca212-iterative-module-loader-20261201' || github.ref == 'refs/heads/devagent-ca212-iterative-module-loader-20261201')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ca-2-1-2-iterative-module-loader-${{ github.event.pull_request.head.sha || github.sha }}
+          path: Build/CA212
+          if-no-files-found: warn
+          retention-days: 90
+
       - name: CA-2.1.1 isolated module-loader recursion boundary matrix
         id: ca2-1-1-module-loader-boundary
         if: always() && (github.head_ref == 'devagent-ca211-module-loader-boundary-20261201' || github.ref == 'refs/heads/devagent-ca211-module-loader-boundary-20261201')
