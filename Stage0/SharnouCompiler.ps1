@@ -13,11 +13,16 @@ $ErrorActionPreference = 'Stop'
 # trap covers terminating errors from imports, lexing, parsing, graph loading,
 # code generation, and post-write validation.
 $script:CompilerOutputPath = $null
+$script:CompilerSourcePath = $null
 try { $script:CompilerOutputPath = [System.IO.Path]::GetFullPath($Output) } catch {}
+try { $script:CompilerSourcePath = [System.IO.Path]::GetFullPath($Source) } catch {}
 trap {
     $failureMessage = [string]$_.Exception.Message
     if ([string]::IsNullOrWhiteSpace($failureMessage)) { $failureMessage = 'Compilation failed.' }
-    if (-not [string]::IsNullOrWhiteSpace($script:CompilerOutputPath) -and
+    $outputIsSource = (-not [string]::IsNullOrWhiteSpace($script:CompilerOutputPath) -and
+        -not [string]::IsNullOrWhiteSpace($script:CompilerSourcePath) -and
+        [string]::Equals($script:CompilerOutputPath,$script:CompilerSourcePath,[System.StringComparison]::OrdinalIgnoreCase))
+    if (-not $outputIsSource -and -not [string]::IsNullOrWhiteSpace($script:CompilerOutputPath) -and
         (Test-Path -LiteralPath $script:CompilerOutputPath -PathType Leaf)) {
         Remove-Item -LiteralPath $script:CompilerOutputPath -Force -ErrorAction SilentlyContinue
     }
