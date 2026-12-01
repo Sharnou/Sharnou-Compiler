@@ -1,4 +1,4 @@
-# CA-2.1.1 — Module Loader Recursion Boundary and Frontend Depth Requalification
+# CA-2.1.1 - Module Loader Recursion Boundary and Frontend Depth Requalification
 
 **Status:** Evidence-only investigation; no production compiler change is authorized by this milestone.  
 **Parent exact head:** <code>30f09e11e6c9559af52bff9c44be8d26ee8d15d7</code> (CA-4.9.4.1 evidence-report correction candidate).  
