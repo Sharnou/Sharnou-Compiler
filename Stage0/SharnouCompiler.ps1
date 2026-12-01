@@ -4297,7 +4297,8 @@ Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime
     }
     [Console]::Error.WriteLine(('Sharnou compiler error: {0}' -f $failureMessage))
     [Console]::Error.Flush()
-    # Force the Windows PowerShell host process status; do not rely on
-    # scriptblock-local exit propagation through the invocation boundary.
-    [System.Environment]::Exit(1)
+    # Set the console host's process status explicitly, then terminate the
+    # script. The Windows PowerShell 5.1 host owns the final exit code.
+    $host.SetShouldExit(1)
+    exit 1
 }
