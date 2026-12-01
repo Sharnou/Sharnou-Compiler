@@ -170,6 +170,7 @@ function Get-E33CandidateImportAudit {
             $iatValue = [long](Read-E33U64 $Bytes ($iatMap.offset + ($apiIndex * 8)))
             if ($lookupValue -le 0 -or $lookupValue -ne $iatValue -or $lookupValue -gt 0x7FFFFFFF) { throw ('Lookup and IAT thunk values differ or are not valid PE32+ name RVAs for '+$dll.value+'.') }
             $hintNameRva = $lookupValue
+            if (($hintNameRva % 2) -ne 0) { throw 'PE import-by-name record is not word-aligned.' }
             $hintNameMap = Get-E33RvaFileOffset -Bytes $Bytes -Header $header -Rva $hintNameRva -Length 3
             if ($hintNameMap.section -ne '.idata') { throw 'Import-by-name record is not backed by .idata.' }
             $hint = [int](Read-E33U16 $Bytes $hintNameMap.offset)
