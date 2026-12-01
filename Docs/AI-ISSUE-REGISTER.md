@@ -1,48 +1,49 @@
 # AI Issue Register - Sharnou Compiler
 
-**Last reviewed:** 2026-11-26
+**Last reviewed:** 2026-12-01
 **Live session tracker:** [Issue #8 - AI Development Plan and Live Session State](https://github.com/Sharnou/Sharnou-Compiler/issues/8)
 
 This register separates active blockers from historical findings. Do not close an issue or mark a risk resolved without the stated evidence.
 
 ## Active blockers
 
-### B1 - Frozen 83-case M1-M6 baseline not integrated into the default branch
+### B1 - Frozen 83-case M1-M6 baseline not integrated/provenance-qualified on the default branch
 
 - Tracking issue: [#9 - Restore and pin the exact frozen 83-case Milestone 1-6 regression baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9).
-- Current default HEAD: `f80dae6fc6efccce84bc733a7529664085b3250e`; the five `Tests/BaselineM6` paths are still absent from default.
-- PR #6 remains OPEN / UNMERGED at `9dfe1bc09685a6f7deb9d29b5192b1aae0686039`, 15 ahead / 55 behind. Latest branch runs [44700641397](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641397) passed 83/83 and [44700641419](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641419) passed Stage 7A 23/23. Do not merge PR #6.
-- Draft PR #18 at `3cefcd4dc9ecdd68dee137749a1dbd27f145e88c` carries the baseline in a broader integrated candidate. Windows runs [45772673986](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/45772673986) and [45772673929](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/45772673929) both pass 83/83 on the exact head. PR #18 remains open/draft and has not been integrated.
-- Inventory: Stage 2 25, Stage 4 20, PE verifier 4, Stage 5 25, Stage 6 9. The runner reports suite totals, not polarity.
-- The candidate manifest explicitly sets `members_verified_against_original_sha256_manifest: false`; the runner verifies the compressed payload and embedded member hashes but does not independently load the original `SHA256SUMS.txt`.
-- File-by-file comparison with the separate R25-R4 archive (SHA-256 `CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274`) remains NOT RUN.
-- **Status: WINDOWS CI PASS ON OPEN DRAFT PR #18; DEFAULT-BRANCH BASELINE NOT RESTORED; ORIGINAL-MANIFEST AND R25-R4 PROVENANCE GATES OPEN.**
+- Current default HEAD: `66f44eaa354df93e373b02d81ccced002b3ec56a`; `Tests/BaselineM6/manifest.json` is absent from default (GitHub contents API 404).
+- PR #6 remains OPEN / UNMERGED at `9dfe1bc09685a6f7deb9d29b5192b1aae0686039`; compare is DIVERGED, 15 commits ahead / 73 behind current default. Do not merge or rebase it automatically.
+- Exact-head Windows run [44700641397](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641397) passed 83/83; [44700641419](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641419) passed Stage 7A 23/23 on the same PR #6 head. The suite inventory is Stage 2 25, Stage 4 20, PE verifier 4, Stage 5 25, Stage 6 9. The runner does not publish an aggregate positive/negative split.
+- The PR #6 manifest says `members_verified_against_original_sha256_manifest: true`, but its runner verifies the compressed payload and member hashes embedded in that payload; it does not open/parse the original `SHA256SUMS.txt`. The original ZIP and original manifest are not among PR #6's five changed paths. The Stage 2 legacy `if` negative is also adapted into a positive in a temporary harness; the archived payload/script remain unchanged.
+- The separate R25-R4 archive comparison (SHA-256 `CA01AEACB2E35C6E8039E58F15202A01399DAEA3E0A24E7B4D357772C8EF1274`) remains NOT RUN.
+- PR #18's current head is `ffd6dc9bd7ea086d01d79d89b7675629e41f6ada`, 203 ahead / 18 behind; its older 83/83 evidence belongs to an earlier head and is not current-head qualification.
+- **Status: WINDOWS CI PASS ON OPEN PR #6; DEFAULT BASELINE ABSENT; ORIGINAL-MANIFEST AND R25-R4 PROVENANCE GATES OPEN.** Keep issue #9 open.
 
 ### B2 - User-local Milestone 7A acceptance not yet recorded
 
 - Tracking issue: [#10 - Milestone 7A native control-flow verification](https://github.com/Sharnou/Sharnou-Compiler/issues/10).
-- Default-branch run [45638680338](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/45638680338) passed 23/23 on `6899a086bb9b212a7a1e714d1e8fba375ae28fb6`; current default HEAD is three documentation commits ahead, with only `Docs/AI-SESSION-STATE.md` changed.
-- Draft PR #18 adds one branch-condition-code positive case and passes 24/24 on exact head `3cefcd4dc9ecdd68dee137749a1dbd27f145e88c` in run [45772673929](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/45772673929): 9 positive runtime, 12 negative diagnostic, 3 instruction checks.
-- **Status: DEFAULT WINDOWS CI PASS 23/23; PR #18 WINDOWS CI PASS 24/24; USER-LOCAL WINDOWS ACCEPTANCE NOT REPORTED.** Keep issue #10 open.
+- Default-branch Windows run [46366900353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46366900353), job `windows-stage7a` / `141674577333`, passed 23/23 on exact HEAD `66f44eaa354df93e373b02d81ccced002b3ec56a`.
+- Stage 7A accounting: 8 positive runtime cases, 12 negative parser/type diagnostics, and 3 instruction-presence checks. The instruction checks do not decode/validate rel32 branch destinations.
+- PR #6 run [44700641419](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641419) also passed 23/23 on the same feature-branch head as the 83-case run.
+- **Status: DEFAULT WINDOWS CI PASS 23/23; USER-LOCAL WINDOWS ACCEPTANCE NOT REPORTED.** Keep issue #10 open.
 
-### B3 - Native self-hosting and autonomous DevAgent gates not yet met
+### B3 - Self-hosting, 7B implementation and autonomous DevAgent gates remain incomplete
 
-- Tracking issue: [#8 - AI Development Plan and Live Session State](https://github.com/Sharnou/Sharnou-Compiler/issues/8); DevAgent track: [#14](https://github.com/Sharnou/Sharnou-Compiler/issues/14).
-- The default branch still has no Sharnou-written self-hosted compiler or native `SharnouCompiler.exe` round trip. PR #5's 7B implementation remains unaccepted and is not part of the default branch.
-- PR #18 contains a native typed test-tool broker foundation, but it is open/draft and not security-accepted. Local inference, persistent worker, evidence journal, checkpoint/recovery, deployment, and restart proof are absent.
-- **Status: BLOCKED BY DEFAULT-BASELINE INTEGRATION, USER-LOCAL ACCEPTANCE, REMAINING ABI CONTRACTS, AND DEVAGENT SECURITY GATES.**
+- Compiler scope 7B-7E is USER-APPROVED in section 12 of `Docs/AI-DEVELOPMENT-PLAN.md`; this does not accept an existing PR or authorize this automation to write source, dispatch workflows, or merge.
+- PR #5 remains OPEN / UNMERGED at `0b8dee87b699eabcaaac37f111686231fb29a82c`, 2 ahead / 73 behind and diverged from current default. Historical run [44693097619](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44693097619) passed Stage 7A 23/23 and Stage 7B 32/32 (15 positive, 13 negative, 4 instruction checks), but did not run the 83-case baseline. Do not merge/copy this stale candidate automatically.
+- The bounded 7B proposal is a 39-case suite (20 positive, 15 negative, 4 instruction checks) and a 145-result same-head gate (83 baseline + 23 Stage 7A + 39 Stage 7B). Add four dynamic-variable-left AND/OR skip/evaluate cases, Boolean function argument/return rejection, a three-level nested-loop target case, and rel32 target validation. The reviewed dynamic-left constant evaluator conservatively checks the RHS because it may be reached at runtime; no runtime short-circuit defect was proven.
+- PR #7 remains OPEN / DRAFT at `ac3849800412b1208acb540ef090ffb3ac0455ca`, 9 ahead / 73 behind. Run [44758761226](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44758761226) built and ran a native test orchestrator (SHA-256 `9F128ED96972858B13C763B4324813B3D6A1970737F2403C10C70717CE947341`, process exit 0, artifact 14654214120); it explicitly reports native self-hosted `SharnouCompiler.exe` as NOT YET IMPLEMENTED.
+- PR #18 remains OPEN / DRAFT / UNMERGED at `ffd6dc9bd7ea086d01d79d89b7675629e41f6ada`; the process-broker/security candidate is not accepted at this current head. Local inference, durable AI worker/checkpoint/recovery, Windows-host deployment, and restart proof remain absent. Model-facing process execution remains DISABLED.
+- **Status: 7B SCOPE APPROVED / IMPLEMENTATION PENDING; NATIVE TEST ORCHESTRATOR WINDOWS CI PASS; AUTONOMOUS AI AGENT NOT IMPLEMENTED.**
 
 ## Historical / carry-forward issues
 
 ### H1 - R26.0 baseline and Windows x64 ABI audit
 
-- Tracking issue: [#1 - R26.0: Pin R25-R4 baseline, replay 83-case regression, and audit Windows x64 ABI](https://github.com/Sharnou/Sharnou-Compiler/issues/1).
-- PR #18 provides a Windows-tested candidate for large-frame page probing, `.pdata` / `.xdata` unwind metadata, PE exception-directory validation, and runtime ABI sentinels. Run [45772673929](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/45772673929) passed stack-probe/unwind 6/6 and Runtime ABI PASS on exact head `3cefcd4dc9ecdd68dee137749a1dbd27f145e88c`.
-- Runtime ABI coverage includes integer argument values through 16 arguments, rejection of 17, nonvolatile RBX/RBP/RSI/RDI/R12-R15 sentinels, live RSP alignment, and higher-arity Windows API probes.
-- `Emit-Win64CallIat` is a checked stack-argument emitter (up to 12 typed stack descriptors, shadow space, 16-byte frame alignment). The first four register arguments remain manually prepared at call sites; a complete signature registry/type-driven register-and-stack marshaller is not established.
-- PE unwind structures are emitted and statically verified, but no explicit OS `RtlVirtualUnwind` / exception-dispatch runtime test was found.
-- PR #18 remains OPEN / DRAFT; default compiler/verifier still contain the earlier four-section implementation. User-local validation is NOT RUN.
-- **Status: STACK PROBE / UNWIND STRUCTURE / RUNTIME ABI WINDOWS CI PASS ON DRAFT PR #18; FULL ABI ACCEPTANCE OPEN.**
+- Tracking issue: [#1 - R26.0: Pin R25-R4 baseline, replay 83-case regression, and audit Windows x64 ABI](https://github.com/Sharnou/Sharnou-Compiler/issues/1); H.4.0 reconciliation: [#58](https://github.com/Sharnou/Sharnou-Compiler/issues/58).
+- PR #60 H.4.0-B remains OPEN / DRAFT / UNMERGED at `50f2503a6fb0c368b60b6c76ae99808cf16f129f`. Runs [46233908168](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46233908168) and [46233928116](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46233928116) passed H.1/H.2/H.3 plus inherited 198 cases (266/266), stack-probe/unwind 6/6, and named runtime ABI/instruction checks.
+- H.4.0-D OS `RtlLookupFunctionEntry` / `RtlVirtualUnwind` execution remains NOT RUN; H.4.0-C signature-driven register-plus-stack API marshalling remains incomplete; H.4.0-E baseline provenance and H.4.0-F same-head combined qualification remain open.
+- PR #18 current head `ffd6dc9bd7ea086d01d79d89b7675629e41f6ada` is 203 ahead / 18 behind; earlier ABI/broker Windows runs cited in its history are on an earlier head and do not qualify the current head.
+- **Status: PARTIAL WINDOWS CI PASS ON OPEN DRAFT CANDIDATES; FULL ABI ACCEPTANCE OPEN.** Keep issue #1 open.
 
 ## Resolved user-reported milestones
 
