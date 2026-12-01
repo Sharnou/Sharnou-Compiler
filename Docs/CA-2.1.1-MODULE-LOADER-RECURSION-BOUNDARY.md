@@ -1,0 +1,113 @@
+# CA-2.1.1 — Module Loader Recursion Boundary and Frontend Depth Requalification
+
+**Status:** Evidence-only investigation; no production compiler change is authorized by this milestone.  
+**Parent exact head:** <code>30f09e11e6c9559af52bff9c44be8d26ee8d15d7</code> (CA-4.9.4.1 evidence-report correction candidate).  
+**Candidate branch:** <code>devagent-ca211-module-loader-boundary-20261201</code>.
+
+## 1. Decision boundary
+
+CA-2.1.1 determines the behavior of the recursive module loader before any production limit or implementation change is proposed.
+
+At the parent head, <code>Stage0/SharnouCompiler.ps1</code> implements <code>Load-Module</code> recursively. It inserts a module into <code>$script:ModuleMap</code> in the <code>Loading</code> state, rejects a revisit while that module is still loading, and recursively calls <code>Load-Module -Path $target</code> for each import. This is effective cycle detection, but the inspected function does not impose an explicit maximum acyclic import depth.
+
+The prior 768-module acyclic case compiled and passed PE verification. That result establishes behavior at the tested point only; it does not establish a maximum safe depth.
+
+## 2. Preserved evidence and separation
+
+The earlier CA-2.1 Windows observation is retained unchanged:
+
+- Workflow run: <code>46619137948</code>.
+- Exact tested head: <code>30f09e11e6c9559af52bff9c44be8d26ee8d15d7</code>.
+- CA-2.1 observation artifact: <code>15470673963</code>.
+- Acyclic chain: 769 modules, compiled in 4,976 ms, output size 7,168 bytes, independent PE verification passed.
+- Four other frontend stress categories at depth 768 produced controlled diagnostics on the tested head.
+
+The CA-2.1.1 run does not replace, rewrite, or reinterpret that artifact. It adds a separate module-depth matrix and repeats the existing frontend-depth regression suite.
+
+The frozen 83/83 compiler reference, historical M1-M6 evidence, CA-4.9.4 verifier policy, and CA-4.9.4.1 evidence-report correction are outside the mutation scope. The compiler and PE verifier hashes are recorded before and after the measurement.
+
+## 3. Acyclic module-chain matrix
+
+The Windows harness generates independent linear import graphs at:
+
+| Module count | Purpose |
+| ---: | --- |
+| 64 | Shallow loader control |
+| 256 | Early scaling point |
+| 768 | Reproduction of the prior successful scale |
+| 1,024 | First point above the prior 768-module observation |
+| 2,048 | High-depth stress point |
+| 4,096 | Maximum requested stress depth |
+
+Each graph consists of one root source plus the stated number of imported modules. Each imported module has at most one outgoing import, so the import recursion depth is directly observable and is not conflated with fan-out.
+
+Every compile is executed in its own Windows PowerShell child process. Standard output, standard error, process ID, exit code, elapsed time, timeout state, termination confirmation, peak working set (when available), input hash, output hash, and diagnostic classification are retained. A timeout or an unhandled failure is not relabeled as a stack overflow without a corresponding signature.
+
+Every successful compiler output is independently passed through <code>Tools/SharnouPEVerify.ps1</code> in a separate child process. Every failed compiler case is checked for the absence of an executable output. The harness deletes a stale output before each invocation.
+
+The matrix is observational. It does not choose an arbitrary production limit. If all points succeed, the supported statement is only that the tested range completed. If a failure is observed, the result brackets the next investigation; it does not automatically prove the exact maximum safe depth.
+
+## 4. Independent cycle tests
+
+The harness tests a two-module cycle and a 64-module ring cycle independently from the acyclic matrix. Both must be rejected by the existing <code>Loading</code>-state cycle detection, and neither may leave an executable.
+
+Cycle rejection and acyclic depth are distinct properties. Passing the cycle tests does not demonstrate a safe maximum for a long acyclic chain.
+
+## 5. Frontend depth requalification
+
+The Windows workflow also reruns the existing <code>Tests/Frontend/Test-FrontendDepthGuards.ps1</code> suite with its 768-module acyclic control. This requalifies the current unary, expression, block, semantic-AST, shallow-control, module-chain, and cycle expectations without changing their accepted limits.
+
+The existing depth contract remains:
+
+- Expression nesting: 24.
+- Unary operators: 64.
+- Block nesting: 64.
+- Semantic AST depth: 64.
+
+No changes to these limits are part of CA-2.1.1.
+
+## 6. Outcome interpretation
+
+The harness distinguishes at least:
+
+- <code>COMPILED_AND_VERIFIED</code>: compile succeeded and independent PE verification passed.
+- <code>CONTROLLED_DIAGNOSTIC</code>: a source-located diagnostic was produced and no executable was left.
+- <code>CALL_DEPTH_OVERFLOW</code>: PowerShell reported its call-depth overflow signature.
+- <code>FATAL_STACK_FAILURE</code>: a stack-overflow or fatal execution signature was captured.
+- <code>TIMED_OUT</code>: the child exceeded its explicit deadline.
+- <code>ABNORMAL_EXIT</code>: the child exited nonzero without a more specific classification.
+- <code>EXIT_ZERO_WITHOUT_EXECUTABLE</code>: the child exited zero but produced no executable and no recognized source-located diagnostic.
+- <code>PE_VERIFICATION_FAILED</code>: compiler output existed but the independent verifier did not pass.
+- <code>EXPECTED_CYCLE_REJECTION</code>: a cycle was rejected and no executable was produced.
+
+A failed high-depth child does not terminate the parent harness. The report and raw child logs are written before the harness returns a failing status for uncontrolled behavior. The workflow uploads evidence with an unconditional artifact step.
+
+## 7. Acceptance criteria
+
+CA-2.1.1 is evidence-complete only when:
+
+1. The 64-module control compiles and passes independent PE verification.
+2. Every requested depth is represented in the report, including timeouts and abnormal outcomes.
+3. Compiler and verifier source hashes are unchanged before and after the run.
+4. The module-input inventory is complete and its canonical SHA-256 is recorded.
+5. The two-node and 64-node cycles are rejected without output.
+6. No failed compiler invocation leaves a PE or executable file.
+7. The existing CA-2.2 frontend depth guard suite passes unchanged.
+8. The frozen 83/83 reference and historical artifacts remain untouched.
+
+An uncontrolled failure makes the investigation report valuable but leaves the acceptance gate red. A red run must be inspected; it must not trigger a production change by itself.
+
+## 8. Next decision after the evidence
+
+If the matrix exposes a transition between the greatest verified depth and the first failing depth, the follow-up must refine that interval with isolated midpoint probes and distinguish:
+
+- an explicit compiler diagnostic,
+- PowerShell <code>CallDepthOverflow</code>,
+- native CLR or process stack failure,
+- timeout or resource exhaustion,
+- successful compilation with invalid PE output,
+- and incorrect command-line exit semantics.
+
+Only after the failure mechanism and a defensible resource budget are established may a separate code-bearing milestone propose a loader depth guard or iterative traversal. Cycle detection, path normalization, module-count budgets, total-token budgets, and source-size budgets must remain separate invariants.
+
+No production source repair, new depth limit, baseline promotion, merge, or release is authorized by CA-2.1.1.
