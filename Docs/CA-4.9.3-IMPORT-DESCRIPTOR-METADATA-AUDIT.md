@@ -30,7 +30,7 @@ For every non-null descriptor it mutates only:
 - `TimeDateStamp` to 1 and `0xFFFFFFFF`;
 - `ForwarderChain` to 1 and `0xFFFFFFFF`.
 
-It also mutates each of those fields in the null descriptor as a guard control. Every candidate is passed only to the unchanged verifier and is never executed. The report records each PE's SHA-256, changed offsets, actual acceptance, diagnostic, descriptor index, baseline geometry, exact commit/run, Windows runner, PowerShell version, and hashes of compiler/verifier/fixture/test driver.
+It also mutates each of those fields in the null descriptor as a guard control. Every candidate is passed only to the unchanged verifier and is never executed. The test proves that all differing bytes are confined to the selected four-byte DWORD field and that its before/after values match the requested mutation. A DWORD value of 1 written over zero changes only one byte in the file-level diff; it is still a single four-byte field mutation. The report records each PE's SHA-256, target DWORD offset and before/after values, changed byte offsets, actual acceptance, diagnostic, descriptor index and original metadata values, baseline geometry, exact commit/run, Windows runner, PowerShell version, and hashes of compiler/verifier/fixture/test driver.
 
 The probe values are observations, not universal invalidity assertions. The only mandatory rejection expectations are the existing all-zero terminator controls.
 
@@ -39,7 +39,7 @@ The probe values are observations, not universal invalidity assertions. The only
 - Exact-head Windows PowerShell 5.1 workflow completes successfully.
 - Clean Stage0 baseline passes the unchanged verifier.
 - Every descriptor is bounded by the declared Import Directory; a null terminator exists within the directory.
-- Every mutation changes exactly one DWORD (four bytes) and is retained in the artifact.
+- Every probe targets exactly one four-byte DWORD field; all changed bytes must remain inside that field, and the requested DWORD before/after values must be independently checked. The byte-level diff may contain between one and four changed bytes. Every mutated PE is retained in the artifact.
 - Both null-terminator metadata controls reject with the expected stable diagnostic.
 - Dedicated artifact is uploaded from `Build/CA493ImportDescriptorMetadata` with `if-no-files-found: error`.
 - Independently inspect the report and ZIP: exact commit/run, all case members, no missing/extra case PE, and every PE SHA-256 matches the report.

@@ -402,12 +402,12 @@ jobs:
 
       - name: CA-4.9.1 PE32+ optional-header and data-directory verifier repair regression
         id: ca4-9-1-repair
-        if: (github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130') || (github.head_ref == 'devagent-ca492-rva-virtual-section-bounds-20261201' || github.ref == 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201')
+        if: (github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130') || (github.head_ref == 'devagent-ca492-rva-virtual-section-bounds-20261201' || github.ref == 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201') || (github.head_ref == 'devagent-ca493-import-descriptor-metadata-audit-20261201' || github.ref == 'refs/heads/devagent-ca493-import-descriptor-metadata-audit-20261201')
         shell: powershell
         timeout-minutes: 10
         run: .\\Tests\\PEVerifier\\Test-OptionalHeaderDataDirectoryFullMutationMatrix.ps1
       - name: Upload CA-4.9.1 verifier repair evidence
-        if: always() && ((github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130') || (github.head_ref == 'devagent-ca492-rva-virtual-section-bounds-20261201' || github.ref == 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201'))
+        if: always() && ((github.head_ref == 'devagent-ca491-pe-directory-verifier-repair-20261130' || github.ref == 'refs/heads/devagent-ca491-pe-directory-verifier-repair-20261130') || (github.head_ref == 'devagent-ca492-rva-virtual-section-bounds-20261201' || github.ref == 'refs/heads/devagent-ca492-rva-virtual-section-bounds-20261201') || (github.head_ref == 'devagent-ca493-import-descriptor-metadata-audit-20261201' || github.ref == 'refs/heads/devagent-ca493-import-descriptor-metadata-audit-20261201'))
         uses: actions/upload-artifact@v4
         with:
           name: ca-4-9-1-verifier-repair-${{ github.sha }}

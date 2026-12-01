@@ -42,18 +42,36 @@ function Add-Case {
     param(
         [string]$Name,[string]$Class,[string]$Rationale,[byte[]]$Bytes,
         [string]$Expectation='OBSERVE',[string]$ExpectedDiagnostic='',
-        [int]$ExpectedChangedByteCount=4
+        [int]$ExpectedChangedByteCount=-1,
+        [int]$ExpectedMutationOffset=-1,
+        [UInt32]$ExpectedMutationValue=0
     )
     $path = Join-Path $out ($Name + '.exe')
     [IO.File]::WriteAllBytes($path,$Bytes)
     $actual = Invoke-Verifier $path
-    $changed = New-Object 'System.Collections.Generic.List[string]'
+    $changedOffsets = New-Object 'System.Collections.Generic.List[int]'
     for ($i=0; $i -lt $script:baseline.Length; $i++) {
-        if ($script:baseline[$i] -ne $Bytes[$i]) { $changed.Add(('0x{0:X}' -f $i)) }
+        if ($script:baseline[$i] -ne $Bytes[$i]) { $changedOffsets.Add($i) }
     }
-    if ($changed.Count -ne $ExpectedChangedByteCount) {
-        throw "CA-4.9.3 $Name changed $($changed.Count) bytes; expected $ExpectedChangedByteCount."
+    if ($ExpectedMutationOffset -ge 0) {
+        $fieldEnd = $ExpectedMutationOffset + 4
+        if (($fieldEnd -gt $Bytes.Length) -or ($changedOffsets.Count -lt 1)) {
+            throw "CA-4.9.3 $Name did not change its expected in-bounds DWORD field."
+        }
+        foreach ($changedOffset in $changedOffsets) {
+            if ($changedOffset -lt $ExpectedMutationOffset -or $changedOffset -ge $fieldEnd) {
+                throw "CA-4.9.3 $Name changed byte 0x$('{0:X}' -f $changedOffset) outside its target DWORD field."
+            }
+        }
+        $beforeValue = [UInt32](Read-U32 $script:baseline $ExpectedMutationOffset)
+        $afterValue = [UInt32](Read-U32 $Bytes $ExpectedMutationOffset)
+        if ($beforeValue -eq $afterValue -or $afterValue -ne $ExpectedMutationValue) {
+            throw "CA-4.9.3 $Name DWORD before/after values do not match the requested mutation."
+        }
+    } elseif ($ExpectedChangedByteCount -ge 0 -and $changedOffsets.Count -ne $ExpectedChangedByteCount) {
+        throw "CA-4.9.3 $Name changed $($changedOffsets.Count) bytes; expected $ExpectedChangedByteCount."
     }
+    $changed = @($changedOffsets.ToArray() | ForEach-Object { '0x{0:X}' -f $_ })
     $diagnosticMatches = $true
     if (-not $actual.Accepted -and -not [string]::IsNullOrEmpty($ExpectedDiagnostic)) {
         $diagnosticMatches = $actual.Diagnostic.Contains($ExpectedDiagnostic)
@@ -76,7 +94,10 @@ function Add-Case {
         expectation_mismatch=[bool]$mismatch
         bytes=[long]$Bytes.Length
         sha256=(Get-Hash $path)
-        changed_file_offsets=@($changed.ToArray())
+        mutated_dword_offset=$(if ($ExpectedMutationOffset -ge 0) { '0x{0:X}' -f $ExpectedMutationOffset } else { $null })
+        mutated_dword_before=$(if ($ExpectedMutationOffset -ge 0) { [UInt64](Read-U32 $script:baseline $ExpectedMutationOffset) } else { $null })
+        mutated_dword_after=$(if ($ExpectedMutationOffset -ge 0) { [UInt64](Read-U32 $Bytes $ExpectedMutationOffset) } else { $null })
+        changed_file_offsets=$changed
     }
     $script:cases.Add($record)
     Write-Host ('CA-4.9.3 {0}: verifier {1}; class={2}; expectation={3}.' -f $Name,$(if($actual.Accepted){'ACCEPTED'}else{'REJECTED'}),$Class,$Expectation)
@@ -163,7 +184,7 @@ try {
                 } else {
                     'Probe a nonzero ForwarderChain value, including the PE no-forwarders sentinel. Record verifier behavior without assuming that every nonzero value is invalid in general PE files.'
                 }
-                Add-Case -Name $name -Class 'STAGE0_PROFILE_PROBE' -Rationale $rationale -Bytes $copy -Expectation OBSERVE
+                Add-Case -Name $name -Class 'STAGE0_PROFILE_PROBE' -Rationale $rationale -Bytes $copy -Expectation OBSERVE -ExpectedMutationOffset $offset -ExpectedMutationValue $value
             }
         }
     }
@@ -173,7 +194,7 @@ try {
         [Buffer]::BlockCopy($script:baseline,0,$copy,0,$script:baseline.Length)
         $offset = if ($field -eq 'TimeDateStamp') { $nullDescriptorOffset + 4 } else { $nullDescriptorOffset + 8 }
         Write-U32 $copy $offset ([UInt32]1)
-        Add-Case -Name ("Null-Terminator-{0}-Nonzero" -f $field) -Class 'EXISTING_GUARD_CONTROL' -Rationale 'The all-zero IMAGE_IMPORT_DESCRIPTOR terminator must reject a nonzero metadata DWORD.' -Bytes $copy -Expectation MUST_REJECT -ExpectedDiagnostic 'Null import descriptor is not fully zeroed.'
+        Add-Case -Name ("Null-Terminator-{0}-Nonzero" -f $field) -Class 'EXISTING_GUARD_CONTROL' -Rationale 'The all-zero IMAGE_IMPORT_DESCRIPTOR terminator must reject a nonzero metadata DWORD.' -Bytes $copy -Expectation MUST_REJECT -ExpectedDiagnostic 'Null import descriptor is not fully zeroed.' -ExpectedMutationOffset ([int]$offset) -ExpectedMutationValue ([UInt32]1)
     }
 
     $expectationFailures = @($script:cases | Where-Object { $_.expectation_mismatch })
@@ -196,7 +217,22 @@ try {
         verifier_sha256=$verifierHash
         fixture_sha256=$fixtureHash
         test_driver_sha256=$driverHash
-        baseline=[pscustomobject]@{ bytes=[long]$script:baseline.Length; sha256=(Get-Hash $baselinePath); import_rva=('0x{0:X8}' -f $importRva); import_size=('0x{0:X8}' -f $importSize); descriptor_count=$descriptors.Count; null_terminator_index=$terminatorIndex }
+        baseline=[pscustomobject]@{
+            bytes=[long]$script:baseline.Length
+            sha256=(Get-Hash $baselinePath)
+            import_rva=('0x{0:X8}' -f $importRva)
+            import_size=('0x{0:X8}' -f $importSize)
+            descriptor_count=$descriptors.Count
+            null_terminator_index=$terminatorIndex
+            descriptors=@($descriptors.ToArray() | ForEach-Object {
+                [pscustomobject]@{
+                    index=$_.Index
+                    file_offset=('0x{0:X}' -f $_.Offset)
+                    time_date_stamp=('0x{0:X8}' -f $_.TimeDateStamp)
+                    forwarder_chain=('0x{0:X8}' -f $_.ForwarderChain)
+                }
+            })
+        }
         mutation_count=$script:cases.Count
         verifier_accepted_count=@($script:cases | Where-Object { $_.verifier_accepted }).Count
         verifier_rejected_count=@($script:cases | Where-Object { -not $_.verifier_accepted }).Count
