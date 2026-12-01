@@ -15,6 +15,12 @@ $ErrorActionPreference = 'Stop'
 $script:CompilerOutputPath = $null
 $script:CompilerSourcePath = $null
 $script:CompilerOutputIsSource = $false
+$script:CompilerInvocationLine = [string]$MyInvocation.Line
+$script:CompilerInvocationName = [string]$MyInvocation.InvocationName
+$script:CompilerWasCalledFromPowerShell = (
+    $script:CompilerInvocationName -eq '&' -or
+    -not [string]::IsNullOrWhiteSpace($script:CompilerInvocationLine)
+)
 try {
     $script:CompilerOutputPath = [System.IO.Path]::GetFullPath($Output)
     $script:CompilerSourcePath = [System.IO.Path]::GetFullPath($Source)
@@ -4297,8 +4303,12 @@ Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime
     }
     [Console]::Error.WriteLine(('Sharnou compiler error: {0}' -f $failureMessage))
     [Console]::Error.Flush()
-    # Set the console host's process status explicitly, then terminate the
-    # script. The Windows PowerShell 5.1 host owns the final exit code.
+    # Preserve the script API for callers that invoke the compiler with
+    # PowerShell's call operator: they receive a catchable terminating error.
+    # A standalone -File invocation owns the process and must return status 1.
+    if ($script:CompilerWasCalledFromPowerShell) {
+        throw [System.Exception]::new($failureMessage)
+    }
     $host.SetShouldExit(1)
     exit 1
 }
