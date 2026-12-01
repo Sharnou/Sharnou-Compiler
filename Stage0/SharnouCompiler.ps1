@@ -28,9 +28,10 @@ trap {
     }
     [Console]::Error.WriteLine(('Sharnou compiler error: {0}' -f $failureMessage))
     [Console]::Error.Flush()
-    # Do not consume the terminating error inside the trap. Re-throw it to
-    # powershell.exe so -File reports a nonzero process exit status.
-    throw $_
+    # In a PowerShell trap, `break` rethrows the trapped error to the
+    # parent scope and aborts this script. A plain `throw` is handled by the
+    # same trap and can let -File finish with exit code 0.
+    break
 }
 
 # Bounded front-end recursion budgets: keep PowerShell stack use deterministic.
