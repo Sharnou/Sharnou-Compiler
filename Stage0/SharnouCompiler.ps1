@@ -9,6 +9,22 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Establish a deterministic command-line failure contract. The script-level
+# trap covers terminating errors from imports, lexing, parsing, graph loading,
+# code generation, and post-write validation.
+$script:CompilerOutputPath = $null
+try { $script:CompilerOutputPath = [System.IO.Path]::GetFullPath($Output) } catch {}
+trap {
+    $failureMessage = [string]$_.Exception.Message
+    if ([string]::IsNullOrWhiteSpace($failureMessage)) { $failureMessage = 'Compilation failed.' }
+    if (-not [string]::IsNullOrWhiteSpace($script:CompilerOutputPath) -and
+        (Test-Path -LiteralPath $script:CompilerOutputPath -PathType Leaf)) {
+        Remove-Item -LiteralPath $script:CompilerOutputPath -Force -ErrorAction SilentlyContinue
+    }
+    [Console]::Error.WriteLine(('Sharnou compiler error: {0}' -f $failureMessage))
+    exit 1
+}
+
 # Bounded front-end recursion budgets: keep PowerShell stack use deterministic.
 $script:MaxExpressionNesting = 24
 $script:MaxUnaryOperators = 64
