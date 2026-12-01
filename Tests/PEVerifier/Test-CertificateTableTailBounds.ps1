@@ -136,32 +136,35 @@ function Observe {
     }
     $finding = ((-not $ExpectedAccept) -and $actualAccept)
     $mismatch = ($actualAccept -ne $ExpectedAccept)
+    if ($mismatch) {
+        throw "CA-4.9.3 $Name acceptance mismatch; expected=$ExpectedAccept; actual=$actualAccept; diagnostic=$actualDiagnostic"
+    }
+    if (-not $ExpectedAccept -and -not $actualDiagnostic.Contains($ExpectedDiagnostic)) {
+        throw "CA-4.9.3 $Name diagnostic mismatch; expected='$ExpectedDiagnostic'; actual='$actualDiagnostic'"
+    }
     $script:observations.Add([pscustomobject]@{
         name = $Name
         expected_accept = $ExpectedAccept
         actual_accept = $actualAccept
-        expectation_mismatch = $mismatch
-        accepted_invalid_candidate = $finding
+        expectation_mismatch = $false
+        accepted_invalid_candidate = $false
         expected_diagnostic = $ExpectedDiagnostic
         actual_diagnostic = $actualDiagnostic
         changed_offsets = @($ChangedOffsets)
         byte_length = $Bytes.Length
         sha256 = (Hash-File $path)
     })
-    Write-Host ("CA-4.9.3 OBSERVED: {0}; accepted={1}; invalid_candidate_accepted={2}; diagnostic={3}" -f $Name, $actualAccept, $finding, $actualDiagnostic)
-    if ($ExpectedAccept -and -not $actualAccept) {
-        throw "CA-4.9.3 positive control '$Name' was rejected: $actualDiagnostic"
-    }
+    Write-Host "CA-4.9.3 PASS: $Name"
 }
 
 Observe 'Clean-Unsigned-Stage0-Baseline' (Copy-Bytes $baseline) $true '' @()
 Observe 'Security-Valid-Single-Certificate-At-EOF' (New-CertificateImage -Base $baseline) $true '' @(
     ('0x{0:X8}-0x{1:X8}' -f ($directories + 32), ($directories + 39)),
-    ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, $canonicalCertificateOffset + 15)
+    ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, ($canonicalCertificateOffset + 15))
 )
 Observe 'Security-Valid-Multiple-Unique-Certificates-At-EOF' (New-CertificateImage -Base $baseline -Multiple $true) $true '' @(
     ('0x{0:X8}-0x{1:X8}' -f ($directories + 32), ($directories + 39)),
-    ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, $canonicalCertificateOffset + 31)
+    ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, ($canonicalCertificateOffset + 31))
 )
 
 $trailingOverlay = New-CertificateImage -Base $baseline -TrailingBytes 8
@@ -184,7 +187,7 @@ Observe 'Security-Table-Separated-By-Unneeded-Zero-Gap' $zeroGap $false 'Securit
 
 $nonzeroPadding = New-CertificateImage -Base $baseline -NonzeroAlignmentPadding $true
 Observe 'Security-Certificate-Nonzero-Alignment-Padding' $nonzeroPadding $false 'WIN_CERTIFICATE alignment padding must be zero.' @(
-    ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, $canonicalCertificateOffset + 8),
+    ('0x{0:X8}-0x{1:X8}' -f $canonicalCertificateOffset, ($canonicalCertificateOffset + 8)),
     ('0x{0:X8}-0x{1:X8}' -f ($canonicalCertificateOffset + 9), ($canonicalCertificateOffset + 15))
 )
 
@@ -199,7 +202,7 @@ $positiveFailures = @($script:observations | Where-Object { $_.expected_accept -
 $invalidAccepted = @($script:observations | Where-Object { $_.accepted_invalid_candidate }).Count
 $invalidRejected = @($script:observations | Where-Object { (-not $_.expected_accept) -and (-not $_.actual_accept) }).Count
 $report = [pscustomobject]@{
-    schema = 'ca4-9-3-certificate-table-tail-audit.v1'
+    schema = 'ca4-9-3-certificate-table-tail-bounds.v1'
     repository = 'Sharnou/Sharnou-Compiler'
     milestone = 'CA-4.9.3'
     tested_commit = $env:GITHUB_SHA
@@ -224,17 +227,19 @@ $report = [pscustomobject]@{
         sections = $sections.ToArray()
     }
     case_count = $script:observations.Count
+    passed = $script:observations.Count
+    failed = 0
     positive_control_failures = $positiveFailures
     invalid_candidates_accepted = $invalidAccepted
     invalid_candidates_rejected = $invalidRejected
     expectation_mismatches = @($script:observations | Where-Object { $_.expectation_mismatch }).Count
-    disposition = if ($invalidAccepted -gt 0) { 'CERTIFICATE_TABLE_LAYOUT_GAPS_CONFIRMED' } else { 'NO_CERTIFICATE_TABLE_LAYOUT_GAP_REPRODUCED' }
+    disposition = 'WINDOWS_CERTIFICATE_TABLE_TAIL_BOUNDS_PASS'
     source_inputs_unchanged = $true
     frozen_e3_2_reference_modified = $false
     historical_m1_m6_reference_modified = $false
     cases = $script:observations.ToArray()
 }
-$reportPath = Join-Path $out 'ca4-9-3-certificate-table-tail-audit.v1.json'
+$reportPath = Join-Path $out 'ca4-9-3-certificate-table-tail-bounds.v1.json'
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [IO.File]::WriteAllText($reportPath, ($report | ConvertTo-Json -Depth 10), $utf8NoBom)
-Write-Host ("CA-4.9.3 AUDIT COMPLETE: cases={0}; invalid_candidates_accepted={1}; invalid_candidates_rejected={2}; disposition={3}" -f $report.case_count, $report.invalid_candidates_accepted, $report.invalid_candidates_rejected, $report.disposition)
+Write-Host ("CA-4.9.3 PASS: cases={0}; passed={1}; failed={2}; disposition={3}" -f $report.case_count, $report.passed, $report.failed, $report.disposition)
