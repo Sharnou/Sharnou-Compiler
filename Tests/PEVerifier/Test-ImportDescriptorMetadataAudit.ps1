@@ -149,9 +149,9 @@ try {
         foreach ($field in @('TimeDateStamp','ForwarderChain')) {
             $offset = [int]$descriptor.("$($field)Offset")
             $values = if ($field -eq 'TimeDateStamp') {
-                @([UInt32]1,[UInt32]0xFFFFFFFF)
+                @([UInt32]1,[UInt32]4294967295)
             } else {
-                @([UInt32]1,[UInt32]0xFFFFFFFF)
+                @([UInt32]1,[UInt32]4294967295)
             }
             foreach ($value in $values) {
                 $copy = [byte[]]::new($script:baseline.Length)
