@@ -364,6 +364,10 @@ function Get-ConstantValue {
 function Validate-ConstantArithmetic { param([object] $Node) $null = Get-ConstantValue -Node $Node }
 function Load-Module {
     param([string] $Path, [bool] $IsRoot = $false)
+
+    # Explicit depth-first traversal: module-graph depth no longer consumes
+    # PowerShell function-call depth. A frame is the suspended state of one
+    # module while its next dependency is visited.
     $full = [System.IO.Path]::GetFullPath($Path)
     if ($script:ModuleMap.ContainsKey($full)) {
         $existing = $script:ModuleMap[$full]
@@ -372,33 +376,75 @@ function Load-Module {
         return $existing
     }
     if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { throw "Imported module was not found: $full" }
-    $module = [pscustomobject]@{ Path = $full; Tokens = $null; Imports = [System.Collections.Generic.List[string]]::new(); BodyStartIndex = 0; IsRoot = $IsRoot; State = 'Loading' }
-    $script:ModuleMap.Add($full, $module); $script:Modules.Add($module)
+
+    $rootModule = [pscustomobject]@{ Path = $full; Tokens = $null; Imports = [System.Collections.Generic.List[string]]::new(); BodyStartIndex = 0; IsRoot = $IsRoot; State = 'Loading' }
+    $script:ModuleMap.Add($full, $rootModule)
+    $script:Modules.Add($rootModule)
+
+    $frames = [System.Collections.Generic.List[object]]::new()
     $script:SourceDisplay = $full
     $sourceText = [System.IO.File]::ReadAllText($full, [System.Text.Encoding]::UTF8)
     Initialize-Tokens -Text $sourceText
-    $module.Tokens = $script:Tokens.ToArray()
-    $index = 0
-    while ($index -lt $module.Tokens.Length -and $module.Tokens[$index].Kind -ne 'EOF') {
-        $script:SourceDisplay = $full
+    $rootModule.Tokens = $script:Tokens.ToArray()
+    $frames.Add([pscustomobject]@{ Module = $rootModule; Index = 0 })
+
+    while ($frames.Count -gt 0) {
+        $frameIndex = $frames.Count - 1
+        $frame = $frames[$frameIndex]
+        $module = $frame.Module
+        $index = [int]$frame.Index
+
+        if ($index -ge $module.Tokens.Length -or $module.Tokens[$index].Kind -eq 'EOF') {
+            $module.BodyStartIndex = $index
+            $module.State = 'Loaded'
+            $frames.RemoveAt($frameIndex)
+            continue
+        }
+
+        $script:SourceDisplay = $module.Path
         $token = $module.Tokens[$index]
-        if ($token.Kind -ne 'Identifier' -or $token.Text -cne 'import') { break }
+        if ($token.Kind -ne 'Identifier' -or $token.Text -cne 'import') {
+            $module.BodyStartIndex = $index
+            $module.State = 'Loaded'
+            $frames.RemoveAt($frameIndex)
+            continue
+        }
         if (($index + 2) -ge $module.Tokens.Length) {
             Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected import 'relative-module.sharnou'; at the start of a module."
         }
         if ($module.Tokens[$index + 1].Kind -ne 'String' -or $module.Tokens[$index + 2].Text -cne ';') {
             Throw-SourceError -Line $token.Line -Column $token.Column -Message "Expected import 'relative-module.sharnou'; at the start of a module."
         }
-        $importName = [string]$module.Tokens[$index + 1].Value
-        if ([System.IO.Path]::IsPathRooted($importName)) { Throw-SourceError -Line $module.Tokens[$index + 1].Line -Column $module.Tokens[$index + 1].Column -Message 'Module imports must be relative paths.' }
-        $target = [System.IO.Path]::GetFullPath((Join-Path ([System.IO.Path]::GetDirectoryName($full)) $importName))
+
+        $importToken = $module.Tokens[$index + 1]
+        $importName = [string]$importToken.Value
+        if ([System.IO.Path]::IsPathRooted($importName)) {
+            Throw-SourceError -Line $importToken.Line -Column $importToken.Column -Message 'Module imports must be relative paths.'
+        }
+        $target = [System.IO.Path]::GetFullPath((Join-Path ([System.IO.Path]::GetDirectoryName($module.Path)) $importName))
         $module.Imports.Add($target)
-        $null = Load-Module -Path $target -IsRoot $false
-        $index += 3
+
+        # Advance the suspended parent before descending. Duplicate imports
+        # preserve the Imports list but reuse the already Loaded module.
+        $frame.Index = $index + 3
+        if ($script:ModuleMap.ContainsKey($target)) {
+            $existing = $script:ModuleMap[$target]
+            if ($existing.State -eq 'Loading') { throw "Cyclic module import detected at: $target" }
+            continue
+        }
+        if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw "Imported module was not found: $target" }
+
+        $child = [pscustomobject]@{ Path = $target; Tokens = $null; Imports = [System.Collections.Generic.List[string]]::new(); BodyStartIndex = 0; IsRoot = $false; State = 'Loading' }
+        $script:ModuleMap.Add($target, $child)
+        $script:Modules.Add($child)
+        $script:SourceDisplay = $target
+        $childText = [System.IO.File]::ReadAllText($target, [System.Text.Encoding]::UTF8)
+        Initialize-Tokens -Text $childText
+        $child.Tokens = $script:Tokens.ToArray()
+        $frames.Add([pscustomobject]@{ Module = $child; Index = 0 })
     }
-    $module.BodyStartIndex = $index
-    $module.State = 'Loaded'
-    return $module
+
+    return $rootModule
 }
 function Collect-FunctionHeaders {
     param([object] $Module)
