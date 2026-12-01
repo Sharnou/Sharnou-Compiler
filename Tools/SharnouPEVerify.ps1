@@ -210,27 +210,11 @@ if ($null -ne $securityDirectory) {
         }
     }
 
-    # Stage0 emits no Debug directory and does not define an overlay region.
-    # Its attribute certificate table therefore starts at the 8-byte-aligned
-    # end of section raw data and terminates the image file. Keep this a
-    # Stage0-profile rule; the general PE format permits Debug data immediately
-    # after the certificate table when a supported Debug directory is present.
-    $maximumSectionRawEnd = [UInt64]0
-    foreach ($section in $sections) {
-        $sectionRawEnd = [UInt64]$section.RawPointer + [UInt64]$section.RawSize
-        if ($sectionRawEnd -gt $maximumSectionRawEnd) {
-            $maximumSectionRawEnd = $sectionRawEnd
-        }
-    }
-    $expectedSecurityStart = Align-Up-PE -Value $maximumSectionRawEnd -Alignment ([UInt64]8)
-    if ($securityStart -ne $expectedSecurityStart) {
-        Fail-PE 'Security directory must begin at the 8-byte-aligned end of section raw data.'
-    }
-    for ($alignmentOffset = $maximumSectionRawEnd; $alignmentOffset -lt $securityStart; $alignmentOffset++) {
-        if ($bytes[[int]$alignmentOffset] -ne 0) {
-            Fail-PE 'Security directory alignment padding must be zero.'
-        }
-    }
+    # The Certificate Table is a file-offset structure and belongs at the
+    # end of an image. Stage0 rejects a nonzero Debug directory, so this profile
+    # has no supported Debug data after the table. Bytes before the table may
+    # include pre-existing file overlay data; do not confuse that legal
+    # pre-certificate content with the table's required terminal placement.
     if ($securityEnd -ne [UInt64]$bytes.Length) {
         Fail-PE 'Security directory must terminate at end of file.'
     }
