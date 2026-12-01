@@ -1,0 +1,253 @@
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+
+$root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+$compilerPath = Join-Path $root 'Stage0\SharnouCompiler.ps1'
+$verifierPath = Join-Path $root 'Tools\SharnouPEVerify.ps1'
+$fixturePath = Join-Path $root 'Examples\ControlFlow\ComparisonPrecedence.sharnou'
+$out = Join-Path $root 'Build\CA493ImportDescriptorMetadata'
+$script:cases = New-Object 'System.Collections.Generic.List[object]'
+
+foreach ($path in @($compilerPath,$verifierPath,$fixturePath)) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "CA-4.9.3 required input missing: $path" }
+}
+if (Test-Path -LiteralPath $out -PathType Container) { Remove-Item -LiteralPath $out -Recurse -Force }
+New-Item -ItemType Directory -Path $out -Force | Out-Null
+
+function Read-U16([byte[]]$b,[int]$o) {
+    if ($o -lt 0 -or ($o + 2) -gt $b.Length) { throw 'CA-4.9.3 U16 read outside file.' }
+    return [BitConverter]::ToUInt16($b,$o)
+}
+function Read-U32([byte[]]$b,[int]$o) {
+    if ($o -lt 0 -or ($o + 4) -gt $b.Length) { throw 'CA-4.9.3 U32 read outside file.' }
+    return [BitConverter]::ToUInt32($b,$o)
+}
+function Write-U32([byte[]]$b,[int]$o,[UInt32]$v) {
+    if ($o -lt 0 -or ($o + 4) -gt $b.Length) { throw 'CA-4.9.3 U32 write outside file.' }
+    [Buffer]::BlockCopy([BitConverter]::GetBytes($v),0,$b,$o,4)
+}
+function Get-Hash([string]$p) { return (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant() }
+function Invoke-Verifier([string]$p) {
+    try {
+        $output = @(& $verifierPath -Path $p 2>&1)
+        return [pscustomobject]@{ Accepted=$true; Diagnostic=''; Output=($output -join [Environment]::NewLine) }
+    } catch {
+        return [pscustomobject]@{ Accepted=$false; Diagnostic=[string]$_.Exception.Message; Output='' }
+    }
+}
+function Add-Case {
+    param(
+        [string]$Name,[string]$Class,[string]$Rationale,[byte[]]$Bytes,
+        [string]$Expectation='OBSERVE',[string]$ExpectedDiagnostic='',
+        [int]$ExpectedChangedByteCount=-1,
+        [int]$ExpectedMutationOffset=-1,
+        [UInt32]$ExpectedMutationValue=0
+    )
+    $path = Join-Path $out ($Name + '.exe')
+    [IO.File]::WriteAllBytes($path,$Bytes)
+    $actual = Invoke-Verifier $path
+    $changedOffsets = New-Object 'System.Collections.Generic.List[int]'
+    for ($i=0; $i -lt $script:baseline.Length; $i++) {
+        if ($script:baseline[$i] -ne $Bytes[$i]) { $changedOffsets.Add($i) }
+    }
+    if ($ExpectedMutationOffset -ge 0) {
+        $fieldEnd = $ExpectedMutationOffset + 4
+        if (($fieldEnd -gt $Bytes.Length) -or ($changedOffsets.Count -lt 1)) {
+            throw "CA-4.9.3 $Name did not change its expected in-bounds DWORD field."
+        }
+        foreach ($changedOffset in $changedOffsets) {
+            if ($changedOffset -lt $ExpectedMutationOffset -or $changedOffset -ge $fieldEnd) {
+                throw "CA-4.9.3 $Name changed byte 0x$('{0:X}' -f $changedOffset) outside its target DWORD field."
+            }
+        }
+        $beforeValue = [UInt32](Read-U32 $script:baseline $ExpectedMutationOffset)
+        $afterValue = [UInt32](Read-U32 $Bytes $ExpectedMutationOffset)
+        if ($beforeValue -eq $afterValue -or $afterValue -ne $ExpectedMutationValue) {
+            throw "CA-4.9.3 $Name DWORD before/after values do not match the requested mutation."
+        }
+    } elseif ($ExpectedChangedByteCount -ge 0 -and $changedOffsets.Count -ne $ExpectedChangedByteCount) {
+        throw "CA-4.9.3 $Name changed $($changedOffsets.Count) bytes; expected $ExpectedChangedByteCount."
+    }
+    $changed = @($changedOffsets.ToArray() | ForEach-Object { '0x{0:X}' -f $_ })
+    $diagnosticMatches = $true
+    if (-not $actual.Accepted -and -not [string]::IsNullOrEmpty($ExpectedDiagnostic)) {
+        $diagnosticMatches = $actual.Diagnostic.Contains($ExpectedDiagnostic)
+    }
+    $mismatch = $false
+    if ($Expectation -eq 'MUST_REJECT') {
+        $mismatch = [bool]$actual.Accepted -or (-not $diagnosticMatches)
+    } elseif ($Expectation -eq 'MUST_ACCEPT') {
+        $mismatch = [bool](-not $actual.Accepted)
+    }
+    $record = [pscustomobject]@{
+        name=$Name
+        classification=$Class
+        rationale=$Rationale
+        expectation=$Expectation
+        verifier_accepted=[bool]$actual.Accepted
+        verifier_diagnostic=$actual.Diagnostic
+        expected_diagnostic=$ExpectedDiagnostic
+        diagnostic_matches=[bool]$diagnosticMatches
+        expectation_mismatch=[bool]$mismatch
+        bytes=[long]$Bytes.Length
+        sha256=(Get-Hash $path)
+        mutated_dword_offset=$(if ($ExpectedMutationOffset -ge 0) { '0x{0:X}' -f $ExpectedMutationOffset } else { $null })
+        mutated_dword_before=$(if ($ExpectedMutationOffset -ge 0) { [UInt64](Read-U32 $script:baseline $ExpectedMutationOffset) } else { $null })
+        mutated_dword_after=$(if ($ExpectedMutationOffset -ge 0) { [UInt64](Read-U32 $Bytes $ExpectedMutationOffset) } else { $null })
+        changed_file_offsets=$changed
+    }
+    $script:cases.Add($record)
+    Write-Host ('CA-4.9.3 {0}: verifier {1}; class={2}; expectation={3}.' -f $Name,$(if($actual.Accepted){'ACCEPTED'}else{'REJECTED'}),$Class,$Expectation)
+}
+try {
+    $baselinePath = Join-Path $out 'baseline.exe'
+    & $compilerPath -Source $fixturePath -Output $baselinePath
+    if (-not (Test-Path -LiteralPath $baselinePath -PathType Leaf)) { throw 'Stage0 did not emit the baseline PE.' }
+    $script:baseline = [IO.File]::ReadAllBytes($baselinePath)
+    if ($script:baseline.Length -lt 0x200 -or $script:baseline[0] -ne 0x4D -or $script:baseline[1] -ne 0x5A) { throw 'Baseline DOS header is invalid.' }
+    $pe = [int](Read-U32 $script:baseline 0x3C)
+    if (($pe + 24) -gt $script:baseline.Length -or (Read-U16 $script:baseline ($pe + 4)) -ne 0x8664) { throw 'Baseline is not a bounded AMD64 PE.' }
+    $opt = $pe + 24
+    $optSize = [int](Read-U16 $script:baseline ($pe + 20))
+    if ((Read-U16 $script:baseline $opt) -ne 0x20B -or $optSize -lt 240 -or ($opt + $optSize) -gt $script:baseline.Length) { throw 'Baseline optional header is not complete PE32+.' }
+    $importRva = [UInt64](Read-U32 $script:baseline ($opt + 120))
+    $importSize = [UInt64](Read-U32 $script:baseline ($opt + 124))
+    if ($importRva -eq 0 -or $importSize -lt 40 -or ($importSize % 20) -ne 0) { throw 'Baseline import directory does not contain a bounded descriptor table.' }
+    $sectionCount = [int](Read-U16 $script:baseline ($pe + 6))
+    $sectionTable = $opt + $optSize
+    if (($sectionTable + ($sectionCount * 40)) -gt $script:baseline.Length) { throw 'Baseline section table is outside file bounds.' }
+    $idata = $null
+    for ($i=0; $i -lt $sectionCount; $i++) {
+        $h = $sectionTable + ($i * 40)
+        $name = [Text.Encoding]::ASCII.GetString($script:baseline,$h,8).Trim([char[]]@(0))
+        if ($name -eq '.idata') {
+            $idata = [pscustomobject]@{
+                Rva=[UInt64](Read-U32 $script:baseline ($h + 12))
+                VirtualSize=[UInt64](Read-U32 $script:baseline ($h + 8))
+                RawSize=[UInt64](Read-U32 $script:baseline ($h + 16))
+                RawPointer=[UInt64](Read-U32 $script:baseline ($h + 20))
+            }
+        }
+    }
+    if ($null -eq $idata -or $importRva -lt $idata.Rva -or ($importRva + $importSize) -gt ($idata.Rva + $idata.VirtualSize) -or ($importRva + $importSize) -gt ($idata.Rva + $idata.RawSize)) {
+        throw 'Import descriptor directory is not wholly contained in the .idata virtual/raw extent.'
+    }
+    $importOffset64 = $idata.RawPointer + ($importRva - $idata.Rva)
+    if (($importOffset64 + $importSize) -gt [UInt64]$script:baseline.Length) { throw 'Import descriptor directory exceeds file bounds.' }
+    $importOffset = [int]$importOffset64
+    $descriptorLimit = [int]($importSize / 20)
+    $descriptors = New-Object 'System.Collections.Generic.List[object]'
+    $terminatorIndex = -1
+    for ($index=0; $index -lt $descriptorLimit; $index++) {
+        $d = $importOffset + ($index * 20)
+        $oft = Read-U32 $script:baseline $d
+        $timestamp = Read-U32 $script:baseline ($d + 4)
+        $forwarder = Read-U32 $script:baseline ($d + 8)
+        $nameRva = Read-U32 $script:baseline ($d + 12)
+        $firstThunk = Read-U32 $script:baseline ($d + 16)
+        if (($oft -bor $timestamp -bor $forwarder -bor $nameRva -bor $firstThunk) -eq 0) {
+            $terminatorIndex = $index
+            break
+        }
+        if ($nameRva -eq 0 -or $firstThunk -eq 0) { throw "Baseline descriptor $index has missing Name or FirstThunk fields." }
+        $descriptors.Add([pscustomobject]@{ Index=$index; Offset=$d; TimeDateStampOffset=($d+4); ForwarderChainOffset=($d+8); TimeDateStamp=$timestamp; ForwarderChain=$forwarder })
+    }
+    if ($terminatorIndex -lt 1) { throw 'Baseline has no non-null import descriptors or no bounded null terminator.' }
+    if ($terminatorIndex -ge $descriptorLimit) { throw 'Import descriptor terminator is not inside the declared directory.' }
+    $nullDescriptorOffset = $importOffset + ($terminatorIndex * 20)
+    if ((Read-U32 $script:baseline ($nullDescriptorOffset + 4)) -ne 0 -or (Read-U32 $script:baseline ($nullDescriptorOffset + 8)) -ne 0) {
+        throw 'Baseline null import descriptor is not fully zeroed.'
+    }
+
+    $baselineResult = Invoke-Verifier $baselinePath
+    if (-not $baselineResult.Accepted) { throw "Clean Stage0 baseline rejected: $($baselineResult.Diagnostic)" }
+    Add-Case -Name 'Clean-Stage0-Baseline' -Class 'POSITIVE_CONTROL' -Rationale 'Fresh unmodified Stage0 AMD64 PE must pass the unchanged verifier.' -Bytes $script:baseline -Expectation MUST_ACCEPT -ExpectedChangedByteCount 0
+
+    foreach ($descriptor in $descriptors) {
+        foreach ($field in @('TimeDateStamp','ForwarderChain')) {
+            $offset = [int]$descriptor.("$($field)Offset")
+            $values = if ($field -eq 'TimeDateStamp') {
+                @([UInt32]1,[UInt32]4294967295)
+            } else {
+                @([UInt32]1,[UInt32]4294967295)
+            }
+            foreach ($value in $values) {
+                $copy = [byte[]]::new($script:baseline.Length)
+                [Buffer]::BlockCopy($script:baseline,0,$copy,0,$script:baseline.Length)
+                Write-U32 $copy $offset $value
+                $name = ('Descriptor-{0:D2}-{1}-{2:X8}' -f $descriptor.Index,$field,$value)
+                $rationale = if ($field -eq 'TimeDateStamp') {
+                    'Probe a nonzero descriptor binding timestamp. PE permits binding metadata in applicable images; this is observed against the narrower Stage0 profile and is not asserted as a universal PE prohibition.'
+                } else {
+                    'Probe a nonzero ForwarderChain value, including the PE no-forwarders sentinel. Record verifier behavior without assuming that every nonzero value is invalid in general PE files.'
+                }
+                Add-Case -Name $name -Class 'STAGE0_PROFILE_PROBE' -Rationale $rationale -Bytes $copy -Expectation OBSERVE -ExpectedMutationOffset $offset -ExpectedMutationValue $value
+            }
+        }
+    }
+
+    foreach ($field in @('TimeDateStamp','ForwarderChain')) {
+        $copy = [byte[]]::new($script:baseline.Length)
+        [Buffer]::BlockCopy($script:baseline,0,$copy,0,$script:baseline.Length)
+        $offset = if ($field -eq 'TimeDateStamp') { $nullDescriptorOffset + 4 } else { $nullDescriptorOffset + 8 }
+        Write-U32 $copy $offset ([UInt32]1)
+        Add-Case -Name ("Null-Terminator-{0}-Nonzero" -f $field) -Class 'EXISTING_GUARD_CONTROL' -Rationale 'The all-zero IMAGE_IMPORT_DESCRIPTOR terminator must reject a nonzero metadata DWORD.' -Bytes $copy -Expectation MUST_REJECT -ExpectedDiagnostic 'Null import descriptor is not fully zeroed.' -ExpectedMutationOffset ([int]$offset) -ExpectedMutationValue ([UInt32]1)
+    }
+
+    $expectationFailures = @($script:cases | Where-Object { $_.expectation_mismatch })
+    if ($expectationFailures.Count -ne 0) { throw "CA-4.9.3 $($expectationFailures.Count) required control(s) failed." }
+    $compilerHash = Get-Hash $compilerPath
+    $verifierHash = Get-Hash $verifierPath
+    $fixtureHash = Get-Hash $fixturePath
+    $driverHash = Get-Hash $PSCommandPath
+    $report = [pscustomobject]@{
+        schema='ca4-9-3-import-descriptor-metadata-audit.v1'
+        repository='Sharnou/Sharnou-Compiler'
+        milestone='CA-4.9.3'
+        disposition='IMPORT_DESCRIPTOR_METADATA_AUDIT_CAPTURED'
+        tested_commit=$env:GITHUB_SHA
+        workflow_run_id=$env:GITHUB_RUN_ID
+        workflow_run_attempt=$env:GITHUB_RUN_ATTEMPT
+        runner_os=$env:RUNNER_OS
+        powershell_version=$PSVersionTable.PSVersion.ToString()
+        compiler_sha256=$compilerHash
+        verifier_sha256=$verifierHash
+        fixture_sha256=$fixtureHash
+        test_driver_sha256=$driverHash
+        baseline=[pscustomobject]@{
+            bytes=[long]$script:baseline.Length
+            sha256=(Get-Hash $baselinePath)
+            import_rva=('0x{0:X8}' -f $importRva)
+            import_size=('0x{0:X8}' -f $importSize)
+            descriptor_count=$descriptors.Count
+            null_terminator_index=$terminatorIndex
+            descriptors=@($descriptors.ToArray() | ForEach-Object {
+                [pscustomobject]@{
+                    index=$_.Index
+                    file_offset=('0x{0:X}' -f $_.Offset)
+                    time_date_stamp=('0x{0:X8}' -f $_.TimeDateStamp)
+                    forwarder_chain=('0x{0:X8}' -f $_.ForwarderChain)
+                }
+            })
+        }
+        mutation_count=$script:cases.Count
+        verifier_accepted_count=@($script:cases | Where-Object { $_.verifier_accepted }).Count
+        verifier_rejected_count=@($script:cases | Where-Object { -not $_.verifier_accepted }).Count
+        required_control_failures=$expectationFailures.Count
+        frozen_e3_2_reference_modified=$false
+        historical_m1_m6_reference_modified=$false
+        cases=@($script:cases.ToArray())
+    }
+    $reportPath = Join-Path $out 'ca4-9-3-import-descriptor-metadata-audit.v1.json'
+    $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath -Encoding UTF8
+    if ((Get-Hash $compilerPath) -ne $compilerHash -or (Get-Hash $verifierPath) -ne $verifierHash -or (Get-Hash $fixturePath) -ne $fixtureHash -or (Get-Hash $PSCommandPath) -ne $driverHash) {
+        throw 'CA-4.9.3 audit input changed during execution.'
+    }
+    Write-Host ("CA-4.9.3 PASS: {0} mutations captured; {1} accepted; {2} rejected; {3} required-control failures." -f $script:cases.Count,$report.verifier_accepted_count,$report.verifier_rejected_count,$expectationFailures.Count)
+    Write-Host ("CA-4.9.3 report: {0}" -f $reportPath)
+} catch {
+    throw
+}
