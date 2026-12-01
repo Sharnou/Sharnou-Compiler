@@ -29,19 +29,47 @@ function Invoke-Child {
     foreach ($path in @($stdoutPath,$stderrPath)) {
         if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
     }
-    $quoted = ($Arguments | ForEach-Object { '"' + ([string]$_).Replace('"','\"') + '"' }) -join ' '
-    $process = Start-Process -FilePath $powershell -ArgumentList $quoted -WorkingDirectory $root -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath -PassThru -WindowStyle Hidden
+
+    # Start-Process returned ExitCode=0 even for a probe child that explicitly
+    # called Environment.Exit(37). Use ProcessStartInfo directly so the test
+    # observes the actual Windows child-process exit status.
+    $quoted = ($Arguments | ForEach-Object { '"' + ([string]$_).Replace('"','\\"') + '"' }) -join ' '
+    $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $startInfo.FileName = $powershell
+    $startInfo.Arguments = $quoted
+    $startInfo.WorkingDirectory = $root
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $startInfo
+    if (-not $process.Start()) { throw ("Could not start child process for test '{0}'." -f $Name) }
+    $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+    $stderrTask = $process.StandardError.ReadToEndAsync()
     $completed = $process.WaitForExit($Timeout * 1000)
     if (-not $completed) {
         try { $process.Kill() } catch {}
         try { $null = $process.WaitForExit(10000) } catch {}
     }
-    $exitCode = if ($completed) { [int]$process.ExitCode } else { $null }
+    if ($completed) {
+        $process.WaitForExit()
+        $exitCode = [int]$process.ExitCode
+    } else {
+        $exitCode = $null
+    }
+    $stdoutText = $stdoutTask.GetAwaiter().GetResult()
+    $stderrText = $stderrTask.GetAwaiter().GetResult()
+    [IO.File]::WriteAllText($stdoutPath,$stdoutText,(New-Object System.Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($stderrPath,$stderrText,(New-Object System.Text.UTF8Encoding($false)))
+    $process.Dispose()
+
     return [pscustomobject]@{
         exit_code = $exitCode
         timed_out = (-not $completed)
-        stdout = $(if (Test-Path -LiteralPath $stdoutPath) { [IO.File]::ReadAllText($stdoutPath) } else { '' })
-        stderr = $(if (Test-Path -LiteralPath $stderrPath) { [IO.File]::ReadAllText($stderrPath) } else { '' })
+        stdout = $stdoutText
+        stderr = $stderrText
     }
 }
 
@@ -102,7 +130,7 @@ $processExitProbe = Invoke-Child -Name 'process-exit-probe' -Arguments @('-NoLog
 
 try {
     if ($processExitProbe.exit_code -ne 37 -or $processExitProbe.timed_out) {
-        throw ("Start-Process exit-code capture probe failed: expected 37, got {0}." -f $processExitProbe.exit_code)
+        throw ("Windows child-process exit-code probe failed: expected 37, got {0}." -f $processExitProbe.exit_code)
     }
     if (-not (Test-Path -LiteralPath $compiler -PathType Leaf) -or -not (Test-Path -LiteralPath $verifier -PathType Leaf)) {
         throw 'Compiler or independent PE verifier is missing.'
