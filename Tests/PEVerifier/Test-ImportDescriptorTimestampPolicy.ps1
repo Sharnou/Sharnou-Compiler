@@ -84,6 +84,9 @@ function Add-Case {
     }
     $record = [pscustomobject]@{
         name=$Name
+        retained_file=($Name + '.exe')
+        mutated=([bool]($ExpectedMutationOffset -ge 0))
+        changed_byte_count=$changedOffsets.Count
         classification=$Class
         rationale=$Rationale
         expectation=$Expectation
@@ -102,6 +105,13 @@ function Add-Case {
     $script:cases.Add($record)
     Write-Host ('CA-4.9.4 {0}: verifier {1}; class={2}; expectation={3}.' -f $Name,$(if($actual.Accepted){'ACCEPTED'}else{'REJECTED'}),$Class,$Expectation)
 }
+$inputHashesBefore = [ordered]@{
+    compiler=(Get-Hash $compilerPath)
+    verifier=(Get-Hash $verifierPath)
+    fixture=(Get-Hash $fixturePath)
+    test_driver=(Get-Hash $PSCommandPath)
+}
+
 try {
     $baselinePath = Join-Path $out 'baseline.exe'
     & $compilerPath -Source $fixturePath -Output $baselinePath
@@ -203,24 +213,73 @@ try {
 
     $expectationFailures = @($script:cases | Where-Object { $_.expectation_mismatch })
     if ($expectationFailures.Count -ne 0) { throw "CA-4.9.4 $($expectationFailures.Count) required control(s) failed." }
-    $compilerHash = Get-Hash $compilerPath
-    $verifierHash = Get-Hash $verifierPath
-    $fixtureHash = Get-Hash $fixturePath
-    $driverHash = Get-Hash $PSCommandPath
+
+    # The descriptor matrix contributes four mutations per non-null descriptor:
+    # two TimeDateStamp values and two ForwarderChain observations. The two
+    # null-terminator controls are mutations; the clean image is only a control.
+    $caseCount = $script:cases.Count
+    $mutationCount = @($script:cases | Where-Object { $_.mutated }).Count
+    $positiveControlCount = @($script:cases | Where-Object { $_.classification -eq 'POSITIVE_CONTROL' }).Count
+    $expectedMutationCount = ($descriptors.Count * 4) + 2
+    $expectedCaseCount = $expectedMutationCount + 1
+    if ($mutationCount -ne $expectedMutationCount -or $caseCount -ne $expectedCaseCount -or $positiveControlCount -ne 1) {
+        throw ("CA-4.9.4 evidence inventory mismatch: cases={0}/{1}, mutations={2}/{3}, positiveControls={4}/1." -f $caseCount,$expectedCaseCount,$mutationCount,$expectedMutationCount,$positiveControlCount)
+    }
+
+    # Independently re-open every retained case file and compare size/hash with
+    # the inventory record before serializing the report.
+    $retainedFileHashFailures = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($case in $script:cases) {
+        $retainedPath = Join-Path $out ([string]$case.retained_file)
+        if (-not (Test-Path -LiteralPath $retainedPath -PathType Leaf)) {
+            $retainedFileHashFailures.Add([string]$case.retained_file)
+            continue
+        }
+        $retainedInfo = Get-Item -LiteralPath $retainedPath
+        $retainedHash = Get-Hash $retainedPath
+        if ([long]$retainedInfo.Length -ne [long]$case.bytes -or $retainedHash -ne [string]$case.sha256) {
+            $retainedFileHashFailures.Add([string]$case.retained_file)
+        }
+    }
+    if ($retainedFileHashFailures.Count -ne 0) {
+        throw ("CA-4.9.4 retained case-file integrity failure(s): {0}" -f ($retainedFileHashFailures -join ', '))
+    }
+
+    # Verify that all four audit inputs remained byte-identical throughout the run.
+    $inputHashesAfter = [ordered]@{
+        compiler=(Get-Hash $compilerPath)
+        verifier=(Get-Hash $verifierPath)
+        fixture=(Get-Hash $fixturePath)
+        test_driver=(Get-Hash $PSCommandPath)
+    }
+    $inputIntegrity = @(
+        [pscustomobject]@{ role='stage0_compiler'; path=$compilerPath; before_sha256=$inputHashesBefore.compiler; after_sha256=$inputHashesAfter.compiler; unchanged=($inputHashesBefore.compiler -eq $inputHashesAfter.compiler) }
+        [pscustomobject]@{ role='pe_verifier'; path=$verifierPath; before_sha256=$inputHashesBefore.verifier; after_sha256=$inputHashesAfter.verifier; unchanged=($inputHashesBefore.verifier -eq $inputHashesAfter.verifier) }
+        [pscustomobject]@{ role='source_fixture'; path=$fixturePath; before_sha256=$inputHashesBefore.fixture; after_sha256=$inputHashesAfter.fixture; unchanged=($inputHashesBefore.fixture -eq $inputHashesAfter.fixture) }
+        [pscustomobject]@{ role='test_driver'; path=$PSCommandPath; before_sha256=$inputHashesBefore.test_driver; after_sha256=$inputHashesAfter.test_driver; unchanged=($inputHashesBefore.test_driver -eq $inputHashesAfter.test_driver) }
+    )
+    $changedInputs = @($inputIntegrity | Where-Object { -not $_.unchanged })
+    if ($changedInputs.Count -ne 0) { throw ("CA-4.9.4 audit input changed during execution: {0}" -f (($changedInputs | ForEach-Object { $_.role }) -join ', ')) }
+
     $report = [pscustomobject]@{
-        schema='ca4-9-4-import-descriptor-timestamp-policy.v1'
+        schema='ca4-9-4-import-descriptor-timestamp-policy.v2'
         repository='Sharnou/Sharnou-Compiler'
         milestone='CA-4.9.4'
+        report_correction='CA-4.9.4.1'
         disposition='STAGE0_IMPORT_TIMESTAMP_POLICY_QUALIFICATION'
         tested_commit=$env:GITHUB_SHA
         workflow_run_id=$env:GITHUB_RUN_ID
         workflow_run_attempt=$env:GITHUB_RUN_ATTEMPT
         runner_os=$env:RUNNER_OS
         powershell_version=$PSVersionTable.PSVersion.ToString()
-        compiler_sha256=$compilerHash
-        verifier_sha256=$verifierHash
-        fixture_sha256=$fixtureHash
-        test_driver_sha256=$driverHash
+        compiler_sha256=$inputHashesBefore.compiler
+        verifier_sha256=$inputHashesBefore.verifier
+        fixture_sha256=$inputHashesBefore.fixture
+        test_driver_sha256=$inputHashesBefore.test_driver
+        input_integrity=[pscustomobject]@{
+            status='VERIFIED_UNCHANGED'
+            inputs=$inputIntegrity
+        }
         baseline=[pscustomobject]@{
             bytes=[long]$script:baseline.Length
             sha256=(Get-Hash $baselinePath)
@@ -237,20 +296,38 @@ try {
                 }
             })
         }
-        mutation_count=$script:cases.Count
+        case_count=$caseCount
+        mutation_count=$mutationCount
+        positive_control_count=$positiveControlCount
+        retained_case_file_count=$caseCount
+        retained_case_files_hash_verified=$true
+        retained_case_file_hash_failures=$retainedFileHashFailures.Count
         verifier_accepted_count=@($script:cases | Where-Object { $_.verifier_accepted }).Count
         verifier_rejected_count=@($script:cases | Where-Object { -not $_.verifier_accepted }).Count
         required_control_failures=$expectationFailures.Count
-        frozen_e3_2_reference_modified=$false
-        historical_m1_m6_reference_modified=$false
+        reference_integrity_scope=[pscustomobject]@{
+            status='NOT_INSPECTED_OUT_OF_SCOPE'
+            claim='No integrity or unchanged-state conclusion is made for these historical references by this CA-4.9.4 run.'
+            references=@(
+                [pscustomobject]@{
+                    name='H.4.0-E.3.2 frozen reference'
+                    status='NOT_INSPECTED_OUT_OF_SCOPE'
+                    hash_comparison_performed=$false
+                    scope_note='The CA-4.9.4 test driver does not locate, read, hash, or write the E.3.2 frozen reference.'
+                }
+                [pscustomobject]@{
+                    name='Historical M1-M6 reference'
+                    status='NOT_INSPECTED_OUT_OF_SCOPE'
+                    hash_comparison_performed=$false
+                    scope_note='The CA-4.9.4 test driver does not locate, read, hash, or write the historical M1-M6 reference.'
+                }
+            )
+        }
         cases=@($script:cases.ToArray())
     }
-    $reportPath = Join-Path $out 'ca4-9-4-import-descriptor-timestamp-policy.v1.json'
-    $report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $reportPath -Encoding UTF8
-    if ((Get-Hash $compilerPath) -ne $compilerHash -or (Get-Hash $verifierPath) -ne $verifierHash -or (Get-Hash $fixturePath) -ne $fixtureHash -or (Get-Hash $PSCommandPath) -ne $driverHash) {
-        throw 'CA-4.9.4 audit input changed during execution.'
-    }
-    Write-Host ("CA-4.9.4 PASS: {0} mutations captured; {1} accepted; {2} rejected; {3} required-control failures." -f $script:cases.Count,$report.verifier_accepted_count,$report.verifier_rejected_count,$expectationFailures.Count)
+    $reportPath = Join-Path $out 'ca4-9-4-import-descriptor-timestamp-policy.v2.json'
+    $report | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $reportPath -Encoding UTF8
+    Write-Host ("CA-4.9.4 PASS: {0} cases; {1} mutated PE files; {2} positive control; {3} accepted; {4} rejected; {5} required-control failures." -f $caseCount,$mutationCount,$positiveControlCount,$report.verifier_accepted_count,$report.verifier_rejected_count,$expectationFailures.Count)
     Write-Host ("CA-4.9.4 report: {0}" -f $reportPath)
 } catch {
     throw
