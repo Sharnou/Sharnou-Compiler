@@ -193,21 +193,18 @@ try {
     Write-Source (Join-Path $cycle 'b.sharnou') 'import "a.sharnou";'
     Invoke-CompileAndVerify -Name 'cycle-nonzero-no-output' -SourcePath (Join-Path $cycle 'a.sharnou') -ExpectSuccess $false
 
-    # Force a verifier rejection only after it has observed the emitted PE.
-    # This distinguishes post-write cleanup from failures that occur before linking.
+    # Inject a verifier rejection after the PE has been written and hashed.
+    # This proves the compiler removes an actual partial executable.
     $postWriteSandbox = Join-Path $build 'post-write-failure-sandbox'
     $sandboxStage0 = Join-Path $postWriteSandbox 'Stage0'
     $sandboxTools = Join-Path $postWriteSandbox 'Tools'
     $sandboxManifestDir = Join-Path $postWriteSandbox 'Projects\DevAgent\Abi'
-    foreach ($directory in @($sandboxStage0,$sandboxTools,$sandboxManifestDir)) {
-        New-Item -ItemType Directory -Path $directory -Force | Out-Null
-    }
+    foreach ($directory in @($sandboxStage0,$sandboxTools,$sandboxManifestDir)) { New-Item -ItemType Directory -Path $directory -Force | Out-Null }
     $sandboxCompiler = Join-Path $sandboxStage0 'SharnouCompiler.ps1'
     Copy-Item -LiteralPath $compiler -Destination $sandboxCompiler -Force
     Copy-Item -LiteralPath (Join-Path $root 'Tools\SharnouWin64Abi.psm1') -Destination (Join-Path $sandboxTools 'SharnouWin64Abi.psm1') -Force
     Copy-Item -LiteralPath (Join-Path $root 'Tools\SharnouWin64OsUnwind.psm1') -Destination (Join-Path $sandboxTools 'SharnouWin64OsUnwind.psm1') -Force
     Copy-Item -LiteralPath (Join-Path $root 'Projects\DevAgent\Abi\GfxNativeWin64NetworkAbi.v1.json') -Destination (Join-Path $sandboxManifestDir 'GfxNativeWin64NetworkAbi.v1.json') -Force
-
     $markerPath = Join-Path $postWriteSandbox 'verifier-observed-output.sha256'
     $markerLiteral = $markerPath.Replace("'","''")
     $failingVerifier = @(
@@ -219,62 +216,28 @@ try {
     ) -join [Environment]::NewLine
     $failingVerifier = $failingVerifier.Replace('__MARKER_PATH__',$markerLiteral)
     [IO.File]::WriteAllText((Join-Path $sandboxTools 'SharnouPEVerify.ps1'),$failingVerifier,(New-Object System.Text.UTF8Encoding($false)))
-
     $postWriteSource = Join-Path $build 'post-write-verifier-failure.sharnou'
     $postWriteOutput = Join-Path $build 'post-write-verifier-failure.exe'
     Write-Source -Path $postWriteSource -Text 'print(1);'
     $postWriteArgs = @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$sandboxCompiler,'-Source',$postWriteSource,'-Output',$postWriteOutput)
-    foreach ($path in @($postWriteOutput,$markerPath)) {
-        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
-    }
-
+    foreach ($path in @($postWriteOutput,$markerPath)) { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force } }
     $postWriteFirst = Invoke-Child -Name 'post-write-verifier-failure' -Arguments $postWriteArgs
     $firstOutputObserved = Test-Path -LiteralPath $markerPath -PathType Leaf
     $firstObservedHash = if ($firstOutputObserved) { [IO.File]::ReadAllText($markerPath).Trim() } else { $null }
     $firstOutputRemoved = -not (Test-Path -LiteralPath $postWriteOutput -PathType Leaf)
-
     if (Test-Path -LiteralPath $markerPath) { Remove-Item -LiteralPath $markerPath -Force }
     $postWriteRepeat = Invoke-Child -Name 'post-write-verifier-failure.repeat' -Arguments $postWriteArgs
     $repeatOutputObserved = Test-Path -LiteralPath $markerPath -PathType Leaf
     $repeatObservedHash = if ($repeatOutputObserved) { [IO.File]::ReadAllText($markerPath).Trim() } else { $null }
     $repeatOutputRemoved = -not (Test-Path -LiteralPath $postWriteOutput -PathType Leaf)
-
     $postWriteClean = Test-CleanCompilerDiagnostic -Text $postWriteFirst.stderr
     $postWriteDeterministic = ($postWriteFirst.stderr -ceq $postWriteRepeat.stderr)
-    $postWritePassed = (
-        $null -ne $postWriteFirst.exit_code -and $postWriteFirst.exit_code -ne 0 -and -not $postWriteFirst.timed_out -and
+    $postWriteHashValid = ($null -ne $firstObservedHash -and $firstObservedHash.Length -eq 64 -and $null -ne $repeatObservedHash -and $repeatObservedHash.Length -eq 64)
+    $postWritePassed = ($null -ne $postWriteFirst.exit_code -and $postWriteFirst.exit_code -ne 0 -and -not $postWriteFirst.timed_out -and
         $null -ne $postWriteRepeat.exit_code -and $postWriteRepeat.exit_code -ne 0 -and -not $postWriteRepeat.timed_out -and
-        $firstOutputObserved -and $repeatOutputObserved -and
-        $firstObservedHash -match '^[A-Fa-f0-9]{64}        passed=($script:Failures.Count -eq 0); failures=$script:Failures.ToArray()
-        results=$script:Results.ToArray(); frozen_83_case_reference_modified=$false
-    }
-    $json = $report | ConvertTo-Json -Depth 8
-    [IO.File]::WriteAllText((Join-Path $build 'ca212-report.json'),$json,(New-Object System.Text.UTF8Encoding($false)))
-    Write-Host ("CA-2.1.2.1: {0}/{1} checks passed." -f ($script:Checks-$script:Failures.Count),$script:Checks)
-    if ($script:Failures.Count -gt 0) { throw ($script:Failures -join [Environment]::NewLine) }
-} catch {
-    [Console]::Error.WriteLine(('CA-2.1.2.1 harness failure: {0}' -f $_.Exception.Message))
-    [Console]::Error.Flush()
-    exit 1
-}
- -and
-        $repeatObservedHash -match '^[A-Fa-f0-9]{64}        passed=($script:Failures.Count -eq 0); failures=$script:Failures.ToArray()
-        results=$script:Results.ToArray(); frozen_83_case_reference_modified=$false
-    }
-    $json = $report | ConvertTo-Json -Depth 8
-    [IO.File]::WriteAllText((Join-Path $build 'ca212-report.json'),$json,(New-Object System.Text.UTF8Encoding($false)))
-    Write-Host ("CA-2.1.2.1: {0}/{1} checks passed." -f ($script:Checks-$script:Failures.Count),$script:Checks)
-    if ($script:Failures.Count -gt 0) { throw ($script:Failures -join [Environment]::NewLine) }
-} catch {
-    [Console]::Error.WriteLine(('CA-2.1.2.1 harness failure: {0}' -f $_.Exception.Message))
-    [Console]::Error.Flush()
-    exit 1
-}
- -and
-        $firstObservedHash -ceq $repeatObservedHash -and
-        $firstOutputRemoved -and $repeatOutputRemoved -and
-        $postWriteClean -and $postWriteDeterministic
-    )
+        $firstOutputObserved -and $repeatOutputObserved -and $postWriteHashValid -and
+        $firstObservedHash -ceq $repeatObservedHash -and $firstOutputRemoved -and $repeatOutputRemoved -and
+        $postWriteClean -and $postWriteDeterministic)
     Assert-CA212 -Condition $postWritePassed -Name 'post-write-verifier-failure-removes-partial-output' -Detail ("exit={0}; repeat_exit={1}; verifier_observed={2}/{3}; hash_match={4}; output_removed={5}/{6}; clean={7}; deterministic={8}; stderr={9}" -f $postWriteFirst.exit_code,$postWriteRepeat.exit_code,$firstOutputObserved,$repeatOutputObserved,($firstObservedHash -ceq $repeatObservedHash),$firstOutputRemoved,$repeatOutputRemoved,$postWriteClean,$postWriteDeterministic,$postWriteFirst.stderr)
     $script:Results.Add([pscustomobject]@{
         name='post-write-verifier-failure-removes-partial-output'; passed=$postWritePassed
