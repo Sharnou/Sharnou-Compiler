@@ -127,7 +127,7 @@ Artifacts retained: run 804 artifact `15476366034` (SHA-256 `ff75e9c600b27ae2552
 
 The threshold moved across runs: 817/818, 821/822, then 819/820. Therefore the bisection identifies an adjacent transition for each individual child-process run, but the transition is not a fixed imported-module count across separate Windows Actions executions. The stable conclusion is that this PowerShell 5.1 environment begins to exhaust its script call-depth allowance at approximately 818-822 imported modules in the tested linear graph; do not turn any one observed count into a production limit.
 
-Across these accepted measurements:
+Across these recorded measurements:
 
 - No native/CLR stack-overflow signature was observed (`fatal_stack_failure_count=0`).
 - Each PowerShell CallDepthOverflow child terminated, timed out false, and left no executable output.
@@ -148,6 +148,19 @@ The harness now performs isolated midpoint probes automatically when a verified 
 - successful compilation with invalid PE output,
 - and incorrect command-line exit semantics.
 
-Only after the failure mechanism and a defensible resource budget are established may a separate code-bearing milestone propose a loader depth guard or iterative traversal. Cycle detection, path normalization, module-count budgets, total-token budgets, and source-size budgets must remain separate invariants.
+### Recommended code-bearing follow-up
+
+The evidence supports **CA-2.1.2 - Iterative Module-Graph Loading and Deterministic CLI Failure Semantics** as the next production milestone. Prefer replacing recursive `Load-Module` descent with an explicit DFS frame stack rather than encoding a PowerShell-version-dependent recursion threshold as the compiler's permanent module limit.
+
+The implementation must preserve the current observable loader contract:
+
+1. Canonical full-path identity and relative-import resolution.
+2. `ModuleMap` state transitions (`Loading` and `Loaded`) and cycle detection.
+3. Import discovery order, duplicate-import behavior, root-module marking, and each module's `BodyStartIndex`.
+4. Parent-frame resumption after a dependency is fully loaded.
+5. No executable output after any import, parse, or graph-validation failure.
+6. A nonzero process exit status for compiler failure; the current PowerShell error paths demonstrably emitted standard-error diagnostics while returning exit code zero.
+
+The iterative traversal must still enforce independently specified resource budgets. Maximum module count, total source bytes, token count, path depth, and memory consumption are not interchangeable with call-stack depth and must be measured and specified separately. Qualification should include the existing 64-4,096 linear chains, deeper bounded cases, fan-out, diamond DAGs, duplicate imports, path aliases, cycles, and failure-output/exit-code assertions. Preserve the frozen 83/83 baseline.
 
 No production source repair, new depth limit, baseline promotion, merge, or release is authorized by CA-2.1.1.
