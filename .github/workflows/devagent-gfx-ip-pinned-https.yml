@@ -347,7 +347,7 @@ jobs:
           retention-days: 90
       - name: CA-2.1.1 isolated module-loader recursion boundary matrix
         id: ca2-1-1-module-loader-boundary
-        if: github.head_ref == 'devagent-ca211-module-loader-boundary-20261201' || github.ref == 'refs/heads/devagent-ca211-module-loader-boundary-20261201'
+        if: always() && (github.head_ref == 'devagent-ca211-module-loader-boundary-20261201' || github.ref == 'refs/heads/devagent-ca211-module-loader-boundary-20261201')
         shell: powershell
         timeout-minutes: 40
         env:
@@ -355,7 +355,7 @@ jobs:
         run: .\Tests\Frontend\Test-ModuleLoaderRecursionBoundary.ps1 -TimeoutSeconds 60 -VerifierTimeoutSeconds 30 -CycleRingCount 64
       - name: CA-2.1.1 existing frontend depth-guard requalification
         id: ca2-1-1-frontend-depth-requalification
-        if: github.head_ref == 'devagent-ca211-module-loader-boundary-20261201' || github.ref == 'refs/heads/devagent-ca211-module-loader-boundary-20261201'
+        if: always() && (github.head_ref == 'devagent-ca211-module-loader-boundary-20261201' || github.ref == 'refs/heads/devagent-ca211-module-loader-boundary-20261201')
         shell: powershell
         timeout-minutes: 20
         run: .\Tests\Frontend\Test-FrontendDepthGuards.ps1 -TimeoutSeconds 30 -AcyclicModuleCount 768
