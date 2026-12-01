@@ -22,6 +22,9 @@ $map = Get-H4M1M6Fix1CallsiteMap
 Assert-E33Audit ($map.count -eq 25) 'Independent E3.3 mapping must contain exactly 25 import-slot entries.'
 Assert-E33Audit ($map.slots_by_new_offset.Count -eq 25) 'New-slot map must be unique.'
 Assert-E33Audit ($map.slots_by_legacy_offset.Count -eq 25) 'Legacy-slot map must be unique.'
+foreach ($helper in @('Read-E33U16','Read-E33U32','Get-E33PeHeader')) {
+    Assert-E33Audit ($null -ne (Get-Command -Name $helper -ErrorAction SilentlyContinue)) ('Required PE parser helper is not exported: '+$helper)
+}
 $expectedNew = @(0xB8,0xC0,0xC8,0xD8,0xE8,0xF0,0xF8,0x100,0x108,0x110,0x118,0x120,0x128,0x138,0x140,0x148,0x150,0x158,0x160,0x168,0x178,0x188,0x198,0x1A0,0x1B0)
 $actualNew = @($map.slots_by_new_offset.Values | ForEach-Object { [int]$_.new_iat_offset } | Sort-Object)
 Assert-E33Audit (($actualNew -join ',') -eq (@($expectedNew | Sort-Object) -join ',')) 'New IAT slot mapping offsets differ from the independently enumerated 25-slot contract.'
