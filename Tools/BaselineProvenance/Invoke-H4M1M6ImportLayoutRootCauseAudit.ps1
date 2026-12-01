@@ -80,7 +80,12 @@ $historicalManifest = Get-Content -LiteralPath (Join-Path $originalDir 'e3-run-m
 $fix1Inventory = Get-Content -LiteralPath (Join-Path $fix1Dir 'generated-pe-inventory.v1.json') -Raw | ConvertFrom-Json -ErrorAction Stop
 $forensicManifest = Get-Content -LiteralPath (Join-Path $forensicsDir 'e3-1-forensic-manifest.v1.json') -Raw | ConvertFrom-Json -ErrorAction Stop
 
-if ($fix1Manifest.milestone -cne 'H.4.0-E.3.2' -or $fix1Manifest.disposition -cne 'WINDOWS_M1_M6_FIX1_83_CASE_REPLAY_PASS' -or
+if ([string]$fix1Manifest.commit -cne [string]$env:GITHUB_SHA -or [string]$historicalManifest.commit -cne [string]$env:GITHUB_SHA -or
+    [string]$forensicManifest.commit -cne [string]$env:GITHUB_SHA -or
+    [string]$fix1Manifest.workflow_run_id -cne [string]$env:GITHUB_RUN_ID -or
+    [string]$historicalManifest.workflow_run_id -cne [string]$env:GITHUB_RUN_ID -or
+    [string]$forensicManifest.workflow_run_id -cne [string]$env:GITHUB_RUN_ID -or
+    $fix1Manifest.milestone -cne 'H.4.0-E.3.2' -or $fix1Manifest.disposition -cne 'WINDOWS_M1_M6_FIX1_83_CASE_REPLAY_PASS' -or
     [int]$fix1Manifest.results.executed -ne 83 -or [int]$fix1Manifest.results.passed -ne 83 -or
     [int]$fix1Manifest.results.failed -ne 0 -or [int]$fix1Manifest.results.skipped -ne 0 -or
     [bool]$fix1Manifest.execution_policy.baseline_authorization_granted -ne $false) {
@@ -112,6 +117,12 @@ $originalCompilerHash = Get-E33HashBytes -Bytes $originalCompilerBytes
 if ($originalCompilerHash -cne 'ddd8ba8a0d791c0562c0f0425342451457bbb2fe9cb2cc097436065becd258e9') { throw 'Original compiler bytes extracted from immutable ZIP do not match the archived compiler pin.' }
 $strictUtf8 = [Text.UTF8Encoding]::new($false,$true)
 $originalCompilerText = $strictUtf8.GetString($originalCompilerBytes)
+# Confirm the five suite drivers used by E.3.2 are byte-identical to the files in the original archive.
+foreach ($suite in $fix1Manifest.results.suite_results) {
+    $driverSuffix = ([string]$suite.original_runner).Replace('\','/')
+    $driverBytes = Get-E33ZipEntryBytes -ZipPath $archiveFull -Suffix $driverSuffix
+    if ((Get-E33HashBytes -Bytes $driverBytes) -cne ([string]$suite.runner_sha256).ToLowerInvariant()) { throw ('Original suite driver differs from its E.3.2 qualification hash: '+$driverSuffix) }
+}
 if ($originalCompilerText -notmatch '(?s)function\s+Emit-CallIat.*?0xFF,0x15' -or
     $originalCompilerText -notmatch 'Kind\s*=\s*''Iat''' -or
     $originalCompilerText -notmatch '\$targetRva\s*=\s*\[long\]\$idataRva\s*\+\s*\[long\]\$fixup\.TargetOffset') {
