@@ -38,7 +38,6 @@ on:
       - devagent-ca493-import-descriptor-metadata-audit-20261201
       - devagent-ca494-import-timestamp-policy-20261201
       - devagent-ca4941-evidence-report-correction-20261201
-      - devagent-ca211-module-loader-boundary-20261201
   pull_request:
     branches:
       - devagent-ca491-pe-directory-verifier-repair-20261130
