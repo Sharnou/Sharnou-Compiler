@@ -82,6 +82,14 @@ try {
     Write-Source $missing 'import "does-not-exist.sharnou";'
     Invoke-CompileAndVerify -Name 'missing-import-nonzero-no-output' -SourcePath $missing -ExpectSuccess $false
 
+    $samePath = Join-Path $build 'source-output-collision.sharnou'
+    Write-Source $samePath 'print(1);'
+    $samePathResult = Invoke-Child -Name 'source-output-collision' -Arguments @('-NoLogo','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$compiler,'-Source',$samePath,'-Output',$samePath)
+    $sourcePreserved = Test-Path -LiteralPath $samePath -PathType Leaf
+    $collisionRejected = ($samePathResult.exit_code -ne 0 -and $null -ne $samePathResult.exit_code -and -not $samePathResult.timed_out -and $samePathResult.stderr -match '(?i)Sharnou compiler error:')
+    Assert-CA212 -Condition ($collisionRejected -and $sourcePreserved) -Name 'source-output-collision-preserves-source' -Detail ("exit={0}; preserved={1}; stderr={2}" -f $samePathResult.exit_code,$sourcePreserved,$samePathResult.stderr)
+    $script:Results.Add([pscustomobject]@{name='source-output-collision-preserves-source';passed=($collisionRejected -and $sourcePreserved);exit_code=$samePathResult.exit_code;timed_out=$samePathResult.timed_out;output_exists=$sourcePreserved;stderr=$samePathResult.stderr})
+
     $cycle = Join-Path $build 'cycle'
     New-Item -ItemType Directory -Path $cycle -Force | Out-Null
     Write-Source (Join-Path $cycle 'a.sharnou') 'import "b.sharnou";'
