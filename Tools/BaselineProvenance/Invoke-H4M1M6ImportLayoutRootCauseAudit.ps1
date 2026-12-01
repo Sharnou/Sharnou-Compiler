@@ -123,7 +123,7 @@ foreach ($suite in $fix1Manifest.results.suite_results) {
     $driverBytes = Get-E33ZipEntryBytes -ZipPath $archiveFull -Suffix $driverSuffix
     if ((Get-E33HashBytes -Bytes $driverBytes) -cne ([string]$suite.runner_sha256).ToLowerInvariant()) { throw ('Original suite driver differs from its E.3.2 qualification hash: '+$driverSuffix) }
 }
-if ($originalCompilerText -notmatch '(?s)function\s+Emit-CallIat.*?0xFF,0x15' -or
+if ($originalCompilerText -notmatch '(?s)function\s+Emit-CallIat.*?0xFF,\s*0x15' -or
     $originalCompilerText -notmatch 'Kind\s*=\s*''Iat''' -or
     $originalCompilerText -notmatch '\$targetRva\s*=\s*\[long\]\$idataRva\s*\+\s*\[long\]\$fixup\.TargetOffset') {
     throw 'Original archived compiler does not contain the expected FF 15 call-fixup emission contract.'
