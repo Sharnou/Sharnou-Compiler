@@ -784,3 +784,15 @@ Head `b2afb1e1940c298400bb172a22360205498d763d` passed exact-head Windows PR run
 - Failure runs [46919471124](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46919471124) and [46920086596](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46920086596) remain preserved; all five reported failures were repaired before the final passing candidate.
 - **Next:** R2.6.4 executable fixture corpus for the 99-row matrix. Traceability coverage is not corpus completion. No Decoder A/B, corpus freeze, PE verifier, RE-5, compiler promotion, PR merge or default-branch change. PR #128 remains open/draft/unmerged; owner review remains deferred until native Sharnou executable availability.
 - Audit report: `Docs/H4.0-E.3.6.2-R2.6.3.5-Invariant-Test-Coverage-Audit.md`.
+
+
+## R2.6.4 — executable 99-row validation fixture corpus CLOSED (2026-12-02)
+
+- Exact final PR head `cc77163c120e67ac9a6f81e16c510f813489eecc`, Windows Server 2025 x64 run [46924966227](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46924966227): SUCCESS.
+- Integrated R2.6 test suite: 168/168; encoding 5/5; repository 49/49 UTF-8/no-BOM; Stage 7A 23/23. All required steps successful.
+- 99-row fixture manifest at `Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv`, one manifest entry per R26-001..054 and R26-CAN-001..045 matrix row.
+- Manifest audit enforces row ordering/uniqueness, authoritative matrix metadata, executable method references, exact reason assertions, positive assertions and preservation of R2.6.3.5 CAN coverage.
+- Ten fixed instruction-byte vectors test normalized-record consistency only. The R2.6.4 harness exercises PowerShell 5.1, exit 0/3/4 and repeat determinism.
+- Failed prequalification [46924407972](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46924407972) is preserved with causes and repairs in the milestone audit report.
+- **Next:** R2.7 cross-artifact consistency. No decoder A/B, decoder corpus freeze, PE verifier promotion, RE-5, compiler promotion, PR merge or default-branch change. PR #128 remains open/draft/unmerged; owner review remains deferred until native Sharnou executable availability.
+- Audit: `Docs/H4.0-E.3.6.2-R2.6.4-Executable-99-Row-Fixture-Corpus.md`.
