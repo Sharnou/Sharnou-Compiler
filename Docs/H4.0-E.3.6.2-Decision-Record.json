@@ -79,7 +79,7 @@
     "r2_4_binary_provenance_lifecycle": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / PROVENANCE_SEMANTIC_VALIDATION_NOT_RUN",
     "r2_5_canonicalization_invariants": "DESIGN_DRAFT_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_EXECUTION_NOT_RUN / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE",
     "r2_6_schema_semantic_validation": "R2.6.1 current schema v1.3.0 / R2.6.2 PASS 50/50 / R2.6.3 semantic PASS 92/92 / R2.6.3.5 coverage audit PASS 5/5 / R2.6.4 fixture suite PASS 21/21 / integrated R2.6 PASS 168/168 on exact-head Windows run 46925422588 / subsequent R2.7.1 exact-head requalification: R2.6 170/170",
-    "r2_7_cross_artifact_acceptance": "R2.7.2 CANDIDATE EXACT-HEAD WINDOWS PASS ON 105366f68875f75e27cbca45d83ee71d2e0b252f / run 46972254637 / FINAL DOCUMENTED-HEAD REQUALIFICATION PENDING / FULL R2.7 NOT COMPLETE",
+    "r2_7_cross_artifact_acceptance": "R2.7.3 CANDIDATE EXACT-HEAD WINDOWS PASS ON fd60c7128ec105b29364559dc04d39e1b72a945d / run 46977189793 / FINAL DOCUMENTED-HEAD REQUALIFICATION PENDING / FULL R2.7 NOT COMPLETE",
     "r2_4_workflow_run": "46868880317",
     "r2_4_qualified_head": "a087c0ddb5419aab4317674e3358caf313c1524d",
     "r2_5_workflow_run": "46887144284",
@@ -120,7 +120,7 @@
     "r2_6_status_workflow_run": "46912331385",
     "r2_6_status_workflow": "WINDOWS_PR_EXACT_HEAD_PASS / 120_R2_6_TESTS / 5_ENCODING_CASES / 45_FILES / 23_STAGE7A"
   },
-  "next": "Requalify the final documentation/evidence head on Windows; after that pass, proceed to R2.7.3 — Reason-Code Registry & Fixture Coverage Closure. Full R2.7 and owner acceptance remain open.",
+  "next": "Requalify the final report/decision/session documentation head on Windows. After that pass, proceed to R2.7.4 — Reference & Provenance Identity Reconciliation, then R2.7.5 — Evidence-Binding and Closure Audit. Full R2.7 and owner acceptance remain open.",
   "contract_revision": "R2.1-R2.5-draft-1",
   "contract_decisions": {
     "status_dimensions": {
@@ -680,5 +680,46 @@
     },
     "next": "R2.7.3 — Reason-Code Registry & Fixture Coverage Closure, only after exact-head R2.7.2 Windows qualification.",
     "final_documented_head_requalification": "PENDING — later status/evidence commits must be checked at their own exact head."
+  },
+  "r2_7_3": {
+    "status": "CANDIDATE_EXACT_HEAD_WINDOWS_PASS / FINAL_DOCUMENTED_HEAD_REQUALIFICATION_PENDING / OWNER_ACCEPTANCE_PENDING",
+    "registry_json": "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry.json",
+    "registry_csv": "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry.csv",
+    "fixture_coverage_csv": "Docs/H4.0-E.3.6.2-R2.7.3-99-Row-Reason-Code-Fixture-Coverage.csv",
+    "report": "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry-and-Fixture-Coverage-Closure.md",
+    "test_suite": "Tests/R2_7/test_r2_7_3.py",
+    "combined_runner": "Tests/Test-R2.7.py",
+    "exact_head_windows_qualification": {
+      "status": "PASS_ON_CANDIDATE_HEAD",
+      "exact_head": "fd60c7128ec105b29364559dc04d39e1b72a945d",
+      "workflow_run_id": 46977189793,
+      "workflow_run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46977189793",
+      "run_number": 912,
+      "runner": "Microsoft Windows Server 2025 / windows-2025-vs2026",
+      "job_name": "windows-stage7a",
+      "job_id": 143807874198,
+      "conclusion": "SUCCESS",
+      "r2_6_tests": "170/170",
+      "combined_r2_7_1_to_r2_7_3": "77/77",
+      "source_encoding": "60/60 UTF-8_NO_BOM",
+      "stage7a": "23/23",
+      "all_workflow_steps": "SUCCESS"
+    },
+    "registry_counts": {
+      "reason_identifiers": 70,
+      "operational_harness_error_classes": 4,
+      "fixture_rows": 99,
+      "can_invariants": 45,
+      "test_method_reference_coverage": "70/70"
+    },
+    "deferred_boundary": {
+      "protocol": "Docs/H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md",
+      "status": "SPECIFIED / NATIVE_EXECUTION_NOT_RUN / NOT_QUALIFIED",
+      "method": "PAGE_NOACCESS guards plus calibrated one-byte DR0-DR3 watchpoints over every in-page quarantine byte, repeated in batches of four, for all 0..15 lengths and all 16 input alignments; adapter tests monitor request bytes 15..63 and verify min(request_bytes,15).",
+      "decoder_a_present": false,
+      "decoder_b_present": false,
+      "hard_gate": "No native memory-read PASS until both real Decoder A and Decoder B implementations complete all guard-page/watchpoint cases with zero faults and zero missing/skipped cases."
+    },
+    "final_documented_head_requalification": "PENDING"
   }
 }
