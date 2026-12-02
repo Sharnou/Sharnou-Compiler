@@ -216,7 +216,7 @@ class QualificationEvidenceTests(unittest.TestCase):
 
     def test_mutated_event_chain_rejected_after_history_rehash(self):
         value, context = self.make_owner_accepted()
-        value["lifecycle_history"][1]["previous_event_sha256"] = "f" * 64
+        value["lifecycle_history"][1]["rationale"] = "tampered historical event"
         seal(value)
         expect_code(self, "LIFECYCLE.HISTORY_MUTATED", validate_semantics, value, context)
 
@@ -992,7 +992,7 @@ class R2635InvariantGapRepairTests(unittest.TestCase):
         source = value["record"]["input"]
         source["bytes_hex"] = "909090"
         source["byte_length"] = 3
-        source["bytes_sha256"] = hashlib.sha256(b"\\x90\\x90\\x90").hexdigest()
+        source["bytes_sha256"] = hashlib.sha256(bytes.fromhex("909090")).hexdigest()
         for artifact in value["record"]["provenance"]["artifacts"]:
             if artifact["artifact_role"] == "INPUT_BYTES":
                 artifact["sha256"] = source["bytes_sha256"]
@@ -1125,3 +1125,25 @@ class R2635InvariantGapRepairTests(unittest.TestCase):
         provenance["transformations"].append(duplicate)
         seal(value)
         expect_code(self, "PROVENANCE.LINEAGE_MISMATCH", validate_semantics, value, context)
+
+
+    def test_vm_guest_with_guest_scoped_cpuid_is_accepted(self):
+        helper = FeatureSemanticTests()
+        value = helper.make_intel_profile()
+        cpu = value["record"]["cpu_profile"]
+        cpu["profile_kind"] = "VM_GUEST_VIEW"
+        cpu["capture_scope"] = {
+            "scope_kind": "VM_GUEST",
+            "scope_id": "guest0",
+            "capture_source_id": "capture.guest",
+        }
+        for query in cpu["cpuid_evidence"]:
+            query["processor_scope_id"] = "guest0"
+        cpu["state_context"]["capture_scope_id"] = "guest0"
+        seal(value)
+        report = validate_semantics(
+            value,
+            ValidationContext(feature_mappings=helper.mapping()),
+        )
+        self.assertTrue(report.passed)
+        self.assertEqual(report.deferred_checks, ())
