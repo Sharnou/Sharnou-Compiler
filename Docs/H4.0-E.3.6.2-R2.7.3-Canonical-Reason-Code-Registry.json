@@ -11,83 +11,83 @@
   "sources": [
     {
       "path": ".github/workflows/stage7a-control-flow.yml",
-      "git_blob_sha1": "d13a5225dcc224a76a9a8d3b86a198ab62da5a5d"
+      "git_blob_sha1": "efe9d03a4df5c50a15942c80e503907dde703214"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md",
-      "git_blob_sha1": "342c4e4964102485c64fc991b86a4b0772a2bd37"
+      "git_blob_sha1": "7e2edd135642e858b7e2a24e9fa07e17ec7a6acb"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.5-Invariant-Matrix.csv",
-      "git_blob_sha1": "7b9ee67c036b48e042546330be693e38b43ba33d"
+      "git_blob_sha1": "4fb54fd261eaa3049d081b6004894369a79aca4a"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.6-Validation-Matrix.csv",
-      "git_blob_sha1": "9069a9f056fdd646f5d54ea03b80c6ff037b22a5"
+      "git_blob_sha1": "8213c24ee20166af4899660f42d3be89eb37b36f"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.6.3.5-Invariant-Test-Coverage.csv",
-      "git_blob_sha1": "452ff2edffc899d9c526f914d9329b48de8f500d"
+      "git_blob_sha1": "ae74071782ad369c1647f5d0a1a4147769831c6c"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md",
-      "git_blob_sha1": "5f0aaf64a64d00b6c165607a0ed6c3f7ed2f81e2"
+      "git_blob_sha1": "6cab1897dbff9821cfd1654c746122e80fc896eb"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry-and-Fixture-Coverage-Closure.md",
-      "git_blob_sha1": "721cec401f2e63487ffd48326be2809c2725826d"
+      "git_blob_sha1": "eceef4aab3ce5c4bf2a3005f65e0cee8b5cb7aca"
     },
     {
       "path": "Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv",
-      "git_blob_sha1": "912f6b4795dc040e79650fa0f8fba2869f2d7176"
+      "git_blob_sha1": "aaa617c08a897d1ef4cce4423cfeaa2c321318e"
     },
     {
       "path": "Tests/R2_6/test_r2_6_2.py",
-      "git_blob_sha1": "66683c00d641eff08760521cc9e37e6d180c46d0"
+      "git_blob_sha1": "1a20dd0e5e79515a3f0db6fac16ee1867505057f"
     },
     {
       "path": "Tests/R2_6/test_r2_6_3_5_coverage.py",
-      "git_blob_sha1": "bc1d1e243ffa638b511d9d1ca8b5903fb784dbe4"
+      "git_blob_sha1": "d0d8133bcfcf3ed5449c426792aeca069b71f9f8"
     },
     {
       "path": "Tests/R2_6/test_r2_6_3.py",
-      "git_blob_sha1": "04ec130617c460b05953b902bcc199ac3e449153"
+      "git_blob_sha1": "425c88be0f288b89684cb860fd112dbb3381424f"
     },
     {
       "path": "Tests/R2_6/test_r2_6_4_fixtures.py",
-      "git_blob_sha1": "dc04069e4d263a01837bd29f0263ef93436aa049"
+      "git_blob_sha1": "62eeaa543da13fe3b9f103a50458c8c4b6e16e80"
     },
     {
       "path": "Tests/R2_7/test_r2_7_1.py",
-      "git_blob_sha1": "1cdc42e602522aec5cf487bf6a4f5c3c3a847fbd"
+      "git_blob_sha1": "dbf5ad34fa0239650b89f0f98a7a94d3650a6339"
     },
     {
       "path": "Tests/R2_7/test_r2_7_2.py",
-      "git_blob_sha1": "ecb868f263e17e05e7ed4cd88f92e1a5883d599a"
+      "git_blob_sha1": "0ad72a2fa4317868b5ff0119edd2c0280f070d08"
     },
     {
       "path": "Tests/R2_7/test_r2_7_3.py",
-      "git_blob_sha1": "7c5d0c12fc7a0115ade826a964fe531290e508ac"
+      "git_blob_sha1": "553c3788532349f330b5491260a8acc330c93807"
     },
     {
       "path": "Tests/Test-R2.6.py",
-      "git_blob_sha1": "9a0c5cc68005d2495c5ab658fa92a935f0cceda5"
+      "git_blob_sha1": "a07541fe50d1cc6ba9c68686b2cd87f6fb42e775"
     },
     {
       "path": "Tests/Test-R2.7.py",
-      "git_blob_sha1": "d609e0871117eb3432bd36f83fa4c8d73944aa6f"
+      "git_blob_sha1": "edb0629d68b1402a78b4dec0432488e8a2d58611"
     },
     {
       "path": "Tools/R2_6/contract.py",
-      "git_blob_sha1": "dfacdb674b48bb067edd12006c81b68a5c57bfe6"
+      "git_blob_sha1": "9984580bb38fbbf515695ae9c5f89d80f0d10480"
     },
     {
       "path": "Tools/R2_6/fixture_harness.py",
-      "git_blob_sha1": "7f7c123db6b263b09fbedfe7da5eda7eb1fe7eab"
+      "git_blob_sha1": "41bcdc44913eeb54b2979ee7cb51d85f4a873d7e"
     },
     {
       "path": "Tools/R2_6/semantic.py",
-      "git_blob_sha1": "32cbe74886524d8bcee3f22acf51b7a7fddf6c0e"
+      "git_blob_sha1": "6fa0d3a6cfcd7200b3181a38ece96dde575e398c"
     }
   ],
   "reason_code_count": 70,
@@ -3764,7 +3764,15 @@
       "lifecycle_effect": "REJECT_VALIDATION",
       "severity": "ERROR",
       "implementation_state": "IMPLEMENTED",
-      "producer_sites": [],
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics",
+          "line": 1052,
+          "kind": "REJECTION",
+          "code": "SEMANTIC.DEFERRED_CHECKS"
+        }
+      ],
       "normalization_rules": [],
       "fixture_ids": [],
       "matrix_ids": [],
