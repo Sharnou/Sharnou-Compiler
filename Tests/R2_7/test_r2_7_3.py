@@ -6,6 +6,7 @@ import csv
 import hashlib
 import json
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -58,9 +59,39 @@ def read_csv(path: Path) -> list[dict[str, str]]:
 
 
 def git_blob_sha1(path: Path) -> str:
-    raw = path.read_bytes().replace(b"\\r\\n", b"\\n")
-    header = b"blob " + str(len(raw)).encode("ascii") + b"\\0"
-    return hashlib.sha1(header + raw).hexdigest()
+    relative = path.relative_to(ROOT).as_posix()
+    committed = subprocess.run(
+        ["git", "rev-parse", f"HEAD:{relative}"],
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if committed.returncode != 0:
+        raise AssertionError(
+            f"cannot resolve committed Git blob for {relative}: {committed.stderr.strip()}"
+        )
+    worktree = subprocess.run(
+        ["git", "hash-object", f"--path={relative}", relative],
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if worktree.returncode != 0:
+        raise AssertionError(
+            f"cannot hash checked-out file {relative}: {worktree.stderr.strip()}"
+        )
+    committed_sha = committed.stdout.strip()
+    worktree_sha = worktree.stdout.strip()
+    if committed_sha != worktree_sha:
+        raise AssertionError(
+            f"worktree bytes differ from committed blob for {relative}: "
+            f"HEAD={committed_sha}, worktree={worktree_sha}"
+        )
+    return committed_sha
 
 
 def python_functions(path: Path) -> set[str]:
