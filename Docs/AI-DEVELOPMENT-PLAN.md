@@ -619,3 +619,17 @@ R2.6.4 passed exact-head Windows Server 2025 x64 CI on PR head `cc77163c120e67ac
 All 99 validation-matrix rows are represented in `Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv`, mapped to executable positive/negative test methods, expected outcomes and stable reason codes. The canonical runner enforces matrix parity, row order, method existence, positive acceptance assertions, exact negative reason assertions and preservation of the 45 CAN mappings. PowerShell 5.1 fixture execution, exit-code behavior and deterministic repeated output are tested. Ten fixed byte vectors check record consistency only and do not qualify a decoder.
 
 **Next gate: R2.7 — cross-artifact consistency audit.** No Decoder A/B, decoder golden-corpus freeze, PE verifier promotion, RE-5, compiler promotion, PR merge or default-branch update. PR #128 remains open/draft/unmerged. Owner review remains deferred until a genuine native Sharnou executable is available.
+
+
+## R2.7 — Cross-artifact consistency audit (2026-12-02)
+
+R2.7 is the next dependency gate after qualified R2.6.4. It compares authoritative architecture and R2.1–R2.5 semantics against the normalized record schema, strict parser/JCS, semantic validator and reason codes, 99-row validation matrix, 99-row fixture manifest, preserved iced-x86/Zydis/Zycore pins, decision record, and exact-head execution evidence.
+
+The work is split to keep discrepancies reproducible and repairs bounded:
+- **R2.7.1 — Contract Identity & Fixture Exit-Code Reconciliation:** current schema/version/consumer/decision identity; explicit 0–4 fixture exit taxonomy; injected internal-error and unknown-fixture tests; isolated runner and Windows CI.
+- **R2.7.2 — Architecture-to-Contract-to-Schema Crosswalk:** R2.1 status, R2.2 byte/address boundaries, R2.3 CPU profiles, R2.4 provenance/lifecycle and R2.5 arithmetic/invariants reconciled against schema and validator.
+- **R2.7.3 — Reason-Code Registry & Fixture Coverage Closure:** CAN-001..CAN-045, all 99 manifest rows, reason identifiers, positive controls, negative assertions and runner imports.
+- **R2.7.4 — Reference & Provenance Identity Reconciliation:** exact iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 commits/inventory hashes and their distinct hash semantics.
+- **R2.7.5 — Evidence-Binding and Closure Audit:** exact source/workflow/run/job/test evidence, discrepancy register, and final exact-head Windows qualification.
+
+**Current status:** R2.7.1 source/test/workflow implementation generated; exact-head Windows qualification pending. Full R2.7 is not complete. Decoder A/B, corpus freeze, PE verifier promotion, RE-5, compiler promotion, owner review, merge and default-branch update remain separately gated. Owner review stays deferred until native Sharnou executable availability.
