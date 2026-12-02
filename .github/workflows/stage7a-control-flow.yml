@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - milestone-7a-control-flow
+      - audit/h4-e36-2-decoder-contract
       - Sharnou-Compiler
   pull_request:
     branches:
