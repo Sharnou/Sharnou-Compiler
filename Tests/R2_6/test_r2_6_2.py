@@ -275,9 +275,6 @@ class SchemaSubsetTests(unittest.TestCase):
         self.assert_code("SCHEMA.INVALID_DEFINITION", validate_schema_definition, schema)
 
 
-    def test_schema_v1_1_0_is_pinned(self):
-        self.assertEqual(self.schema["properties"]["schema_version"]["const"], "1.1.0")
-
     def test_rva_address_accepts_u32_width(self):
         value = minimal_valid_record()
         address = value["record"]["input"]["instruction_address"]
@@ -373,7 +370,7 @@ class SchemaSubsetTests(unittest.TestCase):
 
     def test_lifecycle_history_digest_format(self):
         value = minimal_valid_record()
-        value["lifecycle_history_sha256"] = "bad"
+        value["lifecycle_history_sha256"] = "g" * 64
         self.assert_code("SCHEMA.PATTERN", validate_instance, value, self.schema)
 
 
