@@ -833,3 +833,11 @@ The crosswalk comprises 86 rows: 41 high-level requirements across R2.1–R2.5 a
 Known boundaries explicitly remain open: no native decoder physical-read proof; no live CPUID capture; full source-backed Intel/AMD mapping registry and official manual-byte package incomplete; artifact/tool/source byte validation conditional on supplied bytes; external parent-record/history-anchor resolution outstanding; a standalone reason-code registry is R2.7.3; the JSON Schema implementation is a strict subset, not full Draft 2020-12 conformance.
 
 **Next:** run the combined R2.7.1 + R2.7.2 test suite on Windows for the exact final PR head, inspect all steps/logs, repair any proven defect, and only then begin R2.7.3. Keep PR #128 OPEN / DRAFT / UNMERGED. Do not implement/promote Decoder A/B, freeze the decoder corpus, change/promote the PE verifier, authorize RE-5, promote the compiler, merge or update the default branch under this milestone.
+
+
+### R2.7.2 candidate exact-head qualification result — PASS
+
+- Exact candidate head `105366f68875f75e27cbca45d83ee71d2e0b252f`; Windows run [46972254637](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46972254637) succeeded on Microsoft Windows Server 2025 / `windows-2025-vs2026`.
+- R2.6 170/170; R2.7.1 + R2.7.2 22/22 (R2.7.2 13/13); encoding regressions 4/4; repository files 57/57 UTF-8/no-BOM; Stage 7A 23/23; all workflow steps successful.
+- Final documentation/evidence head remains subject to its own exact-head Windows requalification. Do not promote R2.7.2 to owner-accepted status solely from the candidate run.
+- Next after final-head pass: R2.7.3 — Reason-Code Registry & Fixture Coverage Closure. All separate no-promotion/no-merge gates remain in effect.
