@@ -17,7 +17,7 @@
   "source_artifacts": [
     {
       "path": ".github/workflows/stage7a-control-flow.yml",
-      "git_blob_sha1": "4495450cb19199245478aa2c254cbc837db8813a"
+      "git_blob_sha1": "d13a5225dcc224a76a9a8d3b86a198ab62da5a5d"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decision-Record.json",
@@ -61,7 +61,7 @@
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md",
-      "git_blob_sha1": "613ab57c921ce117891d571fecda20022d4b5b5c"
+      "git_blob_sha1": "5f0aaf64a64d00b6c165607a0ed6c3f7ed2f81e2"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7.1-Contract-Identity-and-Exit-Code-Reconciliation.md",
@@ -85,7 +85,7 @@
     },
     {
       "path": "Tests/Test-R2.7.py",
-      "git_blob_sha1": "f701dba5df099117a8feb13f0e458510842a5384"
+      "git_blob_sha1": "d609e0871117eb3432bd36f83fa4c8d73944aa6f"
     },
     {
       "path": "Tools/R2_6/contract.py",
@@ -93,7 +93,7 @@
     },
     {
       "path": "Tools/R2_6/semantic.py",
-      "git_blob_sha1": "0049875dfa9e45c8d4641f5138d7419c424b0092"
+      "git_blob_sha1": "32cbe74886524d8bcee3f22acf51b7a7fddf6c0e"
     }
   ],
   "row_count": 86,
