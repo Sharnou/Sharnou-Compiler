@@ -86,6 +86,10 @@ class DecodeSemanticTests(unittest.TestCase):
         record["input"]["byte_length"] = 1
         record["input"]["bytes_sha256"] = hashlib.sha256(b"\x90").hexdigest()
         result = record["decode_result"]
+        for artifact in record["provenance"]["artifacts"]:
+            if artifact["artifact_role"] == "INPUT_BYTES":
+                artifact["sha256"] = record["input"]["bytes_sha256"]
+                artifact["byte_length"] = record["input"]["byte_length"]
         result.update({
             "input_completeness": "COMPLETE",
             "architectural_validity": "VALID",
@@ -476,6 +480,7 @@ class ProvenanceSemanticTests(unittest.TestCase):
             "rva": "00001000",
             "file_offset": "0000000000000200",
             "va": "0000000140001000",
+            "unwind_evidence": [],
         }
         return seal(value), image_sha, image
 
@@ -518,7 +523,7 @@ class ProvenanceSemanticTests(unittest.TestCase):
         value, image_sha, image = self.make_pe_record()
         section = copy.deepcopy(value["record"]["provenance"]["pe_location"]["sections"][0])
         section["section_header_index"] = 1
-        section["pointer_to_raw_data"] = "00000300"
+        section["pointer_to_raw_data"] = "00000200"
         value["record"]["provenance"]["pe_location"]["sections"].append(section)
         seal(value)
         expect_code(self, "PE.RVA_AMBIGUOUS", validate_semantics, value, ValidationContext(artifact_bytes={image_sha: image}))

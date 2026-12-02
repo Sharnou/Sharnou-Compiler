@@ -642,7 +642,7 @@ def _map_pe_rva(pe: dict[str, Any], rva: int, length: int, file_length: int, pat
             zero_fill_or_partial = True
 
     previous_index = -1
-    for index, section in enumerate(pe["sections"]):
+    for index, section in enumerate(pe.get("sections", [])):
         header_index = section["section_header_index"]
         if header_index <= previous_index:
             _fail("CANONICAL.ARRAY_ORDER_MISMATCH", "PE sections must retain ascending section-header order", path + ".sections")
@@ -691,7 +691,7 @@ def _map_pe_rva(pe: dict[str, Any], rva: int, length: int, file_length: int, pat
     return candidates[0]
 
 def _validate_unwind_evidence(pe: dict[str, Any], image: bytes, file_length: int) -> None:
-    for index, item in enumerate(pe["unwind_evidence"]):
+    for index, item in enumerate(pe.get("unwind_evidence", [])):
         path = f"$.record.provenance.pe_location.unwind_evidence[{index}]"
         entry = bytes.fromhex(item["runtime_function_entry_hex"])
         if len(entry) != 12:
@@ -739,6 +739,10 @@ def _validate_pe_location(record: dict[str, Any], context: ValidationContext, de
         deferred.append("PE.MAPPING_SEMANTICS_NOT_DETERMINED")
         return
 
+    required_pe_fields = ("source_image_sha256", "source_file_length", "machine", "optional_header_magic", "file_alignment", "section_alignment", "image_base", "size_of_headers", "size_of_image", "rva", "file_offset")
+    missing_pe_fields = [name for name in required_pe_fields if name not in pe]
+    if missing_pe_fields:
+        _fail("PE.RVA_UNMAPPED", "applicable PE location is missing required fields: " + ", ".join(missing_pe_fields), "$.record.provenance.pe_location")
     source_sha = pe.get("source_image_sha256")
     if not source_sha:
         _fail("PROVENANCE.MISSING_PARENT", "applicable PE location requires source_image_sha256", "$.record.provenance.pe_location")
