@@ -120,7 +120,7 @@
     "r2_6_status_workflow_run": "46912331385",
     "r2_6_status_workflow": "WINDOWS_PR_EXACT_HEAD_PASS / 120_R2_6_TESTS / 5_ENCODING_CASES / 45_FILES / 23_STAGE7A"
   },
-  "next": "Complete R2.7.5 — Evidence-Binding and Closure Audit. Resolve or explicitly adjudicate R2.7.4's two MEDIUM evidence-retention findings, bind all claims to exact source/workflow/run/attempt/job/runner/test inventory evidence, and qualify the final documented branch head. Full R2.7 remains OPEN until R2.7.4, R2.7.5 and every overall evidence-closure criterion pass; owner acceptance and native decoder execution remain separate gates.",
+  "next": "Keep full R2.7 INCOMPLETE until the final documented-head Windows run produces and uploads the R2.7.5 evidence-binding artifact and every overall closure gate is accepted. The next technical hard gate remains native Decoder A/B physical memory-read qualification after both real exports exist.",
   "contract_revision": "R2.1-R2.5-draft-1",
   "contract_decisions": {
     "status_dimensions": {
@@ -752,5 +752,39 @@
     "no_build_or_download": true,
     "physical_decoder_read_boundary": "NOT_EXECUTED_NOT_QUALIFIED",
     "full_r2_7": "INCOMPLETE"
+  },
+  "r2_7_5": {
+    "status": "IMPLEMENTED / R274_D_001_CLOSED_FALSE_POSITIVE / R274_D_002_CLOSED_REBUILT_3_OF_3 / WINDOWS_EXACT_HEAD_QUALIFICATION_PENDING",
+    "registry": "Docs/H4.0-E.3.6.2-R2.7.5-Evidence-Binding-Registry.json",
+    "report": "Docs/H4.0-E.3.6.2-R2.7.5-Evidence-Binding-and-Closure-Audit.md",
+    "test": "Tests/R2_7/test_r2_7_5.py",
+    "evidence_writer": "Tools/R2_7/write_evidence_binding.py",
+    "final_head_evidence": "GitHub Actions artifact r2-7-evidence-binding-${GITHUB_RUN_ID}-attempt-${GITHUB_RUN_ATTEMPT}; uploaded by Stage 7A workflow on the exact tested head.",
+    "r274_d_001": "CLOSED_FALSE_POSITIVE_CANONICAL_GIT_BLOB_SHA256_MATCH_8_OF_8",
+    "r274_d_002": "CLOSED_TREE_INVENTORY_MANIFESTS_REBUILT_3_OF_3",
+    "canonical_git_blob_rule": "Hash git cat-file blob HEAD:path payloads; never compare Windows worktree bytes directly with Git-object checksum manifests.",
+    "r26_frozen_test_baseline": 170,
+    "stage7a_frozen_test_baseline": 23,
+    "r27_combined_test_count_minimum": 100,
+    "required_workflow": "Sharnou Compiler Stage 7A",
+    "required_job": "windows-stage7a",
+    "evidence_artifact_includes": [
+      "GITHUB_SHA",
+      "HEAD tree SHA",
+      "run ID/number/attempt",
+      "workflow and job name",
+      "runner OS/architecture/image",
+      "R2.6 and R2.7 test counts",
+      "encoding scan count",
+      "Stage 7A test counts",
+      "captured log SHA-256 values",
+      "canonical Git blob/source input inventory"
+    ],
+    "native_decoder_physical_read_boundary": "NOT_EXECUTED_NOT_QUALIFIED",
+    "raw_upstream_source_archive_sha256": "NOT_OBTAINED",
+    "full_r2_7": "INCOMPLETE",
+    "owner_acceptance": "PENDING",
+    "merge_authorized": false,
+    "default_branch_updated": false
   }
 }
