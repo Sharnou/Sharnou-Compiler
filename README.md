@@ -103,3 +103,21 @@ The bootstrap is PowerShell/.NET and emits PE32+ output itself. No MSVC, Clang, 
 ## Autonomous SharnouDevAgent roadmap
 
 The requested autonomous development-agent architecture is documented in [Docs/SHARNOU-DEVAGENT-AUTONOMOUS-ARCHITECTURE.md](Docs/SHARNOU-DEVAGENT-AUTONOMOUS-ARCHITECTURE.md) and tracked in [issue #14](https://github.com/Sharnou/Sharnou-Compiler/issues/14). The existing native DevAgent prototype on draft PR #7 is a test orchestrator, not an AI source-generating agent. The roadmap requires a safe typed tool broker, local in-process model inference, durable knowledge/task memory, validated agent profiles, bounded repair transactions, static reverse engineering, and optional external-provider adapters. No autonomous source execution is enabled by this documentation change.
+
+## R2.7.1 cross-artifact consistency audit
+
+Run the R2.7.1 identity/fixture-exit audit from the repository root:
+
+    python -I -S Tests/Test-R2.7.py
+
+This separate runner requires Python 3.12+ and uses the standard library only. It does not alter or replace the R2.6 runner. R2.7.1 checks the current schema 1.3.0 identity and consumers, the 99-row matrix/manifest and 45 CAN mappings, the pinned iced-x86/Zydis/Zycore source identities, and the fixture process exit contract.
+
+Fixture/validator process statuses are stable:
+- 0: all requested validation stages passed.
+- 1: record rejected by schema or semantic rules.
+- 2: malformed input, parser failure or canonicalization failure.
+- 3: validator internal error or unsupported required capability.
+- 4: fixture expectation mismatch or fixture test-harness failure, including an unknown fixture ID.
+
+The R2.7.1 workflow step must pass on the exact head before this audit is considered qualified. This is validation tooling only; it does not build or execute a Sharnou decoder/compiler, and does not authorize decoder implementation, corpus freeze, PE verifier promotion, RE-5, or PR merge.
+
