@@ -1443,3 +1443,8 @@ Owner review is DEFERRED UNTIL NATIVE SHARNOU EXECUTABLE IS AVAILABLE. R2.6 impl
 - Exact-head Windows run [46891679758](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891679758): PASS; source encoding 4/4; repository 35/35 UTF-8/no-BOM; Stage 7A 23/23; all steps successful.
 - Neither run executes the planned R2.6 schema/parser/JCS/semantic validator or R2.6 fixtures. R2.6 implementation remains NOT STARTED.
 - Owner review remains deferred until a native Sharnou executable exists, per the user's direction. No review request is made.
+
+
+## R2.6 validation-matrix coverage correction - 2026-12-02
+
+A coverage audit found that the first R2.6 matrix had 54 general cases but did not yet provide one explicit negative fixture row for each of the 45 R2.5 invariant IDs. This is corrected in the expanded matrix at the current follow-up commit: 99 data rows total, consisting of the original 54 coverage rows plus 45 additional mapped-negative rows, one each for CAN-001 through CAN-045. Each mapped row carries the R2.5 invalid condition and exact reason code. This corrects the traceability gap before implementation. No R2.6 validator or fixtures have been implemented or executed.

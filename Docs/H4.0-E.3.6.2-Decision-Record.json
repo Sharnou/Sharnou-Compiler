@@ -382,7 +382,7 @@
       "owner_review_deferred": true
     },
     "r2_6_schema_semantic_validation": {
-      "status": "MILESTONE_PLAN_GENERATED / IMPLEMENTATION_NOT_STARTED / WINDOWS_EXECUTION_NOT_RUN",
+      "status": "MILESTONE_PLAN_GENERATED / MATRIX_TRACEABILITY_COMPLETE / IMPLEMENTATION_NOT_STARTED / WINDOWS_EXECUTION_NOT_RUN",
       "plan": "Docs/H4.0-E.3.6.2-R2.6-Strict-Schema-and-Executable-Semantic-Validation.md",
       "matrix": "Docs/H4.0-E.3.6.2-R2.6-Validation-Matrix.csv",
       "windows_host": "Windows PowerShell 5.1 with inbox .NET Framework APIs",
@@ -404,7 +404,10 @@
       "no_pe_verifier_change": true,
       "no_re5": true,
       "no_external_dependencies": true,
-      "owner_review": "DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE_PER_USER_DIRECTION"
+      "owner_review": "DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE_PER_USER_DIRECTION",
+      "validation_matrix_data_rows": 99,
+      "r2_5_invariant_negative_rows": 45,
+      "r2_5_invariant_mapping": "Exactly one mapped negative case for each CAN-001 through CAN-045"
     }
   }
 }

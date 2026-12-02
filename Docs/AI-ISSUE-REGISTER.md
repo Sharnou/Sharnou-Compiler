@@ -688,3 +688,8 @@ Next: R2.4 provenance/review lifecycle, R2.5 canonicalization/address/invariants
 - Exact-head Windows run [46891679758](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891679758): PASS; source encoding 4/4; repository 35/35 UTF-8/no-BOM; Stage 7A 23/23; all steps successful.
 - Neither run executes the planned R2.6 schema/parser/JCS/semantic validator or R2.6 fixtures. R2.6 implementation remains NOT STARTED.
 - Owner review remains deferred until a native Sharnou executable exists, per the user's direction. No review request is made.
+
+
+### R2.6 matrix traceability correction - 2026-12-02
+
+Coverage audit correction: the R2.6 matrix is expanded to 99 data rows: the original 54 general cases plus 45 explicit mapped-negative cases, one for each R2.5 invariant CAN-001..CAN-045. Every mapped row records the original invalid condition and exact expected reason code. This closes the planning traceability gap; it does not imply the fixtures or validator have been implemented.
