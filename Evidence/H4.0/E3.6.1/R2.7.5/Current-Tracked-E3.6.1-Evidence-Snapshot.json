@@ -9,10 +9,11 @@
     "files_compared": 8,
     "matching": 8,
     "mismatching": 0,
-    "result": "8_OF_8_HISTORICAL_ENTRIES_DO_NOT_MATCH_CURRENT_TRACKED_BYTES",
-    "cause": "UNKNOWN",
+    "result": "ALL_EIGHT_HISTORICAL_SIDECAR_HASHES_MATCH_CANONICAL_GIT_BLOB_BYTES",
+    "cause": "The prior R2.7.4 mismatch result was a false positive: its custom digest helper was non-conforming and the Windows test compared working-tree bytes rather than canonical Git blob payloads.",
     "original_source_bytes_recovered": false,
-    "formal_disposition": "CLOSED_BY_ADJUDICATION_AS_UNVERIFIABLE_HISTORICAL_MANIFEST; preserve original SHA256SUMS.txt unchanged and use this versioned current-byte snapshot as the new reference for current tracked copies."
+    "canonical_git_blob_bytes_verified": true,
+    "formal_disposition": "CLOSED — FALSE POSITIVE. Preserve SHA256SUMS.txt unchanged; verify with git cat-file blob HEAD:path or equivalent canonical Git object payload."
   },
   "entries": [
     {
