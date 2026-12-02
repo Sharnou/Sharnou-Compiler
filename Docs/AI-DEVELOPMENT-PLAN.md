@@ -633,3 +633,13 @@ The work is split to keep discrepancies reproducible and repairs bounded:
 - **R2.7.5 — Evidence-Binding and Closure Audit:** exact source/workflow/run/job/test evidence, discrepancy register, and final exact-head Windows qualification.
 
 **Current status:** R2.7.1 source/test/workflow implementation generated; exact-head Windows qualification pending. Full R2.7 is not complete. Decoder A/B, corpus freeze, PE verifier promotion, RE-5, compiler promotion, owner review, merge and default-branch update remain separately gated. Owner review stays deferred until native Sharnou executable availability.
+
+### R2.7.1 — Contract Identity & Fixture Exit-Code Reconciliation — candidate qualified
+
+The implementation corrects the harness error taxonomy and schema/decision identity drift. The explicit mapping now returns exit 3 for unsupported required capabilities and validator internal errors, and exit 4 for fixture expectation mismatches and fixture harness failures (including unknown fixture IDs). Regressions inject an internal validator exception and invoke an unknown fixture through a subprocess.
+
+The R2.7.1 isolated cross-artifact runner verifies schema 1.3.0 identity and current consumers, the 99-row matrix/manifest parity, 45 CAN mappings, and exact iced-x86/Zydis/Zycore identities. Windows run [46932818353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932818353), candidate head `75766b8670830c7a8ee6abf1258492de6a9b6f54`, passed: R2.6 170/170; R2.7.1 9/9; source encoding 5/5; repository 55/55 UTF-8/no-BOM; Stage 7A 23/23; all workflow steps successful.
+
+The prequalification failure [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105) is retained. Its two failures were exact-text test-assertion mistakes, repaired before run 46932818353.
+
+**Next:** final documentation-head requalification, then R2.7.2 Architecture-to-Contract-to-Schema Crosswalk. R2.7 remains incomplete until R2.7.2–R2.7.5 close with exact-head evidence and zero unresolved blocking contradictions.
