@@ -493,7 +493,7 @@ R2.4 binary provenance/review lifecycle design is committed at `a087c0ddb5419aab
 
 ## E.3.6.2-R2.5 - Canonicalization, checked address arithmetic and semantic invariants
 
-**Status:** DESIGN DRAFT GENERATED / STATIC CONSISTENCY REVIEW PERFORMED / WINDOWS WORKFLOW PENDING / EXECUTABLE SEMANTIC VALIDATION NOT RUN. Starting HEAD: 4e902a4dfb541eb111f1f617b9ec9895c85fb8ca. Branch: audit/h4-e36-2-decoder-contract; existing PR #128 remains open/draft/unmerged.
+**Status:** DESIGN DRAFT GENERATED / STATIC CONSISTENCY REVIEW PERFORMED / WINDOWS REPOSITORY WORKFLOW PASS / EXECUTABLE SEMANTIC VALIDATION NOT RUN. Starting HEAD: 4e902a4dfb541eb111f1f617b9ec9895c85fb8ca. Branch: audit/h4-e36-2-decoder-contract; existing PR #128 remains open/draft/unmerged.
 
 R2.5 defines SHARNOU-JCS-1 (RFC 8785), exact record digest scope/domain separation, canonical bytes/hashes/u64/u32/signed values/timestamps, stable reason-code candidates, checked arithmetic without silent wrapping, relative-target/RIP-relative calculations, and fail-closed PE RVA/file-offset/preferred-VA mapping.
 
@@ -502,3 +502,8 @@ It joins R2.1/R2.2 result and byte constraints, R2.3 CPU/vendor feature evidence
 R2.5 is specification-only: no schema, canonicalizer, semantic validator, decoder or corpus. Manual-byte/errata pinning and instruction-specific wrap rules remain E.3.6.3-A. No compiler source, PE verifier, RE-5, baseline or reference pin changed.
 
 **Next:** R2.6 strict JSON Schema and executable JCS/semantic validation with positive, negative, boundary, malformed, tampering, overflow and lifecycle tests; then R2.7 cross-artifact consistency and final E.3.6.2 owner acceptance.
+
+
+### R2.5 exact-head Windows workflow result - 2026-12-02
+
+R2.5 design commit `83afc4b7046e42cd2f7f2b24a25aecb1992a016c` passed existing Windows workflow [46887144284](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46887144284), job `143481167059`: strict source-encoding regression 4/4; repository files 34/34 valid UTF-8/no-BOM; existing Stage 7A 23/23; all required steps successful. This proves repository/source integrity and the existing Stage 7A suite only. It does not run JCS canonicalization, R2.5 hash/address/PE/feature/provenance/lifecycle semantic validation or any decoder. R2.5 remains a design draft pending owner review and R2.6 executable validation. Next: R2.6 schema/semantic tests, then R2.7 cross-artifact closure and owner acceptance.

@@ -638,3 +638,17 @@ Next: R2.4 provenance/review lifecycle, R2.5 canonicalization/address/invariants
 - Sole-owner governance is supported; same-person authorship/review must be disclosed and cannot be called independent human review. Independent technical derivation is a separate evidence method.
 - The workflow does not execute any R2.4 provenance or lifecycle validator. Executable validation remains R2.6. No decoder, corpus, PE verifier, RE-5, baseline, pinned reference or toolchain change.
 - Next: R2.5, R2.6, R2.7 in dependency order.
+
+
+## E.3.6.2-R2.5 - Canonicalization, checked arithmetic and semantic invariants (2026-12-02)
+
+**Disposition:** DESIGN DRAFT GENERATED / STATIC CONSISTENCY REVIEW PERFORMED / WINDOWS REPOSITORY WORKFLOW PASS / SEMANTIC VALIDATION NOT RUN.
+
+- Starting HEAD `4e902a4dfb541eb111f1f617b9ec9895c85fb8ca`; design/test head `83afc4b7046e42cd2f7f2b24a25aecb1992a016c`; tracking issue #127; PR #128 OPEN / DRAFT / UNMERGED.
+- New R2.5 spec blob: `9a2896732f5ab7726061db87cd20050d658ad6c1`; invariant matrix blob: `0a9524e9abb2a74f70af54321436df23bc31d3b5`. Matrix: 45 invariants, 9 columns; 37 unique reason codes all covered by spec.
+- R2.5 fixes deterministic SHARNOU-JCS-1/RFC 8785 serialization and record-hash domain separation; canonical bytes, hashes, u64/u32, signed values and timestamps; checked non-wrapping arithmetic; explicit canonicality context; relative/RIP-relative calculation distinctions; checked unique PE RVA/file mapping; R2.1-R2.4 cross-field status, feature, provenance, CI-evidence and owner-lifecycle constraints.
+- The negative catalogue covers missing/mismatched instruction lengths, fabricated next addresses, overflow, invalid PE mappings, zero-fill, artifact/span hash mismatch, missing/stale owner events, lineage cycles, malformed canonical values and inconsistent CPUID/OS-state evidence.
+- Windows run [46887144284](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46887144284), exact head `83afc4b7046e42cd2f7f2b24a25aecb1992a016c`, job `143481167059`: all steps SUCCESS; encoding regression 4/4; 34/34 repository files valid UTF-8/no-BOM; Stage 7A 23/23; combined PASS.
+- The workflow does not execute the R2.5 canonicalizer, hash verification, arithmetic, PE mapping, feature evaluation, provenance/lifecycle validator or semantic invariant tests. R2.5 semantic qualification is NOT RUN; R2.6 must implement and execute those tests.
+- Preserved iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2. No decoder, corpus, PE verifier, RE-5, baseline, source code or toolchain changes.
+- Next: R2.6 strict schema and executable positive/negative/boundary/tampering validation; R2.7 cross-artifact consistency and final E.3.6.2 owner acceptance. Decoder A/B and corpus freeze remain gated.

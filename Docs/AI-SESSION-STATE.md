@@ -1368,3 +1368,43 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - R2.4 artifact: `Docs/H4.0-E.3.6.2-R2.4-Binary-Provenance-and-Review-Lifecycle.md`, blob `b658f38d46835eae99aedb67afe7d2d8426a8d51`. Decision record revision `R2.1-R2.4-draft-1`.
 - Pinned iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 identities remain unchanged. No source implementation, decoder, corpus freeze, PE verifier, RE-5, baseline, other Sharnou repository, or prohibited toolchain changed.
 - Next: R2.5 canonicalization, checked address arithmetic and semantic invariants; R2.6 formal schema and positive/negative/tampering semantic tests; R2.7 cross-artifact consistency and final E.3.6.2 acceptance.
+
+
+## E.3.6.2-R2.5 - Canonicalization, checked address arithmetic and semantic invariants - 2026-12-02
+
+**Disposition: R2.5 DESIGN DRAFT GENERATED / STATIC CONSISTENCY REVIEW PERFORMED / WINDOWS REPOSITORY WORKFLOW PASS / R2.5 SEMANTIC EXECUTION NOT RUN / OWNER REVIEW PENDING.**
+
+- Starting HEAD: `4e902a4dfb541eb111f1f617b9ec9895c85fb8ca`.
+- Design commit and tested design head: `83afc4b7046e42cd2f7f2b24a25aecb1992a016c`.
+- Working branch: `audit/h4-e36-2-decoder-contract`; existing PR #128 remains OPEN / DRAFT / UNMERGED.
+- New specification: `Docs/H4.0-E.3.6.2-R2.5-Canonicalization-Checked-Arithmetic-and-Invariants.md`; blob SHA-1 `9a2896732f5ab7726061db87cd20050d658ad6c1`.
+- New invariant matrix: `Docs/H4.0-E.3.6.2-R2.5-Invariant-Matrix.csv`; blob SHA-1 `0a9524e9abb2a74f70af54321436df23bc31d3b5`. It contains 45 data invariants and 9 columns. The 37 unique reason-code entries used by the matrix are all represented in the specification.
+- Updated architecture: `Docs/H4.0-E.3.6.2-Decoder-Architecture.md`; blob SHA-1 `4898ffcb5b8ae1170b4a68fe7787988af2733de2`.
+- Updated decision record: `Docs/H4.0-E.3.6.2-Decision-Record.json`; blob SHA-1 `95ce4ec2e9c3646783b93e89668add2b245188e3`.
+- Updated development plan: `Docs/AI-DEVELOPMENT-PLAN.md`; blob SHA-1 `ae176a545238def4a97dd6a0ed2a71042b5b8c5e`.
+- Contract revision: `R2.1-R2.5-draft-1`.
+
+### R2.5 decisions and static review
+
+- Adopted SHARNOU-JCS-1 based on RFC 8785, with strict UTF-8/no-BOM input, duplicate-key rejection, deterministic JCS object-property ordering, field-specific array ordering and exact record-hash payload/domain separation.
+- Distinguished canonical record digests from raw artifact SHA-256 and Git object identities. Canonicalized byte strings, fixed-width u64/u32 values, SHA-256 text, signed decimal values, timestamps and stable reason-code identifiers.
+- Defined checked mathematical arithmetic without silent wrap, overflow or truncation. Sequential next-address uses instruction address plus exact instruction length. Relative branch and RIP-relative computations remain distinct. Address canonicality is separate from numeric representability.
+- Defined fail-closed PE RVA/file-offset/preferred-VA mapping using checked half-open ranges, unique raw-backed mappings, actual file bounds and explicit preferred/runtime VA distinctions. Virtual zero-fill is not file-backed.
+- Joined R2.1/R2.2 decode-state and byte-boundary rules, R2.3 CPU/vendor feature profiles and three-valued expressions, and R2.4 raw artifact provenance, extraction/transformation lineage, exact CI binding and append-only owner-decision lifecycle.
+- Added the 26-case contradiction catalogue and a 45-row invariant matrix. It explicitly covers missing/mismatched instruction lengths, fabricated next addresses, address overflow, contradictory PE mappings, extracted/source hash mismatch, stale or missing owner events, lineage defects and feature-profile scope confusion.
+- Static checks: decision JSON parses; matrix has 45 rows and 9 consistent columns; all 37 matrix reason codes appear in the spec; architecture links to both new R2.5 artifacts; plan includes the milestone. New R2.5 specification and matrix are ASCII with no BOM/NUL.
+
+### Exact-head Windows workflow evidence
+
+- Windows run [46887144284](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46887144284), exact design head `83afc4b7046e42cd2f7f2b24a25aecb1992a016c`, job `143481167059`: SUCCESS.
+- All required steps completed successfully: Checkout, source-encoding verification and existing Stage 7A control-flow tests.
+- Source-encoding regression: 4/4; repository files: 34/34 valid UTF-8/no-BOM.
+- Existing Stage 7A regression: 23 passed, 0 failed (8 positive runtime cases, 12 negative diagnostic cases, 3 instruction checks). Combined workflow result PASS.
+- **Qualification boundary:** this workflow does not execute the R2.5 JCS implementation, canonical record hashing, PE mapper, feature evaluator, provenance verifier, lifecycle validator, semantic invariant matrix or decoder. R2.5 semantic execution remains NOT RUN; this is repository integrity plus existing Stage 7A evidence only.
+
+### Preservation and next gate
+
+- iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 exact pins remain unchanged.
+- No compiler source, decoder, schema, validator, vector corpus, corpus freeze, PE verifier, RE-5, baseline, prohibited toolchain, Engine/IDE/Game repository or default branch changed.
+- Sole-owner governance is preserved. No second human reviewer is claimed; same-person authorship/review is not represented as independent human review. Owner acceptance must bind to the exact record digest and evidence-set identity.
+- **Next:** E.3.6.2-R2.6 - strict schema, canonicalization and executable semantic validator, with positive/negative/boundary/malformed/tampering/overflow/provenance/lifecycle cases; then R2.7 cross-artifact consistency and final E.3.6.2 owner-acceptance gate. E.3.6.3-A official manual-byte/errata pinning and corpus derivation remain gated. Decoder A/B and corpus freeze remain prohibited.
