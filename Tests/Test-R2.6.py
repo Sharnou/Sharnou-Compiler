@@ -38,7 +38,7 @@ except OSError as exc:
     raise SystemExit(4)
 
 suite = unittest.TestSuite()
-for module_name in ("test_r2_6_2", "test_r2_6_3"):
+for module_name in ("test_r2_6_2", "test_r2_6_3", "test_r2_6_3_5_coverage"):
     try:
         module = importlib.import_module(module_name)
     except Exception as exc:
