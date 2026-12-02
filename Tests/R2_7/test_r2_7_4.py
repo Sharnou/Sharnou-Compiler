@@ -90,6 +90,20 @@ def validate_identity_bundle(registry: dict, decision: dict, tree: dict) -> list
             errors.append(f"{name}: source inventory commit mismatch")
         if inventory_row.get("tree_inventory_manifest_sha256") != row.get("tree_inventory_sha256"):
             errors.append(f"{name}: source inventory tree digest mismatch")
+        inventory_summary = {
+            "repository": row.get("repository"),
+            "tag": row.get("tag"),
+            "root_tree_sha1": row.get("root_tree_sha1"),
+            "recursive_entries": row.get("recursive_entries"),
+            "blob_files": row.get("blob_files"),
+            "directories": row.get("directories"),
+            "tracked_blob_bytes": row.get("tracked_blob_bytes"),
+        }
+        for inventory_field, expected_value in inventory_summary.items():
+            if inventory_row.get(inventory_field) != expected_value:
+                errors.append(f"{name}: source inventory {inventory_field} mismatch")
+        if len(inventory_row.get("submodules", [])) != row.get("submodules"):
+            errors.append(f"{name}: source inventory submodule count mismatch")
         if row.get("tag_resolution", {}).get("status") != "IDENTICAL":
             errors.append(f"{name}: release tag does not resolve to the recorded commit")
         if row.get("tag_resolution", {}).get("ahead_by") != 0 or row.get("tag_resolution", {}).get("behind_by") != 0:
@@ -272,7 +286,7 @@ class R274HashDomainAndPolicyTests(unittest.TestCase):
         for row in self.registry["references"]:
             self.assertEqual(row["signature_status"], "HISTORICALLY_REPORTED_UNSIGNED_NOT_REVERIFIED_IN_R2_7_4")
         self.assertIn("not independently rechecked", self.registry["provenance_and_license"]["publisher_signature_status"])
-        self.assertIn("NOT_PROBED", self.qualification["gates"]["windows_decoder_toolchain_inventory"])
+        self.assertEqual(self.qualification["gates"]["windows_decoder_toolchain_inventory"], "NOT_RUN")
 
 
 class R274EvidenceChecksumDiscrepancyTests(unittest.TestCase):
