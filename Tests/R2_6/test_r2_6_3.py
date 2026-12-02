@@ -1089,6 +1089,15 @@ class R2635InvariantGapRepairTests(unittest.TestCase):
             {},
         )
 
+    def test_empty_any_of_expression_rejected(self):
+        expect_code(
+            self,
+            "FEATURE.INVALID_EXPRESSION",
+            evaluate_feature_expression,
+            {"operator": "ANY_OF", "children": []},
+            {},
+        )
+
     def test_duplicate_feature_operands_rejected_by_semantic_evaluator(self):
         operand = {"operator": "FEATURE", "feature_id": "intel.avx"}
         expression = {
