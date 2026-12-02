@@ -110,7 +110,7 @@ class R275DiscrepancyClosureTests(unittest.TestCase):
         self.assertFalse(self.snapshot["entries"][-1]["historical_match"] is True)
         rows = read_csv_blob(CURRENT_EVIDENCE_CSV)
         self.assertEqual(len(rows), 9)
-        self.assertEqual(sum(row["historical_match"] == "True" for row in rows), 8)
+        self.assertEqual(sum(row["historical_match"] == "true" for row in rows), 8)
 
     def test_r274_report_no_longer_asserts_the_false_eight_mismatch_result(self):
         text = git_blob_bytes(R274_REPORT).decode("utf-8", errors="strict")
@@ -207,7 +207,7 @@ class R275CrossArtifactBindingTests(unittest.TestCase):
         crosswalk = load_json(CROSSWALK)
         reason_registry = load_json(REASON_REGISTRY)
         self.assertEqual(crosswalk["row_count"], len(crosswalk["rows"]))
-        self.assertEqual(crosswalk["summary"]["can_invariant_rows"], 45)
+        self.assertEqual(crosswalk["summary"]["CAN_invariant_rows"], 45)
         self.assertEqual(reason_registry["coverage_summary"]["general_fixture_rows"], 54)
         self.assertEqual(reason_registry["coverage_summary"]["can_fixture_rows"], 45)
         self.assertEqual(reason_registry["coverage_summary"]["codes_without_test_method_reference"], [])
