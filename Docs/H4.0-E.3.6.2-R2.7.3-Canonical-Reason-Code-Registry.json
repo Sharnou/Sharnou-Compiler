@@ -11,11 +11,11 @@
   "sources": [
     {
       "path": ".github/workflows/stage7a-control-flow.yml",
-      "git_blob_sha1": "b8e060437e12a6ef15eb165c58f558b92908a3ff"
+      "git_blob_sha1": "3199dbd568407f3779f0e6ffb523e12deb12fb8c"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decision-Record.json",
-      "git_blob_sha1": "2af8341c685bc49a04a80e5335779201c78e0dd4"
+      "git_blob_sha1": "417a04579952a4f1db8c283fb3c7704b45f4fec1"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md",
@@ -35,7 +35,7 @@
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md",
-      "git_blob_sha1": "de26d2d5c0a0db1334fca325827ae8f57117299f"
+      "git_blob_sha1": "a5e0ba98161455fc94db1213912b7a6f23dd2209"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry-and-Fixture-Coverage-Closure.md",
@@ -79,7 +79,7 @@
     },
     {
       "path": "Tests/Test-R2.7.py",
-      "git_blob_sha1": "23e55863261d4c2d67ae9b6524f2894423741167"
+      "git_blob_sha1": "612b7606dc5ccf75cc47a3874e42d44ba901b5f5"
     },
     {
       "path": "Tools/R2_6/contract.py",
@@ -6440,5 +6440,32 @@
     "repository_encoding": "60/60 UTF-8_NO_BOM",
     "stage7a": "23/23",
     "all_workflow_steps": "SUCCESS"
+  },
+  "source_blob_reconciliation_history": {
+    "refreshed_at_commit": "9e56af6329e30a6a7fbb9083f195e1a1b0ce842b",
+    "reason": "R2.7.6 changed the workflow, decision record, cross-artifact audit and R2.7 runner; these source identity registries now reference the exact current committed blobs. Previous SHA-1 values are preserved.",
+    "previous_values_preserved": true,
+    "entries": [
+      {
+        "path": ".github/workflows/stage7a-control-flow.yml",
+        "previous_git_blob_sha1": "b8e060437e12a6ef15eb165c58f558b92908a3ff",
+        "current_git_blob_sha1": "3199dbd568407f3779f0e6ffb523e12deb12fb8c"
+      },
+      {
+        "path": "Docs/H4.0-E.3.6.2-Decision-Record.json",
+        "previous_git_blob_sha1": "2af8341c685bc49a04a80e5335779201c78e0dd4",
+        "current_git_blob_sha1": "417a04579952a4f1db8c283fb3c7704b45f4fec1"
+      },
+      {
+        "path": "Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md",
+        "previous_git_blob_sha1": "de26d2d5c0a0db1334fca325827ae8f57117299f",
+        "current_git_blob_sha1": "a5e0ba98161455fc94db1213912b7a6f23dd2209"
+      },
+      {
+        "path": "Tests/Test-R2.7.py",
+        "previous_git_blob_sha1": "23e55863261d4c2d67ae9b6524f2894423741167",
+        "current_git_blob_sha1": "612b7606dc5ccf75cc47a3874e42d44ba901b5f5"
+      }
+    ]
   }
 }

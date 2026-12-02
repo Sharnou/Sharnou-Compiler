@@ -1722,3 +1722,11 @@ The workflow now captures R2.6, R2.7, encoding and Stage 7A logs. After tests su
 - Generated R2.7.6 final evidence-register synchronization, added ten historical-evidence regression tests, included them in the combined R2.7 runner, and updated workflow stage labels/evidence schema.
 - R2.7.6 exact-head Windows qualification is required on its resulting commit. Full R2.7 and E.3.6.2 remain INCOMPLETE pending owner acceptance. Native Decoder A/B physical-read testing remains NOT EXECUTED / NOT QUALIFIED. No PR merge, default-branch promotion, decoder implementation, PE verifier change, RE-5 execution or toolchain exception.
 - Immediate next milestone after R2.7.6 exact-head qualification: E.3.6.2 owner-review disposition; only then advance E.3.6.3-A official AMD/Intel document byte pinning, followed by strict vector-schema hardening and corpus derivation. E.3.6.3 remains preparation-only until predecessor acceptance.
+
+
+## R2.7.6 failed exact-head prequalification — root cause isolated — 2026-12-03
+
+- Run [46990420469](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46990420469), head `9e56af6329e30a6a7fbb9083f195e1a1b0ce842b`, job `143855611291`, is preserved as a failed prequalification. R2.6 passed 170/170; R2.7 ran 122 tests and failed 17 assertions in the cross-artifact step; native Stage 7A and artifact generation were consequently skipped.
+- Failure set: four stale source-blob assertions in R2.7.2, four in R2.7.3, eight resulting R2.7.5 cross-binding assertions, and one writer diagnostic wording assertion. The ten new R2.7.6 tests passed.
+- The corrective commit refreshes four Git blob identities in both R2.7.2/R2.7.3 registries while preserving previous IDs in explicit history, and restores the stable diagnostic prefix. No schema/semantic/compiler/decoder defect was proven.
+- Complete exact-head Windows requalification is still required. Keep PR #128 open/draft/unmerged and all decoder/native promotion gates closed.

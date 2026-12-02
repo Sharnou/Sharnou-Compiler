@@ -3,7 +3,7 @@
   "milestone": "R2.7.6",
   "repository": "Sharnou/Sharnou-Compiler",
   "branch": "audit/h4-e36-2-decoder-contract",
-  "disposition": "IMPLEMENTED / R2.7.5_PRIOR_HEAD_EVIDENCE_RECONCILED / R2.7.6_EXACT_HEAD_REQUALIFICATION_REQUIRED / FULL_R2_7_INCOMPLETE",
+  "disposition": "R2.7.5_PRIOR_HEAD_QUALIFIED / R2.7.6_CORRECTIVE_PREFLIGHT_REPAIR_RECORDED / NEXT_EXACT_HEAD_WINDOWS_REQUALIFICATION_REQUIRED / FULL_R2_7_INCOMPLETE",
   "source_evidence": {
     "path": "Evidence/H4.0/E3.6.1/R2.7.6/R2.7.5-Evidence-Binding-46986032898.json.gz",
     "content_type": "application/gzip containing the exact prior run-bound JSON",
@@ -151,6 +151,39 @@
       "source_encoding": 5,
       "stage7a": 23
     },
-    "required_artifact": "Run-bound evidence JSON uploaded successfully and tied to the exact GITHUB_SHA and HEAD tree."
+    "required_artifact": "Run-bound evidence JSON uploaded successfully and tied to the exact GITHUB_SHA and HEAD tree.",
+    "qualification_attempts": [
+      {
+        "run_id": 46990420469,
+        "run_number": 1029,
+        "attempt": 1,
+        "event": "pull_request",
+        "head_sha": "9e56af6329e30a6a7fbb9083f195e1a1b0ce842b",
+        "job_name": "windows-stage7a",
+        "job_id": 143855611291,
+        "conclusion": "failure",
+        "failed_step": "Run R2.7 cross-artifact audits (R2.7.1 through R2.7.6)",
+        "r26": {
+          "status": "PASS",
+          "passed": 170,
+          "total": 170
+        },
+        "r27": {
+          "status": "FAIL",
+          "passed": 105,
+          "failed": 17,
+          "total": 122
+        },
+        "r2_7_6_new_test_module": "10/10 PASS",
+        "failure_classification": {
+          "r2_7_2_stale_source_blob_assertions": 4,
+          "r2_7_3_stale_source_blob_assertions": 4,
+          "r2_7_5_cross_binding_assertions": 8,
+          "evidence_writer_diagnostic_compatibility": 1
+        },
+        "root_cause": "The R2.7.6 commit changed four tracked source inputs without updating the R2.7.2 and R2.7.3 source SHA-1 registries; the evidence-writer minimum-count diagnostic changed a stable test-asserted phrase.",
+        "corrective_action": "Refresh the four identities in both registries with prior IDs preserved in reconciliation history; restore the diagnostic phrase; rerun exact-head Windows qualification."
+      }
+    ]
   }
 }

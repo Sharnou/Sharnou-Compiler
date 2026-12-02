@@ -899,3 +899,8 @@ The workflow now captures R2.6, R2.7, encoding and Stage 7A logs. After tests su
 - Exact evidence archive JSON was mirrored and digest-pinned in `Evidence/H4.0/E3.6.1/R2.7.6/`; the durable summary is `Docs/H4.0-E.3.6.2-R2.7.6-Final-Qualification-Record.json`.
 - R2.7.6 adds ten evidence-reconciliation regressions and requires exact-head Windows requalification on its own final commit. Do not mark full R2.7 complete from the predecessor run.
 - Remaining: owner acceptance, native Decoder A/B implementation and physical-read proof, official source PDF byte hashes/errata, golden corpus freeze, native RE-5 and all promotion gates. No PR merge or default-branch update.
+
+
+### R2.7.6 prequalification correction
+
+Run 46990420469 on head `9e56af6329e30a6a7fbb9083f195e1a1b0ce842b` failed R2.7 with 17 assertions (R2.6 passed 170/170; R2.7 ran 122). Root cause: four changed-source Git blob identities were stale in each R2.7.2/R2.7.3 registry, producing 16 combined cross-artifact assertions, plus one stable evidence-writer diagnostic phrase mismatch. The ten new R2.7.6 test cases passed. Corrective work updates both registries with prior IDs retained in reconciliation history and restores the stable diagnostic prefix. Keep the failed run as historical evidence; exact-head Windows qualification is still required.

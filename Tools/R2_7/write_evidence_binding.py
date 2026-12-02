@@ -164,7 +164,7 @@ def main() -> int:
     if r26["tests"] != 170:
         raise RuntimeError(f"R2.6 expected frozen 170-test baseline, got {r26['tests']}")
     if r27["tests"] < 100:
-        raise RuntimeError(f"R2.7.1-R2.7.6 combined regression count unexpectedly low: {r27['tests']}")
+        raise RuntimeError(f"R2.7 combined regression count (R2.7.1-R2.7.6) unexpectedly low: {r27['tests']}")
     if stage_total != 23:
         raise RuntimeError(f"Stage 7A frozen baseline expected 23, got {stage_total}")
 

@@ -721,3 +721,8 @@ R2.7.6 adds an immutable previous-run evidence record, a 10-test evidence reconc
 **Next dependency order after R2.7.6:** (1) formal E.3.6.2 owner-review disposition; (2) E.3.6.3-A exact official Intel/AMD PDF pinning, errata and controlling-page mapping; (3) E.3.6.3-B strict vector-schema structural hardening and coverage adjudication; (4) E.3.6.3-C specification-derived vectors and independent cross-checks; (5) E.3.6.3-D immutable owner-accepted corpus freeze; (6) E.3.6.4 two independent native decoder implementations; (7) E.3.6.5 native guard-page/hardware-watchpoint physical-read qualification.
 
 No decoder or corpus promotion is authorized by R2.7.6. Preserve iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2. Do not merge PR #128 or #130. Full R2.7 and E.3.6.2 remain incomplete pending their separate owner/native gates.
+
+
+### R2.7.6 prequalification defect and corrective increment
+
+Run 46990420469 failed the combined R2.7 step on exact head `9e56af6329e30a6a7fbb9083f195e1a1b0ce842b`: R2.6 passed 170/170; the combined R2.7 suite ran 122 tests and had 17 failures. These were traceability/diagnostic regressions: stale R2.7.2/R2.7.3 Git blob pins for the four updated source files (16 assertions including R2.7.5 cross-binding checks) and one writer-message phrase mismatch. The ten new R2.7.6 test cases passed. The corrective commit refreshes both machine registries with prior IDs retained in history, restores the stable writer diagnostic text and reruns the complete exact-head Windows suite.
