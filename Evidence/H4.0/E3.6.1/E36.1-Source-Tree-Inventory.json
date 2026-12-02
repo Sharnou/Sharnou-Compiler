@@ -1,0 +1,55 @@
+{
+  "schema": "SHARNOU_E36_1_SOURCE_TREE_INVENTORY_V1",
+  "status": "GIT_TREE_INVENTORY_COMPLETE_RAW_ARCHIVE_SHA256_NOT_OBTAINED",
+  "manifest_algorithm": "Sort all recursive Git tree entries by path (ordinal); emit UTF-8 lines path<TAB>mode<TAB>type<TAB>size-or-empty<TAB>git-object-id<LF>; SHA-256 the concatenated bytes. The digest is a SHA-256 of the inventory manifest, not a raw source archive or concatenation of file bytes.",
+  "source_repositories": [
+    {
+      "name": "iced-x86",
+      "repository": "icedland/iced",
+      "tag": "v1.21.0",
+      "commit_sha1": "c50f29b7bc305696895c075f3fc7719751426b12",
+      "root_tree_sha1": "b2a9bf9a5f23d8dac1e08013f199aa4f00df7b14",
+      "recursive_entries": 2303,
+      "blob_files": 2079,
+      "directories": 224,
+      "submodules": [],
+      "tracked_blob_bytes": 97720714,
+      "tree_inventory_manifest_sha256": "49a92cd1c89d7cbf9f311013ae9c250ada04f6f2ed59d6aea089eccd30627e60",
+      "tree_response_truncated": false
+    },
+    {
+      "name": "Zydis",
+      "repository": "zyantific/zydis",
+      "tag": "v4.1.1",
+      "commit_sha1": "a2278f1d254e492f6a6b39f6cb5d1f5d515659dc",
+      "root_tree_sha1": "a0cd31195160339d0e05fd097310db76378664f6",
+      "recursive_entries": 607,
+      "blob_files": 581,
+      "directories": 25,
+      "submodules": [
+        {
+          "path": "dependencies/zycore",
+          "mode": "160000",
+          "commit_sha1": "0b2432ced0884fd152b471d97ecf0258ff4d859f"
+        }
+      ],
+      "tracked_blob_bytes": 14489256,
+      "tree_inventory_manifest_sha256": "9b8d6305fef9f8a271f8f6b13bcf319f8802c3d808e1d8799b98bbef73e92d9b",
+      "tree_response_truncated": false
+    },
+    {
+      "name": "Zycore",
+      "repository": "zyantific/zycore-c",
+      "tag": "v1.5.2",
+      "commit_sha1": "0b2432ced0884fd152b471d97ecf0258ff4d859f",
+      "root_tree_sha1": "c50335ff3b62de66ccc37efe6ea371b7aaff8879",
+      "recursive_entries": 69,
+      "blob_files": 56,
+      "directories": 13,
+      "submodules": [],
+      "tracked_blob_bytes": 506007,
+      "tree_inventory_manifest_sha256": "44e3b9ec154dd3923c041ca532c066bf06086398dd80b9d4bae70e9f600e0589",
+      "tree_response_truncated": false
+    }
+  ]
+}
