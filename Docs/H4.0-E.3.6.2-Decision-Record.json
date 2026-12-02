@@ -103,7 +103,11 @@
     "r2_6_plan_final_status_head": "47e4397c74879d9fd4c1da9e00e184aecbac6ab7",
     "r2_6_plan_final_status_encoding": "4/4",
     "r2_6_plan_final_status_repository_encoding": "35/35 UTF-8_NO_BOM",
-    "r2_6_plan_final_status_stage7a": "23/23"
+    "r2_6_plan_final_status_stage7a": "23/23",
+    "r2_6_matrix_traceability": "PASS / 99_DATA_ROWS / 45_OF_45_R2_5_INVARIANTS_MAPPED",
+    "r2_6_matrix_traceability_head": "04e8323ab59b13be780773d4a8c42253bd3a5682",
+    "r2_6_matrix_traceability_workflow_run": "46892411399",
+    "r2_6_matrix_traceability_workflow": "WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_VALIDATION_NOT_RUN"
   },
   "next": "Implement R2.6.1 strict schema, then R2.6.2 duplicate-key-aware parser/JCS canonicalizer, R2.6.3 semantic validator and R2.6.4 fixture suite, all runnable under Windows PowerShell 5.1 without a Sharnou product EXE. Only report semantic PASS after exact-head Windows CI executes the new suite. R2.7 cross-artifact closure follows. Owner review remains deferred until a native Sharnou executable exists.",
   "contract_revision": "R2.1-R2.5-draft-1",
@@ -382,7 +386,7 @@
       "owner_review_deferred": true
     },
     "r2_6_schema_semantic_validation": {
-      "status": "MILESTONE_PLAN_GENERATED / MATRIX_TRACEABILITY_COMPLETE / IMPLEMENTATION_NOT_STARTED / WINDOWS_EXECUTION_NOT_RUN",
+      "status": "MILESTONE_PLAN_GENERATED / MATRIX_TRACEABILITY_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / IMPLEMENTATION_NOT_STARTED",
       "plan": "Docs/H4.0-E.3.6.2-R2.6-Strict-Schema-and-Executable-Semantic-Validation.md",
       "matrix": "Docs/H4.0-E.3.6.2-R2.6-Validation-Matrix.csv",
       "windows_host": "Windows PowerShell 5.1 with inbox .NET Framework APIs",

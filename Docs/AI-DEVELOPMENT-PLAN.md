@@ -537,3 +537,13 @@ The R2.6 plan commit bd2c0e7c31f234caa557de6e84325fa11f0fbc68 passed Windows run
 - Exact-head Windows run [46891679758](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891679758): PASS; source encoding 4/4; repository 35/35 UTF-8/no-BOM; Stage 7A 23/23; all steps successful.
 - Neither run executes the planned R2.6 schema/parser/JCS/semantic validator or R2.6 fixtures. R2.6 implementation remains NOT STARTED.
 - Owner review remains deferred until a native Sharnou executable exists, per the user's direction. No review request is made.
+
+
+### R2.6 matrix traceability correction and Windows evidence - 2026-12-02
+
+- Expanded R2.6 validation matrix to 99 data rows and 8 columns.
+- The 45 additional negative rows map one-to-one to every R2.5 invariant CAN-001 through CAN-045; each preserves its original invalid condition and expected reason code.
+- Static checks confirmed 99 data rows, consistent 8-column shape, 45 unique mapped invariant IDs, and inclusion of CAN-045.
+- Exact-head Windows run [46892411399](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46892411399), commit 04e8323ab59b13be780773d4a8c42253bd3a5682: PASS; source encoding 4/4; repository files 35/35 valid UTF-8/no-BOM; Stage 7A 23/23; all workflow steps successful.
+- This Windows run executes repository encoding and existing Stage 7A only. It does not execute the R2.6 validator or fixtures; R2.6 implementation remains NOT STARTED.
+- Owner review remains deferred until native Sharnou executable availability, as explicitly requested. No review request is made.

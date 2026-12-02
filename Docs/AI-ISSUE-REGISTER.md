@@ -693,3 +693,13 @@ Next: R2.4 provenance/review lifecycle, R2.5 canonicalization/address/invariants
 ### R2.6 matrix traceability correction - 2026-12-02
 
 Coverage audit correction: the R2.6 matrix is expanded to 99 data rows: the original 54 general cases plus 45 explicit mapped-negative cases, one for each R2.5 invariant CAN-001..CAN-045. Every mapped row records the original invalid condition and exact expected reason code. This closes the planning traceability gap; it does not imply the fixtures or validator have been implemented.
+
+
+### R2.6 matrix traceability correction and Windows evidence - 2026-12-02
+
+- Expanded R2.6 validation matrix to 99 data rows and 8 columns.
+- The 45 additional negative rows map one-to-one to every R2.5 invariant CAN-001 through CAN-045; each preserves its original invalid condition and expected reason code.
+- Static checks confirmed 99 data rows, consistent 8-column shape, 45 unique mapped invariant IDs, and inclusion of CAN-045.
+- Exact-head Windows run [46892411399](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46892411399), commit 04e8323ab59b13be780773d4a8c42253bd3a5682: PASS; source encoding 4/4; repository files 35/35 valid UTF-8/no-BOM; Stage 7A 23/23; all workflow steps successful.
+- This Windows run executes repository encoding and existing Stage 7A only. It does not execute the R2.6 validator or fixtures; R2.6 implementation remains NOT STARTED.
+- Owner review remains deferred until native Sharnou executable availability, as explicitly requested. No review request is made.
