@@ -1408,3 +1408,16 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - No compiler source, decoder, schema, validator, vector corpus, corpus freeze, PE verifier, RE-5, baseline, prohibited toolchain, Engine/IDE/Game repository or default branch changed.
 - Sole-owner governance is preserved. No second human reviewer is claimed; same-person authorship/review is not represented as independent human review. Owner acceptance must bind to the exact record digest and evidence-set identity.
 - **Next:** E.3.6.2-R2.6 - strict schema, canonicalization and executable semantic validator, with positive/negative/boundary/malformed/tampering/overflow/provenance/lifecycle cases; then R2.7 cross-artifact consistency and final E.3.6.2 owner-acceptance gate. E.3.6.3-A official manual-byte/errata pinning and corpus derivation remain gated. Decoder A/B and corpus freeze remain prohibited.
+
+
+## R2.5 status correction and R2.6 start - 2026-12-02
+
+The previous wording "OWNER-ELIGIBLE FOR REVIEW" is withdrawn. The user has explicitly said they cannot review the contract until a native Sharnou .EXE is available. Do not ask for owner review or acceptance while that condition remains unmet. This is a workflow preference, not a claim that a .EXE already exists.
+
+R2.5 remains DESIGN DRAFT / WINDOWS REPOSITORY WORKFLOW PASS / SEMANTIC EXECUTION NOT RUN. The two R2.5 Windows runs only checked encoding and existing Stage 7A (23/23); they did not execute R2.5 semantic rules.
+
+R2.6 milestone plan is generated at the next commit. It defines a strict schema and executable contract validator using Windows PowerShell 5.1 and inbox .NET Framework APIs. The validator itself does not require SharnouCompiler.exe. When its runner script is implemented and committed, the user can optionally run it on Windows with:
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\Tests\Test-R2.6.ps1
+from the repository root. This command is not available until that script exists. It tests the contract validator, not the Sharnou compiler product.
+
+Owner review is DEFERRED UNTIL NATIVE SHARNOU EXECUTABLE IS AVAILABLE. R2.6 implementation and Windows execution have not started/passed. No decoder, corpus freeze, PE verifier, RE-5 or toolchain-policy changes.

@@ -75,10 +75,10 @@
     "r2_1_status_dimensions": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
     "r2_2_byte_boundary_semantics": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
     "normalized_result_schema": "NOT_STARTED",
-    "r2_3_feature_profile_semantics": "WINDOWS_REPOSITORY_WORKFLOW_PASS / DESIGN_DRAFT_OWNER_ELIGIBLE_FOR_REVIEW / SEMANTIC_EXECUTION_NOT_RUN",
-    "r2_4_binary_provenance_lifecycle": "WINDOWS_REPOSITORY_WORKFLOW_PASS / DESIGN_DRAFT_OWNER_ELIGIBLE_FOR_REVIEW / PROVENANCE_SEMANTIC_VALIDATION_NOT_RUN",
-    "r2_5_canonicalization_invariants": "WINDOWS_REPOSITORY_WORKFLOW_PASS / DESIGN_DRAFT_OWNER_ELIGIBLE_FOR_REVIEW / SEMANTIC_EXECUTION_NOT_RUN",
-    "r2_6_schema_semantic_validation": "NOT_STARTED",
+    "r2_3_feature_profile_semantics": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / SEMANTIC_EXECUTION_NOT_RUN",
+    "r2_4_binary_provenance_lifecycle": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / PROVENANCE_SEMANTIC_VALIDATION_NOT_RUN",
+    "r2_5_canonicalization_invariants": "DESIGN_DRAFT_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_EXECUTION_NOT_RUN / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE",
+    "r2_6_schema_semantic_validation": "MILESTONE_PLAN_GENERATED / IMPLEMENTATION_NOT_STARTED / WINDOWS_EXECUTION_NOT_RUN",
     "r2_7_cross_artifact_acceptance": "NOT_STARTED",
     "r2_4_workflow_run": "46868880317",
     "r2_4_qualified_head": "a087c0ddb5419aab4317674e3358caf313c1524d",
@@ -88,10 +88,12 @@
     "r2_5_encoding_regression": "4/4",
     "r2_5_repository_encoding": "34/34 UTF-8_NO_BOM",
     "r2_5_stage7a": "23/23",
-    "r2_5_final_status_head_workflow": "PENDING",
-    "r2_5_final_status_head": "PENDING"
+    "r2_5_final_status_head_workflow": "PASS",
+    "r2_5_final_status_head": "a6b514e38390115b5abcd0bba892d4c30d07fd37",
+    "owner_review_policy": "DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE_PER_USER_DIRECTION",
+    "native_sharnou_executable": "NOT_ESTABLISHED_BY_R2.5_WORKFLOW"
   },
-  "next": "H.4.0-E.3.6.2-R2.6 - strict JSON Schema, JCS canonicalization and executable semantic validator with positive, negative, boundary, malformed, tampering, arithmetic-overflow and lifecycle-event tests. R2.7 must complete cross-artifact consistency and final E.3.6.2 owner acceptance. E.3.6.3-A manual-byte pinning and corpus derivation remain gated; Decoder A/B and corpus freeze remain prohibited.",
+  "next": "H.4.0-E.3.6.2-R2.6 - implement strict schema, duplicate-key-aware parser, SHARNOU-JCS-1 canonicalizer, semantic validator and deterministic Windows PowerShell 5.1 fixture runner; no Sharnou product EXE required for this contract-test harness. Then R2.7 cross-artifact consistency. Owner review/acceptance is deferred until a native Sharnou executable is available. Decoder A/B and corpus freeze remain gated.",
   "contract_revision": "R2.1-R2.5-draft-1",
   "contract_decisions": {
     "status_dimensions": {
@@ -286,7 +288,7 @@
       "external_toolchain_authorized": false
     },
     "r2_5_canonicalization_and_invariants": {
-      "status": "DESIGN_DRAFT_PENDING_OWNER_REVIEW",
+      "status": "DESIGN_DRAFT_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_EXECUTION_NOT_RUN / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE",
       "revision": "R2.1-R2.5-draft-1",
       "canonicalization_profile": "SHARNOU-JCS-1",
       "basis": "RFC 8785 JSON Canonicalization Scheme",
@@ -364,7 +366,33 @@
       "decoder_implementation_authorized": false,
       "pe_verifier_changes_authorized": false,
       "re5_authorized": false,
-      "external_toolchain_authorized": false
+      "external_toolchain_authorized": false,
+      "owner_review_deferred": true
+    },
+    "r2_6_schema_semantic_validation": {
+      "status": "MILESTONE_PLAN_GENERATED / IMPLEMENTATION_NOT_STARTED / WINDOWS_EXECUTION_NOT_RUN",
+      "plan": "Docs/H4.0-E.3.6.2-R2.6-Strict-Schema-and-Executable-Semantic-Validation.md",
+      "matrix": "Docs/H4.0-E.3.6.2-R2.6-Validation-Matrix.csv",
+      "windows_host": "Windows PowerShell 5.1 with inbox .NET Framework APIs",
+      "requires_sharnou_compiler_exe": false,
+      "requires_external_toolchain": false,
+      "planned_runner": "Tests/Test-R2.6.ps1",
+      "planned_local_command": "powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\\Tests\\Test-R2.6.ps1",
+      "planned_fixture_minimums": {
+        "positive": 10,
+        "r2_5_invariant_negative": 45,
+        "arithmetic_boundary": 12,
+        "parser_canonicalization": 10,
+        "provenance_lifecycle_tampering": 8,
+        "cpu_profile": 5,
+        "schema_malformed": 5
+      },
+      "no_decoder": true,
+      "no_corpus_freeze": true,
+      "no_pe_verifier_change": true,
+      "no_re5": true,
+      "no_external_dependencies": true,
+      "owner_review": "DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE_PER_USER_DIRECTION"
     }
   }
 }

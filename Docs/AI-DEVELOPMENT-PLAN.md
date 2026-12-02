@@ -507,3 +507,18 @@ R2.5 is specification-only: no schema, canonicalizer, semantic validator, decode
 ### R2.5 exact-head Windows workflow result - 2026-12-02
 
 R2.5 design commit `83afc4b7046e42cd2f7f2b24a25aecb1992a016c` passed existing Windows workflow [46887144284](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46887144284), job `143481167059`: strict source-encoding regression 4/4; repository files 34/34 valid UTF-8/no-BOM; existing Stage 7A 23/23; all required steps successful. This proves repository/source integrity and the existing Stage 7A suite only. It does not run JCS canonicalization, R2.5 hash/address/PE/feature/provenance/lifecycle semantic validation or any decoder. R2.5 remains a design draft pending owner review and R2.6 executable validation. Next: R2.6 schema/semantic tests, then R2.7 cross-artifact closure and owner acceptance.
+
+
+## E.3.6.2-R2.6 - Strict record schema and executable semantic validation
+
+**Status:** MILESTONE PLAN GENERATED / IMPLEMENTATION NOT STARTED / WINDOWS EXECUTION NOT RUN. Owner review is deferred at the user's direction until a native Sharnou executable is available; no review request is being made.
+
+R2.6 will convert the R2.1-R2.5 contract into a strict JSON Schema and an executable, deterministic validator. It is divided into R2.6.0 architecture/host contract, R2.6.1 schema, R2.6.2 duplicate-key-aware parser and SHARNOU-JCS-1 canonicalizer, R2.6.3 semantic validator, R2.6.4 fixtures, R2.6.5 Windows runner/CI and R2.6.6 regression closure.
+
+The planned validator host is Windows PowerShell 5.1 with inbox .NET Framework APIs. No Sharnou compiler .EXE, C/C++ compiler, linker, Python, Node.js, SDK, package manager or downloaded dependency is required to run these contract tests. After the script is actually committed, the Windows command will be:
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\Tests\Test-R2.6.ps1
+The script does not exist yet; do not run or report this command as available until implementation is committed. This validates the contract/validator only, not the Sharnou compiler executable.
+
+R2.6 must provide at least 10 valid fixtures and negative/boundary/tampering coverage for all 45 R2.5 invariants, with exact expected reason codes and input hashes. It must reject unsupported schema keywords/capabilities instead of silently ignoring them. It must produce deterministic outputs and exit codes. The exact-head Windows workflow must execute the new R2.6 suite before claiming executable validation.
+
+No Decoder A/B, corpus freeze, PE verifier modification, RE-5, baseline replacement, external toolchain, package installation, PR merge or default-branch promotion is authorized.

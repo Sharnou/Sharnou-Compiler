@@ -652,3 +652,17 @@ Next: R2.4 provenance/review lifecycle, R2.5 canonicalization/address/invariants
 - The workflow does not execute the R2.5 canonicalizer, hash verification, arithmetic, PE mapping, feature evaluation, provenance/lifecycle validator or semantic invariant tests. R2.5 semantic qualification is NOT RUN; R2.6 must implement and execute those tests.
 - Preserved iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2. No decoder, corpus, PE verifier, RE-5, baseline, source code or toolchain changes.
 - Next: R2.6 strict schema and executable positive/negative/boundary/tampering validation; R2.7 cross-artifact consistency and final E.3.6.2 owner acceptance. Decoder A/B and corpus freeze remain gated.
+
+
+## E.3.6.2-R2.6 - Strict schema and executable semantic validation (2026-12-02)
+
+**Status:** MILESTONE PLAN GENERATED / IMPLEMENTATION NOT STARTED / WINDOWS EXECUTION NOT RUN. Owner review is deferred until the native Sharnou executable is available, at the user's explicit direction.
+
+- Starting HEAD: a6b514e38390115b5abcd0bba892d4c30d07fd37.
+- R2.6 plan: Docs/H4.0-E.3.6.2-R2.6-Strict-Schema-and-Executable-Semantic-Validation.md.
+- R2.6 validation matrix: Docs/H4.0-E.3.6.2-R2.6-Validation-Matrix.csv (54 test/acceptance rows).
+- Planned Windows host: Windows PowerShell 5.1 and inbox .NET Framework APIs. No Sharnou compiler .EXE is required for contract validation; the script runner itself is not yet implemented.
+- Planned local command after implementation: powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\Tests\Test-R2.6.ps1.
+- No schema/validator implementation, fixture execution or R2.6 Windows run is claimed.
+- R2.5 wording "OWNER-ELIGIBLE FOR REVIEW" is withdrawn. R2.5 remains a design draft with repository workflow evidence only; semantic validation was not run.
+- No decoder, corpus freeze, PE verifier, RE-5, baseline or prohibited toolchain changes.
