@@ -841,3 +841,15 @@ Known boundaries explicitly remain open: no native decoder physical-read proof; 
 - R2.6 170/170; R2.7.1 + R2.7.2 22/22 (R2.7.2 13/13); encoding regressions 4/4; repository files 57/57 UTF-8/no-BOM; Stage 7A 23/23; all workflow steps successful.
 - Final documentation/evidence head remains subject to its own exact-head Windows requalification. Do not promote R2.7.2 to owner-accepted status solely from the candidate run.
 - Next after final-head pass: R2.7.3 — Reason-Code Registry & Fixture Coverage Closure. All separate no-promotion/no-merge gates remain in effect.
+
+
+### R2.7.3 candidate exact-head Windows qualification — PASS
+
+- Exact candidate head `fd60c7128ec105b29364559dc04d39e1b72a945d`.
+- Windows workflow [46977189793](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46977189793) succeeded on Microsoft Windows Server 2025 / `windows-2025-vs2026`.
+- R2.6 170/170; R2.7.1–R2.7.3 77/77; repository encoding 60/60 UTF-8/no-BOM; Stage 7A 23/23; all workflow steps passed.
+- Registry covers 70 reason/deferred identifiers, all 99 fixture rows and CAN-001..CAN-045. Each reason identifier has an executable test-method reference. The source integrity test compares the checked-out file against its committed Git blob and verifies clean-filter bytes.
+- The decoder read-boundary protocol now includes one-byte DR0–DR3 watchpoints for every in-page quarantine byte, calibrated on suspended Windows worker threads, plus PAGE_NOACCESS guards. This closes the protocol's pointer-alignment observation gap but does not constitute native decoder execution.
+- Native memory-read qualification remains BLOCKED pending actual Decoder A and Decoder B exports. Missing decoders must not be represented as pass or skip.
+
+**Current status:** candidate R2.7.3 pass; final documented-head requalification pending. Next after final-head pass: R2.7.4 — Reference & Provenance Identity Reconciliation, followed by R2.7.5 — Evidence-Binding and Closure Audit. PR #128 remains OPEN / DRAFT / UNMERGED.
