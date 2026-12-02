@@ -142,18 +142,18 @@ def main() -> int:
     encoding_raw = (temp / "encoding.log").read_bytes()
     encoding_text = decode_log_bytes(encoding_raw, "encoding.log")
     encoding_count = int(require_single(
-        r"(?m)^PASS: (\d+) repository files are valid UTF-8 without BOM\.$",
+        r"(?m)^PASS: (\d+) repository files are valid UTF-8 without BOM\.\r?$",
         encoding_text,
         "source encoding scan",
     ).group(1))
-    encoding_cases = len(re.findall(r"(?m)^PASS: (?:ASCII text without BOM|empty UTF-8 input|valid UTF-8 non-ASCII text|malformed UTF-8 rejected|UTF-8 BOM rejected)$", encoding_text))
+    encoding_cases = len(re.findall(r"(?m)^PASS: (?:ASCII text without BOM|empty UTF-8 input|valid UTF-8 non-ASCII text|malformed UTF-8 rejected|UTF-8 BOM rejected)\r?$", encoding_text))
     if encoding_cases != 5 or "Source encoding result: PASS" not in encoding_text:
         raise RuntimeError(f"source encoding regression inventory is incomplete: {encoding_cases}/5")
 
     stage_raw = (temp / "stage7a.log").read_bytes()
     stage_text = decode_log_bytes(stage_raw, "stage7a.log")
     stage_match = require_single(
-        r"(?m)^Stage 7A tests: (\d+) passed, (\d+) failed, (\d+) total\.$",
+        r"(?m)^Stage 7A tests: (\d+) passed, (\d+) failed, (\d+) total\.\r?$",
         stage_text,
         "Stage 7A test summary",
     )
