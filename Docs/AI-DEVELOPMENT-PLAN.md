@@ -657,3 +657,18 @@ The report explicitly marks implementation limits: no decoder-level physical rea
 
 
 The candidate Windows pass is bound to head `105366f68875f75e27cbca45d83ee71d2e0b252f`: R2.6 170/170, R2.7.1+R2.7.2 22/22 (including R2.7.2 13/13), source encoding 4/4, repository 57/57 UTF-8/no-BOM and Stage 7A 23/23. Run [46972254637](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46972254637) succeeded on Windows Server 2025. Later docs/status commits must be checked on their exact final head.
+
+
+### R2.7.3 candidate Windows qualification — PASS
+
+Exact candidate head `fd60c7128ec105b29364559dc04d39e1b72a945d`; workflow [46977189793](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46977189793), Windows Server 2025 / `windows-2025-vs2026`, job `windows-stage7a`.
+
+- R2.6: 170/170.
+- Combined R2.7.1–R2.7.3: 77/77.
+- Repository encoding: 60/60 UTF-8/no-BOM.
+- Stage 7A: 23/23.
+- All steps: SUCCESS.
+
+The protocol's physical memory-read gate now includes exact-byte hardware watchpoints and page guards, but no native run is possible until actual Decoder A and Decoder B entry points exist. Keep this as a hard E.3.6.4/E.3.6.5 gate.
+
+After final documented-head requalification, next: **R2.7.4 — Reference & Provenance Identity Reconciliation**. Then R2.7.5 — Evidence-Binding and Closure Audit. Full R2.7 remains incomplete until both gates pass with zero unresolved critical/high identity contradictions.
