@@ -75,10 +75,14 @@
     "r2_1_status_dimensions": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
     "r2_2_byte_boundary_semantics": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
     "normalized_result_schema": "NOT_STARTED",
-    "r2_3_feature_profile_semantics": "WINDOWS_REPOSITORY_WORKFLOW_PASS / DESIGN_DRAFT_OWNER_ELIGIBLE_FOR_REVIEW / SEMANTIC_EXECUTION_NOT_RUN"
+    "r2_3_feature_profile_semantics": "WINDOWS_REPOSITORY_WORKFLOW_PASS / DESIGN_DRAFT_OWNER_ELIGIBLE_FOR_REVIEW / SEMANTIC_EXECUTION_NOT_RUN",
+    "r2_4_binary_provenance_lifecycle": "DESIGN_DRAFT_PENDING_EXACT_HEAD_WINDOWS_WORKFLOW",
+    "r2_5_canonicalization_invariants": "NOT_STARTED",
+    "r2_6_schema_semantic_validation": "NOT_STARTED",
+    "r2_7_cross_artifact_acceptance": "NOT_STARTED"
   },
-  "next": "H.4.0-E.3.6.2-R2.4 - binary provenance requirements and review/owner-acceptance lifecycle; then R2.5 canonicalization, checked address arithmetic and semantic invariants; R2.6 formal schema and semantic regression suite; R2.7 cross-artifact consistency gate.",
-  "contract_revision": "R2.1-R2.3-draft-2",
+  "next": "H.4.0-E.3.6.2-R2.5 - canonicalization, checked address arithmetic and semantic invariants; R2.6 formal schema and executable positive/negative/tampering validation; R2.7 cross-artifact consistency and final E.3.6.2 owner-acceptance gate.",
+  "contract_revision": "R2.1-R2.4-draft-1",
   "contract_decisions": {
     "status_dimensions": {
       "input_completeness": [
@@ -221,6 +225,55 @@
       "avx10_example_requirement": "ALL_OF(FEATURE(intel.avx10), VERSION_AT_LEAST(intel.avx10.version, 1), FEATURE(intel.vaes))",
       "processor_set_non_applicability": "For a mixed-vendor selected set, any member for which the required instruction/feature is explicitly NOT_APPLICABLE makes the aggregate UNAVAILABLE for migratable code; UNKNOWN if no member proves FALSE/NOT_APPLICABLE but evidence is incomplete; NOT_APPLICABLE only if the whole set has no applicable mapping.",
       "avx10_feature_id": "intel.avx10"
+    },
+    "r2_4_binary_provenance_lifecycle": {
+      "status": "DESIGN_DRAFT_PENDING_EXACT_HEAD_WINDOWS_WORKFLOW",
+      "origin_kinds": [
+        "BINARY_EXTRACTED",
+        "SYNTHETIC_AUTHORED",
+        "SPECIFICATION_DERIVED",
+        "TRANSFORMED",
+        "GENERATED_TEST_INPUT"
+      ],
+      "identity_rules": [
+        "Raw artifact SHA-256 is distinct from Git object IDs",
+        "PE image identity binds the complete original file SHA-256 and byte length",
+        "Extracted bytes bind exact source image SHA-256, file offset, RVA/VA mapping and extracted-byte SHA-256",
+        "Every transformation records ordered parent hashes, tool/source identity, arguments, environment and output hash",
+        "Test evidence binds exact source commit, workflow blob, run attempt, job, runner and tested record hashes",
+        "Decision events bind exact canonical record SHA-256 and preserve an append-only history"
+      ],
+      "pe_mapping_rules": [
+        "RVA-to-file mapping uses section PointerToRawData + (RVA - VirtualAddress) only within SizeOfRawData",
+        "Virtual zero-fill has no file-backed bytes",
+        "Header RVAs use validated SizeOfHeaders mapping",
+        "Ambiguous overlapping mappings, overflow, gaps and unproven cross-boundary spans fail closed",
+        "Function ranges are half-open and unwind records are supporting evidence only"
+      ],
+      "lifecycle_states": [
+        "DRAFT",
+        "SUBMITTED",
+        "TECHNICALLY_REVIEWED",
+        "QUALIFIED",
+        "OWNER_ACCEPTED",
+        "REJECTED",
+        "SUPERSEDED",
+        "REVOKED"
+      ],
+      "lifecycle_guards": [
+        "QUALIFIED requires exact-head successful required checks bound to the exact record revision",
+        "OWNER_ACCEPTED requires an explicit owner event bound to the exact record hash and evidence set",
+        "A green workflow qualifies only the tests it actually executes",
+        "Same-person author/reviewer is disclosed and is not independent human review",
+        "Sole-owner governance is supported without inventing a second reviewer",
+        "Supersession and revocation are append-only and require downstream impact analysis"
+      ],
+      "implementation_deferred_to": "R2.6",
+      "corpus_freeze_authorized": false,
+      "decoder_implementation_authorized": false,
+      "pe_verifier_changes_authorized": false,
+      "re5_authorized": false,
+      "external_toolchain_authorized": false
     }
   }
 }

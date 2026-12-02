@@ -333,6 +333,8 @@ The H.4.0-E.3.6 track continues the binary-level reverse-engineering scope from 
 - Design Decoder A as a Sharnou-owned table-driven decoder and Decoder B as an independently designed Sharnou-owned state-machine decoder.
 - Keep iced-x86 and Zydis/Zycore pinned as independent references; source-level reverse engineering and algorithm comparison remain part of the plan. Any already-present reverse-engineering utility must be path/version/hash pinned and may not become a build dependency.
 - Define a versioned normalized decode contract, invalid/truncated/unsupported semantics, independent expected-result policy, A/B independence matrix, and feature-scope matrix.
+- R2.1/R2.2 define orthogonal status and byte-boundary semantics; R2.3 defines CPU feature profiles/vendor variation; R2.4 defines exact binary/source provenance and append-only review/qualification/owner-acceptance lifecycle.
+- R2.5 closes canonicalization, checked address arithmetic and semantic invariants; R2.6 creates the strict schema and executable positive/negative/tampering tests; R2.7 independently cross-checks all contract artifacts and gates E.3.6.3.
 - Do not begin either Sharnou decoder implementation until E.3.6.3 has frozen the vector corpus and independently reviewed expected results.
 
 ### E.3.6.3 — Frozen AMD64 corpus
