@@ -66,7 +66,7 @@ class SchemaIdentityCrossArtifactTests(unittest.TestCase):
         self.assertIn('"schema_version": "' + self.version + '"', test_source)
 
         current_status = self.decision["status"]
-        self.assertIn("R2.6.4 PASS", current_status["r2_6_schema_semantic_validation"])
+        self.assertIn("R2.6.4 fixture suite PASS", current_status["r2_6_schema_semantic_validation"])
         self.assertIn("QUALIFIED", current_status["r2_6_4_fixture_corpus"])
 
     def test_matrix_manifest_and_invariant_coverage_cardinalities_align(self):
@@ -133,7 +133,7 @@ class FixtureHarnessExitContractTests(unittest.TestCase):
         specification = _read_text(
             ROOT / "Docs/H4.0-E.3.6.2-R2.6-Strict-Schema-and-Executable-Semantic-Validation.md"
         )
-        self.assertIn("| 3 | Validator internal error **or** unsupported required capability |", specification)
+        self.assertIn("| 3 | Validator internal error **or** unsupported required capability. |", specification)
         self.assertIn("| 4 | Fixture expectation mismatch **or** fixture test-harness failure", specification)
 
     def test_unsupported_required_capability_returns_three(self):
