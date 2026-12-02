@@ -46,7 +46,8 @@ from test_r2_6_3 import (
 )
 
 
-REASON_RE = re.compile(r"^[A-Z][A-Z0-9_]+\.[A-Z][A-Z0-9_]+$")
+REASON_RE = re.compile(r"^[A-Z][A-Z0-9_]+\\.[A-Z][A-Z0-9_]+$")
+REASON_OCCURRENCE_RE = re.compile(r"\\b[A-Z][A-Z0-9_]+\\.[A-Z][A-Z0-9_]+\\b")
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
@@ -78,7 +79,7 @@ def test_method_reason_codes(path: Path) -> dict[str, set[str]]:
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
             segment = ast.get_source_segment(source, node) or ""
-            result[node.name] = set(REASON_RE.findall(segment))
+            result[node.name] = set(REASON_OCCURRENCE_RE.findall(segment))
     return result
 
 
