@@ -1612,3 +1612,10 @@ The implementation uses no Python 3.13-only syntax or API. The supported minimum
 - PR #128 remains OPEN / DRAFT / UNMERGED. Owner review remains deferred until a genuine native Sharnou executable exists. No Decoder A/B, frozen decoder corpus, PE verifier promotion, RE-5, compiler promotion, or default-branch update.
 
 **Next:** exact-head Windows qualification for R2.7.1; then R2.7.2 architecture-to-contract-to-schema crosswalk.
+
+
+### R2.7.1 first Windows attempt — preserved failure and repair
+
+- Run [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105), exact head `1a104786a60752f972f8ef8820d83cb3eea01ffb`: R2.6 completed 170/170; R2.7.1 executed 9 tests with 7 passed and 2 failed.
+- The two failures were brittle test expectations: one asserted the wrong exact prose fragment for the decision-record status; the other omitted the period in the code-3 markdown table cell. The underlying process exit tests, reference-pinning test, and matrix/CAN cardinality test passed.
+- Corrected both assertions in commit `0279f077ef5db13641acb82e7e2b490a65f3632f`. Preserve run 46932730105 as a failed prequalification attempt; a new exact-head run is required.
