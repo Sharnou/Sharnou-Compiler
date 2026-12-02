@@ -21,7 +21,7 @@
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decision-Record.json",
-      "git_blob_sha1": "916df3e2218d1884127a18c0930c509aaef35ae3"
+      "git_blob_sha1": "21f111ed753a6fbdd31944ba93a0255ed2a9aceb"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decoder-Architecture.md",
@@ -61,7 +61,7 @@
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md",
-      "git_blob_sha1": "5f0aaf64a64d00b6c165607a0ed6c3f7ed2f81e2"
+      "git_blob_sha1": "86cde5d3be0c9653a7ad0a51305eb8327ad610a4"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7.1-Contract-Identity-and-Exit-Code-Reconciliation.md",
