@@ -1343,3 +1343,16 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - No CPUID collector, decoder implementation, formal JSON Schema, semantic test executable, golden vector, corpus freeze, compiler source, PE verifier, RE-5, baseline, or pinned reference library was changed. No external toolchain/dependency was introduced.
 - Owner direction recorded: successful qualified runs are eligible for owner acceptance; this workflow can qualify repository integrity and existing Stage 7A regression only, not the unimplemented R2.3 semantic collector/evaluator. No claim of R2.3 executable validation is made.
 - Next: R2.4 binary provenance and review lifecycle, then R2.5 canonicalization/address/invariant decisions; R2.6 schema and semantic validator only after the contract is closed; R2.7 cross-artifact consistency and acceptance.
+
+
+## E.3.6.2-R2.3 exact-head workflow evidence - 2026-12-02
+
+- R2.3 design head: `1c6ae64aa91628d7e9c5ed565a3fc0e5f33d99d0`; contract revision: `R2.1-R2.3-draft-2`.
+- Windows Actions run [46866311467](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46866311467) completed SUCCESS on the exact design head. Windows job `143408513035`; Checkout, source encoding and Stage 7A all completed successfully.
+- Source encoding: four validator regression cases passed; **32/32 repository files** passed UTF-8/no-BOM validation.
+- Existing Stage 7A regression: **23 passed, 0 failed** (8 positive, 12 negative, 3 instruction-presence checks). All workflow steps successful; combined result PASS.
+- This workflow does not execute the R2.3 CPUID profile or feature-expression semantics. There is no CPUID capture executable, semantic validator, JSON Schema, decoder implementation or golden-vector suite yet. R2.3 is a specification draft, not a runtime qualification.
+- R2.3 artifacts: `Docs/H4.0-E.3.6.2-R2.3-CPU-Feature-Profile-and-Vendor-Variation.md`; companion mapping matrix `Docs/H4.0-E.3.6.2-R2.3-Feature-Profile-Evidence-Matrix.csv`. Decision record revision: `R2.1-R2.3-draft-2`.
+- Owner instruction: successful qualification runs are eligible for owner acceptance. The exact-head Windows workflow result is recorded as PASS for repository integrity and the pre-existing Stage 7A suite; it is not misrepresented as semantic CPUID/decoder PASS.
+- Preserved iced-x86 v1.21.0, Zydis v4.1.1, and Zycore v1.5.2 exact commits/tree identities. No source code, CPUID collector, decoder, schema, corpus, PE verifier, RE-5, baseline, Engine/IDE/game repo or external toolchain changed.
+- Next: E.3.6.2-R2.4 - binary provenance and review/owner-acceptance lifecycle; then R2.5 canonicalization/address/invariant closure, R2.6 formal schema and positive/negative semantic validation, and R2.7 cross-artifact consistency.

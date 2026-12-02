@@ -618,3 +618,10 @@ A further contract ambiguity was closed: a parser can establish a complete synta
 - No source implementation, CPUID collector, schema, executable validator, corpus vector, decoder, PE verifier, RE-5, baseline, or toolchain change.
 
 Next: R2.4 provenance/review lifecycle, R2.5 canonicalization/address/invariants, R2.6 schema and semantic tests, R2.7 cross-artifact consistency and owner acceptance.
+
+
+### R2.3 exact-head Windows workflow evidence - 2026-12-02
+
+- Exact design head: `1c6ae64aa91628d7e9c5ed565a3fc0e5f33d99d0`; decision record: `R2.1-R2.3-draft-2`.
+- Windows run [46866311467](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46866311467) SUCCESS. Repository source files 32/32 valid UTF-8/no-BOM; source encoding regression 4/4; Stage 7A 23/23; all workflow steps successful.
+- This does not execute CPUID capture, feature expression logic, JSON Schema, semantic validator, decoder or golden corpus. R2.3 is a static design draft, not executable semantic qualification.
