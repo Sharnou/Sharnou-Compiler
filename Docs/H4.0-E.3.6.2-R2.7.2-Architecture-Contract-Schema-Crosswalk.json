@@ -199,10 +199,10 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/input_completeness",
-        "/$defs/decode_result/properties/architectural_validity",
-        "/$defs/decode_result/properties/decoder_support",
-        "/$defs/decode_result/properties/feature_eligibility"
+        "/properties/record/properties/decode_result/properties/input_completeness",
+        "/properties/record/properties/decode_result/properties/architectural_validity",
+        "/properties/record/properties/decode_result/properties/decoder_support",
+        "/properties/record/properties/decode_result/properties/feature_eligibility"
       ],
       "validator_functions": [
         {
@@ -303,10 +303,10 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/architectural_validity",
-        "/$defs/decode_result/properties/decoder_support",
-        "/$defs/decode_result/properties/feature_eligibility",
-        "/$defs/decode_result/properties/feature_requirement_result"
+        "/properties/record/properties/decode_result/properties/architectural_validity",
+        "/properties/record/properties/decode_result/properties/decoder_support",
+        "/properties/record/properties/decode_result/properties/feature_eligibility",
+        "/properties/record/properties/decode_result/properties/feature_requirement_result"
       ],
       "validator_functions": [
         {
@@ -458,8 +458,8 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/input/properties/bytes_hex",
-        "/$defs/input/properties/byte_length"
+        "/properties/record/properties/input/properties/bytes_hex",
+        "/properties/record/properties/input/properties/byte_length"
       ],
       "validator_functions": [
         {
@@ -560,8 +560,8 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/bytes_examined",
-        "/$defs/decode_result/properties/candidate_extent",
+        "/properties/record/properties/decode_result/properties/bytes_examined",
+        "/properties/record/properties/decode_result/properties/candidate_extent",
         "/$defs/candidate_extent/properties/state"
       ],
       "validator_functions": [
@@ -617,8 +617,8 @@
         "/$defs/candidate_extent/properties/state",
         "/$defs/candidate_extent/properties/length",
         "/$defs/candidate_extent/properties/bytes_hex",
-        "/$defs/decode_result/properties/instruction_length",
-        "/$defs/decode_result/properties/instruction_bytes_hex"
+        "/properties/record/properties/decode_result/properties/instruction_length",
+        "/properties/record/properties/decode_result/properties/instruction_bytes_hex"
       ],
       "validator_functions": [
         {
@@ -695,9 +695,9 @@
       "enforcement_status": "PARTIAL",
       "disposition": "PARTIALLY_ENFORCED",
       "schema_paths": [
-        "/$defs/input/properties/bytes_hex",
-        "/$defs/decode_result/properties/bytes_examined",
-        "/$defs/decode_result/properties/candidate_extent"
+        "/properties/record/properties/input/properties/bytes_hex",
+        "/properties/record/properties/decode_result/properties/bytes_examined",
+        "/properties/record/properties/decode_result/properties/candidate_extent"
       ],
       "validator_functions": [
         {
@@ -794,9 +794,9 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/input_completeness",
-        "/$defs/decode_result/properties/architectural_validity",
-        "/$defs/decode_result/properties/next_decode_address",
+        "/properties/record/properties/decode_result/properties/input_completeness",
+        "/properties/record/properties/decode_result/properties/architectural_validity",
+        "/properties/record/properties/decode_result/properties/next_decode_address",
         "/$defs/candidate_extent/properties/state"
       ],
       "validator_functions": [
@@ -1470,7 +1470,7 @@
         "/$defs/feature_expression/properties/operator",
         "/$defs/feature_expression/properties/children",
         "/$defs/feature_expression/properties/threshold",
-        "/$defs/decode_result/properties/feature_requirement_result"
+        "/properties/record/properties/decode_result/properties/feature_requirement_result"
       ],
       "validator_functions": [
         {
@@ -1690,8 +1690,8 @@
       "schema_paths": [
         "/$defs/cpu_profile/properties/state_context",
         "/$defs/state_fact/properties/state",
-        "/$defs/decode_result/properties/state_context_eligibility",
-        "/$defs/decode_result/properties/feature_eligibility"
+        "/properties/record/properties/decode_result/properties/state_context_eligibility",
+        "/properties/record/properties/decode_result/properties/feature_eligibility"
       ],
       "validator_functions": [
         {
@@ -1798,9 +1798,9 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/provenance/properties/origin_kind",
-        "/$defs/provenance/properties/origin_description",
-        "/$defs/provenance/properties/creation_method"
+        "/properties/record/properties/provenance/properties/origin_kind",
+        "/properties/record/properties/provenance/properties/origin_description",
+        "/properties/record/properties/provenance/properties/creation_method"
       ],
       "validator_functions": [
         {
@@ -2128,7 +2128,7 @@
         "/$defs/transformation/properties/child_artifact_sha256",
         "/$defs/transformation/properties/child_byte_length",
         "/$defs/transformation/properties/executable_sha256",
-        "/$defs/provenance/properties/transformations"
+        "/properties/record/properties/provenance/properties/transformations"
       ],
       "validator_functions": [
         {
@@ -2986,8 +2986,8 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/input/properties/bytes_hex",
-        "/$defs/input/properties/byte_length",
+        "/properties/record/properties/input/properties/bytes_hex",
+        "/properties/record/properties/input/properties/byte_length",
         "/$defs/address/properties/value",
         "/$defs/computed_address/properties/signed_displacement",
         "/$defs/artifact_identity/properties/sha256",
@@ -3230,7 +3230,7 @@
       "disposition": "ENFORCED",
       "schema_paths": [
         "/properties/record",
-        "/$defs/provenance/properties/transformations",
+        "/properties/record/properties/provenance/properties/transformations",
         "/$defs/lifecycle_event/properties/evidence_sha256s"
       ],
       "validator_functions": [
@@ -3753,7 +3753,7 @@
       "enforcement_status": "PARTIAL",
       "disposition": "PARTIALLY_ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/reason_codes"
+        "/properties/record/properties/decode_result/properties/reason_codes"
       ],
       "validator_functions": [
         {
@@ -5384,8 +5384,8 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/input/properties/bytes_hex",
-        "/$defs/input/properties/byte_length"
+        "/properties/record/properties/input/properties/bytes_hex",
+        "/properties/record/properties/input/properties/byte_length"
       ],
       "validator_functions": [
         {
@@ -5448,8 +5448,8 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/input/properties/bytes_hex",
-        "/$defs/input/properties/byte_length"
+        "/properties/record/properties/input/properties/bytes_hex",
+        "/properties/record/properties/input/properties/byte_length"
       ],
       "validator_functions": [
         {
@@ -6329,8 +6329,8 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/input_completeness",
-        "/$defs/decode_result/properties/instruction_length",
+        "/properties/record/properties/decode_result/properties/input_completeness",
+        "/properties/record/properties/decode_result/properties/instruction_length",
         "/$defs/candidate_extent/properties/state"
       ],
       "validator_functions": [
@@ -6390,8 +6390,8 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/input_completeness",
-        "/$defs/decode_result/properties/instruction_length",
+        "/properties/record/properties/decode_result/properties/input_completeness",
+        "/properties/record/properties/decode_result/properties/instruction_length",
         "/$defs/candidate_extent/properties/state"
       ],
       "validator_functions": [
@@ -6451,8 +6451,8 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/input_completeness",
-        "/$defs/decode_result/properties/instruction_length",
+        "/properties/record/properties/decode_result/properties/input_completeness",
+        "/properties/record/properties/decode_result/properties/instruction_length",
         "/$defs/candidate_extent/properties/state"
       ],
       "validator_functions": [
@@ -6512,8 +6512,8 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/input_completeness",
-        "/$defs/decode_result/properties/instruction_length",
+        "/properties/record/properties/decode_result/properties/input_completeness",
+        "/properties/record/properties/decode_result/properties/instruction_length",
         "/$defs/candidate_extent/properties/state"
       ],
       "validator_functions": [
@@ -6880,7 +6880,7 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/provenance/properties/artifacts",
+        "/properties/record/properties/provenance/properties/artifacts",
         "/$defs/artifact_identity/properties/sha256",
         "/$defs/transformation/properties/parent_artifact_sha256s"
       ],
@@ -6941,7 +6941,7 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/provenance/properties/artifacts",
+        "/properties/record/properties/provenance/properties/artifacts",
         "/$defs/artifact_identity/properties/sha256",
         "/$defs/transformation/properties/parent_artifact_sha256s"
       ],
@@ -7002,7 +7002,7 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/provenance/properties/artifacts",
+        "/properties/record/properties/provenance/properties/artifacts",
         "/$defs/artifact_identity/properties/sha256",
         "/$defs/transformation/properties/parent_artifact_sha256s"
       ],
@@ -7063,7 +7063,7 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/provenance/properties/artifacts",
+        "/properties/record/properties/provenance/properties/artifacts",
         "/$defs/artifact_identity/properties/sha256",
         "/$defs/transformation/properties/parent_artifact_sha256s"
       ],
@@ -7127,7 +7127,7 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/provenance/properties/artifacts",
+        "/properties/record/properties/provenance/properties/artifacts",
         "/$defs/artifact_identity/properties/sha256",
         "/$defs/transformation/properties/parent_artifact_sha256s"
       ],
@@ -7492,7 +7492,7 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/reason_codes"
+        "/properties/record/properties/decode_result/properties/reason_codes"
       ],
       "validator_functions": [
         {
@@ -7551,7 +7551,7 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/reason_codes"
+        "/properties/record/properties/decode_result/properties/reason_codes"
       ],
       "validator_functions": [
         {
@@ -7610,7 +7610,7 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/reason_codes"
+        "/properties/record/properties/decode_result/properties/reason_codes"
       ],
       "validator_functions": [
         {
@@ -7669,7 +7669,7 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/reason_codes"
+        "/properties/record/properties/decode_result/properties/reason_codes"
       ],
       "validator_functions": [
         {
@@ -7728,7 +7728,7 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/reason_codes"
+        "/properties/record/properties/decode_result/properties/reason_codes"
       ],
       "validator_functions": [
         {
@@ -7787,7 +7787,7 @@
       "enforcement_status": "FULL",
       "disposition": "ENFORCED",
       "schema_paths": [
-        "/$defs/decode_result/properties/reason_codes"
+        "/properties/record/properties/decode_result/properties/reason_codes"
       ],
       "validator_functions": [
         {
