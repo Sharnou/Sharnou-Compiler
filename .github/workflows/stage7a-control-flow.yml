@@ -39,8 +39,14 @@ jobs:
               exit 3
           }
           $testLog = Join-Path $env:RUNNER_TEMP 'r26-tests.log'
-          & python -I -S .\Tests\Test-R2.6.py *> $testLog
-          $testExit = $LASTEXITCODE
+          $stdoutLog = Join-Path $env:RUNNER_TEMP 'r26-stdout.log'
+          $stderrLog = Join-Path $env:RUNNER_TEMP 'r26-stderr.log'
+          $testScript = Join-Path $env:GITHUB_WORKSPACE 'Tests\Test-R2.6.py'
+          $process = Start-Process -FilePath $pythonCommand.Source -ArgumentList @('-I', '-S', $testScript) -WorkingDirectory $env:GITHUB_WORKSPACE -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+          $testExit = $process.ExitCode
+          $stdout = if (Test-Path -LiteralPath $stdoutLog) { [IO.File]::ReadAllText($stdoutLog) } else { '' }
+          $stderr = if (Test-Path -LiteralPath $stderrLog) { [IO.File]::ReadAllText($stderrLog) } else { '' }
+          [IO.File]::WriteAllText($testLog, ($stdout + [Environment]::NewLine + $stderr), [Text.UTF8Encoding]::new($false))
           Get-Content -LiteralPath $testLog | ForEach-Object { Write-Host $_ }
           if ($testExit -ne 0) { exit $testExit }
 
@@ -48,8 +54,15 @@ jobs:
         shell: powershell
         run: |
           $testLog = Join-Path $env:RUNNER_TEMP 'r27-tests.log'
-          & python -I -S .\Tests\Test-R2.7.py *> $testLog
-          $testExit = $LASTEXITCODE
+          $stdoutLog = Join-Path $env:RUNNER_TEMP 'r27-stdout.log'
+          $stderrLog = Join-Path $env:RUNNER_TEMP 'r27-stderr.log'
+          $testScript = Join-Path $env:GITHUB_WORKSPACE 'Tests\Test-R2.7.py'
+          $python = (Get-Command python -ErrorAction Stop).Source
+          $process = Start-Process -FilePath $python -ArgumentList @('-I', '-S', $testScript) -WorkingDirectory $env:GITHUB_WORKSPACE -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+          $testExit = $process.ExitCode
+          $stdout = if (Test-Path -LiteralPath $stdoutLog) { [IO.File]::ReadAllText($stdoutLog) } else { '' }
+          $stderr = if (Test-Path -LiteralPath $stderrLog) { [IO.File]::ReadAllText($stderrLog) } else { '' }
+          [IO.File]::WriteAllText($testLog, ($stdout + [Environment]::NewLine + $stderr), [Text.UTF8Encoding]::new($false))
           Get-Content -LiteralPath $testLog | ForEach-Object { Write-Host $_ }
           if ($testExit -ne 0) { exit $testExit }
 
@@ -57,10 +70,17 @@ jobs:
         shell: powershell
         run: |
           $stageLog = Join-Path $env:RUNNER_TEMP 'stage7a.log'
-          & .\Test.ps1 *> $stageLog
-          $stageSucceeded = $?
+          $stdoutLog = Join-Path $env:RUNNER_TEMP 'stage7a-stdout.log'
+          $stderrLog = Join-Path $env:RUNNER_TEMP 'stage7a-stderr.log'
+          $stageShell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          $stageScript = Join-Path $env:GITHUB_WORKSPACE 'Test.ps1'
+          $process = Start-Process -FilePath $stageShell -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $stageScript) -WorkingDirectory $env:GITHUB_WORKSPACE -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+          $stageExit = $process.ExitCode
+          $stdout = if (Test-Path -LiteralPath $stdoutLog) { [IO.File]::ReadAllText($stdoutLog) } else { '' }
+          $stderr = if (Test-Path -LiteralPath $stderrLog) { [IO.File]::ReadAllText($stderrLog) } else { '' }
+          [IO.File]::WriteAllText($stageLog, ($stdout + [Environment]::NewLine + $stderr), [Text.UTF8Encoding]::new($false))
           Get-Content -LiteralPath $stageLog | ForEach-Object { Write-Host $_ }
-          if (-not $stageSucceeded) { exit 1 }
+          if ($stageExit -ne 0) { exit $stageExit }
 
       - name: Generate R2.7.5 run-bound evidence binding
         shell: powershell
