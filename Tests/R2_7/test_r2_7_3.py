@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import csv
+import hashlib
 import json
 import re
 import sys
@@ -51,6 +52,14 @@ REASON_RE = re.compile(r"^[A-Z][A-Z0-9_]+\.[A-Z][A-Z0-9_]+$")
 def read_csv(path: Path) -> list[dict[str, str]]:
     with path.open("r", encoding="utf-8", newline="") as stream:
         return list(csv.DictReader(stream))
+
+
+
+
+def git_blob_sha1(path: Path) -> str:
+    raw = path.read_bytes().replace(b"\\r\\n", b"\\n")
+    header = b"blob " + str(len(raw)).encode("ascii") + b"\\0"
+    return hashlib.sha1(header + raw).hexdigest()
 
 
 def python_functions(path: Path) -> set[str]:
@@ -106,6 +115,20 @@ class R273RegistryIntegrityTests(unittest.TestCase):
         self.assertEqual(self.code_ids, sorted(self.code_ids))
         self.assertEqual(len(self.code_ids), len(set(self.code_ids)))
         self.assertTrue(all(REASON_RE.fullmatch(code) for code in self.code_ids))
+
+    def test_all_registry_source_blob_hashes_match_exact_repository_bytes(self):
+        for item in self.registry["sources"]:
+            path = ROOT / item["path"]
+            with self.subTest(path=item["path"]):
+                self.assertTrue(path.is_file(), item["path"])
+                self.assertEqual(git_blob_sha1(path), item["git_blob_sha1"])
+
+    def test_native_read_boundary_is_not_falsely_marked_qualified(self):
+        gate = self.registry["physical_read_boundary"]
+        self.assertEqual(gate["status"], "PROTOCOL_DEFINED_NATIVE_EXECUTION_NOT_QUALIFIED")
+        self.assertFalse(gate["decoder_a_entry_present"])
+        self.assertFalse(gate["decoder_b_entry_present"])
+        self.assertEqual(gate["guard_page_execution"], "NOT_RUN")
 
     def test_every_validator_emission_and_deferred_identifier_is_registered(self):
         literal_failures = set(re.findall(r'_fail\(\s*["\']([^"\']+)["\']', self.semantic + "\n" + self.contract))
