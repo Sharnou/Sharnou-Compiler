@@ -1471,3 +1471,13 @@ A coverage audit found that the first R2.6 matrix had 54 general cases but did n
 - PR #128 remains OPEN / DRAFT / UNMERGED. No new PR, merge, decoder, corpus freeze, PE verifier change, RE-5, baseline replacement, or reference-library changes.
 - Owner review remains deferred until a genuine native Sharnou executable is available, per user direction.
 - Next: R2.6.2 strict Python parser, duplicate-key rejection, schema-subset validation and SHARNOU-JCS-1 canonicalization against this exact schema version.
+
+
+### R2.6.1 exact-head Windows repository workflow - 2026-12-02
+
+- Schema commit: `dfdfda17f4b68efbcbf97d6c53afd56c2c21db86`; schema blob: `f76582cdb6ed0895a6fab1d36a0229cd8b81e90f`; schema size 52,870 UTF-8 bytes.
+- Design note blob: `488f132982b10e009207893d99798935e2f446ed`.
+- Exact PR head run [46897746706](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46897746706): SUCCESS; run head SHA equals `dfdfda17f4b68efbcbf97d6c53afd56c2c21db86`; Windows Server 2025 x64; source encoding 4/4; repository scan 36/36 UTF-8/no-BOM; existing Stage 7A 23/23; all workflow steps successful.
+- The PR workflow checked out synthetic merge commit `4fdd852c7e5452e4a2c113d397a2a445581ad320` (base `0204cdb41d9b5c05e8cb413c9b36c843b21d9d24` plus exact PR head above). This is PR-head CI evidence, not a branch-only push run.
+- Qualification boundary: the workflow does not execute the new schema, Python validator, parser, canonicalizer, semantic invariants or R2.6 fixtures. R2.6.1 remains schema draft / static audit only; R2.6.2 is not started.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No new PR, merge, decoder, corpus freeze, PE verifier, RE-5, baseline or toolchain change. Owner review remains deferred until native Sharnou executable availability.

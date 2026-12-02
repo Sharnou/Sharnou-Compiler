@@ -415,7 +415,7 @@
     }
   },
   "r2_6_schema_semantic_validation": {
-    "status": "R2.6.1_SCHEMA_DRAFT_GENERATED / STATIC_GENERATION_AUDIT_PASS / RUNTIME_SCHEMA_VALIDATION_NOT_RUN",
+    "status": "R2.6.1_SCHEMA_DRAFT_GENERATED / STATIC_GENERATION_AUDIT_PASS / WINDOWS_REPOSITORY_WORKFLOW_PASS / RUNTIME_SCHEMA_VALIDATION_NOT_RUN",
     "schema": "Schemas/E3.6.2/normalized-amd64-record.schema.json",
     "schema_id": "SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD",
     "schema_version": "1.0.0",
@@ -449,6 +449,25 @@
     "owner_review": "DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE_PER_USER_DIRECTION",
     "windows_host": "Python 3.13 standard library",
     "planned_runner": "Tests/Test-R2.6.py",
-    "planned_local_command": "python -I -S Tests/Test-R2.6.py"
+    "planned_local_command": "python -I -S Tests/Test-R2.6.py",
+    "schema_blob_sha": "f76582cdb6ed0895a6fab1d36a0229cd8b81e90f",
+    "schema_bytes_utf8": 52870,
+    "schema_commit": "dfdfda17f4b68efbcbf97d6c53afd56c2c21db86",
+    "windows_repository_workflow": {
+      "run_id": 46897746706,
+      "run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46897746706",
+      "head_sha": "dfdfda17f4b68efbcbf97d6c53afd56c2c21db86",
+      "synthetic_merge_commit": "4fdd852c7e5452e4a2c113d397a2a445581ad320",
+      "base_sha": "0204cdb41d9b5c05e8cb413c9b36c843b21d9d24",
+      "runner": "Windows Server 2025 x64",
+      "encoding": "4/4",
+      "repository_encoding": "36/36 UTF-8_NO_BOM",
+      "stage7a": "23/23",
+      "workflow": "SUCCESS"
+    },
+    "schema_runtime_validation": "NOT_RUN",
+    "python_validator": "NOT_IMPLEMENTED",
+    "semantic_validation": "NOT_RUN",
+    "next": "R2.6.2 strict Python parser, duplicate-key rejection, schema-subset validator and SHARNOU-JCS-1 canonicalizer"
   }
 }

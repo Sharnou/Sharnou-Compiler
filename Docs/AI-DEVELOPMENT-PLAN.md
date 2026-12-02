@@ -556,3 +556,8 @@ R2.6.1 generated the first strict normalized AMD64 record schema at `Schemas/E3.
 The R2.6 validator host proposal is updated to Python 3.13 standard library because the user reports Python 3.13 is installed and confirmed continuing with this approach. Use isolated `python -I -S`; no third-party package, package install, network download, external toolchain or Sharnou compiler executable. This supersedes the earlier PowerShell 5.1 host proposal for R2.6 only. The actual runner is not yet implemented.
 
 R2.6.1 is a schema draft with generation-time static audit only; no Python/Windows execution or fixture qualification. Next: R2.6.2 strict parser, duplicate-key rejection, explicit schema-keyword subset validator and SHARNOU-JCS-1 canonicalizer.
+
+
+### R2.6.1 exact-head Windows repository workflow - 2026-12-02
+
+Commit `dfdfda17f4b68efbcbf97d6c53afd56c2c21db86` passed PR workflow [46897746706](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46897746706) on exact PR head; Windows Server 2025 x64; source encoding 4/4; repository 36/36 UTF-8/no-BOM; Stage 7A 23/23; all steps successful. The PR workflow checked out merge commit `4fdd852c7e5452e4a2c113d397a2a445581ad320`, combining base `0204cdb41d9b5c05e8cb413c9b36c843b21d9d24` and the exact feature head. This workflow did not execute R2.6 schema validation or Python tests. R2.6.1 remains a schema draft/static audit; R2.6.2 is next.

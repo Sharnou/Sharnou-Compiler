@@ -714,3 +714,11 @@ Coverage audit correction: the R2.6 matrix is expanded to 99 data rows: the orig
 - R2.6 host proposal updated to Python 3.13 standard library, isolated `python -I -S`, at the user's confirmation. No packages or network install; no Sharnou .EXE required. This supersedes the earlier PowerShell-only proposal for R2.6.
 - Next: R2.6.2 strict parser/schema-subset validator/JCS canonicalizer. R2.6.3 semantic validation and all 45 CAN-001..CAN-045 negative mappings remain pending.
 - PR #128 stays open/draft/unmerged. Owner review remains deferred until native Sharnou executable availability.
+
+
+### R2.6.1 Windows repository workflow result - 2026-12-02
+
+- Exact PR head `dfdfda17f4b68efbcbf97d6c53afd56c2c21db86`; workflow [46897746706](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46897746706) SUCCESS.
+- Windows Server 2025 x64; encoding 4/4; repository 36/36 UTF-8/no-BOM; Stage 7A 23/23; all steps successful.
+- The workflow did not execute the schema, Python parser/canonicalizer, semantic validator or R2.6 fixtures. No R2.6 semantic PASS is claimed.
+- Next: implement R2.6.2 against schema v1.0.0. Owner review remains deferred until native Sharnou executable availability.
