@@ -79,7 +79,7 @@
     "r2_4_binary_provenance_lifecycle": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / PROVENANCE_SEMANTIC_VALIDATION_NOT_RUN",
     "r2_5_canonicalization_invariants": "DESIGN_DRAFT_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_EXECUTION_NOT_RUN / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE",
     "r2_6_schema_semantic_validation": "R2.6.1 current schema v1.3.0 / R2.6.2 PASS 50/50 / R2.6.3 semantic PASS 92/92 / R2.6.3.5 coverage audit PASS 5/5 / R2.6.4 fixture suite PASS 21/21 / integrated R2.6 PASS 168/168 on exact-head Windows run 46925422588 / subsequent R2.7.1 exact-head requalification: R2.6 170/170",
-    "r2_7_cross_artifact_acceptance": "R2.7.1 EXACT-HEAD WINDOWS PASS / R2.7.2 GENERATED 86-ROW MACHINE-CHECKABLE CROSSWALK / EXACT FINAL-HEAD WINDOWS QUALIFICATION PENDING / FULL R2.7 NOT COMPLETE",
+    "r2_7_cross_artifact_acceptance": "R2.7.2 CANDIDATE EXACT-HEAD WINDOWS PASS ON 105366f68875f75e27cbca45d83ee71d2e0b252f / run 46972254637 / FINAL DOCUMENTED-HEAD REQUALIFICATION PENDING / FULL R2.7 NOT COMPLETE",
     "r2_4_workflow_run": "46868880317",
     "r2_4_qualified_head": "a087c0ddb5419aab4317674e3358caf313c1524d",
     "r2_5_workflow_run": "46887144284",
@@ -120,7 +120,7 @@
     "r2_6_status_workflow_run": "46912331385",
     "r2_6_status_workflow": "WINDOWS_PR_EXACT_HEAD_PASS / 120_R2_6_TESTS / 5_ENCODING_CASES / 45_FILES / 23_STAGE7A"
   },
-  "next": "Qualify R2.7.2 on the exact final branch head; after pass, proceed to R2.7.3 — Reason-Code Registry & Fixture Coverage Closure. Full R2.7 and owner acceptance remain open.",
+  "next": "Requalify the final documentation/evidence head on Windows; after that pass, proceed to R2.7.3 — Reason-Code Registry & Fixture Coverage Closure. Full R2.7 and owner acceptance remain open.",
   "contract_revision": "R2.1-R2.5-draft-1",
   "contract_decisions": {
     "status_dimensions": {
@@ -624,7 +624,7 @@
     "status_note": "Decision-record evidence-status commit follows the recorded run and will be covered by the normal exact-head workflow triggered by that commit. The run ID embedded here qualifies the immediately preceding exact documentation head; later commits must not inherit it without their own exact-head check."
   },
   "r2_7_2": {
-    "status": "GENERATED / MACHINE_CHECKABLE / EXACT_HEAD_WINDOWS_QUALIFICATION_PENDING / OWNER_ACCEPTANCE_PENDING",
+    "status": "CANDIDATE_EXACT_HEAD_WINDOWS_PASS / FINAL_DOCUMENTED_HEAD_REQUALIFICATION_PENDING / OWNER_ACCEPTANCE_PENDING",
     "crosswalk_json": "Docs/H4.0-E.3.6.2-R2.7.2-Architecture-Contract-Schema-Crosswalk.json",
     "crosswalk_csv": "Docs/H4.0-E.3.6.2-R2.7.2-Architecture-Contract-Schema-Crosswalk.csv",
     "report": "Docs/H4.0-E.3.6.2-R2.7.2-Crosswalk-Report.md",
@@ -639,10 +639,24 @@
     "total_crosswalk_rows": 86,
     "r2_6_matrix_rows_preserved": 99,
     "exact_head_windows_qualification": {
-      "status": "NOT_YET_RUN_OR_INSPECTED",
-      "workflow_run_id": null,
-      "exact_head": null,
-      "conclusion": null
+      "status": "PASS_ON_CANDIDATE_HEAD",
+      "workflow_run_id": 46972254637,
+      "workflow_run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46972254637",
+      "run_number": 839,
+      "event": "push",
+      "exact_head": "105366f68875f75e27cbca45d83ee71d2e0b252f",
+      "runner": "Microsoft Windows Server 2025 / windows-2025-vs2026",
+      "job_name": "windows-stage7a",
+      "job_id": 143789909250,
+      "conclusion": "SUCCESS",
+      "r2_6_tests": "170/170",
+      "r2_7_1_and_r2_7_2_tests": "22/22",
+      "r2_7_1_tests": "9/9",
+      "r2_7_2_tests": "13/13",
+      "source_encoding_regressions": "4/4",
+      "repository_encoding": "57/57 UTF-8_NO_BOM",
+      "stage7a": "23/23",
+      "all_workflow_steps": "SUCCESS"
     },
     "findings": [
       "Status dimensions and byte/address semantics are traced to schema and semantic validator.",
@@ -664,6 +678,7 @@
       "merge_authorized": false,
       "default_branch_updated": false
     },
-    "next": "R2.7.3 — Reason-Code Registry & Fixture Coverage Closure, only after exact-head R2.7.2 Windows qualification."
+    "next": "R2.7.3 — Reason-Code Registry & Fixture Coverage Closure, only after exact-head R2.7.2 Windows qualification.",
+    "final_documented_head_requalification": "PENDING — later status/evidence commits must be checked at their own exact head."
   }
 }
