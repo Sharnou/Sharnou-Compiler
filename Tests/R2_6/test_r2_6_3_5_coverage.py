@@ -78,27 +78,34 @@ class InvariantCoverageAuditTests(unittest.TestCase):
 
     def test_every_negative_mapping_is_an_executable_reason_assertion(self):
         for row in self.coverage:
-            cases = list(zip(
-                _split(row["negative_tests"]),
-                _split(row["expected_reason_codes"]),
-            ))
-            cases.extend(zip(
-                _split(row["supplementary_negative_tests"]),
-                _split(row["supplementary_reason_codes"]),
-            ))
+            cases = [
+                (row["negative_module"], method_name, expected_code)
+                for method_name, expected_code in zip(
+                    _split(row["negative_tests"]),
+                    _split(row["expected_reason_codes"]),
+                )
+            ]
+            supplementary_module = row["supplementary_negative_module"] or row["negative_module"]
+            cases.extend(
+                (supplementary_module, method_name, expected_code)
+                for method_name, expected_code in zip(
+                    _split(row["supplementary_negative_tests"]),
+                    _split(row["supplementary_reason_codes"]),
+                )
+            )
             self.assertTrue(cases, row["invariant_id"])
             self.assertEqual(
                 len(cases),
                 len(_split(row["negative_tests"])) + len(_split(row["supplementary_negative_tests"])),
                 row["invariant_id"],
             )
-            for method_name, expected_code in cases:
-                method = _test_method(row["negative_module"], method_name)
+            for module_name, method_name, expected_code in cases:
+                method = _test_method(module_name, method_name)
                 source = inspect.getsource(method)
                 self.assertIn(
                     expected_code,
                     source,
-                    f"{row['invariant_id']} -> {row['negative_module']}.{method_name} "
+                    f"{row['invariant_id']} -> {module_name}.{method_name} "
                     f"does not assert {expected_code}",
                 )
 
@@ -120,7 +127,7 @@ class InvariantCoverageAuditTests(unittest.TestCase):
             "invariant_id", "invalid_case", "negative_module", "negative_tests",
             "expected_reason_codes", "supplementary_negative_module",
             "supplementary_negative_tests", "supplementary_reason_codes",
-            "valid_case", "positive_module", "positive_tests", "validator_layer",
+            "valid_case", "positive_module", "positive_tests", "validator_layer", "coverage_status",
         }
         self.assertTrue(self.coverage)
         self.assertTrue(required.issubset(self.coverage[0]))
@@ -128,4 +135,4 @@ class InvariantCoverageAuditTests(unittest.TestCase):
             self.assertTrue(row["invalid_case"], row["invariant_id"])
             self.assertTrue(row["valid_case"], row["invariant_id"])
             self.assertTrue(row["validator_layer"], row["invariant_id"])
-            self.assertEqual(row["coverage_status"] if "coverage_status" in row else "EXECUTABLE_LINKED", "EXECUTABLE_LINKED")
+            self.assertEqual(row["coverage_status"], "EXECUTABLE_LINKED")
