@@ -11,11 +11,11 @@
   "sources": [
     {
       "path": ".github/workflows/stage7a-control-flow.yml",
-      "git_blob_sha1": "d13a5225dcc224a76a9a8d3b86a198ab62da5a5d"
+      "git_blob_sha1": "137ea02e8395e7a62980a24b9dfc9d0962bd18df"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decision-Record.json",
-      "git_blob_sha1": "21f111ed753a6fbdd31944ba93a0255ed2a9aceb"
+      "git_blob_sha1": "52cb8d61a620d34abd8fb690836298e73b10e011"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md",
@@ -35,7 +35,7 @@
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md",
-      "git_blob_sha1": "86cde5d3be0c9653a7ad0a51305eb8327ad610a4"
+      "git_blob_sha1": "27b111c4119ccdde97ccd7f9ca90b38a69ea9514"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry-and-Fixture-Coverage-Closure.md",
@@ -79,7 +79,7 @@
     },
     {
       "path": "Tests/Test-R2.7.py",
-      "git_blob_sha1": "d609e0871117eb3432bd36f83fa4c8d73944aa6f"
+      "git_blob_sha1": "d2a83957fc521d6c30bb72cd612eee353ff3258a"
     },
     {
       "path": "Tools/R2_6/contract.py",
