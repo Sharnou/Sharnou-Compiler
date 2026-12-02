@@ -13,6 +13,7 @@ from Tools.R2_6.semantic import (
     compute_evidence_set_digest,
     compute_lifecycle_event_digest,
     compute_lifecycle_history_digest,
+    evaluate_feature_expression,
     validate_record_bytes,
     validate_semantics,
 )
@@ -235,6 +236,201 @@ class DecodeSemanticTests(unittest.TestCase):
         value["record"]["decode_result"]["next_decode_address"]["canonicality_state"] = "CANONICAL"
         seal(value)
         expect_code(self, "ADDRESS.CANONICALITY_UNKNOWN", validate_semantics, value)
+
+class FeatureSemanticTests(unittest.TestCase):
+    def make_intel_profile(self, feature_state="PRESENT", feature_expression=None, state_eligibility="NOT_REQUIRED"):
+        value = DecodeSemanticTests().make_valid()
+        record = value["record"]
+        architecture_id = "x86.amd64.intel"
+        record["input"]["architecture_profile_id"] = architecture_id
+        record["architecture_context"].update({
+            "architecture_profile_id": architecture_id,
+            "architecture_profile_revision": "1",
+            "vendor_class": "INTEL",
+            "vendor_applicability": "APPLICABLE",
+            "source_manifest_ids": ["intel.sdm"],
+        })
+        cpu = record["cpu_profile"]
+        cpu.update({
+            "profile_id": "cpu0.profile",
+            "profile_revision": "1",
+            "profile_kind": "OBSERVED_LOGICAL_PROCESSOR",
+            "architecture_profile_id": architecture_id,
+            "vendor_class": "INTEL",
+            "vendor_id_raw": {
+                "vendor_string": "GenuineIntel",
+                "leaf0_output_eax": "0000000d",
+                "output_ebx": "756e6547",
+                "output_edx": "49656e69",
+                "output_ecx": "6c65746e",
+            },
+            "capture_scope": {
+                "scope_kind": "LOGICAL_PROCESSOR",
+                "scope_id": "cpu0",
+                "member_scope_ids": [],
+                "capture_source_id": "capture.cpuid",
+            },
+            "cpuid_capture_status": "CAPTURED",
+            "cpuid_evidence": [
+                {
+                    "query_id": "q.leaf0", "processor_scope_id": "cpu0",
+                    "input_eax_leaf": "00000000", "input_ecx_subleaf": "00000000",
+                    "output_eax": "0000000d", "output_ebx": "756e6547",
+                    "output_edx": "49656e69", "output_ecx": "6c65746e",
+                    "query_status": "VALID", "validity_rule_id": "CPUID.LEAF0",
+                    "capture_source_id": "capture.cpuid", "capture_timestamp": "2026-12-02T00:00:00.000Z",
+                },
+                {
+                    "query_id": "q.avx", "processor_scope_id": "cpu0",
+                    "input_eax_leaf": "00000001", "input_ecx_subleaf": "00000000",
+                    "output_eax": "00000000", "output_ebx": "00000000",
+                    "output_edx": "00000000", "output_ecx": "00000001" if feature_state == "PRESENT" else "00000000",
+                    "query_status": "VALID", "validity_rule_id": "CPUID.LEAF1",
+                    "capture_source_id": "capture.cpuid", "capture_timestamp": "2026-12-02T00:00:00.000Z",
+                },
+            ],
+            "feature_facts": [{
+                "feature_id": "intel.avx", "vendor_scope": "INTEL",
+                "architecture_profile_id": architecture_id,
+                "mapping_rule_id": "intel.avx.leaf1.ecx0", "mapping_revision": "1",
+                "state": feature_state, "evidence_record_ids": ["q.avx"],
+                "reason_code": "FEATURE.FACT_CAPTURED",
+                "documentation_reference_id": "intel.sdm",
+            }],
+            "state_context": {
+                "state_context_id": "state.cpu0",
+                "state_context_eligibility": state_eligibility,
+                "facts": [{
+                    "state_fact_id": "xcr0.avx",
+                    "state": "ABSENT",
+                    "evidence_record_ids": ["state.capture"],
+                    "reason_code": "STATE.XCR0_DISABLED",
+                }] if state_eligibility == "NOT_ENABLED" else [],
+                "capture_scope_id": "cpu0",
+            },
+            "source_manifest": ["intel.sdm"],
+        })
+        record["decode_result"].update({
+            "vendor_applicability": "APPLICABLE",
+            "feature_requirement_expression": feature_expression or {"operator": "FEATURE", "feature_id": "intel.avx"},
+            "feature_requirement_result": "TRUE" if feature_state == "PRESENT" else "FALSE" if feature_state == "ABSENT" else "UNKNOWN",
+            "feature_eligibility": "AVAILABLE" if feature_state == "PRESENT" else "UNAVAILABLE" if feature_state == "ABSENT" else "UNKNOWN",
+            "state_context_eligibility": state_eligibility,
+        })
+        return seal(value)
+
+    def mapping(self):
+        return {
+            "intel.avx.leaf1.ecx0": {
+                "mapping_revision": "1", "vendor_scope": "INTEL",
+                "architecture_profile_id": "x86.amd64.intel",
+                "documentation_reference_id": "intel.sdm",
+                "leaf": "00000001", "subleaf": "00000000",
+                "register": "ecx", "mask": "00000001",
+                "present_when_set": True,
+            }
+        }
+
+    def test_reference_profile_cannot_claim_present(self):
+        value = draft()
+        cpu = value["record"]["cpu_profile"]
+        cpu["feature_facts"] = [{
+            "feature_id": "intel.avx", "vendor_scope": "INTEL",
+            "architecture_profile_id": cpu["architecture_profile_id"],
+            "mapping_rule_id": "intel.avx", "mapping_revision": "1",
+            "state": "PRESENT", "evidence_record_ids": ["q"],
+            "reason_code": "FEATURE.PRESENT", "documentation_reference_id": "intel.sdm",
+        }]
+        seal(value)
+        expect_code(self, "FEATURE.PROFILE_EVIDENCE_INCOMPLETE", validate_semantics, value)
+
+    def test_profile_architecture_identity_must_match(self):
+        value = self.make_intel_profile()
+        value["record"]["cpu_profile"]["architecture_profile_id"] = "x86.amd64.other"
+        seal(value)
+        expect_code(self, "FEATURE.PROFILE_SCOPE_MISMATCH", validate_semantics, value, ValidationContext(feature_mappings=self.mapping()))
+
+    def test_vendor_string_is_reconstructed_from_registers(self):
+        value = self.make_intel_profile()
+        value["record"]["cpu_profile"]["vendor_id_raw"]["vendor_string"] = "AuthenticAMD"
+        seal(value)
+        expect_code(self, "FEATURE.VENDOR_ID_MISMATCH", validate_semantics, value, ValidationContext(feature_mappings=self.mapping()))
+
+    def test_cpuid_mapping_confirms_present_feature(self):
+        value = self.make_intel_profile()
+        report = validate_semantics(value, ValidationContext(feature_mappings=self.mapping()))
+        self.assertTrue(report.passed)
+
+    def test_cpuid_mapping_confirms_absent_feature(self):
+        value = self.make_intel_profile("ABSENT")
+        report = validate_semantics(value, ValidationContext(feature_mappings=self.mapping()))
+        self.assertTrue(report.passed)
+
+    def test_present_fact_requires_resolved_mapping_for_full_validation(self):
+        value = self.make_intel_profile()
+        report = validate_semantics(value)
+        self.assertIn("FEATURE.MAPPING_RULES_NOT_RESOLVED", report.deferred_checks)
+
+    def test_vm_guest_cannot_use_host_scoped_cpuid(self):
+        value = self.make_intel_profile()
+        cpu = value["record"]["cpu_profile"]
+        cpu["profile_kind"] = "VM_GUEST_VIEW"
+        cpu["capture_scope"] = {"scope_kind": "VM_GUEST", "scope_id": "guest0", "capture_source_id": "capture.guest"}
+        seal(value)
+        expect_code(self, "FEATURE.CPUID_SCOPE_MISMATCH", validate_semantics, value, ValidationContext(feature_mappings=self.mapping()))
+
+    def test_processor_set_present_requires_every_member(self):
+        value = self.make_intel_profile()
+        cpu = value["record"]["cpu_profile"]
+        cpu["profile_kind"] = "PROCESSOR_SET"
+        cpu["capture_scope"] = {"scope_kind": "PROCESSOR_SET", "scope_id": "set0", "member_scope_ids": ["cpu0", "cpu1"]}
+        seal(value)
+        expect_code(self, "FEATURE.PROFILE_EVIDENCE_INCOMPLETE", validate_semantics, value, ValidationContext(feature_mappings=self.mapping()))
+
+    def test_feature_expression_all_of_three_valued(self):
+        facts = {"a": {"state": "PRESENT"}, "b": {"state": "UNKNOWN"}}
+        self.assertEqual(evaluate_feature_expression({"operator": "ALL_OF", "children": [
+            {"operator": "FEATURE", "feature_id": "a"}, {"operator": "FEATURE", "feature_id": "b"},
+        ]}, facts), "UNKNOWN")
+
+    def test_feature_expression_any_of_short_circuits_true(self):
+        facts = {"a": {"state": "PRESENT"}, "b": {"state": "UNKNOWN"}}
+        self.assertEqual(evaluate_feature_expression({"operator": "ANY_OF", "children": [
+            {"operator": "FEATURE", "feature_id": "a"}, {"operator": "FEATURE", "feature_id": "b"},
+        ]}, facts), "TRUE")
+
+    def test_feature_expression_at_least_threshold(self):
+        facts = {"a": {"state": "PRESENT"}, "b": {"state": "UNKNOWN"}, "c": {"state": "ABSENT"}}
+        expression = {"operator": "AT_LEAST", "threshold": 2, "children": [
+            {"operator": "FEATURE", "feature_id": "a"},
+            {"operator": "FEATURE", "feature_id": "b"},
+            {"operator": "FEATURE", "feature_id": "c"},
+        ]}
+        self.assertEqual(evaluate_feature_expression(expression, facts), "UNKNOWN")
+
+    def test_feature_expression_invalid_threshold_rejected(self):
+        expression = {"operator": "AT_LEAST", "threshold": 4, "children": [{"operator": "FEATURE", "feature_id": "a"}]}
+        expect_code(self, "FEATURE.INVALID_THRESHOLD", evaluate_feature_expression, expression, {"a": {"state": "PRESENT"}})
+
+    def test_version_at_least_compares_numeric_components(self):
+        facts = {"intel.avx10": {"state": "PRESENT", "feature_version": "2.1"}}
+        expression = {"operator": "VERSION_AT_LEAST", "feature_id": "intel.avx10", "minimum_version": "2.0"}
+        self.assertEqual(evaluate_feature_expression(expression, facts), "TRUE")
+
+    def test_hardware_available_does_not_imply_os_state_ready(self):
+        value = self.make_intel_profile("PRESENT", state_eligibility="NOT_ENABLED")
+        context = ValidationContext(feature_mappings=self.mapping(), state_evidence={"state.capture": {"processor_scope_id": "cpu0"}})
+        report = validate_semantics(value, context)
+        self.assertTrue(report.passed)
+        self.assertEqual(value["record"]["decode_result"]["feature_eligibility"], "AVAILABLE")
+        self.assertEqual(value["record"]["decode_result"]["state_context_eligibility"], "NOT_ENABLED")
+
+    def test_state_context_scope_must_match_cpu_scope(self):
+        value = self.make_intel_profile()
+        value["record"]["cpu_profile"]["state_context"]["capture_scope_id"] = "cpu1"
+        seal(value)
+        expect_code(self, "FEATURE.PROFILE_SCOPE_MISMATCH", validate_semantics, value, ValidationContext(feature_mappings=self.mapping()))
+
 
 class LifecycleSemanticTests(unittest.TestCase):
     def make_event_record(self, state="SUBMITTED", actor_role="AUTHOR"):

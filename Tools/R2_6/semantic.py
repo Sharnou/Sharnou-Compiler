@@ -55,6 +55,8 @@ class ValidationContext:
     record_catalog: Mapping[tuple[str, str], str] = field(default_factory=dict)
     ci_evidence: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     history_anchor_sha256: str | None = None
+    feature_mappings: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    state_evidence: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 @dataclass(frozen=True)
 class ValidationReport:
@@ -353,6 +355,270 @@ def _validate_lifecycle(envelope: dict[str, Any], context: ValidationContext, de
         if not context.ci_evidence:
             deferred.append("EVIDENCE.CONTEXT_MISSING")
 
+
+def _version_tuple(value: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in value.split("."))
+
+def evaluate_feature_expression(expression: dict[str, Any], facts: Mapping[str, dict[str, Any]], depth: int = 0) -> str:
+    if depth > 128:
+        _fail("FEATURE.INVALID_EXPRESSION", "feature expression exceeds recursion limit")
+    if not isinstance(expression, dict):
+        _fail("FEATURE.INVALID_EXPRESSION", "feature expression node must be an object")
+    operator = expression.get("operator")
+    if operator in ("FEATURE", "VERSION_AT_LEAST"):
+        feature_id = expression.get("feature_id")
+        if not feature_id or feature_id not in facts:
+            return "UNKNOWN"
+        fact = facts[feature_id]
+        state = fact["state"]
+        if operator == "FEATURE":
+            return {"PRESENT": "TRUE", "ABSENT": "FALSE", "UNKNOWN": "UNKNOWN", "NOT_APPLICABLE": "NOT_APPLICABLE"}[state]
+        if state == "ABSENT":
+            return "FALSE"
+        if state == "UNKNOWN":
+            return "UNKNOWN"
+        if state == "NOT_APPLICABLE":
+            return "NOT_APPLICABLE"
+        version = fact.get("feature_version")
+        if version is None:
+            return "UNKNOWN"
+        minimum = expression.get("minimum_version")
+        if not minimum:
+            _fail("FEATURE.INVALID_EXPRESSION", "VERSION_AT_LEAST requires minimum_version")
+        left, right = _version_tuple(version), _version_tuple(minimum)
+        width = max(len(left), len(right))
+        left += (0,) * (width - len(left))
+        right += (0,) * (width - len(right))
+        return "TRUE" if left >= right else "FALSE"
+
+    children = expression.get("children")
+    if not isinstance(children, list) or not children:
+        _fail("FEATURE.INVALID_EXPRESSION", f"{operator} requires non-empty children")
+    if operator == "AT_LEAST":
+        threshold = expression.get("threshold")
+        if not isinstance(threshold, int) or isinstance(threshold, bool) or not 1 <= threshold <= len(children):
+            _fail("FEATURE.INVALID_THRESHOLD", "AT_LEAST threshold must be within 1..child_count")
+    elif operator not in ("ALL_OF", "ANY_OF"):
+        _fail("FEATURE.INVALID_EXPRESSION", f"unsupported feature expression operator {operator!r}")
+
+    results = [evaluate_feature_expression(child, facts, depth + 1) for child in children]
+    if all(item == "NOT_APPLICABLE" for item in results):
+        return "NOT_APPLICABLE"
+    values = ["UNKNOWN" if item == "NOT_APPLICABLE" else item for item in results]
+    true_count = values.count("TRUE")
+    false_count = values.count("FALSE")
+    unknown_count = values.count("UNKNOWN")
+    if operator == "ALL_OF":
+        if false_count:
+            return "FALSE"
+        return "TRUE" if true_count == len(values) else "UNKNOWN"
+    if operator == "ANY_OF":
+        if true_count:
+            return "TRUE"
+        return "FALSE" if false_count == len(values) else "UNKNOWN"
+    if true_count >= threshold:
+        return "TRUE"
+    if true_count + unknown_count < threshold:
+        return "FALSE"
+    return "UNKNOWN"
+
+def _check_sorted(values: list[str], path: str) -> None:
+    if values != sorted(values) or len(values) != len(set(values)):
+        _fail("CANONICAL.ARRAY_ORDER_MISMATCH", "set-like array must be sorted and unique", path)
+
+def _validate_cpu_profile(record: dict[str, Any], context: ValidationContext, deferred: list[str]) -> None:
+    cpu = record["cpu_profile"]
+    arch = record["architecture_context"]
+    source = record["input"]
+    result = record["decode_result"]
+    scope = cpu["capture_scope"]
+    kind = cpu["profile_kind"]
+    scope_kind = scope["scope_kind"]
+    expected_scope = {
+        "REFERENCE_ARCHITECTURE": "REFERENCE_ONLY",
+        "OBSERVED_LOGICAL_PROCESSOR": "LOGICAL_PROCESSOR",
+        "VM_GUEST_VIEW": "VM_GUEST",
+        "PROCESSOR_SET": "PROCESSOR_SET",
+        "FLEET_TARGET": "FLEET",
+    }[kind]
+    if scope_kind != expected_scope:
+        _fail("FEATURE.PROFILE_SCOPE_MISMATCH", "profile_kind and capture_scope.scope_kind disagree", "$.record.cpu_profile.capture_scope")
+    if cpu["architecture_profile_id"] != arch["architecture_profile_id"] or source["architecture_profile_id"] != arch["architecture_profile_id"]:
+        _fail("FEATURE.PROFILE_SCOPE_MISMATCH", "input, architecture context and CPU profile architecture IDs must match", "$.record.cpu_profile.architecture_profile_id")
+    if cpu["vendor_class"] != arch["vendor_class"]:
+        _fail("FEATURE.PROFILE_SCOPE_MISMATCH", "CPU profile and architecture context vendor classes disagree", "$.record.cpu_profile.vendor_class")
+    if "vendor_applicability" in result and result["vendor_applicability"] != arch["vendor_applicability"]:
+        _fail("FEATURE.PROFILE_SCOPE_MISMATCH", "decode vendor_applicability differs from architecture context", "$.record.decode_result.vendor_applicability")
+
+    _check_sorted(arch["source_manifest_ids"], "$.record.architecture_context.source_manifest_ids")
+    _check_sorted(cpu["source_manifest"], "$.record.cpu_profile.source_manifest")
+    _check_sorted(scope["member_scope_ids"], "$.record.cpu_profile.capture_scope.member_scope_ids")
+
+    queries = cpu["cpuid_evidence"]
+    query_by_id: dict[str, dict[str, Any]] = {}
+    for index, query in enumerate(queries):
+        qid = query["query_id"]
+        if qid in query_by_id:
+            _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "duplicate CPUID query_id", f"$.record.cpu_profile.cpuid_evidence[{index}]")
+        query_by_id[qid] = query
+
+    vendor_raw = cpu.get("vendor_id_raw")
+    if cpu["cpuid_capture_status"] == "CAPTURED":
+        if not queries or vendor_raw is None:
+            _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "CAPTURED profile requires CPUID evidence and raw vendor identity", "$.record.cpu_profile")
+        leaf0 = next((q for q in queries if q["input_eax_leaf"] == "00000000" and q["input_ecx_subleaf"] == "00000000"), None)
+        if leaf0 is None or leaf0["query_status"] != "VALID":
+            _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "captured profile requires valid CPUID leaf 0 evidence", "$.record.cpu_profile.cpuid_evidence")
+        if any(vendor_raw[key] != leaf0[out] for key, out in (
+            ("leaf0_output_eax", "output_eax"), ("output_ebx", "output_ebx"),
+            ("output_edx", "output_edx"), ("output_ecx", "output_ecx")
+        )):
+            _fail("FEATURE.VENDOR_ID_MISMATCH", "raw vendor register evidence differs from leaf 0 query", "$.record.cpu_profile.vendor_id_raw")
+        vendor_bytes = (
+            int(vendor_raw["output_ebx"], 16).to_bytes(4, "little")
+            + int(vendor_raw["output_edx"], 16).to_bytes(4, "little")
+            + int(vendor_raw["output_ecx"], 16).to_bytes(4, "little")
+        )
+        try:
+            vendor_string = vendor_bytes.decode("ascii")
+        except UnicodeDecodeError:
+            _fail("FEATURE.VENDOR_ID_MISMATCH", "CPUID vendor identity is not ASCII", "$.record.cpu_profile.vendor_id_raw")
+        if vendor_string != vendor_raw["vendor_string"]:
+            _fail("FEATURE.VENDOR_ID_MISMATCH", "vendor_string differs from EBX/EDX/ECX bytes", "$.record.cpu_profile.vendor_id_raw.vendor_string")
+        detected = {"GenuineIntel": "INTEL", "AuthenticAMD": "AMD"}.get(vendor_string, "OTHER")
+        if cpu["vendor_class"] != detected:
+            _fail("FEATURE.VENDOR_ID_MISMATCH", "vendor_class differs from documented raw vendor identity", "$.record.cpu_profile.vendor_class")
+    elif queries:
+        _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "uncaptured profile must not carry CPUID query evidence", "$.record.cpu_profile.cpuid_evidence")
+
+    member_ids = scope["member_scope_ids"]
+    if kind == "PROCESSOR_SET" and not member_ids:
+        _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "PROCESSOR_SET requires explicit member_scope_ids", "$.record.cpu_profile.capture_scope.member_scope_ids")
+    if kind in ("OBSERVED_LOGICAL_PROCESSOR", "VM_GUEST_VIEW"):
+        for index, query in enumerate(queries):
+            if query["processor_scope_id"] != scope["scope_id"]:
+                _fail("FEATURE.CPUID_SCOPE_MISMATCH", "CPUID query scope differs from profile capture scope", f"$.record.cpu_profile.cpuid_evidence[{index}].processor_scope_id")
+    if kind == "PROCESSOR_SET":
+        for index, query in enumerate(queries):
+            if query["processor_scope_id"] not in member_ids:
+                _fail("FEATURE.CPUID_SCOPE_MISMATCH", "CPUID query is outside declared processor set", f"$.record.cpu_profile.cpuid_evidence[{index}].processor_scope_id")
+
+    feature_facts = cpu["feature_facts"]
+    feature_ids = [fact["feature_id"] for fact in feature_facts]
+    _check_sorted(feature_ids, "$.record.cpu_profile.feature_facts")
+    facts: dict[str, dict[str, Any]] = {}
+    for index, fact in enumerate(feature_facts):
+        path = f"$.record.cpu_profile.feature_facts[{index}]"
+        feature_id = fact["feature_id"]
+        facts[feature_id] = fact
+        if fact["architecture_profile_id"] != cpu["architecture_profile_id"]:
+            _fail("FEATURE.PROFILE_SCOPE_MISMATCH", "feature fact architecture profile differs from CPU profile", path)
+        _check_sorted(fact["evidence_record_ids"], path + ".evidence_record_ids")
+        if kind == "REFERENCE_ARCHITECTURE" and fact["state"] in ("PRESENT", "ABSENT"):
+            _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "reference architecture cannot assert observed PRESENT/ABSENT facts", path)
+        if fact["vendor_scope"] not in ("X86", cpu["vendor_class"]):
+            if fact["state"] != "NOT_APPLICABLE":
+                _fail("FEATURE.PROFILE_SCOPE_MISMATCH", "vendor-scoped fact does not match selected vendor", path)
+        if fact["state"] in ("PRESENT", "ABSENT"):
+            if not fact["evidence_record_ids"]:
+                _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "PRESENT/ABSENT fact requires CPUID evidence IDs", path)
+            evidence = []
+            for evidence_id in fact["evidence_record_ids"]:
+                query = query_by_id.get(evidence_id)
+                if query is None or query["query_status"] != "VALID":
+                    _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "feature fact evidence does not resolve to a VALID CPUID query", path)
+                evidence.append(query)
+            if kind == "PROCESSOR_SET":
+                scopes = {q["processor_scope_id"] for q in evidence}
+                if fact["state"] == "PRESENT" and scopes != set(member_ids):
+                    _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "PROCESSOR_SET PRESENT requires evidence for every member", path)
+                if fact["state"] == "ABSENT" and not scopes.intersection(member_ids):
+                    _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "PROCESSOR_SET ABSENT requires evidence from an in-scope member", path)
+            elif any(q["processor_scope_id"] != scope["scope_id"] for q in evidence):
+                _fail("FEATURE.CPUID_SCOPE_MISMATCH", "feature evidence is outside profile scope", path)
+
+            mapping = context.feature_mappings.get(fact["mapping_rule_id"])
+            if mapping is None:
+                deferred.append("FEATURE.MAPPING_RULES_NOT_RESOLVED")
+            else:
+                expected = {
+                    "mapping_revision": fact["mapping_revision"],
+                    "vendor_scope": fact["vendor_scope"],
+                    "architecture_profile_id": fact["architecture_profile_id"],
+                    "documentation_reference_id": fact["documentation_reference_id"],
+                }
+                if any(mapping.get(key) != value for key, value in expected.items()):
+                    _fail("FEATURE.PROFILE_SCOPE_MISMATCH", "feature mapping registry identity differs from fact", path)
+                leaf, subleaf = mapping.get("leaf"), mapping.get("subleaf")
+                register, mask = mapping.get("register"), mapping.get("mask")
+                if register not in ("eax", "ebx", "ecx", "edx") or not isinstance(mask, str) or len(mask) != 8:
+                    _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "mapping registry lacks a supported register/mask rule", path)
+                matching = [q for q in evidence if q["input_eax_leaf"] == leaf and q["input_ecx_subleaf"] == subleaf]
+                if not matching:
+                    _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "no evidence query matches mapping leaf/subleaf", path)
+                bits = [bool(int(q["output_" + register], 16) & int(mask, 16)) == bool(mapping.get("present_when_set", True)) for q in matching]
+                if kind == "PROCESSOR_SET":
+                    expected_state = "PRESENT" if len(bits) == len(member_ids) and all(bits) else "ABSENT" if any(not bit for bit in bits) else "UNKNOWN"
+                else:
+                    expected_state = "PRESENT" if bits[-1] else "ABSENT"
+                if expected_state != fact["state"]:
+                    _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", "feature fact state disagrees with source-backed CPUID mapping", path)
+        elif fact["state"] == "NOT_APPLICABLE":
+            mapping = context.feature_mappings.get(fact["mapping_rule_id"])
+            if mapping is None or not mapping.get("explicit_not_applicable", False):
+                deferred.append("FEATURE.NOT_APPLICABLE_MAPPING_NOT_RESOLVED")
+
+    state_context = cpu["state_context"]
+    state_facts = state_context["facts"]
+    state_ids = [fact["state_fact_id"] for fact in state_facts]
+    _check_sorted(state_ids, "$.record.cpu_profile.state_context.facts")
+    for index, fact in enumerate(state_facts):
+        path = f"$.record.cpu_profile.state_context.facts[{index}]"
+        _check_sorted(fact["evidence_record_ids"], path + ".evidence_record_ids")
+        for evidence_id in fact["evidence_record_ids"]:
+            evidence = context.state_evidence.get(evidence_id)
+            if evidence is None:
+                deferred.append("FEATURE.OS_STATE_EVIDENCE_MISSING")
+            elif evidence.get("processor_scope_id") not in (None, scope["scope_id"]):
+                _fail("FEATURE.CPUID_SCOPE_MISMATCH", "OS-state evidence is outside CPU profile scope", path)
+
+    state_eligibility = state_context["state_context_eligibility"]
+    states = [fact["state"] for fact in state_facts]
+    if state_context.get("capture_scope_id") not in (None, scope["scope_id"]):
+        _fail("FEATURE.PROFILE_SCOPE_MISMATCH", "OS-state capture scope differs from CPU profile", "$.record.cpu_profile.state_context.capture_scope_id")
+    if state_eligibility == "NOT_REQUIRED" and state_facts:
+        _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", "NOT_REQUIRED state context cannot contain required state facts", "$.record.cpu_profile.state_context")
+    if state_eligibility == "READY" and (not states or any(item != "PRESENT" for item in states)):
+        _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", "READY requires every captured state prerequisite PRESENT", "$.record.cpu_profile.state_context")
+    if state_eligibility == "NOT_ENABLED" and "ABSENT" not in states:
+        _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", "NOT_ENABLED requires an explicit absent state prerequisite", "$.record.cpu_profile.state_context")
+    if state_eligibility == "NOT_APPLICABLE" and any(item != "NOT_APPLICABLE" for item in states):
+        _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", "NOT_APPLICABLE state context contains applicable facts", "$.record.cpu_profile.state_context")
+    if "state_context_eligibility" in result and result["state_context_eligibility"] != state_eligibility:
+        _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", "decode and CPU profile state-context eligibility disagree", "$.record.decode_result.state_context_eligibility")
+
+    expression = result.get("feature_requirement_expression")
+    if expression is not None:
+        if arch["vendor_applicability"] == "UNKNOWN":
+            evaluated = "UNKNOWN"
+        elif arch["vendor_applicability"] == "NOT_APPLICABLE":
+            evaluated = "NOT_APPLICABLE"
+        elif arch["vendor_applicability"] == "NOT_EVALUATED":
+            evaluated = "NOT_EVALUATED"
+        else:
+            evaluated = evaluate_feature_expression(expression, facts)
+        if result["feature_requirement_result"] != evaluated:
+            _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", f"declared feature result {result['feature_requirement_result']} differs from evaluated {evaluated}", "$.record.decode_result.feature_requirement_result")
+        expected_eligibility = {
+            "TRUE": "AVAILABLE", "FALSE": "UNAVAILABLE", "UNKNOWN": "UNKNOWN",
+            "NOT_EVALUATED": "NOT_EVALUATED", "NOT_APPLICABLE": "NOT_APPLICABLE",
+        }[evaluated]
+        if result["feature_eligibility"] != expected_eligibility:
+            _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", "feature_eligibility does not map from three-valued expression result", "$.record.decode_result.feature_eligibility")
+    else:
+        if result["feature_requirement_result"] == "NOT_APPLICABLE" and result["feature_eligibility"] not in ("NOT_REQUIRED", "NOT_APPLICABLE"):
+            _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", "absent expression requires NOT_REQUIRED/NOT_APPLICABLE eligibility", "$.record.decode_result.feature_eligibility")
+
 def validate_semantics(envelope: dict[str, Any], context: ValidationContext | None = None) -> ValidationReport:
     """Validate digest scopes and implemented R2.6.3.0/.1 semantics."""
     if context is None:
@@ -373,8 +639,7 @@ def validate_semantics(envelope: dict[str, Any], context: ValidationContext | No
     _validate_lifecycle(envelope, context, deferred)
 
     result = record["decode_result"]
-    if result.get("feature_requirement_expression") is not None:
-        deferred.append("FEATURE.SEMANTICS_PENDING")
+    _validate_cpu_profile(record, context, deferred)
     if record["provenance"]["pe_location"]["applicability"] == "APPLICABLE":
         deferred.append("PE.MAPPING_SEMANTICS_PENDING")
     if record["provenance"]["transformations"] or record["provenance"]["parent_record_ids"]:
