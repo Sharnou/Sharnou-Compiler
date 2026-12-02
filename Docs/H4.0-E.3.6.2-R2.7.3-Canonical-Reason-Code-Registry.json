@@ -1,0 +1,6343 @@
+{
+  "artifact": "SHARNOU.E3.6.2.R2.7.3.REASON_CODE_REGISTRY",
+  "version": "1.0.0",
+  "milestone": "R2.7.3",
+  "status": "GENERATED_DRAFT_NOT_YET_WINDOWS_QUALIFIED",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "source_head": "df25ee6a28ae72788367f1183122248066716f97",
+  "schema_contract_revision": "R2.1-R2.5-draft-1",
+  "schema_identity": "urn:sharnou:e3.6.2:normalized-amd64-record:1.3.0",
+  "sources": [
+    {
+      "path": "Tools/R2_6/semantic.py",
+      "git_blob_sha1": "0049875dfa9e45c8d4641f5138d7419c424b0092"
+    },
+    {
+      "path": "Tools/R2_6/contract.py",
+      "git_blob_sha1": "dfacdb674b48bb067edd12006c81b68a5c57bfe6"
+    },
+    {
+      "path": "Tools/R2_6/fixture_harness.py",
+      "git_blob_sha1": "7f7c123db6b263b09fbedfe7da5eda7eb1fe7eab"
+    },
+    {
+      "path": "Docs/H4.0-E.3.6.2-R2.5-Invariant-Matrix.csv",
+      "git_blob_sha1": "7b9ee67c036b48e042546330be693e38b43ba33d"
+    },
+    {
+      "path": "Docs/H4.0-E.3.6.2-R2.6-Validation-Matrix.csv",
+      "git_blob_sha1": "9069a9f056fdd646f5d54ea03b80c6ff037b22a5"
+    },
+    {
+      "path": "Docs/H4.0-E.3.6.2-R2.6.3.5-Invariant-Test-Coverage.csv",
+      "git_blob_sha1": "452ff2edffc899d9c526f914d9329b48de8f500d"
+    },
+    {
+      "path": "Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv",
+      "git_blob_sha1": "912f6b4795dc040e79650fa0f8fba2869f2d7176"
+    },
+    {
+      "path": "Tests/R2_6/test_r2_6_2.py",
+      "git_blob_sha1": "66683c00d641eff08760521cc9e37e6d180c46d0"
+    },
+    {
+      "path": "Tests/R2_6/test_r2_6_3.py",
+      "git_blob_sha1": "04ec130617c460b05953b902bcc199ac3e449153"
+    },
+    {
+      "path": "Tests/R2_6/test_r2_6_3_5_coverage.py",
+      "git_blob_sha1": "bc1d1e243ffa638b511d9d1ca8b5903fb784dbe4"
+    },
+    {
+      "path": "Tests/R2_6/test_r2_6_4_fixtures.py",
+      "git_blob_sha1": "dc04069e4d263a01837bd29f0263ef93436aa049"
+    },
+    {
+      "path": "Tests/R2_7/test_r2_7_1.py",
+      "git_blob_sha1": "1cdc42e602522aec5cf487bf6a4f5c3c3a847fbd"
+    },
+    {
+      "path": "Tests/R2_7/test_r2_7_2.py",
+      "git_blob_sha1": "ecb868f263e17e05e7ed4cd88f92e1a5883d599a"
+    },
+    {
+      "path": "Tests/Test-R2.6.py",
+      "git_blob_sha1": "9a0c5cc68005d2495c5ab658fa92a935f0cceda5"
+    },
+    {
+      "path": "Tests/Test-R2.7.py",
+      "git_blob_sha1": "f701dba5df099117a8feb13f0e458510842a5384"
+    }
+  ],
+  "reason_code_count": 70,
+  "fixture_row_count": 99,
+  "invariant_count": 45,
+  "reason_codes": [
+    {
+      "code": "ADDRESS.ARCHITECTURAL_RULE_PENDING",
+      "domain": "ADDRESS",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 273,
+          "kind": "REJECTION",
+          "code": "ADDRESS.ARCHITECTURAL_RULE_PENDING"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-021",
+        "R26-CAN-015"
+      ],
+      "matrix_ids": [
+        "R26-021",
+        "R26-CAN-015"
+      ],
+      "invariant_ids": [
+        "CAN-015"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_pending_relative_target_cannot_carry_wrapped_value"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "ADDRESS.CANONICALITY_UNKNOWN",
+      "domain": "ADDRESS",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_canonicality",
+          "line": 134,
+          "kind": "REJECTION",
+          "code": "ADDRESS.CANONICALITY_UNKNOWN"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_canonicality",
+          "line": 137,
+          "kind": "REJECTION",
+          "code": "ADDRESS.CANONICALITY_UNKNOWN"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 262,
+          "kind": "REJECTION",
+          "code": "ADDRESS.CANONICALITY_UNKNOWN"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-CAN-016"
+      ],
+      "matrix_ids": [
+        "R26-CAN-016"
+      ],
+      "invariant_ids": [
+        "CAN-016"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_canonicality_requires_profile_and_evidence"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "ADDRESS.U64_OVERFLOW",
+      "domain": "ADDRESS",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 253,
+          "kind": "REJECTION",
+          "code": "ADDRESS.U64_OVERFLOW"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 255,
+          "kind": "REJECTION",
+          "code": "ADDRESS.U64_OVERFLOW"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 275,
+          "kind": "REJECTION",
+          "code": "ADDRESS.U64_OVERFLOW"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 277,
+          "kind": "REJECTION",
+          "code": "ADDRESS.U64_OVERFLOW"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 298,
+          "kind": "REJECTION",
+          "code": "ADDRESS.U64_OVERFLOW"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-019",
+        "R26-040",
+        "R26-CAN-012",
+        "R26-CAN-043"
+      ],
+      "matrix_ids": [
+        "R26-019",
+        "R26-040",
+        "R26-CAN-012",
+        "R26-CAN-043"
+      ],
+      "invariant_ids": [
+        "CAN-012",
+        "CAN-043"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_next_address_overflow_has_no_wrapped_value",
+        "Tests.R2_6.test_r2_6_3::test_next_address_wrapped_value_rejected",
+        "Tests.R2_6.test_r2_6_3::test_rva_sequential_overflow_rejected",
+        "Tests.R2_6.test_r2_6_3::test_reason_codes_must_be_sorted",
+        "Tests.R2_6.test_r2_6_4_fixtures::test_relative_u64_max_plus_one_overflows"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "ADDRESS.U64_UNDERFLOW",
+      "domain": "ADDRESS",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 296,
+          "kind": "REJECTION",
+          "code": "ADDRESS.U64_UNDERFLOW"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-020",
+        "R26-041",
+        "R26-CAN-013"
+      ],
+      "matrix_ids": [
+        "R26-020",
+        "R26-041",
+        "R26-CAN-013"
+      ],
+      "invariant_ids": [
+        "CAN-013"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_relative_target_underflow_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "BYTES.EXAMINED_OUT_OF_RANGE",
+      "domain": "BYTES",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 157,
+          "kind": "REJECTION",
+          "code": "BYTES.EXAMINED_OUT_OF_RANGE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 206,
+          "kind": "REJECTION",
+          "code": "BYTES.EXAMINED_OUT_OF_RANGE"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-017",
+        "R26-CAN-023"
+      ],
+      "matrix_ids": [
+        "R26-017",
+        "R26-CAN-023"
+      ],
+      "invariant_ids": [
+        "CAN-023"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_examined_prefix_cannot_exceed_supplied_bytes"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "BYTES.HEX_NON_CANONICAL",
+      "domain": "BYTES",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 148,
+          "kind": "REJECTION",
+          "code": "BYTES.HEX_NON_CANONICAL"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "kind": "NORMALIZED_SCHEMA_OUTCOME",
+          "normalizes_from": "SCHEMA.PATTERN",
+          "condition": "leaf == bytes_hex"
+        }
+      ],
+      "normalization_rules": [
+        {
+          "from": "SCHEMA.PATTERN",
+          "to": "BYTES.HEX_NON_CANONICAL",
+          "when": "leaf == bytes_hex"
+        }
+      ],
+      "fixture_ids": [
+        "R26-CAN-006"
+      ],
+      "matrix_ids": [
+        "R26-CAN-006"
+      ],
+      "invariant_ids": [
+        "CAN-006"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_bytes_hex_rejects_prefix_or_uppercase"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "BYTES.LENGTH_MISMATCH",
+      "domain": "BYTES",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 151,
+          "kind": "REJECTION",
+          "code": "BYTES.LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 192,
+          "kind": "REJECTION",
+          "code": "BYTES.LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 204,
+          "kind": "REJECTION",
+          "code": "BYTES.LENGTH_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-016",
+        "R26-CAN-007"
+      ],
+      "matrix_ids": [
+        "R26-016",
+        "R26-CAN-007"
+      ],
+      "invariant_ids": [
+        "CAN-007"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_input_byte_length_mismatch",
+        "Tests.R2_6.test_r2_6_3::test_instruction_bytes_must_equal_input_prefix",
+        "Tests.R2_6.test_r2_6_3::test_reason_codes_must_be_sorted"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "CANONICAL.ARRAY_ORDER_MISMATCH",
+      "domain": "CANONICAL",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_evidence_set_digest",
+          "line": 119,
+          "kind": "REJECTION",
+          "code": "CANONICAL.ARRAY_ORDER_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 161,
+          "kind": "REJECTION",
+          "code": "CANONICAL.ARRAY_ORDER_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_check_sorted",
+          "line": 540,
+          "kind": "REJECTION",
+          "code": "CANONICAL.ARRAY_ORDER_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva",
+          "line": 760,
+          "kind": "REJECTION",
+          "code": "CANONICAL.ARRAY_ORDER_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_evidence_set_requires_sorted_unique_hashes",
+        "Tests.R2_6.test_r2_6_3::test_reason_codes_must_be_sorted"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "CANONICAL.DUPLICATE_PROPERTY",
+      "domain": "CANONICAL",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json",
+          "line": 96,
+          "kind": "REJECTION",
+          "code": "CANONICAL.DUPLICATE_PROPERTY"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-006",
+        "R26-CAN-002"
+      ],
+      "matrix_ids": [
+        "R26-006",
+        "R26-CAN-002"
+      ],
+      "invariant_ids": [
+        "CAN-002"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_duplicate_top_level_property",
+        "Tests.R2_6.test_r2_6_2::test_duplicate_nested_property"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "CANONICAL.INVALID_HASH",
+      "domain": "CANONICAL",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_sha256_fields",
+          "line": 85,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_HASH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_sha256_fields",
+          "line": 89,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_HASH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_evidence_set_digest",
+          "line": 115,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_HASH"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "kind": "NORMALIZED_SCHEMA_OUTCOME",
+          "normalizes_from": "SCHEMA.PATTERN",
+          "condition": "leaf == sha256 or leaf ends with _sha256"
+        }
+      ],
+      "normalization_rules": [
+        {
+          "from": "SCHEMA.PATTERN",
+          "to": "CANONICAL.INVALID_HASH",
+          "when": "leaf == sha256 or leaf ends with _sha256"
+        }
+      ],
+      "fixture_ids": [
+        "R26-CAN-010",
+        "R26-CAN-040"
+      ],
+      "matrix_ids": [
+        "R26-CAN-010",
+        "R26-CAN-040"
+      ],
+      "invariant_ids": [
+        "CAN-010",
+        "CAN-040"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_invalid_fixed_width_hash_rejected",
+        "Tests.R2_6.test_r2_6_2::test_lifecycle_history_digest_format",
+        "Tests.R2_6.test_r2_6_3::test_input_sha256_must_be_canonical_lowercase",
+        "Tests.R2_6.test_r2_6_3::test_record_sha256_must_be_canonical_lowercase"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "CANONICAL.INVALID_JSON",
+      "domain": "CANONICAL",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json",
+          "line": 112,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_JSON"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "canonicalize_jcs",
+          "line": 125,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_JSON"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "canonicalize_jcs",
+          "line": 145,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_JSON"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "canonicalize_jcs",
+          "line": 152,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_JSON"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "compute_record_digest",
+          "line": 158,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_JSON"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_trailing_garbage_rejected",
+        "Tests.R2_6.test_r2_6_2::test_digest_rejects_non_object"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "CANONICAL.INVALID_UTF8",
+      "domain": "CANONICAL",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "_utf16_sort_key",
+          "line": 46,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_UTF8"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "_reject_surrogates",
+          "line": 53,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_UTF8"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "_reject_surrogates",
+          "line": 55,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_UTF8"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json",
+          "line": 68,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_UTF8"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json",
+          "line": 70,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_UTF8"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json",
+          "line": 72,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_UTF8"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json",
+          "line": 76,
+          "kind": "REJECTION",
+          "code": "CANONICAL.INVALID_UTF8"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-007",
+        "R26-008",
+        "R26-009",
+        "R26-010",
+        "R26-CAN-001"
+      ],
+      "matrix_ids": [
+        "R26-007",
+        "R26-008",
+        "R26-009",
+        "R26-010",
+        "R26-CAN-001"
+      ],
+      "invariant_ids": [
+        "CAN-001"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_invalid_utf8",
+        "Tests.R2_6.test_r2_6_2::test_utf8_bom",
+        "Tests.R2_6.test_r2_6_2::test_raw_nul",
+        "Tests.R2_6.test_r2_6_2::test_escaped_nul",
+        "Tests.R2_6.test_r2_6_2::test_lone_surrogate"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "CANONICAL.NON_CANONICAL_INTEGER",
+      "domain": "CANONICAL",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_parse_hex",
+          "line": 124,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 286,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 291,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json",
+          "line": 80,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json",
+          "line": 83,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json",
+          "line": 87,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json",
+          "line": 90,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "canonicalize_jcs",
+          "line": 134,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "canonicalize_jcs",
+          "line": 137,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 352,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "kind": "NORMALIZED_SCHEMA_OUTCOME",
+          "normalizes_from": "SCHEMA.PATTERN",
+          "condition": "leaf == signed_displacement or mapped fixed-width address/base"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "kind": "NORMALIZED_SCHEMA_OUTCOME",
+          "normalizes_from": "SCHEMA.TYPE",
+          "condition": "path ends with instruction_address.value"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "kind": "NORMALIZED_SCHEMA_OUTCOME",
+          "normalizes_from": "SCHEMA.BOUNDS",
+          "condition": "path ends with instruction_address.value"
+        }
+      ],
+      "normalization_rules": [
+        {
+          "from": "SCHEMA.PATTERN",
+          "to": "CANONICAL.NON_CANONICAL_INTEGER",
+          "when": "leaf == signed_displacement or mapped fixed-width address/base"
+        },
+        {
+          "from": "SCHEMA.TYPE",
+          "to": "CANONICAL.NON_CANONICAL_INTEGER",
+          "when": "path ends with instruction_address.value"
+        },
+        {
+          "from": "SCHEMA.BOUNDS",
+          "to": "CANONICAL.NON_CANONICAL_INTEGER",
+          "when": "path ends with instruction_address.value"
+        }
+      ],
+      "fixture_ids": [
+        "R26-CAN-008",
+        "R26-CAN-009",
+        "R26-CAN-011",
+        "R26-CAN-041"
+      ],
+      "matrix_ids": [
+        "R26-CAN-008",
+        "R26-CAN-009",
+        "R26-CAN-011",
+        "R26-CAN-041"
+      ],
+      "invariant_ids": [
+        "CAN-008",
+        "CAN-009",
+        "CAN-011",
+        "CAN-041"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_fraction_rejected",
+        "Tests.R2_6.test_r2_6_2::test_exponent_rejected",
+        "Tests.R2_6.test_r2_6_2::test_negative_zero_rejected",
+        "Tests.R2_6.test_r2_6_2::test_unsafe_integer_rejected",
+        "Tests.R2_6.test_r2_6_2::test_non_finite_constant_rejected",
+        "Tests.R2_6.test_r2_6_2::test_float_rejected_by_canonicalizer",
+        "Tests.R2_6.test_r2_6_2::test_address_rejects_noncanonical_width",
+        "Tests.R2_6.test_r2_6_3::test_u64_hex_width_is_exact",
+        "Tests.R2_6.test_r2_6_3::test_u32_hex_width_is_exact",
+        "Tests.R2_6.test_r2_6_3::test_u64_address_json_number_rejected_before_schema",
+        "Tests.R2_6.test_r2_6_3::test_signed_displacement_decimal_is_canonical"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "CANONICAL.RECORD_DIGEST_MISMATCH",
+      "domain": "CANONICAL",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics",
+          "line": 1036,
+          "kind": "REJECTION",
+          "code": "CANONICAL.RECORD_DIGEST_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-013",
+        "R26-CAN-003",
+        "R26-CAN-005"
+      ],
+      "matrix_ids": [
+        "R26-013",
+        "R26-CAN-003",
+        "R26-CAN-005"
+      ],
+      "invariant_ids": [
+        "CAN-003",
+        "CAN-005"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_record_digest_mismatch_rejected",
+        "Tests.R2_6.test_r2_6_3::test_transformation_parent_order_mutation_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "CANONICAL.UNKNOWN_CORE_FIELD",
+      "domain": "CANONICAL",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 367,
+          "kind": "REJECTION",
+          "code": "CANONICAL.UNKNOWN_CORE_FIELD"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-002",
+        "R26-CAN-004"
+      ],
+      "matrix_ids": [
+        "R26-002",
+        "R26-CAN-004"
+      ],
+      "invariant_ids": [
+        "CAN-004"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_unknown_root_property_rejected",
+        "Tests.R2_6.test_r2_6_2::test_unknown_nested_property_rejected",
+        "Tests.R2_6.test_r2_6_2::test_next_decode_address_is_sequential_only",
+        "Tests.R2_6.test_r2_6_2::test_section_alignment_uses_pe_header_name",
+        "Tests.R2_6.test_r2_6_2::test_lifecycle_history_is_outside_record_digest_scope"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "CONTRACT.REASON_CODE_UNKNOWN",
+      "domain": "CONTRACT",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 164,
+          "kind": "REJECTION",
+          "code": "CONTRACT.REASON_CODE_UNKNOWN"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-CAN-042"
+      ],
+      "matrix_ids": [
+        "R26-CAN-042"
+      ],
+      "invariant_ids": [
+        "CAN-042"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_unknown_reason_code_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "EVIDENCE.CONTEXT_MISSING",
+      "domain": "EVIDENCE",
+      "emission_modes": [
+        "REJECTION",
+        "DEFERRED_CHECK"
+      ],
+      "lifecycle_effect": "REJECT_OR_BLOCK_DEPENDING_ON_CONTEXT",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification",
+          "line": 374,
+          "kind": "REJECTION",
+          "code": "EVIDENCE.CONTEXT_MISSING"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 457,
+          "kind": "REJECTION",
+          "code": "EVIDENCE.CONTEXT_MISSING"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification",
+          "line": 317,
+          "kind": "DEFERRED",
+          "code": "EVIDENCE.CONTEXT_MISSING"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification",
+          "line": 324,
+          "kind": "DEFERRED",
+          "code": "EVIDENCE.CONTEXT_MISSING"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification",
+          "line": 334,
+          "kind": "DEFERRED",
+          "code": "EVIDENCE.CONTEXT_MISSING"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 461,
+          "kind": "DEFERRED",
+          "code": "EVIDENCE.CONTEXT_MISSING"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_pass_claim_without_ci_context_is_deferred_not_passed"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "EVIDENCE.EXACT_HEAD_MISMATCH",
+      "domain": "EVIDENCE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification",
+          "line": 320,
+          "kind": "REJECTION",
+          "code": "EVIDENCE.EXACT_HEAD_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification",
+          "line": 348,
+          "kind": "REJECTION",
+          "code": "EVIDENCE.EXACT_HEAD_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification",
+          "line": 356,
+          "kind": "REJECTION",
+          "code": "EVIDENCE.EXACT_HEAD_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification",
+          "line": 368,
+          "kind": "REJECTION",
+          "code": "EVIDENCE.EXACT_HEAD_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-034",
+        "R26-CAN-035"
+      ],
+      "matrix_ids": [
+        "R26-034",
+        "R26-CAN-035"
+      ],
+      "invariant_ids": [
+        "CAN-035"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_ci_head_mismatch_rejected",
+        "Tests.R2_6.test_r2_6_3::test_ci_workflow_blob_mismatch_rejected",
+        "Tests.R2_6.test_r2_6_3::test_ci_result_artifact_mismatch_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "EVIDENCE.TEST_STEP_NOT_PASSED",
+      "domain": "EVIDENCE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification",
+          "line": 350,
+          "kind": "REJECTION",
+          "code": "EVIDENCE.TEST_STEP_NOT_PASSED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification",
+          "line": 362,
+          "kind": "REJECTION",
+          "code": "EVIDENCE.TEST_STEP_NOT_PASSED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_ci_run_failure_rejected",
+        "Tests.R2_6.test_r2_6_3::test_ci_required_step_failure_or_count_mismatch_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "FEATURE.CPUID_SCOPE_MISMATCH",
+      "domain": "FEATURE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 613,
+          "kind": "REJECTION",
+          "code": "FEATURE.CPUID_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 617,
+          "kind": "REJECTION",
+          "code": "FEATURE.CPUID_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 651,
+          "kind": "REJECTION",
+          "code": "FEATURE.CPUID_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 696,
+          "kind": "REJECTION",
+          "code": "FEATURE.CPUID_SCOPE_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-025",
+        "R26-CAN-044"
+      ],
+      "matrix_ids": [
+        "R26-025",
+        "R26-CAN-044"
+      ],
+      "invariant_ids": [
+        "CAN-044"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_vm_guest_cannot_use_host_scoped_cpuid"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "FEATURE.INVALID_EXPRESSION",
+      "domain": "FEATURE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression",
+          "line": 471,
+          "kind": "REJECTION",
+          "code": "FEATURE.INVALID_EXPRESSION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression",
+          "line": 473,
+          "kind": "REJECTION",
+          "code": "FEATURE.INVALID_EXPRESSION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression",
+          "line": 494,
+          "kind": "REJECTION",
+          "code": "FEATURE.INVALID_EXPRESSION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression",
+          "line": 503,
+          "kind": "REJECTION",
+          "code": "FEATURE.INVALID_EXPRESSION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression",
+          "line": 507,
+          "kind": "REJECTION",
+          "code": "FEATURE.INVALID_EXPRESSION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression",
+          "line": 509,
+          "kind": "REJECTION",
+          "code": "FEATURE.INVALID_EXPRESSION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression",
+          "line": 515,
+          "kind": "REJECTION",
+          "code": "FEATURE.INVALID_EXPRESSION"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "kind": "NORMALIZED_SCHEMA_OUTCOME",
+          "normalizes_from": "SCHEMA.UNIQUE_ITEMS",
+          "condition": "path contains feature_requirement_expression.children"
+        }
+      ],
+      "normalization_rules": [
+        {
+          "from": "SCHEMA.UNIQUE_ITEMS",
+          "to": "FEATURE.INVALID_EXPRESSION",
+          "when": "path contains feature_requirement_expression.children"
+        }
+      ],
+      "fixture_ids": [
+        "R26-028",
+        "R26-CAN-028",
+        "R26-CAN-045"
+      ],
+      "matrix_ids": [
+        "R26-028",
+        "R26-CAN-028",
+        "R26-CAN-045"
+      ],
+      "invariant_ids": [
+        "CAN-028",
+        "CAN-045"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_duplicate_feature_expression_operands_rejected",
+        "Tests.R2_6.test_r2_6_3::test_empty_all_of_expression_rejected",
+        "Tests.R2_6.test_r2_6_3::test_empty_any_of_expression_rejected",
+        "Tests.R2_6.test_r2_6_3::test_duplicate_feature_operands_rejected_by_semantic_evaluator"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "FEATURE.INVALID_THRESHOLD",
+      "domain": "FEATURE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression",
+          "line": 513,
+          "kind": "REJECTION",
+          "code": "FEATURE.INVALID_THRESHOLD"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-029",
+        "R26-CAN-029"
+      ],
+      "matrix_ids": [
+        "R26-029",
+        "R26-CAN-029"
+      ],
+      "invariant_ids": [
+        "CAN-029"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_feature_expression_invalid_threshold_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "FEATURE.MAPPING_RULES_NOT_RESOLVED",
+      "domain": "FEATURE",
+      "emission_modes": [
+        "DEFERRED_CHECK"
+      ],
+      "lifecycle_effect": "BLOCK_QUALIFICATION_UNTIL_EVIDENCE_RESOLVED",
+      "severity": "BLOCKING_DEFERRED",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 655,
+          "kind": "DEFERRED",
+          "code": "FEATURE.MAPPING_RULES_NOT_RESOLVED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_present_fact_requires_resolved_mapping_for_full_validation"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "FEATURE.NOT_APPLICABLE_MAPPING_NOT_RESOLVED",
+      "domain": "FEATURE",
+      "emission_modes": [
+        "DEFERRED_CHECK"
+      ],
+      "lifecycle_effect": "BLOCK_QUALIFICATION_UNTIL_EVIDENCE_RESOLVED",
+      "severity": "BLOCKING_DEFERRED",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 682,
+          "kind": "DEFERRED",
+          "code": "FEATURE.NOT_APPLICABLE_MAPPING_NOT_RESOLVED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "FEATURE.OS_STATE_EVIDENCE_MISSING",
+      "domain": "FEATURE",
+      "emission_modes": [
+        "DEFERRED_CHECK"
+      ],
+      "lifecycle_effect": "BLOCK_QUALIFICATION_UNTIL_EVIDENCE_RESOLVED",
+      "severity": "BLOCKING_DEFERRED",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 694,
+          "kind": "DEFERRED",
+          "code": "FEATURE.OS_STATE_EVIDENCE_MISSING"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-027",
+        "R26-CAN-027"
+      ],
+      "matrix_ids": [
+        "R26-027",
+        "R26-CAN-027"
+      ],
+      "invariant_ids": [
+        "CAN-027"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_missing_os_state_evidence_blocks_pass"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE",
+      "domain": "FEATURE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 575,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 581,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 584,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 605,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 609,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 631,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 637,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 642,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 647,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 649,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 668,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 671,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_reference_profile_cannot_claim_present",
+        "Tests.R2_6.test_r2_6_3::test_processor_set_present_requires_every_member"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "FEATURE.PROFILE_SCOPE_MISMATCH",
+      "domain": "FEATURE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 558,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 560,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 562,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 564,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 628,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 634,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 664,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 701,
+          "kind": "REJECTION",
+          "code": "FEATURE.PROFILE_SCOPE_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-CAN-025"
+      ],
+      "matrix_ids": [
+        "R26-CAN-025"
+      ],
+      "invariant_ids": [
+        "CAN-025"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_profile_architecture_identity_must_match",
+        "Tests.R2_6.test_r2_6_3::test_state_context_scope_must_match_cpu_scope"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION",
+      "domain": "FEATURE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 230,
+          "kind": "REJECTION",
+          "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 232,
+          "kind": "REJECTION",
+          "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 236,
+          "kind": "REJECTION",
+          "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 678,
+          "kind": "REJECTION",
+          "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 703,
+          "kind": "REJECTION",
+          "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 705,
+          "kind": "REJECTION",
+          "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 707,
+          "kind": "REJECTION",
+          "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 709,
+          "kind": "REJECTION",
+          "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 711,
+          "kind": "REJECTION",
+          "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 724,
+          "kind": "REJECTION",
+          "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 730,
+          "kind": "REJECTION",
+          "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 733,
+          "kind": "REJECTION",
+          "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-026",
+        "R26-CAN-026"
+      ],
+      "matrix_ids": [
+        "R26-026",
+        "R26-CAN-026"
+      ],
+      "invariant_ids": [
+        "CAN-026"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_unknown_processor_member_cannot_be_promoted_available",
+        "Tests.R2_6.test_r2_6_4_fixtures::test_unknown_feature_state_cannot_be_coerced"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "FEATURE.VENDOR_ID_MISMATCH",
+      "domain": "FEATURE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 589,
+          "kind": "REJECTION",
+          "code": "FEATURE.VENDOR_ID_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 598,
+          "kind": "REJECTION",
+          "code": "FEATURE.VENDOR_ID_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 600,
+          "kind": "REJECTION",
+          "code": "FEATURE.VENDOR_ID_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile",
+          "line": 603,
+          "kind": "REJECTION",
+          "code": "FEATURE.VENDOR_ID_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_vendor_string_is_reconstructed_from_registers"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "LIFECYCLE.EVENT_CHAIN_MISMATCH",
+      "domain": "LIFECYCLE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_lifecycle_event_digest",
+          "line": 102,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVENT_CHAIN_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 403,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVENT_CHAIN_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 410,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVENT_CHAIN_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 412,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVENT_CHAIN_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 421,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVENT_CHAIN_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 427,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVENT_CHAIN_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 443,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVENT_CHAIN_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 445,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVENT_CHAIN_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 449,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVENT_CHAIN_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_latest_event_must_match_record_state"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "LIFECYCLE.EVIDENCE_SCOPE_MISMATCH",
+      "domain": "LIFECYCLE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_evidence_set_digest",
+          "line": 112,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVIDENCE_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_evidence_set_digest",
+          "line": 117,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVIDENCE_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 441,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVIDENCE_SCOPE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 463,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.EVIDENCE_SCOPE_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-037",
+        "R26-CAN-038"
+      ],
+      "matrix_ids": [
+        "R26-037",
+        "R26-CAN-038"
+      ],
+      "invariant_ids": [
+        "CAN-038"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_owner_acceptance_rejects_different_ci_evidence_set",
+        "Tests.R2_6.test_r2_6_3::test_evidence_set_rejects_duplicate_hashes"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "LIFECYCLE.HISTORY_ANCHOR_MISSING",
+      "domain": "LIFECYCLE",
+      "emission_modes": [
+        "REJECTION",
+        "DEFERRED_CHECK"
+      ],
+      "lifecycle_effect": "REJECT_OR_BLOCK_DEPENDING_ON_CONTEXT",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 419,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.HISTORY_ANCHOR_MISSING"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 417,
+          "kind": "DEFERRED",
+          "code": "LIFECYCLE.HISTORY_ANCHOR_MISSING"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "LIFECYCLE.HISTORY_DIGEST_MISMATCH",
+      "domain": "LIFECYCLE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_lifecycle_history_digest",
+          "line": 107,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.HISTORY_DIGEST_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics",
+          "line": 1039,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.HISTORY_DIGEST_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_history_digest_mismatch_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "LIFECYCLE.HISTORY_MUTATED",
+      "domain": "LIFECYCLE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 425,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.HISTORY_MUTATED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-038",
+        "R26-CAN-039"
+      ],
+      "matrix_ids": [
+        "R26-038",
+        "R26-CAN-039"
+      ],
+      "invariant_ids": [
+        "CAN-039"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_mutated_event_chain_rejected_after_history_rehash"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "LIFECYCLE.OWNER_EVENT_MISSING",
+      "domain": "LIFECYCLE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 401,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.OWNER_EVENT_MISSING"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 455,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.OWNER_EVENT_MISSING"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-035",
+        "R26-CAN-036"
+      ],
+      "matrix_ids": [
+        "R26-035",
+        "R26-CAN-036"
+      ],
+      "invariant_ids": [
+        "CAN-036"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_owner_accepted_without_event_rejected",
+        "Tests.R2_6.test_r2_6_3::test_owner_acceptance_requires_owner_actor_and_qualified_state"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH",
+      "domain": "LIFECYCLE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 432,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 435,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 451,
+          "kind": "REJECTION",
+          "code": "LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-036",
+        "R26-CAN-037"
+      ],
+      "matrix_ids": [
+        "R26-036",
+        "R26-CAN-037"
+      ],
+      "invariant_ids": [
+        "CAN-037"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_current_event_must_bind_record_digest"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "LIFECYCLE.PRIOR_REVISION_NOT_RESOLVED",
+      "domain": "LIFECYCLE",
+      "emission_modes": [
+        "DEFERRED_CHECK"
+      ],
+      "lifecycle_effect": "BLOCK_QUALIFICATION_UNTIL_EVIDENCE_RESOLVED",
+      "severity": "BLOCKING_DEFERRED",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle",
+          "line": 437,
+          "kind": "DEFERRED",
+          "code": "LIFECYCLE.PRIOR_REVISION_NOT_RESOLVED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "PE.FILE_RANGE_OUT_OF_BOUNDS",
+      "domain": "PE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva",
+          "line": 738,
+          "kind": "REJECTION",
+          "code": "PE.FILE_RANGE_OUT_OF_BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva",
+          "line": 751,
+          "kind": "REJECTION",
+          "code": "PE.FILE_RANGE_OUT_OF_BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva",
+          "line": 770,
+          "kind": "REJECTION",
+          "code": "PE.FILE_RANGE_OUT_OF_BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva",
+          "line": 796,
+          "kind": "REJECTION",
+          "code": "PE.FILE_RANGE_OUT_OF_BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 876,
+          "kind": "REJECTION",
+          "code": "PE.FILE_RANGE_OUT_OF_BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 879,
+          "kind": "REJECTION",
+          "code": "PE.FILE_RANGE_OUT_OF_BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 892,
+          "kind": "REJECTION",
+          "code": "PE.FILE_RANGE_OUT_OF_BOUNDS"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-024",
+        "R26-045",
+        "R26-CAN-019"
+      ],
+      "matrix_ids": [
+        "R26-024",
+        "R26-045",
+        "R26-CAN-019"
+      ],
+      "invariant_ids": [
+        "CAN-019"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_section_raw_range_must_fit_file",
+        "Tests.R2_6.test_r2_6_4_fixtures::test_pe_span_ending_one_byte_past_file_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "PE.MAPPING_SEMANTICS_NOT_DETERMINED",
+      "domain": "PE",
+      "emission_modes": [
+        "DEFERRED_CHECK"
+      ],
+      "lifecycle_effect": "BLOCK_QUALIFICATION_UNTIL_EVIDENCE_RESOLVED",
+      "severity": "BLOCKING_DEFERRED",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 851,
+          "kind": "DEFERRED",
+          "code": "PE.MAPPING_SEMANTICS_NOT_DETERMINED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "PE.PREFERRED_VA_MISMATCH",
+      "domain": "PE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 908,
+          "kind": "REJECTION",
+          "code": "PE.PREFERRED_VA_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 919,
+          "kind": "REJECTION",
+          "code": "PE.PREFERRED_VA_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 921,
+          "kind": "REJECTION",
+          "code": "PE.PREFERRED_VA_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "PE.PREFERRED_VA_OVERFLOW",
+      "domain": "PE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 898,
+          "kind": "REJECTION",
+          "code": "PE.PREFERRED_VA_OVERFLOW"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 916,
+          "kind": "REJECTION",
+          "code": "PE.PREFERRED_VA_OVERFLOW"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-CAN-020"
+      ],
+      "matrix_ids": [
+        "R26-CAN-020"
+      ],
+      "invariant_ids": [
+        "CAN-020"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_preferred_va_addition_overflow_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "PE.RUNTIME_LOAD_BASE_NOT_SUPPLIED",
+      "domain": "PE",
+      "emission_modes": [
+        "DEFERRED_CHECK"
+      ],
+      "lifecycle_effect": "BLOCK_QUALIFICATION_UNTIL_EVIDENCE_RESOLVED",
+      "severity": "BLOCKING_DEFERRED",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 912,
+          "kind": "DEFERRED",
+          "code": "PE.RUNTIME_LOAD_BASE_NOT_SUPPLIED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "PE.RVA_AMBIGUOUS",
+      "domain": "PE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva",
+          "line": 800,
+          "kind": "REJECTION",
+          "code": "PE.RVA_AMBIGUOUS"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-022",
+        "R26-CAN-018"
+      ],
+      "matrix_ids": [
+        "R26-022",
+        "R26-CAN-018"
+      ],
+      "invariant_ids": [
+        "CAN-018"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_overlapping_sections_are_ambiguous"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "PE.RVA_FILE_OFFSET_MISMATCH",
+      "domain": "PE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_unwind_evidence",
+          "line": 822,
+          "kind": "REJECTION",
+          "code": "PE.RVA_FILE_OFFSET_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_unwind_evidence",
+          "line": 833,
+          "kind": "REJECTION",
+          "code": "PE.RVA_FILE_OFFSET_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 890,
+          "kind": "REJECTION",
+          "code": "PE.RVA_FILE_OFFSET_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 905,
+          "kind": "REJECTION",
+          "code": "PE.RVA_FILE_OFFSET_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_stored_file_offset_must_match_mapping"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "PE.RVA_RANGE_OVERFLOW",
+      "domain": "PE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva",
+          "line": 740,
+          "kind": "REJECTION",
+          "code": "PE.RVA_RANGE_OVERFLOW"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva",
+          "line": 768,
+          "kind": "REJECTION",
+          "code": "PE.RVA_RANGE_OVERFLOW"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "PE.RVA_UNMAPPED",
+      "domain": "PE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva",
+          "line": 744,
+          "kind": "REJECTION",
+          "code": "PE.RVA_UNMAPPED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva",
+          "line": 772,
+          "kind": "REJECTION",
+          "code": "PE.RVA_UNMAPPED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva",
+          "line": 781,
+          "kind": "REJECTION",
+          "code": "PE.RVA_UNMAPPED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva",
+          "line": 802,
+          "kind": "REJECTION",
+          "code": "PE.RVA_UNMAPPED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 847,
+          "kind": "REJECTION",
+          "code": "PE.RVA_UNMAPPED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 857,
+          "kind": "REJECTION",
+          "code": "PE.RVA_UNMAPPED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 874,
+          "kind": "REJECTION",
+          "code": "PE.RVA_UNMAPPED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 883,
+          "kind": "REJECTION",
+          "code": "PE.RVA_UNMAPPED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 903,
+          "kind": "REJECTION",
+          "code": "PE.RVA_UNMAPPED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 928,
+          "kind": "REJECTION",
+          "code": "PE.RVA_UNMAPPED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-023",
+        "R26-CAN-017"
+      ],
+      "matrix_ids": [
+        "R26-023",
+        "R26-CAN-017"
+      ],
+      "invariant_ids": [
+        "CAN-017"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_virtual_zero_fill_is_not_file_backed"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "PROVENANCE.ARTIFACT_BYTES_NOT_SUPPLIED",
+      "domain": "PROVENANCE",
+      "emission_modes": [
+        "DEFERRED_CHECK"
+      ],
+      "lifecycle_effect": "BLOCK_QUALIFICATION_UNTIL_EVIDENCE_RESOLVED",
+      "severity": "BLOCKING_DEFERRED",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 866,
+          "kind": "DEFERRED",
+          "code": "PROVENANCE.ARTIFACT_BYTES_NOT_SUPPLIED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 956,
+          "kind": "DEFERRED",
+          "code": "PROVENANCE.ARTIFACT_BYTES_NOT_SUPPLIED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_missing_source_image_bytes_are_deferred_for_draft"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "PROVENANCE.ARTIFACT_HASH_MISMATCH",
+      "domain": "PROVENANCE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 869,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.ARTIFACT_HASH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 872,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.ARTIFACT_HASH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 949,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.ARTIFACT_HASH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 951,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.ARTIFACT_HASH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 954,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.ARTIFACT_HASH_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-030",
+        "R26-CAN-030"
+      ],
+      "matrix_ids": [
+        "R26-030",
+        "R26-CAN-030"
+      ],
+      "invariant_ids": [
+        "CAN-030"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_supplied_source_image_hash_is_recomputed"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "PROVENANCE.IDENTITY_KIND_MISMATCH",
+      "domain": "PROVENANCE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 944,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.IDENTITY_KIND_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-032",
+        "R26-CAN-032"
+      ],
+      "matrix_ids": [
+        "R26-032",
+        "R26-CAN-032"
+      ],
+      "invariant_ids": [
+        "CAN-032"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_git_object_format_length_is_enforced"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "PROVENANCE.LINEAGE_CYCLE",
+      "domain": "PROVENANCE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 994,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.LINEAGE_CYCLE"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 1008,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.LINEAGE_CYCLE"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-033",
+        "R26-CAN-033"
+      ],
+      "matrix_ids": [
+        "R26-033",
+        "R26-CAN-033"
+      ],
+      "invariant_ids": [
+        "CAN-033"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_transformation_cycle_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "PROVENANCE.LINEAGE_MISMATCH",
+      "domain": "PROVENANCE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 967,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.LINEAGE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 969,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.LINEAGE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 976,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.LINEAGE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 984,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.LINEAGE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 986,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.LINEAGE_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 998,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.LINEAGE_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-CAN-034"
+      ],
+      "matrix_ids": [
+        "R26-CAN-034"
+      ],
+      "invariant_ids": [
+        "CAN-034"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_transformed_origin_requires_transformation_record",
+        "Tests.R2_6.test_r2_6_3::test_duplicate_transformation_child_output_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "PROVENANCE.MISSING_PARENT",
+      "domain": "PROVENANCE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 860,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.MISSING_PARENT"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 863,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.MISSING_PARENT"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 989,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.MISSING_PARENT"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 992,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.MISSING_PARENT"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-033",
+        "R26-CAN-033"
+      ],
+      "matrix_ids": [
+        "R26-033"
+      ],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_transformation_missing_parent_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "PROVENANCE.NORMATIVE_SOURCE_BYTES_NOT_SUPPLIED",
+      "domain": "PROVENANCE",
+      "emission_modes": [
+        "DEFERRED_CHECK"
+      ],
+      "lifecycle_effect": "BLOCK_QUALIFICATION_UNTIL_EVIDENCE_RESOLVED",
+      "severity": "BLOCKING_DEFERRED",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 963,
+          "kind": "DEFERRED",
+          "code": "PROVENANCE.NORMATIVE_SOURCE_BYTES_NOT_SUPPLIED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "PROVENANCE.PARENT_RECORD_NOT_RESOLVED",
+      "domain": "PROVENANCE",
+      "emission_modes": [
+        "DEFERRED_CHECK"
+      ],
+      "lifecycle_effect": "BLOCK_QUALIFICATION_UNTIL_EVIDENCE_RESOLVED",
+      "severity": "BLOCKING_DEFERRED",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 1022,
+          "kind": "DEFERRED",
+          "code": "PROVENANCE.PARENT_RECORD_NOT_RESOLVED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "PROVENANCE.SPAN_HASH_MISMATCH",
+      "domain": "PROVENANCE",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 153,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.SPAN_HASH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_unwind_evidence",
+          "line": 810,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.SPAN_HASH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_unwind_evidence",
+          "line": 818,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.SPAN_HASH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_unwind_evidence",
+          "line": 824,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.SPAN_HASH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_unwind_evidence",
+          "line": 827,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.SPAN_HASH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_unwind_evidence",
+          "line": 830,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.SPAN_HASH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_unwind_evidence",
+          "line": 835,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.SPAN_HASH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_unwind_evidence",
+          "line": 839,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.SPAN_HASH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location",
+          "line": 895,
+          "kind": "REJECTION",
+          "code": "PROVENANCE.SPAN_HASH_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-031",
+        "R26-CAN-031"
+      ],
+      "matrix_ids": [
+        "R26-031",
+        "R26-CAN-031"
+      ],
+      "invariant_ids": [
+        "CAN-031"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_input_hash_mismatch",
+        "Tests.R2_6.test_r2_6_3::test_source_span_bytes_must_match"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "PROVENANCE.TRANSFORM_TOOL_BYTES_NOT_SUPPLIED",
+      "domain": "PROVENANCE",
+      "emission_modes": [
+        "DEFERRED_CHECK"
+      ],
+      "lifecycle_effect": "BLOCK_QUALIFICATION_UNTIL_EVIDENCE_RESOLVED",
+      "severity": "BLOCKING_DEFERRED",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance",
+          "line": 1000,
+          "kind": "DEFERRED",
+          "code": "PROVENANCE.TRANSFORM_TOOL_BYTES_NOT_SUPPLIED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH",
+      "domain": "RESULT",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 178,
+          "kind": "REJECTION",
+          "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 182,
+          "kind": "REJECTION",
+          "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 189,
+          "kind": "REJECTION",
+          "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 195,
+          "kind": "REJECTION",
+          "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 199,
+          "kind": "REJECTION",
+          "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 202,
+          "kind": "REJECTION",
+          "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 208,
+          "kind": "REJECTION",
+          "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 213,
+          "kind": "REJECTION",
+          "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 217,
+          "kind": "REJECTION",
+          "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 220,
+          "kind": "REJECTION",
+          "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 224,
+          "kind": "REJECTION",
+          "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 282,
+          "kind": "REJECTION",
+          "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "kind": "NORMALIZED_SCHEMA_OUTCOME",
+          "normalizes_from": "SCHEMA.BOUNDS",
+          "condition": "path ends with instruction_length or contains candidate_extent.length"
+        }
+      ],
+      "normalization_rules": [
+        {
+          "from": "SCHEMA.BOUNDS",
+          "to": "RESULT.INSTRUCTION_LENGTH_MISMATCH",
+          "when": "path ends with instruction_length or contains candidate_extent.length"
+        }
+      ],
+      "fixture_ids": [
+        "R26-014",
+        "R26-015",
+        "R26-043",
+        "R26-CAN-021",
+        "R26-CAN-022"
+      ],
+      "matrix_ids": [
+        "R26-014",
+        "R26-015",
+        "R26-043",
+        "R26-CAN-021",
+        "R26-CAN-022"
+      ],
+      "invariant_ids": [
+        "CAN-021",
+        "CAN-022"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_valid_requires_instruction_length",
+        "Tests.R2_6.test_r2_6_3::test_valid_length_must_equal_extent",
+        "Tests.R2_6.test_r2_6_3::test_truncated_status_dimensions_are_enforced",
+        "Tests.R2_6.test_r2_6_4_fixtures::test_instruction_length_zero_or_sixteen_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "RESULT.NEXT_ADDRESS_MISMATCH",
+      "domain": "RESULT",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 210,
+          "kind": "REJECTION",
+          "code": "RESULT.NEXT_ADDRESS_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 259,
+          "kind": "REJECTION",
+          "code": "RESULT.NEXT_ADDRESS_MISMATCH"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 300,
+          "kind": "REJECTION",
+          "code": "RESULT.NEXT_ADDRESS_MISMATCH"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-018",
+        "R26-CAN-014"
+      ],
+      "matrix_ids": [
+        "R26-018",
+        "R26-CAN-014"
+      ],
+      "invariant_ids": [
+        "CAN-014"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_valid_requires_next_address",
+        "Tests.R2_6.test_r2_6_3::test_next_address_exact_sum",
+        "Tests.R2_6.test_r2_6_3::test_next_address_cannot_use_bytes_examined"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "RESULT.NEXT_ADDRESS_NOT_ALLOWED",
+      "domain": "RESULT",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 180,
+          "kind": "REJECTION",
+          "code": "RESULT.NEXT_ADDRESS_NOT_ALLOWED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 215,
+          "kind": "REJECTION",
+          "code": "RESULT.NEXT_ADDRESS_NOT_ALLOWED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes",
+          "line": 222,
+          "kind": "REJECTION",
+          "code": "RESULT.NEXT_ADDRESS_NOT_ALLOWED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 264,
+          "kind": "REJECTION",
+          "code": "RESULT.NEXT_ADDRESS_NOT_ALLOWED"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 271,
+          "kind": "REJECTION",
+          "code": "RESULT.NEXT_ADDRESS_NOT_ALLOWED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-CAN-024"
+      ],
+      "matrix_ids": [
+        "R26-CAN-024"
+      ],
+      "invariant_ids": [
+        "CAN-024"
+      ],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_3::test_invalid_record_cannot_emit_next_address"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "SCHEMA.BOUNDS",
+      "domain": "SCHEMA",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 344,
+          "kind": "REJECTION",
+          "code": "SCHEMA.BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 346,
+          "kind": "REJECTION",
+          "code": "SCHEMA.BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 354,
+          "kind": "REJECTION",
+          "code": "SCHEMA.BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 356,
+          "kind": "REJECTION",
+          "code": "SCHEMA.BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 374,
+          "kind": "REJECTION",
+          "code": "SCHEMA.BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 376,
+          "kind": "REJECTION",
+          "code": "SCHEMA.BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 344,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 346,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 354,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.BOUNDS"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 356,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.BOUNDS"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-005"
+      ],
+      "matrix_ids": [
+        "R26-005"
+      ],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_numeric_bound_rejected"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "SCHEMA.CONST",
+      "domain": "SCHEMA",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 336,
+          "kind": "REJECTION",
+          "code": "SCHEMA.CONST"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "SCHEMA.DEPTH_LIMIT",
+      "domain": "SCHEMA",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 316,
+          "kind": "REJECTION",
+          "code": "SCHEMA.DEPTH_LIMIT"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "SCHEMA.ENUM",
+      "domain": "SCHEMA",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 340,
+          "kind": "REJECTION",
+          "code": "SCHEMA.ENUM"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-003"
+      ],
+      "matrix_ids": [
+        "R26-003"
+      ],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_invalid_enum_rejected",
+        "Tests.R2_6.test_r2_6_2::test_feature_requirement_result_enum"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "SCHEMA.INVALID_DEFINITION",
+      "domain": "SCHEMA",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "_schema_error",
+          "line": 164,
+          "kind": "REJECTION",
+          "code": "SCHEMA.INVALID_DEFINITION"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "load_schema",
+          "line": 394,
+          "kind": "REJECTION",
+          "code": "SCHEMA.INVALID_DEFINITION"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_open_object_fails_closed",
+        "Tests.R2_6.test_r2_6_2::test_unresolved_reference_fails_closed",
+        "Tests.R2_6.test_r2_6_2::test_schema_ref_sibling_fails_closed"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "SCHEMA.PATTERN",
+      "domain": "SCHEMA",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 348,
+          "kind": "REJECTION",
+          "code": "SCHEMA.PATTERN"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 348,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.PATTERN"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_unwind_xdata_bytes_are_preserved"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "SCHEMA.REQUIRED",
+      "domain": "SCHEMA",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 363,
+          "kind": "REJECTION",
+          "code": "SCHEMA.REQUIRED"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-001"
+      ],
+      "matrix_ids": [
+        "R26-001"
+      ],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_missing_required_property_rejected",
+        "Tests.R2_6.test_r2_6_2::test_feature_requirement_result_is_required",
+        "Tests.R2_6.test_r2_6_2::test_computed_address_requires_canonicality_state",
+        "Tests.R2_6.test_r2_6_2::test_lifecycle_history_digest_is_required"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "SCHEMA.TYPE",
+      "domain": "SCHEMA",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics",
+          "line": 1031,
+          "kind": "REJECTION",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 325,
+          "kind": "REJECTION",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 327,
+          "kind": "REJECTION",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 329,
+          "kind": "REJECTION",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 331,
+          "kind": "REJECTION",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 333,
+          "kind": "REJECTION",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 325,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 327,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 329,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 331,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 333,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.TYPE"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [
+        "R26-004"
+      ],
+      "matrix_ids": [
+        "R26-004"
+      ],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_wrong_primitive_type_rejected",
+        "Tests.R2_6.test_r2_6_2::test_boolean_is_not_integer"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "SCHEMA.UNIQUE_ITEMS",
+      "domain": "SCHEMA",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 382,
+          "kind": "REJECTION",
+          "code": "SCHEMA.UNIQUE_ITEMS"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 382,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.UNIQUE_ITEMS"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    },
+    {
+      "code": "SCHEMA.UNSUPPORTED_KEYWORD",
+      "domain": "SCHEMA",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_schema_definition",
+          "line": 185,
+          "kind": "REJECTION",
+          "code": "SCHEMA.UNSUPPORTED_KEYWORD"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [
+        "Tests.R2_6.test_r2_6_2::test_unsupported_keyword_fails_closed"
+      ],
+      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+    },
+    {
+      "code": "SEMANTIC.DEFERRED_CHECKS",
+      "domain": "SEMANTIC",
+      "emission_modes": [
+        "REJECTION"
+      ],
+      "lifecycle_effect": "REJECT_VALIDATION",
+      "severity": "ERROR",
+      "implementation_state": "IMPLEMENTED",
+      "producer_sites": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics",
+          "line": 1052,
+          "kind": "REJECTION",
+          "code": "SEMANTIC.DEFERRED_CHECKS"
+        }
+      ],
+      "normalization_rules": [],
+      "fixture_ids": [],
+      "matrix_ids": [],
+      "invariant_ids": [],
+      "assertion_test_methods": [],
+      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+    }
+  ],
+  "fixture_coverage": [
+    {
+      "fixture_id": "R26-001",
+      "matrix_id": "R26-001",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.1",
+      "category": "schema",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "SCHEMA.REQUIRED"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_missing_required_property_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_minimal_draft_record_is_structurally_valid"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_missing_required_property_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-002",
+      "matrix_id": "R26-002",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.1",
+      "category": "schema",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.UNKNOWN_CORE_FIELD"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_unknown_root_property_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_minimal_draft_record_is_structurally_valid"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_unknown_root_property_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-003",
+      "matrix_id": "R26-003",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.1",
+      "category": "schema",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "SCHEMA.ENUM"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_invalid_enum_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_minimal_draft_record_is_structurally_valid"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_invalid_enum_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-004",
+      "matrix_id": "R26-004",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.1",
+      "category": "schema",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "SCHEMA.TYPE"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_wrong_primitive_type_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_minimal_draft_record_is_structurally_valid"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_wrong_primitive_type_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-005",
+      "matrix_id": "R26-005",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.1",
+      "category": "schema",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "SCHEMA.BOUNDS"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_numeric_bound_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_minimal_draft_record_is_structurally_valid"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_numeric_bound_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-006",
+      "matrix_id": "R26-006",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.2",
+      "category": "parser",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.DUPLICATE_PROPERTY"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_duplicate_top_level_property"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_valid_utf8_non_ascii"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_duplicate_top_level_property",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-007",
+      "matrix_id": "R26-007",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.2",
+      "category": "parser",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.INVALID_UTF8"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_invalid_utf8"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_valid_utf8_non_ascii"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_invalid_utf8",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-008",
+      "matrix_id": "R26-008",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.2",
+      "category": "parser",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.INVALID_UTF8"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_utf8_bom"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_valid_utf8_non_ascii"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_utf8_bom",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-009",
+      "matrix_id": "R26-009",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.2",
+      "category": "parser",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.INVALID_UTF8"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_raw_nul"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_valid_utf8_non_ascii"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_raw_nul",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-010",
+      "matrix_id": "R26-010",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.2",
+      "category": "parser",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.INVALID_UTF8"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_lone_surrogate"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_valid_utf8_non_ascii"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_lone_surrogate",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-011",
+      "matrix_id": "R26-011",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.2",
+      "category": "canonicalization",
+      "expected_result": "ACCEPT",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "SAME_CANONICAL_BYTES_AND_DIGEST"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_recursive_property_sort_is_stable"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_recursive_property_sort_is_stable",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-012",
+      "matrix_id": "R26-012",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.2",
+      "category": "canonicalization",
+      "expected_result": "ACCEPT_ONLY_IF_FIELD_SEMANTICS_PRESERVE_ORDER",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "ARRAY_ORDER_PRESERVED"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_array_order_is_preserved"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_array_order_is_preserved",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-013",
+      "matrix_id": "R26-013",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.2",
+      "category": "canonicalization",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.RECORD_DIGEST_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_record_digest_mismatch_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_minimal_draft_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_record_digest_mismatch_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-014",
+      "matrix_id": "R26-014",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "decode semantics",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_requires_instruction_length"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_valid_requires_instruction_length",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-015",
+      "matrix_id": "R26-015",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "decode semantics",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_length_must_equal_extent"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_valid_length_must_equal_extent",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-016",
+      "matrix_id": "R26-016",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "decode semantics",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "BYTES.LENGTH_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_instruction_bytes_must_equal_input_prefix"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_instruction_bytes_must_equal_input_prefix",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-017",
+      "matrix_id": "R26-017",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "decode semantics",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "BYTES.EXAMINED_OUT_OF_RANGE"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_examined_prefix_cannot_exceed_supplied_bytes"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_examined_prefix_cannot_exceed_supplied_bytes",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-018",
+      "matrix_id": "R26-018",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "address",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "RESULT.NEXT_ADDRESS_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_next_address_exact_sum"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_next_address_exact_sum",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-019",
+      "matrix_id": "R26-019",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "address",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "ADDRESS.U64_OVERFLOW"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_next_address_wrapped_value_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_next_address_overflow_has_no_wrapped_value"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_next_address_wrapped_value_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-020",
+      "matrix_id": "R26-020",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "address",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "ADDRESS.U64_UNDERFLOW"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_relative_target_underflow_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_relative_u64_max_plus_zero_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_relative_target_underflow_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-021",
+      "matrix_id": "R26-021",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "address",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "ADDRESS.ARCHITECTURAL_RULE_PENDING"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_pending_relative_target_cannot_carry_wrapped_value"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_relative_target_pending_without_value_is_preserved"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_pending_relative_target_cannot_carry_wrapped_value",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-022",
+      "matrix_id": "R26-022",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "PE mapping",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PE.RVA_AMBIGUOUS"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_overlapping_sections_are_ambiguous"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_unique_section_mapping_and_exact_span_pass"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_overlapping_sections_are_ambiguous",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-023",
+      "matrix_id": "R26-023",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "PE mapping",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PE.RVA_UNMAPPED"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_virtual_zero_fill_is_not_file_backed"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_unique_section_mapping_and_exact_span_pass"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_virtual_zero_fill_is_not_file_backed",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-024",
+      "matrix_id": "R26-024",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "PE mapping",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PE.FILE_RANGE_OUT_OF_BOUNDS"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_section_raw_range_must_fit_file"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_unique_section_mapping_and_exact_span_pass"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_section_raw_range_must_fit_file",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-025",
+      "matrix_id": "R26-025",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "feature profile",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "FEATURE.CPUID_SCOPE_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_vm_guest_cannot_use_host_scoped_cpuid"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_vm_guest_with_guest_scoped_cpuid_is_accepted"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_vm_guest_cannot_use_host_scoped_cpuid",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-026",
+      "matrix_id": "R26-026",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "feature profile",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_unknown_feature_state_cannot_be_coerced"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_processor_set_all_members_present_is_available"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_4_fixtures.test_unknown_feature_state_cannot_be_coerced",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-027",
+      "matrix_id": "R26-027",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "feature profile",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "FEATURE.OS_STATE_EVIDENCE_MISSING"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_missing_os_state_evidence_blocks_pass"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_hardware_available_does_not_imply_os_state_ready"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_missing_os_state_evidence_blocks_pass",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-028",
+      "matrix_id": "R26-028",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "feature expression",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "FEATURE.INVALID_EXPRESSION",
+        "FEATURE.INVALID_EXPRESSION"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_empty_all_of_expression_rejected",
+          "test_empty_any_of_expression_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_feature_expression_all_of_three_valued"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_empty_all_of_expression_rejected;factory:test_r2_6_3.test_empty_any_of_expression_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-029",
+      "matrix_id": "R26-029",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "feature expression",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "FEATURE.INVALID_THRESHOLD"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_feature_expression_invalid_threshold_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_feature_expression_at_least_threshold"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_feature_expression_invalid_threshold_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-030",
+      "matrix_id": "R26-030",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "provenance",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PROVENANCE.ARTIFACT_HASH_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_supplied_source_image_hash_is_recomputed"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_unique_section_mapping_and_exact_span_pass"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_supplied_source_image_hash_is_recomputed",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-031",
+      "matrix_id": "R26-031",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "provenance",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PROVENANCE.SPAN_HASH_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_source_span_bytes_must_match"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_unique_section_mapping_and_exact_span_pass"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_source_span_bytes_must_match",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-032",
+      "matrix_id": "R26-032",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "provenance",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PROVENANCE.IDENTITY_KIND_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_git_object_format_length_is_enforced"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_minimal_draft_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_git_object_format_length_is_enforced",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-033",
+      "matrix_id": "R26-033",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "provenance",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PROVENANCE.LINEAGE_CYCLE",
+        "PROVENANCE.MISSING_PARENT"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_transformation_cycle_rejected",
+          "test_transformation_missing_parent_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_transformation_graph_with_resolved_parents_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_transformation_cycle_rejected;factory:test_r2_6_3.test_transformation_missing_parent_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-034",
+      "matrix_id": "R26-034",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "evidence",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "EVIDENCE.EXACT_HEAD_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_ci_head_mismatch_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_exact_ci_context_qualifies_pass_claim"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_ci_head_mismatch_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-035",
+      "matrix_id": "R26-035",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "lifecycle",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "LIFECYCLE.OWNER_EVENT_MISSING"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_accepted_without_event_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_acceptance_binds_exact_ci_evidence_set"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_owner_accepted_without_event_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-036",
+      "matrix_id": "R26-036",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "lifecycle",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_current_event_must_bind_record_digest"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_acceptance_binds_exact_ci_evidence_set"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_current_event_must_bind_record_digest",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-037",
+      "matrix_id": "R26-037",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "lifecycle",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "LIFECYCLE.EVIDENCE_SCOPE_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_acceptance_rejects_different_ci_evidence_set"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_acceptance_binds_exact_ci_evidence_set"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_owner_acceptance_rejects_different_ci_evidence_set",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-038",
+      "matrix_id": "R26-038",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.3",
+      "category": "lifecycle",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "LIFECYCLE.HISTORY_MUTATED"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_mutated_event_chain_rejected_after_history_rehash"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_acceptance_binds_exact_ci_evidence_set"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_mutated_event_chain_rejected_after_history_rehash",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-039",
+      "matrix_id": "R26-039",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.4",
+      "category": "boundary",
+      "expected_result": "ACCEPT",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "EXACT_U64_MAX"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_relative_u64_max_plus_zero_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_4_fixtures.test_relative_u64_max_plus_zero_passes",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-040",
+      "matrix_id": "R26-040",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.4",
+      "category": "boundary",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "ADDRESS.U64_OVERFLOW"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_relative_u64_max_plus_one_overflows"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_relative_u64_max_plus_zero_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_4_fixtures.test_relative_u64_max_plus_one_overflows",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-041",
+      "matrix_id": "R26-041",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.4",
+      "category": "boundary",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "ADDRESS.U64_UNDERFLOW"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_relative_target_underflow_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_relative_u64_max_plus_zero_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_relative_target_underflow_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-042",
+      "matrix_id": "R26-042",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.4",
+      "category": "boundary",
+      "expected_result": "ACCEPT",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "INSTRUCTION_LENGTH_15"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_instruction_length_fifteen_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_4_fixtures.test_instruction_length_fifteen_passes",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-043",
+      "matrix_id": "R26-043",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.4",
+      "category": "boundary",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_instruction_length_zero_or_sixteen_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_instruction_length_fifteen_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_4_fixtures.test_instruction_length_zero_or_sixteen_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-044",
+      "matrix_id": "R26-044",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.4",
+      "category": "boundary",
+      "expected_result": "ACCEPT",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "HALF_OPEN_END_EQUALS_FILE_LENGTH"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_pe_span_ending_exactly_at_file_end_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_4_fixtures.test_pe_span_ending_exactly_at_file_end_passes",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-045",
+      "matrix_id": "R26-045",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.4",
+      "category": "boundary",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PE.FILE_RANGE_OUT_OF_BOUNDS"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_pe_span_ending_one_byte_past_file_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_pe_span_ending_exactly_at_file_end_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_4_fixtures.test_pe_span_ending_one_byte_past_file_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-046",
+      "matrix_id": "R26-046",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.4",
+      "category": "positive",
+      "expected_result": "ACCEPT",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "EXPECTED_CANONICAL_DIGEST"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_complete_supported_instruction_positive_corpus"
+        ]
+      },
+      "fixture_recipe": "json-vectors:Tests/R2_6/fixtures/r2_6_4/supported-instruction-vectors.json",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-047",
+      "matrix_id": "R26-047",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.4",
+      "category": "positive",
+      "expected_result": "ACCEPT",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "UNSUPPORTED_IS_NOT_INVALID"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_decoder_unsupported_is_not_architecturally_invalid"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_4_fixtures.test_decoder_unsupported_is_not_architecturally_invalid",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-048",
+      "matrix_id": "R26-048",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.4",
+      "category": "positive",
+      "expected_result": "ACCEPT",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "UNKNOWN_PRESERVED"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_unknown_feature_profile_preserves_unknown"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_4_fixtures.test_unknown_feature_profile_preserves_unknown",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-049",
+      "matrix_id": "R26-049",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.4",
+      "category": "positive",
+      "expected_result": "ACCEPT",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "ORIGIN_KIND_PRESERVED"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_synthetic_authored_origin_is_preserved"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_4_fixtures.test_synthetic_authored_origin_is_preserved",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-050",
+      "matrix_id": "R26-050",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.4",
+      "category": "positive",
+      "expected_result": "ACCEPT",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "EXACT_OWNER_EVENT_BINDING"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_acceptance_binds_exact_ci_evidence_set"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_owner_acceptance_binds_exact_ci_evidence_set",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-051",
+      "matrix_id": "R26-051",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.5",
+      "category": "runner",
+      "expected_result": "EXIT_0_ON_PASS",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "PROCESS_EXIT_CODE_0"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_windows_powershell_51_runs_fixture_harness_exit_zero"
+        ]
+      },
+      "fixture_recipe": "process:WindowsPowerShell-5.1 -> fixture_harness.py --fixture R26-049",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-052",
+      "matrix_id": "R26-052",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.5",
+      "category": "runner",
+      "expected_result": "EXIT_4",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "NONZERO_AND_CASE_IDENTIFIED"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_fixture_expectation_mismatch_returns_exit_four"
+        ]
+      },
+      "fixture_recipe": "process:fixture_harness.py --probe-expectation-mismatch",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-053",
+      "matrix_id": "R26-053",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.5",
+      "category": "runner",
+      "expected_result": "EXIT_3",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "FAIL_CLOSED"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_unsupported_required_capability_returns_exit_three"
+        ]
+      },
+      "fixture_recipe": "process:fixture_harness.py --require-capability full-draft-2020-12-runtime",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-054",
+      "matrix_id": "R26-054",
+      "source_invariant_id": null,
+      "submilestone": "R2.6.5",
+      "category": "runner",
+      "expected_result": "ACCEPT",
+      "expected_reason_codes": [],
+      "expected_evidence": [
+        "IDENTICAL_CANONICAL_RESULT"
+      ],
+      "negative_tests": {
+        "module": null,
+        "methods": []
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_4_fixtures",
+        "methods": [
+          "test_fixture_repeat_run_has_identical_canonical_output"
+        ]
+      },
+      "fixture_recipe": "process:fixture_harness.py --fixture R26-049 (repeat x2)",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-001",
+      "matrix_id": "R26-CAN-001",
+      "source_invariant_id": "CAN-001",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.INVALID_UTF8",
+        "CANONICAL.INVALID_UTF8"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_invalid_utf8",
+          "test_utf8_bom"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_valid_utf8_non_ascii"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_invalid_utf8;factory:test_r2_6_2.test_utf8_bom",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-002",
+      "matrix_id": "R26-CAN-002",
+      "source_invariant_id": "CAN-002",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.DUPLICATE_PROPERTY",
+        "CANONICAL.DUPLICATE_PROPERTY"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_duplicate_top_level_property",
+          "test_duplicate_nested_property"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_minimal_draft_record_is_structurally_valid"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_duplicate_top_level_property;factory:test_r2_6_2.test_duplicate_nested_property",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-003",
+      "matrix_id": "R26-CAN-003",
+      "source_invariant_id": "CAN-003",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.RECORD_DIGEST_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_record_digest_mismatch_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_minimal_draft_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_record_digest_mismatch_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-004",
+      "matrix_id": "R26-CAN-004",
+      "source_invariant_id": "CAN-004",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.UNKNOWN_CORE_FIELD",
+        "CANONICAL.UNKNOWN_CORE_FIELD"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_unknown_root_property_rejected",
+          "test_unknown_nested_property_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_minimal_draft_record_is_structurally_valid"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_2.test_unknown_root_property_rejected;factory:test_r2_6_2.test_unknown_nested_property_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-005",
+      "matrix_id": "R26-CAN-005",
+      "source_invariant_id": "CAN-005",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.RECORD_DIGEST_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_transformation_parent_order_mutation_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_array_order_is_preserved"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_transformation_parent_order_mutation_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-006",
+      "matrix_id": "R26-CAN-006",
+      "source_invariant_id": "CAN-006",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "BYTES.HEX_NON_CANONICAL"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_bytes_hex_rejects_prefix_or_uppercase"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_bytes_hex_rejects_prefix_or_uppercase",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-007",
+      "matrix_id": "R26-CAN-007",
+      "source_invariant_id": "CAN-007",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "BYTES.LENGTH_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_input_byte_length_mismatch"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_input_byte_length_mismatch",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-008",
+      "matrix_id": "R26-CAN-008",
+      "source_invariant_id": "CAN-008",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.NON_CANONICAL_INTEGER"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_u64_hex_width_is_exact"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_u64_hex_width_is_exact",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-009",
+      "matrix_id": "R26-CAN-009",
+      "source_invariant_id": "CAN-009",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.NON_CANONICAL_INTEGER"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_u32_hex_width_is_exact"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_rva_sequential_address_uses_u32_width"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_u32_hex_width_is_exact",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-010",
+      "matrix_id": "R26-CAN-010",
+      "source_invariant_id": "CAN-010",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.INVALID_HASH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_input_sha256_must_be_canonical_lowercase"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_input_sha256_must_be_canonical_lowercase",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-011",
+      "matrix_id": "R26-CAN-011",
+      "source_invariant_id": "CAN-011",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.NON_CANONICAL_INTEGER"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_signed_displacement_decimal_is_canonical"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_relative_branch_target_with_canonical_signed_displacement_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_signed_displacement_decimal_is_canonical",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-012",
+      "matrix_id": "R26-CAN-012",
+      "source_invariant_id": "CAN-012",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "ADDRESS.U64_OVERFLOW"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_next_address_wrapped_value_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_next_address_overflow_has_no_wrapped_value"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_next_address_wrapped_value_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-013",
+      "matrix_id": "R26-CAN-013",
+      "source_invariant_id": "CAN-013",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "ADDRESS.U64_UNDERFLOW"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_relative_target_underflow_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_relative_branch_target_with_canonical_signed_displacement_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_relative_target_underflow_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-014",
+      "matrix_id": "R26-CAN-014",
+      "source_invariant_id": "CAN-014",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "RESULT.NEXT_ADDRESS_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_next_address_cannot_use_bytes_examined"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_next_address_cannot_use_bytes_examined",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-015",
+      "matrix_id": "R26-CAN-015",
+      "source_invariant_id": "CAN-015",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "ADDRESS.ARCHITECTURAL_RULE_PENDING"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_pending_relative_target_cannot_carry_wrapped_value"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_relative_target_pending_without_value_is_preserved"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_pending_relative_target_cannot_carry_wrapped_value",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-016",
+      "matrix_id": "R26-CAN-016",
+      "source_invariant_id": "CAN-016",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "ADDRESS.CANONICALITY_UNKNOWN"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_canonicality_requires_profile_and_evidence"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_canonicality_requires_profile_and_evidence",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-017",
+      "matrix_id": "R26-CAN-017",
+      "source_invariant_id": "CAN-017",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PE.RVA_UNMAPPED"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_virtual_zero_fill_is_not_file_backed"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_unique_section_mapping_and_exact_span_pass"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_virtual_zero_fill_is_not_file_backed",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-018",
+      "matrix_id": "R26-CAN-018",
+      "source_invariant_id": "CAN-018",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PE.RVA_AMBIGUOUS"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_overlapping_sections_are_ambiguous"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_unique_section_mapping_and_exact_span_pass"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_overlapping_sections_are_ambiguous",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-019",
+      "matrix_id": "R26-CAN-019",
+      "source_invariant_id": "CAN-019",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PE.FILE_RANGE_OUT_OF_BOUNDS"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_section_raw_range_must_fit_file"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_unique_section_mapping_and_exact_span_pass"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_section_raw_range_must_fit_file",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-020",
+      "matrix_id": "R26-CAN-020",
+      "source_invariant_id": "CAN-020",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PE.PREFERRED_VA_OVERFLOW"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_preferred_va_addition_overflow_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_header_rva_mapping_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_preferred_va_addition_overflow_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-021",
+      "matrix_id": "R26-CAN-021",
+      "source_invariant_id": "CAN-021",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_requires_instruction_length"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_valid_requires_instruction_length",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-022",
+      "matrix_id": "R26-CAN-022",
+      "source_invariant_id": "CAN-022",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "RESULT.INSTRUCTION_LENGTH_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_length_must_equal_extent"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_valid_length_must_equal_extent",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-023",
+      "matrix_id": "R26-CAN-023",
+      "source_invariant_id": "CAN-023",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "BYTES.EXAMINED_OUT_OF_RANGE"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_examined_prefix_cannot_exceed_supplied_bytes"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_examined_prefix_cannot_exceed_supplied_bytes",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-024",
+      "matrix_id": "R26-CAN-024",
+      "source_invariant_id": "CAN-024",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "RESULT.NEXT_ADDRESS_NOT_ALLOWED"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_invalid_record_cannot_emit_next_address"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_valid_complete_instruction_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_invalid_record_cannot_emit_next_address",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-025",
+      "matrix_id": "R26-CAN-025",
+      "source_invariant_id": "CAN-025",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "FEATURE.PROFILE_SCOPE_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_profile_architecture_identity_must_match"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_cpuid_mapping_confirms_present_feature"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_profile_architecture_identity_must_match",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-026",
+      "matrix_id": "R26-CAN-026",
+      "source_invariant_id": "CAN-026",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_unknown_processor_member_cannot_be_promoted_available"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_processor_set_all_members_present_is_available"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_unknown_processor_member_cannot_be_promoted_available",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-027",
+      "matrix_id": "R26-CAN-027",
+      "source_invariant_id": "CAN-027",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "BLOCK_PASS",
+      "expected_reason_codes": [
+        "FEATURE.OS_STATE_EVIDENCE_MISSING"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_missing_os_state_evidence_blocks_pass"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_hardware_available_does_not_imply_os_state_ready"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_missing_os_state_evidence_blocks_pass",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-028",
+      "matrix_id": "R26-CAN-028",
+      "source_invariant_id": "CAN-028",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "FEATURE.INVALID_EXPRESSION"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_empty_all_of_expression_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_feature_expression_all_of_three_valued"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_empty_all_of_expression_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-029",
+      "matrix_id": "R26-CAN-029",
+      "source_invariant_id": "CAN-029",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "FEATURE.INVALID_THRESHOLD"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_feature_expression_invalid_threshold_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_feature_expression_at_least_threshold"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_feature_expression_invalid_threshold_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-030",
+      "matrix_id": "R26-CAN-030",
+      "source_invariant_id": "CAN-030",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PROVENANCE.ARTIFACT_HASH_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_supplied_source_image_hash_is_recomputed"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_unique_section_mapping_and_exact_span_pass"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_supplied_source_image_hash_is_recomputed",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-031",
+      "matrix_id": "R26-CAN-031",
+      "source_invariant_id": "CAN-031",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PROVENANCE.SPAN_HASH_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_source_span_bytes_must_match"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_unique_section_mapping_and_exact_span_pass"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_source_span_bytes_must_match",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-032",
+      "matrix_id": "R26-CAN-032",
+      "source_invariant_id": "CAN-032",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PROVENANCE.IDENTITY_KIND_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_git_object_format_length_is_enforced"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_minimal_draft_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_git_object_format_length_is_enforced",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-033",
+      "matrix_id": "R26-CAN-033",
+      "source_invariant_id": "CAN-033",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PROVENANCE.LINEAGE_CYCLE",
+        "PROVENANCE.MISSING_PARENT"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_transformation_cycle_rejected",
+          "test_transformation_missing_parent_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_transformation_graph_with_resolved_parents_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_transformation_cycle_rejected;factory:test_r2_6_3.test_transformation_missing_parent_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-034",
+      "matrix_id": "R26-CAN-034",
+      "source_invariant_id": "CAN-034",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "PROVENANCE.LINEAGE_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_duplicate_transformation_child_output_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_transformation_graph_with_resolved_parents_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_duplicate_transformation_child_output_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-035",
+      "matrix_id": "R26-CAN-035",
+      "source_invariant_id": "CAN-035",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "EVIDENCE.EXACT_HEAD_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_ci_head_mismatch_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_exact_ci_context_qualifies_pass_claim"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_ci_head_mismatch_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-036",
+      "matrix_id": "R26-CAN-036",
+      "source_invariant_id": "CAN-036",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "LIFECYCLE.OWNER_EVENT_MISSING"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_accepted_without_event_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_acceptance_binds_exact_ci_evidence_set"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_owner_accepted_without_event_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-037",
+      "matrix_id": "R26-CAN-037",
+      "source_invariant_id": "CAN-037",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_current_event_must_bind_record_digest"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_acceptance_binds_exact_ci_evidence_set"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_current_event_must_bind_record_digest",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-038",
+      "matrix_id": "R26-CAN-038",
+      "source_invariant_id": "CAN-038",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "LIFECYCLE.EVIDENCE_SCOPE_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_acceptance_rejects_different_ci_evidence_set"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_acceptance_binds_exact_ci_evidence_set"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_owner_acceptance_rejects_different_ci_evidence_set",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-039",
+      "matrix_id": "R26-CAN-039",
+      "source_invariant_id": "CAN-039",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "LIFECYCLE.HISTORY_MUTATED"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_mutated_event_chain_rejected_after_history_rehash"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_owner_acceptance_binds_exact_ci_evidence_set"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_mutated_event_chain_rejected_after_history_rehash",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-040",
+      "matrix_id": "R26-CAN-040",
+      "source_invariant_id": "CAN-040",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.INVALID_HASH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_record_sha256_must_be_canonical_lowercase"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_minimal_draft_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_record_sha256_must_be_canonical_lowercase",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-041",
+      "matrix_id": "R26-CAN-041",
+      "source_invariant_id": "CAN-041",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CANONICAL.NON_CANONICAL_INTEGER"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_u64_address_json_number_rejected_before_schema"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_2",
+        "methods": [
+          "test_rva_address_accepts_u32_width"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_u64_address_json_number_rejected_before_schema",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-042",
+      "matrix_id": "R26-CAN-042",
+      "source_invariant_id": "CAN-042",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "CONTRACT.REASON_CODE_UNKNOWN"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_unknown_reason_code_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_minimal_draft_passes"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_unknown_reason_code_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-043",
+      "matrix_id": "R26-CAN-043",
+      "source_invariant_id": "CAN-043",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "ADDRESS.U64_OVERFLOW"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_next_address_wrapped_value_rejected"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_next_address_overflow_has_no_wrapped_value"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_next_address_wrapped_value_rejected",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-044",
+      "matrix_id": "R26-CAN-044",
+      "source_invariant_id": "CAN-044",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "FEATURE.CPUID_SCOPE_MISMATCH"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_vm_guest_cannot_use_host_scoped_cpuid"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_vm_guest_with_guest_scoped_cpuid_is_accepted"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_vm_guest_cannot_use_host_scoped_cpuid",
+      "fixture_status": "EXECUTABLE"
+    },
+    {
+      "fixture_id": "R26-CAN-045",
+      "matrix_id": "R26-CAN-045",
+      "source_invariant_id": "CAN-045",
+      "submilestone": "R2.6.3",
+      "category": "mapped_negative",
+      "expected_result": "REJECT",
+      "expected_reason_codes": [
+        "FEATURE.INVALID_EXPRESSION"
+      ],
+      "expected_evidence": [],
+      "negative_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_duplicate_feature_operands_rejected_by_semantic_evaluator"
+        ]
+      },
+      "positive_tests": {
+        "module": "Tests.R2_6.test_r2_6_3",
+        "methods": [
+          "test_feature_expression_all_of_three_valued"
+        ]
+      },
+      "fixture_recipe": "factory:test_r2_6_3.test_duplicate_feature_operands_rejected_by_semantic_evaluator",
+      "fixture_status": "EXECUTABLE"
+    }
+  ],
+  "operational_harness_errors": [
+    {
+      "code": "UNSUPPORTED_REQUIRED_CAPABILITY",
+      "meaning": "A requested validator capability is not supported; fail closed.",
+      "exit_code": 3,
+      "producer": "Tools.R2_6.fixture_harness._write_error"
+    },
+    {
+      "code": "FIXTURE_INTERNAL_ERROR",
+      "meaning": "The fixture harness caught an unexpected validator/test execution exception.",
+      "exit_code": 3,
+      "producer": "Tools.R2_6.fixture_harness._run_fixture"
+    },
+    {
+      "code": "FIXTURE_EXPECTATION_MISMATCH",
+      "meaning": "The actual fixture outcome differs from the declared expected outcome.",
+      "exit_code": 4,
+      "producer": "Tools.R2_6.fixture_harness._run_fixture"
+    },
+    {
+      "code": "UNKNOWN_FIXTURE",
+      "meaning": "The requested fixture identifier is not in the executable harness.",
+      "exit_code": 4,
+      "producer": "Tools.R2_6.fixture_harness._run_fixture"
+    }
+  ],
+  "process_exit_contract": [
+    {
+      "exit_code": 0,
+      "name": "ACCEPTED",
+      "meaning": "All requested validation stages passed."
+    },
+    {
+      "exit_code": 1,
+      "name": "RECORD_REJECTED",
+      "meaning": "The supplied record failed schema or semantic validation."
+    },
+    {
+      "exit_code": 2,
+      "name": "MALFORMED_INPUT",
+      "meaning": "Strict parser or canonicalization input failure."
+    },
+    {
+      "exit_code": 3,
+      "name": "VALIDATOR_INTERNAL_OR_UNSUPPORTED_CAPABILITY",
+      "meaning": "Validator internal failure or explicitly unsupported required capability."
+    },
+    {
+      "exit_code": 4,
+      "name": "FIXTURE_EXPECTATION_OR_HARNESS_FAILURE",
+      "meaning": "Fixture expectation mismatch or fixture harness failure, including unknown fixture."
+    }
+  ],
+  "coverage_summary": {
+    "general_fixture_rows": 54,
+    "can_fixture_rows": 45,
+    "all_can_invariants_linked": true,
+    "codes_with_test_method_reference": 56,
+    "codes_without_test_method_reference": [
+      "FEATURE.NOT_APPLICABLE_MAPPING_NOT_RESOLVED",
+      "LIFECYCLE.HISTORY_ANCHOR_MISSING",
+      "LIFECYCLE.PRIOR_REVISION_NOT_RESOLVED",
+      "PE.MAPPING_SEMANTICS_NOT_DETERMINED",
+      "PE.PREFERRED_VA_MISMATCH",
+      "PE.RUNTIME_LOAD_BASE_NOT_SUPPLIED",
+      "PE.RVA_RANGE_OVERFLOW",
+      "PROVENANCE.NORMATIVE_SOURCE_BYTES_NOT_SUPPLIED",
+      "PROVENANCE.PARENT_RECORD_NOT_RESOLVED",
+      "PROVENANCE.TRANSFORM_TOOL_BYTES_NOT_SUPPLIED",
+      "SCHEMA.CONST",
+      "SCHEMA.DEPTH_LIMIT",
+      "SCHEMA.UNIQUE_ITEMS",
+      "SEMANTIC.DEFERRED_CHECKS"
+    ]
+  },
+  "policy": {
+    "namespace_rule": "Validation reasons use UPPER_SNAKE_DOMAIN.UPPER_SNAKE_REASON identifiers. Harness process errors are separate and never placed in record.decode_result.reason_codes.",
+    "canonicality": "A code is not deleted or renamed without a versioned compatibility entry and updates to matrix, registry, validator, fixtures and tests.",
+    "deferred": "Deferred evidence identifiers are not rejection reason codes. When a non-DRAFT lifecycle state depends on unresolved checks, SEMANTIC.DEFERRED_CHECKS rejects the promotion and must enumerate the deferred identifiers.",
+    "unknown": "Unknown record reason identifiers fail closed with CONTRACT.REASON_CODE_UNKNOWN.",
+    "fixture": "All 99 R2.6.4 rows remain immutable baseline fixtures. R2.7.3 only strengthens traceability and adds registry audit cases."
+  }
+}
