@@ -822,3 +822,14 @@ New executable checks: isolated suite `Tests/R2_7/test_r2_7_1.py`, runner `Tests
 - Failed attempt [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105) remains recorded; 7/9 R2.7.1 assertions passed and the two literal-text expectations were repaired before the successful candidate.
 - Documentation/status head `2d0ddcbf2af89751c9831de5c33666835d777645` passed [46933011040](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46933011040). The subsequent decision-record status update has its own exact-head qualification requirement.
 - Next dependency gate: R2.7.2 architecture-to-contract-to-schema crosswalk. Full R2.7 remains open; PR #128 remains OPEN / DRAFT / UNMERGED.
+
+
+## R2.7.2 — Architecture-to-Contract-to-Schema Crosswalk — generated / qualification pending
+
+**Status:** IMPLEMENTED AS A MACHINE-CHECKABLE CROSSWALK; exact final-head Windows qualification pending.
+
+The crosswalk comprises 86 rows: 41 high-level requirements across R2.1–R2.5 and CAN-001..CAN-045. Its JSON and CSV artifacts bind schema paths, semantic/structural validator symbols, reason-code identities, 45 invariant rows, their regression method references, and the corresponding R2.6.4 fixture manifest IDs. The audit verifies source Git blob identities, schema JSON Pointers, function/method existence and 99-row manifest preservation.
+
+Known boundaries explicitly remain open: no native decoder physical-read proof; no live CPUID capture; full source-backed Intel/AMD mapping registry and official manual-byte package incomplete; artifact/tool/source byte validation conditional on supplied bytes; external parent-record/history-anchor resolution outstanding; a standalone reason-code registry is R2.7.3; the JSON Schema implementation is a strict subset, not full Draft 2020-12 conformance.
+
+**Next:** run the combined R2.7.1 + R2.7.2 test suite on Windows for the exact final PR head, inspect all steps/logs, repair any proven defect, and only then begin R2.7.3. Keep PR #128 OPEN / DRAFT / UNMERGED. Do not implement/promote Decoder A/B, freeze the decoder corpus, change/promote the PE verifier, authorize RE-5, promote the compiler, merge or update the default branch under this milestone.
