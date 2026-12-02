@@ -625,3 +625,16 @@ Next: R2.4 provenance/review lifecycle, R2.5 canonicalization/address/invariants
 - Exact design head: `1c6ae64aa91628d7e9c5ed565a3fc0e5f33d99d0`; decision record: `R2.1-R2.3-draft-2`.
 - Windows run [46866311467](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46866311467) SUCCESS. Repository source files 32/32 valid UTF-8/no-BOM; source encoding regression 4/4; Stage 7A 23/23; all workflow steps successful.
 - This does not execute CPUID capture, feature expression logic, JSON Schema, semantic validator, decoder or golden corpus. R2.3 is a static design draft, not executable semantic qualification.
+
+
+### E.3.6.2-R2.4 - Binary Provenance and Review Lifecycle - 2026-12-02
+
+**Disposition:** DESIGN DRAFT GENERATED / EXACT-HEAD WINDOWS REPOSITORY WORKFLOW PASS / PROVENANCE SEMANTIC VALIDATION NOT RUN.
+
+- Starting HEAD: `c59a3ce7825ccb3b8031a6cf5148ad190474b04c`; design head: `a087c0ddb5419aab4317674e3358caf313c1524d`.
+- Artifact: `Docs/H4.0-E.3.6.2-R2.4-Binary-Provenance-and-Review-Lifecycle.md` (blob `b658f38d46835eae99aedb67afe7d2d8426a8d51`). Decision revision: `R2.1-R2.4-draft-1`.
+- Windows run [46868880317](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46868880317) SUCCESS on exact design head; job `143417439763`; all steps successful; 33/33 repository files valid UTF-8/no-BOM; Stage 7A 23/23; zero failed tests.
+- Defined distinct SHA-256/Git-object identities, five origin classes, PE image/section/RVA/file-offset/VA/function/unwind provenance, acyclic transformation lineage, exact-head CI evidence binding, append-only lifecycle events and explicit owner acceptance.
+- Sole-owner governance is supported; same-person authorship/review must be disclosed and cannot be called independent human review. Independent technical derivation is a separate evidence method.
+- The workflow does not execute any R2.4 provenance or lifecycle validator. Executable validation remains R2.6. No decoder, corpus, PE verifier, RE-5, baseline, pinned reference or toolchain change.
+- Next: R2.5, R2.6, R2.7 in dependency order.

@@ -484,3 +484,8 @@ E.3.6.3-A official source-byte pinning and E.3.6.3-B specification-derived instr
 ### R2.3 exact-head Windows workflow record - 2026-12-02
 
 R2.3 design revision `R2.1-R2.3-draft-2` at exact head `1c6ae64aa91628d7e9c5ed565a3fc0e5f33d99d0` passed Windows workflow [46866311467](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46866311467): source encoding 4/4; repository files 32/32 valid UTF-8/no-BOM; existing Stage 7A 23/23; all steps successful. This qualifies repository integrity and the existing Stage 7A regression only; no CPUID collector/feature evaluator/schema/decoder is executed. R2.3 remains a specification draft. Next: R2.4 provenance/lifecycle, R2.5 canonicalization/invariants, R2.6 schema/semantic tests, R2.7 consistency/acceptance.
+
+
+### R2.4 status - 2026-12-02
+
+R2.4 binary provenance/review lifecycle design is committed at `a087c0ddb5419aab4317674e3358caf313c1524d` and passed exact-head Windows workflow [46868880317](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46868880317): 33/33 repository files valid UTF-8/no-BOM; existing Stage 7A 23/23; all steps successful. This run does not execute provenance or lifecycle semantics. R2.4 remains a design draft pending owner review and later R2.6 executable validation. Next: R2.5 canonicalization/address invariants, R2.6 schema/semantic tests, R2.7 cross-artifact consistency.

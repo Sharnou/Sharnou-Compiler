@@ -1356,3 +1356,15 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Owner instruction: successful qualification runs are eligible for owner acceptance. The exact-head Windows workflow result is recorded as PASS for repository integrity and the pre-existing Stage 7A suite; it is not misrepresented as semantic CPUID/decoder PASS.
 - Preserved iced-x86 v1.21.0, Zydis v4.1.1, and Zycore v1.5.2 exact commits/tree identities. No source code, CPUID collector, decoder, schema, corpus, PE verifier, RE-5, baseline, Engine/IDE/game repo or external toolchain changed.
 - Next: E.3.6.2-R2.4 - binary provenance and review/owner-acceptance lifecycle; then R2.5 canonicalization/address/invariant closure, R2.6 formal schema and positive/negative semantic validation, and R2.7 cross-artifact consistency.
+
+
+## E.3.6.2-R2.4 exact-head Windows workflow evidence - 2026-12-02
+
+- R2.4 design head: `a087c0ddb5419aab4317674e3358caf313c1524d`; contract revision: `R2.1-R2.4-draft-1`.
+- Windows Actions run [46868880317](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46868880317) completed SUCCESS on the exact design head. Job `143417439763`; all workflow steps successful.
+- Source encoding: ASCII, valid non-ASCII UTF-8 and BOM rejection regression checks passed; **33/33 repository files** passed UTF-8/no-BOM validation.
+- Existing Stage 7A suite: **23 passed, 0 failed** (8 positive, 12 negative, 3 instruction-presence checks); combined result PASS.
+- Qualification boundary: this workflow validates repository encoding and the existing Stage 7A compiler regression only. It does not execute a PE provenance extractor, source/binary hash verifier, section/RVA mapper, transformation-chain validator, review lifecycle validator, R2.4 schema, decoder or corpus. R2.4 remains a specification draft; executable provenance/lifecycle validation is deferred to R2.6.
+- R2.4 artifact: `Docs/H4.0-E.3.6.2-R2.4-Binary-Provenance-and-Review-Lifecycle.md`, blob `b658f38d46835eae99aedb67afe7d2d8426a8d51`. Decision record revision `R2.1-R2.4-draft-1`.
+- Pinned iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 identities remain unchanged. No source implementation, decoder, corpus freeze, PE verifier, RE-5, baseline, other Sharnou repository, or prohibited toolchain changed.
+- Next: R2.5 canonicalization, checked address arithmetic and semantic invariants; R2.6 formal schema and positive/negative/tampering semantic tests; R2.7 cross-artifact consistency and final E.3.6.2 acceptance.

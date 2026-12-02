@@ -76,10 +76,12 @@
     "r2_2_byte_boundary_semantics": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
     "normalized_result_schema": "NOT_STARTED",
     "r2_3_feature_profile_semantics": "WINDOWS_REPOSITORY_WORKFLOW_PASS / DESIGN_DRAFT_OWNER_ELIGIBLE_FOR_REVIEW / SEMANTIC_EXECUTION_NOT_RUN",
-    "r2_4_binary_provenance_lifecycle": "DESIGN_DRAFT_PENDING_EXACT_HEAD_WINDOWS_WORKFLOW",
+    "r2_4_binary_provenance_lifecycle": "WINDOWS_REPOSITORY_WORKFLOW_PASS / DESIGN_DRAFT_OWNER_ELIGIBLE_FOR_REVIEW / PROVENANCE_SEMANTIC_VALIDATION_NOT_RUN",
     "r2_5_canonicalization_invariants": "NOT_STARTED",
     "r2_6_schema_semantic_validation": "NOT_STARTED",
-    "r2_7_cross_artifact_acceptance": "NOT_STARTED"
+    "r2_7_cross_artifact_acceptance": "NOT_STARTED",
+    "r2_4_workflow_run": "46868880317",
+    "r2_4_qualified_head": "a087c0ddb5419aab4317674e3358caf313c1524d"
   },
   "next": "H.4.0-E.3.6.2-R2.5 - canonicalization, checked address arithmetic and semantic invariants; R2.6 formal schema and executable positive/negative/tampering validation; R2.7 cross-artifact consistency and final E.3.6.2 owner-acceptance gate.",
   "contract_revision": "R2.1-R2.4-draft-1",
