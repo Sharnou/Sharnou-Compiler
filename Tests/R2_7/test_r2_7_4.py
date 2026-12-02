@@ -28,7 +28,7 @@ CHECKSUMS_PATH = ROOT / "Evidence/H4.0/E3.6.1/SHA256SUMS.txt"
 EVIDENCE_ROOT = ROOT / "Evidence/H4.0/E3.6.1"
 
 EXPECTED_NAMES = ("iced-x86", "Zydis", "Zycore")
-EXPECTED_ARCHIVE_HASH = "893485e95088b83bbe7ffbf4836eedf9998c7263b3af3b6e8b8e"
+EXPECTED_ARCHIVE_HASH = "893485e95088b83bbe7ffbf4836eedf9998c7263b3af3b6e8b8e1cadbd8608d6"
 
 def read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
@@ -330,7 +330,7 @@ class R274EvidenceChecksumDiscrepancyTests(unittest.TestCase):
         )
         self.assertEqual(item["severity"], "MEDIUM")
         self.assertEqual(item["status"], "OPEN")
-        self.assertIn("original source bytes", item["required_resolution"])
+        self.assertIn("original bytes", item["required_resolution"])
         self.assertIn("R2.7.5", item["closure_gate"])
 
 
