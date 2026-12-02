@@ -642,4 +642,4 @@ The R2.7.1 isolated cross-artifact runner verifies schema 1.3.0 identity and cur
 
 The prequalification failure [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105) is retained. Its two failures were exact-text test-assertion mistakes, repaired before run 46932818353.
 
-**Next:** final documentation-head requalification, then R2.7.2 Architecture-to-Contract-to-Schema Crosswalk. R2.7 remains incomplete until R2.7.2–R2.7.5 close with exact-head evidence and zero unresolved blocking contradictions.
+**Next:** requalify the subsequent decision-record status commit on its exact head; then R2.7.2 Architecture-to-Contract-to-Schema Crosswalk. R2.7 remains incomplete until R2.7.2–R2.7.5 close with exact-head evidence and zero unresolved blocking contradictions.
