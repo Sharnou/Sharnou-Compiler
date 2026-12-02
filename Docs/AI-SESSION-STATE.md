@@ -1647,3 +1647,15 @@ The implementation uses no Python 3.13-only syntax or API. The supported minimum
 - PR #128 remains OPEN / DRAFT / UNMERGED. No merge, default-branch update, toolchain install, package resolution or pinned iced-x86/Zydis/Zycore change.
 
 **Next dependency:** qualify this exact final R2.7.2 branch head on Windows, repair every demonstrated failure, and only then start R2.7.3 — Reason-Code Registry & Fixture Coverage Closure. Full R2.7 remains incomplete.
+
+
+### R2.7.2 candidate exact-head Windows qualification — PASS (2026-12-02)
+
+- Candidate tested head: `105366f68875f75e27cbca45d83ee71d2e0b252f`.
+- Windows workflow [46972254637](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46972254637), run #839, completed **SUCCESS** on Microsoft Windows Server 2025 / `windows-2025-vs2026`; job `windows-stage7a` ID `143789909250`.
+- R2.6: **170/170**; combined R2.7.1 + R2.7.2: **22/22** (R2.7.1 9/9; R2.7.2 13/13); encoding regressions 4/4; repository encoding 57/57 UTF-8/no-BOM; Stage 7A 23/23; all workflow steps passed.
+- The R2.7.2 log explicitly shows each of the 13 new checks passing: exact source blob hashes, 86-row crosswalk integrity, all schema pointers, validator symbol links, reason-code/coverage parity, test-method existence and 99-row fixture-manifest preservation.
+- This run is candidate-head evidence only. The later report/plan/decision/status commits require exact-head requalification; do not let them inherit run 46972254637.
+- R2.7.2 has not authorized decoder implementation, corpus freeze, PE verifier promotion, RE-5, compiler promotion, owner review, PR merge or default-branch update. PR #128 remains OPEN / DRAFT / UNMERGED.
+
+**Current next action:** exact-head Windows requalification of the final documentation/evidence head. After that gate passes, R2.7.3 — Reason-Code Registry & Fixture Coverage Closure.
