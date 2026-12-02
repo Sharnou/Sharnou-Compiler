@@ -1631,3 +1631,19 @@ The implementation uses no Python 3.13-only syntax or API. The supported minimum
 - Earlier failed R2.7.1 run [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105) remains preserved: R2.6 170/170; R2.7.1 7/9 due two brittle assertion expectations. Corrected in commit `0279f077ef5db13641acb82e7e2b490a65f3632f`.
 - Final report records the failure and successful candidate. Documentation/status head `2d0ddcbf2af89751c9831de5c33666835d777645` then passed exact-head Windows run [46933011040](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46933011040). The subsequent decision-record status commit must receive its own exact-head workflow result.
 - **R2.7.1 candidate implementation is qualified.** Full R2.7 remains open; next R2.7.2 is architecture-to-contract-to-schema crosswalk.
+
+
+## R2.7.2 — Architecture-to-Contract-to-Schema Crosswalk generated (2026-12-02)
+
+**Disposition:** GENERATED / MACHINE-CHECKABLE / EXACT-HEAD WINDOWS QUALIFICATION PENDING. Do not mark R2.7.2 qualified until the final branch-head Windows workflow and all required steps are inspected.
+
+- Primary crosswalk: `Docs/H4.0-E.3.6.2-R2.7.2-Architecture-Contract-Schema-Crosswalk.json`; flat CSV: `Docs/H4.0-E.3.6.2-R2.7.2-Architecture-Contract-Schema-Crosswalk.csv`; review report: `Docs/H4.0-E.3.6.2-R2.7.2-Crosswalk-Report.md`.
+- Crosswalk contents: **86 rows** — 41 high-level requirement rows spanning R2.1–R2.5 plus CAN-001..CAN-045, each with schema pointers, validator-function mappings, reason codes, and executable regression bindings where applicable.
+- Each CAN invariant has a corresponding R2.6.3.5 coverage row and R2.6.4 fixture-manifest row. The existing 99-row matrix is not changed.
+- Added `Tests/R2_7/test_r2_7_2.py` to check source Git blob identities, JSON Schema pointer existence, validator function existence, expected reason-code identity, fixture/test-method links and preservation of the 99-row manifest.
+- `Tests/Test-R2.7.py` now combines the R2.7.1 and R2.7.2 suites. The existing Windows workflow invokes this combined runner after the separate R2.6 test step.
+- Recorded, rather than concealed, gaps: physical native-decoder read-bound proof; live CPUID collection; frozen complete Intel/AMD mapping and manual byte/errata package; missing raw artifact/tool/source bytes; runtime load-base and prior-record resolution; trusted external lifecycle-history anchor; CPU-profile-local digest decision; standalone reason-code registry (R2.7.3); and full Draft 2020-12 conformance (not claimed).
+- Decoder A/B remain unimplemented; golden corpus remains unfrozen; PE verifier promotion, RE-5, compiler promotion, owner review and acceptance remain separate gates. Native Sharnou executable is not established by these Python contract tests.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No merge, default-branch update, toolchain install, package resolution or pinned iced-x86/Zydis/Zycore change.
+
+**Next dependency:** qualify this exact final R2.7.2 branch head on Windows, repair every demonstrated failure, and only then start R2.7.3 — Reason-Code Registry & Fixture Coverage Closure. Full R2.7 remains incomplete.
