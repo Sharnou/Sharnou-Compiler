@@ -441,9 +441,9 @@ class ProvenanceSemanticTests(unittest.TestCase):
         image = bytes(image)
         image_sha = hashlib.sha256(image).hexdigest()
         input_bytes = b"\x90"
-        record["input"]["address_kind"] = "RVA" if "address_kind" in record["input"] else record["input"].get("address_kind", "RVA")
         record["input"]["instruction_address"]["address_kind"] = "RVA"
         record["input"]["instruction_address"]["value"] = "00001000"
+        record["decode_result"]["next_decode_address"] = {"state": "COMPUTED", "value": "00001001", "canonicality_state": "NOT_APPLICABLE"}
         record["input"]["bytes_hex"] = "90"
         record["input"]["byte_length"] = 1
         record["input"]["bytes_sha256"] = hashlib.sha256(input_bytes).hexdigest()
@@ -493,6 +493,7 @@ class ProvenanceSemanticTests(unittest.TestCase):
         image_sha = hashlib.sha256(image).hexdigest()
         record = value["record"]
         record["input"]["instruction_address"]["value"] = "00000100"
+        record["decode_result"]["next_decode_address"]["value"] = "00000101"
         record["provenance"]["artifacts"][1]["sha256"] = image_sha
         record["provenance"]["artifacts"][1]["byte_length"] = len(image)
         record["provenance"]["artifacts"][1]["immutable_locator"] = "sha256:" + image_sha
@@ -509,6 +510,7 @@ class ProvenanceSemanticTests(unittest.TestCase):
         pe["rva"] = "00001200"
         pe["file_offset"] = "0000000000000400"
         value["record"]["input"]["instruction_address"]["value"] = "00001200"
+        value["record"]["decode_result"]["next_decode_address"]["value"] = "00001201"
         seal(value)
         expect_code(self, "PE.RVA_UNMAPPED", validate_semantics, value, ValidationContext(artifact_bytes={image_sha: image}))
 

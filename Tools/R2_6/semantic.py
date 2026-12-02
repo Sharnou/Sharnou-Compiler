@@ -928,14 +928,9 @@ def validate_semantics(envelope: dict[str, Any], context: ValidationContext | No
 
     result = record["decode_result"]
     _validate_cpu_profile(record, context, deferred)
-    if record["provenance"]["pe_location"]["applicability"] == "APPLICABLE":
-        deferred.append("PE.MAPPING_SEMANTICS_PENDING")
-    if record["provenance"]["transformations"] or record["provenance"]["parent_record_ids"]:
-        deferred.append("PROVENANCE.LINEAGE_SEMANTICS_PENDING")
+    _validate_provenance(record, context, deferred)
     if record["qualification"]["status"] == "PASS":
         deferred.append("EVIDENCE.CI_BINDING_PENDING")
-    if context.artifact_bytes:
-        deferred.append("PROVENANCE.ARTIFACT_HASH_CONTEXT_PENDING")
 
     if record["lifecycle_status"] != "DRAFT" and deferred:
         _fail("SEMANTIC.DEFERRED_CHECKS", "non-DRAFT record has required semantic checks not yet implemented or supplied", "$.record.lifecycle_status")
