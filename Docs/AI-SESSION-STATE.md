@@ -1659,3 +1659,19 @@ The implementation uses no Python 3.13-only syntax or API. The supported minimum
 - R2.7.2 has not authorized decoder implementation, corpus freeze, PE verifier promotion, RE-5, compiler promotion, owner review, PR merge or default-branch update. PR #128 remains OPEN / DRAFT / UNMERGED.
 
 **Current next action:** exact-head Windows requalification of the final documentation/evidence head. After that gate passes, R2.7.3 — Reason-Code Registry & Fixture Coverage Closure.
+
+
+## R2.7.3 — Candidate exact-head Windows PASS (2026-12-02)
+
+**Disposition:** R2.7.3 candidate source/test workflow PASS; final status/documentation head requalification pending; owner acceptance pending.
+
+- Candidate tested head: `fd60c7128ec105b29364559dc04d39e1b72a945d`.
+- Windows workflow [46977189793](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46977189793), run #912: SUCCESS on Microsoft Windows Server 2025 / `windows-2025-vs2026`, job `windows-stage7a` ID `143807874198`.
+- R2.6 suite 170/170; combined R2.7.1 + R2.7.2 + R2.7.3 77/77; repository encoding scan 60/60 UTF-8/no-BOM; Stage 7A 23/23; all required steps successful.
+- R2.7.3 registry: 70 namespaced validation/deferred IDs, four separate CLI/harness errors, 99 fixture rows, 45 CAN invariant rows, and an executable test-method reference for each reason identifier. Exact source blob verification is Git-object based.
+- Non-DRAFT lifecycle promotion diagnostics now include sorted unresolved deferred-check identifiers, without converting deferred evidence into a PASS.
+- Physical-read boundary protocol updated: PAGE_NOACCESS guards plus calibrated one-byte DR0–DR3 read/write watchpoints for exact in-page quarantine bytes, allowing a full 0..15 length × 16-alignment matrix. The 16..64-byte adapter path watches all bytes from offset 15 through the caller length and verifies the actual ABI length is `min(request_bytes,15)`.
+- The hardware watchpoint calibration and guard-page suite remains NOT EXECUTED: actual Sharnou Decoder A and Decoder B exports are absent. This remains a hard native gate, not covered by R2.7.3 Python CI.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No Decoder A/B, golden corpus freeze, PE verifier promotion, RE-5, compiler promotion, owner acceptance, merge or default-branch update.
+
+**Next:** exact-head Windows requalification of the final report/decision/session updates. After that pass, R2.7.4 — Reference & Provenance Identity Reconciliation, followed by R2.7.5 — Evidence-Binding and Closure Audit.
