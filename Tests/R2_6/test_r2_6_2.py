@@ -252,7 +252,7 @@ class SchemaSubsetTests(unittest.TestCase):
     def test_invalid_fixed_width_hash_rejected(self):
         value = minimal_valid_record()
         value["record"]["input"]["bytes_sha256"] = "A" * 64
-        self.assert_code("SCHEMA.PATTERN", validate_instance, value, self.schema)
+        self.assert_code("CANONICAL.INVALID_HASH", validate_instance, value, self.schema)
 
     def test_unsupported_keyword_fails_closed(self):
         schema = copy.deepcopy(self.schema)
@@ -285,7 +285,7 @@ class SchemaSubsetTests(unittest.TestCase):
     def test_address_rejects_noncanonical_width(self):
         value = minimal_valid_record()
         value["record"]["input"]["instruction_address"]["value"] = "000000001000"
-        self.assert_code("SCHEMA.PATTERN", validate_instance, value, self.schema)
+        self.assert_code("CANONICAL.NON_CANONICAL_INTEGER", validate_instance, value, self.schema)
 
     def test_feature_requirement_result_is_required(self):
         value = minimal_valid_record()
@@ -331,7 +331,7 @@ class SchemaSubsetTests(unittest.TestCase):
             "operator": "ALL_OF",
             "children": [child, copy.deepcopy(child)],
         }
-        self.assert_code("SCHEMA.UNIQUE_ITEMS", validate_instance, value, self.schema)
+        self.assert_code("FEATURE.INVALID_EXPRESSION", validate_instance, value, self.schema)
 
     def test_unwind_xdata_bytes_are_preserved(self):
         value = minimal_valid_record()
