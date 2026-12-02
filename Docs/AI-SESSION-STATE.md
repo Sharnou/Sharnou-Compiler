@@ -1208,3 +1208,51 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Next compiler dependency: obtain/verify the original M1-M6 archive and `SHA256SUMS.txt` provenance; then, only with explicit write/dispatch authorization, prepare a fresh isolated baseline candidate from current default and run 83 + 23 on one exact head. After baseline and ABI gates, implement the 39-case 7B expansion on a fresh branch and require the 145-result same-head gate.
 - Next DevAgent dependency: retain PR #7 as a historical test orchestrator only; inspect existing DGA campaign work before any new implementation, then follow the approved deterministic schema/DAG and durable-journal/recovery milestones. Do not enable model-facing execution.
 
+
+
+## Scheduled evidence update - 2026-12-02 08:43 Africa/Cairo
+
+### Repository and branch identity
+- Repository: `Sharnou/Sharnou-Compiler`.
+- Audited default branch: `Sharnou-Compiler`, HEAD `4b0a4c235622cde49216309138b97360b7d056f8`. The current branch tip before this status update was `1ae009579d54d882208436f1226165bc2d4ec91f` (the preceding status-only issue-register commit). The audit base is four commits ahead of code-tested HEAD `66f44eaa354df93e373b02d81ccced002b3ec56a`; comparison shows only `Docs/AI-ISSUE-REGISTER.md` and `Docs/AI-SESSION-STATE.md` changed across those four commits, with no compiler/test/fixture/build changes.
+- Status-only commit already created this run: `1ae009579d54d882208436f1226165bc2d4ec91f`, changing only `Docs/AI-ISSUE-REGISTER.md`. This session-state update is the second permitted status-only documentation write.
+- No compiler source, test, fixture, build script, Engine or Honour War path changed. No workflow was dispatched. No native compiler or agent was built or executed by this scheduled review.
+
+### Current source identities
+- `Stage0/SharnouCompiler.ps1`: Git blob `ee01ef77b068df5d149934fbf463c43b34c54bf3`; Windows baseline-run SHA-256 `f1cb1ea2920c62c781f317b52ba281c2a7df72f626638a4aab71ff8d2dd47ead`.
+- `Tools/SharnouPEVerify.ps1`: Git blob `3606b57920043882a2277ad41fd0e0578156944a`; Windows baseline-run SHA-256 `8efec55da3a1614f30272227f8d8158710337cb06148fb7f98b8fa2ff013a3de`.
+- `Tests/Test-Stage7A.ps1`: Git blob `80d8df1c9a6da7c8fb6f2b414c2929f07ba44804`.
+- `.github/workflows/stage7a-control-flow.yml`: Git blob `2b982f0165495854b52d346637e457932a5b0271`.
+- PR #6 baseline manifest blob `bbf9a2beb87b84bb51261a28268247d96419424c`, runner blob `1bc252b197ba244ea9910ad67b4b8b3cd141138d`, workflow blob `c6a27e24a7d0bad9eaf554bb59c1d81e0f865c47`; these baseline files and `StdLib/Graphics.sharnou` remain absent from default.
+
+### PR and issue state
+- PR #6: OPEN / UNMERGED, branch `automation/restore-m6-83-regression`, head `9dfe1bc09685a6f7deb9d29b5192b1aae0686039`, DIVERGED 15 ahead / 77 behind current default. Do not merge or rebase.
+- PR #5: OPEN / UNMERGED, branch `automation/milestone-7b-boolean-loop-return`, head `0b8dee87b699eabcaaac37f111686231fb29a82c`, DIVERGED 2 ahead / 77 behind. It is stale and does not include the 83-case gate.
+- PR #7: OPEN / DRAFT, head `ac3849800412b1208acb540ef090ffb3ac0455ca`, 9 ahead / 77 behind. It is a native test orchestrator, not an AI source-generating agent.
+- PR #18: OPEN / DRAFT, head `ffd6dc9bd7ea086d01d79d89b7675629e41f6ada`, 203 ahead / 22 behind; no current-head security acceptance is claimed.
+- PR #122: OPEN / DRAFT, head `63e56aafc433e291a5432798a722f9e9263a0a1c`, a separate stacked candidate branch. Its Windows evidence is not default-branch acceptance.
+- Issues #1, #9, #10, #14, #58, #68, #71 and #74 remain OPEN. Issue #8 is the live session tracker.
+
+### Windows workflow evidence and test accounting
+- Default Stage 7A run `46366900353`, job `windows-stage7a` / `141674577333`: SUCCESS, 23 passed / 0 failed. Exact tested code HEAD `66f44eaa354df93e373b02d81ccced002b3ec56a`; current default tip is documentation-only relative to that tested head. Commit-run lookup for the current docs tip returned no push-run entry, so no exact run on the current docs tip is claimed.
+- PR #6 baseline run `44700641397`, job `windows-m6-83` / `136468493547`: SUCCESS, 83/83 (Stage 2 25/25; Stage 4 20/20; PE verifier 4/4; Stage 5 25/25; Stage 6 9/9). The runner does not emit a formal positive/negative aggregate; existing case-intent inventory is 36 positive / 47 negative, not a manifest field.
+- PR #6 Stage 7A run `44700641419`, job `windows-stage7a` / `136468505598`: SUCCESS, 23/23 on the same PR head as the 83-case run.
+- PR #5 run `44693097619`, job `windows-stage7a` / `136143353548`: SUCCESS, Stage 7A 23/23 and Stage 7B 32/32. Stage 7B inventory: 15 positive, 13 negative, 4 instruction-presence checks.
+- PR #7 run `44758761226`, job `windows-stage7a` / `136467612083`: SUCCESS. The native test orchestrator was built, PE-verified, executed with process exit code 0, and uploaded as artifact 14654214120 (ZIP SHA-256 `94a10a4ac3cb48f09c70497f2f9b6f63c46d8eaf183ed987e5a97d39d6aec8d1`). Executable SHA-256 `9F128ED96972858B13C763B4324813B3D6A1970737F2403C10C70717CE947341`. Its output explicitly says the self-hosted native SharnouCompiler.exe is not implemented.
+- PR #122 run `46655599487`, job `ip-pinned-https` / `142671061339`: SUCCESS. DGA-GFX 0.5A-G passed 119/119; 0.5H.1 19/19, H.2 28/28 and H.3 21/21, for 187/187 candidate regression assertions. H.4.0-B stack-probe/unwind passed 6/6; runtime ABI result PASS; H.4.0-C typed ABI planner passed 59/59 and signature-driven/native imported Win64 call marshalling both reported PASS; H.4.0-D.1 36/36, D.2 11/11, D.3 18/18, D.4 11/11 and D.5 11/11 (87/87). These results are candidate-branch evidence only.
+
+### Original archive, historical failure and Fix1 candidate
+- On PR #122 run `46655599487`, H.4.0-E.2 Windows PowerShell 5.1 archive audit passed: original M1-M6 archive 95,939 bytes / 126 of 126 files; original sidecar 125/125; R25-R4 611/611; comparison DIFFERENT (126 common, 111 identical, 15 changed, 0 M1-M6-only, 485 R25-R4-only).
+- The exact original archived compiler/verifier replay intentionally reproduced the historical failure: 79 executed, 36 passed, 43 failed, 0 skipped; process exit 1. The original M6 import-table failure remains FAILED_PRESERVED. Four PE-verifier cases were blocked by the original compiler's Hello prerequisite failure.
+- The isolated E.3.2 Fix1 candidate replay passed 83/83 (25 + 20 + 4 + 25 + 9), zero failures/skips. E.3.3 then reported QUALIFIED_CANDIDATE: 41 compiler-produced PE images independently verified, 400 direct IAT call sites mapped, 3 Windows loader probes passed. Fix1 source SHA-256 `3fc07abc876686820569a30b078a57dc34638a505a9df8f2232114ad07cd9d13`; transform module SHA-256 `f3405c791f08881b0f59a342f097f58ae883c2c598ef14f435415b96a026304b`; artifact 15491574939, ZIP SHA-256 `a977485b61a99fdb7d538b0bf51e73e29205806ee5a62564eaf0d96f36c36125`.
+- E.3.3 explicitly preserves `promotion_authorized=false`, `baseline_replacement_authorized=false`, and DevAgent readiness BLOCKED. E.4 historical M6/Fix1 adjudication and owner baseline selection remain open. PR #6's own runner still does not independently read the original sidecar, so its 83/83 payload result is not upgraded into original-toolchain or baseline-promotion acceptance.
+
+### Stage 7A audit and bounded 7B proposal
+- Stage 7A source review found no demonstrated control-flow defect. The current suite has 8 positive runtime cases, 12 negative diagnostics and 3 instruction-presence checks (23/23). The machine checks do not decode rel32 destinations; this is a test-strengthening opportunity, not a reproduced defect. No user-local Stage 7A PASS has been reported.
+- PR #5's 32/32 is not acceptance. Retain the proposed 39-case Stage 7B suite (20 positive, 15 negative, 4 instruction checks) and same-head 145-result gate (83 + 23 + 39). Add dynamic-variable-left AND/OR side-effect skip/evaluate cases, Boolean function argument/return rejection, three-level nested-loop targeting and rel32 destination validation. Use a unique temporary workspace; do not repeat PR #5's broad deletion of `Build/Stage7BTests`.
+- The unknown-left constant evaluator conservatively inspects the RHS because it may be reached at runtime. No runtime short-circuit bug was demonstrated.
+
+### Native agent status, blockers and next task
+- Native test orchestrator: WINDOWS CI PASS on open PR #7 only. Full SharnouDevAgent remains NOT IMPLEMENTED / NOT DEPLOYED: no qualified Sharnou-compiled local inference runtime, tokenizer/tokenizer-config revision-pinned hashes remain pending, no durable worker/checkpoint/restart recovery, no accepted model-facing broker, no Windows-host deployment or restart proof. Keep model-facing process execution DISABLED.
+- Classifications: Stage 7A and the PR #6 payload are WINDOWS CI PASS on their exact historical heads; original M1-M6 failure is WINDOWS CI PASS as a reproduced/preserved failure; Fix1 is WINDOWS CI PASS / QUALIFIED_CANDIDATE; source review is REPOSITORY PRESENT / STATIC REVIEWED; user-local Stage 7A acceptance is NOT REPORTED; baseline promotion and full DevAgent readiness are BLOCKED.
+- Next bounded task: owner-controlled E.4 adjudication of the preserved original M6 failure versus the isolated Fix1 candidate, then a separately authorized same-head 83 + 23 + 39 qualification. Until the owner authorizes implementation writes and workflow dispatch, Stage 7B remains proposal-only.
