@@ -27,5 +27,6 @@ loader = unittest.defaultTestLoader
 suite.addTests(loader.loadTestsFromModule(test_r2_7_1))
 suite.addTests(loader.loadTestsFromModule(test_r2_7_2))
 suite.addTests(loader.loadTestsFromModule(test_r2_7_3))
+suite.addTests(loader.loadTestsFromModule(test_r2_7_4))
 result = unittest.TextTestRunner(verbosity=2).run(suite)
 raise SystemExit(0 if result.wasSuccessful() else 4)
