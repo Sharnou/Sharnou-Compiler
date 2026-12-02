@@ -19,7 +19,10 @@ jobs:
 
       - name: Verify source encoding
         shell: powershell
-        run: .\Tests\Test-SourceEncoding.ps1
+        run: |
+          $encodingLog = Join-Path $env:RUNNER_TEMP 'encoding.log'
+          & .\Tests\Test-SourceEncoding.ps1 *>&1 | Tee-Object -FilePath $encodingLog
+          if (-not $?) { exit 1 }
 
       - name: Run R2.6 Python contract tests
         shell: powershell
@@ -35,15 +38,41 @@ jobs:
               Write-Error "Python 3.12 or newer is required; found $pythonVersion."
               exit 3
           }
-          & python -I -S .\Tests\Test-R2.6.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $testLog = Join-Path $env:RUNNER_TEMP 'r26-tests.log'
+          & python -I -S .\Tests\Test-R2.6.py *> $testLog
+          $testExit = $LASTEXITCODE
+          Get-Content -LiteralPath $testLog | ForEach-Object { Write-Host $_ }
+          if ($testExit -ne 0) { exit $testExit }
 
-      - name: Run R2.7 cross-artifact audits (R2.7.1 + R2.7.2 + R2.7.3 + R2.7.4)
+      - name: Run R2.7 cross-artifact audits (R2.7.1 through R2.7.5)
         shell: powershell
         run: |
-          & python -I -S .\Tests\Test-R2.7.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $testLog = Join-Path $env:RUNNER_TEMP 'r27-tests.log'
+          & python -I -S .\Tests\Test-R2.7.py *> $testLog
+          $testExit = $LASTEXITCODE
+          Get-Content -LiteralPath $testLog | ForEach-Object { Write-Host $_ }
+          if ($testExit -ne 0) { exit $testExit }
 
       - name: Run native compiler control-flow tests
         shell: powershell
-        run: .\Test.ps1
+        run: |
+          $stageLog = Join-Path $env:RUNNER_TEMP 'stage7a.log'
+          & .\Test.ps1 *> $stageLog
+          $stageSucceeded = $?
+          Get-Content -LiteralPath $stageLog | ForEach-Object { Write-Host $_ }
+          if (-not $stageSucceeded) { exit 1 }
+
+      - name: Generate R2.7.5 run-bound evidence binding
+        shell: powershell
+        run: |
+          $evidencePath = Join-Path $env:RUNNER_TEMP 'r2-7-evidence-binding.json'
+          & python -I -S .\Tools\R2_7\write_evidence_binding.py $evidencePath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload R2.7.5 evidence-binding artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: r2-7-evidence-binding-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/r2-7-evidence-binding.json
+          if-no-files-found: error
+          retention-days: 90
