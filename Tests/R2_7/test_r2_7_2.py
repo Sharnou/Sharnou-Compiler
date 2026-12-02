@@ -77,7 +77,7 @@ class R272CrosswalkTests(unittest.TestCase):
         self.assertEqual(self.crosswalk["artifact"], "SHARNOU.E3.6.2.R2.7.2.CROSSWALK")
         self.assertEqual(self.crosswalk["version"], "1.0.0")
         self.assertEqual(self.crosswalk["milestone"], "R2.7.2")
-        self.assertEqual(self.crosswalk["status"], "GENERATED_DRAFT_NOT_YET_WINDOWS_QUALIFIED")
+        self.assertEqual(self.crosswalk["status"], "CANDIDATE_EXACT_HEAD_WINDOWS_PASS_FINAL_HEAD_REQUALIFICATION_PENDING")
         self.assertEqual(self.crosswalk["schema_identity"]["id"], self.schema["$id"])
         self.assertEqual(self.crosswalk["schema_identity"]["version"], self.schema["properties"]["schema_version"]["const"])
         self.assertEqual(self.crosswalk["schema_identity"]["digest_profile"], self.schema["properties"]["digest_profile"]["const"])
