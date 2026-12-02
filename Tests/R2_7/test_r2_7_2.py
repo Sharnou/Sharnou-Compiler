@@ -54,7 +54,7 @@ def json_pointer(root: object, pointer: str) -> object:
 
 
 def git_blob_sha1(path: Path) -> str:
-    raw = path.read_bytes()
+    raw = path.read_bytes().replace(b"\r\n", b"\n")
     header = b"blob " + str(len(raw)).encode("ascii") + b"\0"
     return hashlib.sha1(header + raw).hexdigest()
 
