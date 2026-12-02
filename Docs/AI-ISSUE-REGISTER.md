@@ -578,3 +578,12 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 - Remaining R2 dependencies: R2.3 feature/vendor profile; R2.4 provenance and lifecycle; R2.5 canonicalization/address arithmetic; R2.6 schema/semantic tests; R2.7 cross-artifact consistency and owner acceptance.
 
 The design draft does not authorize Decoder A/B implementation or E.3.6.3 corpus freeze.
+
+
+### R2.1/R2.2 final draft-head Windows workflow evidence - 2026-12-02
+
+- Exact design head: `40016f978e2bc261b9e91a34efcaace14bf74055`.
+- Windows run [46861178513](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46861178513): SUCCESS; all workflow steps successful.
+- Strict encoding: 4/4 regression cases; repository scan 31/31 UTF-8/no-BOM.
+- Existing Stage 7A: 23/23, zero failed.
+- This does not qualify any decoder/schema/corpus behavior. R2.1/R2.2 are still design draft pending owner acceptance; R2.3-R2.7 remain open.

@@ -1303,3 +1303,14 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - No JSON Schema, compiler source, decoder implementation, golden vector, test executable, PE verifier, RE-5 run, baseline change, or external toolchain was added or changed. No Windows runtime/decoder test was run in this documentation-only phase.
 - Status: R2.1/R2.2 DESIGN DRAFT GENERATED / STATICALLY CROSS-CHECKED / OWNER ACCEPTANCE PENDING. R2.3-R2.7 remain pending. No owner acceptance is inferred from generation.
 - Next: review R2.1/R2.2 contract decisions, then R2.3 feature-profile/vendor semantics; do not generate the schema before the remaining R2 semantic and provenance gates are closed.
+
+
+## E.3.6.2-R2.1/R2.2 exact-head CI qualification - 2026-12-02
+
+- Final R2.1/R2.2 design draft head before this status-only record: `40016f978e2bc261b9e91a34efcaace14bf74055`.
+- Windows Actions run [46861178513](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46861178513) completed SUCCESS on that exact head. Windows job `143390568167`; Checkout, strict source-encoding verification, and the existing native compiler Stage 7A test step all completed successfully.
+- Strict source-encoding checks: ASCII accepted; valid non-ASCII UTF-8 accepted; malformed UTF-8 rejected; UTF-8 BOM rejected; **31/31 repository files** valid UTF-8 without BOM.
+- Existing Stage 7A suite: **23 passed, 0 failed** (8 positive, 12 negative, 3 machine-instruction presence checks). Combined workflow result PASS.
+- Scope of this evidence is workflow/source-encoding qualification plus the pre-existing Stage 7A regression suite. It does **not** execute or validate the new decoder contract, JSON Schema, AMD64 decoder, golden corpus, or any native decoder implementation; those tests do not yet exist.
+- Final draft artifact blob: `Docs/H4.0-E.3.6.2-R2.1-R2.2-Status-and-Boundary-Semantics.md` SHA `85dc49d5c03a01576d0f667706629f5299b5c790`. Decision record revision: `R2.1-R2.2-draft-2`.
+- R2.1/R2.2 remain DESIGN DRAFT / OWNER ACCEPTANCE PENDING. R2.3-R2.7 remain open. No decoder, PE verifier, RE-5, frozen baseline, or reference-library changes; no PR merge or default-branch promotion.

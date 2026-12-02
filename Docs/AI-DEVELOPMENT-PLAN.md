@@ -419,3 +419,8 @@ AMD APM Volume 3, publication 24594, revision 3.37 (July 2025), sections 1.1.1 a
 6. R2.7 independent consistency audit across architecture, matrices, schema, corpus rules, and decision record; owner acceptance.
 
 No schema or decoder implementation is authorized by this draft. E.3.6.3 corpus derivation remains blocked until E.3.6.2 acceptance; Decoder A/B remain blocked until E.3.6.3 corpus freeze. No compiler source, PE verifier, RE-5, baseline, or workflow-policy changes are included.
+
+
+### R2.1/R2.2 exact-head qualification record - 2026-12-02
+
+The R2.1/R2.2 specification draft at exact head `40016f978e2bc261b9e91a34efcaace14bf74055` passed the repository's Windows workflow in [run 46861178513](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46861178513): source-encoding regression 4/4, repository scan 31/31 valid UTF-8/no-BOM files, existing Stage 7A 23/23, no failed workflow steps. This is not decoder/schema/corpus execution; those remain unimplemented. R2.1/R2.2 owner acceptance is pending, and R2.3-R2.7 remain outstanding.
