@@ -74,6 +74,26 @@ class ValidationReport:
 def _fail(code: str, message: str, path: str = "$") -> None:
     raise ContractValidationError(code, message, path)
 
+
+def _validate_sha256_fields(value: Any, path: str = "$") -> None:
+    """Reject malformed raw SHA-256 fields before comparing their digests."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            item_path = f"{path}.{key}"
+            if key == "sha256" or key.endswith("_sha256"):
+                if not isinstance(item, str) or len(item) != 64 or any(char not in "0123456789abcdef" for char in item):
+                    _fail("CANONICAL.INVALID_HASH", "SHA-256 must be exactly 64 lowercase hexadecimal digits", item_path)
+            elif key.endswith("_sha256s") and isinstance(item, list):
+                for index, digest in enumerate(item):
+                    if not isinstance(digest, str) or len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+                        _fail("CANONICAL.INVALID_HASH", "SHA-256 must be exactly 64 lowercase hexadecimal digits", f"{item_path}[{index}]")
+            else:
+                _validate_sha256_fields(item, item_path)
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            _validate_sha256_fields(item, f"{path}[{index}]")
+
+
 def _domain_digest(domain: bytes, value: Any) -> str:
     return hashlib.sha256(domain + canonicalize_jcs(value)).hexdigest()
 
@@ -119,7 +139,14 @@ def _validate_canonicality(address: dict[str, Any], path: str) -> None:
 def _validate_decode_and_bytes(record: dict[str, Any]) -> None:
     source = record["input"]
     result = record["decode_result"]
-    raw = bytes.fromhex(source["bytes_hex"])
+    encoded_bytes = source.get("bytes_hex")
+    if (
+        not isinstance(encoded_bytes, str)
+        or len(encoded_bytes) % 2 != 0
+        or any(char not in "0123456789abcdef" for char in encoded_bytes)
+    ):
+        _fail("BYTES.HEX_NON_CANONICAL", "bytes_hex must be lowercase, even-length hexadecimal without prefixes or separators", "$.record.input.bytes_hex")
+    raw = bytes.fromhex(encoded_bytes)
     if source["byte_length"] != len(raw):
         _fail("BYTES.LENGTH_MISMATCH", "byte_length does not equal bytes_hex length", "$.record.input.byte_length")
     if hashlib.sha256(raw).hexdigest() != source["bytes_sha256"]:
@@ -242,6 +269,8 @@ def _validate_addresses(record: dict[str, Any]) -> None:
         operation = calculation.get("operation_kind")
         if operation == "SEQUENTIAL_NEXT":
             _fail("RESULT.NEXT_ADDRESS_NOT_ALLOWED", "sequential next address belongs only in next_decode_address", path)
+        if state == "ARCHITECTURAL_RULE_PENDING" and "value" in calculation:
+            _fail("ADDRESS.ARCHITECTURAL_RULE_PENDING", "pending architectural rule cannot carry a wrapped target", path)
         if state == "COMPUTED" and "value" not in calculation:
             _fail("ADDRESS.U64_OVERFLOW", "COMPUTED address requires a value", path)
         if state != "COMPUTED" and "value" in calculation:
@@ -269,8 +298,7 @@ def _validate_addresses(record: dict[str, Any]) -> None:
                     _fail("ADDRESS.U64_OVERFLOW", "relative target overflows the representable u64 range", path)
                 if calculation["value"] != _hex_width(target, 16):
                     _fail("RESULT.NEXT_ADDRESS_MISMATCH", "relative target differs from checked base plus signed displacement", path)
-            elif state == "ARCHITECTURAL_RULE_PENDING" and "value" in calculation:
-                _fail("ADDRESS.ARCHITECTURAL_RULE_PENDING", "pending architectural rule cannot carry a wrapped target", path)
+
 
 
 def _validate_qualification(record: dict[str, Any], context: ValidationContext, deferred: list[str]) -> None:
@@ -394,7 +422,7 @@ def _validate_lifecycle(envelope: dict[str, Any], context: ValidationContext, de
         else:
             expected_previous = compute_lifecycle_event_digest(history[index - 1])
             if event.get("previous_event_sha256") != expected_previous:
-                _fail("LIFECYCLE.EVENT_CHAIN_MISMATCH", "previous_event_sha256 does not match prior event", path)
+                _fail("LIFECYCLE.HISTORY_MUTATED", "a historical event no longer matches the retained successor hash link", path)
             if event.get("prior_state") != previous_state:
                 _fail("LIFECYCLE.EVENT_CHAIN_MISMATCH", "prior_state does not equal previous event new_state", path)
 
@@ -473,6 +501,12 @@ def evaluate_feature_expression(expression: dict[str, Any], facts: Mapping[str, 
     children = expression.get("children")
     if not isinstance(children, list) or not children:
         _fail("FEATURE.INVALID_EXPRESSION", f"{operator} requires non-empty children")
+    try:
+        child_encodings = [canonicalize_jcs(child) for child in children]
+    except ContractValidationError:
+        _fail("FEATURE.INVALID_EXPRESSION", "feature-expression operands must be canonical JSON values")
+    if len(child_encodings) != len(set(child_encodings)):
+        _fail("FEATURE.INVALID_EXPRESSION", "duplicate operands are prohibited unless explicit multiplicity is defined")
     if operator == "AT_LEAST":
         threshold = expression.get("threshold")
         if not isinstance(threshold, int) or isinstance(threshold, bool) or not 1 <= threshold <= len(children):
@@ -995,6 +1029,7 @@ def validate_semantics(envelope: dict[str, Any], context: ValidationContext | No
         context = ValidationContext()
     if not isinstance(envelope, dict) or not isinstance(envelope.get("record"), dict):
         _fail("SCHEMA.TYPE", "validation envelope and record must be objects")
+    _validate_sha256_fields(envelope)
     record = envelope["record"]
     actual_record_digest = compute_record_digest(record)
     if envelope.get("record_sha256") != actual_record_digest:
