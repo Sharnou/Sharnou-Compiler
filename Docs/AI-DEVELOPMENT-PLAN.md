@@ -424,3 +424,8 @@ No schema or decoder implementation is authorized by this draft. E.3.6.3 corpus 
 ### R2.1/R2.2 exact-head qualification record - 2026-12-02
 
 The R2.1/R2.2 specification draft at exact head `40016f978e2bc261b9e91a34efcaace14bf74055` passed the repository's Windows workflow in [run 46861178513](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46861178513): source-encoding regression 4/4, repository scan 31/31 valid UTF-8/no-BOM files, existing Stage 7A 23/23, no failed workflow steps. This is not decoder/schema/corpus execution; those remain unimplemented. R2.1/R2.2 owner acceptance is pending, and R2.3-R2.7 remain outstanding.
+
+
+### R2.1/R2.2 refinement - candidate extent
+
+Revision `R2.1-R2.2-draft-3` introduces `candidate_extent` separately from architectural `instruction_length`. A syntactic candidate span may be known even for an invalid or architecturally indeterminate form; it remains diagnostic evidence and does not authorize automatic advancement. Candidate states are `DETERMINED`, `INCOMPLETE`, `EXCEEDS_15`, and `UNDETERMINED`. Fifteen prefix bytes alone prove the encoding would exceed the 15-byte maximum because no opcode can fit; offset 15 is not read. Only architecturally valid complete candidates expose `instruction_length` and `next_decode_address`. This is a specification refinement only; no schema/decoder implementation is present.

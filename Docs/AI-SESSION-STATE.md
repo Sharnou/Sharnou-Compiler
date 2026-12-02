@@ -1314,3 +1314,11 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Scope of this evidence is workflow/source-encoding qualification plus the pre-existing Stage 7A regression suite. It does **not** execute or validate the new decoder contract, JSON Schema, AMD64 decoder, golden corpus, or any native decoder implementation; those tests do not yet exist.
 - Final draft artifact blob: `Docs/H4.0-E.3.6.2-R2.1-R2.2-Status-and-Boundary-Semantics.md` SHA `85dc49d5c03a01576d0f667706629f5299b5c790`. Decision record revision: `R2.1-R2.2-draft-2`.
 - R2.1/R2.2 remain DESIGN DRAFT / OWNER ACCEPTANCE PENDING. R2.3-R2.7 remain open. No decoder, PE verifier, RE-5, frozen baseline, or reference-library changes; no PR merge or default-branch promotion.
+
+
+## R2.1/R2.2 refinement - candidate extent distinction - 2026-12-02
+
+- Refined the contract to distinguish a **syntactic `candidate_extent`** from an **architectural `instruction_length`**. The parser may know the full candidate byte extent even when the form is invalid or architectural validity is indeterminate; this is diagnostic evidence only and never authorizes stream advancement.
+- Candidate extent states: `DETERMINED`, `INCOMPLETE`, `EXCEEDS_15`, `UNDETERMINED`. Only `DETERMINED` carries candidate length and exact bytes. `instruction_length` remains restricted to complete architecturally valid encodings and must match a determined candidate extent.
+- Added cases for invalid-but-extent-determined, indeterminate-but-extent-determined, invalid-before-extent-determined, and overlength proof from 15 prefix bytes alone. Fifteen prefix bytes already prove no opcode can fit within the 15-byte ceiling; the decoder must not read offset 15. Decision record revision: `R2.1-R2.2-draft-3`.
+- No executable decoder test or schema was created. Prior exact-head workflow evidence on revision 2 remains run [46861494335](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46861494335) at `e0a64c4e3f4857a752444b7680ce0ca0874b93d8`; the new refinement needs its own exact-head Windows workflow qualification.

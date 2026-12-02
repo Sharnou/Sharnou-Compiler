@@ -587,3 +587,8 @@ The design draft does not authorize Decoder A/B implementation or E.3.6.3 corpus
 - Strict encoding: 4/4 regression cases; repository scan 31/31 UTF-8/no-BOM.
 - Existing Stage 7A: 23/23, zero failed.
 - This does not qualify any decoder/schema/corpus behavior. R2.1/R2.2 are still design draft pending owner acceptance; R2.3-R2.7 remain open.
+
+
+### R2.1/R2.2 refinement finding - syntactic candidate extent
+
+A further contract ambiguity was closed: a parser can establish a complete syntactic byte extent even if the candidate is architecturally invalid or its legality is indeterminate. The contract now records that as `candidate_extent` (DETERMINED / INCOMPLETE / EXCEEDS_15 / UNDETERMINED), separate from architectural `instruction_length`. This preserves parse evidence without falsely declaring an architectural instruction boundary or authorizing advancement. Candidate lengths for invalid forms are not consumed bytes. A 15-byte stream consisting only of prefixes is already provably overlength; no sixteenth-byte read is required. Revision: `R2.1-R2.2-draft-3`; owner acceptance remains pending.
