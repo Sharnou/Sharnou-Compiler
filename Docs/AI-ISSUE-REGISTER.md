@@ -748,3 +748,13 @@ Coverage audit correction: the R2.6 matrix is expanded to 99 data rows: the orig
 - Failed attempts 46900900199, 46901075983, 46901293053 and 46902025221 are retained with root causes in session state; fixes were followed by this passing run.
 - Scope: strict parser, pinned schema-subset runtime validation and JCS only. R2.6.3 semantic validator and R2.6.4 fixture corpus remain pending. No 45-invariant closure claimed.
 - Next: R2.6.3 semantic validator against schema v1.0.0.
+
+
+## R2.6.3.4 - Exact CI evidence and lifecycle binding
+
+- Implemented caller-supplied CI evidence binding for PASS qualification and OWNER_ACCEPTED events.
+- Exact-head Windows run [46910944516](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46910944516), head `ab21d0fb3624a993221f03b6ed1a2bf9f3acd186`: R2.6 120/120, source encoding 5/5, repository 45/45 UTF-8/no-BOM, Stage 7A 23/23; all required steps successful.
+- New reason code: `EVIDENCE.TEST_STEP_NOT_PASSED`.
+- Deferred evidence no longer reports `ValidationReport.passed=true`.
+- Remaining: R2.6.3.5 integration/coverage audit and R2.6.4 executable fixture corpus. Do not claim 45/45 CAN executable coverage yet.
+- Owner review remains deferred until native Sharnou executable availability. PR #128 remains OPEN / DRAFT / UNMERGED.

@@ -576,3 +576,12 @@ Windows Server 2025 was observed with Python 3.12.10. The R2.6 code uses no 3.13
 ### R2.6.2 execution evidence - 2026-12-02
 
 Windows run [46902198847](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46902198847) passed on exact PR head `23060a4aebc954ad4000b6b1093ce2132304c07b`: R2.6.2 35/35; source encoding 5/5 cases and 42/42 files; Stage 7A 23/23; all steps successful. Python 3.12+ is the supported minimum and user Python 3.13 is supported. The early runner/CI integration was advanced to qualify the parser before R2.6.3. This proves only the strict parser, declared 21-keyword schema subset and JCS tests; no R2.6.3 semantic invariants or CAN-001..CAN-045 closure are claimed. Next: R2.6.3 semantic validator.
+
+
+## R2.6.3.4 exact CI qualification and lifecycle evidence binding - 2026-12-02
+
+Implemented exact caller-supplied CI evidence binding for `qualification.status=PASS` and OWNER_ACCEPTED lifecycle events. The validator now compares exact repository/commit/head, workflow path/blob, run/attempt/job, runner, command, suite identity/hash, step conclusions/counts, result artifact identities and evidence SHA-256 set. Failed runs/steps are rejected. Any deferred required evidence makes `ValidationReport.passed` false.
+
+Exact-head Windows PR run [46910944516](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46910944516) passed on commit `ab21d0fb3624a993221f03b6ed1a2bf9f3acd186`: 120/120 R2.6 tests (50 parser/schema/JCS + 70 semantic), source encoding 5/5, repository 45/45 UTF-8/no-BOM, Stage 7A 23/23. All required workflow steps succeeded.
+
+This closes only the current R2.6.3.4 implementation and regression scope. The 99-row matrix and 45 mapped-negative rows are not yet equivalent to an executable fixture corpus. Next: R2.6.3.5 invariant-to-test coverage audit, then R2.6.4 executable fixtures for every required row. No decoder/corpus freeze, PE verifier, RE-5, external toolchain, promotion or merge. Owner review remains deferred until a genuine native Sharnou executable is available.

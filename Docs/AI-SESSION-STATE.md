@@ -1,6 +1,6 @@
 # AI Session State - Sharnou Compiler
 
-**Last updated:** 2026-12-01 Africa/Cairo
+**Last updated:** 2026-12-02 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Branch:** `Sharnou-Compiler`  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
@@ -1516,3 +1516,23 @@ The implementation uses no Python 3.13-only syntax or API. The supported minimum
 - Preserved failed-run history: 46900900199 (zero-byte PowerShell byte-array binding); 46901075983 and 46901293053 (initial Python 3.13 floor vs runner 3.12.10); 46902025221 (intermediate runner referenced MIN_PYTHON before its definition/import). Root causes were corrected; the latest exact-head run passed.
 - R2.6.3 semantic validator and R2.6.4 fixture corpus remain NOT IMPLEMENTED. No CAN-001..CAN-045 closure is claimed.
 - Owner review remains deferred until native Sharnou executable availability. PR #128 remains open/draft/unmerged.
+
+
+## R2.6.3.4 exact CI qualification and lifecycle binding - 2026-12-02
+
+**Disposition: IMPLEMENTED / EXACT-HEAD WINDOWS CI PASS / R2.6.4 FIXTURE CORPUS NOT YET QUALIFIED.**
+
+- Starting HEAD: `3767bd49d22d1bf4b3f22e37d1163a1ffa3f2314`.
+- Implementation commit: `ab21d0fb3624a993221f03b6ed1a2bf9f3acd186`.
+- Changed implementation: `Tools/R2_6/semantic.py`; regression tests: `Tests/R2_6/test_r2_6_3.py`; contract update: `Docs/H4.0-E.3.6.2-R2.6.3-Executable-Semantic-Validation.md`.
+- Exact-head PR Windows run [46910944516](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46910944516): SUCCESS on exact head `ab21d0fb3624a993221f03b6ed1a2bf9f3acd186`; Windows Server 2025 x64; R2.6 suite 120/120; source-encoding regressions 5/5; repository scan 45/45 UTF-8/no-BOM; Stage 7A 23/23; all required workflow steps successful.
+- R2.6.3 suite increased from 60 to 70 tests; R2.6.2 remains 50 tests. Combined R2.6 runner total is 120.
+- New exact qualification binding compares repository, source/head SHA, workflow path/blob, run/attempt/job, runner identity, command, test suite identity/hash, step conclusions/counts, result artifact identities and evidence hashes. Failed run/steps are rejected. OWNER_ACCEPTED history must bind exactly the same evidence hash list as the CI context.
+- Deferred evidence now makes `ValidationReport.passed` false. DRAFT records may retain deferred checks, but they are not reported as qualified passes.
+- Ten new regression tests cover exact CI context, missing context, head/workflow mismatch, failed run/step/count, result-artifact mismatch, owner evidence-set binding and history-chain tampering.
+- This does not prove the caller-supplied CI metadata is cryptographically authentic; no implicit network access or signature verification is performed.
+- The 99-row matrix and 45/45 CAN traceability are planning coverage only. Do not claim all 45 invariants have independent fixture cases until R2.6.3.5/R2.6.4 completes the test-to-invariant audit and fixture suite.
+- No Decoder A/B, golden corpus freeze, PE verifier, RE-5, baseline, pinned reference, external toolchain, compiler promotion, PR merge or default-branch change.
+- PR #128 remains OPEN / DRAFT / UNMERGED. Owner review remains deferred until a genuine native Sharnou executable is available.
+
+**Next:** R2.6.3.5 semantic integration and invariant-to-test coverage audit; then R2.6.4 executable fixture corpus covering the 99-row matrix and all 45 mapped negative invariants.

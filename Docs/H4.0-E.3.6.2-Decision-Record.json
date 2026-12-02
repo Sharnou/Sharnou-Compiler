@@ -78,7 +78,7 @@
     "r2_3_feature_profile_semantics": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / SEMANTIC_EXECUTION_NOT_RUN",
     "r2_4_binary_provenance_lifecycle": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / PROVENANCE_SEMANTIC_VALIDATION_NOT_RUN",
     "r2_5_canonicalization_invariants": "DESIGN_DRAFT_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_EXECUTION_NOT_RUN / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE",
-    "r2_6_schema_semantic_validation": "MILESTONE_PLAN_GENERATED / IMPLEMENTATION_NOT_STARTED / WINDOWS_SEMANTIC_EXECUTION_NOT_RUN",
+    "r2_6_schema_semantic_validation": "R2.6.1 schema v1.3.0 DRAFT / R2.6.2 PASS 50/50 / R2.6.3 PASS 70/70 on exact-head Windows CI / R2.6.4 fixture corpus NOT QUALIFIED",
     "r2_7_cross_artifact_acceptance": "NOT_STARTED",
     "r2_4_workflow_run": "46868880317",
     "r2_4_qualified_head": "a087c0ddb5419aab4317674e3358caf313c1524d",
@@ -91,7 +91,7 @@
     "r2_5_final_status_head_workflow": "PASS",
     "r2_5_final_status_head": "a6b514e38390115b5abcd0bba892d4c30d07fd37",
     "owner_review_policy": "DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE_PER_USER_DIRECTION",
-    "native_sharnou_executable": "NOT_ESTABLISHED_BY_R2.5_WORKFLOW",
+    "native_sharnou_executable": "NOT_ESTABLISHED_BY_R2.6_WINDOWS_WORKFLOW",
     "r2_6_plan_windows_workflow": "PASS",
     "r2_6_plan_workflow_run": "46891438934",
     "r2_6_plan_qualified_head": "bd2c0e7c31f234caa557de6e84325fa11f0fbc68",
@@ -107,9 +107,17 @@
     "r2_6_matrix_traceability": "PASS / 99_DATA_ROWS / 45_OF_45_R2_5_INVARIANTS_MAPPED",
     "r2_6_matrix_traceability_head": "04e8323ab59b13be780773d4a8c42253bd3a5682",
     "r2_6_matrix_traceability_workflow_run": "46892411399",
-    "r2_6_matrix_traceability_workflow": "WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_VALIDATION_NOT_RUN"
+    "r2_6_matrix_traceability_workflow": "WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_VALIDATION_NOT_RUN",
+    "r2_6_3_ci_evidence_binding": "IMPLEMENTED / 10 NEW TESTS / EXACT-HEAD WINDOWS PASS",
+    "r2_6_workflow_run": "46910944516",
+    "r2_6_qualified_head": "ab21d0fb3624a993221f03b6ed1a2bf9f3acd186",
+    "r2_6_python_tests": "120/120",
+    "r2_6_source_encoding": "5/5",
+    "r2_6_repository_encoding": "45/45 UTF-8_NO_BOM",
+    "r2_6_stage7a": "23/23",
+    "r2_6_4_fixture_corpus": "NOT_QUALIFIED / 99_ROW_MATRIX / 45_MAPPED_NEGATIVE_ROWS / EXECUTABLE_COVERAGE_AUDIT_PENDING"
   },
-  "next": "Implement R2.6.1 strict schema, then R2.6.2 duplicate-key-aware parser/JCS canonicalizer, R2.6.3 semantic validator and R2.6.4 fixture suite, all runnable under Windows PowerShell 5.1 without a Sharnou product EXE. Only report semantic PASS after exact-head Windows CI executes the new suite. R2.7 cross-artifact closure follows. Owner review remains deferred until a native Sharnou executable exists.",
+  "next": "R2.6.3.5 semantic integration and invariant-to-test coverage audit; then R2.6.4 executable fixtures for all 99 matrix rows and 45 mapped CAN-001..CAN-045 negative cases. R2.7 cross-artifact closure follows. Owner review remains deferred until a genuine native Sharnou executable exists.",
   "contract_revision": "R2.1-R2.5-draft-1",
   "contract_decisions": {
     "status_dimensions": {
