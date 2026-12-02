@@ -452,7 +452,7 @@ def _validate_cpu_profile(record: dict[str, Any], context: ValidationContext, de
 
     _check_sorted(arch["source_manifest_ids"], "$.record.architecture_context.source_manifest_ids")
     _check_sorted(cpu["source_manifest"], "$.record.cpu_profile.source_manifest")
-    _check_sorted(scope["member_scope_ids"], "$.record.cpu_profile.capture_scope.member_scope_ids")
+    _check_sorted(scope.get("member_scope_ids", []), "$.record.cpu_profile.capture_scope.member_scope_ids")
 
     queries = cpu["cpuid_evidence"]
     query_by_id: dict[str, dict[str, Any]] = {}
@@ -491,7 +491,7 @@ def _validate_cpu_profile(record: dict[str, Any], context: ValidationContext, de
     elif queries:
         _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "uncaptured profile must not carry CPUID query evidence", "$.record.cpu_profile.cpuid_evidence")
 
-    member_ids = scope["member_scope_ids"]
+    member_ids = scope.get("member_scope_ids", [])
     if kind == "PROCESSOR_SET" and not member_ids:
         _fail("FEATURE.PROFILE_EVIDENCE_INCOMPLETE", "PROCESSOR_SET requires explicit member_scope_ids", "$.record.cpu_profile.capture_scope.member_scope_ids")
     if kind in ("OBSERVED_LOGICAL_PROCESSOR", "VM_GUEST_VIEW"):
