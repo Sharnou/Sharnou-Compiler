@@ -90,7 +90,7 @@ Run from the Sharnou-Compiler repository root:
     python --version
     python -I -S Tests/Test-R2.6.py
 
-The isolated runner executes the checked-in R2.6.2 50-case suite against the pinned schema. It is separate from the native Sharnou compiler and does not qualify R2.6.3 semantic invariants or the R2.6.4 fixture corpus.
+The isolated runner executes the integrated R2.6.2 parser/schema/JCS suite, R2.6.3 semantic suite, R2.6.3.5 CAN coverage audit and R2.6.4 fixture corpus. The exact PR-head Windows run [46924966227](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46924966227) passed 168/168 R2.6 tests, source encoding 5/5, repository scan 49/49 UTF-8/no-BOM, and Stage 7A 23/23. The R2.6.4 manifest binds all 99 validation-matrix rows to named executable tests and expected outcomes/reason codes. Ten byte vectors check normalized-record consistency only; they do not invoke or qualify a Sharnou decoder. This validator remains separate from the native Sharnou compiler.
 
 ## Baseline regression note
 
