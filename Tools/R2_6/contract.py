@@ -284,6 +284,26 @@ def validate_instance(instance: Any, schema: dict[str, Any], max_depth: int = 12
     validate_schema_definition(schema)
     definitions = schema["$defs"]
 
+    def instance_fail(code: str, message: str, path: str) -> None:
+        """Normalize known contract-field failures to stable domain reason codes."""
+        leaf = path.rsplit(".", 1)[-1].split("[", 1)[0]
+        if code == "SCHEMA.PATTERN":
+            if leaf == "bytes_hex":
+                code = "BYTES.HEX_NON_CANONICAL"
+            elif leaf == "sha256" or leaf.endswith("_sha256"):
+                code = "CANONICAL.INVALID_HASH"
+            elif leaf == "signed_displacement" or (
+                leaf == "value" and ".instruction_address." in path
+            ) or (
+                leaf == "base" and ".address_calculations[" in path
+            ):
+                code = "CANONICAL.NON_CANONICAL_INTEGER"
+        elif code == "SCHEMA.TYPE" and path.endswith(".instruction_address.value"):
+            code = "CANONICAL.NON_CANONICAL_INTEGER"
+        elif code == "SCHEMA.UNIQUE_ITEMS" and ".feature_requirement_expression.children" in path:
+            code = "FEATURE.INVALID_EXPRESSION"
+        _fail(code, message, path)
+
     def visit(value: Any, node: dict[str, Any], path: str, depth: int) -> None:
         if depth > max_depth:
             _fail("SCHEMA.DEPTH_LIMIT", "maximum instance/schema depth exceeded", path)
@@ -295,15 +315,15 @@ def validate_instance(instance: Any, schema: dict[str, Any], max_depth: int = 12
 
         expected = node.get("type")
         if expected == "object" and not isinstance(value, dict):
-            _fail("SCHEMA.TYPE", "expected object", path)
+            instance_fail("SCHEMA.TYPE", "expected object", path)
         if expected == "array" and not isinstance(value, list):
-            _fail("SCHEMA.TYPE", "expected array", path)
+            instance_fail("SCHEMA.TYPE", "expected array", path)
         if expected == "string" and not isinstance(value, str):
-            _fail("SCHEMA.TYPE", "expected string", path)
+            instance_fail("SCHEMA.TYPE", "expected string", path)
         if expected == "integer" and type(value) is not int:
-            _fail("SCHEMA.TYPE", "expected integer (Boolean is not an integer)", path)
+            instance_fail("SCHEMA.TYPE", "expected integer (Boolean is not an integer)", path)
         if expected == "boolean" and type(value) is not bool:
-            _fail("SCHEMA.TYPE", "expected Boolean", path)
+            instance_fail("SCHEMA.TYPE", "expected Boolean", path)
 
         if "const" in node and canonicalize_jcs(value) != canonicalize_jcs(node["const"]):
             _fail("SCHEMA.CONST", f"value must equal {node['const']!r}", path)
@@ -318,7 +338,7 @@ def validate_instance(instance: Any, schema: dict[str, Any], max_depth: int = 12
             if "maxLength" in node and len(value) > node["maxLength"]:
                 _fail("SCHEMA.BOUNDS", "string is longer than maxLength", path)
             if "pattern" in node and re.fullmatch(node["pattern"], value, re.ASCII) is None:
-                _fail("SCHEMA.PATTERN", f"string does not match {node['pattern']!r}", path)
+                instance_fail("SCHEMA.PATTERN", f"string does not match {node['pattern']!r}", path)
 
         if type(value) is int:
             if abs(value) > MAX_SAFE_INTEGER:
@@ -352,7 +372,7 @@ def validate_instance(instance: Any, schema: dict[str, Any], max_depth: int = 12
                 for index, item in enumerate(value):
                     encoded = canonicalize_jcs(item)
                     if encoded in seen:
-                        _fail("SCHEMA.UNIQUE_ITEMS", "array items must be unique", f"{path}[{index}]")
+                        instance_fail("SCHEMA.UNIQUE_ITEMS", "array items must be unique", f"{path}[{index}]")
                     seen.add(encoded)
             if "items" in node:
                 for index, item in enumerate(value):
