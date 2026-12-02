@@ -47,8 +47,8 @@ from test_r2_6_3 import (
 )
 
 
-REASON_RE = re.compile(r"^[A-Z][A-Z0-9_]+\\.[A-Z][A-Z0-9_]+$")
-REASON_OCCURRENCE_RE = re.compile(r"\\b[A-Z][A-Z0-9_]+\\.[A-Z][A-Z0-9_]+\\b")
+REASON_RE = re.compile(r"^[A-Z][A-Z0-9_]+\.[A-Z][A-Z0-9_]+$")
+REASON_OCCURRENCE_RE = re.compile(r"\b[A-Z][A-Z0-9_]+\.[A-Z][A-Z0-9_]+\b")
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
