@@ -1619,3 +1619,15 @@ The implementation uses no Python 3.13-only syntax or API. The supported minimum
 - Run [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105), exact head `1a104786a60752f972f8ef8820d83cb3eea01ffb`: R2.6 completed 170/170; R2.7.1 executed 9 tests with 7 passed and 2 failed.
 - The two failures were brittle test expectations: one asserted the wrong exact prose fragment for the decision-record status; the other omitted the period in the code-3 markdown table cell. The underlying process exit tests, reference-pinning test, and matrix/CAN cardinality test passed.
 - Corrected both assertions in commit `0279f077ef5db13641acb82e7e2b490a65f3632f`. Preserve run 46932730105 as a failed prequalification attempt; a new exact-head run is required.
+
+### R2.7.1 corrected candidate — exact-head Windows PASS
+
+- Candidate source/status head: `75766b8670830c7a8ee6abf1258492de6a9b6f54`.
+- Exact-head Windows Server 2025 x64 run [46932818353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932818353): SUCCESS; job `windows-stage7a` ID `143646188050`; all workflow steps succeeded.
+- R2.6 integrated suite: **170/170 passed, 0 failed, 0 skipped**. The prior R2.6.4 baseline was 168/168; this branch adds two regression cases for internal-validator-error exit 3 and unknown-fixture exit 4.
+- R2.7.1 cross-artifact suite: **9/9 passed, 0 failed**.
+- Source encoding: **5/5**; repository: **55/55 UTF-8 without BOM**; Stage 7A: **23/23**.
+- The existing PowerShell 5.1 fixture-host regression passed in the integrated R2.6 suite.
+- Earlier failed R2.7.1 run [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105) remains preserved: R2.6 170/170; R2.7.1 7/9 due two brittle assertion expectations. Corrected in commit `0279f077ef5db13641acb82e7e2b490a65f3632f`.
+- Final report records both the failure and the successful candidate run. Additional documentation reconciliation follows; the exact final documentation head requires another Windows run.
+- **R2.7.1 candidate implementation is qualified.** Full R2.7 remains open; next R2.7.2 is architecture-to-contract-to-schema crosswalk.
