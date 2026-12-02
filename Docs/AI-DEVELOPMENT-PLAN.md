@@ -429,3 +429,8 @@ The R2.1/R2.2 specification draft at exact head `40016f978e2bc261b9e91a34efcaace
 ### R2.1/R2.2 refinement - candidate extent
 
 Revision `R2.1-R2.2-draft-3` introduces `candidate_extent` separately from architectural `instruction_length`. A syntactic candidate span may be known even for an invalid or architecturally indeterminate form; it remains diagnostic evidence and does not authorize automatic advancement. Candidate states are `DETERMINED`, `INCOMPLETE`, `EXCEEDS_15`, and `UNDETERMINED`. Fifteen prefix bytes alone prove the encoding would exceed the 15-byte maximum because no opcode can fit; offset 15 is not read. Only architecturally valid complete candidates expose `instruction_length` and `next_decode_address`. This is a specification refinement only; no schema/decoder implementation is present.
+
+
+### R2.1/R2.2 revision 3 qualification - 2026-12-02
+
+Revision `R2.1-R2.2-draft-3` passed the Windows repository workflow at exact design head `faf306f4bdd612a37db3c615ec00cb30301e9c33` in [run 46862177705](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46862177705): source files 31/31, Stage 7A 23/23, all workflow steps successful. The revision adds `candidate_extent` independently of architectural `instruction_length`, and distinguishes 15 prefixes at exactly 15 supplied bytes (already overlength) from a shorter incomplete prefix stream. No decoder/schema/corpus behavior is executed by that workflow; owner acceptance is still pending.

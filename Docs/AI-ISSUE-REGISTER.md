@@ -592,3 +592,10 @@ The design draft does not authorize Decoder A/B implementation or E.3.6.3 corpus
 ### R2.1/R2.2 refinement finding - syntactic candidate extent
 
 A further contract ambiguity was closed: a parser can establish a complete syntactic byte extent even if the candidate is architecturally invalid or its legality is indeterminate. The contract now records that as `candidate_extent` (DETERMINED / INCOMPLETE / EXCEEDS_15 / UNDETERMINED), separate from architectural `instruction_length`. This preserves parse evidence without falsely declaring an architectural instruction boundary or authorizing advancement. Candidate lengths for invalid forms are not consumed bytes. A 15-byte stream consisting only of prefixes is already provably overlength; no sixteenth-byte read is required. Revision: `R2.1-R2.2-draft-3`; owner acceptance remains pending.
+
+
+### R2.1/R2.2 revision 3 - final draft-head workflow qualification
+
+- Exact R2.1/R2.2 design head: `faf306f4bdd612a37db3c615ec00cb30301e9c33`; decision record revision: `R2.1-R2.2-draft-3`.
+- Windows run [46862177705](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46862177705) passed on that exact head. Repository encoding scan 31/31; Stage 7A 23/23; all workflow steps successful.
+- Added `candidate_extent` separately from architectural instruction length; a 15-byte prefix-only sequence is already provably overlength without reading offset 15. No schema, decoder or corpus was implemented or executed. Owner acceptance remains pending.

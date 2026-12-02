@@ -1322,3 +1322,12 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Candidate extent states: `DETERMINED`, `INCOMPLETE`, `EXCEEDS_15`, `UNDETERMINED`. Only `DETERMINED` carries candidate length and exact bytes. `instruction_length` remains restricted to complete architecturally valid encodings and must match a determined candidate extent.
 - Added cases for invalid-but-extent-determined, indeterminate-but-extent-determined, invalid-before-extent-determined, and overlength proof from 15 prefix bytes alone. Fifteen prefix bytes already prove no opcode can fit within the 15-byte ceiling; the decoder must not read offset 15. Decision record revision: `R2.1-R2.2-draft-3`.
 - No executable decoder test or schema was created. Prior exact-head workflow evidence on revision 2 remains run [46861494335](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46861494335) at `e0a64c4e3f4857a752444b7680ce0ca0874b93d8`; the new refinement needs its own exact-head Windows workflow qualification.
+
+
+## R2.1/R2.2 revision 3 exact-head Windows qualification - 2026-12-02
+
+- Final R2.1/R2.2 draft revision: `R2.1-R2.2-draft-3`, exact design head `faf306f4bdd612a37db3c615ec00cb30301e9c33`.
+- Added the separate syntactic `candidate_extent` dimension (DETERMINED / INCOMPLETE / EXCEEDS_15 / UNDETERMINED) so a parser can preserve a candidate byte span for diagnosis without asserting an architectural instruction length or authorizing stream advancement. Architecturally valid `instruction_length` remains distinct and is required to match a determined candidate extent.
+- A 15-byte sequence consisting of prefixes already proves that no opcode can fit within the 15-byte architectural ceiling; it is classified as overlength without reading byte offset 15. Shorter prefix-only input remains truncated when a valid opcode could still fit within byte 15.
+- Windows run [46862177705](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46862177705) passed on the exact design head: 31/31 source files valid UTF-8/no-BOM; Stage 7A 23 passed, 0 failed; all workflow steps succeeded. This run does not execute decoder behavior.
+- No JSON Schema, semantic-validator implementation, golden vectors, Decoder A/B source, native decoder qualification or corpus freeze. R2.1/R2.2 remain DESIGN DRAFT / OWNER ACCEPTANCE PENDING.
