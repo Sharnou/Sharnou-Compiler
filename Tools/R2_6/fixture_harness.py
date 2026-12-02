@@ -25,11 +25,35 @@ SUPPORTED_CAPABILITIES = frozenset({
     "r2-6-semantic-validation",
 })
 
+EXIT_ACCEPTED = 0
+EXIT_RECORD_REJECTED = 1
+EXIT_MALFORMED_INPUT = 2
+EXIT_VALIDATOR_INTERNAL_ERROR = 3
+EXIT_UNSUPPORTED_REQUIRED_CAPABILITY = 3
+EXIT_FIXTURE_EXPECTATION_MISMATCH = 4
+EXIT_HARNESS_FAILURE = 4
+
+_ERROR_EXIT_CODES = {
+    "UNSUPPORTED_REQUIRED_CAPABILITY": EXIT_UNSUPPORTED_REQUIRED_CAPABILITY,
+    "FIXTURE_INTERNAL_ERROR": EXIT_VALIDATOR_INTERNAL_ERROR,
+    "FIXTURE_EXPECTATION_MISMATCH": EXIT_FIXTURE_EXPECTATION_MISMATCH,
+    "UNKNOWN_FIXTURE": EXIT_HARNESS_FAILURE,
+}
+
+
+def _error_exit_code(code: str) -> int:
+    """Map each stable error class to the published process-exit contract.
+
+    Unknown error identifiers fail closed as validator-internal errors. They
+    must never be silently classified as fixture expectation mismatches.
+    """
+    return _ERROR_EXIT_CODES.get(code, EXIT_VALIDATOR_INTERNAL_ERROR)
+
 
 def _write_error(code: str, details: dict[str, str]) -> int:
     payload = {"error": code, **details}
     sys.stderr.write(json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n")
-    return 3 if code == "UNSUPPORTED_REQUIRED_CAPABILITY" else 4
+    return _error_exit_code(code)
 
 
 def _run_fixture(fixture_id: str) -> int:
@@ -78,7 +102,7 @@ def _run_fixture(fixture_id: str) -> int:
         "deferred_checks": list(report.deferred_checks),
     }
     sys.stdout.write(json.dumps(result, sort_keys=True, separators=(",", ":")) + "\n")
-    return 0
+    return EXIT_ACCEPTED
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -101,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
                 "UNSUPPORTED_REQUIRED_CAPABILITY",
                 {"capability": args.require_capability, "required": "FAIL_CLOSED"},
             )
-        return 0
+        return EXIT_ACCEPTED
 
     return _run_fixture(args.fixture)
 
