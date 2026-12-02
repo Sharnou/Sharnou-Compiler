@@ -270,13 +270,13 @@ class R264BoundaryAndPositiveFixtureTests(unittest.TestCase):
                 value = _make_valid_instruction(payload)
                 report = r263.validate_record_bytes(_raw(value), r263.SCHEMA)
                 independent_digest = hashlib.sha256(
-                    b"SHARNOU:E3.6.2:RECORD:V1\x00" + r263.canonicalize_jcs(value["record"])
+                    b"SHARNOU:E3.6.2:RECORD:V1\x00" + r262.canonicalize_jcs(value["record"])
                 ).hexdigest()
                 self.assertTrue(report.passed)
                 self.assertEqual(report.deferred_checks, ())
                 self.assertEqual(report.record_sha256, independent_digest)
                 self.assertEqual(report.record_sha256, value["record_sha256"])
-                self.assertEqual(report.canonical_record, r263.canonicalize_jcs(value["record"]))
+                self.assertEqual(report.canonical_record, r262.canonicalize_jcs(value["record"]))
 
     def test_decoder_unsupported_is_not_architecturally_invalid(self):
         value = _make_valid_instruction(b"\x0f\x0b")
@@ -457,10 +457,14 @@ class R264FixtureCorpusAuditTests(unittest.TestCase):
                 ("negative_module", "negative_tests"),
                 ("positive_module", "positive_tests"),
             ):
+                methods = _split(fixture[methods_field])
                 module_name = fixture[module_field]
+                if not methods:
+                    self.assertEqual(module_name, "", fixture["fixture_id"])
+                    continue
                 self.assertIn(module_name, permitted_modules, fixture["fixture_id"])
                 self.assertIn(f'"{module_name}"', runner, fixture["fixture_id"])
-                for method_name in _split(fixture[methods_field]):
+                for method_name in methods:
                     method = _test_method(module_name, method_name)
                     self.assertTrue(callable(method), f"{fixture['fixture_id']} -> {method_name}")
 
