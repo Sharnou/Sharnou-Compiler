@@ -796,3 +796,20 @@ Head `b2afb1e1940c298400bb172a22360205498d763d` passed exact-head Windows PR run
 - Failed prequalification [46924407972](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46924407972) is preserved with causes and repairs in the milestone audit report.
 - **Next:** R2.7 cross-artifact consistency. No decoder A/B, decoder corpus freeze, PE verifier promotion, RE-5, compiler promotion, PR merge or default-branch change. PR #128 remains open/draft/unmerged; owner review remains deferred until native Sharnou executable availability.
 - Audit: `Docs/H4.0-E.3.6.2-R2.6.4-Executable-99-Row-Fixture-Corpus.md`.
+
+
+## R2.7.1 — Contract identity and fixture exit-code reconciliation
+
+**Status:** SOURCE CHANGES IMPLEMENTED / WINDOWS QUALIFICATION PENDING.
+
+Root-cause defects and corrections:
+1. `FIXTURE_INTERNAL_ERROR` previously fell through to exit 4. It now maps to exit 3, matching the R2.6 specification's validator-internal-error category.
+2. `UNKNOWN_FIXTURE` now maps explicitly to exit 4 (fixture harness failure).
+3. Unknown error classes default fail-closed to exit 3.
+4. The schema's identity and version const were 1.3.0, but its description still said 1.0.0. The description is synchronized without changing structural semantics.
+5. The R2.6.2 document's forward reference to schema 1.0.0 is corrected to 1.3.0; historical 1.0.0 evidence remains historical.
+6. The decision record's current status/schema version had not been reconciled with completed R2.6.4; its current status and schema revision history are updated.
+
+New executable checks: isolated suite `Tests/R2_7/test_r2_7_1.py`, runner `Tests/Test-R2.7.py`, plus two exit-path regressions added to the existing R2.6.4 suite. Windows workflow now includes the R2.7.1 runner. Exact-head Windows qualification is required and remains pending until inspected.
+
+**Next:** qualify R2.7.1 on the exact final PR head; proceed to R2.7.2 only after pass. Keep PR #128 OPEN / DRAFT / UNMERGED. No Decoder A/B, corpus freeze, PE verifier promotion, RE-5, compiler promotion or default-branch update.
