@@ -157,7 +157,7 @@ class R273RegistryIntegrityTests(unittest.TestCase):
 
     def test_native_read_boundary_is_not_falsely_marked_qualified(self):
         gate = self.registry["physical_read_boundary"]
-        self.assertEqual(gate["status"], "PROTOCOL_DEFINED_NATIVE_EXECUTION_NOT_QUALIFIED")
+        self.assertEqual(gate["status"], "PROTOCOL_DEFINED_NATIVE_EXECUTION_NOT_RUN_NOT_QUALIFIED")
         self.assertFalse(gate["decoder_a_entry_present"])
         self.assertFalse(gate["decoder_b_entry_present"])
         self.assertEqual(gate["guard_page_execution"], "NOT_RUN")
