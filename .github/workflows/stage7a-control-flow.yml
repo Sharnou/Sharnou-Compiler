@@ -32,7 +32,7 @@ jobs:
           $pythonVersion = & python -I -S -c "import sys; print('{0}.{1}.{2}'.format(*sys.version_info[:3]))"
           if ($LASTEXITCODE -ne 0) { exit 3 }
           if ([version]::Parse($pythonVersion) -lt [version]'3.12') {
-              Write-Error "Python 3.13 or newer is required; found $pythonVersion."
+              Write-Error "Python 3.12 or newer is required; found $pythonVersion."
               exit 3
           }
           & python -I -S .\Tests\Test-R2.6.py

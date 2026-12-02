@@ -1,4 +1,4 @@
-"""Isolated Python 3.13 entry point for the R2.6 contract test suite."""
+"""Isolated Python 3.12+ entry point for the R2.6 contract test suite."""
 from __future__ import annotations
 
 import importlib.util
@@ -7,9 +7,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if sys.version_info < (3, 12):
+if sys.version_info < MIN_PYTHON:
     print(
-        "BLOCKED: R2.6 requires Python 3.13 or newer; "
+        f"BLOCKED: R2.6 requires Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} or newer; "
         f"found {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}.",
         file=sys.stderr,
     )
@@ -18,7 +18,7 @@ if sys.version_info < (3, 12):
 sys.path.insert(0, str(ROOT))
 
 try:
-    from Tools.R2_6.contract import ContractValidationError, load_schema
+    from Tools.R2_6.contract import ContractValidationError, MIN_PYTHON, load_schema
 except Exception as exc:
     print(f"BLOCKED: R2.6 validator import failed: {exc}", file=sys.stderr)
     raise SystemExit(3)
