@@ -773,3 +773,14 @@ The final status head `80d8ff48892cd2f44341ddc3332debeb44db09e8` passed Windows 
 ### Final repository-head reconciliation
 
 Head `b2afb1e1940c298400bb172a22360205498d763d` passed exact-head Windows PR run [46912331385](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46912331385): R2.6 120/120, encoding 5/5, repository 45/45 UTF-8/no-BOM, Stage 7A 23/23.
+
+
+## R2.6.3.5 — semantic integration and invariant traceability CLOSED (2026-12-02)
+
+- CAN-001 through CAN-045 are each linked in `Docs/H4.0-E.3.6.2-R2.6.3.5-Invariant-Test-Coverage.csv` to executable negative test method(s), stable reason code(s), positive acceptance control(s) and validator layer.
+- Added `Tests/R2_6/test_r2_6_3_5_coverage.py` to the canonical isolated R2.6 runner. It guards the 45-ID order/uniqueness, source-matrix reason-code agreement, negative method presence/reason assertions, positive method presence/assertions and row completeness.
+- Repaired schema-to-semantic reason-code mismatches for canonical hashes, bytes hex, fixed-width address encodings and duplicate feature expression operands; added relative-address, processor-set, OS-state, transformation lineage, lifecycle history and guest CPUID-scope regressions.
+- Exact source/test candidate `f41bf8f34884ba6fb65f94cc642f4ffc42e0b6a1` passed Windows Server 2025 x64 run [46920307005](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46920307005): R2.6 146/146, source encoding 5/5, repository 46/46 UTF-8/no-BOM, Stage 7A 23/23; all required steps successful.
+- Failure runs [46919471124](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46919471124) and [46920086596](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46920086596) remain preserved; all five reported failures were repaired before the final passing candidate.
+- **Next:** R2.6.4 executable fixture corpus for the 99-row matrix. Traceability coverage is not corpus completion. No Decoder A/B, corpus freeze, PE verifier, RE-5, compiler promotion, PR merge or default-branch change. PR #128 remains open/draft/unmerged; owner review remains deferred until native Sharnou executable availability.
+- Audit report: `Docs/H4.0-E.3.6.2-R2.6.3.5-Invariant-Test-Coverage-Audit.md`.
