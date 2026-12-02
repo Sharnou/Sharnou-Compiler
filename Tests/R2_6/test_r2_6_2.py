@@ -28,7 +28,7 @@ ZERO_SHA256 = "0" * 64
 def minimal_valid_record() -> dict:
     return {
         "schema_id": "SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD",
-        "schema_version": "1.2.0",
+        "schema_version": "1.3.0",
         "digest_profile": "SHARNOU-JCS-1",
         "record_sha256": ZERO_SHA256,
         "record": {
@@ -355,8 +355,8 @@ class SchemaSubsetTests(unittest.TestCase):
         self.assert_code("CANONICAL.UNKNOWN_CORE_FIELD", validate_instance, value, self.schema)
 
 
-    def test_schema_v1_2_0_is_pinned(self):
-        self.assertEqual(self.schema["properties"]["schema_version"]["const"], "1.2.0")
+    def test_schema_v1_3_0_is_pinned(self):
+        self.assertEqual(self.schema["properties"]["schema_version"]["const"], "1.3.0")
 
     def test_lifecycle_history_is_outside_record_digest_scope(self):
         value = minimal_valid_record()
@@ -372,6 +372,18 @@ class SchemaSubsetTests(unittest.TestCase):
         value = minimal_valid_record()
         value["lifecycle_history_sha256"] = "g" * 64
         self.assert_code("SCHEMA.PATTERN", validate_instance, value, self.schema)
+
+
+    def test_sequential_address_preserves_rva_width(self):
+        value = minimal_valid_record()
+        value["record"]["input"]["instruction_address"]["address_kind"] = "RVA"
+        value["record"]["input"]["instruction_address"]["value"] = "00001000"
+        value["record"]["decode_result"]["next_decode_address"] = {
+            "state": "COMPUTED",
+            "value": "00001002",
+            "canonicality_state": "NOT_APPLICABLE",
+        }
+        validate_instance(value, self.schema)
 
 
 if __name__ == "__main__":
