@@ -1552,3 +1552,22 @@ The implementation uses no Python 3.13-only syntax or API. The supported minimum
 - Final source/status/documentation head: `b2afb1e1940c298400bb172a22360205498d763d`.
 - Exact-head Windows PR run [46912331385](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46912331385): SUCCESS; R2.6 120/120; source encoding 5/5; repository 45/45 UTF-8/no-BOM; Stage 7A 23/23; all required steps successful.
 - PR #128 remains OPEN / DRAFT / UNMERGED. No owner review requested; review remains deferred until a genuine native Sharnou executable exists.
+
+
+## R2.6.3.5 — Semantic integration and CAN invariant coverage qualification (2026-12-02)
+
+**Disposition: IMPLEMENTED / SOURCE-HEAD WINDOWS CI PASS / 45-ROW TRACEABILITY AUDIT PASS.**
+
+- Qualified implementation/test candidate: `f41bf8f34884ba6fb65f94cc642f4ffc42e0b6a1`.
+- Exact-head Windows Server 2025 x64 workflow [46920307005](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46920307005): SUCCESS.
+- Integrated Python suite: 146/146 passed (R2.6.2 50; R2.6.3 semantic suite 91; R2.6.3.5 coverage audit 5).
+- Source encoding regressions: 5/5 passed; repository scan: 46/46 files valid UTF-8 without BOM.
+- Existing Stage 7A control-flow suite: 23/23 passed; all required workflow steps succeeded.
+- `Docs/H4.0-E.3.6.2-R2.6.3.5-Invariant-Test-Coverage.csv` maps CAN-001..CAN-045 in exact order, each with negative test method(s), expected reason code(s), positive acceptance control, responsible layer and EXECUTABLE_LINKED status.
+- `Tests/R2_6/test_r2_6_3_5_coverage.py` is integrated into `Tests/Test-R2.6.py`; five audit tests enforce invariant ordering/uniqueness, canonical reason-code agreement, existence and code assertions for negative tests, positive-control assertion presence, and complete row metadata.
+- Semantic repairs include canonical bytes/hash reason normalization, fixed-width address reason normalization, pending-relative-target diagnostic ordering, duplicate feature operand rejection, processor-set UNKNOWN handling, missing OS-state evidence fail-closed behavior, transformation-parent order/digest binding, duplicate transformation-child rejection, lifecycle history mutation detection, and guest CPUID-scope acceptance/rejection tests.
+- Preserved qualification failures: run [46919471124](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46919471124) (three failures) and run [46920086596](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46920086596) (two failures); their root causes were repaired before successful run 46920307005.
+- Audit report: `Docs/H4.0-E.3.6.2-R2.6.3.5-Invariant-Test-Coverage-Audit.md`.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No review, merge, default-branch update, decoder implementation, golden-corpus freeze or RE-5 authorization.
+- R2.6.4 remains a separate next gate for executable fixtures across the 99-row matrix. R2.6.3.5 traceability is not a substitute for that corpus.
+- The successful run above qualifies the source/test candidate commit shown above. Any later status/documentation-only commit must be checked against its own final branch head before claiming final repository-head CI qualification.
