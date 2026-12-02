@@ -1,0 +1,77 @@
+{
+  "milestone": "H.4.0-E.3.6.2",
+  "title": "Independent Sharnou AMD64 Decoder Architecture and Contract",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "source_branch": "Sharnou-Compiler",
+  "starting_head": "0204cdb41d9b5c05e8cb413c9b36c843b21d9d24",
+  "working_branch": "audit/h4-e36-2-decoder-contract",
+  "tracking_issue": 127,
+  "parent_evidence": {
+    "milestone": "H.4.0-E.3.6.1",
+    "package_sha256": "893485e95088b83bbe7ffbf4836eedf9998c7263b3af3b6e8b8e1cadbd8608d6",
+    "disposition": "SOURCE_PROVENANCE_PARTIAL_PASS / BUILD_AND_DECODER_QUALIFICATION_BLOCKED"
+  },
+  "preserved_references": [
+    {
+      "name": "iced-x86",
+      "version": "1.21.0",
+      "commit": "c50f29b7bc305696895c075f3fc7719751426b12",
+      "tree_inventory_sha256": "49a92cd1c89d7cbf9f311013ae9c250ada04f6f2ed59d6aea089eccd30627e60",
+      "role": "pinned independent source reference"
+    },
+    {
+      "name": "Zydis",
+      "version": "4.1.1",
+      "commit": "a2278f1d254e492f6a6b39f6cb5d1f5d515659dc",
+      "tree_inventory_sha256": "9b8d6305fef9f8a271f8f6b13bcf319f8802c3d808e1d8799b98bbef73e92d9b",
+      "role": "pinned independent source reference"
+    },
+    {
+      "name": "Zycore",
+      "version": "1.5.2",
+      "commit": "0b2432ced0884fd152b471d97ecf0258ff4d859f",
+      "tree_inventory_sha256": "44e3b9ec154dd3923c041ca532c066bf06086398dd80b9d4bae70e9f600e0589",
+      "role": "pinned Zydis submodule source reference"
+    }
+  ],
+  "design": {
+    "decoder_a": "Sharnou-owned table-driven decoder",
+    "decoder_b": "Sharnou-owned independently implemented staged state-machine decoder",
+    "shared_logic": "versioned output contract, immutable vector representation, serializer and test harness only",
+    "external_references": "iced-x86 and Zydis/Zycore remain pinned and are not removed; no external build/runtime dependency",
+    "oracle": "specification-derived, independently reviewed immutable expected vectors"
+  },
+  "prohibited_toolchain": [
+    "MSVC",
+    "Clang",
+    "Visual Studio",
+    "MSBuild",
+    "CMake",
+    "downloaded toolchains",
+    "external compilers",
+    "external assemblers",
+    "external linkers",
+    "package-manager installation or dependency resolution"
+  ],
+  "scope": {
+    "decoder_source_changes": false,
+    "vector_corpus_frozen": false,
+    "native_build": false,
+    "decoder_execution": false,
+    "pe_verifier_changed": false,
+    "re5_authorized": false,
+    "workflow_dispatch": false,
+    "promotion_authorized": false,
+    "baseline_replacement_authorized": false,
+    "merge_authorized": false
+  },
+  "status": {
+    "architecture_document": "GENERATED_FOR_REVIEW",
+    "independence_matrix": "GENERATED_FOR_REVIEW",
+    "feature_support_matrix": "GENERATED_WITH_OPEN_SCOPE",
+    "implementation": "NOT_STARTED",
+    "windows_native_qualification": "NOT_RUN",
+    "acceptance": "PENDING_OWNER_REVIEW"
+  },
+  "next": "H.4.0-E.3.6.3 — Build and independently review the immutable AMD64 golden vector corpus before implementing Decoder A or Decoder B."
+}

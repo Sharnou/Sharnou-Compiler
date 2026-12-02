@@ -1,0 +1,13 @@
+component,Decoder A,Decoder B,iced-x86 reference,Zydis/Zycore reference,Shared boundary allowed,Independence evidence
+Prefix parsing,Own table-driven parser,Own state-machine parser,Static source reference; execution not qualified,Static source reference; execution not qualified,Normalized prefix enum only,Distinct source modules and tests
+Opcode map selection,Own map resolver and tables,Own map-state transitions and independent definitions,Static source reference; execution not qualified,Static source reference; execution not qualified,Map identity enum only,No shared opcode tables or dispatch logic
+Opcode semantic definitions,Own metadata and operand rules,Independently authored metadata and operand rules,Reference only,Reference only,Stable opcode identifiers only,Source review and corpus-based independent outputs
+ModRM parsing,Own parser,Own state transitions and field reconstruction,Reference only,Reference only,Raw ModRM field type only,Separate algorithms and adversarial vectors
+SIB/addressing,Own address resolver,Own address-state reconstruction,Reference only,Reference only,Memory operand output structure only,Separate base/index/scale calculations
+Immediate/displacement,Own extraction and sign-extension logic,Own extraction and sign-extension logic,Reference only,Reference only,Raw value/width output fields only,Independent expected signedness/width vectors
+RIP-relative target,Own next-IP and displacement calculation,Independent next-IP and displacement calculation,Reference only,Reference only,Address result field only,Target values independently derived from address+length+signed displacement
+Instruction legality,Own mode/feature legality checks,Independent mode/feature legality checks,Reference only,Reference only,Status enum and reason code only,Invalid/unsupported/truncated vectors
+Instruction length,Own bounded cursor and 15-byte validation,Own bounded state machine and 15-byte validation,Reference only,Reference only,Consumed length field only,Boundary and truncation tests
+Operand normalization,Own result mapper,Own result mapper,Reference output considered only if approved,Reference output considered only if approved,Versioned schema types only,Independent mapper tests
+Differential harness,Not called by decoder; consumes output,Not called by decoder; consumes output,Reference observation slot optional,Reference observation slot optional,Test harness,Hash-pinned corpus and expected oracle
+Expected-result oracle,Never defines expected results,Never defines expected results,Corroboration only,Corroboration only,Versioned corpus only,Specification-based expected records and independent review

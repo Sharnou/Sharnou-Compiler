@@ -1256,3 +1256,17 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Native test orchestrator: WINDOWS CI PASS on open PR #7 only. Full SharnouDevAgent remains NOT IMPLEMENTED / NOT DEPLOYED: no qualified Sharnou-compiled local inference runtime, tokenizer/tokenizer-config revision-pinned hashes remain pending, no durable worker/checkpoint/restart recovery, no accepted model-facing broker, no Windows-host deployment or restart proof. Keep model-facing process execution DISABLED.
 - Classifications: Stage 7A and the PR #6 payload are WINDOWS CI PASS on their exact historical heads; original M1-M6 failure is WINDOWS CI PASS as a reproduced/preserved failure; Fix1 is WINDOWS CI PASS / QUALIFIED_CANDIDATE; source review is REPOSITORY PRESENT / STATIC REVIEWED; user-local Stage 7A acceptance is NOT REPORTED; baseline promotion and full DevAgent readiness are BLOCKED.
 - Next bounded task: owner-controlled E.4 adjudication of the preserved original M6 failure versus the isolated Fix1 candidate, then a separately authorized same-head 83 + 23 + 39 qualification. Until the owner authorizes implementation writes and workflow dispatch, Stage 7B remains proposal-only.
+
+
+## H.4.0-E.3.6.2 architecture specification session — 2026-12-02
+
+- **Repository:** `Sharnou/Sharnou-Compiler`; default branch `Sharnou-Compiler`.
+- **Exact starting HEAD:** `0204cdb41d9b5c05e8cb413c9b36c843b21d9d24`.
+- **Tracking issue:** [#127 — H.4.0-E.3.6.2 independent AMD64 decoder architecture](https://github.com/Sharnou/Sharnou-Compiler/issues/127).
+- **Review branch:** `audit/h4-e36-2-decoder-contract`; changes are proposed only and must not be merged automatically.
+- **Prior E.3.6.1 artifact:** package SHA-256 `893485e95088b83bbe7ffbf4836eedf9998c7263b3af3b6e8b8e1cadbd8608d6`; result remains SOURCE PROVENANCE PARTIAL PASS / BUILD AND DECODER QUALIFICATION BLOCKED. The artifact does not prove adapter builds or decoder execution.
+- **Reference preservation:** iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 remain pinned by exact commits and canonical tree-inventory digests in Issue #127 and the E.3.6.2 architecture document. They are not removed or silently upgraded. They remain source-level reverse-engineering and independent-reference material; no prohibited toolchain is used to build them.
+- **Generated design artifacts:** architecture and normalized contract; A/B independence matrix; initial feature-scope matrix; machine-readable decision record. E.3.6.3 corpus is not frozen and neither decoder implementation has started.
+- **Toolchain boundary preserved:** no MSVC, Clang, Visual Studio, MSBuild, CMake, downloaded toolchain, external compiler/assembler/linker, package installation or dependency resolution.
+- **Work classification:** SPECIFICATION / STATIC REPOSITORY GOVERNANCE ONLY. No Windows build, decoder execution, PE verifier change, workflow dispatch, RE-5 run, baseline change, promotion or merge occurred.
+- **Next gate:** E.3.6.3 — independently derive, review, hash and freeze the AMD64 golden corpus before either decoder implementation.

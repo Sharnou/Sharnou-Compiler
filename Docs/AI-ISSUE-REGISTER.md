@@ -532,3 +532,15 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 ### Run disposition
 - No compiler source, tests, fixtures, build scripts, Engine or game files changed; no workflow was dispatched; no native build/test was run by this scheduled review. Only status documentation and linked issue records are being updated.
 - Next bounded engineering dependency: owner-controlled E.4 adjudication of the preserved original M6 failure versus the isolated Fix1 candidate; then a separate authorization for a same-head 83 + 23 + 39 qualification. Until then, 7B remains proposal-only and no source write or workflow dispatch is authorized.
+
+
+## H.4.0-E.3.6.2 — Independent AMD64 decoder architecture (2026-12-02)
+
+- Tracking issue: [#127](https://github.com/Sharnou/Sharnou-Compiler/issues/127).
+- Exact starting default HEAD: `0204cdb41d9b5c05e8cb413c9b36c843b21d9d24`; review branch: `audit/h4-e36-2-decoder-contract`.
+- E.3.6.1 source-provenance package SHA-256: `893485e95088b83bbe7ffbf4836eedf9998c7263b3af3b6e8b8e1cadbd8608d6`. Its result is partial provenance pass; upstream builds, decoder adapters, golden-vector runs and semantic comparisons remain blocked/not run.
+- Preserve iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 at the exact pinned commits/tree-inventory digests recorded in Issue #127. They are not to be removed or silently upgraded. Keep them as independent source/reference implementations and reverse-engineering inputs; do not introduce them as hidden Sharnou build/runtime dependencies.
+- Proposed Sharnou-owned engines: Decoder A (table-driven) and Decoder B (independent staged state machine), with only a versioned normalized output contract/test harness shared. Expected results are a third source of truth and must be independently derived from architectural documentation and reviewed evidence.
+- No decoder implementation starts before E.3.6.3 freezes expected AMD64 vectors.
+- Restrictions: no MSVC, Clang, Visual Studio, MSBuild, CMake, downloaded toolchain, external compiler/assembler/linker, package installation or dependency-resolution bypass. Existing reverse-engineering utilities may be used only after environment inventory and exact executable/version/hash recording.
+- Status: architecture artifacts proposed for review; no source/runtime/build/Windows execution claims. PE verifier, RE-5, frozen 83/83 baseline, historical failure evidence and promotion gates unchanged.

@@ -315,3 +315,40 @@ R5.1.a and R5.1.b have passed their bounded exact-head Windows qualification on 
 - PR #36 records R5.2/R5.3 design only and does not waive R5.1.c/.d. The Low-IL AppContainer DPAPI subtest remains INCONCLUSIVE because the Windows PowerShell runner could not load `System.Security`; it is not accepted evidence.
 
 This status overlay changes no milestone scope and does not approve merging any PR, installing a persistent service, enabling model-facing execution, or deploying an autonomous agent. Model-facing and autonomous execution remain DISABLED; Phase 2B.8 remains NOT SECURITY ACCEPTED.
+
+
+## 13. H.4.0-E.3.6 — Independent AMD64 reverse-engineering and decoder qualification
+
+The H.4.0-E.3.6 track continues the binary-level reverse-engineering scope from Issues #125 and #126. Keep current-H4 binary evidence distinct from historical M1-M6/Fix1 outputs.
+
+### E.3.6.1 — Decoder source provenance and build feasibility
+
+- Pinned and inventoried iced-x86 v1.21.0, Zydis v4.1.1 and the exact Zycore v1.5.2 submodule. The canonical recursive tree-inventory SHA-256 values and selected source-file hashes are in the E.3.6.1 qualification package.
+- Disposition: **SOURCE PROVENANCE PARTIAL PASS / BUILD AND DECODER QUALIFICATION BLOCKED**. No decoder adapters were built or executed. The pinned source commits were unsigned according to GitHub's verification metadata. Canonical tree digests are not raw archive hashes.
+- Preserve all three references. Do not delete, replace or silently upgrade them. They remain independent reference implementations and source-level reverse-engineering material; they are not required Sharnou build/runtime dependencies.
+- Do not bypass the existing build rules to compile upstream Rust/C sources. No MSVC, Clang, Visual Studio, MSBuild, CMake, downloaded compiler/toolchain, external assembler/linker, or package-manager dependency-resolution step is permitted.
+
+### E.3.6.2 — Independent Sharnou decoder architecture and contract
+
+- Design Decoder A as a Sharnou-owned table-driven decoder and Decoder B as an independently designed Sharnou-owned state-machine decoder.
+- Keep iced-x86 and Zydis/Zycore pinned as independent references; source-level reverse engineering and algorithm comparison remain part of the plan. Any already-present reverse-engineering utility must be path/version/hash pinned and may not become a build dependency.
+- Define a versioned normalized decode contract, invalid/truncated/unsupported semantics, independent expected-result policy, A/B independence matrix, and feature-scope matrix.
+- Do not begin either Sharnou decoder implementation until E.3.6.3 has frozen the vector corpus and independently reviewed expected results.
+
+### E.3.6.3 — Frozen AMD64 corpus
+
+Create versioned, immutable golden vectors with specification-derived expected normalized results, exact bytes/address/mode/feature context, provenance and SHA-256 integrity. Include bounded Stage0 samples with exact source and binary lineage. Changes create a new corpus version.
+
+### E.3.6.4–E.3.6.8 — Implementation and qualification
+
+1. E.3.6.4: implement Decoder A against the frozen corpus.
+2. E.3.6.5: implement Decoder B independently; it must not share Decoder A's opcode tables, parser, semantic rules or intermediate decoding state.
+3. E.3.6.6: compare A and B independently against the frozen expected results; retain every mismatch.
+4. E.3.6.7: perform actual Windows build/execution only with an approved Sharnou-owned toolchain. If absent, remain BLOCKED; do not substitute an external compiler or simulated run.
+5. E.3.6.8: archive exact source, tool, corpus, Windows runner, output and hash evidence.
+
+### Sharnou-wide independence principle
+
+Each Sharnou project must own its core implementation, publish versioned interfaces, declare every dependency and trust boundary, validate external inputs, preserve independent tests, and produce its own reproducible qualification evidence. Shared protocols may be reused only through explicit versioned contracts and independent boundary validation. Apply the policy in each repository's own read-first process; this compiler milestone does not silently modify the Engine, IDE, DevAgent, Graphics Compiler or Honour War repositories.
+
+**Current status:** E.3.6.2 architecture artifacts are proposed for review; no decoder code, frozen corpus, native build, workflow dispatch or promotion is claimed.
