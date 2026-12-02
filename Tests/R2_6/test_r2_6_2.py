@@ -371,7 +371,7 @@ class SchemaSubsetTests(unittest.TestCase):
     def test_lifecycle_history_digest_format(self):
         value = minimal_valid_record()
         value["lifecycle_history_sha256"] = "g" * 64
-        self.assert_code("SCHEMA.PATTERN", validate_instance, value, self.schema)
+        self.assert_code("CANONICAL.INVALID_HASH", validate_instance, value, self.schema)
 
 
     def test_sequential_address_preserves_rva_width(self):
