@@ -594,3 +594,10 @@ This closes only the current R2.6.3.4 implementation and regression scope. The 9
 - Intermediate status-head PR Windows run [46911518408](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46911518408): SUCCESS on exact head `80d8ff48892cd2f44341ddc3332debeb44db09e8`; R2.6 120/120; source encoding 5/5; repository 45/45 UTF-8/no-BOM; Stage 7A 23/23.
 - Final status-head PR Windows run [46911929426](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46911929426): SUCCESS on exact final head `6c3ddeaac2ab41aad10a6d10977977b5b07f51fa`; Windows Server 2025 x64; R2.6 120/120; source encoding 5/5; repository 45/45 UTF-8/no-BOM; Stage 7A 23/23; all required workflow steps successful.
 - The run executes the strict parser/schema-subset/JCS and current semantic validator tests plus the existing Stage 7A suite. It does not execute a Sharnou decoder, freeze the E.3.6.3 corpus, or establish a native self-hosted Sharnou compiler executable.
+
+
+### Final repository-head reconciliation - 2026-12-02
+
+- Final source/status/documentation head: `b2afb1e1940c298400bb172a22360205498d763d`.
+- Exact-head Windows PR run [46912331385](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46912331385): SUCCESS; R2.6 120/120; source encoding 5/5; repository 45/45 UTF-8/no-BOM; Stage 7A 23/23; all required steps successful.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No owner review requested; review remains deferred until a genuine native Sharnou executable exists.
