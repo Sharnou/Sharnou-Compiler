@@ -551,3 +551,12 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 - Proposed central standard added at `Docs/SHARNOU-INDEPENDENT-ENGINEERING-STANDARD.md` on draft PR #128.
 - Applies a common governance framework to Compiler, Engine, IDE, Graphics Compiler, DevAgent and Honour War without pretending they have already adopted it.
 - Repository-by-repository gap assessments and adoption records remain future work. No other repository modified; no project marked SIES compliant.
+
+
+## H.4.0-E.3.6.3 — Frozen AMD64 corpus planning (2026-12-02)
+
+- Issue #129; stacked draft PR #130: https://github.com/Sharnou/Sharnou-Compiler/pull/130.
+- Corpus plan, JSON Schema, coverage matrix and architectural source register are committed to `audit/h4-e36-3-corpus-plan`.
+- Exact Intel SDM/AMD APM PDF bytes and SHA-256 are PENDING; source register does not treat them as frozen until captured.
+- This is a planning/schema proposal only. No vector corpus has been frozen or accepted and no decoder implementation is authorized.
+- E.3.6.2 PR #128 acceptance is a prerequisite for the actual E.3.6.3 freeze gate.
