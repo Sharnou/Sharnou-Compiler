@@ -432,6 +432,181 @@ class FeatureSemanticTests(unittest.TestCase):
         expect_code(self, "FEATURE.PROFILE_SCOPE_MISMATCH", validate_semantics, value, ValidationContext(feature_mappings=self.mapping()))
 
 
+class ProvenanceSemanticTests(unittest.TestCase):
+    def make_pe_record(self):
+        value = DecodeSemanticTests().make_valid()
+        record = value["record"]
+        image = bytearray(0x400)
+        image[0x200] = 0x90
+        image = bytes(image)
+        image_sha = hashlib.sha256(image).hexdigest()
+        input_bytes = b"\x90"
+        record["input"]["address_kind"] = "RVA" if "address_kind" in record["input"] else record["input"].get("address_kind", "RVA")
+        record["input"]["instruction_address"]["address_kind"] = "RVA"
+        record["input"]["instruction_address"]["value"] = "00001000"
+        record["input"]["bytes_hex"] = "90"
+        record["input"]["byte_length"] = 1
+        record["input"]["bytes_sha256"] = hashlib.sha256(input_bytes).hexdigest()
+        record["provenance"]["origin_kind"] = "BINARY_EXTRACTED"
+        record["provenance"]["artifacts"] = [
+            {"artifact_id": "input.bytes", "artifact_role": "INPUT_BYTES", "sha256": hashlib.sha256(input_bytes).hexdigest(), "byte_length": 1, "media_type": "application/octet-stream"},
+            {"artifact_id": "source.image", "artifact_role": "SOURCE_IMAGE", "sha256": image_sha, "byte_length": len(image), "media_type": "application/octet-stream", "immutable_locator": "sha256:" + image_sha},
+        ]
+        record["provenance"]["pe_location"] = {
+            "applicability": "APPLICABLE",
+            "source_image_sha256": image_sha,
+            "source_file_length": len(image),
+            "machine": "IMAGE_FILE_MACHINE_AMD64",
+            "optional_header_magic": "PE32_PLUS",
+            "file_alignment": "00000200",
+            "section_alignment": "00001000",
+            "image_base": "0000000140000000",
+            "size_of_headers": "00000200",
+            "size_of_image": "00002000",
+            "sections": [{
+                "section_header_index": 0,
+                "name_raw_hex": "2e74657874000000",
+                "name_display": ".text",
+                "virtual_address": "00001000",
+                "virtual_size": "00000100",
+                "pointer_to_raw_data": "00000200",
+                "size_of_raw_data": "00000200",
+                "characteristics": "60000020",
+            }],
+            "rva": "00001000",
+            "file_offset": "0000000000000200",
+            "va": "0000000140001000",
+        }
+        return seal(value), image_sha, image
+
+    def test_unique_section_mapping_and_exact_span_pass(self):
+        value, image_sha, image = self.make_pe_record()
+        report = validate_semantics(value, ValidationContext(artifact_bytes={image_sha: image}))
+        self.assertTrue(report.passed)
+        self.assertEqual(report.deferred_checks, ())
+
+    def test_header_rva_mapping_passes(self):
+        value, image_sha, image = self.make_pe_record()
+        image = bytearray(image)
+        image[0x100] = 0x90
+        image = bytes(image)
+        image_sha = hashlib.sha256(image).hexdigest()
+        record = value["record"]
+        record["input"]["instruction_address"]["value"] = "00000100"
+        record["provenance"]["artifacts"][1]["sha256"] = image_sha
+        record["provenance"]["artifacts"][1]["byte_length"] = len(image)
+        record["provenance"]["artifacts"][1]["immutable_locator"] = "sha256:" + image_sha
+        pe = record["provenance"]["pe_location"]
+        pe.update({"source_image_sha256": image_sha, "rva": "00000100", "file_offset": "0000000000000100", "va": "0000000140000100"})
+        record["input"]["bytes_hex"] = "90"
+        seal(value)
+        self.assertTrue(validate_semantics(value, ValidationContext(artifact_bytes={image_sha: image})).passed)
+
+    def test_virtual_zero_fill_is_not_file_backed(self):
+        value, image_sha, image = self.make_pe_record()
+        pe = value["record"]["provenance"]["pe_location"]
+        pe["sections"][0]["virtual_size"] = "00000300"
+        pe["rva"] = "00001200"
+        pe["file_offset"] = "0000000000000400"
+        value["record"]["input"]["instruction_address"]["value"] = "00001200"
+        seal(value)
+        expect_code(self, "PE.RVA_UNMAPPED", validate_semantics, value, ValidationContext(artifact_bytes={image_sha: image}))
+
+    def test_overlapping_sections_are_ambiguous(self):
+        value, image_sha, image = self.make_pe_record()
+        section = copy.deepcopy(value["record"]["provenance"]["pe_location"]["sections"][0])
+        section["section_header_index"] = 1
+        section["pointer_to_raw_data"] = "00000300"
+        value["record"]["provenance"]["pe_location"]["sections"].append(section)
+        seal(value)
+        expect_code(self, "PE.RVA_AMBIGUOUS", validate_semantics, value, ValidationContext(artifact_bytes={image_sha: image}))
+
+    def test_source_span_bytes_must_match(self):
+        value, image_sha, image = self.make_pe_record()
+        changed = bytearray(image)
+        changed[0x200] = 0xCC
+        changed = bytes(changed)
+        changed_sha = hashlib.sha256(changed).hexdigest()
+        value["record"]["provenance"]["pe_location"]["source_image_sha256"] = changed_sha
+        value["record"]["provenance"]["artifacts"][1]["sha256"] = changed_sha
+        value["record"]["provenance"]["artifacts"][1]["immutable_locator"] = "sha256:" + changed_sha
+        seal(value)
+        expect_code(self, "PROVENANCE.SPAN_HASH_MISMATCH", validate_semantics, value, ValidationContext(artifact_bytes={changed_sha: changed}))
+
+    def test_stored_file_offset_must_match_mapping(self):
+        value, image_sha, image = self.make_pe_record()
+        value["record"]["provenance"]["pe_location"]["file_offset"] = "0000000000000201"
+        seal(value)
+        expect_code(self, "PE.RVA_FILE_OFFSET_MISMATCH", validate_semantics, value, ValidationContext(artifact_bytes={image_sha: image}))
+
+    def test_section_raw_range_must_fit_file(self):
+        value, image_sha, image = self.make_pe_record()
+        value["record"]["provenance"]["pe_location"]["sections"][0]["pointer_to_raw_data"] = "00000300"
+        value["record"]["provenance"]["pe_location"]["sections"][0]["size_of_raw_data"] = "00000200"
+        seal(value)
+        expect_code(self, "PE.FILE_RANGE_OUT_OF_BOUNDS", validate_semantics, value, ValidationContext(artifact_bytes={image_sha: image}))
+
+    def test_preferred_va_addition_overflow_rejected(self):
+        value, image_sha, image = self.make_pe_record()
+        value["record"]["provenance"]["pe_location"]["image_base"] = "fffffffffffff800"
+        seal(value)
+        expect_code(self, "PE.PREFERRED_VA_OVERFLOW", validate_semantics, value, ValidationContext(artifact_bytes={image_sha: image}))
+
+    def test_missing_source_image_bytes_are_deferred_for_draft(self):
+        value, image_sha, image = self.make_pe_record()
+        report = validate_semantics(value)
+        self.assertIn("PROVENANCE.ARTIFACT_BYTES_NOT_SUPPLIED", report.deferred_checks)
+
+    def test_supplied_source_image_hash_is_recomputed(self):
+        value, image_sha, image = self.make_pe_record()
+        expect_code(self, "PROVENANCE.ARTIFACT_HASH_MISMATCH", validate_semantics, value, ValidationContext(artifact_bytes={image_sha: image + b"x"}))
+
+    def test_git_object_format_length_is_enforced(self):
+        value = draft()
+        value["record"]["provenance"]["artifacts"][0]["git_identity"] = {
+            "repository": "Sharnou/Sharnou-Compiler",
+            "commit_id": "a" * 64, "tree_id": "b" * 40, "path": "src.c",
+            "blob_id": "c" * 40, "object_format": "SHA1",
+        }
+        seal(value)
+        expect_code(self, "PROVENANCE.IDENTITY_KIND_MISMATCH", validate_semantics, value)
+
+    def test_transformation_missing_parent_rejected(self):
+        value = draft()
+        provenance = value["record"]["provenance"]
+        child = {"artifact_id": "child", "artifact_role": "DERIVED", "sha256": "b" * 64, "byte_length": 1, "media_type": "application/octet-stream"}
+        provenance["artifacts"].append(child)
+        provenance["artifacts"].sort(key=lambda item: item["artifact_id"])
+        provenance["transformations"] = [{
+            "transformation_id": "t1", "version": "1", "parent_artifact_sha256s": ["a" * 64],
+            "arguments": [], "environment": [], "child_artifact_sha256": "b" * 64,
+            "child_byte_length": 1, "deterministic": True,
+        }]
+        seal(value)
+        expect_code(self, "PROVENANCE.MISSING_PARENT", validate_semantics, value)
+
+    def test_transformation_cycle_rejected(self):
+        value = draft()
+        provenance = value["record"]["provenance"]
+        provenance["artifacts"].extend([
+            {"artifact_id": "a", "artifact_role": "DERIVED", "sha256": "a" * 64, "byte_length": 1, "media_type": "application/octet-stream"},
+            {"artifact_id": "b", "artifact_role": "DERIVED", "sha256": "b" * 64, "byte_length": 1, "media_type": "application/octet-stream"},
+        ])
+        provenance["artifacts"].sort(key=lambda item: item["artifact_id"])
+        provenance["transformations"] = [
+            {"transformation_id": "t1", "version": "1", "parent_artifact_sha256s": ["b" * 64], "arguments": [], "environment": [], "child_artifact_sha256": "a" * 64, "child_byte_length": 1, "deterministic": True},
+            {"transformation_id": "t2", "version": "1", "parent_artifact_sha256s": ["a" * 64], "arguments": [], "environment": [], "child_artifact_sha256": "b" * 64, "child_byte_length": 1, "deterministic": True},
+        ]
+        seal(value)
+        expect_code(self, "PROVENANCE.LINEAGE_CYCLE", validate_semantics, value)
+
+    def test_transformed_origin_requires_transformation_record(self):
+        value = draft()
+        value["record"]["provenance"]["origin_kind"] = "TRANSFORMED"
+        seal(value)
+        expect_code(self, "PROVENANCE.LINEAGE_MISMATCH", validate_semantics, value)
+
+
 class LifecycleSemanticTests(unittest.TestCase):
     def make_event_record(self, state="SUBMITTED", actor_role="AUTHOR"):
         value = draft()

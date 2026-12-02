@@ -57,6 +57,7 @@ class ValidationContext:
     history_anchor_sha256: str | None = None
     feature_mappings: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     state_evidence: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    runtime_image_bases: Mapping[str, str] = field(default_factory=dict)
 
 @dataclass(frozen=True)
 class ValidationReport:
@@ -618,6 +619,293 @@ def _validate_cpu_profile(record: dict[str, Any], context: ValidationContext, de
     else:
         if result["feature_requirement_result"] == "NOT_APPLICABLE" and result["feature_eligibility"] not in ("NOT_REQUIRED", "NOT_APPLICABLE"):
             _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", "absent expression requires NOT_REQUIRED/NOT_APPLICABLE eligibility", "$.record.decode_result.feature_eligibility")
+
+
+def _map_pe_rva(pe: dict[str, Any], rva: int, length: int, file_length: int, path: str) -> int:
+    if length <= 0:
+        _fail("PE.FILE_RANGE_OUT_OF_BOUNDS", "zero-length PE source spans are not valid", path)
+    if rva < 0 or rva > U32_MAX or rva + length > U32_MAX + 1:
+        _fail("PE.RVA_RANGE_OVERFLOW", "RVA span exceeds u32 address space", path)
+    size_headers = _parse_hex(pe["size_of_headers"], 8, path + ".size_of_headers")
+    size_image = _parse_hex(pe["size_of_image"], 8, path + ".size_of_image")
+    if rva + length > size_image:
+        _fail("PE.RVA_UNMAPPED", "RVA span exceeds SizeOfImage", path)
+
+    candidates: list[int] = []
+    zero_fill_or_partial = False
+    if rva < size_headers:
+        if rva + length <= size_headers:
+            if rva + length > file_length:
+                _fail("PE.FILE_RANGE_OUT_OF_BOUNDS", "header-backed span exceeds source file", path)
+            candidates.append(rva)
+        else:
+            zero_fill_or_partial = True
+
+    previous_index = -1
+    for index, section in enumerate(pe["sections"]):
+        header_index = section["section_header_index"]
+        if header_index <= previous_index:
+            _fail("CANONICAL.ARRAY_ORDER_MISMATCH", "PE sections must retain ascending section-header order", path + ".sections")
+        previous_index = header_index
+        virtual_address = _parse_hex(section["virtual_address"], 8, path + f".sections[{index}].virtual_address")
+        virtual_size = _parse_hex(section["virtual_size"], 8, path + f".sections[{index}].virtual_size")
+        raw_pointer = _parse_hex(section["pointer_to_raw_data"], 8, path + f".sections[{index}].pointer_to_raw_data")
+        raw_size = _parse_hex(section["size_of_raw_data"], 8, path + f".sections[{index}].size_of_raw_data")
+        extent = max(virtual_size, raw_size)
+        if virtual_address + extent > U32_MAX + 1:
+            _fail("PE.RVA_RANGE_OVERFLOW", "section virtual extent exceeds u32 address space", path + f".sections[{index}]")
+        if raw_pointer + raw_size > file_length:
+            _fail("PE.FILE_RANGE_OUT_OF_BOUNDS", "section raw-data range exceeds source file", path + f".sections[{index}]")
+        if len(section["name_raw_hex"]) != 16:
+            _fail("PE.RVA_UNMAPPED", "section raw name must be exactly eight bytes", path + f".sections[{index}].name_raw_hex")
+        raw_name = bytes.fromhex(section["name_raw_hex"]).rstrip(b"\x00")
+        display = section.get("name_display")
+        if display is not None:
+            try:
+                decoded_name = raw_name.decode("ascii")
+            except UnicodeDecodeError:
+                decoded_name = None
+            if decoded_name is not None and display != decoded_name:
+                _fail("PE.RVA_UNMAPPED", "section display name differs from raw eight-byte name", path + f".sections[{index}].name_display")
+
+        if rva < virtual_address:
+            continue
+        delta = rva - virtual_address
+        if delta >= extent:
+            continue
+        if delta >= raw_size:
+            zero_fill_or_partial = True
+            continue
+        if delta + length > raw_size:
+            zero_fill_or_partial = True
+            continue
+        offset = raw_pointer + delta
+        if offset + length > file_length:
+            _fail("PE.FILE_RANGE_OUT_OF_BOUNDS", "mapped section span exceeds source file", path)
+        candidates.append(offset)
+
+    if len(candidates) > 1:
+        _fail("PE.RVA_AMBIGUOUS", "RVA span has more than one header/section file mapping", path)
+    if not candidates:
+        _fail("PE.RVA_UNMAPPED", "RVA span is not wholly backed by one unique raw-file range", path)
+    return candidates[0]
+
+def _validate_unwind_evidence(pe: dict[str, Any], image: bytes, file_length: int) -> None:
+    for index, item in enumerate(pe["unwind_evidence"]):
+        path = f"$.record.provenance.pe_location.unwind_evidence[{index}]"
+        entry = bytes.fromhex(item["runtime_function_entry_hex"])
+        if len(entry) != 12:
+            _fail("PROVENANCE.SPAN_HASH_MISMATCH", "RUNTIME_FUNCTION entry must be exactly 12 bytes", path)
+        begin_rva = int.from_bytes(entry[0:4], "little")
+        end_rva = int.from_bytes(entry[4:8], "little")
+        unwind_rva = int.from_bytes(entry[8:12], "little")
+        if item["validation_status"] != "VALID":
+            continue
+        required = ("pdata_rva", "pdata_file_offset", "xdata_rva", "xdata_file_offset", "xdata_sha256", "xdata_bytes_hex")
+        if any(key not in item for key in required):
+            _fail("PROVENANCE.SPAN_HASH_MISMATCH", "VALID unwind evidence requires exact .pdata and .xdata spans", path)
+        pdata_rva = _parse_hex(item["pdata_rva"], 8, path + ".pdata_rva")
+        pdata_offset = _map_pe_rva(pe, pdata_rva, 12, file_length, path + ".pdata_rva")
+        if pdata_offset != _parse_hex(item["pdata_file_offset"], 16, path + ".pdata_file_offset"):
+            _fail("PE.RVA_FILE_OFFSET_MISMATCH", ".pdata file offset differs from unique RVA mapping", path)
+        if image[pdata_offset:pdata_offset + 12] != entry:
+            _fail("PROVENANCE.SPAN_HASH_MISMATCH", "RUNTIME_FUNCTION bytes differ from source image", path)
+        xdata = bytes.fromhex(item["xdata_bytes_hex"])
+        if len(xdata) < 4 or hashlib.sha256(xdata).hexdigest() != item["xdata_sha256"]:
+            _fail("PROVENANCE.SPAN_HASH_MISMATCH", ".xdata bytes/hash are incomplete or inconsistent", path)
+        xdata_rva = _parse_hex(item["xdata_rva"], 8, path + ".xdata_rva")
+        if xdata_rva != unwind_rva:
+            _fail("PROVENANCE.SPAN_HASH_MISMATCH", ".xdata RVA differs from RUNTIME_FUNCTION UnwindInfoAddress", path)
+        xdata_offset = _map_pe_rva(pe, xdata_rva, len(xdata), file_length, path + ".xdata_rva")
+        if xdata_offset != _parse_hex(item["xdata_file_offset"], 16, path + ".xdata_file_offset"):
+            _fail("PE.RVA_FILE_OFFSET_MISMATCH", ".xdata file offset differs from unique RVA mapping", path)
+        if image[xdata_offset:xdata_offset + len(xdata)] != xdata:
+            _fail("PROVENANCE.SPAN_HASH_MISMATCH", ".xdata bytes differ from source image", path)
+        function_range = pe.get("function_range")
+        if function_range is not None:
+            if begin_rva != _parse_hex(function_range["start_rva"], 8, path + ".function_range.start_rva") or end_rva != _parse_hex(function_range["end_rva"], 8, path + ".function_range.end_rva"):
+                _fail("PROVENANCE.SPAN_HASH_MISMATCH", "RUNTIME_FUNCTION bounds differ from function_range", path)
+
+def _validate_pe_location(record: dict[str, Any], context: ValidationContext, deferred: list[str]) -> None:
+    provenance = record["provenance"]
+    origin = provenance["origin_kind"]
+    pe = provenance["pe_location"]
+    applicability = pe["applicability"]
+    if origin == "BINARY_EXTRACTED" and applicability == "NOT_APPLICABLE":
+        _fail("PE.RVA_UNMAPPED", "BINARY_EXTRACTED origin requires applicable PE provenance", "$.record.provenance.pe_location")
+    if applicability == "NOT_APPLICABLE":
+        return
+    if applicability == "UNKNOWN":
+        deferred.append("PE.MAPPING_SEMANTICS_NOT_DETERMINED")
+        return
+
+    source_sha = pe.get("source_image_sha256")
+    if not source_sha:
+        _fail("PROVENANCE.MISSING_PARENT", "applicable PE location requires source_image_sha256", "$.record.provenance.pe_location")
+    artifacts = {item["sha256"]: item for item in provenance["artifacts"]}
+    if source_sha not in artifacts:
+        _fail("PROVENANCE.MISSING_PARENT", "PE source image is absent from artifact inventory", "$.record.provenance.pe_location.source_image_sha256")
+    image = context.artifact_bytes.get(source_sha)
+    if image is None:
+        deferred.append("PROVENANCE.ARTIFACT_BYTES_NOT_SUPPLIED")
+        return
+    if hashlib.sha256(image).hexdigest() != source_sha:
+        _fail("PROVENANCE.ARTIFACT_HASH_MISMATCH", "source image bytes do not match source_image_sha256", "$.record.provenance.pe_location.source_image_sha256")
+    file_length = len(image)
+    if pe["source_file_length"] != file_length:
+        _fail("PROVENANCE.ARTIFACT_HASH_MISMATCH", "source_file_length differs from exact source image length", "$.record.provenance.pe_location.source_file_length")
+    if pe["machine"] != "IMAGE_FILE_MACHINE_AMD64" or pe["optional_header_magic"] != "PE32_PLUS":
+        _fail("PE.RVA_UNMAPPED", "PE provenance is not AMD64 PE32+", "$.record.provenance.pe_location")
+    if file_length == 0:
+        _fail("PE.FILE_RANGE_OUT_OF_BOUNDS", "source image is empty", "$.record.provenance.pe_location")
+    size_headers = _parse_hex(pe["size_of_headers"], 8, "$.record.provenance.pe_location.size_of_headers")
+    if size_headers > file_length:
+        _fail("PE.FILE_RANGE_OUT_OF_BOUNDS", "SizeOfHeaders exceeds source file", "$.record.provenance.pe_location.size_of_headers")
+    section_alignment = _parse_hex(pe["section_alignment"], 8, "$.record.provenance.pe_location.section_alignment")
+    file_alignment = _parse_hex(pe["file_alignment"], 8, "$.record.provenance.pe_location.file_alignment")
+    if section_alignment == 0 or file_alignment == 0:
+        _fail("PE.RVA_UNMAPPED", "PE alignments must be nonzero", "$.record.provenance.pe_location")
+    image_base = _parse_hex(pe["image_base"], 16, "$.record.provenance.pe_location.image_base")
+    rva = _parse_hex(pe["rva"], 8, "$.record.provenance.pe_location.rva")
+    file_offset = _parse_hex(pe["file_offset"], 16, "$.record.provenance.pe_location.file_offset")
+    span_length = record["input"]["byte_length"]
+    expected_offset = _map_pe_rva(pe, rva, span_length, file_length, "$.record.provenance.pe_location.rva")
+    if file_offset != expected_offset:
+        _fail("PE.RVA_FILE_OFFSET_MISMATCH", "stored file_offset differs from unique RVA mapping", "$.record.provenance.pe_location.file_offset")
+    if file_offset + span_length > file_length:
+        _fail("PE.FILE_RANGE_OUT_OF_BOUNDS", "extracted span exceeds source image", "$.record.provenance.pe_location.file_offset")
+    input_bytes = bytes.fromhex(record["input"]["bytes_hex"])
+    if image[file_offset:file_offset + span_length] != input_bytes:
+        _fail("PROVENANCE.SPAN_HASH_MISMATCH", "input bytes differ from exact source image span", "$.record.input.bytes_hex")
+
+    if image_base + rva > U64_MAX:
+        _fail("PE.PREFERRED_VA_OVERFLOW", "ImageBase + RVA exceeds u64", "$.record.provenance.pe_location")
+    preferred_va = image_base + rva
+    address = record["input"]["instruction_address"]
+    address_kind = address["address_kind"]
+    if address_kind == "RVA" and _parse_hex(address["value"], 8, "$.record.input.instruction_address.value") != rva:
+        _fail("PE.RVA_UNMAPPED", "input RVA differs from PE extraction RVA", "$.record.input.instruction_address")
+    if address_kind == "FILE_OFFSET" and _parse_hex(address["value"], 16, "$.record.input.instruction_address.value") != file_offset:
+        _fail("PE.RVA_FILE_OFFSET_MISMATCH", "input file offset differs from PE extraction offset", "$.record.input.instruction_address")
+    if address_kind == "PREFERRED_VA":
+        if "va" not in pe or _parse_hex(pe["va"], 16, "$.record.provenance.pe_location.va") != preferred_va or _parse_hex(address["value"], 16, "$.record.input.instruction_address.value") != preferred_va:
+            _fail("PE.PREFERRED_VA_MISMATCH", "preferred VA must equal preferred ImageBase + RVA", "$.record.provenance.pe_location.va")
+    elif address_kind in ("RUNTIME_VA", "INSTRUCTION"):
+        runtime_base_hex = context.runtime_image_bases.get(source_sha)
+        if runtime_base_hex is None:
+            deferred.append("PE.RUNTIME_LOAD_BASE_NOT_SUPPLIED")
+        else:
+            runtime_base = _parse_hex(runtime_base_hex, 16, "$.context.runtime_image_bases")
+            if runtime_base + rva > U64_MAX:
+                _fail("PE.PREFERRED_VA_OVERFLOW", "runtime load base + RVA exceeds u64", "$.record.provenance.pe_location")
+            runtime_va = runtime_base + rva
+            if "va" not in pe or _parse_hex(pe["va"], 16, "$.record.provenance.pe_location.va") != runtime_va or _parse_hex(address["value"], 16, "$.record.input.instruction_address.value") != runtime_va:
+                _fail("PE.PREFERRED_VA_MISMATCH", "runtime VA differs from actual load base + RVA", "$.record.provenance.pe_location.va")
+    elif "va" in pe and _parse_hex(pe["va"], 16, "$.record.provenance.pe_location.va") != preferred_va:
+        _fail("PE.PREFERRED_VA_MISMATCH", "stored preferred VA differs from ImageBase + RVA", "$.record.provenance.pe_location.va")
+
+    function_range = pe.get("function_range")
+    if function_range is not None:
+        start = _parse_hex(function_range["start_rva"], 8, "$.record.provenance.pe_location.function_range.start_rva")
+        end = _parse_hex(function_range["end_rva"], 8, "$.record.provenance.pe_location.function_range.end_rva")
+        if start >= end or end > _parse_hex(pe["size_of_image"], 8, "$.record.provenance.pe_location.size_of_image") or not start <= rva < end:
+            _fail("PE.RVA_UNMAPPED", "function range must be half-open, in-image and contain the sample RVA", "$.record.provenance.pe_location.function_range")
+    _validate_unwind_evidence(pe, image, file_length)
+
+def _validate_provenance(record: dict[str, Any], context: ValidationContext, deferred: list[str]) -> None:
+    provenance = record["provenance"]
+    artifacts = provenance["artifacts"]
+    artifact_ids = [item["artifact_id"] for item in artifacts]
+    _check_sorted(artifact_ids, "$.record.provenance.artifacts")
+    artifact_by_sha: dict[str, dict[str, Any]] = {}
+    for index, artifact in enumerate(artifacts):
+        path = f"$.record.provenance.artifacts[{index}]"
+        artifact_by_sha[artifact["sha256"]] = artifact
+        git = artifact.get("git_identity")
+        if git is not None:
+            expected_width = 40 if git["object_format"] == "SHA1" else 64
+            if any(len(git[key]) != expected_width for key in ("commit_id", "tree_id", "blob_id")):
+                _fail("PROVENANCE.IDENTITY_KIND_MISMATCH", "Git object ID length conflicts with object_format", path + ".git_identity")
+        supplied = context.artifact_bytes.get(artifact["sha256"])
+        if artifact["artifact_role"] == "INPUT_BYTES":
+            input_bytes = bytes.fromhex(record["input"]["bytes_hex"])
+            if artifact["sha256"] != record["input"]["bytes_sha256"] or artifact["byte_length"] != len(input_bytes):
+                _fail("PROVENANCE.ARTIFACT_HASH_MISMATCH", "INPUT_BYTES artifact identity differs from normalized input", path)
+            if supplied is not None and supplied != input_bytes:
+                _fail("PROVENANCE.ARTIFACT_HASH_MISMATCH", "supplied INPUT_BYTES differ from record input", path)
+        elif supplied is not None:
+            if hashlib.sha256(supplied).hexdigest() != artifact["sha256"] or len(supplied) != artifact["byte_length"]:
+                _fail("PROVENANCE.ARTIFACT_HASH_MISMATCH", "supplied artifact bytes/hash/length mismatch", path)
+        else:
+            deferred.append("PROVENANCE.ARTIFACT_BYTES_NOT_SUPPLIED")
+
+    normative = record["normative_sources"]
+    source_ids = [item["source_id"] for item in normative]
+    _check_sorted(source_ids, "$.record.normative_sources")
+    for item in normative:
+        if item["document_sha256"] not in artifact_by_sha and item["document_sha256"] not in context.artifact_bytes:
+            deferred.append("PROVENANCE.NORMATIVE_SOURCE_BYTES_NOT_SUPPLIED")
+
+    origin = provenance["origin_kind"]
+    if origin == "SPECIFICATION_DERIVED" and not normative:
+        _fail("PROVENANCE.LINEAGE_MISMATCH", "SPECIFICATION_DERIVED origin requires normative source identities", "$.record.normative_sources")
+    if origin == "TRANSFORMED" and not provenance["transformations"]:
+        _fail("PROVENANCE.LINEAGE_MISMATCH", "TRANSFORMED origin requires at least one transformation", "$.record.provenance.transformations")
+
+    transforms = provenance["transformations"]
+    child_owner: dict[str, int] = {}
+    for index, transform in enumerate(transforms):
+        child = transform["child_artifact_sha256"]
+        if child in child_owner:
+            _fail("PROVENANCE.LINEAGE_MISMATCH", "transformation child output is reused", f"$.record.provenance.transformations[{index}]")
+        child_owner[child] = index
+    known = set(artifact_by_sha)
+    for index, transform in enumerate(transforms):
+        path = f"$.record.provenance.transformations[{index}]"
+        child = transform["child_artifact_sha256"]
+        child_artifact = artifact_by_sha.get(child)
+        if child_artifact is None:
+            _fail("PROVENANCE.LINEAGE_MISMATCH", "transformation child output is absent from artifact inventory", path)
+        if transform["child_byte_length"] != child_artifact["byte_length"]:
+            _fail("PROVENANCE.LINEAGE_MISMATCH", "transformation child length differs from artifact inventory", path)
+        parents = transform["parent_artifact_sha256s"]
+        if len(parents) != len(set(parents)):
+            _fail("PROVENANCE.MISSING_PARENT", "transformation parent list contains duplicates", path)
+        for parent in parents:
+            if parent not in known:
+                _fail("PROVENANCE.MISSING_PARENT", "transformation parent artifact does not resolve", path)
+            if parent in child_owner and child_owner[parent] >= index:
+                _fail("PROVENANCE.LINEAGE_CYCLE", "transformation references a future/self child output", path)
+        environment_names = [item["name"] for item in transform["environment"]]
+        _check_sorted(environment_names, path + ".environment")
+        if transform["deterministic"] and transform.get("reproducibility_result") == "MISMATCH":
+            _fail("PROVENANCE.LINEAGE_MISMATCH", "deterministic transformation has a MISMATCH reproducibility result", path)
+        if transform.get("executable_sha256") and transform["executable_sha256"] not in artifact_by_sha:
+            deferred.append("PROVENANCE.TRANSFORM_TOOL_BYTES_NOT_SUPPLIED")
+        known.add(child)
+
+    graph = {t["child_artifact_sha256"]: list(t["parent_artifact_sha256s"]) for t in transforms}
+    visiting: set[str] = set()
+    visited: set[str] = set()
+    def visit(node: str) -> None:
+        if node in visiting:
+            _fail("PROVENANCE.LINEAGE_CYCLE", "transformation artifact graph contains a cycle", "$.record.provenance.transformations")
+        if node in visited:
+            return
+        visiting.add(node)
+        for parent in graph.get(node, []):
+            if parent in graph:
+                visit(parent)
+        visiting.remove(node)
+        visited.add(node)
+    for node in graph:
+        visit(node)
+
+    for parent_record_id in provenance["parent_record_ids"]:
+        if not any(key[0] == parent_record_id for key in context.record_catalog):
+            deferred.append("PROVENANCE.PARENT_RECORD_NOT_RESOLVED")
+
+    _validate_pe_location(record, context, deferred)
 
 def validate_semantics(envelope: dict[str, Any], context: ValidationContext | None = None) -> ValidationReport:
     """Validate digest scopes and implemented R2.6.3.0/.1 semantics."""
