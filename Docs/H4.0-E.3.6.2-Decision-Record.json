@@ -413,5 +413,42 @@
       "r2_5_invariant_negative_rows": 45,
       "r2_5_invariant_mapping": "Exactly one mapped negative case for each CAN-001 through CAN-045"
     }
+  },
+  "r2_6_schema_semantic_validation": {
+    "status": "R2.6.1_SCHEMA_DRAFT_GENERATED / STATIC_GENERATION_AUDIT_PASS / RUNTIME_SCHEMA_VALIDATION_NOT_RUN",
+    "schema": "Schemas/E3.6.2/normalized-amd64-record.schema.json",
+    "schema_id": "SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD",
+    "schema_version": "1.0.0",
+    "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+    "contract_revision": "R2.1-R2.5-draft-1",
+    "schema_envelope": [
+      "schema_id",
+      "schema_version",
+      "digest_profile",
+      "record_sha256",
+      "record"
+    ],
+    "schema_closed_objects": true,
+    "schema_static_audit": {
+      "json_parse": "PASS",
+      "all_objects_closed": true,
+      "required_properties_declared": true,
+      "local_refs_resolved": true,
+      "allowed_keyword_inventory_checked": true,
+      "python_or_windows_execution": "NOT_RUN"
+    },
+    "validator_host": "Python 3.13 standard library",
+    "validator_invocation": "python -I -S",
+    "validator_requires_sharnou_compiler_exe": false,
+    "validator_requires_external_dependencies": false,
+    "validator_requires_network_install": false,
+    "runner_implemented": false,
+    "r2_6_2_parser_jcs": "NOT_STARTED",
+    "r2_6_3_semantic_validator": "NOT_STARTED",
+    "fixtures_executed": false,
+    "owner_review": "DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE_PER_USER_DIRECTION",
+    "windows_host": "Python 3.13 standard library",
+    "planned_runner": "Tests/Test-R2.6.py",
+    "planned_local_command": "python -I -S Tests/Test-R2.6.py"
   }
 }

@@ -703,3 +703,14 @@ Coverage audit correction: the R2.6 matrix is expanded to 99 data rows: the orig
 - Exact-head Windows run [46892411399](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46892411399), commit 04e8323ab59b13be780773d4a8c42253bd3a5682: PASS; source encoding 4/4; repository files 35/35 valid UTF-8/no-BOM; Stage 7A 23/23; all workflow steps successful.
 - This Windows run executes repository encoding and existing Stage 7A only. It does not execute the R2.6 validator or fixtures; R2.6 implementation remains NOT STARTED.
 - Owner review remains deferred until native Sharnou executable availability, as explicitly requested. No review request is made.
+
+
+## R2.6.1 - Strict normalized AMD64 record schema v1.0.0 (2026-12-02)
+
+- Schema: `Schemas/E3.6.2/normalized-amd64-record.schema.json`; ID `SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD`; version `1.0.0`; declared Draft 2020-12; contract `R2.1-R2.5-draft-1`.
+- Closed v1 envelope and nested record objects now structurally model R2.1/R2.2 decode dimensions and byte boundaries, R2.3 CPU/CPUID/feature/state context, R2.4 artifact/PE/transform/CI/lifecycle provenance, and R2.5 canonical primitive forms.
+- All core objects use `additionalProperties: false`; no open extension map is included. State-dependent and cross-record invariants remain R2.6.3 responsibilities.
+- Static generation audit only: JSON parse, closed-object checks, required-property checks, local-reference checks and allowed-keyword inventory. No schema runtime or Windows semantic tests have run.
+- R2.6 host proposal updated to Python 3.13 standard library, isolated `python -I -S`, at the user's confirmation. No packages or network install; no Sharnou .EXE required. This supersedes the earlier PowerShell-only proposal for R2.6.
+- Next: R2.6.2 strict parser/schema-subset validator/JCS canonicalizer. R2.6.3 semantic validation and all 45 CAN-001..CAN-045 negative mappings remain pending.
+- PR #128 stays open/draft/unmerged. Owner review remains deferred until native Sharnou executable availability.

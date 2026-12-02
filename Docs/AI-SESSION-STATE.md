@@ -1458,3 +1458,16 @@ A coverage audit found that the first R2.6 matrix had 54 general cases but did n
 - Exact-head Windows run [46892411399](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46892411399), commit 04e8323ab59b13be780773d4a8c42253bd3a5682: PASS; source encoding 4/4; repository files 35/35 valid UTF-8/no-BOM; Stage 7A 23/23; all workflow steps successful.
 - This Windows run executes repository encoding and existing Stage 7A only. It does not execute the R2.6 validator or fixtures; R2.6 implementation remains NOT STARTED.
 - Owner review remains deferred until native Sharnou executable availability, as explicitly requested. No review request is made.
+
+
+## R2.6.1 schema v1.0.0 generated - 2026-12-02
+
+- Starting branch/head: `audit/h4-e36-2-decoder-contract` / `772eaac2b1d1f1d8924f2bdcbfebd7968194cf37`.
+- New schema: `Schemas/E3.6.2/normalized-amd64-record.schema.json`; schema ID `SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD`, version `1.0.0`, declared Draft 2020-12, contract `R2.1-R2.5-draft-1`.
+- New design record: `Docs/H4.0-E.3.6.2-R2.6.1-Strict-Normalized-AMD64-Record-Schema.md`.
+- Static generation audit: JSON parse; 30 object schemas closed; all required properties declared; 18 local references resolved; keyword inventory checked against the planned subset. No Python, Windows or external JSON Schema execution occurred.
+- User confirmed Python 3.13 is installed and agreed to continue with the proposed standard-library implementation. R2.6 host plan changes from PowerShell 5.1 to Python 3.13 standard library, isolated with `python -I -S`; no package installation/download. This is contract-validator tooling only, not the Sharnou compiler.
+- The actual parser, schema-subset validator, canonicalizer, semantic validator, fixtures and runner remain NOT IMPLEMENTED / NOT RUN. Existing R2.6 Windows runs do not qualify this schema.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No new PR, merge, decoder, corpus freeze, PE verifier change, RE-5, baseline replacement, or reference-library changes.
+- Owner review remains deferred until a genuine native Sharnou executable is available, per user direction.
+- Next: R2.6.2 strict Python parser, duplicate-key rejection, schema-subset validation and SHARNOU-JCS-1 canonicalization against this exact schema version.

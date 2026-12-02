@@ -547,3 +547,12 @@ The R2.6 plan commit bd2c0e7c31f234caa557de6e84325fa11f0fbc68 passed Windows run
 - Exact-head Windows run [46892411399](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46892411399), commit 04e8323ab59b13be780773d4a8c42253bd3a5682: PASS; source encoding 4/4; repository files 35/35 valid UTF-8/no-BOM; Stage 7A 23/23; all workflow steps successful.
 - This Windows run executes repository encoding and existing Stage 7A only. It does not execute the R2.6 validator or fixtures; R2.6 implementation remains NOT STARTED.
 - Owner review remains deferred until native Sharnou executable availability, as explicitly requested. No review request is made.
+
+
+### R2.6.1 schema v1.0.0 - 2026-12-02
+
+R2.6.1 generated the first strict normalized AMD64 record schema at `Schemas/E3.6.2/normalized-amd64-record.schema.json`. Schema ID: `SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD`; version: `1.0.0`; declared dialect: Draft 2020-12; contract revision: `R2.1-R2.5-draft-1`. The schema defines a five-property envelope and closed nested core objects for record identity, input, decode result, architecture context, CPU profile, provenance, normative sources, decoder observation, qualification and lifecycle history. Structural checks are separated from R2.6.3 semantic invariants.
+
+The R2.6 validator host proposal is updated to Python 3.13 standard library because the user reports Python 3.13 is installed and confirmed continuing with this approach. Use isolated `python -I -S`; no third-party package, package install, network download, external toolchain or Sharnou compiler executable. This supersedes the earlier PowerShell 5.1 host proposal for R2.6 only. The actual runner is not yet implemented.
+
+R2.6.1 is a schema draft with generation-time static audit only; no Python/Windows execution or fixture qualification. Next: R2.6.2 strict parser, duplicate-key rejection, explicit schema-keyword subset validator and SHARNOU-JCS-1 canonicalizer.
