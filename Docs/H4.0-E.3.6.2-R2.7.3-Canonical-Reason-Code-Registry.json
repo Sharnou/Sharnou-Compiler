@@ -2,7 +2,7 @@
   "artifact": "SHARNOU.E3.6.2.R2.7.3.REASON_CODE_REGISTRY",
   "version": "1.0.0",
   "milestone": "R2.7.3",
-  "status": "GENERATED_DRAFT_NOT_YET_WINDOWS_QUALIFIED",
+  "status": "CANDIDATE_EXACT_HEAD_WINDOWS_PASS_FINAL_DOCUMENTED_HEAD_REQUALIFICATION_PENDING",
   "repository": "Sharnou/Sharnou-Compiler",
   "branch": "audit/h4-e36-2-decoder-contract",
   "source_head": "df25ee6a28ae72788367f1183122248066716f97",
@@ -14,8 +14,12 @@
       "git_blob_sha1": "d13a5225dcc224a76a9a8d3b86a198ab62da5a5d"
     },
     {
+      "path": "Docs/H4.0-E.3.6.2-Decision-Record.json",
+      "git_blob_sha1": "21f111ed753a6fbdd31944ba93a0255ed2a9aceb"
+    },
+    {
       "path": "Docs/H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md",
-      "git_blob_sha1": "342c4e4964102485c64fc991b86a4b0772a2bd37"
+      "git_blob_sha1": "e2680ae719a8bedac473a8b90fc834a45d905efc"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.5-Invariant-Matrix.csv",
@@ -31,11 +35,11 @@
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md",
-      "git_blob_sha1": "5f0aaf64a64d00b6c165607a0ed6c3f7ed2f81e2"
+      "git_blob_sha1": "86cde5d3be0c9653a7ad0a51305eb8327ad610a4"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry-and-Fixture-Coverage-Closure.md",
-      "git_blob_sha1": "721cec401f2e63487ffd48326be2809c2725826d"
+      "git_blob_sha1": "fc0010d6ae21bb9d8776190a5622c2fbc6fe5609"
     },
     {
       "path": "Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv",
@@ -6413,10 +6417,28 @@
   },
   "physical_read_boundary": {
     "protocol": "Docs/H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md",
-    "status": "PROTOCOL_DEFINED_NATIVE_EXECUTION_NOT_QUALIFIED",
+    "status": "PROTOCOL_DEFINED_NATIVE_EXECUTION_NOT_RUN_NOT_QUALIFIED",
     "decoder_a_entry_present": false,
     "decoder_b_entry_present": false,
     "guard_page_execution": "NOT_RUN",
-    "hard_gate": "Both real decoder exports must pass the complete guard-page suite; missing exports are BLOCKED, never PASS or SKIP."
+    "exact_alignment_method": "For every available length n=0..15 and desired pointer alignment a=0..15, place input at page_end-n-p where p=(-n-a) mod16. Watch every in-page quarantine byte after the logical span with calibrated one-byte DR0-DR3 data watchpoints in batches of four; PAGE_NOACCESS catches any access beyond the quarantine. Mirror for leading underruns.",
+    "adapter_method": "For caller windows 16..64, watch every source byte from offset 15 through request length; observe the real decoder ABI call and assert available_bytes=min(request_bytes,15).",
+    "calibration": "A test-only one-byte read probe must trigger each configured data watchpoint. If the environment cannot install or observe a watchpoint, report BLOCKED.",
+    "hard_gate": "Both actual decoder exports must pass every guard/watchpoint case. Missing exports or skipped cases cannot be PASS."
+  },
+  "candidate_qualification": {
+    "status": "PASS_ON_CANDIDATE_HEAD",
+    "exact_head": "fd60c7128ec105b29364559dc04d39e1b72a945d",
+    "workflow_run_id": 46977189793,
+    "workflow_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46977189793",
+    "run_number": 912,
+    "runner": "Microsoft Windows Server 2025 / windows-2025-vs2026",
+    "job_name": "windows-stage7a",
+    "job_id": 143807874198,
+    "r2_6": "170/170",
+    "r2_7_1_to_r2_7_3": "77/77",
+    "repository_encoding": "60/60 UTF-8_NO_BOM",
+    "stage7a": "23/23",
+    "all_workflow_steps": "SUCCESS"
   }
 }
