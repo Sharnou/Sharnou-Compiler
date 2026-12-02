@@ -38,6 +38,189 @@ def expect_code(test, code, callback, *args):
         callback(*args)
     test.assertEqual(caught.exception.code, code)
 
+
+class QualificationEvidenceTests(unittest.TestCase):
+    def make_pass_claim(self):
+        value = draft()
+        qualification = value["record"]["qualification"]
+        qualification.update({
+            "status": "PASS",
+            "test_suite_id": "R2.6-CONTRACT",
+            "test_suite_version": "1",
+            "test_suite_sha256": "a" * 64,
+            "source_repository": "Sharnou/Sharnou-Compiler",
+            "source_commit": "b" * 40,
+            "workflow_path": ".github/workflows/stage7a-control-flow.yml",
+            "workflow_blob_sha": "c" * 40,
+            "workflow_run_id": "1001",
+            "run_attempt": 1,
+            "job_id": "2002",
+            "head_sha": "b" * 40,
+            "runner_os": "Windows Server 2025",
+            "runner_image": "windows-2025",
+            "runner_architecture": "X64",
+            "command": "python -I -S Tests/Test-R2.6.py",
+            "step_conclusions": [{
+                "step_name": "R2-6-CONTRACT",
+                "conclusion": "SUCCESS",
+                "expected_count": 110,
+                "actual_count": 110,
+            }],
+            "result_artifacts": [],
+        })
+        return seal(value)
+
+    def make_ci_context(self, value=None):
+        if value is None:
+            value = self.make_pass_claim()
+        q = value["record"]["qualification"]
+        evidence = {
+            "repository": q["source_repository"],
+            "source_commit": q["source_commit"],
+            "workflow_path": q["workflow_path"],
+            "workflow_blob_sha": q["workflow_blob_sha"],
+            "run_id": q["workflow_run_id"],
+            "run_attempt": q["run_attempt"],
+            "job_id": q["job_id"],
+            "head_sha": q["head_sha"],
+            "runner_os": q["runner_os"],
+            "runner_image": q["runner_image"],
+            "runner_architecture": q["runner_architecture"],
+            "command": q["command"],
+            "test_suite_id": q["test_suite_id"],
+            "test_suite_version": q["test_suite_version"],
+            "test_suite_sha256": q["test_suite_sha256"],
+            "run_conclusion": "SUCCESS",
+            "step_conclusions": copy.deepcopy(q["step_conclusions"]),
+            "result_artifacts": copy.deepcopy(q["result_artifacts"]),
+            "evidence_sha256s": [q["test_suite_sha256"]],
+        }
+        return ValidationContext(ci_evidence={q["workflow_run_id"]: evidence})
+
+    def test_pass_claim_without_ci_context_is_deferred_not_passed(self):
+        report = validate_semantics(self.make_pass_claim())
+        self.assertFalse(report.passed)
+        self.assertIn("EVIDENCE.CONTEXT_MISSING", report.deferred_checks)
+
+    def test_exact_ci_context_qualifies_pass_claim(self):
+        value = self.make_pass_claim()
+        report = validate_semantics(value, self.make_ci_context(value))
+        self.assertTrue(report.passed)
+        self.assertEqual(report.deferred_checks, ())
+
+    def test_ci_head_mismatch_rejected(self):
+        value = self.make_pass_claim()
+        context = self.make_ci_context(value)
+        evidence = dict(context.ci_evidence["1001"])
+        evidence["head_sha"] = "d" * 40
+        context = ValidationContext(ci_evidence={"1001": evidence})
+        expect_code(self, "EVIDENCE.EXACT_HEAD_MISMATCH", validate_semantics, value, context)
+
+    def test_ci_workflow_blob_mismatch_rejected(self):
+        value = self.make_pass_claim()
+        context = self.make_ci_context(value)
+        evidence = dict(context.ci_evidence["1001"])
+        evidence["workflow_blob_sha"] = "d" * 40
+        context = ValidationContext(ci_evidence={"1001": evidence})
+        expect_code(self, "EVIDENCE.EXACT_HEAD_MISMATCH", validate_semantics, value, context)
+
+    def test_ci_run_failure_rejected(self):
+        value = self.make_pass_claim()
+        context = self.make_ci_context(value)
+        evidence = dict(context.ci_evidence["1001"])
+        evidence["run_conclusion"] = "FAILURE"
+        context = ValidationContext(ci_evidence={"1001": evidence})
+        expect_code(self, "EVIDENCE.TEST_STEP_NOT_PASSED", validate_semantics, value, context)
+
+    def test_ci_required_step_failure_or_count_mismatch_rejected(self):
+        value = self.make_pass_claim()
+        step = value["record"]["qualification"]["step_conclusions"][0]
+        step["conclusion"] = "FAILURE"
+        step["actual_count"] = 109
+        seal(value)
+        context = self.make_ci_context(value)
+        expect_code(self, "EVIDENCE.TEST_STEP_NOT_PASSED", validate_semantics, value, context)
+
+    def test_ci_result_artifact_mismatch_rejected(self):
+        value = self.make_pass_claim()
+        context = self.make_ci_context(value)
+        evidence = dict(context.ci_evidence["1001"])
+        evidence["result_artifacts"] = [{
+            "artifact_id": "results",
+            "artifact_role": "CI_RESULTS",
+            "sha256": "d" * 64,
+            "byte_length": 1,
+            "media_type": "application/octet-stream",
+        }]
+        context = ValidationContext(ci_evidence={"1001": evidence})
+        expect_code(self, "EVIDENCE.EXACT_HEAD_MISMATCH", validate_semantics, value, context)
+
+    def make_owner_accepted(self):
+        value = self.make_pass_claim()
+        record = value["record"]
+        record["record_revision"] = "r4"
+        record["lifecycle_status"] = "OWNER_ACCEPTED"
+        seal(value)
+        current_digest = value["record_sha256"]
+        context = self.make_ci_context(value)
+        ci = context.ci_evidence["1001"]
+        hashes = ci["evidence_sha256s"]
+        states = [
+            ("r1", "SUBMITTED", "DRAFT", "AUTHOR", "1" * 64),
+            ("r2", "TECHNICALLY_REVIEWED", "SUBMITTED", "TECHNICAL_REVIEWER", "2" * 64),
+            ("r3", "QUALIFIED", "TECHNICALLY_REVIEWED", "AUTOMATION", "3" * 64),
+            ("r4", "OWNER_ACCEPTED", "QUALIFIED", "OWNER", current_digest),
+        ]
+        history = []
+        for index, (revision, new_state, prior_state, role, digest) in enumerate(states):
+            event = {
+                "event_id": f"event-{index}",
+                "record_id": record["record_id"],
+                "record_revision": revision,
+                "record_sha256": digest,
+                "prior_state": prior_state,
+                "new_state": new_state,
+                "actor_identity": "owner.local",
+                "actor_role": role,
+                "timestamp": f"2026-12-02T00:00:0{index}.000Z",
+                "rationale": "exact evidence lifecycle test",
+                "evidence_sha256s": hashes if new_state == "OWNER_ACCEPTED" else [],
+                "evidence_set_sha256": compute_evidence_set_digest(hashes if new_state == "OWNER_ACCEPTED" else []),
+            }
+            if history:
+                event["previous_event_sha256"] = compute_lifecycle_event_digest(history[-1])
+            history.append(event)
+        value["lifecycle_history"] = history
+        seal(value)
+        catalog = {
+            (record["record_id"], "r1"): "1" * 64,
+            (record["record_id"], "r2"): "2" * 64,
+            (record["record_id"], "r3"): "3" * 64,
+        }
+        return value, ValidationContext(
+            record_catalog=catalog,
+            ci_evidence=context.ci_evidence,
+        )
+
+    def test_owner_acceptance_binds_exact_ci_evidence_set(self):
+        value, context = self.make_owner_accepted()
+        report = validate_semantics(value, context)
+        self.assertTrue(report.passed)
+
+    def test_owner_acceptance_rejects_different_ci_evidence_set(self):
+        value, context = self.make_owner_accepted()
+        value["lifecycle_history"][-1]["evidence_sha256s"] = ["e" * 64]
+        value["lifecycle_history"][-1]["evidence_set_sha256"] = compute_evidence_set_digest(["e" * 64])
+        seal(value)
+        expect_code(self, "LIFECYCLE.EVIDENCE_SCOPE_MISMATCH", validate_semantics, value, context)
+
+    def test_mutated_event_chain_rejected_after_history_rehash(self):
+        value, context = self.make_owner_accepted()
+        value["lifecycle_history"][1]["previous_event_sha256"] = "f" * 64
+        seal(value)
+        expect_code(self, "LIFECYCLE.EVENT_CHAIN_MISMATCH", validate_semantics, value, context)
+
+
 class DigestScopeTests(unittest.TestCase):
     def test_minimal_draft_passes(self):
         report = validate_record_bytes(raw(draft()), SCHEMA)

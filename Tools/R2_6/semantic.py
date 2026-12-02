@@ -37,7 +37,7 @@ KNOWN_REASON_CODES = frozenset({
     "PROVENANCE.ARTIFACT_HASH_MISMATCH", "PROVENANCE.SPAN_HASH_MISMATCH",
     "PROVENANCE.LINEAGE_CYCLE", "PROVENANCE.MISSING_PARENT",
     "PROVENANCE.IDENTITY_KIND_MISMATCH", "PROVENANCE.LINEAGE_MISMATCH",
-    "EVIDENCE.EXACT_HEAD_MISMATCH", "EVIDENCE.CONTEXT_MISSING",
+    "EVIDENCE.EXACT_HEAD_MISMATCH", "EVIDENCE.CONTEXT_MISSING", "EVIDENCE.TEST_STEP_NOT_PASSED",
     "LIFECYCLE.OWNER_EVENT_MISSING", "LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH",
     "LIFECYCLE.EVIDENCE_SCOPE_MISMATCH", "LIFECYCLE.HISTORY_MUTATED",
     "LIFECYCLE.HISTORY_DIGEST_MISMATCH", "LIFECYCLE.EVENT_CHAIN_MISMATCH",
@@ -68,7 +68,8 @@ class ValidationReport:
 
     @property
     def passed(self) -> bool:
-        return True
+        # Deferred evidence is not a qualified pass.
+        return not self.deferred_checks
 
 def _fail(code: str, message: str, path: str = "$") -> None:
     raise ContractValidationError(code, message, path)
@@ -271,6 +272,79 @@ def _validate_addresses(record: dict[str, Any]) -> None:
             elif state == "ARCHITECTURAL_RULE_PENDING" and "value" in calculation:
                 _fail("ADDRESS.ARCHITECTURAL_RULE_PENDING", "pending architectural rule cannot carry a wrapped target", path)
 
+
+def _validate_qualification(record: dict[str, Any], context: ValidationContext, deferred: list[str]) -> None:
+    """Bind PASS qualification claims to caller-supplied exact CI evidence."""
+    qualification = record["qualification"]
+    if qualification["status"] != "PASS":
+        return
+    required_record_fields = (
+        "test_suite_id", "test_suite_version", "test_suite_sha256",
+        "source_repository", "source_commit", "workflow_path", "workflow_blob_sha",
+        "workflow_run_id", "run_attempt", "job_id", "head_sha", "runner_os",
+        "runner_image", "runner_architecture", "command", "step_conclusions",
+        "result_artifacts",
+    )
+    if any(name not in qualification for name in required_record_fields):
+        deferred.append("EVIDENCE.CONTEXT_MISSING")
+        return
+    if qualification["source_commit"] != qualification["head_sha"]:
+        _fail("EVIDENCE.EXACT_HEAD_MISMATCH", "qualification source_commit and head_sha differ", "$.record.qualification")
+    run_id = qualification["workflow_run_id"]
+    evidence = context.ci_evidence.get(run_id)
+    if evidence is None:
+        deferred.append("EVIDENCE.CONTEXT_MISSING")
+        return
+    required_evidence_fields = (
+        "repository", "source_commit", "workflow_path", "workflow_blob_sha",
+        "run_id", "run_attempt", "job_id", "head_sha", "runner_os",
+        "runner_image", "runner_architecture", "command", "test_suite_id",
+        "test_suite_version", "test_suite_sha256", "run_conclusion",
+        "step_conclusions", "result_artifacts", "evidence_sha256s",
+    )
+    if any(name not in evidence for name in required_evidence_fields):
+        deferred.append("EVIDENCE.CONTEXT_MISSING")
+        return
+    bindings = (
+        ("repository", "source_repository"), ("source_commit", "source_commit"),
+        ("workflow_path", "workflow_path"), ("workflow_blob_sha", "workflow_blob_sha"),
+        ("run_id", "workflow_run_id"), ("run_attempt", "run_attempt"),
+        ("job_id", "job_id"), ("head_sha", "head_sha"),
+        ("runner_os", "runner_os"), ("runner_image", "runner_image"),
+        ("runner_architecture", "runner_architecture"), ("command", "command"),
+        ("test_suite_id", "test_suite_id"), ("test_suite_version", "test_suite_version"),
+        ("test_suite_sha256", "test_suite_sha256"),
+    )
+    for evidence_key, record_key in bindings:
+        if evidence[evidence_key] != qualification[record_key]:
+            _fail("EVIDENCE.EXACT_HEAD_MISMATCH", f"CI evidence {evidence_key} differs from qualification record", "$.record.qualification")
+    if evidence["run_conclusion"] != "SUCCESS":
+        _fail("EVIDENCE.TEST_STEP_NOT_PASSED", "workflow run conclusion is not SUCCESS", "$.record.qualification.workflow_run_id")
+    record_steps = qualification["step_conclusions"]
+    evidence_steps = evidence["step_conclusions"]
+    _check_sorted([item["step_name"] for item in record_steps], "$.record.qualification.step_conclusions")
+    _check_sorted([item["step_name"] for item in evidence_steps], "$.ci_evidence.step_conclusions")
+    if canonicalize_jcs(record_steps) != canonicalize_jcs(evidence_steps):
+        _fail("EVIDENCE.EXACT_HEAD_MISMATCH", "CI step evidence differs from qualification record", "$.record.qualification.step_conclusions")
+    if not record_steps or any(
+        item["conclusion"] != "SUCCESS"
+        or ("expected_count" in item and item.get("actual_count") != item["expected_count"])
+        for item in record_steps
+    ):
+        _fail("EVIDENCE.TEST_STEP_NOT_PASSED", "a required CI step failed or its expected count differs", "$.record.qualification.step_conclusions")
+    record_artifacts = qualification["result_artifacts"]
+    evidence_artifacts = evidence["result_artifacts"]
+    _check_sorted([item["artifact_id"] for item in record_artifacts], "$.record.qualification.result_artifacts")
+    _check_sorted([item["artifact_id"] for item in evidence_artifacts], "$.ci_evidence.result_artifacts")
+    if canonicalize_jcs(record_artifacts) != canonicalize_jcs(evidence_artifacts):
+        _fail("EVIDENCE.EXACT_HEAD_MISMATCH", "CI result artifact identities differ from qualification record", "$.record.qualification.result_artifacts")
+    evidence_hashes = evidence["evidence_sha256s"]
+    compute_evidence_set_digest(evidence_hashes)
+    required_hashes = {qualification["test_suite_sha256"]}
+    required_hashes.update(item["sha256"] for item in record_artifacts)
+    if not required_hashes.issubset(set(evidence_hashes)):
+        _fail("EVIDENCE.CONTEXT_MISSING", "evidence set omits test-suite or result-artifact digest", "$.ci_evidence.evidence_sha256s")
+
 def _allowed_transition(prior: str | None, new: str) -> bool:
     if prior is None:
         return new in ("DRAFT", "SUBMITTED")
@@ -353,8 +427,12 @@ def _validate_lifecycle(envelope: dict[str, Any], context: ValidationContext, de
             _fail("LIFECYCLE.OWNER_EVENT_MISSING", "OWNER_ACCEPTED requires an OWNER event from QUALIFIED", "$.lifecycle_history[-1]")
         if record["qualification"]["status"] != "PASS":
             _fail("EVIDENCE.CONTEXT_MISSING", "OWNER_ACCEPTED requires PASS qualification", "$.record.qualification")
-        if not context.ci_evidence:
+        run_id = record["qualification"].get("workflow_run_id")
+        evidence = context.ci_evidence.get(run_id) if run_id else None
+        if evidence is None or "evidence_sha256s" not in evidence:
             deferred.append("EVIDENCE.CONTEXT_MISSING")
+        elif latest["evidence_sha256s"] != evidence["evidence_sha256s"]:
+            _fail("LIFECYCLE.EVIDENCE_SCOPE_MISMATCH", "OWNER_ACCEPTED event evidence set differs from exact CI evidence set", "$.lifecycle_history[-1].evidence_sha256s")
 
 
 def _version_tuple(value: str) -> tuple[int, ...]:
@@ -933,8 +1011,7 @@ def validate_semantics(envelope: dict[str, Any], context: ValidationContext | No
     result = record["decode_result"]
     _validate_cpu_profile(record, context, deferred)
     _validate_provenance(record, context, deferred)
-    if record["qualification"]["status"] == "PASS":
-        deferred.append("EVIDENCE.CI_BINDING_PENDING")
+    _validate_qualification(record, context, deferred)
 
     if record["lifecycle_status"] != "DRAFT" and deferred:
         _fail("SEMANTIC.DEFERRED_CHECKS", "non-DRAFT record has required semantic checks not yet implemented or supplied", "$.record.lifecycle_status")
