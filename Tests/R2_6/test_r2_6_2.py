@@ -280,7 +280,7 @@ class SchemaSubsetTests(unittest.TestCase):
         address = value["record"]["input"]["instruction_address"]
         address["address_kind"] = "RVA"
         address["value"] = "00001000"
-        validate_instance(value, self.schema)
+        self.assertIsNone(validate_instance(value, self.schema))
 
     def test_address_rejects_noncanonical_width(self):
         value = minimal_valid_record()
