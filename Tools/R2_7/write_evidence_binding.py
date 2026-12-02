@@ -41,12 +41,30 @@ def require_single(pattern: str, text: str, label: str) -> re.Match[str]:
         raise RuntimeError(f"{label}: expected exactly one match, found {len(matches)}")
     return matches[0]
 
+def decode_log_bytes(raw: bytes, name: str) -> str:
+    """Decode CI logs written by Python and Windows PowerShell 5.1.
+
+    PowerShell 5.1 Out-File/Tee-Object commonly emits UTF-16LE with a BOM,
+    while the Python test-log merger writes UTF-8 without a BOM. Preserve and
+    hash the exact raw bytes separately; decode only for semantic inspection.
+    """
+    try:
+        if raw.startswith(b"\xef\xbb\xbf"):
+            return raw.decode("utf-8-sig", errors="strict")
+        if raw.startswith(b"\xff\xfe"):
+            return raw.decode("utf-16", errors="strict")
+        if raw.startswith(b"\xfe\xff"):
+            return raw.decode("utf-16", errors="strict")
+        return raw.decode("utf-8", errors="strict")
+    except UnicodeDecodeError as exc:
+        raise RuntimeError(f"{name} has an unsupported or malformed text encoding: {exc}") from exc
+
 def read_log(temp: Path, name: str) -> tuple[str, dict[str, Any]]:
     path = temp / name
     if not path.is_file():
         raise RuntimeError(f"required CI log is missing: {path}")
     raw = path.read_bytes()
-    text = raw.decode("utf-8", errors="strict")
+    text = decode_log_bytes(raw, name)
     if "FAILED (" in text or "Traceback (most recent call last)" in text:
         raise RuntimeError(f"failure marker found in {name}")
     ok = re.search(r"(?m)^OK\s*$", text) is not None
@@ -121,7 +139,8 @@ def main() -> int:
 
     r26_text, r26 = read_log(temp, "r26-tests.log")
     r27_text, r27 = read_log(temp, "r27-tests.log")
-    encoding_text = (temp / "encoding.log").read_text(encoding="utf-8", errors="strict")
+    encoding_raw = (temp / "encoding.log").read_bytes()
+    encoding_text = decode_log_bytes(encoding_raw, "encoding.log")
     encoding_count = int(require_single(
         r"(?m)^PASS: (\d+) repository files are valid UTF-8 without BOM\.$",
         encoding_text,
@@ -131,7 +150,8 @@ def main() -> int:
     if encoding_cases != 5 or "Source encoding result: PASS" not in encoding_text:
         raise RuntimeError(f"source encoding regression inventory is incomplete: {encoding_cases}/5")
 
-    stage_text = (temp / "stage7a.log").read_text(encoding="utf-8", errors="strict")
+    stage_raw = (temp / "stage7a.log").read_bytes()
+    stage_text = decode_log_bytes(stage_raw, "stage7a.log")
     stage_match = require_single(
         r"(?m)^Stage 7A tests: (\d+) passed, (\d+) failed, (\d+) total\.$",
         stage_text,
