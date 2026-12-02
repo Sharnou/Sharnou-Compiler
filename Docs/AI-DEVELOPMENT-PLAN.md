@@ -522,3 +522,8 @@ The script does not exist yet; do not run or report this command as available un
 R2.6 must provide at least 10 valid fixtures and negative/boundary/tampering coverage for all 45 R2.5 invariants, with exact expected reason codes and input hashes. It must reject unsupported schema keywords/capabilities instead of silently ignoring them. It must produce deterministic outputs and exit codes. The exact-head Windows workflow must execute the new R2.6 suite before claiming executable validation.
 
 No Decoder A/B, corpus freeze, PE verifier modification, RE-5, baseline replacement, external toolchain, package installation, PR merge or default-branch promotion is authorized.
+
+
+### R2.6 milestone-plan Windows evidence
+
+The R2.6 plan commit bd2c0e7c31f234caa557de6e84325fa11f0fbc68 passed Windows run [46891438934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891438934): encoding 4/4, repository scan 35/35, existing Stage 7A 23/23, all workflow steps successful. This is repository integrity and existing compiler regression evidence only. It does not execute any R2.6 schema/parser/canonicalizer/semantic-validator tests. R2.6 implementation remains NOT STARTED.

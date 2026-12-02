@@ -78,7 +78,7 @@
     "r2_3_feature_profile_semantics": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / SEMANTIC_EXECUTION_NOT_RUN",
     "r2_4_binary_provenance_lifecycle": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / PROVENANCE_SEMANTIC_VALIDATION_NOT_RUN",
     "r2_5_canonicalization_invariants": "DESIGN_DRAFT_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_EXECUTION_NOT_RUN / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE",
-    "r2_6_schema_semantic_validation": "MILESTONE_PLAN_GENERATED / IMPLEMENTATION_NOT_STARTED / WINDOWS_EXECUTION_NOT_RUN",
+    "r2_6_schema_semantic_validation": "MILESTONE_PLAN_GENERATED / IMPLEMENTATION_NOT_STARTED / WINDOWS_SEMANTIC_EXECUTION_NOT_RUN",
     "r2_7_cross_artifact_acceptance": "NOT_STARTED",
     "r2_4_workflow_run": "46868880317",
     "r2_4_qualified_head": "a087c0ddb5419aab4317674e3358caf313c1524d",
@@ -91,9 +91,15 @@
     "r2_5_final_status_head_workflow": "PASS",
     "r2_5_final_status_head": "a6b514e38390115b5abcd0bba892d4c30d07fd37",
     "owner_review_policy": "DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE_PER_USER_DIRECTION",
-    "native_sharnou_executable": "NOT_ESTABLISHED_BY_R2.5_WORKFLOW"
+    "native_sharnou_executable": "NOT_ESTABLISHED_BY_R2.5_WORKFLOW",
+    "r2_6_plan_windows_workflow": "PASS",
+    "r2_6_plan_workflow_run": "46891438934",
+    "r2_6_plan_qualified_head": "bd2c0e7c31f234caa557de6e84325fa11f0fbc68",
+    "r2_6_plan_encoding": "4/4",
+    "r2_6_plan_repository_encoding": "35/35 UTF-8_NO_BOM",
+    "r2_6_plan_stage7a": "23/23"
   },
-  "next": "H.4.0-E.3.6.2-R2.6 - implement strict schema, duplicate-key-aware parser, SHARNOU-JCS-1 canonicalizer, semantic validator and deterministic Windows PowerShell 5.1 fixture runner; no Sharnou product EXE required for this contract-test harness. Then R2.7 cross-artifact consistency. Owner review/acceptance is deferred until a native Sharnou executable is available. Decoder A/B and corpus freeze remain gated.",
+  "next": "Implement R2.6.1 strict schema, then R2.6.2 duplicate-key-aware parser/JCS canonicalizer, R2.6.3 semantic validator and R2.6.4 fixture suite, all runnable under Windows PowerShell 5.1 without a Sharnou product EXE. Only report semantic PASS after exact-head Windows CI executes the new suite. R2.7 cross-artifact closure follows. Owner review remains deferred until a native Sharnou executable exists.",
   "contract_revision": "R2.1-R2.5-draft-1",
   "contract_decisions": {
     "status_dimensions": {

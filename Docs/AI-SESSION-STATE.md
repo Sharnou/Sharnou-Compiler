@@ -1421,3 +1421,15 @@ powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\Tests\Test-R2.
 from the repository root. This command is not available until that script exists. It tests the contract validator, not the Sharnou compiler product.
 
 Owner review is DEFERRED UNTIL NATIVE SHARNOU EXECUTABLE IS AVAILABLE. R2.6 implementation and Windows execution have not started/passed. No decoder, corpus freeze, PE verifier, RE-5 or toolchain-policy changes.
+
+
+## R2.6 milestone-plan commit evidence - 2026-12-02
+
+- R2.6 plan commit: bd2c0e7c31f234caa557de6e84325fa11f0fbc68.
+- New R2.6 plan blob: 7fc95d209cf72f75a87da5f1290ad9507e058c79.
+- New R2.6 validation matrix blob: a065bbe7ba16cae2e79d6b68471a352a4250e67c; 54 data rows, 7 columns.
+- Windows run [46891438934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891438934) passed on the exact R2.6 plan commit. Source encoding: 4/4; repository files: 35/35 valid UTF-8/no-BOM; existing Stage 7A: 23 passed, 0 failed; all required workflow steps successful.
+- Qualification boundary: this workflow did not run an R2.6 schema, parser, canonicalizer, semantic validator or R2.6 fixtures. R2.6 remains plan generated / implementation not started.
+- Corrected the R2.5 disposition: "OWNER-ELIGIBLE FOR REVIEW" is withdrawn. Owner review is deferred at the user's direction until a native Sharnou executable is available. No owner review or acceptance is requested.
+- R2.6 will provide a PowerShell 5.1 contract-test harness that does not require SharnouCompiler.exe. Its planned command is not runnable until Tests/Test-R2.6.ps1 is actually implemented and committed.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No new PR, merge, decoder, corpus freeze, PE verifier change, RE-5 or toolchain change.
