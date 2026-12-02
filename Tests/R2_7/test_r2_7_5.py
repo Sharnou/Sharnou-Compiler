@@ -221,13 +221,18 @@ class R275CrossArtifactBindingTests(unittest.TestCase):
 
     def test_full_r27_and_native_decoder_gate_are_not_promoted(self):
         decision = load_json(DECISION)
-        self.assertFalse(decision["scope"]["decoder_a_b_implemented"])
-        self.assertFalse(decision["scope"]["golden_decoder_corpus_frozen"])
-        self.assertFalse(decision["scope"]["pe_verifier_modified_or_promoted"])
-        self.assertFalse(decision["scope"]["re5_authorized"])
-        self.assertFalse(decision["scope"]["compiler_promoted"])
-        self.assertFalse(decision["scope"]["merge_authorized"])
-        self.assertEqual(decision["scope"]["owner_acceptance"], "PENDING")
+        scope = decision["scope"]
+        self.assertFalse(scope["decoder_source_changes"])
+        self.assertFalse(scope["vector_corpus_frozen"])
+        self.assertFalse(scope["native_build"])
+        self.assertFalse(scope["decoder_execution"])
+        self.assertFalse(scope["pe_verifier_changed"])
+        self.assertFalse(scope["re5_authorized"])
+        self.assertFalse(scope["promotion_authorized"])
+        self.assertFalse(scope["merge_authorized"])
+        self.assertEqual(decision.get("r2_7_5", {}).get("owner_acceptance"), "PENDING")
+        self.assertFalse(decision.get("r2_7_5", {}).get("merge_authorized"))
+        self.assertFalse(decision.get("r2_7_5", {}).get("default_branch_updated"))
         self.assertEqual(decision.get("r2_7_5", {}).get("full_r2_7"), "INCOMPLETE")
 
 class R275EvidenceWriterTests(unittest.TestCase):
