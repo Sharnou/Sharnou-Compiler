@@ -6,7 +6,7 @@
   "branch": "audit/h4-e36-2-decoder-contract",
   "verification_date": "2026-12-02",
   "verification_head": "60061b43d18ab4801a4136f4253558f534a8a621",
-  "disposition": "REFERENCE_IDENTITIES_RECONCILED / SELECTED_SOURCE_HASHES_REVERIFIED_13_OF_13 / HISTORICAL_SIDECAR_REHASHED_8_OF_8_CANONICAL_GIT_BLOB_MATCH / TREE_INVENTORY_DIGESTS_RECOMPUTED_3_OF_3 / R2.7.4 EXACT_HEAD_WINDOWS_PASS / R2.7.5 CLOSURE AUDIT",
+  "disposition": "REFERENCE_IDENTITIES_RECONCILED / SELECTED_SOURCE_HASHES_REVERIFIED_13_OF_13 / HISTORICAL_SIDECAR_CANONICAL_GIT_BLOB_MATCH_8_OF_8 / RECURSIVE_TREE_INVENTORIES_RECOMPUTED_3_OF_3 / R274_D_001_AND_D_002_CLOSED / R2.7.5 EVIDENCE BINDING PENDING",
   "source_of_truth": {
     "architecture_path": "Docs/H4.0-E.3.6.2-Decoder-Architecture.md",
     "decision_record_path": "Docs/H4.0-E.3.6.2-Decision-Record.json",
@@ -267,9 +267,46 @@
     "parent_evidence_package_sha256": "893485e95088b83bbe7ffbf4836eedf9998c7263b3af3b6e8b8e1cadbd8608d6",
     "parent_package_rehashed_in_r2_7_4": false,
     "inventory_evidence": {
-      "status": "CARRIED_FORWARD",
+      "status": "REGENERATED_AND_RECOMPUTED_IN_R2_7_5",
       "all_recursive_responses_reported_truncated_false": true,
-      "full_entry_manifest_retained": false
+      "full_entry_manifest_retained": true,
+      "index": "Evidence/H4.0/E3.6.1/R2.7.5/Recursive-Tree-Inventory-Index.json",
+      "manifests": [
+        {
+          "name": "iced-x86",
+          "path": "Evidence/H4.0/E3.6.1/R2.7.5/iced-x86-1.21.0-recursive-tree-inventory.tsv",
+          "entry_count": 2303,
+          "blob_count": 2079,
+          "tree_count": 224,
+          "submodule_gitlink_count": 0,
+          "tracked_blob_bytes": 97720714,
+          "sha256": "49a92cd1c89d7cbf9f311013ae9c250ada04f6f2ed59d6aea089eccd30627e60",
+          "matches_e3_6_1": true
+        },
+        {
+          "name": "Zydis",
+          "path": "Evidence/H4.0/E3.6.1/R2.7.5/zydis-4.1.1-recursive-tree-inventory.tsv",
+          "entry_count": 607,
+          "blob_count": 581,
+          "tree_count": 25,
+          "submodule_gitlink_count": 1,
+          "tracked_blob_bytes": 14489256,
+          "sha256": "9b8d6305fef9f8a271f8f6b13bcf319f8802c3d808e1d8799b98bbef73e92d9b",
+          "matches_e3_6_1": true
+        },
+        {
+          "name": "Zycore",
+          "path": "Evidence/H4.0/E3.6.1/R2.7.5/zycore-1.5.2-recursive-tree-inventory.tsv",
+          "entry_count": 69,
+          "blob_count": 56,
+          "tree_count": 13,
+          "submodule_gitlink_count": 0,
+          "tracked_blob_bytes": 506007,
+          "sha256": "44e3b9ec154dd3923c041ca532c066bf06086398dd80b9d4bae70e9f600e0589",
+          "matches_e3_6_1": true
+        }
+      ],
+      "result": "ALL_THREE_HISTORICAL_INVENTORY_DIGESTS_RECOMPUTED_AND_MATCHED"
     },
     "selected_source_hash_csv": {
       "git_blob_sha1": "210c76458c70dc124f6b7663dcbdd37621880415",
@@ -414,12 +451,13 @@
     {
       "id": "R274-D-002",
       "severity": "MEDIUM",
-      "status": "OPEN",
-      "title": "Complete recursive tree-inventory row manifests are not retained",
-      "evidence": "E3.6.1 stores the inventory SHA-256, root tree ID, counts and tracked-byte totals, but not the canonical per-entry manifest needed to recompute the digest offline.",
-      "impact": "The historical inventory output is cross-reconciled but cannot be independently regenerated from the persisted E3.6.1 package.",
-      "required_resolution": "Recover the original complete recursive inventory manifests or perform a separately authorized read-only refetch/rebuild of every tree entry and persist the exact canonical manifest.",
-      "closure_gate": "R2.7.5 evidence-binding and closure audit."
+      "status": "CLOSED",
+      "title": "Complete recursive tree-inventory row manifests were not retained",
+      "evidence": "Full canonical manifests were re-fetched from the immutable upstream root tree IDs. All API responses were non-truncated; exact path/mode/type/size-or-empty/Git-object-ID manifests reproduce all three historical SHA-256 values and counts.",
+      "impact": "No recursive inventory retention gap remains for the three pinned references.",
+      "required_resolution": "Resolved in R2.7.5 by regenerating and committing all three complete canonical tree-inventory manifests plus their index.",
+      "closure_gate": "CLOSED — 3/3 manifests and historical digests independently recomputed.",
+      "resolution_kind": "RECONSTRUCTED_AND_REHASHED_TREE_MANIFEST_3_OF_3"
     }
   ],
   "non_claims": [
@@ -429,6 +467,7 @@
     "No decoder A/B implementation, corpus freeze, PE verifier promotion or RE-5 execution occurred.",
     "Reference-source tag resolution is not publisher signature verification.",
     "R2.7.4 is not owner acceptance or full R2.7 closure.",
-    "Historical SHA256SUMS.txt hashes match canonical Git blob payloads; the prior R2.7.4 mismatch conclusion was a false positive from a non-conforming hash helper/worktree-byte comparison."
+    "Historical SHA256SUMS.txt hashes match canonical Git blob payloads; the prior R2.7.4 mismatch conclusion was a false positive from a non-conforming hash helper/worktree-byte comparison.",
+    "Raw upstream source archive SHA-256 values remain NOT OBTAINED; recursive inventory hashes are not archive hashes."
   ]
 }
