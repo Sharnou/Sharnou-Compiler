@@ -78,7 +78,7 @@
     "r2_3_feature_profile_semantics": "DESIGN_DRAFT_GENERATED_OWNER_ELIGIBLE_FOR_REVIEW"
   },
   "next": "H.4.0-E.3.6.2-R2.4 - binary provenance requirements and review/owner-acceptance lifecycle; then R2.5 canonicalization, checked address arithmetic and semantic invariants; R2.6 formal schema and semantic regression suite; R2.7 cross-artifact consistency gate.",
-  "contract_revision": "R2.1-R2.3-draft-1",
+  "contract_revision": "R2.1-R2.3-draft-2",
   "contract_decisions": {
     "status_dimensions": {
       "input_completeness": [
@@ -218,7 +218,9 @@
         "vendor_applicability",
         "state_context_eligibility"
       ],
-      "avx10_example_requirement": "ALL_OF(FEATURE(intel.avx10), VERSION_AT_LEAST(intel.avx10.version, 1), FEATURE(intel.vaes))"
+      "avx10_example_requirement": "ALL_OF(FEATURE(intel.avx10), VERSION_AT_LEAST(intel.avx10.version, 1), FEATURE(intel.vaes))",
+      "processor_set_non_applicability": "For a mixed-vendor selected set, any member for which the required instruction/feature is explicitly NOT_APPLICABLE makes the aggregate UNAVAILABLE for migratable code; UNKNOWN if no member proves FALSE/NOT_APPLICABLE but evidence is incomplete; NOT_APPLICABLE only if the whole set has no applicable mapping.",
+      "avx10_feature_id": "intel.avx10"
     }
   }
 }
