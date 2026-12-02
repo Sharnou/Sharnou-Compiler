@@ -78,8 +78,8 @@
     "r2_3_feature_profile_semantics": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / SEMANTIC_EXECUTION_NOT_RUN",
     "r2_4_binary_provenance_lifecycle": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / PROVENANCE_SEMANTIC_VALIDATION_NOT_RUN",
     "r2_5_canonicalization_invariants": "DESIGN_DRAFT_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_EXECUTION_NOT_RUN / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE",
-    "r2_6_schema_semantic_validation": "R2.6.1 current schema v1.3.0 / R2.6.2 PASS 50/50 / R2.6.3 semantic PASS 92/92 / R2.6.3.5 coverage audit PASS 5/5 / R2.6.4 fixture suite PASS 21/21 / integrated R2.6 PASS 168/168 on exact-head Windows run 46925422588",
-    "r2_7_cross_artifact_acceptance": "R2.7.1 IMPLEMENTED / EXACT-HEAD WINDOWS QUALIFICATION PENDING / R2.7.2 NEXT / FULL R2.7 NOT COMPLETE",
+    "r2_6_schema_semantic_validation": "R2.6.1 current schema v1.3.0 / R2.6.2 PASS 50/50 / R2.6.3 semantic PASS 92/92 / R2.6.3.5 coverage audit PASS 5/5 / R2.6.4 fixture suite PASS 21/21 / integrated R2.6 PASS 168/168 on exact-head Windows run 46925422588 / subsequent R2.7.1 exact-head requalification: R2.6 170/170",
+    "r2_7_cross_artifact_acceptance": "R2.7.1 CANDIDATE EXACT-HEAD WINDOWS PASS / run 46932818353 / FINAL DOCUMENTATION-HEAD REQUALIFICATION PENDING / R2.7.2 NEXT / FULL R2.7 NOT COMPLETE",
     "r2_4_workflow_run": "46868880317",
     "r2_4_qualified_head": "a087c0ddb5419aab4317674e3358caf313c1524d",
     "r2_5_workflow_run": "46887144284",
@@ -120,7 +120,7 @@
     "r2_6_status_workflow_run": "46912331385",
     "r2_6_status_workflow": "WINDOWS_PR_EXACT_HEAD_PASS / 120_R2_6_TESTS / 5_ENCODING_CASES / 45_FILES / 23_STAGE7A"
   },
-  "next": "Complete exact-head Windows qualification for R2.7.1. Then R2.7.2 must cross-check R2.1-R2.5 architecture/semantics against the normalized schema and executable semantic validator. Full R2.7 closure and owner acceptance remain pending; owner review is deferred until a genuine native Sharnou executable exists.",
+  "next": "Run exact-head Windows qualification on the final R2.7.1 documentation/status head. Then start R2.7.2 architecture-to-contract-to-schema crosswalk. Full R2.7 and owner acceptance remain open; owner review is deferred until a genuine native Sharnou executable exists.",
   "contract_revision": "R2.1-R2.5-draft-1",
   "contract_decisions": {
     "status_dimensions": {
@@ -583,7 +583,7 @@
     }
   },
   "r2_7_1": {
-    "status": "IMPLEMENTED / EXACT_HEAD_WINDOWS_QUALIFICATION_PENDING",
+    "status": "CANDIDATE EXACT-HEAD WINDOWS PASS / FINAL DOCUMENTATION-HEAD REQUALIFICATION PENDING",
     "plan": "Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md",
     "report": "Docs/H4.0-E.3.6.2-R2.7.1-Contract-Identity-and-Exit-Code-Reconciliation.md",
     "suite": "Tests/R2_7/test_r2_7_1.py",
@@ -602,6 +602,24 @@
       "Schema 1.3.0 description still stated Version 1.0.0; synchronized.",
       "R2.6.2 forward semantic-validation reference still pointed to schema v1.0.0; corrected to v1.3.0."
     ],
-    "windows_qualification": "NOT_YET_RUN"
+    "windows_qualification": {
+      "workflow_run_id": 46932818353,
+      "workflow_run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932818353",
+      "exact_head": "75766b8670830c7a8ee6abf1258492de6a9b6f54",
+      "attempt": 1,
+      "runner": "Windows Server 2025 x64 / windows-2025-vs2026",
+      "job_name": "windows-stage7a",
+      "job_id": 143646188050,
+      "conclusion": "SUCCESS",
+      "r2_6_tests": "170/170",
+      "r2_7_1_tests": "9/9",
+      "source_encoding": "5/5",
+      "repository_encoding": "55/55 UTF-8_NO_BOM",
+      "stage7a": "23/23",
+      "all_workflow_steps": "SUCCESS",
+      "prior_failed_run": 46932730105,
+      "final_documentation_head_requalification": "PENDING"
+    },
+    "next": "After exact final documentation-head requalification, begin R2.7.2 architecture-to-contract-to-schema crosswalk."
   }
 }
