@@ -20,6 +20,23 @@ jobs:
         shell: powershell
         run: .\Tests\Test-SourceEncoding.ps1
 
+      - name: Run R2.6.2 Python contract tests
+        shell: powershell
+        run: |
+          $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+          if ($null -eq $pythonCommand) {
+              Write-Error 'Python 3.13 or newer is required; no install/download fallback is permitted.'
+              exit 3
+          }
+          $pythonVersion = & python -I -S -c "import sys; print('{0}.{1}.{2}'.format(*sys.version_info[:3]))"
+          if ($LASTEXITCODE -ne 0) { exit 3 }
+          if ([version]::Parse($pythonVersion) -lt [version]'3.13') {
+              Write-Error "Python 3.13 or newer is required; found $pythonVersion."
+              exit 3
+          }
+          & python -I -S .\Tests\Test-R2.6.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Run native compiler control-flow tests
         shell: powershell
         run: .\Test.ps1

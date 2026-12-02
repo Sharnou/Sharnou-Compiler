@@ -52,7 +52,7 @@ if (Test-Utf8WithoutBom -Bytes ([byte[]]@(0xEF, 0xBB, 0xBF, 0x41))) {
 }
 Write-Host 'PASS: UTF-8 BOM rejected'
 
-$extensions = @('.ps1', '.sharnou', '.md', '.yml')
+$extensions = @('.ps1', '.py', '.sharnou', '.md', '.yml')
 $files = @(Get-ChildItem -LiteralPath $repoRoot -Recurse -File -ErrorAction Stop |
     Where-Object { $_.Extension -in $extensions })
 
