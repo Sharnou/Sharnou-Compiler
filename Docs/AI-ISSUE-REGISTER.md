@@ -731,3 +731,10 @@ Coverage audit correction: the R2.6 matrix is expanded to 99 data rows: the orig
 - Consumes schema v1.0.0; no schema mutation is permitted in R2.6.2/R2.6.3.
 - Source generated / static review only. Python 3.13 execution and Windows CI have not run. No schema/JCS/semantic PASS claimed.
 - Next: execute and repair the 35-case suite; then R2.6.3 semantic validator.
+
+
+### R2.6.2 runner integration failures and corrections
+
+- Run 46900900199: source-encoding scan rejected valid zero-byte `__init__.py`; fixed with `AllowEmptyCollection` and empty-file regression.
+- Runs 46901075983 and 46901293053: source scan passed, but runner Python 3.12.10 was below initial 3.13 minimum. No Python tests ran. The code requires no 3.13-only feature; lower the supported minimum to 3.12 while continuing to support the user's Python 3.13. No installation/download fallback.
+- The branch's new push trigger for `audit/h4-e36-2-decoder-contract` is preserved. Next exact-head workflow must execute the Python suite.

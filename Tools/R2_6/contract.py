@@ -10,7 +10,7 @@ import json
 import re
 from typing import Any
 
-MIN_PYTHON = (3, 13)
+MIN_PYTHON = (3, 12)
 MAX_SAFE_INTEGER = (1 << 53) - 1
 RECORD_DIGEST_DOMAIN = b"SHARNOU:E3.6.2:RECORD:V1\x00"
 DRAFT_2020_12 = "https://json-schema.org/draft/2020-12/schema"

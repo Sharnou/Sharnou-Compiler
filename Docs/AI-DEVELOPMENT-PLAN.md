@@ -566,3 +566,8 @@ Commit `dfdfda17f4b68efbcbf97d6c53afd56c2c21db86` passed PR workflow [4689774670
 ### R2.6.2 strict parser/JCS implementation source - 2026-12-02
 
 Generated `Tools/R2_6/contract.py` and `Tests/R2_6/test_r2_6_2.py` (35 standard-library unittest cases), consuming the pinned R2.6.1 schema v1.0.0. The source implements strict UTF-8/JSON parsing with duplicate-key rejection before object construction; BOM/NUL/lone-surrogate rejection; safe-integer-only numeric parsing; SHARNOU-JCS-1 UTF-16 key ordering and array-order preservation; domain-separated record digest; and a fail-closed 21-keyword schema subset validator. The implementation is source-generated/static-reviewed only; tests have not yet been executed. The R2.6 validator host is Python 3.13 standard library in isolated mode (`python -I -S`), superseding the original PowerShell 5.1 proposal. R2.6.5 will add the local runner and CI command; R2.6.3 remains next after tests pass.
+
+
+### R2.6 Python runtime minimum correction - 2026-12-02
+
+Windows Server 2025 was observed with Python 3.12.10. The R2.6 code uses no 3.13-only feature; the minimum is Python 3.12 while Python 3.13 remains supported. No runtime/package installation is permitted. The first workflow attempt also found that the source-encoding validator rejected valid zero-byte Python package marker files; this was fixed with `AllowEmptyCollection` and an empty-file regression. Runs 46901075983 and 46901293053 stopped before the Python tests because of the initial version mismatch; no test pass is claimed.

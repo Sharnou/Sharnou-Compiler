@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if sys.version_info < (3, 13):
+if sys.version_info < (3, 12):
     print(
         "BLOCKED: R2.6 requires Python 3.13 or newer; "
         f"found {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}.",

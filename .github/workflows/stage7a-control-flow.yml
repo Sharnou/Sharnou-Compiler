@@ -26,12 +26,12 @@ jobs:
         run: |
           $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
           if ($null -eq $pythonCommand) {
-              Write-Error 'Python 3.13 or newer is required; no install/download fallback is permitted.'
+              Write-Error 'Python 3.12 or newer is required; no install/download fallback is permitted.'
               exit 3
           }
           $pythonVersion = & python -I -S -c "import sys; print('{0}.{1}.{2}'.format(*sys.version_info[:3]))"
           if ($LASTEXITCODE -ne 0) { exit 3 }
-          if ([version]::Parse($pythonVersion) -lt [version]'3.13') {
+          if ([version]::Parse($pythonVersion) -lt [version]'3.12') {
               Write-Error "Python 3.13 or newer is required; found $pythonVersion."
               exit 3
           }

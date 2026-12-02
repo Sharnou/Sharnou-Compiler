@@ -1495,3 +1495,12 @@ A coverage audit found that the first R2.6 matrix had 54 general cases but did n
 - User's Python 3.13 installation is the intended host; no package installation or download. R2.6.5 will add the isolated runner and CI invocation.
 - Owner review remains deferred until a native Sharnou executable is available. PR #128 remains open/draft/unmerged.
 - Next: execute the 35-case suite on Python 3.13, repair failures, then R2.6.3 semantic validator.
+
+
+### R2.6.2 Windows runner preflight findings - 2026-12-02
+
+Two initial integration failures are preserved:
+1. Run [46900900199](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46900900199) stopped in source-encoding validation because PowerShell's mandatory byte-array parameter rejected valid zero-byte `__init__.py` files. Fixed with `AllowEmptyCollection`, an explicit empty-input regression, and adding `.py` files to the scan.
+2. Runs [46901075983](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46901075983) and [46901293053](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46901293053) passed the source scan but stopped before Python tests because the Windows Server 2025 runner exposes Python 3.12.10 while the initial minimum was 3.13. No package installation/download was attempted.
+
+The implementation uses no Python 3.13-only syntax or API. The supported minimum is corrected to Python 3.12; the user's Python 3.13 remains supported. The current branch also gained a push trigger for `audit/h4-e36-2-decoder-contract`; that owner-side workflow change is preserved. Next exact-head run must execute the 35-case R2.6.2 suite and Stage 7A.

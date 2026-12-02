@@ -497,6 +497,32 @@
         "SCHEMA.DEPTH_LIMIT"
       ],
       "next": "Run the 35-case test suite on Python 3.13, repair failures, then R2.6.3 semantic validation"
+    },
+    "python_minimum": "3.12",
+    "user_reported_python": "3.13",
+    "runner_early_integration": {
+      "runner": "Tests/Test-R2.6.py",
+      "python_minimum": "3.12",
+      "isolated_invocation": "python -I -S Tests/Test-R2.6.py",
+      "source_encoding_scan_includes_py": true,
+      "failed_attempts": [
+        {
+          "run_id": 46900900199,
+          "root_cause": "PowerShell mandatory byte-array parameter rejected empty __init__.py files",
+          "status": "FAILED_AND_REPAIRED"
+        },
+        {
+          "run_id": 46901075983,
+          "root_cause": "Windows runner Python 3.12.10 below initial 3.13 minimum",
+          "status": "PREFLIGHT_BLOCKED_BEFORE_TESTS"
+        },
+        {
+          "run_id": 46901293053,
+          "root_cause": "Same initial Python 3.13 minimum mismatch",
+          "status": "PREFLIGHT_BLOCKED_BEFORE_TESTS"
+        }
+      ],
+      "next_run": "Execute 35 R2.6.2 tests and Stage 7A after Python minimum correction"
     }
   }
 }
