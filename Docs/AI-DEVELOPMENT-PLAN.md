@@ -632,7 +632,7 @@ The work is split to keep discrepancies reproducible and repairs bounded:
 - **R2.7.4 — Reference & Provenance Identity Reconciliation:** exact iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 commits/inventory hashes and their distinct hash semantics.
 - **R2.7.5 — Evidence-Binding and Closure Audit:** exact source/workflow/run/job/test evidence, discrepancy register, and final exact-head Windows qualification.
 
-**Current status:** R2.7.1 source/test/workflow implementation generated; exact-head Windows qualification pending. Full R2.7 is not complete. Decoder A/B, corpus freeze, PE verifier promotion, RE-5, compiler promotion, owner review, merge and default-branch update remain separately gated. Owner review stays deferred until native Sharnou executable availability.
+**Current status:** R2.7.1 exact-head Windows qualification documented. R2.7.2 machine-checkable crosswalk generated (86 rows); exact final-head Windows qualification pending. Full R2.7 is not complete. Decoder A/B, corpus freeze, PE verifier promotion, RE-5, compiler promotion, owner review, merge and default-branch update remain separately gated. Owner review stays deferred until native Sharnou executable availability.
 
 ### R2.7.1 — Contract Identity & Fixture Exit-Code Reconciliation — candidate qualified
 
@@ -643,3 +643,14 @@ The R2.7.1 isolated cross-artifact runner verifies schema 1.3.0 identity and cur
 The prequalification failure [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105) is retained. Its two failures were exact-text test-assertion mistakes, repaired before run 46932818353.
 
 **Next:** requalify the subsequent decision-record status commit on its exact head; then R2.7.2 Architecture-to-Contract-to-Schema Crosswalk. R2.7 remains incomplete until R2.7.2–R2.7.5 close with exact-head evidence and zero unresolved blocking contradictions.
+
+
+### R2.7.2 — Architecture-to-Contract-to-Schema Crosswalk — generated / qualification pending
+
+Generated the 86-row JSON/CSV crosswalk: 41 requirement-level rows for R2.1–R2.5 and 45 CAN invariant rows. Each invariant row binds the R2.5 matrix, the R2.6.3.5 coverage record, exact validator functions/reason codes, test methods and its R2.6.4 fixture-manifest identifier. JSON Schema pointers are machine-audited against schema v1.3.0, and source files are pinned by Git blob SHA-1 in the crosswalk.
+
+The new R2.7.2 tests verify source identities, schema pointers, code symbols, reason-code presence, fixture links and the unchanged 99-row corpus. The isolated R2.7 runner now includes both R2.7.1 and R2.7.2.
+
+The report explicitly marks implementation limits: no decoder-level physical read proof, no native CPUID capture agent, no frozen exhaustive vendor mapping or official manual byte set, conditional artifact/tool byte closure, no independently trusted external lifecycle anchor, no CPU-profile-local digest profile, no standalone reason-code registry yet, and no full Draft 2020-12 conformance claim.
+
+**Status:** GENERATED; exact-head Windows qualification pending. Next target after pass: R2.7.3 — Reason-Code Registry & Fixture Coverage Closure. PR #128 remains OPEN / DRAFT / UNMERGED; Decoder A/B, frozen corpus, PE verifier promotion, RE-5, compiler promotion and owner review remain separately gated.
