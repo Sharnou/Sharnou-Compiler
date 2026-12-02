@@ -610,3 +610,12 @@ R2.6.3.5 is implemented and its source/test candidate passed exact-head Windows 
 The 45-row `R2.6.3.5-Invariant-Test-Coverage.csv` now binds CAN-001..CAN-045 to executable negative/positive regression methods and stable reason codes. A five-test coverage audit is integrated into the canonical R2.6 runner and guards matrix order, reason-code alignment, method presence, negative reason assertions and positive acceptance assertions.
 
 **Next dependency gate: R2.6.4 — executable fixtures for the full 99-row validation matrix.** Preserve the qualified R2.6.3.5 coverage mapping and do not treat traceability metadata as a substitute for runnable fixtures. Decoder A/B implementation, golden-corpus freeze, PE verifier promotion, RE-5, compiler promotion, PR merge and default-branch integration remain outside this authorization. PR #128 remains open/draft/unmerged; owner review remains deferred until a genuine native Sharnou executable is available.
+
+
+## R2.6.4 complete — 99-row executable fixture corpus (2026-12-02)
+
+R2.6.4 passed exact-head Windows Server 2025 x64 CI on PR head `cc77163c120e67ac9a6f81e16c510f813489eecc`, run [46924966227](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46924966227). The integrated R2.6 runner passed 168/168 tests (R2.6.2 50; R2.6.3 92; R2.6.3.5 audit 5; R2.6.4 fixture suite 21), source encoding 5/5, repository 49/49 UTF-8/no-BOM and Stage 7A 23/23; all workflow steps succeeded.
+
+All 99 validation-matrix rows are represented in `Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv`, mapped to executable positive/negative test methods, expected outcomes and stable reason codes. The canonical runner enforces matrix parity, row order, method existence, positive acceptance assertions, exact negative reason assertions and preservation of the 45 CAN mappings. PowerShell 5.1 fixture execution, exit-code behavior and deterministic repeated output are tested. Ten fixed byte vectors check record consistency only and do not qualify a decoder.
+
+**Next gate: R2.7 — cross-artifact consistency audit.** No Decoder A/B, decoder golden-corpus freeze, PE verifier promotion, RE-5, compiler promotion, PR merge or default-branch update. PR #128 remains open/draft/unmerged. Owner review remains deferred until a genuine native Sharnou executable is available.
