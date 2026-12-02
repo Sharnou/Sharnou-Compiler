@@ -434,3 +434,46 @@ Revision `R2.1-R2.2-draft-3` introduces `candidate_extent` separately from archi
 ### R2.1/R2.2 revision 3 qualification - 2026-12-02
 
 Revision `R2.1-R2.2-draft-3` passed the Windows repository workflow at exact design head `faf306f4bdd612a37db3c615ec00cb30301e9c33` in [run 46862177705](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46862177705): source files 31/31, Stage 7A 23/23, all workflow steps successful. The revision adds `candidate_extent` independently of architectural `instruction_length`, and distinguishes 15 prefixes at exactly 15 supplied bytes (already overlength) from a shorter incomplete prefix stream. No decoder/schema/corpus behavior is executed by that workflow; owner acceptance is still pending.
+
+
+## H.4.0-E.3.6.2-R2.3 - CPU Feature-Profile and Vendor-Variation Semantics
+
+**Status:** DESIGN DRAFT GENERATED / STATIC SOURCE CROSS-CHECKED / WINDOWS WORKFLOW QUALIFICATION PENDING. Starting head: `a0fdf991fafcfbb4359b6524ca984171429968d0`. Working branch: `audit/h4-e36-2-decoder-contract`.
+
+R2.3 defines a versioned architecture/CPU profile, raw CPUID evidence, vendor-scoped feature facts, compound/versioned feature requirement expressions, heterogeneous processor-set aggregation, guest-visible CPUID semantics, and a separate OS-managed state context.
+
+### Core contract
+
+- Profile kinds: `REFERENCE_ARCHITECTURE`, `OBSERVED_LOGICAL_PROCESSOR`, `VM_GUEST_VIEW`, `PROCESSOR_SET`, `FLEET_TARGET`.
+- Feature facts: `PRESENT`, `ABSENT`, `UNKNOWN`, `NOT_APPLICABLE`.
+- Vendor applicability: `APPLICABLE`, `NOT_APPLICABLE`, `UNKNOWN`, `NOT_EVALUATED`.
+- Preserve exact CPUID leaf/subleaf inputs and EAX/EBX/ECX/EDX outputs, max-leaf/subleaf preconditions, query status, scope, and governing mapping rule. Do not infer absence from a missing query or unvalidated subleaf.
+- Feature expressions: `ALL_OF`, `ANY_OF`, `AT_LEAST`, `VERSION_AT_LEAST`, `FEATURE`, with explicit three-valued evaluation.
+- For code migratable across a CPU set, use a conservative intersection; preserve each logical processor's facts. Use the guest-visible CPUID view for VM guests.
+- Keep hardware feature availability separate from OS-managed state prerequisites (OSXSAVE, XCR0, IA32_XSS/XFD where vendor documentation requires them). State readiness does not establish general safe-to-execute status.
+
+### Evidence-backed examples
+
+- Intel SDM Volume 1 253665-093US (September 2026): AVX10 version enumeration; discrete feature flags such as VAES remain conjunctive with AVX10.1 for affected instructions. The same SDM documents CPUID leaf/subleaf validity, hybrid logical-processor identity, XSAVE state requirements, and XFD.
+- AMD APM Volume 1 24592 Rev 3.24 (2025-08-08): CPUID-based feature detection and guest-visible CPUID requirements for virtualized execution.
+- AMD APM Volume 2 24593 Rev 3.44 (2026-03-06): current system-programming reference candidate for CPUID/system context.
+- AMD APM Volume 3 24594 Rev 3.37 (2025-07-02): instruction-specific feature flags; LZCNT maps to ABM CPUID 80000001h ECX[5]; XOP/TBM require vendor-specific map/feature/encoding treatment.
+
+Exact official document bytes, change notices/errata, source-page mappings and SHA-256 values remain E.3.6.3-A. The companion CSV identifies candidate mapping examples and explicitly marks unfinished field pins; it is not a frozen instruction corpus.
+
+### Deliverables
+
+1. `Docs/H4.0-E.3.6.2-R2.3-CPU-Feature-Profile-and-Vendor-Variation.md` - normative design draft.
+2. `Docs/H4.0-E.3.6.2-R2.3-Feature-Profile-Evidence-Matrix.csv` - candidate mapping/evidence status matrix.
+3. Architecture document and machine-readable decision record updated with R2.3 reference.
+
+No CPUID collector, decoder, schema, test executable, golden vectors, corpus freeze, PE verifier change or toolchain change is included.
+
+### Next sequence
+
+- R2.4: binary provenance and review/owner-acceptance lifecycle.
+- R2.5: canonicalization, checked address arithmetic and semantic invariants.
+- R2.6: strict machine-readable schema and positive/negative semantic-validator suite.
+- R2.7: independent cross-artifact consistency and owner acceptance.
+
+E.3.6.3-A official source-byte pinning and E.3.6.3-B specification-derived instruction vectors remain later gates. Decoder A/B implementation remains blocked until the corpus is accepted and frozen.

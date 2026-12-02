@@ -74,10 +74,11 @@
     "acceptance": "PENDING_OWNER_REVIEW",
     "r2_1_status_dimensions": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
     "r2_2_byte_boundary_semantics": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
-    "normalized_result_schema": "NOT_STARTED"
+    "normalized_result_schema": "NOT_STARTED",
+    "r2_3_feature_profile_semantics": "DESIGN_DRAFT_GENERATED_OWNER_ELIGIBLE_FOR_REVIEW"
   },
-  "next": "H.4.0-E.3.6.2-R2.3 - CPU feature-profile and vendor-variation semantics; then R2.4 provenance/review lifecycle, R2.5 canonicalization/address/reason-code invariants, R2.6 strict schema and semantic tests, and R2.7 cross-artifact owner acceptance.",
-  "contract_revision": "R2.1-R2.2-draft-3",
+  "next": "H.4.0-E.3.6.2-R2.4 - binary provenance requirements and review/owner-acceptance lifecycle; then R2.5 canonicalization, checked address arithmetic and semantic invariants; R2.6 formal schema and semantic regression suite; R2.7 cross-artifact consistency gate.",
+  "contract_revision": "R2.1-R2.3-draft-1",
   "contract_decisions": {
     "status_dimensions": {
       "input_completeness": [
@@ -129,6 +130,80 @@
       "next_decode_address": "Only from architecturally valid instruction_length; sequential disassembly position only"
     },
     "status": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
-    "schema_generation": "DEFERRED_UNTIL_CONTRACT_AND_REMAINING_R2_GATES_ACCEPTED"
+    "schema_generation": "DEFERRED_UNTIL_CONTRACT_AND_REMAINING_R2_GATES_ACCEPTED",
+    "r2_3_feature_profile_semantics": {
+      "status": "DESIGN_DRAFT_PENDING_OWNER_REVIEW",
+      "profile_kinds": [
+        "REFERENCE_ARCHITECTURE",
+        "OBSERVED_LOGICAL_PROCESSOR",
+        "VM_GUEST_VIEW",
+        "PROCESSOR_SET",
+        "FLEET_TARGET"
+      ],
+      "feature_fact_states": [
+        "PRESENT",
+        "ABSENT",
+        "UNKNOWN",
+        "NOT_APPLICABLE"
+      ],
+      "vendor_applicability_states": [
+        "APPLICABLE",
+        "NOT_APPLICABLE",
+        "UNKNOWN",
+        "NOT_EVALUATED"
+      ],
+      "feature_requirement_operators": [
+        "ALL_OF",
+        "ANY_OF",
+        "AT_LEAST",
+        "VERSION_AT_LEAST",
+        "FEATURE"
+      ],
+      "os_state_context_states": [
+        "NOT_REQUIRED",
+        "READY",
+        "NOT_ENABLED",
+        "UNKNOWN",
+        "NOT_EVALUATED",
+        "NOT_APPLICABLE"
+      ],
+      "profile_rules": [
+        "Reference-architecture profiles do not claim physical or guest feature presence",
+        "Raw CPUID leaf/subleaf and all output registers are preserved",
+        "CPUID validity and maximum-subleaf rules are vendor- and leaf-specific",
+        "No unsupported or unqueried leaf is treated as a zero feature bit without an explicit manual rule",
+        "Processor-set migratable-code eligibility uses conservative intersection",
+        "VM guest eligibility is based on guest-visible CPUID",
+        "OS-managed state readiness is distinct from CPU feature availability and architectural validity"
+      ],
+      "source_candidates": [
+        {
+          "document": "Intel SDM Vol.1",
+          "revision": "253665-093US / September 2026",
+          "status": "CURRENT_REVISION_IDENTIFIED_BYTES_HASH_PENDING"
+        },
+        {
+          "document": "AMD64 APM Vol.1",
+          "revision": "24592 Rev 3.24 / 2025-08-08",
+          "status": "CURRENT_REVISION_IDENTIFIED_BYTES_HASH_PENDING"
+        },
+        {
+          "document": "AMD64 APM Vol.2",
+          "revision": "24593 Rev 3.44 / 2026-03-06",
+          "status": "CURRENT_REVISION_IDENTIFIED_BYTES_HASH_PENDING"
+        },
+        {
+          "document": "AMD64 APM Vol.3",
+          "revision": "24594 Rev 3.37 / 2025-07-02",
+          "status": "CURRENT_REVISION_IDENTIFIED_BYTES_HASH_PENDING"
+        }
+      ],
+      "mapping_matrix": "Docs/H4.0-E.3.6.2-R2.3-Feature-Profile-Evidence-Matrix.csv",
+      "no_executable_collector": true,
+      "no_decoder_implementation": true,
+      "no_schema": true,
+      "no_corpus_freeze": true,
+      "no_external_toolchain": true
+    }
   }
 }

@@ -1331,3 +1331,15 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - A 15-byte sequence consisting of prefixes already proves that no opcode can fit within the 15-byte architectural ceiling; it is classified as overlength without reading byte offset 15. Shorter prefix-only input remains truncated when a valid opcode could still fit within byte 15.
 - Windows run [46862177705](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46862177705) passed on the exact design head: 31/31 source files valid UTF-8/no-BOM; Stage 7A 23 passed, 0 failed; all workflow steps succeeded. This run does not execute decoder behavior.
 - No JSON Schema, semantic-validator implementation, golden vectors, Decoder A/B source, native decoder qualification or corpus freeze. R2.1/R2.2 remain DESIGN DRAFT / OWNER ACCEPTANCE PENDING.
+
+
+## E.3.6.2-R2.3 session entry - 2026-12-02
+
+- Starting HEAD: `a0fdf991fafcfbb4359b6524ca984171429968d0` on `audit/h4-e36-2-decoder-contract` (existing PR #128; remains open/draft/unmerged).
+- Began R2.3 as a specification-only milestone. Generated the CPU feature-profile and vendor-variation design plus a companion evidence/mapping matrix.
+- Defined reference architecture versus observed logical processor, VM guest, processor-set and fleet profile scopes; raw CPUID evidence requirements; PRESENT / ABSENT / UNKNOWN / NOT_APPLICABLE feature facts; vendor applicability; CPUID leaf/subleaf validation and leaf-specific maximum-subleaf semantics; versioned/composite feature predicates; conservative processor-set intersection; guest-visible CPUID; and independent OS-managed state context.
+- Source cross-check uses Intel SDM Vol.1 253665-093US (September 2026 / current version 093), AMD64 APM Vol.1 24592 Rev3.24 (2025-08-08), Vol.2 24593 Rev3.44 (2026-03-06), and Vol.3 24594 Rev3.37 (2025-07-02). These are identified source revisions, not yet hash-pinned immutable source bytes; E.3.6.3-A remains responsible for exact bytes, change notices/errata, and SHA-256.
+- Intel evidence examples include AVX10 base/version plus discrete-feature conjunctions (e.g. AVX10.1 AND VAES), CPUID leaf 07H max-subleaf validation, hybrid leaf 1AH identity only, XSAVE/XCR0 state gates and XFD. AMD evidence examples include guest CPUID consistency and AMD-specific LZCNT/ABM, XOP and TBM feature/encoding semantics.
+- No CPUID collector, decoder implementation, formal JSON Schema, semantic test executable, golden vector, corpus freeze, compiler source, PE verifier, RE-5, baseline, or pinned reference library was changed. No external toolchain/dependency was introduced.
+- Owner direction recorded: successful qualified runs are eligible for owner acceptance; this workflow can qualify repository integrity and existing Stage 7A regression only, not the unimplemented R2.3 semantic collector/evaluator. No claim of R2.3 executable validation is made.
+- Next: R2.4 binary provenance and review lifecycle, then R2.5 canonicalization/address/invariant decisions; R2.6 schema and semantic validator only after the contract is closed; R2.7 cross-artifact consistency and acceptance.

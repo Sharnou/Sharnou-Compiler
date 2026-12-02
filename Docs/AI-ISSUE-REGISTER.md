@@ -599,3 +599,22 @@ A further contract ambiguity was closed: a parser can establish a complete synta
 - Exact R2.1/R2.2 design head: `faf306f4bdd612a37db3c615ec00cb30301e9c33`; decision record revision: `R2.1-R2.2-draft-3`.
 - Windows run [46862177705](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46862177705) passed on that exact head. Repository encoding scan 31/31; Stage 7A 23/23; all workflow steps successful.
 - Added `candidate_extent` separately from architectural instruction length; a 15-byte prefix-only sequence is already provably overlength without reading offset 15. No schema, decoder or corpus was implemented or executed. Owner acceptance remains pending.
+
+
+## H.4.0-E.3.6.2-R2.3 - CPU feature-profile and vendor-variation findings (2026-12-02)
+
+**Disposition:** DESIGN DRAFT GENERATED / STATIC SOURCE CROSS-CHECKED / WINDOWS WORKFLOW QUALIFICATION PENDING.
+
+- Starting head: `a0fdf991fafcfbb4359b6524ca984171429968d0` (`audit/h4-e36-2-decoder-contract`). Tracking issue: [#127](https://github.com/Sharnou/Sharnou-Compiler/issues/127).
+- Finding R2.3-01: architecture reference context must be distinct from observed CPU capability. A manual's definition of an instruction set is not evidence that a physical processor or VM guest exposes it.
+- Finding R2.3-02: CPUID evidence must preserve the raw query tuple and outputs, with vendor-specific valid-leaf/subleaf and maximum-subleaf preconditions. Missing/unqueried/invalid evidence is UNKNOWN unless an explicit vendor manual rule establishes ABSENT.
+- Finding R2.3-03: vendor applicability is distinct from CPU feature absence, architectural validity, and decoder implementation support. Intel/AMD maps cannot be interchanged or inferred from similar names.
+- Finding R2.3-04: feature requirement expressions require explicit ALL_OF/ANY_OF/AT_LEAST/version semantics and three-valued evaluation. Intel AVX10 plus discrete VAES is a concrete conjunction; AMD LZCNT/ABM demonstrates vendor-specific mapping.
+- Finding R2.3-05: processor-set capability for migratable code uses conservative intersection. Intel hybrid core-type identification is metadata only; actual feature flags remain independently queried. VM guest profiles use guest-visible CPUID, not host features.
+- Finding R2.3-06: CPU hardware feature presence is separate from OS-managed state. Intel OSXSAVE/XCR0/AVX-512 and XFD examples require state-context evidence and cannot alter decode validity.
+- New artifacts: `Docs/H4.0-E.3.6.2-R2.3-CPU-Feature-Profile-and-Vendor-Variation.md`; `Docs/H4.0-E.3.6.2-R2.3-Feature-Profile-Evidence-Matrix.csv`.
+- Updated architecture and decision record; status/plan/register entries are appended after exact-head Windows workflow qualification.
+- Official reference revisions identified: Intel SDM Vol.1 253665-093US (Sep 2026); AMD APM Vol.1 24592 Rev3.24 (2025-08-08), Vol.2 24593 Rev3.44 (2026-03-06), Vol.3 24594 Rev3.37 (2025-07-02). Immutable document bytes, errata/change notices and SHA-256 pinning remain E.3.6.3-A.
+- No source implementation, CPUID collector, schema, executable validator, corpus vector, decoder, PE verifier, RE-5, baseline, or toolchain change.
+
+Next: R2.4 provenance/review lifecycle, R2.5 canonicalization/address/invariants, R2.6 schema and semantic tests, R2.7 cross-artifact consistency and owner acceptance.
