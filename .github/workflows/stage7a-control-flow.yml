@@ -50,7 +50,7 @@ jobs:
           Get-Content -LiteralPath $testLog | ForEach-Object { Write-Host $_ }
           if ($testExit -ne 0) { exit $testExit }
 
-      - name: Run R2.7 cross-artifact audits (R2.7.1 through R2.7.5)
+      - name: Run R2.7 cross-artifact audits (R2.7.1 through R2.7.6)
         shell: powershell
         run: |
           $testLog = Join-Path $env:RUNNER_TEMP 'r27-tests.log'
@@ -82,14 +82,14 @@ jobs:
           Get-Content -LiteralPath $stageLog | ForEach-Object { Write-Host $_ }
           if ($stageExit -ne 0) { exit $stageExit }
 
-      - name: Generate R2.7.5 run-bound evidence binding
+      - name: Generate exact-head run-bound evidence binding (R2.7.6)
         shell: powershell
         run: |
           $evidencePath = Join-Path $env:RUNNER_TEMP 'r2-7-evidence-binding.json'
           & python -I -S .\Tools\R2_7\write_evidence_binding.py $evidencePath
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Upload R2.7.5 evidence-binding artifact
+      - name: Upload R2.7.6 exact-head evidence-binding artifact
         uses: actions/upload-artifact@v4
         with:
           name: r2-7-evidence-binding-${{ github.run_id }}-attempt-${{ github.run_attempt }}

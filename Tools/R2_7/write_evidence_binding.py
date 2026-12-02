@@ -164,7 +164,7 @@ def main() -> int:
     if r26["tests"] != 170:
         raise RuntimeError(f"R2.6 expected frozen 170-test baseline, got {r26['tests']}")
     if r27["tests"] < 100:
-        raise RuntimeError(f"R2.7 combined regression count unexpectedly low: {r27['tests']}")
+        raise RuntimeError(f"R2.7.1-R2.7.6 combined regression count unexpectedly low: {r27['tests']}")
     if stage_total != 23:
         raise RuntimeError(f"Stage 7A frozen baseline expected 23, got {stage_total}")
 
@@ -183,7 +183,7 @@ def main() -> int:
         raise RuntimeError("GitHub Actions run/job identity environment is incomplete")
 
     result = {
-        "schema": "SHARNOU_E3_6_2_R2_7_5_EVIDENCE_BINDING_V1",
+        "schema": "SHARNOU_E3_6_2_R2_7_6_EVIDENCE_BINDING_V1",
         "status": "PASS",
         "repository": os.environ.get("GITHUB_REPOSITORY", ""),
         "branch": os.environ.get("GITHUB_REF_NAME", ""),
@@ -210,7 +210,7 @@ def main() -> int:
         },
         "test_results": {
             "R2.6": r26,
-            "R2.7.1_through_R2.7.5": r27,
+            "R2.7.1_through_R2.7.6": r27,
             "source_encoding": {
                 "status": "PASS",
                 "regression_cases_passed": encoding_cases,
@@ -241,7 +241,7 @@ def main() -> int:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     print(f"R2.7.5 evidence binding: PASS ({len(source_files)} tracked source/evidence files)")
-    print(f"R2.6 tests: {r26['tests']}; R2.7 tests: {r27['tests']}; Stage 7A: {stage_total}/{stage_total}")
+    print(f"R2.6 tests: {r26['tests']}; R2.7.1-R2.7.6 tests: {r27['tests']}; Stage 7A: {stage_total}/{stage_total}")
     print(f"Evidence binding file: {output}")
     return 0
 

@@ -708,3 +708,16 @@ Two R2.7.4 discrepancies are now CLOSED:
 The workflow now captures R2.6, R2.7, encoding and Stage 7A logs. After tests succeed, it creates and uploads a final-head evidence artifact containing commit/tree, run/attempt/workflow/job/runner identity, test counts, log hashes and canonical Git blob bindings for the selected tracked source/evidence inventory. The numeric Actions job ID is resolved after completion via the run-jobs API using the exact run ID and job name.
 
 **Final qualification is pending** until the final documented branch head completes the Windows workflow, all steps pass, the artifact uploads and its recorded `workflow_run.head_sha` equals that exact branch head. Full R2.7 remains INCOMPLETE until the final evidence closure and all remaining gates pass. Native Decoder A/B physical memory-read qualification remains NOT EXECUTED / NOT QUALIFIED; raw upstream source archive SHA-256 values remain NOT OBTAINED. PR #128 stays OPEN / DRAFT / UNMERGED.
+
+
+## R2.7.6 — Final Evidence Register Synchronization and Technical Closure Audit
+
+**Status:** IMPLEMENTATION GENERATED / EXACT-HEAD WINDOWS QUALIFICATION REQUIRED.
+
+R2.7.5 passed on exact head `8593a6c4dceac160eb9ffd2fb5c1f6e9120fd0f6`, run 46986032898/job 143839867865, with R2.6 170/170, R2.7.1–R2.7.5 112/112, encoding 5/5, repository scan 65/65 and Stage 7A 23/23. The artifact JSON and all 74 source bindings are retained under the R2.7.6 evidence path. R274-D-001 and R274-D-002 are closed.
+
+R2.7.6 adds an immutable previous-run evidence record, a 10-test evidence reconciliation suite, a combined runner update and workflow labels/schema for final-head qualification. It must pass R2.6 170, R2.7 combined 122, encoding 5, repository scan and Stage 7A 23 on the exact commit that contains this milestone. The generated evidence artifact must be downloadable and hash-verified.
+
+**Next dependency order after R2.7.6:** (1) formal E.3.6.2 owner-review disposition; (2) E.3.6.3-A exact official Intel/AMD PDF pinning, errata and controlling-page mapping; (3) E.3.6.3-B strict vector-schema structural hardening and coverage adjudication; (4) E.3.6.3-C specification-derived vectors and independent cross-checks; (5) E.3.6.3-D immutable owner-accepted corpus freeze; (6) E.3.6.4 two independent native decoder implementations; (7) E.3.6.5 native guard-page/hardware-watchpoint physical-read qualification.
+
+No decoder or corpus promotion is authorized by R2.7.6. Preserve iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2. Do not merge PR #128 or #130. Full R2.7 and E.3.6.2 remain incomplete pending their separate owner/native gates.

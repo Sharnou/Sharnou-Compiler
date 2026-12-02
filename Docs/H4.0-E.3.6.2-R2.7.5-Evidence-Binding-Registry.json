@@ -4,7 +4,7 @@
   "milestone": "R2.7.5",
   "repository": "Sharnou/Sharnou-Compiler",
   "branch": "audit/h4-e36-2-decoder-contract",
-  "disposition": "IMPLEMENTED / BOTH_R274_FINDINGS_CLOSED / FINAL_EXACT_HEAD_WINDOWS_QUALIFICATION_PENDING / FULL_R2_7_INCOMPLETE",
+  "disposition": "R2.7.5 QUALIFIED ON EXACT PRIOR HEAD / R2.7.6 FINAL REGISTER SYNCHRONIZATION IMPLEMENTED / EXACT CURRENT HEAD QUALIFICATION REQUIRED / FULL R2.7 INCOMPLETE",
   "purpose": "Bind the R2.6/R2.7 assertions to immutable source identities, reproducible inventories, and a final-head Windows run artifact containing the exact workflow/run/attempt/job/runner/test/log evidence.",
   "discrepancy_closure": {
     "R274-D-001": {
@@ -110,7 +110,7 @@
     "relevant_documents": "Docs/H4.0-E.3.6.2-*"
   },
   "final_qualification": {
-    "status": "PENDING_FINAL_DOCUMENTED_HEAD_WINDOWS_RUN",
+    "status": "PASS_ON_EXACT_PRIOR_HEAD_8593A6C4 / R2.7.6_EXACT_HEAD_REQUALIFICATION_REQUIRED",
     "run_identity": "Generated at runtime and embedded in the uploaded workflow artifact; the artifact is tied to the same GITHUB_SHA as the exact tested source head.",
     "required_conclusion": "SUCCESS",
     "all_steps_required": [
@@ -123,7 +123,41 @@
       "Generate R2.7.5 run-bound evidence binding",
       "Upload R2.7.5 evidence-binding artifact"
     ],
-    "qualification_does_not_promote": "Decoder A/B, PE verifier, RE-5, compiler, PR or default branch."
+    "qualification_does_not_promote": "Decoder A/B, PE verifier, RE-5, compiler, PR or default branch.",
+    "qualified_run": {
+      "run_id": 46986032898,
+      "run_number": 1026,
+      "attempt": 1,
+      "event": "push",
+      "head_sha": "8593a6c4dceac160eb9ffd2fb5c1f6e9120fd0f6",
+      "head_tree_sha": "c8f902c8a66abe4ff49e6df5b576e8cef010f61c",
+      "job_name": "windows-stage7a",
+      "job_id": 143839867865,
+      "pr_confirmation_run_id": 46986043111,
+      "pr_confirmation_job_id": 143839905415,
+      "conclusion": "SUCCESS"
+    },
+    "artifact": {
+      "id": 15661871746,
+      "name": "r2-7-evidence-binding-46986032898-attempt-1",
+      "zip_sha256": "f19498267ad85f8ce99d1ceb1c97541ac0147f15cc246084b9dabadc492573c8",
+      "embedded_json_sha256": "7e9319ecfe5d2f5ee4bc2542989e4e8cfcc9c1698308f13ec0bf1b6c7480420e",
+      "mirrored_gzip_path": "Evidence/H4.0/E3.6.1/R2.7.6/R2.7.5-Evidence-Binding-46986032898.json.gz",
+      "mirrored_gzip_sha256": "ebbc497845a1a074d7e25ad0551107f9878a692189183796f46dc7bc8fb6cb76"
+    },
+    "test_results": {
+      "r26": "170/170",
+      "r27_1_through_r27_5": "112/112",
+      "source_encoding": "5/5",
+      "repository_encoding": "65/65 UTF-8_NO_BOM",
+      "stage7a": "23/23"
+    },
+    "source_inventory": {
+      "file_count": 74,
+      "unique_path_count": 74,
+      "canonical_inventory_sha256": "2daa46def3b434c5b6aa7a3c8c1ccf44ae2a8fa7f7b4396dde1b19fe2f23e6b5",
+      "canonical_inventory_bytes": 17682
+    }
   },
   "nonclaims": [
     "An exact-head Windows pass validates the documented Python/Stage 7A suites; it does not prove native Decoder A/B physical read safety.",
@@ -140,6 +174,16 @@
     "pr_required_merged": false,
     "merge_authorized": false,
     "default_branch_update_authorized": false,
+    "owner_acceptance": "PENDING",
+    "full_r2_7": "INCOMPLETE"
+  },
+  "r2_7_6": {
+    "status": "IMPLEMENTED / EXACT_HEAD_WINDOWS_REQUALIFICATION_REQUIRED",
+    "record": "Docs/H4.0-E.3.6.2-R2.7.6-Final-Qualification-Record.json",
+    "report": "Docs/H4.0-E.3.6.2-R2.7.6-Final-Evidence-Register-Synchronization.md",
+    "test": "Tests/R2_7/test_r2_7_6.py",
+    "prior_r2_7_5_run": 46986032898,
+    "required_r27_minimum": 122,
     "owner_acceptance": "PENDING",
     "full_r2_7": "INCOMPLETE"
   }

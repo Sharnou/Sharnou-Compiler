@@ -754,7 +754,7 @@
     "full_r2_7": "INCOMPLETE"
   },
   "r2_7_5": {
-    "status": "IMPLEMENTED / R274_D_001_CLOSED_FALSE_POSITIVE / R274_D_002_CLOSED_REBUILT_3_OF_3 / WINDOWS_EXACT_HEAD_QUALIFICATION_PENDING",
+    "status": "QUALIFIED_ON_EXACT_HEAD_8593A6C4 / R2.7.6_REGISTER_SYNCHRONIZATION_AND_EXACT_HEAD_REQUALIFICATION_REQUIRED",
     "registry": "Docs/H4.0-E.3.6.2-R2.7.5-Evidence-Binding-Registry.json",
     "report": "Docs/H4.0-E.3.6.2-R2.7.5-Evidence-Binding-and-Closure-Audit.md",
     "test": "Tests/R2_7/test_r2_7_5.py",
@@ -784,6 +784,50 @@
     "raw_upstream_source_archive_sha256": "NOT_OBTAINED",
     "full_r2_7": "INCOMPLETE",
     "owner_acceptance": "PENDING",
+    "merge_authorized": false,
+    "default_branch_updated": false,
+    "windows_exact_head_qualification": {
+      "run_id": 46986032898,
+      "run_number": 1026,
+      "attempt": 1,
+      "event": "push",
+      "exact_head": "8593a6c4dceac160eb9ffd2fb5c1f6e9120fd0f6",
+      "root_tree": "c8f902c8a66abe4ff49e6df5b576e8cef010f61c",
+      "job_name": "windows-stage7a",
+      "job_id": 143839867865,
+      "pr_confirmation_run_id": 46986043111,
+      "pr_confirmation_job_id": 143839905415,
+      "conclusion": "SUCCESS",
+      "r26": "170/170",
+      "r27_1_through_r27_5": "112/112",
+      "source_encoding": "5/5",
+      "repository_encoding": "65/65 UTF-8_NO_BOM",
+      "stage7a": "23/23",
+      "evidence_source_inputs": "74/74",
+      "required_workflow_steps": "8/8",
+      "artifact_id": 15661871746,
+      "artifact_zip_sha256": "f19498267ad85f8ce99d1ceb1c97541ac0147f15cc246084b9dabadc492573c8",
+      "embedded_json_sha256": "7e9319ecfe5d2f5ee4bc2542989e4e8cfcc9c1698308f13ec0bf1b6c7480420e"
+    }
+  },
+  "r2_7_6": {
+    "status": "IMPLEMENTED / HISTORICAL_R2_7_5_EVIDENCE_RECONCILED / EXACT_HEAD_WINDOWS_QUALIFICATION_REQUIRED",
+    "record": "Docs/H4.0-E.3.6.2-R2.7.6-Final-Qualification-Record.json",
+    "report": "Docs/H4.0-E.3.6.2-R2.7.6-Final-Evidence-Register-Synchronization.md",
+    "suite": "Tests/R2_7/test_r2_7_6.py",
+    "combined_runner": "Tests/Test-R2.7.py",
+    "workflow": ".github/workflows/stage7a-control-flow.yml",
+    "prior_evidence_head": "8593a6c4dceac160eb9ffd2fb5c1f6e9120fd0f6",
+    "prior_run": 46986032898,
+    "prior_r27_tests": 112,
+    "current_required_r27_minimum": 122,
+    "discrepancy_register": {
+      "R274-D-001": "CLOSED",
+      "R274-D-002": "CLOSED"
+    },
+    "owner_acceptance": "PENDING",
+    "full_r2_7": "INCOMPLETE",
+    "physical_decoder_read_boundary": "NOT_EXECUTED_NOT_QUALIFIED",
     "merge_authorized": false,
     "default_branch_updated": false
   }

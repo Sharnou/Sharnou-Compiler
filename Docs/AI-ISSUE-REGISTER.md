@@ -889,3 +889,13 @@ Two R2.7.4 discrepancies are now CLOSED:
 The workflow now captures R2.6, R2.7, encoding and Stage 7A logs. After tests succeed, it creates and uploads a final-head evidence artifact containing commit/tree, run/attempt/workflow/job/runner identity, test counts, log hashes and canonical Git blob bindings for the selected tracked source/evidence inventory. The numeric Actions job ID is resolved after completion via the run-jobs API using the exact run ID and job name.
 
 **Final qualification is pending** until the final documented branch head completes the Windows workflow, all steps pass, the artifact uploads and its recorded `workflow_run.head_sha` equals that exact branch head. Full R2.7 remains INCOMPLETE until the final evidence closure and all remaining gates pass. Native Decoder A/B physical memory-read qualification remains NOT EXECUTED / NOT QUALIFIED; raw upstream source archive SHA-256 values remain NOT OBTAINED. PR #128 stays OPEN / DRAFT / UNMERGED.
+
+
+## R2.7.6 — Final Evidence Register Synchronization
+
+- Prior R2.7.5 exact-head qualification: run 46986032898, head `8593a6c4dceac160eb9ffd2fb5c1f6e9120fd0f6`, job 143839867865, SUCCESS; same-head PR run 46986043111/job 143839905415 SUCCESS.
+- R2.6 170/170; R2.7.1–R2.7.5 112/112; source encoding 5/5; repository 65/65 UTF-8/no-BOM; Stage 7A 23/23; 74 source bindings.
+- R274-D-001 CLOSED (8/8 canonical Git blob checksum matches); R274-D-002 CLOSED (3/3 rebuilt tree inventories).
+- Exact evidence archive JSON was mirrored and digest-pinned in `Evidence/H4.0/E3.6.1/R2.7.6/`; the durable summary is `Docs/H4.0-E.3.6.2-R2.7.6-Final-Qualification-Record.json`.
+- R2.7.6 adds ten evidence-reconciliation regressions and requires exact-head Windows requalification on its own final commit. Do not mark full R2.7 complete from the predecessor run.
+- Remaining: owner acceptance, native Decoder A/B implementation and physical-read proof, official source PDF byte hashes/errata, golden corpus freeze, native RE-5 and all promotion gates. No PR merge or default-branch update.

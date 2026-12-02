@@ -1,0 +1,156 @@
+{
+  "schema": "SHARNOU_E3_6_2_R2_7_6_FINAL_QUALIFICATION_RECORD_V1",
+  "milestone": "R2.7.6",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "disposition": "IMPLEMENTED / R2.7.5_PRIOR_HEAD_EVIDENCE_RECONCILED / R2.7.6_EXACT_HEAD_REQUALIFICATION_REQUIRED / FULL_R2_7_INCOMPLETE",
+  "source_evidence": {
+    "path": "Evidence/H4.0/E3.6.1/R2.7.6/R2.7.5-Evidence-Binding-46986032898.json.gz",
+    "content_type": "application/gzip containing the exact prior run-bound JSON",
+    "uncompressed_json_sha256": "7e9319ecfe5d2f5ee4bc2542989e4e8cfcc9c1698308f13ec0bf1b6c7480420e",
+    "gzip_sha256": "ebbc497845a1a074d7e25ad0551107f9878a692189183796f46dc7bc8fb6cb76",
+    "uncompressed_bytes": 24673,
+    "gzip_bytes": 7856,
+    "github_artifact": {
+      "id": 15661871746,
+      "name": "r2-7-evidence-binding-46986032898-attempt-1",
+      "zip_bytes": 7737,
+      "zip_sha256": "f19498267ad85f8ce99d1ceb1c97541ac0147f15cc246084b9dabadc492573c8",
+      "expires_at": "2027-03-02T22:32:40Z"
+    }
+  },
+  "prior_exact_head_qualification": {
+    "head": "8593a6c4dceac160eb9ffd2fb5c1f6e9120fd0f6",
+    "root_tree": "c8f902c8a66abe4ff49e6df5b576e8cef010f61c",
+    "workflow": ".github/workflows/stage7a-control-flow.yml",
+    "workflow_name": "Sharnou Compiler Stage 7A",
+    "workflow_sha": "8593a6c4dceac160eb9ffd2fb5c1f6e9120fd0f6",
+    "run_id": 46986032898,
+    "run_number": 1026,
+    "attempt": 1,
+    "event": "push",
+    "job_name": "windows-stage7a",
+    "numeric_job_id": 143839867865,
+    "runner": {
+      "os": "Windows",
+      "arch": "X64",
+      "name": "GitHub Actions 1000020467",
+      "image_os": "win25-vs2026",
+      "image_version": "20261129.326.1"
+    },
+    "pr_confirmation": {
+      "run_id": 46986043111,
+      "job_id": 143839905415,
+      "conclusion": "success",
+      "head_sha": "8593a6c4dceac160eb9ffd2fb5c1f6e9120fd0f6"
+    },
+    "conclusion": "success",
+    "required_workflow_steps": 8,
+    "all_required_steps": "SUCCESS"
+  },
+  "tests": {
+    "r26": {
+      "passed": 170,
+      "failed": 0,
+      "total": 170
+    },
+    "r27_1_through_r27_5": {
+      "passed": 112,
+      "failed": 0,
+      "total": 112
+    },
+    "source_encoding": {
+      "passed": 5,
+      "total": 5,
+      "repository_files_valid_utf8_without_bom": 65
+    },
+    "stage7a": {
+      "passed": 23,
+      "failed": 0,
+      "total": 23
+    }
+  },
+  "captured_logs": {
+    "encoding.log": {
+      "bytes": 552,
+      "sha256": "92052aab03cca13a86648ec63c1f92a562fed9cd42552aecbc7690e927d00931"
+    },
+    "r26-tests.log": {
+      "bytes": 22701,
+      "sha256": "1eb315aee6be711cd5caf84612a12f03ee67f2b06c8645647dba4cd1c7392a1c"
+    },
+    "r27-tests.log": {
+      "bytes": 18788,
+      "sha256": "2ba90af9bb122ff9a18ab7c53a156a18329a0b2d12a97d094bdad5dac499da2f"
+    },
+    "stage7a.log": {
+      "bytes": 7609,
+      "sha256": "130ebdc2b1939abaa06d3b79b99d497947f6be882b5dc4dd936928215b600ba1"
+    }
+  },
+  "source_inventory": {
+    "file_count": 74,
+    "unique_path_count": 74,
+    "canonicalization": "UTF-8 JSON array of source_binding.files; object keys sorted; separators comma/colon without spaces; one trailing LF",
+    "bytes": 17682,
+    "sha256": "2daa46def3b434c5b6aa7a3c8c1ccf44ae2a8fa7f7b4396dde1b19fe2f23e6b5",
+    "source_hash_domain": "git cat-file blob HEAD:path bytes; Git blob SHA-1 is recorded separately"
+  },
+  "discrepancy_adjudication": {
+    "R274-D-001": {
+      "status": "CLOSED",
+      "resolution": "FALSE_POSITIVE_CORRECTED_BY_CANONICAL_GIT_BLOB_REHASH",
+      "matches": 8,
+      "total": 8
+    },
+    "R274-D-002": {
+      "status": "CLOSED",
+      "resolution": "RECONSTRUCTED_AND_REHASHED_TREE_MANIFEST_3_OF_3",
+      "manifests": [
+        {
+          "name": "iced-x86",
+          "entries": 2303,
+          "sha256": "49a92cd1c89d7cbf9f311013ae9c250ada04f6f2ed59d6aea089eccd30627e60"
+        },
+        {
+          "name": "Zydis",
+          "entries": 607,
+          "sha256": "9b8d6305fef9f8a271f8f6b13bcf319f8802c3d808e1d8799b98bbef73e92d9b"
+        },
+        {
+          "name": "Zycore",
+          "entries": 69,
+          "sha256": "44e3b9ec154dd3923c041ca532c066bf06086398dd80b9d4bae70e9f600e0589"
+        }
+      ]
+    }
+  },
+  "governance": {
+    "pr_number": 128,
+    "pr_state": "OPEN",
+    "pr_draft": true,
+    "pr_merged": false,
+    "merge_authorized": false,
+    "default_branch_update_authorized": false,
+    "owner_acceptance": "PENDING",
+    "full_r2_7": "INCOMPLETE",
+    "native_decoder_physical_read_boundary": "NOT_EXECUTED_NOT_QUALIFIED",
+    "raw_upstream_source_archive_sha256": "NOT_OBTAINED",
+    "decoder_a_implemented": false,
+    "decoder_b_implemented": false,
+    "golden_corpus_frozen": false,
+    "pe_verifier_promoted": false,
+    "re5_authorized": false
+  },
+  "r2_7_6_acceptance": {
+    "requirement": "Reconcile the prior exact-head artifact and discrepancy closures, then pass the complete R2.7.6 workflow on the exact commit that contains this record and tests.",
+    "workflow_run_identity": "Generated by GitHub Actions for this exact commit; record run/job/artifact identities in the PR qualification comment and generated workflow artifact. Do not hard-code a self-referential run ID in this commit.",
+    "required_results": {
+      "r26": 170,
+      "r27_combined_minimum": 122,
+      "source_encoding": 5,
+      "stage7a": 23
+    },
+    "required_artifact": "Run-bound evidence JSON uploaded successfully and tied to the exact GITHUB_SHA and HEAD tree."
+  }
+}
