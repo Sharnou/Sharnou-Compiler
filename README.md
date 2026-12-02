@@ -119,5 +119,5 @@ Fixture/validator process statuses are stable:
 - 3: validator internal error or unsupported required capability.
 - 4: fixture expectation mismatch or fixture test-harness failure, including an unknown fixture ID.
 
-The R2.7.1 workflow step must pass on the exact head before this audit is considered qualified. This is validation tooling only; it does not build or execute a Sharnou decoder/compiler, and does not authorize decoder implementation, corpus freeze, PE verifier promotion, RE-5, or PR merge.
+The R2.7.1 candidate passed exact-head Windows run [46932818353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932818353) on `75766b8670830c7a8ee6abf1258492de6a9b6f54`: R2.6 170/170, R2.7.1 9/9, source encoding 5/5, repository scan 55/55 UTF-8/no-BOM, Stage 7A 23/23, all steps successful on Windows Server 2025 x64. The prior failed attempt [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105) is preserved. A final documentation-head run remains required after status reconciliation. This is validation tooling only; it does not build or execute a Sharnou decoder/compiler, and does not authorize decoder implementation, corpus freeze, PE verifier promotion, RE-5, or PR merge.
 
