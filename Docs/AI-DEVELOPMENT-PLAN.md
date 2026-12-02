@@ -1,9 +1,9 @@
 # Sharnou Compiler and Engine - Accepted Development Plan
 
-**Last maintained:** 2026-11-20 22:49 Africa/Cairo
+**Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** Milestone 7A - native control flow  
+**Current focus:** H.4.0-E.3.6.2 decoder contract/physical-read closure; E.3.6.3 corpus work remains gated by owner acceptance  
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -726,3 +726,12 @@ No decoder or corpus promotion is authorized by R2.7.6. Preserve iced-x86 v1.21.
 ### R2.7.6 prequalification defect and corrective increment
 
 Run 46990420469 failed the combined R2.7 step on exact head `9e56af6329e30a6a7fbb9083f195e1a1b0ce842b`: R2.6 passed 170/170; the combined R2.7 suite ran 122 tests and had 17 failures. These were traceability/diagnostic regressions: stale R2.7.2/R2.7.3 Git blob pins for the four updated source files (16 assertions including R2.7.5 cross-binding checks) and one writer-message phrase mismatch. The ten new R2.7.6 test cases passed. The corrective commit refreshes both machine registries with prior IDs retained in history, restores the stable writer diagnostic text and reruns the complete exact-head Windows suite.
+
+
+## Current decoder and physical-read engineering gate — 2026-12-03
+
+R2.7.6 is qualified on exact head 61f4d3fbfe062cbc6bbb268feb4a0ce80f5977a4 (Windows run 46990968374; same-head PR confirmation 46990974571). Full R2.7/E.3.6.2 owner acceptance remains pending. No native Sharnou decoder exists in the inspected source tree; no golden corpus is frozen; the physical-read protocol is a qualification specification, not an execution result.
+
+The required sequence is R2.7.7 protocol/evidence repair → E.3.6.2 owner disposition → E.3.6.3-A official manual byte/hash/errata pinning → E.3.6.3-B vector-schema/scope adjudication → E.3.6.3-C specification-derived vectors → E.3.6.3-D immutable owner-accepted corpus freeze → E.3.6.4-ABI Sharnou native pointer ABI capability → Decoder A → E.3.6.5-A physical-read proof → independent Decoder B → its physical-read proof and differential reconciliation → final Windows qualification.
+
+The adapter must pass exactly min(request_length,15) to a one-instruction decoder. The 16..64-byte caller-window excess and the exact caller request-end quarantine are separate physical-read boundaries. A page guard by itself does not prove a non-page-aligned logical request end. Preserve iced-x86/Zydis/Zycore pins. No PE verifier change, RE-5, baseline promotion, compiler promotion or merge is authorized by these milestones.

@@ -3,7 +3,7 @@
   "milestone": "R2.7.6",
   "repository": "Sharnou/Sharnou-Compiler",
   "branch": "audit/h4-e36-2-decoder-contract",
-  "disposition": "R2.7.5_PRIOR_HEAD_QUALIFIED / R2.7.6_CORRECTIVE_PREFLIGHT_REPAIR_RECORDED / NEXT_EXACT_HEAD_WINDOWS_REQUALIFICATION_REQUIRED / FULL_R2_7_INCOMPLETE",
+  "disposition": "R2.7.5_PRIOR_HEAD_QUALIFIED / R2.7.6_EXACT_HEAD_WINDOWS_QUALIFIED / FULL_R2_7_INCOMPLETE",
   "source_evidence": {
     "path": "Evidence/H4.0/E3.6.1/R2.7.6/R2.7.5-Evidence-Binding-46986032898.json.gz",
     "content_type": "application/gzip containing the exact prior run-bound JSON",
@@ -140,7 +140,8 @@
     "decoder_b_implemented": false,
     "golden_corpus_frozen": false,
     "pe_verifier_promoted": false,
-    "re5_authorized": false
+    "re5_authorized": false,
+    "r2_7_6": "QUALIFIED_EXACT_HEAD_61f4d3f"
   },
   "r2_7_6_acceptance": {
     "requirement": "Reconcile the prior exact-head artifact and discrepancy closures, then pass the complete R2.7.6 workflow on the exact commit that contains this record and tests.",
@@ -184,6 +185,120 @@
         "root_cause": "The R2.7.6 commit changed four tracked source inputs without updating the R2.7.2 and R2.7.3 source SHA-1 registries; the evidence-writer minimum-count diagnostic changed a stable test-asserted phrase.",
         "corrective_action": "Refresh the four identities in both registries with prior IDs preserved in reconciliation history; restore the diagnostic phrase; rerun exact-head Windows qualification."
       }
-    ]
+    ],
+    "final_status": "PASS",
+    "final_qualification": {
+      "status": "PASS",
+      "exact_head": "61f4d3fbfe062cbc6bbb268feb4a0ce80f5977a4",
+      "root_tree_sha": "a3707d004f11352329f7d403aa4f606c801711a6",
+      "workflow": ".github/workflows/stage7a-control-flow.yml",
+      "push_run": {
+        "run_id": 46990968374,
+        "run_number": 1030,
+        "attempt": 1,
+        "event": "push",
+        "job_name": "windows-stage7a",
+        "job_id": 143857523404,
+        "conclusion": "success"
+      },
+      "same_head_pr_confirmation": {
+        "run_id": 46990974571,
+        "run_number": 1031,
+        "job_id": 143857546808,
+        "head_sha": "61f4d3fbfe062cbc6bbb268feb4a0ce80f5977a4",
+        "conclusion": "success"
+      },
+      "runner": {
+        "os": "Windows",
+        "arch": "X64",
+        "image": "win25-vs2026",
+        "image_version": "20261123.321.1"
+      },
+      "tests": {
+        "r26": {
+          "passed": 170,
+          "failed": 0,
+          "total": 170,
+          "status": "PASS"
+        },
+        "r27_1_through_r27_6": {
+          "passed": 122,
+          "failed": 0,
+          "total": 122,
+          "status": "PASS"
+        },
+        "source_encoding": {
+          "passed": 5,
+          "total": 5,
+          "status": "PASS"
+        },
+        "repository_utf8_no_bom": {
+          "passed": 67,
+          "total": 67,
+          "status": "PASS"
+        },
+        "stage7a": {
+          "passed": 23,
+          "failed": 0,
+          "total": 23,
+          "status": "PASS"
+        },
+        "required_workflow_steps": {
+          "passed": 8,
+          "total": 8,
+          "status": "SUCCESS"
+        }
+      },
+      "evidence_source_inventory": {
+        "unique_tracked_files": 78,
+        "canonical_json_bytes": 18662,
+        "canonical_json_sha256": "37bd36a527f55fdd6a877b29b8543215bc4df2149fa44b4a22c6d79d4ba9b18c"
+      },
+      "captured_logs": {
+        "encoding.log": {
+          "bytes": 552,
+          "sha256": "f9800ade12a9b11b88139a63aa7f1560bfc0ef0479ec996b16d25c76052c8600"
+        },
+        "r26-tests.log": {
+          "bytes": 22701,
+          "sha256": "ae803375a51cb999f209a3804680df74583933aa87695f37a34a97ee4da98be4"
+        },
+        "r27-tests.log": {
+          "bytes": 20585,
+          "sha256": "78166169c3be47136cd965ecbff6898d5ce00a17eb1e2748c8bafa3dfcab29bc"
+        },
+        "stage7a.log": {
+          "bytes": 7609,
+          "sha256": "130ebdc2b1939abaa06d3b79b99d497947f6be882b5dc4dd936928215b600ba1"
+        }
+      },
+      "artifact": {
+        "id": 15662564462,
+        "name": "r2-7-evidence-binding-46990968374-attempt-1",
+        "zip_bytes": 8076,
+        "zip_sha256": "436ac28f14abffb3c5d25161175d7e78f4ef2808f50d67308eccb4a67a32bd29",
+        "embedded_json_bytes": 25869,
+        "embedded_json_sha256": "b8a21a9a3fc419ec8b241514f68773897a4d25806a04e9971a7aa97c36ef980c"
+      },
+      "historical_failed_prequalification": {
+        "run_id": 46990420469,
+        "head_sha": "9e56af6329e30a6a7fbb9083f195e1a1b0ce842b",
+        "failed_assertions": 17,
+        "classification": {
+          "r2_7_2_stale_source_blob_assertions": 4,
+          "r2_7_3_stale_source_blob_assertions": 4,
+          "r2_7_5_cross_binding_assertions": 8,
+          "evidence_writer_diagnostic_compatibility": 1
+        },
+        "corrective_head": "61f4d3fbfe062cbc6bbb268feb4a0ce80f5977a4",
+        "historical_result_preserved": true
+      },
+      "limitations": [
+        "R2.7.6 is qualified only on this exact head; DPRB-PROTOCOL-2 and R2.7.7 static-regression additions are subsequent changes and require a new exact-head Windows run.",
+        "Full R2.7 and E.3.6.2 owner acceptance remain incomplete.",
+        "No decoder exists; native physical-read execution and golden-corpus freeze have not occurred."
+      ],
+      "evidence_comment_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/128#issuecomment-7361602628"
+    }
   }
 }

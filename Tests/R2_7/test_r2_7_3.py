@@ -17,6 +17,7 @@ if str(R2_6_TESTS) not in sys.path:
     sys.path.insert(0, str(R2_6_TESTS))
 
 REGISTRY_PATH = ROOT / "Docs" / "H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry.json"
+PROTOCOL_PATH = ROOT / "Docs" / "H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md"
 REGISTRY_CSV_PATH = ROOT / "Docs" / "H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry.csv"
 FIXTURE_CSV_PATH = ROOT / "Docs" / "H4.0-E.3.6.2-R2.7.3-99-Row-Reason-Code-Fixture-Coverage.csv"
 INVARIANTS_PATH = ROOT / "Docs" / "H4.0-E.3.6.2-R2.5-Invariant-Matrix.csv"
@@ -161,6 +162,29 @@ class R273RegistryIntegrityTests(unittest.TestCase):
         self.assertFalse(gate["decoder_a_entry_present"])
         self.assertFalse(gate["decoder_b_entry_present"])
         self.assertEqual(gate["guard_page_execution"], "NOT_RUN")
+
+    def test_adapter_boundary_protocol_separates_instruction_window_from_request_end(self):
+        gate = self.registry["physical_read_boundary"]
+        protocol = PROTOCOL_PATH.read_text(encoding="utf-8")
+        self.assertEqual(gate["request_window"], "0..64")
+        self.assertEqual(gate["decoder_window_cap"], 15)
+        self.assertTrue(gate["request_end_requires_exact_watchpoints"])
+        self.assertFalse(gate["page_guard_alone_proves_logical_request_end"])
+        self.assertIn("architectural decode-window excess", protocol.lower())
+        self.assertIn("[input + 15, input + r)", protocol)
+        self.assertIn("caller request-end quarantine", protocol.lower())
+        self.assertIn("q = (-(r + a)) mod 16", protocol)
+        self.assertIn("page guard alone is insufficient", protocol.lower())
+        self.assertIn("DPRB-010", protocol)
+
+    def test_adapter_request_end_quarantine_covers_empty_to_64_and_all_alignments(self):
+        gate = self.registry["physical_read_boundary"]
+        self.assertIn("0..64", gate["request_end_boundary_method"])
+        self.assertIn("alignment a=0..15", gate["request_end_boundary_method"])
+        self.assertIn("DR0-DR3", gate["request_end_boundary_method"])
+        self.assertIn("PAGE_NOACCESS", gate["request_end_boundary_method"])
+        self.assertIn("15..request_length-1", gate["adapter_method"])
+        self.assertIn("min(request_bytes,15)", gate["adapter_method"])
 
     def test_every_validator_emission_and_deferred_identifier_is_registered(self):
         literal_failures = set(re.findall(r'_fail\(\s*["\']([^"\']+)["\']', self.semantic + "\n" + self.contract))

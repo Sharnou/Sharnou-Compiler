@@ -1,6 +1,6 @@
 # AI Issue Register - Sharnou Compiler
 
-**Last reviewed:** 2026-12-02
+**Last reviewed:** 2026-12-03
 **Live session tracker:** [Issue #8 - AI Development Plan and Live Session State](https://github.com/Sharnou/Sharnou-Compiler/issues/8)
 
 This register separates active blockers from historical findings. Do not close an issue or mark a risk resolved without the stated evidence.
@@ -904,3 +904,12 @@ The workflow now captures R2.6, R2.7, encoding and Stage 7A logs. After tests su
 ### R2.7.6 prequalification correction
 
 Run 46990420469 on head `9e56af6329e30a6a7fbb9083f195e1a1b0ce842b` failed R2.7 with 17 assertions (R2.6 passed 170/170; R2.7 ran 122). Root cause: four changed-source Git blob identities were stale in each R2.7.2/R2.7.3 registry, producing 16 combined cross-artifact assertions, plus one stable evidence-writer diagnostic phrase mismatch. The ten new R2.7.6 test cases passed. Corrective work updates both registries with prior IDs retained in reconciliation history and restores the stable diagnostic prefix. Keep the failed run as historical evidence; exact-head Windows qualification is still required.
+
+
+## H.4.0-E.3.6.2/R2.7.7 — qualification reconciliation and DPRB-PROTOCOL-2 amendment — 2026-12-03
+
+- R2.7.6 final exact-head qualification: PASS on 61f4d3fbfe062cbc6bbb268feb4a0ce80f5977a4; Windows run 46990968374/job 143857523404 and same-head PR confirmation 46990974571/job 143857546808. Full R2.7 remains INCOMPLETE pending owner acceptance.
+- The first R2.7.6 attempt 46990420469 remains immutable historical FAILED evidence (17 traceability/diagnostic assertions); the corrective head passed all 122 R2.7 tests.
+- DPRB-PROTOCOL-2 records a defect in the original adapter test protocol: watching bytes 15..request_length-1 did not prove the caller's logical request end because reads could land in readable page padding before PAGE_NOACCESS. The revision adds a separate request-end quarantine sweep for lengths 0..64 and all 16 alignments, while retaining the independent 15-byte architectural-window-excess sweep. Two executable static tests bind the text protocol to the registry. This is not a hardware execution pass.
+- Native status remains BLOCKED / NOT RUN: Decoder A/B exports and native pointer+length ABI are absent, golden corpus not frozen, physical-read guard/watchpoint suite not executed. Existing file/scratch helper routines are not decoders.
+- Next: exact-head Windows qualification of R2.7.7 changes, then E.3.6.2 owner disposition and E.3.6.3-A official document-byte/errata pinning. Keep PR #128/#130 OPEN / DRAFT / UNMERGED; do not change PE verifier or run RE-5.

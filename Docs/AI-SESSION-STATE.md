@@ -1,6 +1,6 @@
 # AI Session State - Sharnou Compiler
 
-**Last updated:** 2026-12-02 Africa/Cairo
+**Last updated:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Branch:** `Sharnou-Compiler`  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
@@ -11,7 +11,7 @@
 
 - **Accepted project direction:** self-contained Sharnou compiler, PE32+ linker, runtime/standard library, Engine, IDE, and Honour War for Windows x64.
 - **User-reported completed history:** Milestones 1-6 passed on the user's Windows PC.
-- **Current development focus:** Default Milestone 7A passes Windows CI 23/23 on exact HEAD `66f44eaa354df93e373b02d81ccced002b3ec56a` (run `46366900353`). PR #6 carries the 83-case baseline and separately passes 83/83 plus Stage 7A 23/23 on the same feature-branch head, but remains open, stale/diverged, and absent from default. Original `SHA256SUMS.txt` provenance is not independently verified. Milestone 7B-7E scope is user-approved, but implementation remains pending its baseline/provenance and ABI gates plus explicit repository-write/workflow-dispatch authorization.
+- **Current development focus:** H.4.0-E.3.6.2/R2.7 decoder architecture and physical-read gate closure on PR #128. R2.7.6 passed on exact head `61f4d3fbfe062cbc6bbb268feb4a0ce80f5977a4` (Windows push run `46990968374`, same-head PR confirmation `46990974571`); full R2.7 and E.3.6.2 remain INCOMPLETE pending explicit owner acceptance. Decoder A/B are absent, the golden corpus is not frozen, and native physical-read execution has not run. PR #128 remains OPEN/DRAFT/UNMERGED; PR #130 remains a stacked draft and must not be merged automatically.
 - **Persistent AI status tracker:** [GitHub issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8); update its body and this file after every completed AI generation/repair session.
 - **Actionable blockers:** [Issue #1 - Windows x64 ABI and R25-R4 provenance](https://github.com/Sharnou/Sharnou-Compiler/issues/1); [Issue #9 - frozen 83-case baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9); [Issue #10 - user-local Milestone 7A acceptance](https://github.com/Sharnou/Sharnou-Compiler/issues/10); [Issue #14 - autonomous SharnouDevAgent](https://github.com/Sharnou/Sharnou-Compiler/issues/14).
 - **Milestone 7A repository implementation:** present on the `Sharnou-Compiler` branch; implementation commit `943d24d857b89b9b30a426c8fb4025c05413d6a8`.
@@ -1730,3 +1730,14 @@ The workflow now captures R2.6, R2.7, encoding and Stage 7A logs. After tests su
 - Failure set: four stale source-blob assertions in R2.7.2, four in R2.7.3, eight resulting R2.7.5 cross-binding assertions, and one writer diagnostic wording assertion. The ten new R2.7.6 tests passed.
 - The corrective commit refreshes four Git blob identities in both R2.7.2/R2.7.3 registries while preserving previous IDs in explicit history, and restores the stable diagnostic prefix. No schema/semantic/compiler/decoder defect was proven.
 - Complete exact-head Windows requalification is still required. Keep PR #128 open/draft/unmerged and all decoder/native promotion gates closed.
+
+
+## 2026-12-03 — R2.7.6 final qualification and DPRB-PROTOCOL-2 repair campaign
+
+- R2.7.6 qualified on exact HEAD 61f4d3fbfe062cbc6bbb268feb4a0ce80f5977a4, tree a3707d004f11352329f7d403aa4f606c801711a6: Windows push run 46990968374 / job 143857523404, same-head PR confirmation 46990974571 / job 143857546808.
+- Final gates: R2.6 170/170; R2.7.1–R2.7.6 122/122; source encoding 5/5; repository 67/67 UTF-8/no-BOM; Stage 7A 23/23; evidence source inventory 78 unique paths; all eight required workflow steps and artifact upload succeeded.
+- Artifact ID 15662564462; ZIP SHA-256 436ac28f14abffb3c5d25161175d7e78f4ef2808f50d67308eccb4a67a32bd29; embedded JSON SHA-256 b8a21a9a3fc419ec8b241514f68773897a4d25806a04e9971a7aa97c36ef980c. Durable JSON/report now record the exact pass and preserve the failed prequalification as historical evidence.
+- Static source review: sh_memory_byte_at and sh_asset_read_byte are bounded scratch/file helpers, not decoder entry points. No caller-span decoder ABI exists in the inspected compiler source.
+- DPRB-PROTOCOL-2 corrects an actual test-protocol gap: PAGE_NOACCESS alone does not prove the exact caller request end when readable page padding remains. The revised test watches the request-end quarantine for request lengths 0..64 and all pointer alignments, separately from the 15-byte architectural-window-excess sweep. Two registry-backed static regressions were added; no native memory read was executed.
+- Next: exact-head Windows qualification of R2.7.7 source/protocol changes, then E.3.6.2 owner disposition and E.3.6.3-A official AMD/Intel PDF-byte and errata pinning. E.3.6.3 corpus freeze and Decoder A/B remain gated.
+- No Decoder A/B implementation, native physical-read PASS, corpus freeze, PE-verifier promotion, RE-5 execution, compiler promotion, default-branch update or PR merge is claimed.

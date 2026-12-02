@@ -19,7 +19,7 @@
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md",
-      "git_blob_sha1": "e2680ae719a8bedac473a8b90fc834a45d905efc"
+      "git_blob_sha1": "cefd94a179bd465ad96ab79ef82c3fbec8dd78d5"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.5-Invariant-Matrix.csv",
@@ -39,7 +39,11 @@
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry-and-Fixture-Coverage-Closure.md",
-      "git_blob_sha1": "fc0010d6ae21bb9d8776190a5622c2fbc6fe5609"
+      "git_blob_sha1": "ec1664dadef08b874881d5d37fd2aa3827a1e797"
+    },
+    {
+      "path": "Docs/H4.0-E.3.6.2-R2.7.7-Decoder-Boundary-Conformance-and-Next-Milestones.md",
+      "git_blob_sha1": "c5b18f721949a6d703534e7d99134547c35eb11e"
     },
     {
       "path": "Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv",
@@ -71,7 +75,7 @@
     },
     {
       "path": "Tests/R2_7/test_r2_7_3.py",
-      "git_blob_sha1": "0dba32b7cf8e4ff55b47bd5dca8f7be3bd558065"
+      "git_blob_sha1": "b3885beb1c3683791fa0952998b30c2ad4747aea"
     },
     {
       "path": "Tests/Test-R2.6.py",
@@ -6422,9 +6426,17 @@
     "decoder_b_entry_present": false,
     "guard_page_execution": "NOT_RUN",
     "exact_alignment_method": "For every available length n=0..15 and desired pointer alignment a=0..15, place input at page_end-n-p where p=(-n-a) mod16. Watch every in-page quarantine byte after the logical span with calibrated one-byte DR0-DR3 data watchpoints in batches of four; PAGE_NOACCESS catches any access beyond the quarantine. Mirror for leading underruns.",
-    "adapter_method": "For caller windows 16..64, watch every source byte from offset 15 through request length; observe the real decoder ABI call and assert available_bytes=min(request_bytes,15).",
+    "adapter_method": "For each caller request length 16..64, watch every byte in offset interval 15..request_length-1 using calibrated DR0-DR3 batches; observe the real adapter-to-decoder call and assert available_bytes=min(request_bytes,15).",
     "calibration": "A test-only one-byte read probe must trigger each configured data watchpoint. If the environment cannot install or observe a watchpoint, report BLOCKED.",
-    "hard_gate": "Both actual decoder exports must pass every guard/watchpoint case. Missing exports or skipped cases cannot be PASS."
+    "hard_gate": "Both actual decoder exports must pass every guard/watchpoint case. Missing exports or skipped cases cannot be PASS.",
+    "protocol_revision": "DPRB-PROTOCOL-2",
+    "request_window": "0..64",
+    "decoder_window_cap": 15,
+    "request_end_boundary_method": "For every request length 0..64 and alignment a=0..15, compute q=(-(r+a)) mod 16; place input=readable_page_end-r-q; sweep every byte in [input+r,input+r+q) with DR0-DR3 in batches; PAGE_NOACCESS follows the quarantine.",
+    "request_end_requires_exact_watchpoints": true,
+    "page_guard_alone_proves_logical_request_end": false,
+    "leading_boundary_applies_to_adapter": true,
+    "protocol_gap_closed_in_revision": "DPRB-PROTOCOL-2"
   },
   "candidate_qualification": {
     "status": "PASS_ON_CANDIDATE_HEAD",
@@ -6467,5 +6479,20 @@
         "current_git_blob_sha1": "612b7606dc5ccf75cc47a3874e42d44ba901b5f5"
       }
     ]
+  },
+  "protocol_conformance_amendment": {
+    "milestone": "R2.7.7",
+    "protocol_revision": "DPRB-PROTOCOL-2",
+    "date": "2026-12-03",
+    "reason": "The previous adapter rule relied on PAGE_NOACCESS after the allocation to prove the caller's logical request end, but readable page slack could hide an overread.",
+    "correction": "Separate exact request-end suffix-quarantine watchpoints for request lengths 0..64 and all 16 alignments; retain the separate 15-byte architectural-window-excess watchpoint sweep.",
+    "prior_source_identities_preserved": true,
+    "previous_protocol_git_blob_sha1": "e2680ae719a8bedac473a8b90fc834a45d905efc",
+    "current_source_blobs": {
+      "Docs/H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md": "cefd94a179bd465ad96ab79ef82c3fbec8dd78d5",
+      "Tests/R2_7/test_r2_7_3.py": "b3885beb1c3683791fa0952998b30c2ad4747aea",
+      "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry-and-Fixture-Coverage-Closure.md": "ec1664dadef08b874881d5d37fd2aa3827a1e797",
+      "Docs/H4.0-E.3.6.2-R2.7.7-Decoder-Boundary-Conformance-and-Next-Milestones.md": "c5b18f721949a6d703534e7d99134547c35eb11e"
+    }
   }
 }
