@@ -351,9 +351,9 @@ def validate_instance(instance: Any, schema: dict[str, Any], max_depth: int = 12
             if abs(value) > MAX_SAFE_INTEGER:
                 _fail("CANONICAL.NON_CANONICAL_INTEGER", "integer exceeds safe-integer range", path)
             if "minimum" in node and value < node["minimum"]:
-                _fail("SCHEMA.BOUNDS", "integer is below minimum", path)
+                instance_fail("SCHEMA.BOUNDS", "integer is below minimum", path)
             if "maximum" in node and value > node["maximum"]:
-                _fail("SCHEMA.BOUNDS", "integer is above maximum", path)
+                instance_fail("SCHEMA.BOUNDS", "integer is above maximum", path)
 
         if isinstance(value, dict):
             properties = node.get("properties", {})
