@@ -1,4 +1,4 @@
-"""Isolated Python 3.12+ entry point for R2.7.1 and R2.7.2 cross-artifact audits."""
+"""Isolated Python 3.12+ entry point for R2.7.1, R2.7.2 and R2.7.3 audits."""
 from __future__ import annotations
 
 import sys
@@ -17,7 +17,7 @@ if sys.version_info < MIN_PYTHON:
 
 sys.path.insert(0, str(ROOT))
 try:
-    from Tests.R2_7 import test_r2_7_1, test_r2_7_2
+    from Tests.R2_7 import test_r2_7_1, test_r2_7_2, test_r2_7_3
 except Exception as exc:
     print(f"BLOCKED: R2.7 audit module import failed: {type(exc).__name__}: {exc}", file=sys.stderr)
     raise SystemExit(4)
@@ -26,5 +26,6 @@ suite = unittest.TestSuite()
 loader = unittest.defaultTestLoader
 suite.addTests(loader.loadTestsFromModule(test_r2_7_1))
 suite.addTests(loader.loadTestsFromModule(test_r2_7_2))
+suite.addTests(loader.loadTestsFromModule(test_r2_7_3))
 result = unittest.TextTestRunner(verbosity=2).run(suite)
 raise SystemExit(0 if result.wasSuccessful() else 4)
