@@ -1571,3 +1571,24 @@ The implementation uses no Python 3.13-only syntax or API. The supported minimum
 - PR #128 remains OPEN / DRAFT / UNMERGED. No review, merge, default-branch update, decoder implementation, golden-corpus freeze or RE-5 authorization.
 - R2.6.4 remains a separate next gate for executable fixtures across the 99-row matrix. R2.6.3.5 traceability is not a substitute for that corpus.
 - The successful run above qualifies the source/test candidate commit shown above. Any later status/documentation-only commit must be checked against its own final branch head before claiming final repository-head CI qualification.
+
+
+## R2.6.4 — executable 99-row validation fixture corpus qualified (2026-12-02)
+
+**Disposition: IMPLEMENTED / EXACT-HEAD WINDOWS CI PASS.**
+
+- R2.6.4 starting HEAD: `8d3a8f1c9d55eb7f27326855ff1e49106b49a46b`.
+- Final tested PR HEAD: `cc77163c120e67ac9a6f81e16c510f813489eecc`.
+- Exact-head Windows Server 2025 x64 run [46924966227](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46924966227): SUCCESS; all required workflow steps succeeded.
+- Integrated `python -I -S Tests/Test-R2.6.py`: **168/168 passed, 0 failed, 0 skipped** (R2.6.2 50; R2.6.3 92; R2.6.3.5 coverage audit 5; R2.6.4 fixture/corpus suite 21).
+- Source encoding regressions: 5/5; repository scan: 49/49 files valid UTF-8 without BOM; Stage 7A: 23/23.
+- Windows PowerShell 5.1 fixture-host invocation passed.
+- The authoritative 99-row matrix is bound by `Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv` to executable test methods, expected outcomes/reason codes, positive controls and recipes. The audit tests validate row order/identity and matrix parity, executable test references, positive assertions, exact negative reason assertions, and all 45 CAN mappings.
+- Ten deterministic byte vectors are present in `Tests/R2_6/fixtures/r2_6_4/supported-instruction-vectors.json`; they test normalized-record consistency and independent record digests, not a Sharnou decoder.
+- `Tools/R2_6/fixture_harness.py` tests accept exit 0, expectation mismatch exit 4, unsupported required capability exit 3 and repeat-run deterministic JSON. The PowerShell 5.1 host test invokes it on Windows.
+- Preserved failed R2.6.4 prequalification [46924407972](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46924407972): canonicalizer reference error across ten vector subtests; integer schema-bound reason normalization; positive-only manifest row audit handling. These defects were repaired before the exact-head PASS.
+- Audit report: `Docs/H4.0-E.3.6.2-R2.6.4-Executable-99-Row-Fixture-Corpus.md`.
+- R2.6.4 qualifies validation fixtures only; no Sharnou decoder was run or qualified. No Decoder A/B, frozen decoder corpus, PE verifier promotion, RE-5, compiler promotion, PR merge or default-branch update.
+- PR #128 remains OPEN / DRAFT / UNMERGED. Owner review remains deferred until a genuine native Sharnou executable is available.
+
+**Next dependency gate:** R2.7 cross-artifact consistency across the E.3.6.2 architecture, R2.1–R2.6 specifications, schema, 99-row matrix, fixture manifest, validators, pinned reference identities, decision record and evidence package.
