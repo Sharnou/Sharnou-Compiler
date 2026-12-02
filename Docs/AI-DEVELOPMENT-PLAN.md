@@ -352,3 +352,31 @@ Create versioned, immutable golden vectors with specification-derived expected n
 The central proposed standard is [SIES 1.0](SHARNOU-INDEPENDENT-ENGINEERING-STANDARD.md). Each Sharnou project must own its core implementation, publish versioned interfaces, declare every dependency and trust boundary, validate external inputs, preserve independent tests, and produce its own reproducible qualification evidence. Shared protocols may be reused only through explicit versioned contracts and independent boundary validation. Apply the policy in each repository's own read-first process; this compiler milestone does not silently modify the Engine, IDE, DevAgent, Graphics Compiler or Honour War repositories.
 
 **Current status:** E.3.6.2 architecture artifacts are proposed for review; no decoder code, frozen corpus, native build, workflow dispatch or promotion is claimed.
+
+
+## H.4.0-E.3.6.2-R1 - Windows source-encoding CI repair
+
+**Status: WINDOWS CI PASS on corrected exact head; historical failures preserved.**
+
+The Stage 7A workflow previously rejected all non-ASCII bytes, contradicting the repository policy that permits valid UTF-8 without a BOM. Four E.3.6.2 runs failed at this same validator before Stage 7A executed. The repair replaces the byte-greater-than-127 test with strict UTF-8 decoding, explicit BOM rejection, NUL rejection and four validator regression cases. The validator scans the same repository file extensions as before.
+
+- Repair script: `Tests/Test-SourceEncoding.ps1`.
+- Workflow: `.github/workflows/stage7a-control-flow.yml`.
+- Exact tested head: `6f9a96d66b7c850ffc49eee26c74a35c93f1f75e`.
+- Windows run: [46856299966](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46856299966) - SUCCESS.
+- Encoding cases: 4/4; repository files: 30/30; Stage 7A: 23/23; zero failed/skipped required steps.
+
+The original failures (46847102399, 46847738980, 46848021154, 46848923781) remain historical evidence. No compiler source or PE verifier behavior changed. This repair does not accept E.3.6.2 architecture, freeze the E.3.6.3 corpus, authorize Decoder A/B implementation, promote a baseline, or authorize merge.
+
+### Next dependency-ordered milestones
+
+1. **E.3.6.2-R2 - Decoder contract and schema consistency audit.** Audit normalized status semantics, input/consumed-byte invariants, nested operand/address schemas, feature-profile legality, invalid/truncated handling, canonical schema identity and decision-record consistency. Deliver a defect register and corrected specification artifacts only where a concrete inconsistency is demonstrated.
+2. **E.3.6.2-R3 - Independent architecture and feature-scope acceptance review.** Cross-check Decoder A/B independence, shared-code boundaries, full supported-feature declarations, reference preservation and every unresolved architectural behavior. Owner acceptance is required.
+3. **E.3.6.3-A - Official manual provenance.** Pin exact Intel/AMD document bytes, revisions, errata/change notices and SHA-256 values. Do not treat landing pages as document-byte evidence.
+4. **E.3.6.3-B - Specification-derived vector derivation.** Produce independently derived vectors with exact bytes, mode, address, feature profile, consumed-byte semantics, expected normalized result and controlling document section/page. Preserve vendor-specific differences and unresolved cases.
+5. **E.3.6.3-C - Immutable corpus freeze.** Canonicalize, hash and freeze the accepted corpus and provenance manifest as a new immutable version. No decoder implementation before this gate.
+6. **E.3.6.4 / E.3.6.5 - Independent Decoder A and B implementations.** Implement separately; do not share opcode interpretation, parser state, opcode tables or semantic logic.
+7. **E.3.6.6 - Three-oracle differential qualification.** Compare each decoder independently with specification-derived expected results; preserve all mismatches.
+8. **E.3.6.7 / E.3.6.8 - Approved Windows qualification and evidence closure.** Use only an approved Sharnou-owned toolchain. If unavailable, remain BLOCKED; never substitute a prohibited external toolchain.
+
+**Hard gates:** preserve iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 at their exact pins; no prohibited compiler/build tool; no RE-5 execution, PE verifier modification, baseline promotion, default-branch merge or new PR before the relevant acceptance and successful exact-head qualification.

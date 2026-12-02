@@ -551,3 +551,12 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 - Proposed central standard added at `Docs/SHARNOU-INDEPENDENT-ENGINEERING-STANDARD.md` on draft PR #128.
 - Applies a common governance framework to Compiler, Engine, IDE, Graphics Compiler, DevAgent and Honour War without pretending they have already adopted it.
 - Repository-by-repository gap assessments and adoption records remain future work. No other repository modified; no project marked SIES compliant.
+
+
+### H.4.0-E.3.6.2-R1 - Windows source-encoding workflow defect
+
+- Four failed PR #128 runs (46847102399, 46847738980, 46848021154, 46848923781) failed identically in `Verify source encoding`: the workflow rejected valid UTF-8 non-ASCII bytes in `Docs/AI-DEVELOPMENT-PLAN.md`. Stage 7A was skipped; no compiler failure was demonstrated by those runs.
+- Corrected by adding strict UTF-8/no-BOM validation and four in-memory regression cases in `Tests/Test-SourceEncoding.ps1`; workflow paths were normalized to standard PowerShell relative paths.
+- Corrected exact-head Windows run [46856299966](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46856299966) passed: validator 4/4; repository files 30/30; Stage 7A 23/23; combined PASS; no failed/skipped required steps. Exact head: `6f9a96d66b7c850ffc49eee26c74a35c93f1f75e`.
+- Historical failed runs remain unchanged. Classification: ROOT CAUSE IDENTIFIED / CORRECTED-HEAD WINDOWS CI PASS. No compiler source, PE verifier, baseline, RE-5, decoder or corpus changes.
+- Next: E.3.6.2-R2 contract/schema consistency audit, then R3 owner-acceptance package. E.3.6.3 corpus freeze and decoder implementation remain gated by E.3.6.2 acceptance.

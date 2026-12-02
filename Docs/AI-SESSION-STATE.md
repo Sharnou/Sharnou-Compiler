@@ -1278,3 +1278,16 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Scope covers source ownership, declared/versioned dependencies, build/toolchain integrity, independent validation, data contracts, runtime/failure isolation, security governance and release manifests across Compiler, Engine, IDE, Graphics Compiler, DevAgent and Honour War.
 - Standard explicitly preserves the prohibition on MSVC, Clang, Visual Studio, MSBuild, CMake, downloaded/hidden toolchains and external compiler/assembler/linker use. It allows already-present reverse-engineering tools only after exact environment/tool identity and evidence capture.
 - This is a central proposed standard only. No other repository has yet been modified or certified as compliant.
+
+
+## Windows CI source-encoding repair - H.4.0-E.3.6.2-R1 - 2026-12-02
+
+- Repository: `Sharnou/Sharnou-Compiler`; working branch: `audit/h4-e36-2-decoder-contract`.
+- Starting E.3.6.2 head before repair: `63b0964ba16e73a5066b47a079237b2b9e74477f`.
+- Root cause confirmed from the Windows PowerShell 5.1 logs: the workflow treated every byte above 0x7F as an error while its documented policy permits valid UTF-8 without a BOM. Four failed runs on the E.3.6.2 branch (46847102399, 46847738980, 46848021154, 46848923781) all failed at the same encoding step on `Docs/AI-DEVELOPMENT-PLAN.md`; the Stage 7A test step was skipped in each run. These historical failures remain preserved.
+- Repair commit `15b52e3e11799428def33fa80b7dfeadb96feee8` added `Tests/Test-SourceEncoding.ps1` with strict UTF-8 decoding, UTF-8 BOM rejection, NUL rejection, and four in-memory regression cases (ASCII accepted, valid non-ASCII UTF-8 accepted, malformed UTF-8 rejected, BOM rejected). The workflow was then corrected to use normal single-backslash PowerShell relative paths in commit `6f9a96d66b7c850ffc49eee26c74a35c93f1f75e`.
+- Exact workflow blob SHA: `7ee7237803fdee449c0bef413966e3653627250e`. Exact encoding-test script blob SHA: `380a838a7e7d1c35cfc7184b352f4d7d16f0fe00`.
+- Windows run [46856299966](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46856299966) completed SUCCESS on exact head `6f9a96d66b7c850ffc49eee26c74a35c93f1f75e`, Windows Server 2025 / PowerShell 5.1. Encoding regression cases passed 4/4; 30 repository files passed strict UTF-8/no-BOM validation; Stage 7A passed 23/23 (8 positive, 12 negative, 3 instruction checks); combined result PASS; zero failed or skipped required steps.
+- The earlier corrected intermediate head `15b52e3e11799428def33fa80b7dfeadb96feee8` also passed run [46856225208](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46856225208), but the later run on `6f9a96d66b7c850ffc49eee26c74a35c93f1f75e` is the authoritative path-corrected result.
+- Classification: WINDOWS CI PASS for the exact run/head above; the four prior failures are ROOT CAUSE IDENTIFIED / SUPERSEDED BY CORRECTED-HEAD PASS, not erased or rewritten. No compiler source, PE verifier, frozen baseline, RE-5 evidence, decoder implementation or corpus was changed. No PR was created, merged or promoted.
+- Next gate: E.3.6.2-R2 contract/schema consistency audit. E.3.6.3 corpus freezing remains blocked until E.3.6.2 is reviewed and owner-accepted.
