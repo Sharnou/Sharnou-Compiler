@@ -300,6 +300,8 @@ def validate_instance(instance: Any, schema: dict[str, Any], max_depth: int = 12
                 code = "CANONICAL.NON_CANONICAL_INTEGER"
         elif code == "SCHEMA.TYPE" and path.endswith(".instruction_address.value"):
             code = "CANONICAL.NON_CANONICAL_INTEGER"
+        elif code == "SCHEMA.BOUNDS" and path.endswith(".instruction_address.value"):
+            code = "CANONICAL.NON_CANONICAL_INTEGER"
         elif code == "SCHEMA.UNIQUE_ITEMS" and ".feature_requirement_expression.children" in path:
             code = "FEATURE.INVALID_EXPRESSION"
         _fail(code, message, path)
