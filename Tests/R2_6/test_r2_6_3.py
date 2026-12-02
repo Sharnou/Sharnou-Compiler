@@ -7,7 +7,7 @@ import json
 import unittest
 from pathlib import Path
 
-from Tools.R2_6.contract import ContractValidationError, load_schema, compute_record_digest
+from Tools.R2_6.contract import ContractValidationError, load_schema, compute_record_digest, parse_strict_json
 from Tools.R2_6.semantic import (
     ValidationContext,
     compute_evidence_set_digest,
@@ -218,7 +218,7 @@ class QualificationEvidenceTests(unittest.TestCase):
         value, context = self.make_owner_accepted()
         value["lifecycle_history"][1]["previous_event_sha256"] = "f" * 64
         seal(value)
-        expect_code(self, "LIFECYCLE.EVENT_CHAIN_MISMATCH", validate_semantics, value, context)
+        expect_code(self, "LIFECYCLE.HISTORY_MUTATED", validate_semantics, value, context)
 
 
 class DigestScopeTests(unittest.TestCase):
@@ -883,3 +883,245 @@ class LifecycleSemanticTests(unittest.TestCase):
         value["lifecycle_history"] = [{"event_id": "genesis"}]
         value["lifecycle_history_sha256"] = compute_lifecycle_history_digest(value["lifecycle_history"])
         self.assertEqual(value["record_sha256"], compute_record_digest(value["record"]))
+
+
+
+class R2635InvariantGapRepairTests(unittest.TestCase):
+    """Focused regression repairs identified by the CAN-001..CAN-045 audit."""
+
+    def _relative_calculation(
+        self,
+        *,
+        state="COMPUTED",
+        base="0000000000000000",
+        signed_displacement="32",
+        encoded_displacement_hex="20",
+        value=None,
+    ):
+        calculation = {
+            "operation_kind": "RELATIVE_BRANCH_TARGET",
+            "state": state,
+            "base": base,
+            "signed_displacement": signed_displacement,
+            "encoded_displacement_hex": encoded_displacement_hex,
+            "encoded_width_bits": 8,
+            "canonicality_state": "NOT_EVALUATED",
+        }
+        if value is not None:
+            calculation["value"] = value
+        return calculation
+
+    def _make_transformation_record(self):
+        value = draft()
+        provenance = value["record"]["provenance"]
+        artifacts = []
+        raw_by_hash = {}
+        for artifact_id, role, raw_bytes in (
+            ("source-a", "SOURCE", b"source-A"),
+            ("source-b", "SOURCE", b"source-B"),
+            ("child-c", "DERIVED", b"derived-C"),
+        ):
+            digest = hashlib.sha256(raw_bytes).hexdigest()
+            raw_by_hash[digest] = raw_bytes
+            artifacts.append({
+                "artifact_id": artifact_id,
+                "artifact_role": role,
+                "sha256": digest,
+                "byte_length": len(raw_bytes),
+                "media_type": "application/octet-stream",
+            })
+        artifacts.sort(key=lambda item: item["artifact_id"])
+        provenance["artifacts"].extend(artifacts)
+        provenance["artifacts"].sort(key=lambda item: item["artifact_id"])
+        parent_a = next(item["sha256"] for item in artifacts if item["artifact_id"] == "source-a")
+        parent_b = next(item["sha256"] for item in artifacts if item["artifact_id"] == "source-b")
+        child = next(item["sha256"] for item in artifacts if item["artifact_id"] == "child-c")
+        provenance["origin_kind"] = "TRANSFORMED"
+        provenance["transformations"] = [{
+            "transformation_id": "transform-1",
+            "version": "1",
+            "parent_artifact_sha256s": [parent_a, parent_b],
+            "arguments": [],
+            "environment": [],
+            "child_artifact_sha256": child,
+            "child_byte_length": len(raw_by_hash[child]),
+            "deterministic": True,
+        }]
+        seal(value)
+        return value, ValidationContext(artifact_bytes=raw_by_hash), parent_a, parent_b, child
+
+    def test_bytes_hex_rejects_prefix_or_uppercase(self):
+        value = DecodeSemanticTests().make_valid()
+        value["record"]["input"]["bytes_hex"] = "0X90"
+        seal(value)
+        expect_code(self, "BYTES.HEX_NON_CANONICAL", validate_semantics, value)
+
+    def test_u64_hex_width_is_exact(self):
+        value = DecodeSemanticTests().make_valid()
+        value["record"]["input"]["instruction_address"]["value"] = "000000000000000"
+        seal(value)
+        expect_code(self, "CANONICAL.NON_CANONICAL_INTEGER", validate_semantics, value)
+
+    def test_u32_hex_width_is_exact(self):
+        value = DecodeSemanticTests().make_valid()
+        value["record"]["input"]["instruction_address"]["address_kind"] = "RVA"
+        value["record"]["input"]["instruction_address"]["value"] = "0000100"
+        seal(value)
+        expect_code(self, "CANONICAL.NON_CANONICAL_INTEGER", validate_semantics, value)
+
+    def test_input_sha256_must_be_canonical_lowercase(self):
+        value = DecodeSemanticTests().make_valid()
+        digest = value["record"]["input"]["bytes_sha256"]
+        value["record"]["input"]["bytes_sha256"] = "A" + digest[1:]
+        seal(value)
+        expect_code(self, "CANONICAL.INVALID_HASH", validate_semantics, value)
+
+    def test_record_sha256_must_be_canonical_lowercase(self):
+        value = draft()
+        value["record_sha256"] = "A" * 64
+        expect_code(self, "CANONICAL.INVALID_HASH", validate_semantics, value)
+
+    def test_u64_address_json_number_rejected_before_schema(self):
+        value = minimal_valid_record()
+        value["record"]["input"]["instruction_address"]["value"] = 18446744073709551615
+        encoded = json.dumps(value, separators=(",", ":")).encode("utf-8")
+        expect_code(self, "CANONICAL.NON_CANONICAL_INTEGER", parse_strict_json, encoded)
+
+    def test_next_address_cannot_use_bytes_examined(self):
+        value = DecodeSemanticTests().make_valid()
+        source = value["record"]["input"]
+        source["bytes_hex"] = "909090"
+        source["byte_length"] = 3
+        source["bytes_sha256"] = hashlib.sha256(b"\\x90\\x90\\x90").hexdigest()
+        for artifact in value["record"]["provenance"]["artifacts"]:
+            if artifact["artifact_role"] == "INPUT_BYTES":
+                artifact["sha256"] = source["bytes_sha256"]
+                artifact["byte_length"] = 3
+        result = value["record"]["decode_result"]
+        result["bytes_examined"] = 3
+        result["next_decode_address"]["value"] = "0000000000000003"
+        seal(value)
+        expect_code(self, "RESULT.NEXT_ADDRESS_MISMATCH", validate_semantics, value)
+
+    def test_relative_target_underflow_rejected(self):
+        value = DecodeSemanticTests().make_valid()
+        value["record"]["decode_result"]["address_calculations"] = [
+            self._relative_calculation(
+                base="0000000000000000",
+                signed_displacement="-1",
+                encoded_displacement_hex="ff",
+                value="0000000000000000",
+            )
+        ]
+        seal(value)
+        expect_code(self, "ADDRESS.U64_UNDERFLOW", validate_semantics, value)
+
+    def test_signed_displacement_decimal_is_canonical(self):
+        value = DecodeSemanticTests().make_valid()
+        value["record"]["decode_result"]["address_calculations"] = [
+            self._relative_calculation(
+                base="0000000000000001",
+                signed_displacement="0007",
+                encoded_displacement_hex="07",
+                value="0000000000000008",
+            )
+        ]
+        seal(value)
+        expect_code(self, "CANONICAL.NON_CANONICAL_INTEGER", validate_semantics, value)
+
+    def test_pending_relative_target_cannot_carry_wrapped_value(self):
+        value = DecodeSemanticTests().make_valid()
+        value["record"]["decode_result"]["address_calculations"] = [
+            self._relative_calculation(
+                state="ARCHITECTURAL_RULE_PENDING",
+                value="0000000000000010",
+            )
+        ]
+        seal(value)
+        expect_code(self, "ADDRESS.ARCHITECTURAL_RULE_PENDING", validate_semantics, value)
+
+    def test_relative_target_pending_without_value_is_preserved(self):
+        value = DecodeSemanticTests().make_valid()
+        value["record"]["decode_result"]["address_calculations"] = [
+            self._relative_calculation(state="ARCHITECTURAL_RULE_PENDING")
+        ]
+        seal(value)
+        self.assertTrue(validate_semantics(value).passed)
+
+    def test_unknown_processor_member_cannot_be_promoted_available(self):
+        value = FeatureSemanticTests().make_intel_profile()
+        record = value["record"]
+        cpu = record["cpu_profile"]
+        cpu["profile_kind"] = "PROCESSOR_SET"
+        cpu["capture_scope"] = {
+            "scope_kind": "PROCESSOR_SET",
+            "scope_id": "set0",
+            "member_scope_ids": ["cpu0", "cpu1"],
+            "capture_source_id": "capture.cpuid",
+        }
+        cpu["feature_facts"][0]["state"] = "UNKNOWN"
+        cpu["state_context"]["capture_scope_id"] = "set0"
+        # The original TRUE/AVAILABLE claim must not survive UNKNOWN set evidence.
+        seal(value)
+        expect_code(
+            self,
+            "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION",
+            validate_semantics,
+            value,
+        )
+
+    def test_missing_os_state_evidence_blocks_pass(self):
+        helper = FeatureSemanticTests()
+        value = helper.make_intel_profile("PRESENT", state_eligibility="NOT_ENABLED")
+        context = ValidationContext(feature_mappings=helper.mapping())
+        report = validate_semantics(value, context)
+        self.assertFalse(report.passed)
+        self.assertIn("FEATURE.OS_STATE_EVIDENCE_MISSING", report.deferred_checks)
+        self.assertEqual(value["record"]["decode_result"]["feature_eligibility"], "AVAILABLE")
+        self.assertEqual(value["record"]["decode_result"]["state_context_eligibility"], "NOT_ENABLED")
+
+    def test_empty_all_of_expression_rejected(self):
+        expect_code(
+            self,
+            "FEATURE.INVALID_EXPRESSION",
+            evaluate_feature_expression,
+            {"operator": "ALL_OF", "children": []},
+            {},
+        )
+
+    def test_duplicate_feature_operands_rejected_by_semantic_evaluator(self):
+        operand = {"operator": "FEATURE", "feature_id": "intel.avx"}
+        expression = {
+            "operator": "ALL_OF",
+            "children": [operand, copy.deepcopy(operand)],
+        }
+        expect_code(
+            self,
+            "FEATURE.INVALID_EXPRESSION",
+            evaluate_feature_expression,
+            expression,
+            {"intel.avx": {"state": "PRESENT"}},
+        )
+
+    def test_transformation_parent_order_mutation_rejected(self):
+        value, context, _, _, _ = self._make_transformation_record()
+        parents = value["record"]["provenance"]["transformations"][0]["parent_artifact_sha256s"]
+        parents.reverse()
+        # The old record digest must bind the original semantic parent ordering.
+        expect_code(self, "CANONICAL.RECORD_DIGEST_MISMATCH", validate_semantics, value, context)
+
+    def test_transformation_graph_with_resolved_parents_passes(self):
+        value, context, _, _, _ = self._make_transformation_record()
+        report = validate_semantics(value, context)
+        self.assertTrue(report.passed)
+        self.assertEqual(report.deferred_checks, ())
+
+    def test_duplicate_transformation_child_output_rejected(self):
+        value, context, _, parent_b, _ = self._make_transformation_record()
+        provenance = value["record"]["provenance"]
+        duplicate = copy.deepcopy(provenance["transformations"][0])
+        duplicate["transformation_id"] = "transform-2"
+        duplicate["parent_artifact_sha256s"] = [parent_b]
+        provenance["transformations"].append(duplicate)
+        seal(value)
+        expect_code(self, "PROVENANCE.LINEAGE_MISMATCH", validate_semantics, value, context)
