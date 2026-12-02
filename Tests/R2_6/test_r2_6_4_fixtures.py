@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import importlib
 import inspect
 import json
@@ -15,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,6 +31,7 @@ sys.path.insert(0, str(ROOT / "Tests" / "R2_6"))
 
 import test_r2_6_2 as r262
 import test_r2_6_3 as r263
+from Tools.R2_6 import fixture_harness
 
 
 def _read_csv(path: Path) -> list[dict[str, str]]:
@@ -353,6 +356,33 @@ class R264RunnerExitAndDeterminismTests(unittest.TestCase):
         self.assertEqual(result.returncode, 3)
         self.assertIn(b"UNSUPPORTED_REQUIRED_CAPABILITY", result.stderr)
         self.assertIn(b"full-draft-2020-12-runtime", result.stderr)
+
+    def test_fixture_internal_error_returns_exit_three(self):
+        original_load_schema = fixture_harness.load_schema
+
+        def fail_schema_load(_raw: bytes):
+            raise RuntimeError("deterministic injected internal failure")
+
+        fixture_harness.load_schema = fail_schema_load
+        captured = io.StringIO()
+        try:
+            with redirect_stderr(captured):
+                exit_code = fixture_harness._run_fixture("R26-049")
+        finally:
+            fixture_harness.load_schema = original_load_schema
+
+        self.assertEqual(exit_code, 3)
+        payload = json.loads(captured.getvalue())
+        self.assertEqual(payload["error"], "FIXTURE_INTERNAL_ERROR")
+        self.assertEqual(payload["fixture_id"], "R26-049")
+        self.assertEqual(fixture_harness._error_exit_code("UNCLASSIFIED_INTERNAL_ERROR"), 3)
+
+    def test_unknown_fixture_is_harness_failure_exit_four(self):
+        result = self._harness("--fixture", "R26-999")
+        self.assertEqual(result.returncode, 4)
+        payload = json.loads(result.stderr.decode("utf-8"))
+        self.assertEqual(payload["error"], "UNKNOWN_FIXTURE")
+        self.assertEqual(payload["fixture_id"], "R26-999")
 
     def test_fixture_repeat_run_has_identical_canonical_output(self):
         first = self._harness("--fixture", "R26-049")
