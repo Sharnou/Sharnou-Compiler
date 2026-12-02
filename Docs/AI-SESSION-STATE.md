@@ -1536,3 +1536,10 @@ The implementation uses no Python 3.13-only syntax or API. The supported minimum
 - PR #128 remains OPEN / DRAFT / UNMERGED. Owner review remains deferred until a genuine native Sharnou executable is available.
 
 **Next:** R2.6.3.5 semantic integration and invariant-to-test coverage audit; then R2.6.4 executable fixture corpus covering the 99-row matrix and all 45 mapped negative invariants.
+
+
+### Final status-head qualification - 2026-12-02
+
+- Final status/documentation commit: `80d8ff48892cd2f44341ddc3332debeb44db09e8`.
+- Exact-head PR Windows run [46911518408](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46911518408): SUCCESS on the exact final status head; Windows Server 2025 x64; R2.6 Python contract tests 120/120; source encoding regressions 5/5; repository files 45/45 valid UTF-8/no-BOM; Stage 7A 23/23; all required workflow steps successful.
+- The run executes the strict parser/schema-subset/JCS and current semantic validator tests plus the existing Stage 7A suite. It does not execute a Sharnou decoder, freeze the E.3.6.3 corpus, or establish a native self-hosted Sharnou compiler executable.

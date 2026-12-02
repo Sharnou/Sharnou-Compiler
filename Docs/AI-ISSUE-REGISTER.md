@@ -758,3 +758,8 @@ Coverage audit correction: the R2.6 matrix is expanded to 99 data rows: the orig
 - Deferred evidence no longer reports `ValidationReport.passed=true`.
 - Remaining: R2.6.3.5 integration/coverage audit and R2.6.4 executable fixture corpus. Do not claim 45/45 CAN executable coverage yet.
 - Owner review remains deferred until native Sharnou executable availability. PR #128 remains OPEN / DRAFT / UNMERGED.
+
+
+### Final exact-head evidence - R2.6.3.4
+
+The final status head `80d8ff48892cd2f44341ddc3332debeb44db09e8` passed Windows PR run [46911518408](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46911518408): R2.6 120/120, encoding 5/5, repository 45/45 UTF-8/no-BOM, Stage 7A 23/23. R2.6.4 fixture corpus and complete 45-invariant executable coverage remain pending.

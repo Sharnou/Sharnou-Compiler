@@ -585,3 +585,10 @@ Implemented exact caller-supplied CI evidence binding for `qualification.status=
 Exact-head Windows PR run [46910944516](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46910944516) passed on commit `ab21d0fb3624a993221f03b6ed1a2bf9f3acd186`: 120/120 R2.6 tests (50 parser/schema/JCS + 70 semantic), source encoding 5/5, repository 45/45 UTF-8/no-BOM, Stage 7A 23/23. All required workflow steps succeeded.
 
 This closes only the current R2.6.3.4 implementation and regression scope. The 99-row matrix and 45 mapped-negative rows are not yet equivalent to an executable fixture corpus. Next: R2.6.3.5 invariant-to-test coverage audit, then R2.6.4 executable fixtures for every required row. No decoder/corpus freeze, PE verifier, RE-5, external toolchain, promotion or merge. Owner review remains deferred until a genuine native Sharnou executable is available.
+
+
+### Final status-head qualification - 2026-12-02
+
+- Final status/documentation commit: `80d8ff48892cd2f44341ddc3332debeb44db09e8`.
+- Exact-head PR Windows run [46911518408](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46911518408): SUCCESS on the exact final status head; Windows Server 2025 x64; R2.6 Python contract tests 120/120; source encoding regressions 5/5; repository files 45/45 valid UTF-8/no-BOM; Stage 7A 23/23; all required workflow steps successful.
+- The run executes the strict parser/schema-subset/JCS and current semantic validator tests plus the existing Stage 7A suite. It does not execute a Sharnou decoder, freeze the E.3.6.3 corpus, or establish a native self-hosted Sharnou compiler executable.
