@@ -78,8 +78,8 @@
     "r2_3_feature_profile_semantics": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / SEMANTIC_EXECUTION_NOT_RUN",
     "r2_4_binary_provenance_lifecycle": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / PROVENANCE_SEMANTIC_VALIDATION_NOT_RUN",
     "r2_5_canonicalization_invariants": "DESIGN_DRAFT_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_EXECUTION_NOT_RUN / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE",
-    "r2_6_schema_semantic_validation": "R2.6.1 schema v1.3.0 DRAFT / R2.6.2 PASS 50/50 / R2.6.3 PASS 70/70 on exact-head Windows CI / R2.6.4 fixture corpus NOT QUALIFIED",
-    "r2_7_cross_artifact_acceptance": "NOT_STARTED",
+    "r2_6_schema_semantic_validation": "R2.6.1 current schema v1.3.0 / R2.6.2 PASS 50/50 / R2.6.3 semantic PASS 92/92 / R2.6.3.5 coverage audit PASS 5/5 / R2.6.4 fixture suite PASS 21/21 / integrated R2.6 PASS 168/168 on exact-head Windows run 46925422588",
+    "r2_7_cross_artifact_acceptance": "R2.7.1 IMPLEMENTED / EXACT-HEAD WINDOWS QUALIFICATION PENDING / R2.7.2 NEXT / FULL R2.7 NOT COMPLETE",
     "r2_4_workflow_run": "46868880317",
     "r2_4_qualified_head": "a087c0ddb5419aab4317674e3358caf313c1524d",
     "r2_5_workflow_run": "46887144284",
@@ -115,12 +115,12 @@
     "r2_6_source_encoding": "5/5",
     "r2_6_repository_encoding": "45/45 UTF-8_NO_BOM",
     "r2_6_stage7a": "23/23",
-    "r2_6_4_fixture_corpus": "NOT_QUALIFIED / 99_ROW_MATRIX / 45_MAPPED_NEGATIVE_ROWS / EXECUTABLE_COVERAGE_AUDIT_PENDING",
+    "r2_6_4_fixture_corpus": "QUALIFIED / 99_ORDERED_ROWS / 45_OF_45_CAN_NEGATIVES / exact-head Windows run 46925422588 / PR #128 OPEN_DRAFT_UNMERGED",
     "r2_6_status_head": "b2afb1e1940c298400bb172a22360205498d763d",
     "r2_6_status_workflow_run": "46912331385",
     "r2_6_status_workflow": "WINDOWS_PR_EXACT_HEAD_PASS / 120_R2_6_TESTS / 5_ENCODING_CASES / 45_FILES / 23_STAGE7A"
   },
-  "next": "R2.6.3.5 semantic integration and invariant-to-test coverage audit; then R2.6.4 executable fixtures for all 99 matrix rows and 45 mapped CAN-001..CAN-045 negative cases. R2.7 cross-artifact closure follows. Owner review remains deferred until a genuine native Sharnou executable exists.",
+  "next": "Complete exact-head Windows qualification for R2.7.1. Then R2.7.2 must cross-check R2.1-R2.5 architecture/semantics against the normalized schema and executable semantic validator. Full R2.7 closure and owner acceptance remain pending; owner review is deferred until a genuine native Sharnou executable exists.",
   "contract_revision": "R2.1-R2.5-draft-1",
   "contract_decisions": {
     "status_dimensions": {
@@ -426,10 +426,10 @@
     }
   },
   "r2_6_schema_semantic_validation": {
-    "status": "R2.6.1_SCHEMA_DRAFT_GENERATED / STATIC_GENERATION_AUDIT_PASS / WINDOWS_REPOSITORY_WORKFLOW_PASS / RUNTIME_SCHEMA_VALIDATION_NOT_RUN",
+    "status": "R2.6.1 CURRENT SCHEMA 1.3.0 / R2.6.2 PARSER-SCHEMA-JCS PASS / R2.6.3 SEMANTIC PASS / R2.6.3.5 CAN AUDIT PASS / R2.6.4 EXECUTABLE 99-ROW CORPUS QUALIFIED",
     "schema": "Schemas/E3.6.2/normalized-amd64-record.schema.json",
     "schema_id": "SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD",
-    "schema_version": "1.0.0",
+    "schema_version": "1.3.0",
     "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
     "contract_revision": "R2.1-R2.5-draft-1",
     "schema_envelope": [
@@ -454,16 +454,16 @@
     "validator_requires_external_dependencies": false,
     "validator_requires_network_install": false,
     "runner_implemented": true,
-    "r2_6_2_parser_jcs": "NOT_STARTED",
-    "r2_6_3_semantic_validator": "NOT_STARTED",
-    "fixtures_executed": false,
+    "r2_6_2_parser_jcs": "WINDOWS_CI_PASS_50_OF_50",
+    "r2_6_3_semantic_validator": "WINDOWS_CI_PASS_92_OF_92",
+    "fixtures_executed": true,
     "owner_review": "DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE_PER_USER_DIRECTION",
     "windows_host": "Python 3.13 standard library",
     "planned_runner": "Tests/Test-R2.6.py",
     "planned_local_command": "python -I -S Tests/Test-R2.6.py",
-    "schema_blob_sha": "f76582cdb6ed0895a6fab1d36a0229cd8b81e90f",
-    "schema_bytes_utf8": 52870,
-    "schema_commit": "dfdfda17f4b68efbcbf97d6c53afd56c2c21db86",
+    "schema_blob_sha": "439b69fb524f83bcbde993ba2ede2e9659c2db6d",
+    "schema_bytes_utf8": 56023,
+    "schema_commit": "81a5983ea7bd82d108c23e2dd5fadbfeb9e7ce5a",
     "windows_repository_workflow": {
       "run_id": 46897746706,
       "run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46897746706",
@@ -477,9 +477,9 @@
       "workflow": "SUCCESS"
     },
     "schema_runtime_validation": "PASS_FOR_DECLARED_21_KEYWORD_SUBSET_ONLY",
-    "python_validator": "IMPLEMENTED_AND_TESTED_SUBSET",
-    "semantic_validation": "NOT_RUN",
-    "next": "R2.6.3 semantic validator against pinned schema v1.0.0",
+    "python_validator": "IMPLEMENTED_AND_TESTED_DECLARED_21_KEYWORD_SUBSET",
+    "semantic_validation": "PASS_R2_6_3_AND_R2_6_4_EXECUTABLE_TESTS",
+    "next": "R2.7.1 contract identity and fixture exit-code reconciliation; then R2.7.2 architecture-to-contract-to-schema crosswalk.",
     "r2_6_2": {
       "status": "WINDOWS_TEST_PASS_35_OF_35",
       "module": "Tools/R2_6/contract.py",
@@ -545,6 +545,63 @@
       "next_run": "Execute 35 R2.6.2 tests and Stage 7A after Python minimum correction",
       "latest_run": 46902198847,
       "latest_result": "PASS_35_OF_35"
+    },
+    "schema_revision_history": [
+      {
+        "version": "1.0.0",
+        "commit": "dfdfda17f4b68efbcbf97d6c53afd56c2c21db86",
+        "change": "Initial strict normalized AMD64 record schema."
+      },
+      {
+        "version": "1.1.0",
+        "commit": "f31ca71fd249e076c2974a28d64a44552868539f",
+        "change": "Address/feature/provenance structure corrections."
+      },
+      {
+        "version": "1.2.0",
+        "commit": "31ddedfa52b89b855801af26b783a11ac6d5fd2e",
+        "change": "Moved append-only lifecycle history outside hashed record payload."
+      },
+      {
+        "version": "1.3.0",
+        "commit": "538fe185dcabea789e0b65ed9643bd2012ac48d4",
+        "change": "Preserved typed RVA width for sequential address values."
+      }
+    ],
+    "schema_human_description": "Version 1.3.0 structural contract; current file description synchronized in commit 81a5983ea7bd82d108c23e2dd5fadbfeb9e7ce5a.",
+    "r2_6_4": {
+      "status": "WINDOWS_CI_PASS_21_OF_21",
+      "manifest": "Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv",
+      "matrix_rows": 99,
+      "can_negative_rows": 45,
+      "exact_head": "bccada53dc814a8af49f9ac9751f83ac8adcf6ff",
+      "workflow_run_id": 46925422588,
+      "integrated_r2_6_tests": 168,
+      "source_encoding": "5/5",
+      "repository_encoding": "50/50 UTF-8_NO_BOM",
+      "stage7a": "23/23"
     }
+  },
+  "r2_7_1": {
+    "status": "IMPLEMENTED / EXACT_HEAD_WINDOWS_QUALIFICATION_PENDING",
+    "plan": "Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md",
+    "report": "Docs/H4.0-E.3.6.2-R2.7.1-Contract-Identity-and-Exit-Code-Reconciliation.md",
+    "suite": "Tests/R2_7/test_r2_7_1.py",
+    "runner": "Tests/Test-R2.7.py",
+    "workflow": ".github/workflows/stage7a-control-flow.yml",
+    "exit_contract": {
+      "0": "all requested validation stages passed",
+      "1": "record rejected by schema or semantic rules",
+      "2": "malformed input, strict parser failure, or canonicalization failure",
+      "3": "validator internal error or unsupported required capability",
+      "4": "fixture expectation mismatch or fixture test-harness failure, including unknown fixture"
+    },
+    "known_root_causes": [
+      "FIXTURE_INTERNAL_ERROR had fallen through to exit 4; corrected to 3.",
+      "UNKNOWN_FIXTURE lacked explicit stable mapping; corrected to test-harness failure exit 4.",
+      "Schema 1.3.0 description still stated Version 1.0.0; synchronized.",
+      "R2.6.2 forward semantic-validation reference still pointed to schema v1.0.0; corrected to v1.3.0."
+    ],
+    "windows_qualification": "NOT_YET_RUN"
   }
 }
