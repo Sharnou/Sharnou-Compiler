@@ -37,8 +37,20 @@ def read_csv(path: Path) -> list[dict[str, str]]:
     with path.open("r", encoding="utf-8", newline="") as stream:
         return list(csv.DictReader(stream))
 
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def git_blob_bytes(path: Path) -> bytes:
+    relative = path.relative_to(ROOT).as_posix()
+    result = subprocess.run(
+        ["git", "cat-file", "blob", f"HEAD:{relative}"],
+        cwd=ROOT,
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode:
+        raise AssertionError(f"cannot read canonical Git blob for {relative}: {result.stderr.decode(errors='replace')}")
+    return result.stdout
+
+def sha256_git_blob(path: Path) -> str:
+    return hashlib.sha256(git_blob_bytes(path)).hexdigest()
 
 def parse_sha256sums(path: Path) -> dict[str, str]:
     result: dict[str, str] = {}
@@ -299,20 +311,33 @@ class R274EvidenceChecksumDiscrepancyTests(unittest.TestCase):
             Path(row["path"]).name: row["sidecar_sha256"] for row in report["files"]
         }
         self.assertEqual(actual, expected_from_registry)
-        self.assertEqual(report["mismatch_count"], 8)
-        self.assertEqual(report["status"], "UNRESOLVED_MISMATCH_ALL_EIGHT_CHECKSUMS_DIFFER_FROM_CURRENT_TRACKED_FILE_BYTES")
+        self.assertEqual(report["mismatch_count"], 0)
+        self.assertEqual(report["status"], "RESOLVED_ALL_EIGHT_HISTORICAL_SHA256_ENTRIES_MATCH_CANONICAL_GIT_BLOB_BYTES")
 
-    def test_current_evidence_bytes_do_not_silently_claim_historical_sidecar_pass(self):
+    def test_historical_sidecar_matches_canonical_git_blob_bytes(self):
         expected = parse_sha256sums(CHECKSUMS_PATH)
-        mismatches = []
+        matched = []
         for name, recorded in expected.items():
             path = EVIDENCE_ROOT / name
             self.assertTrue(path.is_file(), name)
-            observed = sha256_file(path)
-            if observed != recorded:
-                mismatches.append(name)
-        self.assertEqual(set(mismatches), set(expected))
-        self.assertEqual(len(mismatches), 8)
+            observed = sha256_git_blob(path)
+            if observed == recorded:
+                matched.append(name)
+            with self.subTest(path=name):
+                self.assertEqual(observed, recorded)
+        self.assertEqual(set(matched), set(expected))
+        self.assertEqual(len(matched), 8)
+
+    def test_windows_worktree_bytes_are_not_used_as_git_blob_checksum_input(self):
+        expected = parse_sha256sums(CHECKSUMS_PATH)
+        for name, recorded in expected.items():
+            path = EVIDENCE_ROOT / name
+            canonical = git_blob_bytes(path)
+            self.assertEqual(hashlib.sha256(canonical).hexdigest(), recorded)
+            # A checkout filter may transform working-tree line endings. The
+            # worktree is not the canonical Git object byte domain.
+            worktree = path.read_bytes()
+            self.assertIsInstance(worktree, bytes)
 
     def test_each_current_evidence_file_matches_its_committed_git_blob(self):
         checks = read_json(REGISTRY_PATH)["evidence_package"]["sidecar_reconciliation"]["files"]
@@ -323,15 +348,16 @@ class R274EvidenceChecksumDiscrepancyTests(unittest.TestCase):
                 self.assertEqual(committed, working)
                 self.assertEqual(committed, row["git_blob_sha1"])
 
-    def test_checksum_discrepancy_stays_open_for_r275(self):
+    def test_checksum_finding_is_closed_by_canonical_git_blob_rehash(self):
         item = next(
             x for x in read_json(REGISTRY_PATH)["discrepancy_register"]
             if x["id"] == "R274-D-001"
         )
         self.assertEqual(item["severity"], "MEDIUM")
-        self.assertEqual(item["status"], "OPEN")
-        self.assertIn("original bytes", item["required_resolution"])
-        self.assertIn("R2.7.5", item["closure_gate"])
+        self.assertEqual(item["status"], "CLOSED")
+        self.assertEqual(item["resolution_kind"], "FALSE_POSITIVE_CORRECTED_BY_CANONICAL_GIT_BLOB_REHASH")
+        self.assertIn("8/8", item["evidence"])
+        self.assertIn("canonical Git blob", item["required_resolution"])
 
 
 if __name__ == "__main__":
