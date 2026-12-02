@@ -820,5 +820,5 @@ New executable checks: isolated suite `Tests/R2_7/test_r2_7_1.py`, runner `Tests
 - R2.7.1 cross-artifact suite passed 9/9 on exact candidate head `75766b8670830c7a8ee6abf1258492de6a9b6f54`, Windows run [46932818353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932818353).
 - Same run: integrated R2.6 170/170; source encoding 5/5; repository 55/55 UTF-8/no-BOM; Stage 7A 23/23; all workflow steps successful on Windows Server 2025 x64.
 - Failed attempt [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105) remains recorded; 7/9 R2.7.1 assertions passed and the two literal-text expectations were repaired before the successful candidate.
-- Final documentation-head requalification is still required after this status update.
+- Documentation/status head `2d0ddcbf2af89751c9831de5c33666835d777645` passed [46933011040](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46933011040). The subsequent decision-record status update has its own exact-head qualification requirement.
 - Next dependency gate: R2.7.2 architecture-to-contract-to-schema crosswalk. Full R2.7 remains open; PR #128 remains OPEN / DRAFT / UNMERGED.
