@@ -1049,7 +1049,12 @@ def validate_semantics(envelope: dict[str, Any], context: ValidationContext | No
     _validate_qualification(record, context, deferred)
 
     if record["lifecycle_status"] != "DRAFT" and deferred:
-        _fail("SEMANTIC.DEFERRED_CHECKS", "non-DRAFT record has required semantic checks not yet implemented or supplied", "$.record.lifecycle_status")
+        deferred_codes = ", ".join(sorted(set(deferred)))
+        _fail(
+            "SEMANTIC.DEFERRED_CHECKS",
+            f"non-DRAFT record is blocked by unresolved checks: {deferred_codes}",
+            "$.record.lifecycle_status",
+        )
     return ValidationReport(
         record_sha256=actual_record_digest,
         lifecycle_history_sha256=actual_history_digest,
