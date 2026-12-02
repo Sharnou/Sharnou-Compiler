@@ -285,7 +285,7 @@ class R274HashDomainAndPolicyTests(unittest.TestCase):
     def test_unsigned_commit_and_runner_toolchain_claims_are_not_overstated(self):
         for row in self.registry["references"]:
             self.assertEqual(row["signature_status"], "HISTORICALLY_REPORTED_UNSIGNED_NOT_REVERIFIED_IN_R2_7_4")
-        self.assertIn("not independently rechecked", self.registry["provenance_and_license"]["publisher_signature_status"])
+        self.assertIn("did not re-fetch the Git verification metadata", self.registry["provenance_and_license"]["publisher_signature_status"])
         self.assertEqual(self.qualification["gates"]["windows_decoder_toolchain_inventory"], "NOT_RUN")
 
 
