@@ -1592,3 +1592,23 @@ The implementation uses no Python 3.13-only syntax or API. The supported minimum
 - PR #128 remains OPEN / DRAFT / UNMERGED. Owner review remains deferred until a genuine native Sharnou executable is available.
 
 **Next dependency gate:** R2.7 cross-artifact consistency across the E.3.6.2 architecture, R2.1–R2.6 specifications, schema, 99-row matrix, fixture manifest, validators, pinned reference identities, decision record and evidence package.
+
+
+## R2.7.1 — Contract Identity & Fixture Exit-Code Reconciliation — 2026-12-02
+
+**Disposition:** IMPLEMENTED IN SOURCE / WINDOWS EXACT-HEAD QUALIFICATION PENDING.
+
+- Starting PR head: `bccada53dc814a8af49f9ac9751f83ac8adcf6ff`.
+- Added R2.7 plan: `Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md`.
+- Added R2.7.1 report: `Docs/H4.0-E.3.6.2-R2.7.1-Contract-Identity-and-Exit-Code-Reconciliation.md`.
+- Fixed `Tools/R2_6/fixture_harness.py`: stable explicit mapping now returns 3 for validator internal errors and unsupported required capabilities; 4 for fixture expectation mismatches and unknown fixture/test-harness failures. Unknown error classes default fail-closed to 3.
+- Added regression coverage in `Tests/R2_6/test_r2_6_4_fixtures.py` for injected validator exceptions (3) and unknown fixture IDs (4).
+- Added separate `Tests/R2_7/test_r2_7_1.py` and isolated runner `Tests/Test-R2.7.py`. The cross-artifact suite checks schema 1.3.0 identity/consumers/decision, 99-row matrix-to-manifest parity, all 45 CAN identity mappings, pinned iced-x86/Zydis/Zycore identities, and exit-code categories.
+- Added an R2.7.1 step to `.github/workflows/stage7a-control-flow.yml`, after R2.6 and before Stage 7A. R2.6's existing runner remains a separate test target.
+- Corrected the schema description to version 1.3.0 (description-only; no structural field, schema ID, enum, version const or validator keyword change). Reconciled the R2.6.2 forward schema reference to 1.3.0 and clarified exit-code semantics in the R2.6 specification/report.
+- Reconciled the decision record: current schema identity/revision, documented 1.0.0→1.1.0→1.2.0→1.3.0 history, R2.6.4 qualified state, and R2.7.1 in-progress state.
+- Prior R2.6.4 evidence remains historical: commit `bccada53dc814a8af49f9ac9751f83ac8adcf6ff`, Windows run [46925422588](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46925422588), R2.6 168/168, encoding 5/5, repository 50/50 UTF-8/no-BOM, Stage 7A 23/23. It does not qualify R2.7.1 changes.
+- The new branch commits are not yet qualified by Windows CI at this point in this record. Do not claim R2.7.1 PASS until a run on the exact final head and its logs are inspected.
+- PR #128 remains OPEN / DRAFT / UNMERGED. Owner review remains deferred until a genuine native Sharnou executable exists. No Decoder A/B, frozen decoder corpus, PE verifier promotion, RE-5, compiler promotion, or default-branch update.
+
+**Next:** exact-head Windows qualification for R2.7.1; then R2.7.2 architecture-to-contract-to-schema crosswalk.
