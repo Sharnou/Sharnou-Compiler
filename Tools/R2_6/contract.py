@@ -336,9 +336,9 @@ def validate_instance(instance: Any, schema: dict[str, Any], max_depth: int = 12
 
         if isinstance(value, str):
             if "minLength" in node and len(value) < node["minLength"]:
-                _fail("SCHEMA.BOUNDS", "string is shorter than minLength", path)
+                instance_fail("SCHEMA.BOUNDS", "string is shorter than minLength", path)
             if "maxLength" in node and len(value) > node["maxLength"]:
-                _fail("SCHEMA.BOUNDS", "string is longer than maxLength", path)
+                instance_fail("SCHEMA.BOUNDS", "string is longer than maxLength", path)
             if "pattern" in node and re.fullmatch(node["pattern"], value, re.ASCII) is None:
                 instance_fail("SCHEMA.PATTERN", f"string does not match {node['pattern']!r}", path)
 
