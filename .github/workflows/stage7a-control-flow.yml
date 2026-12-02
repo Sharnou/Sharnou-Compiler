@@ -21,7 +21,7 @@ jobs:
         shell: powershell
         run: .\Tests\Test-SourceEncoding.ps1
 
-      - name: Run R2.6.2 Python contract tests
+      - name: Run R2.6 Python contract tests
         shell: powershell
         run: |
           $pythonCommand = Get-Command python -ErrorAction SilentlyContinue

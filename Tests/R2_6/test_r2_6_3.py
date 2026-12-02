@@ -270,6 +270,8 @@ class LifecycleSemanticTests(unittest.TestCase):
         value = self.make_event_record("SUBMITTED")
         value["record"]["lifecycle_status"] = "DRAFT"
         seal(value)
+        value["lifecycle_history"][0]["record_sha256"] = value["record_sha256"]
+        seal(value)
         expect_code(self, "LIFECYCLE.EVENT_CHAIN_MISMATCH", validate_semantics, value)
 
     def test_current_event_must_bind_record_digest(self):
@@ -279,10 +281,39 @@ class LifecycleSemanticTests(unittest.TestCase):
         expect_code(self, "LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH", validate_semantics, value)
 
     def test_owner_acceptance_requires_owner_actor_and_qualified_state(self):
-        value = self.make_event_record("OWNER_ACCEPTED", "AUTHOR")
-        value["record"]["qualification"]["status"] = "PASS"
-        seal(value)
-        value["lifecycle_history"][0]["record_sha256"] = value["record_sha256"]
+        value = draft()
+        record = value["record"]
+        record["lifecycle_status"] = "OWNER_ACCEPTED"
+        record["qualification"]["status"] = "PASS"
+        record_digest = compute_record_digest(record)
+        states = [
+            ("SUBMITTED", "AUTHOR"),
+            ("TECHNICALLY_REVIEWED", "TECHNICAL_REVIEWER"),
+            ("QUALIFIED", "AUTOMATION"),
+            ("OWNER_ACCEPTED", "AUTHOR"),
+        ]
+        history = []
+        prior_state = None
+        for index, (new_state, actor_role) in enumerate(states):
+            event = {
+                "event_id": f"event-{index}",
+                "record_id": record["record_id"],
+                "record_revision": record["record_revision"],
+                "record_sha256": record_digest,
+                "new_state": new_state,
+                "actor_identity": "owner.local",
+                "actor_role": actor_role,
+                "timestamp": f"2026-12-02T00:00:0{index}.000Z",
+                "rationale": "test lifecycle transition",
+                "evidence_sha256s": [],
+                "evidence_set_sha256": compute_evidence_set_digest([]),
+            }
+            event["prior_state"] = "DRAFT" if prior_state is None else prior_state
+            if history:
+                event["previous_event_sha256"] = compute_lifecycle_event_digest(history[-1])
+            history.append(event)
+            prior_state = new_state
+        value["lifecycle_history"] = history
         seal(value)
         expect_code(self, "LIFECYCLE.OWNER_EVENT_MISSING", validate_semantics, value)
 
