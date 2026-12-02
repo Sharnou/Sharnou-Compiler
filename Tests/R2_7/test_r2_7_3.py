@@ -200,7 +200,7 @@ class R273RegistryIntegrityTests(unittest.TestCase):
                 self.assertTrue(methods, f"no executable test method directly asserts {code}")
                 self.assertEqual(
                     self.code_by_id[code]["assertion_coverage"],
-                    "EXISTING_OR_NEW_TEST_METHOD_REFERENCE",
+                    "EXECUTABLE_ASSERTION_BOUND",
                 )
 
     def test_99_fixture_rows_are_exactly_reconciled_with_matrix_and_manifest(self):
