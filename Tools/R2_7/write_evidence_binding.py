@@ -60,6 +60,7 @@ def tracked_input_paths() -> list[str]:
     paths = [item.decode("utf-8", errors="strict") for item in raw.split(b"\0") if item]
     exact = {
         "Test.ps1",
+        ".gitattributes",
         ".github/workflows/stage7a-control-flow.yml",
         "Tests/Test-R2.6.py",
         "Tests/Test-R2.7.py",
@@ -78,10 +79,7 @@ def tracked_input_paths() -> list[str]:
     selected = [
         path for path in paths
         if path in exact or path.startswith(prefixes) or
-        (path.startswith(docs_prefix) and (
-            "R2.7" in path or "Decoder-Architecture" in path or
-            "Decision-Record" in path or "Physical-Read-Boundary" in path
-        ))
+        path.startswith(docs_prefix)
     ]
     return sorted(set(selected))
 
