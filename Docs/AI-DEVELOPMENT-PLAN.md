@@ -601,3 +601,12 @@ This closes only the current R2.6.3.4 implementation and regression scope. The 9
 - Final source/status/documentation head: `b2afb1e1940c298400bb172a22360205498d763d`.
 - Exact-head Windows PR run [46912331385](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46912331385): SUCCESS; R2.6 120/120; source encoding 5/5; repository 45/45 UTF-8/no-BOM; Stage 7A 23/23; all required steps successful.
 - PR #128 remains OPEN / DRAFT / UNMERGED. No owner review requested; review remains deferred until a genuine native Sharnou executable exists.
+
+
+## R2.6.3.5 complete — CAN invariant-to-test audit (2026-12-02)
+
+R2.6.3.5 is implemented and its source/test candidate passed exact-head Windows Server 2025 x64 CI on commit `f41bf8f34884ba6fb65f94cc642f4ffc42e0b6a1`, run [46920307005](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46920307005): 146/146 integrated Python tests, 5/5 source-encoding regression checks, 46/46 repository files valid UTF-8 without BOM, and Stage 7A 23/23. All required steps succeeded.
+
+The 45-row `R2.6.3.5-Invariant-Test-Coverage.csv` now binds CAN-001..CAN-045 to executable negative/positive regression methods and stable reason codes. A five-test coverage audit is integrated into the canonical R2.6 runner and guards matrix order, reason-code alignment, method presence, negative reason assertions and positive acceptance assertions.
+
+**Next dependency gate: R2.6.4 — executable fixtures for the full 99-row validation matrix.** Preserve the qualified R2.6.3.5 coverage mapping and do not treat traceability metadata as a substitute for runnable fixtures. Decoder A/B implementation, golden-corpus freeze, PE verifier promotion, RE-5, compiler promotion, PR merge and default-branch integration remain outside this authorization. PR #128 remains open/draft/unmerged; owner review remains deferred until a genuine native Sharnou executable is available.
