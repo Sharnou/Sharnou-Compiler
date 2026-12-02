@@ -28,7 +28,7 @@ ZERO_SHA256 = "0" * 64
 def minimal_valid_record() -> dict:
     return {
         "schema_id": "SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD",
-        "schema_version": "1.1.0",
+        "schema_version": "1.2.0",
         "digest_profile": "SHARNOU-JCS-1",
         "record_sha256": ZERO_SHA256,
         "record": {
@@ -108,8 +108,9 @@ def minimal_valid_record() -> dict:
             "normative_sources": [],
             "decoder_observation": {"status": "NOT_RUN"},
             "qualification": {"status": "NOT_RUN"},
-            "lifecycle_history": [],
         },
+        "lifecycle_history": [],
+        "lifecycle_history_sha256": ZERO_SHA256,
     }
 
 
@@ -355,6 +356,25 @@ class SchemaSubsetTests(unittest.TestCase):
         validate_instance(value, self.schema)
         pe["section_file_alignment"] = "00001000"
         self.assert_code("CANONICAL.UNKNOWN_CORE_FIELD", validate_instance, value, self.schema)
+
+
+    def test_schema_v1_2_0_is_pinned(self):
+        self.assertEqual(self.schema["properties"]["schema_version"]["const"], "1.2.0")
+
+    def test_lifecycle_history_is_outside_record_digest_scope(self):
+        value = minimal_valid_record()
+        value["record"]["lifecycle_history"] = []
+        self.assert_code("CANONICAL.UNKNOWN_CORE_FIELD", validate_instance, value, self.schema)
+
+    def test_lifecycle_history_digest_is_required(self):
+        value = minimal_valid_record()
+        del value["lifecycle_history_sha256"]
+        self.assert_code("SCHEMA.REQUIRED", validate_instance, value, self.schema)
+
+    def test_lifecycle_history_digest_format(self):
+        value = minimal_valid_record()
+        value["lifecycle_history_sha256"] = "bad"
+        self.assert_code("SCHEMA.PATTERN", validate_instance, value, self.schema)
 
 
 if __name__ == "__main__":

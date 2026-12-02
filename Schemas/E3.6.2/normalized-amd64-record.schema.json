@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:sharnou:e3.6.2:normalized-amd64-record:1.1.0",
+  "$id": "urn:sharnou:e3.6.2:normalized-amd64-record:1.2.0",
   "title": "Sharnou E.3.6.2 Normalized AMD64 Record",
   "description": "Version 1.0.0 structural contract. Cross-field, cryptographic, arithmetic, provenance, CPU-evidence and lifecycle invariants are enforced by R2.6.3, not by this schema.",
   "type": "object",
@@ -9,7 +9,7 @@
       "const": "SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD"
     },
     "schema_version": {
-      "const": "1.1.0"
+      "const": "1.2.0"
     },
     "digest_profile": {
       "const": "SHARNOU-JCS-1"
@@ -380,13 +380,6 @@
         },
         "qualification": {
           "$ref": "#/$defs/qualification"
-        },
-        "lifecycle_history": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/lifecycle_event"
-          },
-          "minItems": 0
         }
       },
       "required": [
@@ -402,10 +395,23 @@
         "provenance",
         "normative_sources",
         "decoder_observation",
-        "qualification",
-        "lifecycle_history"
+        "qualification"
       ],
       "additionalProperties": false
+    },
+    "lifecycle_history": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/lifecycle_event"
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "lifecycle_history_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
     }
   },
   "required": [
@@ -413,7 +419,9 @@
     "schema_version",
     "digest_profile",
     "record_sha256",
-    "record"
+    "record",
+    "lifecycle_history",
+    "lifecycle_history_sha256"
   ],
   "additionalProperties": false,
   "$defs": {
