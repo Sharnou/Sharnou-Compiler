@@ -79,7 +79,7 @@
     "r2_4_binary_provenance_lifecycle": "DESIGN_DRAFT_COMPLETE / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE / PROVENANCE_SEMANTIC_VALIDATION_NOT_RUN",
     "r2_5_canonicalization_invariants": "DESIGN_DRAFT_COMPLETE / WINDOWS_REPOSITORY_WORKFLOW_PASS / SEMANTIC_EXECUTION_NOT_RUN / OWNER_REVIEW_DEFERRED_UNTIL_NATIVE_SHARNOU_EXECUTABLE_AVAILABLE",
     "r2_6_schema_semantic_validation": "R2.6.1 current schema v1.3.0 / R2.6.2 PASS 50/50 / R2.6.3 semantic PASS 92/92 / R2.6.3.5 coverage audit PASS 5/5 / R2.6.4 fixture suite PASS 21/21 / integrated R2.6 PASS 168/168 on exact-head Windows run 46925422588 / subsequent R2.7.1 exact-head requalification: R2.6 170/170",
-    "r2_7_cross_artifact_acceptance": "R2.7.1 EXACT-HEAD WINDOWS PASS / final documented head 2d0ddcbf2af89751c9831de5c33666835d777645 / run 46933011040 / R2.7.2 NEXT / FULL R2.7 NOT COMPLETE",
+    "r2_7_cross_artifact_acceptance": "R2.7.1 EXACT-HEAD WINDOWS PASS / R2.7.2 GENERATED 86-ROW MACHINE-CHECKABLE CROSSWALK / EXACT FINAL-HEAD WINDOWS QUALIFICATION PENDING / FULL R2.7 NOT COMPLETE",
     "r2_4_workflow_run": "46868880317",
     "r2_4_qualified_head": "a087c0ddb5419aab4317674e3358caf313c1524d",
     "r2_5_workflow_run": "46887144284",
@@ -120,7 +120,7 @@
     "r2_6_status_workflow_run": "46912331385",
     "r2_6_status_workflow": "WINDOWS_PR_EXACT_HEAD_PASS / 120_R2_6_TESTS / 5_ENCODING_CASES / 45_FILES / 23_STAGE7A"
   },
-  "next": "R2.7.2 — architecture-to-contract-to-schema crosswalk. Full R2.7 and owner acceptance remain open; owner review is deferred until a genuine native Sharnou executable exists.",
+  "next": "Qualify R2.7.2 on the exact final branch head; after pass, proceed to R2.7.3 — Reason-Code Registry & Fixture Coverage Closure. Full R2.7 and owner acceptance remain open.",
   "contract_revision": "R2.1-R2.5-draft-1",
   "contract_decisions": {
     "status_dimensions": {
@@ -622,5 +622,48 @@
     },
     "next": "R2.7.2 — Architecture-to-Contract-to-Schema Crosswalk.",
     "status_note": "Decision-record evidence-status commit follows the recorded run and will be covered by the normal exact-head workflow triggered by that commit. The run ID embedded here qualifies the immediately preceding exact documentation head; later commits must not inherit it without their own exact-head check."
+  },
+  "r2_7_2": {
+    "status": "GENERATED / MACHINE_CHECKABLE / EXACT_HEAD_WINDOWS_QUALIFICATION_PENDING / OWNER_ACCEPTANCE_PENDING",
+    "crosswalk_json": "Docs/H4.0-E.3.6.2-R2.7.2-Architecture-Contract-Schema-Crosswalk.json",
+    "crosswalk_csv": "Docs/H4.0-E.3.6.2-R2.7.2-Architecture-Contract-Schema-Crosswalk.csv",
+    "report": "Docs/H4.0-E.3.6.2-R2.7.2-Crosswalk-Report.md",
+    "suite": "Tests/R2_7/test_r2_7_2.py",
+    "combined_runner": "Tests/Test-R2.7.py",
+    "workflow": ".github/workflows/stage7a-control-flow.yml",
+    "source_base_head": "dd2452a161ccc41ffb735ba1bd589164bce7c0a7",
+    "schema_id": "urn:sharnou:e3.6.2:normalized-amd64-record:1.3.0",
+    "schema_blob_sha1": "439b69fb524f83bcbde993ba2ede2e9659c2db6d",
+    "high_level_requirement_rows": 41,
+    "can_invariant_rows": 45,
+    "total_crosswalk_rows": 86,
+    "r2_6_matrix_rows_preserved": 99,
+    "exact_head_windows_qualification": {
+      "status": "NOT_YET_RUN_OR_INSPECTED",
+      "workflow_run_id": null,
+      "exact_head": null,
+      "conclusion": null
+    },
+    "findings": [
+      "Status dimensions and byte/address semantics are traced to schema and semantic validator.",
+      "CPU profiles, CPUID query records, feature-state and OS-state separation are mapped; live capture and complete frozen vendor mappings remain open.",
+      "Provenance, PE/unwind data, transformation lineage, qualification and lifecycle digest scopes are cross-referenced; missing raw bytes, external parent records and trusted history anchors remain deferred.",
+      "Canonicalization, checked arithmetic and all 45 CAN invariants are linked to executable tests and fixture manifest rows.",
+      "Physical native decoder read-bound proof is deferred to actual Decoder A/B execution.",
+      "A standalone canonical reason-code registry remains assigned to R2.7.3.",
+      "The schema/parser implement a strict supported subset; no full JSON Schema Draft 2020-12 conformance is claimed."
+    ],
+    "scope": {
+      "decoder_a_b_implemented": false,
+      "golden_decoder_corpus_frozen": false,
+      "pe_verifier_modified_or_promoted": false,
+      "re5_authorized": false,
+      "compiler_promoted": false,
+      "owner_review_performed": false,
+      "owner_acceptance": "PENDING",
+      "merge_authorized": false,
+      "default_branch_updated": false
+    },
+    "next": "R2.7.3 — Reason-Code Registry & Fixture Coverage Closure, only after exact-head R2.7.2 Windows qualification."
   }
 }
