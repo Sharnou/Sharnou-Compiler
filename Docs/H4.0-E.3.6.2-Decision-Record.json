@@ -116,8 +116,8 @@
     "r2_6_repository_encoding": "45/45 UTF-8_NO_BOM",
     "r2_6_stage7a": "23/23",
     "r2_6_4_fixture_corpus": "NOT_QUALIFIED / 99_ROW_MATRIX / 45_MAPPED_NEGATIVE_ROWS / EXECUTABLE_COVERAGE_AUDIT_PENDING",
-    "r2_6_status_head": "80d8ff48892cd2f44341ddc3332debeb44db09e8",
-    "r2_6_status_workflow_run": "46911518408",
+    "r2_6_status_head": "6c3ddeaac2ab41aad10a6d10977977b5b07f51fa",
+    "r2_6_status_workflow_run": "46911929426",
     "r2_6_status_workflow": "WINDOWS_PR_EXACT_HEAD_PASS / 120_R2_6_TESTS / 5_ENCODING_CASES / 45_FILES / 23_STAGE7A"
   },
   "next": "R2.6.3.5 semantic integration and invariant-to-test coverage audit; then R2.6.4 executable fixtures for all 99 matrix rows and 45 mapped CAN-001..CAN-045 negative cases. R2.7 cross-artifact closure follows. Owner review remains deferred until a genuine native Sharnou executable exists.",

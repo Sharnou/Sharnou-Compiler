@@ -763,3 +763,8 @@ Coverage audit correction: the R2.6 matrix is expanded to 99 data rows: the orig
 ### Final exact-head evidence - R2.6.3.4
 
 The final status head `80d8ff48892cd2f44341ddc3332debeb44db09e8` passed Windows PR run [46911518408](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46911518408): R2.6 120/120, encoding 5/5, repository 45/45 UTF-8/no-BOM, Stage 7A 23/23. R2.6.4 fixture corpus and complete 45-invariant executable coverage remain pending.
+
+
+### Final status-head run - 2026-12-02
+
+- Final commit `6c3ddeaac2ab41aad10a6d10977977b5b07f51fa`; exact-head Windows PR run [46911929426](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46911929426): PASS; R2.6 120/120; encoding 5/5; repository 45/45 UTF-8/no-BOM; Stage 7A 23/23. PR #128 remains open/draft/unmerged.
