@@ -544,3 +544,10 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 - No decoder implementation starts before E.3.6.3 freezes expected AMD64 vectors.
 - Restrictions: no MSVC, Clang, Visual Studio, MSBuild, CMake, downloaded toolchain, external compiler/assembler/linker, package installation or dependency-resolution bypass. Existing reverse-engineering utilities may be used only after environment inventory and exact executable/version/hash recording.
 - Status: architecture artifacts proposed for review; no source/runtime/build/Windows execution claims. PE verifier, RE-5, frozen 83/83 baseline, historical failure evidence and promotion gates unchanged.
+
+
+## SIES 1.0 — Sharnou-wide independent engineering standard (2026-12-02)
+
+- Proposed central standard added at `Docs/SHARNOU-INDEPENDENT-ENGINEERING-STANDARD.md` on draft PR #128.
+- Applies a common governance framework to Compiler, Engine, IDE, Graphics Compiler, DevAgent and Honour War without pretending they have already adopted it.
+- Repository-by-repository gap assessments and adoption records remain future work. No other repository modified; no project marked SIES compliant.

@@ -1270,3 +1270,11 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - **Toolchain boundary preserved:** no MSVC, Clang, Visual Studio, MSBuild, CMake, downloaded toolchain, external compiler/assembler/linker, package installation or dependency resolution.
 - **Work classification:** SPECIFICATION / STATIC REPOSITORY GOVERNANCE ONLY. No Windows build, decoder execution, PE verifier change, workflow dispatch, RE-5 run, baseline change, promotion or merge occurred.
 - **Next gate:** E.3.6.3 — independently derive, review, hash and freeze the AMD64 golden corpus before either decoder implementation.
+
+
+## SIES 1.0 central independence standard — 2026-12-02
+
+- Added proposed central standard at `Docs/SHARNOU-INDEPENDENT-ENGINEERING-STANDARD.md` on review PR #128.
+- Scope covers source ownership, declared/versioned dependencies, build/toolchain integrity, independent validation, data contracts, runtime/failure isolation, security governance and release manifests across Compiler, Engine, IDE, Graphics Compiler, DevAgent and Honour War.
+- Standard explicitly preserves the prohibition on MSVC, Clang, Visual Studio, MSBuild, CMake, downloaded/hidden toolchains and external compiler/assembler/linker use. It allows already-present reverse-engineering tools only after exact environment/tool identity and evidence capture.
+- This is a central proposed standard only. No other repository has yet been modified or certified as compliant.

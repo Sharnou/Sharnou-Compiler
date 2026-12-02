@@ -349,6 +349,6 @@ Create versioned, immutable golden vectors with specification-derived expected n
 
 ### Sharnou-wide independence principle
 
-Each Sharnou project must own its core implementation, publish versioned interfaces, declare every dependency and trust boundary, validate external inputs, preserve independent tests, and produce its own reproducible qualification evidence. Shared protocols may be reused only through explicit versioned contracts and independent boundary validation. Apply the policy in each repository's own read-first process; this compiler milestone does not silently modify the Engine, IDE, DevAgent, Graphics Compiler or Honour War repositories.
+The central proposed standard is [SIES 1.0](SHARNOU-INDEPENDENT-ENGINEERING-STANDARD.md). Each Sharnou project must own its core implementation, publish versioned interfaces, declare every dependency and trust boundary, validate external inputs, preserve independent tests, and produce its own reproducible qualification evidence. Shared protocols may be reused only through explicit versioned contracts and independent boundary validation. Apply the policy in each repository's own read-first process; this compiler milestone does not silently modify the Engine, IDE, DevAgent, Graphics Compiler or Honour War repositories.
 
 **Current status:** E.3.6.2 architecture artifacts are proposed for review; no decoder code, frozen corpus, native build, workflow dispatch or promotion is claimed.
