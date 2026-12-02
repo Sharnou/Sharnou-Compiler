@@ -76,8 +76,8 @@
     "r2_2_byte_boundary_semantics": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
     "normalized_result_schema": "NOT_STARTED"
   },
-  "next": "H.4.0-E.3.6.2-R2.3 - CPU feature-profile and vendor-variation semantics; then R2.4 provenance/review lifecycle, R2.5 canonicalization/address invariants, R2.6 schema and semantic tests, and R2.7 cross-artifact owner acceptance.",
-  "contract_revision": "R2.1-R2.2-draft-2",
+  "next": "H.4.0-E.3.6.2-R2.3 - CPU feature-profile and vendor-variation semantics; then R2.4 provenance/review lifecycle, R2.5 canonicalization/address/reason-code invariants, R2.6 strict schema and semantic tests, and R2.7 cross-artifact owner acceptance.",
+  "contract_revision": "R2.1-R2.2-draft-3",
   "contract_decisions": {
     "status_dimensions": {
       "input_completeness": [
@@ -114,7 +114,19 @@
       "overread_policy": "NEVER_READ_OUTSIDE_SUPPLIED_SPAN_OR_AT_OFFSET_15_OR_LATER",
       "bytes_examined_semantics": "Actual logical contiguous prefix consulted; implementation telemetry; max 15; invalid-result counts may differ between independent implementations",
       "next_address_field": "next_decode_address",
-      "next_decode_address_meaning": "Sequential disassembly/scanning byte-stream position only; not processor post-execution RIP, control-flow target, or recovery address"
+      "next_decode_address_meaning": "Sequential disassembly/scanning byte-stream position only; not processor post-execution RIP, control-flow target, or recovery address",
+      "candidate_extent": {
+        "states": [
+          "DETERMINED",
+          "INCOMPLETE",
+          "EXCEEDS_15",
+          "UNDETERMINED"
+        ],
+        "semantics": "Syntactic parser extent only; never an architectural instruction boundary or automatic stream-advance authorization",
+        "length_and_bytes_present_only_when": "state=DETERMINED",
+        "instruction_length_requires": "input_completeness=COMPLETE AND architectural_validity=VALID AND candidate_extent.state=DETERMINED"
+      },
+      "next_decode_address": "Only from architecturally valid instruction_length; sequential disassembly position only"
     },
     "status": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
     "schema_generation": "DEFERRED_UNTIL_CONTRACT_AND_REMAINING_R2_GATES_ACCEPTED"
