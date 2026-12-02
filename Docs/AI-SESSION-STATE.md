@@ -1291,3 +1291,15 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - The earlier corrected intermediate head `15b52e3e11799428def33fa80b7dfeadb96feee8` also passed run [46856225208](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46856225208), but the later run on `6f9a96d66b7c850ffc49eee26c74a35c93f1f75e` is the authoritative path-corrected result.
 - Classification: WINDOWS CI PASS for the exact run/head above; the four prior failures are ROOT CAUSE IDENTIFIED / SUPERSEDED BY CORRECTED-HEAD PASS, not erased or rewritten. No compiler source, PE verifier, frozen baseline, RE-5 evidence, decoder implementation or corpus was changed. No PR was created, merged or promoted.
 - Next gate: E.3.6.2-R2 contract/schema consistency audit. E.3.6.3 corpus freezing remains blocked until E.3.6.2 is reviewed and owner-accepted.
+
+
+## R2.1/R2.2 session entry - 2026-12-02
+
+- Starting branch head: `c8df3864053aa4d4e3386e052429120dbb5acf9e` on `audit/h4-e36-2-decoder-contract`.
+- Began E.3.6.2-R2.1 and R2.2 as a specification-only contract correction. The prior flat status value conflated input completeness, architecture validity, and decoder implementation coverage; the generic consumed-length wording also lacked invalid/truncated/recovery semantics.
+- Generated `Docs/H4.0-E.3.6.2-R2.1-R2.2-Status-and-Boundary-Semantics.md`. It defines four orthogonal dimensions (input completeness, architectural validity, decoder support, and CPU feature eligibility), cross-field invariants, legacy status migration, exact byte-window and examination semantics, the 15-byte cap, valid-only instruction length/address advancement, and stop/need-more-input recovery behavior.
+- Updated the architecture document to mark its old single-status proposal as legacy/superseded by the R2.1/R2.2 addendum, and updated the machine-readable decision record to record the draft and defer schema generation.
+- Static cross-check only: AMD APM Volume 3, publication 24594, Revision 3.37 (July 2025), sections 1.1.1 and 1.1.2, states the instruction encoding length is 1..15 bytes and exceeding the maximum results in #GP. This is preliminary reference context only; final official-document byte/revision/errata pinning remains E.3.6.3-A.
+- No JSON Schema, compiler source, decoder implementation, golden vector, test executable, PE verifier, RE-5 run, baseline change, or external toolchain was added or changed. No Windows runtime/decoder test was run in this documentation-only phase.
+- Status: R2.1/R2.2 DESIGN DRAFT GENERATED / STATICALLY CROSS-CHECKED / OWNER ACCEPTANCE PENDING. R2.3-R2.7 remain pending. No owner acceptance is inferred from generation.
+- Next: review R2.1/R2.2 contract decisions, then R2.3 feature-profile/vendor semantics; do not generate the schema before the remaining R2 semantic and provenance gates are closed.

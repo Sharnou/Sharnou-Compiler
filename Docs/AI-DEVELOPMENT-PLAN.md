@@ -380,3 +380,42 @@ The original failures (46847102399, 46847738980, 46848021154, 46848923781) remai
 8. **E.3.6.7 / E.3.6.8 - Approved Windows qualification and evidence closure.** Use only an approved Sharnou-owned toolchain. If unavailable, remain BLOCKED; never substitute a prohibited external toolchain.
 
 **Hard gates:** preserve iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 at their exact pins; no prohibited compiler/build tool; no RE-5 execution, PE verifier modification, baseline promotion, default-branch merge or new PR before the relevant acceptance and successful exact-head qualification.
+
+
+## H.4.0-E.3.6.2-R2.1 / R2.2 - Status dimensions and byte-boundary semantics
+
+**Status:** DESIGN DRAFT GENERATED / STATIC REVIEW ONLY / OWNER ACCEPTANCE PENDING. Starting head: `c8df3864053aa4d4e3386e052429120dbb5acf9e`. Working branch: `audit/h4-e36-2-decoder-contract`.
+
+### R2.1 - Orthogonal status model
+
+The original single `status` enumeration is superseded by independent dimensions:
+
+- `input_completeness`: `COMPLETE` or `TRUNCATED`.
+- `architectural_validity`: `VALID`, `INVALID`, or `INDETERMINATE`, relative to an explicit architecture-profile identity.
+- `decoder_support`: `SUPPORTED`, `UNSUPPORTED`, `NOT_EVALUATED`, or `NOT_APPLICABLE`.
+- `feature_eligibility`: `NOT_REQUIRED`, `AVAILABLE`, `UNAVAILABLE`, `UNKNOWN`, `NOT_EVALUATED`, or `NOT_APPLICABLE`.
+
+An architecturally valid extension encoding remains `VALID` even where a target CPU lacks the optional feature or one Sharnou decoder does not implement the form. Feature eligibility and decoder coverage are separate dimensions. Cross-field invariants and the legacy status migration rules are in `Docs/H4.0-E.3.6.2-R2.1-R2.2-Status-and-Boundary-Semantics.md`.
+
+### R2.2 - Byte and recovery semantics
+
+- Canonical input is a bounded byte window (v1 maximum 64 bytes); the 64-byte cap is a contract resource limit, not an ISA rule.
+- The AMD64 decoder logically examines no more than the first 15 bytes and may not read outside the supplied span or at offset 15 or later.
+- `bytes_examined` is a sequential logical examination count, not an instruction length.
+- `instruction_length` and `instruction_bytes_hex` exist only for complete, architecturally valid encodings; exact valid length is 1..15.
+- Invalid, truncated, and indeterminate results have no architectural instruction length or next address. A valid-but-unsupported encoding may still provide its exact length and safe cursor advance.
+- No automatic bytewise recovery is performed by the decoder. A higher-level scanner may later offer a named heuristic policy, recorded separately.
+- 15-byte exact, shorter-plus-trailer, 15-byte incomplete, and 16-byte supplied-window cases are distinct and mandatory tests.
+
+AMD APM Volume 3, publication 24594, revision 3.37 (July 2025), sections 1.1.1 and 1.1.2, is a preliminary cross-check for the 1-to-15-byte limit. Final Intel/AMD document-byte and errata pinning remains E.3.6.3-A; the cited document is not treated as the final frozen oracle package.
+
+### R2 deliverable order
+
+1. R2.1/R2.2 semantics draft (generated; owner review pending).
+2. R2.3 feature profile, unknown/present/absent semantics, vendor variation.
+3. R2.4 provenance requirements and review/owner-acceptance lifecycle.
+4. R2.5 canonicalization, address arithmetic, and remaining semantic invariants.
+5. R2.6 strict machine-readable schema and positive/negative semantic-validator corpus.
+6. R2.7 independent consistency audit across architecture, matrices, schema, corpus rules, and decision record; owner acceptance.
+
+No schema or decoder implementation is authorized by this draft. E.3.6.3 corpus derivation remains blocked until E.3.6.2 acceptance; Decoder A/B remain blocked until E.3.6.3 corpus freeze. No compiler source, PE verifier, RE-5, baseline, or workflow-policy changes are included.

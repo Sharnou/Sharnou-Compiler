@@ -560,3 +560,21 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 - Corrected exact-head Windows run [46856299966](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46856299966) passed: validator 4/4; repository files 30/30; Stage 7A 23/23; combined PASS; no failed/skipped required steps. Exact head: `6f9a96d66b7c850ffc49eee26c74a35c93f1f75e`.
 - Historical failed runs remain unchanged. Classification: ROOT CAUSE IDENTIFIED / CORRECTED-HEAD WINDOWS CI PASS. No compiler source, PE verifier, baseline, RE-5, decoder or corpus changes.
 - Next: E.3.6.2-R2 contract/schema consistency audit, then R3 owner-acceptance package. E.3.6.3 corpus freeze and decoder implementation remain gated by E.3.6.2 acceptance.
+
+
+## H.4.0-E.3.6.2-R2.1/R2.2 - Decoder status and byte-boundary contract findings (2026-12-02)
+
+**Disposition:** DESIGN DRAFT GENERATED / STATIC REVIEW ONLY / OWNER ACCEPTANCE PENDING.
+
+- Starting review head: `c8df3864053aa4d4e3386e052429120dbb5acf9e` (`audit/h4-e36-2-decoder-contract`). Tracking issue: [#127](https://github.com/Sharnou/Sharnou-Compiler/issues/127).
+- Finding R2-01 (status conflation): the legacy `VALID/INVALID/TRUNCATED/UNSUPPORTED` union conflates input completeness, architectural validity, and decoder implementation support. It is superseded by independent fields: `input_completeness`, `architectural_validity`, and `decoder_support`.
+- Finding R2-02 (feature conflation risk): CPU feature availability is not the same as whether an encoding is architecturally defined or whether this decoder implements it. A separate `feature_eligibility` dimension is defined; exact feature-profile semantics remain R2.3.
+- Finding R2-03 (ambiguous consumption): prior `consumed_length` and `consumed_bytes` semantics did not state whether invalid/truncated candidate bytes could be advanced over. The draft reserves `instruction_length` for complete architecturally valid encodings only and makes invalid/truncated/indeterminate results non-advancing.
+- Finding R2-04 (15-byte boundary): AMD APM 24594 Rev 3.37 (July 2025), §§1.1.1-1.1.2, confirms the 1..15-byte instruction limit and #GP for exceeding it. The design distinguishes exact 15-byte valid instructions, trailing bytes, incomplete 15-byte windows, and supplied windows that prove an overlength candidate. The decoder must not inspect offset 15 or later.
+- Finding R2-05 (recovery): a next address cannot be manufactured from bytes examined on invalid/truncated input. Core decoding stops on invalid, requests more input on truncated, and uses no automatic bytewise recovery. Any future resynchronization is an explicitly identified scanner heuristic.
+- New artifact: `Docs/H4.0-E.3.6.2-R2.1-R2.2-Status-and-Boundary-Semantics.md`.
+- Updated artifact: `Docs/H4.0-E.3.6.2-Decoder-Architecture.md` marks the old status proposal as superseded; `Docs/H4.0-E.3.6.2-Decision-Record.json` records R2.1/R2.2 draft status and defers schema creation.
+- No formal schema, validator implementation, decoder source, corpus vector, compiler code, PE verifier, RE-5, baseline, workflow-policy, or external toolchain change. Windows decoder execution: NOT RUN. R2.1/R2.2 owner acceptance: PENDING.
+- Remaining R2 dependencies: R2.3 feature/vendor profile; R2.4 provenance and lifecycle; R2.5 canonicalization/address arithmetic; R2.6 schema/semantic tests; R2.7 cross-artifact consistency and owner acceptance.
+
+The design draft does not authorize Decoder A/B implementation or E.3.6.3 corpus freeze.

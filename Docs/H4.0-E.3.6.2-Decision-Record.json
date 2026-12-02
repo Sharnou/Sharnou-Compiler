@@ -71,7 +71,49 @@
     "feature_support_matrix": "GENERATED_WITH_OPEN_SCOPE",
     "implementation": "NOT_STARTED",
     "windows_native_qualification": "NOT_RUN",
-    "acceptance": "PENDING_OWNER_REVIEW"
+    "acceptance": "PENDING_OWNER_REVIEW",
+    "r2_1_status_dimensions": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
+    "r2_2_byte_boundary_semantics": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
+    "normalized_result_schema": "NOT_STARTED"
   },
-  "next": "H.4.0-E.3.6.3 — Build and independently review the immutable AMD64 golden vector corpus before implementing Decoder A or Decoder B."
+  "next": "H.4.0-E.3.6.2-R2.3 - CPU feature-profile and vendor-variation semantics; then R2.4 provenance/review lifecycle, R2.5 canonicalization/address invariants, R2.6 schema and semantic tests, and R2.7 cross-artifact owner acceptance.",
+  "contract_revision": "R2.1-R2.2-draft-1",
+  "contract_decisions": {
+    "status_dimensions": {
+      "input_completeness": [
+        "COMPLETE",
+        "TRUNCATED"
+      ],
+      "architectural_validity": [
+        "VALID",
+        "INVALID",
+        "INDETERMINATE"
+      ],
+      "decoder_support": [
+        "SUPPORTED",
+        "UNSUPPORTED",
+        "NOT_EVALUATED",
+        "NOT_APPLICABLE"
+      ],
+      "feature_eligibility": [
+        "NOT_REQUIRED",
+        "AVAILABLE",
+        "UNAVAILABLE",
+        "UNKNOWN",
+        "NOT_EVALUATED",
+        "NOT_APPLICABLE"
+      ]
+    },
+    "byte_boundaries": {
+      "request_window_limit_bytes": 64,
+      "architectural_instruction_limit_bytes": 15,
+      "bytes_examined_max": 15,
+      "instruction_length_present_only_when": "input_completeness=COMPLETE AND architectural_validity=VALID",
+      "automatic_advance": "ONLY_BY_EXACT_VALID_INSTRUCTION_LENGTH",
+      "invalid_truncated_indeterminate_recovery": "NO_AUTOMATIC_ADVANCE_OR_BYTEWISE_SKIP",
+      "overread_policy": "NEVER_READ_OUTSIDE_SUPPLIED_SPAN_OR_AT_OFFSET_15_OR_LATER"
+    },
+    "status": "DESIGN_DRAFT_PENDING_OWNER_ACCEPTANCE",
+    "schema_generation": "DEFERRED_UNTIL_CONTRACT_AND_REMAINING_R2_GATES_ACCEPTED"
+  }
 }
