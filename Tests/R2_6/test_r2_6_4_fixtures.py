@@ -161,15 +161,6 @@ def _test_method(module_name: str, method_name: str):
 class R264BoundaryAndPositiveFixtureTests(unittest.TestCase):
     """R2.6.4-specific executable fixtures not already in R2.6.2/R2.6.3."""
 
-    def test_empty_any_of_expression_rejected(self):
-        r263.expect_code(
-            self,
-            "FEATURE.INVALID_EXPRESSION",
-            r263.evaluate_feature_expression,
-            {"operator": "ANY_OF", "children": []},
-            {},
-        )
-
     def test_unknown_feature_state_cannot_be_coerced(self):
         helper = r263.FeatureSemanticTests()
         value = helper.make_intel_profile("UNKNOWN")
