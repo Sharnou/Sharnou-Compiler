@@ -1696,3 +1696,18 @@ All three raw upstream source archive SHA-256 values remain NOT OBTAINED. The in
 The combined R2.7 runner and Windows workflow now include R2.7.4. Exact final-head Windows qualification is pending after the complete status/document update sequence.
 
 **Next:** R2.7.5 — Evidence-Binding and Closure Audit. Resolve or explicitly adjudicate R274-D-001 and R274-D-002, bind all test claims to exact commit/workflow/run/attempt/job/runner/test inventory/counts, and qualify the final documented branch head. Full R2.7 remains incomplete until R2.7.4, R2.7.5 and all overall evidence-closure requirements pass. PR #128 stays OPEN / DRAFT / UNMERGED.
+
+
+### R2.7.5 — Evidence-Binding and Closure Audit — implemented / final exact-head qualification pending
+
+R2.7.5 has been generated. Its canonical registry and audit report are:
+- `Docs/H4.0-E.3.6.2-R2.7.5-Evidence-Binding-Registry.json`
+- `Docs/H4.0-E.3.6.2-R2.7.5-Evidence-Binding-and-Closure-Audit.md`
+
+Two R2.7.4 discrepancies are now CLOSED:
+- **R274-D-001:** the prior eight-checksum mismatch was a false positive. Correct SHA-256 over the canonical Git blob payloads matches the historical E3.6.1 `SHA256SUMS.txt` entries **8/8**. R2.7.4's audit helper was non-conforming, and its Windows test compared worktree bytes to Git-object checksums. The old sidecar is preserved unchanged.
+- **R274-D-002:** all three complete recursive Git-tree manifests have been regenerated, committed and re-hashed; each reproduces the historical E3.6.1 inventory digest exactly.
+
+The workflow now captures R2.6, R2.7, encoding and Stage 7A logs. After tests succeed, it creates and uploads a final-head evidence artifact containing commit/tree, run/attempt/workflow/job/runner identity, test counts, log hashes and canonical Git blob bindings for the selected tracked source/evidence inventory. The numeric Actions job ID is resolved after completion via the run-jobs API using the exact run ID and job name.
+
+**Final qualification is pending** until the final documented branch head completes the Windows workflow, all steps pass, the artifact uploads and its recorded `workflow_run.head_sha` equals that exact branch head. Full R2.7 remains INCOMPLETE until the final evidence closure and all remaining gates pass. Native Decoder A/B physical memory-read qualification remains NOT EXECUTED / NOT QUALIFIED; raw upstream source archive SHA-256 values remain NOT OBTAINED. PR #128 stays OPEN / DRAFT / UNMERGED.
