@@ -45,7 +45,7 @@ from test_r2_6_3 import (
 )
 
 
-REASON_RE = re.compile(r"^[A-Z][A-Z0-9_]+\\.[A-Z][A-Z0-9_]+$")
+REASON_RE = re.compile(r"^[A-Z][A-Z0-9_]+\.[A-Z][A-Z0-9_]+$")
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
@@ -108,9 +108,9 @@ class R273RegistryIntegrityTests(unittest.TestCase):
         self.assertTrue(all(REASON_RE.fullmatch(code) for code in self.code_ids))
 
     def test_every_validator_emission_and_deferred_identifier_is_registered(self):
-        literal_failures = set(re.findall(r'_fail\\(\\s*["\']([^"\']+)["\']', self.semantic + "\\n" + self.contract))
-        instance_inputs = set(re.findall(r'instance_fail\\(\\s*["\']([^"\']+)["\']', self.contract))
-        deferred = set(re.findall(r'deferred\\.append\\(\\s*["\']([^"\']+)["\']', self.semantic))
+        literal_failures = set(re.findall(r'_fail\(\s*["\']([^"\']+)["\']', self.semantic + "\n" + self.contract))
+        instance_inputs = set(re.findall(r'instance_fail\(\s*["\']([^"\']+)["\']', self.contract))
+        deferred = set(re.findall(r'deferred\.append\(\s*["\']([^"\']+)["\']', self.semantic))
         normalized_outputs = {
             "BYTES.HEX_NON_CANONICAL",
             "CANONICAL.INVALID_HASH",
