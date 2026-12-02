@@ -10,16 +10,12 @@
   "schema_identity": "urn:sharnou:e3.6.2:normalized-amd64-record:1.3.0",
   "sources": [
     {
-      "path": "Tools/R2_6/semantic.py",
-      "git_blob_sha1": "0049875dfa9e45c8d4641f5138d7419c424b0092"
+      "path": ".github/workflows/stage7a-control-flow.yml",
+      "git_blob_sha1": "d13a5225dcc224a76a9a8d3b86a198ab62da5a5d"
     },
     {
-      "path": "Tools/R2_6/contract.py",
-      "git_blob_sha1": "dfacdb674b48bb067edd12006c81b68a5c57bfe6"
-    },
-    {
-      "path": "Tools/R2_6/fixture_harness.py",
-      "git_blob_sha1": "7f7c123db6b263b09fbedfe7da5eda7eb1fe7eab"
+      "path": "Docs/H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md",
+      "git_blob_sha1": "342c4e4964102485c64fc991b86a4b0772a2bd37"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.5-Invariant-Matrix.csv",
@@ -34,6 +30,14 @@
       "git_blob_sha1": "452ff2edffc899d9c526f914d9329b48de8f500d"
     },
     {
+      "path": "Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md",
+      "git_blob_sha1": "5f0aaf64a64d00b6c165607a0ed6c3f7ed2f81e2"
+    },
+    {
+      "path": "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry-and-Fixture-Coverage-Closure.md",
+      "git_blob_sha1": "721cec401f2e63487ffd48326be2809c2725826d"
+    },
+    {
       "path": "Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv",
       "git_blob_sha1": "912f6b4795dc040e79650fa0f8fba2869f2d7176"
     },
@@ -42,12 +46,12 @@
       "git_blob_sha1": "66683c00d641eff08760521cc9e37e6d180c46d0"
     },
     {
-      "path": "Tests/R2_6/test_r2_6_3.py",
-      "git_blob_sha1": "04ec130617c460b05953b902bcc199ac3e449153"
-    },
-    {
       "path": "Tests/R2_6/test_r2_6_3_5_coverage.py",
       "git_blob_sha1": "bc1d1e243ffa638b511d9d1ca8b5903fb784dbe4"
+    },
+    {
+      "path": "Tests/R2_6/test_r2_6_3.py",
+      "git_blob_sha1": "04ec130617c460b05953b902bcc199ac3e449153"
     },
     {
       "path": "Tests/R2_6/test_r2_6_4_fixtures.py",
@@ -62,12 +66,28 @@
       "git_blob_sha1": "ecb868f263e17e05e7ed4cd88f92e1a5883d599a"
     },
     {
+      "path": "Tests/R2_7/test_r2_7_3.py",
+      "git_blob_sha1": "86f3ca1999f4c3b61ba58cc49c0d776fbfddf14d"
+    },
+    {
       "path": "Tests/Test-R2.6.py",
       "git_blob_sha1": "9a0c5cc68005d2495c5ab658fa92a935f0cceda5"
     },
     {
       "path": "Tests/Test-R2.7.py",
-      "git_blob_sha1": "f701dba5df099117a8feb13f0e458510842a5384"
+      "git_blob_sha1": "d609e0871117eb3432bd36f83fa4c8d73944aa6f"
+    },
+    {
+      "path": "Tools/R2_6/contract.py",
+      "git_blob_sha1": "dfacdb674b48bb067edd12006c81b68a5c57bfe6"
+    },
+    {
+      "path": "Tools/R2_6/fixture_harness.py",
+      "git_blob_sha1": "7f7c123db6b263b09fbedfe7da5eda7eb1fe7eab"
+    },
+    {
+      "path": "Tools/R2_6/semantic.py",
+      "git_blob_sha1": "32cbe74886524d8bcee3f22acf51b7a7fddf6c0e"
     }
   ],
   "reason_code_count": 70,
@@ -107,7 +127,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_pending_relative_target_cannot_carry_wrapped_value"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "ADDRESS.CANONICALITY_UNKNOWN",
@@ -154,7 +174,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_canonicality_requires_profile_and_evidence"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "ADDRESS.U64_OVERFLOW",
@@ -222,11 +242,11 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_next_address_overflow_has_no_wrapped_value",
         "Tests.R2_6.test_r2_6_3::test_next_address_wrapped_value_rejected",
-        "Tests.R2_6.test_r2_6_3::test_rva_sequential_overflow_rejected",
         "Tests.R2_6.test_r2_6_3::test_reason_codes_must_be_sorted",
+        "Tests.R2_6.test_r2_6_3::test_rva_sequential_overflow_rejected",
         "Tests.R2_6.test_r2_6_4_fixtures::test_relative_u64_max_plus_one_overflows"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "ADDRESS.U64_UNDERFLOW",
@@ -263,7 +283,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_relative_target_underflow_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "BYTES.EXAMINED_OUT_OF_RANGE",
@@ -305,7 +325,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_examined_prefix_cannot_exceed_supplied_bytes"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "BYTES.HEX_NON_CANONICAL",
@@ -318,6 +338,13 @@
       "implementation_state": "IMPLEMENTED",
       "producer_sites": [
         {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "kind": "NORMALIZED_SCHEMA_OUTCOME",
+          "normalizes_from": "SCHEMA.PATTERN",
+          "condition": "leaf == bytes_hex"
+        },
+        {
           "module": "Tools.R2_6.semantic",
           "function": "_validate_decode_and_bytes",
           "line": 148,
@@ -328,8 +355,7 @@
           "module": "Tools.R2_6.contract",
           "function": "validate_instance",
           "kind": "NORMALIZED_SCHEMA_OUTCOME",
-          "normalizes_from": "SCHEMA.PATTERN",
-          "condition": "leaf == bytes_hex"
+          "normalizes_from": "SCHEMA.PATTERN"
         }
       ],
       "normalization_rules": [
@@ -349,9 +375,10 @@
         "CAN-006"
       ],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_3::test_bytes_hex_rejects_prefix_or_uppercase"
+        "Tests.R2_6.test_r2_6_3::test_bytes_hex_rejects_prefix_or_uppercase",
+        "Tests.R2_7.test_r2_7_3::test_every_validator_emission_and_deferred_identifier_is_registered"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "BYTES.LENGTH_MISMATCH",
@@ -402,7 +429,7 @@
         "Tests.R2_6.test_r2_6_3::test_instruction_bytes_must_equal_input_prefix",
         "Tests.R2_6.test_r2_6_3::test_reason_codes_must_be_sorted"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "CANONICAL.ARRAY_ORDER_MISMATCH",
@@ -451,7 +478,7 @@
         "Tests.R2_6.test_r2_6_3::test_evidence_set_requires_sorted_unique_hashes",
         "Tests.R2_6.test_r2_6_3::test_reason_codes_must_be_sorted"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "CANONICAL.DUPLICATE_PROPERTY",
@@ -484,10 +511,10 @@
         "CAN-002"
       ],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_2::test_duplicate_top_level_property",
-        "Tests.R2_6.test_r2_6_2::test_duplicate_nested_property"
+        "Tests.R2_6.test_r2_6_2::test_duplicate_nested_property",
+        "Tests.R2_6.test_r2_6_2::test_duplicate_top_level_property"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "CANONICAL.INVALID_HASH",
@@ -499,6 +526,13 @@
       "severity": "ERROR",
       "implementation_state": "IMPLEMENTED",
       "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "kind": "NORMALIZED_SCHEMA_OUTCOME",
+          "normalizes_from": "SCHEMA.PATTERN",
+          "condition": "leaf == sha256 or leaf ends with _sha256"
+        },
         {
           "module": "Tools.R2_6.semantic",
           "function": "_validate_sha256_fields",
@@ -524,8 +558,7 @@
           "module": "Tools.R2_6.contract",
           "function": "validate_instance",
           "kind": "NORMALIZED_SCHEMA_OUTCOME",
-          "normalizes_from": "SCHEMA.PATTERN",
-          "condition": "leaf == sha256 or leaf ends with _sha256"
+          "normalizes_from": "SCHEMA.PATTERN"
         }
       ],
       "normalization_rules": [
@@ -551,9 +584,10 @@
         "Tests.R2_6.test_r2_6_2::test_invalid_fixed_width_hash_rejected",
         "Tests.R2_6.test_r2_6_2::test_lifecycle_history_digest_format",
         "Tests.R2_6.test_r2_6_3::test_input_sha256_must_be_canonical_lowercase",
-        "Tests.R2_6.test_r2_6_3::test_record_sha256_must_be_canonical_lowercase"
+        "Tests.R2_6.test_r2_6_3::test_record_sha256_must_be_canonical_lowercase",
+        "Tests.R2_7.test_r2_7_3::test_every_validator_emission_and_deferred_identifier_is_registered"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "CANONICAL.INVALID_JSON",
@@ -606,10 +640,10 @@
       "matrix_ids": [],
       "invariant_ids": [],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_2::test_trailing_garbage_rejected",
-        "Tests.R2_6.test_r2_6_2::test_digest_rejects_non_object"
+        "Tests.R2_6.test_r2_6_2::test_digest_rejects_non_object",
+        "Tests.R2_6.test_r2_6_2::test_trailing_garbage_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "CANONICAL.INVALID_UTF8",
@@ -690,13 +724,13 @@
         "CAN-001"
       ],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_2::test_invalid_utf8",
-        "Tests.R2_6.test_r2_6_2::test_utf8_bom",
-        "Tests.R2_6.test_r2_6_2::test_raw_nul",
         "Tests.R2_6.test_r2_6_2::test_escaped_nul",
-        "Tests.R2_6.test_r2_6_2::test_lone_surrogate"
+        "Tests.R2_6.test_r2_6_2::test_invalid_utf8",
+        "Tests.R2_6.test_r2_6_2::test_lone_surrogate",
+        "Tests.R2_6.test_r2_6_2::test_raw_nul",
+        "Tests.R2_6.test_r2_6_2::test_utf8_bom"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "CANONICAL.NON_CANONICAL_INTEGER",
@@ -708,27 +742,6 @@
       "severity": "ERROR",
       "implementation_state": "IMPLEMENTED",
       "producer_sites": [
-        {
-          "module": "Tools.R2_6.semantic",
-          "function": "_parse_hex",
-          "line": 124,
-          "kind": "REJECTION",
-          "code": "CANONICAL.NON_CANONICAL_INTEGER"
-        },
-        {
-          "module": "Tools.R2_6.semantic",
-          "function": "_validate_addresses",
-          "line": 286,
-          "kind": "REJECTION",
-          "code": "CANONICAL.NON_CANONICAL_INTEGER"
-        },
-        {
-          "module": "Tools.R2_6.semantic",
-          "function": "_validate_addresses",
-          "line": 291,
-          "kind": "REJECTION",
-          "code": "CANONICAL.NON_CANONICAL_INTEGER"
-        },
         {
           "module": "Tools.R2_6.contract",
           "function": "parse_strict_json",
@@ -798,6 +811,33 @@
           "kind": "NORMALIZED_SCHEMA_OUTCOME",
           "normalizes_from": "SCHEMA.BOUNDS",
           "condition": "path ends with instruction_address.value"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_parse_hex",
+          "line": 124,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 286,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses",
+          "line": 291,
+          "kind": "REJECTION",
+          "code": "CANONICAL.NON_CANONICAL_INTEGER"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "kind": "NORMALIZED_SCHEMA_OUTCOME",
+          "normalizes_from": "SCHEMA.PATTERN;SCHEMA.TYPE;SCHEMA.BOUNDS"
         }
       ],
       "normalization_rules": [
@@ -836,19 +876,20 @@
         "CAN-041"
       ],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_2::test_fraction_rejected",
-        "Tests.R2_6.test_r2_6_2::test_exponent_rejected",
-        "Tests.R2_6.test_r2_6_2::test_negative_zero_rejected",
-        "Tests.R2_6.test_r2_6_2::test_unsafe_integer_rejected",
-        "Tests.R2_6.test_r2_6_2::test_non_finite_constant_rejected",
-        "Tests.R2_6.test_r2_6_2::test_float_rejected_by_canonicalizer",
         "Tests.R2_6.test_r2_6_2::test_address_rejects_noncanonical_width",
-        "Tests.R2_6.test_r2_6_3::test_u64_hex_width_is_exact",
+        "Tests.R2_6.test_r2_6_2::test_exponent_rejected",
+        "Tests.R2_6.test_r2_6_2::test_float_rejected_by_canonicalizer",
+        "Tests.R2_6.test_r2_6_2::test_fraction_rejected",
+        "Tests.R2_6.test_r2_6_2::test_negative_zero_rejected",
+        "Tests.R2_6.test_r2_6_2::test_non_finite_constant_rejected",
+        "Tests.R2_6.test_r2_6_2::test_unsafe_integer_rejected",
+        "Tests.R2_6.test_r2_6_3::test_signed_displacement_decimal_is_canonical",
         "Tests.R2_6.test_r2_6_3::test_u32_hex_width_is_exact",
         "Tests.R2_6.test_r2_6_3::test_u64_address_json_number_rejected_before_schema",
-        "Tests.R2_6.test_r2_6_3::test_signed_displacement_decimal_is_canonical"
+        "Tests.R2_6.test_r2_6_3::test_u64_hex_width_is_exact",
+        "Tests.R2_7.test_r2_7_3::test_every_validator_emission_and_deferred_identifier_is_registered"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "CANONICAL.RECORD_DIGEST_MISMATCH",
@@ -887,7 +928,7 @@
         "Tests.R2_6.test_r2_6_3::test_record_digest_mismatch_rejected",
         "Tests.R2_6.test_r2_6_3::test_transformation_parent_order_mutation_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "CANONICAL.UNKNOWN_CORE_FIELD",
@@ -920,13 +961,13 @@
         "CAN-004"
       ],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_2::test_unknown_root_property_rejected",
-        "Tests.R2_6.test_r2_6_2::test_unknown_nested_property_rejected",
+        "Tests.R2_6.test_r2_6_2::test_lifecycle_history_is_outside_record_digest_scope",
         "Tests.R2_6.test_r2_6_2::test_next_decode_address_is_sequential_only",
         "Tests.R2_6.test_r2_6_2::test_section_alignment_uses_pe_header_name",
-        "Tests.R2_6.test_r2_6_2::test_lifecycle_history_is_outside_record_digest_scope"
+        "Tests.R2_6.test_r2_6_2::test_unknown_nested_property_rejected",
+        "Tests.R2_6.test_r2_6_2::test_unknown_root_property_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "CONTRACT.REASON_CODE_UNKNOWN",
@@ -959,7 +1000,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_unknown_reason_code_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "EVIDENCE.CONTEXT_MISSING",
@@ -990,28 +1031,28 @@
           "module": "Tools.R2_6.semantic",
           "function": "_validate_qualification",
           "line": 317,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "EVIDENCE.CONTEXT_MISSING"
         },
         {
           "module": "Tools.R2_6.semantic",
           "function": "_validate_qualification",
           "line": 324,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "EVIDENCE.CONTEXT_MISSING"
         },
         {
           "module": "Tools.R2_6.semantic",
           "function": "_validate_qualification",
           "line": 334,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "EVIDENCE.CONTEXT_MISSING"
         },
         {
           "module": "Tools.R2_6.semantic",
           "function": "_validate_lifecycle",
           "line": 461,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "EVIDENCE.CONTEXT_MISSING"
         }
       ],
@@ -1022,7 +1063,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_pass_claim_without_ci_context_is_deferred_not_passed"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "EVIDENCE.EXACT_HEAD_MISMATCH",
@@ -1077,10 +1118,10 @@
       ],
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_ci_head_mismatch_rejected",
-        "Tests.R2_6.test_r2_6_3::test_ci_workflow_blob_mismatch_rejected",
-        "Tests.R2_6.test_r2_6_3::test_ci_result_artifact_mismatch_rejected"
+        "Tests.R2_6.test_r2_6_3::test_ci_result_artifact_mismatch_rejected",
+        "Tests.R2_6.test_r2_6_3::test_ci_workflow_blob_mismatch_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "EVIDENCE.TEST_STEP_NOT_PASSED",
@@ -1112,10 +1153,10 @@
       "matrix_ids": [],
       "invariant_ids": [],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_3::test_ci_run_failure_rejected",
-        "Tests.R2_6.test_r2_6_3::test_ci_required_step_failure_or_count_mismatch_rejected"
+        "Tests.R2_6.test_r2_6_3::test_ci_required_step_failure_or_count_mismatch_rejected",
+        "Tests.R2_6.test_r2_6_3::test_ci_run_failure_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "FEATURE.CPUID_SCOPE_MISMATCH",
@@ -1171,7 +1212,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_vm_guest_cannot_use_host_scoped_cpuid"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "FEATURE.INVALID_EXPRESSION",
@@ -1183,6 +1224,13 @@
       "severity": "ERROR",
       "implementation_state": "IMPLEMENTED",
       "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "kind": "NORMALIZED_SCHEMA_OUTCOME",
+          "normalizes_from": "SCHEMA.UNIQUE_ITEMS",
+          "condition": "path contains feature_requirement_expression.children"
+        },
         {
           "module": "Tools.R2_6.semantic",
           "function": "evaluate_feature_expression",
@@ -1236,8 +1284,7 @@
           "module": "Tools.R2_6.contract",
           "function": "validate_instance",
           "kind": "NORMALIZED_SCHEMA_OUTCOME",
-          "normalizes_from": "SCHEMA.UNIQUE_ITEMS",
-          "condition": "path contains feature_requirement_expression.children"
+          "normalizes_from": "SCHEMA.UNIQUE_ITEMS"
         }
       ],
       "normalization_rules": [
@@ -1263,11 +1310,12 @@
       ],
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_2::test_duplicate_feature_expression_operands_rejected",
+        "Tests.R2_6.test_r2_6_3::test_duplicate_feature_operands_rejected_by_semantic_evaluator",
         "Tests.R2_6.test_r2_6_3::test_empty_all_of_expression_rejected",
         "Tests.R2_6.test_r2_6_3::test_empty_any_of_expression_rejected",
-        "Tests.R2_6.test_r2_6_3::test_duplicate_feature_operands_rejected_by_semantic_evaluator"
+        "Tests.R2_7.test_r2_7_3::test_every_validator_emission_and_deferred_identifier_is_registered"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "FEATURE.INVALID_THRESHOLD",
@@ -1302,7 +1350,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_feature_expression_invalid_threshold_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "FEATURE.MAPPING_RULES_NOT_RESOLVED",
@@ -1318,7 +1366,7 @@
           "module": "Tools.R2_6.semantic",
           "function": "_validate_cpu_profile",
           "line": 655,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "FEATURE.MAPPING_RULES_NOT_RESOLVED"
         }
       ],
@@ -1329,7 +1377,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_present_fact_requires_resolved_mapping_for_full_validation"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "FEATURE.NOT_APPLICABLE_MAPPING_NOT_RESOLVED",
@@ -1345,7 +1393,7 @@
           "module": "Tools.R2_6.semantic",
           "function": "_validate_cpu_profile",
           "line": 682,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "FEATURE.NOT_APPLICABLE_MAPPING_NOT_RESOLVED"
         }
       ],
@@ -1353,8 +1401,10 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_feature_not_applicable_mapping_deferral_is_visible"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "FEATURE.OS_STATE_EVIDENCE_MISSING",
@@ -1370,7 +1420,7 @@
           "module": "Tools.R2_6.semantic",
           "function": "_validate_cpu_profile",
           "line": 694,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "FEATURE.OS_STATE_EVIDENCE_MISSING"
         }
       ],
@@ -1387,9 +1437,10 @@
         "CAN-027"
       ],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_3::test_missing_os_state_evidence_blocks_pass"
+        "Tests.R2_6.test_r2_6_3::test_missing_os_state_evidence_blocks_pass",
+        "Tests.R2_7.test_r2_7_3::test_deferred_codes_are_not_misclassified_as_record_rejection_only"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "FEATURE.PROFILE_EVIDENCE_INCOMPLETE",
@@ -1491,10 +1542,10 @@
       "matrix_ids": [],
       "invariant_ids": [],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_3::test_reference_profile_cannot_claim_present",
-        "Tests.R2_6.test_r2_6_3::test_processor_set_present_requires_every_member"
+        "Tests.R2_6.test_r2_6_3::test_processor_set_present_requires_every_member",
+        "Tests.R2_6.test_r2_6_3::test_reference_profile_cannot_claim_present"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "FEATURE.PROFILE_SCOPE_MISMATCH",
@@ -1577,7 +1628,7 @@
         "Tests.R2_6.test_r2_6_3::test_profile_architecture_identity_must_match",
         "Tests.R2_6.test_r2_6_3::test_state_context_scope_must_match_cpu_scope"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION",
@@ -1690,7 +1741,7 @@
         "Tests.R2_6.test_r2_6_3::test_unknown_processor_member_cannot_be_promoted_available",
         "Tests.R2_6.test_r2_6_4_fixtures::test_unknown_feature_state_cannot_be_coerced"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "FEATURE.VENDOR_ID_MISMATCH",
@@ -1738,7 +1789,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_vendor_string_is_reconstructed_from_registers"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "LIFECYCLE.EVENT_CHAIN_MISMATCH",
@@ -1821,7 +1872,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_latest_event_must_match_record_state"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "LIFECYCLE.EVIDENCE_SCOPE_MISMATCH",
@@ -1875,10 +1926,10 @@
         "CAN-038"
       ],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_3::test_owner_acceptance_rejects_different_ci_evidence_set",
-        "Tests.R2_6.test_r2_6_3::test_evidence_set_rejects_duplicate_hashes"
+        "Tests.R2_6.test_r2_6_3::test_evidence_set_rejects_duplicate_hashes",
+        "Tests.R2_6.test_r2_6_3::test_owner_acceptance_rejects_different_ci_evidence_set"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "LIFECYCLE.HISTORY_ANCHOR_MISSING",
@@ -1902,7 +1953,7 @@
           "module": "Tools.R2_6.semantic",
           "function": "_validate_lifecycle",
           "line": 417,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "LIFECYCLE.HISTORY_ANCHOR_MISSING"
         }
       ],
@@ -1910,8 +1961,10 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_lifecycle_history_anchor_deferral_is_visible"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "LIFECYCLE.HISTORY_DIGEST_MISMATCH",
@@ -1945,7 +1998,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_history_digest_mismatch_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "LIFECYCLE.HISTORY_MUTATED",
@@ -1980,7 +2033,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_mutated_event_chain_rejected_after_history_rehash"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "LIFECYCLE.OWNER_EVENT_MISSING",
@@ -2020,10 +2073,10 @@
         "CAN-036"
       ],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_3::test_owner_accepted_without_event_rejected",
-        "Tests.R2_6.test_r2_6_3::test_owner_acceptance_requires_owner_actor_and_qualified_state"
+        "Tests.R2_6.test_r2_6_3::test_owner_acceptance_requires_owner_actor_and_qualified_state",
+        "Tests.R2_6.test_r2_6_3::test_owner_accepted_without_event_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH",
@@ -2072,7 +2125,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_current_event_must_bind_record_digest"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "LIFECYCLE.PRIOR_REVISION_NOT_RESOLVED",
@@ -2088,7 +2141,7 @@
           "module": "Tools.R2_6.semantic",
           "function": "_validate_lifecycle",
           "line": 437,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "LIFECYCLE.PRIOR_REVISION_NOT_RESOLVED"
         }
       ],
@@ -2096,8 +2149,10 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_lifecycle_prior_revision_deferral_is_named_in_blocking_error"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PE.FILE_RANGE_OUT_OF_BOUNDS",
@@ -2177,7 +2232,7 @@
         "Tests.R2_6.test_r2_6_3::test_section_raw_range_must_fit_file",
         "Tests.R2_6.test_r2_6_4_fixtures::test_pe_span_ending_one_byte_past_file_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PE.MAPPING_SEMANTICS_NOT_DETERMINED",
@@ -2193,7 +2248,7 @@
           "module": "Tools.R2_6.semantic",
           "function": "_validate_pe_location",
           "line": 851,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "PE.MAPPING_SEMANTICS_NOT_DETERMINED"
         }
       ],
@@ -2201,8 +2256,10 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_unknown_pe_mapping_semantics_are_deferred"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PE.PREFERRED_VA_MISMATCH",
@@ -2240,8 +2297,10 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_preferred_va_mismatch_is_rejected"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PE.PREFERRED_VA_OVERFLOW",
@@ -2281,7 +2340,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_preferred_va_addition_overflow_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PE.RUNTIME_LOAD_BASE_NOT_SUPPLIED",
@@ -2297,7 +2356,7 @@
           "module": "Tools.R2_6.semantic",
           "function": "_validate_pe_location",
           "line": 912,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "PE.RUNTIME_LOAD_BASE_NOT_SUPPLIED"
         }
       ],
@@ -2305,8 +2364,10 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_runtime_load_base_absence_is_deferred"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PE.RVA_AMBIGUOUS",
@@ -2341,7 +2402,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_overlapping_sections_are_ambiguous"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PE.RVA_FILE_OFFSET_MISMATCH",
@@ -2389,7 +2450,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_stored_file_offset_must_match_mapping"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PE.RVA_RANGE_OVERFLOW",
@@ -2420,8 +2481,10 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_pe_rva_range_overflow_is_rejected"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PE.RVA_UNMAPPED",
@@ -2519,7 +2582,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_virtual_zero_fill_is_not_file_backed"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PROVENANCE.ARTIFACT_BYTES_NOT_SUPPLIED",
@@ -2535,14 +2598,14 @@
           "module": "Tools.R2_6.semantic",
           "function": "_validate_pe_location",
           "line": 866,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "PROVENANCE.ARTIFACT_BYTES_NOT_SUPPLIED"
         },
         {
           "module": "Tools.R2_6.semantic",
           "function": "_validate_provenance",
           "line": 956,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "PROVENANCE.ARTIFACT_BYTES_NOT_SUPPLIED"
         }
       ],
@@ -2553,7 +2616,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_missing_source_image_bytes_are_deferred_for_draft"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PROVENANCE.ARTIFACT_HASH_MISMATCH",
@@ -2616,7 +2679,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_supplied_source_image_hash_is_recomputed"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PROVENANCE.IDENTITY_KIND_MISMATCH",
@@ -2651,7 +2714,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_git_object_format_length_is_enforced"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PROVENANCE.LINEAGE_CYCLE",
@@ -2693,7 +2756,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_transformation_cycle_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PROVENANCE.LINEAGE_MISMATCH",
@@ -2759,10 +2822,10 @@
         "CAN-034"
       ],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_3::test_transformed_origin_requires_transformation_record",
-        "Tests.R2_6.test_r2_6_3::test_duplicate_transformation_child_output_rejected"
+        "Tests.R2_6.test_r2_6_3::test_duplicate_transformation_child_output_rejected",
+        "Tests.R2_6.test_r2_6_3::test_transformed_origin_requires_transformation_record"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PROVENANCE.MISSING_PARENT",
@@ -2815,7 +2878,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_transformation_missing_parent_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PROVENANCE.NORMATIVE_SOURCE_BYTES_NOT_SUPPLIED",
@@ -2831,7 +2894,7 @@
           "module": "Tools.R2_6.semantic",
           "function": "_validate_provenance",
           "line": 963,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "PROVENANCE.NORMATIVE_SOURCE_BYTES_NOT_SUPPLIED"
         }
       ],
@@ -2839,8 +2902,10 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_normative_source_bytes_absence_is_deferred"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PROVENANCE.PARENT_RECORD_NOT_RESOLVED",
@@ -2856,7 +2921,7 @@
           "module": "Tools.R2_6.semantic",
           "function": "_validate_provenance",
           "line": 1022,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "PROVENANCE.PARENT_RECORD_NOT_RESOLVED"
         }
       ],
@@ -2864,8 +2929,11 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_non_draft_promotion_rejects_and_names_deferred_codes",
+        "Tests.R2_7.test_r2_7_3::test_parent_record_absence_is_deferred"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PROVENANCE.SPAN_HASH_MISMATCH",
@@ -2957,7 +3025,7 @@
         "Tests.R2_6.test_r2_6_3::test_input_hash_mismatch",
         "Tests.R2_6.test_r2_6_3::test_source_span_bytes_must_match"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "PROVENANCE.TRANSFORM_TOOL_BYTES_NOT_SUPPLIED",
@@ -2973,7 +3041,7 @@
           "module": "Tools.R2_6.semantic",
           "function": "_validate_provenance",
           "line": 1000,
-          "kind": "DEFERRED",
+          "kind": "DEFERRED_CHECK",
           "code": "PROVENANCE.TRANSFORM_TOOL_BYTES_NOT_SUPPLIED"
         }
       ],
@@ -2981,8 +3049,10 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_transformation_tool_bytes_absence_is_deferred"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "RESULT.INSTRUCTION_LENGTH_MISMATCH",
@@ -2994,6 +3064,13 @@
       "severity": "ERROR",
       "implementation_state": "IMPLEMENTED",
       "producer_sites": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "kind": "NORMALIZED_SCHEMA_OUTCOME",
+          "normalizes_from": "SCHEMA.BOUNDS",
+          "condition": "path ends with instruction_length or contains candidate_extent.length"
+        },
         {
           "module": "Tools.R2_6.semantic",
           "function": "_validate_decode_and_bytes",
@@ -3082,8 +3159,7 @@
           "module": "Tools.R2_6.contract",
           "function": "validate_instance",
           "kind": "NORMALIZED_SCHEMA_OUTCOME",
-          "normalizes_from": "SCHEMA.BOUNDS",
-          "condition": "path ends with instruction_length or contains candidate_extent.length"
+          "normalizes_from": "SCHEMA.BOUNDS"
         }
       ],
       "normalization_rules": [
@@ -3112,12 +3188,13 @@
         "CAN-022"
       ],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_3::test_valid_requires_instruction_length",
-        "Tests.R2_6.test_r2_6_3::test_valid_length_must_equal_extent",
         "Tests.R2_6.test_r2_6_3::test_truncated_status_dimensions_are_enforced",
-        "Tests.R2_6.test_r2_6_4_fixtures::test_instruction_length_zero_or_sixteen_rejected"
+        "Tests.R2_6.test_r2_6_3::test_valid_length_must_equal_extent",
+        "Tests.R2_6.test_r2_6_3::test_valid_requires_instruction_length",
+        "Tests.R2_6.test_r2_6_4_fixtures::test_instruction_length_zero_or_sixteen_rejected",
+        "Tests.R2_7.test_r2_7_3::test_every_validator_emission_and_deferred_identifier_is_registered"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "RESULT.NEXT_ADDRESS_MISMATCH",
@@ -3164,11 +3241,11 @@
         "CAN-014"
       ],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_3::test_valid_requires_next_address",
+        "Tests.R2_6.test_r2_6_3::test_next_address_cannot_use_bytes_examined",
         "Tests.R2_6.test_r2_6_3::test_next_address_exact_sum",
-        "Tests.R2_6.test_r2_6_3::test_next_address_cannot_use_bytes_examined"
+        "Tests.R2_6.test_r2_6_3::test_valid_requires_next_address"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "RESULT.NEXT_ADDRESS_NOT_ALLOWED",
@@ -3229,7 +3306,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_3::test_invalid_record_cannot_emit_next_address"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "SCHEMA.BOUNDS",
@@ -3323,7 +3400,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_2::test_numeric_bound_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "SCHEMA.CONST",
@@ -3347,8 +3424,10 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_schema_const_reason_is_stable"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "SCHEMA.DEPTH_LIMIT",
@@ -3372,8 +3451,10 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_schema_depth_limit_reason_is_stable"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "SCHEMA.ENUM",
@@ -3402,10 +3483,10 @@
       ],
       "invariant_ids": [],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_2::test_invalid_enum_rejected",
-        "Tests.R2_6.test_r2_6_2::test_feature_requirement_result_enum"
+        "Tests.R2_6.test_r2_6_2::test_feature_requirement_result_enum",
+        "Tests.R2_6.test_r2_6_2::test_invalid_enum_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "SCHEMA.INVALID_DEFINITION",
@@ -3438,10 +3519,10 @@
       "invariant_ids": [],
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_2::test_open_object_fails_closed",
-        "Tests.R2_6.test_r2_6_2::test_unresolved_reference_fails_closed",
-        "Tests.R2_6.test_r2_6_2::test_schema_ref_sibling_fails_closed"
+        "Tests.R2_6.test_r2_6_2::test_schema_ref_sibling_fails_closed",
+        "Tests.R2_6.test_r2_6_2::test_unresolved_reference_fails_closed"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "SCHEMA.PATTERN",
@@ -3475,7 +3556,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_2::test_unwind_xdata_bytes_are_preserved"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "SCHEMA.REQUIRED",
@@ -3504,12 +3585,12 @@
       ],
       "invariant_ids": [],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_2::test_missing_required_property_rejected",
-        "Tests.R2_6.test_r2_6_2::test_feature_requirement_result_is_required",
         "Tests.R2_6.test_r2_6_2::test_computed_address_requires_canonicality_state",
-        "Tests.R2_6.test_r2_6_2::test_lifecycle_history_digest_is_required"
+        "Tests.R2_6.test_r2_6_2::test_feature_requirement_result_is_required",
+        "Tests.R2_6.test_r2_6_2::test_lifecycle_history_digest_is_required",
+        "Tests.R2_6.test_r2_6_2::test_missing_required_property_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "SCHEMA.TYPE",
@@ -3522,80 +3603,80 @@
       "implementation_state": "IMPLEMENTED",
       "producer_sites": [
         {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 325,
+          "kind": "REJECTION",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 327,
+          "kind": "REJECTION",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 329,
+          "kind": "REJECTION",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 331,
+          "kind": "REJECTION",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 333,
+          "kind": "REJECTION",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 325,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 327,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 329,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 331,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.TYPE"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance",
+          "line": 333,
+          "kind": "INSTANCE_SCHEMA_RULE",
+          "code": "SCHEMA.TYPE"
+        },
+        {
           "module": "Tools.R2_6.semantic",
           "function": "validate_semantics",
           "line": 1031,
           "kind": "REJECTION",
-          "code": "SCHEMA.TYPE"
-        },
-        {
-          "module": "Tools.R2_6.contract",
-          "function": "validate_instance",
-          "line": 325,
-          "kind": "REJECTION",
-          "code": "SCHEMA.TYPE"
-        },
-        {
-          "module": "Tools.R2_6.contract",
-          "function": "validate_instance",
-          "line": 327,
-          "kind": "REJECTION",
-          "code": "SCHEMA.TYPE"
-        },
-        {
-          "module": "Tools.R2_6.contract",
-          "function": "validate_instance",
-          "line": 329,
-          "kind": "REJECTION",
-          "code": "SCHEMA.TYPE"
-        },
-        {
-          "module": "Tools.R2_6.contract",
-          "function": "validate_instance",
-          "line": 331,
-          "kind": "REJECTION",
-          "code": "SCHEMA.TYPE"
-        },
-        {
-          "module": "Tools.R2_6.contract",
-          "function": "validate_instance",
-          "line": 333,
-          "kind": "REJECTION",
-          "code": "SCHEMA.TYPE"
-        },
-        {
-          "module": "Tools.R2_6.contract",
-          "function": "validate_instance",
-          "line": 325,
-          "kind": "INSTANCE_SCHEMA_RULE",
-          "code": "SCHEMA.TYPE"
-        },
-        {
-          "module": "Tools.R2_6.contract",
-          "function": "validate_instance",
-          "line": 327,
-          "kind": "INSTANCE_SCHEMA_RULE",
-          "code": "SCHEMA.TYPE"
-        },
-        {
-          "module": "Tools.R2_6.contract",
-          "function": "validate_instance",
-          "line": 329,
-          "kind": "INSTANCE_SCHEMA_RULE",
-          "code": "SCHEMA.TYPE"
-        },
-        {
-          "module": "Tools.R2_6.contract",
-          "function": "validate_instance",
-          "line": 331,
-          "kind": "INSTANCE_SCHEMA_RULE",
-          "code": "SCHEMA.TYPE"
-        },
-        {
-          "module": "Tools.R2_6.contract",
-          "function": "validate_instance",
-          "line": 333,
-          "kind": "INSTANCE_SCHEMA_RULE",
           "code": "SCHEMA.TYPE"
         }
       ],
@@ -3608,10 +3689,10 @@
       ],
       "invariant_ids": [],
       "assertion_test_methods": [
-        "Tests.R2_6.test_r2_6_2::test_wrong_primitive_type_rejected",
-        "Tests.R2_6.test_r2_6_2::test_boolean_is_not_integer"
+        "Tests.R2_6.test_r2_6_2::test_boolean_is_not_integer",
+        "Tests.R2_6.test_r2_6_2::test_wrong_primitive_type_rejected"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "SCHEMA.UNIQUE_ITEMS",
@@ -3642,8 +3723,10 @@
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_schema_unique_items_reason_is_stable"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "SCHEMA.UNSUPPORTED_KEYWORD",
@@ -3670,7 +3753,7 @@
       "assertion_test_methods": [
         "Tests.R2_6.test_r2_6_2::test_unsupported_keyword_fails_closed"
       ],
-      "assertion_coverage": "EXISTING_OR_NEW_TEST_METHOD_REFERENCE"
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     },
     {
       "code": "SEMANTIC.DEFERRED_CHECKS",
@@ -3681,21 +3764,16 @@
       "lifecycle_effect": "REJECT_VALIDATION",
       "severity": "ERROR",
       "implementation_state": "IMPLEMENTED",
-      "producer_sites": [
-        {
-          "module": "Tools.R2_6.semantic",
-          "function": "validate_semantics",
-          "line": 1052,
-          "kind": "REJECTION",
-          "code": "SEMANTIC.DEFERRED_CHECKS"
-        }
-      ],
+      "producer_sites": [],
       "normalization_rules": [],
       "fixture_ids": [],
       "matrix_ids": [],
       "invariant_ids": [],
-      "assertion_test_methods": [],
-      "assertion_coverage": "TEST_GAP_REQUIRES_EXPLICIT_CLOSURE"
+      "assertion_test_methods": [
+        "Tests.R2_7.test_r2_7_3::test_lifecycle_prior_revision_deferral_is_named_in_blocking_error",
+        "Tests.R2_7.test_r2_7_3::test_non_draft_promotion_rejects_and_names_deferred_codes"
+      ],
+      "assertion_coverage": "EXECUTABLE_ASSERTION_BOUND"
     }
   ],
   "fixture_coverage": [
@@ -6315,23 +6393,8 @@
     "general_fixture_rows": 54,
     "can_fixture_rows": 45,
     "all_can_invariants_linked": true,
-    "codes_with_test_method_reference": 56,
-    "codes_without_test_method_reference": [
-      "FEATURE.NOT_APPLICABLE_MAPPING_NOT_RESOLVED",
-      "LIFECYCLE.HISTORY_ANCHOR_MISSING",
-      "LIFECYCLE.PRIOR_REVISION_NOT_RESOLVED",
-      "PE.MAPPING_SEMANTICS_NOT_DETERMINED",
-      "PE.PREFERRED_VA_MISMATCH",
-      "PE.RUNTIME_LOAD_BASE_NOT_SUPPLIED",
-      "PE.RVA_RANGE_OVERFLOW",
-      "PROVENANCE.NORMATIVE_SOURCE_BYTES_NOT_SUPPLIED",
-      "PROVENANCE.PARENT_RECORD_NOT_RESOLVED",
-      "PROVENANCE.TRANSFORM_TOOL_BYTES_NOT_SUPPLIED",
-      "SCHEMA.CONST",
-      "SCHEMA.DEPTH_LIMIT",
-      "SCHEMA.UNIQUE_ITEMS",
-      "SEMANTIC.DEFERRED_CHECKS"
-    ]
+    "codes_with_test_method_reference": 70,
+    "codes_without_test_method_reference": []
   },
   "policy": {
     "namespace_rule": "Validation reasons use UPPER_SNAKE_DOMAIN.UPPER_SNAKE_REASON identifiers. Harness process errors are separate and never placed in record.decode_result.reason_codes.",
@@ -6339,5 +6402,13 @@
     "deferred": "Deferred evidence identifiers are not rejection reason codes. When a non-DRAFT lifecycle state depends on unresolved checks, SEMANTIC.DEFERRED_CHECKS rejects the promotion and must enumerate the deferred identifiers.",
     "unknown": "Unknown record reason identifiers fail closed with CONTRACT.REASON_CODE_UNKNOWN.",
     "fixture": "All 99 R2.6.4 rows remain immutable baseline fixtures. R2.7.3 only strengthens traceability and adds registry audit cases."
+  },
+  "physical_read_boundary": {
+    "protocol": "Docs/H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md",
+    "status": "PROTOCOL_DEFINED_NATIVE_EXECUTION_NOT_QUALIFIED",
+    "decoder_a_entry_present": false,
+    "decoder_b_entry_present": false,
+    "guard_page_execution": "NOT_RUN",
+    "hard_gate": "Both real decoder exports must pass the complete guard-page suite; missing exports are BLOCKED, never PASS or SKIP."
   }
 }
