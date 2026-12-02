@@ -5036,7 +5036,20 @@
       ],
       "covered_by_invariants": [],
       "fixture_ids": [],
-      "test_bindings": [],
+      "test_bindings": [
+        {
+          "kind": "negative",
+          "modules": [
+            "Tests.R2_6.test_r2_6_2"
+          ],
+          "methods": [
+            "test_unsupported_keyword_fails_closed"
+          ],
+          "expected_reason_codes": [
+            "SCHEMA.UNSUPPORTED_KEYWORD"
+          ]
+        }
+      ],
       "limitations": [
         "This is an explicit implementation boundary, not a missing claim. Do not interpret successful validation as conformance to the entire Draft 2020-12 specification."
       ],
