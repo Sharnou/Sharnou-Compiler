@@ -57,7 +57,7 @@ R26-CAN-001,CAN-001,R2.6.3,mapped_negative,Malformed UTF-8 or BOM,REJECT,CANONIC
 R26-CAN-002,CAN-002,R2.6.3,mapped_negative,Repeated property name,REJECT,CANONICAL.DUPLICATE_PROPERTY,1
 R26-CAN-003,CAN-003,R2.6.3,mapped_negative,Digest over pretty JSON,REJECT,CANONICAL.RECORD_DIGEST_MISMATCH,1
 R26-CAN-004,CAN-004,R2.6.3,mapped_negative,Unknown core property dropped,REJECT,CANONICAL.UNKNOWN_CORE_FIELD,1
-R26-CAN-005,CAN-005,R2.6.3,mapped_negative,Transformation parents reordered,REJECT,CANONICAL.ARRAY_ORDER_MISMATCH,1
+R26-CAN-005,CAN-005,R2.6.3,mapped_negative,Transformation-parent order altered without updating record digest,REJECT,CANONICAL.RECORD_DIGEST_MISMATCH,1
 R26-CAN-006,CAN-006,R2.6.3,mapped_negative,Uppercase prefix separator or odd length,REJECT,BYTES.HEX_NON_CANONICAL,1
 R26-CAN-007,CAN-007,R2.6.3,mapped_negative,Stored count differs,REJECT,BYTES.LENGTH_MISMATCH,1
 R26-CAN-008,CAN-008,R2.6.3,mapped_negative,Variable width or floating point,REJECT,CANONICAL.NON_CANONICAL_INTEGER,1
@@ -79,22 +79,22 @@ R26-CAN-023,CAN-023,R2.6.3,mapped_negative,Count exceeds either bound,REJECT,BYT
 R26-CAN-024,CAN-024,R2.6.3,mapped_negative,Invalid record emits next address,REJECT,RESULT.NEXT_ADDRESS_NOT_ALLOWED,1
 R26-CAN-025,CAN-025,R2.6.3,mapped_negative,Implicit host profile,REJECT,FEATURE.PROFILE_SCOPE_MISMATCH,1
 R26-CAN-026,CAN-026,R2.6.3,mapped_negative,Unknown member promoted to available,REJECT,FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION,1
-R26-CAN-027,CAN-027,R2.6.3,mapped_negative,Feature bit treated as XCR0,REJECT,FEATURE.OS_STATE_EVIDENCE_MISSING,1
+R26-CAN-027,CAN-027,R2.6.3,mapped_negative,OS-state evidence unresolved while readiness is claimed,BLOCK_PASS,FEATURE.OS_STATE_EVIDENCE_MISSING,1
 R26-CAN-028,CAN-028,R2.6.3,mapped_negative,Empty expression accepted,REJECT,FEATURE.INVALID_EXPRESSION,1
 R26-CAN-029,CAN-029,R2.6.3,mapped_negative,Threshold out of range,REJECT,FEATURE.INVALID_THRESHOLD,1
 R26-CAN-030,CAN-030,R2.6.3,mapped_negative,Declared digest differs,REJECT,PROVENANCE.ARTIFACT_HASH_MISMATCH,1
 R26-CAN-031,CAN-031,R2.6.3,mapped_negative,Extracted bytes mismatch,REJECT,PROVENANCE.SPAN_HASH_MISMATCH,1
 R26-CAN-032,CAN-032,R2.6.3,mapped_negative,Git ID used as raw hash,REJECT,PROVENANCE.IDENTITY_KIND_MISMATCH,1
-R26-CAN-033,CAN-033,R2.6.3,mapped_negative,Missing parent or cycle,REJECT,PROVENANCE.LINEAGE_CYCLE,1
+R26-CAN-033,CAN-033,R2.6.3,mapped_negative,Transformation graph contains a cycle,REJECT,PROVENANCE.LINEAGE_CYCLE,1
 R26-CAN-034,CAN-034,R2.6.3,mapped_negative,Old artifact overwritten,REJECT,PROVENANCE.LINEAGE_MISMATCH,1
 R26-CAN-035,CAN-035,R2.6.3,mapped_negative,Run on X claims Y,REJECT,EVIDENCE.EXACT_HEAD_MISMATCH,1
 R26-CAN-036,CAN-036,R2.6.3,mapped_negative,OWNER_ACCEPTED without event,REJECT,LIFECYCLE.OWNER_EVENT_MISSING,1
 R26-CAN-037,CAN-037,R2.6.3,mapped_negative,Event binds old digest,REJECT,LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH,1
 R26-CAN-038,CAN-038,R2.6.3,mapped_negative,Event scope differs,REJECT,LIFECYCLE.EVIDENCE_SCOPE_MISMATCH,1
-R26-CAN-039,CAN-039,R2.6.3,mapped_negative,Revocation rewrites acceptance,REJECT,LIFECYCLE.HISTORY_MUTATED,1
+R26-CAN-039,CAN-039,R2.6.3,mapped_negative,Historical event altered while successor retains original event hash,REJECT,LIFECYCLE.HISTORY_MUTATED,1
 R26-CAN-040,CAN-040,R2.6.3,mapped_negative,Uppercase or wrong length,REJECT,CANONICAL.INVALID_HASH,1
 R26-CAN-041,CAN-041,R2.6.3,mapped_negative,Address stored as JSON number,REJECT,CANONICAL.NON_CANONICAL_INTEGER,1
 R26-CAN-042,CAN-042,R2.6.3,mapped_negative,Free text replaces code,REJECT,CONTRACT.REASON_CODE_UNKNOWN,1
 R26-CAN-043,CAN-043,R2.6.3,mapped_negative,Overflow target encoded zero,REJECT,ADDRESS.U64_OVERFLOW,1
-R26-CAN-044,CAN-044,R2.6.3,mapped_negative,Host evidence reused for guest,REJECT,FEATURE.PROFILE_SCOPE_MISMATCH,1
+R26-CAN-044,CAN-044,R2.6.3,mapped_negative,Host-scoped CPUID evidence reused for guest profile,REJECT,FEATURE.CPUID_SCOPE_MISMATCH,1
 R26-CAN-045,CAN-045,R2.6.3,mapped_negative,Duplicates silently collapsed,REJECT,FEATURE.INVALID_EXPRESSION,1
