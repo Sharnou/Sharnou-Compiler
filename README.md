@@ -81,6 +81,17 @@ Test.ps1 executes Tests\Test-Stage7A.ps1, which compiles and runs eight positive
 
 The PE verifier is Tools\SharnouPEVerify.ps1. It checks the AMD64 PE32+ headers, four-section layout, import descriptors, required system imports, relocation block, and dynamic .text section size.
 
+## R2.6 AMD64 decoder-contract validation
+
+The R2.6 contract parser, pinned schema-subset validator, and SHARNOU-JCS-1 canonicalizer use Python 3.12 or newer and the Python standard library only. Python 3.13 is supported. No pip/package installation, runtime download, or Sharnou compiler executable is required.
+
+Run from the Sharnou-Compiler repository root:
+
+    python --version
+    python -I -S Tests/Test-R2.6.py
+
+The isolated runner executes the checked-in R2.6.2 35-case suite against the pinned schema. It is separate from the native Sharnou compiler and does not qualify R2.6.3 semantic invariants or the R2.6.4 fixture corpus.
+
 ## Baseline regression note
 
 The Milestone 6 branch imported for this work did not contain the 83-case regression-suite sources or their fixture directories. The previously reported local Milestone 6 pass is retained as project history, but this branch must not claim those 83 cases were rerun until that suite is checked into the repository and executed. The Stage 7A workflow runs the new control-flow suite on a Windows runner.

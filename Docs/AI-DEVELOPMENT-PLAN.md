@@ -571,3 +571,8 @@ Generated `Tools/R2_6/contract.py` and `Tests/R2_6/test_r2_6_2.py` (35 standard-
 ### R2.6 Python runtime minimum correction - 2026-12-02
 
 Windows Server 2025 was observed with Python 3.12.10. The R2.6 code uses no 3.13-only feature; the minimum is Python 3.12 while Python 3.13 remains supported. No runtime/package installation is permitted. The first workflow attempt also found that the source-encoding validator rejected valid zero-byte Python package marker files; this was fixed with `AllowEmptyCollection` and an empty-file regression. Runs 46901075983 and 46901293053 stopped before the Python tests because of the initial version mismatch; no test pass is claimed.
+
+
+### R2.6.2 execution evidence - 2026-12-02
+
+Windows run [46902198847](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46902198847) passed on exact PR head `23060a4aebc954ad4000b6b1093ce2132304c07b`: R2.6.2 35/35; source encoding 5/5 cases and 42/42 files; Stage 7A 23/23; all steps successful. Python 3.12+ is the supported minimum and user Python 3.13 is supported. The early runner/CI integration was advanced to qualify the parser before R2.6.3. This proves only the strict parser, declared 21-keyword schema subset and JCS tests; no R2.6.3 semantic invariants or CAN-001..CAN-045 closure are claimed. Next: R2.6.3 semantic validator.

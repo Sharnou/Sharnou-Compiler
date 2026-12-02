@@ -738,3 +738,13 @@ Coverage audit correction: the R2.6 matrix is expanded to 99 data rows: the orig
 - Run 46900900199: source-encoding scan rejected valid zero-byte `__init__.py`; fixed with `AllowEmptyCollection` and empty-file regression.
 - Runs 46901075983 and 46901293053: source scan passed, but runner Python 3.12.10 was below initial 3.13 minimum. No Python tests ran. The code requires no 3.13-only feature; lower the supported minimum to 3.12 while continuing to support the user's Python 3.13. No installation/download fallback.
 - The branch's new push trigger for `audit/h4-e36-2-decoder-contract` is preserved. Next exact-head workflow must execute the Python suite.
+
+
+## R2.6.2 exact-head Windows execution PASS - 2026-12-02
+
+- Run [46902198847](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46902198847), exact head `23060a4aebc954ad4000b6b1093ce2132304c07b`, Windows Server 2025 x64: SUCCESS.
+- R2.6.2 suite: 35/35 passed. Source encoding: 5/5 cases and 42/42 files. Stage 7A: 23/23. All workflow steps successful.
+- Python 3.12+ minimum; user Python 3.13 is supported. No install/download fallback.
+- Failed attempts 46900900199, 46901075983, 46901293053 and 46902025221 are retained with root causes in session state; fixes were followed by this passing run.
+- Scope: strict parser, pinned schema-subset runtime validation and JCS only. R2.6.3 semantic validator and R2.6.4 fixture corpus remain pending. No 45-invariant closure claimed.
+- Next: R2.6.3 semantic validator against schema v1.0.0.

@@ -1504,3 +1504,15 @@ Two initial integration failures are preserved:
 2. Runs [46901075983](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46901075983) and [46901293053](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46901293053) passed the source scan but stopped before Python tests because the Windows Server 2025 runner exposes Python 3.12.10 while the initial minimum was 3.13. No package installation/download was attempted.
 
 The implementation uses no Python 3.13-only syntax or API. The supported minimum is corrected to Python 3.12; the user's Python 3.13 remains supported. The current branch also gained a push trigger for `audit/h4-e36-2-decoder-contract`; that owner-side workflow change is preserved. Next exact-head run must execute the 35-case R2.6.2 suite and Stage 7A.
+
+
+## R2.6.2 exact-head Windows execution PASS - 2026-12-02
+
+- Final tested head: `23060a4aebc954ad4000b6b1093ce2132304c07b`.
+- Workflow [46902198847](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46902198847): SUCCESS; exact PR head; Windows Server 2025 x64.
+- Python runner completed all 35 R2.6.2 tests: 35 passed, 0 failed.
+- Source encoding: 5/5 regression cases; 42/42 repository files valid UTF-8 without BOM, including Python files and zero-byte package markers.
+- Existing Stage 7A: 23 passed, 0 failed. All workflow steps successful.
+- Preserved failed-run history: 46900900199 (zero-byte PowerShell byte-array binding); 46901075983 and 46901293053 (initial Python 3.13 floor vs runner 3.12.10); 46902025221 (intermediate runner referenced MIN_PYTHON before its definition/import). Root causes were corrected; the latest exact-head run passed.
+- R2.6.3 semantic validator and R2.6.4 fixture corpus remain NOT IMPLEMENTED. No CAN-001..CAN-045 closure is claimed.
+- Owner review remains deferred until native Sharnou executable availability. PR #128 remains open/draft/unmerged.

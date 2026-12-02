@@ -437,12 +437,12 @@
       "allowed_keyword_inventory_checked": true,
       "python_or_windows_execution": "NOT_RUN"
     },
-    "validator_host": "Python 3.13 standard library",
+    "validator_host": "Python 3.12+ standard library",
     "validator_invocation": "python -I -S",
     "validator_requires_sharnou_compiler_exe": false,
     "validator_requires_external_dependencies": false,
     "validator_requires_network_install": false,
-    "runner_implemented": false,
+    "runner_implemented": true,
     "r2_6_2_parser_jcs": "NOT_STARTED",
     "r2_6_3_semantic_validator": "NOT_STARTED",
     "fixtures_executed": false,
@@ -465,12 +465,12 @@
       "stage7a": "23/23",
       "workflow": "SUCCESS"
     },
-    "schema_runtime_validation": "NOT_RUN",
-    "python_validator": "NOT_IMPLEMENTED",
+    "schema_runtime_validation": "PASS_FOR_DECLARED_21_KEYWORD_SUBSET_ONLY",
+    "python_validator": "IMPLEMENTED_AND_TESTED_SUBSET",
     "semantic_validation": "NOT_RUN",
-    "next": "R2.6.2 strict Python parser, duplicate-key rejection, schema-subset validator and SHARNOU-JCS-1 canonicalizer",
+    "next": "R2.6.3 semantic validator against pinned schema v1.0.0",
     "r2_6_2": {
-      "status": "SOURCE_GENERATED / STATIC_REVIEW_ONLY / EXECUTION_NOT_RUN",
+      "status": "WINDOWS_TEST_PASS_35_OF_35",
       "module": "Tools/R2_6/contract.py",
       "tests": "Tests/R2_6/test_r2_6_2.py",
       "test_case_count": 35,
@@ -480,9 +480,9 @@
       "digest_domain": "SHARNOU:E3.6.2:RECORD:V1",
       "schema_subset_keyword_count": 21,
       "unsupported_keywords": "FAIL_CLOSED",
-      "python_minimum": "3.13",
-      "python_execution": "NOT_RUN",
-      "windows_execution": "NOT_RUN",
+      "python_minimum": "3.12",
+      "python_execution": "PASS",
+      "windows_execution": "PASS",
       "added_reason_codes": [
         "CANONICAL.INVALID_JSON",
         "SCHEMA.INVALID_DEFINITION",
@@ -496,7 +496,16 @@
         "SCHEMA.UNIQUE_ITEMS",
         "SCHEMA.DEPTH_LIMIT"
       ],
-      "next": "Run the 35-case test suite on Python 3.13, repair failures, then R2.6.3 semantic validation"
+      "next": "R2.6.3 semantic validator against pinned schema v1.0.0",
+      "workflow_run_id": 46902198847,
+      "workflow_run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46902198847",
+      "exact_head": "23060a4aebc954ad4000b6b1093ce2132304c07b",
+      "runner": "Windows Server 2025 x64",
+      "source_encoding": "5/5",
+      "repository_encoding": "42/42 UTF-8_NO_BOM",
+      "stage7a": "23/23",
+      "all_workflow_steps": "SUCCESS",
+      "semantic_validation": "NOT_IMPLEMENTED"
     },
     "python_minimum": "3.12",
     "user_reported_python": "3.13",
@@ -522,7 +531,9 @@
           "status": "PREFLIGHT_BLOCKED_BEFORE_TESTS"
         }
       ],
-      "next_run": "Execute 35 R2.6.2 tests and Stage 7A after Python minimum correction"
+      "next_run": "Execute 35 R2.6.2 tests and Stage 7A after Python minimum correction",
+      "latest_run": 46902198847,
+      "latest_result": "PASS_35_OF_35"
     }
   }
 }
