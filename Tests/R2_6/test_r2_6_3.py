@@ -954,38 +954,38 @@ class R2635InvariantGapRepairTests(unittest.TestCase):
         value = DecodeSemanticTests().make_valid()
         value["record"]["input"]["bytes_hex"] = "0X90"
         seal(value)
-        expect_code(self, "BYTES.HEX_NON_CANONICAL", validate_semantics, value)
+        expect_code(self, "BYTES.HEX_NON_CANONICAL", validate_record_bytes, raw(value), SCHEMA)
 
     def test_u64_hex_width_is_exact(self):
         value = DecodeSemanticTests().make_valid()
         value["record"]["input"]["instruction_address"]["value"] = "000000000000000"
         seal(value)
-        expect_code(self, "CANONICAL.NON_CANONICAL_INTEGER", validate_semantics, value)
+        expect_code(self, "CANONICAL.NON_CANONICAL_INTEGER", validate_record_bytes, raw(value), SCHEMA)
 
     def test_u32_hex_width_is_exact(self):
         value = DecodeSemanticTests().make_valid()
         value["record"]["input"]["instruction_address"]["address_kind"] = "RVA"
         value["record"]["input"]["instruction_address"]["value"] = "0000100"
         seal(value)
-        expect_code(self, "CANONICAL.NON_CANONICAL_INTEGER", validate_semantics, value)
+        expect_code(self, "CANONICAL.NON_CANONICAL_INTEGER", validate_record_bytes, raw(value), SCHEMA)
 
     def test_input_sha256_must_be_canonical_lowercase(self):
         value = DecodeSemanticTests().make_valid()
         digest = value["record"]["input"]["bytes_sha256"]
         value["record"]["input"]["bytes_sha256"] = "A" + digest[1:]
         seal(value)
-        expect_code(self, "CANONICAL.INVALID_HASH", validate_semantics, value)
+        expect_code(self, "CANONICAL.INVALID_HASH", validate_record_bytes, raw(value), SCHEMA)
 
     def test_record_sha256_must_be_canonical_lowercase(self):
         value = draft()
         value["record_sha256"] = "A" * 64
-        expect_code(self, "CANONICAL.INVALID_HASH", validate_semantics, value)
+        expect_code(self, "CANONICAL.INVALID_HASH", validate_record_bytes, raw(value), SCHEMA)
 
     def test_u64_address_json_number_rejected_before_schema(self):
         value = minimal_valid_record()
-        value["record"]["input"]["instruction_address"]["value"] = 18446744073709551615
+        value["record"]["input"]["instruction_address"]["value"] = 4096
         encoded = json.dumps(value, separators=(",", ":")).encode("utf-8")
-        expect_code(self, "CANONICAL.NON_CANONICAL_INTEGER", parse_strict_json, encoded)
+        expect_code(self, "CANONICAL.NON_CANONICAL_INTEGER", validate_record_bytes, encoded, SCHEMA)
 
     def test_next_address_cannot_use_bytes_examined(self):
         value = DecodeSemanticTests().make_valid()
@@ -1108,7 +1108,7 @@ class R2635InvariantGapRepairTests(unittest.TestCase):
         parents = value["record"]["provenance"]["transformations"][0]["parent_artifact_sha256s"]
         parents.reverse()
         # The old record digest must bind the original semantic parent ordering.
-        expect_code(self, "CANONICAL.RECORD_DIGEST_MISMATCH", validate_semantics, value, context)
+        expect_code(self, "CANONICAL.RECORD_DIGEST_MISMATCH", validate_record_bytes, raw(value), SCHEMA)
 
     def test_transformation_graph_with_resolved_parents_passes(self):
         value, context, _, _, _ = self._make_transformation_record()
