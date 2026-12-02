@@ -154,7 +154,7 @@ class R274ReferenceIdentityTests(unittest.TestCase):
         self.assertEqual(self.registry["version"], "1.0.0")
         self.assertEqual(self.registry["milestone"], "R2.7.4")
         self.assertEqual(self.registry["verification_head"], "60061b43d18ab4801a4136f4253558f534a8a621")
-        self.assertEqual(self.registry["disposition"], "PINNED_REFERENCE_IDENTITIES_RECONCILED / SELECTED_SOURCE_HASHES_REVERIFIED_13_OF_13 / E3_6_1_SIDECAR_CHECKSUM_MISMATCH_8_OF_8 / UPSTREAM_ARCHIVE_HASHES_NOT_OBTAINED / FULL_R2_7_OPEN")
+        self.assertEqual(self.registry["disposition"], "REFERENCE_IDENTITIES_RECONCILED / SELECTED_SOURCE_HASHES_REVERIFIED_13_OF_13 / HISTORICAL_SIDECAR_CANONICAL_GIT_BLOB_MATCH_8_OF_8 / RECURSIVE_TREE_INVENTORIES_RECOMPUTED_3_OF_3 / R274_D_001_AND_D_002_CLOSED / R2.7.5 EVIDENCE BINDING PENDING")
 
     def test_three_reference_pins_match_all_cross_artifacts(self):
         self.assertEqual(validate_identity_bundle(self.registry, self.decision, self.tree), [])
