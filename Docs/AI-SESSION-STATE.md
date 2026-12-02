@@ -1629,5 +1629,5 @@ The implementation uses no Python 3.13-only syntax or API. The supported minimum
 - Source encoding: **5/5**; repository: **55/55 UTF-8 without BOM**; Stage 7A: **23/23**.
 - The existing PowerShell 5.1 fixture-host regression passed in the integrated R2.6 suite.
 - Earlier failed R2.7.1 run [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105) remains preserved: R2.6 170/170; R2.7.1 7/9 due two brittle assertion expectations. Corrected in commit `0279f077ef5db13641acb82e7e2b490a65f3632f`.
-- Final report records both the failure and the successful candidate run. Additional documentation reconciliation follows; the exact final documentation head requires another Windows run.
+- Final report records the failure and successful candidate. Documentation/status head `2d0ddcbf2af89751c9831de5c33666835d777645` then passed exact-head Windows run [46933011040](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46933011040). The subsequent decision-record status commit must receive its own exact-head workflow result.
 - **R2.7.1 candidate implementation is qualified.** Full R2.7 remains open; next R2.7.2 is architecture-to-contract-to-schema crosswalk.
