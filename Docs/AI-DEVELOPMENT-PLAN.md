@@ -489,3 +489,16 @@ R2.3 design revision `R2.1-R2.3-draft-2` at exact head `1c6ae64aa91628d7e9c5ed56
 ### R2.4 status - 2026-12-02
 
 R2.4 binary provenance/review lifecycle design is committed at `a087c0ddb5419aab4317674e3358caf313c1524d` and passed exact-head Windows workflow [46868880317](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46868880317): 33/33 repository files valid UTF-8/no-BOM; existing Stage 7A 23/23; all steps successful. This run does not execute provenance or lifecycle semantics. R2.4 remains a design draft pending owner review and later R2.6 executable validation. Next: R2.5 canonicalization/address invariants, R2.6 schema/semantic tests, R2.7 cross-artifact consistency.
+
+
+## E.3.6.2-R2.5 - Canonicalization, checked address arithmetic and semantic invariants
+
+**Status:** DESIGN DRAFT GENERATED / STATIC CONSISTENCY REVIEW PERFORMED / WINDOWS WORKFLOW PENDING / EXECUTABLE SEMANTIC VALIDATION NOT RUN. Starting HEAD: 4e902a4dfb541eb111f1f617b9ec9895c85fb8ca. Branch: audit/h4-e36-2-decoder-contract; existing PR #128 remains open/draft/unmerged.
+
+R2.5 defines SHARNOU-JCS-1 (RFC 8785), exact record digest scope/domain separation, canonical bytes/hashes/u64/u32/signed values/timestamps, stable reason-code candidates, checked arithmetic without silent wrapping, relative-target/RIP-relative calculations, and fail-closed PE RVA/file-offset/preferred-VA mapping.
+
+It joins R2.1/R2.2 result and byte constraints, R2.3 CPU/vendor feature evidence and three-valued expressions, and R2.4 artifact provenance, transformation DAG, exact CI evidence and owner-decision lifecycle. The companion CSV maps 45 invariants to R2.6 validator cases. Contradictions include length mismatch, fabricated next address, overflow, ambiguous PE mapping, hash mismatch, lineage cycle, stale/missing owner event, and feature-profile scope errors.
+
+R2.5 is specification-only: no schema, canonicalizer, semantic validator, decoder or corpus. Manual-byte/errata pinning and instruction-specific wrap rules remain E.3.6.3-A. No compiler source, PE verifier, RE-5, baseline or reference pin changed.
+
+**Next:** R2.6 strict JSON Schema and executable JCS/semantic validation with positive, negative, boundary, malformed, tampering, overflow and lifecycle tests; then R2.7 cross-artifact consistency and final E.3.6.2 owner acceptance.

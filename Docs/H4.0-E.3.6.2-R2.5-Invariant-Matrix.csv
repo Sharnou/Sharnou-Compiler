@@ -1,0 +1,46 @@
+id,source_contract,category,relation,valid_case,invalid_case,reason_code,severity,validator_stage
+CAN-001,R2.5.1,canonicalization,UTF-8,Strict UTF-8 no BOM,Malformed UTF-8 or BOM,CANONICAL.INVALID_UTF8,ERROR,R2.6
+CAN-002,R2.5.1,canonicalization,duplicate_keys,Unique object keys,Repeated property name,CANONICAL.DUPLICATE_PROPERTY,ERROR,R2.6
+CAN-003,R2.5.1,hash,record_digest,Domain separated SHA-256 over JCS(record),Digest over pretty JSON,CANONICAL.RECORD_DIGEST_MISMATCH,ERROR,R2.6
+CAN-004,R2.5.1,canonicalization,unknown_fields,Closed object contains declared fields,Unknown core property dropped,CANONICAL.UNKNOWN_CORE_FIELD,ERROR,R2.6
+CAN-005,R2.5.1,canonicalization,array_order,Semantic array order retained,Transformation parents reordered,CANONICAL.ARRAY_ORDER_MISMATCH,ERROR,R2.6
+CAN-006,R2.5.2,hex,bytes_hex,Lowercase even-length hex,Uppercase prefix separator or odd length,BYTES.HEX_NON_CANONICAL,ERROR,R2.6
+CAN-007,R2.5.2,hex,byte_count,Count equals hex length divided by two,Stored count differs,BYTES.LENGTH_MISMATCH,ERROR,R2.6
+CAN-008,R2.5.2,integer,u64_hex,Exactly 16 lowercase hex digits,Variable width or floating point,CANONICAL.NON_CANONICAL_INTEGER,ERROR,R2.6
+CAN-009,R2.5.2,integer,u32_hex,Exactly 8 lowercase hex digits,Wrong width or uppercase,CANONICAL.NON_CANONICAL_INTEGER,ERROR,R2.6
+CAN-010,R2.5.2,hash,sha256_hex,Exactly 64 lowercase hex digits,Wrong length or uppercase,CANONICAL.INVALID_HASH,ERROR,R2.6
+CAN-011,R2.5.2,integer,signed_decimal,No plus leading zero or negative zero,Value -0 or 0007,CANONICAL.NON_CANONICAL_INTEGER,ERROR,R2.6
+CAN-012,R2.5.3,arithmetic,u64_add,Wide sum checked before narrowing,Sum exceeds 2^64-1,ADDRESS.U64_OVERFLOW,ERROR,R2.6
+CAN-013,R2.5.3,arithmetic,signed_add,Underflow and overflow detected,Negative displacement below zero,ADDRESS.U64_UNDERFLOW,ERROR,R2.6
+CAN-014,R2.5.3,arithmetic,next_decode_address,Address plus instruction length,Next address uses bytes_examined,RESULT.NEXT_ADDRESS_MISMATCH,ERROR,R2.6
+CAN-015,R2.5.3,arithmetic,relative_target,Checked next-IP plus signed displacement,Wrapped result without rule,ADDRESS.ARCHITECTURAL_RULE_PENDING,ERROR,R2.6
+CAN-016,R2.5.3,arithmetic,canonicality,Explicit address-space context,Universal 48-bit assumption,ADDRESS.CANONICALITY_UNKNOWN,ERROR,R2.6
+CAN-017,R2.5.3,PE_mapping,RVA_file_offset,Unique raw-backed mapping,Virtual zero-fill mapped to file,PE.RVA_UNMAPPED,ERROR,R2.6
+CAN-018,R2.5.3,PE_mapping,section_map,One section claims requested RVA,Overlapping section candidates,PE.RVA_AMBIGUOUS,ERROR,R2.6
+CAN-019,R2.5.3,PE_mapping,file_bounds,Full span within file,Offset+length outside file,PE.FILE_RANGE_OUT_OF_BOUNDS,ERROR,R2.6
+CAN-020,R2.5.3,PE_mapping,preferred_VA,Checked ImageBase+RVA,Preferred VA wraps,PE.PREFERRED_VA_OVERFLOW,ERROR,R2.6
+CAN-021,R2.5.4,decode_state,VALID_length,COMPLETE VALID has length 1..15,VALID with missing length,RESULT.INSTRUCTION_LENGTH_MISMATCH,ERROR,R2.6
+CAN-022,R2.5.4,decode_state,candidate_extent,Instruction length equals extent length,Extent and length disagree,RESULT.INSTRUCTION_LENGTH_MISMATCH,ERROR,R2.6
+CAN-023,R2.5.4,decode_state,bytes_examined,Contiguous prefix <= input and 15,Count exceeds either bound,BYTES.EXAMINED_OUT_OF_RANGE,ERROR,R2.6
+CAN-024,R2.5.4,decode_state,recovery,Invalid/truncated/indeterminate lack next address,Invalid record emits next address,RESULT.NEXT_ADDRESS_NOT_ALLOWED,ERROR,R2.6
+CAN-025,R2.5.4,feature_state,profile_identity,Explicit R2.3 profile bound,Implicit host profile,FEATURE.PROFILE_SCOPE_MISMATCH,ERROR,R2.6
+CAN-026,R2.5.4,feature_state,processor_set,Unknown member retained,Unknown member promoted to available,FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION,ERROR,R2.6
+CAN-027,R2.5.4,feature_state,OS_state,Hardware PRESENT separate from OS READY,Feature bit treated as XCR0,FEATURE.OS_STATE_EVIDENCE_MISSING,ERROR,R2.6
+CAN-028,R2.5.4,expression,ALL_OF_ANY_OF,Non-empty operands with truth table,Empty expression accepted,FEATURE.INVALID_EXPRESSION,ERROR,R2.6
+CAN-029,R2.5.4,expression,AT_LEAST,Threshold within operand count,Threshold out of range,FEATURE.INVALID_THRESHOLD,ERROR,R2.6
+CAN-030,R2.5.5,provenance,artifact_hash,Hash and length match raw bytes,Declared digest differs,PROVENANCE.ARTIFACT_HASH_MISMATCH,ERROR,R2.6
+CAN-031,R2.5.5,provenance,span_hash,Span hash matches unique mapped bytes,Extracted bytes mismatch,PROVENANCE.SPAN_HASH_MISMATCH,ERROR,R2.6
+CAN-032,R2.5.5,provenance,git_identity,Git object ID typed separately,Git ID used as raw hash,PROVENANCE.IDENTITY_KIND_MISMATCH,ERROR,R2.6
+CAN-033,R2.5.5,provenance,lineage,All parents resolve and DAG acyclic,Missing parent or cycle,PROVENANCE.LINEAGE_CYCLE,ERROR,R2.6
+CAN-034,R2.5.5,provenance,transformation,New immutable output with ordered parents,Old artifact overwritten,PROVENANCE.LINEAGE_MISMATCH,ERROR,R2.6
+CAN-035,R2.5.5,evidence,workflow_binding,Exact commit/workflow/run/attempt/job,Run on X claims Y,EVIDENCE.EXACT_HEAD_MISMATCH,ERROR,R2.6
+CAN-036,R2.5.5,lifecycle,owner_accept,Explicit owner event on record,OWNER_ACCEPTED without event,LIFECYCLE.OWNER_EVENT_MISSING,ERROR,R2.6
+CAN-037,R2.5.5,lifecycle,owner_revision,Event digest equals current digest,Event binds old digest,LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH,ERROR,R2.6
+CAN-038,R2.5.5,lifecycle,evidence_scope,Event binds exact evidence set,Event scope differs,LIFECYCLE.EVIDENCE_SCOPE_MISMATCH,ERROR,R2.6
+CAN-039,R2.5.5,lifecycle,append_only,Prior events preserved,Revocation rewrites acceptance,LIFECYCLE.HISTORY_MUTATED,ERROR,R2.6
+CAN-040,R2.5.6,malformed,hash_encoding,Canonical hash syntax,Uppercase or wrong length,CANONICAL.INVALID_HASH,ERROR,R2.6
+CAN-041,R2.5.6,malformed,integer_encoding,64-bit fields use strings,Address stored as JSON number,CANONICAL.NON_CANONICAL_INTEGER,ERROR,R2.6
+CAN-042,R2.5.6,malformed,reason_code,Stable namespaced code,Free text replaces code,CONTRACT.REASON_CODE_UNKNOWN,ERROR,R2.6
+CAN-043,R2.5.6,malformed,null_sentinel,Non-computed values are absent,Overflow target encoded zero,ADDRESS.U64_OVERFLOW,ERROR,R2.6
+CAN-044,R2.5.6,malformed,profile_scope,CPUID source matches profile,Host evidence reused for guest,FEATURE.PROFILE_SCOPE_MISMATCH,ERROR,R2.6
+CAN-045,R2.5.6,malformed,expression,Duplicate operands only with explicit multiplicity,Duplicates silently collapsed,FEATURE.INVALID_EXPRESSION,ERROR,R2.6

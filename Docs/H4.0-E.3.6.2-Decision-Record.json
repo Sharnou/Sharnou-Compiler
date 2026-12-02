@@ -77,14 +77,16 @@
     "normalized_result_schema": "NOT_STARTED",
     "r2_3_feature_profile_semantics": "WINDOWS_REPOSITORY_WORKFLOW_PASS / DESIGN_DRAFT_OWNER_ELIGIBLE_FOR_REVIEW / SEMANTIC_EXECUTION_NOT_RUN",
     "r2_4_binary_provenance_lifecycle": "WINDOWS_REPOSITORY_WORKFLOW_PASS / DESIGN_DRAFT_OWNER_ELIGIBLE_FOR_REVIEW / PROVENANCE_SEMANTIC_VALIDATION_NOT_RUN",
-    "r2_5_canonicalization_invariants": "NOT_STARTED",
+    "r2_5_canonicalization_invariants": "DESIGN_DRAFT_GENERATED / STATIC_CONSISTENCY_REVIEWED / SEMANTIC_EXECUTION_NOT_RUN / OWNER_REVIEW_PENDING",
     "r2_6_schema_semantic_validation": "NOT_STARTED",
     "r2_7_cross_artifact_acceptance": "NOT_STARTED",
     "r2_4_workflow_run": "46868880317",
-    "r2_4_qualified_head": "a087c0ddb5419aab4317674e3358caf313c1524d"
+    "r2_4_qualified_head": "a087c0ddb5419aab4317674e3358caf313c1524d",
+    "r2_5_workflow_run": "PENDING",
+    "r2_5_qualified_head": "PENDING"
   },
-  "next": "H.4.0-E.3.6.2-R2.5 - canonicalization, checked address arithmetic and semantic invariants; R2.6 formal schema and executable positive/negative/tampering validation; R2.7 cross-artifact consistency and final E.3.6.2 owner-acceptance gate.",
-  "contract_revision": "R2.1-R2.4-draft-1",
+  "next": "H.4.0-E.3.6.2-R2.6 - strict JSON Schema, JCS canonicalization and executable semantic validator with positive, negative, boundary, malformed, tampering, arithmetic-overflow and lifecycle-event tests. R2.7 must complete cross-artifact consistency and final E.3.6.2 owner acceptance. E.3.6.3-A manual-byte pinning and corpus derivation remain gated; Decoder A/B and corpus freeze remain prohibited.",
+  "contract_revision": "R2.1-R2.5-draft-1",
   "contract_decisions": {
     "status_dimensions": {
       "input_completeness": [
@@ -271,6 +273,87 @@
         "Supersession and revocation are append-only and require downstream impact analysis"
       ],
       "implementation_deferred_to": "R2.6",
+      "corpus_freeze_authorized": false,
+      "decoder_implementation_authorized": false,
+      "pe_verifier_changes_authorized": false,
+      "re5_authorized": false,
+      "external_toolchain_authorized": false
+    },
+    "r2_5_canonicalization_and_invariants": {
+      "status": "DESIGN_DRAFT_PENDING_OWNER_REVIEW",
+      "revision": "R2.1-R2.5-draft-1",
+      "canonicalization_profile": "SHARNOU-JCS-1",
+      "basis": "RFC 8785 JSON Canonicalization Scheme",
+      "record_hash": "SHA-256(UTF8(SHARNOU:E3.6.2:RECORD:V1) || 0x00 || JCS(record))",
+      "raw_artifact_hash": "SHA-256 over exact raw bytes without record domain prefix",
+      "numeric_rules": [
+        "JSON numbers limited to finite safe integers in -(2^53-1)..+(2^53-1)",
+        "u64/u32 and precision-sensitive values are strings",
+        "u64_hex is 16 lowercase hex digits",
+        "u32_hex is 8 lowercase hex digits",
+        "signed decimal has no plus, leading zeroes or negative zero"
+      ],
+      "byte_encoding": "lowercase even-length hex without prefix or separators",
+      "hash_encoding": "sha256_hex is 64 lowercase hexadecimal characters",
+      "timestamp_encoding": "UTC RFC3339 YYYY-MM-DDTHH:mm:ss.sssZ",
+      "reason_code_policy": "namespaced uppercase ASCII, append-only, never recycled",
+      "arithmetic": {
+        "domain": "wide mathematical intermediates",
+        "unsigned_add": "checked u64; no wrap",
+        "signed_add": "checked; UNDERFLOW below zero and OVERFLOW above 2^64-1",
+        "next_decode_address": "instruction_address+instruction_length",
+        "relative_target": "checked next-IP plus signed displacement; architecture normalization requires pinned rule",
+        "canonicality": "separate from representability; explicit address-space evidence; no universal 48-bit assumption"
+      },
+      "pe_mapping": {
+        "section": "RVA >= VirtualAddress and delta < SizeOfRawData",
+        "file_offset": "PointerToRawData+delta checked",
+        "headers": "same-offset mapping only within SizeOfHeaders and actual file",
+        "ambiguity": "multiple candidates fail closed",
+        "zero_fill": "never file-backed",
+        "preferred_va": "ImageBase+RVA checked; runtime VA requires actual load base"
+      },
+      "feature_expression": {
+        "truth_values": [
+          "TRUE",
+          "FALSE",
+          "UNKNOWN"
+        ],
+        "operators": [
+          "ALL_OF",
+          "ANY_OF",
+          "AT_LEAST",
+          "VERSION_AT_LEAST",
+          "FEATURE"
+        ],
+        "empty_all_of_any_of": "REJECT",
+        "at_least": "1<=k<=operand_count",
+        "mapping": {
+          "TRUE": "AVAILABLE",
+          "FALSE": "UNAVAILABLE",
+          "UNKNOWN": "UNKNOWN"
+        }
+      },
+      "invariants": [
+        "VALID requires exact instruction_length equal to determined candidate_extent",
+        "instruction_bytes match exact input prefix and length",
+        "bytes_examined is <= supplied bytes and 15, not cursor advance",
+        "next address is checked instruction_address+instruction_length or absent on overflow",
+        "invalid/truncated/indeterminate never have next address",
+        "feature evaluation binds explicit R2.3 profile and keeps OS state separate",
+        "extracted-span hash matches exact bytes from unique PE mapping",
+        "lineage is ordered, acyclic and resolves immutable parents",
+        "OWNER_ACCEPTED requires explicit event on exact record digest and evidence-set identity"
+      ],
+      "validation_boundary": "DESIGN ONLY; no schema, canonicalizer, semantic validator, corpus or decoder execution",
+      "invariant_matrix": "Docs/H4.0-E.3.6.2-R2.5-Invariant-Matrix.csv",
+      "unresolved": [
+        "official manual bytes/errata remain E.3.6.3-A",
+        "instruction-specific wrap normalization requires authoritative rule",
+        "canonicality requires address-space profile",
+        "schema and executable semantic validation are R2.6"
+      ],
+      "owner_acceptance_required": true,
       "corpus_freeze_authorized": false,
       "decoder_implementation_authorized": false,
       "pe_verifier_changes_authorized": false,
