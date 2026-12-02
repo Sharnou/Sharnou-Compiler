@@ -80,22 +80,16 @@ def validate_identity_bundle(registry: dict, decision: dict, tree: dict) -> list
         if row is None or decision_row is None or inventory_row is None:
             errors.append(f"{name}: missing from registry, decision record or source inventory")
             continue
-        for field in ("version", "commit_sha1", "tree_inventory_sha256"):
-            decision_field = "commit" if field == "commit_sha1" else field
-            inventory_field = "commit_sha1" if field == "commit_sha1" else "tree_inventory_manifest_sha256"
-            inventory_field = inventory_field if field == "tree_inventory_sha256" else inventory_field
-            if field == "version":
-                expected_inventory_version = row["version"]
-                if decision_row.get("version") != row["version"]:
-                    errors.append(f"{name}: decision version mismatch")
-            elif field == "commit_sha1":
-                if decision_row.get("commit") != row.get(field):
-                    errors.append(f"{name}: decision commit mismatch")
-            else:
-                if decision_row.get("tree_inventory_sha256") != row.get(field):
-                    errors.append(f"{name}: decision tree inventory digest mismatch")
-            if inventory_field in inventory_row and inventory_row.get(inventory_field) != row.get(field):
-                errors.append(f"{name}: source inventory {inventory_field} mismatch")
+        if decision_row.get("version") != row.get("version"):
+            errors.append(f"{name}: decision version mismatch")
+        if decision_row.get("commit") != row.get("commit_sha1"):
+            errors.append(f"{name}: decision commit mismatch")
+        if decision_row.get("tree_inventory_sha256") != row.get("tree_inventory_sha256"):
+            errors.append(f"{name}: decision tree inventory digest mismatch")
+        if inventory_row.get("commit_sha1") != row.get("commit_sha1"):
+            errors.append(f"{name}: source inventory commit mismatch")
+        if inventory_row.get("tree_inventory_manifest_sha256") != row.get("tree_inventory_sha256"):
+            errors.append(f"{name}: source inventory tree digest mismatch")
         if row.get("tag_resolution", {}).get("status") != "IDENTICAL":
             errors.append(f"{name}: release tag does not resolve to the recorded commit")
         if row.get("tag_resolution", {}).get("ahead_by") != 0 or row.get("tag_resolution", {}).get("behind_by") != 0:
