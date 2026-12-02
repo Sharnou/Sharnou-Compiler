@@ -38,6 +38,12 @@ jobs:
           & python -I -S .\Tests\Test-R2.6.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Run R2.7.1 cross-artifact consistency tests
+        shell: powershell
+        run: |
+          & python -I -S .\Tests\Test-R2.7.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Run native compiler control-flow tests
         shell: powershell
         run: .\Test.ps1
