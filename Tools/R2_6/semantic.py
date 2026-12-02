@@ -1,0 +1,400 @@
+"""R2.6.3 semantic validation core; standard-library only."""
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass, field
+from typing import Any, Mapping
+
+from Tools.R2_6.contract import (
+    ContractValidationError,
+    canonicalize_jcs,
+    compute_record_digest,
+    parse_strict_json,
+    validate_instance,
+)
+
+EVENT_DOMAIN = b"SHARNOU:E3.6.2:LIFECYCLE-EVENT:V1\x00"
+HISTORY_DOMAIN = b"SHARNOU:E3.6.2:LIFECYCLE-HISTORY:V1\x00"
+EVIDENCE_SET_DOMAIN = b"SHARNOU:E3.6.2:EVIDENCE-SET:V1\x00"
+U32_MAX = (1 << 32) - 1
+U64_MAX = (1 << 64) - 1
+
+KNOWN_REASON_CODES = frozenset({
+    "ADDRESS.U64_OVERFLOW", "ADDRESS.U64_UNDERFLOW",
+    "ADDRESS.CANONICALITY_UNKNOWN", "ADDRESS.ARCHITECTURAL_RULE_PENDING",
+    "PE.RVA_UNMAPPED", "PE.RVA_AMBIGUOUS", "PE.RVA_RANGE_OVERFLOW",
+    "PE.FILE_RANGE_OUT_OF_BOUNDS", "PE.PREFERRED_VA_OVERFLOW",
+    "PE.RVA_FILE_OFFSET_MISMATCH", "PE.PREFERRED_VA_MISMATCH",
+    "BYTES.HEX_NON_CANONICAL", "BYTES.LENGTH_MISMATCH",
+    "BYTES.EXAMINED_OUT_OF_RANGE",
+    "RESULT.INSTRUCTION_LENGTH_MISMATCH", "RESULT.NEXT_ADDRESS_MISMATCH",
+    "RESULT.NEXT_ADDRESS_NOT_ALLOWED",
+    "FEATURE.PROFILE_EVIDENCE_INCOMPLETE",
+    "FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION",
+    "FEATURE.OS_STATE_EVIDENCE_MISSING", "FEATURE.INVALID_EXPRESSION",
+    "FEATURE.INVALID_THRESHOLD", "FEATURE.PROFILE_SCOPE_MISMATCH",
+    "FEATURE.VENDOR_ID_MISMATCH", "FEATURE.CPUID_SCOPE_MISMATCH",
+    "PROVENANCE.ARTIFACT_HASH_MISMATCH", "PROVENANCE.SPAN_HASH_MISMATCH",
+    "PROVENANCE.LINEAGE_CYCLE", "PROVENANCE.MISSING_PARENT",
+    "PROVENANCE.IDENTITY_KIND_MISMATCH", "PROVENANCE.LINEAGE_MISMATCH",
+    "EVIDENCE.EXACT_HEAD_MISMATCH", "EVIDENCE.CONTEXT_MISSING",
+    "LIFECYCLE.OWNER_EVENT_MISSING", "LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH",
+    "LIFECYCLE.EVIDENCE_SCOPE_MISMATCH", "LIFECYCLE.HISTORY_MUTATED",
+    "LIFECYCLE.HISTORY_DIGEST_MISMATCH", "LIFECYCLE.EVENT_CHAIN_MISMATCH",
+    "LIFECYCLE.HISTORY_ANCHOR_MISSING",
+    "CANONICAL.INVALID_UTF8", "CANONICAL.DUPLICATE_PROPERTY",
+    "CANONICAL.RECORD_DIGEST_MISMATCH", "CANONICAL.NON_CANONICAL_INTEGER",
+    "CANONICAL.INVALID_HASH", "CANONICAL.UNKNOWN_CORE_FIELD",
+    "CANONICAL.ARRAY_ORDER_MISMATCH", "CONTRACT.REASON_CODE_UNKNOWN",
+})
+
+@dataclass(frozen=True)
+class ValidationContext:
+    """Exact evidence supplied by the caller; no implicit I/O or network access."""
+    artifact_bytes: Mapping[str, bytes] = field(default_factory=dict)
+    record_catalog: Mapping[tuple[str, str], str] = field(default_factory=dict)
+    ci_evidence: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    history_anchor_sha256: str | None = None
+
+@dataclass(frozen=True)
+class ValidationReport:
+    record_sha256: str
+    lifecycle_history_sha256: str
+    canonical_record: bytes
+    deferred_checks: tuple[str, ...]
+
+    @property
+    def passed(self) -> bool:
+        return True
+
+def _fail(code: str, message: str, path: str = "$") -> None:
+    raise ContractValidationError(code, message, path)
+
+def _domain_digest(domain: bytes, value: Any) -> str:
+    return hashlib.sha256(domain + canonicalize_jcs(value)).hexdigest()
+
+def compute_lifecycle_event_digest(event: dict[str, Any]) -> str:
+    if not isinstance(event, dict):
+        _fail("LIFECYCLE.EVENT_CHAIN_MISMATCH", "event must be an object")
+    return _domain_digest(EVENT_DOMAIN, event)
+
+def compute_lifecycle_history_digest(history: list[dict[str, Any]]) -> str:
+    if not isinstance(history, list):
+        _fail("LIFECYCLE.HISTORY_DIGEST_MISMATCH", "history must be an array")
+    return _domain_digest(HISTORY_DOMAIN, history)
+
+def compute_evidence_set_digest(evidence_sha256s: list[str]) -> str:
+    if not isinstance(evidence_sha256s, list):
+        _fail("LIFECYCLE.EVIDENCE_SCOPE_MISMATCH", "evidence hashes must be an array")
+    for value in evidence_sha256s:
+        if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+            _fail("CANONICAL.INVALID_HASH", "evidence set contains a non-canonical SHA-256")
+    if len(evidence_sha256s) != len(set(evidence_sha256s)):
+        _fail("LIFECYCLE.EVIDENCE_SCOPE_MISMATCH", "evidence set contains duplicates")
+    if evidence_sha256s != sorted(evidence_sha256s):
+        _fail("CANONICAL.ARRAY_ORDER_MISMATCH", "evidence hashes must be sorted lexically")
+    return _domain_digest(EVIDENCE_SET_DOMAIN, evidence_sha256s)
+
+def _parse_hex(value: str, width: int, path: str) -> int:
+    if not isinstance(value, str) or len(value) != width or any(c not in "0123456789abcdef" for c in value):
+        _fail("CANONICAL.NON_CANONICAL_INTEGER", f"expected {width} lowercase hexadecimal digits", path)
+    return int(value, 16)
+
+def _hex_width(value: int, width: int) -> str:
+    return format(value, f"0{width}x")
+
+def _validate_canonicality(address: dict[str, Any], path: str) -> None:
+    state = address.get("canonicality_state")
+    if state in ("CANONICAL", "NON_CANONICAL"):
+        if not address.get("canonicality_profile_id") or not address.get("canonicality_evidence_ids"):
+            _fail("ADDRESS.CANONICALITY_UNKNOWN", "canonicality decision lacks profile identity or evidence", path)
+    elif state == "NOT_APPLICABLE":
+        if address.get("canonicality_profile_id") or address.get("canonicality_evidence_ids"):
+            _fail("ADDRESS.CANONICALITY_UNKNOWN", "NOT_APPLICABLE canonicality must not carry active evidence", path)
+
+def _validate_decode_and_bytes(record: dict[str, Any]) -> None:
+    source = record["input"]
+    result = record["decode_result"]
+    raw = bytes.fromhex(source["bytes_hex"])
+    if source["byte_length"] != len(raw):
+        _fail("BYTES.LENGTH_MISMATCH", "byte_length does not equal bytes_hex length", "$.record.input.byte_length")
+    if hashlib.sha256(raw).hexdigest() != source["bytes_sha256"]:
+        _fail("PROVENANCE.SPAN_HASH_MISMATCH", "input bytes SHA-256 does not match exact bytes", "$.record.input.bytes_sha256")
+
+    examined = result["bytes_examined"]
+    if examined > 15 or examined > len(raw):
+        _fail("BYTES.EXAMINED_OUT_OF_RANGE", "bytes_examined exceeds 15 or supplied byte count", "$.record.decode_result.bytes_examined")
+
+    reasons = result["reason_codes"]
+    if reasons != sorted(reasons) or len(reasons) != len(set(reasons)):
+        _fail("CANONICAL.ARRAY_ORDER_MISMATCH", "reason_codes must be sorted and unique", "$.record.decode_result.reason_codes")
+    for code in reasons:
+        if code not in KNOWN_REASON_CODES:
+            _fail("CONTRACT.REASON_CODE_UNKNOWN", f"unknown reason code {code!r}", "$.record.decode_result.reason_codes")
+
+    completeness = result["input_completeness"]
+    validity = result["architectural_validity"]
+    support = result["decoder_support"]
+    eligibility = result["feature_eligibility"]
+    extent = result["candidate_extent"]
+    extent_state = extent["state"]
+    length = result.get("instruction_length")
+    instruction_hex = result.get("instruction_bytes_hex")
+    next_address = result.get("next_decode_address")
+
+    if completeness == "TRUNCATED":
+        if validity != "INDETERMINATE" or support != "NOT_EVALUATED" or eligibility != "NOT_EVALUATED" or extent_state != "INCOMPLETE":
+            _fail("RESULT.INSTRUCTION_LENGTH_MISMATCH", "TRUNCATED status dimensions are inconsistent", "$.record.decode_result")
+        if length is not None or instruction_hex is not None or next_address is not None:
+            _fail("RESULT.NEXT_ADDRESS_NOT_ALLOWED", "truncated input cannot carry instruction length/bytes or next address", "$.record.decode_result")
+        if "length" in extent or "bytes_hex" in extent:
+            _fail("RESULT.INSTRUCTION_LENGTH_MISMATCH", "INCOMPLETE extent must not carry length or bytes", "$.record.decode_result.candidate_extent")
+        return
+
+    if extent_state == "DETERMINED":
+        extent_length = extent.get("length")
+        extent_hex = extent.get("bytes_hex")
+        if not isinstance(extent_length, int) or not 1 <= extent_length <= 15 or not isinstance(extent_hex, str):
+            _fail("RESULT.INSTRUCTION_LENGTH_MISMATCH", "DETERMINED extent requires length 1..15 and bytes", "$.record.decode_result.candidate_extent")
+        extent_bytes = bytes.fromhex(extent_hex)
+        if len(extent_bytes) != extent_length or raw[:extent_length] != extent_bytes:
+            _fail("BYTES.LENGTH_MISMATCH", "candidate extent differs from exact input prefix", "$.record.decode_result.candidate_extent")
+    else:
+        if "length" in extent or "bytes_hex" in extent:
+            _fail("RESULT.INSTRUCTION_LENGTH_MISMATCH", "non-determined extent must not carry length or bytes", "$.record.decode_result.candidate_extent")
+
+    if validity == "VALID":
+        if completeness != "COMPLETE" or extent_state != "DETERMINED":
+            _fail("RESULT.INSTRUCTION_LENGTH_MISMATCH", "VALID requires COMPLETE and DETERMINED candidate extent", "$.record.decode_result")
+        extent_length = extent["length"]
+        if length != extent_length or not 1 <= length <= 15:
+            _fail("RESULT.INSTRUCTION_LENGTH_MISMATCH", "instruction_length must equal candidate extent length", "$.record.decode_result.instruction_length")
+        if instruction_hex != extent["bytes_hex"] or bytes.fromhex(instruction_hex) != raw[:length]:
+            _fail("BYTES.LENGTH_MISMATCH", "instruction bytes must equal candidate and input prefix", "$.record.decode_result.instruction_bytes_hex")
+        if examined < length:
+            _fail("BYTES.EXAMINED_OUT_OF_RANGE", "valid decode must examine at least the complete instruction", "$.record.decode_result.bytes_examined")
+        if support not in ("SUPPORTED", "UNSUPPORTED"):
+            _fail("RESULT.INSTRUCTION_LENGTH_MISMATCH", "COMPLETE+VALID requires SUPPORTED or UNSUPPORTED decoder support", "$.record.decode_result.decoder_support")
+        if next_address is None:
+            _fail("RESULT.NEXT_ADDRESS_MISMATCH", "COMPLETE+VALID requires a sequential next-address result", "$.record.decode_result.next_decode_address")
+    elif validity == "INVALID":
+        if completeness != "COMPLETE" or support != "NOT_APPLICABLE" or eligibility != "NOT_APPLICABLE":
+            _fail("RESULT.INSTRUCTION_LENGTH_MISMATCH", "COMPLETE+INVALID status dimensions are inconsistent", "$.record.decode_result")
+        if length is not None or instruction_hex is not None or next_address is not None:
+            _fail("RESULT.NEXT_ADDRESS_NOT_ALLOWED", "INVALID record cannot carry instruction length/bytes or next address", "$.record.decode_result")
+        if extent_state == "INCOMPLETE":
+            _fail("RESULT.INSTRUCTION_LENGTH_MISMATCH", "COMPLETE+INVALID cannot have INCOMPLETE extent", "$.record.decode_result.candidate_extent")
+    elif validity == "INDETERMINATE":
+        if completeness != "COMPLETE" or support != "NOT_EVALUATED" or eligibility not in ("UNKNOWN", "NOT_EVALUATED"):
+            _fail("RESULT.INSTRUCTION_LENGTH_MISMATCH", "COMPLETE+INDETERMINATE status dimensions are inconsistent", "$.record.decode_result")
+        if length is not None or instruction_hex is not None or next_address is not None:
+            _fail("RESULT.NEXT_ADDRESS_NOT_ALLOWED", "INDETERMINATE record cannot carry instruction length/bytes or next address", "$.record.decode_result")
+    else:
+        _fail("RESULT.INSTRUCTION_LENGTH_MISMATCH", "unknown architectural validity state", "$.record.decode_result.architectural_validity")
+
+    expression = result.get("feature_requirement_expression")
+    feature_result = result["feature_requirement_result"]
+    if expression is None:
+        if feature_result == "NOT_APPLICABLE" and eligibility not in ("NOT_REQUIRED", "NOT_APPLICABLE"):
+            _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", "no expression cannot claim a computed feature eligibility", "$.record.decode_result.feature_eligibility")
+        if feature_result == "NOT_EVALUATED" and eligibility not in ("NOT_EVALUATED", "UNKNOWN"):
+            _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", "NOT_EVALUATED feature result conflicts with eligibility", "$.record.decode_result.feature_eligibility")
+    else:
+        expected = {"TRUE": "AVAILABLE", "FALSE": "UNAVAILABLE", "UNKNOWN": "UNKNOWN", "NOT_EVALUATED": "NOT_EVALUATED", "NOT_APPLICABLE": "NOT_APPLICABLE"}[feature_result]
+        if eligibility != expected:
+            _fail("FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION", "feature eligibility does not match declared expression result", "$.record.decode_result.feature_eligibility")
+
+def _validate_addresses(record: dict[str, Any]) -> None:
+    source = record["input"]
+    result = record["decode_result"]
+    address = source["instruction_address"]
+    kind = address["address_kind"]
+    width = 8 if kind == "RVA" else 16
+    base = _parse_hex(address["value"], width, "$.record.input.instruction_address.value")
+    next_address = result.get("next_decode_address")
+
+    if result["architectural_validity"] == "VALID":
+        length = result["instruction_length"]
+        maximum = U32_MAX if kind == "RVA" else U64_MAX
+        total = base + length
+        if total > maximum:
+            if next_address["state"] != "OVERFLOW" or "value" in next_address:
+                _fail("ADDRESS.U64_OVERFLOW", "sequential next address overflow must have OVERFLOW state and no value", "$.record.decode_result.next_decode_address")
+            if "ADDRESS.U64_OVERFLOW" not in result["reason_codes"]:
+                _fail("ADDRESS.U64_OVERFLOW", "overflow result is missing its stable reason code", "$.record.decode_result.reason_codes")
+        else:
+            expected = _hex_width(total, width)
+            if next_address["state"] != "COMPUTED" or next_address.get("value") != expected:
+                _fail("RESULT.NEXT_ADDRESS_MISMATCH", "next address is not instruction address plus instruction_length", "$.record.decode_result.next_decode_address")
+        _validate_canonicality(next_address, "$.record.decode_result.next_decode_address")
+        if kind in ("RVA", "FILE_OFFSET") and next_address["canonicality_state"] != "NOT_APPLICABLE":
+            _fail("ADDRESS.CANONICALITY_UNKNOWN", "RVA/file offset is not a linear canonical address", "$.record.decode_result.next_decode_address.canonicality_state")
+    elif next_address is not None:
+        _fail("RESULT.NEXT_ADDRESS_NOT_ALLOWED", "non-valid record cannot carry next_decode_address", "$.record.decode_result.next_decode_address")
+
+    for index, calculation in enumerate(result.get("address_calculations", [])):
+        path = f"$.record.decode_result.address_calculations[{index}]"
+        state = calculation["state"]
+        operation = calculation.get("operation_kind")
+        if operation == "SEQUENTIAL_NEXT":
+            _fail("RESULT.NEXT_ADDRESS_NOT_ALLOWED", "sequential next address belongs only in next_decode_address", path)
+        if state == "COMPUTED" and "value" not in calculation:
+            _fail("ADDRESS.U64_OVERFLOW", "COMPUTED address requires a value", path)
+        if state != "COMPUTED" and "value" in calculation:
+            _fail("ADDRESS.U64_OVERFLOW", "non-COMPUTED address must not carry a value", path)
+        _validate_canonicality(calculation, path)
+        if operation in ("RELATIVE_BRANCH_TARGET", "RIP_RELATIVE_EFFECTIVE_ADDRESS"):
+            required = ("base", "signed_displacement", "encoded_displacement_hex", "encoded_width_bits")
+            if any(name not in calculation for name in required):
+                _fail("RESULT.INSTRUCTION_LENGTH_MISMATCH", "relative calculation lacks encoded displacement evidence", path)
+            encoded = bytes.fromhex(calculation["encoded_displacement_hex"])
+            bits = calculation["encoded_width_bits"]
+            if bits not in (8, 16, 32, 64) or len(encoded) * 8 != bits:
+                _fail("CANONICAL.NON_CANONICAL_INTEGER", "encoded displacement width does not match exact bytes", path)
+            raw_value = int.from_bytes(encoded, "little", signed=False)
+            sign_bit = 1 << (bits - 1)
+            signed = raw_value - (1 << bits) if raw_value & sign_bit else raw_value
+            if str(signed) != calculation["signed_displacement"]:
+                _fail("CANONICAL.NON_CANONICAL_INTEGER", "signed displacement differs from encoded two's-complement value", path)
+            if state == "COMPUTED":
+                base_value = _parse_hex(calculation["base"], 16, path + ".base")
+                target = base_value + signed
+                if target < 0:
+                    _fail("ADDRESS.U64_UNDERFLOW", "relative target underflows the representable u64 range", path)
+                if target > U64_MAX:
+                    _fail("ADDRESS.U64_OVERFLOW", "relative target overflows the representable u64 range", path)
+                if calculation["value"] != _hex_width(target, 16):
+                    _fail("RESULT.NEXT_ADDRESS_MISMATCH", "relative target differs from checked base plus signed displacement", path)
+            elif state == "ARCHITECTURAL_RULE_PENDING" and "value" in calculation:
+                _fail("ADDRESS.ARCHITECTURAL_RULE_PENDING", "pending architectural rule cannot carry a wrapped target", path)
+
+def _allowed_transition(prior: str | None, new: str) -> bool:
+    if prior is None:
+        return new in ("DRAFT", "SUBMITTED")
+    allowed = {
+        "DRAFT": {"SUBMITTED", "REJECTED", "SUPERSEDED"},
+        "SUBMITTED": {"TECHNICALLY_REVIEWED", "REJECTED", "SUPERSEDED"},
+        "TECHNICALLY_REVIEWED": {"QUALIFIED", "REJECTED", "SUPERSEDED"},
+        "QUALIFIED": {"OWNER_ACCEPTED", "REJECTED", "SUPERSEDED", "REVOKED"},
+        "OWNER_ACCEPTED": {"REVOKED", "SUPERSEDED"},
+        "REJECTED": {"SUPERSEDED"},
+        "SUPERSEDED": set(),
+        "REVOKED": set(),
+    }
+    return new in allowed.get(prior, set())
+
+def _validate_lifecycle(envelope: dict[str, Any], context: ValidationContext, deferred: list[str]) -> None:
+    record = envelope["record"]
+    history = envelope["lifecycle_history"]
+    current_state = record["lifecycle_status"]
+    current_id = record["record_id"]
+    current_revision = record["record_revision"]
+    current_digest = envelope["record_sha256"]
+
+    if not history:
+        if current_state == "OWNER_ACCEPTED":
+            _fail("LIFECYCLE.OWNER_EVENT_MISSING", "OWNER_ACCEPTED requires an explicit owner event", "$.lifecycle_history")
+        if current_state != "DRAFT":
+            _fail("LIFECYCLE.EVENT_CHAIN_MISMATCH", "non-DRAFT record requires lifecycle history", "$.lifecycle_history")
+        return
+
+    previous_state = None
+    for index, event in enumerate(history):
+        path = f"$.lifecycle_history[{index}]"
+        if event["record_id"] != current_id:
+            _fail("LIFECYCLE.EVENT_CHAIN_MISMATCH", "event record_id differs from current record", path)
+        if not _allowed_transition(previous_state, event["new_state"]):
+            _fail("LIFECYCLE.EVENT_CHAIN_MISMATCH", "lifecycle transition is not permitted", path)
+        if index == 0:
+            prior_hash = event.get("previous_event_sha256")
+            if prior_hash:
+                if context.history_anchor_sha256 is None:
+                    deferred.append("LIFECYCLE.HISTORY_ANCHOR_MISSING")
+                elif prior_hash != context.history_anchor_sha256:
+                    _fail("LIFECYCLE.HISTORY_ANCHOR_MISSING", "first event does not match trusted history anchor", path)
+            if event.get("prior_state") not in (None, "DRAFT"):
+                _fail("LIFECYCLE.EVENT_CHAIN_MISMATCH", "genesis event prior_state must be absent or DRAFT", path)
+        else:
+            expected_previous = compute_lifecycle_event_digest(history[index - 1])
+            if event.get("previous_event_sha256") != expected_previous:
+                _fail("LIFECYCLE.EVENT_CHAIN_MISMATCH", "previous_event_sha256 does not match prior event", path)
+            if event.get("prior_state") != previous_state:
+                _fail("LIFECYCLE.EVENT_CHAIN_MISMATCH", "prior_state does not equal previous event new_state", path)
+
+        event_key = (event["record_id"], event["record_revision"])
+        if event_key == (current_id, current_revision):
+            if event["record_sha256"] != current_digest:
+                _fail("LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH", "event record digest differs from current record revision", path)
+        elif event_key in context.record_catalog:
+            if event["record_sha256"] != context.record_catalog[event_key]:
+                _fail("LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH", "event digest differs from record catalog", path)
+        else:
+            deferred.append("LIFECYCLE.PRIOR_REVISION_NOT_RESOLVED")
+
+        computed_evidence = compute_evidence_set_digest(event["evidence_sha256s"])
+        if computed_evidence != event["evidence_set_sha256"]:
+            _fail("LIFECYCLE.EVIDENCE_SCOPE_MISMATCH", "evidence_set_sha256 does not match ordered evidence set", path)
+        if event["new_state"] == "SUPERSEDED" and not event.get("successor_record_id"):
+            _fail("LIFECYCLE.EVENT_CHAIN_MISMATCH", "SUPERSEDED requires successor_record_id", path)
+        if event["new_state"] == "REVOKED" and not event.get("revocation_reason"):
+            _fail("LIFECYCLE.EVENT_CHAIN_MISMATCH", "REVOKED requires revocation_reason", path)
+        previous_state = event["new_state"]
+
+    if history[-1]["new_state"] != current_state:
+        _fail("LIFECYCLE.EVENT_CHAIN_MISMATCH", "latest lifecycle event does not match record.lifecycle_status", "$.lifecycle_history[-1]")
+    if history[-1]["record_revision"] != current_revision:
+        _fail("LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH", "latest lifecycle event must target current record revision", "$.lifecycle_history[-1]")
+    if current_state == "OWNER_ACCEPTED":
+        latest = history[-1]
+        if latest["actor_role"] != "OWNER" or latest.get("prior_state") != "QUALIFIED":
+            _fail("LIFECYCLE.OWNER_EVENT_MISSING", "OWNER_ACCEPTED requires an OWNER event from QUALIFIED", "$.lifecycle_history[-1]")
+        if record["qualification"]["status"] != "PASS":
+            _fail("EVIDENCE.CONTEXT_MISSING", "OWNER_ACCEPTED requires PASS qualification", "$.record.qualification")
+        if not context.ci_evidence:
+            deferred.append("EVIDENCE.CONTEXT_MISSING")
+
+def validate_semantics(envelope: dict[str, Any], context: ValidationContext | None = None) -> ValidationReport:
+    """Validate digest scopes and implemented R2.6.3.0/.1 semantics."""
+    if context is None:
+        context = ValidationContext()
+    if not isinstance(envelope, dict) or not isinstance(envelope.get("record"), dict):
+        _fail("SCHEMA.TYPE", "validation envelope and record must be objects")
+    record = envelope["record"]
+    actual_record_digest = compute_record_digest(record)
+    if envelope.get("record_sha256") != actual_record_digest:
+        _fail("CANONICAL.RECORD_DIGEST_MISMATCH", "record_sha256 does not match canonical record payload", "$.record_sha256")
+    actual_history_digest = compute_lifecycle_history_digest(envelope.get("lifecycle_history"))
+    if envelope.get("lifecycle_history_sha256") != actual_history_digest:
+        _fail("LIFECYCLE.HISTORY_DIGEST_MISMATCH", "lifecycle_history_sha256 does not match ordered history", "$.lifecycle_history_sha256")
+
+    deferred: list[str] = []
+    _validate_decode_and_bytes(record)
+    _validate_addresses(record)
+    _validate_lifecycle(envelope, context, deferred)
+
+    result = record["decode_result"]
+    if result.get("feature_requirement_expression") is not None:
+        deferred.append("FEATURE.SEMANTICS_PENDING")
+    if record["provenance"]["pe_location"]["applicability"] == "APPLICABLE":
+        deferred.append("PE.MAPPING_SEMANTICS_PENDING")
+    if record["provenance"]["transformations"] or record["provenance"]["parent_record_ids"]:
+        deferred.append("PROVENANCE.LINEAGE_SEMANTICS_PENDING")
+    if record["qualification"]["status"] == "PASS":
+        deferred.append("EVIDENCE.CI_BINDING_PENDING")
+    if context.artifact_bytes:
+        deferred.append("PROVENANCE.ARTIFACT_HASH_CONTEXT_PENDING")
+
+    if record["lifecycle_status"] != "DRAFT" and deferred:
+        _fail("SEMANTIC.DEFERRED_CHECKS", "non-DRAFT record has required semantic checks not yet implemented or supplied", "$.record.lifecycle_status")
+    return ValidationReport(
+        record_sha256=actual_record_digest,
+        lifecycle_history_sha256=actual_history_digest,
+        canonical_record=canonicalize_jcs(record),
+        deferred_checks=tuple(sorted(set(deferred))),
+    )
+
+def validate_record_bytes(raw: bytes, schema: dict[str, Any], context: ValidationContext | None = None) -> ValidationReport:
+    """Strictly parse, schema-validate, then semantically validate one envelope."""
+    envelope = parse_strict_json(raw)
+    validate_instance(envelope, schema)
+    return validate_semantics(envelope, context)

@@ -1,7 +1,7 @@
 """Isolated Python 3.12+ entry point for the R2.6 contract test suite."""
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import sys
 import unittest
 from pathlib import Path
@@ -17,6 +17,7 @@ if sys.version_info < MIN_PYTHON:
     raise SystemExit(3)
 
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "Tests" / "R2_6"))
 
 try:
     from Tools.R2_6.contract import ContractValidationError, load_schema
@@ -36,18 +37,14 @@ except OSError as exc:
     print(f"R2.6 schema read failed: {exc}", file=sys.stderr)
     raise SystemExit(4)
 
-test_path = ROOT / "Tests" / "R2_6" / "test_r2_6_2.py"
-spec = importlib.util.spec_from_file_location("sharnou_r2_6_2_tests", test_path)
-if spec is None or spec.loader is None:
-    print("R2.6 test module cannot be loaded.", file=sys.stderr)
-    raise SystemExit(4)
-module = importlib.util.module_from_spec(spec)
-try:
-    spec.loader.exec_module(module)
-except Exception as exc:
-    print(f"R2.6 test module import failed: {exc}", file=sys.stderr)
-    raise SystemExit(4)
+suite = unittest.TestSuite()
+for module_name in ("test_r2_6_2", "test_r2_6_3"):
+    try:
+        module = importlib.import_module(module_name)
+    except Exception as exc:
+        print(f"R2.6 test module {module_name} import failed: {exc}", file=sys.stderr)
+        raise SystemExit(4)
+    suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(module))
 
-suite = unittest.defaultTestLoader.loadTestsFromModule(module)
 result = unittest.TextTestRunner(verbosity=2).run(suite)
 raise SystemExit(0 if result.wasSuccessful() else 4)
