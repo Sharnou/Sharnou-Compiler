@@ -8,7 +8,7 @@ $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $strictUtf8 = [Text.UTF8Encoding]::new($false, $true)
 
 function Test-Utf8WithoutBom {
-    param([Parameter(Mandatory = $true)][byte[]] $Bytes)
+    param([Parameter(Mandatory = $true)][AllowEmptyCollection()][byte[]] $Bytes)
 
     if ($Bytes.Length -ge 3 -and
         $Bytes[0] -eq 0xEF -and
@@ -34,6 +34,11 @@ if (-not (Test-Utf8WithoutBom -Bytes ([Text.Encoding]::ASCII.GetBytes('ASCII tex
     throw 'ASCII input was rejected.'
 }
 Write-Host 'PASS: ASCII text without BOM'
+
+if (-not (Test-Utf8WithoutBom -Bytes ([byte[]]@()))) {
+    throw 'Empty UTF-8 input was rejected.'
+}
+Write-Host 'PASS: empty UTF-8 input'
 
 $unicodeText = 'caf' + [char]0x00E9 + ' ' + [char]0x2014
 $validUtf8 = $strictUtf8.GetBytes($unicodeText)
