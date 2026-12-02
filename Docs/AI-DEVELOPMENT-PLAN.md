@@ -561,3 +561,8 @@ R2.6.1 is a schema draft with generation-time static audit only; no Python/Windo
 ### R2.6.1 exact-head Windows repository workflow - 2026-12-02
 
 Commit `dfdfda17f4b68efbcbf97d6c53afd56c2c21db86` passed PR workflow [46897746706](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46897746706) on exact PR head; Windows Server 2025 x64; source encoding 4/4; repository 36/36 UTF-8/no-BOM; Stage 7A 23/23; all steps successful. The PR workflow checked out merge commit `4fdd852c7e5452e4a2c113d397a2a445581ad320`, combining base `0204cdb41d9b5c05e8cb413c9b36c843b21d9d24` and the exact feature head. This workflow did not execute R2.6 schema validation or Python tests. R2.6.1 remains a schema draft/static audit; R2.6.2 is next.
+
+
+### R2.6.2 strict parser/JCS implementation source - 2026-12-02
+
+Generated `Tools/R2_6/contract.py` and `Tests/R2_6/test_r2_6_2.py` (35 standard-library unittest cases), consuming the pinned R2.6.1 schema v1.0.0. The source implements strict UTF-8/JSON parsing with duplicate-key rejection before object construction; BOM/NUL/lone-surrogate rejection; safe-integer-only numeric parsing; SHARNOU-JCS-1 UTF-16 key ordering and array-order preservation; domain-separated record digest; and a fail-closed 21-keyword schema subset validator. The implementation is source-generated/static-reviewed only; tests have not yet been executed. The R2.6 validator host is Python 3.13 standard library in isolated mode (`python -I -S`), superseding the original PowerShell 5.1 proposal. R2.6.5 will add the local runner and CI command; R2.6.3 remains next after tests pass.

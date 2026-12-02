@@ -722,3 +722,12 @@ Coverage audit correction: the R2.6 matrix is expanded to 99 data rows: the orig
 - Windows Server 2025 x64; encoding 4/4; repository 36/36 UTF-8/no-BOM; Stage 7A 23/23; all steps successful.
 - The workflow did not execute the schema, Python parser/canonicalizer, semantic validator or R2.6 fixtures. No R2.6 semantic PASS is claimed.
 - Next: implement R2.6.2 against schema v1.0.0. Owner review remains deferred until native Sharnou executable availability.
+
+
+## R2.6.2 - Strict parser, schema subset and SHARNOU-JCS-1 source generated (2026-12-02)
+
+- Added `Tools/R2_6/contract.py` and `Tests/R2_6/test_r2_6_2.py` with 35 unit tests.
+- Implements strict raw UTF-8 JSON parsing, duplicate-key rejection before object creation, BOM/NUL/lone-surrogate rejection, safe integer-only numeric rules, UTF-16 JCS key ordering, stable arrays, domain-separated record digest and a fail-closed 21-keyword schema subset validator.
+- Consumes schema v1.0.0; no schema mutation is permitted in R2.6.2/R2.6.3.
+- Source generated / static review only. Python 3.13 execution and Windows CI have not run. No schema/JCS/semantic PASS claimed.
+- Next: execute and repair the 35-case suite; then R2.6.3 semantic validator.

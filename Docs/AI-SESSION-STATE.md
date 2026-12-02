@@ -1481,3 +1481,17 @@ A coverage audit found that the first R2.6 matrix had 54 general cases but did n
 - The PR workflow checked out synthetic merge commit `4fdd852c7e5452e4a2c113d397a2a445581ad320` (base `0204cdb41d9b5c05e8cb413c9b36c843b21d9d24` plus exact PR head above). This is PR-head CI evidence, not a branch-only push run.
 - Qualification boundary: the workflow does not execute the new schema, Python validator, parser, canonicalizer, semantic invariants or R2.6 fixtures. R2.6.1 remains schema draft / static audit only; R2.6.2 is not started.
 - PR #128 remains OPEN / DRAFT / UNMERGED. No new PR, merge, decoder, corpus freeze, PE verifier, RE-5, baseline or toolchain change. Owner review remains deferred until native Sharnou executable availability.
+
+
+## R2.6.2 implementation source generated - 2026-12-02
+
+- Starting HEAD: `ad55d5b58bbb3d106f93fd3976d19d6c3564436e`; branch `audit/h4-e36-2-decoder-contract`.
+- R2.6.2 source: `Tools/R2_6/contract.py`; tests: `Tests/R2_6/test_r2_6_2.py` (35 unittest cases); specification: `Docs/H4.0-E.3.6.2-R2.6.2-Strict-Parser-Schema-Subset-and-JCS.md`.
+- Parser design: strict UTF-8 bytes, BOM/NUL rejection, duplicate-key rejection before dictionary creation, escaped-NUL/lone-surrogate rejection, strict JSON syntax, safe integer-only numeric domain, and rejection of fractions/exponents/non-finite/-0/unsafe integers.
+- Canonicalizer: SHARNOU-JCS-1 UTF-16 code-unit key order, stable array order, compact UTF-8 and R2.5 domain-separated record digest.
+- Schema validator: explicit 21-keyword subset; rejects unsupported keywords and non-closed objects; local refs only; type/enum/const/pattern/bounds/required/items/unique checks.
+- Schema input remains v1.0.0 blob `f76582cdb6ed0895a6fab1d36a0229cd8b81e90f`.
+- Status: SOURCE GENERATED / STATIC REVIEW ONLY / PYTHON EXECUTION NOT RUN / WINDOWS EXECUTION NOT RUN. No R2.6.2 PASS or R2.5 invariant closure is claimed.
+- User's Python 3.13 installation is the intended host; no package installation or download. R2.6.5 will add the isolated runner and CI invocation.
+- Owner review remains deferred until a native Sharnou executable is available. PR #128 remains open/draft/unmerged.
+- Next: execute the 35-case suite on Python 3.13, repair failures, then R2.6.3 semantic validator.

@@ -468,6 +468,35 @@
     "schema_runtime_validation": "NOT_RUN",
     "python_validator": "NOT_IMPLEMENTED",
     "semantic_validation": "NOT_RUN",
-    "next": "R2.6.2 strict Python parser, duplicate-key rejection, schema-subset validator and SHARNOU-JCS-1 canonicalizer"
+    "next": "R2.6.2 strict Python parser, duplicate-key rejection, schema-subset validator and SHARNOU-JCS-1 canonicalizer",
+    "r2_6_2": {
+      "status": "SOURCE_GENERATED / STATIC_REVIEW_ONLY / EXECUTION_NOT_RUN",
+      "module": "Tools/R2_6/contract.py",
+      "tests": "Tests/R2_6/test_r2_6_2.py",
+      "test_case_count": 35,
+      "schema_blob_sha": "f76582cdb6ed0895a6fab1d36a0229cd8b81e90f",
+      "parser": "STRICT_UTF8_JSON_DUPLICATE_KEY_REJECTION_SAFE_INTEGER_ONLY",
+      "canonicalization": "SHARNOU-JCS-1_UTF16_CODE_UNIT_ORDER",
+      "digest_domain": "SHARNOU:E3.6.2:RECORD:V1",
+      "schema_subset_keyword_count": 21,
+      "unsupported_keywords": "FAIL_CLOSED",
+      "python_minimum": "3.13",
+      "python_execution": "NOT_RUN",
+      "windows_execution": "NOT_RUN",
+      "added_reason_codes": [
+        "CANONICAL.INVALID_JSON",
+        "SCHEMA.INVALID_DEFINITION",
+        "SCHEMA.UNSUPPORTED_KEYWORD",
+        "SCHEMA.TYPE",
+        "SCHEMA.CONST",
+        "SCHEMA.ENUM",
+        "SCHEMA.REQUIRED",
+        "SCHEMA.BOUNDS",
+        "SCHEMA.PATTERN",
+        "SCHEMA.UNIQUE_ITEMS",
+        "SCHEMA.DEPTH_LIMIT"
+      ],
+      "next": "Run the 35-case test suite on Python 3.13, repair failures, then R2.6.3 semantic validation"
+    }
   }
 }
