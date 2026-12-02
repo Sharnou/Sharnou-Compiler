@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+MIN_PYTHON = (3, 12)
 if sys.version_info < MIN_PYTHON:
     print(
         f"BLOCKED: R2.6 requires Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} or newer; "
@@ -18,7 +19,7 @@ if sys.version_info < MIN_PYTHON:
 sys.path.insert(0, str(ROOT))
 
 try:
-    from Tools.R2_6.contract import ContractValidationError, MIN_PYTHON, load_schema
+    from Tools.R2_6.contract import ContractValidationError, load_schema
 except Exception as exc:
     print(f"BLOCKED: R2.6 validator import failed: {exc}", file=sys.stderr)
     raise SystemExit(3)

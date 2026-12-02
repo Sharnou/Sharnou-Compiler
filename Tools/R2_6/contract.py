@@ -1,6 +1,6 @@
 """Strict JSON parsing, schema-subset validation, and SHARNOU-JCS-1.
 
-Python 3.13 standard-library only. This module validates the pinned R2.6.1
+Python 3.12+ standard-library only. This module validates the pinned R2.6.1
 schema subset; it is not a general JSON Schema Draft 2020-12 implementation.
 """
 from __future__ import annotations
