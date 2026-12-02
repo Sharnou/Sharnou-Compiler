@@ -23,15 +23,15 @@ R26-021,,R2.6.3,address,relative target without architectural rule,REJECT,ADDRES
 R26-022,,R2.6.3,PE mapping,ambiguous section mapping,REJECT,PE.RVA_AMBIGUOUS,1
 R26-023,,R2.6.3,PE mapping,virtual zero-fill mapped to raw byte,REJECT,PE.RVA_UNMAPPED,1
 R26-024,,R2.6.3,PE mapping,file span exceeds file length,REJECT,PE.FILE_RANGE_OUT_OF_BOUNDS,1
-R26-025,,R2.6.3,feature profile,host CPUID used for guest profile,REJECT,FEATURE.PROFILE_SCOPE_MISMATCH,1
-R26-026,,R2.6.3,feature profile,UNKNOWN feature coerced to ABSENT/PRESENT,REJECT,FEATURE.PROFILE_EVIDENCE_INCOMPLETE,1
+R26-025,,R2.6.3,feature profile,host CPUID used for guest profile,REJECT,FEATURE.CPUID_SCOPE_MISMATCH,1
+R26-026,,R2.6.3,feature profile,UNKNOWN feature coerced to ABSENT/PRESENT,REJECT,FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION,1
 R26-027,,R2.6.3,feature profile,hardware PRESENT treated as OS READY,REJECT,FEATURE.OS_STATE_EVIDENCE_MISSING,1
 R26-028,,R2.6.3,feature expression,empty ALL_OF or ANY_OF,REJECT,FEATURE.INVALID_EXPRESSION,1
 R26-029,,R2.6.3,feature expression,AT_LEAST threshold outside operand count,REJECT,FEATURE.INVALID_THRESHOLD,1
 R26-030,,R2.6.3,provenance,raw artifact hash mismatch,REJECT,PROVENANCE.ARTIFACT_HASH_MISMATCH,1
 R26-031,,R2.6.3,provenance,extracted span hash mismatch,REJECT,PROVENANCE.SPAN_HASH_MISMATCH,1
 R26-032,,R2.6.3,provenance,Git object ID used as raw SHA-256,REJECT,PROVENANCE.IDENTITY_KIND_MISMATCH,1
-R26-033,,R2.6.3,provenance,lineage cycle or missing parent,REJECT,PROVENANCE.LINEAGE_CYCLE_OR_MISSING_PARENT,1
+R26-033,,R2.6.3,provenance,lineage cycle or missing parent,REJECT,PROVENANCE.LINEAGE_CYCLE;PROVENANCE.MISSING_PARENT,1
 R26-034,,R2.6.3,evidence,workflow evidence on different commit,REJECT,EVIDENCE.EXACT_HEAD_MISMATCH,1
 R26-035,,R2.6.3,lifecycle,OWNER_ACCEPTED without owner event,REJECT,LIFECYCLE.OWNER_EVENT_MISSING,1
 R26-036,,R2.6.3,lifecycle,owner event bound to stale record digest,REJECT,LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH,1
