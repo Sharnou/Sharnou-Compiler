@@ -212,7 +212,7 @@ class SchemaSubsetTests(unittest.TestCase):
         validate_schema_definition(self.schema)
 
     def test_minimal_draft_record_is_structurally_valid(self):
-        validate_instance(minimal_valid_record(), self.schema)
+        self.assertIsNone(validate_instance(minimal_valid_record(), self.schema))
 
     def test_unknown_root_property_rejected(self):
         value = minimal_valid_record()
