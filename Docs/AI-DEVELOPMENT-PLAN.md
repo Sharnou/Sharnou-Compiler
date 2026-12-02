@@ -527,3 +527,13 @@ No Decoder A/B, corpus freeze, PE verifier modification, RE-5, baseline replacem
 ### R2.6 milestone-plan Windows evidence
 
 The R2.6 plan commit bd2c0e7c31f234caa557de6e84325fa11f0fbc68 passed Windows run [46891438934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891438934): encoding 4/4, repository scan 35/35, existing Stage 7A 23/23, all workflow steps successful. This is repository integrity and existing compiler regression evidence only. It does not execute any R2.6 schema/parser/canonicalizer/semantic-validator tests. R2.6 implementation remains NOT STARTED.
+
+
+### R2.6 plan final status-head workflow - 2026-12-02
+
+- R2.6 plan and matrix commit: bd2c0e7c31f234caa557de6e84325fa11f0fbc68.
+- Plan-head Windows run [46891438934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891438934): PASS; source encoding 4/4; repository 35/35 UTF-8/no-BOM; Stage 7A 23/23.
+- Persisted status head before this evidence update: 47e4397c74879d9fd4c1da9e00e184aecbac6ab7.
+- Exact-head Windows run [46891679758](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891679758): PASS; source encoding 4/4; repository 35/35 UTF-8/no-BOM; Stage 7A 23/23; all steps successful.
+- Neither run executes the planned R2.6 schema/parser/JCS/semantic validator or R2.6 fixtures. R2.6 implementation remains NOT STARTED.
+- Owner review remains deferred until a native Sharnou executable exists, per the user's direction. No review request is made.

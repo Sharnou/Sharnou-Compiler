@@ -1433,3 +1433,13 @@ Owner review is DEFERRED UNTIL NATIVE SHARNOU EXECUTABLE IS AVAILABLE. R2.6 impl
 - Corrected the R2.5 disposition: "OWNER-ELIGIBLE FOR REVIEW" is withdrawn. Owner review is deferred at the user's direction until a native Sharnou executable is available. No owner review or acceptance is requested.
 - R2.6 will provide a PowerShell 5.1 contract-test harness that does not require SharnouCompiler.exe. Its planned command is not runnable until Tests/Test-R2.6.ps1 is actually implemented and committed.
 - PR #128 remains OPEN / DRAFT / UNMERGED. No new PR, merge, decoder, corpus freeze, PE verifier change, RE-5 or toolchain change.
+
+
+### R2.6 plan final status-head workflow - 2026-12-02
+
+- R2.6 plan and matrix commit: bd2c0e7c31f234caa557de6e84325fa11f0fbc68.
+- Plan-head Windows run [46891438934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891438934): PASS; source encoding 4/4; repository 35/35 UTF-8/no-BOM; Stage 7A 23/23.
+- Persisted status head before this evidence update: 47e4397c74879d9fd4c1da9e00e184aecbac6ab7.
+- Exact-head Windows run [46891679758](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891679758): PASS; source encoding 4/4; repository 35/35 UTF-8/no-BOM; Stage 7A 23/23; all steps successful.
+- Neither run executes the planned R2.6 schema/parser/JCS/semantic validator or R2.6 fixtures. R2.6 implementation remains NOT STARTED.
+- Owner review remains deferred until a native Sharnou executable exists, per the user's direction. No review request is made.

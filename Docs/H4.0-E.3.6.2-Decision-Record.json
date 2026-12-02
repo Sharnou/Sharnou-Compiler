@@ -97,7 +97,13 @@
     "r2_6_plan_qualified_head": "bd2c0e7c31f234caa557de6e84325fa11f0fbc68",
     "r2_6_plan_encoding": "4/4",
     "r2_6_plan_repository_encoding": "35/35 UTF-8_NO_BOM",
-    "r2_6_plan_stage7a": "23/23"
+    "r2_6_plan_stage7a": "23/23",
+    "r2_6_plan_final_status_head_workflow": "PASS",
+    "r2_6_plan_final_status_head_workflow_run": "46891679758",
+    "r2_6_plan_final_status_head": "47e4397c74879d9fd4c1da9e00e184aecbac6ab7",
+    "r2_6_plan_final_status_encoding": "4/4",
+    "r2_6_plan_final_status_repository_encoding": "35/35 UTF-8_NO_BOM",
+    "r2_6_plan_final_status_stage7a": "23/23"
   },
   "next": "Implement R2.6.1 strict schema, then R2.6.2 duplicate-key-aware parser/JCS canonicalizer, R2.6.3 semantic validator and R2.6.4 fixture suite, all runnable under Windows PowerShell 5.1 without a Sharnou product EXE. Only report semantic PASS after exact-head Windows CI executes the new suite. R2.7 cross-artifact closure follows. Owner review remains deferred until a native Sharnou executable exists.",
   "contract_revision": "R2.1-R2.5-draft-1",
