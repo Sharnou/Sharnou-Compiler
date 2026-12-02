@@ -1,0 +1,44 @@
+{
+  "schema": "SHARNOU_E36_3_ARCHITECTURAL_SOURCE_REGISTER_V1",
+  "assessment_date": "2026-12-02",
+  "status": "CANDIDATE_SOURCES_IDENTIFIED_EXACT_DOCUMENT_BYTES_AND_SHA256_PENDING",
+  "sources": [
+    {
+      "vendor": "INTEL",
+      "title": "Intel 64 and IA-32 Architectures Software Developer's Manuals",
+      "document_id": "Intel SDM",
+      "observed_manual_version": "093",
+      "landing_page_updated": "2026-10-09",
+      "official_url": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+      "relevant_volumes": ["Volume 1: Basic Architecture", "Volume 2: Instruction Set Reference"],
+      "documentation_changes_required": true,
+      "exact_pdf_revision_and_sha256": "PENDING",
+      "freeze_eligible": false
+    },
+    {
+      "vendor": "AMD",
+      "title": "AMD64 Architecture Programmer's Manual, Volumes 1-5",
+      "document_id": "40332",
+      "revision": "4.09",
+      "release_date": "2026-03-09",
+      "official_url": "https://docs.amd.com/v/u/en-US/40332_4.09_APM_PUB",
+      "relevant_volumes": ["Volumes 1-5"],
+      "errata_and_revision_review_required": true,
+      "exact_pdf_sha256": "PENDING",
+      "freeze_eligible": false
+    },
+    {
+      "vendor": "AMD",
+      "title": "AMD64 Architecture Programmer's Manual Volume 3: General-Purpose and System Instructions",
+      "document_id": "24594",
+      "revision": "3.37",
+      "release_date": "2025-07-02",
+      "official_url": "https://docs.amd.com/v/u/en-US/24594_3.37",
+      "relevant_volumes": ["Volume 3"],
+      "errata_and_revision_review_required": true,
+      "exact_pdf_sha256": "PENDING",
+      "freeze_eligible": false
+    }
+  ],
+  "freeze_rule": "A source cannot support a frozen expected result until the exact official document bytes, revision, document identity and SHA-256 have been recorded and the controlling section/page is cited."
+}

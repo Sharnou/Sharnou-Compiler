@@ -1278,3 +1278,16 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Scope covers source ownership, declared/versioned dependencies, build/toolchain integrity, independent validation, data contracts, runtime/failure isolation, security governance and release manifests across Compiler, Engine, IDE, Graphics Compiler, DevAgent and Honour War.
 - Standard explicitly preserves the prohibition on MSVC, Clang, Visual Studio, MSBuild, CMake, downloaded/hidden toolchains and external compiler/assembler/linker use. It allows already-present reverse-engineering tools only after exact environment/tool identity and evidence capture.
 - This is a central proposed standard only. No other repository has yet been modified or certified as compliant.
+
+
+## H.4.0-E.3.6.3 corpus planning — 2026-12-02
+
+- Tracking issue: #129; stacked draft PR #130: https://github.com/Sharnou/Sharnou-Compiler/pull/130.
+- Working branch: `audit/h4-e36-3-corpus-plan`; current proposal head before state update: `53db3c647a3a4980f17e9fdbd4d070d1b5b5ca21`.
+- Added the corpus freezing plan, JSON vector schema, coverage matrix and official architectural source register.
+- Official Intel SDM and AMD64 APM source candidates have been identified. Exact PDF bytes, selected revisions/volumes and PDF SHA-256 values are intentionally marked PENDING; they must be captured before any vector can be frozen.
+- No golden vector records are frozen. The schema distinguishes architectural VALID/INVALID/TRUNCATED from decoder implementation UNSUPPORTED status.
+- The E.3.6.2 predecessor PR #128 must be accepted before the E.3.6.3 freeze event. Decoder A/B implementation remains unauthorized until the corpus is frozen and accepted.
+- Current-H4 Stage0 samples remain subject to Issue #126 artifact recovery. No new Stage0 binary was retrieved or decoded in this milestone.
+- No build toolchain, compiler, assembler, linker, downloaded reverse-engineering utility or package dependency was introduced. No Windows build/run or workflow dispatch occurred.
+- E.3.6.1 exact text artifacts have now been mirrored under `Evidence/H4.0/E3.6.1/`; the source text Git blob IDs match the original local Git blob IDs. The ZIP container itself is still local only.
