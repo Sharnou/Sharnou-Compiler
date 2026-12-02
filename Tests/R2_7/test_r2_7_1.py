@@ -133,8 +133,8 @@ class FixtureHarnessExitContractTests(unittest.TestCase):
         specification = _read_text(
             ROOT / "Docs/H4.0-E.3.6.2-R2.6-Strict-Schema-and-Executable-Semantic-Validation.md"
         )
-        self.assertIn("3 = validator internal error or unsupported required capability", specification)
-        self.assertIn("4 = fixture expectation mismatch or test harness failure", specification)
+        self.assertIn("| 3 | Validator internal error **or** unsupported required capability |", specification)
+        self.assertIn("| 4 | Fixture expectation mismatch **or** fixture test-harness failure", specification)
 
     def test_unsupported_required_capability_returns_three(self):
         result = self._run_harness("--require-capability", "full-draft-2020-12-runtime")
