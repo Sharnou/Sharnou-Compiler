@@ -4,7 +4,7 @@
   "milestone": "R2.7.2",
   "repository": "Sharnou/Sharnou-Compiler",
   "branch": "audit/h4-e36-2-decoder-contract",
-  "status": "GENERATED_DRAFT_NOT_YET_WINDOWS_QUALIFIED",
+  "status": "CANDIDATE_EXACT_HEAD_WINDOWS_PASS_FINAL_HEAD_REQUALIFICATION_PENDING",
   "owner_acceptance": "PENDING",
   "schema_identity": {
     "id": "urn:sharnou:e3.6.2:normalized-amd64-record:1.3.0",
@@ -21,7 +21,7 @@
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decision-Record.json",
-      "git_blob_sha1": "1c5994133f8f60e73a8113d8eef0effaf6b3b413"
+      "git_blob_sha1": "916df3e2218d1884127a18c0930c509aaef35ae3"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decoder-Architecture.md",
@@ -61,7 +61,7 @@
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md",
-      "git_blob_sha1": "2b845b162eac423b7f8abd8d74e8f6555c608d7b"
+      "git_blob_sha1": "613ab57c921ce117891d571fecda20022d4b5b5c"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7.1-Contract-Identity-and-Exit-Code-Reconciliation.md",
@@ -81,7 +81,7 @@
     },
     {
       "path": "Tests/R2_7/test_r2_7_2.py",
-      "git_blob_sha1": "9289b33a59d9909e72b2e036c10bf65fb8c08cff"
+      "git_blob_sha1": "ecb868f263e17e05e7ed4cd88f92e1a5883d599a"
     },
     {
       "path": "Tests/Test-R2.7.py",
@@ -7832,5 +7832,20 @@
       "limitations": [],
       "next_gate": null
     }
-  ]
+  ],
+  "candidate_qualification": {
+    "status": "PASS_ON_CANDIDATE_HEAD",
+    "exact_head": "105366f68875f75e27cbca45d83ee71d2e0b252f",
+    "workflow_run_id": 46972254637,
+    "workflow_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46972254637",
+    "runner": "Microsoft Windows Server 2025 / windows-2025-vs2026",
+    "job_id": 143789909250,
+    "r2_6": "170/170",
+    "r2_7_1_and_r2_7_2": "22/22",
+    "r2_7_2": "13/13",
+    "encoding_regressions": "4/4",
+    "repository_encoding": "57/57 UTF-8_NO_BOM",
+    "stage7a": "23/23",
+    "workflow_conclusion": "SUCCESS"
+  }
 }
