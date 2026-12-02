@@ -203,7 +203,22 @@
       "no_decoder_implementation": true,
       "no_schema": true,
       "no_corpus_freeze": true,
-      "no_external_toolchain": true
+      "no_external_toolchain": true,
+      "cpuid_input_registers": [
+        "EAX",
+        "ECX"
+      ],
+      "cpuid_output_registers": [
+        "EAX",
+        "EBX",
+        "ECX",
+        "EDX"
+      ],
+      "result_annotations": [
+        "vendor_applicability",
+        "state_context_eligibility"
+      ],
+      "avx10_example_requirement": "ALL_OF(FEATURE(intel.avx10), VERSION_AT_LEAST(intel.avx10.version, 1), FEATURE(intel.vaes))"
     }
   }
 }
