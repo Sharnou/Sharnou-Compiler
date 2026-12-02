@@ -672,3 +672,24 @@ Exact candidate head `fd60c7128ec105b29364559dc04d39e1b72a945d`; workflow [46977
 The protocol's physical memory-read gate now includes exact-byte hardware watchpoints and page guards, but no native run is possible until actual Decoder A and Decoder B entry points exist. Keep this as a hard E.3.6.4/E.3.6.5 gate.
 
 After final documented-head requalification, next: **R2.7.4 — Reference & Provenance Identity Reconciliation**. Then R2.7.5 — Evidence-Binding and Closure Audit. Full R2.7 remains incomplete until both gates pass with zero unresolved critical/high identity contradictions.
+
+
+### R2.7.4 — Reference & Provenance Identity Reconciliation — implemented / candidate pass with two medium evidence-retention findings
+
+Generated:
+- `Docs/H4.0-E.3.6.2-R2.7.4-Reference-Provenance-Identity-Registry.json`
+- `Docs/H4.0-E.3.6.2-R2.7.4-Reference-Provenance-Identity-Registry.csv`
+- `Docs/H4.0-E.3.6.2-R2.7.4-Reference-Provenance-Identity-Reconciliation.md`
+- `Tests/R2_7/test_r2_7_4.py`
+
+The independent connected-GitHub recheck on 2026-12-02 found exact release-tag/commit identity for all three preserved references: iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 (3/3 identical comparisons). All 13 selected upstream source/license/build/API files were re-fetched at their pinned commits; the byte counts, Git blob SHA-1 values and SHA-256 values match E3.6.1's source-hash table 13/13. The Zydis `dependencies/zycore` gitlink is mode `160000` and equals the exact pinned Zycore v1.5.2 commit. Commit/tree/blob/file/archive/inventory/package hashes are represented as distinct domains.
+
+Two MEDIUM discrepancies are explicitly retained OPEN:
+1. **R274-D-001:** all eight historical E3.6.1 `SHA256SUMS.txt` entries differ from the current tracked file bytes; LF, CRLF, BOM+LF and BOM+CRLF encodings were all checked and none matched. Cause remains unknown. Do not rewrite the old sidecar without recovering the original bytes and documenting a versioned repair.
+2. **R274-D-002:** the complete canonical per-entry recursive tree-inventory manifests are not retained. The existing tree root IDs, counts, non-truncated status and inventory SHA-256 digests are cross-reconciled but are not independently recomputed by R2.7.4.
+
+All three raw upstream source archive SHA-256 values remain NOT OBTAINED. The inherited E3.6.1 package SHA-256 is not rehashed because the archive is not present. No third-party dependency/toolchain was downloaded, installed, built or executed. The historical report's unsigned-commit statement is carried forward, not independently reverified. The Windows regression suite is offline; it does not execute external decoders.
+
+The combined R2.7 runner and Windows workflow now include R2.7.4. Exact final-head Windows qualification is pending after the complete status/document update sequence.
+
+**Next:** R2.7.5 — Evidence-Binding and Closure Audit. Resolve or explicitly adjudicate R274-D-001 and R274-D-002, bind all test claims to exact commit/workflow/run/attempt/job/runner/test inventory/counts, and qualify the final documented branch head. Full R2.7 remains incomplete until R2.7.4, R2.7.5 and all overall evidence-closure requirements pass. PR #128 stays OPEN / DRAFT / UNMERGED.
