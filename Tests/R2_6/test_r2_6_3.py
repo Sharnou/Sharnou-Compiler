@@ -1147,3 +1147,44 @@ class R2635InvariantGapRepairTests(unittest.TestCase):
         )
         self.assertTrue(report.passed)
         self.assertEqual(report.deferred_checks, ())
+
+
+    def test_relative_branch_target_with_canonical_signed_displacement_passes(self):
+        value = DecodeSemanticTests().make_valid()
+        value["record"]["decode_result"]["address_calculations"] = [
+            self._relative_calculation(
+                base="0000000000000001",
+                signed_displacement="7",
+                encoded_displacement_hex="07",
+                value="0000000000000008",
+            )
+        ]
+        seal(value)
+        self.assertTrue(validate_semantics(value).passed)
+
+    def test_processor_set_all_members_present_is_available(self):
+        helper = FeatureSemanticTests()
+        value = helper.make_intel_profile()
+        cpu = value["record"]["cpu_profile"]
+        cpu["profile_kind"] = "PROCESSOR_SET"
+        cpu["capture_scope"] = {
+            "scope_kind": "PROCESSOR_SET",
+            "scope_id": "set0",
+            "member_scope_ids": ["cpu0", "cpu1"],
+            "capture_source_id": "capture.cpuid",
+        }
+        cpu["state_context"]["capture_scope_id"] = "set0"
+        second_member = copy.deepcopy(cpu["cpuid_evidence"])
+        for query in second_member:
+            query["query_id"] += ".cpu1"
+            query["processor_scope_id"] = "cpu1"
+        cpu["cpuid_evidence"].extend(second_member)
+        cpu["feature_facts"][0]["evidence_record_ids"] = ["q.avx", "q.avx.cpu1"]
+        seal(value)
+        report = validate_semantics(
+            value,
+            ValidationContext(feature_mappings=helper.mapping()),
+        )
+        self.assertTrue(report.passed)
+        self.assertEqual(value["record"]["decode_result"]["feature_requirement_result"], "TRUE")
+        self.assertEqual(value["record"]["decode_result"]["feature_eligibility"], "AVAILABLE")
