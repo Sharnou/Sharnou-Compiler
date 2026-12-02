@@ -632,7 +632,7 @@ The work is split to keep discrepancies reproducible and repairs bounded:
 - **R2.7.4 — Reference & Provenance Identity Reconciliation:** exact iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 commits/inventory hashes and their distinct hash semantics.
 - **R2.7.5 — Evidence-Binding and Closure Audit:** exact source/workflow/run/job/test evidence, discrepancy register, and final exact-head Windows qualification.
 
-**Current status:** R2.7.1 exact-head Windows qualification documented. R2.7.2 machine-checkable crosswalk generated (86 rows); exact final-head Windows qualification pending. Full R2.7 is not complete. Decoder A/B, corpus freeze, PE verifier promotion, RE-5, compiler promotion, owner review, merge and default-branch update remain separately gated. Owner review stays deferred until native Sharnou executable availability.
+**Current status:** R2.7.1 exact-head Windows qualification documented. R2.7.2 machine-checkable crosswalk generated (86 rows); candidate exact-head Windows qualification passed (run 46972254637), with final documented-head requalification pending. Full R2.7 is not complete. Decoder A/B, corpus freeze, PE verifier promotion, RE-5, compiler promotion, owner review, merge and default-branch update remain separately gated. Owner review stays deferred until native Sharnou executable availability.
 
 ### R2.7.1 — Contract Identity & Fixture Exit-Code Reconciliation — candidate qualified
 
@@ -653,4 +653,7 @@ The new R2.7.2 tests verify source identities, schema pointers, code symbols, re
 
 The report explicitly marks implementation limits: no decoder-level physical read proof, no native CPUID capture agent, no frozen exhaustive vendor mapping or official manual byte set, conditional artifact/tool byte closure, no independently trusted external lifecycle anchor, no CPU-profile-local digest profile, no standalone reason-code registry yet, and no full Draft 2020-12 conformance claim.
 
-**Status:** GENERATED; exact-head Windows qualification pending. Next target after pass: R2.7.3 — Reason-Code Registry & Fixture Coverage Closure. PR #128 remains OPEN / DRAFT / UNMERGED; Decoder A/B, frozen corpus, PE verifier promotion, RE-5, compiler promotion and owner review remain separately gated.
+**Status:** CANDIDATE EXACT-HEAD WINDOWS PASS (run 46972254637); final documented-head requalification pending. Next target after final-head pass: R2.7.3 — Reason-Code Registry & Fixture Coverage Closure. PR #128 remains OPEN / DRAFT / UNMERGED; Decoder A/B, frozen corpus, PE verifier promotion, RE-5, compiler promotion and owner review remain separately gated.
+
+
+The candidate Windows pass is bound to head `105366f68875f75e27cbca45d83ee71d2e0b252f`: R2.6 170/170, R2.7.1+R2.7.2 22/22 (including R2.7.2 13/13), source encoding 4/4, repository 57/57 UTF-8/no-BOM and Stage 7A 23/23. Run [46972254637](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46972254637) succeeded on Windows Server 2025. Later docs/status commits must be checked on their exact final head.
