@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:sharnou:e3.6.2:normalized-amd64-record:1.0.0",
+  "$id": "urn:sharnou:e3.6.2:normalized-amd64-record:1.1.0",
   "title": "Sharnou E.3.6.2 Normalized AMD64 Record",
   "description": "Version 1.0.0 structural contract. Cross-field, cryptographic, arithmetic, provenance, CPU-evidence and lifecycle invariants are enforced by R2.6.3, not by this schema.",
   "type": "object",
@@ -9,7 +9,7 @@
       "const": "SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD"
     },
     "schema_version": {
-      "const": "1.0.0"
+      "const": "1.1.0"
     },
     "digest_profile": {
       "const": "SHARNOU-JCS-1"
@@ -184,7 +184,7 @@
               "maxLength": 30
             },
             "next_decode_address": {
-              "$ref": "#/$defs/computed_address"
+              "$ref": "#/$defs/sequential_address"
             },
             "feature_requirement_expression": {
               "$ref": "#/$defs/feature_expression"
@@ -197,7 +197,26 @@
                 "minLength": 1,
                 "maxLength": 128
               },
-              "minItems": 0
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "address_calculations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/computed_address"
+              },
+              "minItems": 0,
+              "uniqueItems": true
+            },
+            "feature_requirement_result": {
+              "type": "string",
+              "enum": [
+                "TRUE",
+                "FALSE",
+                "UNKNOWN",
+                "NOT_EVALUATED",
+                "NOT_APPLICABLE"
+              ]
             }
           },
           "required": [
@@ -207,7 +226,9 @@
             "feature_eligibility",
             "candidate_extent",
             "bytes_examined",
-            "reason_codes"
+            "reason_codes",
+            "address_calculations",
+            "feature_requirement_result"
           ],
           "additionalProperties": false
         },
@@ -412,8 +433,8 @@
         },
         "value": {
           "type": "string",
-          "pattern": "^[0-9a-f]{16}$",
-          "minLength": 16,
+          "pattern": "^(?:[0-9a-f]{8}|[0-9a-f]{16})$",
+          "minLength": 8,
           "maxLength": 16
         },
         "space_profile_id": {
@@ -480,10 +501,38 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 64
+        },
+        "canonicality_state": {
+          "type": "string",
+          "enum": [
+            "CANONICAL",
+            "NON_CANONICAL",
+            "UNKNOWN",
+            "NOT_EVALUATED",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "canonicality_profile_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "canonicality_evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "minItems": 0,
+          "uniqueItems": true
         }
       },
       "required": [
-        "state"
+        "state",
+        "canonicality_state"
       ],
       "additionalProperties": false
     },
@@ -745,7 +794,8 @@
             "$ref": "#/$defs/feature_expression"
           },
           "minItems": 1,
-          "maxItems": 256
+          "maxItems": 256,
+          "uniqueItems": true
         }
       },
       "required": [
@@ -1221,12 +1271,6 @@
             "PE32_PLUS"
           ]
         },
-        "section_file_alignment": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{8}$",
-          "minLength": 8,
-          "maxLength": 8
-        },
         "file_alignment": {
           "type": "string",
           "pattern": "^[0-9a-f]{8}$",
@@ -1384,6 +1428,11 @@
                   "UNKNOWN",
                   "NOT_PRESENT"
                 ]
+              },
+              "xdata_bytes_hex": {
+                "type": "string",
+                "pattern": "^(?:[0-9a-f]{2})*$",
+                "minLength": 0
               }
             },
             "required": [
@@ -1393,6 +1442,12 @@
             "additionalProperties": false
           },
           "minItems": 0
+        },
+        "section_alignment": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}$",
+          "minLength": 8,
+          "maxLength": 8
         }
       },
       "required": [
@@ -1977,6 +2032,60 @@
         "rationale",
         "evidence_sha256s",
         "evidence_set_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "sequential_address": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "COMPUTED",
+            "UNDERFLOW",
+            "OVERFLOW",
+            "NOT_EVALUATED",
+            "NOT_APPLICABLE",
+            "ARCHITECTURAL_RULE_PENDING"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$",
+          "minLength": 16,
+          "maxLength": 16
+        },
+        "canonicality_state": {
+          "type": "string",
+          "enum": [
+            "CANONICAL",
+            "NON_CANONICAL",
+            "UNKNOWN",
+            "NOT_EVALUATED",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "canonicality_profile_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "canonicality_evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "state",
+        "canonicality_state"
       ],
       "additionalProperties": false
     }

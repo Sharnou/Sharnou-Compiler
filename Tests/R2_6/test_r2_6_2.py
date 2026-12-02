@@ -28,7 +28,7 @@ ZERO_SHA256 = "0" * 64
 def minimal_valid_record() -> dict:
     return {
         "schema_id": "SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD",
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "digest_profile": "SHARNOU-JCS-1",
         "record_sha256": ZERO_SHA256,
         "record": {
@@ -54,6 +54,8 @@ def minimal_valid_record() -> dict:
                 "architectural_validity": "INDETERMINATE",
                 "decoder_support": "NOT_EVALUATED",
                 "feature_eligibility": "NOT_EVALUATED",
+                "feature_requirement_result": "NOT_EVALUATED",
+                "address_calculations": [],
                 "candidate_extent": {"state": "INCOMPLETE"},
                 "bytes_examined": 0,
                 "reason_codes": [],
@@ -270,6 +272,89 @@ class SchemaSubsetTests(unittest.TestCase):
         schema = copy.deepcopy(self.schema)
         schema["properties"]["record"]["properties"]["cpu_profile"]["type"] = "object"
         self.assert_code("SCHEMA.INVALID_DEFINITION", validate_schema_definition, schema)
+
+
+    def test_schema_v1_1_0_is_pinned(self):
+        self.assertEqual(self.schema["properties"]["schema_version"]["const"], "1.1.0")
+
+    def test_rva_address_accepts_u32_width(self):
+        value = minimal_valid_record()
+        address = value["record"]["input"]["instruction_address"]
+        address["address_kind"] = "RVA"
+        address["value"] = "00001000"
+        validate_instance(value, self.schema)
+
+    def test_address_rejects_noncanonical_width(self):
+        value = minimal_valid_record()
+        value["record"]["input"]["instruction_address"]["value"] = "000000001000"
+        self.assert_code("SCHEMA.PATTERN", validate_instance, value, self.schema)
+
+    def test_feature_requirement_result_is_required(self):
+        value = minimal_valid_record()
+        del value["record"]["decode_result"]["feature_requirement_result"]
+        self.assert_code("SCHEMA.REQUIRED", validate_instance, value, self.schema)
+
+    def test_feature_requirement_result_enum(self):
+        value = minimal_valid_record()
+        value["record"]["decode_result"]["feature_requirement_result"] = "MAYBE"
+        self.assert_code("SCHEMA.ENUM", validate_instance, value, self.schema)
+
+    def test_next_decode_address_is_sequential_only(self):
+        value = minimal_valid_record()
+        value["record"]["decode_result"]["next_decode_address"] = {
+            "state": "NOT_EVALUATED",
+            "canonicality_state": "NOT_EVALUATED",
+            "operation_kind": "RELATIVE_BRANCH_TARGET",
+        }
+        self.assert_code("CANONICAL.UNKNOWN_CORE_FIELD", validate_instance, value, self.schema)
+
+    def test_relative_target_uses_separate_address_calculations(self):
+        value = minimal_valid_record()
+        value["record"]["decode_result"]["address_calculations"] = [{
+            "state": "ARCHITECTURAL_RULE_PENDING",
+            "operation_kind": "RELATIVE_BRANCH_TARGET",
+            "canonicality_state": "NOT_EVALUATED",
+        }]
+        validate_instance(value, self.schema)
+
+    def test_computed_address_requires_canonicality_state(self):
+        value = minimal_valid_record()
+        value["record"]["decode_result"]["address_calculations"] = [{
+            "state": "COMPUTED",
+            "operation_kind": "RIP_RELATIVE_EFFECTIVE_ADDRESS",
+            "value": "0000000000001000",
+        }]
+        self.assert_code("SCHEMA.REQUIRED", validate_instance, value, self.schema)
+
+    def test_duplicate_feature_expression_operands_rejected(self):
+        value = minimal_valid_record()
+        child = {"operator": "FEATURE", "feature_id": "intel.avx"}
+        value["record"]["decode_result"]["feature_requirement_expression"] = {
+            "operator": "ALL_OF",
+            "children": [child, copy.deepcopy(child)],
+        }
+        self.assert_code("SCHEMA.UNIQUE_ITEMS", validate_instance, value, self.schema)
+
+    def test_unwind_xdata_bytes_are_preserved(self):
+        value = minimal_valid_record()
+        pe = value["record"]["provenance"]["pe_location"]
+        pe["unwind_evidence"] = [{
+            "runtime_function_entry_hex": "00" * 12,
+            "validation_status": "VALID",
+            "xdata_bytes_hex": "01020304",
+        }]
+        validate_instance(value, self.schema)
+        pe["unwind_evidence"][0]["xdata_bytes_hex"] = "0102030"
+        self.assert_code("SCHEMA.PATTERN", validate_instance, value, self.schema)
+
+    def test_section_alignment_uses_pe_header_name(self):
+        value = minimal_valid_record()
+        pe = value["record"]["provenance"]["pe_location"]
+        pe["section_alignment"] = "00001000"
+        pe["file_alignment"] = "00000200"
+        validate_instance(value, self.schema)
+        pe["section_file_alignment"] = "00001000"
+        self.assert_code("CANONICAL.UNKNOWN_CORE_FIELD", validate_instance, value, self.schema)
 
 
 if __name__ == "__main__":
