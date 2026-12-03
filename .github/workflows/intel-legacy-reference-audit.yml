@@ -19,7 +19,7 @@ jobs:
     steps:
       - name: Checkout exact source head
         uses: actions/checkout@v4
-      - name: Run 37 legacy-reference identity and alias assertions
+      - name: Run 32 legacy-reference identity and alias assertions
         shell: powershell
         run: |
           & .\Tools\E3_6_3_A3_4_2\Tests\Test-LegacyReferenceReconciliation.ps1
