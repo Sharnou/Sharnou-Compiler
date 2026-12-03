@@ -189,7 +189,7 @@ def main() -> int:
         raise RuntimeError("GitHub Actions run/job identity environment is incomplete")
 
     result = {
-        "schema": "SHARNOU_E3_6_2_R2_7_6_EVIDENCE_BINDING_V1",
+        "schema": "SHARNOU_E3_6_2_R2_7_10_EVIDENCE_BINDING_V1",
         "status": "PASS",
         "repository": os.environ.get("GITHUB_REPOSITORY", ""),
         "branch": os.environ.get("GITHUB_REF_NAME", ""),
@@ -216,7 +216,7 @@ def main() -> int:
         },
         "test_results": {
             "R2.6": r26,
-            "R2.7.1_through_R2.7.9": r27,
+            "R2.7.1_through_R2.7.10": r27,
             "source_encoding": {
                 "status": "PASS",
                 "regression_cases_passed": encoding_cases,
@@ -246,8 +246,8 @@ def main() -> int:
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
-    print(f"R2.7.9 evidence binding: PASS ({len(source_files)} tracked source/evidence files)")
-    print(f"R2.6 tests: {r26['tests']}; R2.7.1-R2.7.9 tests: {r27['tests']}; Stage 7A: {stage_total}/{stage_total}")
+    print(f"R2.7.10 evidence binding: PASS ({len(source_files)} tracked source/evidence files)")
+    print(f"R2.6 tests: {r26['tests']}; R2.7.1-R2.7.10 tests: {r27['tests']}; Stage 7A: {stage_total}/{stage_total}")
     print(f"Evidence binding file: {output}")
     return 0
 
@@ -255,5 +255,5 @@ if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except Exception as exc:
-        print(f"R2.7.9 evidence binding BLOCKED: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"R2.7.10 evidence binding BLOCKED: {type(exc).__name__}: {exc}", file=sys.stderr)
         raise SystemExit(4)

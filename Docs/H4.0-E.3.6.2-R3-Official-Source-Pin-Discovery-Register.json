@@ -365,7 +365,8 @@
         "document_inventory_status": "PARTIAL_26_OF_46_PINNED_20_BLOCKED",
         "code_and_report_head_qualified": true,
         "qualification_commit": "928812c0f295252b761d139be7ba16a194071d64",
-        "qualification_run": 47086337893
+        "qualification_run": 47086337893,
+        "cover_revision_audit_status": "COMPLETE_12_OF_12"
       },
       "artifact": {
         "artifact_id": 15708032049,
@@ -417,10 +418,28 @@
           "sha256": "849a1ed015ad40cffa3d2386f2d3d300ac28bf57a770b35efe2d0595b7a5a893",
           "successful_url": "https://cdrdv2-public.intel.com/336345/336345_C3000_SU_Rev022.pdf",
           "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
-          "revision": "NOT_YET_READ_FROM_PDF",
-          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "revision": "022US",
+          "publication_date": "March 2024",
           "first_acquisition_transport": "System.Net.HttpClient",
-          "independent_reverification_transport": "System.Net.HttpWebRequest"
+          "independent_reverification_transport": "System.Net.HttpWebRequest",
+          "pdf_page_count": 53,
+          "cover_revision_audit": {
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "printed_title": "Intel Atom C3000 Processor Product Family Specification Update",
+            "printed_document_number": "336345-022US",
+            "printed_revision": "022US",
+            "printed_publication_date": "March 2024",
+            "pdf_page_count": 53,
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4,
+            "revision_history_current_entry": "The March 2024 revision 022US adds one erratum entry.",
+            "source_pin_byte_length": 609935,
+            "source_pin_sha256": "849a1ed015ad40cffa3d2386f2d3d300ac28bf57a770b35efe2d0595b7a5a893",
+            "first_acquisition_and_independent_reverification_unchanged": true,
+            "audit_method": "Direct inspection of the exact byte-pinned PDF cover and revision-history page; cover and history identity fields compared within the same pinned document. This is not a second human review.",
+            "identity_note": null
+          }
         },
         {
           "document_id": "336562",
@@ -429,10 +448,28 @@
           "sha256": "6157f50416039766277e98240ea0d4b73de6f2b3ba5e0a5d323f140b5ef943b9",
           "successful_url": "https://cdrdv2-public.intel.com/336562/336562_Intel%C2%AE%20Pentium%C2%AE%20Silver%20and%20Intel%C2%AE%20Celeron%C2%AE%20Processors%20_rev007.pdf",
           "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
-          "revision": "NOT_YET_READ_FROM_PDF",
-          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "revision": "007",
+          "publication_date": "October 2020",
           "first_acquisition_transport": "System.Net.HttpClient",
-          "independent_reverification_transport": "System.Net.HttpWebRequest"
+          "independent_reverification_transport": "System.Net.HttpWebRequest",
+          "pdf_page_count": 29,
+          "cover_revision_audit": {
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "printed_title": "Intel Pentium Silver and Intel Celeron Processors Specification Update",
+            "printed_document_number": "336562-007",
+            "printed_revision": "007",
+            "printed_publication_date": "October 2020",
+            "pdf_page_count": 29,
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4,
+            "revision_history_current_entry": "The October 2020 revision 007 updates the errata set.",
+            "source_pin_byte_length": 416464,
+            "source_pin_sha256": "6157f50416039766277e98240ea0d4b73de6f2b3ba5e0a5d323f140b5ef943b9",
+            "first_acquisition_and_independent_reverification_unchanged": true,
+            "audit_method": "Direct inspection of the exact byte-pinned PDF cover and revision-history page; cover and history identity fields compared within the same pinned document. This is not a second human review.",
+            "identity_note": null
+          }
         },
         {
           "document_id": "337346",
@@ -441,10 +478,28 @@
           "sha256": "454ba48aa5b74f63764e38f17c82bbc6ad2acb621304ba1b41655a1846d5e5f4",
           "successful_url": "https://cdrdv2-public.intel.com/337346/337346_008.pdf",
           "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
-          "revision": "NOT_YET_READ_FROM_PDF",
-          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "revision": "008",
+          "publication_date": "November 2025",
           "first_acquisition_transport": "System.Net.HttpClient",
-          "independent_reverification_transport": "System.Net.HttpWebRequest"
+          "independent_reverification_transport": "System.Net.HttpWebRequest",
+          "pdf_page_count": 64,
+          "cover_revision_audit": {
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "printed_title": "8th and 9th Generation Intel Core Processor Family Specification Update",
+            "printed_document_number": "337346-008",
+            "printed_revision": "008",
+            "printed_publication_date": "November 2025",
+            "pdf_page_count": 64,
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4,
+            "revision_history_current_entry": "The November 2025 revision 008 adds errata CFL156 and CFL157.",
+            "source_pin_byte_length": 927149,
+            "source_pin_sha256": "454ba48aa5b74f63764e38f17c82bbc6ad2acb621304ba1b41655a1846d5e5f4",
+            "first_acquisition_and_independent_reverification_unchanged": true,
+            "audit_method": "Direct inspection of the exact byte-pinned PDF cover and revision-history page; cover and history identity fields compared within the same pinned document. This is not a second human review.",
+            "identity_note": null
+          }
         },
         {
           "document_id": "338848",
@@ -453,10 +508,28 @@
           "sha256": "49ba22ce4851f6c44245ea94e7ee3273bb447f0ba34c0238c5d71eb6e39f1940",
           "successful_url": "https://cdrdv2-public.intel.com/338848/338848_2nd%20Gen%20Intel%C2%AE%20Xeon%C2%AE%20Scalable%20Processors%20Specification%20Update_Rev028US.pdf",
           "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
-          "revision": "NOT_YET_READ_FROM_PDF",
-          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "revision": "028",
+          "publication_date": "October 2023",
           "first_acquisition_transport": "System.Net.HttpClient",
-          "independent_reverification_transport": "System.Net.HttpWebRequest"
+          "independent_reverification_transport": "System.Net.HttpWebRequest",
+          "pdf_page_count": 44,
+          "cover_revision_audit": {
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "printed_title": "2nd Gen Intel Xeon Scalable Processors Specification Update",
+            "printed_document_number": "338848-028US",
+            "printed_revision": "028",
+            "printed_publication_date": "October 2023",
+            "pdf_page_count": 44,
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4,
+            "revision_history_current_entry": "The October 2023 revision 028 updates erratum CLX68.",
+            "source_pin_byte_length": 937133,
+            "source_pin_sha256": "49ba22ce4851f6c44245ea94e7ee3273bb447f0ba34c0238c5d71eb6e39f1940",
+            "first_acquisition_and_independent_reverification_unchanged": true,
+            "audit_method": "Direct inspection of the exact byte-pinned PDF cover and revision-history page; cover and history identity fields compared within the same pinned document. This is not a second human review.",
+            "identity_note": null
+          }
         },
         {
           "document_id": "338854",
@@ -465,10 +538,28 @@
           "sha256": "377d245e9d9be1cd053b2de3752f6063f2bde3f4e90e0a72a36e8496d3541a86",
           "successful_url": "https://cdrdv2-public.intel.com/338854/338854_Intel%C2%AE%20Xeon%C2%AE%20D-2100%20Processor_Rev019US.pdf",
           "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
-          "revision": "NOT_YET_READ_FROM_PDF",
-          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "revision": "019US",
+          "publication_date": "May 2023",
           "first_acquisition_transport": "System.Net.HttpClient",
-          "independent_reverification_transport": "System.Net.HttpWebRequest"
+          "independent_reverification_transport": "System.Net.HttpWebRequest",
+          "pdf_page_count": 64,
+          "cover_revision_audit": {
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "printed_title": "Intel Xeon D-2100 Processor Product Family Specification Update",
+            "printed_document_number": "338854-019US",
+            "printed_revision": "019US",
+            "printed_publication_date": "May 2023",
+            "pdf_page_count": 64,
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4,
+            "revision_history_current_entry": "The May 2023 revision 019US adds CPU erratum SKXD116.",
+            "source_pin_byte_length": 808550,
+            "source_pin_sha256": "377d245e9d9be1cd053b2de3752f6063f2bde3f4e90e0a72a36e8496d3541a86",
+            "first_acquisition_and_independent_reverification_unchanged": true,
+            "audit_method": "Direct inspection of the exact byte-pinned PDF cover and revision-history page; cover and history identity fields compared within the same pinned document. This is not a second human review.",
+            "identity_note": null
+          }
         },
         {
           "document_id": "612204",
@@ -477,10 +568,28 @@
           "sha256": "cec441aae8abfe46a546b2336293ab5b3e6de6440d653e0baade2cddfe02aea6",
           "successful_url": "https://cdrdv2-public.intel.com/612204/612204-002-APL-I%20Spec%20Update%20Addendum.pdf",
           "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
-          "revision": "NOT_YET_READ_FROM_PDF",
-          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "revision": "003",
+          "publication_date": "June 2021",
           "first_acquisition_transport": "System.Net.HttpClient",
-          "independent_reverification_transport": "System.Net.HttpWebRequest"
+          "independent_reverification_transport": "System.Net.HttpWebRequest",
+          "pdf_page_count": 25,
+          "cover_revision_audit": {
+            "status": "CONTENT_IDENTITY_VERIFIED_FILENAME_ALIAS_MISMATCH",
+            "printed_title": "Intel Atom Processor E3900 Series Specification Update Addendum - Public",
+            "printed_document_number": "612204-003",
+            "printed_revision": "003",
+            "printed_publication_date": "June 2021",
+            "pdf_page_count": 25,
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 5,
+            "revision_history_printed_page_number": 5,
+            "revision_history_current_entry": "The June 2021 revision 003 updates Figure 1 and adds erratum APLI-10 concerning VT-d context-cache invalidation request completion.",
+            "source_pin_byte_length": 372146,
+            "source_pin_sha256": "cec441aae8abfe46a546b2336293ab5b3e6de6440d653e0baade2cddfe02aea6",
+            "first_acquisition_and_independent_reverification_unchanged": true,
+            "audit_method": "Direct inspection of the exact byte-pinned PDF cover and revision-history page; cover and history identity fields compared within the same pinned document. This is not a second human review.",
+            "identity_note": "The successful CDN URL contains filename token 612204-002, but the exact PDF cover and revision history both identify document 612204-003, revision 003. The content identity is resolved to 003; the URL token is not the controlling revision."
+          }
         },
         {
           "document_id": "634542",
@@ -489,10 +598,28 @@
           "sha256": "520cf9fc0ffb32d5d8019cbcbc7b002f1a1c8e1446a999790f7dad1623d12364",
           "successful_url": "https://cdrdv2-public.intel.com/634542/634542-001.pdf",
           "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
-          "revision": "NOT_YET_READ_FROM_PDF",
-          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "revision": "0.5",
+          "publication_date": "January 2021",
           "first_acquisition_transport": "System.Net.HttpClient",
-          "independent_reverification_transport": "System.Net.HttpWebRequest"
+          "independent_reverification_transport": "System.Net.HttpWebRequest",
+          "pdf_page_count": 15,
+          "cover_revision_audit": {
+            "status": "COVER_AND_HISTORY_MATCHED_DISTINCT_DOCUMENT_NUMBER_AND_REVISION",
+            "printed_title": "Intel Pentium Silver and Intel Celeron Processor Specification Update (formerly Jasperlake)",
+            "printed_document_number": "634542-001",
+            "printed_revision": "0.5",
+            "printed_publication_date": "January 2021",
+            "pdf_page_count": 15,
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4,
+            "revision_history_current_entry": "The January 2021 revision-history page records the initial release as revision 0.5.",
+            "source_pin_byte_length": 340382,
+            "source_pin_sha256": "520cf9fc0ffb32d5d8019cbcbc7b002f1a1c8e1446a999790f7dad1623d12364",
+            "first_acquisition_and_independent_reverification_unchanged": true,
+            "audit_method": "Direct inspection of the exact byte-pinned PDF cover and revision-history page; cover and history identity fields compared within the same pinned document. This is not a second human review.",
+            "identity_note": "The printed document number suffix -001 is not the revision. The cover and revision history identify revision 0.5; both fields are stored separately."
+          }
         },
         {
           "document_id": "634808",
@@ -501,10 +628,28 @@
           "sha256": "7e28cacfd053acaf1ec4e007702f09e1aa449d2bc6c945908160765d439c9c33",
           "successful_url": "https://cdrdv2-public.intel.com/634808/634808_012.pdf",
           "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
-          "revision": "NOT_YET_READ_FROM_PDF",
-          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "revision": "012",
+          "publication_date": "April 2023",
           "first_acquisition_transport": "System.Net.HttpClient",
-          "independent_reverification_transport": "System.Net.HttpWebRequest"
+          "independent_reverification_transport": "System.Net.HttpWebRequest",
+          "pdf_page_count": 23,
+          "cover_revision_audit": {
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "printed_title": "11th Generation Intel Core Processor Specification Update",
+            "printed_document_number": "634808-012",
+            "printed_revision": "012",
+            "printed_publication_date": "April 2023",
+            "pdf_page_count": 23,
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4,
+            "revision_history_current_entry": "The April 2023 revision 012 adds erratum RKL036.",
+            "source_pin_byte_length": 401051,
+            "source_pin_sha256": "7e28cacfd053acaf1ec4e007702f09e1aa449d2bc6c945908160765d439c9c33",
+            "first_acquisition_and_independent_reverification_unchanged": true,
+            "audit_method": "Direct inspection of the exact byte-pinned PDF cover and revision-history page; cover and history identity fields compared within the same pinned document. This is not a second human review.",
+            "identity_note": null
+          }
         },
         {
           "document_id": "634897",
@@ -513,10 +658,28 @@
           "sha256": "118eaed01bd0711a1e8a45b32759575e4aa147d2b680f925e68e409a027d4095",
           "successful_url": "https://cdrdv2-public.intel.com/634897/634897_3rd%20Generation%20Intel%20Xeon%20Scalable%20Processors%20codename%20Cooper%20Lake%20Specification%20Update_Rev015US.pdf",
           "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
-          "revision": "NOT_YET_READ_FROM_PDF",
-          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "revision": "015US",
+          "publication_date": "April 2023",
           "first_acquisition_transport": "System.Net.HttpClient",
-          "independent_reverification_transport": "System.Net.HttpWebRequest"
+          "independent_reverification_transport": "System.Net.HttpWebRequest",
+          "pdf_page_count": 20,
+          "cover_revision_audit": {
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "printed_title": "3rd Generation Intel Xeon Scalable Processors, Codename Cooper Lake Specification Update",
+            "printed_document_number": "634897-015US",
+            "printed_revision": "015US",
+            "printed_publication_date": "April 2023",
+            "pdf_page_count": 20,
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4,
+            "revision_history_current_entry": "The April 2023 revision 015US adds erratum CPX25.",
+            "source_pin_byte_length": 281166,
+            "source_pin_sha256": "118eaed01bd0711a1e8a45b32759575e4aa147d2b680f925e68e409a027d4095",
+            "first_acquisition_and_independent_reverification_unchanged": true,
+            "audit_method": "Direct inspection of the exact byte-pinned PDF cover and revision-history page; cover and history identity fields compared within the same pinned document. This is not a second human review.",
+            "identity_note": null
+          }
         },
         {
           "document_id": "637780",
@@ -525,10 +688,28 @@
           "sha256": "b7bdf798371941505dad79d190d90995cd20872437cddf74ef0e18591549f8d3",
           "successful_url": "https://cdrdv2-public.intel.com/637780/637780_3rd_Gen_Xeon_Scalable_Spec_Update_026US.pdf",
           "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
-          "revision": "NOT_YET_READ_FROM_PDF",
-          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "revision": "026US",
+          "publication_date": "March 2026",
           "first_acquisition_transport": "System.Net.HttpClient",
-          "independent_reverification_transport": "System.Net.HttpWebRequest"
+          "independent_reverification_transport": "System.Net.HttpWebRequest",
+          "pdf_page_count": 60,
+          "cover_revision_audit": {
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "printed_title": "3rd Gen Intel Xeon Scalable Processors, Codename Ice Lake Specification Update",
+            "printed_document_number": "637780-026US",
+            "printed_revision": "026US",
+            "printed_publication_date": "March 2026",
+            "pdf_page_count": 60,
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4,
+            "revision_history_current_entry": "The March 2026 revision 026US adds erratum ICX177.",
+            "source_pin_byte_length": 720987,
+            "source_pin_sha256": "b7bdf798371941505dad79d190d90995cd20872437cddf74ef0e18591549f8d3",
+            "first_acquisition_and_independent_reverification_unchanged": true,
+            "audit_method": "Direct inspection of the exact byte-pinned PDF cover and revision-history page; cover and history identity fields compared within the same pinned document. This is not a second human review.",
+            "identity_note": null
+          }
         },
         {
           "document_id": "709192",
@@ -537,10 +718,28 @@
           "sha256": "95d659150849ee3fae1a92cde94195305072aa926585abdc52e64e05dc9ed6b4",
           "successful_url": "https://cdrdv2-public.intel.com/709192/709192_Intel%C2%AE%20Xeon%C2%AE%20E-2300%20Processor%20Family%20Specification%20Update_Rev004US.pdf",
           "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
-          "revision": "NOT_YET_READ_FROM_PDF",
-          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "revision": "004US",
+          "publication_date": "May 2023",
           "first_acquisition_transport": "System.Net.HttpClient",
-          "independent_reverification_transport": "System.Net.HttpWebRequest"
+          "independent_reverification_transport": "System.Net.HttpWebRequest",
+          "pdf_page_count": 20,
+          "cover_revision_audit": {
+            "status": "COVER_AND_HISTORY_MATCHED_PDF_PAGE_DISTINCT_FROM_PRINTED_PAGE",
+            "printed_title": "Intel Xeon E-2300 Processor Family Specification Update",
+            "printed_document_number": "709192-004US",
+            "printed_revision": "004US",
+            "printed_publication_date": "May 2023",
+            "pdf_page_count": 20,
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 1,
+            "revision_history_current_entry": "The May 2023 revision-history panel records revision 004US and adds erratum RKL33. The panel is on PDF page 4 while its printed page label is 1.",
+            "source_pin_byte_length": 450259,
+            "source_pin_sha256": "95d659150849ee3fae1a92cde94195305072aa926585abdc52e64e05dc9ed6b4",
+            "first_acquisition_and_independent_reverification_unchanged": true,
+            "audit_method": "Direct inspection of the exact byte-pinned PDF cover and revision-history page; cover and history identity fields compared within the same pinned document. This is not a second human review.",
+            "identity_note": "The revision-history panel appears on PDF page 4 but bears printed page label 1. Both anchors are recorded."
+          }
         },
         {
           "document_id": "764616",
@@ -549,10 +748,28 @@
           "sha256": "4e50a4974c47b0f11122524dfc60f87b535c2b74ce00211bc8375b4245ae8e54",
           "successful_url": "https://cdrdv2-public.intel.com/764616/764616_004.pdf",
           "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
-          "revision": "NOT_YET_READ_FROM_PDF",
-          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "revision": "004",
+          "publication_date": "January 2025",
           "first_acquisition_transport": "System.Net.HttpClient",
-          "independent_reverification_transport": "System.Net.HttpWebRequest"
+          "independent_reverification_transport": "System.Net.HttpWebRequest",
+          "pdf_page_count": 18,
+          "cover_revision_audit": {
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "printed_title": "Intel Processor and Intel Core i3 and Intel Core 3 N-Series Specification Update (formerly Alder Lake-N and Twin Lake)",
+            "printed_document_number": "764616-004",
+            "printed_revision": "004",
+            "printed_publication_date": "January 2025",
+            "pdf_page_count": 18,
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4,
+            "revision_history_current_entry": "The January 2025 revision 004 adds the Intel Core 3 N-Series Processor to the document scope.",
+            "source_pin_byte_length": 315112,
+            "source_pin_sha256": "4e50a4974c47b0f11122524dfc60f87b535c2b74ce00211bc8375b4245ae8e54",
+            "first_acquisition_and_independent_reverification_unchanged": true,
+            "audit_method": "Direct inspection of the exact byte-pinned PDF cover and revision-history page; cover and history identity fields compared within the same pinned document. This is not a second human review.",
+            "identity_note": null
+          }
         }
       ],
       "blocked_candidates": [
@@ -774,6 +991,133 @@
         },
         "same_head_pull_request_event": "NOT_FOUND_NO_CLAIM",
         "merge_or_default_branch_update": "NOT_PERFORMED"
+      },
+      "cover_revision_audit": {
+        "status": "COMPLETE_FOR_ALL_12_NEWLY_PINNED_CANDIDATES",
+        "audited_candidate_count": 12,
+        "expected_candidate_count": 12,
+        "byte_identity_reused_from_a3_4_1": true,
+        "new_pdf_downloads_or_hash_changes": 0,
+        "source_workflow_run_id": 47084755208,
+        "source_workflow_job_id": 144177705281,
+        "source_manifest_artifact_id": 15708032049,
+        "records": [
+          {
+            "document_id": "336345",
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4
+          },
+          {
+            "document_id": "336562",
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4
+          },
+          {
+            "document_id": "337346",
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4
+          },
+          {
+            "document_id": "338848",
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4
+          },
+          {
+            "document_id": "338854",
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4
+          },
+          {
+            "document_id": "612204",
+            "status": "CONTENT_IDENTITY_VERIFIED_FILENAME_ALIAS_MISMATCH",
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 5,
+            "revision_history_printed_page_number": 5
+          },
+          {
+            "document_id": "634542",
+            "status": "COVER_AND_HISTORY_MATCHED_DISTINCT_DOCUMENT_NUMBER_AND_REVISION",
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4
+          },
+          {
+            "document_id": "634808",
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4
+          },
+          {
+            "document_id": "634897",
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4
+          },
+          {
+            "document_id": "637780",
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4
+          },
+          {
+            "document_id": "709192",
+            "status": "COVER_AND_HISTORY_MATCHED_PDF_PAGE_DISTINCT_FROM_PRINTED_PAGE",
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 1
+          },
+          {
+            "document_id": "764616",
+            "status": "COVER_AND_HISTORY_MATCHED",
+            "cover_pdf_page_number": 1,
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 4
+          }
+        ],
+        "typed_identity_nuances": [
+          {
+            "document_id": "612204",
+            "type": "FILENAME_REVISION_TOKEN_MISMATCH_BUT_CONTENT_IDENTITY_RESOLVED",
+            "url_filename_token": "612204-002",
+            "printed_content_identity": "612204-003",
+            "controlling_revision": "003",
+            "resolution": "Use the exact PDF content identity 612204-003, revision 003. Do not interpret the URL filename token as the current printed revision."
+          },
+          {
+            "document_id": "634542",
+            "type": "DOCUMENT_NUMBER_SUFFIX_IS_NOT_REVISION",
+            "printed_document_number": "634542-001",
+            "printed_revision": "0.5",
+            "resolution": "Keep the document number and printed revision as separate fields."
+          },
+          {
+            "document_id": "709192",
+            "type": "PDF_PAGE_NUMBER_DIFFERS_FROM_PRINTED_PAGE_LABEL",
+            "revision_history_pdf_page_number": 4,
+            "revision_history_printed_page_number": 1,
+            "resolution": "Record both PDF page and printed page anchors."
+          }
+        ],
+        "reviewer_scope": {
+          "source_bytes": "EXACT_A3_4_1_BYTE_PINNED_PDF",
+          "metadata_review": "COVER_AND_REVISION_HISTORY_PAGE_INSPECTION",
+          "second_human_review": "NOT_PERFORMED_NOT_CLAIMED",
+          "owner_approval_required": false,
+          "owner_approval_claimed": false
+        }
       }
     }
   },
@@ -844,7 +1188,7 @@
     "explicit_blockers": [
       "Twenty of the 35 Intel numeric Specification Update candidates remain BLOCKED after all committed official candidate URLs attempted in A3.4.1 returned HTTP 403.",
       "Document 631123 is classified Intel Confidential in the current Intel EDC result; no access-control bypass is permitted. A public decoder corpus cannot rely on this source.",
-      "The 12 additional documents that were byte-pinned still require exact PDF-cover/revision-history transcription before their revision/date fields may be treated as verified.",
+      "The twelve newly pinned documents have completed A3.4.1-B cover and revision-history transcription; no source vector has yet been derived from these sources.",
       "Eleven legacy product-update URLs and one unlinked Core Series 2 P-core title-only reference have not yet been reconciled to official current document identities.",
       "The microcode release-note census is not a complete authoritative Intel EDC catalog; the EDC catalog comparison remains mandatory.",
       "No official source-page/section mapping has yet been normalized into decoder golden vectors.",

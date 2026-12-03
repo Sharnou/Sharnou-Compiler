@@ -50,7 +50,7 @@ jobs:
           Get-Content -LiteralPath $testLog | ForEach-Object { Write-Host $_ }
           if ($testExit -ne 0) { exit $testExit }
 
-      - name: Run R2.7 cross-artifact audits (R2.7.1 through R2.7.9)
+      - name: Run R2.7 cross-artifact audits (R2.7.1 through R2.7.10)
         shell: powershell
         run: |
           $testLog = Join-Path $env:RUNNER_TEMP 'r27-tests.log'

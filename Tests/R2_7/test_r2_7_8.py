@@ -90,8 +90,8 @@ class R279IntelCandidateCensusTests(unittest.TestCase):
 
     def test_evidence_writer_schema_names_the_combined_r27_9_suite(self) -> None:
         writer = (ROOT / "Tools/R2_7/write_evidence_binding.py").read_text(encoding="utf-8")
-        self.assertIn('"R2.7.1_through_R2.7.9": r27', writer)
-        self.assertIn("R2.7.1-R2.7.9 tests:", writer)
+        self.assertIn('"R2.7.1_through_R2.7.10": r27', writer)
+        self.assertIn("R2.7.1-R2.7.10 tests:", writer)
         self.assertNotIn('"R2.7.1_through_R2.7.8": r27', writer)
 
     def test_no_owner_approval_or_personal_product_sku_is_inferred(self) -> None:

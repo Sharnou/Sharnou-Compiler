@@ -99,5 +99,15 @@ $knownAlternative = @($documents | Where-Object { $_.document_id -eq '336345' })
 Assert-True ($knownAlternative.candidate_urls.Count -eq 2 -and $knownAlternative.candidate_urls[1] -like 'https://cdrdv2-public.intel.com/336345/*') 'known official direct PDF alternative is tried after the legacy endpoint'
 Assert-True (@($knownAlternative.candidate_urls | Select-Object -Unique).Count -eq $knownAlternative.candidate_urls.Count) 'candidate URL lists are deterministic and duplicate-free'
 
-if ($script:passed -ne 34) { throw "Expected 34 source-manifest regression tests; passed $script:passed." }
-Write-Host ("Intel source-manifest tests: {0}/34 PASS" -f $script:passed)
+$sourceRegisterPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'Docs\H4.0-E.3.6.2-R3-Official-Source-Pin-Discovery-Register.json'
+$sourceRegister = Get-Content -LiteralPath $sourceRegisterPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$coverAudit = $sourceRegister.intel.specification_update_discovery.cover_revision_audit
+$auditedPins = @($sourceRegister.intel.specification_update_discovery.additional_successful_byte_pins | Where-Object { $null -ne $_.cover_revision_audit })
+Assert-True ($coverAudit.status -eq 'COMPLETE_FOR_ALL_12_NEWLY_PINNED_CANDIDATES' -and $coverAudit.audited_candidate_count -eq 12 -and $auditedPins.Count -eq 12) 'A3.4.1-B records a complete cover and revision audit for all twelve additional pins'
+$addendumAudit = @($auditedPins | Where-Object { $_.document_id -eq '612204' })[0].cover_revision_audit
+Assert-True ($addendumAudit.printed_revision -eq '003' -and $addendumAudit.printed_document_number -eq '612204-003' -and $addendumAudit.status -eq 'CONTENT_IDENTITY_VERIFIED_FILENAME_ALIAS_MISMATCH' -and $addendumAudit.identity_note -like '*612204-002*') '612204 URL filename token is kept distinct from the verified 003 PDF identity'
+$jasperAudit = @($auditedPins | Where-Object { $_.document_id -eq '634542' })[0].cover_revision_audit
+Assert-True ($jasperAudit.printed_document_number -eq '634542-001' -and $jasperAudit.printed_revision -eq '0.5') '634542 document-number suffix is not misreported as the printed revision'
+
+if ($script:passed -ne 37) { throw "Expected 37 source-manifest regression tests; passed $script:passed." }
+Write-Host ("Intel source-manifest tests: {0}/37 PASS" -f $script:passed)

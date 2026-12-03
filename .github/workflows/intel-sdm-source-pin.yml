@@ -1,4 +1,4 @@
-name: E.3.6.3-A3.4.1 Intel Specification Update per-document source evidence capture
+name: E.3.6.3-A3.4.1-B Intel Specification Update cover and revision audit
 
 on:
   push:
@@ -50,7 +50,7 @@ jobs:
       - name: Upload metadata-only complete-or-partial source evidence
         uses: actions/upload-artifact@v4
         with:
-          name: intel-sdm-a3-4-1-source-evidence-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          name: intel-sdm-a3-4-1-b-cover-audit-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/intel-sdm-source-identity-manifest.json
             ${{ runner.temp }}/intel-sdm-source-byte-verification.json
