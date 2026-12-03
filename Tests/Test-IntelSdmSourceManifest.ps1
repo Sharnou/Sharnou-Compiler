@@ -4,6 +4,7 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Import-Module -Name (Join-Path $PSScriptRoot '..\Tools\E3_6_3\IntelSourcePin.psm1') -Force -ErrorAction Stop
+Import-Module -Name (Join-Path $PSScriptRoot '..\Tools\E3_6_3\IndependentIntelDigest.psm1') -Force -ErrorAction Stop
 
 $script:passed = 0
 function Assert-True {
@@ -42,5 +43,12 @@ Assert-Throws { Assert-ValidPdfBytes -Bytes ([Text.Encoding]::ASCII.GetBytes('<h
 Assert-Throws { Assert-ValidPdfBytes -Bytes ([Text.Encoding]::ASCII.GetBytes('%PDF-1.7 no EOF marker')) } 'truncated PDF without EOF marker rejected'
 Assert-Throws { New-IntelPdfManifestEntry -Document $documents[0] -Bytes $sample -StatusCode 200 -ContentType 'text/html' -FinalUrl $documents[0].url -RetrievedUtc '2026-12-03T00:00:00.0000000Z' -MinimumBytes 16 } 'unexpected content type rejected'
 
-if ($script:passed -ne 11) { throw "Expected 11 source-manifest regression tests; passed $script:passed." }
-Write-Host ("Intel source-manifest tests: {0}/11 PASS" -f $script:passed)
+$expectedIdentity = [pscustomobject]@{ document_id='fixture.pdf'; byte_length=[int64]$sample.LongLength; sha256=(Get-IndependentSha256 -Bytes $sample) }
+Assert-True ((Assert-DocumentByteIdentity -Document $expectedIdentity -Bytes $sample) -eq $expectedIdentity.sha256) 'independent digest verifier accepts exact byte identity'
+$wrongHash = [pscustomobject]@{ document_id='fixture.pdf'; byte_length=[int64]$sample.LongLength; sha256=('0' * 64) }
+Assert-Throws { Assert-DocumentByteIdentity -Document $wrongHash -Bytes $sample } 'independent digest verifier rejects wrong SHA-256'
+$wrongLength = [pscustomobject]@{ document_id='fixture.pdf'; byte_length=([int64]$sample.LongLength + 1); sha256=(Get-IndependentSha256 -Bytes $sample) }
+Assert-Throws { Assert-DocumentByteIdentity -Document $wrongLength -Bytes $sample } 'independent digest verifier rejects wrong byte length'
+
+if ($script:passed -ne 14) { throw "Expected 14 source-manifest regression tests; passed $script:passed." }
+Write-Host ("Intel source-manifest tests: {0}/14 PASS" -f $script:passed)

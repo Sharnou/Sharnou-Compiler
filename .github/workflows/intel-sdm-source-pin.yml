@@ -38,10 +38,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path -LiteralPath $output)) { throw 'Source identity manifest was not created.' }
 
-      - name: Upload metadata-only source identity manifest
+      - name: Independently re-fetch and verify exact PDF bytes (HttpWebRequest)
+        shell: powershell
+        run: |
+          $manifest = Join-Path $env:RUNNER_TEMP 'intel-sdm-source-identity-manifest.json'
+          $verification = Join-Path $env:RUNNER_TEMP 'intel-sdm-source-byte-verification.json'
+          & .\Tools\E3_6_3\Verify-IntelSdmManifest.ps1 -ManifestPath $manifest -OutputPath $verification
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path -LiteralPath $verification)) { throw 'Independent byte verification record was not created.' }
+
+      - name: Upload metadata-only source identity and independent verification
         uses: actions/upload-artifact@v4
         with:
           name: intel-sdm-source-identity-${{ github.run_id }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/intel-sdm-source-identity-manifest.json
+          path: |
+            ${{ runner.temp }}/intel-sdm-source-identity-manifest.json
+            ${{ runner.temp }}/intel-sdm-source-byte-verification.json
           if-no-files-found: error
           retention-days: 90
