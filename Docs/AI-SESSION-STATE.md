@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
-**Branch:** `Sharnou-Compiler`  
+**Branch:** `audit/h4-e36-2-decoder-contract`  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
 
 > This file is the live status snapshot, not a claim that the AI can monitor the repository in the background. Update it at the end of every completed AI work session.
@@ -11,7 +11,7 @@
 
 - **Accepted project direction:** self-contained Sharnou compiler, PE32+ linker, runtime/standard library, Engine, IDE, and Honour War for Windows x64.
 - **User-reported completed history:** Milestones 1-6 passed on the user's Windows PC.
-- **Current development focus:** H.4.0-E.3.6.2/R2.7 decoder architecture and physical-read gate closure on PR #128. R2.7.6 passed on exact head `61f4d3fbfe062cbc6bbb268feb4a0ce80f5977a4` (Windows push run `46990968374`, same-head PR confirmation `46990974571`); full R2.7 and E.3.6.2 remain INCOMPLETE pending explicit owner acceptance. Decoder A/B are absent, the golden corpus is not frozen, and native physical-read execution has not run. PR #128 remains OPEN/DRAFT/UNMERGED; PR #130 remains a stacked draft and must not be merged automatically.
+- **Current development focus:** R3 evidence-only governance on PR #128; R2.7.7 remains qualified on its exact historical head. Current branch HEAD `d9e63fee5750f4cc25394a831423c03c0e634eb1` has an A3.4.1-C route workflow pass (run 47105806491) and Stage 7A workflow pass, but those do not qualify the new A3.4.1-D reconciliation implementation. Intel route findings are 9 independently verified public EDC pages, 4 independently matched PDF byte identities, 5 public pages with no direct PDF endpoint exposed, 1 historical direct-PDF route not byte-pinned, 9 candidates without a confirmed public EDC page route, and confidential hard block 631123. Canonical Intel register remains 26/46 total documents and 15/35 numeric candidates byte-pinned; 20 candidates remain blocked. No native Decoder A/B, frozen corpus, native pointer ABI or physical-read qualification is demonstrated.
 - **Persistent AI status tracker:** [GitHub issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8); update its body and this file after every completed AI generation/repair session.
 - **Actionable blockers:** [Issue #1 - Windows x64 ABI and R25-R4 provenance](https://github.com/Sharnou/Sharnou-Compiler/issues/1); [Issue #9 - frozen 83-case baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9); [Issue #10 - user-local Milestone 7A acceptance](https://github.com/Sharnou/Sharnou-Compiler/issues/10); [Issue #14 - autonomous SharnouDevAgent](https://github.com/Sharnou/Sharnou-Compiler/issues/14).
 - **Milestone 7A repository implementation:** present on the `Sharnou-Compiler` branch; implementation commit `943d24d857b89b9b30a426c8fb4025c05413d6a8`.
@@ -1884,3 +1884,16 @@ The final Intel A2 source-pin run is 47058584672/job 144088066442 on head `88c53
 - Artifact 15709681055; ZIP 10,210 bytes, SHA-256 `ebc38ebcdb8b164fc7aaa129848be9d036de96cc913f059fb12240003801dff2`; embedded JSON 33,097 bytes, SHA-256 `506ab4362d8a19531c03f93f6afea2cecc6db09d0b5bd907c773d14ab0ada2ad`. Both hashes were recomputed locally; embedded HEAD/tree/status match.
 - This is a push-run qualification only. No same-head PR event qualification is claimed.
 - Source set remains PARTIAL: 26/46 pinned, 20/46 blocked; no vectors/corpus. Current next steps remain A3.4.1-B/C, A3.4.2, A3.4.3, A3.4.4, A3.4.5, A3.4.6; A4 AMD terms and E.3.6.4-ABI in parallel.
+
+
+## 2026-12-03 — Evidence-only governance and A3.4.1-D implementation
+
+- Starting branch: `audit/h4-e36-2-decoder-contract`; starting HEAD: `d9e63fee5750f4cc25394a831423c03c0e634eb1`.
+- Mandatory preflight completed: `AI_START_HERE.md`, this state file, development plan, issue register, README, PR #128, current branch and relevant route/qualification workflows inspected.
+- R3 has removed owner attestation from the technical qualification critical path. No owner acceptance is inferred or emitted. Historical plan text that required owner acceptance is superseded by the R3 evidence-only adjudication.
+- A3.4.1-C push run `47105806491`, job `144251174435`, completed successfully. Its logs show route resolver tests 23/23 and a metadata-only artifact (ID `15720895110`, 4,471 bytes, SHA-256 `bbbc503b33c26d0eb8191887b588e7847a5d9ecf25e2315b5703c6841b93c85e`). Workflow log summary: 9 public HTML pages; 4 independent PDF byte matches; 5 pages without an exposed direct PDF endpoint; 1 direct-PDF route not byte-pinned. Nine further IDs have no confirmed public EDC page route; document 631123 remains an access-unattempted Intel Confidential block.
+- Added the A3.4.1-D artifact downloader, evidence reconciler, report writer, 24-case mutation suite and Windows workflow. The workflow verifies the pinned artifact ZIP and reconciles its route rows against the canonical pre-integration source register without modifying that register. Four matched PDF records remain provisional until cover/revision and errata adjudication.
+- Exact-head A3.4.1-D Windows qualification is PENDING until its new workflow runs. No test pass is claimed for the added code yet.
+- Existing qualification remains bounded: R2.7.7 PASS on its exact historical head only. Stage 7A on the starting head is PASS only for that head. No decoder, corpus, ABI, physical-read, RE-5, PE-verifier promotion or merge is claimed.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No new PR, merge, default-branch update or manual workflow dispatch is performed.
+- Next: inspect the exact-head A3.4.1-D and Stage 7A workflow results; repair any failures; only then update the route evidence ledger if the actual artifact reconciliation proves each record. Keep the Intel source set PARTIAL and AMD source scope deferred.

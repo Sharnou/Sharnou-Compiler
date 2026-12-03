@@ -7,6 +7,17 @@ This register separates active blockers from historical findings. Do not close a
 
 ## Active blockers
 
+## H.4.0-E.3.6.3 — Active source-evidence blockers (2026-12-03)
+
+### B4 — Intel EDC discovery ledger is complete as a ledger, but source coverage is PARTIAL
+
+- A3.4.1-C route workflow `47105806491` completed on exact source head `d9e63fee5750f4cc25394a831423c03c0e634eb1`; route tests 23/23. It found 9 independently verified public EDC pages, 4 independently byte-matched PDFs, 5 pages without exposed PDF endpoints, one unpinned direct-PDF route (636674), nine candidates without a confirmed public page and confidential hard block 631123.
+- Pinned metadata artifact: `15720895110`, 4,471 bytes, SHA-256 `bbbc503b33c26d0eb8191887b588e7847a5d9ecf25e2315b5703c6841b93c85e`.
+- Canonical source register remains 26/46 overall documents and 15/35 numeric candidates byte-pinned; 20 candidates remain blocked. Do not add the four route results to canonical counts until the D artifact reconciliation and subsequent cover/revision/errata work has independently established document identities.
+- A3.4.1-D implementation is added under `Tools/E3_6_3_Audit`; exact-head Windows qualification is pending. Keep this issue active until the artifact is hash-verified and all route rows reconcile.
+- The former owner-acceptance dependency is superseded by R3 evidence-only governance. Do not create an OWNER_ACCEPTED event.
+
+
 ### B1 - Frozen 83-case M1-M6 baseline not integrated/provenance-qualified on the default branch
 
 - Tracking issue: [#9 - Restore and pin the exact frozen 83-case Milestone 1-6 regression baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9).
@@ -1033,3 +1044,11 @@ Final documentation-bearing HEAD `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5` pass
 - This is push-run only; no same-head pull_request event qualification is claimed.
 - Intel source universe remains PARTIAL: 26/46 pinned; 20/46 blocked. No vectors or corpus. Owner approval not required or claimed.
 - Next: A3.4.1-B and C; A3.4.2; A3.4.3; A3.4.4; A3.4.5; A3.4.6. A4 AMD and E.3.6.4-ABI in parallel. PR #128/#130 remain open/draft/unmerged.
+
+
+## 2026-12-03 — Governance and source-route audit update
+
+- R3 evidence-only technical adjudication supersedes the prior owner-disposition blocker. No personal promise, owner signature, identity disclosure or financial commitment is a technical qualification prerequisite.
+- The branch A3.4.1-C route workflow and Stage 7A workflow completed successfully on `d9e63fee5750f4cc25394a831423c03c0e634eb1`. Route discovery result is partial; see B4.
+- A3.4.1-D downloader/reconciler/tests/workflow have been generated. Their exact-head qualification is pending and must not be reported as pass until Windows Actions evidence is inspected.
+- Preserve the 83-case baseline/ABI/DevAgent blockers and all historical run records; this session does not resolve them.

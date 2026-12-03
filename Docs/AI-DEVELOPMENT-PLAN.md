@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** H.4.0-E.3.6.2 decoder contract/physical-read closure; E.3.6.3 corpus work remains gated by owner acceptance  
+**Current focus:** A3.4.1-D route-artifact evidence reconciliation; Intel/AMD source closure, vector corpus and native decoder implementation remain evidence-gated
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -885,3 +885,30 @@ No vectors are derived and the corpus is not frozen. Decoder A/B and native phys
 The report, R3 source register and AI state/plan/issue records at HEAD `928812c0f295252b761d139be7ba16a194071d64`, tree `c3d941a6141d46133a7fc33456862d3d7a3cd8fc`, passed Windows Stage 7A push run 47086337893/job 144183296595. R2.6 170/170; R2.7.1–R2.7.9 153/153; encoding 5/5; repository 84/84 UTF-8/no-BOM; Stage7A 23/23; exact-head binding 102 inputs. Artifact 15709681055: ZIP SHA-256 `ebc38ebcdb8b164fc7aaa129848be9d036de96cc913f059fb12240003801dff2`; embedded JSON SHA-256 `506ab4362d8a19531c03f93f6afea2cecc6db09d0b5bd907c773d14ab0ada2ad`. Both hashes independently recomputed and embedded HEAD/tree/status match. Push run only; no same-head PR event claim.
 
 The source universe is still PARTIAL (26/46 pinned, 20/46 blocked). Next: B cover/revision audit for the 12 new pins, C route resolution/typed blockers for 20 blocked, A3.4.2 legacy/title-only reconciliation, A3.4.3 authoritative EDC catalog completeness, A3.4.4 item inventory, A3.4.5 impact adjudication, A3.4.6 closure. A4 and ABI continue in parallel.
+
+
+## 2026-12-03 — Reverse Engineering evidence-only continuation
+
+R3 supersedes the former owner-disposition prerequisite. Technical acceptance must be derived from exact source identities, reproducible tests and independently inspectable evidence; no owner-attestation event is synthesized.
+
+### A3.4.1-C route investigation
+
+The pinned Windows route workflow `47105806491` completed successfully on source head `d9e63fee5750f4cc25394a831423c03c0e634eb1`. Its job ran 23/23 route-resolver tests and produced artifact `15720895110` (4,471 bytes; SHA-256 `bbbc503b33c26d0eb8191887b588e7847a5d9ecf25e2315b5703c6841b93c85e`). The workflow log reports 9 independently verified public pages, 4 independent PDF byte matches, 5 pages with no exposed PDF endpoint, one unpinned direct-PDF candidate, 9 IDs without a confirmed public page and confidential hard block 631123. This is route discovery evidence, not a complete source-set PASS.
+
+### A3.4.1-D — Route Evidence Integration Audit
+
+The D implementation is now present in `Tools/E3_6_3_Audit` with an exact artifact downloader, reconciliation overlay, report writer, mutation tests and a dedicated Windows workflow. It verifies the prior artifact's exact ID/run/name/size/digest, does not forward credentials to storage redirects, enforces approved Intel HTTPS hosts, binds the 20 previously blocked IDs exactly once, and leaves the canonical register unchanged. Four PDF identities remain provisional because their cover/revision and errata applicability are not yet adjudicated.
+
+**Status:** IMPLEMENTATION GENERATED; WINDOWS EXACT-HEAD QUALIFICATION PENDING. A source workflow PASS will qualify only the audit tooling and the integrity of this route artifact, not complete Intel coverage.
+
+### Continuing dependencies
+
+1. A3.4.2 legacy URL reconciliation.
+2. A3.4.3 authoritative Intel EDC catalog completeness.
+3. A3.4.4–A3.4.5 errata inventory and item-level decoder-impact adjudication.
+4. A3.4.6 closure of the declared Intel public-source scope.
+5. A4 AMD APM per-volume byte identities and source-use assessment; otherwise formally defer AMD-derived corpus scope.
+6. E.3.6.3-B closed vector schema; E.3.6.3-C specification-derived expected vectors; E.3.6.3-D immutable evidence-qualified corpus.
+7. E.3.6.4-ABI native 64-bit pointer/length ABI proof, followed by independent Decoder A/B and DPRB physical-read qualification.
+
+No decoder implementation, corpus freeze, PE-verifier promotion, RE-5, default-branch update or merge is authorized by this documentation/audit increment.
