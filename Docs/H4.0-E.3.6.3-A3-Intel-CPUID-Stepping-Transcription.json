@@ -4,7 +4,7 @@
   "generated_date": "2026-12-03",
   "repository": "Sharnou/Sharnou-Compiler",
   "branch": "audit/h4-e36-2-decoder-contract",
-  "status": "SOURCE_TRANSCRIPTION_COMPLETE_MACHINE_RECOMPUTATION_PASS_SECOND_OPERATOR_REVIEW_NOT_CLAIMED",
+  "status": "SOURCE_TRANSCRIPTION_COMPLETE_PRIMARY_BITFIELD_DECODE_DEFINED; INDEPENDENT_TEST_EXECUTION_PENDING",
   "governing_policy": {
     "personal_owner_approval_required": false,
     "owner_approval_claimed": false,
@@ -49,7 +49,7 @@
   "independent_methods": {
     "primary": "Tools/E3_6_3/cpuid_signature.py — fixed-width mask-and-shift extraction.",
     "independent": "R2.7 test module — binary-string slicing by documented bit positions; no shared helper calls.",
-    "equality_requirement": "All eight raw fields plus normalized family/model must match for all 17 rows."
+    "equality_requirement": "All eight raw fields plus normalized family/model must match for all 17 rows in exact-head Windows qualification."
   },
   "transcription_rows": [
     {
@@ -94,7 +94,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -144,7 +144,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -194,7 +194,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -244,7 +244,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -294,7 +294,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -344,7 +344,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -394,7 +394,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -444,7 +444,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -494,7 +494,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -544,7 +544,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -594,7 +594,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -644,7 +644,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -694,7 +694,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -743,7 +743,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -792,7 +792,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -841,7 +841,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -890,7 +890,7 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "PASS",
+        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
         "second_human_reviewer": "NOT_CLAIMED"
@@ -903,8 +903,8 @@
     "source_sha_binding": "PASS",
     "source_page_anchor": "PASS",
     "row_preservation": "PASS",
-    "primary_bitfield_decoder": "PASS",
-    "independent_bitstring_recomputation": "PENDING_TEST_EXECUTION",
+    "primary_bitfield_decoder": "IMPLEMENTED",
+    "independent_bitstring_recomputation": "PENDING_EXACT_HEAD_WINDOWS_TEST",
     "product_sku_selection": "NONE",
     "cpuid_to_feature_profile_adjudication": "NOT_IN_SCOPE_OF_A3.2_TRANSCRIPTION",
     "errata_impact_classification": "NEXT_MILESTONE_A3.3"

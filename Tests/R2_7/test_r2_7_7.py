@@ -199,7 +199,7 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
         source_path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Register.json"
         source_register = json.loads(source_path.read_text(encoding="utf-8"))
         source_by_doc = {x["document_number"]: x for x in source_register["source_discovery"]["candidates"]}
-        rows = data["transcriptions"]
+        rows = data["transcription_rows"]
         self.assertEqual(len(rows), 17)
         counts = {"682436": 7, "792254": 3, "834774": 7}
         for doc, expected_count in counts.items():
@@ -217,7 +217,7 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
         import re
         from Tools.E3_6_3.cpuid_signature import decode_cpuid_signature
         path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json"
-        rows = json.loads(path.read_text(encoding="utf-8"))["transcriptions"]
+        rows = json.loads(path.read_text(encoding="utf-8"))["transcription_rows"]
 
         def independent_bit_slice_decode(signature):
             if not isinstance(signature, str) or re.fullmatch(r"0[xX][0-9a-fA-F]{1,8}", signature) is None:
@@ -251,7 +251,7 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
     def test_a3_2_cpuid_transcription_keeps_product_stepping_and_signature_distinct(self):
         path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json"
         data = json.loads(path.read_text(encoding="utf-8"))
-        rows = data["transcriptions"]
+        rows = data["transcription_rows"]
         self.assertEqual(len({x["record_id"] for x in rows}), 17)
         self.assertGreater(len({x["canonical_cpuid_signature"] for x in rows}), 1)
         self.assertTrue(any(x["canonical_cpuid_signature"] == "0x00090672" for x in rows))
