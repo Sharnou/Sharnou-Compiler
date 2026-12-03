@@ -24,8 +24,6 @@ $actualIds = @($manifest.documents | ForEach-Object { [string]$_.document_id } |
 if (($actualIds -join ',') -ne ($expectedIds -join ',')) {
     throw 'Manifest document IDs do not match the fixed eleven-document Intel SDM source set.'
 }
-    throw 'Manifest document IDs do not match the fixed volume 2A-2D sequence.'
-}
 
 $results = [System.Collections.Generic.List[object]]::new()
 foreach ($document in $manifest.documents) {
