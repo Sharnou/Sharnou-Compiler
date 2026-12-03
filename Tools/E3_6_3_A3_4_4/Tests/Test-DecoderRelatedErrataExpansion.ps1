@@ -66,7 +66,7 @@ Assert-True (@($j.summary_table_rows|Where-Object{$_.source_status_column -ne 'B
 
 
 Assert-True ($j.expansion_document.product_identification.canonical_signature -eq '0x000A06D1' -and $j.expansion_document.product_identification.cpuid_function -eq 'CPUID.(EAX=1):EAX') 'official product identification is pinned to CPUID signature A06D1'
-Assert-True ($j.expansion_document.errata_summary_table.status_column_count -eq 1 -and $j.expansion_document.errata_summary_table.status_column_name -eq 'B-Step') 'only the documented B-Step errata status column is claimed'
+Assert-True (@($j.expansion_document.errata_summary_table.status_columns).Count -eq 1 -and $j.expansion_document.errata_summary_table.status_columns[0] -eq 'B-Step') 'only the documented B-Step errata status column is claimed'
 Assert-True ($j.inventory.product_variants_with_explicit_b_step_status -eq 2 -and $j.inventory.product_variants_unresolved -eq 1) 'UCC/XCC B-step is mapped; HCC H-step remains unresolved'
 
 Assert-True ($j.expansion_document.product_identification.component_rows.UCC.physical_stepping -eq 'B' -and $j.expansion_document.product_identification.component_rows.XCC.physical_stepping -eq 'B' -and $j.expansion_document.product_identification.component_rows.HCC.physical_stepping -eq 'H') 'physical component stepping labels are transcribed without CPUID-based merging'
