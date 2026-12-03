@@ -785,7 +785,7 @@
       "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
       "classification_rationale": "This is product-specific exception behavior; it does not correct or negate the architectural AVX_IFMA feature bit.",
       "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
-      "feature_profile_treatment": "Require AVX_IFMA=1 for the feature profile. Do not infer availability from a missing #UD on affected processors.",
+      "feature_profile_treatment": "Require CPUID.07H.01H:EAX[23] (AVX_IFMA)=1 for the feature profile. Do not infer availability from a missing #UD on affected processors.",
       "product_applicability": {
         "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
         "product_status_vector": [
