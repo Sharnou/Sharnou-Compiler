@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "retrieval_date": "2026-12-03",
   "repository": "Sharnou/Sharnou-Compiler",
-  "status": "DISCOVERY_ONLY_NOT_BYTE_PINNED",
+  "status": "PARTIAL_OFFICIAL_SOURCE_BYTE_PINNING_COMPLETE",
   "hash_policy": "SHA-256 and byte length must be computed from the exact downloaded raw PDF bytes. No web-page metadata, PDF title, ETag, URL, or revision string substitutes for the file hash.",
   "intel": {
     "official_landing_page": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
@@ -26,9 +26,19 @@
         "date": "September 2026",
         "page_count": 697,
         "url": "https://cdrdv2-public.intel.com/929353/253666-093-sdm-vol-2a.pdf",
-        "sha256": "NOT_OBTAINED",
-        "byte_length": null,
-        "status": "DISCOVERED_NOT_BYTE_PINNED"
+        "sha256": "87c5acb6f27e24d9d364841a0d2346c91a8482e36f403409954e2d2a8c817bac",
+        "byte_length": 3404694,
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "etag": "\"6edaf9570c70dfd51793120e7f83c748\"",
+        "last_modified": "2026-09-24T15:32:03.0000000+00:00",
+        "retrieved_utc": "2026-12-03T00:17:08.1256998Z",
+        "independent_reverification": {
+          "status": "PASS",
+          "transport": "System.Net.HttpWebRequest",
+          "result": "Same exact byte length and SHA-256 reproduced by a second download implementation on the same exact-head Windows workflow run."
+        }
       },
       {
         "volume": "2B",
@@ -38,9 +48,19 @@
         "date": "September 2026",
         "page_count": 771,
         "url": "https://cdrdv2-public.intel.com/929354/253667-093-sdm-vol-2b.pdf",
-        "sha256": "NOT_OBTAINED",
-        "byte_length": null,
-        "status": "DISCOVERED_NOT_BYTE_PINNED"
+        "sha256": "a261998ace8e07f624bf3e2486bb6cfe950fb8be8d0dc9631bcecb4c5ec953e4",
+        "byte_length": 6915682,
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "etag": "\"2fb3e882c3d83f2fb6d618fb0734a4dd\"",
+        "last_modified": "2026-09-24T15:34:54.0000000+00:00",
+        "retrieved_utc": "2026-12-03T00:17:08.7733461Z",
+        "independent_reverification": {
+          "status": "PASS",
+          "transport": "System.Net.HttpWebRequest",
+          "result": "Same exact byte length and SHA-256 reproduced by a second download implementation on the same exact-head Windows workflow run."
+        }
       },
       {
         "volume": "2C",
@@ -50,9 +70,19 @@
         "date": "September 2026",
         "page_count": 782,
         "url": "https://cdrdv2-public.intel.com/929355/326018-093-sdm-vol-2c.pdf",
-        "sha256": "NOT_OBTAINED",
-        "byte_length": null,
-        "status": "DISCOVERED_NOT_BYTE_PINNED"
+        "sha256": "86651d693340a6fedb9851e459945eafbab83a877d4bbe2e4575fcfdb531bb68",
+        "byte_length": 3298721,
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "etag": "\"9a9863c917887345a9ef3f04840360a0\"",
+        "last_modified": "2026-10-06T22:39:46.0000000+00:00",
+        "retrieved_utc": "2026-12-03T00:17:09.9413453Z",
+        "independent_reverification": {
+          "status": "PASS",
+          "transport": "System.Net.HttpWebRequest",
+          "result": "Same exact byte length and SHA-256 reproduced by a second download implementation on the same exact-head Windows workflow run."
+        }
       },
       {
         "volume": "2D",
@@ -62,9 +92,19 @@
         "date": "September 2026",
         "page_count": 330,
         "url": "https://cdrdv2-public.intel.com/929356/334569-093-sdm-vol-2d.pdf",
-        "sha256": "NOT_OBTAINED",
-        "byte_length": null,
-        "status": "DISCOVERED_NOT_BYTE_PINNED"
+        "sha256": "17b632da847e4757448e8afc950487b5d489da6c238de4551dc8cf6f799d3dcd",
+        "byte_length": 1814965,
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "etag": "\"5fdf94cce472b897346e246c8b12f41c\"",
+        "last_modified": "2026-09-24T17:13:45.0000000+00:00",
+        "retrieved_utc": "2026-12-03T00:17:10.9485152Z",
+        "independent_reverification": {
+          "status": "PASS",
+          "transport": "System.Net.HttpWebRequest",
+          "result": "Same exact byte length and SHA-256 reproduced by a second download implementation on the same exact-head Windows workflow run."
+        }
       },
       {
         "volume": "1",
@@ -126,7 +166,33 @@
         "byte_length": null,
         "status": "DISCOVERED_NOT_BYTE_PINNED"
       }
-    ]
+    ],
+    "acquisition_evidence": {
+      "status": "PASS",
+      "source_pin_tool_commit": "11f738f65aefc216297bf9f4c693992e838c925f",
+      "workflow_run_id": 47001957067,
+      "attempt": 1,
+      "artifact_id": 15669963696,
+      "artifact_name": "intel-sdm-source-identity-47001957067-attempt-1",
+      "artifact_zip_bytes": 2470,
+      "artifact_zip_sha256": "9686a59c873f61bb4b8c7ff3b5d39de83350cc90abf776103ec62edb59f71a0c",
+      "manifest_file": {
+        "name": "intel-sdm-source-identity-manifest.json",
+        "byte_length": 5747,
+        "sha256": "ce6a63bf021155ce7bd0a64d700394f402bfa0ed0f01bd59e753acc0846f0285"
+      },
+      "independent_verification_file": {
+        "name": "intel-sdm-source-byte-verification.json",
+        "byte_length": 4974,
+        "sha256": "8f802975c5b63d797a35908b17966402ac0099ffad5dd2c3fd03399e386093cc"
+      },
+      "acquisition_transport": "System.Net.HttpClient",
+      "independent_verification_transport": "System.Net.HttpWebRequest",
+      "downloaded_documents": 4,
+      "independently_reverified_documents": 4,
+      "raw_pdf_files_persisted_or_uploaded": false,
+      "scope_limit": "Intel SDM instruction-reference volumes 2A-2D only. This does not pin Volume 1, Volumes 3A-3D, Intel Documentation Changes/errata, or any AMD APM volume."
+    }
   },
   "amd": {
     "official_document_page": "https://docs.amd.com/v/u/en-US/40332_4.09_APM_PUB",
@@ -185,16 +251,20 @@
     }
   },
   "global_byte_status": {
-    "raw_pdf_bytes_obtained_in_this_pass": false,
-    "raw_pdf_sha256_values_obtained": 0,
+    "raw_pdf_bytes_obtained_in_this_pass": true,
+    "raw_pdf_sha256_values_obtained": 4,
+    "independent_reverification_count": 4,
+    "raw_pdf_bytes_retained_or_uploaded": false,
     "source_page_count": 0,
     "corpus_vectors_derived": 0,
     "corpus_frozen": false,
     "explicit_blockers": [
-      "Raw PDF byte downloads were not available in this pass; no source SHA-256 or byte sizes are claimed.",
-      "Intel documentation-change linked filename and embedded cover revision disagree and require resolution.",
-      "AMD use/distribution terms require review before AMD manuals are relied on for reverse-engineering derivations.",
-      "AMD per-volume revisions and separate document byte identities remain incomplete."
+      "Only Intel instruction-reference Volumes 2A-2D are byte-pinned; Intel Volume 1, Volumes 3A-3D and Documentation Changes/errata package remain unresolved.",
+      "Intel Documentation Changes linked filename and embedded cover revision mismatch remains unresolved and must be reconciled using exact bytes.",
+      "AMD combined publication source-use terms require rights review before AMD manuals are used to derive corpus vectors.",
+      "AMD per-volume document identities/revisions/byte sets remain incomplete.",
+      "No official source page/section mappings have yet been derived into decoder vectors."
     ]
-  }
+  },
+  "source_pin_policy": "SHA-256 values are calculated over exact raw PDF response bytes. Each of the four Intel volumes was fetched by System.Net.HttpClient and re-fetched by a separate System.Net.HttpWebRequest implementation; both byte lengths and SHA-256 values matched. The raw PDFs were not persisted to disk or uploaded; only metadata manifests and hashes were retained. These hashes establish the identity of the acquired bytes, not publisher signature authenticity or permission to use copyrighted material."
 }
