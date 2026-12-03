@@ -801,7 +801,7 @@
         "encoding_validity_changed": false,
         "instruction_length_changed": false
       },
-      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "The source describes a product-specific result anomaly under concurrent memory modification. It does not change the encoding, prefix interpretation, operand shape or instruction length. Keep generic decode output unchanged; preserve the concurrency caveat separately.",
       "creates_decoder_vector": false,
       "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
