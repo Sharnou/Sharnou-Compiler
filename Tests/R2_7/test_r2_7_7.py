@@ -28,6 +28,19 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
     def test_all_source_pin_implementation_inputs_are_bound_by_exact_head_writer(self):
         selected = set(write_evidence_binding.tracked_input_paths())
         self.assertTrue(SOURCE_TOOL_PATHS.issubset(selected))
+        a3_evidence_paths = {
+            "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json",
+            "Docs/H4.0-E.3.6.3-A3.2-CPUID-Stepping-Transcription-and-Verification.md",
+            "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Register.json",
+        }
+        self.assertTrue(a3_evidence_paths.issubset(selected))
+        for relative in sorted(a3_evidence_paths):
+            with self.subTest(a3_evidence_path=relative):
+                binding = write_evidence_binding.bind_source_file(relative)
+                self.assertEqual(binding["path"], relative)
+                self.assertRegex(binding["git_blob_sha1"], r"^[0-9a-f]{40}$")
+                self.assertRegex(binding["canonical_blob_sha256"], r"^[0-9a-f]{64}$")
+                self.assertGreater(binding["canonical_blob_bytes"], 0)
         for relative in sorted(SOURCE_TOOL_PATHS):
             with self.subTest(path=relative):
                 binding = write_evidence_binding.bind_source_file(relative)
@@ -246,7 +259,7 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
                 independent = independent_bit_slice_decode(row["canonical_cpuid_signature"])
                 self.assertEqual(primary, independent)
                 self.assertEqual(primary, row["independently_recomputed_fields"])
-                self.assertEqual(row["independent_check"]["status"], "IMPLEMENTED_EXACT_HEAD_TEST_PENDING")
+                self.assertEqual(row["independent_check"]["status"], "PASS")
 
     def test_a3_2_cpuid_transcription_keeps_product_stepping_and_signature_distinct(self):
         path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json"

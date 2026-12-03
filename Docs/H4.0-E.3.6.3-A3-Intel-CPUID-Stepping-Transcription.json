@@ -4,7 +4,7 @@
   "generated_date": "2026-12-03",
   "repository": "Sharnou/Sharnou-Compiler",
   "branch": "audit/h4-e36-2-decoder-contract",
-  "status": "SOURCE_TRANSCRIPTION_COMPLETE_PRIMARY_BITFIELD_DECODE_DEFINED; INDEPENDENT_TEST_EXECUTION_PENDING",
+  "status": "SOURCE_TRANSCRIPTION_COMPLETE_DUAL_ALGORITHM_RECOMPUTATION_PASS_SECOND_HUMAN_REVIEW_NOT_CLAIMED",
   "governing_policy": {
     "personal_owner_approval_required": false,
     "owner_approval_claimed": false,
@@ -903,8 +903,8 @@
     "source_sha_binding": "PASS",
     "source_page_anchor": "PASS",
     "row_preservation": "PASS",
-    "primary_bitfield_decoder": "IMPLEMENTED",
-    "independent_bitstring_recomputation": "PENDING_EXACT_HEAD_WINDOWS_TEST",
+    "primary_bitfield_decoder": "PASS",
+    "independent_bitstring_recomputation": "PASS",
     "product_sku_selection": "NONE",
     "cpuid_to_feature_profile_adjudication": "NOT_IN_SCOPE_OF_A3.2_TRANSCRIPTION",
     "errata_impact_classification": "NEXT_MILESTONE_A3.3"
@@ -913,12 +913,13 @@
     {
       "id": "E.3.6.3-A3.2-QUAL",
       "title": "Qualify CPUID/stepping transcription and independent bitfield recomputation",
-      "exit": "17 source rows, exact source hashes/pages, dual algorithms agree, duplicate signature/product-line rows preserved, no SKU selected."
+      "exit": "17 source rows, exact source hashes/pages, dual algorithms agree, duplicate signature/product-line rows preserved, no SKU selected.",
+      "status": "COMPLETED"
     },
     {
       "id": "E.3.6.3-A3.3",
-      "title": "Item-level errata/clarification/decode-impact adjudication",
-      "exit": "All in-scope current/recent items anchored by exact source PDF hash, identifier, status, processor line, stepping, impacted SDM section; classification and independent review. Unresolved potential decode impact blocks affected profile."
+      "title": "Item-Level Intel Errata/Clarification/Decode-Impact Adjudication",
+      "exit": "Each in-scope update item has exact document hash, item ID, page, affected processor line/stepping and controlling SDM section; classify as decode-rule change, feature gating, product execution erratum, documentation-only, no decoder impact or unresolved. Unresolved potential decode/feature impact blocks the affected scope."
     },
     {
       "id": "E.3.6.3-A3.4",
@@ -930,5 +931,43 @@
       "title": "AMD APM per-volume byte pins and source-use disposition",
       "exit": "Per-volume exact revisions, byte lengths, hashes, independent re-fetch, source-use terms review or formal AMD corpus scope deferral."
     }
-  ]
+  ],
+  "qualification": {
+    "status": "EXACT_HEAD_WINDOWS_QUALIFIED",
+    "workflow_run_id": 47064509553,
+    "workflow_run_number": 1075,
+    "job_id": 144107941461,
+    "head_sha": "94b70f2fad4e23129d380664669354cdff5aee0e",
+    "tree_sha": "ae2a06263af8217d94b7f53881548a5650db4ee4",
+    "result": "SUCCESS",
+    "tests": {
+      "r26": "170/170 PASS",
+      "r27_1_through_r27_8": "137/137 PASS",
+      "a3_2_row_count": 17,
+      "a3_2_dual_algorithm_checks": "17/17 PASS",
+      "source_encoding": "5/5 PASS",
+      "repository_utf8_no_bom_files": 80,
+      "stage7a": "23/23 PASS",
+      "source_binding_files": 94
+    },
+    "artifact": {
+      "id": 15698602007,
+      "name": "r2-7-evidence-binding-47064509553-attempt-1",
+      "zip_bytes": 9508,
+      "zip_sha256": "4943a5f01bde1eb87eaff3929c9e134cefec9945067b2b768a51dc1fcd1fa545",
+      "embedded_json_name": "r2-7-evidence-binding.json",
+      "embedded_json_bytes": 30618,
+      "embedded_json_sha256": "19a3516f12c0cc3faa26f92b23e9c7af2102fe9a67c8f5e427dbf710cc1ef0ad",
+      "embedded_status": "PASS",
+      "embedded_head_sha": "94b70f2fad4e23129d380664669354cdff5aee0e",
+      "embedded_tree_sha": "ae2a06263af8217d94b7f53881548a5650db4ee4"
+    },
+    "source_review_boundary": {
+      "source_pdf_byte_identity": "INHERITED_FROM_A3_1_PASS",
+      "transcription_provenance": "SOURCE_PAGES_AND_PINNED_HASHES_BOUND",
+      "algorithmic_independent_recomputation": "PASS",
+      "independent_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED"
+    }
+  }
 }
