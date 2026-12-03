@@ -88,6 +88,12 @@ class R279IntelCandidateCensusTests(unittest.TestCase):
         self.assertFalse(self.census["census"]["edc_catalog_exhaustive"])
         self.assertFalse(self.census["census"]["complete_intel_product_update_catalog_proven"])
 
+    def test_evidence_writer_schema_names_the_combined_r27_9_suite(self) -> None:
+        writer = (ROOT / "Tools/R2_7/write_evidence_binding.py").read_text(encoding="utf-8")
+        self.assertIn('"R2.7.1_through_R2.7.9": r27', writer)
+        self.assertIn("R2.7.1-R2.7.9 tests:", writer)
+        self.assertNotIn('"R2.7.1_through_R2.7.8": r27', writer)
+
     def test_no_owner_approval_or_personal_product_sku_is_inferred(self) -> None:
         policy = self.census["governing_policy"]
         self.assertFalse(policy["owner_approval_required"])

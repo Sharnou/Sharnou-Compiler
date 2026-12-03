@@ -7875,8 +7875,8 @@
       }
     ],
     "latest_refresh": {
-      "refreshed_from_parent_commit": "44d9bb9934602ea6f85e7846c0b81bb618cace50",
-      "reason": "R2.7.9 adds the Intel A3.4.0 census regression module and updates the Stage 7A audit runner/label. The current Git blob identities are refreshed while prior values remain in history.",
+      "refreshed_from_parent_commit": "0bf767b677afbb33bc8cd23ddeb6b4d35cfd0631",
+      "reason": "R2.7.9 aligns the evidence-binding JSON key/diagnostic with the newly expanded combined suite and adds a regression guarding that schema. The runner/workflow blob IDs are refreshed; previous IDs are retained.",
       "previous_values_preserved": true,
       "entries": [
         {
