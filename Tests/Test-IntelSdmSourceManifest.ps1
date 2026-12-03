@@ -43,7 +43,7 @@ $expectedCandidateIds = @('332689','334663','336345','336562','337346','338025',
 Assert-True ((@($candidateDocuments.document_id | Sort-Object) -join ',') -eq ($expectedCandidateIds -join ',')) 'all 32 numeric candidate IDs match the pinned census in deterministic order'
 Assert-True (@($candidateDocuments | Where-Object { $_.revision -ne 'NOT_YET_READ_FROM_PDF' -or $_.publication_date -ne 'NOT_YET_READ_FROM_PDF' }).Count -eq 0) 'unknown document revisions and dates are not guessed before PDF cover analysis'
 $verifierText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\Tools\E3_6_3\Verify-IntelSdmManifest.ps1'))
-Assert-True ($verifierText -like '*Document Number 252046-085*' -and $verifierText -notlike '*identity conflict remains*') 'verification output preserves the resolved 252046-085 document identity'
+Assert-True ($changeDocument.identity_note -like '*Document Number 252046-085*' -and $changeDocument.revision -eq '085') 'source identity register preserves the resolved 252046-085 cover and revision identity'
 Assert-True (@($documents | Where-Object { $_.volume -in @('1','3A','3B','3C','3D','4') }).Count -eq 6) 'all remaining Intel architecture, system-programming, and MSR volumes are present'
 Assert-True (@($documents | Where-Object { $_.volume -eq 'DOC-CHANGES' }).Count -eq 1) 'exactly one documentation-change source is registered'
 
