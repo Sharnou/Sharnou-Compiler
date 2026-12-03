@@ -24,7 +24,7 @@ $actual=@($j.public_edc_metadata_records|ForEach-Object{[string]$_.document_id})
 Assert-True ((@($actual|Sort-Object) -join ',') -eq (@($expected|Sort-Object) -join ',')) 'public EDC page IDs exactly match the nine route-backed IDs'
 Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.classification -ne 'Public'}).Count -eq 0) 'all public EDC rows classified Public'
 Assert-True (@($j.public_edc_metadata_records|Where-Object{[string]::IsNullOrWhiteSpace($_.page_url)}).Count -eq 0) 'every public EDC record has its official page URL'
-Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.byte_status -match 'CANONICAL_PIN'}).Count -eq 0) 'route-level bytes are not promoted to canonical pins'
+Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.byte_status -match '^CANONICAL_PIN_' -or $_.byte_status -eq 'BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED'}).Count -eq 0) 'route-level bytes are not promoted to canonical pins'
 Assert-True ($j.confidential_edc_records.Count -eq 1 -and $j.confidential_edc_records[0].document_id -eq '631123') '631123 remains separate confidential record'
 Assert-True ($j.confidential_edc_records[0].classification -eq 'Intel Confidential') '631123 confidentiality classification preserved'
 Assert-True ($j.confidential_edc_records[0].access_policy -match 'DO_NOT_FETCH') 'confidential route is not fetched or bypassed'
