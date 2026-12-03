@@ -99,5 +99,5 @@ $knownAlternative = @($documents | Where-Object { $_.document_id -eq '336345' })
 Assert-True ($knownAlternative.candidate_urls.Count -eq 2 -and $knownAlternative.candidate_urls[1] -like 'https://cdrdv2-public.intel.com/336345/*') 'known official direct PDF alternative is tried after the legacy endpoint'
 Assert-True (@($knownAlternative.candidate_urls | Select-Object -Unique).Count -eq $knownAlternative.candidate_urls.Count) 'candidate URL lists are deterministic and duplicate-free'
 
-if ($script:passed -ne 33) { throw "Expected 33 source-manifest regression tests; passed $script:passed." }
-Write-Host ("Intel source-manifest tests: {0}/33 PASS" -f $script:passed)
+if ($script:passed -ne 34) { throw "Expected 34 source-manifest regression tests; passed $script:passed." }
+Write-Host ("Intel source-manifest tests: {0}/34 PASS" -f $script:passed)
