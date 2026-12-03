@@ -176,6 +176,8 @@ try {
         'Sharnou_RE_ReadProbe',
         'Sharnou_RE_ReadFifteenProbe',
         'Sharnou_RE_ReadLengthProbe',
+        'Sharnou_RE_ReadFourteenProbe',
+        'Sharnou_RE_ReadNegativeProbe',
         'Sharnou_RE_WriteProbe',
         'Sharnou_RE_WriteEndProbe',
         'Sharnou_RE_WriteBadValueProbe',
@@ -232,6 +234,8 @@ try {
     $read = $spanCalls['Sharnou_RE_ReadProbe']
     $readFifteen = $spanCalls['Sharnou_RE_ReadFifteenProbe']
     $readLength = $spanCalls['Sharnou_RE_ReadLengthProbe']
+    $readFourteen = $spanCalls['Sharnou_RE_ReadFourteenProbe']
+    $readNegative = $spanCalls['Sharnou_RE_ReadNegativeProbe']
     $write = $spanCalls['Sharnou_RE_WriteProbe']
     $writeEnd = $spanCalls['Sharnou_RE_WriteEndProbe']
     $writeBadValue = $spanCalls['Sharnou_RE_WriteBadValueProbe']
@@ -241,14 +245,23 @@ try {
     $readByte = [int]$read.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, $outputRight.Pointer, [UInt32]$outputRight.Length))
     Record-Result -Name 'Checked span read returns the exact input byte at a valid in-range index' -Passed ($readByte -eq 108)
 
+    $readAt14 = [int]$readFourteen.DynamicInvoke([object[]]@($inputLong.Pointer, [UInt32]15, $outputRight.Pointer, [UInt32]$outputRight.Length))
+    Record-Result -Name 'Checked span read accepts architectural offset 14 when caller length is 15' -Passed ($readAt14 -eq 69)
+
     $readAt15 = [int]$readFifteen.DynamicInvoke([object[]]@($inputLong.Pointer, [UInt32]$inputLong.Length, $outputRight.Pointer, [UInt32]$outputRight.Length))
     Record-Result -Name 'Checked span read rejects offset 15 even when the caller span contains more bytes' -Passed ($readAt15 -eq -1)
 
     $readAtLength = [int]$readLength.DynamicInvoke([object[]]@($inputEmpty.Pointer, [UInt32]0, $outputRight.Pointer, [UInt32]$outputRight.Length))
     Record-Result -Name 'Checked span read rejects index equal to the caller-provided zero length' -Passed ($readAtLength -eq -1)
 
+    $readNegativeIndex = [int]$readNegative.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, $outputRight.Pointer, [UInt32]$outputRight.Length))
+    Record-Result -Name 'Checked span read rejects a negative index' -Passed ($readNegativeIndex -eq -1)
+
     $readNull = [int]$read.DynamicInvoke([object[]]@([IntPtr]::Zero, [UInt32]0, $outputRight.Pointer, [UInt32]$outputRight.Length))
-    Record-Result -Name 'Checked span read rejects a null input pointer without dereference' -Passed ($readNull -eq -1)
+    Record-Result -Name 'Checked span read rejects a null input pointer paired with zero length' -Passed ($readNull -eq -1)
+
+    $readNullNonzero = [int]$read.DynamicInvoke([object[]]@([IntPtr]::Zero, [UInt32]1, $outputRight.Pointer, [UInt32]$outputRight.Length))
+    Record-Result -Name 'Checked span read rejects a null input pointer paired with nonzero length' -Passed ($readNullNonzero -eq -1)
 
     $nearUserAddress = [IntPtr]::new([Int64]140737488355312) # 0x00007FFFFFFFFFF0; span end exceeds lower canonical user range.
     $readOverflow = [int]$read.DynamicInvoke([object[]]@($nearUserAddress, [UInt32]32, $outputRight.Pointer, [UInt32]$outputRight.Length))
@@ -284,7 +297,7 @@ try {
         for ($i = 0; $i -lt $workerCount; $i++) {
             $events.Add([System.Threading.ManualResetEvent]::new($false))
             $state = [object[]]@(
-                $aCall, $inputLeft.Pointer, [UInt32]$inputLeft.Length,
+                $read, $inputLeft.Pointer, [UInt32]$inputLeft.Length,
                 $outputRight.Pointer, [UInt32]$outputRight.Length,
                 $concurrentResults, [int]$i, $events[$i]
             )
@@ -295,13 +308,13 @@ try {
             if (-not $events[$i].WaitOne(15000)) { throw "Native export worker $i timed out." }
         }
         $concurrentPassed = $true
-        foreach ($value in $concurrentResults) { if ($value -ne 2) { $concurrentPassed = $false; break } }
-        Record-Result -Name 'Eight concurrent native calls are re-entrant and return independent deterministic results' -Passed $concurrentPassed
+        foreach ($value in $concurrentResults) { if ($value -ne 108) { $concurrentPassed = $false; break } }
+        Record-Result -Name 'Eight concurrent bounded-span reads are re-entrant and return independent byte values' -Passed $concurrentPassed
     } finally {
         foreach ($event in $events) { $event.Dispose() }
     }
 
-    $expectedTotal = 23
+    $expectedTotal = 26
     $total = $script:passed + $script:failed
     Write-Host ("Native DLL host invocation tests: {0} passed, {1} failed, {2} total." -f $script:passed, $script:failed, $total)
     if ($total -ne $expectedTotal -or $script:failed -ne 0) { throw "Host invocation accounting/qualification failed: expected $expectedTotal records, observed $total, failures $($script:failed)." }
@@ -326,9 +339,9 @@ try {
         compiler_sha256 = Get-FileSha256 -Path (Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1')
         verifier_sha256 = Get-FileSha256 -Path (Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1')
         test_sha256 = Get-FileSha256 -Path $MyInvocation.MyCommand.Path
-        export_names = @('Sharnou_RE_AProbe', 'Sharnou_RE_ReadFifteenProbe', 'Sharnou_RE_ReadLengthProbe', 'Sharnou_RE_ReadProbe', 'Sharnou_RE_WriteBadValueProbe', 'Sharnou_RE_WriteEndProbe', 'Sharnou_RE_WriteNegativeIndexProbe', 'Sharnou_RE_WriteNullProbe', 'Sharnou_RE_WriteProbe', 'Sharnou_RE_ZProbe')
+        export_names = @('Sharnou_RE_AProbe', 'Sharnou_RE_ReadFifteenProbe', 'Sharnou_RE_ReadFourteenProbe', 'Sharnou_RE_ReadLengthProbe', 'Sharnou_RE_ReadNegativeProbe', 'Sharnou_RE_ReadProbe', 'Sharnou_RE_WriteBadValueProbe', 'Sharnou_RE_WriteEndProbe', 'Sharnou_RE_WriteNegativeIndexProbe', 'Sharnou_RE_WriteNullProbe', 'Sharnou_RE_WriteProbe', 'Sharnou_RE_ZProbe')
         pointer_values_hex = @(('0x{0:X16}' -f $inputHigh), ('0x{0:X16}' -f $outputHigh))
-        qualification_scope = @('LoadLibraryW', 'GetProcAddress exact export names', 'Win64 four integer-slot pointer/length ABI', 'actual 64-bit pointer dereference', 'exact byte lengths', 'null/zero-length pair', 'deterministic repeated native calls', 'eight concurrent calls through the same read-only synthetic export', 'bounded span read enforcing caller length and 15-byte ceiling', 'bounded span write enforcing capacity and byte value', 'null, negative-index, offset-15, and pointer-endpoint rejection')
+        qualification_scope = @('LoadLibraryW', 'GetProcAddress exact export names', 'Win64 four integer-slot pointer/length ABI', 'actual 64-bit pointer dereference', 'exact byte lengths', 'null/zero-length pair', 'deterministic repeated native calls', 'eight concurrent bounded-span reads through the same synthetic export', 'bounded span read enforcing caller length and 15-byte ceiling', 'bounded span write enforcing capacity and byte value', 'null, negative-index, offset-15, and pointer-endpoint rejection')
         explicit_nonclaims = @('no general-purpose arbitrary memory access API', 'no guard-page or hardware-watchpoint physical-read proof', 'no decoder implementation or instruction semantics', 'no instruction semantics', 'no Decoder A/B', 'no normative vector corpus', 'no DPRB physical-read proof')
     }
     $evidencePath = Join-Path $build 'pe-dll-host-invocation-evidence.json'
