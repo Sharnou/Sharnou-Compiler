@@ -11,7 +11,16 @@ function Test-Ledger($x){
  if($x.artifact -cne 'SHARNOU.H4.E3.6.3.A3_4_4_INTEL_DECODER_RELATED_ERRATA_EXPANSION'){return $false}
  if($x.status -cne 'PARTIAL_ONE_DOCUMENT_SUMMARY_INVENTORY_AND_TARGETED_DETAIL_SCREEN'){return $false}
  if($x.inventory.document_id -cne '835486-017US' -or $x.inventory.summary_row_count -ne 103 -or $x.inventory.detail_screen_item_count -ne 19){return $false}
+ if($x.expansion_document.product_identification.canonical_signature -cne '0x000A06D1' -or $x.expansion_document.product_identification.component_rows.UCC.physical_stepping -cne 'B' -or $x.expansion_document.product_identification.component_rows.XCC.physical_stepping -cne 'B' -or $x.expansion_document.product_identification.component_rows.HCC.physical_stepping -cne 'H'){return $false}
  if(@($x.summary_table_rows).Count -ne 103 -or @($x.summary_table_rows.erratum_id|Select-Object -Unique).Count -ne 103){return $false}
+ if($x.expansion_document.errata_summary_table.status_columns.Count -ne 1 -or $x.expansion_document.errata_summary_table.status_columns[0] -cne 'B-Step'){return $false}
+ foreach($summaryRow in $x.summary_table_rows){
+  $idText=[string]$summaryRow.erratum_id
+  $n=[int]$idText.Substring(3)
+  if($summaryRow.source_status_column -cne 'B-Step' -or $summaryRow.b_step_status -cne $summaryRow.status -or [int]$summaryRow.source_anchor.html_line -ne (82+$n)){return $false}
+  if($summaryRow.cpuid_signature -cne '0x000A06D1' -or @($summaryRow.product_component_stepping_applicability.explicitly_b_step_variants|Where-Object{$_ -notin @('UCC','XCC')}).Count -ne 0){return $false}
+  if($summaryRow.product_component_stepping_applicability.unresolved_variants -notcontains 'HCC'){return $false}
+ }
  if($x.inventory.pdf_byte_pin_status -cne 'NOT_PINNED' -or $x.expansion_document.pdf_sha256 -ne $null -or $x.expansion_document.pdf_byte_length -ne $null){return $false}
  if($x.governing_policy.canonical_source_register_modified -ne $false -or $x.governing_policy.decoder_vectors_derived -ne $false -or $x.governing_policy.corpus_frozen -ne $false){return $false}
  foreach($r in $x.targeted_detail_adjudications){
@@ -52,9 +61,16 @@ Assert-True ($j.expansion_document.classification -eq 'Public' -and $j.expansion
 Assert-True ($j.expansion_document.pdf_byte_pin_status -eq 'NOT_PINNED' -and $null -eq $j.expansion_document.pdf_sha256) 'public HTML is not misrepresented as a byte pin'
 Assert-True ($j.expansion_document.source_use_permission -eq 'NOT_ADJUDICATED') 'source-use permission is explicitly unadjudicated'
 
+Assert-True ($j.result.summary_table_row_anchor_count -eq 103 -and $j.result.b_step_status_column_rows -eq 103) 'all 103 summary rows bind to the official B-Step table and individual HTML anchors'
+Assert-True (@($j.summary_table_rows|Where-Object{$_.source_status_column -ne 'B-Step' -or $_.b_step_status -ne $_.status -or -not $_.source_anchor.html_line}).Count -eq 0) 'every summary row has exact status-column and source-line evidence'
+
+
 Assert-True ($j.expansion_document.product_identification.canonical_signature -eq '0x000A06D1' -and $j.expansion_document.product_identification.cpuid_function -eq 'CPUID.(EAX=1):EAX') 'official product identification is pinned to CPUID signature A06D1'
 Assert-True ($j.expansion_document.errata_summary_table.status_column_count -eq 1 -and $j.expansion_document.errata_summary_table.status_column_name -eq 'B-Step') 'only the documented B-Step errata status column is claimed'
 Assert-True ($j.inventory.product_variants_with_explicit_b_step_status -eq 2 -and $j.inventory.product_variants_unresolved -eq 1) 'UCC/XCC B-step is mapped; HCC H-step remains unresolved'
+
+Assert-True ($j.expansion_document.product_identification.component_rows.UCC.physical_stepping -eq 'B' -and $j.expansion_document.product_identification.component_rows.XCC.physical_stepping -eq 'B' -and $j.expansion_document.product_identification.component_rows.HCC.physical_stepping -eq 'H') 'physical component stepping labels are transcribed without CPUID-based merging'
+
 $statusMismatches=@()
 foreach($item in $j.targeted_detail_adjudications){
  $summary=@($j.summary_table_rows|Where-Object{$_.erratum_id -eq $item.item_id})
@@ -112,7 +128,9 @@ $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.summary_table_rows=@($bad
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'summary row missing'}} 'mutation: missing summary row is detected'
 $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.targeted_detail_adjudications[0].product_applicability_status.unresolved_components=@()
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'HCC silently mapped'}} 'mutation: HCC cannot inherit B-Step status through shared CPUID'
+$bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.summary_table_rows[0].source_anchor.html_line=999
+Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'summary HTML anchor altered'}} 'mutation: summary table row anchors are integrity checked'
 $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.governing_policy.corpus_frozen=$true
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'corpus frozen'}} 'mutation: corpus freeze cannot be promoted by errata inventory'
-if($script:passed -ne 80){throw ('Expected 80 assertions; actual '+$script:passed)}
-Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/80 PASS')
+if($script:passed -ne 84){throw ('Expected 84 assertions; actual '+$script:passed)}
+Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/84 PASS')

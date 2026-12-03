@@ -90,517 +90,2886 @@
     {
       "erratum_id": "GNR1",
       "status": "No Fix",
-      "title": "Intel VT-d Remapping Hardware Does Not Perform Reserved(0) Check on PGSNP Field of Scalable-Mode PASID Table Entry"
+      "title": "Intel VT-d Remapping Hardware Does Not Perform Reserved(0) Check on PGSNP Field of Scalable-Mode PASID Table Entry",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 83
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR2",
       "status": "No Fix",
-      "title": "Remapping Hardware May Set Access/Dirty Bits in a First-stage Page-table Entry"
+      "title": "Remapping Hardware May Set Access/Dirty Bits in a First-stage Page-table Entry",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 84
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR3",
       "status": "No Fix",
-      "title": "Machine Check Bank 4 UCNA Errors May Not be Signaled"
+      "title": "Machine Check Bank 4 UCNA Errors May Not be Signaled",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 85
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR4",
       "status": "No Fix",
-      "title": "Platform May Hang if System Software Sends a Page Group Response or DevTLB Invalidation to Non-existent Requester ID"
+      "title": "Platform May Hang if System Software Sends a Page Group Response or DevTLB Invalidation to Non-existent Requester ID",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 86
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR5",
       "status": "No Fix",
-      "title": "Remapping Hardware Implements Bits [31:16] of the three Event Data Registers as Read-Writable"
+      "title": "Remapping Hardware Implements Bits [31:16] of the three Event Data Registers as Read-Writable",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 87
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR6",
       "status": "No Fix",
-      "title": "Processor May Hang if Warm Reset Triggers During BIOS Initialization"
+      "title": "Processor May Hang if Warm Reset Triggers During BIOS Initialization",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 88
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR7",
       "status": "No Fix",
-      "title": "Unexpected Rollover in MBM Counters"
+      "title": "Unexpected Rollover in MBM Counters",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 89
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR8",
       "status": "No Fix",
-      "title": "Remapping Hardware May Encounter Incorrect Error Code in Invalidation Queue Error Record Register"
+      "title": "Remapping Hardware May Encounter Incorrect Error Code in Invalidation Queue Error Record Register",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 90
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR9",
       "status": "No Fix",
-      "title": "Performance Monitoring Events TOPDOWN.BACKEND_BOUND_SLOTS and IDQ_BUBBLES May be Inaccurate"
+      "title": "Performance Monitoring Events TOPDOWN.BACKEND_BOUND_SLOTS and IDQ_BUBBLES May be Inaccurate",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 91
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR10",
       "status": "No Fix",
-      "title": "Performance Monitoring Event IDQ.MS_UOPS May Undercount"
+      "title": "Performance Monitoring Event IDQ.MS_UOPS May Undercount",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 92
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR11",
       "status": "No Fix",
-      "title": "TILEDATA State May Be Saved Incorrectly"
+      "title": "TILEDATA State May Be Saved Incorrectly",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 93
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR12",
       "status": "No Fix",
-      "title": "RDT MBM May Overcount Memory Bandwidth Measurements"
+      "title": "RDT MBM May Overcount Memory Bandwidth Measurements",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 94
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR13",
       "status": "No Fix",
-      "title": "Intel QAT Accelerator May Violate ATS Invalidation Completion Ordering"
+      "title": "Intel QAT Accelerator May Violate ATS Invalidation Completion Ordering",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 95
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR14",
       "status": "No Fix",
-      "title": "Intel QAT Accelerator Device May Not Invalidate PASID Supervisor-Privilege Translations"
+      "title": "Intel QAT Accelerator Device May Not Invalidate PASID Supervisor-Privilege Translations",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 96
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR15",
       "status": "No Fix",
-      "title": "RTTO May Occur at Lower Link Speed And Reduce Link Width"
+      "title": "RTTO May Occur at Lower Link Speed And Reduce Link Width",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 97
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR16",
       "status": "No Fix",
-      "title": "PCIe Root Port May Fail to Set The RICFM Bit"
+      "title": "PCIe Root Port May Fail to Set The RICFM Bit",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 98
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR17",
       "status": "No Fix",
-      "title": "Intel IAA Drop Initial Bits Field in AECS May Not Clear When Drop Initial Bits field is 8 Times Source1 Size"
+      "title": "Intel IAA Drop Initial Bits Field in AECS May Not Clear When Drop Initial Bits field is 8 Times Source1 Size",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 99
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR18",
       "status": "No Fix",
-      "title": "Intel IAA/Intel DSA May Not Report Interrupt PASID Check Failure Error"
+      "title": "Intel IAA/Intel DSA May Not Report Interrupt PASID Check Failure Error",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 100
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR19",
       "status": "No Fix",
-      "title": "The Processor May Drop Noncompliant Posted Peer-to-Peer Transactions"
+      "title": "The Processor May Drop Noncompliant Posted Peer-to-Peer Transactions",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 101
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR20",
       "status": "No Fix",
-      "title": "Single Step on Branches Might be Missed When VMM Enables Notification On VM Exit"
+      "title": "Single Step on Branches Might be Missed When VMM Enables Notification On VM Exit",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 102
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR21",
       "status": "No Fix",
-      "title": "Remapping Hardware May Not Generate a Page Request Group Response Message While Operating in Legacy Mode or Abort DMA Mode"
+      "title": "Remapping Hardware May Not Generate a Page Request Group Response Message While Operating in Legacy Mode or Abort DMA Mode",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 103
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR22",
       "status": "Fixed",
-      "title": "Remapping Hardware May Abort ZLR to Second-Stage Write Only Pages"
+      "title": "Remapping Hardware May Abort ZLR to Second-Stage Write Only Pages",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 104
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR23",
       "status": "No Fix",
-      "title": "Remapping Hardware Does Not Perform Reserved (0) Check in Page Response Descriptor"
+      "title": "Remapping Hardware Does Not Perform Reserved (0) Check in Page Response Descriptor",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 105
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR24",
       "status": "Fixed",
-      "title": "The Time-Stamp Counter May Report an Incorrect Value"
+      "title": "The Time-Stamp Counter May Report an Incorrect Value",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 106
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR25",
       "status": "No Fix",
-      "title": "CHA UCNA Errors May Be Incorrectly Controlled by MC7_CTL Enable Bits"
+      "title": "CHA UCNA Errors May Be Incorrectly Controlled by MC7_CTL Enable Bits",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 107
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR26",
       "status": "No Fix",
-      "title": "Errors May Occur During TOR CrashDump"
+      "title": "Errors May Occur During TOR CrashDump",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 108
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR27",
       "status": "No Fix",
-      "title": "TOR_TIMEOUT May Occur Due to RID Values Outside Range Limit"
+      "title": "TOR_TIMEOUT May Occur Due to RID Values Outside Range Limit",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 109
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR28",
       "status": "Removed",
-      "title": "Removed"
+      "title": "Removed",
+      "source_status_column": "B-Step",
+      "b_step_status": "Removed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 110
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR29",
       "status": "No Fix",
-      "title": "RETRY_RD_ERR_LOG_MISC.DDR5_9x4_half_device Bit May Be Incorrect"
+      "title": "RETRY_RD_ERR_LOG_MISC.DDR5_9x4_half_device Bit May Be Incorrect",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 111
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR30",
       "status": "No Fix",
-      "title": "Intel DSA Memory Write with Incorrect Parity May Result in a System Crash"
+      "title": "Intel DSA Memory Write with Incorrect Parity May Result in a System Crash",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 112
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR31",
       "status": "No Fix",
-      "title": "Intel IAA Expand Operation With PRLE Format Input May Return an Error"
+      "title": "Intel IAA Expand Operation With PRLE Format Input May Return an Error",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 113
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR32",
       "status": "No Fix",
-      "title": "RDT MBA Cannot Throttle to Minimum Bandwidth"
+      "title": "RDT MBA Cannot Throttle to Minimum Bandwidth",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 114
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR33",
       "status": "No Fix",
-      "title": "APPP Error May be Logged Incorrectly in Machine Check Status Register ADDRV"
+      "title": "APPP Error May be Logged Incorrectly in Machine Check Status Register ADDRV",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 115
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR34",
       "status": "No Fix",
-      "title": "Intel DSA Does Not Report IDPT Entry in SWERROR or Event Log"
+      "title": "Intel DSA Does Not Report IDPT Entry in SWERROR or Event Log",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 116
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR35",
       "status": "No Fix",
-      "title": "UBOXERRMISC_CFG Registers Do Not Log Errors"
+      "title": "UBOXERRMISC_CFG Registers Do Not Log Errors",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 117
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR36",
       "status": "No Fix",
-      "title": "Intel DSA and Intel IAA Devices May Cause a Machine Check"
+      "title": "Intel DSA and Intel IAA Devices May Cause a Machine Check",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 118
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR37",
       "status": "No Fix",
-      "title": "Intel DSA and Intel IAA Devices May Cause Invalid Translation Caching"
+      "title": "Intel DSA and Intel IAA Devices May Cause Invalid Translation Caching",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 119
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR38",
       "status": "No Fix",
-      "title": "Incorrect FROM_IP Value For an RTM Abort in BTM or BTS May be Observed"
+      "title": "Incorrect FROM_IP Value For an RTM Abort in BTM or BTS May be Observed",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 120
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR39",
       "status": "No Fix",
-      "title": "Intel PT Trace May Contain Incorrect Data When Configured With Single Range Output Larger Than 4KB"
+      "title": "Intel PT Trace May Contain Incorrect Data When Configured With Single Range Output Larger Than 4KB",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 121
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR40",
       "status": "No Fix",
-      "title": "S and AR Bits of MCi_STATUS Registers Unexpectedly Cleared by UCNA or CE"
+      "title": "S and AR Bits of MCi_STATUS Registers Unexpectedly Cleared by UCNA or CE",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 122
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR41",
       "status": "No Fix",
-      "title": "Completion Timeout When Using Link IDE And Selective IDE"
+      "title": "Completion Timeout When Using Link IDE And Selective IDE",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 123
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR42",
       "status": "No Fix",
-      "title": "Mirrored 128b ECC Mode May Not Log DRAM Address With Poison"
+      "title": "Mirrored 128b ECC Mode May Not Log DRAM Address With Poison",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 124
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR43",
       "status": "No Fix",
-      "title": "Processor May Hang When AMX_OPS_RETIRED PMON Event is Counted"
+      "title": "Processor May Hang When AMX_OPS_RETIRED PMON Event is Counted",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 125
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR44",
       "status": "Fixed",
-      "title": "Some PECI Wire Commands May Not be Serviced"
+      "title": "Some PECI Wire Commands May Not be Serviced",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 126
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR45",
       "status": "No Fix",
-      "title": "System Hang When Page Request Message Issued From Discrete Device"
+      "title": "System Hang When Page Request Message Issued From Discrete Device",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 127
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR46",
       "status": "No Fix",
-      "title": "PLR and PEM PCS_PSTATE Not Asserted or Incremented"
+      "title": "PLR and PEM PCS_PSTATE Not Asserted or Incremented",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 128
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR47",
       "status": "Fixed",
-      "title": "Invalid BMC Frame Data During Reset Cycling"
+      "title": "Invalid BMC Frame Data During Reset Cycling",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 129
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR48",
       "status": "No Fix",
-      "title": "Unable to Access 32-bit Address MMIO Registers Out of Band"
+      "title": "Unable to Access 32-bit Address MMIO Registers Out of Band",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 130
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR49",
       "status": "No Fix",
-      "title": "PCIe TLP May be Lost After Link Down Event"
+      "title": "PCIe TLP May be Lost After Link Down Event",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 131
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR50",
       "status": "No Fix",
-      "title": "Intel IAA Decompression Logic May Return Incorrect Values in Completion Record When All Source 1 Data is Dropped"
+      "title": "Intel IAA Decompression Logic May Return Incorrect Values in Completion Record When All Source 1 Data is Dropped",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 132
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR51",
       "status": "No Fix",
-      "title": "Remapping Hardware with Major Version Number 6 Incorrectly Advertises the ESRTPS Support"
+      "title": "Remapping Hardware with Major Version Number 6 Incorrectly Advertises the ESRTPS Support",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 133
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR52",
       "status": "No Fix",
-      "title": "Reserved(0) Check For a PASID Table Entry May Not Happen For a DMA Request"
+      "title": "Reserved(0) Check For a PASID Table Entry May Not Happen For a DMA Request",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 134
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR53",
       "status": "No Fix",
-      "title": "Remapping Hardware Will Not Report The PASID Value For RTA.2 Faults in Modes Other Than Scalable Mode"
+      "title": "Remapping Hardware Will Not Report The PASID Value For RTA.2 Faults in Modes Other Than Scalable Mode",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 135
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR54",
       "status": "No Fix",
-      "title": "Remapping Hardware Does Not Perform a Reserved(0) Check in Interrupt Remap Table Entry"
+      "title": "Remapping Hardware Does Not Perform a Reserved(0) Check in Interrupt Remap Table Entry",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 136
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR55",
       "status": "No Fix",
-      "title": "Unexpected Recoveries With ASPM L1 in CXL Endpoint"
+      "title": "Unexpected Recoveries With ASPM L1 in CXL Endpoint",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 137
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR56",
       "status": "No Fix",
-      "title": "PCIe Infinite Recovery Loop During Link Equalization"
+      "title": "PCIe Infinite Recovery Loop During Link Equalization",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 138
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR57",
       "status": "No Fix",
-      "title": "Incorrect B2CMI MCi_STATUS_SHADOW.CORRCOUNT Value"
+      "title": "Incorrect B2CMI MCi_STATUS_SHADOW.CORRCOUNT Value",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 139
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR58",
       "status": "Fixed",
-      "title": "Boot Failure During BIOS Update With Missing CHA RTID Table"
+      "title": "Boot Failure During BIOS Update With Missing CHA RTID Table",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 140
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR59",
       "status": "Fixed",
-      "title": "Incorrect RAPL PPL1 Limit"
+      "title": "Incorrect RAPL PPL1 Limit",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 141
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR60",
       "status": "No Fix",
-      "title": "Incorrect Values For CHA ALL0 And CHA ALL1"
+      "title": "Incorrect Values For CHA ALL0 And CHA ALL1",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 142
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR61",
       "status": "Fixed",
-      "title": "Internal Timer Machine Check Error May Cause System Hang"
+      "title": "Internal Timer Machine Check Error May Cause System Hang",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 143
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR62",
       "status": "Fixed",
-      "title": "REP SCASB or REP CMPSB Instructions May Return Incorrect Results"
+      "title": "REP SCASB or REP CMPSB Instructions May Return Incorrect Results",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 144
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR63",
       "status": "Fixed",
-      "title": "System Hang During Sideband And Traffic To B2CXL"
+      "title": "System Hang During Sideband And Traffic To B2CXL",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 145
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR64",
       "status": "No Fix",
-      "title": "SYS_RESET_N Trigger May Lead to MCA_GPSB_TIMEOUT"
+      "title": "SYS_RESET_N Trigger May Lead to MCA_GPSB_TIMEOUT",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 146
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR65",
       "status": "Fixed",
-      "title": "Intel OOBM Services Module RDIAMSREX Command Unable to Access MSRs Under IERR Conditions"
+      "title": "Intel OOBM Services Module RDIAMSREX Command Unable to Access MSRs Under IERR Conditions",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 147
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR66",
       "status": "No Fix",
-      "title": "CXL Mode Incorrectly Identifies ASPM L1 Aborts"
+      "title": "CXL Mode Incorrectly Identifies ASPM L1 Aborts",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 148
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR67",
       "status": "No Fix",
-      "title": "PCIe Root Port May Not Reduce Link Width"
+      "title": "PCIe Root Port May Not Reduce Link Width",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 149
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR68",
       "status": "No Fix",
-      "title": "Intel PT Incorrect CR3-Filtering"
+      "title": "Intel PT Incorrect CR3-Filtering",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 150
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR69",
       "status": "No Fix",
-      "title": "Address May Not be Logged For a UCR Error Detected in The MLC"
+      "title": "Address May Not be Logged For a UCR Error Detected in The MLC",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 151
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR70",
       "status": "No Fix",
-      "title": "Incorrect Last Branch From Value in BTS Branch Record During a Task Switch"
+      "title": "Incorrect Last Branch From Value in BTS Branch Record During a Task Switch",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 152
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR71",
       "status": "No Fix",
-      "title": "VMREAD/VMWRITE Instructions May Not Fail When Accessing an Unsupported Field in VMCS"
+      "title": "VMREAD/VMWRITE Instructions May Not Fail When Accessing an Unsupported Field in VMCS",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 153
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR72",
       "status": "No Fix",
-      "title": "PMON Unit Control Unfreeze May Cause COUNTERVALUE Registers to Overcount"
+      "title": "PMON Unit Control Unfreeze May Cause COUNTERVALUE Registers to Overcount",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 154
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR73",
       "status": "Fixed",
-      "title": "HPR_CAUSE0 Not Cleared With a Global Reset or Wake Event"
+      "title": "HPR_CAUSE0 Not Cleared With a Global Reset or Wake Event",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 155
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR74",
       "status": "No Fix",
-      "title": "Performance Monitoring Event MEMORY_ACTIVITY.STALLS_L2_MISS May Undercount"
+      "title": "Performance Monitoring Event MEMORY_ACTIVITY.STALLS_L2_MISS May Undercount",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 156
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR75",
       "status": "Fixed",
-      "title": "System Reset May Incorrectly Overwrite Previous Crashlog"
+      "title": "System Reset May Incorrectly Overwrite Previous Crashlog",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 157
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR76",
       "status": "No Fix",
-      "title": "Instruction Timeout VM Exit Will Not Set Guest RFLAGS.RF During #UD"
+      "title": "Instruction Timeout VM Exit Will Not Set Guest RFLAGS.RF During #UD",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 158
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR77",
       "status": "No Fix",
-      "title": "Unexpected System Software Behavior on Systems With Intel Hyper-Threading Technology Enabled"
+      "title": "Unexpected System Software Behavior on Systems With Intel Hyper-Threading Technology Enabled",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 159
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR78",
       "status": "No Fix",
-      "title": "Debug Exceptions May be Lost or Misreported When MOV SS or POP SS Instruction is Not Followed by a Write to SP"
+      "title": "Debug Exceptions May be Lost or Misreported When MOV SS or POP SS Instruction is Not Followed by a Write to SP",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 160
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR79",
       "status": "No Fix",
-      "title": "Certain VMCS Fields May be Incorrect During STM to VMX Transitions"
+      "title": "Certain VMCS Fields May be Incorrect During STM to VMX Transitions",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 161
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR80",
       "status": "No Fix",
-      "title": "ICR Read May Not Generate an APIC-Access VM Exit"
+      "title": "ICR Read May Not Generate an APIC-Access VM Exit",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 162
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR81",
       "status": "Fixed",
-      "title": "MPX_FUSE_OVERRIDE Register May Trigger General Protection Fault"
+      "title": "MPX_FUSE_OVERRIDE Register May Trigger General Protection Fault",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 163
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR82",
       "status": "No Fix",
-      "title": "ECC Error May be Logged as UECC Error With MRDIMM"
+      "title": "ECC Error May be Logged as UECC Error With MRDIMM",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 164
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR83",
       "status": "No Fix",
-      "title": "Execution of VAESIMC or VAESKEYGENASSIST With an Illegal Value For VEX.vvvv May Produce a #NM Exception"
+      "title": "Execution of VAESIMC or VAESKEYGENASSIST With an Illegal Value For VEX.vvvv May Produce a #NM Exception",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 165
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR84",
       "status": "Fixed",
-      "title": "TRL Limits Not Updated After Dynamic Intel SST Level Change"
+      "title": "TRL Limits Not Updated After Dynamic Intel SST Level Change",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 166
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR85",
       "status": "No Fix",
-      "title": "Non-Zeroed Telemetry Buffer Counter"
+      "title": "Non-Zeroed Telemetry Buffer Counter",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 167
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR86",
       "status": "No Fix",
-      "title": "Max Time Window Not Clamped For DRAM RAPL"
+      "title": "Max Time Window Not Clamped For DRAM RAPL",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 168
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR87",
       "status": "Fixed",
-      "title": "Incorrect Processor Voltage Regulator Power State During Idle Conditions"
+      "title": "Incorrect Processor Voltage Regulator Power State During Idle Conditions",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 169
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR88",
       "status": "Fixed",
-      "title": "Subsequent eSPI Virtual Wire NMI Events Not Recognized After Initial NMI"
+      "title": "Subsequent eSPI Virtual Wire NMI Events Not Recognized After Initial NMI",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 170
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR89",
       "status": "Fixed",
-      "title": "Processor Core Frequency May Exceed Maximum Performance"
+      "title": "Processor Core Frequency May Exceed Maximum Performance",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 171
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR90",
       "status": "Fixed",
-      "title": "RDMSR to IA32_MCG_EXT_CTL May Not Generate #GP"
+      "title": "RDMSR to IA32_MCG_EXT_CTL May Not Generate #GP",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 172
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR91",
       "status": "Fixed",
-      "title": "Incorrect Completion Reporting During Intel In-field Scan Initialization"
+      "title": "Incorrect Completion Reporting During Intel In-field Scan Initialization",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 173
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR92",
       "status": "Fixed",
-      "title": "MCTP Commands Over PCIe During Intel VMD Discovery"
+      "title": "MCTP Commands Over PCIe During Intel VMD Discovery",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 174
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR93",
       "status": "Fixed",
-      "title": "Overwritten Turbo Ratio Limit MSR (1ADh)"
+      "title": "Overwritten Turbo Ratio Limit MSR (1ADh)",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 175
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR94",
       "status": "Fixed",
-      "title": "Incorrect Intel OOBM Services Module Crashlog Watcher Completion Code on Subsequent Commands"
+      "title": "Incorrect Intel OOBM Services Module Crashlog Watcher Completion Code on Subsequent Commands",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 176
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR95",
       "status": "No Fix",
-      "title": "Incorrect Guest RFLAGS.RF on VM Entry"
+      "title": "Incorrect Guest RFLAGS.RF on VM Entry",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 177
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR96",
       "status": "No Fix",
-      "title": "Unexpected #PF Exception Might be Serviced Before a #GP Exception"
+      "title": "Unexpected #PF Exception Might be Serviced Before a #GP Exception",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 178
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR97",
       "status": "No Fix",
-      "title": "Incorrect MCACOD For L2 MCE"
+      "title": "Incorrect MCACOD For L2 MCE",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 179
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR98",
       "status": "No Fix",
-      "title": "MCE When Early OS Microcode Update to MCU 0x1000405 Release or Later"
+      "title": "MCE When Early OS Microcode Update to MCU 0x1000405 Release or Later",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 180
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR99",
       "status": "Fixed",
-      "title": "Execution of IRET in Compatibility Mode May Free Supervisor Shadow Stack Token"
+      "title": "Execution of IRET in Compatibility Mode May Free Supervisor Shadow Stack Token",
+      "source_status_column": "B-Step",
+      "b_step_status": "Fixed",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 181
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR100",
       "status": "No Fix",
-      "title": "CMI Parity Error is Not Logged During WDB RF Conflict"
+      "title": "CMI Parity Error is Not Logged During WDB RF Conflict",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 182
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR101",
       "status": "No Fix",
-      "title": "Incorrect Minimum Runtime Microcode Update Revision in 0x1000423 Release"
+      "title": "Incorrect Minimum Runtime Microcode Update Revision in 0x1000423 Release",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 183
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR102",
       "status": "No Fix",
-      "title": "DICE AliasID Certificate DiceTcbInfo Encoding Deviation"
+      "title": "DICE AliasID Certificate DiceTcbInfo Encoding Deviation",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 184
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     },
     {
       "erratum_id": "GNR103",
       "status": "No Fix",
-      "title": "PIROM Core Count Incorrect SST-PP Reporting"
+      "title": "PIROM Core Count Incorrect SST-PP Reporting",
+      "source_status_column": "B-Step",
+      "b_step_status": "No Fix",
+      "source_anchor": {
+        "document_id": "835486-017US",
+        "section": "Errata Summary Table",
+        "official_html_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+        "html_line": 185
+      },
+      "cpuid_signature": "0x000A06D1",
+      "product_component_stepping_applicability": {
+        "explicitly_b_step_variants": [
+          "UCC",
+          "XCC"
+        ],
+        "explicitly_h_step_variant": [
+          "HCC"
+        ],
+        "unresolved_variants": [
+          "HCC"
+        ],
+        "status_interpretation": "The source table has only a B-Step status column. This row's status applies to UCC/XCC variants identified as physical stepping B. It cannot be projected to HCC, whose component table identifies physical stepping H.",
+        "product_sku_selected": false
+      }
     }
   ],
   "targeted_detail_adjudications": [
@@ -1855,7 +4224,11 @@
     "decoder_vectors_derived": 0,
     "corpus_frozen": false,
     "technical_state": "NOT_FULLY_QUALIFIED",
-    "remaining_active_summary_rows_not_detail_adjudicated": 83
+    "remaining_active_summary_rows_not_detail_adjudicated": 83,
+    "summary_table_row_anchor_count": 103,
+    "b_step_status_column_rows": 103,
+    "component_variants_with_explicit_b_step": 2,
+    "component_variants_unresolved_h_step": 1
   },
   "expansion_document": {
     "document_id": "835486",
@@ -1924,16 +4297,24 @@
     },
     "errata_summary_table": {
       "source_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
-      "html_anchor": {
-        "header_and_first_rows": [
-          79,
-          82
-        ]
-      },
-      "status_column_count": 1,
-      "status_column_name": "B-Step",
-      "status_rows_transcribed_for_targeted_details": 19,
-      "product_stepping_linkage": "B-Step maps to UCC/XCC physical stepping B; HCC physical stepping H remains unresolved because this public table exposes no H-Step column.",
+      "public_status": "Public",
+      "revision": "017US",
+      "section": "Errata Summary Table",
+      "table_header_html_lines": [
+        79,
+        82
+      ],
+      "first_and_last_summary_row_html_lines": [
+        83,
+        185
+      ],
+      "status_columns": [
+        "B-Step"
+      ],
+      "complete_summary_row_count": 103,
+      "removed_row_count": 1,
+      "active_row_count": 102,
+      "all_summary_rows_bound_to_b_step_column": true,
       "pdf_byte_pin_status": "NOT_PINNED"
     }
   }
