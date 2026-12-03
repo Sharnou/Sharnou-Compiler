@@ -1526,13 +1526,15 @@ $script:DataMap = [System.Collections.Generic.Dictionary[string, object]]::new([
 $script:DataLength = 8 # reserved absolute entry-point anchor, patched by the base-relocation directory
 $script:UniqueLabel = 0
 
-# Entry point: main code owns a stack frame; every function gets its own frame.
-Mark-CodeLabel -Label '__entry'
-Emit-Prologue -Context $script:MainContext
-foreach ($statement in $script:MainStatements) { Emit-Statement -Statement $statement }
-Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC9, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0xCC))
-Mark-CodeLabel -Label '__runtime_fail'
-Emit-Bytes -Bytes ([byte[]]@(0xB9, 0x01, 0x00, 0x00, 0x00, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0xCC))
+if ($script:OutputKind -eq 'Executable') {
+    # Preserve the existing EXE entrypoint and process failure behavior.
+    Mark-CodeLabel -Label '__entry'
+    Emit-Prologue -Context $script:MainContext
+    foreach ($statement in $script:MainStatements) { Emit-Statement -Statement $statement }
+    Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC9, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0xCC))
+    Mark-CodeLabel -Label '__runtime_fail'
+    Emit-Bytes -Bytes ([byte[]]@(0xB9, 0x01, 0x00, 0x00, 0x00, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0xCC))
+}
 
 foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     Mark-CodeLabel -Label $functionObject.Label
@@ -1542,11 +1544,23 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     Emit-IntegerExpression -Node $functionObject.ReturnExpression
     Emit-Epilogue
 }
+if ($script:OutputKind -eq 'DynamicLibrary') {
+    # DllMain returns TRUE without I/O, allocation, locking, OS imports, or mutable global state.
+    Mark-CodeLabel -Label '__dllmain'
+    Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00, 0xC3))
+    # Checked arithmetic errors return zero to the host; they never terminate its process.
+    Mark-CodeLabel -Label '__runtime_fail'
+    Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
+    Emit-Epilogue
+}
 # WINAPI thread callback used by the thread/synchronization smoke-test intrinsic.
 Mark-CodeLabel -Label '__sharnou_worker'
 Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0, 0xC3)) # return DWORD 0
 $codeBytes = $script:Code.ToArray()
 if ($codeBytes.Length -le 0) { throw 'Generated .text section is empty.' }
+if ($script:OutputKind -eq 'DynamicLibrary' -and @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' }).Count -gt 0) {
+    throw 'DynamicLibrary output cannot contain OS-import call fixups in EXPORTED-1; console, file, window, thread, and graphics runtime calls are not allowed.'
+}
 if ($codeBytes.Length -gt 0x01000000) { throw "Generated .text section is too large: $($codeBytes.Length) bytes; maximum is 16777216." }
 
 # Size each virtual section to a full 4 KiB page and place later sections after it.
