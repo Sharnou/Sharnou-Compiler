@@ -161,6 +161,30 @@ export fn Sharnou_RE_ZProbe(string input, string output) {
 export fn Sharnou_RE_AProbe(string input, string output) {
     return sh_string_equal(input, "left") + sh_string_equal(output, "right");
 }
+export fn Sharnou_RE_ReadProbe(string input, string output) {
+    return sh_span_read_u8(input, 0);
+}
+export fn Sharnou_RE_ReadFifteenProbe(string input, string output) {
+    return sh_span_read_u8(input, 15);
+}
+export fn Sharnou_RE_ReadLengthProbe(string input, string output) {
+    return sh_span_read_u8(input, 0);
+}
+export fn Sharnou_RE_WriteProbe(string input, string output) {
+    return sh_span_write_u8(output, 0, 90);
+}
+export fn Sharnou_RE_WriteEndProbe(string input, string output) {
+    return sh_span_write_u8(output, 5, 90);
+}
+export fn Sharnou_RE_WriteBadValueProbe(string input, string output) {
+    return sh_span_write_u8(output, 0, 256);
+}
+export fn Sharnou_RE_WriteNegativeIndexProbe(string input, string output) {
+    return sh_span_write_u8(output, -1, 90);
+}
+export fn Sharnou_RE_WriteNullProbe(string input, string output) {
+    return sh_span_write_u8(output, 0, 90);
+}
 '@
     [IO.File]::WriteAllText($sourcePath, $dllSource + [Environment]::NewLine, $utf8)
     & $compiler -Source $sourcePath -Output $dllPath -OutputKind DynamicLibrary
@@ -171,8 +195,8 @@ export fn Sharnou_RE_AProbe(string input, string output) {
     $layout = Get-ImageLayout -Bytes $dllBytes
     $coffCharacteristics = Get-U16At -Bytes $dllBytes -Offset ($layout.Pe + 22)
     Record-Result -Name 'AMD64 PE32+ DLL characteristics and five-section profile' -Passed ($layout.SectionCount -eq 5 -and (($coffCharacteristics -band 0x2000) -ne 0))
-    Record-Result -Name 'Export directory contains two named exports' -Passed ($layout.NumberOfFunctions -eq 2 -and $layout.NumberOfNames -eq 2)
-    Record-Result -Name 'Export address/name/ordinal tables use canonical non-overlapping layout' -Passed ($layout.FunctionsRva -eq ($layout.ExportRva + 40) -and $layout.NamesRva -eq ($layout.FunctionsRva + 8) -and $layout.OrdinalsRva -eq ($layout.NamesRva + 8))
+    Record-Result -Name 'Export directory contains ten named exports' -Passed ($layout.NumberOfFunctions -eq 10 -and $layout.NumberOfNames -eq 10)
+    Record-Result -Name 'Export address/name/ordinal tables use canonical non-overlapping layout' -Passed ($layout.FunctionsRva -eq ($layout.ExportRva + 40) -and $layout.NamesRva -eq ($layout.FunctionsRva + 40) -and $layout.OrdinalsRva -eq ($layout.NamesRva + 40))
     $exportNames = @()
     for ($i = 0; $i -lt $layout.NumberOfNames; $i++) {
         $nameRva = $layout.NamePointers[$i]
@@ -186,7 +210,9 @@ export fn Sharnou_RE_AProbe(string input, string output) {
         if ($end -ge $dllBytes.Length) { throw 'Export name is not null-terminated.' }
         $exportNames += [Text.Encoding]::ASCII.GetString($dllBytes, $nameOffset, $end - $nameOffset)
     }
-    Record-Result -Name 'Export names are strictly ordinal-sorted' -Passed ([StringComparer]::Ordinal.Compare($exportNames[0], $exportNames[1]) -lt 0)
+    $sortedExports = $true
+    for ($i = 1; $i -lt $exportNames.Count; $i++) { if ([StringComparer]::Ordinal.Compare($exportNames[$i - 1], $exportNames[$i]) -ge 0) { $sortedExports = $false; break } }
+    Record-Result -Name 'All ten export names are strictly ordinal-sorted' -Passed $sortedExports
     Record-Result -Name 'DLL .idata is empty and has no import/IAT directories' -Passed ((Get-U32At -Bytes $dllBytes -Offset ($layout.Optional + 120)) -eq 0 -and (Get-U32At -Bytes $dllBytes -Offset ($layout.Optional + 124)) -eq 0 -and (Get-U32At -Bytes $dllBytes -Offset ($layout.Optional + 208)) -eq 0 -and (Get-U32At -Bytes $dllBytes -Offset ($layout.Optional + 212)) -eq 0)
 
     Invoke-DllVerify -Path $dllPath
