@@ -32,7 +32,29 @@
     "financial_or_other_personal_commitment_required": false,
     "optional_owner_event": "An OWNER_ACCEPTED event may remain as an optional governance record only if actually supplied by its owner; it must never be generated, inferred, or simulated by the technical workflow.",
     "technical_terminal_state": "QUALIFIED",
-    "technical_qualification_basis": "Versioned source identities, exact reproducible test results, independently derived expectations, machine-checkable invariants, immutable hashes, and explicit residual limitations."
+    "technical_qualification_basis": "Versioned source identities, exact reproducible test results, independently derived expectations, machine-checkable invariants, immutable hashes, and explicit residual limitations.",
+    "technical_adjudication_outcomes": [
+      {
+        "code": "ACCEPT",
+        "meaning": "Supported by authoritative requirements and reproducible evidence within the explicitly declared scope. Acceptance does not exceed the row's recorded contract/implementation boundary.",
+        "reopen_condition": "A newer authoritative source or reproducible counterexample contradicts the accepted row."
+      },
+      {
+        "code": "REVISE",
+        "meaning": "Evidence demonstrates a defect, contradiction, invalid assumption or incomplete contract that requires a specified correction.",
+        "reopen_condition": "Remains active until the corrective change and its exact-head regression evidence pass."
+      },
+      {
+        "code": "DEFER",
+        "meaning": "Available evidence is insufficient, unavailable, or depends on a later external/native execution gate. No pass is inferred.",
+        "reopen_condition": "Only after the named source, implementation or execution evidence is present and independently reproducible."
+      },
+      {
+        "code": "EXCLUDE",
+        "meaning": "The item is outside the declared technical scope or is optional governance rather than a technical requirement. Exclusion must be explicit and justified.",
+        "reopen_condition": "Re-enter only on a documented scope change with technical justification; never infer owner approval."
+      }
+    ]
   },
   "result": {
     "requirement_count": 86,
@@ -44,7 +66,14 @@
       "CLOSED_BY_LATER_MILESTONE": 1
     },
     "technical_state": "NOT_FULLY_QUALIFIED",
-    "reason": "The matrix has been completely classified, but material source-byte, native-ABI, CPUID, physical-read, and other explicitly listed gaps remain. This record does not convert a partial or deferred row to PASS."
+    "reason": "All 86 requirements are classified under both the normative four-outcome model and the supporting evidence/implementation model. 16 requirements remain DEFERRED, one governance-only item is EXCLUDED, and no defect/contradiction is currently proven as REVISE. The dossier is not fully qualified.",
+    "adjudication_outcome_counts": {
+      "ACCEPT": 69,
+      "REVISE": 0,
+      "DEFER": 16,
+      "EXCLUDE": 1
+    },
+    "adjudication_outcome_policy": "ACCEPT/REVISE/DEFER/EXCLUDE are the normative technical adjudication outcomes. technical_disposition remains a separate evidence/implementation-state field."
   },
   "scope_boundary": {
     "r2_7_7": "EXACT_HEAD_WINDOWS_QUALIFIED",
@@ -88,7 +117,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R21-002",
@@ -118,7 +150,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R22-001",
@@ -142,7 +177,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R22-002",
@@ -164,7 +202,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R22-003",
@@ -187,7 +228,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R22-004",
@@ -212,7 +256,10 @@
         }
       ],
       "next_gate": "E.3.6.4 / E.3.6.5 decoder memory-boundary execution tests",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R22-005",
@@ -229,7 +276,10 @@
       "existing_test_binding_count": 0,
       "validator_functions": [],
       "next_gate": "E.3.6.4 / E.3.6.5 plus R2.7.5 exact-head native execution evidence",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R22-006",
@@ -257,7 +307,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R22-007",
@@ -282,7 +335,10 @@
         }
       ],
       "next_gate": "E.3.6.4–E.3.6.6 and scanner recovery design gate",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R22-008",
@@ -305,7 +361,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R22-009",
@@ -328,7 +387,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R23-001",
@@ -351,7 +413,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R23-002",
@@ -376,7 +441,10 @@
         }
       ],
       "next_gate": "E.3.6.3-A and later target-hardware profile capture",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R23-003",
@@ -401,7 +469,10 @@
         }
       ],
       "next_gate": "E.3.6.3-A/B authoritative source and feature-map freeze",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R23-004",
@@ -424,7 +495,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R23-005",
@@ -452,7 +526,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R23-006",
@@ -478,7 +555,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R23-007",
@@ -500,7 +580,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R23-008",
@@ -522,7 +605,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R23-009",
@@ -548,7 +634,10 @@
         }
       ],
       "next_gate": "R2.7.3/2.7.4 if profile-level digest is adopted; otherwise preserve explicit non-claim",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R23-010",
@@ -565,7 +654,10 @@
       "existing_test_binding_count": 0,
       "validator_functions": [],
       "next_gate": "E.3.6.3-A official manual byte/errata/hash pinning",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R24-001",
@@ -588,7 +680,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R24-002",
@@ -613,7 +708,10 @@
         }
       ],
       "next_gate": "R2.7.4 reference/provenance reconciliation; supply raw bytes for qualification",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R24-003",
@@ -649,7 +747,10 @@
         }
       ],
       "next_gate": "R2.7.4 identity closure; source-image and loaded-image evidence collection",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R24-004",
@@ -675,7 +776,10 @@
         }
       ],
       "next_gate": "R2.7.4 raw transformation-tool identity completion",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R24-005",
@@ -703,7 +807,10 @@
         }
       ],
       "next_gate": "R2.7.5 exact-head evidence archive and independent artifact inspection",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R24-006",
@@ -736,7 +843,10 @@
         }
       ],
       "next_gate": "R2.7.5 trusted history anchor / append-only archive",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R24-007",
@@ -778,7 +888,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R24-008",
@@ -811,7 +924,10 @@
       "superseding_evidence": [
         "Tools/R2_6/semantic.py::_allowed_transition",
         "Tools/R2_6/semantic.py::_validate_lifecycle"
-      ]
+      ],
+      "adjudication_outcome": "EXCLUDE",
+      "adjudication_basis": "Owner-acceptance is optional governance and is not a technical qualification requirement; this row is excluded from the technical acceptance denominator.",
+      "reopen_condition": "Re-enter only if project technical scope changes; do not generate or infer an OWNER_ACCEPTED event."
     },
     {
       "requirement_id": "R24-009",
@@ -833,7 +949,10 @@
         }
       ],
       "next_gate": "E.3.6.3-A",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R25-001",
@@ -867,7 +986,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R25-002",
@@ -903,7 +1025,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R25-003",
@@ -948,7 +1073,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R25-004",
@@ -984,7 +1112,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R25-005",
@@ -1009,7 +1140,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R25-006",
@@ -1034,7 +1168,10 @@
         }
       ],
       "next_gate": "E.3.6.3-A/B, then decoder differential/specification review",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R25-007",
@@ -1060,7 +1197,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R25-008",
@@ -1089,7 +1229,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R25-009",
@@ -1173,7 +1316,10 @@
         "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry.json",
         "Tests/R2_7/test_r2_7_3.py",
         "R2.7.7 exact-head Windows qualification: 46996738729"
-      ]
+      ],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Later exact milestone evidence supersedes the historical crosswalk limitation; the historical source row remains unchanged.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "R25-010",
@@ -1204,7 +1350,10 @@
         }
       ],
       "next_gate": "R2.7.5 trusted history/evidence closure",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "R25-011",
@@ -1230,7 +1379,10 @@
         }
       ],
       "next_gate": "R2.7.5 records scope; no full dialect conformance claim",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-001",
@@ -1252,7 +1404,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-002",
@@ -1274,7 +1429,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-003",
@@ -1300,7 +1458,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-004",
@@ -1322,7 +1483,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-005",
@@ -1348,7 +1512,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-006",
@@ -1374,7 +1541,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-007",
@@ -1396,7 +1566,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-008",
@@ -1422,7 +1595,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-009",
@@ -1448,7 +1624,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-010",
@@ -1474,7 +1653,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-011",
@@ -1496,7 +1678,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-012",
@@ -1518,7 +1703,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-013",
@@ -1540,7 +1728,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-014",
@@ -1562,7 +1753,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-015",
@@ -1584,7 +1778,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-016",
@@ -1610,7 +1807,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-017",
@@ -1636,7 +1836,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-018",
@@ -1662,7 +1865,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-019",
@@ -1688,7 +1894,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-020",
@@ -1714,7 +1923,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-021",
@@ -1736,7 +1948,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-022",
@@ -1758,7 +1973,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-023",
@@ -1780,7 +1998,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-024",
@@ -1802,7 +2023,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-025",
@@ -1824,7 +2048,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-026",
@@ -1846,7 +2073,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-027",
@@ -1870,7 +2100,10 @@
         }
       ],
       "next_gate": "R2.7.3 reason-code/coverage closure and later live execution-context qualification",
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "DEFER",
+      "adjudication_basis": "The limitation/next_gate fields identify missing source, native implementation, trusted evidence, or runtime execution proof. No contradictory normative requirement is established, so DEFER is more accurate than REVISE.",
+      "reopen_condition": "Re-adjudicate only after the specified source/implementation/runtime evidence is available and independently reproducible."
     },
     {
       "requirement_id": "CAN-028",
@@ -1892,7 +2125,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-029",
@@ -1914,7 +2150,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-030",
@@ -1936,7 +2175,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-031",
@@ -1958,7 +2200,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-032",
@@ -1980,7 +2225,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-033",
@@ -2002,7 +2250,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-034",
@@ -2024,7 +2275,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-035",
@@ -2046,7 +2300,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-036",
@@ -2068,7 +2325,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-037",
@@ -2090,7 +2350,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-038",
@@ -2112,7 +2375,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-039",
@@ -2138,7 +2404,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-040",
@@ -2160,7 +2429,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-041",
@@ -2182,7 +2454,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-042",
@@ -2204,7 +2479,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-043",
@@ -2226,7 +2504,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-044",
@@ -2248,7 +2529,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     },
     {
       "requirement_id": "CAN-045",
@@ -2270,7 +2554,10 @@
         }
       ],
       "next_gate": null,
-      "superseding_evidence": []
+      "superseding_evidence": [],
+      "adjudication_outcome": "ACCEPT",
+      "adjudication_basis": "Existing validator enforcement and mapped regression evidence support this contract-layer requirement only; it does not assert native decoder, physical-read, complete specification-source, or processor-profile conformance.",
+      "reopen_condition": "Reopen only if a newer authoritative source, exact-head test failure, or reproducible counterexample contradicts this scoped acceptance."
     }
   ]
 }

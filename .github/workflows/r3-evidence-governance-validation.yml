@@ -1,0 +1,26 @@
+name: R3 evidence-only adjudication validation
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.2-R3-Technical-Disposition-Matrix.json'
+      - 'Docs/H4.0-E.3.6.2-R3-Evidence-Only-Technical-Adjudication.md'
+      - 'Tools/E3_6_3_Audit/Tests/Test-R3TechnicalAdjudication.ps1'
+      - '.github/workflows/r3-evidence-governance-validation.yml'
+permissions:
+  contents: read
+concurrency:
+  group: r3-evidence-governance-validation-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+      - name: Validate all 86 evidence-based dispositions and mutations
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_Audit\Tests\Test-R3TechnicalAdjudication.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
