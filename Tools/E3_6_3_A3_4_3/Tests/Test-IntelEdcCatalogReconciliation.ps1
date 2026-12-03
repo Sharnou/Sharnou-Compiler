@@ -18,8 +18,8 @@ Assert-True (@($ids|Select-Object -Unique).Count -eq 35) '35 candidate IDs are u
 Assert-True (@($j.linked_document_inventory|Where-Object{$_.canonical_source_status -eq 'BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED'}).Count -eq 15) '15 original canonical pins preserved'
 Assert-True (@($j.linked_document_inventory|Where-Object{$_.canonical_source_status -eq 'BLOCKED_PENDING_SOURCE_BYTE_PIN'}).Count -eq 20) '20 blocked candidate rows remain'
 Assert-True ($j.canonical_source_pin_reconciliation.blocked_document_ids.Count -eq 20) '20 blocked IDs enumerated'
-Assert-True ($j.public_edc_metadata_records.Count -eq 9) 'nine public EDC metadata records captured'
-$expected=@('341079','740518','772415','793902','820922','827538','835486','843306','869992')
+Assert-True ($j.public_edc_metadata_records.Count -eq 12) 'twelve public EDC metadata records captured'
+$expected=@('341079','682436','740518','772415','792254','793902','820922','827538','834774','835486','843306','869992')
 $actual=@($j.public_edc_metadata_records|ForEach-Object{[string]$_.document_id})
 Assert-True ((@($actual|Sort-Object) -join ',') -eq (@($expected|Sort-Object) -join ',')) 'public EDC page IDs exactly match the nine route-backed IDs'
 Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.classification -ne 'Public'}).Count -eq 0) 'all public EDC rows classified Public'
@@ -35,8 +35,13 @@ Assert-True (@($j.unresolved_blocked_records|Where-Object{$_.id -eq '714069' -an
 Assert-True (@($j.unresolved_blocked_records|Where-Object{$_.id -eq '714071' -and $_.candidate_title -match 'D-2700'}).Count -eq 1) '714071 D-2700/D-2800 remains distinct'
 Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.document_id -eq '820922' -and $_.revision -eq '023US' -and $_.date -eq '2026-11-12'}).Count -eq 1) '820922 Rev023US date confirmed'
 Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.document_id -eq '793902' -and $_.revision -eq '023US'}).Count -eq 1) '793902 Rev023US confirmed'
-Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.document_id -eq '835486' -and $_.revision_history_status -match 'NEWER_VERSION_AVAILABLE'}).Count -eq 1) '835486 newer revision notice preserved'
+Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.document_id -eq '835486' -and $_.revision -eq '017US' -and $_.revision_history_status -match 'GNR102_GNR103'}).Count -eq 1) '835486 current Rev017US revision confirmed'
 Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.document_id -eq '843306' -and $_.revision_history_status -match 'CURRENTNESS_NOT_RECONFIRMED'}).Count -eq 1) '843306 revision currentness remains unresolved'
+Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.document_id -eq '682436' -and $_.revision -eq '041' -and $_.date -eq '2026-10-01' -and $_.byte_status -eq 'EXISTING_CANONICAL_BYTE_PIN_682436_041'}).Count -eq 1) '682436 current EDC revision matches existing byte pin'
+Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.document_id -eq '792254' -and $_.revision -eq '026' -and $_.date -eq '2026-11-01' -and $_.byte_status -eq 'EXISTING_CANONICAL_BYTE_PIN_792254_026'}).Count -eq 1) '792254 current EDC revision matches existing byte pin'
+Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.document_id -eq '834774' -and $_.revision -eq '025' -and $_.date -eq '2026-11-01' -and $_.byte_status -eq 'EXISTING_CANONICAL_BYTE_PIN_834774_025'}).Count -eq 1) '834774 current EDC revision matches existing byte pin'
+Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.document_id -eq '835486' -and $_.revision -eq '017US' -and $_.revision_history_status -match 'GNR102_GNR103'}).Count -eq 1) '835486 current Rev017US adds GNR102/GNR103'
+Assert-True (@($j.public_edc_metadata_records|Where-Object{$_.document_id -eq '772415' -and $_.revision -eq '022US' -and $_.date -eq '2026-08-12'}).Count -eq 1) '772415 Rev022US date is recorded'
 Assert-True ($j.catalog_discovery.full_intel_edc_catalog_exhaustive -eq $false -and $j.metrics.full_edc_catalog_complete -eq $false) 'no exhaustive EDC catalog claim'
 Assert-True ($j.metrics.full_errata_inventory_complete -eq $false -and $j.a3_3_boundary.full_document_item_inventory_complete -eq $false) 'A3.3 targeted items are not full errata closure'
 Assert-True ($j.metrics.corpus_vectors_derived -eq $false -and $j.metrics.corpus_frozen -eq $false) 'corpus and vectors remain unpromoted'
@@ -58,8 +63,8 @@ Assert-Rejects {if($bad.canonical_source_pin_reconciliation.canonical_source_reg
 $bad=$j|ConvertTo-Json -Depth 60|ConvertFrom-Json;$bad.linked_document_inventory=@($bad.linked_document_inventory|Where-Object{$_.document_id -ne '615213'})
 Assert-Rejects {if(@($bad.linked_document_inventory|Where-Object{$_.document_id -eq '615213'}).Count -ne 1){throw 'Alias removed'}} 'mutation: 615213 alias deletion detected'
 $bad=$j|ConvertTo-Json -Depth 60|ConvertFrom-Json;$bad.public_edc_metadata_records|Where-Object{$_.document_id -eq '835486'}|ForEach-Object{$_.revision_history_status='CURRENT'}
-Assert-Rejects {if(@($bad.public_edc_metadata_records|Where-Object{$_.document_id -eq '835486' -and $_.revision_history_status -match 'NEWER_VERSION_AVAILABLE'}).Count -ne 1){throw 'Newer revision notice erased'}} 'mutation: 835486 revision warning deletion detected'
+Assert-Rejects {if(@($bad.public_edc_metadata_records|Where-Object{$_.document_id -eq '835486' -and $_.revision_history_status -match 'NEWER_VERSION_AVAILABLE'}).Count -ne 1){throw 'Newer revision notice erased'}} 'mutation: 835486 Rev017US history evidence deletion detected'
 $bad=$j|ConvertTo-Json -Depth 60|ConvertFrom-Json;$bad.unresolved_blocked_records=@($bad.unresolved_blocked_records|Where-Object{$_.id -ne '714069'})
 Assert-Rejects {if(@($bad.unresolved_blocked_records|Where-Object{$_.id -eq '714069'}).Count -ne 1){throw 'D-1700 row removed'}} 'mutation: distinct 714069 record deletion detected'
-if($script:passed -ne 40){throw ('Expected 40 assertions; actual '+$script:passed)}
-Write-Host ('A3.4.3 Intel EDC reconciliation tests: '+$script:passed+'/40 PASS')
+if($script:passed -ne 45){throw ('Expected 45 assertions; actual '+$script:passed)}
+Write-Host ('A3.4.3 Intel EDC reconciliation tests: '+$script:passed+'/45 PASS')

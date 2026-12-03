@@ -34,7 +34,7 @@
     "exhaustive_search_scope_proven": false,
     "release_note_candidate_set_complete": true,
     "full_intel_edc_catalog_exhaustive": false,
-    "reason": "This audit did not obtain a complete versioned export or all pagination from Intel's searchable Datasheets and Specification Updates Resource Centre. Per-ID matches do not prove global catalogue completeness."
+    "reason": "The audit now joins nine candidate-route EDC pages plus three official metadata records for already pinned seed publications (682436/041, 792254/026, 834774/025). This is stronger per-ID coverage, not a complete versioned export or full pagination of Intel's Resource Centre."
   },
   "linked_document_inventory": [
     {
@@ -243,7 +243,8 @@
         "revision_history_status": "REVISION_023_OBSERVED",
         "byte_status": "PROVISIONAL_ROUTE_BYTE_IDENTITY_FROM_A3_4_1_D_NOT_CANONICAL_PIN"
       },
-      "catalog_match_status": "PUBLIC_EDC_PAGE_MATCHED"
+      "catalog_match_status": "PUBLIC_EDC_PAGE_OR_OFFICIAL_EDC_RECORD_MATCHED",
+      "public_edc_classification": "Public"
     },
     {
       "document_id": "612204",
@@ -475,8 +476,20 @@
         "byte_length": 1394316,
         "sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7"
       },
-      "public_edc_metadata": null,
-      "catalog_match_status": "CURRENT_EDC_PAGE_OR_REVISION_NOT_RESOLVED"
+      "public_edc_metadata": {
+        "document_id": "682436",
+        "title": "12th Generation Intel Core Processor Specification Update",
+        "page_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11788",
+        "revision": "041",
+        "date": "2026-10-01",
+        "classification": "Public",
+        "metadata_status": "OFFICIAL_EDC_PDF_AND_COVER_REVISION_METADATA_VERIFIED",
+        "revision_history_status": "REVISION_041_CONFIRMED_UPDATED_ADL033_ADL042_REMOVED_ADL090_ADL091",
+        "byte_status": "EXISTING_CANONICAL_BYTE_PIN_682436_041",
+        "decoder_scope_note": "ADL039 concerns exception priority for instructions longer than 15 bytes; ADL083 is a REP SCASB/CMPSB execution erratum. Neither by itself alters generic opcode validity."
+      },
+      "catalog_match_status": "PUBLIC_EDC_PAGE_OR_OFFICIAL_EDC_RECORD_MATCHED",
+      "public_edc_classification": "Public"
     },
     {
       "document_id": "709192",
@@ -586,7 +599,8 @@
         "revision_history_status": "REVISION_032_OBSERVED",
         "byte_status": "PROVISIONAL_ROUTE_BYTE_IDENTITY_FROM_A3_4_1_D_NOT_CANONICAL_PIN"
       },
-      "catalog_match_status": "PUBLIC_EDC_PAGE_MATCHED"
+      "catalog_match_status": "PUBLIC_EDC_PAGE_OR_OFFICIAL_EDC_RECORD_MATCHED",
+      "public_edc_classification": "Public"
     },
     {
       "document_id": "764616",
@@ -651,10 +665,11 @@
         "date": "2026-08-12",
         "classification": "Public",
         "metadata_status": "PUBLIC_EDC_PAGE_AND_REVISION_METADATA_OBSERVED",
-        "revision_history_status": "REVISION_022US_OBSERVED_RECHECK_LATEST_BEFORE_PIN",
+        "revision_history_status": "REVISION_022US_CONFIRMED",
         "byte_status": "PUBLIC_EDC_PAGE_ROUTE_VERIFIED_NO_BYTE_PIN"
       },
-      "catalog_match_status": "PUBLIC_EDC_PAGE_MATCHED"
+      "catalog_match_status": "PUBLIC_EDC_PAGE_OR_OFFICIAL_EDC_RECORD_MATCHED",
+      "public_edc_classification": "Public"
     },
     {
       "document_id": "792254",
@@ -683,8 +698,20 @@
         "byte_length": 1276680,
         "sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a"
       },
-      "public_edc_metadata": null,
-      "catalog_match_status": "CURRENT_EDC_PAGE_OR_REVISION_NOT_RESOLVED"
+      "public_edc_metadata": {
+        "document_id": "792254",
+        "title": "Intel Core Ultra Processor Specification Update (Meteor Lake)",
+        "page_url": "https://edc.intel.com/content/www/us/en/design/products/platforms/details/meteor-lake-u-p/core-ultra-processor-specification-update/",
+        "revision": "026",
+        "date": "2026-11-01",
+        "classification": "Public",
+        "metadata_status": "OFFICIAL_EDC_PAGE_AND_CURRENT_VERSION_METADATA_VERIFIED",
+        "revision_history_status": "REVISION_026_OBSERVED_2026_11_01",
+        "byte_status": "EXISTING_CANONICAL_BYTE_PIN_792254_026",
+        "decoder_scope_note": "Existing canonical PDF pin matches latest observed public EDC revision; per-item change/errata impact remains separate."
+      },
+      "catalog_match_status": "PUBLIC_EDC_PAGE_OR_OFFICIAL_EDC_RECORD_MATCHED",
+      "public_edc_classification": "Public"
     },
     {
       "document_id": "793902",
@@ -720,7 +747,8 @@
         "revision_history_status": "REVISION_023US_CONFIRMED_ADDS_ERRATUM_EMR159",
         "byte_status": "PUBLIC_EDC_PAGE_ROUTE_VERIFIED_NO_BYTE_PIN"
       },
-      "catalog_match_status": "PUBLIC_EDC_PAGE_MATCHED"
+      "catalog_match_status": "PUBLIC_EDC_PAGE_OR_OFFICIAL_EDC_RECORD_MATCHED",
+      "public_edc_classification": "Public"
     },
     {
       "document_id": "820922",
@@ -752,7 +780,8 @@
         "revision_history_status": "REVISION_023US_CONFIRMED",
         "byte_status": "PUBLIC_EDC_PAGE_ROUTE_VERIFIED_NO_BYTE_PIN"
       },
-      "catalog_match_status": "PUBLIC_EDC_PAGE_MATCHED"
+      "catalog_match_status": "PUBLIC_EDC_PAGE_OR_OFFICIAL_EDC_RECORD_MATCHED",
+      "public_edc_classification": "Public"
     },
     {
       "document_id": "827538",
@@ -782,7 +811,8 @@
         "revision_history_status": "REVISION_022_OBSERVED",
         "byte_status": "PROVISIONAL_ROUTE_BYTE_IDENTITY_FROM_A3_4_1_D_NOT_CANONICAL_PIN"
       },
-      "catalog_match_status": "PUBLIC_EDC_PAGE_MATCHED"
+      "catalog_match_status": "PUBLIC_EDC_PAGE_OR_OFFICIAL_EDC_RECORD_MATCHED",
+      "public_edc_classification": "Public"
     },
     {
       "document_id": "834774",
@@ -807,8 +837,20 @@
         "byte_length": 1373186,
         "sha256": "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7"
       },
-      "public_edc_metadata": null,
-      "catalog_match_status": "CURRENT_EDC_PAGE_OR_REVISION_NOT_RESOLVED"
+      "public_edc_metadata": {
+        "document_id": "834774",
+        "title": "Intel Core Ultra Processors (Series 2) Specification Update (Arrow Lake)",
+        "page_url": "https://edc.intel.com/content/www/us/en/design/products/platforms/details/arrow-lake-s/core-ultra-200s-series-processors-specification-update/",
+        "revision": "025",
+        "date": "2026-11-01",
+        "classification": "Public",
+        "metadata_status": "OFFICIAL_EDC_PAGE_AND_CURRENT_VERSION_METADATA_VERIFIED",
+        "revision_history_status": "REVISION_025_OBSERVED_2026_11_01",
+        "byte_status": "EXISTING_CANONICAL_BYTE_PIN_834774_025",
+        "decoder_scope_note": "Existing canonical PDF pin matches latest observed public EDC revision; errata items must be classified separately from decode validity."
+      },
+      "catalog_match_status": "PUBLIC_EDC_PAGE_OR_OFFICIAL_EDC_RECORD_MATCHED",
+      "public_edc_classification": "Public"
     },
     {
       "document_id": "835486",
@@ -832,15 +874,16 @@
       "public_edc_metadata": {
         "document_id": "835486",
         "title": "Intel Xeon 6900/6700/6500-Series Processors with P-Cores Specification Update (Birch Stream)",
-        "page_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/014US/revision-history/",
-        "revision": "014US",
-        "date": "2026-06-10",
+        "page_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/017US/errata-details/",
+        "revision": "017US",
+        "date": "2026-10-14",
         "classification": "Public",
-        "metadata_status": "PUBLIC_EDC_PAGE_VERIFIED_OLDER_REVISION_PAGE",
-        "revision_history_status": "NEWER_VERSION_AVAILABLE_CURRENT_REVISION_UNRESOLVED",
+        "metadata_status": "OFFICIAL_EDC_REVISION_017US_AND_ERRATA_DETAILS_VERIFIED",
+        "revision_history_status": "REVISION_017US_CONFIRMED_ADDED_GNR102_GNR103_UPDATED_GNR56_GNR98",
         "byte_status": "PUBLIC_EDC_PAGE_ROUTE_VERIFIED_NO_BYTE_PIN"
       },
-      "catalog_match_status": "PUBLIC_EDC_PAGE_MATCHED"
+      "catalog_match_status": "PUBLIC_EDC_PAGE_OR_OFFICIAL_EDC_RECORD_MATCHED",
+      "public_edc_classification": "Public"
     },
     {
       "document_id": "843306",
@@ -871,7 +914,8 @@
         "revision_history_status": "CURRENTNESS_NOT_RECONFIRMED_AGAINST_2026_11_10_RELEASE_TAG",
         "byte_status": "PUBLIC_EDC_PAGE_ROUTE_VERIFIED_NO_BYTE_PIN"
       },
-      "catalog_match_status": "PUBLIC_EDC_PAGE_MATCHED"
+      "catalog_match_status": "PUBLIC_EDC_PAGE_OR_OFFICIAL_EDC_RECORD_MATCHED",
+      "public_edc_classification": "Public"
     },
     {
       "document_id": "869992",
@@ -899,7 +943,8 @@
         "revision_history_status": "REVISION_008_OBSERVED",
         "byte_status": "PROVISIONAL_ROUTE_BYTE_IDENTITY_FROM_A3_4_1_D_NOT_CANONICAL_PIN"
       },
-      "catalog_match_status": "PUBLIC_EDC_PAGE_MATCHED"
+      "catalog_match_status": "PUBLIC_EDC_PAGE_OR_OFFICIAL_EDC_RECORD_MATCHED",
+      "public_edc_classification": "Public"
     },
     {
       "document_id": "914196",
@@ -948,6 +993,18 @@
       "byte_status": "PROVISIONAL_ROUTE_BYTE_IDENTITY_FROM_A3_4_1_D_NOT_CANONICAL_PIN"
     },
     {
+      "document_id": "682436",
+      "title": "12th Generation Intel Core Processor Specification Update",
+      "page_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11788",
+      "revision": "041",
+      "date": "2026-10-01",
+      "classification": "Public",
+      "metadata_status": "OFFICIAL_EDC_PDF_AND_COVER_REVISION_METADATA_VERIFIED",
+      "revision_history_status": "REVISION_041_CONFIRMED_UPDATED_ADL033_ADL042_REMOVED_ADL090_ADL091",
+      "byte_status": "EXISTING_CANONICAL_BYTE_PIN_682436_041",
+      "decoder_scope_note": "ADL039 concerns exception priority for instructions longer than 15 bytes; ADL083 is a REP SCASB/CMPSB execution erratum. Neither by itself alters generic opcode validity."
+    },
+    {
       "document_id": "740518",
       "title": "13th/14th Generation Intel Core; Core Processor Series 1/2; Xeon E-2400 and Xeon 6300 Specification Update",
       "page_url": "https://edc.intel.com/content/www/us/en/design/products/platforms/details/raptor-lake-s/13th-generation-core-processor-specification-update/",
@@ -966,8 +1023,20 @@
       "date": "2026-08-12",
       "classification": "Public",
       "metadata_status": "PUBLIC_EDC_PAGE_AND_REVISION_METADATA_OBSERVED",
-      "revision_history_status": "REVISION_022US_OBSERVED_RECHECK_LATEST_BEFORE_PIN",
+      "revision_history_status": "REVISION_022US_CONFIRMED",
       "byte_status": "PUBLIC_EDC_PAGE_ROUTE_VERIFIED_NO_BYTE_PIN"
+    },
+    {
+      "document_id": "792254",
+      "title": "Intel Core Ultra Processor Specification Update (Meteor Lake)",
+      "page_url": "https://edc.intel.com/content/www/us/en/design/products/platforms/details/meteor-lake-u-p/core-ultra-processor-specification-update/",
+      "revision": "026",
+      "date": "2026-11-01",
+      "classification": "Public",
+      "metadata_status": "OFFICIAL_EDC_PAGE_AND_CURRENT_VERSION_METADATA_VERIFIED",
+      "revision_history_status": "REVISION_026_OBSERVED_2026_11_01",
+      "byte_status": "EXISTING_CANONICAL_BYTE_PIN_792254_026",
+      "decoder_scope_note": "Existing canonical PDF pin matches latest observed public EDC revision; per-item change/errata impact remains separate."
     },
     {
       "document_id": "793902",
@@ -1003,14 +1072,26 @@
       "byte_status": "PROVISIONAL_ROUTE_BYTE_IDENTITY_FROM_A3_4_1_D_NOT_CANONICAL_PIN"
     },
     {
+      "document_id": "834774",
+      "title": "Intel Core Ultra Processors (Series 2) Specification Update (Arrow Lake)",
+      "page_url": "https://edc.intel.com/content/www/us/en/design/products/platforms/details/arrow-lake-s/core-ultra-200s-series-processors-specification-update/",
+      "revision": "025",
+      "date": "2026-11-01",
+      "classification": "Public",
+      "metadata_status": "OFFICIAL_EDC_PAGE_AND_CURRENT_VERSION_METADATA_VERIFIED",
+      "revision_history_status": "REVISION_025_OBSERVED_2026_11_01",
+      "byte_status": "EXISTING_CANONICAL_BYTE_PIN_834774_025",
+      "decoder_scope_note": "Existing canonical PDF pin matches latest observed public EDC revision; errata items must be classified separately from decode validity."
+    },
+    {
       "document_id": "835486",
       "title": "Intel Xeon 6900/6700/6500-Series Processors with P-Cores Specification Update (Birch Stream)",
-      "page_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/014US/revision-history/",
-      "revision": "014US",
-      "date": "2026-06-10",
+      "page_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/017US/errata-details/",
+      "revision": "017US",
+      "date": "2026-10-14",
       "classification": "Public",
-      "metadata_status": "PUBLIC_EDC_PAGE_VERIFIED_OLDER_REVISION_PAGE",
-      "revision_history_status": "NEWER_VERSION_AVAILABLE_CURRENT_REVISION_UNRESOLVED",
+      "metadata_status": "OFFICIAL_EDC_REVISION_017US_AND_ERRATA_DETAILS_VERIFIED",
+      "revision_history_status": "REVISION_017US_CONFIRMED_ADDED_GNR102_GNR103_UPDATED_GNR56_GNR98",
       "byte_status": "PUBLIC_EDC_PAGE_ROUTE_VERIFIED_NO_BYTE_PIN"
     },
     {
@@ -1231,7 +1312,7 @@
     "linked_release_note_document_numbers": 35,
     "canonical_byte_pinned": 15,
     "canonical_byte_blocked": 20,
-    "public_edc_page_records": 9,
+    "public_edc_page_records": 12,
     "confidential_records": 1,
     "unresolved_blocked_record_rows": 9,
     "legacy_urls_accounted": 11,
@@ -1240,7 +1321,8 @@
     "full_errata_inventory_complete": false,
     "source_use_terms_cleared": false,
     "corpus_vectors_derived": false,
-    "corpus_frozen": false
+    "corpus_frozen": false,
+    "current_public_revision_metadata_verified_for_pinned_seed_docs": 3
   },
   "non_promotion_rules": [
     "EDC page metadata, revision label, classification, route accessibility and PDF byte identity are separate evidence dimensions.",
@@ -1256,6 +1338,7 @@
     "No owner approval is required or claimed; no source-use permission or corpus eligibility is inferred."
   ],
   "next_gates": [
+    "A3.4.3-C: compare each public EDC revision-history page with the canonical byte-pinned PDF cover, including seed pins 682436-041, 792254-026 and 834774-025; refresh 835486 to Rev017US and keep 772415 at Rev022US before completing item-level errata closure.",
     "A3.4.3-B: obtain a complete versioned Intel EDC Datasheets and Specification Updates collection inventory or documented pagination/export and reconcile all IDs, legacy pages, aliases and processor families.",
     "A3.4.3-C: resolve latest revision metadata for 740518, 772415, 835486, 843306, 914196 and 917802 with exact public source anchors.",
     "A3.4.4: inventory all applicable errata, specification changes, clarifications and documentation changes across the declared source scope.",
