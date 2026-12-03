@@ -1,0 +1,46 @@
+name: E.3.6.3-A3.4.1-C Intel public EDC route resolution
+
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Tools/E3_6_3/**'
+      - '.github/workflows/intel-edc-route-resolution.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: intel-edc-route-resolution-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  resolve-public-edc-routes:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+
+      - name: Run route resolver unit tests (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3\Tests\Test-IntelEDCRouteResolution.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Resolve documented public EDC routes without authentication
+        shell: powershell
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'intel-edc-public-route-resolution.json'
+          & .\Tools\E3_6_3\Acquire-IntelEDCRoutes.ps1 -OutputPath $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path -LiteralPath $output)) { throw 'EDC route-resolution manifest was not created.' }
+
+      - name: Upload metadata-only route-resolution evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: intel-edc-public-route-resolution-\${{ github.run_id }}-attempt-\${{ github.run_attempt }}
+          path: \${{ runner.temp }}/intel-edc-public-route-resolution.json
+          if-no-files-found: error
+          retention-days: 90

@@ -81,6 +81,7 @@ def tracked_input_paths() -> list[str]:
         ".gitattributes",
         ".github/workflows/stage7a-control-flow.yml",
         ".github/workflows/intel-sdm-source-pin.yml",
+        ".github/workflows/intel-edc-route-resolution.yml",
         "Tests/Test-R2.6.py",
         "Tests/Test-R2.7.py",
         "Tests/Test-SourceEncoding.ps1",

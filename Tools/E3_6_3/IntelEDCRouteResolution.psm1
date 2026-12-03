@@ -1,0 +1,225 @@
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+function Test-ApprovedIntelRouteUri {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string] $Url)
+    $uri = $null
+    if (-not [Uri]::TryCreate($Url,[UriKind]::Absolute,[ref]$uri)) { return $false }
+    if ($uri.Scheme -ne 'https' -or -not [string]::IsNullOrEmpty($uri.UserInfo)) { return $false }
+    return ($uri.Host -in @('edc.intel.com','cdrdv2-public.intel.com'))
+}
+
+function Get-IntelEDCRouteCandidates {
+    [CmdletBinding()]
+    param()
+    @(
+        [pscustomobject][ordered]@{ document_id='341079'; title='10th Generation Intel Core Processor Specification Update'; route_kind='PUBLIC_EDC_HTML'; url='https://edc.intel.com/content/www/us/en/design/ipla/software-development-platforms/client/platforms/ice-lake-ultra-mobile-u/10th-generation-core-processor-specification-update/' }
+        [pscustomobject][ordered]@{ document_id='740518'; title='13th Generation Intel Core, 14th Generation Core, Core Processor Series 1 and Series 2, Xeon E 2400 and Xeon 6300 Specification Update'; route_kind='PUBLIC_EDC_HTML'; url='https://edc.intel.com/content/www/us/en/design/products/platforms/details/raptor-lake-s/13th-generation-core-processor-specification-update/' }
+        [pscustomobject][ordered]@{ document_id='772415'; title='4th Generation Intel Xeon Processor Scalable Family Specification Update'; route_kind='PUBLIC_EDC_HTML'; url='https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/eagle-stream/sapphire-rapids-specification-update/022US/' }
+        [pscustomobject][ordered]@{ document_id='793902'; title='5th Generation Intel Xeon Processor Scalable Family Specification Update'; route_kind='PUBLIC_EDC_HTML'; url='https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/eagle-stream/emerald-rapids-specification-update/' }
+        [pscustomobject][ordered]@{ document_id='820922'; title='Intel Xeon 6700-Series Processor with E-Cores Specification Update'; route_kind='PUBLIC_EDC_HTML'; url='https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/sierra-forest/xeon-6700-series-processor-with-e-cores-specification-update/' }
+        [pscustomobject][ordered]@{ document_id='827538'; title='Intel Core Ultra 200V Series Processors Specification Update'; route_kind='PUBLIC_EDC_HTML'; url='https://edc.intel.com/content/www/us/en/design/products/platforms/details/lunar-lake-mx/827538/' }
+        [pscustomobject][ordered]@{ document_id='835486'; title='Intel Xeon 6900, 6700 and 6500-Series Processors with P-Cores Specification Update'; route_kind='PUBLIC_EDC_HTML'; url='https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/' }
+        [pscustomobject][ordered]@{ document_id='843306'; title='Intel Xeon 6700P-B and 6500P-B-Series SoC with P-Cores Specification Update'; route_kind='PUBLIC_EDC_HTML'; url='https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/granite-rapids-d/xeon-6700p-b-6500p-b-series-soc-with-p-cores-specification-update/' }
+        [pscustomobject][ordered]@{ document_id='869992'; title='Intel Core Ultra Series 3 and Intel Arc G3 Processors Specification Update'; route_kind='PUBLIC_EDC_HTML'; url='https://edc.intel.com/content/www/us/en/design/products/platforms/details/panther-lake/core-ultra-processors-series-3-specification-update/' }
+        [pscustomobject][ordered]@{ document_id='636674'; title='Intel Atom x6000E Series and Intel Pentium/Celeron N/J Series Specification Update'; route_kind='DIRECT_PUBLIC_CDN_PDF'; url='https://cdrdv2-public.intel.com/636674/636674_Intel_Atom_Pentium_Celeron_Public_SpecUpdate_rev2p2.pdf'; identity_note='Filename identifies historical revision 2.2. Current controlling status is not assumed; retain as a historical route candidate until current EDC revision is reconciled.' }
+    )
+}
+
+function Get-IntelPageSignals {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string] $Html,[Parameter(Mandatory=$true)][string] $DocumentId)
+    $hasId = [regex]::IsMatch($Html,('(?<![0-9])'+[regex]::Escape($DocumentId)+'(?![0-9])'))
+    $isPublic = [regex]::IsMatch($Html,'(?i)\bPublic\b')
+    $isConfidential = [regex]::IsMatch($Html,'(?i)\bIntel\s+Confidential\b')
+    $hasDownloadUi = [regex]::IsMatch($Html,'(?i)Download\s+as\s+PDF')
+    $isHtml = [regex]::IsMatch($Html,'(?is)<!doctype\s+html|<html\b')
+    [pscustomobject][ordered]@{
+        document_id_present=$hasId
+        public_classification_present=$isPublic
+        confidential_classification_present=$isConfidential
+        download_pdf_ui_present=$hasDownloadUi
+        html_document_present=$isHtml
+        verified_public_page=($hasId -and $isPublic -and -not $isConfidential -and $hasDownloadUi -and $isHtml)
+    }
+}
+
+function Get-IntelPdfLinksFromHtml {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string] $Html,[Parameter(Mandatory=$true)][string] $BaseUrl)
+    $matches=[regex]::Matches($Html,'(?is)(?:href|data-href|data-url|data-download-url|data-pdf-url)\s*=\s*["'']([^"'']+)["'']')
+    $found=New-Object 'System.Collections.Generic.List[string]'
+    foreach($match in $matches){
+        $value=[System.Net.WebUtility]::HtmlDecode([string]$match.Groups[1].Value).Trim()
+        if([string]::IsNullOrWhiteSpace($value)){continue}
+        if($value.StartsWith('javascript:',[StringComparison]::OrdinalIgnoreCase) -or $value.StartsWith('mailto:',[StringComparison]::OrdinalIgnoreCase)){continue}
+        try{$candidate=([Uri]::new([Uri]$BaseUrl,$value)).AbsoluteUri}catch{continue}
+        if(-not (Test-ApprovedIntelRouteUri -Url $candidate)){continue}
+        if($candidate -match '(?i)\.pdf(?:$|[?#])' -or $candidate -match '(?i)/output/DownloadPdfDocument(?:\?|$)' -or $candidate -match '(?i)/v1/dl/getContent/'){
+            if(-not $found.Contains($candidate)){$found.Add($candidate)}
+        }
+    }
+    @($found.ToArray() | Sort-Object)
+}
+
+function Assert-IntelPdfBytes {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][AllowEmptyCollection()][byte[]] $Bytes)
+    if($Bytes.LongLength -lt 4096){throw "PDF payload too short: $($Bytes.LongLength) bytes."}
+    $header=[Text.Encoding]::ASCII.GetString($Bytes,0,[Math]::Min(8,$Bytes.Length))
+    if(-not $header.StartsWith('%PDF-',[StringComparison]::Ordinal)){throw 'Payload is not a PDF header.'}
+    $tailStart=[Math]::Max(0,$Bytes.Length-4096)
+    $tail=[Text.Encoding]::ASCII.GetString($Bytes,$tailStart,$Bytes.Length-$tailStart)
+    if($tail.IndexOf('%%EOF',[StringComparison]::Ordinal)-lt 0){throw 'PDF EOF marker not found in final 4096 bytes.'}
+}
+
+function Get-IntelSha256 {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][AllowEmptyCollection()][byte[]] $Bytes)
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try{return ([BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
+}
+
+function Get-IntelHttpClientBytes {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string] $Url,[int] $TimeoutSeconds=90,[int] $MaximumRedirects=5)
+    if(-not (Test-ApprovedIntelRouteUri -Url $Url)){throw "Unapproved initial route: $Url"}
+    Add-Type -AssemblyName System.Net.Http
+    [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+    $handler=[System.Net.Http.HttpClientHandler]::new()
+    $handler.AllowAutoRedirect=$false
+    $handler.UseCookies=$false
+    $handler.UseDefaultCredentials=$false
+    $handler.PreAuthenticate=$false
+    $client=[System.Net.Http.HttpClient]::new($handler)
+    $client.Timeout=[TimeSpan]::FromSeconds($TimeoutSeconds)
+    $hops=New-Object 'System.Collections.Generic.List[object]'
+    $current=$Url
+    try{
+        for($index=0;$index -le $MaximumRedirects;$index++){
+            if(-not (Test-ApprovedIntelRouteUri -Url $current)){throw "Redirect left approved Intel hosts: $current"}
+            $request=[System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get,[Uri]$current)
+            $request.Headers.UserAgent.ParseAdd('Sharnou-Intel-EDC-Public-Route-Audit/1.0')
+            $response=$null
+            try{
+                $response=$client.SendAsync($request,[System.Net.Http.HttpCompletionOption]::ResponseContentRead).GetAwaiter().GetResult()
+                $status=[int]$response.StatusCode
+                $contentType=$null
+                if($null -ne $response.Content.Headers.ContentType){$contentType=$response.Content.Headers.ContentType.MediaType}
+                $bytes=$response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+                $hops.Add([pscustomobject]@{url=$current;status=$status;content_type=$contentType})
+                if($status -in @(301,302,303,307,308)){
+                    $location=$response.Headers.Location
+                    if($null -eq $location){throw "Redirect $status has no Location header."}
+                    if($index -eq $MaximumRedirects){throw 'Intel route exceeded redirect limit.'}
+                    $current=([Uri]::new([Uri]$current,$location)).AbsoluteUri
+                    if(-not (Test-ApprovedIntelRouteUri -Url $current)){throw "Redirect target is not an approved Intel host: $current"}
+                    continue
+                }
+                return [pscustomobject][ordered]@{requested_url=$Url;final_url=$current;status=$status;content_type=$contentType;bytes=[byte[]]$bytes;redirect_hops=@($hops.ToArray());transport='System.Net.HttpClient'}
+            }finally{if($null -ne $response){$response.Dispose()};$request.Dispose()}
+        }
+    }finally{$client.Dispose();$handler.Dispose()}
+    throw 'HTTP route did not return a terminal response.'
+}
+
+function Get-IntelHttpWebRequestBytes {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][string] $Url,[int] $TimeoutMilliseconds=90000,[int] $MaximumRedirects=5)
+    if(-not (Test-ApprovedIntelRouteUri -Url $Url)){throw "Unapproved initial route: $Url"}
+    [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+    $hops=New-Object 'System.Collections.Generic.List[object]'
+    $current=$Url
+    for($index=0;$index -le $MaximumRedirects;$index++){
+        if(-not (Test-ApprovedIntelRouteUri -Url $current)){throw "Redirect left approved Intel hosts: $current"}
+        $request=[Net.HttpWebRequest]::Create([Uri]$current)
+        $request.Method='GET'
+        $request.UserAgent='Sharnou-Intel-EDC-Public-Route-Audit/1.0'
+        $request.Accept='text/html,application/pdf,application/xhtml+xml'
+        $request.AllowAutoRedirect=$false
+        $request.UseDefaultCredentials=$false
+        $request.PreAuthenticate=$false
+        $request.CookieContainer=$null
+        $request.Timeout=$TimeoutMilliseconds
+        $request.ReadWriteTimeout=$TimeoutMilliseconds
+        $response=$null
+        try{
+            try{$response=[Net.HttpWebResponse]$request.GetResponse()}catch [Net.WebException]{if($null -ne $_.Exception.Response){$response=[Net.HttpWebResponse]$_.Exception.Response}else{throw}}
+            $status=[int]$response.StatusCode
+            $contentType=[string]$response.ContentType
+            $stream=$response.GetResponseStream()
+            $memory=[IO.MemoryStream]::new()
+            try{if($null -ne $stream){$stream.CopyTo($memory)};$bytes=$memory.ToArray()}finally{if($null -ne $stream){$stream.Dispose()};$memory.Dispose()}
+            $hops.Add([pscustomobject]@{url=$current;status=$status;content_type=$contentType})
+            if($status -in @(301,302,303,307,308)){
+                $location=[string]$response.Headers['Location']
+                if([string]::IsNullOrWhiteSpace($location)){throw "Redirect $status has no Location header."}
+                if($index -eq $MaximumRedirects){throw 'Intel route exceeded redirect limit.'}
+                $current=([Uri]::new([Uri]$current,$location)).AbsoluteUri
+                if(-not (Test-ApprovedIntelRouteUri -Url $current)){throw "Redirect target is not an approved Intel host: $current"}
+                continue
+            }
+            return [pscustomobject][ordered]@{requested_url=$Url;final_url=$current;status=$status;content_type=$contentType;bytes=[byte[]]$bytes;redirect_hops=@($hops.ToArray());transport='System.Net.HttpWebRequest'}
+        }finally{if($null -ne $response){$response.Dispose()};$request.Abort()}
+    }
+    throw 'HTTP route did not return a terminal response.'
+}
+
+function ConvertTo-IntelRouteResult {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)] $Candidate,[Parameter(Mandatory=$true)] $First,[Parameter(Mandatory=$true)] $Second)
+    $firstType=[string]$First.content_type
+    $secondType=[string]$Second.content_type
+    $firstBytes=[byte[]]$First.bytes
+    $secondBytes=[byte[]]$Second.bytes
+
+    if($Candidate.route_kind -eq 'DIRECT_PUBLIC_CDN_PDF'){
+        try{
+            if($First.status -ne 200 -or $firstType -ne 'application/pdf'){throw "First response was HTTP $($First.status), content type $firstType."}
+            Assert-IntelPdfBytes -Bytes $firstBytes
+            if($Second.status -ne 200 -or $secondType -ne 'application/pdf'){throw "Independent response was HTTP $($Second.status), content type $secondType."}
+            Assert-IntelPdfBytes -Bytes $secondBytes
+            $firstHash=Get-IntelSha256 -Bytes $firstBytes
+            $secondHash=Get-IntelSha256 -Bytes $secondBytes
+            if($firstBytes.LongLength -ne $secondBytes.LongLength -or $firstHash -ne $secondHash){throw 'Independent direct-PDF response byte identity mismatch.'}
+            return [pscustomobject][ordered]@{
+                document_id=[string]$Candidate.document_id;candidate_route=[string]$Candidate.url;route_kind=[string]$Candidate.route_kind
+                status='PUBLIC_DIRECT_PDF_ROUTE_BYTE_IDENTITY_REVERIFIED'
+                first_http_status=$First.status;first_content_type=$firstType;first_final_url=$First.final_url;first_byte_length=[int64]$firstBytes.LongLength;first_sha256=$firstHash;first_transport=$First.transport
+                second_http_status=$Second.status;second_content_type=$secondType;second_final_url=$Second.final_url;second_byte_length=[int64]$secondBytes.LongLength;second_sha256=$secondHash;second_transport=$Second.transport
+                independent_match=$true;revision_currency='NOT_ADJUDICATED';reason='Two independent transports reproduced exact PDF byte length and SHA-256. Revision currency remains subject to cover/history audit.'
+            }
+        }catch{
+            return [pscustomobject][ordered]@{document_id=[string]$Candidate.document_id;candidate_route=[string]$Candidate.url;route_kind=[string]$Candidate.route_kind;status='DIRECT_PDF_ROUTE_NOT_BYTE_PINNED';first_http_status=$First.status;first_content_type=$firstType;first_final_url=$First.final_url;second_http_status=$Second.status;second_content_type=$secondType;second_final_url=$Second.final_url;independent_match=$false;revision_currency='NOT_ADJUDICATED';reason=$_.Exception.Message}
+        }
+    }
+
+    $pageSignals=$null;$secondSignals=$null;$links=@()
+    try{
+        if($First.status -ne 200 -or $firstType -notin @('text/html','application/xhtml+xml')){throw "First public page response was HTTP $($First.status), content type $firstType."}
+        if($Second.status -ne 200 -or $secondType -notin @('text/html','application/xhtml+xml')){throw "Independent public page response was HTTP $($Second.status), content type $secondType."}
+        $firstPage=[Text.Encoding]::UTF8.GetString($firstBytes)
+        $secondPage=[Text.Encoding]::UTF8.GetString($secondBytes)
+        $pageSignals=Get-IntelPageSignals -Html $firstPage -DocumentId $Candidate.document_id
+        $secondSignals=Get-IntelPageSignals -Html $secondPage -DocumentId $Candidate.document_id
+        if(-not $pageSignals.verified_public_page -or -not $secondSignals.verified_public_page){throw 'EDC HTML did not independently confirm exact ID, Public classification, HTML and Download as PDF UI.'}
+        $links1=@(Get-IntelPdfLinksFromHtml -Html $firstPage -BaseUrl $First.final_url)
+        $links2=@(Get-IntelPdfLinksFromHtml -Html $secondPage -BaseUrl $Second.final_url)
+        $links=@($links1+$links2 | Select-Object -Unique | Sort-Object)
+        $status=if($links.Count -gt 0){'PUBLIC_EDC_PAGE_AND_DIRECT_PDF_LINK_VERIFIED'}else{'PUBLIC_EDC_PAGE_VERIFIED_PDF_ENDPOINT_NOT_EXPOSED'}
+        $reason=if($links.Count -gt 0){'Both unauthenticated transports confirmed the public EDC page and exposed at least one approved Intel-hosted PDF route.'}else{'Both unauthenticated transports confirmed the public EDC page, but the HTML response did not expose a direct PDF endpoint. No guessed endpoint was synthesized.'}
+    }catch{$status='PUBLIC_EDC_PAGE_NOT_INDEPENDENTLY_VERIFIED';$reason=$_.Exception.Message}
+
+    [pscustomobject][ordered]@{
+        document_id=[string]$Candidate.document_id;candidate_route=[string]$Candidate.url;route_kind=[string]$Candidate.route_kind
+        status=$status
+        first_http_status=$First.status;first_content_type=$firstType;first_final_url=$First.final_url;first_html_byte_length=[int64]$firstBytes.LongLength;first_html_sha256=(Get-IntelSha256 -Bytes $firstBytes);first_page_signals=$pageSignals;first_transport=$First.transport
+        second_http_status=$Second.status;second_content_type=$secondType;second_final_url=$Second.final_url;second_html_byte_length=[int64]$secondBytes.LongLength;second_html_sha256=(Get-IntelSha256 -Bytes $secondBytes);second_page_signals=$secondSignals;second_transport=$Second.transport
+        independent_semantic_match=($null -ne $pageSignals -and $null -ne $secondSignals -and $pageSignals.verified_public_page -and $secondSignals.verified_public_page)
+        pdf_routes_exposed=@($links);revision='NOT_ADJUDICATED';revision_currency='NOT_ADJUDICATED';reason=$reason
+        redirect_hops_first=@($First.redirect_hops);redirect_hops_second=@($Second.redirect_hops);raw_html_retained_or_uploaded=$false
+    }
+}
+
+Export-ModuleMember -Function Test-ApprovedIntelRouteUri, Get-IntelEDCRouteCandidates, Get-IntelPageSignals, Get-IntelPdfLinksFromHtml, Assert-IntelPdfBytes, Get-IntelSha256, Get-IntelHttpClientBytes, Get-IntelHttpWebRequestBytes, ConvertTo-IntelRouteResult
