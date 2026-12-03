@@ -172,10 +172,37 @@ try {
     $zCall = [Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($zPointer, $delegateType)
     Record-Result -Name 'GetDelegateForFunctionPointer creates the declared four-slot Win64 delegate' -Passed ($null -ne $aCall -and $null -ne $zCall)
 
+    $spanExportNames = @(
+        'Sharnou_RE_ReadProbe',
+        'Sharnou_RE_ReadFifteenProbe',
+        'Sharnou_RE_ReadLengthProbe',
+        'Sharnou_RE_WriteProbe',
+        'Sharnou_RE_WriteEndProbe',
+        'Sharnou_RE_WriteBadValueProbe',
+        'Sharnou_RE_WriteNegativeIndexProbe',
+        'Sharnou_RE_WriteNullProbe'
+    )
+    $spanCalls = @{}
+    foreach ($name in $spanExportNames) {
+        $args = [object[]]::new(2)
+        $args[0] = [IntPtr]$script:dllModule
+        $args[1] = [string]$name
+        $pointer = [IntPtr]$getMethod.Invoke([object]$null, $args)
+        if ($pointer -eq [IntPtr]::Zero) { throw "GetProcAddress could not resolve span export '$name'." }
+        $spanCalls[$name] = [Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($pointer, $delegateType)
+    }
+    Record-Result -Name 'GetProcAddress and Win64 delegates resolve all eight bounded-span test exports' -Passed ($spanCalls.Count -eq 8)
+
     $inputLeft = New-AsciiBuffer -Value 'left'
-    $outputRight = New-AsciiBuffer -Value 'right'
+    $outputRight = New-AsciiBuffer -Value 'right' # kept immutable for the existing A/Z and concurrency controls
     $inputExpected = New-AsciiBuffer -Value 'input'
     $outputExpected = New-AsciiBuffer -Value 'output'
+    $inputLong = New-AsciiBuffer -Value '0123456789ABCDEF'
+    $inputEmpty = New-AsciiBuffer -Value ''
+    $writeOutput = New-AsciiBuffer -Value 'right'
+    $endOutput = New-AsciiBuffer -Value 'right'
+    $badValueOutput = New-AsciiBuffer -Value 'right'
+    $negativeOutput = New-AsciiBuffer -Value 'right'
     $inputHigh = [UInt64]($inputLeft.Pointer.ToInt64())
     $outputHigh = [UInt64]($outputRight.Pointer.ToInt64())
     Record-Result -Name 'Both host buffers occupy addresses above the 32-bit address range' -Passed ($inputHigh -gt [UInt32]::MaxValue -and $outputHigh -gt [UInt32]::MaxValue)
@@ -202,6 +229,53 @@ try {
     }
     Record-Result -Name 'Repeated real native export calls remain deterministic across 256 invocations' -Passed $repeatedPassed
 
+    $read = $spanCalls['Sharnou_RE_ReadProbe']
+    $readFifteen = $spanCalls['Sharnou_RE_ReadFifteenProbe']
+    $readLength = $spanCalls['Sharnou_RE_ReadLengthProbe']
+    $write = $spanCalls['Sharnou_RE_WriteProbe']
+    $writeEnd = $spanCalls['Sharnou_RE_WriteEndProbe']
+    $writeBadValue = $spanCalls['Sharnou_RE_WriteBadValueProbe']
+    $writeNegative = $spanCalls['Sharnou_RE_WriteNegativeIndexProbe']
+    $writeNull = $spanCalls['Sharnou_RE_WriteNullProbe']
+
+    $readByte = [int]$read.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, $outputRight.Pointer, [UInt32]$outputRight.Length))
+    Record-Result -Name 'Checked span read returns the exact input byte at a valid in-range index' -Passed ($readByte -eq 108)
+
+    $readAt15 = [int]$readFifteen.DynamicInvoke([object[]]@($inputLong.Pointer, [UInt32]$inputLong.Length, $outputRight.Pointer, [UInt32]$outputRight.Length))
+    Record-Result -Name 'Checked span read rejects offset 15 even when the caller span contains more bytes' -Passed ($readAt15 -eq -1)
+
+    $readAtLength = [int]$readLength.DynamicInvoke([object[]]@($inputEmpty.Pointer, [UInt32]0, $outputRight.Pointer, [UInt32]$outputRight.Length))
+    Record-Result -Name 'Checked span read rejects index equal to the caller-provided zero length' -Passed ($readAtLength -eq -1)
+
+    $readNull = [int]$read.DynamicInvoke([object[]]@([IntPtr]::Zero, [UInt32]0, $outputRight.Pointer, [UInt32]$outputRight.Length))
+    Record-Result -Name 'Checked span read rejects a null input pointer without dereference' -Passed ($readNull -eq -1)
+
+    $nearUserAddress = [IntPtr]::new([Int64]140737488355312) # 0x00007FFFFFFFFFF0; span end exceeds lower canonical user range.
+    $readOverflow = [int]$read.DynamicInvoke([object[]]@($nearUserAddress, [UInt32]32, $outputRight.Pointer, [UInt32]$outputRight.Length))
+    Record-Result -Name 'Checked span read rejects a non-representable one-past input span before dereference' -Passed ($readOverflow -eq -1)
+
+    $writeResult = [int]$write.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, $writeOutput.Pointer, [UInt32]$writeOutput.Length))
+    $writeByte = [Runtime.InteropServices.Marshal]::ReadByte($writeOutput.Pointer)
+    Record-Result -Name 'Checked span write stores exactly one valid byte and returns success' -Passed ($writeResult -eq 1 -and $writeByte -eq 90)
+
+    $writeAtCapacity = [int]$writeEnd.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, $endOutput.Pointer, [UInt32]$endOutput.Length))
+    $endByte = [Runtime.InteropServices.Marshal]::ReadByte($endOutput.Pointer)
+    Record-Result -Name 'Checked span write rejects index equal to capacity without modifying output' -Passed ($writeAtCapacity -eq -1 -and $endByte -eq 114)
+
+    $writeOutOfRange = [int]$writeBadValue.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, $badValueOutput.Pointer, [UInt32]$badValueOutput.Length))
+    $badValueByte = [Runtime.InteropServices.Marshal]::ReadByte($badValueOutput.Pointer)
+    Record-Result -Name 'Checked span write rejects values above 255 without modifying output' -Passed ($writeOutOfRange -eq -1 -and $badValueByte -eq 114)
+
+    $writeAtNegativeIndex = [int]$writeNegative.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, $negativeOutput.Pointer, [UInt32]$negativeOutput.Length))
+    $negativeByte = [Runtime.InteropServices.Marshal]::ReadByte($negativeOutput.Pointer)
+    Record-Result -Name 'Checked span write rejects negative indices without modifying output' -Passed ($writeAtNegativeIndex -eq -1 -and $negativeByte -eq 114)
+
+    $writeWithNull = [int]$writeNull.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, [IntPtr]::Zero, [UInt32]0))
+    Record-Result -Name 'Checked span write rejects a null output pointer with zero capacity' -Passed ($writeWithNull -eq -1)
+
+    $writeOverflow = [int]$write.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, $nearUserAddress, [UInt32]32))
+    Record-Result -Name 'Checked span write rejects a non-representable one-past output span before store' -Passed ($writeOverflow -eq -1)
+
     $workerCount = 8
     $concurrentResults = [int[]]::new($workerCount)
     $events = New-Object 'System.Collections.Generic.List[System.Threading.ManualResetEvent]'
@@ -227,7 +301,7 @@ try {
         foreach ($event in $events) { $event.Dispose() }
     }
 
-    $expectedTotal = 11
+    $expectedTotal = 23
     $total = $script:passed + $script:failed
     Write-Host ("Native DLL host invocation tests: {0} passed, {1} failed, {2} total." -f $script:passed, $script:failed, $total)
     if ($total -ne $expectedTotal -or $script:failed -ne 0) { throw "Host invocation accounting/qualification failed: expected $expectedTotal records, observed $total, failures $($script:failed)." }
@@ -252,10 +326,10 @@ try {
         compiler_sha256 = Get-FileSha256 -Path (Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1')
         verifier_sha256 = Get-FileSha256 -Path (Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1')
         test_sha256 = Get-FileSha256 -Path $MyInvocation.MyCommand.Path
-        export_names = @('Sharnou_RE_AProbe', 'Sharnou_RE_ZProbe')
+        export_names = @('Sharnou_RE_AProbe', 'Sharnou_RE_ReadFifteenProbe', 'Sharnou_RE_ReadLengthProbe', 'Sharnou_RE_ReadProbe', 'Sharnou_RE_WriteBadValueProbe', 'Sharnou_RE_WriteEndProbe', 'Sharnou_RE_WriteNegativeIndexProbe', 'Sharnou_RE_WriteNullProbe', 'Sharnou_RE_WriteProbe', 'Sharnou_RE_ZProbe')
         pointer_values_hex = @(('0x{0:X16}' -f $inputHigh), ('0x{0:X16}' -f $outputHigh))
-        qualification_scope = @('LoadLibraryW', 'GetProcAddress exact export names', 'Win64 four integer-slot pointer/length ABI', 'actual 64-bit pointer dereference', 'exact byte lengths', 'null/zero-length pair', 'deterministic repeated native calls', 'eight concurrent calls through the same read-only synthetic export')
-        explicit_nonclaims = @('no output-buffer writes or capacity enforcement', 'no general-purpose synchronization primitive qualification', 'no generic span primitives', 'no instruction semantics', 'no Decoder A/B', 'no normative vector corpus', 'no DPRB physical-read proof')
+        qualification_scope = @('LoadLibraryW', 'GetProcAddress exact export names', 'Win64 four integer-slot pointer/length ABI', 'actual 64-bit pointer dereference', 'exact byte lengths', 'null/zero-length pair', 'deterministic repeated native calls', 'eight concurrent calls through the same read-only synthetic export', 'bounded span read enforcing caller length and 15-byte ceiling', 'bounded span write enforcing capacity and byte value', 'null, negative-index, offset-15, and pointer-endpoint rejection')
+        explicit_nonclaims = @('no general-purpose arbitrary memory access API', 'no guard-page or hardware-watchpoint physical-read proof', 'no decoder implementation or instruction semantics', 'no instruction semantics', 'no Decoder A/B', 'no normative vector corpus', 'no DPRB physical-read proof')
     }
     $evidencePath = Join-Path $build 'pe-dll-host-invocation-evidence.json'
     [IO.File]::WriteAllText($evidencePath, ($evidence | ConvertTo-Json -Depth 8), $utf8)
