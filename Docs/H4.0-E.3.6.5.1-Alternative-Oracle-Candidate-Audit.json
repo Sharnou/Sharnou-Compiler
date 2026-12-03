@@ -304,6 +304,34 @@
     "decoder_a_implemented": false,
     "decoder_b_implemented": false,
     "dprb_actual_exports_run": false,
-    "hard_rule": "Unknown, unpinned, partially licensed, or provenance-incomplete material cannot enter normative_corpus_allowlist."
+    "hard_rule": "Unknown, unpinned, partially licensed, or provenance-incomplete material cannot enter normative_corpus_allowlist.",
+    "qualification_evidence": {
+      "implementation_and_audit_commit": "b4436b2a2687ccd1150e195483617d0f9bbb8ef7",
+      "eligibility_gate": {
+        "run_id": 47201176715,
+        "job_id": 144592920210,
+        "conclusion": "SUCCESS",
+        "tests_passed": 14,
+        "tests_failed": 0,
+        "source_count": 6,
+        "normative_allowlist_count": 0,
+        "audit_cli": "AUDIT STRUCTURE PASS"
+      },
+      "compiler_regression": {
+        "run_id": 47201176737,
+        "job_id": 144592921477,
+        "conclusion": "SUCCESS",
+        "runner": "Windows Server 2025 / windows-2025-vs2026",
+        "utf8_repository_files": 149,
+        "r26_tests": 170,
+        "r27_1_through_r27_10_tests": 158,
+        "stage7a_tests": 23,
+        "evidence_binding_inputs": 124,
+        "artifact_id": 15771188338,
+        "artifact_bytes": 12204,
+        "artifact_sha256": "03822bedf2d386737765c8f2bf33ab0d95e19877c4bb342363eff5915cdf124b"
+      },
+      "scope_note": "These runs qualify the E.3.6.5.1 audit validator and existing compiler regression only; no candidate dataset was downloaded or ingested and no decoder/DPRB claim is made."
+    }
   }
 }

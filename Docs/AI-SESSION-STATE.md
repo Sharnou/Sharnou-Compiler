@@ -2193,3 +2193,14 @@ This addendum supersedes older E.3.6.5 next-path references above.
 - Vendor-source acquisition remains hard-disabled. Intel SDM-derived corpus input remains excluded pending separate source/activity authorization. AMD APM-derived reverse engineering remains excluded.
 - E.3.6.5.1 machine validator and Windows workflow were added. Dedicated run 47200876094 completed SUCCESS on commit 699726c4ab866e24b01b37a68ccbaa1b10737753. Stage 7A/cross-artifact run 47200875805 was in progress after its encoding, R2.6, R2.7 and Stage 7A test steps passed; exact-head workflow evidence generation and final conclusion must be checked separately.
 - Corpus remains 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB actual decoder exports NOT RUN; overall Reverse Engineering INCOMPLETE. PR #128 remains OPEN / DRAFT / UNMERGED.
+
+
+## Exact-head qualification update — E.3.6.5.1 — 2026-12-03
+
+The corrected E.3.6.5.1 implementation/test head `b4436b2a2687ccd1150e195483617d0f9bbb8ef7` is qualified by both Windows workflows:
+
+- Dedicated E.3.6.5.1 gate [47201176715](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47201176715), job `144592920210`: SUCCESS; **14/14** adversarial tests; committed six-source audit validator passed; normative allowlist = 0.
+- Stage 7A/cross-artifact [47201176737](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47201176737), job `144592921477`: SUCCESS; UTF-8 149 files, R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, exact evidence binding 124 inputs.
+- Evidence artifact 15771188338: 12,204 bytes; SHA-256 `03822bedf2d386737765c8f2bf33ab0d95e19877c4bb342363eff5915cdf124b`.
+
+These qualify the audit validator and existing compiler regression only. E.3.6.5.1-A is complete; E.3.6.5.1-B is next. No candidate data was downloaded or ingested. The normative corpus remains 0 / NOT_FROZEN; Decoder A/B remain NOT IMPLEMENTED; DPRB against actual exports remains NOT RUN; overall Reverse Engineering remains INCOMPLETE.

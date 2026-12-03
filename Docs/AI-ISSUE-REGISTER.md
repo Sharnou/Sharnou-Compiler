@@ -1291,3 +1291,11 @@ Intel public/commercial source-use and derived-corpus distribution remain NOT_AD
 - Normative corpus allowlist remains empty. Vendor-source acquisition remains disabled. Intel SDM derived corpus remains excluded pending a separate decision; AMD APM-derived reverse engineering remains excluded.
 - Next submilestone E.3.6.5.1-B: exact immutable dataset/file/license/NOTICE pinning and provenance closure. Issue #134 remains OPEN pending remaining acceptance.
 - Dedicated Windows fail-closed eligibility gate: run 47200876094 SUCCESS on commit 699726c4ab866e24b01b37a68ccbaa1b10737753. Stage 7A run 47200875805 was not yet completed at time of note.
+
+
+### E.3.6.5.1 — Exact-head Windows qualification (2026-12-03)
+
+- Implementation/test head `b4436b2a2687ccd1150e195483617d0f9bbb8ef7` passed dedicated eligibility run [47201176715](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47201176715), job 144592920210: 14/14 adversarial tests; six-source audit validated; zero normative allowlist entries.
+- Same exact head passed compiler/cross-artifact run [47201176737](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47201176737), job 144592921477: 149-file UTF-8 scan, R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, evidence binding 124 inputs.
+- Artifact 15771188338: 12,204 bytes, SHA-256 `03822bedf2d386737765c8f2bf33ab0d95e19877c4bb342363eff5915cdf124b`.
+- Scope remains bounded: source rights and candidate semantic correctness not qualified; no candidate data downloaded/ingested; corpus 0/NOT_FROZEN; decoder A/B not implemented; DPRB not run. Issue #134 stays open; Issue #135 tracks E.3.6.5.1-B.
