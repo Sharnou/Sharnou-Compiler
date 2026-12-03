@@ -1767,3 +1767,8 @@ The workflow now captures R2.6, R2.7, encoding and Stage 7A logs. After tests su
 - Remaining: Intel family/model Specification Updates and applicability profiles (current characterized errata), AMD APM volume identities/terms, source-page-to-vector mapping, schema, vectors, corpus. No vectors are derived and corpus is NOT FROZEN.
 - Next: E.3.6.3-A3 Intel Specification-Update applicability inventory; E.3.6.3-A4 AMD APM per-volume pin and source-use disposition; then B schema/scope, C specification-derived vector corpus, D immutable evidence-qualified corpus. E.3.6.4-ABI continues in parallel. Decoder A/B and hardware physical-read proof remain blocked.
 - No OWNER_ACCEPTED event, owner approval, PE verifier promotion, RE-5 or default-branch promotion is claimed. PR merge remains unauthorized.
+
+
+## A2 source-evidence supersession — 2026-12-03
+
+The final Intel A2 source-pin run is 47058584672/job 144088066442 on head `88c538f78597a5c9f42a58bf596952c9664cd822`, success, with 21/21 PowerShell 5.1 tests. It supersedes the earlier successful source acquisition run 47058020890 for current evidence references while retaining that earlier run as historical evidence. Final artifact 15695639245, ZIP SHA-256 `b479209c99cf61b30c231a6bab0ba5a829a2dfc449696c60f8c044f8ffe60477`, manifest SHA-256 `b67824995c89a8e3bb48fd8d5f7dea3b021c77fdb1ff545e5cdea3ceacf09b2c`, independent-verification SHA-256 `26f07b78df52f4dc12a0209ceb4f58e0009e4aeab575759c15e6f60b8e4a626d`. All 11 Intel PDF byte identities still match independent re-fetch.

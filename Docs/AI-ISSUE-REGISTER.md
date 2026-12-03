@@ -935,3 +935,8 @@ Run 46990420469 on head `9e56af6329e30a6a7fbb9083f195e1a1b0ce842b` failed R2.7 w
 - Remaining Intel task is family/model Specification-Update applicability, not the core SDM byte set. AMD APM volume identities/terms remain open. No vectors/corpus freeze/Decoder A/B/physical-read proof are claimed.
 - Next: E.3.6.3-A3 Intel Specification-Update applicability; A4 AMD source identities/terms; B vector schema; C derived vector set; D frozen corpus; parallel E.3.6.4-ABI.
 - No owner approval is required or claimed. PRs remain open/draft/unmerged; no default-branch change, PE-verifier promotion or RE-5.
+
+
+### Final A2 source evidence reference
+
+The final A2 source-pin workflow run is 47058584672/job 144088066442, success, 21/21 PowerShell 5.1 tests and 11/11 independent re-fetch checks; exact source tool head `88c538f78597a5c9f42a58bf596952c9664cd822`. Artifact 15695639245, ZIP digest `b479209c99cf61b30c231a6bab0ba5a829a2dfc449696c60f8c044f8ffe60477`, manifest digest `b67824995c89a8e3bb48fd8d5f7dea3b021c77fdb1ff545e5cdea3ceacf09b2c`, verification digest `26f07b78df52f4dc12a0209ceb4f58e0009e4aeab575759c15e6f60b8e4a626d`. This supersedes the prior A2 workflow/artifact references for current status.

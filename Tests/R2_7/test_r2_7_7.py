@@ -87,17 +87,17 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
 
         a2 = register["intel"]["a2_acquisition_evidence"]
         self.assertEqual(a2["status"], "PASS")
-        self.assertEqual(a2["source_pin_tool_commit"], "942ad1001b36bd49413635262a3219cdba848335")
-        self.assertEqual(a2["workflow_run_id"], 47058020890)
-        self.assertEqual(a2["artifact_id"], 15694994800)
-        self.assertEqual(a2["artifact_zip_sha256"], "3a5a98f7d977817efa468f3ed95841a2cbba6ef4da1ddff646810e0af9fe9297")
-        self.assertEqual(a2["manifest_file"]["sha256"], "68c9f7a7b623821436938e3b687816fd7a1e81caaf99b729fbbca271c46b3d24")
-        self.assertEqual(a2["independent_verification_file"]["sha256"], "806568b65aba93332ab1575b455b1a4ec45774a2e89d94efdcca815125499c09")
+        self.assertEqual(a2["source_pin_tool_commit"], "88c538f78597a5c9f42a58bf596952c9664cd822")
+        self.assertEqual(a2["workflow_run_id"], 47058584672)
+        self.assertEqual(a2["artifact_id"], 15695639245)
+        self.assertEqual(a2["artifact_zip_sha256"], "b479209c99cf61b30c231a6bab0ba5a829a2dfc449696c60f8c044f8ffe60477")
+        self.assertEqual(a2["manifest_file"]["sha256"], "b67824995c89a8e3bb48fd8d5f7dea3b021c77fdb1ff545e5cdea3ceacf09b2c")
+        self.assertEqual(a2["independent_verification_file"]["sha256"], "26f07b78df52f4dc12a0209ceb4f58e0009e4aeab575759c15e6f60b8e4a626d")
         self.assertEqual(a2["acquisition_transport"], "System.Net.HttpClient")
         self.assertEqual(a2["independent_verification_transport"], "System.Net.HttpWebRequest")
         self.assertEqual(a2["downloaded_documents"], 11)
         self.assertEqual(a2["independently_reverified_documents"], 11)
-        self.assertEqual(a2["unit_tests"], "20/20 PASS")
+        self.assertEqual(a2["unit_tests"], "21/21 PASS")
         self.assertFalse(a2["raw_pdf_files_persisted_or_uploaded"])
 
 

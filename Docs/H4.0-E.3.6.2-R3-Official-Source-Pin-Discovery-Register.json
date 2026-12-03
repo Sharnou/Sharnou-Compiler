@@ -300,31 +300,31 @@
     },
     "a2_acquisition_evidence": {
       "status": "PASS",
-      "source_pin_tool_commit": "942ad1001b36bd49413635262a3219cdba848335",
-      "workflow_run_id": 47058020890,
+      "source_pin_tool_commit": "88c538f78597a5c9f42a58bf596952c9664cd822",
+      "workflow_run_id": 47058584672,
       "attempt": 1,
       "workflow_name": "E.3.6.3-A2 remaining Intel SDM source byte pin",
-      "artifact_id": 15694994800,
-      "artifact_name": "intel-sdm-a2-source-identity-47058020890-attempt-1",
-      "artifact_zip_bytes": 4255,
-      "artifact_zip_sha256": "3a5a98f7d977817efa468f3ed95841a2cbba6ef4da1ddff646810e0af9fe9297",
+      "artifact_id": 15695639245,
+      "artifact_name": "intel-sdm-a2-source-identity-47058584672-attempt-1",
+      "artifact_zip_bytes": 4265,
+      "artifact_zip_sha256": "b479209c99cf61b30c231a6bab0ba5a829a2dfc449696c60f8c044f8ffe60477",
       "manifest_file": {
         "name": "intel-sdm-source-identity-manifest.json",
         "byte_length": 16447,
-        "sha256": "68c9f7a7b623821436938e3b687816fd7a1e81caaf99b729fbbca271c46b3d24"
+        "sha256": "b67824995c89a8e3bb48fd8d5f7dea3b021c77fdb1ff545e5cdea3ceacf09b2c"
       },
       "independent_verification_file": {
         "name": "intel-sdm-source-byte-verification.json",
         "byte_length": 12483,
-        "sha256": "806568b65aba93332ab1575b455b1a4ec45774a2e89d94efdcca815125499c09"
+        "sha256": "26f07b78df52f4dc12a0209ceb4f58e0009e4aeab575759c15e6f60b8e4a626d"
       },
       "acquisition_transport": "System.Net.HttpClient",
       "independent_verification_transport": "System.Net.HttpWebRequest",
       "downloaded_documents": 11,
       "independently_reverified_documents": 11,
       "raw_pdf_files_persisted_or_uploaded": false,
-      "unit_tests": "20/20 PASS",
-      "document_identity_adjudication": "252046-085 confirmed by official cover and revision history; see official PDF page 1 and page 7."
+      "unit_tests": "21/21 PASS",
+      "document_identity_adjudication": "252046-085 confirmed by official PDF cover and revision history; see cover page 1 and printed page 7."
     },
     "source_terms_observation": {
       "source_document": "Intel SDM Documentation Changes 252046-085",

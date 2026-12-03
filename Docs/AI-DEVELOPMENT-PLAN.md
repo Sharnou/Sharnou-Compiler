@@ -761,3 +761,8 @@ The previous Document Changes discrepancy is resolved from the official PDF: the
 A2's exact-head Stage 7A qualification: head `942ad1001b36bd49413635262a3219cdba848335`; push run 47058020872/job 144086197318 SUCCESS; R2.6 170/170, R2.7.1–R2.7.8 129/129, encoding 5/5, 75 UTF-8/no-BOM files, Stage 7A 23/23, 90 source bindings. Artifact 15695503800; ZIP SHA-256 `ecdd87b221275287acfd22b71359c27f1d627f37ccb827a831a07853361ea504`; JSON SHA-256 `5a74693838eb1e1088bd32e1f70ef52dd91ca7dd20ef59e4e34bdca85b635250`.
 
 **Next gates:** E.3.6.3-A3 — Intel family/model Specification-Update applicability matrix; E.3.6.3-A4 — AMD APM per-volume bytes and source-use terms. Then E.3.6.3-B closed vector schema/scope; C source-derived vectors; D immutable corpus. Parallel E.3.6.4-ABI must prove native 64-bit pointer/length ABI. The Intel manual set is pinned, but no source vectors are yet derived, the corpus is NOT FROZEN, and native Decoder A/B and hardware physical-read proof are not run. No owner approval is required or claimed.
+
+
+### Final A2 source acquisition record
+
+Use the final A2 run 47058584672/job 144088066442 (head `88c538f78597a5c9f42a58bf596952c9664cd822`) as the current source-acquisition qualification. It passed 21/21 PowerShell 5.1 regressions and 11/11 independent raw-byte re-fetch checks. Artifact 15695639245 / SHA-256 `b479209c99cf61b30c231a6bab0ba5a829a2dfc449696c60f8c044f8ffe60477`. The earlier successful A2 run 47058020890 remains retained but is superseded for current references.
