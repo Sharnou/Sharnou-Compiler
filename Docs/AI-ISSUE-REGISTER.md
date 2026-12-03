@@ -14,7 +14,7 @@ This register separates active blockers from historical findings. Do not close a
 - A3.4.1-C route workflow `47105806491` completed on exact source head `d9e63fee5750f4cc25394a831423c03c0e634eb1`; route tests 23/23. It found 9 independently verified public EDC pages, 4 independently byte-matched PDFs, 5 pages without exposed PDF endpoints, one unpinned direct-PDF route (636674), nine candidates without a confirmed public page and confidential hard block 631123.
 - Pinned metadata artifact: `15720895110`, 4,471 bytes, SHA-256 `bbbc503b33c26d0eb8191887b588e7847a5d9ecf25e2315b5703c6841b93c85e`.
 - Canonical source register remains 26/46 overall documents and 15/35 numeric candidates byte-pinned; 20 candidates remain blocked. Do not add the four route results to canonical counts until the D artifact reconciliation and subsequent cover/revision/errata work has independently established document identities.
-- A3.4.1-D implementation is added under `Tools/E3_6_3_Audit`; exact-head Windows qualification is pending. Keep this issue active until the artifact is hash-verified and all route rows reconcile.
+- A3.4.1-D is QUALIFIED on exact head `5f6c5612d0b097d7ee775ef0558413870cbe2597` (Windows run 47113954401/job 144279790103). Route artifact 15720895110 was independently downloaded and ZIP-hash checked (4,471 bytes; SHA-256 `bbbc503b33c26d0eb8191887b588e7847a5d9ecf25e2315b5703c6841b93c85e`). Its ten candidate rows reconciled and output artifact 15722398361 was uploaded (1,752 bytes; SHA-256 `4e866b49bb38a75b4ce53e006c06bc6331aa5eda0e7bf6122455931400bff1d3`). The 24/24 regression suite passed. This closes the route-evidence integration subgate only; keep the broader Intel source-coverage blocker active because 20 candidates remain blocked, the five page-only records lack PDF endpoints, the direct-PDF legacy record is unpinned, and the catalog/errata scope is incomplete.
 - The former owner-acceptance dependency is superseded by R3 evidence-only governance. Do not create an OWNER_ACCEPTED event.
 
 
@@ -1052,3 +1052,11 @@ Final documentation-bearing HEAD `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5` pass
 - The branch A3.4.1-C route workflow and Stage 7A workflow completed successfully on `d9e63fee5750f4cc25394a831423c03c0e634eb1`. Route discovery result is partial; see B4.
 - A3.4.1-D downloader/reconciler/tests/workflow have been generated. Their exact-head qualification is pending and must not be reported as pass until Windows Actions evidence is inspected.
 - Preserve the 83-case baseline/ABI/DevAgent blockers and all historical run records; this session does not resolve them.
+
+
+## 2026-12-03 — A3.4.1-D completion update
+
+- A3.4.1-D passed on exact head `5f6c5612d0b097d7ee775ef0558413870cbe2597` in run `47113954401` / job `144279790103`: 24/24 tests; exact prior artifact identity and source ledger reconciliation; report artifact `15722398361`.
+- Same-head Stage 7A run `47113954515` passed R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, evidence binding 109 tracked inputs.
+- The canonical source register has not been changed. Four route PDFs are provisional and are not added to the source pin denominator until cover/revision and errata impact review.
+- Next target is A3.4.2 legacy URL/title-only reference reconciliation. Preserve AMD source-use blocker, corpus-not-frozen status, native ABI/decoder/physical-read blockers, M1–M6 baseline provenance issue and historical ABI audit.
