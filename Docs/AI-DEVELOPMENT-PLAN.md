@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** A3.4.2-B exact-head dual-transport Intel legacy PDF byte acquisition and evidence validation; A3.4.2-C 10th Gen identity disambiguation and A3.4.3 authoritative catalog reconciliation remain downstream
+**Current focus:** A3.4.2-C 10th Generation Intel document/content-ID alias reconciliation; A3.4.2-B tooling is qualified but source access is 0/5 due paired HTTP 403 responses. A3.4.3 authoritative catalog completeness, AMD source terms, corpus/ABI and native decoder gates remain open.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -936,3 +936,18 @@ The output binds the exact checkout commit and workflow run. Each record keeps s
 A3.4.2 discovery crosswalk now accounts for 11 legacy marketing/document URLs and one unlinked Core Series 2 P-core reference. It identifies 12 distinct document IDs; two already correspond to canonical source pins (336345 and 337346), leaving ten distinct IDs requiring new byte-pin and/or revision evidence. This is a crosswalk count, not an acquisition success count. The 10th Gen 341079/615213 ambiguity remains unresolved, and no legacy URL redirect was directly captured.
 
 Next: qualify A3.4.2-B; then A3.4.2-C resolve the 10th Gen alias without merging document IDs; A3.4.2-D resolve or formally defer the Core Series 2 P-core Specification Update identity. A3.4.3–A3.4.6 remain required for Intel catalog/errata closure. AMD source rights remain a separate gate.
+
+
+## A3.4.2-B — exact-head source acquisition result
+
+The tooling passed the Windows candidate/PDF guard suite **34/34** and produced a hash-bound metadata-only artifact for five explicit official Intel PDF URLs. Both independent transports returned HTTP 403 for every candidate: 714071, 334663, 730694, 332317 and 338014. The resulting source set is correctly **PARTIAL (0/5 pinned, 5/5 blocked)**. This qualifies the acquisition mechanism and blocker manifest; it does not qualify the underlying source documents or authorize bypass of Intel access controls.
+
+The test workflow is being hardened so that the evidence-manifest adversarial suite (18 cases) is independently visible in its own Actions step. The synthetic one-pin test fixture is being corrected to include its required PDF content-type fields.
+
+## A3.4.2-C — 10th Gen content ID alias correction
+
+The official public EDC page for 10th Generation Intel Core Specification Update identifies document **341079**, version **023**, date **2026-04-01**, classification **Public**. The historical Intel content-details identifier 615213 links to a legacy download route whose file name is 615213_013.pdf; independent bibliographic evidence cites that route as document 341079-013. The crosswalk now retains 615213 as a historical content-delivery alias for document 341079 instead of counting it as a second publication ID.
+
+This resolves the duplicate-publication accounting error, but does not pin either 341079's current PDF bytes or the historical 615213 revision bytes. The separate legacy marketing URL redirect was not observed. Crosswalk count is now 11 distinct publication IDs, 2 existing pins and 9 requiring new byte/revision evidence.
+
+Next: qualify A3.4.2-C and the two explicit A3.4.2-B Windows test stages; A3.4.2-D remains a formal unresolved identity investigation for Core Series 2 P-cores; then A3.4.3 catalog completeness.
