@@ -750,3 +750,14 @@ The evidence-only R3 gate supersedes the earlier owner-disposition prerequisite.
 **Next sequence:** E.3.6.3-A2 remaining Intel documents/errata → E.3.6.3-A3 AMD publication and rights gate (or explicit source-scope deferral) → E.3.6.3-B closed vector schema/scope → C spec-derived vectors with exact provenance and independent check → D evidence-qualified immutable corpus release. In parallel E.3.6.4-ABI proves the Sharnou native x64 pointer/length ABI. Only after the corpus and ABI gates may Decoder A, DPRB native physical-read proof, independent Decoder B, second physical proof and differential reconciliation proceed.
 
 No decoder/native pointer ABI/physical read/corpus freeze/RE-5/PE-verifier/compiler promotion is claimed. No PR merge or default-branch update.
+
+
+## Current engineering state — E.3.6.3-A2 completed — 2026-12-03
+
+The source gate is now evidence-only. The E.3.6.3-A2 Windows workflow passed on acquisition head `942ad1001b36bd49413635262a3219cdba848335`, run 47058020890/job 144086196663. All 11 official Intel SDM PDFs (Volume 1, 2A–2D, 3A–3D, Volume 4 and Documentation Changes 252046-085) were acquired as raw bytes and independently re-fetched via a different .NET transport; exact byte length and SHA-256 matched for all 11. PowerShell 5.1 regression/parser suite: 21/21 PASS. Raw PDFs were not persisted or uploaded. See `Docs/H4.0-E.3.6.3-A2-Intel-SDM-Source-Set-Qualification.md` and the R3 source register for the 11 full byte identities.
+
+The previous Document Changes discrepancy is resolved from the official PDF: the cover shows Document Number 252046-085/September 2026; the revision history records -084 as June 2026 and -085 as September 2026. The prior cover attribution to 084 was erroneous.
+
+A2's exact-head Stage 7A qualification: head `942ad1001b36bd49413635262a3219cdba848335`; push run 47058020872/job 144086197318 SUCCESS; R2.6 170/170, R2.7.1–R2.7.8 129/129, encoding 5/5, 75 UTF-8/no-BOM files, Stage 7A 23/23, 90 source bindings. Artifact 15695503800; ZIP SHA-256 `ecdd87b221275287acfd22b71359c27f1d627f37ccb827a831a07853361ea504`; JSON SHA-256 `5a74693838eb1e1088bd32e1f70ef52dd91ca7dd20ef59e4e34bdca85b635250`.
+
+**Next gates:** E.3.6.3-A3 — Intel family/model Specification-Update applicability matrix; E.3.6.3-A4 — AMD APM per-volume bytes and source-use terms. Then E.3.6.3-B closed vector schema/scope; C source-derived vectors; D immutable corpus. Parallel E.3.6.4-ABI must prove native 64-bit pointer/length ABI. The Intel manual set is pinned, but no source vectors are yet derived, the corpus is NOT FROZEN, and native Decoder A/B and hardware physical-read proof are not run. No owner approval is required or claimed.

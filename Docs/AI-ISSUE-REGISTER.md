@@ -923,3 +923,15 @@ Run 46990420469 on head `9e56af6329e30a6a7fbb9083f195e1a1b0ce842b` failed R2.7 w
 - Source scope remains partial: Intel Vol1/3A–3D and change/errata remain unresolved; 085/084 document-change mismatch remains; AMD volume revisions and source-use rights review remain open. No vector corpus is frozen.
 - Next technical actions: E.3.6.3-A2 remaining Intel source pinning; E.3.6.3-A3 AMD source identity/terms or formal source deferral; B schema/scope; C specification-derived vectors; D evidence-qualified corpus freeze. E.3.6.4-ABI proceeds in parallel. Decoder A/B and hardware physical read proof remain gated.
 - PR #128 and #130 remain OPEN / DRAFT / UNMERGED. No default branch change, PE-verifier promotion or RE-5 execution.
+
+
+## 2026-12-03 — A2 Intel source-set byte pin and document identity closure
+
+- E.3.6.3-A2 Windows source workflow run 47058020890/job 144086196663 SUCCESS; 21/21 PowerShell 5.1 tests including parser checks; 11/11 Intel PDFs acquired; 11/11 independent second retrievals matched exact byte length and SHA-256.
+- Metadata artifact 15694994800; ZIP SHA-256 `3a5a98f7d977817efa468f3ed95841a2cbba6ef4da1ddff646810e0af9fe9297`; manifest SHA-256 `68c9f7a7b623821436938e3b687816fd7a1e81caaf99b729fbbca271c46b3d24`; independent-verification SHA-256 `806568b65aba93332ab1575b455b1a4ec45774a2e89d94efdcca815125499c09`. No raw PDF is persisted or uploaded.
+- Intel source set: Volume 1, 2A–2D, 3A–3D, Volume 4, Documentation Changes 252046-085. Exact byte identities are recorded in the R3 source register and A2 report.
+- The former 084/085 discrepancy is CLOSED from the original PDF, not guessed: official cover page 1 is Document Number 252046-085, September 2026; revision-history page 7 records -084/June and -085/September 2026.
+- Exact-head Stage 7A head 942ad1001b36bd49413635262a3219cdba848335, push run 47058020872/job 144086197318 SUCCESS; R2.6 170/170, R2.7 129/129, encoding 5/5, 75 repository files, Stage 7A 23/23, 90 source inputs. Artifact 15695503800; ZIP digest `ecdd87b221275287acfd22b71359c27f1d627f37ccb827a831a07853361ea504`; JSON digest `5a74693838eb1e1088bd32e1f70ef52dd91ca7dd20ef59e4e34bdca85b635250`.
+- Remaining Intel task is family/model Specification-Update applicability, not the core SDM byte set. AMD APM volume identities/terms remain open. No vectors/corpus freeze/Decoder A/B/physical-read proof are claimed.
+- Next: E.3.6.3-A3 Intel Specification-Update applicability; A4 AMD source identities/terms; B vector schema; C derived vector set; D frozen corpus; parallel E.3.6.4-ABI.
+- No owner approval is required or claimed. PRs remain open/draft/unmerged; no default-branch change, PE-verifier promotion or RE-5.

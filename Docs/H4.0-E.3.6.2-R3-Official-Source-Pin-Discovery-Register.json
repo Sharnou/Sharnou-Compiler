@@ -3,21 +3,67 @@
   "version": "1.0.0",
   "retrieval_date": "2026-12-03",
   "repository": "Sharnou/Sharnou-Compiler",
-  "status": "PARTIAL_OFFICIAL_SOURCE_BYTE_PINNING_COMPLETE",
-  "hash_policy": "SHA-256 and byte length must be computed from the exact downloaded raw PDF bytes. No web-page metadata, PDF title, ETag, URL, or revision string substitutes for the file hash.",
+  "status": "INTEL_SDM_CORE_SET_BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+  "hash_policy": "SHA-256 and byte length are calculated over exact raw PDF response bytes. Each document was acquired through System.Net.HttpClient and independently re-fetched with System.Net.HttpWebRequest; byte length and SHA-256 matched. Raw PDFs are not persisted or uploaded. Hashes identify the acquired bytes and do not replace publisher signatures, licensing review, errata applicability analysis, or source-page mapping.",
   "intel": {
     "official_landing_page": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
     "landing_page_version": "Intel SDM version 093; page updated 2026-10-09 (source-discovery observation)",
     "documentation_changes": {
       "linked_filename": "252046-085-sdm-change-document.pdf",
-      "observed_cover_document_number": "252046-084",
-      "observed_cover_date": "June 2026",
+      "document_number": "252046-085",
+      "revision": "085",
+      "publication_date": "September 2026",
+      "observed_cover_document_number": "252046-085",
+      "observed_cover_date": "September 2026",
+      "revision_history_confirmation": "The revision-history table records -084 as June 2026 and -085 as September 2026.",
+      "cover_confirmation": "PDF page 1 displays Document Number: 252046-085.",
+      "pdf_page_count": 1516,
       "page_count": 1516,
-      "status": "IDENTITY_DISCREPANCY_BLOCKS_PIN",
       "url": "https://cdrdv2-public.intel.com/929348/252046-085-sdm-change-document.pdf",
-      "required_resolution": "Download exact file bytes, inspect embedded cover/metadata and Intel landing-page link identity; do not assume filename revision equals cover revision."
+      "sha256": "74700796277bb34a5f7d6fb8021d8eec2f20cd5ed8c1cd544a49a15fc34bb8ec",
+      "byte_length": 8377637,
+      "http_status": 200,
+      "content_type": "application/pdf",
+      "etag": "\"3e6dd0cbcb38d1c447976e98b5130c6a\"",
+      "last_modified": "2026-09-24T15:17:11.0000000+00:00",
+      "retrieved_utc": "2026-12-03T07:27:29.6461177Z",
+      "status": "BYTE_PINNED_AND_IDENTITY_RESOLVED",
+      "identity_resolution_evidence": {
+        "official_pdf_cover": "PDF page 1, Document Number 252046-085",
+        "official_pdf_revision_history": "PDF page 7, entries -084 / June 2026 and -085 / September 2026",
+        "web_pdf_reference": "https://cdrdv2-public.intel.com/929348/252046-085-sdm-change-document.pdf",
+        "identity_discrepancy_closure": "The earlier observed 084 cover attribution was incorrect. The official linked PDF cover and its own revision-history table both confirm 085 as September 2026."
+      },
+      "independent_reverification": {
+        "status": "PASS",
+        "transport": "System.Net.HttpWebRequest",
+        "matched_byte_length_and_sha256": true
+      }
     },
     "volumes": [
+      {
+        "volume": "1",
+        "title": "Basic Architecture",
+        "document_id": "253665-093US",
+        "revision": "093",
+        "date": "September 2026",
+        "page_count": null,
+        "url": "https://cdrdv2-public.intel.com/929351/253665-093-sdm-vol-1.pdf",
+        "sha256": "f6ffc430dfa2dada4f791b1ecb462810e59827befe9a9c23f9160941eea642f9",
+        "byte_length": 3656572,
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "catalog_page_count": 600,
+        "etag": "\"9b44b85096c5dddf1337cdd8d86d0319\"",
+        "last_modified": "2026-09-24T15:25:26.0000000+00:00",
+        "retrieved_utc": "2026-12-03T07:27:21.6155868Z",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "independent_reverification": {
+          "status": "PASS",
+          "transport": "System.Net.HttpWebRequest",
+          "matched_byte_length_and_sha256": true
+        }
+      },
       {
         "volume": "2A",
         "title": "Instruction Set Reference A-L",
@@ -33,12 +79,13 @@
         "content_type": "application/pdf",
         "etag": "\"6edaf9570c70dfd51793120e7f83c748\"",
         "last_modified": "2026-09-24T15:32:03.0000000+00:00",
-        "retrieved_utc": "2026-12-03T00:17:08.1256998Z",
+        "retrieved_utc": "2026-12-03T07:27:22.3252402Z",
         "independent_reverification": {
           "status": "PASS",
           "transport": "System.Net.HttpWebRequest",
-          "result": "Same exact byte length and SHA-256 reproduced by a second download implementation on the same exact-head Windows workflow run."
-        }
+          "matched_byte_length_and_sha256": true
+        },
+        "catalog_page_count": 697
       },
       {
         "volume": "2B",
@@ -55,12 +102,13 @@
         "content_type": "application/pdf",
         "etag": "\"2fb3e882c3d83f2fb6d618fb0734a4dd\"",
         "last_modified": "2026-09-24T15:34:54.0000000+00:00",
-        "retrieved_utc": "2026-12-03T00:17:08.7733461Z",
+        "retrieved_utc": "2026-12-03T07:27:23.7911190Z",
         "independent_reverification": {
           "status": "PASS",
           "transport": "System.Net.HttpWebRequest",
-          "result": "Same exact byte length and SHA-256 reproduced by a second download implementation on the same exact-head Windows workflow run."
-        }
+          "matched_byte_length_and_sha256": true
+        },
+        "catalog_page_count": 771
       },
       {
         "volume": "2C",
@@ -77,12 +125,13 @@
         "content_type": "application/pdf",
         "etag": "\"9a9863c917887345a9ef3f04840360a0\"",
         "last_modified": "2026-10-06T22:39:46.0000000+00:00",
-        "retrieved_utc": "2026-12-03T00:17:09.9413453Z",
+        "retrieved_utc": "2026-12-03T07:27:24.4666610Z",
         "independent_reverification": {
           "status": "PASS",
           "transport": "System.Net.HttpWebRequest",
-          "result": "Same exact byte length and SHA-256 reproduced by a second download implementation on the same exact-head Windows workflow run."
-        }
+          "matched_byte_length_and_sha256": true
+        },
+        "catalog_page_count": 782
       },
       {
         "volume": "2D",
@@ -99,24 +148,13 @@
         "content_type": "application/pdf",
         "etag": "\"5fdf94cce472b897346e246c8b12f41c\"",
         "last_modified": "2026-09-24T17:13:45.0000000+00:00",
-        "retrieved_utc": "2026-12-03T00:17:10.9485152Z",
+        "retrieved_utc": "2026-12-03T07:27:24.8489031Z",
         "independent_reverification": {
           "status": "PASS",
           "transport": "System.Net.HttpWebRequest",
-          "result": "Same exact byte length and SHA-256 reproduced by a second download implementation on the same exact-head Windows workflow run."
-        }
-      },
-      {
-        "volume": "1",
-        "title": "Basic Architecture",
-        "document_id": "253665-093US",
-        "revision": "093",
-        "date": "September 2026",
-        "page_count": null,
-        "url": null,
-        "sha256": "NOT_OBTAINED",
-        "byte_length": null,
-        "status": "OFFICIAL_LANDING_LINK_IDENTIFIED_DIRECT_PDF_URL_UNRESOLVED"
+          "matched_byte_length_and_sha256": true
+        },
+        "catalog_page_count": 330
       },
       {
         "volume": "3A",
@@ -126,9 +164,20 @@
         "date": "September 2026",
         "page_count": 528,
         "url": "https://cdrdv2-public.intel.com/929359/253668-093-sdm-vol-3a.pdf",
-        "sha256": "NOT_OBTAINED",
-        "byte_length": null,
-        "status": "DISCOVERED_NOT_BYTE_PINNED"
+        "sha256": "310c6a64513e8095abfc32b6a158539560f499d53444050343022f7dda240211",
+        "byte_length": 3365377,
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "catalog_page_count": 528,
+        "etag": "\"96d867550e2182afab381cf8b6641472\"",
+        "last_modified": "2026-09-24T17:17:31.0000000+00:00",
+        "retrieved_utc": "2026-12-03T07:27:25.6215184Z",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "independent_reverification": {
+          "status": "PASS",
+          "transport": "System.Net.HttpWebRequest",
+          "matched_byte_length_and_sha256": true
+        }
       },
       {
         "volume": "3B",
@@ -138,9 +187,20 @@
         "date": "September 2026",
         "page_count": 488,
         "url": "https://cdrdv2-public.intel.com/929360/253669-093-sdm-vol-3b.pdf",
-        "sha256": "NOT_OBTAINED",
-        "byte_length": null,
-        "status": "DISCOVERED_NOT_BYTE_PINNED"
+        "sha256": "a8335f8ccb8b2e82ac51a8ff31360699fc33f334e66133e822038702f52cd276",
+        "byte_length": 3152497,
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "catalog_page_count": 488,
+        "etag": "\"636cd1938304a21dd4342cdc7af8c294\"",
+        "last_modified": "2026-09-24T17:19:42.0000000+00:00",
+        "retrieved_utc": "2026-12-03T07:27:26.3409183Z",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "independent_reverification": {
+          "status": "PASS",
+          "transport": "System.Net.HttpWebRequest",
+          "matched_byte_length_and_sha256": true
+        }
       },
       {
         "volume": "3C",
@@ -150,9 +210,20 @@
         "date": "September 2026",
         "page_count": 338,
         "url": "https://cdrdv2-public.intel.com/929361/326019-093-sdm-vol-3c.pdf",
-        "sha256": "NOT_OBTAINED",
-        "byte_length": null,
-        "status": "DISCOVERED_NOT_BYTE_PINNED"
+        "sha256": "8272d3a4d89306060007a3fd26fab99e29b28ba2a5052c8383278991c205d394",
+        "byte_length": 2174145,
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "catalog_page_count": 338,
+        "etag": "\"f7fbb89820ed2699c3d963399018f2a2\"",
+        "last_modified": "2026-09-24T17:21:18.0000000+00:00",
+        "retrieved_utc": "2026-12-03T07:27:26.8020175Z",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "independent_reverification": {
+          "status": "PASS",
+          "transport": "System.Net.HttpWebRequest",
+          "matched_byte_length_and_sha256": true
+        }
       },
       {
         "volume": "3D",
@@ -162,9 +233,43 @@
         "date": "September 2026",
         "page_count": 254,
         "url": "https://cdrdv2-public.intel.com/929362/332831-093-sdm-vol-3d.pdf",
-        "sha256": "NOT_OBTAINED",
-        "byte_length": null,
-        "status": "DISCOVERED_NOT_BYTE_PINNED"
+        "sha256": "3c85eb2ebdef9ecde252ec63c16615075b35c5dc843b544508d950de2876e11e",
+        "byte_length": 1659059,
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "catalog_page_count": 254,
+        "etag": "\"d41dc9018293a4c0c68449444b63593a\"",
+        "last_modified": "2026-09-24T17:22:30.0000000+00:00",
+        "retrieved_utc": "2026-12-03T07:27:27.1602969Z",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "independent_reverification": {
+          "status": "PASS",
+          "transport": "System.Net.HttpWebRequest",
+          "matched_byte_length_and_sha256": true
+        }
+      },
+      {
+        "volume": "4",
+        "title": "Model-Specific Registers",
+        "document_id": "335592-093US",
+        "revision": "093",
+        "date": "September 2026",
+        "page_count": 596,
+        "catalog_page_count": 596,
+        "url": "https://cdrdv2-public.intel.com/929363/335592-093-sdm-vol-4.pdf",
+        "sha256": "79f54b67b9bb3836856f04e0c45f50406c4d4b932c64800eb788b6b705a83dbd",
+        "byte_length": 3008109,
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "etag": "\"8436bf49e89b01ed781ed9d7d9991019\"",
+        "last_modified": "2026-09-24T17:24:25.0000000+00:00",
+        "retrieved_utc": "2026-12-03T07:27:27.7786056Z",
+        "independent_reverification": {
+          "status": "PASS",
+          "transport": "System.Net.HttpWebRequest",
+          "matched_byte_length_and_sha256": true
+        }
       }
     ],
     "acquisition_evidence": {
@@ -192,6 +297,40 @@
       "independently_reverified_documents": 4,
       "raw_pdf_files_persisted_or_uploaded": false,
       "scope_limit": "Intel SDM instruction-reference volumes 2A-2D only. This does not pin Volume 1, Volumes 3A-3D, Intel Documentation Changes/errata, or any AMD APM volume."
+    },
+    "a2_acquisition_evidence": {
+      "status": "PASS",
+      "source_pin_tool_commit": "942ad1001b36bd49413635262a3219cdba848335",
+      "workflow_run_id": 47058020890,
+      "attempt": 1,
+      "workflow_name": "E.3.6.3-A2 remaining Intel SDM source byte pin",
+      "artifact_id": 15694994800,
+      "artifact_name": "intel-sdm-a2-source-identity-47058020890-attempt-1",
+      "artifact_zip_bytes": 4255,
+      "artifact_zip_sha256": "3a5a98f7d977817efa468f3ed95841a2cbba6ef4da1ddff646810e0af9fe9297",
+      "manifest_file": {
+        "name": "intel-sdm-source-identity-manifest.json",
+        "byte_length": 16447,
+        "sha256": "68c9f7a7b623821436938e3b687816fd7a1e81caaf99b729fbbca271c46b3d24"
+      },
+      "independent_verification_file": {
+        "name": "intel-sdm-source-byte-verification.json",
+        "byte_length": 12483,
+        "sha256": "806568b65aba93332ab1575b455b1a4ec45774a2e89d94efdcca815125499c09"
+      },
+      "acquisition_transport": "System.Net.HttpClient",
+      "independent_verification_transport": "System.Net.HttpWebRequest",
+      "downloaded_documents": 11,
+      "independently_reverified_documents": 11,
+      "raw_pdf_files_persisted_or_uploaded": false,
+      "unit_tests": "20/20 PASS",
+      "document_identity_adjudication": "252046-085 confirmed by official cover and revision history; see official PDF page 1 and page 7."
+    },
+    "source_terms_observation": {
+      "source_document": "Intel SDM Documentation Changes 252046-085",
+      "location": "PDF page 2 (printed page 3), Notices & Disclaimers",
+      "observed_text_summary": "The document permits software implementations based on the document, while limiting document modification/derivative rights and stating no other IP license. This is recorded as document text, not a legal opinion about reproducing tables, vectors, or excerpts in a public corpus.",
+      "status": "DOCUMENT_TEXT_RECORDED; DERIVED-CORPUS-DISTRIBUTION-REVIEW-REMAINS-OPEN"
     }
   },
   "amd": {
@@ -252,18 +391,16 @@
   },
   "global_byte_status": {
     "raw_pdf_bytes_obtained_in_this_pass": true,
-    "raw_pdf_sha256_values_obtained": 4,
-    "independent_reverification_count": 4,
-    "raw_pdf_bytes_retained_or_uploaded": false,
+    "raw_pdf_sha256_values_obtained": 11,
+    "independent_reverification_count": 11,
+    "raw_pdf_files_retained_or_uploaded": false,
     "source_page_count": 0,
     "corpus_vectors_derived": 0,
     "corpus_frozen": false,
     "explicit_blockers": [
-      "Only Intel instruction-reference Volumes 2A-2D are byte-pinned; Intel Volume 1, Volumes 3A-3D and Documentation Changes/errata package remain unresolved.",
-      "Intel Documentation Changes linked filename and embedded cover revision mismatch remains unresolved and must be reconciled using exact bytes.",
-      "AMD combined publication source-use terms require rights review before AMD manuals are used to derive corpus vectors.",
-      "AMD per-volume document identities/revisions/byte sets remain incomplete.",
-      "No official source page/section mappings have yet been derived into decoder vectors."
+      "Intel CPU-family/model-specific Specification Updates and their applicability to any selected CPU/feature profile have not yet been inventoried or byte-pinned. The Intel Documentation Changes PDF identifies them as the current characterized-errata source.",
+      "No official source-page/section mappings have yet been normalized into decoder vectors.",
+      "AMD APM per-volume identities/revisions and source-use terms remain incomplete; AMD-derived corpus work remains blocked pending source-use terms review."
     ]
   },
   "source_pin_policy": "SHA-256 values are calculated over exact raw PDF response bytes. Each of the four Intel volumes was fetched by System.Net.HttpClient and re-fetched by a separate System.Net.HttpWebRequest implementation; both byte lengths and SHA-256 values matched. The raw PDFs were not persisted to disk or uploaded; only metadata manifests and hashes were retained. These hashes establish the identity of the acquired bytes, not publisher signature authenticity or permission to use copyrighted material."

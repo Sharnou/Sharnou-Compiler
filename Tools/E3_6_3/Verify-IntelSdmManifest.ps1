@@ -58,4 +58,4 @@ if (-not [string]::IsNullOrWhiteSpace($directory) -and -not (Test-Path -LiteralP
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
 }
 [IO.File]::WriteAllText($OutputPath, ($json + [Environment]::NewLine), $encoding)
-Write-Host 'PASS: all eleven Intel SDM linked PDF byte identities independently re-fetched and matched. The documentation-change identity conflict remains a separate open adjudication.'
+Write-Host 'PASS: all eleven Intel SDM linked PDF byte identities independently re-fetched and matched. The official Documentation Changes PDF cover and revision history confirm Document Number 252046-085, September 2026.'

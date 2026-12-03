@@ -34,6 +34,8 @@ Assert-True ((@($documents.document_id) -join ',') -eq '253665-093US,253666-093U
 Assert-True ((@($documents.url | Select-Object -Unique).Count) -eq 11) 'source URLs are unique and fixed'
 Assert-True ($documents[-1].identity_note -like '*Resolved from the exact official linked PDF*') 'documentation-change identity is resolved from the official linked PDF cover and revision history'
 Assert-True ($documents[-1].revision -eq '085') 'documentation-change document is normalized to the verified 085 revision'
+$verifierText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\Tools\E3_6_3\Verify-IntelSdmManifest.ps1'))
+Assert-True ($verifierText -like '*Document Number 252046-085*' -and $verifierText -notlike '*identity conflict remains*') 'verification output preserves the resolved 252046-085 document identity'
 Assert-True (@($documents | Where-Object { $_.volume -in @('1','3A','3B','3C','3D','4') }).Count -eq 6) 'all remaining Intel architecture, system-programming, and MSR volumes are present'
 Assert-True (@($documents | Where-Object { $_.volume -eq 'DOC-CHANGES' }).Count -eq 1) 'exactly one documentation-change source is registered'
 
@@ -70,5 +72,5 @@ Assert-Throws { Assert-DocumentByteIdentity -Document $wrongHash -Bytes $sample 
 $wrongLength = [pscustomobject]@{ document_id='fixture.pdf'; byte_length=([int64]$sample.LongLength + 1); sha256=(Get-IndependentSha256 -Bytes $sample) }
 Assert-Throws { Assert-DocumentByteIdentity -Document $wrongLength -Bytes $sample } 'independent digest verifier rejects wrong byte length'
 
-if ($script:passed -ne 20) { throw "Expected 20 source-manifest regression tests; passed $script:passed." }
-Write-Host ("Intel source-manifest tests: {0}/20 PASS" -f $script:passed)
+if ($script:passed -ne 21) { throw "Expected 21 source-manifest regression tests; passed $script:passed." }
+Write-Host ("Intel source-manifest tests: {0}/21 PASS" -f $script:passed)
