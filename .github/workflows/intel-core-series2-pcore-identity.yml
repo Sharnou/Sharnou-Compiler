@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: intel-core-series2-pcore-identity-${{ github.ref }}
+  group: intel-core-series2-pcore-identity-\${{ github.ref }}
   cancel-in-progress: false
 jobs:
   verify-deferred-identity:
@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Checkout exact source head
         uses: actions/checkout@v4
-      - name: Run fail-closed identity and non-promotion tests
+      - name: Validate typed DEFER, false-alias exclusions and non-promotion rules
         shell: powershell
         run: |
           & .\Tools\E3_6_3_A3_4_2_D\Tests\Test-CoreSeries2PcoreIdentity.ps1
