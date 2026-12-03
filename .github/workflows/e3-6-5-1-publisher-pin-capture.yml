@@ -1,0 +1,77 @@
+name: E3.6.5.1 Publisher License and Notice Pin Capture
+
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json'
+      - 'Docs/H4.0-E.3.6.5.1-Next-Milestones.md'
+      - 'Docs/H4.0-E.3.6.5.1-Publisher-Pin-Capture-Contract.md'
+      - 'Tools/E3_6_5_1/**'
+      - 'Tests/E3_6_5_1/**'
+      - '.github/workflows/e3-6-5-1-publisher-pin-capture.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e3-6-5-1-publisher-pin-capture-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publisher-metadata-only:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+
+      - name: Enforce exact feature-branch head
+        shell: pwsh
+        run: |
+          $expectedRef = 'refs/heads/audit/h4-e36-2-decoder-contract'
+          if ($env:GITHUB_REF -ne $expectedRef) { throw "Capture must run on $expectedRef; actual ref: $env:GITHUB_REF" }
+          $checkedOutHead = (git rev-parse HEAD).Trim()
+          if ($checkedOutHead -ne $env:GITHUB_SHA) { throw "Checkout HEAD $checkedOutHead does not match GITHUB_SHA $env:GITHUB_SHA" }
+          "QUALIFIED_CAPTURE_REF=$env:GITHUB_REF" >> $env:GITHUB_STEP_SUMMARY
+          "QUALIFIED_CAPTURE_SHA=$checkedOutHead" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Verify Python availability
+        shell: pwsh
+        run: |
+          python --version
+          if ($LASTEXITCODE -ne 0) { throw 'Python is required on the hosted Windows runner.' }
+
+      - name: Run all E.3.6.5.1 offline regression tests
+        shell: pwsh
+        run: |
+          python -m unittest discover -s Tests/E3_6_5_1 -p 'test_*.py' -v
+          if ($LASTEXITCODE -ne 0) { throw 'E.3.6.5.1 offline regression tests failed.' }
+
+      - name: Capture publisher license, notice and manifest metadata only
+        shell: pwsh
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'e3-6-5-1-publisher-pin-evidence.json'
+          python Tools/E3_6_5_1/capture_publisher_notice_pins.py --output $report --summary-path $env:GITHUB_STEP_SUMMARY
+          $captureExitCode = $LASTEXITCODE
+          if (-not (Test-Path -LiteralPath $report -PathType Leaf)) { throw 'Publisher metadata evidence report was not created.' }
+          "PUBLISHER_PIN_REPORT=$report" >> $env:GITHUB_ENV
+          if ($captureExitCode -ne 0) { throw "Publisher metadata capture incomplete; inspect the evidence artifact. Exit: $captureExitCode" }
+
+      - name: Revalidate metadata-only evidence report without network access
+        if: always()
+        shell: pwsh
+        run: |
+          python Tools/E3_6_5_1/capture_publisher_notice_pins.py --validate-report $env:PUBLISHER_PIN_REPORT
+          if ($LASTEXITCODE -ne 0) { throw 'Publisher metadata evidence report failed structural validation.' }
+
+      - name: Upload metadata-only evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e3-6-5-1-publisher-metadata-pins
+          path: ${{ env.PUBLISHER_PIN_REPORT }}
+          if-no-files-found: error
+          retention-days: 14
