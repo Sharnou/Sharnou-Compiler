@@ -1,0 +1,26 @@
+name: E.3.6.4 ABI string pointer-length calling convention
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+      - 'Docs/H4.0-E.3.6.4-ABI-String-Pointer-Length-Calling-Convention.md'
+      - '.github/workflows/abi-string-pointer-length.yml'
+permissions:
+  contents: read
+concurrency:
+  group: abi-string-pointer-length-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows-x64-string-abi:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+      - name: Run actual Sharnou-generated PE string pointer/length tests
+        shell: powershell
+        run: |
+          & .\Tests\Test-StringPointerLengthAbi.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

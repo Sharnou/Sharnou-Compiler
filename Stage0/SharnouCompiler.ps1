@@ -199,7 +199,7 @@ function Parse-Primary {
             elseif ($script:Builtins.ContainsKey($name)) { $target = $script:Builtins[$name]; $isBuiltin = $true }
             else { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined function or standard-library intrinsic '{0}'." -f $name) }
             if ($isBuiltin) { $expectedParameters = @($target.ParameterTypes) }
-            else { $expectedParameters = @($target.Parameters | ForEach-Object { 'Integer' }) }
+            else { $expectedParameters = @($target.Parameters | ForEach-Object { [string]$_.Type }) }
             if ($callArguments.Count -ne $expectedParameters.Count) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Function '{0}' expects {1} argument(s), but received {2}." -f $name, $expectedParameters.Count, $callArguments.Count) }
             for ($argIndex = 0; $argIndex -lt $callArguments.Count; $argIndex++) {
                 if ($callArguments[$argIndex].Type -ne $expectedParameters[$argIndex]) { Throw-SourceError -Line $callArguments[$argIndex].Line -Column $callArguments[$argIndex].Column -Message ("Argument {0} of '{1}' must be {2}, not {3}." -f ($argIndex + 1), $name, $expectedParameters[$argIndex], $callArguments[$argIndex].Type) }
@@ -363,17 +363,24 @@ function Collect-FunctionHeaders {
             $params = [System.Collections.Generic.List[object]]::new(); $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
             if ($i -lt $tokens.Length -and $tokens[$i].Text -cne ')') {
                 while ($true) {
-                    if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; $cur = $tokens[[Math]::Min($i, $tokens.Length - 1)]; Throw-SourceError -Line $cur.Line -Column $cur.Column -Message 'Expected a parameter name.' }
+                    $parameterType = 'Integer'
+                    if ($i -lt $tokens.Length -and $tokens[$i].Kind -eq 'Identifier' -and $tokens[$i].Text -ceq 'int') {
+                        $parameterType = 'Integer'; $i++
+                    } elseif ($i -lt $tokens.Length -and $tokens[$i].Kind -eq 'Identifier' -and $tokens[$i].Text -ceq 'string') {
+                        $parameterType = 'String'; $i++
+                    }
+                    if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; $cur = $tokens[[Math]::Min($i, $tokens.Length - 1)]; Throw-SourceError -Line $cur.Line -Column $cur.Column -Message 'Expected a parameter name after the optional int/string type.' }
                     $paramToken = $tokens[$i]
-                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword cannot be used as a parameter name.' }
+                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'int', 'string') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword/type cannot be used as a parameter name.' }
                     if (-not $seen.Add([string]$paramToken.Text)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message ("Duplicate parameter '{0}'." -f $paramToken.Text) }
-                    $params.Add($paramToken); $i++
+                    $params.Add([pscustomobject]@{ Text=[string]$paramToken.Text; Type=$parameterType; Line=[int]$paramToken.Line; Column=[int]$paramToken.Column }); $i++
                     if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ',') { $i++; continue }; break
                 }
             }
             if ($i -ge $tokens.Length -or $tokens[$i].Text -cne ')') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected ')' after function parameters." }; $i++
-            if ($params.Count -gt 4) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Sharnou functions currently support at most four integer parameters (Windows x64 register arguments).'
-            }
+            $abiRegisterCount = 0
+            foreach ($parameter in $params) { if ($parameter.Type -eq 'String') { $abiRegisterCount += 2 } else { $abiRegisterCount++ } }
+            if ($abiRegisterCount -gt 4) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Sharnou functions support at most four Windows x64 integer argument-register slots; string parameters consume two slots (pointer and byte length).' }
             if ($i -ge $tokens.Length -or $tokens[$i].Text -cne '{') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected '{' to start the function body." }
             $bodyOpen = $i; $i++; $braceDepth = 1
             while ($i -lt $tokens.Length -and $braceDepth -gt 0) {
@@ -475,25 +482,39 @@ function Parse-FunctionDeclaration {
     $func = $script:Functions[$name]
     if (-not [string]::Equals($func.ModulePath, $script:CurrentModule.Path, [System.StringComparison]::OrdinalIgnoreCase)) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Internal module/function ownership mismatch.' }
     $null = Expect-Text -Text '(' -Description "'(' after function name"
-    $paramNames = [System.Collections.Generic.List[string]]::new()
+    $paramSpecs = [System.Collections.Generic.List[object]]::new()
     if (-not (Test-CurrentText ')')) {
         while ($true) {
+            $parameterType = 'Integer'
+            $typeToken = Get-CurrentToken
+            if ($typeToken.Kind -eq 'Identifier' -and $typeToken.Text -ceq 'int') {
+                $parameterType = 'Integer'; Move-NextToken | Out-Null
+            } elseif ($typeToken.Kind -eq 'Identifier' -and $typeToken.Text -ceq 'string') {
+                $parameterType = 'String'; Move-NextToken | Out-Null
+            }
             $paramToken = Get-CurrentToken
-            if ($paramToken.Kind -ne 'Identifier') { Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a parameter name.' }
-            $paramNames.Add([string]$paramToken.Text); Move-NextToken | Out-Null
+            if ($paramToken.Kind -ne 'Identifier' -or @('int','string','print','let','fn','return','import','if','else','while') -contains $paramToken.Text) {
+                Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a non-reserved parameter name after the optional int/string type.'
+            }
+            $paramSpecs.Add([pscustomobject]@{Text=[string]$paramToken.Text;Type=$parameterType;Line=[int]$paramToken.Line;Column=[int]$paramToken.Column})
+            Move-NextToken | Out-Null
             if (Test-CurrentText ',') { Move-NextToken | Out-Null; continue }; break
         }
     }
     $null = Expect-Text -Text ')' -Description "')' after parameters"
-    if ($paramNames.Count -ne $func.Parameters.Count) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function header changed between declaration scan and parse.' }
-    for ($i = 0; $i -lt $paramNames.Count; $i++) { if ($paramNames[$i] -cne $func.Parameters[$i].Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function parameter list changed between declaration scan and parse.' } }
+    if ($paramSpecs.Count -ne $func.Parameters.Count) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function header changed between declaration scan and parse.' }
+    for ($i = 0; $i -lt $paramSpecs.Count; $i++) {
+        if ($paramSpecs[$i].Text -cne $func.Parameters[$i].Text -or $paramSpecs[$i].Type -cne $func.Parameters[$i].Type) {
+            Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Function parameter name or type changed between declaration scan and parse.'
+        }
+    }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope; $script:BlockDepth = 0; $script:CurrentFunction = $func
     $context = [pscustomobject]@{ Name = $name; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = [System.Collections.Generic.List[object]]::new() }
     $script:ActiveContext = $context
-    for ($i = 0; $i -lt $paramNames.Count; $i++) {
+    for ($i = 0; $i -lt $paramSpecs.Count; $i++) {
         $pt = $func.Parameters[$i]
-        $symbol = Declare-Variable -Name $paramNames[$i] -Type 'Integer' -Line $pt.Line -Column $pt.Column
+        $symbol = Declare-Variable -Name $paramSpecs[$i].Text -Type $pt.Type -Line $pt.Line -Column $pt.Column
         if ($symbol.Slot -ne $i) { throw 'Internal parameter slot assignment error.' }
     }
     $returnExpression = $null
@@ -620,6 +641,30 @@ function Emit-StoreEaxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byt
 function Emit-LoadEdxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x95)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-StoreEdxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x89, 0x95)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-StoreEcxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x89, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
+function Emit-StoreRcx64Frame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
+function Emit-StoreRdx64Frame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0x95)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
+function Emit-StoreR8Frame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x89, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
+function Emit-StoreR9Frame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x89, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
+function Emit-MoveEaxToWin64ArgumentRegister {
+    param([int] $RegisterIndex)
+    switch ($RegisterIndex) {
+        0 { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) } # ECX
+        1 { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC2)) } # EDX
+        2 { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)) } # R8D
+        3 { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC1)) } # R9D
+        default { throw "Invalid Windows x64 integer argument register index: $RegisterIndex" }
+    }
+}
+function Emit-MoveRaxToWin64ArgumentRegister {
+    param([int] $RegisterIndex)
+    switch ($RegisterIndex) {
+        0 { Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC1)) } # RCX
+        1 { Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)) } # RDX
+        2 { Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0)) } # R8
+        3 { Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1)) } # R9
+        default { throw "Invalid Windows x64 pointer argument register index: $RegisterIndex" }
+    }
+}
 function Emit-StoreR8dFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x44, 0x89, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-StoreR9dFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x44, 0x89, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-LoadRaxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
@@ -1207,21 +1252,45 @@ function Emit-IntegerExpression {
         'Call' {
             if (-not [string]::IsNullOrEmpty([string]$Node.Builtin)) { Emit-BuiltinCall -Node $Node; return }
             $baseDepth = [int]$script:TempDepth
+            if (-not $script:Functions.ContainsKey([string]$Node.Name)) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unknown function '{0}'." -f $Node.Name) }
+            $callee = $script:Functions[[string]$Node.Name]
+            # Evaluate each source argument once and save its complete value in one 16-byte temporary slot.
             for ($i = 0; $i -lt $Node.Arguments.Count; $i++) {
-                Emit-IntegerExpression -Node $Node.Arguments[$i]
-                Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
+                $argument = $Node.Arguments[$i]
+                $tempSlot = Get-TempSlotPosition -Depth $script:TempDepth
+                if ($argument.Type -eq 'String') {
+                    Emit-StringExpression -Node $argument
+                    Emit-StoreRaxFrame -SlotPosition $tempSlot
+                    Emit-StoreEdxFrame -SlotPosition ($tempSlot + 8)
+                } else {
+                    Emit-IntegerExpression -Node $argument
+                    Emit-StoreEaxFrame -SlotPosition $tempSlot
+                }
                 $script:TempDepth++
             }
+            # Marshal in declaration order. A String occupies two consecutive Windows x64 argument slots.
+            $registerIndex = 0
             for ($i = 0; $i -lt $Node.Arguments.Count; $i++) {
-                Emit-LoadEaxFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + $i))
-                switch ($i) {
-                    0 { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) }
-                    1 { Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC2)) }
-                    2 { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)) }
-                    3 { Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC1)) }
+                $tempSlot = Get-TempSlotPosition -Depth ($baseDepth + $i)
+                $parameterType = [string]$callee.Parameters[$i].Type
+                if ($parameterType -eq 'String') {
+                    if ($registerIndex -gt 2) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'String pointer/length arguments do not fit the four Windows x64 integer argument registers.' }
+                    Emit-LoadRaxFrame -SlotPosition $tempSlot
+                    Emit-MoveRaxToWin64ArgumentRegister -RegisterIndex $registerIndex
+                    Emit-LoadEaxFrame -SlotPosition ($tempSlot + 8)
+                    Emit-MoveEaxToWin64ArgumentRegister -RegisterIndex ($registerIndex + 1)
+                    $registerIndex += 2
+                } else {
+                    if ($registerIndex -gt 3) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer argument does not fit the four Windows x64 integer argument registers.' }
+                    Emit-LoadEaxFrame -SlotPosition $tempSlot
+                    Emit-MoveEaxToWin64ArgumentRegister -RegisterIndex $registerIndex
+                    $registerIndex++
                 }
             }
+            # Win64 requires a 32-byte caller-provided home/shadow area for every call.
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20))
             Emit-CallFunction -Name $Node.Name
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
             $script:TempDepth -= $Node.Arguments.Count
             return
         }
@@ -1315,13 +1384,34 @@ function Emit-Prologue {
     $script:ActiveContext = $Context; $script:TempDepth = 0
     Emit-Bytes -Bytes ([byte[]]@(0x55, 0x48, 0x89, 0xE5, 0x48, 0x81, 0xEC)); Emit-I32 -Value $Context.FrameSize
     if ($null -ne $Function) {
+        $registerIndex = 0
         for ($i = 0; $i -lt $Function.Parameters.Count; $i++) {
             $slotPosition = 0x80 + ($i * 16)
-            switch ($i) {
-                0 { Emit-StoreEcxFrame -SlotPosition $slotPosition }
-                1 { Emit-StoreEdxFrame -SlotPosition $slotPosition }
-                2 { Emit-StoreR8dFrame -SlotPosition $slotPosition }
-                3 { Emit-StoreR9dFrame -SlotPosition $slotPosition }
+            if ([string]$Function.Parameters[$i].Type -eq 'String') {
+                # String = 64-bit pointer in one GP argument register + zero-extended byte length in the next.
+                switch ($registerIndex) {
+                    0 { Emit-StoreRcx64Frame -SlotPosition $slotPosition }
+                    1 { Emit-StoreRdx64Frame -SlotPosition $slotPosition }
+                    2 { Emit-StoreR8Frame -SlotPosition $slotPosition }
+                    3 { Emit-StoreR9Frame -SlotPosition $slotPosition }
+                    default { throw 'String pointer exceeds Windows x64 argument registers.' }
+                }
+                switch ($registerIndex + 1) {
+                    1 { Emit-StoreEdxFrame -SlotPosition ($slotPosition + 8) }
+                    2 { Emit-StoreR8dFrame -SlotPosition ($slotPosition + 8) }
+                    3 { Emit-StoreR9dFrame -SlotPosition ($slotPosition + 8) }
+                    default { throw 'String byte length exceeds Windows x64 argument registers.' }
+                }
+                $registerIndex += 2
+            } else {
+                switch ($registerIndex) {
+                    0 { Emit-StoreEcxFrame -SlotPosition $slotPosition }
+                    1 { Emit-StoreEdxFrame -SlotPosition $slotPosition }
+                    2 { Emit-StoreR8dFrame -SlotPosition $slotPosition }
+                    3 { Emit-StoreR9dFrame -SlotPosition $slotPosition }
+                    default { throw 'Integer parameter exceeds Windows x64 argument registers.' }
+                }
+                $registerIndex++
             }
         }
     }
