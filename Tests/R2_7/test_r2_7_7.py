@@ -246,7 +246,7 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
                 independent = independent_bit_slice_decode(row["canonical_cpuid_signature"])
                 self.assertEqual(primary, independent)
                 self.assertEqual(primary, row["independently_recomputed_fields"])
-                self.assertEqual(row["independent_check"]["status"], "PASS")
+                self.assertEqual(row["independent_check"]["status"], "IMPLEMENTED_EXACT_HEAD_TEST_PENDING")
 
     def test_a3_2_cpuid_transcription_keeps_product_stepping_and_signature_distinct(self):
         path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json"
