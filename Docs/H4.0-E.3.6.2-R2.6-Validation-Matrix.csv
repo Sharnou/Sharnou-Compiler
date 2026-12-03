@@ -1,0 +1,100 @@
+id,source_invariant_id,submilestone,category,required_case,expected_result,expected_reason_or_evidence,minimum_coverage
+R26-001,,R2.6.1,schema,missing required contract version,REJECT,SCHEMA.REQUIRED,1
+R26-002,,R2.6.1,schema,unknown core property,REJECT,CANONICAL.UNKNOWN_CORE_FIELD,1
+R26-003,,R2.6.1,schema,invalid enum token,REJECT,SCHEMA.ENUM,1
+R26-004,,R2.6.1,schema,wrong primitive type,REJECT,SCHEMA.TYPE,1
+R26-005,,R2.6.1,schema,numeric bound violation,REJECT,SCHEMA.BOUNDS,1
+R26-006,,R2.6.2,parser,duplicate JSON property,REJECT,CANONICAL.DUPLICATE_PROPERTY,1
+R26-007,,R2.6.2,parser,invalid UTF-8,REJECT,CANONICAL.INVALID_UTF8,1
+R26-008,,R2.6.2,parser,UTF-8 BOM,REJECT,CANONICAL.INVALID_UTF8,1
+R26-009,,R2.6.2,parser,embedded NUL,REJECT,CANONICAL.INVALID_UTF8,1
+R26-010,,R2.6.2,parser,malformed escape or lone surrogate,REJECT,CANONICAL.INVALID_UTF8,1
+R26-011,,R2.6.2,canonicalization,property-order-only variation,ACCEPT,SAME_CANONICAL_BYTES_AND_DIGEST,1
+R26-012,,R2.6.2,canonicalization,array-order variation,ACCEPT_ONLY_IF_FIELD_SEMANTICS_PRESERVE_ORDER,ARRAY_ORDER_PRESERVED,1
+R26-013,,R2.6.2,canonicalization,digest tampering,REJECT,CANONICAL.RECORD_DIGEST_MISMATCH,1
+R26-014,,R2.6.3,decode semantics,VALID with missing instruction length,REJECT,RESULT.INSTRUCTION_LENGTH_MISMATCH,1
+R26-015,,R2.6.3,decode semantics,instruction length differs from candidate extent,REJECT,RESULT.INSTRUCTION_LENGTH_MISMATCH,1
+R26-016,,R2.6.3,decode semantics,instruction bytes differ from supplied prefix,REJECT,BYTES.LENGTH_MISMATCH,1
+R26-017,,R2.6.3,decode semantics,bytes examined exceeds 15 or supplied span,REJECT,BYTES.EXAMINED_OUT_OF_RANGE,1
+R26-018,,R2.6.3,address,next address inconsistent with checked sum,REJECT,RESULT.NEXT_ADDRESS_MISMATCH,1
+R26-019,,R2.6.3,address,u64 overflow with wrapped value,REJECT,ADDRESS.U64_OVERFLOW,1
+R26-020,,R2.6.3,address,negative signed target underflow,REJECT,ADDRESS.U64_UNDERFLOW,1
+R26-021,,R2.6.3,address,relative target without architectural rule,REJECT,ADDRESS.ARCHITECTURAL_RULE_PENDING,1
+R26-022,,R2.6.3,PE mapping,ambiguous section mapping,REJECT,PE.RVA_AMBIGUOUS,1
+R26-023,,R2.6.3,PE mapping,virtual zero-fill mapped to raw byte,REJECT,PE.RVA_UNMAPPED,1
+R26-024,,R2.6.3,PE mapping,file span exceeds file length,REJECT,PE.FILE_RANGE_OUT_OF_BOUNDS,1
+R26-025,,R2.6.3,feature profile,host CPUID used for guest profile,REJECT,FEATURE.CPUID_SCOPE_MISMATCH,1
+R26-026,,R2.6.3,feature profile,UNKNOWN feature coerced to ABSENT/PRESENT,REJECT,FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION,1
+R26-027,,R2.6.3,feature profile,hardware PRESENT treated as OS READY,REJECT,FEATURE.OS_STATE_EVIDENCE_MISSING,1
+R26-028,,R2.6.3,feature expression,empty ALL_OF or ANY_OF,REJECT,FEATURE.INVALID_EXPRESSION,1
+R26-029,,R2.6.3,feature expression,AT_LEAST threshold outside operand count,REJECT,FEATURE.INVALID_THRESHOLD,1
+R26-030,,R2.6.3,provenance,raw artifact hash mismatch,REJECT,PROVENANCE.ARTIFACT_HASH_MISMATCH,1
+R26-031,,R2.6.3,provenance,extracted span hash mismatch,REJECT,PROVENANCE.SPAN_HASH_MISMATCH,1
+R26-032,,R2.6.3,provenance,Git object ID used as raw SHA-256,REJECT,PROVENANCE.IDENTITY_KIND_MISMATCH,1
+R26-033,,R2.6.3,provenance,lineage cycle or missing parent,REJECT,PROVENANCE.LINEAGE_CYCLE;PROVENANCE.MISSING_PARENT,1
+R26-034,,R2.6.3,evidence,workflow evidence on different commit,REJECT,EVIDENCE.EXACT_HEAD_MISMATCH,1
+R26-035,,R2.6.3,lifecycle,OWNER_ACCEPTED without owner event,REJECT,LIFECYCLE.OWNER_EVENT_MISSING,1
+R26-036,,R2.6.3,lifecycle,owner event bound to stale record digest,REJECT,LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH,1
+R26-037,,R2.6.3,lifecycle,owner event bound to different evidence set,REJECT,LIFECYCLE.EVIDENCE_SCOPE_MISMATCH,1
+R26-038,,R2.6.3,lifecycle,mutated append-only history,REJECT,LIFECYCLE.HISTORY_MUTATED,1
+R26-039,,R2.6.4,boundary,u64 maximum plus zero,ACCEPT,EXACT_U64_MAX,1
+R26-040,,R2.6.4,boundary,u64 maximum plus one,REJECT,ADDRESS.U64_OVERFLOW,1
+R26-041,,R2.6.4,boundary,zero minus one,REJECT,ADDRESS.U64_UNDERFLOW,1
+R26-042,,R2.6.4,boundary,largest valid instruction length 15,ACCEPT,INSTRUCTION_LENGTH_15,1
+R26-043,,R2.6.4,boundary,zero or 16 instruction length,REJECT,RESULT.INSTRUCTION_LENGTH_MISMATCH,1
+R26-044,,R2.6.4,boundary,PE span ending exactly at file end,ACCEPT,HALF_OPEN_END_EQUALS_FILE_LENGTH,1
+R26-045,,R2.6.4,boundary,PE span ending one byte past file end,REJECT,PE.FILE_RANGE_OUT_OF_BOUNDS,1
+R26-046,,R2.6.4,positive,complete valid supported instruction record,ACCEPT,EXPECTED_CANONICAL_DIGEST,10
+R26-047,,R2.6.4,positive,valid but decoder unsupported record,ACCEPT,UNSUPPORTED_IS_NOT_INVALID,1
+R26-048,,R2.6.4,positive,feature UNKNOWN profile record,ACCEPT,UNKNOWN_PRESERVED,1
+R26-049,,R2.6.4,positive,synthetic authored provenance record,ACCEPT,ORIGIN_KIND_PRESERVED,1
+R26-050,,R2.6.4,positive,owner accepted exact digest and evidence set,ACCEPT,EXACT_OWNER_EVENT_BINDING,1
+R26-051,,R2.6.5,runner,Windows PowerShell 5.1 execution,EXIT_0_ON_PASS,PROCESS_EXIT_CODE_0,1
+R26-052,,R2.6.5,runner,fixture expectation mismatch,EXIT_4,NONZERO_AND_CASE_IDENTIFIED,1
+R26-053,,R2.6.5,runner,unsupported required parser capability,EXIT_3,FAIL_CLOSED,1
+R26-054,,R2.6.5,runner,repeat run deterministic output,ACCEPT,IDENTICAL_CANONICAL_RESULT,2
+R26-CAN-001,CAN-001,R2.6.3,mapped_negative,Malformed UTF-8 or BOM,REJECT,CANONICAL.INVALID_UTF8,1
+R26-CAN-002,CAN-002,R2.6.3,mapped_negative,Repeated property name,REJECT,CANONICAL.DUPLICATE_PROPERTY,1
+R26-CAN-003,CAN-003,R2.6.3,mapped_negative,Digest over pretty JSON,REJECT,CANONICAL.RECORD_DIGEST_MISMATCH,1
+R26-CAN-004,CAN-004,R2.6.3,mapped_negative,Unknown core property dropped,REJECT,CANONICAL.UNKNOWN_CORE_FIELD,1
+R26-CAN-005,CAN-005,R2.6.3,mapped_negative,Transformation-parent order altered without updating record digest,REJECT,CANONICAL.RECORD_DIGEST_MISMATCH,1
+R26-CAN-006,CAN-006,R2.6.3,mapped_negative,Uppercase prefix separator or odd length,REJECT,BYTES.HEX_NON_CANONICAL,1
+R26-CAN-007,CAN-007,R2.6.3,mapped_negative,Stored count differs,REJECT,BYTES.LENGTH_MISMATCH,1
+R26-CAN-008,CAN-008,R2.6.3,mapped_negative,Variable width or floating point,REJECT,CANONICAL.NON_CANONICAL_INTEGER,1
+R26-CAN-009,CAN-009,R2.6.3,mapped_negative,Wrong width or uppercase,REJECT,CANONICAL.NON_CANONICAL_INTEGER,1
+R26-CAN-010,CAN-010,R2.6.3,mapped_negative,Wrong length or uppercase,REJECT,CANONICAL.INVALID_HASH,1
+R26-CAN-011,CAN-011,R2.6.3,mapped_negative,Value -0 or 0007,REJECT,CANONICAL.NON_CANONICAL_INTEGER,1
+R26-CAN-012,CAN-012,R2.6.3,mapped_negative,Sum exceeds 2^64-1,REJECT,ADDRESS.U64_OVERFLOW,1
+R26-CAN-013,CAN-013,R2.6.3,mapped_negative,Negative displacement below zero,REJECT,ADDRESS.U64_UNDERFLOW,1
+R26-CAN-014,CAN-014,R2.6.3,mapped_negative,Next address uses bytes_examined,REJECT,RESULT.NEXT_ADDRESS_MISMATCH,1
+R26-CAN-015,CAN-015,R2.6.3,mapped_negative,Wrapped result without rule,REJECT,ADDRESS.ARCHITECTURAL_RULE_PENDING,1
+R26-CAN-016,CAN-016,R2.6.3,mapped_negative,Universal 48-bit assumption,REJECT,ADDRESS.CANONICALITY_UNKNOWN,1
+R26-CAN-017,CAN-017,R2.6.3,mapped_negative,Virtual zero-fill mapped to file,REJECT,PE.RVA_UNMAPPED,1
+R26-CAN-018,CAN-018,R2.6.3,mapped_negative,Overlapping section candidates,REJECT,PE.RVA_AMBIGUOUS,1
+R26-CAN-019,CAN-019,R2.6.3,mapped_negative,Offset+length outside file,REJECT,PE.FILE_RANGE_OUT_OF_BOUNDS,1
+R26-CAN-020,CAN-020,R2.6.3,mapped_negative,Preferred VA wraps,REJECT,PE.PREFERRED_VA_OVERFLOW,1
+R26-CAN-021,CAN-021,R2.6.3,mapped_negative,VALID with missing length,REJECT,RESULT.INSTRUCTION_LENGTH_MISMATCH,1
+R26-CAN-022,CAN-022,R2.6.3,mapped_negative,Extent and length disagree,REJECT,RESULT.INSTRUCTION_LENGTH_MISMATCH,1
+R26-CAN-023,CAN-023,R2.6.3,mapped_negative,Count exceeds either bound,REJECT,BYTES.EXAMINED_OUT_OF_RANGE,1
+R26-CAN-024,CAN-024,R2.6.3,mapped_negative,Invalid record emits next address,REJECT,RESULT.NEXT_ADDRESS_NOT_ALLOWED,1
+R26-CAN-025,CAN-025,R2.6.3,mapped_negative,Implicit host profile,REJECT,FEATURE.PROFILE_SCOPE_MISMATCH,1
+R26-CAN-026,CAN-026,R2.6.3,mapped_negative,Unknown member promoted to available,REJECT,FEATURE.REQUIREMENT_EVALUATION_CONTRADICTION,1
+R26-CAN-027,CAN-027,R2.6.3,mapped_negative,OS-state evidence unresolved while readiness is claimed,BLOCK_PASS,FEATURE.OS_STATE_EVIDENCE_MISSING,1
+R26-CAN-028,CAN-028,R2.6.3,mapped_negative,Empty expression accepted,REJECT,FEATURE.INVALID_EXPRESSION,1
+R26-CAN-029,CAN-029,R2.6.3,mapped_negative,Threshold out of range,REJECT,FEATURE.INVALID_THRESHOLD,1
+R26-CAN-030,CAN-030,R2.6.3,mapped_negative,Declared digest differs,REJECT,PROVENANCE.ARTIFACT_HASH_MISMATCH,1
+R26-CAN-031,CAN-031,R2.6.3,mapped_negative,Extracted bytes mismatch,REJECT,PROVENANCE.SPAN_HASH_MISMATCH,1
+R26-CAN-032,CAN-032,R2.6.3,mapped_negative,Git ID used as raw hash,REJECT,PROVENANCE.IDENTITY_KIND_MISMATCH,1
+R26-CAN-033,CAN-033,R2.6.3,mapped_negative,Transformation graph contains a cycle,REJECT,PROVENANCE.LINEAGE_CYCLE,1
+R26-CAN-034,CAN-034,R2.6.3,mapped_negative,Old artifact overwritten,REJECT,PROVENANCE.LINEAGE_MISMATCH,1
+R26-CAN-035,CAN-035,R2.6.3,mapped_negative,Run on X claims Y,REJECT,EVIDENCE.EXACT_HEAD_MISMATCH,1
+R26-CAN-036,CAN-036,R2.6.3,mapped_negative,OWNER_ACCEPTED without event,REJECT,LIFECYCLE.OWNER_EVENT_MISSING,1
+R26-CAN-037,CAN-037,R2.6.3,mapped_negative,Event binds old digest,REJECT,LIFECYCLE.OWNER_EVENT_REVISION_MISMATCH,1
+R26-CAN-038,CAN-038,R2.6.3,mapped_negative,Event scope differs,REJECT,LIFECYCLE.EVIDENCE_SCOPE_MISMATCH,1
+R26-CAN-039,CAN-039,R2.6.3,mapped_negative,Historical event altered while successor retains original event hash,REJECT,LIFECYCLE.HISTORY_MUTATED,1
+R26-CAN-040,CAN-040,R2.6.3,mapped_negative,Uppercase or wrong length,REJECT,CANONICAL.INVALID_HASH,1
+R26-CAN-041,CAN-041,R2.6.3,mapped_negative,Address stored as JSON number,REJECT,CANONICAL.NON_CANONICAL_INTEGER,1
+R26-CAN-042,CAN-042,R2.6.3,mapped_negative,Free text replaces code,REJECT,CONTRACT.REASON_CODE_UNKNOWN,1
+R26-CAN-043,CAN-043,R2.6.3,mapped_negative,Overflow target encoded zero,REJECT,ADDRESS.U64_OVERFLOW,1
+R26-CAN-044,CAN-044,R2.6.3,mapped_negative,Host-scoped CPUID evidence reused for guest profile,REJECT,FEATURE.CPUID_SCOPE_MISMATCH,1
+R26-CAN-045,CAN-045,R2.6.3,mapped_negative,Duplicates silently collapsed,REJECT,FEATURE.INVALID_EXPRESSION,1

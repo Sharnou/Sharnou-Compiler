@@ -81,6 +81,17 @@ Test.ps1 executes Tests\Test-Stage7A.ps1, which compiles and runs eight positive
 
 The PE verifier is Tools\SharnouPEVerify.ps1. It checks the AMD64 PE32+ headers, four-section layout, import descriptors, required system imports, relocation block, and dynamic .text section size.
 
+## R2.6 AMD64 decoder-contract validation
+
+The R2.6 contract parser, pinned schema v1.3.0-subset validator, and SHARNOU-JCS-1 canonicalizer use Python 3.12 or newer and the Python standard library only. Python 3.13 is supported. No pip/package installation, runtime download, or Sharnou compiler executable is required.
+
+Run from the Sharnou-Compiler repository root:
+
+    python --version
+    python -I -S Tests/Test-R2.6.py
+
+The isolated runner executes the integrated R2.6.2 parser/schema/JCS suite, R2.6.3 semantic suite, R2.6.3.5 CAN coverage audit and R2.6.4 fixture corpus. The exact PR-head Windows run [46924966227](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46924966227) passed 168/168 R2.6 tests, source encoding 5/5, repository scan 49/49 UTF-8/no-BOM, and Stage 7A 23/23. The R2.6.4 manifest binds all 99 validation-matrix rows to named executable tests and expected outcomes/reason codes. Ten byte vectors check normalized-record consistency only; they do not invoke or qualify a Sharnou decoder. This validator remains separate from the native Sharnou compiler.
+
 ## Baseline regression note
 
 The Milestone 6 branch imported for this work did not contain the 83-case regression-suite sources or their fixture directories. The previously reported local Milestone 6 pass is retained as project history, but this branch must not claim those 83 cases were rerun until that suite is checked into the repository and executed. The Stage 7A workflow runs the new control-flow suite on a Windows runner.
@@ -92,3 +103,21 @@ The bootstrap is PowerShell/.NET and emits PE32+ output itself. No MSVC, Clang, 
 ## Autonomous SharnouDevAgent roadmap
 
 The requested autonomous development-agent architecture is documented in [Docs/SHARNOU-DEVAGENT-AUTONOMOUS-ARCHITECTURE.md](Docs/SHARNOU-DEVAGENT-AUTONOMOUS-ARCHITECTURE.md) and tracked in [issue #14](https://github.com/Sharnou/Sharnou-Compiler/issues/14). The existing native DevAgent prototype on draft PR #7 is a test orchestrator, not an AI source-generating agent. The roadmap requires a safe typed tool broker, local in-process model inference, durable knowledge/task memory, validated agent profiles, bounded repair transactions, static reverse engineering, and optional external-provider adapters. No autonomous source execution is enabled by this documentation change.
+
+## R2.7.1 cross-artifact consistency audit
+
+Run the R2.7.1 identity/fixture-exit audit from the repository root:
+
+    python -I -S Tests/Test-R2.7.py
+
+This separate runner requires Python 3.12+ and uses the standard library only. It does not alter or replace the R2.6 runner. R2.7.1 checks the current schema 1.3.0 identity and consumers, the 99-row matrix/manifest and 45 CAN mappings, the pinned iced-x86/Zydis/Zycore source identities, and the fixture process exit contract.
+
+Fixture/validator process statuses are stable:
+- 0: all requested validation stages passed.
+- 1: record rejected by schema or semantic rules.
+- 2: malformed input, parser failure or canonicalization failure.
+- 3: validator internal error or unsupported required capability.
+- 4: fixture expectation mismatch or fixture test-harness failure, including an unknown fixture ID.
+
+The R2.7.1 candidate passed exact-head Windows run [46932818353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932818353) on `75766b8670830c7a8ee6abf1258492de6a9b6f54`: R2.6 170/170, R2.7.1 9/9, source encoding 5/5, repository scan 55/55 UTF-8/no-BOM, Stage 7A 23/23, all steps successful on Windows Server 2025 x64. The prior failed attempt [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105) is preserved. The documentation/status head `2d0ddcbf2af89751c9831de5c33666835d777645` passed [46933011040](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46933011040); the subsequent decision-record update is rechecked by its own exact-head workflow. This is validation tooling only; it does not build or execute a Sharnou decoder/compiler, and does not authorize decoder implementation, corpus freeze, PE verifier promotion, RE-5, or PR merge.
+

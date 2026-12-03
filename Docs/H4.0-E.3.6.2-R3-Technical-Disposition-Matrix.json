@@ -1,0 +1,2276 @@
+{
+  "artifact": "SHARNOU.H4.E3.6.2.R3.EVIDENCE_ONLY_TECHNICAL_DISPOSITION",
+  "version": "1.0.0",
+  "created_date": "2026-12-03",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "parent_commit": "fccdfbb4c56d9c7c5b24eb95834e49ff2c78c319",
+  "parent_tree": "fbc70924bad08b605cce1f6c2163c7767dfa1f5c",
+  "source_crosswalk": {
+    "path": "Docs/H4.0-E.3.6.2-R2.7.2-Architecture-Contract-Schema-Crosswalk.json",
+    "git_blob_sha1": "5173b97766018a1a5c06dff5528a3e9c7d257dda",
+    "row_count": 86,
+    "declared_summary": {
+      "high_level_requirement_rows": 41,
+      "CAN_invariant_rows": 45,
+      "CAN_invariants_expected": 45,
+      "all_CAN_rows_have_fixture_manifest_binding": true,
+      "disposition_counts": {
+        "ENFORCED": 68,
+        "PARTIALLY_ENFORCED": 16,
+        "INTENTIONALLY_DEFERRED": 2
+      }
+    }
+  },
+  "governing_policy": {
+    "owner_acceptance_required_for_technical_qualification": false,
+    "owner_acceptance_required_for_corpus_freeze": false,
+    "owner_acceptance_claimed": false,
+    "personal_attestation_required": false,
+    "signature_required": false,
+    "identity_disclosure_required": false,
+    "financial_or_other_personal_commitment_required": false,
+    "optional_owner_event": "An OWNER_ACCEPTED event may remain as an optional governance record only if actually supplied by its owner; it must never be generated, inferred, or simulated by the technical workflow.",
+    "technical_terminal_state": "QUALIFIED",
+    "technical_qualification_basis": "Versioned source identities, exact reproducible test results, independently derived expectations, machine-checkable invariants, immutable hashes, and explicit residual limitations."
+  },
+  "result": {
+    "requirement_count": 86,
+    "disposition_counts": {
+      "CONTRACT_ENFORCED_TEST_MAPPED": 68,
+      "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP": 14,
+      "DEFERRED_PENDING_EXTERNAL_OR_NATIVE_EVIDENCE": 2,
+      "OPTIONAL_GOVERNANCE_NOT_A_TECHNICAL_PREREQUISITE": 1,
+      "CLOSED_BY_LATER_MILESTONE": 1
+    },
+    "technical_state": "NOT_FULLY_QUALIFIED",
+    "reason": "The matrix has been completely classified, but material source-byte, native-ABI, CPUID, physical-read, and other explicitly listed gaps remain. This record does not convert a partial or deferred row to PASS."
+  },
+  "scope_boundary": {
+    "r2_7_7": "EXACT_HEAD_WINDOWS_QUALIFIED",
+    "r2_7_7_push_run": 46996738729,
+    "r2_7_7_same_head_pr_run": 46996746347,
+    "r2_6_tests": "170/170 PASS",
+    "r2_7_tests": "124/124 PASS",
+    "source_encoding": "5/5 PASS",
+    "repository_utf8_scan": "68/68 PASS",
+    "stage7a": "23/23 PASS",
+    "tracked_source_evidence_files": 79,
+    "these_results_do_not_prove": [
+      "Native Decoder A or Decoder B exists or executes.",
+      "A real caller-provided 64-bit pointer/length ABI is available.",
+      "Physical memory reads stay within a caller-supplied span.",
+      "The official Intel/AMD document bytes and errata have been hash-pinned.",
+      "A golden instruction-vector corpus has been frozen.",
+      "RE-5 has been executed or the compiler/PE verifier promoted."
+    ]
+  },
+  "rows": [
+    {
+      "requirement_id": "R21-001",
+      "source_requirement": "Represent four orthogonal dimensions: input completeness, architectural validity, decoder support and CPU feature eligibility. A single flat status is not a substitute.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-021",
+        "R26-CAN-022",
+        "R26-CAN-024"
+      ],
+      "existing_test_binding_count": 6,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R21-002",
+      "source_requirement": "A feature-unavailable valid encoding remains architecturally VALID; implementation UNSUPPORTED must not be rewritten to INVALID. Feature requirement outcomes are distinct from decoder support.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-025",
+        "R26-CAN-026",
+        "R26-CAN-027",
+        "R26-CAN-044",
+        "R26-CAN-045"
+      ],
+      "existing_test_binding_count": 10,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R22-001",
+      "source_requirement": "The request carries one bounded 0–64 byte window; the declared byte length equals the exact bytes_hex length and does not redefine the architectural instruction limit.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-006",
+        "R26-CAN-007",
+        "R26-CAN-023"
+      ],
+      "existing_test_binding_count": 6,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R22-002",
+      "source_requirement": "A decode examines no more than the first 15 supplied bytes. bytes_examined is the logical contiguous prefix consulted, capped at 15; it is not an instruction length.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-023"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R22-003",
+      "source_requirement": "candidate_extent distinguishes DETERMINED, INCOMPLETE, EXCEEDS_15 and UNDETERMINED; only a valid COMPLETE result can carry an architectural instruction_length, and it must match the exact candidate bytes.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-021",
+        "R26-CAN-022"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R22-004",
+      "source_requirement": "The 15-byte architectural maximum is enforced separately from the 64-byte request resource window. Bytes beyond byte offset 14 are not part of a single-instruction decode.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "The record validator proves declared examination and lengths are bounded, but cannot prove a future decoder's physical memory loads did not read offset 15 or beyond."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-023",
+        "R26-CAN-021"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        }
+      ],
+      "next_gate": "E.3.6.4 / E.3.6.5 decoder memory-boundary execution tests",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R22-005",
+      "source_requirement": "No physical read may exceed the caller-supplied span or inspect byte offset 15 or later; invalid/truncated candidates must not be silently consumed.",
+      "source_disposition": "INTENTIONALLY_DEFERRED",
+      "representation_status": "NONE",
+      "enforcement_status": "NONE",
+      "technical_disposition": "DEFERRED_PENDING_EXTERNAL_OR_NATIVE_EVIDENCE",
+      "rationale": "The source crosswalk explicitly defers this requirement. It must remain outside any PASS denominator until its stated evidence gate is completed.",
+      "limitation_records": [
+        "This is an implementation-level property. No Sharnou Decoder A/B exists in R2.7.2; record-level bytes_examined checks are not physical load instrumentation."
+      ],
+      "existing_fixture_ids": [],
+      "existing_test_binding_count": 0,
+      "validator_functions": [],
+      "next_gate": "E.3.6.4 / E.3.6.5 plus R2.7.5 exact-head native execution evidence",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R22-006",
+      "source_requirement": "Invalid, truncated and indeterminate results have no instruction_length or next_decode_address. Candidate extent is diagnostic-only; automatic stream advance requires a valid instruction length.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-021",
+        "R26-CAN-022",
+        "R26-CAN-024"
+      ],
+      "existing_test_binding_count": 6,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R22-007",
+      "source_requirement": "next_decode_address is the sequential byte-stream position only; it is not post-execution RIP, a branch target or a scanner recovery address.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "PARTIAL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "The operation identity is structured; the decoder contract and downstream scanner are not implemented to exercise control-flow or recovery behavior."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-014",
+        "R26-CAN-024"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        }
+      ],
+      "next_gate": "E.3.6.4–E.3.6.6 and scanner recovery design gate",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R22-008",
+      "source_requirement": "Sequential address is checked instruction_address + exact instruction_length, never bytes_examined; overflow carries no wrapped value and explicit reason.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-014",
+        "R26-CAN-043"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R22-009",
+      "source_requirement": "Relative branch and RIP-relative address calculations are separate operations, not aliases of sequential stream advancement; pending architecture wrap rules do not emit a result.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-013",
+        "R26-CAN-015"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R23-001",
+      "source_requirement": "CPU profile kinds distinguish normative reference architecture, observed logical processor, VM guest view, processor set and fleet target; capture scope is independently explicit.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-025",
+        "R26-CAN-044"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R23-002",
+      "source_requirement": "Raw CPUID evidence retains leaf/subleaf, all four output registers, query validity/status, processor scope and capture source. Absence is not inferred from missing or invalid evidence.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "Supplied query records are validated; no live CPUID collector or per-processor capture executable is implemented here."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-025",
+        "R26-CAN-044"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        }
+      ],
+      "next_gate": "E.3.6.3-A and later target-hardware profile capture",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R23-003",
+      "source_requirement": "A vendor mapping must establish leaf/subleaf validity, maximum-leaf preconditions, output register/bit, query domain and documented zero-return semantics before PRESENT/ABSENT is accepted.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "PARTIAL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "Mapping registry is supplied through ValidationContext and its mapping_rule_id; complete source-backed Intel/AMD mapping records are not frozen in this repository milestone."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-025",
+        "R26-CAN-026"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        }
+      ],
+      "next_gate": "E.3.6.3-A/B authoritative source and feature-map freeze",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R23-004",
+      "source_requirement": "Feature facts have four states PRESENT, ABSENT, UNKNOWN and NOT_APPLICABLE. REFERENCE_ARCHITECTURE cannot claim observed physical/guest presence or absence.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-025",
+        "R26-CAN-026"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R23-005",
+      "source_requirement": "Feature requirements are explicit expressions ALL_OF, ANY_OF, AT_LEAST, VERSION_AT_LEAST and FEATURE; three-valued truth is preserved and invalid/duplicate/empty expressions are rejected.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-028",
+        "R26-CAN-029",
+        "R26-CAN-045"
+      ],
+      "existing_test_binding_count": 6,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R23-006",
+      "source_requirement": "Migratable processor-set eligibility uses conservative aggregation and preserves each member observation; any in-scope FALSE or NOT_APPLICABLE makes the aggregate unavailable, unknown data remains UNKNOWN.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-026"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R23-007",
+      "source_requirement": "A VM_GUEST_VIEW profile must use guest-visible CPUID and reject host-scoped evidence substituted for the guest.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-044"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R23-008",
+      "source_requirement": "Hardware feature eligibility and OS-managed state readiness are independent dimensions; feature PRESENT does not imply OS state READY.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-027"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R23-009",
+      "source_requirement": "Each profile must be immutable and versioned. A profile-local digest and evidence serialization must not be implied where only an enclosing record digest is currently present.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "PARTIAL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "The schema carries profile ID/revision and the overall record digest binds the serialized profile. It has no separately declared cpu_profile_sha256 and no frozen profile canonicalization/digest profile."
+      ],
+      "existing_fixture_ids": [],
+      "existing_test_binding_count": 0,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics"
+        }
+      ],
+      "next_gate": "R2.7.3/2.7.4 if profile-level digest is adopted; otherwise preserve explicit non-claim",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R23-010",
+      "source_requirement": "Official Intel/AMD manuals, exact revisions, change notices/errata, byte hashes and controlling section/page references must be frozen before expected decoder vectors rely on them.",
+      "source_disposition": "INTENTIONALLY_DEFERRED",
+      "representation_status": "PARTIAL",
+      "enforcement_status": "NONE",
+      "technical_disposition": "DEFERRED_PENDING_EXTERNAL_OR_NATIVE_EVIDENCE",
+      "rationale": "The source crosswalk explicitly defers this requirement. It must remain outside any PASS denominator until its stated evidence gate is completed.",
+      "limitation_records": [
+        "The schema can store document identity and SHA-256, but no authoritative exact-byte/errata register is yet frozen; R2.3 itself says these remain pending."
+      ],
+      "existing_fixture_ids": [],
+      "existing_test_binding_count": 0,
+      "validator_functions": [],
+      "next_gate": "E.3.6.3-A official manual byte/errata/hash pinning",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R24-001",
+      "source_requirement": "Every record declares exactly one primary origin class, with separate semantics for extracted binaries, synthetic authorship, specification derivation, transformations and generated test inputs.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-032",
+        "R26-CAN-034"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R24-002",
+      "source_requirement": "Raw artifacts are identified by SHA-256 over exact bytes plus byte length. Git commit/tree/blob IDs, source archive hashes and recursive inventory digests are separate identity classes.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "Hash/length are recomputed when source bytes are supplied; missing artifact bytes are reported as deferred. Git identity shape is checked, not a remote Git signature."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-030",
+        "R26-CAN-032"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance"
+        }
+      ],
+      "next_gate": "R2.7.4 reference/provenance reconciliation; supply raw bytes for qualification",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R24-003",
+      "source_requirement": "Binary-extracted records preserve source image identity, exact PE RVA/file offset/VA, raw-backed source span, section mapping and relevant function/unwind provenance.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "Runtime load-base evidence may be absent and is surfaced as deferred; PE input bytes must be supplied to recompute source hash and exact extracted span."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-017",
+        "R26-CAN-018",
+        "R26-CAN-019",
+        "R26-CAN-020",
+        "R26-CAN-031"
+      ],
+      "existing_test_binding_count": 10,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_unwind_evidence"
+        }
+      ],
+      "next_gate": "R2.7.4 identity closure; source-image and loaded-image evidence collection",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R24-004",
+      "source_requirement": "Transformation provenance uses immutable parent/child artifact identities, ordered parent lists, output length/hash, reproducibility fields and an acyclic lineage graph; in-place mutation is prohibited.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "The validator checks graph structure and supplied metadata. Actual transformation-tool bytes/closure are deferred when executable bytes are not supplied."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-005",
+        "R26-CAN-033",
+        "R26-CAN-034"
+      ],
+      "existing_test_binding_count": 6,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance"
+        }
+      ],
+      "next_gate": "R2.7.4 raw transformation-tool identity completion",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R24-005",
+      "source_requirement": "Qualification evidence binds exact repository/head, workflow path/blob, run attempt, job, runner, command, test suite identity, outcomes/counts and result artifact identities.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "A supplied ValidationContext is checked for identity consistency, but this validator does not independently authenticate GitHub's API payload, signature or workflow actor."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-035"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_evidence_set_digest"
+        }
+      ],
+      "next_gate": "R2.7.5 exact-head evidence archive and independent artifact inspection",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R24-006",
+      "source_requirement": "Lifecycle states and transitions are append-only, ordered and auditable; rejected, superseded and revoked paths retain explicit reasons/links.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "A missing trusted history anchor and unresolved prior revision are deferred; append-only validation is not a trusted external transparency log."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-036",
+        "R26-CAN-039"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_lifecycle_event_digest"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_lifecycle_history_digest"
+        }
+      ],
+      "next_gate": "R2.7.5 trusted history anchor / append-only archive",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R24-007",
+      "source_requirement": "Record digest, lifecycle-event digest, ordered history digest and evidence-set digest have separate domain-separated scopes and must not be interchanged.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-003",
+        "R26-CAN-005",
+        "R26-CAN-037",
+        "R26-CAN-038",
+        "R26-CAN-039"
+      ],
+      "existing_test_binding_count": 10,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_lifecycle_event_digest"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_lifecycle_history_digest"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_evidence_set_digest"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R24-008",
+      "source_requirement": "OWNER_ACCEPTED requires an explicit OWNER event from QUALIFIED, bound to the current record revision and the exact qualification evidence set. Author/reviewer identity must not be misrepresented as independent review.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "OPTIONAL_GOVERNANCE_NOT_A_TECHNICAL_PREREQUISITE",
+      "rationale": "An OWNER_ACCEPTED transition remains structurally validated if it is ever recorded, but no owner event, identity, signature, or personal attestation is required to reach or retain QUALIFIED technical status, or to advance an evidence-qualified engineering milestone.",
+      "limitation_records": [
+        "The validator can verify the recorded owner event, but it cannot prove the human actor's real-world identity, informed review or independence. Project-wide owner review remains gated."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-036",
+        "R26-CAN-037",
+        "R26-CAN-038"
+      ],
+      "existing_test_binding_count": 6,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification"
+        }
+      ],
+      "next_gate": "Native Sharnou executable and separate owner-acceptance gate",
+      "superseding_evidence": [
+        "Tools/R2_6/semantic.py::_allowed_transition",
+        "Tools/R2_6/semantic.py::_validate_lifecycle"
+      ]
+    },
+    {
+      "requirement_id": "R24-009",
+      "source_requirement": "Normative source references bind exact document bytes/revision and controlling locations; specification-derived claims cannot rely on mutable web links alone.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "PARTIAL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "If normative source bytes are not supplied, the validator records PROVENANCE.NORMATIVE_SOURCE_BYTES_NOT_SUPPLIED as deferred; authoritative AMD/Intel byte sets remain unpinned."
+      ],
+      "existing_fixture_ids": [],
+      "existing_test_binding_count": 0,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance"
+        }
+      ],
+      "next_gate": "E.3.6.3-A",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R25-001",
+      "source_requirement": "SHARNOU-JCS-1 is the canonical serialization profile; the record digest is SHA-256 over the domain-separated canonical record payload, not pretty JSON or Git object identity.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-001",
+        "R26-CAN-002",
+        "R26-CAN-003",
+        "R26-CAN-004",
+        "R26-CAN-005"
+      ],
+      "existing_test_binding_count": 10,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "canonicalize_jcs"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "compute_record_digest"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R25-002",
+      "source_requirement": "Lifecycle history and evidence sets use their own domain-separated digests; each remains distinct from record and raw artifact SHA-256.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-037",
+        "R26-CAN-038",
+        "R26-CAN-039"
+      ],
+      "existing_test_binding_count": 6,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_lifecycle_event_digest"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_lifecycle_history_digest"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_evidence_set_digest"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R25-003",
+      "source_requirement": "Byte strings, hashes, u32/u64 addresses, signed displacements, timestamps and enums have one canonical representation; no float/variable-width aliases or -0.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-006",
+        "R26-CAN-007",
+        "R26-CAN-008",
+        "R26-CAN-009",
+        "R26-CAN-010",
+        "R26-CAN-011",
+        "R26-CAN-040",
+        "R26-CAN-041"
+      ],
+      "existing_test_binding_count": 16,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "canonicalize_jcs"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R25-004",
+      "source_requirement": "JSON object keys are canonicalized; semantic array order is preserved, while fields declared set-like are required sorted and unique.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-005",
+        "R26-CAN-033",
+        "R26-CAN-039"
+      ],
+      "existing_test_binding_count": 6,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "canonicalize_jcs"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_check_sorted"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R25-005",
+      "source_requirement": "All address calculations use checked arithmetic with explicit state. The sequential address requires the exact valid instruction length; overflow/underflow has no numeric sentinel.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-012",
+        "R26-CAN-013",
+        "R26-CAN-014",
+        "R26-CAN-043"
+      ],
+      "existing_test_binding_count": 8,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R25-006",
+      "source_requirement": "Relative branch and RIP-relative results bind exact encoded displacement, signed semantic value, operation type and checked base/result. Architecture-specific wrap is withheld until justified by authoritative evidence.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "PARTIAL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "Checked representability and pending-rule states are enforced. Complete AMD64 operation-specific wrap/normalization semantics are intentionally not inferred without pinned manuals."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-013",
+        "R26-CAN-015"
+      ],
+      "existing_test_binding_count": 4,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        }
+      ],
+      "next_gate": "E.3.6.3-A/B, then decoder differential/specification review",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R25-007",
+      "source_requirement": "Representability and address canonicality are separate; CANONICAL/NON_CANONICAL requires an explicit address-space profile and evidence. No universal 48-bit assumption.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-016"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_canonicality"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R25-008",
+      "source_requirement": "PE section/header mapping uses checked half-open ranges and one unique raw-backed mapping; zero-fill, overlap and out-of-file spans fail closed.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-017",
+        "R26-CAN-018",
+        "R26-CAN-019",
+        "R26-CAN-020"
+      ],
+      "existing_test_binding_count": 8,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R25-009",
+      "source_requirement": "The 45 named CAN invariants each map to a validator layer, exact stable reason code(s), negative regression and positive acceptance control.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "CLOSED_BY_LATER_MILESTONE",
+      "rationale": "The later R2.7.3 canonical reason-code registry and fixture-coverage closure supersede this earlier crosswalk limitation. The historical crosswalk row is retained unchanged.",
+      "limitation_records": [
+        "A separate normalized reason-code registry artifact is not yet established; current reason code source-of-truth spans the R2.5 invariant matrix, R2.6 coverage map and validator implementation. Some deferred evidence codes are not record-rejection codes."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-001",
+        "R26-CAN-002",
+        "R26-CAN-003",
+        "R26-CAN-004",
+        "R26-CAN-005",
+        "R26-CAN-006",
+        "R26-CAN-007",
+        "R26-CAN-008",
+        "R26-CAN-009",
+        "R26-CAN-010",
+        "R26-CAN-011",
+        "R26-CAN-012",
+        "R26-CAN-013",
+        "R26-CAN-014",
+        "R26-CAN-015",
+        "R26-CAN-016",
+        "R26-CAN-017",
+        "R26-CAN-018",
+        "R26-CAN-019",
+        "R26-CAN-020",
+        "R26-CAN-021",
+        "R26-CAN-022",
+        "R26-CAN-023",
+        "R26-CAN-024",
+        "R26-CAN-025",
+        "R26-CAN-026",
+        "R26-CAN-027",
+        "R26-CAN-028",
+        "R26-CAN-029",
+        "R26-CAN-030",
+        "R26-CAN-031",
+        "R26-CAN-032",
+        "R26-CAN-033",
+        "R26-CAN-034",
+        "R26-CAN-035",
+        "R26-CAN-036",
+        "R26-CAN-037",
+        "R26-CAN-038",
+        "R26-CAN-039",
+        "R26-CAN-040",
+        "R26-CAN-041",
+        "R26-CAN-042",
+        "R26-CAN-043",
+        "R26-CAN-044",
+        "R26-CAN-045"
+      ],
+      "existing_test_binding_count": 90,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle"
+        }
+      ],
+      "next_gate": "R2.7.3 — Reason-Code Registry & Fixture Coverage Closure",
+      "superseding_evidence": [
+        "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry.json",
+        "Tests/R2_7/test_r2_7_3.py",
+        "R2.7.7 exact-head Windows qualification: 46996738729"
+      ]
+    },
+    {
+      "requirement_id": "R25-010",
+      "source_requirement": "Provenance transformations and owner lifecycle events bind ordered immutable parents, hashes and event history; a changed record creates a new revision and invalidates previous acceptance.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "External parent-record resolution and trusted history anchoring can remain deferred without a supplied evidence catalogue."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-033",
+        "R26-CAN-034",
+        "R26-CAN-037",
+        "R26-CAN-039"
+      ],
+      "existing_test_binding_count": 8,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle"
+        }
+      ],
+      "next_gate": "R2.7.5 trusted history/evidence closure",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "R25-011",
+      "source_requirement": "The schema implements a deliberately supported JSON Schema subset; R2.6 does not claim full Draft 2020-12 conformance and rejects unsupported keywords/capabilities.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [
+        "This is an explicit implementation boundary, not a missing claim. Do not interpret successful validation as conformance to the entire Draft 2020-12 specification."
+      ],
+      "existing_fixture_ids": [],
+      "existing_test_binding_count": 1,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_schema_definition"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance"
+        }
+      ],
+      "next_gate": "R2.7.5 records scope; no full dialect conformance claim",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-001",
+      "source_requirement": "UTF-8: Strict UTF-8 no BOM; negative condition: Malformed UTF-8 or BOM.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-001"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-002",
+      "source_requirement": "duplicate_keys: Unique object keys; negative condition: Repeated property name.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-002"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-003",
+      "source_requirement": "record_digest: Domain separated SHA-256 over JCS(record); negative condition: Digest over pretty JSON.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-003"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "compute_record_digest"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-004",
+      "source_requirement": "unknown_fields: Closed object contains declared fields; negative condition: Unknown core property dropped.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-004"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "validate_instance"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-005",
+      "source_requirement": "array_order_digest_binding: Semantic array order retained and digest bound; negative condition: Transformation-parent order altered without updating record digest.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-005"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "compute_record_digest"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-006",
+      "source_requirement": "bytes_hex: Lowercase even-length hex; negative condition: Uppercase prefix separator or odd length.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-006"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "canonicalize_jcs"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-007",
+      "source_requirement": "byte_count: Count equals hex length divided by two; negative condition: Stored count differs.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-007"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-008",
+      "source_requirement": "u64_hex: Exactly 16 lowercase hex digits; negative condition: Variable width or floating point.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-008"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "canonicalize_jcs"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-009",
+      "source_requirement": "u32_hex: Exactly 8 lowercase hex digits; negative condition: Wrong width or uppercase.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-009"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "canonicalize_jcs"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-010",
+      "source_requirement": "sha256_hex: Exactly 64 lowercase hex digits; negative condition: Wrong length or uppercase.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-010"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        },
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "canonicalize_jcs"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-011",
+      "source_requirement": "signed_decimal: No plus leading zero or negative zero; negative condition: Value -0 or 0007.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-011"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-012",
+      "source_requirement": "u64_add: Wide sum checked before narrowing; negative condition: Sum exceeds 2^64-1.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-012"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-013",
+      "source_requirement": "signed_add: Underflow and overflow detected; negative condition: Negative displacement below zero.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-013"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-014",
+      "source_requirement": "next_decode_address: Address plus instruction length; negative condition: Next address uses bytes_examined.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-014"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-015",
+      "source_requirement": "relative_target: Checked next-IP plus signed displacement; negative condition: Wrapped result without rule.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-015"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-016",
+      "source_requirement": "canonicality: Explicit address-space context; negative condition: Universal 48-bit assumption.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-016"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_addresses"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_canonicality"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-017",
+      "source_requirement": "RVA_file_offset: Unique raw-backed mapping; negative condition: Virtual zero-fill mapped to file.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-017"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-018",
+      "source_requirement": "section_map: One section claims requested RVA; negative condition: Overlapping section candidates.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-018"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-019",
+      "source_requirement": "file_bounds: Full span within file; negative condition: Offset+length outside file.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-019"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-020",
+      "source_requirement": "preferred_VA: Checked ImageBase+RVA; negative condition: Preferred VA wraps.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-020"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_map_pe_rva"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_pe_location"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-021",
+      "source_requirement": "VALID_length: COMPLETE VALID has length 1..15; negative condition: VALID with missing length.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-021"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-022",
+      "source_requirement": "candidate_extent: Instruction length equals extent length; negative condition: Extent and length disagree.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-022"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-023",
+      "source_requirement": "bytes_examined: Contiguous prefix <= input and 15; negative condition: Count exceeds either bound.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-023"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-024",
+      "source_requirement": "recovery: Invalid/truncated/indeterminate lack next address; negative condition: Invalid record emits next address.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-024"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-025",
+      "source_requirement": "profile_identity: Explicit R2.3 profile bound; negative condition: Implicit host profile.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-025"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-026",
+      "source_requirement": "processor_set: Unknown member retained; negative condition: Unknown member promoted to available.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-026"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-027",
+      "source_requirement": "OS_state: Hardware PRESENT separate from OS READY; negative condition: OS-managed state evidence unresolved while readiness is claimed.",
+      "source_disposition": "PARTIALLY_ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "PARTIAL",
+      "technical_disposition": "PARTIAL_EVIDENCE_OR_IMPLEMENTATION_GAP",
+      "rationale": "The source crosswalk records partial representation/enforcement or an unresolved limitation. A follow-on gate is mandatory before this requirement can be called technically complete.",
+      "limitation_records": [
+        "The missing/unknown OS-state evidence path is fail-closed as a deferred qualification condition; the validator does not claim to collect live XCR0/OS state."
+      ],
+      "existing_fixture_ids": [
+        "R26-CAN-027"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        }
+      ],
+      "next_gate": "R2.7.3 reason-code/coverage closure and later live execution-context qualification",
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-028",
+      "source_requirement": "ALL_OF_ANY_OF: Non-empty operands with truth table; negative condition: Empty expression accepted.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-028"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-029",
+      "source_requirement": "AT_LEAST: Threshold within operand count; negative condition: Threshold out of range.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-029"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-030",
+      "source_requirement": "artifact_hash: Hash and length match raw bytes; negative condition: Declared digest differs.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-030"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-031",
+      "source_requirement": "span_hash: Span hash matches unique mapped bytes; negative condition: Extracted bytes mismatch.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-031"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-032",
+      "source_requirement": "git_identity: Git object ID typed separately; negative condition: Git ID used as raw hash.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-032"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-033",
+      "source_requirement": "lineage: All parents resolve and DAG acyclic; negative condition: Transformation graph contains a cycle.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-033"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-034",
+      "source_requirement": "transformation: New immutable output with ordered parents; negative condition: Old artifact overwritten.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-034"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_provenance"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-035",
+      "source_requirement": "workflow_binding: Exact commit/workflow/run/attempt/job; negative condition: Run on X claims Y.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-035"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_qualification"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-036",
+      "source_requirement": "owner_accept: Explicit owner event on record; negative condition: OWNER_ACCEPTED without event.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-036"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-037",
+      "source_requirement": "owner_revision: Event digest equals current digest; negative condition: Event binds old digest.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-037"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-038",
+      "source_requirement": "evidence_scope: Event binds exact evidence set; negative condition: Event scope differs.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-038"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-039",
+      "source_requirement": "append_only: Prior events preserved; negative condition: Historical event altered while a successor retains the original event hash.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-039"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_lifecycle"
+        },
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "compute_lifecycle_event_digest"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-040",
+      "source_requirement": "hash_encoding: Canonical hash syntax; negative condition: Uppercase or wrong length.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-040"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-041",
+      "source_requirement": "integer_encoding: 64-bit fields use strings; negative condition: Address stored as JSON number.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-041"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.contract",
+          "function": "parse_strict_json"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-042",
+      "source_requirement": "reason_code: Stable namespaced code; negative condition: Free text replaces code.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-042"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_decode_and_bytes"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-043",
+      "source_requirement": "null_sentinel: Non-computed values are absent; negative condition: Overflow target encoded zero.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-043"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "validate_semantics"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-044",
+      "source_requirement": "profile_scope: CPUID source matches profile; negative condition: Host-scoped CPUID evidence reused for guest profile.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-044"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "_validate_cpu_profile"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    },
+    {
+      "requirement_id": "CAN-045",
+      "source_requirement": "expression: Duplicate operands only with explicit multiplicity; negative condition: Duplicates silently collapsed.",
+      "source_disposition": "ENFORCED",
+      "representation_status": "FULL",
+      "enforcement_status": "FULL",
+      "technical_disposition": "CONTRACT_ENFORCED_TEST_MAPPED",
+      "rationale": "The crosswalk reports full representation and enforcement, with its listed validator and regression bindings. This is contract-layer evidence only; it does not establish native decoder behavior.",
+      "limitation_records": [],
+      "existing_fixture_ids": [
+        "R26-CAN-045"
+      ],
+      "existing_test_binding_count": 2,
+      "validator_functions": [
+        {
+          "module": "Tools.R2_6.semantic",
+          "function": "evaluate_feature_expression"
+        }
+      ],
+      "next_gate": null,
+      "superseding_evidence": []
+    }
+  ]
+}

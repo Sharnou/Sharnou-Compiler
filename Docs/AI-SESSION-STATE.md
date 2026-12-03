@@ -1,6 +1,6 @@
 # AI Session State - Sharnou Compiler
 
-**Last updated:** 2026-12-01 Africa/Cairo
+**Last updated:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Branch:** `Sharnou-Compiler`  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
@@ -11,7 +11,7 @@
 
 - **Accepted project direction:** self-contained Sharnou compiler, PE32+ linker, runtime/standard library, Engine, IDE, and Honour War for Windows x64.
 - **User-reported completed history:** Milestones 1-6 passed on the user's Windows PC.
-- **Current development focus:** Default Milestone 7A passes Windows CI 23/23 on exact HEAD `66f44eaa354df93e373b02d81ccced002b3ec56a` (run `46366900353`). PR #6 carries the 83-case baseline and separately passes 83/83 plus Stage 7A 23/23 on the same feature-branch head, but remains open, stale/diverged, and absent from default. Original `SHA256SUMS.txt` provenance is not independently verified. Milestone 7B-7E scope is user-approved, but implementation remains pending its baseline/provenance and ABI gates plus explicit repository-write/workflow-dispatch authorization.
+- **Current development focus:** H.4.0-E.3.6.2/R2.7 decoder architecture and physical-read gate closure on PR #128. R2.7.6 passed on exact head `61f4d3fbfe062cbc6bbb268feb4a0ce80f5977a4` (Windows push run `46990968374`, same-head PR confirmation `46990974571`); full R2.7 and E.3.6.2 remain INCOMPLETE pending explicit owner acceptance. Decoder A/B are absent, the golden corpus is not frozen, and native physical-read execution has not run. PR #128 remains OPEN/DRAFT/UNMERGED; PR #130 remains a stacked draft and must not be merged automatically.
 - **Persistent AI status tracker:** [GitHub issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8); update its body and this file after every completed AI generation/repair session.
 - **Actionable blockers:** [Issue #1 - Windows x64 ABI and R25-R4 provenance](https://github.com/Sharnou/Sharnou-Compiler/issues/1); [Issue #9 - frozen 83-case baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9); [Issue #10 - user-local Milestone 7A acceptance](https://github.com/Sharnou/Sharnou-Compiler/issues/10); [Issue #14 - autonomous SharnouDevAgent](https://github.com/Sharnou/Sharnou-Compiler/issues/14).
 - **Milestone 7A repository implementation:** present on the `Sharnou-Compiler` branch; implementation commit `943d24d857b89b9b30a426c8fb4025c05413d6a8`.
@@ -1256,3 +1256,501 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Native test orchestrator: WINDOWS CI PASS on open PR #7 only. Full SharnouDevAgent remains NOT IMPLEMENTED / NOT DEPLOYED: no qualified Sharnou-compiled local inference runtime, tokenizer/tokenizer-config revision-pinned hashes remain pending, no durable worker/checkpoint/restart recovery, no accepted model-facing broker, no Windows-host deployment or restart proof. Keep model-facing process execution DISABLED.
 - Classifications: Stage 7A and the PR #6 payload are WINDOWS CI PASS on their exact historical heads; original M1-M6 failure is WINDOWS CI PASS as a reproduced/preserved failure; Fix1 is WINDOWS CI PASS / QUALIFIED_CANDIDATE; source review is REPOSITORY PRESENT / STATIC REVIEWED; user-local Stage 7A acceptance is NOT REPORTED; baseline promotion and full DevAgent readiness are BLOCKED.
 - Next bounded task: owner-controlled E.4 adjudication of the preserved original M6 failure versus the isolated Fix1 candidate, then a separately authorized same-head 83 + 23 + 39 qualification. Until the owner authorizes implementation writes and workflow dispatch, Stage 7B remains proposal-only.
+
+
+## H.4.0-E.3.6.2 architecture specification session — 2026-12-02
+
+- **Repository:** `Sharnou/Sharnou-Compiler`; default branch `Sharnou-Compiler`.
+- **Exact starting HEAD:** `0204cdb41d9b5c05e8cb413c9b36c843b21d9d24`.
+- **Tracking issue:** [#127 — H.4.0-E.3.6.2 independent AMD64 decoder architecture](https://github.com/Sharnou/Sharnou-Compiler/issues/127).
+- **Review branch:** `audit/h4-e36-2-decoder-contract`; changes are proposed only and must not be merged automatically.
+- **Prior E.3.6.1 artifact:** package SHA-256 `893485e95088b83bbe7ffbf4836eedf9998c7263b3af3b6e8b8e1cadbd8608d6`; result remains SOURCE PROVENANCE PARTIAL PASS / BUILD AND DECODER QUALIFICATION BLOCKED. The artifact does not prove adapter builds or decoder execution.
+- **Reference preservation:** iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 remain pinned by exact commits and canonical tree-inventory digests in Issue #127 and the E.3.6.2 architecture document. They are not removed or silently upgraded. They remain source-level reverse-engineering and independent-reference material; no prohibited toolchain is used to build them.
+- **Generated design artifacts:** architecture and normalized contract; A/B independence matrix; initial feature-scope matrix; machine-readable decision record. E.3.6.3 corpus is not frozen and neither decoder implementation has started.
+- **Toolchain boundary preserved:** no MSVC, Clang, Visual Studio, MSBuild, CMake, downloaded toolchain, external compiler/assembler/linker, package installation or dependency resolution.
+- **Work classification:** SPECIFICATION / STATIC REPOSITORY GOVERNANCE ONLY. No Windows build, decoder execution, PE verifier change, workflow dispatch, RE-5 run, baseline change, promotion or merge occurred.
+- **Next gate:** E.3.6.3 — independently derive, review, hash and freeze the AMD64 golden corpus before either decoder implementation.
+
+
+## SIES 1.0 central independence standard — 2026-12-02
+
+- Added proposed central standard at `Docs/SHARNOU-INDEPENDENT-ENGINEERING-STANDARD.md` on review PR #128.
+- Scope covers source ownership, declared/versioned dependencies, build/toolchain integrity, independent validation, data contracts, runtime/failure isolation, security governance and release manifests across Compiler, Engine, IDE, Graphics Compiler, DevAgent and Honour War.
+- Standard explicitly preserves the prohibition on MSVC, Clang, Visual Studio, MSBuild, CMake, downloaded/hidden toolchains and external compiler/assembler/linker use. It allows already-present reverse-engineering tools only after exact environment/tool identity and evidence capture.
+- This is a central proposed standard only. No other repository has yet been modified or certified as compliant.
+
+
+## Windows CI source-encoding repair - H.4.0-E.3.6.2-R1 - 2026-12-02
+
+- Repository: `Sharnou/Sharnou-Compiler`; working branch: `audit/h4-e36-2-decoder-contract`.
+- Starting E.3.6.2 head before repair: `63b0964ba16e73a5066b47a079237b2b9e74477f`.
+- Root cause confirmed from the Windows PowerShell 5.1 logs: the workflow treated every byte above 0x7F as an error while its documented policy permits valid UTF-8 without a BOM. Four failed runs on the E.3.6.2 branch (46847102399, 46847738980, 46848021154, 46848923781) all failed at the same encoding step on `Docs/AI-DEVELOPMENT-PLAN.md`; the Stage 7A test step was skipped in each run. These historical failures remain preserved.
+- Repair commit `15b52e3e11799428def33fa80b7dfeadb96feee8` added `Tests/Test-SourceEncoding.ps1` with strict UTF-8 decoding, UTF-8 BOM rejection, NUL rejection, and four in-memory regression cases (ASCII accepted, valid non-ASCII UTF-8 accepted, malformed UTF-8 rejected, BOM rejected). The workflow was then corrected to use normal single-backslash PowerShell relative paths in commit `6f9a96d66b7c850ffc49eee26c74a35c93f1f75e`.
+- Exact workflow blob SHA: `7ee7237803fdee449c0bef413966e3653627250e`. Exact encoding-test script blob SHA: `380a838a7e7d1c35cfc7184b352f4d7d16f0fe00`.
+- Windows run [46856299966](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46856299966) completed SUCCESS on exact head `6f9a96d66b7c850ffc49eee26c74a35c93f1f75e`, Windows Server 2025 / PowerShell 5.1. Encoding regression cases passed 4/4; 30 repository files passed strict UTF-8/no-BOM validation; Stage 7A passed 23/23 (8 positive, 12 negative, 3 instruction checks); combined result PASS; zero failed or skipped required steps.
+- The earlier corrected intermediate head `15b52e3e11799428def33fa80b7dfeadb96feee8` also passed run [46856225208](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46856225208), but the later run on `6f9a96d66b7c850ffc49eee26c74a35c93f1f75e` is the authoritative path-corrected result.
+- Classification: WINDOWS CI PASS for the exact run/head above; the four prior failures are ROOT CAUSE IDENTIFIED / SUPERSEDED BY CORRECTED-HEAD PASS, not erased or rewritten. No compiler source, PE verifier, frozen baseline, RE-5 evidence, decoder implementation or corpus was changed. No PR was created, merged or promoted.
+- Next gate: E.3.6.2-R2 contract/schema consistency audit. E.3.6.3 corpus freezing remains blocked until E.3.6.2 is reviewed and owner-accepted.
+
+
+## R2.1/R2.2 session entry - 2026-12-02
+
+- Starting branch head: `c8df3864053aa4d4e3386e052429120dbb5acf9e` on `audit/h4-e36-2-decoder-contract`.
+- Began E.3.6.2-R2.1 and R2.2 as a specification-only contract correction. The prior flat status value conflated input completeness, architecture validity, and decoder implementation coverage; the generic consumed-length wording also lacked invalid/truncated/recovery semantics.
+- Generated `Docs/H4.0-E.3.6.2-R2.1-R2.2-Status-and-Boundary-Semantics.md`. It defines four orthogonal dimensions (input completeness, architectural validity, decoder support, and CPU feature eligibility), cross-field invariants, legacy status migration, exact byte-window and examination semantics, the 15-byte cap, valid-only instruction length/address advancement, and stop/need-more-input recovery behavior.
+- Updated the architecture document to mark its old single-status proposal as legacy/superseded by the R2.1/R2.2 addendum, and updated the machine-readable decision record to record the draft and defer schema generation.
+- Static cross-check only: AMD APM Volume 3, publication 24594, Revision 3.37 (July 2025), sections 1.1.1 and 1.1.2, states the instruction encoding length is 1..15 bytes and exceeding the maximum results in #GP. This is preliminary reference context only; final official-document byte/revision/errata pinning remains E.3.6.3-A.
+- No JSON Schema, compiler source, decoder implementation, golden vector, test executable, PE verifier, RE-5 run, baseline change, or external toolchain was added or changed. No Windows runtime/decoder test was run in this documentation-only phase.
+- Status: R2.1/R2.2 DESIGN DRAFT GENERATED / STATICALLY CROSS-CHECKED / OWNER ACCEPTANCE PENDING. R2.3-R2.7 remain pending. No owner acceptance is inferred from generation.
+- Next: review R2.1/R2.2 contract decisions, then R2.3 feature-profile/vendor semantics; do not generate the schema before the remaining R2 semantic and provenance gates are closed.
+
+
+## E.3.6.2-R2.1/R2.2 exact-head CI qualification - 2026-12-02
+
+- Final R2.1/R2.2 design draft head before this status-only record: `40016f978e2bc261b9e91a34efcaace14bf74055`.
+- Windows Actions run [46861178513](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46861178513) completed SUCCESS on that exact head. Windows job `143390568167`; Checkout, strict source-encoding verification, and the existing native compiler Stage 7A test step all completed successfully.
+- Strict source-encoding checks: ASCII accepted; valid non-ASCII UTF-8 accepted; malformed UTF-8 rejected; UTF-8 BOM rejected; **31/31 repository files** valid UTF-8 without BOM.
+- Existing Stage 7A suite: **23 passed, 0 failed** (8 positive, 12 negative, 3 machine-instruction presence checks). Combined workflow result PASS.
+- Scope of this evidence is workflow/source-encoding qualification plus the pre-existing Stage 7A regression suite. It does **not** execute or validate the new decoder contract, JSON Schema, AMD64 decoder, golden corpus, or any native decoder implementation; those tests do not yet exist.
+- Final draft artifact blob: `Docs/H4.0-E.3.6.2-R2.1-R2.2-Status-and-Boundary-Semantics.md` SHA `85dc49d5c03a01576d0f667706629f5299b5c790`. Decision record revision: `R2.1-R2.2-draft-2`.
+- R2.1/R2.2 remain DESIGN DRAFT / OWNER ACCEPTANCE PENDING. R2.3-R2.7 remain open. No decoder, PE verifier, RE-5, frozen baseline, or reference-library changes; no PR merge or default-branch promotion.
+
+
+## R2.1/R2.2 refinement - candidate extent distinction - 2026-12-02
+
+- Refined the contract to distinguish a **syntactic `candidate_extent`** from an **architectural `instruction_length`**. The parser may know the full candidate byte extent even when the form is invalid or architectural validity is indeterminate; this is diagnostic evidence only and never authorizes stream advancement.
+- Candidate extent states: `DETERMINED`, `INCOMPLETE`, `EXCEEDS_15`, `UNDETERMINED`. Only `DETERMINED` carries candidate length and exact bytes. `instruction_length` remains restricted to complete architecturally valid encodings and must match a determined candidate extent.
+- Added cases for invalid-but-extent-determined, indeterminate-but-extent-determined, invalid-before-extent-determined, and overlength proof from 15 prefix bytes alone. Fifteen prefix bytes already prove no opcode can fit within the 15-byte ceiling; the decoder must not read offset 15. Decision record revision: `R2.1-R2.2-draft-3`.
+- No executable decoder test or schema was created. Prior exact-head workflow evidence on revision 2 remains run [46861494335](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46861494335) at `e0a64c4e3f4857a752444b7680ce0ca0874b93d8`; the new refinement needs its own exact-head Windows workflow qualification.
+
+
+## R2.1/R2.2 revision 3 exact-head Windows qualification - 2026-12-02
+
+- Final R2.1/R2.2 draft revision: `R2.1-R2.2-draft-3`, exact design head `faf306f4bdd612a37db3c615ec00cb30301e9c33`.
+- Added the separate syntactic `candidate_extent` dimension (DETERMINED / INCOMPLETE / EXCEEDS_15 / UNDETERMINED) so a parser can preserve a candidate byte span for diagnosis without asserting an architectural instruction length or authorizing stream advancement. Architecturally valid `instruction_length` remains distinct and is required to match a determined candidate extent.
+- A 15-byte sequence consisting of prefixes already proves that no opcode can fit within the 15-byte architectural ceiling; it is classified as overlength without reading byte offset 15. Shorter prefix-only input remains truncated when a valid opcode could still fit within byte 15.
+- Windows run [46862177705](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46862177705) passed on the exact design head: 31/31 source files valid UTF-8/no-BOM; Stage 7A 23 passed, 0 failed; all workflow steps succeeded. This run does not execute decoder behavior.
+- No JSON Schema, semantic-validator implementation, golden vectors, Decoder A/B source, native decoder qualification or corpus freeze. R2.1/R2.2 remain DESIGN DRAFT / OWNER ACCEPTANCE PENDING.
+
+
+## E.3.6.2-R2.3 session entry - 2026-12-02
+
+- Starting HEAD: `a0fdf991fafcfbb4359b6524ca984171429968d0` on `audit/h4-e36-2-decoder-contract` (existing PR #128; remains open/draft/unmerged).
+- Began R2.3 as a specification-only milestone. Generated the CPU feature-profile and vendor-variation design plus a companion evidence/mapping matrix.
+- Defined reference architecture versus observed logical processor, VM guest, processor-set and fleet profile scopes; raw CPUID evidence requirements; PRESENT / ABSENT / UNKNOWN / NOT_APPLICABLE feature facts; vendor applicability; CPUID leaf/subleaf validation and leaf-specific maximum-subleaf semantics; versioned/composite feature predicates; conservative processor-set intersection; guest-visible CPUID; and independent OS-managed state context.
+- Source cross-check uses Intel SDM Vol.1 253665-093US (September 2026 / current version 093), AMD64 APM Vol.1 24592 Rev3.24 (2025-08-08), Vol.2 24593 Rev3.44 (2026-03-06), and Vol.3 24594 Rev3.37 (2025-07-02). These are identified source revisions, not yet hash-pinned immutable source bytes; E.3.6.3-A remains responsible for exact bytes, change notices/errata, and SHA-256.
+- Intel evidence examples include AVX10 base/version plus discrete-feature conjunctions (e.g. AVX10.1 AND VAES), CPUID leaf 07H max-subleaf validation, hybrid leaf 1AH identity only, XSAVE/XCR0 state gates and XFD. AMD evidence examples include guest CPUID consistency and AMD-specific LZCNT/ABM, XOP and TBM feature/encoding semantics.
+- No CPUID collector, decoder implementation, formal JSON Schema, semantic test executable, golden vector, corpus freeze, compiler source, PE verifier, RE-5, baseline, or pinned reference library was changed. No external toolchain/dependency was introduced.
+- Owner direction recorded: successful qualified runs are eligible for owner acceptance; this workflow can qualify repository integrity and existing Stage 7A regression only, not the unimplemented R2.3 semantic collector/evaluator. No claim of R2.3 executable validation is made.
+- Next: R2.4 binary provenance and review lifecycle, then R2.5 canonicalization/address/invariant decisions; R2.6 schema and semantic validator only after the contract is closed; R2.7 cross-artifact consistency and acceptance.
+
+
+## E.3.6.2-R2.3 exact-head workflow evidence - 2026-12-02
+
+- R2.3 design head: `1c6ae64aa91628d7e9c5ed565a3fc0e5f33d99d0`; contract revision: `R2.1-R2.3-draft-2`.
+- Windows Actions run [46866311467](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46866311467) completed SUCCESS on the exact design head. Windows job `143408513035`; Checkout, source encoding and Stage 7A all completed successfully.
+- Source encoding: four validator regression cases passed; **32/32 repository files** passed UTF-8/no-BOM validation.
+- Existing Stage 7A regression: **23 passed, 0 failed** (8 positive, 12 negative, 3 instruction-presence checks). All workflow steps successful; combined result PASS.
+- This workflow does not execute the R2.3 CPUID profile or feature-expression semantics. There is no CPUID capture executable, semantic validator, JSON Schema, decoder implementation or golden-vector suite yet. R2.3 is a specification draft, not a runtime qualification.
+- R2.3 artifacts: `Docs/H4.0-E.3.6.2-R2.3-CPU-Feature-Profile-and-Vendor-Variation.md`; companion mapping matrix `Docs/H4.0-E.3.6.2-R2.3-Feature-Profile-Evidence-Matrix.csv`. Decision record revision: `R2.1-R2.3-draft-2`.
+- Owner instruction: successful qualification runs are eligible for owner acceptance. The exact-head Windows workflow result is recorded as PASS for repository integrity and the pre-existing Stage 7A suite; it is not misrepresented as semantic CPUID/decoder PASS.
+- Preserved iced-x86 v1.21.0, Zydis v4.1.1, and Zycore v1.5.2 exact commits/tree identities. No source code, CPUID collector, decoder, schema, corpus, PE verifier, RE-5, baseline, Engine/IDE/game repo or external toolchain changed.
+- Next: E.3.6.2-R2.4 - binary provenance and review/owner-acceptance lifecycle; then R2.5 canonicalization/address/invariant closure, R2.6 formal schema and positive/negative semantic validation, and R2.7 cross-artifact consistency.
+
+
+## E.3.6.2-R2.4 exact-head Windows workflow evidence - 2026-12-02
+
+- R2.4 design head: `a087c0ddb5419aab4317674e3358caf313c1524d`; contract revision: `R2.1-R2.4-draft-1`.
+- Windows Actions run [46868880317](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46868880317) completed SUCCESS on the exact design head. Job `143417439763`; all workflow steps successful.
+- Source encoding: ASCII, valid non-ASCII UTF-8 and BOM rejection regression checks passed; **33/33 repository files** passed UTF-8/no-BOM validation.
+- Existing Stage 7A suite: **23 passed, 0 failed** (8 positive, 12 negative, 3 instruction-presence checks); combined result PASS.
+- Qualification boundary: this workflow validates repository encoding and the existing Stage 7A compiler regression only. It does not execute a PE provenance extractor, source/binary hash verifier, section/RVA mapper, transformation-chain validator, review lifecycle validator, R2.4 schema, decoder or corpus. R2.4 remains a specification draft; executable provenance/lifecycle validation is deferred to R2.6.
+- R2.4 artifact: `Docs/H4.0-E.3.6.2-R2.4-Binary-Provenance-and-Review-Lifecycle.md`, blob `b658f38d46835eae99aedb67afe7d2d8426a8d51`. Decision record revision `R2.1-R2.4-draft-1`.
+- Pinned iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 identities remain unchanged. No source implementation, decoder, corpus freeze, PE verifier, RE-5, baseline, other Sharnou repository, or prohibited toolchain changed.
+- Next: R2.5 canonicalization, checked address arithmetic and semantic invariants; R2.6 formal schema and positive/negative/tampering semantic tests; R2.7 cross-artifact consistency and final E.3.6.2 acceptance.
+
+
+## E.3.6.2-R2.5 - Canonicalization, checked address arithmetic and semantic invariants - 2026-12-02
+
+**Disposition: R2.5 DESIGN DRAFT GENERATED / STATIC CONSISTENCY REVIEW PERFORMED / WINDOWS REPOSITORY WORKFLOW PASS / R2.5 SEMANTIC EXECUTION NOT RUN / OWNER REVIEW PENDING.**
+
+- Starting HEAD: `4e902a4dfb541eb111f1f617b9ec9895c85fb8ca`.
+- Design commit and tested design head: `83afc4b7046e42cd2f7f2b24a25aecb1992a016c`.
+- Working branch: `audit/h4-e36-2-decoder-contract`; existing PR #128 remains OPEN / DRAFT / UNMERGED.
+- New specification: `Docs/H4.0-E.3.6.2-R2.5-Canonicalization-Checked-Arithmetic-and-Invariants.md`; blob SHA-1 `9a2896732f5ab7726061db87cd20050d658ad6c1`.
+- New invariant matrix: `Docs/H4.0-E.3.6.2-R2.5-Invariant-Matrix.csv`; blob SHA-1 `0a9524e9abb2a74f70af54321436df23bc31d3b5`. It contains 45 data invariants and 9 columns. The 37 unique reason-code entries used by the matrix are all represented in the specification.
+- Updated architecture: `Docs/H4.0-E.3.6.2-Decoder-Architecture.md`; blob SHA-1 `4898ffcb5b8ae1170b4a68fe7787988af2733de2`.
+- Updated decision record: `Docs/H4.0-E.3.6.2-Decision-Record.json`; blob SHA-1 `95ce4ec2e9c3646783b93e89668add2b245188e3`.
+- Updated development plan: `Docs/AI-DEVELOPMENT-PLAN.md`; blob SHA-1 `ae176a545238def4a97dd6a0ed2a71042b5b8c5e`.
+- Contract revision: `R2.1-R2.5-draft-1`.
+
+### R2.5 decisions and static review
+
+- Adopted SHARNOU-JCS-1 based on RFC 8785, with strict UTF-8/no-BOM input, duplicate-key rejection, deterministic JCS object-property ordering, field-specific array ordering and exact record-hash payload/domain separation.
+- Distinguished canonical record digests from raw artifact SHA-256 and Git object identities. Canonicalized byte strings, fixed-width u64/u32 values, SHA-256 text, signed decimal values, timestamps and stable reason-code identifiers.
+- Defined checked mathematical arithmetic without silent wrap, overflow or truncation. Sequential next-address uses instruction address plus exact instruction length. Relative branch and RIP-relative computations remain distinct. Address canonicality is separate from numeric representability.
+- Defined fail-closed PE RVA/file-offset/preferred-VA mapping using checked half-open ranges, unique raw-backed mappings, actual file bounds and explicit preferred/runtime VA distinctions. Virtual zero-fill is not file-backed.
+- Joined R2.1/R2.2 decode-state and byte-boundary rules, R2.3 CPU/vendor feature profiles and three-valued expressions, and R2.4 raw artifact provenance, extraction/transformation lineage, exact CI binding and append-only owner-decision lifecycle.
+- Added the 26-case contradiction catalogue and a 45-row invariant matrix. It explicitly covers missing/mismatched instruction lengths, fabricated next addresses, address overflow, contradictory PE mappings, extracted/source hash mismatch, stale or missing owner events, lineage defects and feature-profile scope confusion.
+- Static checks: decision JSON parses; matrix has 45 rows and 9 consistent columns; all 37 matrix reason codes appear in the spec; architecture links to both new R2.5 artifacts; plan includes the milestone. New R2.5 specification and matrix are ASCII with no BOM/NUL.
+
+### Exact-head Windows workflow evidence
+
+- Windows run [46887144284](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46887144284), exact design head `83afc4b7046e42cd2f7f2b24a25aecb1992a016c`, job `143481167059`: SUCCESS.
+- All required steps completed successfully: Checkout, source-encoding verification and existing Stage 7A control-flow tests.
+- Source-encoding regression: 4/4; repository files: 34/34 valid UTF-8/no-BOM.
+- Existing Stage 7A regression: 23 passed, 0 failed (8 positive runtime cases, 12 negative diagnostic cases, 3 instruction checks). Combined workflow result PASS.
+- **Qualification boundary:** this workflow does not execute the R2.5 JCS implementation, canonical record hashing, PE mapper, feature evaluator, provenance verifier, lifecycle validator, semantic invariant matrix or decoder. R2.5 semantic execution remains NOT RUN; this is repository integrity plus existing Stage 7A evidence only.
+
+### Preservation and next gate
+
+- iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 exact pins remain unchanged.
+- No compiler source, decoder, schema, validator, vector corpus, corpus freeze, PE verifier, RE-5, baseline, prohibited toolchain, Engine/IDE/Game repository or default branch changed.
+- Sole-owner governance is preserved. No second human reviewer is claimed; same-person authorship/review is not represented as independent human review. Owner acceptance must bind to the exact record digest and evidence-set identity.
+- **Next:** E.3.6.2-R2.6 - strict schema, canonicalization and executable semantic validator, with positive/negative/boundary/malformed/tampering/overflow/provenance/lifecycle cases; then R2.7 cross-artifact consistency and final E.3.6.2 owner-acceptance gate. E.3.6.3-A official manual-byte/errata pinning and corpus derivation remain gated. Decoder A/B and corpus freeze remain prohibited.
+
+
+## R2.5 status correction and R2.6 start - 2026-12-02
+
+The previous wording "OWNER-ELIGIBLE FOR REVIEW" is withdrawn. The user has explicitly said they cannot review the contract until a native Sharnou .EXE is available. Do not ask for owner review or acceptance while that condition remains unmet. This is a workflow preference, not a claim that a .EXE already exists.
+
+R2.5 remains DESIGN DRAFT / WINDOWS REPOSITORY WORKFLOW PASS / SEMANTIC EXECUTION NOT RUN. The two R2.5 Windows runs only checked encoding and existing Stage 7A (23/23); they did not execute R2.5 semantic rules.
+
+R2.6 milestone plan is generated at the next commit. It defines a strict schema and executable contract validator using Windows PowerShell 5.1 and inbox .NET Framework APIs. The validator itself does not require SharnouCompiler.exe. When its runner script is implemented and committed, the user can optionally run it on Windows with:
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\Tests\Test-R2.6.ps1
+from the repository root. This command is not available until that script exists. It tests the contract validator, not the Sharnou compiler product.
+
+Owner review is DEFERRED UNTIL NATIVE SHARNOU EXECUTABLE IS AVAILABLE. R2.6 implementation and Windows execution have not started/passed. No decoder, corpus freeze, PE verifier, RE-5 or toolchain-policy changes.
+
+
+## R2.6 milestone-plan commit evidence - 2026-12-02
+
+- R2.6 plan commit: bd2c0e7c31f234caa557de6e84325fa11f0fbc68.
+- New R2.6 plan blob: 7fc95d209cf72f75a87da5f1290ad9507e058c79.
+- New R2.6 validation matrix blob: a065bbe7ba16cae2e79d6b68471a352a4250e67c; 54 data rows, 7 columns.
+- Windows run [46891438934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891438934) passed on the exact R2.6 plan commit. Source encoding: 4/4; repository files: 35/35 valid UTF-8/no-BOM; existing Stage 7A: 23 passed, 0 failed; all required workflow steps successful.
+- Qualification boundary: this workflow did not run an R2.6 schema, parser, canonicalizer, semantic validator or R2.6 fixtures. R2.6 remains plan generated / implementation not started.
+- Corrected the R2.5 disposition: "OWNER-ELIGIBLE FOR REVIEW" is withdrawn. Owner review is deferred at the user's direction until a native Sharnou executable is available. No owner review or acceptance is requested.
+- R2.6 will provide a PowerShell 5.1 contract-test harness that does not require SharnouCompiler.exe. Its planned command is not runnable until Tests/Test-R2.6.ps1 is actually implemented and committed.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No new PR, merge, decoder, corpus freeze, PE verifier change, RE-5 or toolchain change.
+
+
+### R2.6 plan final status-head workflow - 2026-12-02
+
+- R2.6 plan and matrix commit: bd2c0e7c31f234caa557de6e84325fa11f0fbc68.
+- Plan-head Windows run [46891438934](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891438934): PASS; source encoding 4/4; repository 35/35 UTF-8/no-BOM; Stage 7A 23/23.
+- Persisted status head before this evidence update: 47e4397c74879d9fd4c1da9e00e184aecbac6ab7.
+- Exact-head Windows run [46891679758](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46891679758): PASS; source encoding 4/4; repository 35/35 UTF-8/no-BOM; Stage 7A 23/23; all steps successful.
+- Neither run executes the planned R2.6 schema/parser/JCS/semantic validator or R2.6 fixtures. R2.6 implementation remains NOT STARTED.
+- Owner review remains deferred until a native Sharnou executable exists, per the user's direction. No review request is made.
+
+
+## R2.6 validation-matrix coverage correction - 2026-12-02
+
+A coverage audit found that the first R2.6 matrix had 54 general cases but did not yet provide one explicit negative fixture row for each of the 45 R2.5 invariant IDs. This is corrected in the expanded matrix at the current follow-up commit: 99 data rows total, consisting of the original 54 coverage rows plus 45 additional mapped-negative rows, one each for CAN-001 through CAN-045. Each mapped row carries the R2.5 invalid condition and exact reason code. This corrects the traceability gap before implementation. No R2.6 validator or fixtures have been implemented or executed.
+
+
+### R2.6 matrix traceability correction and Windows evidence - 2026-12-02
+
+- Expanded R2.6 validation matrix to 99 data rows and 8 columns.
+- The 45 additional negative rows map one-to-one to every R2.5 invariant CAN-001 through CAN-045; each preserves its original invalid condition and expected reason code.
+- Static checks confirmed 99 data rows, consistent 8-column shape, 45 unique mapped invariant IDs, and inclusion of CAN-045.
+- Exact-head Windows run [46892411399](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46892411399), commit 04e8323ab59b13be780773d4a8c42253bd3a5682: PASS; source encoding 4/4; repository files 35/35 valid UTF-8/no-BOM; Stage 7A 23/23; all workflow steps successful.
+- This Windows run executes repository encoding and existing Stage 7A only. It does not execute the R2.6 validator or fixtures; R2.6 implementation remains NOT STARTED.
+- Owner review remains deferred until native Sharnou executable availability, as explicitly requested. No review request is made.
+
+
+## R2.6.1 schema v1.0.0 generated - 2026-12-02
+
+- Starting branch/head: `audit/h4-e36-2-decoder-contract` / `772eaac2b1d1f1d8924f2bdcbfebd7968194cf37`.
+- New schema: `Schemas/E3.6.2/normalized-amd64-record.schema.json`; schema ID `SHARNOU.E3.6.2.NORMALIZED_AMD64_RECORD`, version `1.0.0`, declared Draft 2020-12, contract `R2.1-R2.5-draft-1`.
+- New design record: `Docs/H4.0-E.3.6.2-R2.6.1-Strict-Normalized-AMD64-Record-Schema.md`.
+- Static generation audit: JSON parse; 30 object schemas closed; all required properties declared; 18 local references resolved; keyword inventory checked against the planned subset. No Python, Windows or external JSON Schema execution occurred.
+- User confirmed Python 3.13 is installed and agreed to continue with the proposed standard-library implementation. R2.6 host plan changes from PowerShell 5.1 to Python 3.13 standard library, isolated with `python -I -S`; no package installation/download. This is contract-validator tooling only, not the Sharnou compiler.
+- The actual parser, schema-subset validator, canonicalizer, semantic validator, fixtures and runner remain NOT IMPLEMENTED / NOT RUN. Existing R2.6 Windows runs do not qualify this schema.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No new PR, merge, decoder, corpus freeze, PE verifier change, RE-5, baseline replacement, or reference-library changes.
+- Owner review remains deferred until a genuine native Sharnou executable is available, per user direction.
+- Next: R2.6.2 strict Python parser, duplicate-key rejection, schema-subset validation and SHARNOU-JCS-1 canonicalization against this exact schema version.
+
+
+### R2.6.1 exact-head Windows repository workflow - 2026-12-02
+
+- Schema commit: `dfdfda17f4b68efbcbf97d6c53afd56c2c21db86`; schema blob: `f76582cdb6ed0895a6fab1d36a0229cd8b81e90f`; schema size 52,870 UTF-8 bytes.
+- Design note blob: `488f132982b10e009207893d99798935e2f446ed`.
+- Exact PR head run [46897746706](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46897746706): SUCCESS; run head SHA equals `dfdfda17f4b68efbcbf97d6c53afd56c2c21db86`; Windows Server 2025 x64; source encoding 4/4; repository scan 36/36 UTF-8/no-BOM; existing Stage 7A 23/23; all workflow steps successful.
+- The PR workflow checked out synthetic merge commit `4fdd852c7e5452e4a2c113d397a2a445581ad320` (base `0204cdb41d9b5c05e8cb413c9b36c843b21d9d24` plus exact PR head above). This is PR-head CI evidence, not a branch-only push run.
+- Qualification boundary: the workflow does not execute the new schema, Python validator, parser, canonicalizer, semantic invariants or R2.6 fixtures. R2.6.1 remains schema draft / static audit only; R2.6.2 is not started.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No new PR, merge, decoder, corpus freeze, PE verifier, RE-5, baseline or toolchain change. Owner review remains deferred until native Sharnou executable availability.
+
+
+## R2.6.2 implementation source generated - 2026-12-02
+
+- Starting HEAD: `ad55d5b58bbb3d106f93fd3976d19d6c3564436e`; branch `audit/h4-e36-2-decoder-contract`.
+- R2.6.2 source: `Tools/R2_6/contract.py`; tests: `Tests/R2_6/test_r2_6_2.py` (35 unittest cases); specification: `Docs/H4.0-E.3.6.2-R2.6.2-Strict-Parser-Schema-Subset-and-JCS.md`.
+- Parser design: strict UTF-8 bytes, BOM/NUL rejection, duplicate-key rejection before dictionary creation, escaped-NUL/lone-surrogate rejection, strict JSON syntax, safe integer-only numeric domain, and rejection of fractions/exponents/non-finite/-0/unsafe integers.
+- Canonicalizer: SHARNOU-JCS-1 UTF-16 code-unit key order, stable array order, compact UTF-8 and R2.5 domain-separated record digest.
+- Schema validator: explicit 21-keyword subset; rejects unsupported keywords and non-closed objects; local refs only; type/enum/const/pattern/bounds/required/items/unique checks.
+- Schema input remains v1.0.0 blob `f76582cdb6ed0895a6fab1d36a0229cd8b81e90f`.
+- Status: SOURCE GENERATED / STATIC REVIEW ONLY / PYTHON EXECUTION NOT RUN / WINDOWS EXECUTION NOT RUN. No R2.6.2 PASS or R2.5 invariant closure is claimed.
+- User's Python 3.13 installation is the intended host; no package installation or download. R2.6.5 will add the isolated runner and CI invocation.
+- Owner review remains deferred until a native Sharnou executable is available. PR #128 remains open/draft/unmerged.
+- Next: execute the 35-case suite on Python 3.13, repair failures, then R2.6.3 semantic validator.
+
+
+### R2.6.2 Windows runner preflight findings - 2026-12-02
+
+Two initial integration failures are preserved:
+1. Run [46900900199](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46900900199) stopped in source-encoding validation because PowerShell's mandatory byte-array parameter rejected valid zero-byte `__init__.py` files. Fixed with `AllowEmptyCollection`, an explicit empty-input regression, and adding `.py` files to the scan.
+2. Runs [46901075983](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46901075983) and [46901293053](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46901293053) passed the source scan but stopped before Python tests because the Windows Server 2025 runner exposes Python 3.12.10 while the initial minimum was 3.13. No package installation/download was attempted.
+
+The implementation uses no Python 3.13-only syntax or API. The supported minimum is corrected to Python 3.12; the user's Python 3.13 remains supported. The current branch also gained a push trigger for `audit/h4-e36-2-decoder-contract`; that owner-side workflow change is preserved. Next exact-head run must execute the 35-case R2.6.2 suite and Stage 7A.
+
+
+## R2.6.2 exact-head Windows execution PASS - 2026-12-02
+
+- Final tested head: `23060a4aebc954ad4000b6b1093ce2132304c07b`.
+- Workflow [46902198847](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46902198847): SUCCESS; exact PR head; Windows Server 2025 x64.
+- Python runner completed all 35 R2.6.2 tests: 35 passed, 0 failed.
+- Source encoding: 5/5 regression cases; 42/42 repository files valid UTF-8 without BOM, including Python files and zero-byte package markers.
+- Existing Stage 7A: 23 passed, 0 failed. All workflow steps successful.
+- Preserved failed-run history: 46900900199 (zero-byte PowerShell byte-array binding); 46901075983 and 46901293053 (initial Python 3.13 floor vs runner 3.12.10); 46902025221 (intermediate runner referenced MIN_PYTHON before its definition/import). Root causes were corrected; the latest exact-head run passed.
+- R2.6.3 semantic validator and R2.6.4 fixture corpus remain NOT IMPLEMENTED. No CAN-001..CAN-045 closure is claimed.
+- Owner review remains deferred until native Sharnou executable availability. PR #128 remains open/draft/unmerged.
+
+
+## R2.6.3.4 exact CI qualification and lifecycle binding - 2026-12-02
+
+**Disposition: IMPLEMENTED / EXACT-HEAD WINDOWS CI PASS / R2.6.4 FIXTURE CORPUS NOT YET QUALIFIED.**
+
+- Starting HEAD: `3767bd49d22d1bf4b3f22e37d1163a1ffa3f2314`.
+- Implementation commit: `ab21d0fb3624a993221f03b6ed1a2bf9f3acd186`.
+- Changed implementation: `Tools/R2_6/semantic.py`; regression tests: `Tests/R2_6/test_r2_6_3.py`; contract update: `Docs/H4.0-E.3.6.2-R2.6.3-Executable-Semantic-Validation.md`.
+- Exact-head PR Windows run [46910944516](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46910944516): SUCCESS on exact head `ab21d0fb3624a993221f03b6ed1a2bf9f3acd186`; Windows Server 2025 x64; R2.6 suite 120/120; source-encoding regressions 5/5; repository scan 45/45 UTF-8/no-BOM; Stage 7A 23/23; all required workflow steps successful.
+- R2.6.3 suite increased from 60 to 70 tests; R2.6.2 remains 50 tests. Combined R2.6 runner total is 120.
+- New exact qualification binding compares repository, source/head SHA, workflow path/blob, run/attempt/job, runner identity, command, test suite identity/hash, step conclusions/counts, result artifact identities and evidence hashes. Failed run/steps are rejected. OWNER_ACCEPTED history must bind exactly the same evidence hash list as the CI context.
+- Deferred evidence now makes `ValidationReport.passed` false. DRAFT records may retain deferred checks, but they are not reported as qualified passes.
+- Ten new regression tests cover exact CI context, missing context, head/workflow mismatch, failed run/step/count, result-artifact mismatch, owner evidence-set binding and history-chain tampering.
+- This does not prove the caller-supplied CI metadata is cryptographically authentic; no implicit network access or signature verification is performed.
+- The 99-row matrix and 45/45 CAN traceability are planning coverage only. Do not claim all 45 invariants have independent fixture cases until R2.6.3.5/R2.6.4 completes the test-to-invariant audit and fixture suite.
+- No Decoder A/B, golden corpus freeze, PE verifier, RE-5, baseline, pinned reference, external toolchain, compiler promotion, PR merge or default-branch change.
+- PR #128 remains OPEN / DRAFT / UNMERGED. Owner review remains deferred until a genuine native Sharnou executable is available.
+
+**Next:** R2.6.3.5 semantic integration and invariant-to-test coverage audit; then R2.6.4 executable fixture corpus covering the 99-row matrix and all 45 mapped negative invariants.
+
+
+### Final status-head qualification - 2026-12-02
+
+- Intermediate status/documentation commit: `80d8ff48892cd2f44341ddc3332debeb44db09e8`.
+- Final status/evidence commit: `6c3ddeaac2ab41aad10a6d10977977b5b07f51fa`.
+- Intermediate status-head PR Windows run [46911518408](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46911518408): SUCCESS on exact head `80d8ff48892cd2f44341ddc3332debeb44db09e8`; R2.6 120/120; source encoding 5/5; repository 45/45 UTF-8/no-BOM; Stage 7A 23/23.
+- Final status-head PR Windows run [46911929426](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46911929426): SUCCESS on exact final head `6c3ddeaac2ab41aad10a6d10977977b5b07f51fa`; Windows Server 2025 x64; R2.6 120/120; source encoding 5/5; repository 45/45 UTF-8/no-BOM; Stage 7A 23/23; all required workflow steps successful.
+- The run executes the strict parser/schema-subset/JCS and current semantic validator tests plus the existing Stage 7A suite. It does not execute a Sharnou decoder, freeze the E.3.6.3 corpus, or establish a native self-hosted Sharnou compiler executable.
+
+
+### Final repository-head reconciliation - 2026-12-02
+
+- Final source/status/documentation head: `b2afb1e1940c298400bb172a22360205498d763d`.
+- Exact-head Windows PR run [46912331385](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46912331385): SUCCESS; R2.6 120/120; source encoding 5/5; repository 45/45 UTF-8/no-BOM; Stage 7A 23/23; all required steps successful.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No owner review requested; review remains deferred until a genuine native Sharnou executable exists.
+
+
+## R2.6.3.5 — Semantic integration and CAN invariant coverage qualification (2026-12-02)
+
+**Disposition: IMPLEMENTED / SOURCE-HEAD WINDOWS CI PASS / 45-ROW TRACEABILITY AUDIT PASS.**
+
+- Qualified implementation/test candidate: `f41bf8f34884ba6fb65f94cc642f4ffc42e0b6a1`.
+- Exact-head Windows Server 2025 x64 workflow [46920307005](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46920307005): SUCCESS.
+- Integrated Python suite: 146/146 passed (R2.6.2 50; R2.6.3 semantic suite 91; R2.6.3.5 coverage audit 5).
+- Source encoding regressions: 5/5 passed; repository scan: 46/46 files valid UTF-8 without BOM.
+- Existing Stage 7A control-flow suite: 23/23 passed; all required workflow steps succeeded.
+- `Docs/H4.0-E.3.6.2-R2.6.3.5-Invariant-Test-Coverage.csv` maps CAN-001..CAN-045 in exact order, each with negative test method(s), expected reason code(s), positive acceptance control, responsible layer and EXECUTABLE_LINKED status.
+- `Tests/R2_6/test_r2_6_3_5_coverage.py` is integrated into `Tests/Test-R2.6.py`; five audit tests enforce invariant ordering/uniqueness, canonical reason-code agreement, existence and code assertions for negative tests, positive-control assertion presence, and complete row metadata.
+- Semantic repairs include canonical bytes/hash reason normalization, fixed-width address reason normalization, pending-relative-target diagnostic ordering, duplicate feature operand rejection, processor-set UNKNOWN handling, missing OS-state evidence fail-closed behavior, transformation-parent order/digest binding, duplicate transformation-child rejection, lifecycle history mutation detection, and guest CPUID-scope acceptance/rejection tests.
+- Preserved qualification failures: run [46919471124](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46919471124) (three failures) and run [46920086596](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46920086596) (two failures); their root causes were repaired before successful run 46920307005.
+- Audit report: `Docs/H4.0-E.3.6.2-R2.6.3.5-Invariant-Test-Coverage-Audit.md`.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No review, merge, default-branch update, decoder implementation, golden-corpus freeze or RE-5 authorization.
+- R2.6.4 remains a separate next gate for executable fixtures across the 99-row matrix. R2.6.3.5 traceability is not a substitute for that corpus.
+- The successful run above qualifies the source/test candidate commit shown above. Any later status/documentation-only commit must be checked against its own final branch head before claiming final repository-head CI qualification.
+
+
+## R2.6.4 — executable 99-row validation fixture corpus qualified (2026-12-02)
+
+**Disposition: IMPLEMENTED / EXACT-HEAD WINDOWS CI PASS.**
+
+- R2.6.4 starting HEAD: `8d3a8f1c9d55eb7f27326855ff1e49106b49a46b`.
+- Final tested PR HEAD: `cc77163c120e67ac9a6f81e16c510f813489eecc`.
+- Exact-head Windows Server 2025 x64 run [46924966227](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46924966227): SUCCESS; all required workflow steps succeeded.
+- Integrated `python -I -S Tests/Test-R2.6.py`: **168/168 passed, 0 failed, 0 skipped** (R2.6.2 50; R2.6.3 92; R2.6.3.5 coverage audit 5; R2.6.4 fixture/corpus suite 21).
+- Source encoding regressions: 5/5; repository scan: 49/49 files valid UTF-8 without BOM; Stage 7A: 23/23.
+- Windows PowerShell 5.1 fixture-host invocation passed.
+- The authoritative 99-row matrix is bound by `Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv` to executable test methods, expected outcomes/reason codes, positive controls and recipes. The audit tests validate row order/identity and matrix parity, executable test references, positive assertions, exact negative reason assertions, and all 45 CAN mappings.
+- Ten deterministic byte vectors are present in `Tests/R2_6/fixtures/r2_6_4/supported-instruction-vectors.json`; they test normalized-record consistency and independent record digests, not a Sharnou decoder.
+- `Tools/R2_6/fixture_harness.py` tests accept exit 0, expectation mismatch exit 4, unsupported required capability exit 3 and repeat-run deterministic JSON. The PowerShell 5.1 host test invokes it on Windows.
+- Preserved failed R2.6.4 prequalification [46924407972](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46924407972): canonicalizer reference error across ten vector subtests; integer schema-bound reason normalization; positive-only manifest row audit handling. These defects were repaired before the exact-head PASS.
+- Audit report: `Docs/H4.0-E.3.6.2-R2.6.4-Executable-99-Row-Fixture-Corpus.md`.
+- R2.6.4 qualifies validation fixtures only; no Sharnou decoder was run or qualified. No Decoder A/B, frozen decoder corpus, PE verifier promotion, RE-5, compiler promotion, PR merge or default-branch update.
+- PR #128 remains OPEN / DRAFT / UNMERGED. Owner review remains deferred until a genuine native Sharnou executable is available.
+
+**Next dependency gate:** R2.7 cross-artifact consistency across the E.3.6.2 architecture, R2.1–R2.6 specifications, schema, 99-row matrix, fixture manifest, validators, pinned reference identities, decision record and evidence package.
+
+
+## R2.7.1 — Contract Identity & Fixture Exit-Code Reconciliation — 2026-12-02
+
+**Disposition:** IMPLEMENTED IN SOURCE / WINDOWS EXACT-HEAD QUALIFICATION PENDING.
+
+- Starting PR head: `bccada53dc814a8af49f9ac9751f83ac8adcf6ff`.
+- Added R2.7 plan: `Docs/H4.0-E.3.6.2-R2.7-Cross-Artifact-Consistency-Audit.md`.
+- Added R2.7.1 report: `Docs/H4.0-E.3.6.2-R2.7.1-Contract-Identity-and-Exit-Code-Reconciliation.md`.
+- Fixed `Tools/R2_6/fixture_harness.py`: stable explicit mapping now returns 3 for validator internal errors and unsupported required capabilities; 4 for fixture expectation mismatches and unknown fixture/test-harness failures. Unknown error classes default fail-closed to 3.
+- Added regression coverage in `Tests/R2_6/test_r2_6_4_fixtures.py` for injected validator exceptions (3) and unknown fixture IDs (4).
+- Added separate `Tests/R2_7/test_r2_7_1.py` and isolated runner `Tests/Test-R2.7.py`. The cross-artifact suite checks schema 1.3.0 identity/consumers/decision, 99-row matrix-to-manifest parity, all 45 CAN identity mappings, pinned iced-x86/Zydis/Zycore identities, and exit-code categories.
+- Added an R2.7.1 step to `.github/workflows/stage7a-control-flow.yml`, after R2.6 and before Stage 7A. R2.6's existing runner remains a separate test target.
+- Corrected the schema description to version 1.3.0 (description-only; no structural field, schema ID, enum, version const or validator keyword change). Reconciled the R2.6.2 forward schema reference to 1.3.0 and clarified exit-code semantics in the R2.6 specification/report.
+- Reconciled the decision record: current schema identity/revision, documented 1.0.0→1.1.0→1.2.0→1.3.0 history, R2.6.4 qualified state, and R2.7.1 in-progress state.
+- Prior R2.6.4 evidence remains historical: commit `bccada53dc814a8af49f9ac9751f83ac8adcf6ff`, Windows run [46925422588](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46925422588), R2.6 168/168, encoding 5/5, repository 50/50 UTF-8/no-BOM, Stage 7A 23/23. It does not qualify R2.7.1 changes.
+- The new branch commits are not yet qualified by Windows CI at this point in this record. Do not claim R2.7.1 PASS until a run on the exact final head and its logs are inspected.
+- PR #128 remains OPEN / DRAFT / UNMERGED. Owner review remains deferred until a genuine native Sharnou executable exists. No Decoder A/B, frozen decoder corpus, PE verifier promotion, RE-5, compiler promotion, or default-branch update.
+
+**Next:** exact-head Windows qualification for R2.7.1; then R2.7.2 architecture-to-contract-to-schema crosswalk.
+
+
+### R2.7.1 first Windows attempt — preserved failure and repair
+
+- Run [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105), exact head `1a104786a60752f972f8ef8820d83cb3eea01ffb`: R2.6 completed 170/170; R2.7.1 executed 9 tests with 7 passed and 2 failed.
+- The two failures were brittle test expectations: one asserted the wrong exact prose fragment for the decision-record status; the other omitted the period in the code-3 markdown table cell. The underlying process exit tests, reference-pinning test, and matrix/CAN cardinality test passed.
+- Corrected both assertions in commit `0279f077ef5db13641acb82e7e2b490a65f3632f`. Preserve run 46932730105 as a failed prequalification attempt; a new exact-head run is required.
+
+### R2.7.1 corrected candidate — exact-head Windows PASS
+
+- Candidate source/status head: `75766b8670830c7a8ee6abf1258492de6a9b6f54`.
+- Exact-head Windows Server 2025 x64 run [46932818353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932818353): SUCCESS; job `windows-stage7a` ID `143646188050`; all workflow steps succeeded.
+- R2.6 integrated suite: **170/170 passed, 0 failed, 0 skipped**. The prior R2.6.4 baseline was 168/168; this branch adds two regression cases for internal-validator-error exit 3 and unknown-fixture exit 4.
+- R2.7.1 cross-artifact suite: **9/9 passed, 0 failed**.
+- Source encoding: **5/5**; repository: **55/55 UTF-8 without BOM**; Stage 7A: **23/23**.
+- The existing PowerShell 5.1 fixture-host regression passed in the integrated R2.6 suite.
+- Earlier failed R2.7.1 run [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105) remains preserved: R2.6 170/170; R2.7.1 7/9 due two brittle assertion expectations. Corrected in commit `0279f077ef5db13641acb82e7e2b490a65f3632f`.
+- Final report records the failure and successful candidate. Documentation/status head `2d0ddcbf2af89751c9831de5c33666835d777645` then passed exact-head Windows run [46933011040](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46933011040). The subsequent decision-record status commit must receive its own exact-head workflow result.
+- **R2.7.1 candidate implementation is qualified.** Full R2.7 remains open; next R2.7.2 is architecture-to-contract-to-schema crosswalk.
+
+
+## R2.7.2 — Architecture-to-Contract-to-Schema Crosswalk generated (2026-12-02)
+
+**Disposition:** GENERATED / MACHINE-CHECKABLE / EXACT-HEAD WINDOWS QUALIFICATION PENDING. Do not mark R2.7.2 qualified until the final branch-head Windows workflow and all required steps are inspected.
+
+- Primary crosswalk: `Docs/H4.0-E.3.6.2-R2.7.2-Architecture-Contract-Schema-Crosswalk.json`; flat CSV: `Docs/H4.0-E.3.6.2-R2.7.2-Architecture-Contract-Schema-Crosswalk.csv`; review report: `Docs/H4.0-E.3.6.2-R2.7.2-Crosswalk-Report.md`.
+- Crosswalk contents: **86 rows** — 41 high-level requirement rows spanning R2.1–R2.5 plus CAN-001..CAN-045, each with schema pointers, validator-function mappings, reason codes, and executable regression bindings where applicable.
+- Each CAN invariant has a corresponding R2.6.3.5 coverage row and R2.6.4 fixture-manifest row. The existing 99-row matrix is not changed.
+- Added `Tests/R2_7/test_r2_7_2.py` to check source Git blob identities, JSON Schema pointer existence, validator function existence, expected reason-code identity, fixture/test-method links and preservation of the 99-row manifest.
+- `Tests/Test-R2.7.py` now combines the R2.7.1 and R2.7.2 suites. The existing Windows workflow invokes this combined runner after the separate R2.6 test step.
+- Recorded, rather than concealed, gaps: physical native-decoder read-bound proof; live CPUID collection; frozen complete Intel/AMD mapping and manual byte/errata package; missing raw artifact/tool/source bytes; runtime load-base and prior-record resolution; trusted external lifecycle-history anchor; CPU-profile-local digest decision; standalone reason-code registry (R2.7.3); and full Draft 2020-12 conformance (not claimed).
+- Decoder A/B remain unimplemented; golden corpus remains unfrozen; PE verifier promotion, RE-5, compiler promotion, owner review and acceptance remain separate gates. Native Sharnou executable is not established by these Python contract tests.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No merge, default-branch update, toolchain install, package resolution or pinned iced-x86/Zydis/Zycore change.
+
+**Next dependency:** qualify this exact final R2.7.2 branch head on Windows, repair every demonstrated failure, and only then start R2.7.3 — Reason-Code Registry & Fixture Coverage Closure. Full R2.7 remains incomplete.
+
+
+### R2.7.2 candidate exact-head Windows qualification — PASS (2026-12-02)
+
+- Candidate tested head: `105366f68875f75e27cbca45d83ee71d2e0b252f`.
+- Windows workflow [46972254637](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46972254637), run #839, completed **SUCCESS** on Microsoft Windows Server 2025 / `windows-2025-vs2026`; job `windows-stage7a` ID `143789909250`.
+- R2.6: **170/170**; combined R2.7.1 + R2.7.2: **22/22** (R2.7.1 9/9; R2.7.2 13/13); encoding regressions 4/4; repository encoding 57/57 UTF-8/no-BOM; Stage 7A 23/23; all workflow steps passed.
+- The R2.7.2 log explicitly shows each of the 13 new checks passing: exact source blob hashes, 86-row crosswalk integrity, all schema pointers, validator symbol links, reason-code/coverage parity, test-method existence and 99-row fixture-manifest preservation.
+- This run is candidate-head evidence only. The later report/plan/decision/status commits require exact-head requalification; do not let them inherit run 46972254637.
+- R2.7.2 has not authorized decoder implementation, corpus freeze, PE verifier promotion, RE-5, compiler promotion, owner review, PR merge or default-branch update. PR #128 remains OPEN / DRAFT / UNMERGED.
+
+**Current next action:** exact-head Windows requalification of the final documentation/evidence head. After that gate passes, R2.7.3 — Reason-Code Registry & Fixture Coverage Closure.
+
+
+## R2.7.3 — Candidate exact-head Windows PASS (2026-12-02)
+
+**Disposition:** R2.7.3 candidate source/test workflow PASS; final status/documentation head requalification pending; owner acceptance pending.
+
+- Candidate tested head: `fd60c7128ec105b29364559dc04d39e1b72a945d`.
+- Windows workflow [46977189793](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46977189793), run #912: SUCCESS on Microsoft Windows Server 2025 / `windows-2025-vs2026`, job `windows-stage7a` ID `143807874198`.
+- R2.6 suite 170/170; combined R2.7.1 + R2.7.2 + R2.7.3 77/77; repository encoding scan 60/60 UTF-8/no-BOM; Stage 7A 23/23; all required steps successful.
+- R2.7.3 registry: 70 namespaced validation/deferred IDs, four separate CLI/harness errors, 99 fixture rows, 45 CAN invariant rows, and an executable test-method reference for each reason identifier. Exact source blob verification is Git-object based.
+- Non-DRAFT lifecycle promotion diagnostics now include sorted unresolved deferred-check identifiers, without converting deferred evidence into a PASS.
+- Physical-read boundary protocol updated: PAGE_NOACCESS guards plus calibrated one-byte DR0–DR3 read/write watchpoints for exact in-page quarantine bytes, allowing a full 0..15 length × 16-alignment matrix. The 16..64-byte adapter path watches all bytes from offset 15 through the caller length and verifies the actual ABI length is `min(request_bytes,15)`.
+- The hardware watchpoint calibration and guard-page suite remains NOT EXECUTED: actual Sharnou Decoder A and Decoder B exports are absent. This remains a hard native gate, not covered by R2.7.3 Python CI.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No Decoder A/B, golden corpus freeze, PE verifier promotion, RE-5, compiler promotion, owner acceptance, merge or default-branch update.
+
+**Next:** exact-head Windows requalification of the final report/decision/session updates. After that pass, R2.7.4 — Reference & Provenance Identity Reconciliation, followed by R2.7.5 — Evidence-Binding and Closure Audit.
+
+
+### R2.7.4 — Reference & Provenance Identity Reconciliation — implemented / candidate pass with two medium evidence-retention findings
+
+Generated:
+- `Docs/H4.0-E.3.6.2-R2.7.4-Reference-Provenance-Identity-Registry.json`
+- `Docs/H4.0-E.3.6.2-R2.7.4-Reference-Provenance-Identity-Registry.csv`
+- `Docs/H4.0-E.3.6.2-R2.7.4-Reference-Provenance-Identity-Reconciliation.md`
+- `Tests/R2_7/test_r2_7_4.py`
+
+The independent connected-GitHub recheck on 2026-12-02 found exact release-tag/commit identity for all three preserved references: iced-x86 v1.21.0, Zydis v4.1.1 and Zycore v1.5.2 (3/3 identical comparisons). All 13 selected upstream source/license/build/API files were re-fetched at their pinned commits; the byte counts, Git blob SHA-1 values and SHA-256 values match E3.6.1's source-hash table 13/13. The Zydis `dependencies/zycore` gitlink is mode `160000` and equals the exact pinned Zycore v1.5.2 commit. Commit/tree/blob/file/archive/inventory/package hashes are represented as distinct domains.
+
+Two MEDIUM discrepancies are explicitly retained OPEN:
+1. **R274-D-001:** all eight historical E3.6.1 `SHA256SUMS.txt` entries differ from the current tracked file bytes; LF, CRLF, BOM+LF and BOM+CRLF encodings were all checked and none matched. Cause remains unknown. Do not rewrite the old sidecar without recovering the original bytes and documenting a versioned repair.
+2. **R274-D-002:** the complete canonical per-entry recursive tree-inventory manifests are not retained. The existing tree root IDs, counts, non-truncated status and inventory SHA-256 digests are cross-reconciled but are not independently recomputed by R2.7.4.
+
+All three raw upstream source archive SHA-256 values remain NOT OBTAINED. The inherited E3.6.1 package SHA-256 is not rehashed because the archive is not present. No third-party dependency/toolchain was downloaded, installed, built or executed. The historical report's unsigned-commit statement is carried forward, not independently reverified. The Windows regression suite is offline; it does not execute external decoders.
+
+The combined R2.7 runner and Windows workflow now include R2.7.4. Exact final-head Windows qualification is pending after the complete status/document update sequence.
+
+**Next:** R2.7.5 — Evidence-Binding and Closure Audit. Resolve or explicitly adjudicate R274-D-001 and R274-D-002, bind all test claims to exact commit/workflow/run/attempt/job/runner/test inventory/counts, and qualify the final documented branch head. Full R2.7 remains incomplete until R2.7.4, R2.7.5 and all overall evidence-closure requirements pass. PR #128 stays OPEN / DRAFT / UNMERGED.
+
+
+### R2.7.5 — Evidence-Binding and Closure Audit — implemented / final exact-head qualification pending
+
+R2.7.5 has been generated. Its canonical registry and audit report are:
+- `Docs/H4.0-E.3.6.2-R2.7.5-Evidence-Binding-Registry.json`
+- `Docs/H4.0-E.3.6.2-R2.7.5-Evidence-Binding-and-Closure-Audit.md`
+
+Two R2.7.4 discrepancies are now CLOSED:
+- **R274-D-001:** the prior eight-checksum mismatch was a false positive. Correct SHA-256 over the canonical Git blob payloads matches the historical E3.6.1 `SHA256SUMS.txt` entries **8/8**. R2.7.4's audit helper was non-conforming, and its Windows test compared worktree bytes to Git-object checksums. The old sidecar is preserved unchanged.
+- **R274-D-002:** all three complete recursive Git-tree manifests have been regenerated, committed and re-hashed; each reproduces the historical E3.6.1 inventory digest exactly.
+
+The workflow now captures R2.6, R2.7, encoding and Stage 7A logs. After tests succeed, it creates and uploads a final-head evidence artifact containing commit/tree, run/attempt/workflow/job/runner identity, test counts, log hashes and canonical Git blob bindings for the selected tracked source/evidence inventory. The numeric Actions job ID is resolved after completion via the run-jobs API using the exact run ID and job name.
+
+**Final qualification is pending** until the final documented branch head completes the Windows workflow, all steps pass, the artifact uploads and its recorded `workflow_run.head_sha` equals that exact branch head. Full R2.7 remains INCOMPLETE until the final evidence closure and all remaining gates pass. Native Decoder A/B physical memory-read qualification remains NOT EXECUTED / NOT QUALIFIED; raw upstream source archive SHA-256 values remain NOT OBTAINED. PR #128 stays OPEN / DRAFT / UNMERGED.
+
+
+## R2.7.5 final exact-head qualification and R2.7.6 synchronization — 2026-12-03
+
+- R2.7.5 qualified on exact head `8593a6c4dceac160eb9ffd2fb5c1f6e9120fd0f6`, root tree `c8f902c8a66abe4ff49e6df5b576e8cef010f61c`, Windows push run [46986032898](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46986032898), job `143839867865`. PR-triggered same-head confirmation [46986043111](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46986043111), job `143839905415`, also succeeded.
+- Exact results: R2.6 170/170; R2.7.1–R2.7.5 112/112; encoding 5/5; repository 65/65 UTF-8/no-BOM; Stage 7A 23/23; evidence writer bound 74 unique tracked source/evidence files; all eight required steps succeeded.
+- Artifact 15661871746 ZIP SHA-256 `f19498267ad85f8ce99d1ceb1c97541ac0147f15cc246084b9dabadc492573c8`; embedded JSON SHA-256 `7e9319ecfe5d2f5ee4bc2542989e4e8cfcc9c1698308f13ec0bf1b6c7480420e`. The exact JSON was mirrored in compressed form under `Evidence/H4.0/E3.6.1/R2.7.6/`; numeric job identity was resolved after the run and retained in the R2.7.6 record.
+- R274-D-001 CLOSED by 8/8 canonical Git blob SHA-256 matches; R274-D-002 CLOSED by exact regeneration of all three recursive inventories.
+- Generated R2.7.6 final evidence-register synchronization, added ten historical-evidence regression tests, included them in the combined R2.7 runner, and updated workflow stage labels/evidence schema.
+- R2.7.6 exact-head Windows qualification is required on its resulting commit. Full R2.7 and E.3.6.2 remain INCOMPLETE pending owner acceptance. Native Decoder A/B physical-read testing remains NOT EXECUTED / NOT QUALIFIED. No PR merge, default-branch promotion, decoder implementation, PE verifier change, RE-5 execution or toolchain exception.
+- Immediate next milestone after R2.7.6 exact-head qualification: E.3.6.2 owner-review disposition; only then advance E.3.6.3-A official AMD/Intel document byte pinning, followed by strict vector-schema hardening and corpus derivation. E.3.6.3 remains preparation-only until predecessor acceptance.
+
+
+## R2.7.6 failed exact-head prequalification — root cause isolated — 2026-12-03
+
+- Run [46990420469](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46990420469), head `9e56af6329e30a6a7fbb9083f195e1a1b0ce842b`, job `143855611291`, is preserved as a failed prequalification. R2.6 passed 170/170; R2.7 ran 122 tests and failed 17 assertions in the cross-artifact step; native Stage 7A and artifact generation were consequently skipped.
+- Failure set: four stale source-blob assertions in R2.7.2, four in R2.7.3, eight resulting R2.7.5 cross-binding assertions, and one writer diagnostic wording assertion. The ten new R2.7.6 tests passed.
+- The corrective commit refreshes four Git blob identities in both R2.7.2/R2.7.3 registries while preserving previous IDs in explicit history, and restores the stable diagnostic prefix. No schema/semantic/compiler/decoder defect was proven.
+- Complete exact-head Windows requalification is still required. Keep PR #128 open/draft/unmerged and all decoder/native promotion gates closed.
+
+
+## 2026-12-03 — R2.7.6 final qualification and DPRB-PROTOCOL-2 repair campaign
+
+- R2.7.6 qualified on exact HEAD 61f4d3fbfe062cbc6bbb268feb4a0ce80f5977a4, tree a3707d004f11352329f7d403aa4f606c801711a6: Windows push run 46990968374 / job 143857523404, same-head PR confirmation 46990974571 / job 143857546808.
+- Final gates: R2.6 170/170; R2.7.1–R2.7.6 122/122; source encoding 5/5; repository 67/67 UTF-8/no-BOM; Stage 7A 23/23; evidence source inventory 78 unique paths; all eight required workflow steps and artifact upload succeeded.
+- Artifact ID 15662564462; ZIP SHA-256 436ac28f14abffb3c5d25161175d7e78f4ef2808f50d67308eccb4a67a32bd29; embedded JSON SHA-256 b8a21a9a3fc419ec8b241514f68773897a4d25806a04e9971a7aa97c36ef980c. Durable JSON/report now record the exact pass and preserve the failed prequalification as historical evidence.
+- Static source review: sh_memory_byte_at and sh_asset_read_byte are bounded scratch/file helpers, not decoder entry points. No caller-span decoder ABI exists in the inspected compiler source.
+- DPRB-PROTOCOL-2 corrects an actual test-protocol gap: PAGE_NOACCESS alone does not prove the exact caller request end when readable page padding remains. The revised test watches the request-end quarantine for request lengths 0..64 and all pointer alignments, separately from the 15-byte architectural-window-excess sweep. Two registry-backed static regressions were added; no native memory read was executed.
+- Next: exact-head Windows qualification of R2.7.7 source/protocol changes, then E.3.6.2 owner disposition and E.3.6.3-A official AMD/Intel PDF-byte and errata pinning. E.3.6.3 corpus freeze and Decoder A/B remain gated.
+- No Decoder A/B implementation, native physical-read PASS, corpus freeze, PE-verifier promotion, RE-5 execution, compiler promotion, default-branch update or PR merge is claimed.
+
+
+## 2026-12-03 — evidence-only governance, Intel 2A–2D byte pinning, and R2.7.8 qualification
+
+- The personal owner-approval dependency has been removed from the engineering critical path by R3. `OWNER_ACCEPTED` is optional governance metadata only if a real event is independently supplied. No such event is claimed or synthesized. Technical state is determined only by reproducible evidence.
+- R3 has classified all 86 architecture/contract requirements: 68 contract-enforced/test-mapped, 14 partial, 2 deferred, one later-closed row (R25-009), and one optional-governance row (R24-008). E.3.6.2 remains NOT FULLY TECHNICALLY QUALIFIED because mandatory partial/deferred gaps remain.
+- E.3.6.3-A1 acquired exact Intel SDM Volumes 2A–2D revision 093 bytes on Windows. Workflow run 47001957067 passed 14/14 PowerShell 5.1 tests; raw byte identities were computed once via System.Net.HttpClient and independently re-fetched/recomputed via System.Net.HttpWebRequest. Four of four byte lengths and SHA-256 values matched. Raw PDFs were held in memory only and were not persisted/uploaded.
+- Intel byte identities are recorded in `Docs/H4.0-E.3.6.2-R3-Official-Source-Pin-Discovery-Register.json`: 2A 3,404,694 bytes / `87c5acb6f27e24d9d364841a0d2346c91a8482e36f403409954e2d2a8c817bac`; 2B 6,915,682 / `a261998ace8e07f624bf3e2486bb6cfe950fb8be8d0dc9631bcecb4c5ec953e4`; 2C 3,298,721 / `86651d693340a6fedb9851e459945eafbab83a877d4bbe2e4575fcfdb531bb68`; 2D 1,814,965 / `17b632da847e4757448e8afc950487b5d489da6c238de4551dc8cf6f799d3dcd`.
+- E.3.6.3-A remains PARTIAL: Intel Volume 1 and Volumes 3A–3D plus change/errata bytes remain unpinned; Intel change-notice filename/cover mismatch (085 vs 084) remains unresolved. AMD APM volume revisions/bytes remain incomplete and use-terms review is still required before AMD-derived corpus work. No vectors are derived; corpus is NOT FROZEN.
+- R2.7.8 exact-head PASS: commit `68471f0e74ba8a389c37f6f1c759ce00ae722148`, tree `0182e58ebf17be311b48a38e0a7e0241a33118df`; push run 47002589324/job 143898966478 and same-head PR run 47002596647/job 143898992466 both SUCCESS. R2.6 170/170; combined R2.7.1–R2.7.8 129/129; encoding 5/5; 74 repository files UTF-8/no-BOM; Stage 7A 23/23; 89 source/evidence bindings. Artifact 15670771807; ZIP SHA-256 `01f158f9785cd5325990058a0d97fc8289c6cc45467c722e75a5d7ea1dd2eb2b`; embedded JSON SHA-256 `1f4fd4954b61bdce148183e989285a509b15f00a3c737573a922a7ca37a64a12`.
+- R2.7.8 added source acquisition/provenance tests and expanded exact-head evidence binding to include all six source-pin workflow/module/test inputs. It also reconciled two changed Git blob pins in the R2.7.2 and R2.7.3 registries while preserving superseded IDs. Historical failed run 47002391108 remains retained; corrective exact-head run passed 129/129.
+- Next: E.3.6.3-A2 remaining Intel manuals/change notices/errata; E.3.6.3-A3 AMD APM per-volume identity and source-use terms. Then E.3.6.3-B schema/scope, C vectors, D evidence-qualified corpus release. In parallel, E.3.6.4-ABI must prove Sharnou-owned 64-bit pointer/length ABI. Decoder A/B and DPRB hardware proof remain blocked.
+- No native Decoder A/B, no native 64-bit pointer ABI pass, no physical memory-read execution, no corpus freeze, no PE verifier promotion, no RE-5, no compiler promotion, no default-branch update, and no PR merge is claimed.

@@ -1,0 +1,56 @@
+{
+  "schema_version": "R2.6.4.1",
+  "description": "Ten deterministic complete instruction-byte vectors used only as semantic-record acceptance fixtures; this corpus does not claim to execute or verify an AMD64 decoder.",
+  "fixtures": [
+    {
+      "fixture_id": "POS-001",
+      "mnemonic": "NOP",
+      "bytes_hex": "90"
+    },
+    {
+      "fixture_id": "POS-002",
+      "mnemonic": "INT3",
+      "bytes_hex": "cc"
+    },
+    {
+      "fixture_id": "POS-003",
+      "mnemonic": "RET",
+      "bytes_hex": "c3"
+    },
+    {
+      "fixture_id": "POS-004",
+      "mnemonic": "PUSH_RBP",
+      "bytes_hex": "55"
+    },
+    {
+      "fixture_id": "POS-005",
+      "mnemonic": "MOV_RBP_RSP",
+      "bytes_hex": "4889e5"
+    },
+    {
+      "fixture_id": "POS-006",
+      "mnemonic": "SUB_RSP_20",
+      "bytes_hex": "4883ec20"
+    },
+    {
+      "fixture_id": "POS-007",
+      "mnemonic": "XOR_EAX_EAX",
+      "bytes_hex": "31c0"
+    },
+    {
+      "fixture_id": "POS-008",
+      "mnemonic": "ADD_RAX_1",
+      "bytes_hex": "4883c001"
+    },
+    {
+      "fixture_id": "POS-009",
+      "mnemonic": "JMP_SHORT_ZERO",
+      "bytes_hex": "eb00"
+    },
+    {
+      "fixture_id": "POS-010",
+      "mnemonic": "LEA_RAX_RIP_ZERO",
+      "bytes_hex": "488d0500000000"
+    }
+  ]
+}

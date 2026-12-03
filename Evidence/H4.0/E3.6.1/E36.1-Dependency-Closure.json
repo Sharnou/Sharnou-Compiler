@@ -1,0 +1,45 @@
+{
+  "schema": "SHARNOU_E36_1_DEPENDENCY_CLOSURE_V1",
+  "status": "NOT_BUILDABLE_UNDER_CURRENT_PROJECT_TOOLCHAIN_RULES",
+  "iced_x86": {
+    "package": "iced-x86 1.21.0",
+    "manifest_path": "src/rust/iced-x86/Cargo.toml",
+    "rust_edition": "2021",
+    "minimum_rust_version": "1.57.0",
+    "required_decoder_feature": "decoder",
+    "declared_optional_dependency": {
+      "name": "lazy_static",
+      "manifest_version_requirement": "1.4.0",
+      "used_by_std_and_no_std": true,
+      "exact_registry_version": "UNBOUND_BY_SOURCE_TREE",
+      "registry_checksum": "NOT_OBTAINED",
+      "vendor_source_hash": "NOT_OBTAINED"
+    },
+    "cargo_lock_present_in_pinned_recursive_tree": false,
+    "build_tools_required": ["rustc", "cargo"],
+    "decision": "BLOCKED: Rust/Cargo and dependency fetching/vendoring are disallowed by the current Sharnou repository toolchain rules. A git commit pin alone is not a fully locked Cargo build."
+  },
+  "zydis": {
+    "package": "Zydis 4.1.1",
+    "cmake_project_language": "C",
+    "default_library_kind": "STATIC",
+    "decoder_feature_default": true,
+    "dependency": {
+      "name": "Zycore",
+      "version": "1.5.2",
+      "exact_submodule_commit": "0b2432ced0884fd152b471d97ecf0258ff4d859f",
+      "submodule_source_tree_inventory_sha256": "44e3b9ec154dd3923c041ca532c066bf06086398dd80b9d4bae70e9f600e0589"
+    },
+    "build_tools_required": ["CMake", "C compiler", "linker", "generator/build tool"],
+    "network_fallback": "CMake has a Git/submodule fallback when the pinned Zycore source is not already available in the expected source directory; future approved build must use the exact pinned Zycore subtree and fail on any network dependency resolution.",
+    "zycore_tests": "OFF by default; enabling tests may configure a GoogleTest download if GTest is not already installed.",
+    "decision": "BLOCKED: CMake and external C compiler/linker use are disallowed by current Sharnou repository toolchain rules."
+  },
+  "common": {
+    "third_party_archive_sha256": "NOT_OBTAINED",
+    "scanner_binary_sha256": "NOT_PRODUCED",
+    "dependency_fetch_performed": false,
+    "toolchain_installation_performed": false,
+    "unversioned_fallback_used": false
+  }
+}
