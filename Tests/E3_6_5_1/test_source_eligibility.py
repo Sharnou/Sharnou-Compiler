@@ -88,10 +88,6 @@ class SourceEligibilityTests(unittest.TestCase):
         changed["governance"]["vendor_source_acquisition_enabled"] = True
         self.assertTrue(any("must remain disabled" in e for e in validate_audit(changed)))
 
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
-
     def test_general_eligible_status_requires_normative_allowlist(self):
         changed = copy.deepcopy(self.audit)
         changed["sources"][0]["status"] = "ELIGIBLE"
@@ -107,3 +103,6 @@ if __name__ == "__main__":
         changed = copy.deepcopy(self.audit)
         changed["governance"]["no_personal_attestation_required"] = False
         self.assertTrue(any("personal-attestation" in e for e in validate_audit(changed)))
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
