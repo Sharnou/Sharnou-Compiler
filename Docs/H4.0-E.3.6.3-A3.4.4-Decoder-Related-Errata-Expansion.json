@@ -797,5 +797,22 @@
     "decoder_vectors_derived": 0,
     "corpus_frozen": false,
     "technical_state": "NOT_FULLY_QUALIFIED"
+  },
+  "expansion_document": {
+    "document_id": "835486",
+    "title": "Intel Xeon 6900/6700/6500-Series Processors with P-Cores Specification Update",
+    "revision": "017US",
+    "current_publication_date": "2026-10-14",
+    "classification": "Public",
+    "official_summary_url": "https://edc.intel.com/content/www/vn/vi/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+    "official_details_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-details/",
+    "source_evidence": "LIVE_PUBLIC_EDC_HTML_SUMMARY_AND_DETAIL_PAGES",
+    "current_metadata_status": "PUBLIC_EDC_PAGE_AND_REVISION_017US_CONFIRMED",
+    "pdf_byte_pin_status": "NOT_PINNED",
+    "pdf_sha256": null,
+    "pdf_byte_length": null,
+    "source_use_permission": "NOT_ADJUDICATED",
+    "product_scope": "Birch Stream Xeon 6900/6700/6500 Series processors with P-Cores",
+    "note": "The EDC page identifies ID 835486, date 10/14/2026, revision 017US and Public classification. This record binds the summary/detail HTML evidence only; it does not claim byte identity or exact affected stepping mapping."
   }
 }
