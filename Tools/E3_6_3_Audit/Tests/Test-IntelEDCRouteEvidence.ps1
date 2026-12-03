@@ -103,7 +103,7 @@ $bad=Copy-Object $sample.Manifest;$bad.route_results[0].candidate_route='https:/
 Assert-Rejects {ConvertTo-IntelRouteEvidenceReconciliation $bad $sample.Register $head $run} 'unapproved EDC page host rejected'
 $bad=Copy-Object $sample.Register;$bad.intel.specification_update_discovery.current_result.candidate_pinned_total=19
 Assert-Rejects {ConvertTo-IntelRouteEvidenceReconciliation $sample.Manifest $bad $head $run} 'unreviewed source count change rejected'
-$bad=Copy-Object $sample.Manifest;$bad.route_results[9].sha256='a'*64
+$bad=Copy-Object $sample.Manifest;Add-Member -InputObject $bad.route_results[9] -NotePropertyName sha256 -NotePropertyValue ('a'*64)
 Assert-Rejects {ConvertTo-IntelRouteEvidenceReconciliation $bad $sample.Register $head $run} 'failed direct-PDF route cannot claim SHA-256'
 if($script:passed -ne 24){throw ('Expected 24 assertions; completed '+$script:passed+'.')}
 Write-Host ('Intel EDC route evidence tests: '+$script:passed+'/24 PASS')
