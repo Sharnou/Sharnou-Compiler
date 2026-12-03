@@ -139,7 +139,7 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
         self.assertEqual(contract["target_product_sku_scope"], "NOT_SELECTED")
         self.assertFalse(contract["product_sku_specific_execution_errata_are_universal_decoder_oracle"])
         self.assertIn("vendor_id", contract["architecture_decode_profile_dimensions"])
-        self.assertIn("architectural_feature_set", contract["architecture_decode_profile_dimensions"])
+        self.assertIn("architectural_extension_feature_set", contract["architecture_decode_profile_dimensions"])
         self.assertEqual(register["status"], "PROFILE_NEUTRAL_CONTRACT_DEFINED_DISCOVERY_ONLY")
         self.assertEqual(register["a3_0_exit_status"]["source_byte_pin_count"], 0)
         self.assertEqual(register["a3_0_exit_status"]["item_level_errata_adjudicated"], 0)
