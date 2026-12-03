@@ -32,6 +32,7 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
             "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json",
             "Docs/H4.0-E.3.6.3-A3.2-CPUID-Stepping-Transcription-and-Verification.md",
             "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Register.json",
+            "Docs/H4.0-E.3.6.2-R3-Official-Source-Pin-Discovery-Register.json",
         }
         self.assertTrue(a3_evidence_paths.issubset(selected))
         for relative in sorted(a3_evidence_paths):
@@ -310,12 +311,68 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
         self.assertFalse(register["global_byte_status"]["corpus_frozen"])
         self.assertEqual(register["global_byte_status"]["corpus_vectors_derived"], 0)
         self.assertEqual(register["amd"]["rights_review"]["status"], "REQUIRED_BEFORE_AMD_SOURCE_IS_USED_TO_DERIVE_OR_PUBLISH_CORPUS")
-        self.assertEqual(register["status"], "INTEL_SDM_CORE_SET_BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED")
+        self.assertEqual(register["status"], "INTEL_SDMS_PINNED_SPECIFICATION_UPDATE_SET_PARTIAL")
         self.assertEqual(register["intel"]["documentation_changes"]["status"], "BYTE_PINNED_AND_IDENTITY_RESOLVED")
-        self.assertEqual(register["global_byte_status"]["raw_pdf_sha256_values_obtained"], 11)
-        self.assertEqual(register["global_byte_status"]["independent_reverification_count"], 11)
+        self.assertEqual(register["global_byte_status"]["raw_pdf_sha256_values_obtained"], 26)
+        self.assertEqual(register["global_byte_status"]["independent_reverification_count"], 26)
         self.assertEqual(register["global_byte_status"]["source_page_count"], 0)
         self.assertEqual(register["global_byte_status"]["corpus_vectors_derived"], 0)
+        self.assertFalse(register["global_byte_status"]["corpus_frozen"])
+        a341 = register["intel"]["specification_update_discovery"]["current_result"]
+        self.assertEqual(a341["expected_candidate_count"], 35)
+        self.assertEqual(a341["candidate_pinned_total"], 15)
+        self.assertEqual(a341["additional_candidates_pinned"], 12)
+        self.assertEqual(a341["additional_candidates_blocked"], 20)
+        self.assertEqual(a341["full_46_document_inventory_pinned"], 26)
+        self.assertEqual(a341["full_46_document_inventory_blocked"], 20)
+        self.assertFalse(a341["source_set_complete"])
+
+
+    def test_a3_4_1_complete_per_document_ledger_is_partial_and_fail_closed(self):
+        register = load_register()
+        discovery = register["intel"]["specification_update_discovery"]
+        result = discovery["current_result"]
+        self.assertEqual(discovery["inventory_status"], "Every one of 35 numeric candidates has a row. The 20 unpinned candidates remain explicitly BLOCKED and are excluded from the byte-pin PASS count.")
+        self.assertEqual(result["status"], "PARTIAL")
+        self.assertTrue(result["manifest_ledger_complete"])
+        self.assertEqual(result["expected_candidate_count"], 35)
+        self.assertEqual(result["candidate_pinned_total"], 15)
+        self.assertEqual(result["additional_candidates_pinned"], 12)
+        self.assertEqual(result["additional_candidates_blocked"], 20)
+        self.assertEqual(len(discovery["additional_successful_byte_pins"]), 12)
+        self.assertEqual(len(discovery["blocked_candidates"]), 20)
+        self.assertTrue(all(row["status"] == "BLOCKED_HTTP_403" and row["hashes_claimed"] is False for row in discovery["blocked_candidates"]))
+        self.assertFalse(register["global_byte_status"]["corpus_frozen"])
+        self.assertEqual(register["global_byte_status"]["corpus_vectors_derived"], 0)
+
+    def test_a3_4_1_additional_candidate_hashes_are_exact_and_independently_verified(self):
+        register = load_register()
+        rows = {row["document_id"]: row for row in register["intel"]["specification_update_discovery"]["additional_successful_byte_pins"]}
+        expected = {
+            "336345": (609935, "849a1ed015ad40cffa3d2386f2d3d300ac28bf57a770b35efe2d0595b7a5a893"),
+            "336562": (416464, "6157f50416039766277e98240ea0d4b73de6f2b3ba5e0a5d323f140b5ef943b9"),
+            "337346": (927149, "454ba48aa5b74f63764e38f17c82bbc6ad2acb621304ba1b41655a1846d5e5f4"),
+            "338848": (937133, "49ba22ce4851f6c44245ea94e7ee3273bb447f0ba34c0238c5d71eb6e39f1940"),
+            "338854": (808550, "377d245e9d9be1cd053b2de3752f6063f2bde3f4e90e0a72a36e8496d3541a86"),
+            "612204": (372146, "cec441aae8abfe46a546b2336293ab5b3e6de6440d653e0baade2cddfe02aea6"),
+            "634542": (340382, "520cf9fc0ffb32d5d8019cbcbc7b002f1a1c8e1446a999790f7dad1623d12364"),
+            "634808": (401051, "7e28cacfd053acaf1ec4e007702f09e1aa449d2bc6c945908160765d439c9c33"),
+            "634897": (281166, "118eaed01bd0711a1e8a45b32759575e4aa147d2b680f925e68e409a027d4095"),
+            "637780": (720987, "b7bdf798371941505dad79d190d90995cd20872437cddf74ef0e18591549f8d3"),
+            "709192": (450259, "95d659150849ee3fae1a92cde94195305072aa926585abdc52e64e05dc9ed6b4"),
+            "764616": (315112, "4e50a4974c47b0f11122524dfc60f87b535c2b74ce00211bc8375b4245ae8e54"),
+        }
+        self.assertEqual(set(rows), set(expected))
+        for document_id, (byte_length, digest) in expected.items():
+            with self.subTest(document_id=document_id):
+                row = rows[document_id]
+                self.assertEqual(row["status"], "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED")
+                self.assertEqual(row["byte_length"], byte_length)
+                self.assertEqual(row["sha256"], digest)
+                self.assertEqual(row["revision"], "NOT_YET_READ_FROM_PDF")
+                self.assertEqual(row["publication_date"], "NOT_YET_READ_FROM_PDF")
+                self.assertTrue(row["successful_url"].startswith("https://cdrdv2-public.intel.com/"))
+
 
 
 if __name__ == "__main__":
