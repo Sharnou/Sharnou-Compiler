@@ -80,9 +80,11 @@ def tracked_input_paths() -> list[str]:
         "Test.ps1",
         ".gitattributes",
         ".github/workflows/stage7a-control-flow.yml",
+        ".github/workflows/intel-sdm-source-pin.yml",
         "Tests/Test-R2.6.py",
         "Tests/Test-R2.7.py",
         "Tests/Test-SourceEncoding.ps1",
+        "Tests/Test-IntelSdmSourceManifest.ps1",
         "Tests/Test-Stage7A.ps1",
     }
     prefixes = (
@@ -92,6 +94,7 @@ def tracked_input_paths() -> list[str]:
         "Tools/R2_7/",
         "Schemas/E3.6.2/",
         "Evidence/H4.0/E3.6.1/",
+        "Tools/E3_6_3/",
     )
     docs_prefix = "Docs/H4.0-E.3.6.2-"
     selected = [
@@ -164,7 +167,7 @@ def main() -> int:
     if r26["tests"] != 170:
         raise RuntimeError(f"R2.6 expected frozen 170-test baseline, got {r26['tests']}")
     if r27["tests"] < 100:
-        raise RuntimeError(f"R2.7 combined regression count (R2.7.1-R2.7.6) unexpectedly low: {r27['tests']}")
+        raise RuntimeError(f"R2.7 combined regression count (R2.7.1-R2.7.8) unexpectedly low: {r27['tests']}")
     if stage_total != 23:
         raise RuntimeError(f"Stage 7A frozen baseline expected 23, got {stage_total}")
 
@@ -210,7 +213,7 @@ def main() -> int:
         },
         "test_results": {
             "R2.6": r26,
-            "R2.7.1_through_R2.7.6": r27,
+            "R2.7.1_through_R2.7.8": r27,
             "source_encoding": {
                 "status": "PASS",
                 "regression_cases_passed": encoding_cases,
@@ -241,7 +244,7 @@ def main() -> int:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     print(f"R2.7.5 evidence binding: PASS ({len(source_files)} tracked source/evidence files)")
-    print(f"R2.6 tests: {r26['tests']}; R2.7.1-R2.7.6 tests: {r27['tests']}; Stage 7A: {stage_total}/{stage_total}")
+    print(f"R2.6 tests: {r26['tests']}; R2.7.1-R2.7.8 tests: {r27['tests']}; Stage 7A: {stage_total}/{stage_total}")
     print(f"Evidence binding file: {output}")
     return 0
 
