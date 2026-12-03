@@ -2230,7 +2230,7 @@ The result qualifies E.3.6.5.1 audit/validator and existing compiler regression 
 
 **Starting repository HEAD:** `4d37f613d80a26e54028f60fdcae5c9bcc4a17f7` on `audit/h4-e36-2-decoder-contract`.
 
-A revised local implementation package was generated at `/mnt/data/E3.6.5.1-B1-B2-Metadata-Pin-Implementation-REVISED.zip` (SHA-256 `e07c81f49dabe1c89f1ed46d...` is tracked in the ChatGPT file artifact reference; the full package digest is available in the handoff manifest). It is **not pushed to the repository** and must not be described as present on the branch.
+A revised local implementation package was generated at `/mnt/data/E3.6.5.1-B1-B2-Metadata-Pin-Implementation-REVISED.zip` (SHA-256 `b212d45ed3517c408ac6cabf1429a1f8525d1cefbce09f937cb2452e73d3a7d2` is tracked in the ChatGPT file artifact reference; the full package digest is available in the handoff manifest). It is **not pushed to the repository** and must not be described as present on the branch.
 
 Corrections in the revised handoff:
 - Replaced Hugging Face metadata `resolve/<commit>/...` URLs with the pinned `raw/<commit>/...` route; redirect following remains prohibited.
