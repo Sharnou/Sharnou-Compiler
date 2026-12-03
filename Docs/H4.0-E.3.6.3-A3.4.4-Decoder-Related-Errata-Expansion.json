@@ -75,9 +75,9 @@
     },
     "removed_row_count": 1,
     "active_summary_row_count": 102,
-    "detail_screen_status": "TARGETED_SEVEN_ITEM_PUBLIC_HTML_DETAIL_SCREEN",
-    "detail_screen_item_count": 7,
-    "remaining_detail_rows": "95_ACTIVE_SUMMARY_ROWS_NOT_YET_SEMANTICALLY_ADJUDICATED",
+    "detail_screen_status": "TARGETED_ELEVEN_ITEM_PUBLIC_HTML_DETAIL_SCREEN",
+    "detail_screen_item_count": 11,
+    "remaining_detail_rows": "91_ACTIVE_SUMMARY_ROWS_NOT_YET_SEMANTICALLY_ADJUDICATED",
     "pdf_byte_pin_status": "NOT_PINNED",
     "canonical_pin_promotion": false
   },
@@ -776,6 +776,116 @@
       "workaround": "Use PECI or SMBIOS Type 4 (populated by BIOS from CPUID leaf 0x1F) for the core count.",
       "creates_decoder_vector": false,
       "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR62",
+      "title": "REP SCASB or REP CMPSB Instructions May Return Incorrect Results",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          763,
+          770
+        ],
+        "summary_table_row": "GNR62",
+        "summary_status": "Fixed"
+      },
+      "source_problem": "When software executes REP SCASB or REP CMPSB on one core and another core or thread modifies the memory being accessed, the string-scan or string-compare instruction may return an incorrect result.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "affected_domain": "CONCURRENT_MEMORY_INTERACTION_AND_STRING_INSTRUCTION_EXECUTION",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [
+          "REP SCASB",
+          "REP CMPSB"
+        ],
+        "encoding_validity_changed": false,
+        "instruction_length_changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "The source describes a product-specific result anomaly under concurrent memory modification. It does not change the encoding, prefix interpretation, operand shape or instruction length. Keep generic decode output unchanged; preserve the concurrency caveat separately.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR70",
+      "title": "Incorrect Last Branch From Value in BTS Branch Record During a Task Switch",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          828,
+          835
+        ],
+        "summary_table_row": "GNR70",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "When Branch Trace Store is enabled during a task switch, the processor may report the linear address of the branch target in the branch record's Last Branch From field instead of the address of the instruction from which the branch was taken.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "affected_domain": "BRANCH_TRACE_DEBUG_OBSERVABILITY",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [],
+        "instruction_recognition_changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This is a branch-trace record correctness problem during task-switch execution. It does not alter instruction decoding or architectural instruction byte boundaries.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR90",
+      "title": "RDMSR to IA32_MCG_EXT_CTL May Not Generate #GP",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          993,
+          999
+        ],
+        "summary_table_row": "GNR90",
+        "summary_status": "Fixed"
+      },
+      "source_problem": "The RDMSR handler may check IA32_MCG_CAP.LMCE_P without also checking IA32_FEATURE_CONTROL.LMCE. The Intel SDM requires both conditions for access to IA32_MCG_EXT_CTL; software relying on #GP when the required conditions are not met may instead receive an incorrect indication that LMCE is available.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "affected_domain": "RDMSR_MSR_ACCESS_AND_ARCHITECTURAL_EXCEPTION_SEMANTICS",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [
+          "RDMSR"
+        ],
+        "encoding_validity_changed": false,
+        "instruction_length_changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This is a product-specific MSR access/exception behavior issue involving LMCE enablement state; it does not change the RDMSR opcode decode or the generic instruction-length/operand contract. Keep feature/MSR availability evidence separate from decoding.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR99",
+      "title": "Execution of IRET in Compatibility Mode May Free Supervisor Shadow Stack Token",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          1069,
+          1075
+        ],
+        "summary_table_row": "GNR99",
+        "summary_status": "Fixed"
+      },
+      "source_problem": "With CET shadow stack enabled, an IRET in compatibility mode that does not change privilege level or shadow stack should not find a supervisor shadow-stack token. The erratum says a busy supervisor token may be freed instead of ignored in the documented condition.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "affected_domain": "CET_SHADOW_STACK_IRET_EXECUTION_SEMANTICS",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [
+          "IRET"
+        ],
+        "encoding_validity_changed": false,
+        "instruction_length_changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This affects CET shadow-stack execution state for IRET in compatibility mode. The instruction encoding and decoded operation remain the same; do not convert this product-specific execution anomaly into a generic decode vector.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
     }
   ],
   "cross_document_existing_adjudications": [
@@ -838,7 +948,7 @@
   "result": {
     "summary_rows": 103,
     "active_rows": 102,
-    "detailed_public_html_screen_rows": 7,
+    "detailed_public_html_screen_rows": 11,
     "cross_document_existing_refs": 4,
     "source_document_835486_byte_pinned": false,
     "source_use_terms_cleared": false,
@@ -848,7 +958,7 @@
     "decoder_vectors_derived": 0,
     "corpus_frozen": false,
     "technical_state": "NOT_FULLY_QUALIFIED",
-    "remaining_active_summary_rows_not_detail_adjudicated": 95
+    "remaining_active_summary_rows_not_detail_adjudicated": 91
   },
   "expansion_document": {
     "document_id": "835486",
