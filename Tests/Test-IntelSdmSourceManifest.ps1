@@ -39,7 +39,9 @@ $specUpdates = @($documents | Where-Object { $_.volume -like 'SPEC-*' })
 Assert-True ($specUpdates.Count -eq 35) '35 linked Intel product Specification Update candidates are explicitly classified'
 $candidateDocuments = @($documents | Where-Object { $_.volume -like 'SPEC-CANDIDATE-*' })
 Assert-True ($candidateDocuments.Count -eq 32) '32 previously unpinned linked Intel Specification Update candidates are added'
-Assert-True ((@($candidateDocuments.document_id | Sort-Object) -join ',') -eq '${candidates.map(x=>x.document_number).sort().join(
+$expectedCandidateIds = @('332689','334663','336345','336562','337346','338025','338848','338854','341079','612204','613537','615213','631123','634542','634808','634897','636674','637780','709192','714069','714071','740518','764616','772415','793902','820922','827538','835486','843306','869992','914196','917802')
+Assert-True ((@($candidateDocuments.document_id | Sort-Object) -join ',') -eq ($expectedCandidateIds -join ',')) 'all 32 numeric candidate IDs match the pinned census in deterministic order'
+Assert-True (@($candidateDocuments | Where-Object { $_.revision -ne 'NOT_YET_READ_FROM_PDF' -or $_.publication_date -ne 'NOT_YET_READ_FROM_PDF' }).Count -eq 0) 'unknown document revisions and dates are not guessed before PDF cover analysis'
 $verifierText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\Tools\E3_6_3\Verify-IntelSdmManifest.ps1'))
 Assert-True ($verifierText -like '*Document Number 252046-085*' -and $verifierText -notlike '*identity conflict remains*') 'verification output preserves the resolved 252046-085 document identity'
 Assert-True (@($documents | Where-Object { $_.volume -in @('1','3A','3B','3C','3D','4') }).Count -eq 6) 'all remaining Intel architecture, system-programming, and MSR volumes are present'
@@ -78,5 +80,5 @@ Assert-Throws { Assert-DocumentByteIdentity -Document $wrongHash -Bytes $sample 
 $wrongLength = [pscustomobject]@{ document_id='fixture.pdf'; byte_length=([int64]$sample.LongLength + 1); sha256=(Get-IndependentSha256 -Bytes $sample) }
 Assert-Throws { Assert-DocumentByteIdentity -Document $wrongLength -Bytes $sample } 'independent digest verifier rejects wrong byte length'
 
-if ($script:passed -ne 26) { throw "Expected 26 source-manifest regression tests; passed $script:passed." }
-Write-Host ("Intel source-manifest tests: {0}/26 PASS" -f $script:passed)
+if ($script:passed -ne 25) { throw "Expected 25 source-manifest regression tests; passed $script:passed." }
+Write-Host ("Intel source-manifest tests: {0}/25 PASS" -f $script:passed)
