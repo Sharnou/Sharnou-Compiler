@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** A3.4.2-D Core Series 2 P-core source identity disposition and A4 AMD APM source-scope refresh; Intel legacy alias crosswalk is qualified, and the five A3.4.2-B candidates remain byte-blocked by paired HTTP 403.
+**Current focus:** A4 per-volume AMD APM source-use/revision adjudication and A3.4.3 Intel authoritative catalog completeness; two current AMD volume byte identities now qualified, but the AMD source set is still PARTIAL.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -965,3 +965,24 @@ A3.4.2-B and Stage 7A passed on exact head `1ca2eef7f984411daa691c2483e63a9c3eb9
 The current AMD reference snapshot is stale: APM Vol1 now has a discovered 3.25 (May 2026) candidate, Vol2 3.46 (Oct 2026), Vol3 3.39 (Oct 2026), Vol4 3.27 (July 2026), and Vol5 3.16 (Nov 2021). The earlier 3.24/3.44/3.37 references must not be treated as current without comparison. A4 must repin exact current official bytes and revision histories before vectors use AMD-derived rules.
 
 Next: A3.4.2-D P-core identity audit and A4 AMD current-revision source acquisition (metadata-first, byte-pin only after independently matched actual downloads). A3.4.3 still requires a true Intel EDC catalog comparison; A3.4.4–A3.4.6 must adjudicate complete source items, not only 16 targeted errata candidates. Corpus remains frozen=false. Native Decoder A/B have not started; the native pointer ABI and physical-read guard-page tests remain not qualified.
+
+
+## A4 — AMD APM per-volume byte-pin qualification (2026-12-03)
+
+Exact-head Windows run `47133167649` on `142a8c4b20ec268ce50835022c5fe3ede9b9bd89` passed:
+- 31/31 source/revision/PDF guard tests.
+- 15/15 evidence-manifest adversarial tests.
+- Dual independent retrieval of current official-page-verified Vol2 and Vol3.
+- Exact source-head/run evidence binding and metadata-only artifact upload.
+
+**Vol2 / 24593 Rev3.46 (2026-10-28):** 15,813,681 bytes; SHA-256 `e4130d5aa26227b6a116d75af9e0f6e5adb4c034ff0d49a3c0fe73c3f49794cf`. HttpClient and HttpWebRequest both returned HTTP 200 and identical length/hash.
+
+**Vol3 / 24594 Rev3.39 (2026-10-28):** 16,226,519 bytes; SHA-256 `b598514b19f204d973040d9867a7ffc48c949009a8b3dc86b20c9188e721ee45`. Both independent transports returned HTTP 200 and identical length/hash.
+
+Metadata-only evidence artifact: `15739715735`, 1,512-byte ZIP, SHA-256 `730c9623f5ff80ee9cfab72984b0b384ec30808a32cf13d0edfa66f60bedd3d1`; internal JSON entry 6,113 bytes, SHA-256 `09ac9995a66e0576a82d53beb5928253c3626747ce548aabcb0f058610fdbe48`. Raw PDFs were not persisted or uploaded.
+
+This is a per-volume exact-byte qualification, not rights or corpus authorization. Vol1 Rev3.25 and Vol4 Rev3.27 are secondary-only candidate revisions pending official AMD document records. Vol5 Rev3.16 is marked "AMD Confidential - Distribution with NDA" and remains excluded. AMD source-use permission for the two byte-pinned manuals remains NOT_ADJUDICATED. A4 overall remains PARTIAL; no AMD corpus vector is authorized.
+
+### Remaining E.3.6.3 source gates
+
+A3.4.3 must compare declared Intel product/ISA scope with the full authoritative Intel EDC catalog. A3.4.4–A3.4.6 must close per-document errata/change inventory, affected product/stepping applicability and decoder impact. A4 must resolve Vol1/Vol4 official latest revisions, source-use permission and Vol5 access/use scope (or formally exclude affected decoder families). Then the closed vector schema, specification-derived corpus, native 64-bit pointer ABI, two independent decoders, PE analysis integration and physical-read boundary tests remain sequential gates.
