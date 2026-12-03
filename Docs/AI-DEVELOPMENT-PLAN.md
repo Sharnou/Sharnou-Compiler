@@ -1110,3 +1110,31 @@ The source-use safety gate and static-only Intel/AMD source workflows remain qua
 Stage 7A run `47175817713` on head `6c8a717c7e80868a472e01f4e0790e0ff2e39ac1` passed: R2.6 170, R2.7.1-R2.7.10 158, native control-flow 23/23, UTF-8/no-BOM 139 files and exact-head R2.7.10 evidence binding for 124 tracked inputs. Artifact `15760203308` (12,201 bytes; SHA-256 `3b43c490d7c5cc1f8265329a5263b5a92b91db644a0119aaa1b89a99bf68c606`).
 
 This preserves the compiler regression baseline after the source-activity and ABI documentation updates. It does not change the Reverse Engineering completion gates: corpus is empty/unfrozen, Decoder A/B are absent, Intel source-use/catalog/errata gates remain deferred, AMD APM-derived work is excluded, and DPRB physical-read qualification has not run.
+
+
+## 2026-12-03 - Exact-head regression and next native ABI gate
+
+The latest exact tested PR head before this plan refresh is `823b6b5efa8b9f65f556dadeda4951e9f0b99a79`. Windows Stage 7A run `47176175099` / job `144502523471` passed on that exact head: R2.6 170/170; R2.7.1-R2.7.10 158/158; Stage 7A 23/23; source encoding 139/139; evidence binding 124 tracked inputs. Artifact `15761780692` is 12,205 bytes with SHA-256 `252c2124f5328cccb1eea5f685ea24d1d57adecf812bcb359d3f66a2019c1b34`.
+
+### E.3.6.4-EXPORTED — specification added; implementation NOT STARTED
+
+See [E.3.6.4-EXPORTED Native Decoder ABI and DLL Qualification](H4.0-E.3.6.4-EXPORTED-Native-Decoder-ABI-and-DLL-Qualification.md).
+
+The existing Sharnou compiler emits an executable PE profile and the PE verifier accepts that EXE profile; there is no exported native decoder ABI. The internal String pointer/length tests do not prove DLL loading, PE exports, or an externally callable C ABI. The next independent technical increment is a Sharnou-generated PE32+ DLL with explicitly declared exports and a bounded versioned four-GP-slot ABI:
+
+```c
+int32_t Sharnou_RE_DecodeA_V1(
+    const uint8_t *input, uint32_t input_length,
+    uint8_t *output, uint32_t output_capacity
+);
+```
+
+The initial probe must use synthetic byte fixtures only. Its ABI qualification must not be reported as Decoder A, instruction decoding, a frozen corpus, or DPRB. Implement DLL writing/exports and strict PE verification first; then bounded buffer primitives; then a real PowerShell 5.1 host call through in-box interop; finally exact-head evidence. Preserve the existing EXE behavior and regression suite.
+
+### Independent normative-source and corpus blocker
+
+The Intel SDM notice provides a narrow software-implementation statement for execution on referenced Intel products, but the Intel website Terms separately restrict automated access/mining/systematic downloads and document use beyond non-commercial personal use. The project has not adjudicated how those provisions apply to public/commercial software and a derived public corpus. AMD APM-derived RE remains excluded under the recorded 40332 Rev4.09 notice unless authoritative permission or new controlling terms change that status. Do not infer permission from source-byte hashes, public availability, or a successful HTTP response. Keep acquisition workflows hard-disabled.
+
+No derived vectors or corpus freeze can occur until each source's exact official identity/current revision, section/page anchor, errata impact, processor applicability and permitted use/distribution scope are adjudicated. Once the corpus is legitimate and frozen, Decoder A and B must be implemented independently and each must pass differential/fuzz qualification. DPRB-PROTOCOL-2 must then execute against both real decoder exports; the protocol document alone is not physical-read evidence.
+
+**System status:** Reverse Engineering remains INCOMPLETE. No personal owner attestation or signature is a technical gate. PR #128 remains OPEN / DRAFT / UNMERGED.
