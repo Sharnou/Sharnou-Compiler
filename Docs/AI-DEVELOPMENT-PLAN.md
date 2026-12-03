@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** E.3.6.3-A3.4.2 legacy URL and title-only product-reference reconciliation; Intel catalog and AMD source closure, vector corpus, ABI and native decoders remain evidence-gated
+**Current focus:** A3.4.2-B exact-head dual-transport Intel legacy PDF byte acquisition and evidence validation; A3.4.2-C 10th Gen identity disambiguation and A3.4.3 authoritative catalog reconciliation remain downstream
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -923,3 +923,16 @@ This qualifies the audit tooling and route-artifact integrity. It does **not** p
 Same-head Windows Stage 7A run `47113954515` passed R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23 and evidence binding 109 tracked inputs.
 
 **Next:** E.3.6.3-A3.4.2 — reconcile the 11 legacy product-update URLs and title-only Core Series 2 P-core reference. For each source, resolve an exact official document ID/revision and URL or retain a typed unresolved record. Then complete A3.4.3 authoritative Intel EDC catalog comparison, A3.4.4 item inventory, A3.4.5 decoder-impact adjudication and A3.4.6 declared-scope closure. AMD remains a separate A4 source-identity/use-terms gate. R3 evidence-only governance supersedes the historical owner-acceptance prerequisite; never synthesize OWNER_ACCEPTED.
+
+
+## A3.4.2-B — Legacy Intel PDF byte acquisition (implementation generated; qualification pending)
+
+Five candidate documents with explicitly identified official PDF routes are inventoried: 714071, 334663, 730694, 332317 and 338014. The workflow uses two distinct .NET transports, manual HTTPS redirect checks against Intel hosts, a bounded in-memory PDF read, PDF header/EOF validation and independent exact-byte SHA-256 comparison. It uploads only JSON metadata, never PDF bytes. The canonical source register remains unchanged.
+
+The output binds the exact checkout commit and workflow run. Each record keeps source-use permission, current revision, errata and processor applicability unadjudicated. A separate corpus eligibility predicate requires all of those gates; a SHA-256 alone is insufficient. Current qualification status remains PENDING until the complete latest-head Windows run passes 34 candidate/PDF-guard tests, 18 evidence-manifest adversarial tests, actual five-row acquisition, exact head/run validation and artifact upload.
+
+### Subsequent A3.4.2 work
+
+A3.4.2 discovery crosswalk now accounts for 11 legacy marketing/document URLs and one unlinked Core Series 2 P-core reference. It identifies 12 distinct document IDs; two already correspond to canonical source pins (336345 and 337346), leaving ten distinct IDs requiring new byte-pin and/or revision evidence. This is a crosswalk count, not an acquisition success count. The 10th Gen 341079/615213 ambiguity remains unresolved, and no legacy URL redirect was directly captured.
+
+Next: qualify A3.4.2-B; then A3.4.2-C resolve the 10th Gen alias without merging document IDs; A3.4.2-D resolve or formally defer the Core Series 2 P-core Specification Update identity. A3.4.3–A3.4.6 remain required for Intel catalog/errata closure. AMD source rights remain a separate gate.
