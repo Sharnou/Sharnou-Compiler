@@ -1,0 +1,40 @@
+name: E.3.6.3-A3.4.2-B Legacy Intel PDF byte pin acquisition
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.3-A3.4.2-B-Legacy-PDF-Byte-Pin-Candidates.json'
+      - 'Tools/E3_6_3_A3_4_2_B/**'
+      - '.github/workflows/intel-legacy-pdf-byte-pin.yml'
+permissions:
+  contents: read
+concurrency:
+  group: intel-legacy-pdf-byte-pin-\${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  pin-public-pdf-bytes:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+      - name: Validate routes, PDF guards and source ledger
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A3_4_2_B\Tests\Test-IntelPdfBytePin.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Acquire exact source bytes using independent transports
+        shell: powershell
+        run: |
+          $candidate = Join-Path $env:GITHUB_WORKSPACE 'Docs\H4.0-E.3.6.3-A3.4.2-B-Legacy-PDF-Byte-Pin-Candidates.json'
+          $output = Join-Path $env:RUNNER_TEMP 'intel-legacy-pdf-byte-pin-evidence.json'
+          & .\Tools\E3_6_3_A3_4_2_B\Acquire-IntelLegacyPdfBytePins.ps1 -CandidateManifestPath $candidate -OutputPath $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path -LiteralPath $output)) { throw 'Evidence manifest was not created.' }
+      - name: Upload metadata-only source byte evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: intel-legacy-pdf-byte-pin-evidence-\${{ github.run_id }}-attempt-\${{ github.run_attempt }}
+          path: \${{ runner.temp }}/intel-legacy-pdf-byte-pin-evidence.json
+          if-no-files-found: error
+          retention-days: 90
