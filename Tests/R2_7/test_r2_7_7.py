@@ -192,6 +192,82 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
         self.assertEqual(evidence["unit_tests"], "22/22 PASS")
         self.assertFalse(evidence["raw_pdf_files_persisted_or_uploaded"])
 
+    def test_a3_2_cpuid_rows_bind_exact_pinned_sources_and_preserve_all_product_lines(self):
+        from Tools.E3_6_3.cpuid_signature import decode_cpuid_signature
+        path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        source_path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Register.json"
+        source_register = json.loads(source_path.read_text(encoding="utf-8"))
+        source_by_doc = {x["document_number"]: x for x in source_register["source_discovery"]["candidates"]}
+        rows = data["transcriptions"]
+        self.assertEqual(len(rows), 17)
+        counts = {"682436": 7, "792254": 3, "834774": 7}
+        for doc, expected_count in counts.items():
+            self.assertEqual(sum(1 for row in rows if row["document_number"] == doc), expected_count)
+        for row in rows:
+            with self.subTest(row=row["record_id"]):
+                source = source_by_doc[row["document_number"]]
+                self.assertEqual(row["source_pdf_sha256"], source["raw_pdf_sha256"])
+                self.assertEqual(row["source_pdf_byte_length"], source["byte_length"])
+                self.assertGreater(row["source_printed_page"], 0)
+                self.assertEqual(row["source_transcription_status"], "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF")
+                self.assertEqual(decode_cpuid_signature(row["canonical_cpuid_signature"]), row["independently_recomputed_fields"])
+
+    def test_a3_2_independent_bitstring_decoder_matches_primary_mask_shift_decoder(self):
+        import re
+        from Tools.E3_6_3.cpuid_signature import decode_cpuid_signature
+        path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json"
+        rows = json.loads(path.read_text(encoding="utf-8"))["transcriptions"]
+
+        def independent_bit_slice_decode(signature):
+            if not isinstance(signature, str) or re.fullmatch(r"0[xX][0-9a-fA-F]{1,8}", signature) is None:
+                raise ValueError("bad signature")
+            bits = f"{int(signature, 16):032b}"
+            base_family = int(bits[20:24], 2)
+            extended_family = int(bits[4:12], 2)
+            extended_model = int(bits[12:16], 2)
+            base_model = int(bits[24:28], 2)
+            return {
+                "reserved_31_28": int(bits[0:4], 2),
+                "extended_family_27_20": extended_family,
+                "extended_model_19_16": extended_model,
+                "reserved_15_14": int(bits[16:18], 2),
+                "processor_type_13_12": int(bits[18:20], 2),
+                "family_code_11_8": base_family,
+                "model_number_7_4": base_model,
+                "stepping_id_3_0": int(bits[28:32], 2),
+                "normalized_family": base_family + extended_family if base_family == 0xF else base_family,
+                "normalized_model": ((extended_model << 4) | base_model) if base_family in (0x6, 0xF) else base_model,
+            }
+
+        for row in rows:
+            with self.subTest(row=row["record_id"]):
+                primary = decode_cpuid_signature(row["canonical_cpuid_signature"])
+                independent = independent_bit_slice_decode(row["canonical_cpuid_signature"])
+                self.assertEqual(primary, independent)
+                self.assertEqual(primary, row["independently_recomputed_fields"])
+                self.assertEqual(row["independent_check"]["status"], "PASS")
+
+    def test_a3_2_cpuid_transcription_keeps_product_stepping_and_signature_distinct(self):
+        path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        rows = data["transcriptions"]
+        self.assertEqual(len({x["record_id"] for x in rows}), 17)
+        self.assertGreater(len({x["canonical_cpuid_signature"] for x in rows}), 1)
+        self.assertTrue(any(x["canonical_cpuid_signature"] == "0x00090672" for x in rows))
+        self.assertTrue(any(x["canonical_cpuid_signature"] == "0x00090672" and x["product_line"] == "ADL-HX 8+8" for x in rows))
+        self.assertTrue(any(x["source_stepping_label"] == "C0" and x["canonical_cpuid_signature"] == "0x000A06A4" for x in rows))
+        self.assertTrue(any(x["source_stepping_label"] == "A1" and x["canonical_cpuid_signature"] == "0x000C0652" for x in rows))
+        self.assertTrue(any(x["source_stepping_label"] == "A0" and x["canonical_cpuid_signature"] == "0x000B0650" for x in rows))
+        self.assertTrue(all(x["target_profile_status"] == "NOT_SELECTED_BY_THIS_MILESTONE" for x in rows))
+
+    def test_a3_2_rejects_malformed_cpuid_signature_literals(self):
+        from Tools.E3_6_3.cpuid_signature import decode_cpuid_signature
+        for value in ("90672", "0x", "0x100000000", "0xGGGG", None, 0x90672):
+            with self.subTest(value=value):
+                with self.assertRaises((TypeError, ValueError)):
+                    decode_cpuid_signature(value)
+
     def test_a3_classification_contract_fails_closed_on_unresolved_decode_impact(self):
         path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Register.json"
         register = json.loads(path.read_text(encoding="utf-8"))
