@@ -182,6 +182,9 @@ export fn Sharnou_RE_WriteProbe(string input, string output) {
 export fn Sharnou_RE_WriteEndProbe(string input, string output) {
     return sh_span_write_u8(output, 5, 90);
 }
+export fn Sharnou_RE_WriteFourteenProbe(string input, string output) {
+    return sh_span_write_u8(output, 14, 90);
+}
 export fn Sharnou_RE_WriteBadValueProbe(string input, string output) {
     return sh_span_write_u8(output, 0, 256);
 }
@@ -201,8 +204,8 @@ export fn Sharnou_RE_WriteNullProbe(string input, string output) {
     $layout = Get-ImageLayout -Bytes $dllBytes
     $coffCharacteristics = Get-U16At -Bytes $dllBytes -Offset ($layout.Pe + 22)
     Record-Result -Name 'AMD64 PE32+ DLL characteristics and five-section profile' -Passed ($layout.SectionCount -eq 5 -and (($coffCharacteristics -band 0x2000) -ne 0))
-    Record-Result -Name 'Export directory contains twelve named exports' -Passed ($layout.NumberOfFunctions -eq 12 -and $layout.NumberOfNames -eq 12)
-    Record-Result -Name 'Export address/name/ordinal tables use canonical non-overlapping layout' -Passed ($layout.FunctionsRva -eq ($layout.ExportRva + 40) -and $layout.NamesRva -eq ($layout.FunctionsRva + 48) -and $layout.OrdinalsRva -eq ($layout.NamesRva + 48))
+    Record-Result -Name 'Export directory contains thirteen named exports' -Passed ($layout.NumberOfFunctions -eq 13 -and $layout.NumberOfNames -eq 13)
+    Record-Result -Name 'Export address/name/ordinal tables use canonical non-overlapping layout' -Passed ($layout.FunctionsRva -eq ($layout.ExportRva + 40) -and $layout.NamesRva -eq ($layout.FunctionsRva + 52) -and $layout.OrdinalsRva -eq ($layout.NamesRva + 52))
     $exportNames = @()
     for ($i = 0; $i -lt $layout.NumberOfNames; $i++) {
         $nameRva = $layout.NamePointers[$i]
@@ -218,7 +221,7 @@ export fn Sharnou_RE_WriteNullProbe(string input, string output) {
     }
     $sortedExports = $true
     for ($i = 1; $i -lt $exportNames.Count; $i++) { if ([StringComparer]::Ordinal.Compare($exportNames[$i - 1], $exportNames[$i]) -ge 0) { $sortedExports = $false; break } }
-    Record-Result -Name 'All twelve export names are strictly ordinal-sorted' -Passed $sortedExports
+    Record-Result -Name 'All thirteen export names are strictly ordinal-sorted' -Passed $sortedExports
     Record-Result -Name 'DLL .idata is empty and has no import/IAT directories' -Passed ((Get-U32At -Bytes $dllBytes -Offset ($layout.Optional + 120)) -eq 0 -and (Get-U32At -Bytes $dllBytes -Offset ($layout.Optional + 124)) -eq 0 -and (Get-U32At -Bytes $dllBytes -Offset ($layout.Optional + 208)) -eq 0 -and (Get-U32At -Bytes $dllBytes -Offset ($layout.Optional + 212)) -eq 0)
 
     Invoke-DllVerify -Path $dllPath
