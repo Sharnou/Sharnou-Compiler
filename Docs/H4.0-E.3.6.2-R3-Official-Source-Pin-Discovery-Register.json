@@ -1,0 +1,200 @@
+{
+  "artifact": "SHARNOU.H4.E3.6.3.A.OFFICIAL_SOURCE_PIN_DISCOVERY_REGISTER",
+  "version": "1.0.0",
+  "retrieval_date": "2026-12-03",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "status": "DISCOVERY_ONLY_NOT_BYTE_PINNED",
+  "hash_policy": "SHA-256 and byte length must be computed from the exact downloaded raw PDF bytes. No web-page metadata, PDF title, ETag, URL, or revision string substitutes for the file hash.",
+  "intel": {
+    "official_landing_page": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+    "landing_page_version": "Intel SDM version 093; page updated 2026-10-09 (source-discovery observation)",
+    "documentation_changes": {
+      "linked_filename": "252046-085-sdm-change-document.pdf",
+      "observed_cover_document_number": "252046-084",
+      "observed_cover_date": "June 2026",
+      "page_count": 1516,
+      "status": "IDENTITY_DISCREPANCY_BLOCKS_PIN",
+      "url": "https://cdrdv2-public.intel.com/929348/252046-085-sdm-change-document.pdf",
+      "required_resolution": "Download exact file bytes, inspect embedded cover/metadata and Intel landing-page link identity; do not assume filename revision equals cover revision."
+    },
+    "volumes": [
+      {
+        "volume": "2A",
+        "title": "Instruction Set Reference A-L",
+        "document_id": "253666-093US",
+        "revision": "093",
+        "date": "September 2026",
+        "page_count": 697,
+        "url": "https://cdrdv2-public.intel.com/929353/253666-093-sdm-vol-2a.pdf",
+        "sha256": "NOT_OBTAINED",
+        "byte_length": null,
+        "status": "DISCOVERED_NOT_BYTE_PINNED"
+      },
+      {
+        "volume": "2B",
+        "title": "Instruction Set Reference M-U",
+        "document_id": "253667-093US",
+        "revision": "093",
+        "date": "September 2026",
+        "page_count": 771,
+        "url": "https://cdrdv2-public.intel.com/929354/253667-093-sdm-vol-2b.pdf",
+        "sha256": "NOT_OBTAINED",
+        "byte_length": null,
+        "status": "DISCOVERED_NOT_BYTE_PINNED"
+      },
+      {
+        "volume": "2C",
+        "title": "Instruction Set Reference V",
+        "document_id": "326018-093US",
+        "revision": "093",
+        "date": "September 2026",
+        "page_count": 782,
+        "url": "https://cdrdv2-public.intel.com/929355/326018-093-sdm-vol-2c.pdf",
+        "sha256": "NOT_OBTAINED",
+        "byte_length": null,
+        "status": "DISCOVERED_NOT_BYTE_PINNED"
+      },
+      {
+        "volume": "2D",
+        "title": "Instruction Set Reference W-Z",
+        "document_id": "334569-093US",
+        "revision": "093",
+        "date": "September 2026",
+        "page_count": 330,
+        "url": "https://cdrdv2-public.intel.com/929356/334569-093-sdm-vol-2d.pdf",
+        "sha256": "NOT_OBTAINED",
+        "byte_length": null,
+        "status": "DISCOVERED_NOT_BYTE_PINNED"
+      },
+      {
+        "volume": "1",
+        "title": "Basic Architecture",
+        "document_id": "253665-093US",
+        "revision": "093",
+        "date": "September 2026",
+        "page_count": null,
+        "url": null,
+        "sha256": "NOT_OBTAINED",
+        "byte_length": null,
+        "status": "OFFICIAL_LANDING_LINK_IDENTIFIED_DIRECT_PDF_URL_UNRESOLVED"
+      },
+      {
+        "volume": "3A",
+        "title": "System Programming Guide",
+        "document_id": "253668-093US",
+        "revision": "093",
+        "date": "September 2026",
+        "page_count": 528,
+        "url": "https://cdrdv2-public.intel.com/929359/253668-093-sdm-vol-3a.pdf",
+        "sha256": "NOT_OBTAINED",
+        "byte_length": null,
+        "status": "DISCOVERED_NOT_BYTE_PINNED"
+      },
+      {
+        "volume": "3B",
+        "title": "System Programming Guide",
+        "document_id": "253669-093US",
+        "revision": "093",
+        "date": "September 2026",
+        "page_count": 488,
+        "url": "https://cdrdv2-public.intel.com/929360/253669-093-sdm-vol-3b.pdf",
+        "sha256": "NOT_OBTAINED",
+        "byte_length": null,
+        "status": "DISCOVERED_NOT_BYTE_PINNED"
+      },
+      {
+        "volume": "3C",
+        "title": "System Programming Guide",
+        "document_id": "326019-093US",
+        "revision": "093",
+        "date": "September 2026",
+        "page_count": 338,
+        "url": "https://cdrdv2-public.intel.com/929361/326019-093-sdm-vol-3c.pdf",
+        "sha256": "NOT_OBTAINED",
+        "byte_length": null,
+        "status": "DISCOVERED_NOT_BYTE_PINNED"
+      },
+      {
+        "volume": "3D",
+        "title": "System Programming Guide",
+        "document_id": "332831-093US",
+        "revision": "093",
+        "date": "September 2026",
+        "page_count": 254,
+        "url": "https://cdrdv2-public.intel.com/929362/332831-093-sdm-vol-3d.pdf",
+        "sha256": "NOT_OBTAINED",
+        "byte_length": null,
+        "status": "DISCOVERED_NOT_BYTE_PINNED"
+      }
+    ]
+  },
+  "amd": {
+    "official_document_page": "https://docs.amd.com/v/u/en-US/40332_4.09_APM_PUB",
+    "combined_document_id": "40332",
+    "combined_revision": "4.09",
+    "combined_date": "2026-03-09",
+    "combined_pdf_url": "https://docs.amd.com/api/khub/documents/68GKiN0gMEd6bMddsmhPwg/content",
+    "combined_sha256": "NOT_OBTAINED",
+    "combined_byte_length": null,
+    "volume_identity_table": [
+      {
+        "volume": 1,
+        "title": "Application Programming",
+        "publication": "24592",
+        "observed_volume_revision": "3.24",
+        "observed_volume_date": "August 2025",
+        "status": "INTERNAL_VOLUME_IDENTITY_OBSERVED_NOT_INDEPENDENTLY_BYTE_PINNED"
+      },
+      {
+        "volume": 2,
+        "title": "System Programming",
+        "publication": "24593",
+        "observed_volume_revision": null,
+        "observed_volume_date": null,
+        "status": "PUBLICATION_ID_OBSERVED_REVISION_AND_SEPARATE_BYTES_PENDING"
+      },
+      {
+        "volume": 3,
+        "title": "General-Purpose and System Instructions",
+        "publication": "24594",
+        "observed_volume_revision": "3.37",
+        "observed_volume_date": "July 2025",
+        "status": "INTERNAL_VOLUME_IDENTITY_OBSERVED_NOT_INDEPENDENTLY_BYTE_PINNED"
+      },
+      {
+        "volume": 4,
+        "title": "128-Bit, 256-Bit, and 512-bit Media Instructions",
+        "publication": "26568",
+        "observed_volume_revision": null,
+        "observed_volume_date": null,
+        "status": "PUBLICATION_ID_OBSERVED_REVISION_AND_SEPARATE_BYTES_PENDING"
+      },
+      {
+        "volume": 5,
+        "title": "64-Bit Media and x87 Floating-Point Instructions",
+        "publication": "26569",
+        "observed_volume_revision": null,
+        "observed_volume_date": null,
+        "status": "PUBLICATION_ID_OBSERVED_REVISION_AND_SEPARATE_BYTES_PENDING"
+      }
+    ],
+    "rights_review": {
+      "status": "REQUIRED_BEFORE_AMD_SOURCE_IS_USED_TO_DERIVE_OR_PUBLISH_CORPUS",
+      "finding": "The combined public-use document contains a restriction statement concerning reverse engineering/disassembly and says that it grants no intellectual-property license; distribution/use is restricted. Applicability to the intended use of the manual and to technical derivations has not been legally determined.",
+      "action": "Do not reproduce or redistribute AMD manual contents. Before using AMD-derived material as corpus provenance, verify applicable terms/permissions or obtain an appropriately licensed controlling source. This register is not legal advice."
+    }
+  },
+  "global_byte_status": {
+    "raw_pdf_bytes_obtained_in_this_pass": false,
+    "raw_pdf_sha256_values_obtained": 0,
+    "source_page_count": 0,
+    "corpus_vectors_derived": 0,
+    "corpus_frozen": false,
+    "explicit_blockers": [
+      "Raw PDF byte downloads were not available in this pass; no source SHA-256 or byte sizes are claimed.",
+      "Intel documentation-change linked filename and embedded cover revision disagree and require resolution.",
+      "AMD use/distribution terms require review before AMD manuals are relied on for reverse-engineering derivations.",
+      "AMD per-volume revisions and separate document byte identities remain incomplete."
+    ]
+  }
+}
