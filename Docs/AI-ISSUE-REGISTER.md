@@ -1079,3 +1079,13 @@ Final documentation-bearing HEAD `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5` pass
 - A3.4.2-C corrects 615213 as a historical Intel delivery/content identifier for document 341079, supported by Intel's current EDC 341079/version 023 public record and its legacy content-details download target. This reduces the crosswalk's distinct publication count from 12 to 11 and the remaining new-pin/revision workload from 10 to 9. The canonical register and source-pin counts are unchanged.
 - The B workflow's native-process LASTEXITCODE use after PowerShell scripts and a missing content-type field in the synthetic successful-pin test are being corrected so the 18 adversarial evidence-manifest tests actually run and appear in logs.
 - The Core Series 2 P-core reference and the independent Xeon E5 candidate remain open; Intel catalog completeness and errata applicability remain open.
+
+
+## B5 — Current source/decoder gate update (2026-12-03)
+
+- A3.4.2-C exact Windows pass: run 47129388790, commit 71cd0813796e030e08f6c7bdfca800d4a1782ced, 32/32. Current 10th Gen publication is 341079 version 023 (2026-04-01); 615213 is treated as a legacy content-delivery ID for revision 013, not a second current publication. The PDF bytes and old marketing URL redirect remain unpinned/unobserved.
+- A3.4.2-B exact Windows pass: run 47129470794, commit 1ca2eef7f984411daa691c2483e63a9c3eb9a46b. Candidate guards 34/34; evidence-manifest mutation tests 18/18; evidence validator PASS; artifact 15735001889 uploaded and independently inspected. The five public Intel PDFs remain 0/5 byte-pinned because both transports returned HTTP 403 for all five. Preserve 5/5 blocked, do not bypass.
+- Same-head Stage 7A run 47129470604 passed R2.6 170, R2.7.1–R2.7.10 158, 7A 23/23 and run-bound evidence for 114 tracked files.
+- AMD APM revisions previously recorded are not current enough for A4 finalization. Discovery now identifies Vol1 24592 Rev3.25 (May 2026), Vol2 24593 Rev3.46 (Oct 2026), Vol3 24594 Rev3.39 (Oct 2026), Vol4 26568 Rev3.27 (July 2026), Vol5 26569 Rev3.16 (Nov 2021). A4 requires official-byte pins and revision-history comparison for this set before corpus use.
+- A3.4.2-D Core Series 2 with P-cores remains no-public-Specification-Update-ID/source-URL DEFERRED. Do not substitute 834774 (Core Ultra Series 2) or 615781 (performance index).
+- Full Reverse Engineering remains NOT COMPLETE: immutable source-derived corpus, AMD source adjudication, native pointer ABI, Decoder A/B, PE read-only analysis integration and physical-read proof remain open.
