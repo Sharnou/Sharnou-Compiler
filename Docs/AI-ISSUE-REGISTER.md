@@ -1070,3 +1070,12 @@ Final documentation-bearing HEAD `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5` pass
 - The first workflow attempts revealed and repaired the malformed Windows artifact upload path. The redirect-evidence mutation test's expected source-head pin was corrected.
 - **Status: IMPLEMENTATION PRESENT; FINAL CURRENT-HEAD QUALIFICATION PENDING.** Do not mark byte-pin success from workflow completion alone; inspect all five result rows, exact run/head binding and metadata artifact. HTTP 403 remains a blocker; do not bypass it.
 - Canonical Intel source counts remain unchanged. No new hashes have been promoted to the canonical source register.
+
+
+## B5 — A3.4.2-B qualification and A3.4.2-C alias correction (2026-12-03)
+
+- A3.4.2-B exact-head run 47121751956 on `628ca48c1f2e2eff5c15579f11810b91ca6993e4` completed SUCCESS. The candidate/PDF guard suite passed 34/34. The metadata artifact records 5 candidates, 0 byte pins, 5 paired HTTP 403 blockers. Artifact ID 15730456580; ZIP size 1,899 bytes; SHA-256 `bc175e99e87d0813e1881887b588e7847a5d9ecf25e2315b5703c6841b93c85e`.
+- Do not call the five source documents pinned. The workflow result is tooling qualification plus authoritative per-candidate access failure evidence. All source-use/currentness/errata/applicability fields remain unadjudicated.
+- A3.4.2-C corrects 615213 as a historical Intel delivery/content identifier for document 341079, supported by Intel's current EDC 341079/version 023 public record and its legacy content-details download target. This reduces the crosswalk's distinct publication count from 12 to 11 and the remaining new-pin/revision workload from 10 to 9. The canonical register and source-pin counts are unchanged.
+- The B workflow's native-process LASTEXITCODE use after PowerShell scripts and a missing content-type field in the synthetic successful-pin test are being corrected so the 18 adversarial evidence-manifest tests actually run and appear in logs.
+- The Core Series 2 P-core reference and the independent Xeon E5 candidate remain open; Intel catalog completeness and errata applicability remain open.
