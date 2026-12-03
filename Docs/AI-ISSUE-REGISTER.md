@@ -1322,3 +1322,12 @@ Commit `967ece98c7a2221b1cd73176b1dc14416b5f26cb` passed all three Windows workf
 - DLL profile run 47203585201/job 144601560704: SUCCESS, export 26/26, host/span 33/33, String ABI 11/11, Stage 7A 23/23. Artifact 15771154870: 4,388 bytes, SHA-256 `ed3e4cf0b35e68dd216af848d9664159c9b029b290690af81c2c30617c284131`.
 
 These are bounded engineering qualification results, not legal/source or decoder qualification. Issue #136 tracks publisher notice and dataset artifact pins. Corpus remains 0 / NOT_FROZEN.
+
+
+## 2026-12-03 — E.3.6.5.1-B.1/B.2 implementation hardening (local handoff only)
+
+A revised implementation ZIP was generated, but **is not committed to the repository**. The first local review found and corrected four safety/accuracy defects: redirect-prone Hugging Face `resolve` routes, per-file caps whose sum exceeded the aggregate cap, an LLVM copy comparison that accepted a distinct Clang digest, and permissive replacement-decoding of malformed UTF-8. A second correction separates required metadata acquisition success from the rights gate: missing required responses now yield CLI exit 3 and the workflow preserves its diagnostic artifact even on failure.
+
+Local checks: 23/23 offline tests PASS; Python bytecode compile PASS; workflow YAML parse PASS. Local capture could not reach any of the 11 allowlisted metadata hosts because the execution container DNS resolver returned `gaierror`; 0 response bytes were obtained and the capture CLI exited 3 as designed. This does not establish publisher endpoint availability or Windows qualification.
+
+No dataset payload was requested or ingested. B.1 publisher raw pins remain NOT CAPTURED, independent review remains OPEN, B.2 BLOCKED, corpus 0 / NOT_FROZEN. **Next action:** apply the revised package to `audit/h4-e36-2-decoder-contract`, then exact-head qualify it on Windows and inspect the diagnostic/evidence artifact. Issue #136 remains OPEN.
