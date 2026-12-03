@@ -532,3 +532,11 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 ### Run disposition
 - No compiler source, tests, fixtures, build scripts, Engine or game files changed; no workflow was dispatched; no native build/test was run by this scheduled review. Only status documentation and linked issue records are being updated.
 - Next bounded engineering dependency: owner-controlled E.4 adjudication of the preserved original M6 failure versus the isolated Fix1 candidate; then a separate authorization for a same-head 83 + 23 + 39 qualification. Until then, 7B remains proposal-only and no source write or workflow dispatch is authorized.
+
+
+## 2026-12-03 - Default workflow encoding-gate regression
+
+- Current default HEAD: 0204cdb41d9b5c05e8cb413c9b36c843b21d9d24.
+- Windows push run 46828885142 failed in the legacy inline source-encoding step before Stage 7A; native compiler tests were skipped. The check rejects all bytes above 0x7F and failed on Docs/AI-SESSION-STATE.md. This conflicts with AI_START_HERE.md, which permits valid UTF-8 without BOM.
+- Classification: BLOCKED / workflow-policy mismatch; not a compiler failure. Exit code 1; Stage 7A NOT RUN. Preserve the prior exact-head 23/23 run 46366900353 and PR #6 83/83 run 44700641397 as separate historical evidence.
+- Required bounded repair: isolated workflow change to invoke the strict UTF-8/no-BOM validator, reject malformed UTF-8/BOM/NUL, and keep compiler tests gated on validator success. No default-branch workflow write is authorized by the status-only exception.
