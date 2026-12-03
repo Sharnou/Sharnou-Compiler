@@ -28,6 +28,7 @@ try{
         $uri=$null
         if(-not [Uri]::TryCreate($currentUrl,[UriKind]::Absolute,[ref]$uri) -or $uri.Scheme -ne 'https'){throw 'Artifact redirect must use absolute HTTPS.'}
         $request=[System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get,$uri)
+        $request.Headers.UserAgent.ParseAdd('Sharnou-Intel-EDC-Artifact-Audit/1.0')
         if($uri.Host -eq 'api.github.com' -and $hop -eq 0){
             $request.Headers.Authorization=[System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$Token)
             $request.Headers.Accept.ParseAdd('application/vnd.github+json')
