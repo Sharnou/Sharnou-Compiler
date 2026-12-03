@@ -31,8 +31,8 @@ $unlocated=@('332689','334663','338025','613537','615213','714069','714071','914
     [pscustomobject][ordered]@{document_id=$_;status='NO_PUBLIC_EDC_PAGE_ROUTE_CONFIRMED_IN_DISCOVERY_PASS';route_access_attempted=$false;reason='No verified public EDC HTML route was found in this discovery pass. The earlier HTTP 403 remains only an observed response; confidentiality is not inferred.'}
 }
 $verifiedPages=@($results | Where-Object {$_.status -in @('PUBLIC_EDC_PAGE_VERIFIED_PDF_ENDPOINT_NOT_EXPOSED','PUBLIC_EDC_PAGE_AND_DIRECT_PDF_LINK_VERIFIED')}).Count
-$directPins=@($results | Where-Object {$_.status -eq 'PUBLIC_DIRECT_PDF_ROUTE_BYTE_IDENTITY_REVERIFIED'}).Count
-$unresolved=@($results | Where-Object {$_.status -notin @('PUBLIC_EDC_PAGE_VERIFIED_PDF_ENDPOINT_NOT_EXPOSED','PUBLIC_EDC_PAGE_AND_DIRECT_PDF_LINK_VERIFIED','PUBLIC_DIRECT_PDF_ROUTE_BYTE_IDENTITY_REVERIFIED')}).Count
+$directPins = @($results | Where-Object { $_.status -eq 'PUBLIC_DIRECT_PDF_ROUTE_BYTE_IDENTITY_REVERIFIED' }).Count + @($results | ForEach-Object { $_.direct_pdf_byte_results | Where-Object { $_.status -eq 'PASS' } }).Count
+$unresolved=@($results | Where-Object {$_.status -notin @('PUBLIC_EDC_PAGE_VERIFIED_PDF_ENDPOINT_NOT_EXPOSED','PUBLIC_EDC_PAGE_AND_DIRECT_PDF_LINK_VERIFIED','PUBLIC_EDC_PAGE_AND_PDF_BYTE_IDENTITY_REVERIFIED','PUBLIC_EDC_PAGE_AND_PDF_ROUTE_FOUND_BUT_BYTES_BLOCKED','PUBLIC_DIRECT_PDF_ROUTE_BYTE_IDENTITY_REVERIFIED')}).Count
 $manifest=[pscustomobject][ordered]@{
     schema='SHARNOU.INTEL_EDC_PUBLIC_ROUTE_RESOLUTION';schema_version='1.0.0';status=if($unresolved -eq 0 -and $unlocated.Count -eq 0){'PASS'}else{'PARTIAL'}
     repository='Sharnou/Sharnou-Compiler';branch=[string]$env:GITHUB_REF_NAME;head_sha=$head;workflow_run_id=[string]$env:GITHUB_RUN_ID;workflow_run_attempt=[string]$env:GITHUB_RUN_ATTEMPT

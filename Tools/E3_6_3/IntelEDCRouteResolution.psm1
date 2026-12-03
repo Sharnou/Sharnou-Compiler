@@ -176,6 +176,115 @@ function Get-IntelHttpWebRequestBytes {
     throw 'HTTP route did not return a terminal response.'
 }
 
+function Compare-IntelPdfResponsePair {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][string] $DocumentId,
+        [Parameter(Mandatory=$true)][string] $RequestedUrl,
+        [Parameter(Mandatory=$true)] $First,
+        [Parameter(Mandatory=$true)] $Second
+    )
+
+    $firstType = ConvertTo-IntelMediaType -ContentType ([string]$First.content_type)
+    $secondType = ConvertTo-IntelMediaType -ContentType ([string]$Second.content_type)
+    $firstBytes = [byte[]]$First.bytes
+    $secondBytes = [byte[]]$Second.bytes
+
+    $base = [ordered]@{
+        document_id = $DocumentId
+        requested_url = $RequestedUrl
+        first_http_status = [int]$First.status
+        first_content_type = $firstType
+        first_final_url = [string]$First.final_url
+        first_transport = [string]$First.transport
+        second_http_status = [int]$Second.status
+        second_content_type = $secondType
+        second_final_url = [string]$Second.final_url
+        second_transport = [string]$Second.transport
+        independent_match = $false
+    }
+
+    if ([int]$First.status -ne 200 -or [int]$Second.status -ne 200) {
+        $base.status = 'BLOCKED_HTTP_STATUS'
+        $base.first_byte_length = $null
+        $base.second_byte_length = $null
+        $base.first_sha256 = $null
+        $base.second_sha256 = $null
+        $base.reason = 'Both independent unauthenticated retrievals must return HTTP 200.'
+        return [pscustomobject]$base
+    }
+
+    $allowedTypes = @('application/pdf','application/octet-stream','binary/octet-stream')
+    if ($firstType -notin $allowedTypes -or $secondType -notin $allowedTypes) {
+        $base.status = 'BLOCKED_CONTENT_TYPE'
+        $base.first_byte_length = $null
+        $base.second_byte_length = $null
+        $base.first_sha256 = $null
+        $base.second_sha256 = $null
+        $base.reason = 'Both independent retrievals must return a PDF-compatible content type.'
+        return [pscustomobject]$base
+    }
+
+    try {
+        Assert-IntelPdfBytes -Bytes $firstBytes
+        Assert-IntelPdfBytes -Bytes $secondBytes
+    } catch {
+        $base.status = 'INVALID_PDF_PAYLOAD'
+        $base.first_byte_length = [int64]$firstBytes.LongLength
+        $base.second_byte_length = [int64]$secondBytes.LongLength
+        $base.first_sha256 = $null
+        $base.second_sha256 = $null
+        $base.reason = $_.Exception.Message
+        return [pscustomobject]$base
+    }
+
+    $firstHash = Get-IntelSha256 -Bytes $firstBytes
+    $secondHash = Get-IntelSha256 -Bytes $secondBytes
+    $base.first_byte_length = [int64]$firstBytes.LongLength
+    $base.second_byte_length = [int64]$secondBytes.LongLength
+    $base.first_sha256 = $firstHash
+    $base.second_sha256 = $secondHash
+
+    if ($firstBytes.LongLength -ne $secondBytes.LongLength -or $firstHash -ne $secondHash) {
+        $base.status = 'INDEPENDENT_BYTE_IDENTITY_MISMATCH'
+        $base.reason = 'The two permitted unauthenticated transports did not return identical PDF bytes.'
+        return [pscustomobject]$base
+    }
+
+    $base.status = 'PASS'
+    $base.sha256 = $firstHash
+    $base.byte_length = [int64]$firstBytes.LongLength
+    $base.independent_match = $true
+    $base.reason = 'The exact PDF byte length and SHA-256 matched across System.Net.HttpClient and System.Net.HttpWebRequest.'
+    return [pscustomobject]$base
+}
+
+function Get-IntelPdfRouteEvidence {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][string] $DocumentId,
+        [Parameter(Mandatory=$true)][string] $Url
+    )
+
+    try {
+        $first = Get-IntelHttpClientBytes -Url $Url
+        $second = Get-IntelHttpWebRequestBytes -Url $Url
+        return Compare-IntelPdfResponsePair -DocumentId $DocumentId -RequestedUrl $Url -First $first -Second $second
+    } catch {
+        [pscustomobject][ordered]@{
+            document_id = $DocumentId
+            requested_url = $Url
+            status = 'BLOCKED_ROUTE_RETRIEVAL_ERROR'
+            first_byte_length = $null
+            second_byte_length = $null
+            first_sha256 = $null
+            second_sha256 = $null
+            independent_match = $false
+            reason = $_.Exception.Message
+        }
+    }
+}
+
 function ConvertTo-IntelRouteResult {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)] $Candidate,[Parameter(Mandatory=$true)] $First,[Parameter(Mandatory=$true)] $Second)
@@ -185,23 +294,29 @@ function ConvertTo-IntelRouteResult {
     $secondBytes=[byte[]]$Second.bytes
 
     if($Candidate.route_kind -eq 'DIRECT_PUBLIC_CDN_PDF'){
-        try{
-            if($First.status -ne 200 -or $firstType -ne 'application/pdf'){throw "First response was HTTP $($First.status), content type $firstType."}
-            Assert-IntelPdfBytes -Bytes $firstBytes
-            if($Second.status -ne 200 -or $secondType -ne 'application/pdf'){throw "Independent response was HTTP $($Second.status), content type $secondType."}
-            Assert-IntelPdfBytes -Bytes $secondBytes
-            $firstHash=Get-IntelSha256 -Bytes $firstBytes
-            $secondHash=Get-IntelSha256 -Bytes $secondBytes
-            if($firstBytes.LongLength -ne $secondBytes.LongLength -or $firstHash -ne $secondHash){throw 'Independent direct-PDF response byte identity mismatch.'}
-            return [pscustomobject][ordered]@{
-                document_id=[string]$Candidate.document_id;candidate_route=[string]$Candidate.url;route_kind=[string]$Candidate.route_kind
-                status='PUBLIC_DIRECT_PDF_ROUTE_BYTE_IDENTITY_REVERIFIED'
-                first_http_status=$First.status;first_content_type=$firstType;first_final_url=$First.final_url;first_byte_length=[int64]$firstBytes.LongLength;first_sha256=$firstHash;first_transport=$First.transport
-                second_http_status=$Second.status;second_content_type=$secondType;second_final_url=$Second.final_url;second_byte_length=[int64]$secondBytes.LongLength;second_sha256=$secondHash;second_transport=$Second.transport
-                independent_match=$true;revision_currency='NOT_ADJUDICATED';reason='Two independent transports reproduced exact PDF byte length and SHA-256. Revision currency remains subject to cover/history audit.'
-            }
-        }catch{
-            return [pscustomobject][ordered]@{document_id=[string]$Candidate.document_id;candidate_route=[string]$Candidate.url;route_kind=[string]$Candidate.route_kind;status='DIRECT_PDF_ROUTE_NOT_BYTE_PINNED';first_http_status=$First.status;first_content_type=$firstType;first_final_url=$First.final_url;second_http_status=$Second.status;second_content_type=$secondType;second_final_url=$Second.final_url;independent_match=$false;revision_currency='NOT_ADJUDICATED';reason=$_.Exception.Message}
+        $identity = Compare-IntelPdfResponsePair -DocumentId ([string]$Candidate.document_id) -RequestedUrl ([string]$Candidate.url) -First $First -Second $Second
+        $status = if ($identity.status -eq 'PASS') {'PUBLIC_DIRECT_PDF_ROUTE_BYTE_IDENTITY_REVERIFIED'} else {'DIRECT_PDF_ROUTE_NOT_BYTE_PINNED'}
+        return [pscustomobject][ordered]@{
+            document_id=[string]$Candidate.document_id
+            candidate_route=[string]$Candidate.url
+            route_kind=[string]$Candidate.route_kind
+            status=$status
+            direct_pdf_byte_identity=$identity
+            first_http_status=$identity.first_http_status
+            first_content_type=$identity.first_content_type
+            first_final_url=$identity.first_final_url
+            first_byte_length=$identity.first_byte_length
+            first_sha256=$identity.first_sha256
+            first_transport=$identity.first_transport
+            second_http_status=$identity.second_http_status
+            second_content_type=$identity.second_content_type
+            second_final_url=$identity.second_final_url
+            second_byte_length=$identity.second_byte_length
+            second_sha256=$identity.second_sha256
+            second_transport=$identity.second_transport
+            independent_match=$identity.independent_match
+            revision_currency='NOT_ADJUDICATED'
+            reason=$identity.reason
         }
     }
 
@@ -217,8 +332,21 @@ function ConvertTo-IntelRouteResult {
         $links1=@(Get-IntelPdfLinksFromHtml -Html $firstPage -BaseUrl $First.final_url)
         $links2=@(Get-IntelPdfLinksFromHtml -Html $secondPage -BaseUrl $Second.final_url)
         $links=@($links1+$links2 | Select-Object -Unique | Sort-Object)
-        $status=if($links.Count -gt 0){'PUBLIC_EDC_PAGE_AND_DIRECT_PDF_LINK_VERIFIED'}else{'PUBLIC_EDC_PAGE_VERIFIED_PDF_ENDPOINT_NOT_EXPOSED'}
-        $reason=if($links.Count -gt 0){'Both unauthenticated transports confirmed the public EDC page and exposed at least one approved Intel-hosted PDF route.'}else{'Both unauthenticated transports confirmed the public EDC page, but the HTML response did not expose a direct PDF endpoint. No guessed endpoint was synthesized.'}
+        $pdfEvidence = New-Object 'System.Collections.Generic.List[object]'
+        foreach ($pdfUrl in @($links | Select-Object -First 10)) {
+            $pdfEvidence.Add((Get-IntelPdfRouteEvidence -DocumentId $Candidate.document_id -Url $pdfUrl))
+        }
+        $pdfPasses = @($pdfEvidence | Where-Object { $_.status -eq 'PASS' })
+        if ($pdfPasses.Count -gt 0) {
+            $status = 'PUBLIC_EDC_PAGE_AND_PDF_BYTE_IDENTITY_REVERIFIED'
+            $reason = 'Both EDC page transports verified the public page; at least one exposed PDF endpoint returned exact matching PDF bytes over two independent transports.'
+        } elseif ($links.Count -gt 0) {
+            $status = 'PUBLIC_EDC_PAGE_AND_PDF_ROUTE_FOUND_BUT_BYTES_BLOCKED'
+            $reason = 'Both EDC page transports verified the public page and exposed PDF routes, but no exposed PDF route passed independent byte verification.'
+        } else {
+            $status='PUBLIC_EDC_PAGE_VERIFIED_PDF_ENDPOINT_NOT_EXPOSED'
+            $reason='Both unauthenticated transports confirmed the public EDC page, but the HTML response did not expose a direct PDF endpoint. No guessed endpoint was synthesized.'
+        }
     }catch{$status='PUBLIC_EDC_PAGE_NOT_INDEPENDENTLY_VERIFIED';$reason=$_.Exception.Message}
 
     [pscustomobject][ordered]@{
@@ -227,9 +355,9 @@ function ConvertTo-IntelRouteResult {
         first_http_status=$First.status;first_content_type=$firstType;first_final_url=$First.final_url;first_html_byte_length=[int64]$firstBytes.LongLength;first_html_sha256=(Get-IntelSha256 -Bytes $firstBytes);first_page_signals=$pageSignals;first_transport=$First.transport
         second_http_status=$Second.status;second_content_type=$secondType;second_final_url=$Second.final_url;second_html_byte_length=[int64]$secondBytes.LongLength;second_html_sha256=(Get-IntelSha256 -Bytes $secondBytes);second_page_signals=$secondSignals;second_transport=$Second.transport
         independent_semantic_match=($null -ne $pageSignals -and $null -ne $secondSignals -and $pageSignals.verified_public_page -and $secondSignals.verified_public_page)
-        pdf_routes_exposed=@($links);revision='NOT_ADJUDICATED';revision_currency='NOT_ADJUDICATED';reason=$reason
+        pdf_routes_exposed=@($links);direct_pdf_byte_results=@($pdfEvidence.ToArray());verified_pdf_count=$pdfPasses.Count;revision='NOT_ADJUDICATED';revision_currency='NOT_ADJUDICATED';reason=$reason
         redirect_hops_first=@($First.redirect_hops);redirect_hops_second=@($Second.redirect_hops);raw_html_retained_or_uploaded=$false
     }
 }
 
-Export-ModuleMember -Function Test-ApprovedIntelRouteUri, Get-IntelEDCRouteCandidates, ConvertTo-IntelMediaType, Get-IntelPageSignals, Get-IntelPdfLinksFromHtml, Assert-IntelPdfBytes, Get-IntelSha256, Get-IntelHttpClientBytes, Get-IntelHttpWebRequestBytes, ConvertTo-IntelRouteResult
+Export-ModuleMember -Function Test-ApprovedIntelRouteUri, Get-IntelEDCRouteCandidates, ConvertTo-IntelMediaType, Get-IntelPageSignals, Get-IntelPdfLinksFromHtml, Assert-IntelPdfBytes, Get-IntelSha256, Get-IntelHttpClientBytes, Get-IntelHttpWebRequestBytes, Compare-IntelPdfResponsePair, Get-IntelPdfRouteEvidence, ConvertTo-IntelRouteResult

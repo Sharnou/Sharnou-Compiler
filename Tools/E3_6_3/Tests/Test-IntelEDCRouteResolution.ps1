@@ -16,6 +16,20 @@ Assert-False (Test-ApprovedIntelRouteUri 'https://example.com/file.pdf') 'unrela
 Assert-False (Test-ApprovedIntelRouteUri 'https://user@edc.intel.com/file.pdf') 'user information in route rejected'
 Assert-True ((ConvertTo-IntelMediaType 'text/html; charset=utf-8') -eq 'text/html') 'HTML content type parameters are normalized safely'
 Assert-True ((ConvertTo-IntelMediaType 'application/pdf') -eq 'application/pdf') 'PDF content type remains normalized'
+$pdfResponse = [pscustomobject]@{ status=200; content_type='application/pdf'; final_url='https://cdrdv2-public.intel.com/test.pdf'; transport='test'; bytes=$pdf }
+$pdfIdentity = Compare-IntelPdfResponsePair -DocumentId 'TEST-001' -RequestedUrl 'https://edc.intel.com/output/DownloadPdfDocument?id=1' -First $pdfResponse -Second $pdfResponse
+Assert-True ($pdfIdentity.status -eq 'PASS' -and $pdfIdentity.independent_match) 'independent PDF response pair accepted only on exact byte match'
+$changedPdf = [byte[]]$pdf.Clone()
+$changedPdf[100] = 0x79
+$changedResponse = [pscustomobject]@{ status=200; content_type='application/pdf'; final_url='https://cdrdv2-public.intel.com/test.pdf'; transport='test'; bytes=$changedPdf }
+$mismatch = Compare-IntelPdfResponsePair -DocumentId 'TEST-001' -RequestedUrl 'https://edc.intel.com/output/DownloadPdfDocument?id=1' -First $pdfResponse -Second $changedResponse
+Assert-True ($mismatch.status -eq 'INDEPENDENT_BYTE_IDENTITY_MISMATCH' -and -not $mismatch.independent_match) 'different PDF bytes are never pinned as one identity'
+$forbidden = [pscustomobject]@{ status=403; content_type='application/xml'; final_url='https://edc.intel.com/output/DownloadPdfDocument?id=1'; transport='test'; bytes=([byte[]]@()) }
+$blocked = Compare-IntelPdfResponsePair -DocumentId 'TEST-001' -RequestedUrl 'https://edc.intel.com/output/DownloadPdfDocument?id=1' -First $forbidden -Second $forbidden
+Assert-True ($blocked.status -eq 'BLOCKED_HTTP_STATUS' -and $null -eq $blocked.sha256) 'HTTP access failure remains blocked without a hash claim'
+$wrongType = [pscustomobject]@{ status=200; content_type='text/html'; final_url='https://edc.intel.com/output/DownloadPdfDocument?id=1'; transport='test'; bytes=$pdf }
+$wrongTypeResult = Compare-IntelPdfResponsePair -DocumentId 'TEST-001' -RequestedUrl 'https://edc.intel.com/output/DownloadPdfDocument?id=1' -First $wrongType -Second $wrongType
+Assert-True ($wrongTypeResult.status -eq 'BLOCKED_CONTENT_TYPE') 'HTML response is not treated as a PDF'
 
 $html='<!doctype html><html><head><title>Test</title></head><body><h1>Intel Xeon Processor Specification Update</h1><span>ID</span><span>820922</span><span>Public</span><button>Download as PDF</button></body></html>'
 $signals=Get-IntelPageSignals -Html $html -DocumentId '820922'
@@ -41,5 +55,5 @@ $thrown=$false
 try{Assert-IntelPdfBytes -Bytes $badPdf}catch{$thrown=$true}
 Assert-True $thrown 'HTML payload rejected as PDF'
 
-if($script:passed -ne 19){throw "Expected 19 route-resolution tests; passed $script:passed."}
-Write-Host ("Intel EDC route-resolution tests: {0}/19 PASS" -f $script:passed)
+if($script:passed -ne 23){throw "Expected 23 route-resolution tests; passed $script:passed."}
+Write-Host ("Intel EDC route-resolution tests: {0}/23 PASS" -f $script:passed)
