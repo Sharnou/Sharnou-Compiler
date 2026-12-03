@@ -204,6 +204,9 @@ export fn Sharnou_RE_AProbe(string input, string output) {
     $exeExit = $LASTEXITCODE
     $actualExeOutput = (($exeOutput | ForEach-Object { [string]$_ }) -join [Environment]::NewLine).Trim()
     Record-Result -Name 'Existing EXE mode still builds, verifies, and runs' -Passed ($exeExit -eq 0 -and $actualExeOutput -eq '17')
+    $dllProfileAcceptedExe = $false
+    try { & $verifier -Path $exePath -ImageKind DynamicLibrary | Out-Null; $dllProfileAcceptedExe = $true } catch { }
+    Record-Result -Name 'DynamicLibrary verification profile rejects an EXE' -Passed (-not $dllProfileAcceptedExe)
 
     Invoke-CompileReject -Name 'export-declaration-rejected-in-exe-mode' -Source 'export fn Probe(string a, string b) { return 0; }' -Kind Executable
     Invoke-CompileReject -Name 'DLL-requires-at-least-one-explicit-export' -Source 'fn Helper(string a, string b) { return 0; }' -Kind DynamicLibrary
@@ -266,7 +269,7 @@ export fn Sharnou_RE_AProbe(string input, string output) {
         param($b, $l); Set-U32At -Bytes $b -Offset ($l.Optional + 120) -Value ([UInt32]($l.Sections['.idata'].Rva))
     }
 
-    $expectedTotal = 20
+    $expectedTotal = 26
     $actualTotal = $script:passed + $script:failed
     Write-Host ("PE32+ DLL export-profile tests: {0} passed, {1} failed, {2} total." -f $script:passed, $script:failed, $actualTotal)
     if ($actualTotal -ne $expectedTotal) { throw "Test accounting mismatch; expected $expectedTotal, observed $actualTotal." }
@@ -278,6 +281,10 @@ export fn Sharnou_RE_AProbe(string input, string output) {
         repository = 'Sharnou/Sharnou-Compiler'
         branch = 'audit/h4-e36-2-decoder-contract'
         source_head_sha = [string]$env:GITHUB_SHA
+        workflow_run_id = [string]$env:GITHUB_RUN_ID
+        workflow_run_attempt = [string]$env:GITHUB_RUN_ATTEMPT
+        runner_os = [string]$env:RUNNER_OS
+        runner_arch = [string]$env:PROCESSOR_ARCHITECTURE
         disposition = 'PASS_PE32_PLUS_DLL_EXPORT_PROFILE_ONLY'
         test_count = $actualTotal
         passed = $script:passed
