@@ -187,6 +187,7 @@ $relocRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 152))
 $relocSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 156))
 $iatRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 208))
 $iatSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 212))
+if ($ImageKind -eq 'Executable') {
 if ($importSize -lt 20 -or $relocSize -lt 12 -or $iatSize -lt 8) { Fail-PE 'Import, IAT, or relocation directory is missing.' }
 if ($importRva -lt $idata.Rva -or ($importRva + $importSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'Import directory is outside .idata.' }
 if ($iatRva -lt $idata.Rva -or ($iatRva + $iatSize) -gt ($idata.Rva + $idata.VirtualSize)) { Fail-PE 'IAT directory is outside .idata.' }
@@ -236,6 +237,75 @@ foreach ($dll in @('KERNEL32.dll', 'USER32.dll', 'D3D11.dll', 'DXGI.dll')) { if 
 foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'CreateFileA', 'GetFileSizeEx', 'ReadFile', 'CloseHandle', 'GetModuleHandleA', 'CreateThread', 'WaitForSingleObject', 'CreateMutexA', 'ReleaseMutex', 'CreateWindowExA', 'ShowWindow', 'UpdateWindow', 'PeekMessageA', 'TranslateMessage', 'DispatchMessageA', 'DestroyWindow', 'D3D11CreateDeviceAndSwapChain', 'CreateDXGIFactory', 'QueryPerformanceCounter', 'QueryPerformanceFrequency', 'IsWindow')) {
     if (-not $foundImports.Contains($api)) { Fail-PE "Missing required imported API '$api'." }
 }
+} else {
+    if ($importRva -ne 0 -or $importSize -ne 0 -or $iatRva -ne 0 -or $iatSize -ne 0) {
+        Fail-PE 'EXPORTED-1 DLL profile must not carry import or IAT directories.'
+    }
+    if ($relocSize -lt 12 -or $relocRva -lt $reloc.Rva -or ($relocRva + $relocSize) -gt ($reloc.Rva + $reloc.VirtualSize)) {
+        Fail-PE 'DLL base-relocation directory is missing or outside .reloc.'
+    }
+    $idataOffset = [int]$idata.RawPointer
+    for ($i = 0; $i -lt [int]$idata.RawSize; $i++) {
+        if ($bytes[$idataOffset + $i] -ne 0) { Fail-PE 'No-import DLL .idata section must be all zero bytes.' }
+    }
+    $exportRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 112))
+    $exportSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 116))
+    if ($exportRva -ne $edata.Rva -or $exportSize -ne $edata.VirtualSize -or $exportSize -lt 40) {
+        Fail-PE 'Export directory must cover the complete .edata virtual payload exactly.'
+    }
+    $exportOffset = Convert-RvaToOffset -Rva $exportRva -Size 40 -Sections $sections.ToArray() -FileSize $bytes.Length
+    $moduleNameRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($exportOffset + 12))
+    $ordinalBase = [UInt64](Read-U32 -Bytes $bytes -Offset ($exportOffset + 16))
+    $numberOfFunctions = [UInt64](Read-U32 -Bytes $bytes -Offset ($exportOffset + 20))
+    $numberOfNames = [UInt64](Read-U32 -Bytes $bytes -Offset ($exportOffset + 24))
+    $functionsRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($exportOffset + 28))
+    $namesRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($exportOffset + 32))
+    $ordinalsRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($exportOffset + 36))
+    if ($ordinalBase -ne 1 -or $numberOfFunctions -eq 0 -or $numberOfFunctions -gt 4096 -or $numberOfNames -ne $numberOfFunctions) {
+        Fail-PE 'DLL export counts or ordinal base violate the canonical Sharnou export profile.'
+    }
+    $expectedFunctionsRva = $exportRva + 40
+    $expectedNamesRva = $expectedFunctionsRva + (4 * $numberOfFunctions)
+    $expectedOrdinalsRva = $expectedNamesRva + (4 * $numberOfNames)
+    if ($functionsRva -ne $expectedFunctionsRva -or $namesRva -ne $expectedNamesRva -or $ordinalsRva -ne $expectedOrdinalsRva) {
+        Fail-PE 'Export function, name, and ordinal tables are not in the canonical non-overlapping layout.'
+    }
+    Assert-RvaRangeWithin -Rva $functionsRva -Size (4 * $numberOfFunctions) -RegionRva $exportRva -RegionSize $exportSize -Description 'Export address table'
+    Assert-RvaRangeWithin -Rva $namesRva -Size (4 * $numberOfNames) -RegionRva $exportRva -RegionSize $exportSize -Description 'Export name pointer table'
+    Assert-RvaRangeWithin -Rva $ordinalsRva -Size (2 * $numberOfNames) -RegionRva $exportRva -RegionSize $exportSize -Description 'Export ordinal table'
+    $moduleName = Read-AsciiZWithinRange -Rva $moduleNameRva -RegionRva $exportRva -RegionSize $exportSize -Sections $sections.ToArray() -Bytes $bytes -Description 'Export DLL name'
+    if ($moduleName -cne 'Sharnou.dll') { Fail-PE 'DLL export name must be the canonical Sharnou.dll identity.' }
+    $stringCursor = $moduleNameRva + [UInt64]$moduleName.Length + 1
+    $lastName = $null
+    $functionTargets = [System.Collections.Generic.HashSet[UInt32]]::new()
+    for ($index = 0; $index -lt [int]$numberOfNames; $index++) {
+        $nameRva = [UInt64](Read-U32 -Bytes $bytes -Offset ((Convert-RvaToOffset -Rva $namesRva -Size (4 * $numberOfNames) -Sections $sections.ToArray() -FileSize $bytes.Length) + (4 * $index)))
+        if ($nameRva -ne $stringCursor) { Fail-PE 'Export strings are overlapping, reordered, or contain unaccounted gaps.' }
+        $exportName = Read-AsciiZWithinRange -Rva $nameRva -RegionRva $exportRva -RegionSize $exportSize -Sections $sections.ToArray() -Bytes $bytes -Description 'Export name'
+        if ($exportName -notmatch '^[A-Za-z_][A-Za-z0-9_]{0,127}$') { Fail-PE 'Export name is not a permitted ASCII identifier.' }
+        if ($null -ne $lastName -and [StringComparer]::Ordinal.Compare($lastName, $exportName) -ge 0) {
+            Fail-PE 'Export name pointer table is not strictly ordinal-sorted or contains a duplicate.'
+        }
+        $ordinalOffset = Convert-RvaToOffset -Rva $ordinalsRva -Size (2 * $numberOfNames) -Sections $sections.ToArray() -FileSize $bytes.Length
+        $ordinalIndex = [UInt64](Read-U16 -Bytes $bytes -Offset ($ordinalOffset + (2 * $index)))
+        if ($ordinalIndex -ne [UInt64]$index) { Fail-PE 'Export name-to-ordinal mapping is invalid, duplicated, or nondeterministic.' }
+        $functionOffset = Convert-RvaToOffset -Rva $functionsRva -Size (4 * $numberOfFunctions) -Sections $sections.ToArray() -FileSize $bytes.Length
+        $functionRva = [UInt32](Read-U32 -Bytes $bytes -Offset ($functionOffset + (4 * $ordinalIndex)))
+        if ($functionRva -eq 0 -or $functionRva -lt $text.Rva -or $functionRva -ge ($text.Rva + $text.VirtualSize)) {
+            Fail-PE 'Export function RVA is null or does not resolve inside executable .text.'
+        }
+        if (-not $functionTargets.Add($functionRva)) { Fail-PE 'Multiple named exports alias the same function RVA in the canonical profile.' }
+        $null = Convert-RvaToOffset -Rva $functionRva -Size 1 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $stringCursor += [UInt64]$exportName.Length + 1
+        $lastName = $exportName
+    }
+    if ($stringCursor -ne ($exportRva + $exportSize)) { Fail-PE 'Export directory contains trailing or unreferenced bytes.' }
+    $entryOffset = Convert-RvaToOffset -Rva $entryRva -Size 6 -Sections $sections.ToArray() -FileSize $bytes.Length
+    $expectedDllMain = [byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)
+    for ($j = 0; $j -lt $expectedDllMain.Length; $j++) {
+        if ($bytes[$entryOffset + $j] -ne $expectedDllMain[$j]) { Fail-PE 'DLL entrypoint must be the loader-lock-safe TRUE stub.' }
+    }
+}
 $relocOffset = Convert-RvaToOffset -Rva $relocRva -Size $relocSize -Sections $sections.ToArray() -FileSize $bytes.Length
 $pageRva = [UInt64](Read-U32 -Bytes $bytes -Offset $relocOffset)
 $blockSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($relocOffset + 4))
@@ -249,4 +319,8 @@ $anchorOffset = Convert-RvaToOffset -Rva $rdata.Rva -Size 8 -Sections $sections.
 $anchor = Read-U64 -Bytes $bytes -Offset $anchorOffset
 if ($anchor -ne ($imageBase + $entryRva)) { Fail-PE 'Relocation anchor does not equal ImageBase + entry-point RVA.' }
 
-Write-Host ("PE verifier: PASS - AMD64 PE32+, 4 sections, {0} DLLs, {1} APIs, dynamic .text supported." -f $foundDlls.Count, $foundImports.Count) -ForegroundColor Green
+if ($ImageKind -eq 'DynamicLibrary') {
+    Write-Host ("PE verifier: PASS - AMD64 PE32+ DLL, 5 sections, {0} named exports, no OS imports." -f $numberOfNames) -ForegroundColor Green
+} else {
+    Write-Host ("PE verifier: PASS - AMD64 PE32+, 4 sections, {0} DLLs, {1} APIs, dynamic .text supported." -f $foundDlls.Count, $foundImports.Count) -ForegroundColor Green
+}
