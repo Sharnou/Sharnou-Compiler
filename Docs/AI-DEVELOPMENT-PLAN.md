@@ -836,3 +836,23 @@ The initial A3.3 attempt 47069255394 remains retained as historical FAILED evide
 The final A3.3 ledger/report and AI plan/session/issue register are committed at `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5`, tree `163ccef4d8ba064d665872799bd488f5705b9c9c`. Windows Stage 7A push run **47070123904** / job **144127096382** completed SUCCESS: R2.6 170/170, R2.7.1–R2.7.8 144/144, encoding 5/5, repository 81/81 UTF-8/no-BOM, Stage 7A 23/23, and 98 exact-head evidence bindings. Artifact 15701361914: ZIP SHA-256 `98a069e348d14044cd0b0d5286ed032702b55f02bff576294133bb8cd4b8f805`; embedded JSON SHA-256 `6e7fedb188592b218b3ffdab0c211abd30a19e67e982984ee1ddc64ca57a7194`. Both hashes were independently recomputed. This is a push-run qualification; no same-head pull_request event confirmation is claimed.
 
 The 16-item A3.3 candidate set is adjudicated, but A3.4 full Intel product-update catalog/item reconciliation remains the immediate next milestone. AMD APM source terms, B/C/D corpus milestones and E.3.6.4-ABI remain pending.
+
+
+## Current Intel A3.4 progress — 2026-12-03
+
+**E.3.6.3-A3.4.0 is exact-head Windows-qualified as a source-census snapshot, not as full Intel EDC closure.** It pins the discovery input by Intel Git commit/blob and deterministically enumerates its Specification Update references.
+
+Current census facts: 43 release-note sections, 35 unique numeric linked document IDs, 3 already byte-pinned initial seeds, 32 not yet byte-pinned, 11 legacy Intel product-update URLs and one title-only/unlinked “Intel Core Series 2 Processors with P-cores” reference. The newest release section 20261110 contains nine linked document IDs. This release-note snapshot is only a secondary discovery index; it is not the entire Intel EDC catalog.
+
+Exact A3.4.0 code-bearing head `ca1bdfc9650a9c5e052253074e022a4bfb06f7c7`, tree `e7d425f97a69324e1481bfeaccaf6764a1d5dffa`; Windows Stage 7A push run 47076622858/job 144149440717 SUCCESS; R2.6 170/170; R2.7.1–R2.7.9 151/151; encoding 5/5; repository 83/83; Stage 7A 23/23; source binding 101 inputs. Artifact 15704710855; ZIP SHA-256 `e021f9fa5a6c3d7548f1fff89f867a7f94726c1686d3538114f10ea85c4b741f`; embedded JSON SHA-256 `19f353724d9e105060af5f78713a3e7c431c67e097cfe7eb6df24f277ecfa5c5`. Both hashes independently recomputed.
+
+**Next engineering gates:**
+1. **A3.4.1** — independently pin exact raw bytes for the 32 remaining numeric IDs using separate retrieval implementations; include HTTP status/content type, PDF structural checks, exact byte count/SHA256, no raw PDFs persisted/uploaded.
+2. **A3.4.2** — resolve the 11 legacy URL references and one title-only Core Series 2 P-core reference to official current document IDs/revisions, or retain explicit blockers.
+3. **A3.4.3** — reconcile against the authoritative Intel EDC Datasheets and Specification Updates catalog; list families/doc IDs absent from the release-note snapshot and resolve supersession/revision chains.
+4. **A3.4.4** — produce a full per-document erratum/clarification/spec-change inventory with page/table/status/product/stepping/normative section anchors.
+5. **A3.4.5** — reconcile the 16 targeted A3.3 classifications against current revisions and adjudicate all mandatory items, with unresolved potential decoder impact fail-closing the affected scope.
+6. **A3.4.6** — exact evidence-qualified Intel A3 closure.
+7. Parallel **A4** AMD APM per-volume pinning/source-use disposition and **E.3.6.4-ABI** Sharnou-owned 64-bit pointer/length ABI proof. B/C/D remains gated.
+
+No selected CPU SKU, no vector, no frozen corpus and no native Decoder A/B or physical-read pass are claimed.

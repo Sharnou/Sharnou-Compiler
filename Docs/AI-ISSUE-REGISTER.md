@@ -1001,3 +1001,14 @@ This ledger covers 16 targeted candidates, not all items in the three source doc
 ## Final A3.3 exact-head evidence record — 2026-12-03
 
 Final documentation-bearing HEAD `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5` passed Stage 7A Windows push run 47070123904/job 144127096382. R2.6 170/170; R2.7 144/144; source encoding 5/5; repository 81/81 UTF-8/no-BOM; Stage7A 23/23; 98 exact-head inputs. Artifact 15701361914 / ZIP SHA-256 `98a069e348d14044cd0b0d5286ed032702b55f02bff576294133bb8cd4b8f805`; embedded JSON SHA-256 `6e7fedb188592b218b3ffdab0c211abd30a19e67e982984ee1ddc64ca57a7194`. Independent digest recheck passed. No separate same-head PR event confirmation is claimed. A3.4 remains open.
+
+
+## 2026-12-03 — A3.4.0 Intel candidate census qualified
+
+- Exact pinned discovery source: Intel microcode data repository commit `d71fe4e2f0f70a49ebbac7f2c7e915f181361974`, releasenote.md blob `7b6882a7c0abb5540863657d80704cdeb680edd6`, 157,503 bytes.
+- Census: 43 release sections; 35 unique numeric Specification Update IDs; 3 seed docs already byte-pinned; 32 linked documents still unpinned; 11 legacy URLs; 1 unlinked title-only Core Series 2 P-core reference. This source is not an exhaustive EDC catalog.
+- Exact-head Windows qualification on ca1bdfc9650a9c5e052253074e022a4bfb06f7c7: run 47076622858/job 144149440717 SUCCESS. R2.6 170/170, R2.7.1–R2.7.9 151/151, encoding 5/5, repository 83/83, Stage 7A 23/23, evidence binding 101 files.
+- Artifact 15704710855; ZIP SHA-256 `e021f9fa5a6c3d7548f1fff89f867a7f94726c1686d3538114f10ea85c4b741f`; embedded JSON SHA-256 `19f353724d9e105060af5f78713a3e7c431c67e097cfe7eb6df24f277ecfa5c5`; both independently recomputed and embedded HEAD/tree match.
+- Failed attempts 47075965076 and 47076175541 are retained; the first had one stale A3.3 status assertion; the second had the evidence-writer suite-key mismatch. Both were fixed and final 151/151 PASS.
+- Next: A3.4.1 byte-pin 32 remaining docs; A3.4.2 reconcile legacy/unlinked references; A3.4.3 compare with official Intel EDC catalog; A3.4.4 complete item inventory; A3.4.5 full errata impact adjudication; A3.4.6 Intel evidence closure. A4 AMD source/terms disposition and E.3.6.4-ABI remain parallel.
+- No owner approval, signature, personal commitment or identity disclosure is required or claimed. No SKU chosen, no vector or frozen corpus, no native decoder/ABI/physical-read qualification.

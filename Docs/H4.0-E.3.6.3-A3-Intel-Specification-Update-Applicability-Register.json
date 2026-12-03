@@ -10,7 +10,7 @@
     "technical_gate": "EXACT_SOURCE_BYTES + CPUID_SCOPE_BINDING + ITEM_LEVEL_APPLICABILITY_CLASSIFICATION + INDEPENDENT_REVIEW",
     "owner_accepted_event": "Optional governance metadata only when an actual event exists; never generated, inferred or required."
   },
-  "status": "A3_3_TARGETED_ITEM_ADJUDICATION_COMPLETE_A3_4_0_CENSUS_SNAPSHOT_GENERATED_CATALOG_CLOSURE_PENDING",
+  "status": "A3_3_TARGETED_ITEM_ADJUDICATION_COMPLETE_A3_4_0_CENSUS_WINDOWS_QUALIFIED_FULL_CATALOG_CLOSURE_PENDING",
   "scope_contract": {
     "decoder_model": "VENDOR_NEUTRAL_AMD64_ARCHITECTURAL_DECODER",
     "target_product_sku_scope": "NOT_SELECTED",
@@ -224,8 +224,8 @@
     {
       "id": "E.3.6.3-A3.4",
       "title": "Intel Specification Update Catalog Census and Remaining-Item Reconciliation",
-      "status": "A3.4.0_CENSUS_GENERATED_FULL_EDC_RECONCILIATION_PENDING",
-      "exit": "The pinned 43-release Intel microcode history, all 35 linked document IDs, 11 legacy URLs and one unlinked title-only candidate are accounted for; then byte-pin, reconcile with EDC, inventory each item and adjudicate all in-scope items. This release-note snapshot is not itself the complete EDC catalog."
+      "status": "A3_4_0_CENSUS_WINDOWS_QUALIFIED_FULL_EDC_RECONCILIATION_PENDING",
+      "exit": "A3.4.0 is qualified as a secondary-source candidate census: 43 pinned release sections, 35 numeric document IDs, 11 legacy links and one unresolved title-only reference. A3.4 closure still requires byte-pinning remaining docs, reconciliation against the authoritative EDC collection, complete item inventory and impact adjudication."
     },
     {
       "id": "E.3.6.3-A4",
@@ -417,7 +417,7 @@
     "corpus_frozen": false
   },
   "a3_4_0_census": {
-    "status": "GENERATED_PENDING_EXACT_HEAD_WINDOWS_QUALIFICATION",
+    "status": "EXACT_HEAD_WINDOWS_QUALIFIED",
     "path": "Docs/H4.0-E.3.6.3-A3.4.0-Intel-Microcode-Release-Note-Candidate-Census.json",
     "source_upstream_commit": "d71fe4e2f0f70a49ebbac7f2c7e915f181361974",
     "source_upstream_blob_sha1": "7b6882a7c0abb5540863657d80704cdeb680edd6",
@@ -430,6 +430,44 @@
     "full_intel_edc_catalog_proven": false,
     "product_sku_selected": false,
     "owner_approval_required": false,
-    "owner_approval_claimed": false
+    "owner_approval_claimed": false,
+    "qualification": {
+      "status": "EXACT_HEAD_WINDOWS_QUALIFIED",
+      "head_sha": "ca1bdfc9650a9c5e052253074e022a4bfb06f7c7",
+      "tree_sha": "e7d425f97a69324e1481bfeaccaf6764a1d5dffa",
+      "workflow_run_id": 47076622858,
+      "workflow_run_number": 1088,
+      "job_id": 144149440717,
+      "conclusion": "SUCCESS",
+      "test_results": {
+        "r26": "170/170 PASS",
+        "r27_1_through_r27_9": "151/151 PASS",
+        "source_encoding": "5/5 PASS",
+        "repository_utf8_no_bom_files": 83,
+        "stage7a": "23/23 PASS",
+        "source_binding_files": 101
+      },
+      "evidence_artifact": {
+        "id": 15704710855,
+        "name": "r2-7-evidence-binding-47076622858-attempt-1",
+        "zip_bytes": 10095,
+        "zip_sha256": "e021f9fa5a6c3d7548f1fff89f867a7f94726c1686d3538114f10ea85c4b741f",
+        "embedded_json_name": "r2-7-evidence-binding.json",
+        "embedded_json_bytes": 32757,
+        "embedded_json_sha256": "19f353724d9e105060af5f78713a3e7c431c67e097cfe7eb6df24f277ecfa5c5",
+        "embedded_status": "PASS",
+        "embedded_head_sha": "ca1bdfc9650a9c5e052253074e022a4bfb06f7c7",
+        "embedded_tree_sha": "e7d425f97a69324e1481bfeaccaf6764a1d5dffa",
+        "independently_recomputed": true
+      },
+      "limitations": [
+        "This qualifies the declared Stage 7A repository/contract/test/evidence scope only.",
+        "It does not establish the completeness of Intel's EDC catalog.",
+        "The 32 remaining document IDs are discovery-only and not byte-pinned.",
+        "The 11 legacy product-update references and one unlinked candidate remain unresolved.",
+        "No full per-document errata inventory or completed A3.4 impact adjudication is claimed.",
+        "No product SKU, decoder vector or frozen corpus is claimed."
+      ]
+    }
   }
 }

@@ -100,7 +100,7 @@ class R279IntelCandidateCensusTests(unittest.TestCase):
         self.assertFalse(policy["owner_approval_claimed"])
         self.assertFalse(policy["product_sku_selected"])
         self.assertEqual(self.census["status"],
-            "CENSUS_SNAPSHOT_QUALIFIED_FULL_INTEL_EDC_CATALOG_CLOSURE_NOT_PROVEN")
+            "EXACT_HEAD_WINDOWS_QUALIFIED_CENSUS_SNAPSHOT_FULL_INTEL_EDC_CATALOG_CLOSURE_NOT_PROVEN")
         self.assertFalse(self.census["existing_a3_3_boundary"]["corpus_frozen"])
         self.assertEqual(self.census["existing_a3_3_boundary"]["vectors_derived"], 0)
 
