@@ -79,6 +79,65 @@ function New-AsciiBuffer {
     if ($bytes.Length -gt 0) { [Runtime.InteropServices.Marshal]::Copy($bytes, 0, $ptr, $bytes.Length) }
     return [pscustomobject]@{ Pointer = $ptr; Length = [UInt32]$bytes.Length; Bytes = $bytes }
 }
+function New-ParallelNativeCall {
+    param([Type] $DelegateType)
+    $dynamic = [System.Reflection.Emit.DynamicMethod]::new(
+        'SharnouNativeExportWorker',
+        [void],
+        [Type[]]@([object]),
+        [System.Threading.WaitCallback].Module,
+        $true
+    )
+    $il = $dynamic.GetILGenerator()
+    $state = $il.DeclareLocal([object[]])
+    $result = $il.DeclareLocal([int])
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Castclass, [object[]])
+    $il.Emit([System.Reflection.Emit.OpCodes]::Stloc, $state)
+
+    # state[0] is the strongly typed native export delegate.
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldloc, $state)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_0)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldelem_Ref)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Castclass, $DelegateType)
+    # state[1..4] are the exact Win64 pointer/length argument tuple.
+    for ($i = 1; $i -le 4; $i++) {
+        $il.Emit([System.Reflection.Emit.OpCodes]::Ldloc, $state)
+        switch ($i) {
+            1 { $slot = [System.Reflection.Emit.OpCodes]::Ldc_I4_1 }
+            2 { $slot = [System.Reflection.Emit.OpCodes]::Ldc_I4_2 }
+            3 { $slot = [System.Reflection.Emit.OpCodes]::Ldc_I4_3 }
+            4 { $slot = [System.Reflection.Emit.OpCodes]::Ldc_I4_4 }
+        }
+        $il.Emit($slot)
+        $il.Emit([System.Reflection.Emit.OpCodes]::Ldelem_Ref)
+        if ($i -eq 1 -or $i -eq 3) { $il.Emit([System.Reflection.Emit.OpCodes]::Unbox_Any, [IntPtr]) }
+        else { $il.Emit([System.Reflection.Emit.OpCodes]::Unbox_Any, [UInt32]) }
+    }
+    $il.Emit([System.Reflection.Emit.OpCodes]::Callvirt, $DelegateType.GetMethod('Invoke'))
+    $il.Emit([System.Reflection.Emit.OpCodes]::Stloc, $result)
+
+    # Store result in state[5][state[6]], then signal state[7].
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldloc, $state)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_5)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldelem_Ref)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Castclass, [int[]])
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldloc, $state)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_6)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldelem_Ref)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Unbox_Any, [int])
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldloc, $result)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Stelem_I4)
+
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldloc, $state)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldc_I4_7)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ldelem_Ref)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Castclass, [System.Threading.ManualResetEvent])
+    $il.Emit([System.Reflection.Emit.OpCodes]::Callvirt, [System.Threading.ManualResetEvent].GetMethod('Set'))
+    $il.Emit([System.Reflection.Emit.OpCodes]::Pop)
+    $il.Emit([System.Reflection.Emit.OpCodes]::Ret)
+    return $dynamic.CreateDelegate([System.Threading.WaitCallback])
+}
 try {
     if (-not [Environment]::Is64BitProcess -or -not [Environment]::Is64BitOperatingSystem) { throw 'The DLL ABI host qualification requires a 64-bit Windows process and OS.' }
     if (-not (Test-Path -LiteralPath $dllPath -PathType Leaf)) { throw "Sharnou-generated DLL is missing: $dllPath" }
@@ -143,7 +202,32 @@ try {
     }
     Record-Result -Name 'Repeated real native export calls remain deterministic across 256 invocations' -Passed $repeatedPassed
 
-    $expectedTotal = 10
+    $workerCount = 8
+    $concurrentResults = [int[]]::new($workerCount)
+    $events = New-Object 'System.Collections.Generic.List[System.Threading.ManualResetEvent]'
+    $parallelCallback = New-ParallelNativeCall -DelegateType $delegateType
+    try {
+        for ($i = 0; $i -lt $workerCount; $i++) {
+            $events.Add([System.Threading.ManualResetEvent]::new($false))
+            $state = [object[]]@(
+                $aCall, $inputLeft.Pointer, [UInt32]$inputLeft.Length,
+                $outputRight.Pointer, [UInt32]$outputRight.Length,
+                $concurrentResults, [int]$i, $events[$i]
+            )
+            $queued = [System.Threading.ThreadPool]::QueueUserWorkItem($parallelCallback, $state)
+            if (-not $queued) { throw "ThreadPool rejected native export worker $i." }
+        }
+        for ($i = 0; $i -lt $workerCount; $i++) {
+            if (-not $events[$i].WaitOne(15000)) { throw "Native export worker $i timed out." }
+        }
+        $concurrentPassed = $true
+        foreach ($value in $concurrentResults) { if ($value -ne 2) { $concurrentPassed = $false; break } }
+        Record-Result -Name 'Eight concurrent native calls are re-entrant and return independent deterministic results' -Passed $concurrentPassed
+    } finally {
+        foreach ($event in $events) { $event.Dispose() }
+    }
+
+    $expectedTotal = 11
     $total = $script:passed + $script:failed
     Write-Host ("Native DLL host invocation tests: {0} passed, {1} failed, {2} total." -f $script:passed, $script:failed, $total)
     if ($total -ne $expectedTotal -or $script:failed -ne 0) { throw "Host invocation accounting/qualification failed: expected $expectedTotal records, observed $total, failures $($script:failed)." }
@@ -170,8 +254,8 @@ try {
         test_sha256 = Get-FileSha256 -Path $MyInvocation.MyCommand.Path
         export_names = @('Sharnou_RE_AProbe', 'Sharnou_RE_ZProbe')
         pointer_values_hex = @(('0x{0:X16}' -f $inputHigh), ('0x{0:X16}' -f $outputHigh))
-        qualification_scope = @('LoadLibraryW', 'GetProcAddress exact export names', 'Win64 four integer-slot pointer/length ABI', 'actual 64-bit pointer dereference', 'exact byte lengths', 'null/zero-length pair', 'deterministic repeated native calls')
-        explicit_nonclaims = @('no output-buffer writes or capacity enforcement', 'no concurrent-thread/reentrancy proof', 'no generic span primitives', 'no instruction semantics', 'no Decoder A/B', 'no normative vector corpus', 'no DPRB physical-read proof')
+        qualification_scope = @('LoadLibraryW', 'GetProcAddress exact export names', 'Win64 four integer-slot pointer/length ABI', 'actual 64-bit pointer dereference', 'exact byte lengths', 'null/zero-length pair', 'deterministic repeated native calls', 'eight concurrent calls through the same read-only synthetic export')
+        explicit_nonclaims = @('no output-buffer writes or capacity enforcement', 'no general-purpose synchronization primitive qualification', 'no generic span primitives', 'no instruction semantics', 'no Decoder A/B', 'no normative vector corpus', 'no DPRB physical-read proof')
     }
     $evidencePath = Join-Path $build 'pe-dll-host-invocation-evidence.json'
     [IO.File]::WriteAllText($evidencePath, ($evidence | ConvertTo-Json -Depth 8), $utf8)
