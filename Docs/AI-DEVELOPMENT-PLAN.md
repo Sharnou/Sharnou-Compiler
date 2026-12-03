@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** Internal Win64 string pointer/length ABI is qualified within its four-GP-slot contract; further external ABI/unwind/stack-argument work must be separately scoped. The full Decoder A/B work remains gated on Intel source-use/distribution adjudication and a legitimate immutable normative corpus.
+**Current focus:** The current head is regression-clean for Stage 7A and the source-use safety gates. The internal Win64 four-GP-slot String ABI is qualified within its narrow contract. Do not begin Decoder A/B or corpus release while Intel source-use/distribution and normative provenance remain unresolved; AMD APM-derived reverse engineering remains excluded. Next work is evidence-only source-scope adjudication and separate external/stack/unwind ABI requirements, not decoder implementation.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -1085,3 +1085,21 @@ The ABI pass is explicitly limited to internal Win64 string pointer/length pairs
 6. Extend ABI testing for external function entrypoints, stack parameters, varargs, FP/vector args and exception/unwind interoperability where required.
 
 The project is not complete while these requirements remain open. No owner attestation is part of this gate.
+
+
+## Current-head validation - 2026-12-03
+
+The latest current branch head `c826cb78c0521ed248ee8e5e866ec6f0f0b5886d` passed Stage 7A Windows run `47175142303`: R2.6 170, R2.7.1-R2.7.10 158, Stage 7A 23/23, exact evidence binding 124 tracked inputs. Artifact `15759902079`, 12,201 bytes, SHA-256 `3b73866021c18d7cff74d097d9e4c0f607e1a164857c561d331e05934cca1e0e`.
+
+The internal Win64 String pointer/length ABI was repeated at `47174929945` / job `144498059907` and passed 11/11. The compiler, verifier and ABI test source hashes were unchanged from the previously qualified code head. Artifact `15758244976`: 1,442 bytes, SHA-256 `12ffe85d410f21c3f79f82d1e1543aaea3fa260d7344003a042bc4aa8a7baeb9`.
+
+The source-use safety gate and static-only Intel/AMD source workflows remain qualified. These outcomes do not close vendor source-use scope, Intel catalog/errata or product stepping, public corpus eligibility, external C ABI/stack/unwind, Decoder A/B or DPRB.
+
+### Remaining blockers
+
+- Intel SDM narrow software implementation notice versus general Terms for public/commercial distribution and a public derived corpus: DEFERRED, not legally resolved.
+- Intel catalog completeness, product-update current PDF/revision, 835486 PDF, HCC H-stepping applicability, and 83 title-only/deferred errata summaries: OPEN/DEFERRED.
+- AMD APM-derived reverse engineering: EXCLUDED under the observed 40332 Rev4.09 notice unless new authoritative terms or verified permission changes that scope.
+- Corpus: zero vectors, NOT_FROZEN, source scope PARTIAL, source use NOT_ADJUDICATED.
+- Decoder A/B: NOT IMPLEMENTED; no physical-read boundary test has run.
+- Internal ABI pass does not qualify exported C ABI, stack arguments, varargs, floating/vector arguments, exception/unwind interoperability.

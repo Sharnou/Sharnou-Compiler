@@ -1179,3 +1179,11 @@ Exact run 47174605094 / job 144496906070 on code head 4b7dbc804d344be044d99a7ea4
 Same-head Stage 7A run 47174604981 passed R2.6 170, R2.7.1-R2.7.10 158, Stage 7A 23/23 and evidence binding 124 inputs. Artifact 15759726815 (12,205 bytes; SHA-256 9a0ddaab2e13eaf7c09ae7318831e034dd30270b49490969d07ab454b2fa0807).
 
 Qualified scope is internal Win64 string pointer/length pairs in RCX/RDX, RDX/R8 and R8/R9, pointer dereference, typed parameter checks, four GP slots and 32-byte shadow/home space. External C ABI, stack parameters, varargs, FP/vector calling convention, exception/unwind, native decoder and physical-read qualification remain open.
+
+
+## Current-head regression snapshot - 2026-12-03
+
+- Current head `c826cb78c0521ed248ee8e5e866ec6f0f0b5886d`: Stage 7A run `47175142303` SUCCESS; R2.6 170, R2.7.1-R2.7.10 158, Stage 7A 23/23, evidence binding 124 inputs. Artifact `15759902079`.
+- Internal Win64 String ABI repeat `47174929945` SUCCESS, 11/11, on `4126345c6bcce8c2078733208aa24875e540a25d`; compiler/verifier/test source identities match the earlier ABI-tested commit. Artifact `15758244976`.
+- A3.4.6-B exact-head source-use controls and static Intel/AMD workflows passed on their tested code/test head. No vendor requests were made and no source-acquisition artifacts were generated.
+- Remaining system blockers unchanged: public Intel use/corpus scope, Intel EDC catalog/errata/product applicability, AMD APM scope exclusion, zero-vector corpus, Decoder A/B absence, DPRB not run, and the wider exported/stack/varargs/FP/vector/unwind ABI.
