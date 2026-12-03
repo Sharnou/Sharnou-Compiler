@@ -1569,12 +1569,48 @@ $textRva = [UInt32]0x1000
 $textVirtualSpan = Align-Up -Value $codeBytes.Length -Alignment 0x1000
 if ($script:DataLength -gt 0x1000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 4096." }
 $dataVirtualSpan = Align-Up -Value ([Math]::Max(8, $script:DataLength)) -Alignment 0x1000
-$idataVirtualSpan = Align-Up -Value 0x800 -Alignment 0x1000
+$idataLength = if ($script:OutputKind -eq 'DynamicLibrary') { 0x200 } else { 0x800 }
+$idataVirtualSpan = Align-Up -Value $idataLength -Alignment 0x1000
 $relocVirtualSpan = Align-Up -Value 12 -Alignment 0x1000
 $dataRva = [UInt32]([long]$textRva + [long]$textVirtualSpan)
 $idataRva = [UInt32]([long]$dataRva + [long]$dataVirtualSpan)
 $relocRva = [UInt32]([long]$idataRva + [long]$idataVirtualSpan)
-$sizeOfImage = [UInt32]([long]$relocRva + [long]$relocVirtualSpan)
+$edataRva = [UInt32]([long]$relocRva + [long]$relocVirtualSpan)
+$edataBytes = [byte[]]@(); $edataVirtualSpan = [UInt32]0; $exportDirectorySize = [UInt32]0
+if ($script:OutputKind -eq 'DynamicLibrary') {
+    $exportNames = [string[]]@($exportedFunctions | ForEach-Object { [string]$_.Name })
+    [Array]::Sort($exportNames, [StringComparer]::Ordinal)
+    $exportCount = $exportNames.Length
+    if ($exportCount -le 0 -or $exportCount -gt 4096) { throw "Unsupported DLL export count: $exportCount." }
+    $functionsOffset = 40; $namesOffset = $functionsOffset + (4 * $exportCount)
+    $ordinalsOffset = $namesOffset + (4 * $exportCount)
+    $cursor = $ordinalsOffset + (2 * $exportCount)
+    $moduleName = 'Sharnou.dll'; $moduleNameOffset = $cursor
+    $cursor += [Text.Encoding]::ASCII.GetByteCount($moduleName) + 1
+    $nameOffsets = [System.Collections.Generic.Dictionary[string, int]]::new([System.StringComparer]::Ordinal)
+    foreach ($exportName in $exportNames) { $nameOffsets.Add($exportName, $cursor); $cursor += [Text.Encoding]::ASCII.GetByteCount($exportName) + 1 }
+    $edataBytes = [byte[]]::new($cursor)
+    Set-U32 -Buffer $edataBytes -Offset 12 -Value ([UInt32]([long]$edataRva + [long]$moduleNameOffset))
+    Set-U32 -Buffer $edataBytes -Offset 16 -Value 1
+    Set-U32 -Buffer $edataBytes -Offset 20 -Value ([UInt32]$exportCount)
+    Set-U32 -Buffer $edataBytes -Offset 24 -Value ([UInt32]$exportCount)
+    Set-U32 -Buffer $edataBytes -Offset 28 -Value ([UInt32]([long]$edataRva + [long]$functionsOffset))
+    Set-U32 -Buffer $edataBytes -Offset 32 -Value ([UInt32]([long]$edataRva + [long]$namesOffset))
+    Set-U32 -Buffer $edataBytes -Offset 36 -Value ([UInt32]([long]$edataRva + [long]$ordinalsOffset))
+    Set-AsciiZ -Buffer $edataBytes -Offset $moduleNameOffset -Value $moduleName
+    for ($exportIndex = 0; $exportIndex -lt $exportCount; $exportIndex++) {
+        $exportName = $exportNames[$exportIndex]; $function = $script:Functions[$exportName]
+        if (-not $script:CodeLabels.ContainsKey([string]$function.Label)) { throw "Missing export target label '$exportName'." }
+        $functionRva = [UInt32]([long]$textRva + [long]$script:CodeLabels[[string]$function.Label])
+        Set-U32 -Buffer $edataBytes -Offset ($functionsOffset + (4 * $exportIndex)) -Value $functionRva
+        Set-U32 -Buffer $edataBytes -Offset ($namesOffset + (4 * $exportIndex)) -Value ([UInt32]([long]$edataRva + [long]$nameOffsets[$exportName]))
+        Set-U16 -Buffer $edataBytes -Offset ($ordinalsOffset + (2 * $exportIndex)) -Value ([UInt16]$exportIndex)
+        Set-AsciiZ -Buffer $edataBytes -Offset $nameOffsets[$exportName] -Value $exportName
+    }
+    $edataVirtualSpan = [UInt32](Align-Up -Value $edataBytes.Length -Alignment 0x1000)
+    $exportDirectorySize = [UInt32]$edataBytes.Length
+}
+$sizeOfImage = if ($script:OutputKind -eq 'DynamicLibrary') { [UInt32]([long]$edataRva + [long]$edataVirtualSpan) } else { [UInt32]([long]$relocRva + [long]$relocVirtualSpan) }
 if ([UInt64]$sizeOfImage -gt [UInt32]::MaxValue) { throw 'Linked image exceeds the PE32+ 32-bit RVA address space.' }
 
 # Patch RIP-relative data references, IAT calls, conditional branches, and internal rel32 calls.
@@ -1602,12 +1638,13 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 # Milestone 5 import builder. Existing IAT offsets (0x70, 0x78, 0x80, and 0x90)
 # stay stable within .idata. Lookup tables use the disjoint 0x500-0x610 range;
 # no lookup table may overlap any IAT slot or import-by-name string. Emit-CallIat rebases target RVAs after section placement.
-$idata = [byte[]]::new(0x800)
-# Keep the eight 20-byte IMAGE_IMPORT_DESCRIPTOR rows and null terminator above 0x700.
-# The fixed IAT slots occupy 0x70..0x178, so descriptor storage must not overlap them.
-$descriptorBase = 0x700
-$importDirectorySize = 0xB4
-if (($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
+$idata = [byte[]]::new($idataLength)
+# DLL images have no OS imports in EXPORTED-1. The historical EXE import map is unchanged.
+$descriptorBase = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0x700 }
+$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0xB4 }
+if ($importDirectorySize -gt 0 -and ($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
+$importSets = @()
+if ($script:OutputKind -eq 'Executable') {
 $importSets = @(
     [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x500; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
     [pscustomobject]@{ Descriptor = 0x14; Lookup = 0x520; Iat = 0x90; Dll = 'USER32.dll'; Names = @('wsprintfA') },
@@ -1618,6 +1655,7 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
     [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') }
 )
+}
 $apiNameRvas = @{}
 $nameCursor = 0x280
 foreach ($set in $importSets) {
@@ -1654,6 +1692,7 @@ foreach ($set in $importSets) {
         Set-U64 -Buffer $idata -Offset ($set.Lookup + ($apiIndex * 8)) -Value ([UInt64]$hintRva)
         Set-U64 -Buffer $idata -Offset ($set.Iat + ($apiIndex * 8)) -Value ([UInt64]$hintRva)
     }
+}
 }
 $script:StdLibIatOffsets = @{
     'GetStdHandle' = [UInt32]0x70; 'WriteFile' = [UInt32]0x78; 'ExitProcess' = [UInt32]0x80; 'wsprintfA' = [UInt32]0x90
