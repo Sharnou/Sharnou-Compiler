@@ -252,10 +252,8 @@ class VectorContractTests(unittest.TestCase):
         result["architectural_validity"] = "INVALID"
         result["decoder_support"] = "NOT_APPLICABLE"
         result["feature_eligibility"] = "NOT_APPLICABLE"
-        result.pop("instruction_length", None)
-        result.pop("instruction_bytes_hex", None)
         result["candidate_extent"] = {"state": "DETERMINED", "length": 1, "bytes_hex": "90"}
-        result.pop("next_decode_address", None)
+        # Retain the original length/bytes/next address to assert that INVALID rejects them.
         self._set_record(envelope, r263.seal(expected))
         envelope["vector"]["vector_kind"] = "INVALID"
         self._seal_vector(envelope)
@@ -270,10 +268,8 @@ class VectorContractTests(unittest.TestCase):
         result["architectural_validity"] = "INDETERMINATE"
         result["decoder_support"] = "NOT_EVALUATED"
         result["feature_eligibility"] = "NOT_EVALUATED"
-        result.pop("instruction_length", None)
-        result.pop("instruction_bytes_hex", None)
         result["candidate_extent"] = {"state": "INCOMPLETE"}
-        result.pop("next_decode_address", None)
+        # Retain the original length/bytes/next address to assert that TRUNCATED rejects them.
         self._set_record(envelope, r263.seal(expected))
         envelope["vector"]["vector_kind"] = "TRUNCATED"
         self._seal_vector(envelope)

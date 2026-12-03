@@ -113,6 +113,14 @@ def _validate_expected_record(
         "$.vector.expected_record_json.record_sha256",
     )
 
+    _require_equal(
+        vector_input["bytes_sha256"],
+        _sha256(raw),
+        "VECTOR.INPUT_HASH_MISMATCH",
+        "bytes_sha256 does not match the exact supplied bytes",
+        "$.vector.input.bytes_sha256",
+    )
+
     address = record_input.get("instruction_address", {})
     pairs = (
         ("bytes_hex", "bytes_hex"),
@@ -133,13 +141,6 @@ def _validate_expected_record(
             f"$.vector.expected_record_json.record.input.{record_field}",
         )
 
-    _require_equal(
-        vector_input["bytes_sha256"],
-        _sha256(raw),
-        "VECTOR.INPUT_HASH_MISMATCH",
-        "bytes_sha256 does not match the exact supplied bytes",
-        "$.vector.input.bytes_sha256",
-    )
     if vector_input["execution_mode"] != "AMD64":
         _fail("VECTOR.MODE_UNSUPPORTED", "only AMD64 long mode is in this vector schema", "$.vector.input.execution_mode")
 
