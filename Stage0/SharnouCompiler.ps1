@@ -1797,7 +1797,7 @@ try {
 }
 $sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash
 $outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
-Write-Host "Created native x64 PE32+ $outputLabel: $outputFullPath"
+Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
 if ($script:OutputKind -eq 'DynamicLibrary') { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata; explicit exports; no OS imports.' }
 else { Write-Host 'Sections: .text, .rdata, .idata, .reloc; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll' }
