@@ -118,7 +118,7 @@ function Get-IntelSdmManifestEntry {
         $finalUrl = $response.RequestMessage.RequestUri.AbsoluteUri
         $etag = if ($null -ne $response.Headers.ETag) { $response.Headers.ETag.ToString() } else { $null }
         $lastModified = if ($null -ne $response.Content.Headers.LastModified) {
-            $response.Content.Headers.LastModified.Value.ToUniversalTime().ToString('o')
+            $response.Content.Headers.LastModified.ToUniversalTime().ToString('o')
         } else { $null }
 
         New-IntelPdfManifestEntry -Document $Document -Bytes $bytes -StatusCode $status -ContentType $contentType -FinalUrl $finalUrl -ETag $etag -LastModified $lastModified -RetrievedUtc ([DateTime]::UtcNow.ToString('o')) -MinimumBytes $MinimumBytes
