@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** E.3.6.4-EXPORTED-1 is now QUALIFIED on exact-head Windows evidence: Sharnou PE32+ DLL writer and deterministic exports pass 26/26 adversarial/profile checks, with internal String ABI 11/11 and preserved EXE/Stage 7A 23/23. R2.6 170/170, R2.7.1-R2.7.10 158/158, encoding 142 files and exact evidence binding 124 inputs also pass. Next is real PowerShell host invocation and safe span ABI qualification. The overall Reverse Engineering system remains INCOMPLETE; source-use/corpus gates remain blocking for decoder semantics.
+**Current focus:** E.3.6.4-EXPORTED-1 through EXPORTED-5 are qualified on exact-head Windows evidence, bounded to synthetic DLL/export/span probes. R2.6 170/170; R2.7.1-R2.7.10 158/158; Stage 7A 23/23; encoding 143/143; exact binding 124 files. DLL profile 26/26; host/span/guard page 33/33; internal String ABI 11/11; EXE compatibility PASS. A 7,168-byte Sharnou PE32+ DLL with 13 exports was built, loaded and invoked. Decoder A/B, normative corpus and DPRB remain open; overall Reverse Engineering is INCOMPLETE.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -1163,3 +1163,32 @@ EXPORTED-1 does not call the DLL from an external host. `LoadLibraryW`/`GetProcA
 **Next:** E.3.6.4-EXPORTED-4 — PowerShell 5.1 host invocation via in-box .NET interop, without `Add-Type` or a secondary compiler; validate exact Win64 pointer/length mapping, null/zero-length cases, result values, high addresses and re-entrancy. Then finish EXPORTED-2/3/5.
 
 Normative-source blockers remain unchanged: Intel distribution/derived-corpus use NOT_ADJUDICATED; AMD APM-derived RE EXCLUDED; corpus 0/NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB physical-read proof NOT RUN. Overall Reverse Engineering remains INCOMPLETE. PR #128 remains OPEN / DRAFT / UNMERGED.
+
+
+## 2026-12-03 — E.3.6.4-EXPORTED-1 through EXPORTED-5 qualified
+
+**Status: QUALIFIED within the synthetic DLL/export/host/span fixture scope.**
+
+Exact tested HEAD: `510517dc642d4d78f6050ca4d5c613a0019e87f3`.
+
+- Stage 7A / cross-artifact run [47189309644](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47189309644), job 144550042583: SUCCESS. R2.6 170/170; R2.7.1–R2.7.10 158/158; Stage 7A 23/23; UTF-8/no-BOM 143/143; exact evidence binding 124 inputs. Artifact 15765648084, 12,195 bytes, SHA-256 `7f6fa5250acfb3f26baaa5006cb95547bc69dd59f67d951f67fcb5b6acfe1ed9`.
+- DLL/host run [47189309041](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47189309041), job 144550058079: SUCCESS on the same HEAD. DLL writer/verifier 26/26; native PowerShell 5.1 host, span and PAGE_NOACCESS guard tests 33/33; internal ABI 11/11; EXE control PASS with output `17`; Stage 7A 23/23.
+- Built Sharnou DLL: 7,168 bytes; SHA-256 `0455aaa4d42f8497c84fb52d1bf6b0ce972e14e7ccd66811b35090ad429f4bbf`; 13 named exports; strict PE32+ DLL verifier PASS. Artifact 15765637997, 4,390 bytes, SHA-256 `a4c87e988066ad3cff2cde0ca614a9a100a1259e3fb711bdba2ca9661283175e`.
+
+### Qualified capabilities
+
+- Explicit source export declarations with exactly two typed String pointer/length arguments and integer return, mapped to RCX/RDX/R8/R9.
+- Sharnou PE32+ DLL writer, IMAGE_FILE_DLL, side-effect-free TRUE entrypoint, deterministic sorted export names/ordinal map and read-only export metadata. Separate strict DLL verifier profile; default EXE writer/verifier behavior preserved.
+- Actual Windows host loading with LoadLibraryW/GetProcAddress and managed delegates generated using in-box Reflection.Emit; no Add-Type, external compiler, assembler, linker, package or downloaded toolchain.
+- Input/output unmanaged pointers above 4 GiB; exact byte lengths; pointer/length ABI mapping; null, zero-length, negative/out-of-range, offset-15, byte-value, pointer-endpoint overflow, output mutation and deterministic repeated calls.
+- Eight concurrent native bounded-span reads.
+- Guard-page qualification: real two-page VirtualAlloc region with second page PAGE_NOACCESS. Valid final-accessible-byte reads/writes passed; read offset 15 and exact caller-request-end reads/writes rejected without an access violation.
+- Existing EXE control and 23-case Stage 7A suite remain green.
+
+### Remaining system gates
+
+The new span helpers are not an instruction decoder and the PAGE_NOACCESS tests are not DPRB-PROTOCOL-2 qualification against Decoder A/B. The exported symbols used by the tests are synthetic probes; no instruction semantics, vendor-derived vectors, or decoder implementation were added.
+
+Intel public/commercial implementation and derived-corpus distribution use remain NOT_ADJUDICATED; Intel catalog/current revision/errata/processor applicability remain PARTIAL; AMD APM-derived RE remains EXCLUDED pending authoritative permission or changed controlling terms. Automatic source acquisition remains disabled. Corpus 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB hardware-watchpoint proof against real decoder exports NOT RUN; final differential and PE-analysis integration NOT COMPLETE.
+
+**Overall Reverse Engineering remains INCOMPLETE.** Keep PR #128 open/draft/unmerged, and do not promote this bounded native ABI qualification into a decoder or system-completion claim.
