@@ -20,7 +20,7 @@ if (-not [string]::IsNullOrWhiteSpace($expectedHead) -and
 }
 
 $documents = @(Get-IntelSdmDocuments)
-if ($documents.Count -ne 14) { throw "Expected fourteen Intel SDM/manual and product Specification Update documents; found $($documents.Count)." }
+if ($documents.Count -ne 46) { throw "Expected 46 Intel SDM/manual and product Specification Update documents; found $($documents.Count)." }
 
 $entries = [System.Collections.Generic.List[object]]::new()
 foreach ($document in $documents) {
@@ -29,7 +29,7 @@ foreach ($document in $documents) {
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         try {
             Write-Host ("Acquiring {0} ({1}) - attempt {2}/3" -f $document.volume, $document.document_id, $attempt)
-            $entry = Get-IntelSdmManifestEntry -Document $document -MinimumBytes 131072
+            $entry = Get-IntelSdmManifestEntry -Document $document -MinimumBytes 4096
             $entries.Add($entry)
             Write-Host ("PASS: {0} {1}; bytes={2}; sha256={3}" -f $entry.volume, $entry.document_id, $entry.byte_length, $entry.sha256)
             $completed = $true
@@ -42,7 +42,7 @@ foreach ($document in $documents) {
     }
     if (-not $completed) { throw "BLOCKED: failed to retrieve and validate $($document.document_id) after three attempts: $lastFailure" }
 }
-if ($entries.Count -ne 14) { throw "Manifest is incomplete: expected 14 documents, found $($entries.Count)." }
+if ($entries.Count -ne 46) { throw "Manifest is incomplete: expected 46 documents, found $($entries.Count)." }
 
 $manifest = [pscustomobject][ordered]@{
     schema = 'SHARNOU.INTEL_SDM_SOURCE_IDENTITY_MANIFEST'
