@@ -143,7 +143,7 @@ try {
     }
     Record-Result -Name 'Repeated real native export calls remain deterministic across 256 invocations' -Passed $repeatedPassed
 
-    $expectedTotal = 9
+    $expectedTotal = 10
     $total = $script:passed + $script:failed
     Write-Host ("Native DLL host invocation tests: {0} passed, {1} failed, {2} total." -f $script:passed, $script:failed, $total)
     if ($total -ne $expectedTotal -or $script:failed -ne 0) { throw "Host invocation accounting/qualification failed: expected $expectedTotal records, observed $total, failures $($script:failed)." }
