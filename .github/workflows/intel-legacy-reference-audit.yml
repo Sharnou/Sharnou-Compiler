@@ -1,11 +1,12 @@
-name: E.3.6.3-A3.4.2 Legacy Intel reference reconciliation
+name: E.3.6.3-A3.4.2-C 10th Generation Intel legacy content-ID alias reconciliation
 on:
   push:
     branches:
       - audit/h4-e36-2-decoder-contract
     paths:
       - 'Docs/H4.0-E.3.6.3-A3.4.2-Legacy-Reference-Reconciliation.json'
-      - 'Tools/E3_6_3_A3_4_2/**'
+      - 'Docs/H4.0-E.3.6.3-A3.4.2-C-10th-Gen-Content-ID-Alias-Reconciliation.md'
+      - 'Tools/E3_6_3_A3_4_2/Tests/Test-LegacyReferenceReconciliation.ps1'
       - '.github/workflows/intel-legacy-reference-audit.yml'
 permissions:
   contents: read
@@ -13,20 +14,23 @@ concurrency:
   group: intel-legacy-reference-audit-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  audit:
+  reconcile:
     runs-on: windows-latest
     steps:
-      - name: Checkout exact candidate
+      - name: Checkout exact source head
         uses: actions/checkout@v4
-      - name: Run Windows PowerShell 5.1 structural and mutation tests
+      - name: Run 37 legacy-reference identity and alias assertions
         shell: powershell
         run: |
           & .\Tools\E3_6_3_A3_4_2\Tests\Test-LegacyReferenceReconciliation.ps1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Verify canonical source register is unchanged by the additive audit
+          if (-not $?) { throw 'A3.4.2-C crosswalk suite failed.' }
+          Write-Host 'A342C_CROSSWALK_SUITE_COMPLETE'
+      - name: Preserve non-promotion invariants
         shell: powershell
         run: |
-          $ledger = Get-Content -Raw -Encoding UTF8 '.\Docs\H4.0-E.3.6.3-A3.4.2-Legacy-Reference-Reconciliation.json' | ConvertFrom-Json
-          if ($ledger.scope.canonical_source_register_modified -ne $false) { throw 'A3.4.2 must not mutate the canonical source register.' }
-          if ($ledger.scope.new_sha256_claims -ne 0) { throw 'A3.4.2 may not fabricate byte hashes.' }
-          Write-Host 'PASS: A3.4.2 is additive and does not promote source-byte evidence.'
+          $j = Get-Content -LiteralPath '.\Docs\H4.0-E.3.6.3-A3.4.2-Legacy-Reference-Reconciliation.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($j.scope.canonical_source_register_modified -ne $false) { throw 'Crosswalk must not mutate the canonical source register.' }
+          if ($j.scope.canonical_source_pin_counts_promoted -ne $false) { throw 'Crosswalk must not promote byte pins.' }
+          if ($j.scope.new_sha256_claims -ne 0) { throw 'Crosswalk must not fabricate source hashes.' }
+          if ($j.scope.candidate_document_ids_identified -ne 11) { throw 'Expected eleven publication document identities.' }
+          Write-Host 'A342C_NON_PROMOTION_COMPLETE'
