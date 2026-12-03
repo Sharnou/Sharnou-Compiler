@@ -58,9 +58,14 @@ $bad=$sample|ConvertTo-Json -Depth 20|ConvertFrom-Json;$bad.results[0].status='U
 Assert-Rejects {Test-IntelPdfEvidenceManifest -Manifest $bad -ExpectedHead 'c66a23de1014e3e2cfc68296089f134796485b78' -ExpectedRunId '47119083458'} 'unknown row status rejected'
 $partial=$sample|ConvertTo-Json -Depth 20|ConvertFrom-Json
 $row=$partial.results[0]
-$row.status='BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED';$row.first_status_code=200;$row.second_status_code=200;$row.first_content_type='application/pdf';$row.second_content_type='application/pdf'
-$row.first_sha256='a'*64;$row.second_sha256='a'*64;$row.sha256='a'*64
-$row.byte_length=5000;$row.first_byte_length=5000;$row.second_byte_length=5000
+$row.status='BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED';$row.first_status_code=200;$row.second_status_code=200
+Add-Member -InputObject $row -NotePropertyName first_content_type -NotePropertyValue 'application/pdf'
+Add-Member -InputObject $row -NotePropertyName second_content_type -NotePropertyValue 'application/pdf'
+Add-Member -InputObject $row -NotePropertyName first_sha256 -NotePropertyValue ('a'*64)
+Add-Member -InputObject $row -NotePropertyName second_sha256 -NotePropertyValue ('a'*64)
+Add-Member -InputObject $row -NotePropertyName sha256 -NotePropertyValue ('a'*64)
+Add-Member -InputObject $row -NotePropertyName byte_length -NotePropertyValue 5000
+$row.first_byte_length=5000;$row.second_byte_length=5000
 $partial.byte_pinned_count=1;$partial.blocked_count=4
 $accepted=Test-IntelPdfEvidenceManifest -Manifest $partial -ExpectedHead 'c66a23de1014e3e2cfc68296089f134796485b78' -ExpectedRunId '47119083458'
 Assert-True ($accepted.byte_pinned_count -eq 1 -and $accepted.blocked_count -eq 4) 'partial results may contain a single independently verified pin'
