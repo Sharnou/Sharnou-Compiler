@@ -222,7 +222,7 @@ try {
         if ($pointer -eq [IntPtr]::Zero) { throw "GetProcAddress could not resolve span export '$name'." }
         $spanCalls[$name] = [Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($pointer, $delegateType)
     }
-    Record-Result -Name 'GetProcAddress and Win64 delegates resolve all ten bounded-span test exports' -Passed ($spanCalls.Count -eq 10)
+    Record-Result -Name 'GetProcAddress and Win64 delegates resolve all eleven bounded-span test exports' -Passed ($spanCalls.Count -eq 11)
 
     $inputLeft = New-AsciiBuffer -Value 'left'
     $outputRight = New-AsciiBuffer -Value 'right' # kept immutable for the existing A/Z and concurrency controls
