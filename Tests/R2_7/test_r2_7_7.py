@@ -131,6 +131,55 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
         self.assertEqual(changes["independent_reverification"]["status"], "PASS")
 
 
+    def test_a3_cpu_profile_contract_separates_architectural_decode_from_sku_errata(self):
+        path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Register.json"
+        register = json.loads(path.read_text(encoding="utf-8"))
+        contract = register["scope_contract"]
+        self.assertEqual(contract["decoder_model"], "VENDOR_NEUTRAL_AMD64_ARCHITECTURAL_DECODER")
+        self.assertEqual(contract["target_product_sku_scope"], "NOT_SELECTED")
+        self.assertFalse(contract["product_sku_specific_execution_errata_are_universal_decoder_oracle"])
+        self.assertIn("vendor_id", contract["architecture_decode_profile_dimensions"])
+        self.assertIn("architectural_feature_set", contract["architecture_decode_profile_dimensions"])
+        self.assertEqual(register["status"], "PROFILE_NEUTRAL_CONTRACT_DEFINED_DISCOVERY_ONLY")
+        self.assertEqual(register["a3_0_exit_status"]["source_byte_pin_count"], 0)
+        self.assertEqual(register["a3_0_exit_status"]["item_level_errata_adjudicated"], 0)
+        self.assertFalse(register["a3_0_exit_status"]["corpus_frozen"])
+
+    def test_a3_specification_update_discoveries_are_never_mislabeled_as_byte_pinned(self):
+        path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Register.json"
+        register = json.loads(path.read_text(encoding="utf-8"))
+        candidates = register["source_discovery"]["candidates"]
+        self.assertEqual(len(candidates), 3)
+        expected = {
+            ("682436", "041", "October 2026"),
+            ("792254", "026", "November 2026"),
+            ("834774", "025", "November 2026"),
+        }
+        actual = {(x["document_number"], x["revision"], x["publication_date"]) for x in candidates}
+        self.assertEqual(actual, expected)
+        for candidate in candidates:
+            with self.subTest(document=candidate["document_number"]):
+                self.assertEqual(candidate["status"], "DISCOVERED_METADATA_ONLY_NOT_BYTE_PINNED")
+                self.assertIsNone(candidate["raw_pdf_sha256"])
+                self.assertIsNone(candidate["byte_length"])
+                self.assertTrue(candidate["direct_pdf_url"].startswith("https://edc.intel.com/output/DownloadPdfDocument?id="))
+
+    def test_a3_classification_contract_fails_closed_on_unresolved_decode_impact(self):
+        path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Register.json"
+        register = json.loads(path.read_text(encoding="utf-8"))
+        classifications = {x["id"]: x for x in register["item_classifications"]}
+        required = {
+            "DECODE_RULE_CHANGE",
+            "FEATURE_ENUMERATION_OR_GATING",
+            "PRODUCT_EXECUTION_ERRATUM",
+            "DOCUMENTATION_ONLY_CHANGE",
+            "NO_DECODER_IMPACT",
+            "UNRESOLVED_POTENTIAL_DECODER_IMPACT",
+        }
+        self.assertEqual(set(classifications), required)
+        self.assertEqual(classifications["UNRESOLVED_POTENTIAL_DECODER_IMPACT"]["corpus_effect"].split(".")[0], "BLOCKS A3 closure for the affected family/feature scope and cannot enter a PASS denominator")
+        self.assertIn("No owner signature", (ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Contract.md").read_text(encoding="utf-8"))
+
     def test_unpinned_sources_rights_issues_and_corpus_freeze_stay_fail_closed(self):
         register = load_register()
         self.assertFalse(register["global_byte_status"]["corpus_frozen"])

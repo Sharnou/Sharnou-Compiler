@@ -97,10 +97,13 @@ def tracked_input_paths() -> list[str]:
         "Tools/E3_6_3/",
     )
     docs_prefix = "Docs/H4.0-E.3.6.2-"
+    a3_prefixes = (
+        "Docs/H4.0-E.3.6.3-A3-",
+    )
     selected = [
         path for path in paths
         if path in exact or path.startswith(prefixes) or
-        path.startswith(docs_prefix)
+        path.startswith(docs_prefix) or path.startswith(a3_prefixes)
     ]
     return sorted(set(selected))
 

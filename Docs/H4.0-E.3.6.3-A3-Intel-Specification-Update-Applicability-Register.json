@@ -1,0 +1,196 @@
+{
+  "artifact": "SHARNOU.H4.E3.6.3.A3.INTEL_SPECIFICATION_UPDATE_APPLICABILITY_REGISTER",
+  "version": "1.0.0",
+  "created_date": "2026-12-03",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "governing_policy": {
+    "owner_approval_required": false,
+    "owner_approval_claimed": false,
+    "technical_gate": "EXACT_SOURCE_BYTES + CPUID_SCOPE_BINDING + ITEM_LEVEL_APPLICABILITY_CLASSIFICATION + INDEPENDENT_REVIEW",
+    "owner_accepted_event": "Optional governance metadata only when an actual event exists; never generated, inferred or required."
+  },
+  "status": "PROFILE_NEUTRAL_CONTRACT_DEFINED_DISCOVERY_ONLY",
+  "scope_contract": {
+    "decoder_model": "VENDOR_NEUTRAL_AMD64_ARCHITECTURAL_DECODER",
+    "target_product_sku_scope": "NOT_SELECTED",
+    "product_sku_specific_execution_errata_are_universal_decoder_oracle": false,
+    "architecture_decode_profile_dimensions": [
+      "vendor_id",
+      "execution_mode",
+      "architectural_extension_feature_set",
+      "instruction_encoding_family",
+      "required_cpuid_leaf_and_bit_conditions"
+    ],
+    "optional_product_profile_dimensions": [
+      "processor_vendor",
+      "processor_family",
+      "processor_model",
+      "processor_stepping",
+      "full_processor_signature",
+      "microcode_revision_when_relevant",
+      "enumerated_cpuid_leaves_and_register_values"
+    ],
+    "policy": "The base decoder corpus specifies architectural instruction recognition, encoding validity, operand/attribute decoding and feature prerequisites. A product specification update is not a universal architectural oracle. Its contents are considered only through an item-level classification that proves a direct relationship to instruction encoding/recognition or product-profile feature exposure. Execution-only errata remain product-specific and do not alter generic decode expectations.",
+    "scope_boundary": "The absence of a selected CPU SKU does not block a vendor/mode/ISA-feature generic decoder corpus. It does block claims about a particular processor's stepping-specific errata or product-specific behavior."
+  },
+  "item_classifications": [
+    {
+      "id": "DECODE_RULE_CHANGE",
+      "meaning": "A formal specification change/clarification changes valid instruction encodings, opcode/prefix interpretation, operand constraints, instruction attributes or the decoded result.",
+      "corpus_effect": "Potentially normative; map directly to controlling SDM/APM section and create a versioned vector or source correction.",
+      "exit_requirement": "Exact affected source bytes, document/page/section/table, superseded normative text, revised rule and independent derivation."
+    },
+    {
+      "id": "FEATURE_ENUMERATION_OR_GATING",
+      "meaning": "A change affects CPUID enumeration, architectural feature availability, enablement preconditions or mode/OS state prerequisites for an instruction family.",
+      "corpus_effect": "Affects feature-profile eligibility, not the intrinsic decoding algorithm unless the specification explicitly changes encoding recognition.",
+      "exit_requirement": "Exact CPUID leaf/register/bit and processor-signature applicability, mapped to feature-profile contract."
+    },
+    {
+      "id": "PRODUCT_EXECUTION_ERRATUM",
+      "meaning": "A product/stepping-specific defect changes execution or observable processor behavior after instruction recognition, but does not change architectural decode validity.",
+      "corpus_effect": "Out of the generic decoder expected-result oracle; retain as a separate product-profile caveat when a product profile is selected.",
+      "exit_requirement": "Exact affected products/steppings and evidence that decode output is unaffected."
+    },
+    {
+      "id": "DOCUMENTATION_ONLY_CHANGE",
+      "meaning": "A typo, omission or editorial correction with no architectural change.",
+      "corpus_effect": "No new decode vector unless it corrects an actual normative encoding/feature statement.",
+      "exit_requirement": "Exact correction and its controlling replacement source."
+    },
+    {
+      "id": "NO_DECODER_IMPACT",
+      "meaning": "Thermal, power, electrical, platform, package, performance, security mitigation or other product note that does not change decode rules or feature eligibility.",
+      "corpus_effect": "Explicitly excluded from the decoder oracle.",
+      "exit_requirement": "Item-level rationale and affected scope."
+    },
+    {
+      "id": "UNRESOLVED_POTENTIAL_DECODER_IMPACT",
+      "meaning": "Available evidence cannot determine whether an item affects encoding, instruction recognition or feature preconditions.",
+      "corpus_effect": "BLOCKS A3 closure for the affected family/feature scope and cannot enter a PASS denominator.",
+      "exit_requirement": "Further source evidence and independent adjudication; no default exclusion."
+    }
+  ],
+  "source_discovery": {
+    "discovery_date": "2026-12-03",
+    "source_status": "METADATA_DISCOVERY_ONLY_NO_RAW_SPECIFICATION_UPDATE_BYTES_ACQUIRED_IN_A3_0",
+    "candidates": [
+      {
+        "family": "12th Generation Intel Core Processor",
+        "document_number": "682436",
+        "revision": "041",
+        "publication_date": "October 2026",
+        "direct_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11788",
+        "catalog_or_document_page": "https://edc.intel.com/content/www/us/en/design/ipla/software-development-platforms/client/platforms/alder-lake-desktop/682436/041/",
+        "catalog_discovery_source": "Intel EDC current revision page; official PDF cover/footer and revision history",
+        "observed_cpuid_signatures": [
+          "0x90672",
+          "0x90675",
+          "0x906A3",
+          "0x906A4"
+        ],
+        "observed_cpuid_source_page": "PDF printed page 10 and subsequent CPUID/processor-line table",
+        "status": "DISCOVERED_METADATA_ONLY_NOT_BYTE_PINNED",
+        "raw_pdf_sha256": null,
+        "byte_length": null,
+        "note": "The source contains product-line/stepping CPUID identification. These values are discovery evidence, not selected Sharnou target profiles."
+      },
+      {
+        "family": "Intel Core Ultra Processor",
+        "document_number": "792254",
+        "revision": "026",
+        "publication_date": "November 2026",
+        "direct_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11864",
+        "catalog_or_document_page": "https://edc.intel.com/content/www/us/en/design/products/platforms/details/meteor-lake-u-p/core-ultra-processor-specification-update/",
+        "catalog_discovery_source": "Intel EDC current revision page and current specification-update PDF result",
+        "observed_cpuid_signatures": [],
+        "observed_cpuid_source_page": null,
+        "status": "DISCOVERED_METADATA_ONLY_NOT_BYTE_PINNED",
+        "raw_pdf_sha256": null,
+        "byte_length": null,
+        "note": "The current revision history lists additions through MTL085 in November 2026; the CPUID table and complete affected SKU scope must be extracted from the exact PDF bytes."
+      },
+      {
+        "family": "Intel Core Ultra Processors (Series 2)",
+        "document_number": "834774",
+        "revision": "025",
+        "publication_date": "November 2026",
+        "direct_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11866",
+        "catalog_or_document_page": "https://edc.intel.com/content/www/us/en/design/products/platforms/details/arrow-lake-s/core-ultra-200s-series-processors-specification-update/",
+        "catalog_discovery_source": "Intel EDC current PDF cover/revision history and CPUID identification table",
+        "observed_cpuid_signatures": [
+          "0xC0662",
+          "0xC0652",
+          "0xB0650"
+        ],
+        "observed_cpuid_source_page": "PDF printed page 10 (identification table)",
+        "status": "DISCOVERED_METADATA_ONLY_NOT_BYTE_PINNED",
+        "raw_pdf_sha256": null,
+        "byte_length": null,
+        "note": "The CPUID table includes product/stepping mappings. The revision history shows Rev 025 added ARL080 in November 2026. This is a catalog seed, not proof this processor family belongs in the Sharnou supported target set."
+      }
+    ]
+  },
+  "a3_0_exit_status": {
+    "source_byte_pin_count": 0,
+    "item_level_errata_adjudicated": 0,
+    "selected_product_profiles": 0,
+    "selected_architectural_feature_profiles": 0,
+    "corpus_vectors_derived": 0,
+    "corpus_frozen": false,
+    "result": "A3.0 CONTRACT ONLY; A3.1 SOURCE-BYTE PINNING AND ITEM-LEVEL ADJUDICATION STILL REQUIRED"
+  },
+  "hard_gates": [
+    "Never infer that every erratum in a product specification update changes architectural instruction decoding.",
+    "Never treat a product-specific CPU erratum as a universal decoder test oracle.",
+    "Never assert processor-family, model or stepping applicability from product name alone; bind exact CPUID signature and affected-stepping table.",
+    "Never label metadata discovery as byte pinning; exact PDF bytes, byte length and SHA-256 are mandatory.",
+    "Any item with unresolved potential decode/feature impact blocks A3 closure for its declared profile scope.",
+    "Feature-gating corrections must map to exact CPUID leaf/register/bit and vendor/extension condition.",
+    "Product execution errata remain outside base decode vectors unless direct decoding impact is proven.",
+    "No AMD source use or corpus derivation until AMD per-volume identity and source-use terms are resolved."
+  ],
+  "next_milestones": [
+    {
+      "id": "E.3.6.3-A3.1",
+      "title": "Official Intel Specification Update Byte Pinning",
+      "exit": "Download each declared source candidate from official Intel EDC URLs, verify PDF signature, exact length/SHA-256, independently re-fetch with a different transport, and retain metadata-only manifests. No guessed hashes."
+    },
+    {
+      "id": "E.3.6.3-A3.2",
+      "title": "Item-Level Errata/Clarification/Change Impact Classification",
+      "exit": "For every relevant entry, bind document hash and printed/PDF page, affected processor lines/steppings, exact CPUID signatures and classification enum. All potential decoder/feature impacts independently reviewed; zero unresolved mandatory items."
+    },
+    {
+      "id": "E.3.6.3-A3.3",
+      "title": "CPUID and Feature-Profile Applicability Matrix",
+      "exit": "Create exact vendor/family/model/stepping to CPUID-signature mappings and architectural feature conditions. Every profile mapping has source-page anchors, test fixtures and negative mismatch tests. If no product SKU profiles are declared, leave product-specific claims explicitly out of scope."
+    },
+    {
+      "id": "E.3.6.3-A4",
+      "title": "AMD APM Per-Volume Byte Pinning and Source-Use Disposition",
+      "exit": "Identify current per-volume publication/revision; acquire exact PDF bytes and independently re-hash; review source-use terms or defer AMD corpus scope."
+    },
+    {
+      "id": "E.3.6.3-B",
+      "title": "Closed Instruction Vector Schema and Feature Scope",
+      "exit": "Versioned closed schema, deterministic canonical serialization, feature preconditions, decode outcomes and mutation-tested validators."
+    },
+    {
+      "id": "E.3.6.3-C",
+      "title": "Specification-Derived Golden Vectors",
+      "exit": "Exact source hash/page/section/field-bit provenance, explicit hand derivation, dissimilar independent check and ambiguity register."
+    },
+    {
+      "id": "E.3.6.3-D",
+      "title": "Evidence-Qualified Immutable Corpus Release",
+      "exit": "Mandatory vectors complete, no unresolved normative differences, canonical per-vector hashes, complete coverage manifest, independent verification and append-only release policy. No personal approval event."
+    },
+    {
+      "id": "E.3.6.4-ABI",
+      "title": "Sharnou Native 64-bit Pointer/Length ABI",
+      "exit": "Actual Sharnou-generated PE32+ caller/callee preserves a 64-bit pointer and bounded length under Windows AMD64 ABI; exact tool/source/binary hashes and adversarial boundary tests."
+    }
+  ]
+}
