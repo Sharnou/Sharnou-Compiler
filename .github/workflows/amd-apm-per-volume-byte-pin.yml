@@ -1,0 +1,49 @@
+name: E.3.6.3-A4 AMD APM per-volume source byte pin acquisition
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.3-A4-AMD-APM-Revision-Refresh.json'
+      - 'Tools/E3_6_3_A4/**'
+      - '.github/workflows/amd-apm-per-volume-byte-pin.yml'
+permissions:
+  contents: read
+concurrency:
+  group: amd-apm-per-volume-byte-pin-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  pin-official-current-volumes:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+      - name: Validate APM revision scope, PDF guards and rights gates (31 tests)
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A4\Tests\Test-AmdApmRevisionAndPdfGuards.ps1
+          if (-not $?) { throw 'A4 revision/PDF guard tests failed.' }
+          Write-Host 'A4_SOURCE_REVISION_SUITE_COMPLETE'
+      - name: Validate hostile exact-head evidence manifest mutations (15 tests)
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A4\Tests\Test-AmdApmEvidenceManifest.ps1
+          if (-not $?) { throw 'A4 evidence-manifest tests failed.' }
+          Write-Host 'A4_EVIDENCE_MANIFEST_SUITE_COMPLETE'
+      - name: Acquire exact AMD Vol2/Vol3 bytes using two independent transports
+        shell: powershell
+        run: |
+          $candidate = Join-Path $env:GITHUB_WORKSPACE 'Docs\H4.0-E.3.6.3-A4-AMD-APM-Revision-Refresh.json'
+          $output = Join-Path $env:GITHUB_WORKSPACE 'evidence\amd-apm-per-volume-byte-pin-evidence.json'
+          & .\Tools\E3_6_3_A4\Acquire-AmdApmCurrentVolumes.ps1 -CandidateManifestPath $candidate -OutputPath $output
+          if (-not $?) { throw 'A4 AMD acquisition failed.' }
+          if (-not (Test-Path -LiteralPath $output)) { throw 'AMD metadata evidence manifest was not produced.' }
+          & .\Tools\E3_6_3_A4\Tests\Validate-AmdApmEvidenceManifest.ps1 -ManifestPath $output -ExpectedHead $env:GITHUB_SHA -ExpectedRunId $env:GITHUB_RUN_ID
+          if (-not $?) { throw 'A4 AMD evidence validator failed.' }
+      - name: Upload metadata-only AMD source evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: amd-apm-per-volume-byte-pin-evidence-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: evidence/amd-apm-per-volume-byte-pin-evidence.json
+          if-no-files-found: error
+          retention-days: 90

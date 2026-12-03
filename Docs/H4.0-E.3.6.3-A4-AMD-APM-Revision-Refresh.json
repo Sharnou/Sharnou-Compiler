@@ -1,0 +1,175 @@
+{
+  "artifact": "SHARNOU.H4.E3.6.3.A4_AMD_APM_REVISION_REFRESH_AND_SOURCE_ACQUISITION",
+  "schema_version": "1.0.0",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "discovery_date": "2026-12-03",
+  "source_manifest_path": "Docs/H4.0-E.3.6.2-R3-Official-Source-Pin-Discovery-Register.json",
+  "source_manifest_git_blob_sha1": "dc2267530ee7d72ac79260e2c7bfaf33bf6c2bb3",
+  "prior_baseline": {
+    "combined_document_id": "40332",
+    "combined_revision": "4.09",
+    "combined_date": "2026-03-09",
+    "combined_pdf_url": "https://docs.amd.com/api/khub/documents/68GKiN0gMEd6bMddsmhPwg/content",
+    "combined_sha256": "NOT_OBTAINED",
+    "volume_identity_table": [
+      {
+        "volume": 1,
+        "title": "Application Programming",
+        "publication": "24592",
+        "observed_volume_revision": "3.24",
+        "observed_volume_date": "August 2025",
+        "status": "INTERNAL_VOLUME_IDENTITY_OBSERVED_NOT_INDEPENDENTLY_BYTE_PINNED"
+      },
+      {
+        "volume": 2,
+        "title": "System Programming",
+        "publication": "24593",
+        "observed_volume_revision": null,
+        "observed_volume_date": null,
+        "status": "PUBLICATION_ID_OBSERVED_REVISION_AND_SEPARATE_BYTES_PENDING"
+      },
+      {
+        "volume": 3,
+        "title": "General-Purpose and System Instructions",
+        "publication": "24594",
+        "observed_volume_revision": "3.37",
+        "observed_volume_date": "July 2025",
+        "status": "INTERNAL_VOLUME_IDENTITY_OBSERVED_NOT_INDEPENDENTLY_BYTE_PINNED"
+      },
+      {
+        "volume": 4,
+        "title": "128-Bit, 256-Bit, and 512-bit Media Instructions",
+        "publication": "26568",
+        "observed_volume_revision": null,
+        "observed_volume_date": null,
+        "status": "PUBLICATION_ID_OBSERVED_REVISION_AND_SEPARATE_BYTES_PENDING"
+      },
+      {
+        "volume": 5,
+        "title": "64-Bit Media and x87 Floating-Point Instructions",
+        "publication": "26569",
+        "observed_volume_revision": null,
+        "observed_volume_date": null,
+        "status": "PUBLICATION_ID_OBSERVED_REVISION_AND_SEPARATE_BYTES_PENDING"
+      }
+    ]
+  },
+  "policy": {
+    "official_host_allowlist": [
+      "docs.amd.com"
+    ],
+    "transports": [
+      "System.Net.HttpClient",
+      "System.Net.HttpWebRequest"
+    ],
+    "max_response_bytes": 41943040,
+    "raw_pdf_retention_or_upload": false,
+    "canonical_source_register_modified": false,
+    "source_use_permission": "NOT_ADJUDICATED",
+    "corpus_use_allowed": false,
+    "owner_approval_required": false,
+    "owner_approval_claimed": false
+  },
+  "volumes": [
+    {
+      "volume": 1,
+      "publication": "24592",
+      "title": "AMD64 Architecture Programmer's Manual, Volume 1: Application Programming",
+      "prior_revision": "3.24",
+      "prior_date": "2025-08-08",
+      "prior_official_page": "https://docs.amd.com/v/u/en-US/24592_3.24",
+      "candidate_revision": "3.25",
+      "candidate_date": "May 2026",
+      "candidate_evidence": "Secondary listing only; official AMD page/PDF endpoint for 3.25 not verified.",
+      "status": "NEWER_REVISION_CANDIDATE_NOT_OFFICIALLY_VERIFIED",
+      "byte_pin_status": "NOT_PINNED"
+    },
+    {
+      "volume": 2,
+      "publication": "24593",
+      "title": "AMD64 Architecture Programmer's Manual, Volume 2: System Programming",
+      "prior_revision": "3.44",
+      "prior_date": "2026-03-06",
+      "current_revision": "3.46",
+      "release_date": "2026-10-28",
+      "official_page": "https://docs.amd.com/v/u/en-US/24593_3.46_APM_Vol2",
+      "official_document_id": "24593pub",
+      "pdf_url": "https://docs.amd.com/api/khub/documents/LNBl5evreogi0r25VIFF2g/content",
+      "status": "OFFICIAL_PAGE_CONFIRMED",
+      "byte_pin_status": "ACQUISITION_PENDING",
+      "source_use_permission": "NOT_ADJUDICATED"
+    },
+    {
+      "volume": 3,
+      "publication": "24594",
+      "title": "AMD64 Architecture Programmer's Manual, Volume 3: General Purpose and System Programming Instructions",
+      "prior_revision": "3.37",
+      "prior_date": "2025-07-02",
+      "current_revision": "3.39",
+      "release_date": "2026-10-28",
+      "official_page": "https://docs.amd.com/v/u/en-US/24594_3.39_APM_Vol3",
+      "official_document_id": "24594pub",
+      "pdf_url": "https://docs.amd.com/api/khub/documents/BqEoC2FadIAgbrUdEzDJIg/content",
+      "status": "OFFICIAL_PAGE_CONFIRMED",
+      "byte_pin_status": "ACQUISITION_PENDING",
+      "source_use_permission": "NOT_ADJUDICATED"
+    },
+    {
+      "volume": 4,
+      "publication": "26568",
+      "title": "AMD64 Architecture Programmer's Manual, Volume 4: 128-bit, 256-bit and 512-bit Media Instructions",
+      "prior_revision": "3.26",
+      "prior_date": "2026-01-14",
+      "candidate_revision": "3.27",
+      "candidate_date": "July 2026",
+      "candidate_evidence": "Secondary listing only; official AMD page/PDF endpoint for 3.27 not verified.",
+      "status": "NEWER_REVISION_CANDIDATE_NOT_OFFICIALLY_VERIFIED",
+      "byte_pin_status": "NOT_PINNED"
+    },
+    {
+      "volume": 5,
+      "publication": "26569",
+      "title": "AMD64 Architecture Programmer's Manual, Volume 5: 64-bit Media and x87 Floating-Point Instructions",
+      "prior_revision": "3.16",
+      "prior_date": "November 2021",
+      "newer_revision": "NO_NEWER_PUBLIC_REVISION_IDENTIFIED",
+      "status": "NO_NEWER_PUBLIC_REVISION_IDENTIFIED_IN_THIS_PASS",
+      "byte_pin_status": "NOT_ACQUIRED",
+      "source_use_permission": "BLOCKED_NDA_TERMS_REVIEW",
+      "use_restriction": "AMD Confidential - Distribution with NDA. Do not acquire or use in corpus without appropriate authorization."
+    }
+  ],
+  "acquisition_batch": [
+    {
+      "volume": 2,
+      "publication": "24593",
+      "revision": "3.46",
+      "release_date": "2026-10-28",
+      "title": "AMD64 Architecture Programmer's Manual, Volume 2: System Programming",
+      "official_page": "https://docs.amd.com/v/u/en-US/24593_3.46_APM_Vol2",
+      "pdf_url": "https://docs.amd.com/api/khub/documents/LNBl5evreogi0r25VIFF2g/content"
+    },
+    {
+      "volume": 3,
+      "publication": "24594",
+      "revision": "3.39",
+      "release_date": "2026-10-28",
+      "title": "AMD64 Architecture Programmer's Manual, Volume 3: General Purpose and System Programming Instructions",
+      "official_page": "https://docs.amd.com/v/u/en-US/24594_3.39_APM_Vol3",
+      "pdf_url": "https://docs.amd.com/api/khub/documents/BqEoC2FadIAgbrUdEzDJIg/content"
+    }
+  ],
+  "closure": {
+    "all_five_current_revisions_verified": false,
+    "two_official_pages_verified": true,
+    "byte_pin_candidates": 2,
+    "byte_pins_completed": 0,
+    "source_use_terms_cleared": false,
+    "revision_history_and_errata_complete": false,
+    "amd_decoder_source_scope_closed": false,
+    "vectors_derived": false,
+    "corpus_frozen": false,
+    "result": "PARTIAL"
+  }
+}
