@@ -39,7 +39,25 @@
         "license_hash_status": "NOT_CAPTURED",
         "notice_file": "NOTICE",
         "notice_file_sha256": null,
-        "notice_hash_status": "NOT_CAPTURED"
+        "notice_hash_status": "NOT_CAPTURED",
+        "publisher_manifest_url": "https://instructionsets.com/data/manifest.json",
+        "publisher_snapshot_date": "2026-11-25",
+        "publisher_total_records": 6691,
+        "publisher_architecture_counts": {
+          "x86": 957,
+          "ARM": 1361,
+          "PowerISA": 1172,
+          "RISC-V": 547,
+          "PTX": 212,
+          "AMDGPU": 2442
+        },
+        "publisher_x86_mnemonic_count": 927,
+        "publisher_x86_data_file": "x86.json",
+        "publisher_x86_data_file_bytes_claimed": "1.2 MB",
+        "publisher_manifest_raw_sha256_status": "NOT_CAPTURED",
+        "license_file_bytes_claimed": "4 KB",
+        "notice_file_bytes_claimed": "26 KB",
+        "publisher_data_page_url": "https://instructionsets.com/data/"
       },
       "claimed_license": {
         "identifier": "CC0-1.0",
@@ -49,11 +67,11 @@
       },
       "provenance": {
         "status": "PARTIAL",
-        "summary": "Publisher states x86 records were extracted from vendor specifications using a language model and repaired. The publisher says verbatim vendor text is withheld, but third-party text remains in some records and is identified through NOTICE. Exact per-record derivation provenance and the complete notice have not been pinned."
+        "summary": "Current publisher manifest snapshot is 2026-11-25 and reports 6,691 total records, including 957 x86 records and 927 x86 mnemonics. The publisher says x86 records were extracted from vendor specifications with a language model and repaired; its page reports 97.9% sampled mnemonic corroboration. The publisher says 9.65 MB of vendor prose was removed across the full dataset, including the x86/ARM sdm field, while some third-party text remains in other records under its owners' terms and is described by the site-wide NOTICE. Exact LICENSE, NOTICE, manifest bytes and raw x86.json bytes are not pinned in this audit; the x86.json SHA-256 is publisher-declared and not independently verified."
       },
       "quality": {
         "role": "SECONDARY_CURATED_REFERENCE_ONLY",
-        "summary": "The publisher discloses measured field-level accuracy limitations and says semantic correctness is not measured. It recommends checking safety-critical use against vendor manuals. It cannot independently serve as a normative oracle or prove complete AMD64 coverage."
+        "summary": "The publisher explicitly states semantic correctness of prose and pseudocode is not measured. The 97.9% x86 figure is sampled mnemonic corroboration, not instruction-semantic validation, exhaustive encoding validation or an independent normative oracle. Use, if later admitted, is only a limited corroborative reference after per-record and notice review; never normative expected results by itself."
       },
       "activity_decisions": {
         "human_review": "LIMITED",
@@ -86,9 +104,37 @@
         "notice_file_sha256": null,
         "notice_hash_status": "NOT_CAPTURED",
         "xed_upstream_commit": "0bcb6237345c5066726dcc08b3d87928df3b5b26",
-        "clang_upstream_commit": "85ac56026243",
+        "clang_upstream_commit": "85ac560262434c9ccfc0c183ec22d4138ed647fb",
         "xed_license_git_blob_sha": "7b1fcae7b322e9270a48a68ddc374870069f3533",
-        "xed_license_digest_kind": "GITHUB_GIT_BLOB_SHA_NOT_SHA256"
+        "xed_license_digest_kind": "GITHUB_GIT_BLOB_SHA_NOT_SHA256",
+        "site_updated": "2026-11-11",
+        "dataset_file_size_claimed": "4.9 MB",
+        "dataset_page": "https://x86-64.net/about/",
+        "notice_page": "https://x86-64.net/data/insn-NOTICE.txt",
+        "xed_release": "v2026.08.23",
+        "clang_release": "23.1.2",
+        "site_notice_content_inspected": true,
+        "site_notice_raw_sha256": null,
+        "site_notice_raw_hash_status": "NOT_CAPTURED",
+        "site_xed_license_url": "https://x86-64.net/licenses/intel-xed-LICENSE.txt",
+        "site_llvm_license_url": "https://x86-64.net/licenses/llvm-LICENSE.txt",
+        "xed_upstream_license_path": "LICENSE",
+        "xed_upstream_license_bytes": 10027,
+        "xed_upstream_license_git_blob_sha": "7b1fcae7b322e9270a48a68ddc374870069f3533",
+        "xed_upstream_license_sha256": "7330526e510d83ee5da23f9653b67024fefab6d0a56bfa76dfdf2497aef647c6",
+        "xed_upstream_license_hash_status": "VERIFIED_UTF8_FILE_CONTENT",
+        "llvm_upstream_license_path": "LICENSE.TXT",
+        "llvm_upstream_license_bytes": 15141,
+        "llvm_upstream_license_git_blob_sha": "fa6ac540007032cbd0ec772a1c72e6cb5527a4fe",
+        "llvm_upstream_license_sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+        "llvm_upstream_license_hash_status": "VERIFIED_UTF8_FILE_CONTENT",
+        "clang_license_path": "clang/LICENSE.TXT",
+        "clang_license_bytes": 15140,
+        "clang_license_git_blob_sha": "24806ab4c9eb291db4d28e159901f7a0901b9fd1",
+        "clang_license_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+        "clang_license_hash_status": "VERIFIED_UTF8_FILE_CONTENT",
+        "amd_ppr_derived_cpu_data_present": true,
+        "amd_ppr_exclusion_required": true
       },
       "claimed_license": {
         "identifier": "MIXED_CC-BY-4.0_APACHE-2.0_APACHE-2.0-WITH-LLVM-EXCEPTIONS",
@@ -97,12 +143,12 @@
         "third_party_exceptions_disclosed": true
       },
       "provenance": {
-        "status": "PARTIAL",
-        "summary": "Publisher attributes forms, encodings, operands, flags, exceptions and much ISA metadata to Intel XED; intrinsic information to Clang 23.1.2. It also states that AMD Zen 3–Zen 6 processor feature/ISA-set data includes AMD Processor Programming References. AMD-derived CPU-data fields must be excluded from this project scope."
+        "status": "PARTIAL_WITH_UPSTREAM_LICENSE_PINS",
+        "summary": "The publisher's about page (updated 2026-11-11) says insn.json is 4.9 MB and is generated from Intel XED v2026.08.23 commit 0bcb6237345c5066726dcc08b3d87928df3b5b26 and Clang 23.1.2 commit 85ac560262434c9ccfc0c183ec22d4138ed647fb. It describes field classes and split licensing: site-authored summaries under CC BY 4.0, XED-derived forms/encodings/operands/flags/exceptions/attributes/ISA metadata under Apache-2.0, and Clang-derived intrinsic data under Apache-2.0 with LLVM Exceptions. The two-line insn-NOTICE.txt was text-inspected and identifies XED and Clang provenance, but its raw bytes/hash and insn.json bytes/hash remain unpinned. Exact upstream XED and LLVM/Clang LICENSE files are pinned and SHA-256 recorded. CPU/processor mapping includes AMD Zen 3–Zen 6 fields sourced from AMD Processor Programming References; those fields must be excluded. No dataset file was ingested."
       },
       "quality": {
         "role": "CORROBORATIVE_REFERENCE_ONLY",
-        "summary": "A structured secondary reference with per-entry source claims, but it is derived from XED/Clang and some AMD CPU data. It is not an independently normative source. Site data is split across distinct license regimes."
+        "summary": "A structured derivative of XED/Clang, not an independently normative specification. Keep as a corroborative reference only; do not generate Decoder A/B tables or normative expected records from it. AMD PPR-derived CPU/feature/stepping and AMD Zen 3–Zen 6 CPU-data mapping must be excluded. Preserve applicable CC BY 4.0 attribution, Apache-2.0 notices and LLVM exceptions for any later permitted use. Exact insn.json and insn-NOTICE byte pins and field filters remain blocking."
       },
       "activity_decisions": {
         "human_review": "LIMITED",
@@ -135,7 +181,16 @@
         "generator_repository_commit": "684fc1f9d6e9d5c211267024193f8f6b63b0a157",
         "generator_license_file": "LICENSE",
         "generator_license_git_blob_sha": "bdb1981ea27764f4c83cba0a73778fa81b3e2b85",
-        "generator_license_digest_kind": "GITHUB_GIT_BLOB_SHA_NOT_SHA256"
+        "generator_license_digest_kind": "GITHUB_GIT_BLOB_SHA_NOT_SHA256",
+        "dataset_card_license_metadata": "mit",
+        "dataset_card_rows": 196698992,
+        "dataset_card_size_bytes_claimed": 995000000,
+        "dataset_subsets": 18,
+        "dataset_contributors": 3,
+        "dataset_data_tree_page": "https://huggingface.co/datasets/BinPrey/x86-instruction-test-vectors/tree/main/data",
+        "generator_license_file_sha256": "71096769a522aff286c5da52fcb6da12b0c6d1c4ffeae5ed02111b6825ac49cc",
+        "generator_license_bytes": 1064,
+        "generator_license_hash_status": "VERIFIED_UTF8_FILE_CONTENT"
       },
       "claimed_license": {
         "identifier": "MIT",
@@ -145,11 +200,11 @@
       },
       "provenance": {
         "status": "PARTIAL",
-        "summary": "Dataset card states vectors are produced by x86Tester on real hardware. Dataset has multiple contributors and processor-specific Parquet subsets. The dataset commit does not bind each subset to the exact generator revision used for its creation; per-file Parquet hashes and contributor rights chain were not captured."
+        "summary": "Hugging Face dataset card currently labels the dataset MIT and describes 18 processor-specific Parquet subsets, 3 contributors, 196,698,992 rows and approximately 995 MB. Its current displayed dataset commit is 486580e3b535be5180a3b71b81a13136cf827d96. The x86Tester generator repository is pinned to 684fc1f9d6e9d5c211267024193f8f6b63b0a157 and its 1,064-byte MIT LICENSE has been SHA-256 pinned. The dataset-card license metadata is not a per-Parquet license artifact; contributor rights, per-file object hashes and exact generator commit used for each subset remain unbound. Dataset files were not downloaded."
       },
       "quality": {
         "role": "CPU_SPECIFIC_EMPIRICAL_OBSERVATION_ONLY",
-        "summary": "Observed execution outcomes, including implementation-specific values for architecturally undefined flags. The publisher states coverage may be incomplete. These results must be tied to exact CPU family/model/stepping and cannot define normative semantics or generalize across processors."
+        "summary": "CPU-specific hardware observations, not architectural truth. The dataset explicitly records implementation-specific results for architecturally undefined flags and states coverage may be incomplete. The dataset page identifies CPU-specific subsets and file sizes, but no per-Parquet object hashes or complete contributor/generator lineage are in this audit. Do not use its outputs as normative expected values, or merge observations from different CPU family/model/stepping identities."
       },
       "activity_decisions": {
         "human_review": "LIMITED",
@@ -177,9 +232,12 @@
         "git_commit_signature_verified": true,
         "license_file": "LICENSE",
         "license_file_git_blob_sha": "7b1fcae7b322e9270a48a68ddc374870069f3533",
-        "license_digest_kind": "GITHUB_GIT_BLOB_SHA_NOT_SHA256",
-        "license_file_sha256": null,
-        "license_hash_status": "NOT_COMPUTED"
+        "license_digest_kind": "RAW_UTF8_SHA256_AND_GITHUB_GIT_BLOB_ID_DISTINCT",
+        "license_file_sha256": "7330526e510d83ee5da23f9653b67024fefab6d0a56bfa76dfdf2497aef647c6",
+        "license_hash_status": "VERIFIED_UTF8_FILE_CONTENT",
+        "license_file_bytes": 10027,
+        "license_hash_source": "intelxed/xed LICENSE at exact signed commit",
+        "license_git_blob_sha": "7b1fcae7b322e9270a48a68ddc374870069f3533"
       },
       "claimed_license": {
         "identifier": "Apache-2.0",
@@ -189,7 +247,7 @@
       },
       "provenance": {
         "status": "VERIFIED_REPOSITORY_IDENTITY_ONLY",
-        "summary": "GitHub reports the pinned external release commit as signature-verified. The repository LICENSE blob was inspected. This is source identity/license evidence for the reference implementation, not an independent normative specification."
+        "summary": "Exact upstream commit 0bcb6237345c5066726dcc08b3d87928df3b5b26 is signature-verified. Its 10,027-byte LICENSE file has SHA-256 7330526e510d83ee5da23f9653b67024fefab6d0a56bfa76dfdf2497aef647c6 and distinct Git blob ID 7b1fcae7b322e9270a48a68ddc374870069f3533. This closes the upstream license-file identity pin only; it does not establish an authoritative specification, complete rights over all generated derived tables, or independent semantic correctness."
       },
       "quality": {
         "role": "CORROBORATIVE_DECODER_REFERENCE_ONLY",
@@ -332,6 +390,56 @@
         "artifact_sha256": "03822bedf2d386737765c8f2bf33ab0d95e19877c4bb342363eff5915cdf124b"
       },
       "scope_note": "These runs qualify the E.3.6.5.1 audit validator and existing compiler regression only; no candidate dataset was downloaded or ingested and no decoder/DPRB claim is made."
+    },
+    "source_pin_supplement": {
+      "reviewed_at": "2026-12-03",
+      "method": "GitHub pinned commit/file retrieval; SHA-256 computed over returned UTF-8 file contents; byte lengths equal repository tree file sizes; Git blob object IDs recorded separately.",
+      "completed": {
+        "intel_xed_license": {
+          "repository": "intelxed/xed",
+          "commit": "0bcb6237345c5066726dcc08b3d87928df3b5b26",
+          "path": "LICENSE",
+          "bytes": 10027,
+          "sha256": "7330526e510d83ee5da23f9653b67024fefab6d0a56bfa76dfdf2497aef647c6",
+          "git_blob": "7b1fcae7b322e9270a48a68ddc374870069f3533"
+        },
+        "llvm_license": {
+          "repository": "llvm/llvm-project",
+          "commit": "85ac560262434c9ccfc0c183ec22d4138ed647fb",
+          "path": "LICENSE.TXT",
+          "bytes": 15141,
+          "sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+          "git_blob": "fa6ac540007032cbd0ec772a1c72e6cb5527a4fe"
+        },
+        "clang_license": {
+          "repository": "llvm/llvm-project",
+          "commit": "85ac560262434c9ccfc0c183ec22d4138ed647fb",
+          "path": "clang/LICENSE.TXT",
+          "bytes": 15140,
+          "sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+          "git_blob": "24806ab4c9eb291db4d28e159901f7a0901b9fd1"
+        },
+        "x86tester_generator_license": {
+          "repository": "BinPrey/x86Tester",
+          "commit": "684fc1f9d6e9d5c211267024193f8f6b63b0a157",
+          "path": "LICENSE",
+          "bytes": 1064,
+          "sha256": "71096769a522aff286c5da52fcb6da12b0c6d1c4ffeae5ed02111b6825ac49cc",
+          "git_blob": "bdb1981ea27764f4c83cba0a73778fa81b3e2b85"
+        }
+      },
+      "still_missing": [
+        "ISA Database LICENSE raw SHA-256",
+        "ISA Database NOTICE raw SHA-256",
+        "ISA Database manifest raw SHA-256",
+        "ISA Database x86.json raw bytes and independent SHA-256 verification",
+        "x86-64.net insn-NOTICE.txt raw SHA-256",
+        "x86-64.net insn.json raw SHA-256",
+        "x86-64.net site-served license copies compared byte-for-byte to upstream license files",
+        "BinPrey dataset license artifact or contributor rights chain",
+        "BinPrey selected Parquet object hashes and generator lineage per CPU subset"
+      ],
+      "no_candidate_data_downloaded": true
     }
   }
 }

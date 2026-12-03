@@ -1299,3 +1299,16 @@ Intel public/commercial source-use and derived-corpus distribution remain NOT_AD
 - Same exact head passed compiler/cross-artifact run [47201176737](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47201176737), job 144592921477: 149-file UTF-8 scan, R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, evidence binding 124 inputs.
 - Artifact 15771188338: 12,204 bytes, SHA-256 `03822bedf2d386737765c8f2bf33ab0d95e19877c4bb342363eff5915cdf124b`.
 - Scope remains bounded: source rights and candidate semantic correctness not qualified; no candidate data downloaded/ingested; corpus 0/NOT_FROZEN; decoder A/B not implemented; DPRB not run. Issue #134 stays open; Issue #135 tracks E.3.6.5.1-B.
+
+
+### E.3.6.5.1-B — Partial upstream license digest pinning (2026-12-03)
+
+- E.3.6.5.1-B.0 is COMPLETE only for upstream repository LICENSE files:
+  - XED 0bcb6237345c5066726dcc08b3d87928df3b5b26: LICENSE 10,027 bytes, SHA-256 7330526e510d83ee5da23f9653b67024fefab6d0a56bfa76dfdf2497aef647c6.
+  - LLVM 85ac560262434c9ccfc0c183ec22d4138ed647fb: LICENSE.TXT 15,141 bytes, SHA-256 8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee.
+  - Clang same commit: clang/LICENSE.TXT 15,140 bytes, SHA-256 ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47.
+  - x86Tester 684fc1f9d6e9d5c211267024193f8f6b63b0a157: LICENSE 1,064 bytes, SHA-256 71096769a522aff286c5da52fcb6da12b0c6d1c4ffeae5ed02111b6825ac49cc.
+- ISA Database snapshot manifest (2026-11-25) reports 6,691 records, 957 x86 records, 927 mnemonics. Its publisher x86.json digest remains not independently verified; LICENSE/NOTICE/manifest raw hashes missing.
+- x86-64.net publisher describes mixed CC BY 4.0, Apache-2.0 and Apache-2.0-with-LLVM-Exceptions field provenance. Site-served Notice and dataset raw hashes missing. AMD PPR-derived Zen 3–Zen 6 CPU fields remain excluded.
+- BinPrey dataset shows 18 subsets, 3 contributors, 196,698,992 rows, 995 MB. Generator LICENSE pinned; dataset contributor rights and Parquet object hashes missing.
+- Next: B.1/B.2 site license/NOTICE byte pinning and immutable dataset artifact hashes; do not ingest data until B.4 independent activity gate passes. Issue #135 remains OPEN/BLOCKED for the remaining B work.

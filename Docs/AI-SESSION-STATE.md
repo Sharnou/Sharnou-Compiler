@@ -2204,3 +2204,13 @@ The corrected E.3.6.5.1 implementation/test head `b4436b2a2687ccd1150e195483617d
 - Evidence artifact 15771188338: 12,204 bytes; SHA-256 `03822bedf2d386737765c8f2bf33ab0d95e19877c4bb342363eff5915cdf124b`.
 
 These qualify the audit validator and existing compiler regression only. E.3.6.5.1-A is complete; E.3.6.5.1-B is next. No candidate data was downloaded or ingested. The normative corpus remains 0 / NOT_FROZEN; Decoder A/B remain NOT IMPLEMENTED; DPRB against actual exports remains NOT RUN; overall Reverse Engineering remains INCOMPLETE.
+
+
+## Latest source-pin refinement — 2026-12-03
+
+- Exact pinned LICENSE file SHA-256 values have been added for XED, LLVM, Clang and x86Tester. The machine-readable record distinguishes Git blob IDs from raw UTF-8 file SHA-256 values.
+- ISA Database's current publisher manifest is snapshot 2026-11-25: 6,691 total records, 957 x86 records and 927 mnemonics. The publisher's x86.json digest is captured but not independently verified; LICENSE/NOTICE/manifest raw hashes remain missing. Its semantic correctness is explicitly not measured; treat it only as a secondary reference.
+- x86-64.net's about page is updated 2026-11-11 and describes insn.json as 4.9 MB. Its XED and Clang upstream LICENSE files are pinned; the site-served insn-NOTICE.txt, insn.json hash and byte identity of the site's license copies remain unpinned. AMD PPR-derived CPU-data remains excluded.
+- BinPrey dataset page shows 18 CPU subsets, 3 contributors, 196,698,992 rows and 995 MB. x86Tester generator LICENSE hash is pinned; dataset contributor rights and per-Parquet hashes remain unresolved.
+- E.3.6.5.1-B.0 is complete only for the listed upstream LICENSE files. B.1/B.2 remain outstanding; no candidate data files were downloaded or ingested. Immediate next target: B.1/B.2 publisher license/NOTICE and immutable dataset artifact pinning, followed by B.3 field-level source partition and B.4 independent activity review.
+- Corpus remains 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB actual exports NOT RUN; overall Reverse Engineering INCOMPLETE. Existing qualification at HEAD 75a3f479... is not qualification for this new update commit.
