@@ -1279,3 +1279,15 @@ Intel public/commercial source-use and derived-corpus distribution remain NOT_AD
 - Scope: source-specific rights and permitted activities for human review, retention, automated retrieval, text mining, derivation, CI processing, publication and redistribution.
 - Exit: express permission/license for the exact scope with independent qualified review, or explicit exclusion and a licensed alternative/narrowed ISA scope. Public availability and hashes do not imply permission.
 - Vendor acquisition remains hard-disabled; AMD APM-derived RE remains excluded.
+
+
+### E.3.6.5.1 — Alternative oracle candidate audit (Issue #134)
+
+- E.3.6.5.1-A candidate discovery/classification: COMPLETE.
+- ISA Database x86: LIMITED curated-reference lead; raw release/license/NOTICE and third-party field scope not pinned.
+- x86-64.net: LIMITED corroborative lead; split licensing declared; exact insn.json/notice hashes missing; AMD PPR-derived CPU metadata excluded.
+- BinPrey x86 vectors: LIMITED hardware-observation dataset; per-file Parquet digests, dataset-to-generator revision mapping and contributor rights chain incomplete; never normative.
+- Intel XED: LIMITED corroborative reference only; pinned commit does not become a Sharnou build/runtime dependency.
+- Normative corpus allowlist remains empty. Vendor-source acquisition remains disabled. Intel SDM derived corpus remains excluded pending a separate decision; AMD APM-derived reverse engineering remains excluded.
+- Next submilestone E.3.6.5.1-B: exact immutable dataset/file/license/NOTICE pinning and provenance closure. Issue #134 remains OPEN pending remaining acceptance.
+- Dedicated Windows fail-closed eligibility gate: run 47200876094 SUCCESS on commit 699726c4ab866e24b01b37a68ccbaa1b10737753. Stage 7A run 47200875805 was not yet completed at time of note.

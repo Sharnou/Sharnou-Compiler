@@ -2180,3 +2180,16 @@ Normative-source blockers remain unchanged: Intel public/commercial source-use a
 - Issue #8 must reflect this snapshot; new actionable source-scope issue is created by the same change set. Overall Reverse Engineering remains INCOMPLETE.
 
 - **E.3.6.5 blocker tracking:** Issue #133 created for source-by-source permission scope, derived-corpus distribution, independent qualified review, and fail-closed exclusion/alternative-source outcomes. Issue is OPEN / BLOCKED; no rights decision has been asserted.
+
+
+## Latest authoritative Reverse Engineering addendum — 2026-12-03
+
+This addendum supersedes older E.3.6.5 next-path references above.
+
+- Canonical execution roadmap: `Docs/H4.0-E.3.6.5-to-E.3.6.12-Execution-Roadmap.md`.
+- E.3.6.5.1 candidate triage: `Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.md`; machine record `Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json`.
+- E.3.6.5.1-A candidate discovery/classification is COMPLETE. ISA Database x86 and x86-64.net remain LIMITED reference leads; BinPrey vectors are empirical hardware observations only; Intel XED is corroborative only. No candidate is admitted to the normative corpus.
+- Exact license/notice/data hashes, contributor rights, immutable dataset snapshot and independent review are incomplete. E.3.6.5.1-B is the next executable target. Candidate data must not be downloaded/ingested into CI or corpus generation before file-level eligibility is established.
+- Vendor-source acquisition remains hard-disabled. Intel SDM-derived corpus input remains excluded pending separate source/activity authorization. AMD APM-derived reverse engineering remains excluded.
+- E.3.6.5.1 machine validator and Windows workflow were added. Dedicated run 47200876094 completed SUCCESS on commit 699726c4ab866e24b01b37a68ccbaa1b10737753. Stage 7A/cross-artifact run 47200875805 was in progress after its encoding, R2.6, R2.7 and Stage 7A test steps passed; exact-head workflow evidence generation and final conclusion must be checked separately.
+- Corpus remains 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB actual decoder exports NOT RUN; overall Reverse Engineering INCOMPLETE. PR #128 remains OPEN / DRAFT / UNMERGED.

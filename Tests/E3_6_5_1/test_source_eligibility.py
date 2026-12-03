@@ -91,3 +91,19 @@ class SourceEligibilityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+    def test_general_eligible_status_requires_normative_allowlist(self):
+        changed = copy.deepcopy(self.audit)
+        changed["sources"][0]["status"] = "ELIGIBLE"
+        self.assertTrue(any("absent from normative_corpus_allowlist" in e for e in validate_audit(changed)))
+
+    def test_non_normative_source_cannot_be_marked_generally_eligible(self):
+        changed = copy.deepcopy(self.audit)
+        changed["sources"][0]["status"] = "ELIGIBLE"
+        changed["normative_corpus_allowlist"] = [changed["sources"][0]["id"]]
+        self.assertTrue(any("non-normative source" in e for e in validate_audit(changed)))
+
+    def test_personal_attestation_cannot_become_a_gate(self):
+        changed = copy.deepcopy(self.audit)
+        changed["governance"]["no_personal_attestation_required"] = False
+        self.assertTrue(any("personal-attestation" in e for e in validate_audit(changed)))

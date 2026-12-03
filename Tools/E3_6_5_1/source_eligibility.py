@@ -15,6 +15,13 @@ from typing import Any
 
 SCHEMA_ID = "SHARNOU-E3.6.5.1-SOURCE-ELIGIBILITY-AUDIT"
 STATUSES = {"ELIGIBLE", "LIMITED", "EXCLUDED", "NOT_ADJUDICATED"}
+SOURCE_CLASSES = {
+    "normative_specification",
+    "curated_instruction_reference",
+    "hardware_observation_dataset",
+    "reference_implementation",
+    "vendor_specification_identity_only",
+}
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 REQUIRED_ACTIVITIES = {
     "human_review",
@@ -141,6 +148,8 @@ def validate_audit(audit: Any) -> list[str]:
             by_id[source_id] = source
         if source.get("status") not in STATUSES:
             errors.append(f"{prefix}.status is invalid")
+        if source.get("source_class") not in SOURCE_CLASSES:
+            errors.append(f"{prefix}.source_class is invalid")
         decisions = source.get("activity_decisions")
         if not isinstance(decisions, dict) or set(decisions) != REQUIRED_ACTIVITIES:
             errors.append(f"{prefix}.activity_decisions must contain the closed activity set")
@@ -163,13 +172,20 @@ def validate_audit(audit: Any) -> list[str]:
         allowlist = []
     if len(allowlist) != len(set(allowlist)) if all(isinstance(x, str) for x in allowlist) else True:
         errors.append("normative_corpus_allowlist contains invalid or duplicate ids")
+    allowlist_ids = set(x for x in allowlist if isinstance(x, str))
     for source_id in allowlist:
-        source = by_id.get(source_id)
+        source = by_id.get(source_id) if isinstance(source_id, str) else None
         if source is None:
             errors.append(f"allowlist references unknown source: {source_id}")
             continue
         for item in _normative_admission_errors(source):
             errors.append(f"source {source_id} cannot enter normative corpus: {item}")
+
+    for source_id, source in by_id.items():
+        if source.get("status") == "ELIGIBLE" and source_id not in allowlist_ids:
+            errors.append(f"source {source_id} is marked ELIGIBLE but is absent from normative_corpus_allowlist")
+        if source.get("status") == "ELIGIBLE" and source.get("source_class") != "normative_specification":
+            errors.append(f"non-normative source {source_id} cannot be marked generally ELIGIBLE")
 
     governance = audit.get("governance")
     if not isinstance(governance, dict):
@@ -180,6 +196,8 @@ def validate_audit(audit: Any) -> list[str]:
             errors.append("governance missing keys: " + ", ".join(sorted(missing_governance)))
         if governance.get("vendor_source_acquisition_enabled") is not False:
             errors.append("vendor source acquisition must remain disabled")
+        if governance.get("no_personal_attestation_required") is not True:
+            errors.append("technical gate must not introduce a personal-attestation prerequisite")
         if governance.get("normative_corpus_frozen") is not False and not allowlist:
             errors.append("empty normative allowlist cannot be marked frozen")
         if governance.get("normative_vector_count") != 0 and not allowlist:
