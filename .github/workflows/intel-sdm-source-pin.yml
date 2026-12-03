@@ -1,4 +1,4 @@
-name: E.3.6.3-A3.4.1 Intel Specification Update candidate byte pin
+name: E.3.6.3-A3.4.1 Intel Specification Update per-document source evidence capture
 
 on:
   push:
@@ -24,13 +24,13 @@ jobs:
       - name: Checkout exact source head
         uses: actions/checkout@v4
 
-      - name: Run source-manifest unit tests (Windows PowerShell 5.1)
+      - name: Run source-manifest and partial-ledger contract tests (Windows PowerShell 5.1)
         shell: powershell
         run: |
           & .\Tests\Test-IntelSdmSourceManifest.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Acquire official Intel instruction-reference PDFs and hash raw bytes
+      - name: Acquire all Intel source candidates; retain per-document HTTP/PDF blockers
         shell: powershell
         run: |
           $output = Join-Path $env:RUNNER_TEMP 'intel-sdm-source-identity-manifest.json'
@@ -38,7 +38,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path -LiteralPath $output)) { throw 'Source identity manifest was not created.' }
 
-      - name: Independently re-fetch and verify exact PDF bytes (HttpWebRequest)
+      - name: Independently re-fetch every successfully acquired PDF; retain blocked rows
         shell: powershell
         run: |
           $manifest = Join-Path $env:RUNNER_TEMP 'intel-sdm-source-identity-manifest.json'
@@ -47,10 +47,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path -LiteralPath $verification)) { throw 'Independent byte verification record was not created.' }
 
-      - name: Upload metadata-only source identity and independent verification
+      - name: Upload metadata-only complete-or-partial source evidence
         uses: actions/upload-artifact@v4
         with:
-          name: intel-sdm-a3-4-1-source-identity-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          name: intel-sdm-a3-4-1-source-evidence-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/intel-sdm-source-identity-manifest.json
             ${{ runner.temp }}/intel-sdm-source-byte-verification.json

@@ -4,7 +4,8 @@ $ErrorActionPreference = 'Stop'
 function Get-IntelSdmDocuments {
     [CmdletBinding()]
     param()
-    @(
+    $documents = @(
+
         [pscustomobject][ordered]@{ volume='1'; document_id='253665-093US'; revision='093'; publication_date='September 2026'; catalog_page_count=600; title='Intel 64 and IA-32 Architectures Software Developer Manual, Volume 1: Basic Architecture'; identity_note=$null; url='https://cdrdv2-public.intel.com/929351/253665-093-sdm-vol-1.pdf' }
         [pscustomobject][ordered]@{ volume='2A'; document_id='253666-093US'; revision='093'; publication_date='September 2026'; catalog_page_count=697; title='Intel 64 and IA-32 Architectures Software Developer Manual, Volume 2A (A-L)'; identity_note=$null; url='https://cdrdv2-public.intel.com/929353/253666-093-sdm-vol-2a.pdf' }
         [pscustomobject][ordered]@{ volume='2B'; document_id='253667-093US'; revision='093'; publication_date='September 2026'; catalog_page_count=771; title='Intel 64 and IA-32 Architectures Software Developer Manual, Volume 2B (M-U)'; identity_note=$null; url='https://cdrdv2-public.intel.com/929354/253667-093-sdm-vol-2b.pdf' }
@@ -52,8 +53,38 @@ function Get-IntelSdmDocuments {
         [pscustomobject][ordered]@{ volume='SPEC-CANDIDATE-914196'; document_id='914196'; revision='NOT_YET_READ_FROM_PDF'; publication_date='NOT_YET_READ_FROM_PDF'; catalog_page_count=$null; title='Intel Core Processors (Series 3) Specification Update'; identity_note='Candidate discovered in pinned Intel microcode release-note snapshot d71fe4e2f0f70a49ebbac7f2c7e915f181361974; current revision and product scope must be confirmed from the exact PDF.'; url='https://cdrdv2-public.intel.com/v1/dl/getContent/914196' }
         [pscustomobject][ordered]@{ volume='SPEC-CANDIDATE-917802'; document_id='917802'; revision='NOT_YET_READ_FROM_PDF'; publication_date='NOT_YET_READ_FROM_PDF'; catalog_page_count=$null; title='Intel Xeon 6900E+ Series Processors Specification Update'; identity_note='Candidate discovered in pinned Intel microcode release-note snapshot d71fe4e2f0f70a49ebbac7f2c7e915f181361974; current revision and product scope must be confirmed from the exact PDF.'; url='https://cdrdv2-public.intel.com/v1/dl/getContent/917802' }
     )
+    $alternativeUrls = @{
+        '334663' = @('https://www.intel.com.au/content/dam/www/public/us/en/documents/specification-updates/7th-gen-core-family-spec-update.pdf')
+        '336345' = @('https://cdrdv2-public.intel.com/336345/336345_C3000_SU_Rev022.pdf')
+        '336562' = @('https://cdrdv2-public.intel.com/336562/336562_Intel%C2%AE%20Pentium%C2%AE%20Silver%20and%20Intel%C2%AE%20Celeron%C2%AE%20Processors%20_rev007.pdf')
+        '337346' = @('https://cdrdv2-public.intel.com/337346/337346_008.pdf')
+        '338025' = @('https://www.intel.com.tw/content/dam/www/public/us/en/documents/specification-updates/8th-gen-core-whl-spec-update.pdf')
+        '338848' = @('https://cdrdv2-public.intel.com/338848/338848_2nd%20Gen%20Intel%C2%AE%20Xeon%C2%AE%20Scalable%20Processors%20Specification%20Update_Rev028US.pdf')
+        '338854' = @('https://cdrdv2-public.intel.com/338854/338854_Intel%C2%AE%20Xeon%C2%AE%20D-2100%20Processor_Rev019US.pdf')
+        '612204' = @('https://cdrdv2-public.intel.com/612204/612204-002-APL-I%20Spec%20Update%20Addendum.pdf')
+        '613537' = @('https://cdrdv2-public.intel.com/613537/613537_Intel%C2%AE%20Xeon%C2%AE%20Processor%20Scalable%20Family%20Specification%20Update_Rev033US.pdf')
+        '634542' = @('https://cdrdv2-public.intel.com/634542/634542-001.pdf')
+        '634808' = @('https://cdrdv2-public.intel.com/634808/634808_012.pdf')
+        '634897' = @('https://cdrdv2-public.intel.com/634897/634897_3rd%20Generation%20Intel%20Xeon%20Scalable%20Processors%20codename%20Cooper%20Lake%20Specification%20Update_Rev015US.pdf')
+        '636674' = @('https://cdrdv2-public.intel.com/636674/636674_Intel_Atom_Pentium_Celeron_Public_SpecUpdate_rev2p2.pdf')
+        '637780' = @('https://cdrdv2-public.intel.com/637780/637780_3rd_Gen_Xeon_Scalable_Spec_Update_026US.pdf')
+        '709192' = @('https://cdrdv2-public.intel.com/709192/709192_Intel%C2%AE%20Xeon%C2%AE%20E-2300%20Processor%20Family%20Specification%20Update_Rev004US.pdf')
+        '714071' = @('https://cdrdv2-public.intel.com/714071/714071_Intel_Xeon_D2700_D2800_SU_Rev010.pdf')
+        '764616' = @('https://cdrdv2-public.intel.com/764616/764616_004.pdf')
+        '827538' = @('https://cdrdv2-public.intel.com/827538/827538_013.pdf')
+        '869992' = @('https://cdrdv2-public.intel.com/869992/869992_001.pdf')
+    }
+    foreach ($document in $documents) {
+        $urls = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($url in (@($document.url) + @($alternativeUrls[[string]$document.document_id]))) {
+            if (-not [string]::IsNullOrWhiteSpace([string]$url) -and -not $urls.Contains([string]$url)) {
+                $urls.Add([string]$url)
+            }
+        }
+        $document | Add-Member -NotePropertyName candidate_urls -NotePropertyValue @($urls.ToArray()) -Force
+    }
+    return $documents
 }
-
 function Get-Sha256Hex {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)][byte[]] $Bytes)
@@ -131,48 +162,177 @@ function Get-IntelSdmManifestEntry {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory=$true)] $Document,
-        [int64] $MinimumBytes = 131072
+        [int64] $MinimumBytes = 4096
     )
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     Add-Type -AssemblyName System.Net.Http
+    $attempts = New-Object 'System.Collections.Generic.List[object]'
+    $candidateUrls = @($Document.candidate_urls)
+    if ($candidateUrls.Count -eq 0) { $candidateUrls = @($Document.url) }
 
-    $handler = [System.Net.Http.HttpClientHandler]::new()
-    $client = [System.Net.Http.HttpClient]::new($handler)
-    $client.Timeout = [TimeSpan]::FromMinutes(5)
-    $client.DefaultRequestHeaders.UserAgent.ParseAdd('Sharnou-Official-Source-Identity-Audit/1.0')
-    $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get, [Uri]$Document.url)
-    $response = $null
-
-    try {
-        $response = $client.SendAsync($request, [System.Net.Http.HttpCompletionOption]::ResponseContentRead).GetAwaiter().GetResult()
-        $status = [int]$response.StatusCode
-        if (-not $response.IsSuccessStatusCode) {
-            throw "HTTP $status retrieving $($Document.document_id) from $($Document.url)"
+    foreach ($candidateUrl in $candidateUrls) {
+        $handler = $null
+        $client = $null
+        $request = $null
+        $response = $null
+        try {
+            $handler = [System.Net.Http.HttpClientHandler]::new()
+            $client = [System.Net.Http.HttpClient]::new($handler)
+            $client.Timeout = [TimeSpan]::FromMinutes(3)
+            $client.DefaultRequestHeaders.UserAgent.ParseAdd('Sharnou-Official-Source-Identity-Audit/1.1')
+            $request = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get, [Uri]$candidateUrl)
+            $response = $client.SendAsync($request, [System.Net.Http.HttpCompletionOption]::ResponseContentRead).GetAwaiter().GetResult()
+            $status = [int]$response.StatusCode
+            $contentType = $null
+            if ($null -ne $response.Content.Headers.ContentType) { $contentType = $response.Content.Headers.ContentType.MediaType }
+            if (-not $response.IsSuccessStatusCode) {
+                $attempts.Add([pscustomobject][ordered]@{
+                    url = [string]$candidateUrl
+                    http_status = $status
+                    content_type = $contentType
+                    outcome = 'HTTP_BLOCKED'
+                    detail = "HTTP $status"
+                })
+                continue
+            }
+            if ($contentType -and $contentType -notin @('application/pdf','application/octet-stream','binary/octet-stream')) {
+                $attempts.Add([pscustomobject][ordered]@{
+                    url = [string]$candidateUrl
+                    http_status = $status
+                    content_type = $contentType
+                    outcome = 'WRONG_CONTENT_TYPE'
+                    detail = "Unexpected content type $contentType"
+                })
+                continue
+            }
+            $bytes = $response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+            try {
+                if ($null -eq $bytes -or $bytes.LongLength -lt $MinimumBytes) {
+                    throw "Payload shorter than minimum $MinimumBytes bytes."
+                }
+                Assert-ValidPdfBytes -Bytes $bytes
+            } catch {
+                $attempts.Add([pscustomobject][ordered]@{
+                    url = [string]$candidateUrl
+                    http_status = $status
+                    content_type = $contentType
+                    outcome = 'INVALID_PDF_PAYLOAD'
+                    detail = $_.Exception.Message
+                })
+                continue
+            }
+            $finalUrl = $response.RequestMessage.RequestUri.AbsoluteUri
+            $etag = if ($null -ne $response.Headers.ETag) { $response.Headers.ETag.ToString() } else { $null }
+            $lastModified = if ($null -ne $response.Content.Headers.LastModified) {
+                $response.Content.Headers.LastModified.ToUniversalTime().ToString('o')
+            } else { $null }
+            $entry = New-IntelPdfManifestEntry -Document $Document -Bytes $bytes -StatusCode $status -ContentType $contentType -FinalUrl $finalUrl -ETag $etag -LastModified $lastModified -RetrievedUtc ([DateTime]::UtcNow.ToString('o')) -MinimumBytes $MinimumBytes
+            $attempts.Add([pscustomobject][ordered]@{
+                url = [string]$candidateUrl
+                http_status = $status
+                content_type = $contentType
+                outcome = 'BYTE_PINNED'
+                detail = 'Exact response bytes passed PDF checks and were SHA-256 hashed.'
+            })
+            $entry | Add-Member -NotePropertyName status -NotePropertyValue 'BYTE_PINNED' -Force
+            $entry | Add-Member -NotePropertyName candidate_urls -NotePropertyValue @($candidateUrls) -Force
+            $entry | Add-Member -NotePropertyName successful_candidate_url -NotePropertyValue ([string]$candidateUrl) -Force
+            $entry | Add-Member -NotePropertyName attempts -NotePropertyValue @($attempts.ToArray()) -Force
+            $entry | Add-Member -NotePropertyName blocker -NotePropertyValue $null -Force
+            return $entry
+        } catch {
+            $attempts.Add([pscustomobject][ordered]@{
+                url = [string]$candidateUrl
+                http_status = $null
+                content_type = $null
+                outcome = 'TRANSPORT_OR_RUNTIME_ERROR'
+                detail = $_.Exception.Message
+            })
+        } finally {
+            if ($null -ne $response) { $response.Dispose() }
+            if ($null -ne $request) { $request.Dispose() }
+            if ($null -ne $client) { $client.Dispose() }
+            if ($null -ne $handler) { $handler.Dispose() }
         }
+    }
+    New-IntelBlockedManifestEntry -Document $Document -Attempts @($attempts.ToArray())
+}
 
-        $bytes = $response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
-        if ($null -eq $bytes -or $bytes.LongLength -lt $MinimumBytes) {
-            throw "Incomplete or undersized response for $($Document.document_id)."
-        }
-
-        $contentType = $null
-        if ($null -ne $response.Content.Headers.ContentType) {
-            $contentType = $response.Content.Headers.ContentType.MediaType
-        }
-        $finalUrl = $response.RequestMessage.RequestUri.AbsoluteUri
-        $etag = if ($null -ne $response.Headers.ETag) { $response.Headers.ETag.ToString() } else { $null }
-        $lastModified = if ($null -ne $response.Content.Headers.LastModified) {
-            $response.Content.Headers.LastModified.ToUniversalTime().ToString('o')
-        } else { $null }
-
-        New-IntelPdfManifestEntry -Document $Document -Bytes $bytes -StatusCode $status -ContentType $contentType -FinalUrl $finalUrl -ETag $etag -LastModified $lastModified -RetrievedUtc ([DateTime]::UtcNow.ToString('o')) -MinimumBytes $MinimumBytes
-    } finally {
-        if ($null -ne $response) { $response.Dispose() }
-        $request.Dispose()
-        $client.Dispose()
-        $handler.Dispose()
+function New-IntelBlockedManifestEntry {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)] $Document,
+        [Parameter(Mandatory=$true)] [object[]] $Attempts
+    )
+    [pscustomobject][ordered]@{
+        status = 'BLOCKED'
+        source_class = if ([string]$Document.volume -like 'SPEC-*') { 'PRODUCT_SPECIFICATION_UPDATE' } elseif ([string]$Document.volume -eq 'DOC-CHANGES') { 'ARCHITECTURE_DOCUMENTATION_CHANGE' } else { 'ARCHITECTURAL_MANUAL' }
+        volume = $Document.volume
+        title = $Document.title
+        document_id = $Document.document_id
+        revision = $Document.revision
+        publication_date = $Document.publication_date
+        requested_url = $Document.url
+        candidate_urls = @($Document.candidate_urls)
+        successful_candidate_url = $null
+        final_url = $null
+        http_status = $null
+        content_type = $null
+        byte_length = $null
+        sha256 = $null
+        etag = $null
+        last_modified = $null
+        retrieved_utc = [DateTime]::UtcNow.ToString('o')
+        pdf_header_valid = $false
+        pdf_eof_marker_valid = $false
+        raw_pdf_retained_or_uploaded = $false
+        attempts = @($Attempts)
+        blocker = 'NO_CANDIDATE_URL_RETURNED_A_VALID_PDF'
     }
 }
 
-Export-ModuleMember -Function Get-IntelSdmDocuments, Get-Sha256Hex, Assert-ValidPdfBytes, New-IntelPdfManifestEntry, Get-IntelSdmManifestEntry
+function Get-IntelManifestSummary {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)] [object[]] $Entries,
+        [Parameter(Mandatory=$true)] [int] $ExpectedDocumentCount
+    )
+    if ($ExpectedDocumentCount -lt 1) { throw 'ExpectedDocumentCount must be positive.' }
+    if ($Entries.Count -ne $ExpectedDocumentCount) {
+        throw "Manifest row count mismatch: expected $ExpectedDocumentCount, found $($Entries.Count)."
+    }
+    $ids = @($Entries | ForEach-Object { [string]$_.document_id })
+    if (@($ids | Where-Object { [string]::IsNullOrWhiteSpace($_) }).Count -gt 0) {
+        throw 'Manifest contains an empty document ID.'
+    }
+    if (@($ids | Select-Object -Unique).Count -ne $ExpectedDocumentCount) {
+        throw 'Manifest contains duplicate document IDs.'
+    }
+    $unknown = @($Entries | Where-Object { $_.status -notin @('BYTE_PINNED','BLOCKED') })
+    if ($unknown.Count -gt 0) { throw 'Manifest contains an unknown document status.' }
+    $pinned = @($Entries | Where-Object { $_.status -eq 'BYTE_PINNED' })
+    $blocked = @($Entries | Where-Object { $_.status -eq 'BLOCKED' })
+    foreach ($entry in $pinned) {
+        if ([string]::IsNullOrWhiteSpace([string]$entry.sha256) -or [int64]$entry.byte_length -le 0 -or [string]::IsNullOrWhiteSpace([string]$entry.final_url) -or [string]::IsNullOrWhiteSpace([string]$entry.successful_candidate_url)) {
+            throw "BYTE_PINNED row $($entry.document_id) lacks exact byte identity."
+        }
+    }
+    foreach ($entry in $blocked) {
+        if ($null -ne $entry.sha256 -or $null -ne $entry.byte_length -or $null -ne $entry.final_url -or $null -ne $entry.successful_candidate_url) {
+            throw "BLOCKED row $($entry.document_id) must not contain a fabricated byte identity."
+        }
+    }
+    [pscustomobject][ordered]@{
+        status = if ($blocked.Count -eq 0) { 'PASS' } else { 'PARTIAL' }
+        expected_document_count = $ExpectedDocumentCount
+        document_count = $Entries.Count
+        pinned_count = $pinned.Count
+        blocked_count = $blocked.Count
+        pinned_document_ids = @($pinned | ForEach-Object { [string]$_.document_id } | Sort-Object)
+        blocked_document_ids = @($blocked | ForEach-Object { [string]$_.document_id } | Sort-Object)
+        complete = ($blocked.Count -eq 0)
+    }
+}
+
+Export-ModuleMember -Function Get-IntelSdmDocuments, Get-Sha256Hex, Assert-ValidPdfBytes, New-IntelPdfManifestEntry, Get-IntelSdmManifestEntry, New-IntelBlockedManifestEntry, Get-IntelManifestSummary

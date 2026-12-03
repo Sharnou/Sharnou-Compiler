@@ -9,9 +9,7 @@ $ErrorActionPreference = 'Stop'
 Import-Module -Name (Join-Path $PSScriptRoot 'IntelSourcePin.psm1') -Force -ErrorAction Stop
 
 $head = (& git rev-parse --verify HEAD 2>$null)
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($head)) {
-    throw 'Cannot resolve the exact checked-out Git HEAD.'
-}
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($head)) { throw 'Cannot resolve the exact checked-out Git HEAD.' }
 $head = $head.Trim()
 $expectedHead = [string]$env:GITHUB_SHA
 if (-not [string]::IsNullOrWhiteSpace($expectedHead) -and
@@ -20,50 +18,40 @@ if (-not [string]::IsNullOrWhiteSpace($expectedHead) -and
 }
 
 $documents = @(Get-IntelSdmDocuments)
-if ($documents.Count -ne 46) { throw "Expected 46 Intel SDM/manual and product Specification Update documents; found $($documents.Count)." }
-
-$entries = [System.Collections.Generic.List[object]]::new()
+if ($documents.Count -ne 46) { throw "Expected 46 Intel source documents; found $($documents.Count)." }
+$entries = New-Object 'System.Collections.Generic.List[object]'
 foreach ($document in $documents) {
-    $completed = $false
-    $lastFailure = $null
-    for ($attempt = 1; $attempt -le 3; $attempt++) {
-        try {
-            Write-Host ("Acquiring {0} ({1}) - attempt {2}/3" -f $document.volume, $document.document_id, $attempt)
-            $entry = Get-IntelSdmManifestEntry -Document $document -MinimumBytes 4096
-            $entries.Add($entry)
-            Write-Host ("PASS: {0} {1}; bytes={2}; sha256={3}" -f $entry.volume, $entry.document_id, $entry.byte_length, $entry.sha256)
-            $completed = $true
-            break
-        } catch {
-            $lastFailure = $_
-            Write-Warning ("Attempt {0} failed for {1}: {2}" -f $attempt, $document.document_id, $_.Exception.Message)
-            if ($attempt -lt 3) { Start-Sleep -Seconds 3 }
-        }
+    Write-Host ("Acquiring source candidates: {0} ({1})" -f $document.volume, $document.document_id)
+    $entry = Get-IntelSdmManifestEntry -Document $document -MinimumBytes 4096
+    $entries.Add($entry)
+    if ($entry.status -eq 'BYTE_PINNED') {
+        Write-Host ("BYTE_PINNED: {0}; bytes={1}; sha256={2}; url={3}" -f $entry.document_id, $entry.byte_length, $entry.sha256, $entry.final_url)
+    } else {
+        Write-Warning ("BLOCKED: {0}; candidate URLs tried={1}" -f $entry.document_id, @($entry.attempts).Count)
     }
-    if (-not $completed) { throw "BLOCKED: failed to retrieve and validate $($document.document_id) after three attempts: $lastFailure" }
 }
-if ($entries.Count -ne 46) { throw "Manifest is incomplete: expected 46 documents, found $($entries.Count)." }
-
+$summary = Get-IntelManifestSummary -Entries @($entries.ToArray()) -ExpectedDocumentCount 46
 $manifest = [pscustomobject][ordered]@{
     schema = 'SHARNOU.INTEL_SDM_SOURCE_IDENTITY_MANIFEST'
-    schema_version = '1.0.0'
-    status = 'PASS'
+    schema_version = '1.1.0'
+    status = $summary.status
+    manifest_ledger_complete = $true
     repository = 'Sharnou/Sharnou-Compiler'
     branch = [string]$env:GITHUB_REF_NAME
     head_sha = $head
     workflow_run_id = [string]$env:GITHUB_RUN_ID
     workflow_run_attempt = [string]$env:GITHUB_RUN_ATTEMPT
     retrieved_utc = [DateTime]::UtcNow.ToString('o')
-    download_policy = 'Raw PDFs are held in memory only; no PDF bytes are written to the workspace or uploaded.'
+    source_set_summary = $summary
+    download_policy = 'Raw PDFs are held in memory only; no PDF bytes are written to the workspace or uploaded. Every required candidate has a manifest row; inaccessible documents remain BLOCKED with their HTTP/retrieval attempts and null hashes.'
     document_count = $entries.Count
-    documents = @($entries | Sort-Object -Property volume)
+    documents = @($entries.ToArray() | Sort-Object -Property volume)
 }
-
-$json = $manifest | ConvertTo-Json -Depth 8
+$json = $manifest | ConvertTo-Json -Depth 12
 $encoding = New-Object System.Text.UTF8Encoding($false)
 $directory = Split-Path -Parent $OutputPath
 if (-not [string]::IsNullOrWhiteSpace($directory) -and -not (Test-Path -LiteralPath $directory)) {
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
 }
 [IO.File]::WriteAllText($OutputPath, ($json + [Environment]::NewLine), $encoding)
-Write-Host ("PASS: wrote metadata-only source manifest with {0} exact PDF byte identities." -f $entries.Count)
+Write-Host ("EVIDENCE CAPTURE COMPLETE: {0} pinned; {1} blocked; source-set status {2}." -f $summary.pinned_count, $summary.blocked_count, $summary.status)

@@ -80,5 +80,24 @@ Assert-Throws { Assert-DocumentByteIdentity -Document $wrongHash -Bytes $sample 
 $wrongLength = [pscustomobject]@{ document_id='fixture.pdf'; byte_length=([int64]$sample.LongLength + 1); sha256=(Get-IndependentSha256 -Bytes $sample) }
 Assert-Throws { Assert-DocumentByteIdentity -Document $wrongLength -Bytes $sample } 'independent digest verifier rejects wrong byte length'
 
-if ($script:passed -ne 25) { throw "Expected 25 source-manifest regression tests; passed $script:passed." }
-Write-Host ("Intel source-manifest tests: {0}/25 PASS" -f $script:passed)
+$syntheticBlocked = New-IntelBlockedManifestEntry -Document $documents[0] -Attempts @(
+    [pscustomobject]@{ url=$documents[0].url; http_status=403; content_type='text/html'; outcome='HTTP_BLOCKED'; detail='HTTP 403' }
+)
+Assert-True ($syntheticBlocked.status -eq 'BLOCKED') 'one inaccessible source receives an explicit BLOCKED row'
+Assert-True ($null -eq $syntheticBlocked.sha256 -and $null -eq $syntheticBlocked.byte_length -and $null -eq $syntheticBlocked.final_url) 'BLOCKED rows contain no fabricated byte identity'
+$syntheticPinned = New-IntelPdfManifestEntry -Document $documents[1] -Bytes $sample -StatusCode 200 -ContentType 'application/pdf' -FinalUrl $documents[1].url -RetrievedUtc '2026-12-03T00:00:00.0000000Z' -MinimumBytes 16
+$syntheticPinned | Add-Member -NotePropertyName status -NotePropertyValue 'BYTE_PINNED' -Force
+$syntheticPinned | Add-Member -NotePropertyName successful_candidate_url -NotePropertyValue $documents[1].url -Force
+$partialSummary = Get-IntelManifestSummary -Entries @($syntheticPinned,$syntheticBlocked) -ExpectedDocumentCount 2
+Assert-True ($partialSummary.status -eq 'PARTIAL' -and $partialSummary.pinned_count -eq 1 -and $partialSummary.blocked_count -eq 1) 'partial acquisition remains PARTIAL when any mandatory document is blocked'
+$completeSummary = Get-IntelManifestSummary -Entries @($syntheticPinned) -ExpectedDocumentCount 1
+Assert-True ($completeSummary.status -eq 'PASS' -and $completeSummary.complete -eq $true) 'PASS is reserved for a complete inventory with no blocked documents'
+Assert-Throws { Get-IntelManifestSummary -Entries @($syntheticPinned,$syntheticBlocked,$syntheticBlocked) -ExpectedDocumentCount 3 } 'duplicate document IDs are rejected from a manifest'
+Assert-Throws { Get-IntelManifestSummary -Entries @($syntheticPinned) -ExpectedDocumentCount 2 } 'missing mandatory document rows prevent manifest completion'
+Assert-True (@($documents | Where-Object { $_.document_id -eq '332689' })[0].candidate_urls.Count -ge 1) 'inaccessible candidate remains represented with its official URL'
+$knownAlternative = @($documents | Where-Object { $_.document_id -eq '336345' })[0]
+Assert-True ($knownAlternative.candidate_urls.Count -eq 2 -and $knownAlternative.candidate_urls[1] -like 'https://cdrdv2-public.intel.com/336345/*') 'known official direct PDF alternative is tried after the legacy endpoint'
+Assert-True (@($knownAlternative.candidate_urls | Select-Object -Unique).Count -eq $knownAlternative.candidate_urls.Count) 'candidate URL lists are deterministic and duplicate-free'
+
+if ($script:passed -ne 33) { throw "Expected 33 source-manifest regression tests; passed $script:passed." }
+Write-Host ("Intel source-manifest tests: {0}/33 PASS" -f $script:passed)
