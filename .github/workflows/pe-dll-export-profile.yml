@@ -7,6 +7,7 @@ on:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Tools/SharnouPEVerify.ps1'
       - 'Tests/Test-PeDllExports.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
       - 'Tests/Test-StringPointerLengthAbi.ps1'
       - 'Tests/Test-Stage7A.ps1'
       - 'Test.ps1'
@@ -41,6 +42,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not $?) { exit 1 }
 
+      - name: Invoke actual DLL exports from a PowerShell 5.1 host
+        shell: powershell
+        run: |
+          & .\Tests\Test-PeDllHostInvocation.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $?) { exit 1 }
+
       - name: Preserve internal Win64 string ABI regression
         shell: powershell
         run: |
@@ -61,6 +69,7 @@ jobs:
           name: pe-dll-export-profile-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: |
             Build/PeDllExports/pe-dll-export-profile-evidence.json
+            Build/PeDllExports/pe-dll-host-invocation-evidence.json
             Build/PeDllExports/Sharnou.dll
             Build/PeDllExports/ExeControl.exe
           if-no-files-found: error
