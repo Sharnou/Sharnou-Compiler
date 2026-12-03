@@ -11,7 +11,7 @@
   "sources": [
     {
       "path": ".github/workflows/stage7a-control-flow.yml",
-      "git_blob_sha1": "3199dbd568407f3779f0e6ffb523e12deb12fb8c"
+      "git_blob_sha1": "5186c97fcff7cc64946cfb2914e97d639bd450db"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decision-Record.json",
@@ -83,7 +83,7 @@
     },
     {
       "path": "Tests/Test-R2.7.py",
-      "git_blob_sha1": "612b7606dc5ccf75cc47a3874e42d44ba901b5f5"
+      "git_blob_sha1": "8a5e793877e4b8175082441dc3a434623c9d08de"
     },
     {
       "path": "Tools/R2_6/contract.py",
@@ -6478,7 +6478,24 @@
         "previous_git_blob_sha1": "23e55863261d4c2d67ae9b6524f2894423741167",
         "current_git_blob_sha1": "612b7606dc5ccf75cc47a3874e42d44ba901b5f5"
       }
-    ]
+    ],
+    "latest_refresh": {
+      "refreshed_from_parent_commit": "49687488fbcc0fec46b63a07bb893ec04595af12",
+      "reason": "R2.7.8 expands the combined audit runner to include source-pin provenance tests and updates the Stage 7A step label to R2.7.1 through R2.7.8. Both cross-artifact registries now bind the exact current Git blobs; previous values are preserved in prior history.",
+      "previous_values_preserved": true,
+      "entries": [
+        {
+          "path": ".github/workflows/stage7a-control-flow.yml",
+          "previous_git_blob_sha1": "3199dbd568407f3779f0e6ffb523e12deb12fb8c",
+          "current_git_blob_sha1": "5186c97fcff7cc64946cfb2914e97d639bd450db"
+        },
+        {
+          "path": "Tests/Test-R2.7.py",
+          "previous_git_blob_sha1": "612b7606dc5ccf75cc47a3874e42d44ba901b5f5",
+          "current_git_blob_sha1": "8a5e793877e4b8175082441dc3a434623c9d08de"
+        }
+      ]
+    }
   },
   "protocol_conformance_amendment": {
     "milestone": "R2.7.7",

@@ -84,7 +84,7 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
             "334569-093US": (1814965, "17b632da847e4757448e8afc950487b5d489da6c238de4551dc8cf6f799d3dcd"),
         }
         self.assertEqual(set(expected), set(by_id) & set(expected))
-        self.assertEqual(acquisition["independent_reverification_count"], 4)
+        self.assertEqual(acquisition["independently_reverified_documents"], 4)
         for document_id, (byte_length, digest) in expected.items():
             with self.subTest(document_id=document_id):
                 self.assertEqual(by_id[document_id]["byte_length"], byte_length)
