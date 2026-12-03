@@ -11,7 +11,7 @@
 
 - **Accepted project direction:** self-contained Sharnou compiler, PE32+ linker, runtime/standard library, Engine, IDE, and Honour War for Windows x64.
 - **User-reported completed history:** Milestones 1-6 passed on the user's Windows PC.
-- **Current development focus:** evidence-gated Reverse Engineering on PR #128; latest exact branch HEAD `0abe9f36105b360334613ce0add3ad1842582b72`. A3.4.4 exact-head Windows run `47156490622` passed 60/60 assertions for the 103-row 835486 Rev017US summary and 15 selected detail screens (87 active item details remain unadjudicated). Same-head Stage 7A run `47156490639` passed R2.6 170, R2.7.1–R2.7.10 158, Stage7A 23/23, UTF-8 validation for 132 repository files and evidence binding for 120 tracked source/evidence files (artifact 15751946168, 11,866 bytes, SHA-256 `8fcd03f32704dce8a32d25a037aeb3f274bb309d57c4f6719dc3d3490d674fd2`). E.3.6.3-B passed 35/35 on exact historical head `20d99f3a58e2fc0b0e03656f825ea8694b1f6b84`; C passed 13/13 on `09eb1974d8423155544c3ced5ad3fa83d2728775`. No normative vectors exist and the corpus remains NOT_FROZEN. A3.4.2-B pipeline is qualified but five Intel PDFs remain 0/5 pinned due paired HTTP 403; A3.4.3 Intel catalog, A4 AMD source-use, and exact affected-stepping/errata closure remain PARTIAL. Decoder A/B and DPRB physical-read qualification are not implemented/qualified.
+- **Current development focus:** evidence-gated Reverse Engineering on PR #128. Latest exact branch head `7608cfccf36f5a2257a77da92a72c5f813dd97ab`. A3.4.6-A Windows source-use/normative-scope gate passed 20/20 on commit `5c37b8235c9c6fd2920442de8b014782cb13fc02` (run `47166694924`, job `144468625874`); same-head Stage 7A on `7608cf...` passed R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, UTF-8 validation for 135 files and R2.7.10 evidence binding for 122 inputs (run `47166694946`, artifact `15754239829`, 12,040 bytes, SHA-256 `6268d2a42aa70cedfe07a90358e52414cf3bb90fe644bb3a4fac93a5c9403bd7`). A3.4.4-D exact-title triage has 108/108 Windows assertions on exact commit `4d76c7b...`: all 103 summary rows accounted; 19 potentially decoder-adjacent candidates have detail screens; 83 active rows remain title-only DEFERRED. Intel SDM 10 volumes are byte-pinned at revision 093; AMD APM volumes 2/3 are byte-pinned; however source-use clearance remains DEFERRED for both intended corpus distribution and AMD profile use. Corpus remains zero-vector / NOT_FROZEN; Decoder A/B absent; physical-read tests NOT RUN.
 - **Persistent AI status tracker:** [GitHub issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8); update its body and this file after every completed AI generation/repair session.
 - **Actionable blockers:** [Issue #1 - Windows x64 ABI and R25-R4 provenance](https://github.com/Sharnou/Sharnou-Compiler/issues/1); [Issue #9 - frozen 83-case baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9); [Issue #10 - user-local Milestone 7A acceptance](https://github.com/Sharnou/Sharnou-Compiler/issues/10); [Issue #14 - autonomous SharnouDevAgent](https://github.com/Sharnou/Sharnou-Compiler/issues/14).
 - **Milestone 7A repository implementation:** present on the `Sharnou-Compiler` branch; implementation commit `943d24d857b89b9b30a426c8fb4025c05413d6a8`.
@@ -1965,3 +1965,37 @@ The final Intel A2 source-pin run is 47058584672/job 144088066442 on head `88c53
 - A3.4.3 passed its 45/45 catalog-metadata reconciliation tests (run `47138018298` on `b9a4a60a3f85731dee0720de62dcdcac710f1ef8`), but only 12 public EDC metadata records are available against 35 candidate IDs; 20 remain blocked and Intel itself does not expose a complete un-gated catalogue export in this evidence set. Global catalog status remains PARTIAL.
 - A4 run `47133167649` pinned AMD APM Vol2 publication 24593 Rev3.46 and Vol3 publication 24594 Rev3.39 by two independent transports. Vol1 Rev3.25 and Vol4 Rev3.27 remain secondary-only claims; official pages remain at Rev3.24 and Rev3.26 respectively. Vol5 remains NDA-restricted. The two pinned volumes are not approved for corpus use; source-use permission is NOT_ADJUDICATED.
 - ABI evidence remains scope-limited to the internal Windows x64 pointer/length convention. External C ABI, complete stack-argument/unwind interoperability, native Decoder A/B and physical-read guard-page/watchpoint qualification are still open. No end-to-end Reverse Engineering system completion is claimed.
+
+
+## 2026-12-03 — Evidence-only scope gate and latest exact-head qualification
+
+### A3.4.6-A — Source-use and normative-scope evidence gate
+
+- Added the machine-readable source-use ledger, report, Windows PowerShell test and workflow under `Docs/H4.0-E.3.6.3-A3.4.6-A-*`, `Tools/E3_6_3_A3_4_6_A`, and `.github/workflows/source-use-normative-scope.yml`.
+- A3.4.6-A passed **20/20** on commit `5c37b8235c9c6fd2920442de8b014782cb13fc02`, run `47166694924`, job `144468625874`.
+- The gate reconciles all ten Intel SDM revision-093 document/hash/length identities against the canonical source register; checks Intel Documentation Changes 252046-085; checks the A4 metadata proof for AMD APM Volumes 2 and 3; preserves NDA-restricted Volume 5; and mutation-rejects corpus-freeze promotion, unsupported AMD permission promotion, fabricated owner approval, and removal of an Intel volume.
+- Technical result: Intel SDM source identity ACCEPTED (identity only); Intel derived-corpus/use clearance DEFERRED; AMD Volumes 2/3 byte identity ACCEPTED (identity only); AMD-derived corpus and AMD processor profile DEFERRED; AMD Volumes 1/4 not independently pinned and Volume 5 NDA restricted. No legal conclusion is claimed.
+
+### A3.4.4-D — Full summary-title relevance triage
+
+- All 103 summary rows in Intel 835486-017US are represented in a machine-readable triage; 102 active and one Removed.
+- Nineteen title candidates with potential instruction/feature/exception/virtualization relevance have public HTML detail screens. None establishes a generic decode recognition/validity/length change; those are product/platform execution dispositions, not generic decoder vectors.
+- The other 83 active rows remain title-only and DEFERRED for detail. They are not declared irrelevant.
+- Exact source/test qualification: run `47165267303` / job `144463671460`, commit `4d76c7b2a55f17ba1f540ad592477b212fd0910c`, **108/108**. Same-head Stage 7A run `47165267389` passed R2.6 170, R2.7.1–R2.7.10 158 and Stage 7A 23/23.
+
+### Latest Stage 7A integrity proof
+
+- Run `47166694946`, job `144468625355`, exact head `7608cfccf36f5a2257a77da92a72c5f813dd97ab`, SUCCESS.
+- R2.6 170; R2.7.1–R2.7.10 158; Stage 7A 23/23; UTF-8 validation 135 repository files; evidence binding 122 tracked source/evidence files.
+- Artifact `15754239829`, 12,040 bytes, SHA-256 `6268d2a42aa70cedfe07a90358e52414cf3bb90fe644bb3a4fac93a5c9403bd7`.
+
+### Remaining hard gates
+
+- Vendor source-use clearance for intended distribution remains DEFERRED. No permission is inferred from byte identity.
+- Intel 835486-017US PDF remains not byte-pinned; HCC H-step remains unresolved. The 017US EDC errata table uses a B-Step column, while component-identification data maps UCC/XCC to physical B and HCC to physical H; do not transfer B-Step dispositions to HCC.
+- 83 active 835486 summary rows remain title-only; full detailed errata closure is not complete.
+- AMD APM Volumes 2/3 hashes are pinned; Volumes 1/4 are not independently byte-pinned and Volume 5 remains NDA restricted. No AMD source-use clearance.
+- E.3.6.3-B schema contract is qualified 35/35; E.3.6.3-C derivation gate is qualified 13/13, but no normative vectors are eligible and corpus remains zero-entry / NOT_FROZEN.
+- E.3.6.4 currently qualifies only internal Win64 string pointer/length calling convention; no exported native decoder ABI is present.
+- Decoder A/B are not implemented; DPRB physical-read/guard-page/watchpoint qualification has not run. No complete Reverse Engineering qualification or release is claimed.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No merge or default-branch promotion occurred. No owner approval, signature or OWNER_ACCEPTED event is claimed.
