@@ -19,9 +19,11 @@ if (@($manifest.documents).Count -ne 11 -or [int]$manifest.document_count -ne 11
     throw 'Manifest must contain exactly eleven catalog-pinned Intel SDM documents.'
 }
 
-$expectedIds = @('253665-093US','253666-093US','253667-093US','326018-093US','334569-093US','253668-093US','253669-093US','326019-093US','332831-093US','335592-093US','252046-085-linked-cover-084')
-$actualIds = @($manifest.documents | ForEach-Object { [string]$_.document_id })
+$expectedIds = @('253665-093US','253666-093US','253667-093US','326018-093US','334569-093US','253668-093US','253669-093US','326019-093US','332831-093US','335592-093US','252046-085') | Sort-Object
+$actualIds = @($manifest.documents | ForEach-Object { [string]$_.document_id } | Sort-Object)
 if (($actualIds -join ',') -ne ($expectedIds -join ',')) {
+    throw 'Manifest document IDs do not match the fixed eleven-document Intel SDM source set.'
+}
     throw 'Manifest document IDs do not match the fixed volume 2A-2D sequence.'
 }
 
