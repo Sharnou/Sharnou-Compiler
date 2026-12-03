@@ -1136,7 +1136,12 @@
       "classification": "PRODUCT_EXECUTION_ERRATUM",
       "source_page": 61,
       "source_pdf_sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
-      "relation": "Instruction-timeout VM-exit/RF state anomaly during #UD; no decode validity change."
+      "relation": "Instruction-timeout VM-exit/RF state anomaly during #UD; no decode validity change. Cross-document crosswalk: matching GNR76 public Rev017US detail exists in a third product family; retain each source/product identity separately.",
+      "corresponding_new_detail_item_id": "GNR76",
+      "corresponding_new_detail_source_document_id": "835486-017US",
+      "relationship": "SAME_INSTRUCTION_TIMEOUT_VM_EXIT_GUEST_RFLAGS_RF_DURING_UD_DELIVERY_ERRATUM_ACROSS_DISTINCT_PRODUCT_FAMILIES",
+      "no_cross_document_merge": true,
+      "no_new_decoder_vector": true
     },
     {
       "item_id": "ARL067",
@@ -1145,7 +1150,26 @@
       "classification": "PRODUCT_EXECUTION_ERRATUM",
       "source_page": 57,
       "source_pdf_sha256": "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7",
-      "relation": "Same instruction-timeout VM-exit/RF state anomaly; preserve the existing A3.3 adjudication."
+      "relation": "Same instruction-timeout VM-exit/RF state anomaly; preserve the existing A3.3 adjudication. Cross-document crosswalk: matching GNR76 public Rev017US detail exists in a third product family; retain each source/product identity separately.",
+      "corresponding_new_detail_item_id": "GNR76",
+      "corresponding_new_detail_source_document_id": "835486-017US",
+      "relationship": "SAME_INSTRUCTION_TIMEOUT_VM_EXIT_GUEST_RFLAGS_RF_DURING_UD_DELIVERY_ERRATUM_ACROSS_DISTINCT_PRODUCT_FAMILIES",
+      "no_cross_document_merge": true,
+      "no_new_decoder_vector": true
+    },
+    {
+      "item_id": "MTL069",
+      "source_document_id": "792254-026",
+      "current_revision": "026",
+      "classification": "PRODUCT_EXECUTION_ERRATUM",
+      "source_page": 56,
+      "source_pdf_sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
+      "corresponding_new_detail_item_id": "GNR62",
+      "corresponding_new_detail_source_document_id": "835486-017US",
+      "relationship": "SAME_REP_SCASB_REP_CMPSB_CONCURRENT_MEMORY_MODIFICATION_RESULT_ANOMALY_ACROSS_DISTINCT_PRODUCT_FAMILIES",
+      "relation": "GNR62 and MTL069 describe the same class of REP SCASB/REP CMPSB concurrent-memory result anomaly in different Intel product families. Keep the source records and product/stepping status separate; this is not a duplicated source document and does not authorize merging their applicability vectors.",
+      "no_cross_document_merge": true,
+      "no_new_decoder_vector": true
     }
   ],
   "non_promotion_rules": [

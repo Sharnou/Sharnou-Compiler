@@ -43,7 +43,7 @@ Assert-True ($j.expansion_document.revision_history_status -eq '017US_REVISION_H
 Assert-True ($j.result.remaining_active_summary_rows_not_detail_adjudicated -eq 83 -and $j.result.full_errata_detail_inventory_complete -eq $false) 'remaining 83 active rows are kept explicitly unadjudicated'
 
 Assert-True (@($j.targeted_detail_adjudications.item_id|Select-Object -Unique).Count -eq 19) 'nineteen targeted detail IDs are unique'
-Assert-True (@($j.cross_document_existing_adjudications.item_id|Select-Object -Unique).Count -eq 4) 'four existing A3.3 items are referenced without duplicate item creation'
+Assert-True (@($j.cross_document_existing_adjudications.item_id|Select-Object -Unique).Count -eq 5) 'five cross-document source identities are referenced without merging product families'
 Assert-True ($j.expansion_document.classification -eq 'Public' -and $j.expansion_document.revision -eq '017US') 'public document metadata and revision are explicit'
 Assert-True ($j.expansion_document.pdf_byte_pin_status -eq 'NOT_PINNED' -and $null -eq $j.expansion_document.pdf_sha256) 'public HTML is not misrepresented as a byte pin'
 Assert-True ($j.expansion_document.source_use_permission -eq 'NOT_ADJUDICATED') 'source-use permission is explicitly unadjudicated'
@@ -80,6 +80,11 @@ $g71=@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR71'})[0]
 Assert-True ($g71.decoder_oracle_effect -eq 'NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY') 'VMREAD/VMWRITE erratum remains outside generic decoder validity'
 Assert-True (@($j.cross_document_existing_adjudications|Where-Object{$_.item_id -eq 'MTL084' -and $_.source_document_id -eq '792254-026'}).Count -eq 1) 'MTL084 cross-reference points to the pinned 792254 source'
 Assert-True (@($j.cross_document_existing_adjudications|Where-Object{$_.item_id -eq 'ARL079' -and $_.source_document_id -eq '834774-025'}).Count -eq 1) 'ARL079 cross-reference points to the pinned 834774 source'
+$mtl69=@($j.cross_document_existing_adjudications|Where-Object{$_.item_id -eq 'MTL069'})[0]
+Assert-True ($mtl69.corresponding_new_detail_item_id -eq 'GNR62' -and $mtl69.source_pdf_sha256 -eq '281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a') 'GNR62 is linked to the byte-pinned MTL069 REP string-operation erratum'
+Assert-True ($mtl69.no_cross_document_merge -eq $true -and $mtl69.no_new_decoder_vector -eq $true) 'same-behavior product families remain separate and do not create duplicate vectors'
+Assert-True (@($j.cross_document_existing_adjudications|Where-Object{$_.item_id -in @('MTL078','ARL067') -and $_.corresponding_new_detail_item_id -eq 'GNR76' -and $_.no_cross_document_merge -eq $true}).Count -eq 2) 'GNR76 links both prior instruction-timeout VM-exit errata without merging source identities'
+
 $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.expansion_document.pdf_sha256='a'*64
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'Unpinned source hash was promoted'}} 'mutation: unpinned 835486 cannot acquire a fabricated hash'
 $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.targeted_detail_adjudications[0].creates_decoder_vector=$true
@@ -92,5 +97,5 @@ $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.summary_table_rows=@($bad
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'summary row missing'}} 'mutation: missing summary row is detected'
 $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.governing_policy.corpus_frozen=$true
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'corpus frozen'}} 'mutation: corpus freeze cannot be promoted by errata inventory'
-if($script:passed -ne 72){throw ('Expected 72 assertions; actual '+$script:passed)}
-Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/72 PASS')
+if($script:passed -ne 75){throw ('Expected 75 assertions; actual '+$script:passed)}
+Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/75 PASS')
