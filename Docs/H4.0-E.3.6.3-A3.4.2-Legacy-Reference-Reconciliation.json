@@ -16,7 +16,18 @@
     "owner_approval_required": false,
     "owner_approval_claimed": false,
     "owner_accepted_event": "Not required; none is created or inferred.",
-    "personal_attestation_required": false
+    "personal_attestation_required": false,
+    "technical_adjudication_model": {
+      "outcomes": [
+        "ACCEPT",
+        "REVISE",
+        "DEFER",
+        "EXCLUDE"
+      ],
+      "owner_approval_required": false,
+      "owner_approval_claimed": false,
+      "clarification": "Document identity mappings are classified by evidence strength. Ambiguous, unpinned or rights-unreviewed records remain DEFERRED; they are not approved for corpus use."
+    }
   },
   "scope": {
     "legacy_references_accounted": 11,
@@ -369,5 +380,19 @@
     "A3.4.2-C: resolve the dual 10th Gen IDs and direct old-URL associations without merging records by title.",
     "A3.4.2-D: resolve or formally defer the Core Series 2 P-core Specification Update identity using the official EDC catalog.",
     "A3.4.3: compare the complete 35-ID/legacy candidate set against Intel's authoritative Datasheets and Specification Updates collection."
-  ]
+  ],
+  "qualification": {
+    "prior_windows_powerShell_51_run": {
+      "run_id": 47115847046,
+      "tested_commit": "6d87005845188d02403aec9126c2783a5b368f81",
+      "result": "SUCCESS",
+      "test_count": "30/30",
+      "scope": "Structural/mutation tests and confirmation canonical source register remains unchanged."
+    },
+    "current_branch_requalification": {
+      "required": true,
+      "reason": "The original A3.4.2 workflow passed on 6d870..., then subsequent R3 and source-blob evidence commits advanced the branch. Exact-head qualification is required before marking this ledger implementation qualified at the new head.",
+      "status": "PENDING_TRIGGERED_BY_THIS_LEDGER_REVISION"
+    }
+  }
 }
