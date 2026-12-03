@@ -1011,7 +1011,7 @@
         "summary_status": "No Fix"
       },
       "source_problem": "When virtualize APIC accesses and IPI virtualization are enabled while virtual-interrupt delivery and APIC-register virtualization are disabled, an MMIO read of the Interrupt Command Register may return data from the virtual-APIC page instead of causing the expected APIC-access VM exit.",
-      "technical_classification": "PRODUCT_VIRTUALIZATION_EXECUTION_ERRATUM",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
       "affected_domain": "APIC_VIRTUALIZATION_AND_VM_EXIT_SEMANTICS",
       "architectural_decode_rule": {
         "changed": false,
@@ -1039,7 +1039,7 @@
         "summary_status": "Fixed"
       },
       "source_problem": "Writes to the MPX_FUSE_OVERRIDE MSR (0xA6) may enable the deprecated Intel MPX feature, and a general-protection exception may occur.",
-      "technical_classification": "PRODUCT_MSR_CONFIGURATION_ERRATUM",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
       "affected_domain": "MSR_CONFIGURATION_AND_FEATURE_FUSE_BEHAVIOR",
       "architectural_decode_rule": {
         "changed": false,
@@ -1067,7 +1067,7 @@
         "summary_status": "Fixed"
       },
       "source_problem": "When Intel Speed Select Technology - Turbo Frequency is enabled, turbo ratio limit consolidation logic may overwrite user-configured values in the TURBO_RATIO_LIMIT_RATIOS MSR (0x1AD), affecting frequency capping.",
-      "technical_classification": "PRODUCT_MSR_CONFIGURATION_ERRATUM",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
       "affected_domain": "MSR_CONFIGURATION_AND_POWER_PERFORMANCE_CONTROL",
       "architectural_decode_rule": {
         "changed": false,
@@ -1096,7 +1096,7 @@
         "summary_status": "No Fix"
       },
       "source_problem": "When user-interrupt support is enabled (CR4.UINTR=1) and a VM exit occurs during user-interrupt delivery because of a fault, the processor may incorrectly set guest RFLAGS.RF to 1 on VM entry.",
-      "technical_classification": "PRODUCT_VIRTUALIZATION_EXECUTION_ERRATUM",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
       "affected_domain": "UINTR_AND_VMX_GUEST_RFLAGS_STATE",
       "architectural_decode_rule": {
         "changed": false,
