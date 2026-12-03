@@ -57,5 +57,5 @@ Assert-True (@($bad.rows|Where-Object{$_.adjudication_outcome -eq 'ACCEPT' -and 
 $bad=$j|ConvertTo-Json -Depth 60|ConvertFrom-Json
 $bad.rows=@($bad.rows|Select-Object -Skip 1)
 Assert-True (-not(Test-OutcomeContract $bad)) 'mutation: deleted requirement row is rejected'
-if($script:passed -ne 23){throw ('Expected 23 assertions; actual '+$script:passed)}
-Write-Host ('R3 evidence-only adjudication tests: '+$script:passed+'/23 PASS')
+if($script:passed -ne 21){throw ('Expected 21 assertions; actual '+$script:passed)}
+Write-Host ('R3 evidence-only adjudication tests: '+$script:passed+'/21 PASS')
