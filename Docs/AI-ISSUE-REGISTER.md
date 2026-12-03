@@ -913,3 +913,13 @@ Run 46990420469 on head `9e56af6329e30a6a7fbb9083f195e1a1b0ce842b` failed R2.7 w
 - DPRB-PROTOCOL-2 records a defect in the original adapter test protocol: watching bytes 15..request_length-1 did not prove the caller's logical request end because reads could land in readable page padding before PAGE_NOACCESS. The revision adds a separate request-end quarantine sweep for lengths 0..64 and all 16 alignments, while retaining the independent 15-byte architectural-window-excess sweep. Two executable static tests bind the text protocol to the registry. This is not a hardware execution pass.
 - Native status remains BLOCKED / NOT RUN: Decoder A/B exports and native pointer+length ABI are absent, golden corpus not frozen, physical-read guard/watchpoint suite not executed. Existing file/scratch helper routines are not decoders.
 - Next: exact-head Windows qualification of R2.7.7 changes, then E.3.6.2 owner disposition and E.3.6.3-A official document-byte/errata pinning. Keep PR #128/#130 OPEN / DRAFT / UNMERGED; do not change PE verifier or run RE-5.
+
+
+## 2026-12-03 — R2.7.8 qualification and E.3.6.3-A1 Intel source evidence
+
+- Owner approval/signature is not an engineering prerequisite. R3 evidence-only adjudication supersedes older owner-disposition language; no owner approval is claimed or generated.
+- Exact R2.7.8 head `68471f0e74ba8a389c37f6f1c759ce00ae722148`: Windows push run 47002589324/job 143898966478 and same-head PR run 47002596647/job 143898992466 both SUCCESS. R2.6 170/170; R2.7.1–R2.7.8 129/129; encoding 5/5; repository 74 UTF-8/no-BOM; Stage 7A 23/23; evidence binding 89 files. Artifact 15670771807; ZIP SHA-256 `01f158f9785cd5325990058a0d97fc8289c6cc45467c722e75a5d7ea1dd2eb2b`; JSON SHA-256 `1f4fd4954b61bdce148183e989285a509b15f00a3c737573a922a7ca37a64a12`.
+- Intel SDM Volumes 2A–2D revision 093 were acquired and independently re-fetched with matching SHA-256 and byte lengths in source-pin run 47001957067; 14/14 PowerShell 5.1 source-manifest tests passed. Raw PDFs were not retained or uploaded. Exact identities are in the R3 source register.
+- Source scope remains partial: Intel Vol1/3A–3D and change/errata remain unresolved; 085/084 document-change mismatch remains; AMD volume revisions and source-use rights review remain open. No vector corpus is frozen.
+- Next technical actions: E.3.6.3-A2 remaining Intel source pinning; E.3.6.3-A3 AMD source identity/terms or formal source deferral; B schema/scope; C specification-derived vectors; D evidence-qualified corpus freeze. E.3.6.4-ABI proceeds in parallel. Decoder A/B and hardware physical read proof remain gated.
+- PR #128 and #130 remain OPEN / DRAFT / UNMERGED. No default branch change, PE-verifier promotion or RE-5 execution.

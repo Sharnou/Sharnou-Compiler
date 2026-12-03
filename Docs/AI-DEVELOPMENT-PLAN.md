@@ -735,3 +735,18 @@ R2.7.6 is qualified on exact head 61f4d3fbfe062cbc6bbb268feb4a0ce80f5977a4 (Wind
 The required sequence is R2.7.7 protocol/evidence repair → E.3.6.2 owner disposition → E.3.6.3-A official manual byte/hash/errata pinning → E.3.6.3-B vector-schema/scope adjudication → E.3.6.3-C specification-derived vectors → E.3.6.3-D immutable owner-accepted corpus freeze → E.3.6.4-ABI Sharnou native pointer ABI capability → Decoder A → E.3.6.5-A physical-read proof → independent Decoder B → its physical-read proof and differential reconciliation → final Windows qualification.
 
 The adapter must pass exactly min(request_length,15) to a one-instruction decoder. The 16..64-byte caller-window excess and the exact caller request-end quarantine are separate physical-read boundaries. A page guard by itself does not prove a non-page-aligned logical request end. Preserve iced-x86/Zydis/Zycore pins. No PE verifier change, RE-5, baseline promotion, compiler promotion or merge is authorized by these milestones.
+
+
+## Current engineering state — E.3.6.3-A1 and R2.7.8 — 2026-12-03
+
+The evidence-only R3 gate supersedes the earlier owner-disposition prerequisite. Technical qualification and corpus release do not require a personal owner approval event, signature, declaration, or identity disclosure. Automation must never manufacture `OWNER_ACCEPTED`.
+
+**R2.7.8 exact-head qualification:** head `68471f0e74ba8a389c37f6f1c759ce00ae722148`, tree `0182e58ebf17be311b48a38e0a7e0241a33118df`; Windows push run 47002589324/job 143898966478 and same-head PR confirmation 47002596647/job 143898992466 both SUCCESS. R2.6 170/170; R2.7.1–R2.7.8 129/129; source encoding 5/5; 74 UTF-8/no-BOM repository files; Stage 7A 23/23; 89 tracked source/evidence bindings. Artifact 15670771807, ZIP SHA-256 `01f158f9785cd5325990058a0d97fc8289c6cc45467c722e75a5d7ea1dd2eb2b`, JSON SHA-256 `1f4fd4954b61bdce148183e989285a509b15f00a3c737573a922a7ca37a64a12`.
+
+**E.3.6.3-A1 source result:** Intel SDM Volumes 2A–2D revision 093 have exact byte lengths and SHA-256 values recorded in the R3 source register; all four were downloaded twice using separate .NET transports (HttpClient and HttpWebRequest) and the second byte length/hash matched. Dedicated source-pin run 47001957067 passed 14/14 Windows PowerShell 5.1 tests. Raw PDFs were not retained or uploaded; only metadata manifests and byte identities were kept.
+
+**Still blocked:** Intel Vol1/3A–3D and change/errata byte pinning; Intel document-change link/cover identity mismatch (085/084); AMD individual volume identities and source-use terms. No vectors have been derived and the corpus is not frozen. Do not use AMD-derived manual content in corpus authoring while terms remain unresolved.
+
+**Next sequence:** E.3.6.3-A2 remaining Intel documents/errata → E.3.6.3-A3 AMD publication and rights gate (or explicit source-scope deferral) → E.3.6.3-B closed vector schema/scope → C spec-derived vectors with exact provenance and independent check → D evidence-qualified immutable corpus release. In parallel E.3.6.4-ABI proves the Sharnou native x64 pointer/length ABI. Only after the corpus and ABI gates may Decoder A, DPRB native physical-read proof, independent Decoder B, second physical proof and differential reconciliation proceed.
+
+No decoder/native pointer ABI/physical read/corpus freeze/RE-5/PE-verifier/compiler promotion is claimed. No PR merge or default-branch update.
