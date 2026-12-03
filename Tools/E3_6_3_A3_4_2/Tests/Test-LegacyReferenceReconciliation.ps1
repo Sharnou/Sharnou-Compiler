@@ -37,6 +37,11 @@ Assert-True ($j.governance.owner_approval_required -eq $false -and $j.governance
 Assert-True (@($j.non_promotion_rules|Where-Object{$_ -match 'Do not merge distinct document IDs'}).Count -eq 1) 'no title-based document-ID merging rule is present'
 Assert-True (@($j.legacy_references|ForEach-Object{$_.candidate_documents}|Where-Object{$_.byte_pin_status -match 'NOT_BYTE_PINNED|BLOCKED'}).Count -ge 7) 'new candidates remain blocked from byte-pin promotion'
 Assert-True ($j.scope.references_with_existing_canonical_byte_pins -eq 2) 'only two existing canonical pins are reused'
+$candidateIds=@($j.legacy_references|ForEach-Object{$_.candidate_documents}|ForEach-Object{[string]$_.document_id}|Select-Object -Unique)
+$existingPinIds=@($j.legacy_references|ForEach-Object{$_.candidate_documents}|Where-Object{[string]$_.byte_pin_status -like 'EXISTING_CANONICAL_PIN_*'}|ForEach-Object{[string]$_.document_id}|Select-Object -Unique)
+Assert-True ($candidateIds.Count -eq 12 -and $j.scope.candidate_document_ids_identified -eq $candidateIds.Count) 'all twelve distinct candidate document IDs are counted without title-based merging'
+Assert-True ($j.scope.candidate_documents_needing_new_byte_pins_or_revision_verification -eq ($candidateIds.Count-$existingPinIds.Count)) 'new pin/revision workload equals unique candidates minus existing canonical pins'
+
 $bad=$j|ConvertTo-Json -Depth 30|ConvertFrom-Json
 $bad.legacy_references=$bad.legacy_references|Select-Object -Skip 1
 Assert-Rejects {if($bad.legacy_references.Count -ne 11){throw 'legacy row missing'}} 'mutation: missing legacy row is detectable'
@@ -46,5 +51,5 @@ Assert-Rejects {if($bad.scope.canonical_source_pin_counts_promoted -ne $false){t
 $bad=$j|ConvertTo-Json -Depth 30|ConvertFrom-Json
 $bad.unlinked_text_candidates[0].disposition='MATCHED'
 Assert-Rejects {if($bad.unlinked_text_candidates[0].disposition -ne 'UNRESOLVED_NO_SPECIFICATION_UPDATE_ID_OR_SOURCE_URL'){throw 'unlinked record was silently closed'}} 'mutation: unlinked record cannot be silently closed'
-if($script:passed -ne 30){throw ('Expected 30 checks; actual '+$script:passed)}
-Write-Host ('A3.4.2 legacy reference reconciliation tests: '+$script:passed+'/30 PASS')
+if($script:passed -ne 32){throw ('Expected 32 checks; actual '+$script:passed)}
+Write-Host ('A3.4.2 legacy reference reconciliation tests: '+$script:passed+'/32 PASS')
