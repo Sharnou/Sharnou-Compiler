@@ -75,9 +75,9 @@
     },
     "removed_row_count": 1,
     "active_summary_row_count": 102,
-    "detail_screen_status": "TARGETED_NINETEEN_ITEM_PUBLIC_HTML_DETAIL_SCREEN",
-    "detail_screen_item_count": 19,
-    "remaining_detail_rows": "83_ACTIVE_SUMMARY_ROWS_NOT_YET_SEMANTICALLY_ADJUDICATED",
+    "detail_screen_status": "TARGETED_TWENTY_FIVE_ITEM_PUBLIC_HTML_DETAIL_SCREEN",
+    "detail_screen_item_count": 25,
+    "remaining_detail_rows": "77_ACTIVE_SUMMARY_ROWS_NOT_YET_SEMANTICALLY_ADJUDICATED",
     "pdf_byte_pin_status": "NOT_PINNED",
     "canonical_pin_promotion": false,
     "affected_stepping_status": "PARTIAL_OFFICIAL_HTML_TRANSCRIPTION_B_STEP_TO_UCC_XCC; HCC_H_STEP_UNRESOLVED",
@@ -4128,6 +4128,372 @@
         "no_sku_selected": true,
         "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
       }
+    },
+    {
+      "item_id": "GNR38",
+      "title": "Incorrect FROM_IP Value For an RTM Abort in BTM or BTS May be Observed",
+      "source_anchor": {
+        "html_detail_lines": [
+          572,
+          579
+        ],
+        "summary_table_row": "GNR38",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "During Restricted Transactional Memory aborts while branch tracing is active, the captured FROM_IP/EIP value can point to the immediately preceding taken branch rather than the precise aborting location.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "product_execution_anomaly": {
+        "condition": "RTM abort while BTM or BTS branch tracing is enabled",
+        "observed_effect": "FROM_IP trace value may identify the immediately preceding taken branch"
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "Do not change RTM instruction recognition or validity because branch-trace metadata may be inaccurate on this product/stepping.",
+      "creates_decoder_vector": false,
+      "no_overread_or_length_rule_change": true,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "source_document_id": "835486-017US",
+      "source_evidence_kind": "OFFICIAL_PUBLIC_EDC_HTML_DETAIL_ONLY",
+      "source_pdf_byte_pin_status": "NOT_PINNED",
+      "source_use_permission": "NOT_ADJUDICATED",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
+    },
+    {
+      "item_id": "GNR43",
+      "title": "Processor May Hang When AMX_OPS_RETIRED PMON Event is Counted",
+      "source_anchor": {
+        "html_detail_lines": [
+          611,
+          617
+        ],
+        "summary_table_row": "GNR43",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "Under a specific performance-counter configuration for the AMX operation-retired event, the processor may hang under complex microarchitectural conditions.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "product_execution_anomaly": {
+        "condition": "IA32_PMC0 configured for AMX_OPS_RETIRED event counting",
+        "observed_effect": "Processor may hang and record an internal timeout machine-check status"
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This is performance-monitoring/runtime behavior. It does not change AMX opcode decoding or feature prerequisites.",
+      "creates_decoder_vector": false,
+      "no_overread_or_length_rule_change": true,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "source_document_id": "835486-017US",
+      "source_evidence_kind": "OFFICIAL_PUBLIC_EDC_HTML_DETAIL_ONLY",
+      "source_pdf_byte_pin_status": "NOT_PINNED",
+      "source_use_permission": "NOT_ADJUDICATED",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
+    },
+    {
+      "item_id": "GNR46",
+      "title": "PLR and PEM PCS_PSTATE Not Asserted or Incremented",
+      "source_anchor": {
+        "html_detail_lines": [
+          634,
+          640
+        ],
+        "summary_table_row": "GNR46",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "When baseboard management firmware overrides a processor P-state and limits core frequency, the documented PLR/PEM PCS_PSTATE status indicator and counter may fail to assert or increment.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "product_execution_anomaly": {
+        "condition": "BMC override of P-state with core-frequency limit",
+        "observed_effect": "PCS_PSTATE status/counter may remain clear or read zero"
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This is platform power/performance telemetry behavior, not an ISA feature-enumeration or decoder-validity change.",
+      "creates_decoder_vector": false,
+      "no_overread_or_length_rule_change": true,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "source_document_id": "835486-017US",
+      "source_evidence_kind": "OFFICIAL_PUBLIC_EDC_HTML_DETAIL_ONLY",
+      "source_pdf_byte_pin_status": "NOT_PINNED",
+      "source_use_permission": "NOT_ADJUDICATED",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
+    },
+    {
+      "item_id": "GNR53",
+      "title": "Remapping Hardware Will Not Report The PASID Value For RTA.2 Faults in Modes Other Than Scalable Mode",
+      "source_anchor": {
+        "html_detail_lines": [
+          689,
+          696
+        ],
+        "summary_table_row": "GNR53",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "In remapping modes other than Scalable Mode, an RTA.2 fault can be recorded with incorrect PASID-present and PASID-value fields in the remapping fault-recording register.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "product_execution_anomaly": {
+        "condition": "RTA.2 remapping fault with RTADDR.TTM not set to Scalable Mode",
+        "observed_effect": "PASID Present and PASID Value fields can be reported as zero"
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This is IOMMU/remapping fault-reporting behavior, not a CPU instruction encoding, validity, length or operand rule.",
+      "creates_decoder_vector": false,
+      "no_overread_or_length_rule_change": true,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "source_document_id": "835486-017US",
+      "source_evidence_kind": "OFFICIAL_PUBLIC_EDC_HTML_DETAIL_ONLY",
+      "source_pdf_byte_pin_status": "NOT_PINNED",
+      "source_use_permission": "NOT_ADJUDICATED",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
+    },
+    {
+      "item_id": "GNR65",
+      "title": "Intel OOBM Services Module RDIAMSREX Command Unable to Access MSRs Under IERR Conditions",
+      "source_anchor": {
+        "html_detail_lines": [
+          788,
+          795
+        ],
+        "summary_table_row": "GNR65",
+        "summary_status": "Fixed"
+      },
+      "source_problem": "During an IERR condition, the out-of-band management module's RDIAMSREX command may fail to access model-specific registers and return a command completion error.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "product_execution_anomaly": {
+        "condition": "IERR condition during use of the Intel OOBM RDIAMSREX command",
+        "observed_effect": "Command may fail to access MSRs and return completion code 93h"
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This concerns an OOBM command path and MSR access behavior; it does not alter RDMSR/WRMSR instruction encoding or decode validity.",
+      "creates_decoder_vector": false,
+      "no_overread_or_length_rule_change": true,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "source_document_id": "835486-017US",
+      "source_evidence_kind": "OFFICIAL_PUBLIC_EDC_HTML_DETAIL_ONLY",
+      "source_pdf_byte_pin_status": "NOT_PINNED",
+      "source_use_permission": "NOT_ADJUDICATED",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "Fixed",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
+    },
+    {
+      "item_id": "GNR79",
+      "title": "Certain VMCS Fields May be Incorrect During STM to VMX Transitions",
+      "source_anchor": {
+        "html_detail_lines": [
+          900,
+          911
+        ],
+        "summary_table_row": "GNR79",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "During an STM-to-VMX transition with a specified Intel PT VM-entry control and an injected event, selected VMCS entry-interruption, exception-error-code and instruction-length fields may contain incorrect values.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "product_execution_anomaly": {
+        "condition": "STM-to-VMX transition with Intel PT Load IA32_RTIT_CTL VM-entry control enabled and an event injected",
+        "observed_effect": "Selected VMCS state fields, including VM-entry instruction length, may be incorrect"
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "The affected instruction-length field is stored VMCS transition state, not a change to the architectural decoder's instruction-boundary or length rule.",
+      "creates_decoder_vector": false,
+      "no_overread_or_length_rule_change": true,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "source_document_id": "835486-017US",
+      "source_evidence_kind": "OFFICIAL_PUBLIC_EDC_HTML_DETAIL_ONLY",
+      "source_pdf_byte_pin_status": "NOT_PINNED",
+      "source_use_permission": "NOT_ADJUDICATED",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     }
   ],
   "cross_document_existing_adjudications": [
@@ -4214,7 +4580,7 @@
   "result": {
     "summary_rows": 103,
     "active_rows": 102,
-    "detailed_public_html_screen_rows": 19,
+    "detailed_public_html_screen_rows": 25,
     "cross_document_existing_refs": 4,
     "source_document_835486_byte_pinned": false,
     "source_use_terms_cleared": false,
@@ -4224,11 +4590,33 @@
     "decoder_vectors_derived": 0,
     "corpus_frozen": false,
     "technical_state": "NOT_FULLY_QUALIFIED",
-    "remaining_active_summary_rows_not_detail_adjudicated": 83,
+    "remaining_active_summary_rows_not_detail_adjudicated": 77,
     "summary_table_row_anchor_count": 103,
     "b_step_status_column_rows": 103,
     "component_variants_with_explicit_b_step": 2,
-    "component_variants_unresolved_h_step": 1
+    "component_variants_unresolved_h_step": 1,
+    "last_increment": {
+      "milestone": "A3.4.4-C",
+      "added_detail_ids": [
+        "GNR38",
+        "GNR43",
+        "GNR46",
+        "GNR53",
+        "GNR65",
+        "GNR79"
+      ],
+      "added_detail_count": 6,
+      "total_detail_screened": 25,
+      "active_rows_not_detail_adjudicated": 77,
+      "source_document": "835486-017US",
+      "evidence_type": "LIVE_OFFICIAL_PUBLIC_EDC_HTML",
+      "pdf_byte_pin_status": "NOT_PINNED",
+      "source_use_permission": "NOT_ADJUDICATED",
+      "hcc_stepping_applicability": "UNRESOLVED",
+      "decoder_vectors_created": 0,
+      "corpus_frozen": false,
+      "conclusion": "Six additional instruction/feature-adjacent titles were inspected. Each is a product/platform execution issue, not a change to architectural decode recognition, validity or instruction-length rules. No vectors are created."
+    }
   },
   "expansion_document": {
     "document_id": "835486",
