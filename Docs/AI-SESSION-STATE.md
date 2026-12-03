@@ -11,7 +11,7 @@
 
 - **Accepted project direction:** self-contained Sharnou compiler, PE32+ linker, runtime/standard library, Engine, IDE, and Honour War for Windows x64.
 - **User-reported completed history:** Milestones 1-6 passed on the user's Windows PC.
-- **Current development focus:** Current exact-head Stage 7A run `47175817713` on head `6c8a717c7e80868a472e01f4e0790e0ff2e39ac1` passed: R2.6 170, R2.7.1-R2.7.10 158, Stage 7A 23/23, UTF-8/no-BOM check for 139 repository files, R2.7.10 binding for 124 tracked inputs. Evidence artifact `15760203308` (12,201 bytes; SHA-256 `3b43c490d7c5cc1f8265329a5263b5a92b91db644a0119aaa1b89a99bf68c606`). Internal Win64 String pointer/length ABI has repeated 11/11 passes; A3.4.6-B source activity controls pass. Full Reverse Engineering remains incomplete: Intel source-use/public corpus/catalog/errata scope unresolved, AMD APM-derived scope excluded, corpus zero/not frozen, Decoder A/B absent, DPRB not run, and external/stack/unwind ABI not qualified.
+- **Current development focus:** Latest exact-head Stage 7A qualification is run `47176175099` on exact tested PR head `823b6b5efa8b9f65f556dadeda4951e9f0b99a79`: R2.6 170/170, R2.7.1-R2.7.10 158/158, Stage 7A 23/23, UTF-8/no-BOM 139/139, R2.7.10 evidence binding 124 files; artifact `15761780692` (12,205 bytes; SHA-256 `252c2124f5328cccb1eea5f685ea24d1d57adecf812bcb359d3f66a2019c1b34`). A documentation-only EXPORTED ABI specification has been added; it is NOT IMPLEMENTED and requires exact-head Windows qualification. Source-use/corpus gates, Decoder A/B, and DPRB remain open.
 - **Persistent AI status tracker:** [GitHub issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8); update its body and this file after every completed AI generation/repair session.
 - **Actionable blockers:** [Issue #1 - Windows x64 ABI and R25-R4 provenance](https://github.com/Sharnou/Sharnou-Compiler/issues/1); [Issue #9 - frozen 83-case baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9); [Issue #10 - user-local Milestone 7A acceptance](https://github.com/Sharnou/Sharnou-Compiler/issues/10); [Issue #14 - autonomous SharnouDevAgent](https://github.com/Sharnou/Sharnou-Compiler/issues/14).
 - **Milestone 7A repository implementation:** present on the `Sharnou-Compiler` branch; implementation commit `943d24d857b89b9b30a426c8fb4025c05413d6a8`.
@@ -2063,3 +2063,26 @@ The final Intel A2 source-pin run is 47058584672/job 144088066442 on head `88c53
 - Run `47175817713` completed SUCCESS. R2.6: 170; R2.7.1-R2.7.10: 158; Stage 7A: 23/23; encoding scan: 139 repository files valid UTF-8 without BOM; R2.7.10 exact-head evidence binding: 124 tracked inputs.
 - Evidence artifact `15760203308`, 12,201 bytes, SHA-256 `3b43c490d7c5cc1f8265329a5263b5a92b91db644a0119aaa1b89a99bf68c606`.
 - This requalification follows the A3.4.6-B source activity controls and E.3.6.4 internal ABI qualification. It is compiler regression evidence, not decoder qualification.
+
+
+## 2026-12-03 - Current exact-head regression and E.3.6.4-EXPORTED gate
+
+- Exact tested PR head before the new ABI specification: `823b6b5efa8b9f65f556dadeda4951e9f0b99a79`.
+- Windows Stage 7A workflow: run `47176175099`, job `144502523471`, SUCCESS, with `workflow_run.head_sha` matching that exact commit.
+- Qualification on that tested head: R2.6 **170/170**; R2.7.1-R2.7.10 **158/158**; Stage 7A **23/23**; UTF-8/no-BOM repository scan **139/139**; R2.7.10 evidence binding **124 tracked files**. All eight required workflow steps succeeded.
+- Evidence artifact `15761780692`, 12,205 bytes; GitHub digest `sha256:252c2124f5328cccb1eea5f685ea24d1d57adecf812bcb359d3f66a2019c1b34`.
+- This is compiler/schema/contract regression qualification only. It does **not** execute Decoder A/B, freeze the vector corpus, prove native exported decoder entrypoints, or execute DPRB physical-read tests.
+- Added `Docs/H4.0-E.3.6.4-EXPORTED-Native-Decoder-ABI-and-DLL-Qualification.md` in documentation commit `11f760ebf8b52bd852bcd8daadefe491d746c0ba`. This is a specification only, explicitly NOT IMPLEMENTED. It defines a bounded four-register-slot C ABI probe using synthetic data, a Sharnou-generated PE32+ DLL, strict exports/PE verification, safe span access, and a host-call test without a secondary compiler. Exact-head Windows qualification is required after all status/document updates.
+- Static review of `Stage0/SharnouCompiler.ps1` and `Tools/SharnouPEVerify.ps1` confirms the current writer/verifier implement an EXE profile (four sections: `.text`, `.rdata`, `.idata`, `.reloc`) and no exported decoder ABI. The internal Win64 String pair pass must not be described as DLL/export qualification.
+- Normative-source boundary remains a hard independent gate: Intel's SDM notice contains a narrow software-implementation statement for Intel products, while the Intel website Terms include restrictions on automated searches, mining/systematic downloads and non-personal/non-commercial document use. Their application to public/commercial code and a derived public corpus remains NOT_ADJUDICATED; no legal conclusion or permission is inferred. AMD APM-derived RE remains EXCLUDED under the recorded 40332 Rev4.09 terms pending authoritative permission or new controlling terms. Acquisition workflows remain hard-disabled.
+- Corpus remains 0 vectors / NOT_FROZEN; source scope PARTIAL; source use NOT_ADJUDICATED; Decoder A/B NOT IMPLEMENTED; DPRB hardware physical-read proof NOT RUN. No owner attestation, personal signature, identity disclosure, approval or declaration is required or fabricated. PR #128 remains OPEN / DRAFT / UNMERGED.
+
+### Next engineering sequence
+
+1. E.3.6.4-EXPORTED-1: PE32+ DLL profile, export-directory builder and independent strict verifier; retain the existing EXE profile.
+2. E.3.6.4-EXPORTED-2: explicit Sharnou export declarations and the exact `string input, string output -> int32` C ABI profile.
+3. E.3.6.4-EXPORTED-3: checked span read/write intrinsics and synthetic-only memory-boundary regressions.
+4. E.3.6.4-EXPORTED-4: real Windows PowerShell 5.1 host load/GetProcAddress/invocation, high-address pointers, exact capacity and re-entrancy tests without Add-Type or any external compiler.
+5. E.3.6.4-EXPORTED-5: exact-head Windows evidence. Only then can the exported ABI be considered qualified.
+
+The normative-source/corpus gate is independent and remains blocking for decoder semantics. After a legitimate source scope and frozen corpus exist, implement Decoder A and Decoder B independently, then run DPRB against both real exports and complete final differential/PE integration qualification.
