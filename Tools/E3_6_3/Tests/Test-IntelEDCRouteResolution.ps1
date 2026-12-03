@@ -39,5 +39,5 @@ $thrown=$false
 try{Assert-IntelPdfBytes -Bytes $badPdf}catch{$thrown=$true}
 Assert-True $thrown 'HTML payload rejected as PDF'
 
-if($script:passed -ne 15){throw "Expected 15 route-resolution tests; passed $script:passed."}
-Write-Host ("Intel EDC route-resolution tests: {0}/15 PASS" -f $script:passed)
+if($script:passed -ne 17){throw "Expected 17 route-resolution tests; passed $script:passed."}
+Write-Host ("Intel EDC route-resolution tests: {0}/17 PASS" -f $script:passed)
