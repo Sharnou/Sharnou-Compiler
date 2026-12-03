@@ -10,7 +10,9 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 $script:passed = 0
 $script:failed = 0
 $script:dllModule = [IntPtr]::Zero
+$script:guardRegion = [IntPtr]::Zero
 $freeMethod = $null
+$virtualFreeMethod = $null
 $script:allocations = New-Object 'System.Collections.Generic.List[System.IntPtr]'
 
 function Record-Result {
@@ -53,6 +55,32 @@ function New-NativeInteropType {
         [Runtime.InteropServices.CallingConvention]::Winapi, [Runtime.InteropServices.CharSet]::None
     )
     $free.SetImplementationFlags($free.GetMethodImplementationFlags() -bor $preserve)
+
+    $virtualAlloc = $typeBuilder.DefinePInvokeMethod(
+        'VirtualAlloc', 'kernel32.dll', 'VirtualAlloc', $attrs,
+        [Reflection.CallingConventions]::Standard, [IntPtr],
+        [Type[]]@([IntPtr], [UIntPtr], [UInt32], [UInt32]),
+        [Runtime.InteropServices.CallingConvention]::Winapi, [Runtime.InteropServices.CharSet]::None
+    )
+    $virtualAlloc.SetImplementationFlags($virtualAlloc.GetMethodImplementationFlags() -bor $preserve)
+
+    $oldProtectType = [UInt32].MakeByRefType()
+    $virtualProtect = $typeBuilder.DefinePInvokeMethod(
+        'VirtualProtect', 'kernel32.dll', 'VirtualProtect', $attrs,
+        [Reflection.CallingConventions]::Standard, [bool],
+        [Type[]]@([IntPtr], [UIntPtr], [UInt32], $oldProtectType),
+        [Runtime.InteropServices.CallingConvention]::Winapi, [Runtime.InteropServices.CharSet]::None
+    )
+    $null = $virtualProtect.DefineParameter(4, [Reflection.ParameterAttributes]::Out, 'oldProtect')
+    $virtualProtect.SetImplementationFlags($virtualProtect.GetMethodImplementationFlags() -bor $preserve)
+
+    $virtualFree = $typeBuilder.DefinePInvokeMethod(
+        'VirtualFree', 'kernel32.dll', 'VirtualFree', $attrs,
+        [Reflection.CallingConventions]::Standard, [bool],
+        [Type[]]@([IntPtr], [UIntPtr], [UInt32]),
+        [Runtime.InteropServices.CallingConvention]::Winapi, [Runtime.InteropServices.CharSet]::None
+    )
+    $virtualFree.SetImplementationFlags($virtualFree.GetMethodImplementationFlags() -bor $preserve)
     return $typeBuilder.CreateType()
 }
 function New-DecoderDelegateType {
@@ -182,7 +210,8 @@ try {
         'Sharnou_RE_WriteEndProbe',
         'Sharnou_RE_WriteBadValueProbe',
         'Sharnou_RE_WriteNegativeIndexProbe',
-        'Sharnou_RE_WriteNullProbe'
+        'Sharnou_RE_WriteNullProbe',
+        'Sharnou_RE_WriteFourteenProbe'
     )
     $spanCalls = @{}
     foreach ($name in $spanExportNames) {
@@ -241,6 +270,7 @@ try {
     $writeBadValue = $spanCalls['Sharnou_RE_WriteBadValueProbe']
     $writeNegative = $spanCalls['Sharnou_RE_WriteNegativeIndexProbe']
     $writeNull = $spanCalls['Sharnou_RE_WriteNullProbe']
+    $writeFourteen = $spanCalls['Sharnou_RE_WriteFourteenProbe']
 
     $readByte = [int]$read.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, $outputRight.Pointer, [UInt32]$outputRight.Length))
     Record-Result -Name 'Checked span read returns the exact input byte at a valid in-range index' -Passed ($readByte -eq 108)
@@ -289,6 +319,51 @@ try {
     $writeOverflow = [int]$write.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, $nearUserAddress, [UInt32]32))
     Record-Result -Name 'Checked span write rejects a non-representable one-past output span before store' -Passed ($writeOverflow -eq -1)
 
+    # Reserve two contiguous pages and protect the second with PAGE_NOACCESS. The span
+    # probes below use ranges ending exactly at the protection boundary.
+    $virtualAllocMethod = $nativeType.GetMethod('VirtualAlloc')
+    $virtualProtectMethod = $nativeType.GetMethod('VirtualProtect')
+    $virtualFreeMethod = $nativeType.GetMethod('VirtualFree')
+    $pageSize = [int][Environment]::SystemPageSize
+    $allocArgs = [object[]]::new(4)
+    $allocArgs[0] = [IntPtr]::Zero
+    $allocArgs[1] = [UIntPtr]::new([UInt64]($pageSize * 2))
+    $allocArgs[2] = [UInt32]0x3000 # MEM_RESERVE | MEM_COMMIT
+    $allocArgs[3] = [UInt32]0x04 # PAGE_READWRITE
+    $script:guardRegion = [IntPtr]$virtualAllocMethod.Invoke([object]$null, $allocArgs)
+    Record-Result -Name 'VirtualAlloc reserves and commits the two-page boundary fixture' -Passed ($script:guardRegion -ne [IntPtr]::Zero)
+    if ($script:guardRegion -eq [IntPtr]::Zero) { throw 'VirtualAlloc failed for the guard fixture.' }
+
+    $guardPageStart = [IntPtr]::Add($script:guardRegion, $pageSize)
+    $protectArgs = [object[]]::new(4)
+    $protectArgs[0] = $guardPageStart
+    $protectArgs[1] = [UIntPtr]::new([UInt64]$pageSize)
+    $protectArgs[2] = [UInt32]0x01 # PAGE_NOACCESS
+    $protectArgs[3] = [UInt32]0
+    $protected = [bool]$virtualProtectMethod.Invoke([object]$null, $protectArgs)
+    Record-Result -Name 'VirtualProtect applies PAGE_NOACCESS to the second page' -Passed $protected
+    if (-not $protected) { throw 'VirtualProtect could not apply PAGE_NOACCESS.' }
+
+    $lastFifteen = [IntPtr]::Add($guardPageStart, -15)
+    for ($i = 0; $i -lt 15; $i++) { [Runtime.InteropServices.Marshal]::WriteByte($lastFifteen, $i, [byte](0x40 + $i)) }
+    $guardValidRead = [int]$readFourteen.DynamicInvoke([object[]]@($lastFifteen, [UInt32]15, $outputRight.Pointer, [UInt32]$outputRight.Length))
+    Record-Result -Name 'Guard-page control reads byte 14 from the final accessible input byte' -Passed ($guardValidRead -eq 0x4E)
+
+    $guardArchReject = [int]$readFifteen.DynamicInvoke([object[]]@($lastFifteen, [UInt32]16, $outputRight.Pointer, [UInt32]$outputRight.Length))
+    Record-Result -Name 'Guard-page control rejects architectural byte 15 before touching PAGE_NOACCESS' -Passed ($guardArchReject -eq -1)
+
+    $callerEnd = [IntPtr]::Add($guardPageStart, -14)
+    for ($i = 0; $i -lt 14; $i++) { [Runtime.InteropServices.Marshal]::WriteByte($callerEnd, $i, [byte](0x30 + $i)) }
+    $guardCallerRead = [int]$readFourteen.DynamicInvoke([object[]]@($callerEnd, [UInt32]14, $outputRight.Pointer, [UInt32]$outputRight.Length))
+    Record-Result -Name 'Guard-page control rejects reads exactly at caller request end before faulting' -Passed ($guardCallerRead -eq -1)
+
+    $guardWriteValid = [int]$writeFourteen.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, $lastFifteen, [UInt32]15))
+    $guardWriteByte = [Runtime.InteropServices.Marshal]::ReadByte($lastFifteen, 14)
+    Record-Result -Name 'Guard-page control writes the final accessible output byte' -Passed ($guardWriteValid -eq 1 -and $guardWriteByte -eq 90)
+
+    $guardWriteReject = [int]$writeFourteen.DynamicInvoke([object[]]@($inputLeft.Pointer, [UInt32]$inputLeft.Length, $callerEnd, [UInt32]14))
+    Record-Result -Name 'Guard-page control rejects writes exactly at caller capacity before faulting' -Passed ($guardWriteReject -eq -1)
+
     $workerCount = 8
     $concurrentResults = [int[]]::new($workerCount)
     $events = New-Object 'System.Collections.Generic.List[System.Threading.ManualResetEvent]'
@@ -314,7 +389,7 @@ try {
         foreach ($event in $events) { $event.Dispose() }
     }
 
-    $expectedTotal = 26
+    $expectedTotal = 33
     $total = $script:passed + $script:failed
     Write-Host ("Native DLL host invocation tests: {0} passed, {1} failed, {2} total." -f $script:passed, $script:failed, $total)
     if ($total -ne $expectedTotal -or $script:failed -ne 0) { throw "Host invocation accounting/qualification failed: expected $expectedTotal records, observed $total, failures $($script:failed)." }
@@ -339,10 +414,10 @@ try {
         compiler_sha256 = Get-FileSha256 -Path (Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1')
         verifier_sha256 = Get-FileSha256 -Path (Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1')
         test_sha256 = Get-FileSha256 -Path $MyInvocation.MyCommand.Path
-        export_names = @('Sharnou_RE_AProbe', 'Sharnou_RE_ReadFifteenProbe', 'Sharnou_RE_ReadFourteenProbe', 'Sharnou_RE_ReadLengthProbe', 'Sharnou_RE_ReadNegativeProbe', 'Sharnou_RE_ReadProbe', 'Sharnou_RE_WriteBadValueProbe', 'Sharnou_RE_WriteEndProbe', 'Sharnou_RE_WriteNegativeIndexProbe', 'Sharnou_RE_WriteNullProbe', 'Sharnou_RE_WriteProbe', 'Sharnou_RE_ZProbe')
+        export_names = @('Sharnou_RE_AProbe', 'Sharnou_RE_ReadFifteenProbe', 'Sharnou_RE_ReadFourteenProbe', 'Sharnou_RE_ReadLengthProbe', 'Sharnou_RE_ReadNegativeProbe', 'Sharnou_RE_ReadProbe', 'Sharnou_RE_WriteBadValueProbe', 'Sharnou_RE_WriteEndProbe', 'Sharnou_RE_WriteFourteenProbe', 'Sharnou_RE_WriteNegativeIndexProbe', 'Sharnou_RE_WriteNullProbe', 'Sharnou_RE_WriteProbe', 'Sharnou_RE_ZProbe')
         pointer_values_hex = @(('0x{0:X16}' -f $inputHigh), ('0x{0:X16}' -f $outputHigh))
-        qualification_scope = @('LoadLibraryW', 'GetProcAddress exact export names', 'Win64 four integer-slot pointer/length ABI', 'actual 64-bit pointer dereference', 'exact byte lengths', 'null/zero-length pair', 'deterministic repeated native calls', 'eight concurrent bounded-span reads through the same synthetic export', 'bounded span read enforcing caller length and 15-byte ceiling', 'bounded span write enforcing capacity and byte value', 'null, negative-index, offset-15, and pointer-endpoint rejection')
-        explicit_nonclaims = @('no general-purpose arbitrary memory access API', 'no guard-page or hardware-watchpoint physical-read proof', 'no decoder implementation or instruction semantics', 'no instruction semantics', 'no Decoder A/B', 'no normative vector corpus', 'no DPRB physical-read proof')
+        qualification_scope = @('LoadLibraryW', 'GetProcAddress exact export names', 'Win64 four integer-slot pointer/length ABI', 'actual 64-bit pointer dereference', 'exact byte lengths', 'null/zero-length pair', 'deterministic repeated native calls', 'eight concurrent bounded-span reads through the same synthetic export', 'bounded span read enforcing caller length and 15-byte ceiling', 'bounded span write enforcing capacity and byte value', 'null, negative-index, offset-15, and pointer-endpoint rejection', 'two-page PAGE_NOACCESS boundary tests for architectural-window and caller-span endpoints')
+        explicit_nonclaims = @('no general-purpose arbitrary memory access API', 'no hardware-watchpoint/DPRB qualification against real decoders', 'no decoder implementation or instruction semantics', 'no instruction semantics', 'no Decoder A/B', 'no normative vector corpus', 'no DPRB physical-read proof')
     }
     $evidencePath = Join-Path $build 'pe-dll-host-invocation-evidence.json'
     [IO.File]::WriteAllText($evidencePath, ($evidence | ConvertTo-Json -Depth 8), $utf8)
@@ -354,6 +429,15 @@ try {
 } finally {
     foreach ($ptr in $script:allocations) {
         if ($ptr -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal($ptr) }
+    }
+    if ($script:guardRegion -ne [IntPtr]::Zero -and $null -ne $virtualFreeMethod) {
+        try {
+            $freeRegionArgs = [object[]]::new(3)
+            $freeRegionArgs[0] = [IntPtr]$script:guardRegion
+            $freeRegionArgs[1] = [UIntPtr]::new([UInt64]0)
+            $freeRegionArgs[2] = [UInt32]0x8000 # MEM_RELEASE
+            $null = $virtualFreeMethod.Invoke([object]$null, $freeRegionArgs)
+        } catch { }
     }
     if ($script:dllModule -ne [IntPtr]::Zero -and $null -ne $freeMethod) {
         try {
