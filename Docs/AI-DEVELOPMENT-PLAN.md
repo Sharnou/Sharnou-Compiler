@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** At exact HEAD `54d8641a68bf59c6fe583a8a54592aea63b76096`, E.3.6.4-EXPORTED-1 through EXPORTED-5 are qualified for synthetic DLL/export/span fixtures. Same-head Windows runs: Stage 7A/cross-artifact 170 + 158 + 23 tests (UTF-8 143 files; evidence binding 124 inputs); DLL/export 26/26; PowerShell host/span/PAGE_NOACCESS 33/33; internal String ABI 11/11; EXE control PASS/output `17`. The 7,168-byte PE32+ DLL has 13 synthetic exports. Normative corpus remains zero/NOT_FROZEN; Decoder A/B absent; DPRB not run against actual decoder exports; final integration incomplete. Overall Reverse Engineering remains INCOMPLETE.
+**Current focus:** E.3.6.4-EXPORTED-1 through EXPORTED-5 are qualified on exact-head Windows evidence, bounded to synthetic DLL/export/span probes. R2.6 170/170; R2.7.1-R2.7.10 158/158; Stage 7A 23/23; encoding 143/143; exact binding 124 files. DLL profile 26/26; host/span/guard page 33/33; internal String ABI 11/11; EXE compatibility PASS. A 7,168-byte Sharnou PE32+ DLL with 13 exports was built, loaded and invoked. Decoder A/B, normative corpus and DPRB remain open; overall Reverse Engineering is INCOMPLETE.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -1192,24 +1192,3 @@ The new span helpers are not an instruction decoder and the PAGE_NOACCESS tests 
 Intel public/commercial implementation and derived-corpus distribution use remain NOT_ADJUDICATED; Intel catalog/current revision/errata/processor applicability remain PARTIAL; AMD APM-derived RE remains EXCLUDED pending authoritative permission or changed controlling terms. Automatic source acquisition remains disabled. Corpus 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB hardware-watchpoint proof against real decoder exports NOT RUN; final differential and PE-analysis integration NOT COMPLETE.
 
 **Overall Reverse Engineering remains INCOMPLETE.** Keep PR #128 open/draft/unmerged, and do not promote this bounded native ABI qualification into a decoder or system-completion claim.
-
-
-## E.3.6.5–E.3.6.11 — Reverse Engineering completion milestones (dependency-ordered)
-
-**Planning status:** PLANNED / NOT IMPLEMENTED. This plan does not change the current overall verdict: Reverse Engineering remains INCOMPLETE. The exact acceptance contract is in [H4.0-E.3.6.5-to-E.3.6.11-Next-Milestones.md](H4.0-E.3.6.5-to-E.3.6.11-Next-Milestones.md).
-
-| Milestone | Deliverable | Exit gate |
-|---|---|---|
-| E.3.6.5 | Normative-source eligibility and use-scope adjudication | Exact sources, activities, commercial use, derived-data rights, CI access, retention and redistribution each have a documented evidence-backed disposition. Written permission, a genuinely licensed alternative, or explicit scope exclusion; no implied permission. |
-| E.3.6.6 | Catalog/revision/errata/applicability closure | Exhaustive source catalog for the declared scope; byte-pinned revisions; item-level errata detail; stepping/product applicability; all unknowns either resolved or explicitly excluded. |
-| E.3.6.7 | Immutable normative corpus v1 | Only eligible sources; exact page/section/table anchors; two independent derivations and independent reviewer; complete coverage declaration; reproducible canonical manifest/hash; no synthetic fixture promoted. |
-| E.3.6.8 | Decoder A independent implementation | Separately authored table-driven parser; full corpus pass; bounded input and output; explicit status/length semantics; independent source and tests. |
-| E.3.6.9 | Decoder B independent implementation | Separately authored staged state-machine parser; no shared parser/tables/semantic code with A; same frozen corpus pass; independent review. |
-| E.3.6.10 | DPRB-PROTOCOL-2 native physical-read qualification | Actual A/B DLL exports and production adapter; complete direct-entry and adapter matrices; hardware watchpoint evidence; guard-page and fault tests; zero skipped/unknown cases. |
-| E.3.6.11 | Differential, adversarial, and PE-analysis integration | Differential corpus agreement; deterministic fuzz campaign and minimized reproducers; independent PE verifier; integration qualification and exact-head Windows evidence bundle. |
-
-**Critical scheduling rule:** E.3.6.5 and E.3.6.6 are serial prerequisites to E.3.6.7. Decoder A and B may be implemented in parallel only after E.3.6.7 is frozen and the implementation scope is eligible. E.3.6.10 requires both real decoder exports. E.3.6.11 requires completed DPRB. No downstream milestone may waive an upstream gate.
-
-**No dead-end policy:** If Intel's terms do not authorize the required commercial/derived-corpus activities and written permission is not obtained, do not mine, scrape, systematically download, redistribute, or derive a corpus from those materials. Evaluate only a separately licensed authoritative source whose license affirmatively covers the required activities, or narrow the product's declared ISA support. AMD APM remains excluded unless its controlling terms and required permission are independently established. A source may be used for private informational review only to the extent the actual terms permit; that does not authorize a public or commercial corpus.
-
-**Current exact-head baseline:** DLL/host run `47193956232` and cross-artifact run `47193956408` both passed on `5f1af33bf30385c4c0fcf5854b97f0828c7df214`. They qualify the existing compiler, synthetic DLL/span ABI, and prior cross-artifact gates only. They do not qualify any decoder or corpus.

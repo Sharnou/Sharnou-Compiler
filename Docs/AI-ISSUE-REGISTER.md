@@ -1271,3 +1271,11 @@ Intel public/commercial source-use and derived-corpus distribution remain NOT_AD
 - New issue tracks the required evidence-backed source eligibility decision. Until resolved, keep vendor-source acquisition hard-disabled and do not create Intel-derived normative vectors or a distributed corpus.
 - AMD APM-derived RE remains excluded. No owner declaration, signature or approval has been fabricated.
 - Status remains: synthetic DLL/span track QUALIFIED; corpus 0/NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB actual exports NOT RUN; final integration NOT COMPLETE; overall Reverse Engineering INCOMPLETE.
+
+
+### E.3.6.5 — Normative-source eligibility (Issue #133)
+
+- Status: OPEN / BLOCKED / NOT ADJUDICATED.
+- Scope: source-specific rights and permitted activities for human review, retention, automated retrieval, text mining, derivation, CI processing, publication and redistribution.
+- Exit: express permission/license for the exact scope with independent qualified review, or explicit exclusion and a licensed alternative/narrowed ISA scope. Public availability and hashes do not imply permission.
+- Vendor acquisition remains hard-disabled; AMD APM-derived RE remains excluded.
