@@ -1194,3 +1194,15 @@ Qualified scope is internal Win64 string pointer/length pairs in RCX/RDX, RDX/R8
 Run `47175817713` on `6c8a717c7e80868a472e01f4e0790e0ff2e39ac1`: SUCCESS. R2.6 170; R2.7.1-R2.7.10 158; Stage 7A 23/23; UTF-8/no-BOM scan 139 files; evidence binding 124 tracked inputs. Artifact `15760203308`, 12,201 bytes, SHA-256 `3b43c490d7c5cc1f8265329a5263b5a92b91db644a0119aaa1b89a99bf68c606`.
 
 This keeps the existing compiler regression gate green. It does not qualify any native decoder or physical-read boundary. Full RE remains incomplete because the normative corpus is zero-entry/not frozen, Intel source-use and catalog/errata gaps remain, AMD APM-derived RE is excluded, Decoder A/B are absent, and DPRB is not run.
+
+
+## 2026-12-03 - Latest exact-head qualification and E.3.6.4-EXPORTED gate
+
+- Stage 7A run `47176175099` / job `144502523471` is SUCCESS on exact head `823b6b5efa8b9f65f556dadeda4951e9f0b99a79`: R2.6 170/170; R2.7.1-R2.7.10 158/158; Stage 7A 23/23; UTF-8/no-BOM 139/139; R2.7.10 evidence binding 124 tracked inputs. Artifact `15761780692`, 12,205 bytes, SHA-256 `252c2124f5328cccb1eea5f685ea24d1d57adecf812bcb359d3f66a2019c1b34`.
+- New design file: `Docs/H4.0-E.3.6.4-EXPORTED-Native-Decoder-ABI-and-DLL-Qualification.md`. It specifies a synthetic-only, externally callable ABI/DLL qualification track. Status is SPECIFICATION / NOT IMPLEMENTED.
+- Verified current boundary: compiler/linker and PE verifier currently qualify an executable image only; no export table, DLL profile, or exported decoder ABI exists. Existing internal string ABI success must not be promoted to exported ABI success.
+- Required implementation: DLL writer and export table; separate strict PE verifier DLL profile; explicit export declaration; four-slot pointer/length input/output ABI; checked byte-span primitives; PowerShell 5.1 real host invocation; hostile export-table tests; exact-head evidence.
+- No secondary compiler, assembler, linker, MSVC/Clang/Visual Studio/MSBuild/CMake, downloaded toolchain, package install, or external source artifact acquisition is permitted.
+- Normative source/use remains independently unresolved: Intel public/commercial distribution and derived-corpus use is NOT_ADJUDICATED; AMD APM-derived reverse engineering remains EXCLUDED pending authoritative permission/new controlling terms; acquisition remains static-only. No permission is inferred.
+- Corpus 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB physical-read proof NOT RUN. The new ABI work cannot be counted as decoder or DPRB qualification.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No default-branch update, merge, PE-verifier promotion, or RE-5 execution.
