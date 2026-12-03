@@ -1128,3 +1128,14 @@ Final documentation-bearing HEAD `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5` pass
 Same-head Stage 7A run 47156490639 / job 144431816846 passed R2.6 170; R2.7.1–R2.7.10 158; Stage 7A 23/23; UTF-8 checks 132 files; R2.7.10 evidence binding 120 tracked files. Artifact 15751946168 (11,866 bytes; SHA-256 `8fcd03f32704dce8a32d25a037aeb3f274bb309d57c4f6719dc3d3490d674fd2`).
 
 PR #128 remains OPEN / DRAFT / UNMERGED; no merge, default-branch promotion or owner-acceptance event is claimed.
+
+
+## 2026-12-03 — A3.4.6-A / A3.4.4-D source and errata closure update
+
+- A3.4.6-A Windows source-use/normative-scope gate passed 20/20 on commit `5c37b8235c9c6fd2920442de8b014782cb13fc02`, run 47166694924/job 144468625874. The ten Intel SDM revision-093 exact-byte identities were cross-checked against the canonical source register; AMD A4 Volumes 2/3 identities were checked against their metadata-only acquisition proof. Source-use clearance remains DEFERRED; no legal opinion or owner approval is claimed.
+- Same-head Stage 7A run 47166694946/job 144468625355 passed R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, UTF-8 validation for 135 files and evidence binding for 122 source/evidence inputs. Evidence artifact 15754239829, 12,040 bytes, SHA-256 `6268d2a42aa70cedfe07a90358e52414cf3bb90fe644bb3a4fac93a5c9403bd7`.
+- A3.4.4-D triaged all 103 summary rows, preserving one Removed row and leaving 83 active title-only rows DEFERRED. Nineteen instruction/feature-adjacent candidates have official HTML detail spans screened; none changes the generic decoder oracle. Test 108/108 on run 47165267303.
+- Intel 835486-017US remains not PDF-byte-pinned; B-Step errata status applies to the component stepping scope documented in the current table. UCC/XCC physical B versus HCC physical H remains a strict distinction. HCC applicability is not inferred from CPUID 0xA06D1.
+- Corpus is still zero-entry / NOT_FROZEN. Decoder A/B absent. The internal Win64 string pointer/length ABI does not establish an exported native API. DPRB has not been executed.
+- Next: A3.4.5 physical stepping/applicability; A3.4.6-B source-use disposition; then a native exported ABI milestone; source-qualified vector derivation; Decoder A/B and DPRB.
+- PR #128 remains OPEN / DRAFT / UNMERGED. No owner-attestation, signature, OWNER_ACCEPTED event, merge or default-branch promotion.
