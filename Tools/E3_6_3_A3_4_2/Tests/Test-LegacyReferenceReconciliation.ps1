@@ -21,10 +21,10 @@ Assert-True ($j.scope.canonical_source_pin_counts_promoted -eq $false) 'source p
 Assert-True ($j.scope.new_sha256_claims -eq 0) 'no new SHA-256 claim is fabricated'
 Assert-True ($j.scope.legacy_references_accounted -eq 11) 'scope accounting binds all legacy references'
 Assert-True ($j.scope.unlinked_text_references -eq 1) 'scope accounting includes the unlinked text reference'
-Assert-True (@($j.legacy_references|Where-Object{$_.disposition -eq 'AMBIGUOUS_MULTIPLE_OFFICIAL_DOCUMENT_RECORDS'}).Count -eq 1) '10th Gen dual-ID ambiguity remains explicit'
+Assert-True (@($j.legacy_references|Where-Object{$_.disposition -eq 'AMBIGUOUS_MULTIPLE_OFFICIAL_DOCUMENT_RECORDS'}).Count -eq 0) '10th Gen duplicate publication ambiguity is closed by alias evidence'
 $ten=@($j.legacy_references|Where-Object{$_.legacy_ref_id -eq 'LEG-09'})[0]
-Assert-True ($ten.candidate_documents.Count -eq 2) 'both distinct 10th Gen official IDs are preserved'
-Assert-True (@($ten.candidate_documents.document_id|Select-Object -Unique).Count -eq 2) '10th Gen candidates are not merged'
+Assert-True ($ten.candidate_documents.Count -eq 1 -and $ten.candidate_documents[0].document_id -eq '341079') '10th Gen publication identity resolves to document 341079'
+Assert-True ($ten.legacy_content_id_aliases.Count -eq 1 -and $ten.legacy_content_id_aliases[0].content_id -eq '615213') 'legacy content identifier 615213 is preserved as an alias, not a second publication'
 $core=$j.unlinked_text_candidates[0]
 Assert-True ($core.disposition -eq 'UNRESOLVED_NO_SPECIFICATION_UPDATE_ID_OR_SOURCE_URL') 'P-core document identity remains unresolved'
 Assert-True (@($core.exclusions|Where-Object{$_.id -eq '834774'}).Count -eq 1) 'Core Ultra Series 2 is explicitly excluded as a false alias'
