@@ -218,4 +218,54 @@ function Invoke-IntelPdfDualPin {
     return (Merge-IntelPdfRecord -Base $base -Additional $common -Extra $extra)
 }
 
-Export-ModuleMember -Function Test-IntelPdfAllowedUrl,Get-IntelPdfSha256,Test-IntelPdfPayload,Test-IntelPdfCorpusEligible,Invoke-IntelPdfDualPin
+function Test-IntelPdfEvidenceManifest {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][psobject]$Manifest,
+        [Parameter(Mandatory=$true)][string]$ExpectedHead,
+        [Parameter(Mandatory=$true)][string]$ExpectedRunId
+    )
+    if($Manifest.schema -cne 'SHARNOU.INTEL_LEGACY_PDF_BYTE_PIN_EVIDENCE'){throw 'Unexpected source-byte evidence schema.'}
+    if($Manifest.schema_version -cne '1.0.0'){throw 'Unsupported source-byte evidence schema version.'}
+    if($Manifest.repository -cne 'Sharnou/Sharnou-Compiler' -or $Manifest.branch -cne 'audit/h4-e36-2-decoder-contract'){throw 'Source-byte evidence repository or branch mismatch.'}
+    if($Manifest.source_head_sha -cne $ExpectedHead){throw 'Source-byte evidence head SHA mismatch.'}
+    if([string]$Manifest.source_workflow_run_id -cne $ExpectedRunId){throw 'Source-byte evidence workflow run mismatch.'}
+    if($Manifest.first_transport -cne 'System.Net.HttpClient' -or $Manifest.independent_second_transport -cne 'System.Net.HttpWebRequest'){throw 'Source-byte evidence transport pair mismatch.'}
+    if($Manifest.raw_pdf_retained_or_uploaded -ne $false -or $Manifest.canonical_source_register_modified -ne $false){throw 'Evidence must remain metadata-only and non-mutating.'}
+    if($Manifest.source_use_permission_adjudicated -ne $false -or $Manifest.corpus_frozen -ne $false -or $Manifest.decoder_implementation_started -ne $false){throw 'Byte acquisition cannot adjudicate rights, freeze a corpus or start a decoder.'}
+    $expected=@('714071','334663','730694','332317','338014')
+    $rows=@($Manifest.results)
+    if($rows.Count -ne 5 -or [int]$Manifest.candidate_count -ne 5){throw 'Source-byte evidence must contain exactly five candidates.'}
+    $ids=@($rows|ForEach-Object{[string]$_.document_id})
+    if(@($ids|Select-Object -Unique).Count -ne 5 -or ((@($ids|Sort-Object) -join ',') -cne (@($expected|Sort-Object) -join ','))){throw 'Source-byte evidence candidate IDs are missing, duplicated or unexpected.'}
+    $pinned=0;$blocked=0
+    foreach($row in $rows){
+        if($row.source_use_permission -cne 'NOT_ADJUDICATED' -or $row.corpus_use_allowed -ne $false){throw ('Source-use gate was improperly promoted for '+$row.document_id+'.')}
+        if($row.PSObject.Properties.Name -contains 'bytes' -or $row.PSObject.Properties.Name -contains 'raw_pdf'){throw ('Raw PDF bytes were embedded for '+$row.document_id+'.')}
+        foreach($field in @('requested_url','first_final_url','second_final_url')){
+            if($row.PSObject.Properties.Name -contains $field){
+                if(-not (Test-IntelPdfAllowedUrl ([string]$row.$field))){throw ('Unapproved Intel route/redirect in '+$field+' for '+$row.document_id+'.')}
+            }
+        }
+        if($row.PSObject.Properties.Name -contains 'sha256' -and $row.status -cne 'BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED'){throw ('Non-pinned row contains a canonical SHA-256: '+$row.document_id+'.')}
+        if($row.status -ceq 'BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED'){
+            $pinned++
+            if([string]$row.first_transport -cne 'System.Net.HttpClient' -or [string]$row.second_transport -cne 'System.Net.HttpWebRequest'){throw ('Independent transport provenance mismatch: '+$row.document_id+'.')}
+            if([string]$row.first_status_code -ne '200' -or [string]$row.second_status_code -ne '200'){throw ('Successful pin lacks two HTTP 200 responses: '+$row.document_id+'.')}
+            if([string]$row.sha256 -cnotmatch '^[0-9a-f]{64}
+){throw ('Malformed canonical SHA-256: '+$row.document_id+'.')}
+            if([string]$row.first_sha256 -cne [string]$row.sha256 -or [string]$row.second_sha256 -cne [string]$row.sha256){throw ('Independent SHA-256 mismatch: '+$row.document_id+'.')}
+            if([int64]$row.byte_length -le 4096 -or [int64]$row.first_byte_length -ne [int64]$row.byte_length -or [int64]$row.second_byte_length -ne [int64]$row.byte_length){throw ('Independent byte-length mismatch: '+$row.document_id+'.')}
+        }else{
+            $blocked++
+            if([string]$row.status -notmatch '^BLOCKED_'){throw ('Unknown non-success status: '+$row.document_id+'.')}
+            if($row.status -ceq 'BLOCKED_HTTP_403' -and [string]$row.first_status_code -ne '403' -and [string]$row.second_status_code -ne '403'){throw ('HTTP-403 classification lacks an observed HTTP-403 response: '+$row.document_id+'.')}
+        }
+    }
+    if([int]$Manifest.byte_pinned_count -ne $pinned -or [int]$Manifest.blocked_count -ne $blocked){throw 'Aggregate counts do not match the result rows.'}
+    $status=if($blocked -eq 0){'ALL_CANDIDATE_BYTES_PINNED'}else{'PARTIAL'}
+    if($Manifest.status -cne $status){throw 'Overall status does not match per-document outcomes.'}
+    [pscustomobject]@{valid=$true;candidate_count=$rows.Count;byte_pinned_count=$pinned;blocked_count=$blocked;status=$status}
+}
+
+Export-ModuleMember -Function Test-IntelPdfAllowedUrl,Get-IntelPdfSha256,Test-IntelPdfPayload,Test-IntelPdfCorpusEligible,Test-IntelPdfEvidenceManifest,Invoke-IntelPdfDualPin

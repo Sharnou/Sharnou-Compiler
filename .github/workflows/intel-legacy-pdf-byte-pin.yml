@@ -33,6 +33,8 @@ jobs:
           & .\Tools\E3_6_3_A3_4_2_B\Acquire-IntelLegacyPdfBytePins.ps1 -CandidateManifestPath $candidate -OutputPath $output
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path -LiteralPath $output)) { throw 'Evidence manifest was not created.' }
+          & .\Tools\E3_6_3_A3_4_2_B\Tests\Validate-IntelPdfEvidenceManifest.ps1 -ManifestPath $output -ExpectedHead $env:GITHUB_SHA -ExpectedRunId $env:GITHUB_RUN_ID
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload metadata-only source byte evidence
         uses: actions/upload-artifact@v4
         with:

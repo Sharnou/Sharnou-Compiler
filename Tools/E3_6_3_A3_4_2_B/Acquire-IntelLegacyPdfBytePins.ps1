@@ -23,6 +23,11 @@ $output=[pscustomobject][ordered]@{
     schema_version='1.0.0'
     repository=[string]$inputManifest.repository
     branch=[string]$inputManifest.branch
+    source_head_sha=[string]$env:GITHUB_SHA
+    source_workflow_run_id=[string]$env:GITHUB_RUN_ID
+    source_workflow_attempt=[string]$env:GITHUB_RUN_ATTEMPT
+    candidate_manifest_path='Docs/H4.0-E.3.6.3-A3.4.2-B-Legacy-PDF-Byte-Pin-Candidates.json'
+    candidate_manifest_git_blob_sha1=[string]$inputManifest.source_crosswalk.git_blob_sha1
     candidate_count=$results.Count
     byte_pinned_count=$pinned.Count
     blocked_count=$blocked.Count
@@ -39,6 +44,8 @@ $output=[pscustomobject][ordered]@{
     results=@($results.ToArray())
     note='Hashes are recorded only when both independent transports return identical valid PDF bytes. This output does not assert revision currency, rights, applicability or corpus eligibility.'
 }
+$validation=Test-IntelPdfEvidenceManifest -Manifest $output -ExpectedHead $env:GITHUB_SHA -ExpectedRunId $env:GITHUB_RUN_ID
+Write-Host ('Evidence manifest contract: PASS; pinned='+$validation.byte_pinned_count+' blocked='+$validation.blocked_count)
 $json=$output|ConvertTo-Json -Depth 16
 $dir=Split-Path -Parent $OutputPath
 if(-not [string]::IsNullOrWhiteSpace($dir) -and -not(Test-Path -LiteralPath $dir)){New-Item -ItemType Directory -Path $dir -Force|Out-Null}
