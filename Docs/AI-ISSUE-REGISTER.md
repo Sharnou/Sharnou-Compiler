@@ -1206,3 +1206,21 @@ This keeps the existing compiler regression gate green. It does not qualify any 
 - Normative source/use remains independently unresolved: Intel public/commercial distribution and derived-corpus use is NOT_ADJUDICATED; AMD APM-derived reverse engineering remains EXCLUDED pending authoritative permission/new controlling terms; acquisition remains static-only. No permission is inferred.
 - Corpus 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB physical-read proof NOT RUN. The new ABI work cannot be counted as decoder or DPRB qualification.
 - PR #128 remains OPEN / DRAFT / UNMERGED. No default-branch update, merge, PE-verifier promotion, or RE-5 execution.
+
+
+## 2026-12-03 — E.3.6.4-EXPORTED-1 resolved / qualified
+
+The EXE-only writer/verifier gap has been closed for the bounded PE32+ DLL profile on exact tested head `bc2c7d8391b9c471c86ed210f3ba8a9b625cfeba`.
+
+- Stage 7A run 47185628480 / job 144536675005: SUCCESS; R2.6 170/170; R2.7.1–R2.7.10 158/158; Stage 7A 23/23; UTF-8/no-BOM 142/142; R2.7.10 evidence binding 124 inputs.
+- DLL run 47185628492 / job 144536793002: SUCCESS; PE32+ DLL/export adversarial suite 26/26; internal String ABI 11/11; EXE control + Stage 7A 23/23.
+- Real Sharnou DLL: 4,096 bytes; SHA-256 `8b7cddc6c301cd8cdc0546d52b6a2b1b117657e753b568bb54ac09a0f48759d0`; two deterministic exports; strict DLL verifier accepted it.
+- EXE compatibility remains qualified by an EXE control build/run and the full 23/23 Stage 7A suite.
+- DLL artifact 15765194973: 2,588 bytes; SHA-256 `d47b5fba773809f91df4341f3efe1d469ecabd6810f72f69b9af649ce67b43ca`.
+- Stage 7A binding artifact 15764617453: 12,199 bytes; SHA-256 `38f1728cf7e50f419fae897acba78b0e52fa7f757b7c85712f89f45577aa973f`.
+
+Prequalification failures were preserved: two runs exposed the PowerShell interpolation defect `$outputLabel:`; a later 25/26 DLL run exposed a malformed UInt32 overflow poison constant in the adversarial test fixture. Both were corrected before final exact-head passes.
+
+**Issue resolution boundary:** E.3.6.4-EXPORTED-1 is QUALIFIED. This does not prove LoadLibrary/GetProcAddress host invocation or full exported function ABI use; it does not add safe span intrinsics, Decoder A/B, instruction semantics, normative vectors, corpus freeze, or DPRB physical-read PASS.
+
+Next: host invocation through built-in PowerShell/.NET interop without Add-Type or a secondary compiler; then complete typed span ABI and checked input/output primitives. Keep all decoder semantics blocked until normative source-use and corpus requirements are satisfied. Overall RE remains INCOMPLETE; PR #128 remains OPEN / DRAFT / UNMERGED.
