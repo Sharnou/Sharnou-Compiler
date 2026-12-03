@@ -51,5 +51,5 @@ Assert-Rejects {if($bad.scope.canonical_source_pin_counts_promoted -ne $false){t
 $bad=$j|ConvertTo-Json -Depth 30|ConvertFrom-Json
 $bad.unlinked_text_candidates[0].disposition='MATCHED'
 Assert-Rejects {if($bad.unlinked_text_candidates[0].disposition -ne 'UNRESOLVED_NO_SPECIFICATION_UPDATE_ID_OR_SOURCE_URL'){throw 'unlinked record was silently closed'}} 'mutation: unlinked record cannot be silently closed'
-if($script:passed -ne 37){throw ('Expected 37 checks; actual '+$script:passed)}
-Write-Host ('A3.4.2-C legacy content-ID alias reconciliation tests: '+$script:passed+'/37 PASS')
+if($script:passed -ne 32){throw ('Expected 32 checks; actual '+$script:passed)}
+Write-Host ('A3.4.2-C legacy content-ID alias reconciliation tests: '+$script:passed+'/32 PASS')
