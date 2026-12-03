@@ -1161,3 +1161,12 @@ A3.4.6-B is QUALIFIED on exact head 6e53c1e9e7458c1d3aca788132ca9c8c329e0bc1:
 - A real test defect was fixed: the static rule now rejects an acquisition-script invocation rather than mere mention of its filename. First failed runs remain preserved.
 - Intel and AMD acquisition scripts hard-stop before HTTP/module initialization; corresponding workflows are static-only.
 - The issue is resolved as a source-automation safety defect. Vendor source-use/derived-corpus permission, Intel catalog/errata, AMD scope, corpus, native ABI, Decoder A/B and physical-read qualification remain separate open issues.
+
+
+## E.3.6.4-ABI internal Win64 scope - qualified (2026-12-03)
+
+- Run 47174605094 / job 144496906070 passed 11/11 on exact head 4b7dbc804d344be044d99a7ea471489736647839.
+- Actual Sharnou-generated PE: 6,144 bytes, SHA-256 10fea9a934e2fe148a08d3dd11eee2ee51a72987bc708067ce3323368832706e. SharnouPEVerify passed; runtime output was 3/1/0/8/12/15.
+- Metadata artifact 15761025374: 1,443 bytes, ZIP SHA-256 cb444f80e9af50594d0115527599f73995f1adbc5a8e9fd8076a4dd8f863bbff.
+- Qualified only for internal Win64 four-GP-slot string pointer/length pairs, the RCX/RDX, RDX/R8 and R8/R9 placements, 64-bit dereference, type/slot diagnostics, and 32-byte home-space reservation.
+- External exported C ABI, stack args, varargs, FP/vector calling convention, exceptions/unwind, Decoder A/B ABI and physical-read boundary remain open.

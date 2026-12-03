@@ -2026,3 +2026,12 @@ The final Intel A2 source-pin run is 47058584672/job 144088066442 on head `88c53
 - Source activity outcome: Intel and AMD acquisition scripts are hard-disabled before HTTP/module initialization; acquisition workflows contain static tests only and no source artifact upload. The previous Intel and AMD SHA-256 pins remain historical byte identity, not authorization.
 - No owner approval, identity disclosure, personal signature or financial commitment was required or fabricated. No vendor permission was inferred.
 - Remaining: full Intel catalog/errata/currentness and public distribution interpretation; AMD APM-derived reverse engineering remains excluded under its recorded notice pending a different authoritative source or permission; no vectors, corpus freeze, native ABI proof, Decoder A/B or physical-read test.
+
+
+## 2026-12-03 - E.3.6.4-ABI exact qualification
+
+- Exact workflow run 47174605094 / job 144496906070 on head 4b7dbc804d344be044d99a7ea471489736647839 completed SUCCESS.
+- Internal Win64 string pointer/length test suite: 11/11 PASS. The real Sharnou compiler generated a 6,144-byte PE (SHA-256 10fea9a934e2fe148a08d3dd11eee2ee51a72987bc708067ce3323368832706e); SharnouPEVerify accepted it; runtime output was 3, 1, 0, 8, 12, 15.
+- Metadata evidence artifact 15761025374: 1,443 bytes, SHA-256 cb444f80e9af50594d0115527599f73995f1adbc5a8e9fd8076a4dd8f863bbff. It contains exact compiler/verifier/test/fixture/PE hashes and explicit exclusion scope; the PE itself was not uploaded.
+- ABI qualification is limited to internal Win64 GP-register pointer/length pairs in RCX/RDX, RDX/R8 and R8/R9 positions, real dereference, type/slot checking and 32-byte home-space usage.
+- Exported C ABI, stack arguments, varargs, FP/vector argument ABI, exception/unwind interoperability, decoder semantics and DPRB remain unqualified.

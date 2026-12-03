@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** Independent native AMD64 decoder completion remains blocked by normative-source and corpus gates. A3.4.6-B source acquisition is now statically disabled and exactly qualified; next permitted work is bounded Intel-only source-scope adjudication and independent native ABI design/qualification that does not ingest or reproduce restricted source material.
+**Current focus:** Continue E.3.6.4 ABI closure only within its stated limits, while preserving the source-use and corpus prerequisites. Internal Win64 string pointer/length calling convention has passed 11/11 on exact head 4b7dbc804d344be044d99a7ea471489736647839. Public/exported C ABI, stack arguments, varargs, FP/vector ABI and unwind remain separate work. Decoder A/B remain blocked by the unfrozen corpus and source-use gates.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -1056,3 +1056,12 @@ Stage 7A run 47173598334 succeeded on compiler source head 32832452615d81068628c
 A3.4.6-B closes the automated-source-acquisition safety defect, not the full Reverse Engineering system. Intel public/commercial distribution and the interaction of the SDM-specific notice with general Terms remain DEFERRED. AMD APM-derived reverse engineering remains EXCLUDED pending permission or new authoritative terms. The Intel catalog is not exhaustive, 835486 PDF/HCC stepping gaps remain, 83 active errata summary rows remain title-only/deferred, and no normative vectors or corpus are released. E.3.6.3-C correctly keeps Decoder A/B unauthorized until source, review and corpus gates pass.
 
 A bounded native 64-bit ABI investigation may proceed in a separate evidence-only workstream only if it uses synthetic test fixtures and does not copy or derive from restricted vendor source material. Decoder A/B and DPRB physical-read execution remain blocked.
+
+
+## E.3.6.4-ABI - Internal Win64 string pointer/length qualification
+
+The exact-head Windows run 47174605094 passed 11/11 on commit 4b7dbc804d344be044d99a7ea471489736647839. The test generated and executed a real Sharnou PE, verified it with SharnouPEVerify, and confirmed runtime values 3, 1, 0, 8, 12, 15. The generated PE was 6,144 bytes with SHA-256 10fea9a934e2fe148a08d3dd11eee2ee51a72987bc708067ce3323368832706e. Metadata evidence artifact 15761025374 is 1,443 bytes with SHA-256 cb444f80e9af50594d0115527599f73995f1adbc5a8e9fd8076a4dd8f863bbff. The evidence contains the generated PE digest but does not upload the executable.
+
+**Qualified scope only:** internal Win64 string pointer/length GP register placement (RCX/RDX, RDX/R8 and R8/R9), 64-bit dereference, typed-parameter validation, four-slot limit, and 32-byte home-space reservation. This is not an exported C ABI or full Windows x64 ABI qualification. Stack parameters, variadic calls, FP/vector registers, exception/unwind and native decoder entry ABI remain separate.
+
+The source-use and corpus release prerequisites remain unchanged. No decoder implementation is authorized while the normative corpus is zero-entry/NOT_FROZEN and source-use remains unresolved.
