@@ -15,6 +15,10 @@ function Test-Ledger($x){
  if($x.inventory.pdf_byte_pin_status -cne 'NOT_PINNED' -or $x.expansion_document.pdf_sha256 -ne $null -or $x.expansion_document.pdf_byte_length -ne $null){return $false}
  if($x.governing_policy.canonical_source_register_modified -ne $false -or $x.governing_policy.decoder_vectors_derived -ne $false -or $x.governing_policy.corpus_frozen -ne $false){return $false}
  foreach($r in $x.targeted_detail_adjudications){
+  if($r.product_applicability_status.summary_table_column -cne 'B-Step' -or $r.product_applicability_status.cpuid_signature -cne '0x000A06D1'){return $false}
+  if($r.product_applicability_status.exact_applicability_status -cne 'PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED' -or $r.product_applicability_status.unresolved_components -notcontains 'HCC'){return $false}
+  $summary=@($x.summary_table_rows|Where-Object{$_.erratum_id -eq $r.item_id})
+  if($summary.Count -ne 1 -or $r.product_applicability_status.summary_table_status -cne $summary[0].status){return $false}
   if(@($x.summary_table_rows|Where-Object{$_.erratum_id -eq $r.item_id}).Count -ne 1){return $false}
   if($r.source_document_id -ne '835486-017US' -or @('PRODUCT_EXECUTION_ERRATUM','PLATFORM_SECURITY_OR_MANAGEMENT_ERRATUM') -notcontains $r.technical_classification){return $false}
   if($r.creates_decoder_vector -ne $false -or $r.adjudication_status -notmatch '^PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW'){return $false}
@@ -47,6 +51,17 @@ Assert-True (@($j.cross_document_existing_adjudications.item_id|Select-Object -U
 Assert-True ($j.expansion_document.classification -eq 'Public' -and $j.expansion_document.revision -eq '017US') 'public document metadata and revision are explicit'
 Assert-True ($j.expansion_document.pdf_byte_pin_status -eq 'NOT_PINNED' -and $null -eq $j.expansion_document.pdf_sha256) 'public HTML is not misrepresented as a byte pin'
 Assert-True ($j.expansion_document.source_use_permission -eq 'NOT_ADJUDICATED') 'source-use permission is explicitly unadjudicated'
+
+Assert-True ($j.expansion_document.product_identification.canonical_signature -eq '0x000A06D1' -and $j.expansion_document.product_identification.cpuid_function -eq 'CPUID.(EAX=1):EAX') 'official product identification is pinned to CPUID signature A06D1'
+Assert-True ($j.expansion_document.errata_summary_table.status_column_count -eq 1 -and $j.expansion_document.errata_summary_table.status_column_name -eq 'B-Step') 'only the documented B-Step errata status column is claimed'
+Assert-True ($j.inventory.product_variants_with_explicit_b_step_status -eq 2 -and $j.inventory.product_variants_unresolved -eq 1) 'UCC/XCC B-step is mapped; HCC H-step remains unresolved'
+$statusMismatches=@()
+foreach($item in $j.targeted_detail_adjudications){
+ $summary=@($j.summary_table_rows|Where-Object{$_.erratum_id -eq $item.item_id})
+ if($summary.Count -ne 1 -or $item.product_applicability_status.summary_table_column -cne 'B-Step' -or $item.product_applicability_status.cpuid_signature -cne '0x000A06D1' -or $item.product_applicability_status.summary_table_status -cne $summary[0].status){$statusMismatches += $item.item_id}
+}
+Assert-True ($statusMismatches.Count -eq 0) 'each targeted detail carries the exact source B-Step status and CPUID identity'
+
 foreach($id in @('GNR62','GNR70','GNR90','GNR99')){
  $row=@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq $id})[0]
  Assert-True ($null -ne $row -and $row.technical_classification -eq 'PRODUCT_EXECUTION_ERRATUM' -and $row.creates_decoder_vector -eq $false) ($id+' remains a product-execution erratum, not a decoder vector')
@@ -95,7 +110,9 @@ $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.targeted_detail_adjudicat
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'DPRB overread allowed'}} 'mutation: GNR96 cannot authorize caller-span overread'
 $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.summary_table_rows=@($bad.summary_table_rows|Select-Object -Skip 1)
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'summary row missing'}} 'mutation: missing summary row is detected'
+$bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.targeted_detail_adjudications[0].product_applicability_status.unresolved_components=@()
+Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'HCC silently mapped'}} 'mutation: HCC cannot inherit B-Step status through shared CPUID'
 $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.governing_policy.corpus_frozen=$true
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'corpus frozen'}} 'mutation: corpus freeze cannot be promoted by errata inventory'
-if($script:passed -ne 75){throw ('Expected 75 assertions; actual '+$script:passed)}
-Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/75 PASS')
+if($script:passed -ne 80){throw ('Expected 80 assertions; actual '+$script:passed)}
+Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/80 PASS')

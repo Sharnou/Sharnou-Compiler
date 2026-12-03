@@ -79,7 +79,12 @@
     "detail_screen_item_count": 19,
     "remaining_detail_rows": "83_ACTIVE_SUMMARY_ROWS_NOT_YET_SEMANTICALLY_ADJUDICATED",
     "pdf_byte_pin_status": "NOT_PINNED",
-    "canonical_pin_promotion": false
+    "canonical_pin_promotion": false,
+    "affected_stepping_status": "PARTIAL_OFFICIAL_HTML_TRANSCRIPTION_B_STEP_TO_UCC_XCC; HCC_H_STEP_UNRESOLVED",
+    "product_signature_count": 1,
+    "product_component_variant_count": 3,
+    "product_variants_with_explicit_b_step_status": 2,
+    "product_variants_unresolved": 1
   },
   "summary_table_rows": [
     {
@@ -627,7 +632,41 @@
       "creates_decoder_vector": false,
       "no_overread_or_length_rule_change": true,
       "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
-      "source_document_id": "835486-017US"
+      "source_document_id": "835486-017US",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR76",
@@ -650,7 +689,41 @@
       "feature_profile_treatment": "Virtualization/debug runtime caveat only; no generic decoder vector.",
       "creates_decoder_vector": false,
       "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
-      "source_document_id": "835486-017US"
+      "source_document_id": "835486-017US",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR71",
@@ -676,7 +749,41 @@
       "feature_profile_treatment": "VMX execution semantics caveat only; no generic decoder vector.",
       "creates_decoder_vector": false,
       "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
-      "source_document_id": "835486-017US"
+      "source_document_id": "835486-017US",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR78",
@@ -702,7 +809,41 @@
       "feature_profile_treatment": "Execution/debug semantics caveat only; no generic decoder vector.",
       "creates_decoder_vector": false,
       "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
-      "source_document_id": "835486-017US"
+      "source_document_id": "835486-017US",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR96",
@@ -732,7 +873,41 @@
       },
       "creates_decoder_vector": false,
       "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
-      "source_document_id": "835486-017US"
+      "source_document_id": "835486-017US",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR102",
@@ -753,7 +928,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "Certificate/attestation parser interoperability issue; not an instruction decoder feature, instruction encoding, or CPU feature gate.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR103",
@@ -775,7 +984,41 @@
       "feature_profile_treatment": "BMC/management-reporting anomaly. Intel directs management firmware to use PECI or SMBIOS Type 4 populated by BIOS from CPUID leaf 0x1F; this does not change CPUID decode semantics or instruction support.",
       "workaround": "Use PECI or SMBIOS Type 4 (populated by BIOS from CPUID leaf 0x1F) for the core count.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR62",
@@ -804,7 +1047,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "The source describes a product-specific result anomaly under concurrent memory modification. It does not change the encoding, prefix interpretation, operand shape or instruction length. Keep generic decode output unchanged; preserve the concurrency caveat separately.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "Fixed",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR70",
@@ -829,7 +1106,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "This is a branch-trace record correctness problem during task-switch execution. It does not alter instruction decoding or architectural instruction byte boundaries.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR90",
@@ -857,7 +1168,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "This is a product-specific MSR access/exception behavior issue involving LMCE enablement state; it does not change the RDMSR opcode decode or the generic instruction-length/operand contract. Keep feature/MSR availability evidence separate from decoding.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "Fixed",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR99",
@@ -885,7 +1230,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "This affects CET shadow-stack execution state for IRET in compatibility mode. The instruction encoding and decoded operation remain the same; do not convert this product-specific execution anomaly into a generic decode vector.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "Fixed",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR11",
@@ -918,7 +1297,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "This is a state-management/result anomaly following a fault or VM exit in xstate restore/save flows. The instruction encodings, decode validity and lengths are unchanged; preserve the AMX/xstate execution caveat separately.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR20",
@@ -943,7 +1356,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "This concerns guest debug/VM-exit observation of executed branches, not decoding of the branch instructions themselves. No generic decode vector is justified.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR61",
@@ -971,7 +1418,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "This is an AMX execution/machine-check reliability issue under stress, not a change to instruction recognition, AMX feature enumeration or instruction length.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "Fixed",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR77",
@@ -996,7 +1477,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "This is a microarchitectural execution-latency behavior; instruction bytes and decode semantics are not changed.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR80",
@@ -1024,7 +1539,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "This is VMX/APIC virtualization behavior for an MMIO access and VM-exit condition, not a change to any instruction encoding or boundary. It must not generate a generic opcode vector.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR81",
@@ -1052,7 +1601,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "The item concerns the runtime effect of writing a particular MSR and a product-specific #GP consequence. WRMSR decode remains unchanged; MPX feature availability and MSR behavior are distinct from generic instruction recognition.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "Fixed",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR93",
@@ -1081,7 +1664,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "This affects product MSR state and frequency-control results, not RDMSR/WRMSR encodings, operands or instruction length. Keep MSR feature configuration separate from decode validity.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "Fixed",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     },
     {
       "item_id": "GNR95",
@@ -1107,7 +1724,41 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
       "feature_profile_treatment": "This is a VM-entry guest-state anomaly coupled to user-interrupt delivery. It changes runtime state behavior, not instruction decoding, instruction length or generic validity.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "product_applicability_status": {
+        "source": "Official 835486-017US Errata Summary Table and Component Identification via Programming Interface HTML",
+        "errata_summary_column": "B-Step",
+        "summary_table_status": "No Fix",
+        "cpuid_function": "CPUID.(EAX=1):EAX",
+        "cpuid_signature": "0x000A06D1",
+        "component_variants": {
+          "UCC": {
+            "component": "UCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "XCC": {
+            "component": "XCC",
+            "physical_stepping": "B",
+            "cpuid_signature": "0x000A06D1"
+          },
+          "HCC": {
+            "component": "HCC",
+            "physical_stepping": "H",
+            "cpuid_signature": "0x000A06D1"
+          }
+        },
+        "status_applies_to_components": [
+          "UCC",
+          "XCC"
+        ],
+        "unresolved_components": [
+          "HCC"
+        ],
+        "exact_applicability_status": "PARTIAL_B_STEP_ONLY_HCC_UNRESOLVED",
+        "no_sku_selected": true,
+        "interpretation": "The official errata summary table exposes one B-Step status column. The component identification table associates UCC and XCC with physical stepping B and HCC with physical stepping H; all three rows carry CPUID signature A06D1. Therefore the B-Step errata status can be bound to the B-stepping UCC/XCC component variants, but no H-Step status is shown for HCC. Do not infer HCC applicability from the shared CPUID signature."
+      }
     }
   ],
   "cross_document_existing_adjudications": [
@@ -1224,6 +1875,66 @@
     "note": "The EDC page identifies ID 835486, date 10/14/2026, revision 017US and Public classification. This record binds the summary/detail HTML evidence only; it does not claim byte identity or exact affected stepping mapping.",
     "revision_history_status": "017US_REVISION_HISTORY_HTML_VERIFIED",
     "revision_history_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/revision-history/",
-    "latest_revision_change": "017US added GNR102 and GNR103 and updated GNR56 and GNR98; October 2026."
+    "latest_revision_change": "017US added GNR102 and GNR103 and updated GNR56 and GNR98; October 2026.",
+    "product_identification": {
+      "source_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/component-identification-via-programming-interface/",
+      "html_anchor": {
+        "cpuid_rows": [
+          81,
+          89
+        ],
+        "component_stepping_rows": [
+          105,
+          123
+        ]
+      },
+      "cpuid_function": "CPUID.(EAX=1):EAX",
+      "cpuid_raw_fields": {
+        "extended_family": "0x0",
+        "extended_model": "0xA",
+        "reserved_15_14": "0x0",
+        "processor_type": "0x0",
+        "processor_family": "0x6",
+        "processor_model": "0xD",
+        "processor_stepping_id": "0x1"
+      },
+      "canonical_signature": "0x000A06D1",
+      "component_rows": {
+        "UCC": {
+          "component": "UCC",
+          "physical_stepping": "B",
+          "cpuid_signature": "0x000A06D1"
+        },
+        "XCC": {
+          "component": "XCC",
+          "physical_stepping": "B",
+          "cpuid_signature": "0x000A06D1"
+        },
+        "HCC": {
+          "component": "HCC",
+          "physical_stepping": "H",
+          "cpuid_signature": "0x000A06D1"
+        }
+      },
+      "source_interpretation": "UCC and XCC are identified with physical stepping B; HCC is identified with physical stepping H. All three expose the same CPUID signature A06D1, so CPUID alone does not distinguish those components.",
+      "status": "OFFICIAL_PUBLIC_HTML_TRANSCRIBED",
+      "pdf_byte_pin_status": "NOT_PINNED",
+      "source_use_permission": "NOT_ADJUDICATED",
+      "sku_selected": false
+    },
+    "errata_summary_table": {
+      "source_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+      "html_anchor": {
+        "header_and_first_rows": [
+          79,
+          82
+        ]
+      },
+      "status_column_count": 1,
+      "status_column_name": "B-Step",
+      "status_rows_transcribed_for_targeted_details": 19,
+      "product_stepping_linkage": "B-Step maps to UCC/XCC physical stepping B; HCC physical stepping H remains unresolved because this public table exposes no H-Step column.",
+      "pdf_byte_pin_status": "NOT_PINNED"
+    }
   }
 }
