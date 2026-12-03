@@ -24,3 +24,10 @@ jobs:
         run: |
           & .\Tests\Test-StringPointerLengthAbi.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload metadata-only ABI qualification evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: abi-string-pointer-length-evidence-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: Build/StringPointerLengthAbi/abi-qualification-evidence.json
+          if-no-files-found: error
+          retention-days: 90

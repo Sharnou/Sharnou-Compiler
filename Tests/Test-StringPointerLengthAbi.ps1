@@ -150,4 +150,59 @@ $expectedTotal=11
 $actualTotal=$script:passed+$script:failed
 Write-Host ('String pointer/length ABI tests: '+$script:passed+' passed, '+$script:failed+' failed, '+$actualTotal+' total.')
 if($actualTotal -ne $expectedTotal){throw ('ABI test accounting mismatch: expected '+$expectedTotal+' test records; got '+$actualTotal+'.')}
+
+function Get-FileSha256 {
+    param([Parameter(Mandatory=$true)][string]$Path)
+    $stream=[IO.File]::OpenRead($Path)
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try{return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant()}
+    finally{$sha.Dispose();$stream.Dispose()}
+}
 if($script:failed -ne 0){throw 'One or more typed string pointer/length ABI tests failed.'}
+$evidencePath=Join-Path $build 'abi-qualification-evidence.json'
+$evidence=[pscustomobject][ordered]@{
+    schema_id='SHARNOU.E3.6.4.INTERNAL_WIN64_STRING_POINTER_LENGTH_ABI_EVIDENCE'
+    schema_version='1.0.0'
+    repository='Sharnou/Sharnou-Compiler'
+    branch='audit/h4-e36-2-decoder-contract'
+    source_head_sha=[string]$env:GITHUB_SHA
+    workflow_run_id=[string]$env:GITHUB_RUN_ID
+    workflow_run_attempt=[string]$env:GITHUB_RUN_ATTEMPT
+    disposition='PASS_INTERNAL_WIN64_ABI_SCOPE_ONLY'
+    test_count=$actualTotal
+    passed=$script:passed
+    failed=$script:failed
+    compiler_script_path='Stage0/SharnouCompiler.ps1'
+    compiler_script_sha256=(Get-FileSha256 -Path $compiler)
+    verifier_path='Tools/SharnouPEVerify.ps1'
+    verifier_sha256=(Get-FileSha256 -Path $verifier)
+    abi_test_path='Tests/Test-StringPointerLengthAbi.ps1'
+    abi_test_sha256=(Get-FileSha256 -Path $PSCommandPath)
+    input_fixture_sha256=(Get-FileSha256 -Path $sourcePath)
+    generated_pe_sha256=(Get-FileSha256 -Path $outputPath)
+    generated_pe_byte_length=[int64](Get-Item -LiteralPath $outputPath).Length
+    runtime_output=@('3','1','0','8','12','15')
+    validated_cases=@(
+        'Typed integer/string parameter compatibility and rejection',
+        'String pointer and byte-length GP register placement RCX/RDX, RDX/R8, R8/R9',
+        '64-bit pointer dereference through sh_string_equal',
+        'Windows x64 32-byte home/shadow area reservation and restoration',
+        'Four-GP-register-slot limit and malformed signature diagnostics'
+    )
+    excluded_from_this_qualification=@(
+        'Externally exported C ABI entrypoints',
+        'Fifth and later stack-passed arguments',
+        'Variadic functions',
+        'Floating-point/vector argument ABI',
+        'Exception and unwind interoperability',
+        'Decoder A/B semantics and physical-read boundaries'
+    )
+    raw_vendor_sources_used=$false
+    decoder_implementation_started=$false
+    corpus_vectors_created=$false
+    note='Metadata-only exact-head evidence. The generated PE is hashed but is not uploaded by the workflow. Qualification applies only to the internal four-GP-slot string pointer/length calling convention exercised by this fixture.'
+}
+$json=$evidence|ConvertTo-Json -Depth 12
+[IO.File]::WriteAllText($evidencePath,($json+[Environment]::NewLine),(New-Object System.Text.UTF8Encoding($false)))
+Write-Host ('ABI evidence manifest: PASS; generated PE bytes=' + $evidence.generated_pe_byte_length + '; SHA-256=' + $evidence.generated_pe_sha256)
+
