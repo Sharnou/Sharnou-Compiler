@@ -1,0 +1,93 @@
+import copy
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "Tools" / "E3_6_5_1"))
+from source_eligibility import validate_audit
+
+
+class SourceEligibilityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.audit = json.loads(
+            (ROOT / "Docs" / "H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json")
+            .read_text(encoding="utf-8")
+        )
+
+    def test_current_audit_is_structurally_valid_and_fail_closed(self):
+        self.assertEqual(validate_audit(self.audit), [])
+        self.assertEqual(self.audit["normative_corpus_allowlist"], [])
+        self.assertEqual(self.audit["governance"]["normative_vector_count"], 0)
+
+    def test_unexpected_top_level_field_is_rejected(self):
+        changed = copy.deepcopy(self.audit)
+        changed["surprise"] = True
+        self.assertTrue(any("unexpected top-level keys" in e for e in validate_audit(changed)))
+
+    def test_duplicate_source_ids_are_rejected(self):
+        changed = copy.deepcopy(self.audit)
+        changed["sources"].append(copy.deepcopy(changed["sources"][0]))
+        self.assertTrue(any("duplicate source id" in e for e in validate_audit(changed)))
+
+    def test_unknown_status_is_rejected(self):
+        changed = copy.deepcopy(self.audit)
+        changed["sources"][0]["status"] = "MAYBE"
+        self.assertTrue(any("status is invalid" in e for e in validate_audit(changed)))
+
+    def test_incomplete_activity_matrix_is_rejected(self):
+        changed = copy.deepcopy(self.audit)
+        del changed["sources"][0]["activity_decisions"]["ci_processing"]
+        self.assertTrue(any("closed activity set" in e for e in validate_audit(changed)))
+
+    def test_unknown_allowlist_source_is_rejected(self):
+        changed = copy.deepcopy(self.audit)
+        changed["normative_corpus_allowlist"] = ["not-in-register"]
+        self.assertTrue(any("unknown source" in e for e in validate_audit(changed)))
+
+    def test_curated_dataset_cannot_be_promoted_to_normative(self):
+        changed = copy.deepcopy(self.audit)
+        source = next(s for s in changed["sources"] if s["id"] == "isa-database-x86")
+        source["status"] = "ELIGIBLE"
+        changed["normative_corpus_allowlist"] = [source["id"]]
+        errors = validate_audit(changed)
+        self.assertTrue(any("source class is not normative_specification" in e for e in errors))
+        self.assertTrue(any("raw_content_sha256 is not a verified SHA-256" in e for e in errors))
+
+    def test_missing_license_and_notice_pins_block_admission(self):
+        changed = copy.deepcopy(self.audit)
+        source = next(s for s in changed["sources"] if s["id"] == "x86-64-net-insn")
+        source["source_class"] = "normative_specification"
+        source["status"] = "ELIGIBLE"
+        changed["normative_corpus_allowlist"] = [source["id"]]
+        errors = validate_audit(changed)
+        self.assertTrue(any("license_file_sha256" in e for e in errors))
+        self.assertTrue(any("notice_file_sha256" in e for e in errors))
+        self.assertTrue(any("source provenance is not VERIFIED" in e for e in errors))
+
+    def test_hardware_observations_cannot_be_normative(self):
+        changed = copy.deepcopy(self.audit)
+        source = next(s for s in changed["sources"] if s["id"] == "binprey-x86-hardware-vectors")
+        source["status"] = "ELIGIBLE"
+        changed["normative_corpus_allowlist"] = [source["id"]]
+        errors = validate_audit(changed)
+        self.assertTrue(any("source class is not normative_specification" in e for e in errors))
+        self.assertTrue(any("activity commercial_use is not ELIGIBLE" in e for e in errors))
+
+    def test_vendor_exclusions_cannot_be_implicitly_admitted(self):
+        changed = copy.deepcopy(self.audit)
+        source = next(s for s in changed["sources"] if s["id"] == "amd-apm-derived-input")
+        self.assertEqual(source["status"], "EXCLUDED")
+        self.assertTrue(all(v != "ELIGIBLE" for v in source["activity_decisions"].values()))
+        self.assertEqual(changed["normative_corpus_allowlist"], [])
+
+    def test_source_acquisition_cannot_be_reenabled_by_audit_edit(self):
+        changed = copy.deepcopy(self.audit)
+        changed["governance"]["vendor_source_acquisition_enabled"] = True
+        self.assertTrue(any("must remain disabled" in e for e in validate_audit(changed)))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

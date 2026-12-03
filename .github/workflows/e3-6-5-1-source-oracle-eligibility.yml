@@ -1,0 +1,43 @@
+name: E3.6.5.1 Alternative Oracle Eligibility Gate
+
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json'
+      - 'Tools/E3_6_5_1/**'
+      - 'Tests/E3_6_5_1/**'
+      - '.github/workflows/e3-6-5-1-source-oracle-eligibility.yml'
+  pull_request:
+    paths:
+      - 'Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json'
+      - 'Tools/E3_6_5_1/**'
+      - 'Tests/E3_6_5_1/**'
+      - '.github/workflows/e3-6-5-1-source-oracle-eligibility.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-source-eligibility:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+      - name: Verify Python availability
+        shell: pwsh
+        run: |
+          python --version
+          if ($LASTEXITCODE -ne 0) { throw 'Python is required on the hosted runner.' }
+      - name: Run source eligibility adversarial tests
+        shell: pwsh
+        run: |
+          python -m unittest discover -s Tests/E3_6_5_1 -p 'test_*.py' -v
+          if ($LASTEXITCODE -ne 0) { throw 'E.3.6.5.1 regression tests failed.' }
+      - name: Validate committed candidate audit
+        shell: pwsh
+        run: |
+          python Tools/E3_6_5_1/source_eligibility.py --audit Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json
+          if ($LASTEXITCODE -ne 0) { throw 'E.3.6.5.1 audit gate failed.' }

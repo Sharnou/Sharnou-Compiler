@@ -1,0 +1,309 @@
+{
+  "schema_id": "SHARNOU-E3.6.5.1-SOURCE-ELIGIBILITY-AUDIT",
+  "schema_version": 1,
+  "audit_date": "2026-12-03",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "based_on_commit": "ed297c1020d255b96d655ab8b8157460f6e74bce",
+  "disposition": "TRIAGE_COMPLETE_USE_NOT_CLEARED",
+  "normative_corpus_allowlist": [],
+  "required_activities": [
+    "human_review",
+    "local_retention",
+    "automated_retrieval",
+    "parsing_text_mining",
+    "independent_derivation",
+    "ci_processing",
+    "expected_result_publication",
+    "redistribution",
+    "commercial_use"
+  ],
+  "sources": [
+    {
+      "id": "isa-database-x86",
+      "name": "ISA Database — x86 records",
+      "source_class": "curated_instruction_reference",
+      "source_url": "https://instructionsets.com/api/",
+      "upstream_revision": "snapshot-2026-11-25",
+      "revision_kind": "publisher_snapshot",
+      "identity": {
+        "raw_content_sha256": null,
+        "raw_content_sha256_status": "NOT_CAPTURED",
+        "publisher_manifest_path": "manifest.json",
+        "publisher_manifest_sha256": null,
+        "publisher_manifest_sha256_status": "NOT_CAPTURED",
+        "publisher_declared_x86_json_sha256": "57b377d379cb6b4c7a2500a4c6aceaf923dbb3e9d712b3ec558f1da7e9fb4e8a",
+        "publisher_declared_digest_independently_verified": false,
+        "license_file": "LICENSE",
+        "license_file_sha256": null,
+        "license_hash_status": "NOT_CAPTURED",
+        "notice_file": "NOTICE",
+        "notice_file_sha256": null,
+        "notice_hash_status": "NOT_CAPTURED"
+      },
+      "claimed_license": {
+        "identifier": "CC0-1.0",
+        "evidence": "Publisher API documentation declaration",
+        "exact_license_text_reviewed": false,
+        "third_party_exceptions_disclosed": true
+      },
+      "provenance": {
+        "status": "PARTIAL",
+        "summary": "Publisher states x86 records were extracted from vendor specifications using a language model and repaired. The publisher says verbatim vendor text is withheld, but third-party text remains in some records and is identified through NOTICE. Exact per-record derivation provenance and the complete notice have not been pinned."
+      },
+      "quality": {
+        "role": "SECONDARY_CURATED_REFERENCE_ONLY",
+        "summary": "The publisher discloses measured field-level accuracy limitations and says semantic correctness is not measured. It recommends checking safety-critical use against vendor manuals. It cannot independently serve as a normative oracle or prove complete AMD64 coverage."
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "status": "LIMITED",
+      "current_decision": "RESEARCH_LEAD_ONLY_NOT_ADMITTED"
+    },
+    {
+      "id": "x86-64-net-insn",
+      "name": "x86-64.net instruction dataset",
+      "source_class": "curated_instruction_reference",
+      "source_url": "https://x86-64.net/about/",
+      "upstream_revision": "site-updated-2026-11-11; insn.json snapshot not pinned",
+      "revision_kind": "site_revision_with_unpinned_dataset",
+      "identity": {
+        "raw_content_sha256": null,
+        "raw_content_sha256_status": "NOT_CAPTURED",
+        "dataset_file": "insn.json",
+        "dataset_file_sha256": null,
+        "dataset_hash_status": "NOT_CAPTURED",
+        "notice_file": "insn-NOTICE.txt",
+        "notice_file_sha256": null,
+        "notice_hash_status": "NOT_CAPTURED",
+        "xed_upstream_commit": "0bcb6237345c5066726dcc08b3d87928df3b5b26",
+        "clang_upstream_commit": "85ac56026243",
+        "xed_license_git_blob_sha": "7b1fcae7b322e9270a48a68ddc374870069f3533",
+        "xed_license_digest_kind": "GITHUB_GIT_BLOB_SHA_NOT_SHA256"
+      },
+      "claimed_license": {
+        "identifier": "MIXED_CC-BY-4.0_APACHE-2.0_APACHE-2.0-WITH-LLVM-EXCEPTIONS",
+        "evidence": "Publisher source and reuse statement; accompanying notice described",
+        "exact_license_text_reviewed": false,
+        "third_party_exceptions_disclosed": true
+      },
+      "provenance": {
+        "status": "PARTIAL",
+        "summary": "Publisher attributes forms, encodings, operands, flags, exceptions and much ISA metadata to Intel XED; intrinsic information to Clang 23.1.2. It also states that AMD Zen 3–Zen 6 processor feature/ISA-set data includes AMD Processor Programming References. AMD-derived CPU-data fields must be excluded from this project scope."
+      },
+      "quality": {
+        "role": "CORROBORATIVE_REFERENCE_ONLY",
+        "summary": "A structured secondary reference with per-entry source claims, but it is derived from XED/Clang and some AMD CPU data. It is not an independently normative source. Site data is split across distinct license regimes."
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "NOT_ADJUDICATED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "status": "LIMITED",
+      "current_decision": "PROMISING_CORROBORATIVE_LEAD_EXACT_SNAPSHOT_NOTICE_AND_FIELD_FILTERS_REQUIRED"
+    },
+    {
+      "id": "binprey-x86-hardware-vectors",
+      "name": "BinPrey x86-64 Instruction Test Vectors",
+      "source_class": "hardware_observation_dataset",
+      "source_url": "https://huggingface.co/datasets/BinPrey/x86-instruction-test-vectors",
+      "upstream_revision": "486580e3b535be5180a3b71b81a13136cf827d96",
+      "revision_kind": "huggingface_dataset_commit",
+      "identity": {
+        "dataset_commit": "486580e3b535be5180a3b71b81a13136cf827d96",
+        "repository_file_tree_digest": null,
+        "parquet_file_sha256s": null,
+        "parquet_digest_status": "NOT_CAPTURED",
+        "dataset_card_license": "MIT",
+        "dataset_license_text_sha256": null,
+        "generator_repository_commit": "684fc1f9d6e9d5c211267024193f8f6b63b0a157",
+        "generator_license_file": "LICENSE",
+        "generator_license_git_blob_sha": "bdb1981ea27764f4c83cba0a73778fa81b3e2b85",
+        "generator_license_digest_kind": "GITHUB_GIT_BLOB_SHA_NOT_SHA256"
+      },
+      "claimed_license": {
+        "identifier": "MIT",
+        "evidence": "Hugging Face dataset-card license metadata; generator repository also has MIT LICENSE",
+        "exact_dataset_license_text_reviewed": false,
+        "contributor_rights_chain_verified": false
+      },
+      "provenance": {
+        "status": "PARTIAL",
+        "summary": "Dataset card states vectors are produced by x86Tester on real hardware. Dataset has multiple contributors and processor-specific Parquet subsets. The dataset commit does not bind each subset to the exact generator revision used for its creation; per-file Parquet hashes and contributor rights chain were not captured."
+      },
+      "quality": {
+        "role": "CPU_SPECIFIC_EMPIRICAL_OBSERVATION_ONLY",
+        "summary": "Observed execution outcomes, including implementation-specific values for architecturally undefined flags. The publisher states coverage may be incomplete. These results must be tied to exact CPU family/model/stepping and cannot define normative semantics or generalize across processors."
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "NOT_ADJUDICATED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "status": "LIMITED",
+      "current_decision": "EMPIRICAL_CORROBORATION_CANDIDATE_NOT_NORMATIVE_NOT_INGESTIBLE"
+    },
+    {
+      "id": "intel-xed-reference",
+      "name": "Intel XED reference implementation",
+      "source_class": "reference_implementation",
+      "source_url": "https://github.com/intelxed/xed",
+      "upstream_revision": "0bcb6237345c5066726dcc08b3d87928df3b5b26",
+      "revision_kind": "verified_git_commit",
+      "identity": {
+        "git_commit": "0bcb6237345c5066726dcc08b3d87928df3b5b26",
+        "git_commit_signature_verified": true,
+        "license_file": "LICENSE",
+        "license_file_git_blob_sha": "7b1fcae7b322e9270a48a68ddc374870069f3533",
+        "license_digest_kind": "GITHUB_GIT_BLOB_SHA_NOT_SHA256",
+        "license_file_sha256": null,
+        "license_hash_status": "NOT_COMPUTED"
+      },
+      "claimed_license": {
+        "identifier": "Apache-2.0",
+        "evidence": "Pinned repository LICENSE file",
+        "exact_license_text_reviewed": true,
+        "third_party_exceptions_disclosed": false
+      },
+      "provenance": {
+        "status": "VERIFIED_REPOSITORY_IDENTITY_ONLY",
+        "summary": "GitHub reports the pinned external release commit as signature-verified. The repository LICENSE blob was inspected. This is source identity/license evidence for the reference implementation, not an independent normative specification."
+      },
+      "quality": {
+        "role": "CORROBORATIVE_DECODER_REFERENCE_ONLY",
+        "summary": "Useful for differential diagnostics only. It must not be the sole oracle, imported into Sharnou runtime/build, or used to define expected results. Its Intel-origin ISA data is not a replacement for independent normative source clearance."
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "LIMITED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "status": "LIMITED",
+      "current_decision": "PINNED_REFERENCE_ONLY_NO_BUILD_RUNTIME_OR_NORMATIVE_ROLE"
+    },
+    {
+      "id": "intel-sdm-normative-input",
+      "name": "Intel SDM revision 093 source-derived corpus input",
+      "source_class": "vendor_specification_identity_only",
+      "source_url": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+      "upstream_revision": "revision-093",
+      "revision_kind": "ten-volume-byte-pinned-source-identity",
+      "identity": {
+        "source_volumes": 10,
+        "per_volume_hashes_recorded_in_existing_source_register": true,
+        "current_release_source_use_decision": "NOT_ADJUDICATED",
+        "raw_hashes_repeated_in_this_audit": false
+      },
+      "claimed_license": {
+        "identifier": "DOCUMENT_NOTICE_AND_WEBSITE_TERMS",
+        "evidence": "Existing source-use evidence register",
+        "exact_activity_scope_cleared": false,
+        "third_party_exceptions_disclosed": true
+      },
+      "provenance": {
+        "status": "IDENTITY_ONLY",
+        "summary": "Ten source volumes are byte-pinned in the existing register. This audit does not grant rights for automated retrieval, text mining, CI processing, vector derivation or redistribution."
+      },
+      "quality": {
+        "role": "EXCLUDED_FROM_CURRENT_NORMATIVE_CORPUS_SCOPE",
+        "summary": "Source-use and commercial derived-corpus activity scope remains unresolved; no material from this source is eligible for this release's normative vector generation."
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "status": "EXCLUDED",
+      "current_decision": "IDENTITY_ONLY_NOT_A_CORPUS_SOURCE"
+    },
+    {
+      "id": "amd-apm-derived-input",
+      "name": "AMD APM-derived reverse-engineering input",
+      "source_class": "vendor_specification_identity_only",
+      "source_url": "https://docs.amd.com/",
+      "upstream_revision": "Vol2-3.46; Vol3-3.39; other volume gaps remain",
+      "revision_kind": "partial_byte_pinned_identity",
+      "identity": {
+        "volume_2_sha256": "e4130d5aa26227b6a116d75af9e0f6e5adb4c034ff0d49a3c0fe73c3f49794cf",
+        "volume_3_sha256": "b598514b19f204d973040d9867a7ffc48c949009a8b3dc86b20c9188e721ee45",
+        "source_use_decision": "NOT_ADJUDICATED",
+        "volume_5_status": "NDA_RESTRICTED"
+      },
+      "claimed_license": {
+        "identifier": "AMD_APM_PUBLICATION_NOTICE",
+        "evidence": "Existing source-use evidence register",
+        "exact_activity_scope_cleared": false,
+        "third_party_exceptions_disclosed": true
+      },
+      "provenance": {
+        "status": "PARTIAL_IDENTITY_ONLY",
+        "summary": "Two volumes have byte identities; remaining revisions/volumes are not fully pinned. The source-use interpretation has not been cleared."
+      },
+      "quality": {
+        "role": "EXCLUDED_FROM_CURRENT_REVERSE_ENGINEERING_SCOPE",
+        "summary": "AMD APM-derived reverse engineering is excluded pending independently established, source-specific authority."
+      },
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "NOT_ADJUDICATED"
+      },
+      "status": "EXCLUDED",
+      "current_decision": "EXCLUDED_PENDING_NEW_SOURCE_SPECIFIC_AUTHORITY"
+    }
+  ],
+  "governance": {
+    "review_status": "INDEPENDENT_REVIEW_PENDING",
+    "reviewer_identity": null,
+    "review_digest_sha256": null,
+    "no_personal_attestation_required": true,
+    "vendor_source_acquisition_enabled": false,
+    "normative_corpus_frozen": false,
+    "normative_vector_count": 0,
+    "decoder_implementation_authorized": false,
+    "decoder_a_implemented": false,
+    "decoder_b_implemented": false,
+    "dprb_actual_exports_run": false,
+    "hard_rule": "Unknown, unpinned, partially licensed, or provenance-incomplete material cannot enter normative_corpus_allowlist."
+  }
+}
