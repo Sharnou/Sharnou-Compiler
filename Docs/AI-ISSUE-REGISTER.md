@@ -1252,3 +1252,13 @@ This completes EXPORTED-1 through EXPORTED-5 only for the synthetic DLL/export/s
 Intel public/commercial source-use and derived-corpus distribution remain NOT_ADJUDICATED; Intel catalog/currentness/errata/applicability remain PARTIAL; AMD APM-derived RE remains EXCLUDED pending authoritative permission/new controlling terms. Automated source acquisition remains disabled. Corpus is 0/NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB against actual decoders NOT RUN; final differential and PE-analysis integration NOT COMPLETE.
 
 **Overall Reverse Engineering remains INCOMPLETE.** PR #128 remains OPEN / DRAFT / UNMERGED. No owner declaration, personal signature or approval has been required or fabricated.
+
+
+## 2026-12-03 — Current exact-head EXPORTED qualification and source-coverage reconciliation
+
+- PR #128 branch `audit/h4-e36-2-decoder-contract`, exact HEAD `54d8641a68bf59c6fe583a8a54592aea63b76096`, remains OPEN / DRAFT / UNMERGED.
+- Stage 7A/cross-artifact run `47190008754` / job `144552574178`: SUCCESS; R2.6 170/170; R2.7.1-R2.7.10 158/158; Stage 7A 23/23; UTF-8/no-BOM 143/143; evidence binding 124 tracked inputs.
+- DLL/host run `47190008723` / job `144552574476`: SUCCESS; DLL/export profile 26/26; host/span/PAGE_NOACCESS 33/33; internal String ABI 11/11; EXE control PASS/output `17`; Stage 7A 23/23. Generated DLL 7,168 bytes, SHA-256 `0455aaa4d42f8497c84fb52d1bf6b0ce972e14e7ccd66811b35090ad429f4bbf`, 13 synthetic exports. These results qualify E.3.6.4-EXPORTED-1..5 only.
+- A3.4.4 count reconciliation: 835486-017US has 103 summary rows (102 active), 25 targeted public-HTML detail records, and 77 active rows remaining without targeted detail screening. The 19 title-triggered subset and 83 titles with no obvious decode cue are independent title-screen categories; six further rows were separately selected for detail screening. Do not report 83 as the remaining unscreened-detail total.
+- Source/decoder blockers are unchanged: Intel EDC catalog completeness PARTIAL (35 candidate IDs, 15 pinned, 20 blocked; full collection export/pagination not proven); 835486 PDF not byte-pinned; HCC H-step applicability unresolved; Intel source-use/derived-corpus distribution NOT_ADJUDICATED; AMD APM-derived RE EXCLUDED; corpus 0/NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB actual-export tests NOT RUN; final differential and PE-analysis integration NOT COMPLETE. Vendor acquisition remains hard-disabled.
+- The qualified generic span/PAGE_NOACCESS tests are not DPRB-PROTOCOL-2. The EXE profile remains default and its control still builds, verifies and runs with output `17`. No owner approval/attestation has been invented or required.

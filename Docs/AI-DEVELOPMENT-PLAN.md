@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** E.3.6.4-EXPORTED-1 through EXPORTED-5 are qualified on exact-head Windows evidence, bounded to synthetic DLL/export/span probes. R2.6 170/170; R2.7.1-R2.7.10 158/158; Stage 7A 23/23; encoding 143/143; exact binding 124 files. DLL profile 26/26; host/span/guard page 33/33; internal String ABI 11/11; EXE compatibility PASS. A 7,168-byte Sharnou PE32+ DLL with 13 exports was built, loaded and invoked. Decoder A/B, normative corpus and DPRB remain open; overall Reverse Engineering is INCOMPLETE.
+**Current focus:** At exact HEAD `54d8641a68bf59c6fe583a8a54592aea63b76096`, E.3.6.4-EXPORTED-1 through EXPORTED-5 are qualified for synthetic DLL/export/span fixtures. Same-head Windows runs: Stage 7A/cross-artifact 170 + 158 + 23 tests (UTF-8 143 files; evidence binding 124 inputs); DLL/export 26/26; PowerShell host/span/PAGE_NOACCESS 33/33; internal String ABI 11/11; EXE control PASS/output `17`. The 7,168-byte PE32+ DLL has 13 synthetic exports. Normative corpus remains zero/NOT_FROZEN; Decoder A/B absent; DPRB not run against actual decoder exports; final integration incomplete. Overall Reverse Engineering remains INCOMPLETE.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
