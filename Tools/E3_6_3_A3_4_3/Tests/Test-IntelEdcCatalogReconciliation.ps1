@@ -61,5 +61,5 @@ $bad=$j|ConvertTo-Json -Depth 60|ConvertFrom-Json;$bad.public_edc_metadata_recor
 Assert-Rejects {if(@($bad.public_edc_metadata_records|Where-Object{$_.document_id -eq '835486' -and $_.revision_history_status -match 'NEWER_VERSION_AVAILABLE'}).Count -ne 1){throw 'Newer revision notice erased'}} 'mutation: 835486 revision warning deletion detected'
 $bad=$j|ConvertTo-Json -Depth 60|ConvertFrom-Json;$bad.unresolved_blocked_records=@($bad.unresolved_blocked_records|Where-Object{$_.id -ne '714069'})
 Assert-Rejects {if(@($bad.unresolved_blocked_records|Where-Object{$_.id -eq '714069'}).Count -ne 1){throw 'D-1700 row removed'}} 'mutation: distinct 714069 record deletion detected'
-if($script:passed -ne 39){throw ('Expected 39 assertions; actual '+$script:passed)}
-Write-Host ('A3.4.3 Intel EDC reconciliation tests: '+$script:passed+'/39 PASS')
+if($script:passed -ne 40){throw ('Expected 40 assertions; actual '+$script:passed)}
+Write-Host ('A3.4.3 Intel EDC reconciliation tests: '+$script:passed+'/40 PASS')
