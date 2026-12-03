@@ -1,0 +1,398 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Sharnou/Sharnou-Compiler/blob/audit/h4-e36-3-corpus-plan/Docs/E36.3-Vector-Schema.json",
+  "title": "Sharnou AMD64 Golden Vector",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "corpus_version",
+    "vector_id",
+    "category",
+    "mode",
+    "cpu_profile",
+    "instruction_address",
+    "input",
+    "expected",
+    "specification_provenance",
+    "derivation",
+    "review",
+    "reference_observations",
+    "stage0_provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "SHARNOU_AMD64_VECTOR_V1"
+    },
+    "corpus_version": {
+      "type": "string",
+      "pattern": "^AMD64-[0-9]+\\.[0-9]+$"
+    },
+    "vector_id": {
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9._-]{2,95}$"
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "const": "AMD64_LONG_MODE"
+    },
+    "cpu_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vendor",
+        "features",
+        "feature_state_source"
+      ],
+      "properties": {
+        "vendor": {
+          "enum": [
+            "GENERIC_X86_64",
+            "INTEL",
+            "AMD"
+          ]
+        },
+        "family_model_stepping": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "feature_state_source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "feature_state_known": {
+          "type": "boolean"
+        }
+      }
+    },
+    "instruction_address": {
+      "type": "string",
+      "pattern": "^0x[0-9A-Fa-f]{1,16}$"
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bytes_hex",
+        "available_length"
+      ],
+      "properties": {
+        "bytes_hex": {
+          "type": "string",
+          "pattern": "^(?:[0-9A-Fa-f]{2}){1,64}$"
+        },
+        "available_length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "architectural_status",
+        "consumed_length",
+        "consumed_bytes_hex",
+        "encoding_family",
+        "prefixes",
+        "opcode",
+        "effective_sizes",
+        "operands",
+        "control_flow",
+        "next_instruction_address",
+        "diagnostic"
+      ],
+      "properties": {
+        "architectural_status": {
+          "enum": [
+            "VALID",
+            "INVALID",
+            "TRUNCATED"
+          ]
+        },
+        "consumed_length": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 15
+        },
+        "consumed_bytes_hex": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:[0-9A-Fa-f]{2}){0,30}$"
+        },
+        "encoding_family": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prefixes": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "opcode": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "effective_sizes": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "operands": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "control_flow": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "next_instruction_address": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^0x[0-9A-Fa-f]{1,16}$"
+        },
+        "diagnostic": {
+          "type": "string"
+        }
+      }
+    },
+    "specification_provenance": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "vendor",
+          "document_id",
+          "revision",
+          "document_sha256",
+          "volume",
+          "section",
+          "page",
+          "instruction_entry"
+        ],
+        "properties": {
+          "vendor": {
+            "enum": [
+              "INTEL",
+              "AMD"
+            ]
+          },
+          "document_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "document_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "volume": {
+            "type": "string"
+          },
+          "section": {
+            "type": "string"
+          },
+          "page": {
+            "type": "string"
+          },
+          "instruction_entry": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "derivation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "derivation_id",
+        "method",
+        "steps",
+        "authoring_commit"
+      ],
+      "properties": {
+        "derivation_id": {
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "MANUAL_BITFIELD_DERIVATION",
+            "SPECIFICATION_RULE_DERIVATION",
+            "ARCHITECTURAL_ADDRESS_CALCULATION",
+            "STAGE0_BYTE_RECONSTRUCTION"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "authoring_commit": {
+          "type": "string"
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "cross_check_method",
+        "cross_check_record",
+        "owner_acceptance"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "NOT_REVIEWED",
+            "CROSS_CHECKED",
+            "ADJUDICATED",
+            "ACCEPTED",
+            "EXCLUDED_UNRESOLVED"
+          ]
+        },
+        "cross_check_method": {
+          "enum": [
+            "SECOND_DERIVATION",
+            "OTHER_VENDOR_MANUAL",
+            "SPEC_CHANGE_AND_ERRATA_RECONCILIATION",
+            "OWNER_TECHNICAL_REVIEW",
+            "NOT_YET_CHECKED"
+          ]
+        },
+        "cross_check_record": {
+          "type": "string"
+        },
+        "owner_acceptance": {
+          "enum": [
+            "PENDING",
+            "ACCEPTED",
+            "REJECTED"
+          ]
+        }
+      }
+    },
+    "reference_observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reference",
+          "commit",
+          "execution_status",
+          "result_hash",
+          "notes"
+        ],
+        "properties": {
+          "reference": {
+            "enum": [
+              "iced-x86",
+              "Zydis",
+              "OTHER_APPROVED_DISASSEMBLER"
+            ]
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "execution_status": {
+            "enum": [
+              "NOT_EXECUTED",
+              "STATIC_SOURCE_REVIEW",
+              "EXECUTED_APPROVED_BINARY",
+              "UNAVAILABLE"
+            ]
+          },
+          "result_hash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "stage0_provenance": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "binary_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "artifact_id": {
+          "type": "string"
+        },
+        "workflow_run_id": {
+          "type": "string"
+        },
+        "tested_source_commit": {
+          "type": "string"
+        },
+        "pr_head_commit": {
+          "type": "string"
+        },
+        "section": {
+          "type": "string"
+        },
+        "rva": {
+          "type": "string"
+        },
+        "file_offset": {
+          "type": "string"
+        },
+        "function_range": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}
