@@ -1103,3 +1103,10 @@ The source-use safety gate and static-only Intel/AMD source workflows remain qua
 - Corpus: zero vectors, NOT_FROZEN, source scope PARTIAL, source use NOT_ADJUDICATED.
 - Decoder A/B: NOT IMPLEMENTED; no physical-read boundary test has run.
 - Internal ABI pass does not qualify exported C ABI, stack arguments, varargs, floating/vector arguments, exception/unwind interoperability.
+
+
+## Latest full regression snapshot - 2026-12-03
+
+Stage 7A run `47175817713` on head `6c8a717c7e80868a472e01f4e0790e0ff2e39ac1` passed: R2.6 170, R2.7.1-R2.7.10 158, native control-flow 23/23, UTF-8/no-BOM 139 files and exact-head R2.7.10 evidence binding for 124 tracked inputs. Artifact `15760203308` (12,201 bytes; SHA-256 `3b43c490d7c5cc1f8265329a5263b5a92b91db644a0119aaa1b89a99bf68c606`).
+
+This preserves the compiler regression baseline after the source-activity and ABI documentation updates. It does not change the Reverse Engineering completion gates: corpus is empty/unfrozen, Decoder A/B are absent, Intel source-use/catalog/errata gates remain deferred, AMD APM-derived work is excluded, and DPRB physical-read qualification has not run.

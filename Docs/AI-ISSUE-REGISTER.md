@@ -1187,3 +1187,10 @@ Qualified scope is internal Win64 string pointer/length pairs in RCX/RDX, RDX/R8
 - Internal Win64 String ABI repeat `47174929945` SUCCESS, 11/11, on `4126345c6bcce8c2078733208aa24875e540a25d`; compiler/verifier/test source identities match the earlier ABI-tested commit. Artifact `15758244976`.
 - A3.4.6-B exact-head source-use controls and static Intel/AMD workflows passed on their tested code/test head. No vendor requests were made and no source-acquisition artifacts were generated.
 - Remaining system blockers unchanged: public Intel use/corpus scope, Intel EDC catalog/errata/product applicability, AMD APM scope exclusion, zero-vector corpus, Decoder A/B absence, DPRB not run, and the wider exported/stack/varargs/FP/vector/unwind ABI.
+
+
+## Latest exact-head Stage 7A requalification - 2026-12-03
+
+Run `47175817713` on `6c8a717c7e80868a472e01f4e0790e0ff2e39ac1`: SUCCESS. R2.6 170; R2.7.1-R2.7.10 158; Stage 7A 23/23; UTF-8/no-BOM scan 139 files; evidence binding 124 tracked inputs. Artifact `15760203308`, 12,201 bytes, SHA-256 `3b43c490d7c5cc1f8265329a5263b5a92b91db644a0119aaa1b89a99bf68c606`.
+
+This keeps the existing compiler regression gate green. It does not qualify any native decoder or physical-read boundary. Full RE remains incomplete because the normative corpus is zero-entry/not frozen, Intel source-use and catalog/errata gaps remain, AMD APM-derived RE is excluded, Decoder A/B are absent, and DPRB is not run.
