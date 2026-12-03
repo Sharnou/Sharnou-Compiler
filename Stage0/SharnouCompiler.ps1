@@ -1651,8 +1651,10 @@ foreach ($fixup in $script:CodeFixups) {
 }
 $codeBytes = $script:Code.ToArray()
 $dataBytes = [byte[]]::new([Math]::Max(8, $script:DataLength))
-# Relocated pointer used by the linker's relocation/verification self-check.
-Set-U64 -Buffer $dataBytes -Offset 0 -Value ([UInt64]([Int64]0x140001000))
+$imageEntryRva = [UInt32]0x1000
+if ($script:OutputKind -eq 'DynamicLibrary') { $imageEntryRva = [UInt32]([long]0x1000 + [long]$script:CodeLabels['__dllmain']) }
+# Relocated pointer used by the linker's relocation/verification self-check: ImageBase + the actual image entrypoint.
+Set-U64 -Buffer $dataBytes -Offset 0 -Value ([UInt64]([long]0x140000000 + [long]$imageEntryRva))
 foreach ($item in $script:DataItems) { if ($item.Bytes.Length -gt 0) { Set-Bytes -Buffer $dataBytes -Offset $item.Offset -Bytes $item.Bytes } }
 
 # Dynamically sized RVA layout and independently aligned raw file layout: .text/.rdata/.idata/.reloc.
@@ -1748,7 +1750,7 @@ Set-U16 -Buffer $image -Offset 0x84 -Value 0x8664; Set-U16 -Buffer $image -Offse
 $opt = 0x98
 Set-U16 -Buffer $image -Offset ($opt + 0) -Value 0x020B; $image[$opt + 2] = 1; $image[$opt + 3] = 0
 $initializedDataRaw = $dataRawSize + $idata.Length + $relocRawSize + $edataRawSize
-$entryPointRva = if ($script:OutputKind -eq 'DynamicLibrary') { [UInt32]([long]$textRva + [long]$script:CodeLabels['__dllmain']) } else { $textRva }
+$entryPointRva = $imageEntryRva
 Set-U32 -Buffer $image -Offset ($opt + 4) -Value $textRawSize; Set-U32 -Buffer $image -Offset ($opt + 8) -Value $initializedDataRaw; Set-U32 -Buffer $image -Offset ($opt + 12) -Value 0
 Set-U32 -Buffer $image -Offset ($opt + 16) -Value $entryPointRva; Set-U32 -Buffer $image -Offset ($opt + 20) -Value $textRva; Set-U64 -Buffer $image -Offset ($opt + 24) -Value ([UInt64]([Int64]0x140000000))
 Set-U32 -Buffer $image -Offset ($opt + 32) -Value 0x1000; Set-U32 -Buffer $image -Offset ($opt + 36) -Value 0x200
