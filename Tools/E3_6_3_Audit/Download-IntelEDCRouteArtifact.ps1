@@ -11,6 +11,7 @@ if($ExpectedZipSha256 -cnotmatch '^[0-9a-f]{64}$'){throw 'Expected ZIP digest is
 if([string]::IsNullOrWhiteSpace($Token)){throw 'A workflow-scoped GitHub token is required.'}
 if($Repository -cnotmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'){throw 'Repository selector is malformed.'}
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+Add-Type -AssemblyName System.Net.Http
 $headers=@{Authorization=('Bearer '+$Token);Accept='application/vnd.github+json';'X-GitHub-Api-Version'='2022-11-28'}
 $metadata=Invoke-RestMethod -Method Get -Uri ('https://api.github.com/repos/'+$Repository+'/actions/artifacts/'+$ArtifactId) -Headers $headers -ErrorAction Stop
 if([long]$metadata.id -ne $ArtifactId -or [string]$metadata.name -cne $ExpectedArtifactName){throw 'GitHub artifact identity mismatch.'}
