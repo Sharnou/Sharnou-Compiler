@@ -327,5 +327,40 @@
     "corpus_frozen": false,
     "result": "A3.1 PASS FOR THREE INITIAL SEED DOCUMENTS ONLY; A3.2 ITEM-LEVEL REVIEW AND A3.4 CATALOG COVERAGE REMAIN OPEN.",
     "next_gate": "E.3.6.3-A3.2 — exact CPUID/stepping transcription, field-level independent review and item-level errata/clarification classification."
+  },
+  "a3_1_stage7a_qualification": {
+    "status": "PASS",
+    "head_sha": "316ecdec33e296d4a302fb5557d8658c96477f5d",
+    "tree_sha": "680e8d021b06c73aafb0e49367bca01247b88057",
+    "workflow_run_id": 47062466293,
+    "workflow_run_number": 1071,
+    "job_id": 144101108785,
+    "conclusion": "SUCCESS",
+    "test_results": {
+      "r26": "170/170 PASS",
+      "r27_1_through_r27_8": "133/133 PASS",
+      "source_encoding": "5/5 PASS",
+      "repository_utf8_no_bom_files": 78,
+      "stage7a": "23/23 PASS",
+      "source_binding_files": 92
+    },
+    "artifact": {
+      "id": 15696624521,
+      "name": "r2-7-evidence-binding-47062466293-attempt-1",
+      "zip_bytes": 9318,
+      "zip_sha256": "9f1eb216b5a169599ea781864de90cad793dfc2f086f9a9a2fd71440bc25405c",
+      "embedded_json_name": "r2-7-evidence-binding.json",
+      "embedded_json_bytes": 30038,
+      "embedded_json_sha256": "e510d52eb7c8dcf0945009b6d56131eaf5f803bf6c74071643c6106d15c48199",
+      "embedded_json_status": "PASS",
+      "embedded_json_head_sha": "316ecdec33e296d4a302fb5557d8658c96477f5d",
+      "embedded_json_tree_sha": "680e8d021b06c73aafb0e49367bca01247b88057"
+    },
+    "scope_limits": [
+      "This qualification covers exact-head repository/contract/test/evidence checks only.",
+      "It does not qualify CPUID/stepping transcriptions or errata impact classifications.",
+      "It does not establish product SKU profiles, exhaustive Intel Specification Update catalog coverage, decoder vectors or corpus freeze.",
+      "It does not qualify native decoder code, pointer/length ABI or physical memory-read behavior."
+    ]
   }
 }

@@ -789,3 +789,12 @@ A3.1 acquisition run 47061212933/job 144096897121 passed 22/22 PowerShell 5.1 te
 The code-bearing source-tool head `6b650951e5e295552e186ff030fc78200fe6f213` passed Stage 7A run 47061212959/job 144096896515: R2.6 170/170; R2.7 132/132; encoding 5/5; 77 UTF-8/no-BOM; Stage 7A 23/23; 92 source bindings.
 
 **Next:** A3.2 CPUID/stepping table transcription with exact source anchors and independent review; A3.3 item-level impact classification; A3.4 Intel Specification Update catalog completeness against the declared feature scope. The three documents remain an initial seed set, not exhaustive. No errata adjudication, product SKU selection, vector derivation or corpus freeze is claimed. Then A4 AMD source pin/terms, B schema, C vectors and D immutable corpus; E.3.6.4-ABI in parallel.
+
+
+## Current progress — E.3.6.3-A3.1 seed byte pins recorded
+
+The three initial Intel Product Specification Update seed documents are byte-pinned. Source run 47061212933/job 144096897121 passed 22/22 PowerShell tests and independently matched exact bytes for all fourteen documents in the combined Intel manifest. The source artifact is 15696673899, SHA-256 `9e013f772f71bce6ceb7db7f1bfa072f32eac0b20c8e6a398ea444aad6307be3`.
+
+The updated A3 register/report and audit test then passed exact-head Stage 7A at `316ecdec33e296d4a302fb5557d8658c96477f5d`: run 47062466293/job 144101108785, R2.6 170/170, R2.7 133/133, encoding 5/5, 78 UTF-8/no-BOM files, Stage 7A 23/23 and 92 evidence bindings. Artifact 15696624521; ZIP digest `9f1eb216b5a169599ea781864de90cad793dfc2f086f9a9a2fd71440bc25405c`; embedded JSON digest `e510d52eb7c8dcf0945009b6d56131eaf5f803bf6c74071643c6106d15c48199`.
+
+Next: A3.2 CPUID/stepping transcription and independent review; A3.3 item-level errata impact; A3.4 catalog coverage. Then A4 AMD per-volume/source-use gate, B schema, C vectors and D corpus release. No CPU SKU selected, no errata item adjudicated, no vectors derived, corpus not frozen.

@@ -964,3 +964,12 @@ Next: A3.1 byte-pin relevant Intel updates; A3.2 classify every potentially deco
 - Stage7A source head 6b650951e5e295552e186ff030fc78200fe6f213, run 47061212959/job 144096896515 SUCCESS; R2.6 170/170, R2.7 132/132, encoding 5/5, 77 UTF-8/no-BOM, Stage7A 23/23, 92 source bindings. Artifact 15695998963, ZIP SHA-256 `3480592cf2673037d1a24b9435ef62983697f7b477fc5e28b4539a878d224e14`.
 - Scope remains limited to the three seed docs; not an exhaustive Intel product-update inventory. CPUID table transcription, independent review and item-level errata adjudication remain pending. No SKU selected, no vectors/corpus freeze.
 - Next A3.2 CPUID/stepping transcription + independent review; A3.3 item-level decode/feature impact; A3.4 catalog coverage. Then A4 AMD APM terms and byte pins, B schema, C vectors, D freeze; E.3.6.4-ABI in parallel.
+
+
+## A3.1 final evidence reference — 2026-12-03
+
+A3.1 seed byte acquisition workflow run 47061212933/job 144096897121 passed 22/22 and 14/14 independent raw-byte checks. Three new Intel product update byte identities are in the A3 register/report. Artifact 15696673899, ZIP SHA-256 `9e013f772f71bce6ceb7db7f1bfa072f32eac0b20c8e6a398ea444aad6307be3`.
+
+The final register/report/test head `316ecdec33e296d4a302fb5557d8658c96477f5d` passed Stage 7A run 47062466293/job 144101108785: R2.6 170/170, R2.7 133/133, encoding 5/5, repository 78 UTF-8/no-BOM, Stage 7A 23/23 and 92 evidence bindings. Artifact 15696624521; ZIP SHA-256 `9f1eb216b5a169599ea781864de90cad793dfc2f086f9a9a2fd71440bc25405c`; JSON SHA-256 `e510d52eb7c8dcf0945009b6d56131eaf5f803bf6c74071643c6106d15c48199`.
+
+This does not establish exhaustive Intel product-update catalog coverage or classify errata items. A3.2/A3.3/A3.4 remain open; no product SKU chosen, no corpus vectors/freeze. The evidence-only gate remains in effect, with no owner approval claimed or required.
