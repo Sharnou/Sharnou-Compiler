@@ -29,7 +29,7 @@ function ConvertTo-IntelRouteEvidenceReconciliation {
     $ids=@($routes | ForEach-Object { [string]$_.document_id })
     Assert-IntelEvidenceCondition ((@($ids | Sort-Object -Unique) -join ',') -eq (@($routeIds | Sort-Object -Unique) -join ',')) 'Route IDs are missing, duplicated or unexpected.'
 
-    $pages=@($routes | Where-Object { $_.independent_semantic_match -eq $true })
+    $pages=@($routes | Where-Object { ($_.PSObject.Properties.Name -contains 'independent_semantic_match') -and $_.independent_semantic_match -eq $true })
     $actualPageIds=@($pages | ForEach-Object { [string]$_.document_id })
     Assert-IntelEvidenceCondition ((@($actualPageIds | Sort-Object -Unique) -join ',') -eq (@($pageIds | Sort-Object -Unique) -join ',')) 'The nine independently verified public EDC pages do not match the expected IDs.'
     foreach($page in $pages) {
