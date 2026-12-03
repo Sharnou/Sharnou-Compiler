@@ -28,7 +28,7 @@ foreach ($document in $documents) {
     $lastFailure = $null
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         try {
-            Write-Host ("Acquiring {0} ({1}) — attempt {2}/3" -f $document.volume, $document.document_id, $attempt)
+            Write-Host ("Acquiring {0} ({1}) - attempt {2}/3" -f $document.volume, $document.document_id, $attempt)
             $entry = Get-IntelSdmManifestEntry -Document $document -MinimumBytes 131072
             $entries.Add($entry)
             Write-Host ("PASS: {0} {1}; bytes={2}; sha256={3}" -f $entry.volume, $entry.document_id, $entry.byte_length, $entry.sha256)
