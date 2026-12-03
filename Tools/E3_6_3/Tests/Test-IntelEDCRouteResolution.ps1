@@ -43,7 +43,7 @@ $mismatch = Compare-IntelPdfResponsePair -DocumentId 'TEST-001' -RequestedUrl 'h
 Assert-True ($mismatch.status -eq 'INDEPENDENT_BYTE_IDENTITY_MISMATCH' -and -not $mismatch.independent_match) 'different PDF bytes are never pinned as one identity'
 $forbidden = [pscustomobject]@{ status=403; content_type='application/xml'; final_url='https://edc.intel.com/output/DownloadPdfDocument?id=1'; transport='test'; bytes=([byte[]]@()) }
 $blocked = Compare-IntelPdfResponsePair -DocumentId 'TEST-001' -RequestedUrl 'https://edc.intel.com/output/DownloadPdfDocument?id=1' -First $forbidden -Second $forbidden
-Assert-True ($blocked.status -eq 'BLOCKED_HTTP_STATUS' -and $null -eq $blocked.sha256) 'HTTP access failure remains blocked without a hash claim'
+Assert-True ($blocked.status -eq 'BLOCKED_HTTP_STATUS' -and ($blocked.PSObject.Properties.Name -notcontains 'sha256')) 'HTTP access failure remains blocked without a hash claim'
 $wrongType = [pscustomobject]@{ status=200; content_type='text/html'; final_url='https://edc.intel.com/output/DownloadPdfDocument?id=1'; transport='test'; bytes=$pdf }
 $wrongTypeResult = Compare-IntelPdfResponsePair -DocumentId 'TEST-001' -RequestedUrl 'https://edc.intel.com/output/DownloadPdfDocument?id=1' -First $wrongType -Second $wrongType
 Assert-True ($wrongTypeResult.status -eq 'BLOCKED_CONTENT_TYPE') 'HTML response is not treated as a PDF'

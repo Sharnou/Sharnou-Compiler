@@ -30,9 +30,21 @@ $confidential=[pscustomobject][ordered]@{document_id='631123';status='INTEL_CONF
 $unlocated=@('332689','334663','338025','613537','615213','714069','714071','914196','917802') | ForEach-Object {
     [pscustomobject][ordered]@{document_id=$_;status='NO_PUBLIC_EDC_PAGE_ROUTE_CONFIRMED_IN_DISCOVERY_PASS';route_access_attempted=$false;reason='No verified public EDC HTML route was found in this discovery pass. The earlier HTTP 403 remains only an observed response; confidentiality is not inferred.'}
 }
-$verifiedPages=@($results | Where-Object {$_.independent_semantic_match -eq $true}).Count
-$directPins = @($results | Where-Object { $_.status -eq 'PUBLIC_DIRECT_PDF_ROUTE_BYTE_IDENTITY_REVERIFIED' }).Count + @($results | ForEach-Object { $_.direct_pdf_byte_results | Where-Object { $_.status -eq 'PASS' } }).Count
-$unresolved=@($results | Where-Object {$_.independent_semantic_match -ne $true -and $_.status -ne 'PUBLIC_DIRECT_PDF_ROUTE_BYTE_IDENTITY_REVERIFIED'}).Count
+$verifiedPages = @($results | Where-Object {
+    ($_.PSObject.Properties.Name -contains 'independent_semantic_match') -and $_.independent_semantic_match -eq $true
+}).Count
+$directPins = @($results | Where-Object {
+    $_.status -eq 'PUBLIC_DIRECT_PDF_ROUTE_BYTE_IDENTITY_REVERIFIED'
+}).Count
+foreach ($routeResult in $results) {
+    if ($routeResult.PSObject.Properties.Name -contains 'direct_pdf_byte_results') {
+        $directPins += @($routeResult.direct_pdf_byte_results | Where-Object { $_.status -eq 'PASS' }).Count
+    }
+}
+$unresolved = @($results | Where-Object {
+    $pageVerified = ($_.PSObject.Properties.Name -contains 'independent_semantic_match') -and $_.independent_semantic_match -eq $true
+    -not $pageVerified -and $_.status -ne 'PUBLIC_DIRECT_PDF_ROUTE_BYTE_IDENTITY_REVERIFIED'
+}).Count
 $manifest=[pscustomobject][ordered]@{
     schema='SHARNOU.INTEL_EDC_PUBLIC_ROUTE_RESOLUTION';schema_version='1.0.0';status=if($unresolved -eq 0 -and $unlocated.Count -eq 0){'PASS'}else{'PARTIAL'}
     repository='Sharnou/Sharnou-Compiler';branch=[string]$env:GITHUB_REF_NAME;head_sha=$head;workflow_run_id=[string]$env:GITHUB_RUN_ID;workflow_run_attempt=[string]$env:GITHUB_RUN_ATTEMPT
