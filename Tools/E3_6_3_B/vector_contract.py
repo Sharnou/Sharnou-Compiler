@@ -58,54 +58,59 @@ def _require_equal(actual: Any, expected: Any, code: str, message: str, path: st
 
 
 def _validate_expected_record(
-    envelope: dict[str, Any],
+    expected_record_json: str,
     record_schema: dict[str, Any],
     vector: dict[str, Any],
 ) -> dict[str, Any]:
+    try:
+        expected_raw = expected_record_json.encode("utf-8", "strict")
+        envelope = parse_strict_json(expected_raw)
+    except (UnicodeError, ContractValidationError) as exc:
+        _fail("VECTOR.EXPECTED_RECORD_JSON", str(exc), "$.vector.expected_record_json")
+    if not isinstance(envelope, dict) or canonicalize_jcs(envelope) != expected_raw:
+        _fail("VECTOR.EXPECTED_RECORD_NONCANONICAL", "expected_record_json must be canonical SHARNOU-JCS-1 UTF-8", "$.vector.expected_record_json")
     record = envelope.get("record")
     if not isinstance(record, dict):
-        _fail("VECTOR.EXPECTED_RECORD_SCHEMA", "record payload is missing", "$.vector.expected_record.record")
+        _fail("VECTOR.EXPECTED_RECORD_SCHEMA", "record payload is missing", "$.vector.expected_record_json.record")
     vector_input = vector["input"]
     record_input = record.get("input")
     if not isinstance(record_input, dict):
-        _fail("VECTOR.EXPECTED_RECORD_SCHEMA", "record input is missing", "$.vector.expected_record.record.input")
+        _fail("VECTOR.EXPECTED_RECORD_SCHEMA", "record input is missing", "$.vector.expected_record_json.record.input")
 
-    # Bind raw byte extent before schema validation so a deliberately corrupted
-    # bytes_examined value outside the architectural/request ceiling gets the
-    # vector-domain diagnostic rather than a generic schema error.
+    # Bind the exact byte window before schema validation so a deliberately
+    # corrupted bytes_examined value receives the vector-domain diagnostic.
     try:
         raw = bytes.fromhex(vector_input["bytes_hex"])
         record_raw = bytes.fromhex(record_input["bytes_hex"])
     except (KeyError, TypeError, ValueError):
-        _fail("VECTOR.INPUT_BINDING_MISMATCH", "input byte encoding is not valid lowercase hexadecimal", "$.vector.input.bytes_hex")
+        _fail("VECTOR.INPUT_BINDING_MISMATCH", "input byte encoding is invalid hexadecimal", "$.vector.input.bytes_hex")
     if len(record_raw) != record_input.get("byte_length"):
-        _fail("VECTOR.INPUT_BINDING_MISMATCH", "embedded record byte count differs from bytes_hex", "$.vector.expected_record.record.input")
+        _fail("VECTOR.INPUT_BINDING_MISMATCH", "embedded record byte count differs from bytes_hex", "$.vector.expected_record_json.record.input")
     if len(raw) != vector_input.get("byte_length"):
         _fail("VECTOR.INPUT_LENGTH_MISMATCH", "byte_length does not equal the exact input byte count", "$.vector.input.byte_length")
     if record_raw != raw:
-        _fail("VECTOR.INPUT_BINDING_MISMATCH", "vector bytes differ from embedded normalized record bytes", "$.vector.expected_record.record.input.bytes_hex")
-    record_result = record.get("decode_result", {})
-    examined = record_result.get("bytes_examined")
+        _fail("VECTOR.INPUT_BINDING_MISMATCH", "vector bytes differ from embedded normalized record bytes", "$.vector.expected_record_json.record.input.bytes_hex")
+
+    result = record.get("decode_result", {})
+    examined = result.get("bytes_examined")
     if not isinstance(examined, int) or isinstance(examined, bool) or examined < 0 or examined > min(len(raw), 15):
         _fail(
             "VECTOR.DECODE_WINDOW_EXCEEDED",
             "embedded bytes_examined exceeds min(request byte count, 15)",
-            "$.vector.expected_record.record.decode_result.bytes_examined",
+            "$.vector.expected_record_json.record.decode_result.bytes_examined",
         )
 
     try:
         validate_instance(envelope, record_schema)
     except ContractValidationError as exc:
-        _fail("VECTOR.EXPECTED_RECORD_SCHEMA", str(exc), "$.vector.expected_record")
+        _fail("VECTOR.EXPECTED_RECORD_SCHEMA", str(exc), "$.vector.expected_record_json")
 
-    declared_digest = envelope.get("record_sha256")
-    actual_digest = compute_record_digest(record)
     _require_equal(
-        declared_digest,
-        actual_digest,
+        envelope.get("record_sha256"),
+        compute_record_digest(record),
         "VECTOR.EXPECTED_RECORD_DIGEST",
         "embedded normalized record digest does not match its record payload",
-        "$.vector.expected_record.record_sha256",
+        "$.vector.expected_record_json.record_sha256",
     )
 
     address = record_input.get("instruction_address", {})
@@ -125,7 +130,7 @@ def _validate_expected_record(
             left,
             "VECTOR.INPUT_BINDING_MISMATCH",
             f"vector input {vector_field} differs from embedded normalized record",
-            f"$.vector.expected_record.record.input.{record_field}",
+            f"$.vector.expected_record_json.record.input.{record_field}",
         )
 
     _require_equal(
@@ -138,44 +143,44 @@ def _validate_expected_record(
     if vector_input["execution_mode"] != "AMD64":
         _fail("VECTOR.MODE_UNSUPPORTED", "only AMD64 long mode is in this vector schema", "$.vector.input.execution_mode")
 
-    result = record["decode_result"]
     completeness = result["input_completeness"]
     validity = result["architectural_validity"]
     support = result["decoder_support"]
     feature = result["feature_eligibility"]
     extent = result["candidate_extent"]
     instruction_length = result.get("instruction_length")
+    instruction_bytes = result.get("instruction_bytes_hex")
     next_address = result.get("next_decode_address")
 
     if completeness == "TRUNCATED":
         if validity != "INDETERMINATE" or support != "NOT_EVALUATED" or feature != "NOT_EVALUATED":
-            _fail("VECTOR.STATUS_CROSSWALK", "TRUNCATED requires INDETERMINATE + NOT_EVALUATED support and feature state", "$.vector.expected_record.record.decode_result")
-        if extent["state"] != "INCOMPLETE" or instruction_length is not None or result.get("instruction_bytes_hex") is not None or next_address is not None:
-            _fail("VECTOR.TRUNCATED_ADVANCEMENT", "truncated input cannot carry instruction length or next address", "$.vector.expected_record.record.decode_result")
+            _fail("VECTOR.STATUS_CROSSWALK", "TRUNCATED requires INDETERMINATE + NOT_EVALUATED support and feature state", "$.vector.expected_record_json.record.decode_result")
+        if extent["state"] != "INCOMPLETE" or instruction_length is not None or instruction_bytes is not None or next_address is not None:
+            _fail("VECTOR.TRUNCATED_ADVANCEMENT", "truncated input cannot carry instruction length or next address", "$.vector.expected_record_json.record.decode_result")
     elif validity == "INVALID":
         if completeness != "COMPLETE" or support != "NOT_APPLICABLE" or feature != "NOT_APPLICABLE":
-            _fail("VECTOR.STATUS_CROSSWALK", "INVALID requires COMPLETE + NOT_APPLICABLE support/feature eligibility", "$.vector.expected_record.record.decode_result")
-        if instruction_length is not None or result.get("instruction_bytes_hex") is not None or next_address is not None:
-            _fail("VECTOR.INVALID_ADVANCEMENT", "invalid encoding cannot carry architectural instruction length or next address", "$.vector.expected_record.record.decode_result")
+            _fail("VECTOR.STATUS_CROSSWALK", "INVALID requires COMPLETE + NOT_APPLICABLE support/feature eligibility", "$.vector.expected_record_json.record.decode_result")
+        if instruction_length is not None or instruction_bytes is not None or next_address is not None:
+            _fail("VECTOR.INVALID_ADVANCEMENT", "invalid encoding cannot carry architectural instruction length or next address", "$.vector.expected_record_json.record.decode_result")
     elif validity == "INDETERMINATE":
         if completeness != "COMPLETE" or support != "NOT_EVALUATED" or feature not in {"UNKNOWN", "NOT_EVALUATED"}:
-            _fail("VECTOR.STATUS_CROSSWALK", "complete INDETERMINATE requires NOT_EVALUATED support and UNKNOWN/NOT_EVALUATED feature state", "$.vector.expected_record.record.decode_result")
-        if instruction_length is not None or result.get("instruction_bytes_hex") is not None or next_address is not None:
-            _fail("VECTOR.INDETERMINATE_ADVANCEMENT", "indeterminate encoding cannot carry automatic advancement", "$.vector.expected_record.record.decode_result")
+            _fail("VECTOR.STATUS_CROSSWALK", "complete INDETERMINATE requires NOT_EVALUATED support and UNKNOWN/NOT_EVALUATED feature state", "$.vector.expected_record_json.record.decode_result")
+        if instruction_length is not None or instruction_bytes is not None or next_address is not None:
+            _fail("VECTOR.INDETERMINATE_ADVANCEMENT", "indeterminate encoding cannot carry automatic advancement", "$.vector.expected_record_json.record.decode_result")
     elif validity == "VALID":
         if completeness != "COMPLETE" or support not in {"SUPPORTED", "UNSUPPORTED"}:
-            _fail("VECTOR.STATUS_CROSSWALK", "VALID requires COMPLETE and SUPPORTED or UNSUPPORTED", "$.vector.expected_record.record.decode_result")
+            _fail("VECTOR.STATUS_CROSSWALK", "VALID requires COMPLETE and SUPPORTED or UNSUPPORTED", "$.vector.expected_record_json.record.decode_result")
         if feature not in {"NOT_REQUIRED", "AVAILABLE", "UNAVAILABLE", "UNKNOWN"}:
-            _fail("VECTOR.FEATURE_STATE", "VALID requires an explicit feature-eligibility result", "$.vector.expected_record.record.decode_result.feature_eligibility")
+            _fail("VECTOR.FEATURE_STATE", "VALID requires an explicit feature-eligibility result", "$.vector.expected_record_json.record.decode_result.feature_eligibility")
         if extent["state"] != "DETERMINED" or instruction_length is None or not 1 <= instruction_length <= 15:
-            _fail("VECTOR.VALID_LENGTH", "VALID requires a determined extent and instruction length 1..15", "$.vector.expected_record.record.decode_result")
+            _fail("VECTOR.VALID_LENGTH", "VALID requires a determined extent and instruction length 1..15", "$.vector.expected_record_json.record.decode_result")
         if extent["length"] != instruction_length or examined < instruction_length:
-            _fail("VECTOR.VALID_EXTENT", "valid extent, instruction length and examined-byte count are inconsistent", "$.vector.expected_record.record.decode_result")
+            _fail("VECTOR.VALID_EXTENT", "valid extent, instruction length and examined-byte count are inconsistent", "$.vector.expected_record_json.record.decode_result")
         expected_hex = raw[:instruction_length].hex()
-        if result.get("instruction_bytes_hex") != expected_hex or extent["bytes_hex"] != expected_hex:
-            _fail("VECTOR.VALID_BYTES", "expected instruction bytes must equal the input prefix of instruction_length", "$.vector.expected_record.record.decode_result")
+        if instruction_bytes != expected_hex or extent["bytes_hex"] != expected_hex:
+            _fail("VECTOR.VALID_BYTES", "expected instruction bytes must equal the input prefix of instruction_length", "$.vector.expected_record_json.record.decode_result")
     else:
-        _fail("VECTOR.STATUS_UNKNOWN", "unknown architectural validity dimension", "$.vector.expected_record.record.decode_result.architectural_validity")
+        _fail("VECTOR.STATUS_UNKNOWN", "unknown architectural validity dimension", "$.vector.expected_record_json.record.decode_result.architectural_validity")
 
     expected_kind = {
         ("COMPLETE", "VALID", "SUPPORTED"): "VALID",
