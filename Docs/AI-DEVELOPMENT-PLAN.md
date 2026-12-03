@@ -766,3 +766,12 @@ A2's exact-head Stage 7A qualification: head `942ad1001b36bd49413635262a3219cdba
 ### Final A2 source acquisition record
 
 Use the final A2 run 47058584672/job 144088066442 (head `88c538f78597a5c9f42a58bf596952c9664cd822`) as the current source-acquisition qualification. It passed 21/21 PowerShell 5.1 regressions and 11/11 independent raw-byte re-fetch checks. Artifact 15695639245 / SHA-256 `b479209c99cf61b30c231a6bab0ba5a829a2dfc449696c60f8c044f8ffe60477`. The earlier successful A2 run 47058020890 remains retained but is superseded for current references.
+
+
+## New current milestone — E.3.6.3-A3.0 qualified — 2026-12-03
+
+A3.0 establishes the technical separation between universal architectural decoding and product/stepping-specific Specification Update material. The base decoder contract is vendor/mode/architectural-feature scoped; no product SKU or stepping is selected by A3.0. A product Specification Update is only allowed to alter the decode oracle if its exact content establishes a decode rule or feature-gating change; execution errata remain product-specific, not universal expected decoder results. Unresolved potential decode/feature impact blocks A3 closure.
+
+A3.0 exact-head qualification: head `345b9e0ae57281c311aa40299150b5364489bd34`, tree `657f115c577d3a50d0c8c7faf9848ad562149fbb`, run 47060322077/job 144093905050 SUCCESS; 170 R2.6, 132 R2.7, 5 encoding, 77 UTF-8/no-BOM, Stage 7A 23/23, 92 source bindings. Artifact 15697536524, ZIP SHA-256 `4860e6c850544e73ced1218950e14f971c0612c2f69d2e65bee480523ed50dff`, JSON SHA-256 `8d25be3ecc5de225928e95584ab71fe8a6dbf54fddd22f3a534061791cf02d21`.
+
+**Next dependency sequence:** A3.1 pin the three official Intel Specification Update seed PDFs (682436/041, 792254/026, 834774/025), expand discovery to all applicable processor documentation using the stated ISA-feature scope, independently re-fetch each exact byte set. A3.2 classify relevant errata/clarifications and resolve CPUID/stepping applicability. A3.3 build CPUID-to-feature profile mapping. Then A4 pin AMD APM per-volume docs and resolve source-use terms or formally defer AMD-derived corpus scope; B strict vector schema/scope; C source-derived vectors and independent derivations; D immutable evidence-qualified corpus. E.3.6.4-ABI continues in parallel. The Intel manuals are byte-pinned; the three product Specification Update candidates are NOT byte-pinned and no erratum items are adjudicated. Corpus remains not frozen.

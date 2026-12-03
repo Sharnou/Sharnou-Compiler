@@ -139,7 +139,7 @@
     "selected_architectural_feature_profiles": 0,
     "corpus_vectors_derived": 0,
     "corpus_frozen": false,
-    "result": "A3.0 CONTRACT ONLY; A3.1 SOURCE-BYTE PINNING AND ITEM-LEVEL ADJUDICATION STILL REQUIRED"
+    "result": "A3.0 CONTRACT AND STATIC INVARIANTS WINDOWS-QUALIFIED; A3.1 SOURCE BYTE PINNING AND ITEM-LEVEL ADJUDICATION STILL REQUIRED"
   },
   "hard_gates": [
     "Never infer that every erratum in a product specification update changes architectural instruction decoding.",
@@ -192,5 +192,44 @@
       "title": "Sharnou Native 64-bit Pointer/Length ABI",
       "exit": "Actual Sharnou-generated PE32+ caller/callee preserves a 64-bit pointer and bounded length under Windows AMD64 ABI; exact tool/source/binary hashes and adversarial boundary tests."
     }
-  ]
+  ],
+  "a3_0_qualification": {
+    "status": "EXACT_HEAD_WINDOWS_QUALIFIED",
+    "head_sha": "345b9e0ae57281c311aa40299150b5364489bd34",
+    "tree_sha": "657f115c577d3a50d0c8c7faf9848ad562149fbb",
+    "workflow_run_id": 47060322077,
+    "workflow_run_number": 1068,
+    "job_id": 144093905050,
+    "conclusion": "SUCCESS",
+    "test_results": {
+      "r26": "170/170 PASS",
+      "r27_1_through_r27_8": "132/132 PASS",
+      "source_encoding": "5/5 PASS",
+      "repository_utf8_no_bom_files": 77,
+      "stage7a": "23/23 PASS",
+      "source_binding_files": 92
+    },
+    "artifact": {
+      "id": 15697536524,
+      "name": "r2-7-evidence-binding-47060322077-attempt-1",
+      "zip_bytes": 9321,
+      "zip_sha256": "4860e6c850544e73ced1218950e14f971c0612c2f69d2e65bee480523ed50dff",
+      "embedded_json_name": "r2-7-evidence-binding.json",
+      "embedded_json_bytes": 30036,
+      "embedded_json_sha256": "8d25be3ecc5de225928e95584ab71fe8a6dbf54fddd22f3a534061791cf02d21"
+    },
+    "a3_scope_tests": [
+      "test_a3_classification_contract_fails_closed_on_unresolved_decode_impact",
+      "test_a3_cpu_profile_contract_separates_architectural_decode_from_sku_errata",
+      "test_a3_specification_update_discoveries_are_never_mislabeled_as_byte_pinned"
+    ],
+    "limits": [
+      "A3.0 is a scope/classification contract, not the full A3 source-byte or item-level applicability qualification.",
+      "Three official Intel product Specification Update candidates remain metadata-only; zero raw PDF byte identities are pinned by A3.0.",
+      "No product CPU SKU profiles are selected.",
+      "No errata items have been adjudicated.",
+      "No vectors have been derived; the corpus is not frozen.",
+      "No native pointer/length ABI, Decoder A/B or physical-read test is qualified."
+    ]
+  }
 }
