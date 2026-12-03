@@ -1,0 +1,373 @@
+{
+  "artifact": "SHARNOU.H4.E3.6.3.A3_4_2_LEGACY_REFERENCE_RECONCILIATION",
+  "schema_version": "1.0.0",
+  "created_date": "2026-12-03",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "source_census": {
+    "path": "Docs/H4.0-E.3.6.3-A3.4.0-Intel-Microcode-Release-Note-Candidate-Census.json",
+    "source_commit": "d71fe4e2f0f70a49ebbac7f2c7e915f181361974",
+    "source_blob_sha1": "7b6882a7c0abb5540863657d80704cdeb680edd6",
+    "legacy_reference_count": 11,
+    "unlinked_text_candidate_count": 1
+  },
+  "status": "DISCOVERY_RECONCILIATION_PARTIAL",
+  "governance": {
+    "owner_approval_required": false,
+    "owner_approval_claimed": false,
+    "owner_accepted_event": "Not required; none is created or inferred.",
+    "personal_attestation_required": false
+  },
+  "scope": {
+    "legacy_references_accounted": 11,
+    "candidate_document_ids_identified": 10,
+    "exact_legacy_redirects_observed": 0,
+    "references_with_existing_canonical_byte_pins": 2,
+    "candidate_documents_needing_new_byte_pins_or_revision_verification": 7,
+    "ambiguous_legacy_references": 1,
+    "provisional_candidate_identity_references": 2,
+    "unlinked_text_references": 1,
+    "canonical_source_register_modified": false,
+    "canonical_source_pin_counts_promoted": false,
+    "new_sha256_claims": 0
+  },
+  "legacy_references": [
+    {
+      "legacy_ref_id": "LEG-01",
+      "title": "Intel(R) Xeon(R) D-2700 Processor Family Specification Update",
+      "legacy_url": "https://www.intel.com/content/www/us/en/content-details/714071/intel-xeon-d-2700-processor-family-specification-update.html",
+      "release_tags": [
+        "20221108"
+      ],
+      "disposition": "MATCHED_OFFICIAL_DOCUMENT_ID_AND_COVER",
+      "candidate_documents": [
+        {
+          "document_id": "714071",
+          "title": "Intel Xeon D-2700 and D-2800 Processor Families Specification Update",
+          "identity_evidence": "Official Intel content-details page uses ID 714071; official PDF cover and revision history identify Reference Number 714071.",
+          "evidence_urls": [
+            "https://www.intel.com/content/www/us/en/content-details/714071/intel-xeon-d-2700-and-d-2800-processor-family-specification-update.html",
+            "https://cdrdv2-public.intel.com/714071/714071_Intel_Xeon_D2700_D2800_SU_Rev010.pdf"
+          ],
+          "observed_revision": "010US",
+          "observed_date": "August 2025",
+          "revision_currentness": "REVISION_OBSERVED_NOT_CONFIRMED_CURRENT",
+          "byte_pin_status": "NOT_BYTE_PINNED_IN_A3_4_2"
+        }
+      ],
+      "notes": "The official PDF cover identifies D-2700/D-2800. The separate secondary index title that labels D-1700/D-1800 is inconsistent with the PDF cover and must not control identity. The PDF contains restrictive use language, including a limitation concerning infringement/legal analysis and a statement that no IP license is granted; applicability to project use is not adjudicated here."
+    },
+    {
+      "legacy_ref_id": "LEG-02",
+      "title": "Intel Atom C3000 Processor Product Family Specification Update",
+      "legacy_url": "https://www.intel.com/content/www/us/en/processors/atom/atom-c3000-family-spec-update.html?wapkw=processor+specification+update",
+      "release_tags": [
+        "20220510"
+      ],
+      "disposition": "MATCHED_EXISTING_BYTE_PINNED_DOCUMENT",
+      "candidate_documents": [
+        {
+          "document_id": "336345",
+          "title": "Intel Atom Processor C3000 Product Family Specification Update",
+          "identity_evidence": "Official Intel content-details ID and PDF cover/revision identity match the title; canonical register already contains the independently reverified byte pin.",
+          "evidence_urls": [
+            "https://www.intel.com/content/www/us/en/content-details/336345/intel-atom-processor-c3000-product-family-specification-update.html",
+            "https://cdrdv2-public.intel.com/336345/336345_C3000_SU_Rev022.pdf"
+          ],
+          "observed_revision": "022US",
+          "observed_date": "March 2024",
+          "revision_currentness": "COVER_REVISION_AUDITED_IN_EXISTING_REGISTER",
+          "byte_pin_status": "EXISTING_CANONICAL_PIN_336345"
+        }
+      ],
+      "notes": "The old marketing URL's HTTP redirect chain was not captured in A3.4.2; the matching official content-details record and the already pinned document establish the likely target by official document identity, not by an observed redirect."
+    },
+    {
+      "legacy_ref_id": "LEG-03",
+      "title": "7th Gen and 8th Gen (U Quad-Core) Intel Processor Families Specification Update",
+      "legacy_url": "https://www.intel.com/content/www/us/en/processors/core/7th-gen-core-family-spec-update.html",
+      "release_tags": [
+        "20210608",
+        "20201110",
+        "20191115"
+      ],
+      "disposition": "MATCHED_DOCUMENT_NUMBER_FROM_OFFICIAL_PDF_COVER",
+      "candidate_documents": [
+        {
+          "document_id": "334663",
+          "title": "7th and 8th Generation Intel Core Processor Family Specification Update",
+          "identity_evidence": "Intel-hosted PDF cover identifies Reference Number 334663-011; document scope includes 8th Gen U Quad-Core processors.",
+          "evidence_urls": [
+            "https://www.intel.com/content/dam/www/public/us/en/documents/specification-updates/7th-gen-core-family-spec-update.pdf"
+          ],
+          "observed_revision": "011",
+          "observed_date": "November 2019",
+          "revision_currentness": "HISTORICAL_PDF_REVISION_OBSERVED_CURRENT_REVISION_NOT_ESTABLISHED",
+          "byte_pin_status": "BLOCKED_OR_NOT_BYTE_PINNED_IN_CANONICAL_LEDGER"
+        }
+      ],
+      "notes": "The family title/scope and document number align, but no independent raw-byte retrieval or redirect observation of the legacy URL was recorded; do not promote to a current source pin."
+    },
+    {
+      "legacy_ref_id": "LEG-04",
+      "title": "6th Generation Intel Processor Family Specification Update",
+      "legacy_url": "https://www.intel.com/content/www/us/en/processors/core/desktop-6th-gen-core-family-spec-update.html",
+      "release_tags": [
+        "2022027"
+      ],
+      "disposition": "DOCUMENT_NUMBER_CONFIRMED_BY_OFFICIAL_RELATED_DOCUMENT_REFERENCE",
+      "candidate_documents": [
+        {
+          "document_id": "332689",
+          "title": "6th Generation Intel Core Processor Family Specification Update",
+          "identity_evidence": "An official Intel 6th Generation platform datasheet's Affected Documents table explicitly lists the 6th Generation Intel Core Processor Family Specification Update as document 332689.",
+          "evidence_urls": [
+            "https://cdrdv2-public.intel.com/332687/332687_SKL%20Datasheet%20Vol%201_rev010.pdf"
+          ],
+          "observed_revision": null,
+          "observed_date": null,
+          "revision_currentness": "NOT_ESTABLISHED",
+          "byte_pin_status": "BLOCKED_HTTP_403_IN_CANONICAL_LEDGER"
+        }
+      ],
+      "notes": "This proves the related document number in an official Intel table, not the current PDF bytes or that the legacy marketing page redirects to it. Keep the canonical 332689 record blocked and the alias relation provisional."
+    },
+    {
+      "legacy_ref_id": "LEG-05",
+      "title": "Intel Xeon Processor Scalable Family Specification Update",
+      "legacy_url": "https://www.intel.com/content/www/us/en/processors/xeon/scalable/xeon-scalable-spec-update.html?wapkw=processor+specification+update",
+      "release_tags": [
+        "20220510",
+        "2022027"
+      ],
+      "disposition": "MATCHED_OFFICIAL_RENUMBERED_DOCUMENT",
+      "candidate_documents": [
+        {
+          "document_id": "613537",
+          "title": "Intel Xeon Processor Scalable Family Specification Update",
+          "identity_evidence": "Official Intel content-details record uses ID 613537 and explicitly says it is the new document number for former ID 336065.",
+          "evidence_urls": [
+            "https://www.intel.com/content/www/us/en/content-details/613537/intel-xeon-processor-scalable-family-specification-update.html"
+          ],
+          "observed_revision": null,
+          "observed_date": null,
+          "revision_currentness": "NOT_ESTABLISHED",
+          "byte_pin_status": "BLOCKED_HTTP_403_IN_CANONICAL_LEDGER",
+          "previous_document_id": "336065"
+        }
+      ],
+      "notes": "The old URL title aligns with the official current record. Record the old document number 336065 as a predecessor, not a duplicate current source."
+    },
+    {
+      "legacy_ref_id": "LEG-06",
+      "title": "Intel Xeon E3-1200 v6 Processor Family Specification Update",
+      "legacy_url": "https://www.intel.com/content/www/us/en/processors/xeon/xeon-e3-1200v6-spec-update.html",
+      "release_tags": [
+        "20210608",
+        "20201110",
+        "20191115"
+      ],
+      "disposition": "MATCHED_OFFICIAL_RENUMBERED_DOCUMENT",
+      "candidate_documents": [
+        {
+          "document_id": "730694",
+          "title": "Intel Xeon E3-1200 v6 Processor Family Specification Update",
+          "identity_evidence": "Official Intel content-details record identifies ID 730694 and says Previous Doc ID 335718; official PDF indexed cover/revision information identifies 730694-029US.",
+          "evidence_urls": [
+            "https://www.intel.com/content/www/us/en/content-details/730694/intel-xeon-e3-1200-v6-processor-family-specification-update.html",
+            "https://cdrdv2-public.intel.com/730694/730694_Intel_Xeon_E3-1200_v6_Processor_Family_Specification_Update_Rev029US.pdf"
+          ],
+          "observed_revision": "029US",
+          "observed_date": "May 2023",
+          "revision_currentness": "OBSERVED_NOT_CONFIRMED_CURRENT",
+          "byte_pin_status": "NOT_BYTE_PINNED_IN_A3_4_2",
+          "previous_document_id": "335718"
+        }
+      ],
+      "notes": "Preserve 730694 as the current document identity candidate and 335718 as the predecessor. Do not merge with document 334663 merely because both can mention Xeon E3 v6 scope."
+    },
+    {
+      "legacy_ref_id": "LEG-07",
+      "title": "Intel Xeon Processor E5 v3 Product Family Specification Update",
+      "legacy_url": "https://www.intel.com/content/www/us/en/processors/xeon/xeon-e5-v3-spec-update.html?wapkw=processor+spec+update+e5",
+      "release_tags": [
+        "20210608",
+        "20201110"
+      ],
+      "disposition": "PROVISIONAL_OFFICIAL_ID_CANDIDATE",
+      "candidate_documents": [
+        {
+          "document_id": "330785",
+          "title": "Intel Xeon Processor E5-2600 v3 Specification Update",
+          "identity_evidence": "An indexed Intel content-details result exposes ID 330785 and a title referring to the E5-2600 v3 update; live page inspection redirected to Intel sign-in, and title/scope equivalence to the legacy E5 v3 family page was not established.",
+          "evidence_urls": [
+            "https://www.intel.com/content/www/us/en/content-details/330785/intel-xeon-processor-e5-2600-v3-specification-update.html"
+          ],
+          "observed_revision": null,
+          "observed_date": null,
+          "revision_currentness": "NOT_ESTABLISHED",
+          "byte_pin_status": "NOT_BYTE_PINNED_IN_A3_4_2"
+        }
+      ],
+      "notes": "Do not treat the 330785 candidate as an exact alias. Require an accessible official document record or PDF cover showing family scope and document number."
+    },
+    {
+      "legacy_ref_id": "LEG-08",
+      "title": "Intel Xeon E7-8800 and E7-4800 v3 Processor Specification Update",
+      "legacy_url": "https://www.intel.com/content/www/us/en/processors/xeon/xeon-e7-v3-spec-update.html",
+      "release_tags": [
+        "20210608",
+        "20190918"
+      ],
+      "disposition": "MATCHED_OFFICIAL_DOCUMENT_ID_AND_COVER",
+      "candidate_documents": [
+        {
+          "document_id": "332317",
+          "title": "Intel Xeon Processor E7-8800 and E7-4800 v3 Specification Update",
+          "identity_evidence": "Official Intel content-details record uses ID 332317; official PDF cover identifies Reference Number 332317-022US and February 2020 revision.",
+          "evidence_urls": [
+            "https://www.intel.com/content/www/us/en/content-details/332317/intel-xeon-processor-e7-8800-and-e7-4800-v3-specification-update.html",
+            "https://www.intel.in/content/dam/www/public/us/en/documents/specification-updates/xeon-e7-v3-spec-update.pdf"
+          ],
+          "observed_revision": "022US",
+          "observed_date": "February 2020",
+          "revision_currentness": "OBSERVED_NOT_CONFIRMED_CURRENT",
+          "byte_pin_status": "NOT_BYTE_PINNED_IN_A3_4_2"
+        }
+      ],
+      "notes": "The source PDF includes restrictive terms; the terms review for intended use remains open. The document ID/title mapping is distinct from the E7 v4 update (334165)."
+    },
+    {
+      "legacy_ref_id": "LEG-09",
+      "title": "10th Gen Intel Core Processor Families Specification Update",
+      "legacy_url": "https://www.intel.com/content/www/us/en/products/docs/processors/core/10th-gen-core-families-specification-update.html",
+      "release_tags": [
+        "20210608",
+        "20201110",
+        "20200508",
+        "20191115"
+      ],
+      "disposition": "AMBIGUOUS_MULTIPLE_OFFICIAL_DOCUMENT_RECORDS",
+      "candidate_documents": [
+        {
+          "document_id": "341079",
+          "title": "10th Generation Intel Core Processor Specification Update",
+          "identity_evidence": "Official Intel content-details record and EDC public page identify document 341079; EDC page has observed revision 023 posted 2026-04-01.",
+          "evidence_urls": [
+            "https://www.intel.com/content/www/us/en/content-details/341079/10th-generation-intel-core-processor-specification-update.html",
+            "https://edc.intel.com/content/www/us/en/design/products/platforms/details/ice-lake-ultra-mobile-u/10th-generation-core-processor-specification-update/"
+          ],
+          "observed_revision": "023",
+          "observed_date": "2026-04-01",
+          "revision_currentness": "EDC_PAGE_CURRENT_VERSION_OBSERVED_NOT_BYTE_PINNED",
+          "byte_pin_status": "BLOCKED_OR_NOT_BYTE_PINNED_IN_CANONICAL_LEDGER"
+        },
+        {
+          "document_id": "615213",
+          "title": "10th Generation Intel Core Processor Specification Update",
+          "identity_evidence": "A second official Intel content-details record has the same high-level 10th Gen title but is a distinct document ID; exact relationship to 341079 and this legacy URL has not been proven.",
+          "evidence_urls": [
+            "https://www.intel.com/content/www/us/en/content-details/615213/10th-generation-intel-core-processor-specification-update.html"
+          ],
+          "observed_revision": null,
+          "observed_date": null,
+          "revision_currentness": "NOT_ESTABLISHED",
+          "byte_pin_status": "BLOCKED_HTTP_403_IN_CANONICAL_LEDGER"
+        }
+      ],
+      "notes": "Do not merge 341079 and 615213 by title. The legacy URL remains ambiguous until exact page/document association and product/processor scope are confirmed."
+    },
+    {
+      "legacy_ref_id": "LEG-10",
+      "title": "8th and 9th Generation Intel Core Processor Family Specification Update",
+      "legacy_url": "https://www.intel.com/content/www/us/en/products/docs/processors/core/8th-gen-core-spec-update.html?wapkw=processor+specification+update",
+      "release_tags": [
+        "20221108"
+      ],
+      "disposition": "MATCHED_EXISTING_BYTE_PINNED_DOCUMENT",
+      "candidate_documents": [
+        {
+          "document_id": "337346",
+          "title": "8th and 9th Generation Intel Core Processor Specification Update",
+          "identity_evidence": "Official Intel content-details record uses ID 337346; matching cover/revision metadata is already audited and its PDF bytes are independently verified in the canonical register.",
+          "evidence_urls": [
+            "https://www.intel.com/content/www/us/en/content-details/337346/8th-and-9th-generation-intel-core-processor-specification-update.html",
+            "https://cdrdv2-public.intel.com/337346/337346_008.pdf"
+          ],
+          "observed_revision": "008",
+          "observed_date": "November 2025",
+          "revision_currentness": "COVER_REVISION_AUDITED_IN_EXISTING_REGISTER",
+          "byte_pin_status": "EXISTING_CANONICAL_PIN_337346"
+        }
+      ],
+      "notes": "The legacy label and current official title differ slightly but refer to the same 8th/9th Gen family. Existing source register remains the byte/hash authority."
+    },
+    {
+      "legacy_ref_id": "LEG-11",
+      "title": "Intel Xeon E-2100 and E-2200 Processor Family Specification Update",
+      "legacy_url": "https://www.intel.com/content/www/us/en/products/docs/processors/xeon/xeon-e-2100-specification-update.html",
+      "release_tags": [
+        "20210608",
+        "20201110",
+        "20191115"
+      ],
+      "disposition": "MATCHED_OFFICIAL_DOCUMENT_ID_AND_COVER",
+      "candidate_documents": [
+        {
+          "document_id": "338014",
+          "title": "Intel Xeon E-2100 and E-2200 Processor Family Specification Update",
+          "identity_evidence": "Official Intel content-details record uses ID 338014; official PDF cover identifies Reference Number 338014-019US and September 2023.",
+          "evidence_urls": [
+            "https://www.intel.com/content/www/us/en/content-details/338014/intel-xeon-e-2100-and-e-2200-processor-family-specification-update.html",
+            "https://cdrdv2-public.intel.com/338014/338014_Intel%C2%AE%20Xeon%C2%AE%20E-2100%20and%20E-2200%20Processor%20Family%20Specification%20Update_rev019US.pdf"
+          ],
+          "observed_revision": "019US",
+          "observed_date": "September 2023",
+          "revision_currentness": "OBSERVED_NOT_CONFIRMED_CURRENT",
+          "byte_pin_status": "NOT_BYTE_PINNED_IN_A3_4_2"
+        }
+      ],
+      "notes": "Keep separate from the E-2100/E-2200 datasheet volumes (338012 and 338013); those are not the specification update."
+    }
+  ],
+  "unlinked_text_candidates": [
+    {
+      "candidate_id": "UNLINKED-01",
+      "title": "Intel Core Series 2 Processors with P-cores",
+      "release_tags": [
+        "20260811"
+      ],
+      "disposition": "UNRESOLVED_NO_SPECIFICATION_UPDATE_ID_OR_SOURCE_URL",
+      "official_product_evidence": [
+        "https://www.intel.com/content/www/us/en/newsroom/news/client-computing/intel-launches-core-series-2-processors-expands-edge-ai-portfolio.html",
+        "https://www.intel.com/content/www/us/en/products/details/processors/core/edge.html"
+      ],
+      "exclusions": [
+        {
+          "id": "834774",
+          "reason": "834774 is Intel Core Ultra Processors (Series 2), a distinct product family; it is not evidence for Core Series 2 with P-cores."
+        },
+        {
+          "id": "615781",
+          "reason": "615781 is an Intel Core Processors (Series 2) performance-index record, not a Specification Update document."
+        }
+      ],
+      "notes": "The product family was launched 2026-03-09, and Intel lists product numbers including 273PE/273PQE, but the release-note reference does not carry a Specification Update document ID or URL. No document ID, revision, or hash is inferred."
+    }
+  ],
+  "non_promotion_rules": [
+    "A search result or official content-details page is document-identity evidence, not a raw PDF byte pin.",
+    "An observed revision is not asserted to be current unless an authoritative current EDC record proves it.",
+    "A legacy URL is not considered to redirect to a document ID unless the redirect or a stronger content-to-document identity chain is captured.",
+    "Do not merge distinct document IDs because titles or product families overlap.",
+    "Do not promote provisional mappings into the canonical source register until exact PDF bytes, cover identity and independent retrieval are verified.",
+    "The Intel Core Series 2 with P-cores reference must not be mapped to Core Ultra Series 2 or to a performance-index document.",
+    "Intel document terms are recorded as source-use review flags, not legal conclusions."
+  ],
+  "next_gates": [
+    "A3.4.2-B: acquire permitted official current PDFs for the seven newly identified candidates; independently re-fetch and byte-hash; resolve revision/currentness; preserve restrictions.",
+    "A3.4.2-C: resolve the dual 10th Gen IDs and direct old-URL associations without merging records by title.",
+    "A3.4.2-D: resolve or formally defer the Core Series 2 P-core Specification Update identity using the official EDC catalog.",
+    "A3.4.3: compare the complete 35-ID/legacy candidate set against Intel's authoritative Datasheets and Specification Updates collection."
+  ]
+}

@@ -1,0 +1,32 @@
+name: E.3.6.3-A3.4.2 Legacy Intel reference reconciliation
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.3-A3.4.2-Legacy-Reference-Reconciliation.json'
+      - 'Tools/E3_6_3_A3_4_2/**'
+      - '.github/workflows/intel-legacy-reference-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: intel-legacy-reference-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v4
+      - name: Run Windows PowerShell 5.1 structural and mutation tests
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A3_4_2\Tests\Test-LegacyReferenceReconciliation.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify canonical source register is unchanged by the additive audit
+        shell: powershell
+        run: |
+          $ledger = Get-Content -Raw -Encoding UTF8 '.\Docs\H4.0-E.3.6.3-A3.4.2-Legacy-Reference-Reconciliation.json' | ConvertFrom-Json
+          if ($ledger.scope.canonical_source_register_modified -ne $false) { throw 'A3.4.2 must not mutate the canonical source register.' }
+          if ($ledger.scope.new_sha256_claims -ne 0) { throw 'A3.4.2 may not fabricate byte hashes.' }
+          Write-Host 'PASS: A3.4.2 is additive and does not promote source-byte evidence.'
