@@ -21,7 +21,8 @@ function Assert-Throws {
     Write-Host ("PASS: {0}" -f $Message)
 }
 
-$sampleText = "%PDF-1.7" + [Environment]::NewLine + "1 0 obj" + [Environment]::NewLine + "<< /Type /Catalog >>" + [Environment]::NewLine + "endobj" + [Environment]::NewLine + "%%EOF" + [Environment]::NewLine
+$sampleText = @('%PDF-1.7', '1 0 obj', '<< /Type /Catalog >>', 'endobj', '%%EOF') -join [char]10
+$sampleText += [char]10
 $sample = [Text.Encoding]::ASCII.GetBytes($sampleText)
 Assert-ValidPdfBytes -Bytes $sample
 Assert-True ((Get-Sha256Hex -Bytes $sample) -eq '904636248025ad20fb9c6bd8b700179a2a42edb5df3636e926c7e09055ee3f75') 'SHA-256 helper matches a fixed known digest'
