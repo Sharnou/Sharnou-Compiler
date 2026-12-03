@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** A3.4.6-B source-use activity enforcement; Intel source-use/distribution scope remains deferred and AMD APM-derived reverse engineering is excluded pending authoritative permission or new terms. Corpus, Decoder A/B and physical-read gates remain closed.
+**Current focus:** Independent native AMD64 decoder completion remains blocked by normative-source and corpus gates. A3.4.6-B source acquisition is now statically disabled and exactly qualified; next permitted work is bounded Intel-only source-scope adjudication and independent native ABI design/qualification that does not ingest or reproduce restricted source material.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -1039,3 +1039,20 @@ Intel SDM revision-093 source identity remains accepted as byte identity only. T
 AMD APM 40332 Rev4.09 has an official notice stating no IP license, restricting unauthorized copying/distribution/other use, and prohibiting reverse engineering/disassembly. Existing Vol2/Vol3 hashes remain historical source-byte identity evidence; AMD APM-derived reverse engineering is excluded from the current scope pending independently established permission or new authoritative terms.
 
 A3.4.6-B adds a machine-readable policy, static fail-closed tests and an exact-head Windows workflow. It does not create vectors, clear source use, freeze the corpus, or authorize native decoders. No owner attestation or personal signature is required.
+
+
+## A3.4.6-B - Exact-head qualification complete
+
+A3.4.6-B source-use activity enforcement passed on exact head 6e53c1e9e7458c1d3aca788132ca9c8c329e0bc1:
+- Intel validation workflow 47173761995: 34/34 candidate/PDF guard tests; 18/18 evidence-manifest tests; 26/26 source-activity tests.
+- Source-use workflow 47173762043: 26/26 source-activity tests; 3/3 network-disable tests; A3.4.6-A source identity/use gate 20/20.
+- AMD static validation workflow 47173761978: 42/42 revision/PDF guard tests; 15/15 evidence-manifest tests; 26/26 source-activity tests.
+All three workflows completed SUCCESS. They made no Intel/AMD document requests and uploaded no new source-acquisition artifacts.
+
+Stage 7A run 47173598334 succeeded on compiler source head 32832452615d81068628c0901e15ca3ab779f345, with R2.6 170, R2.7.1-R2.7.10 158, Stage 7A 23/23, UTF-8/no-BOM checks for 139 files and exact-head R2.7.10 evidence binding for 124 tracked files. Its evidence artifact is 15759795977 (12,201 bytes; SHA-256 61f4a5ca7192931556fbde723960ca2e6d8546f54b87fc0140fcc04a7cc80661). The subsequent commit 6e53c1e... only repaired a test assertion; compiler/runtime sources were unchanged.
+
+### Critical completion boundary
+
+A3.4.6-B closes the automated-source-acquisition safety defect, not the full Reverse Engineering system. Intel public/commercial distribution and the interaction of the SDM-specific notice with general Terms remain DEFERRED. AMD APM-derived reverse engineering remains EXCLUDED pending permission or new authoritative terms. The Intel catalog is not exhaustive, 835486 PDF/HCC stepping gaps remain, 83 active errata summary rows remain title-only/deferred, and no normative vectors or corpus are released. E.3.6.3-C correctly keeps Decoder A/B unauthorized until source, review and corpus gates pass.
+
+A bounded native 64-bit ABI investigation may proceed in a separate evidence-only workstream only if it uses synthetic test fixtures and does not copy or derive from restricted vendor source material. Decoder A/B and DPRB physical-read execution remain blocked.

@@ -1149,3 +1149,15 @@ PR #128 remains OPEN / DRAFT / UNMERGED; no merge, default-branch promotion or o
 - AMD APM 40332 Rev4.09 page 2 prohibits reverse engineering/disassembly and provides no IP license. AMD APM-derived RE is excluded pending independently established permission or new authoritative terms.
 - A3.4.6-B policy and static tests are added. Exact-head Windows qualification is pending. This does not close Intel EDC catalog/errata gaps, the Intel 835486 PDF/stepping gap, source-use public distribution, corpus, ABI, decoders or DPRB.
 - No owner approval, personal attestation, identity disclosure, signature or financial commitment is required or invented.
+
+
+## B6 resolution - A3.4.6-B source-activity control qualified (2026-12-03)
+
+A3.4.6-B is QUALIFIED on exact head 6e53c1e9e7458c1d3aca788132ca9c8c329e0bc1:
+- Intel workflow 47173761995: 34/34 + 18/18 + 26/26 PASS.
+- Source-use workflow 47173762043: 26/26 + 3/3 + prior A3.4.6-A 20/20 PASS.
+- AMD static workflow 47173761978: 42/42 + 15/15 + 26/26 PASS.
+- All workflows SUCCESS; no Intel/AMD requests or new source artifacts were produced.
+- A real test defect was fixed: the static rule now rejects an acquisition-script invocation rather than mere mention of its filename. First failed runs remain preserved.
+- Intel and AMD acquisition scripts hard-stop before HTTP/module initialization; corresponding workflows are static-only.
+- The issue is resolved as a source-automation safety defect. Vendor source-use/derived-corpus permission, Intel catalog/errata, AMD scope, corpus, native ABI, Decoder A/B and physical-read qualification remain separate open issues.
