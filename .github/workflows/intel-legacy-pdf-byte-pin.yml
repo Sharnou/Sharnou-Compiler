@@ -18,23 +18,28 @@ jobs:
     steps:
       - name: Checkout exact source head
         uses: actions/checkout@v4
-      - name: Validate routes, PDF guards and source ledger
+      - name: Validate URL guards, PDF framing and corpus eligibility (34 tests)
         shell: powershell
         run: |
           & .\Tools\E3_6_3_A3_4_2_B\Tests\Test-IntelPdfBytePin.ps1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $?) { throw 'Candidate/PDF-guard suite failed.' }
+          Write-Host 'A342B_CANDIDATE_SUITE_COMPLETE'
+      - name: Validate hostile evidence-manifest mutations (18 tests)
+        shell: powershell
+        run: |
           & .\Tools\E3_6_3_A3_4_2_B\Tests\Test-IntelPdfEvidenceManifest.ps1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $?) { throw 'Evidence-manifest suite failed.' }
+          Write-Host 'A342B_EVIDENCE_MANIFEST_SUITE_COMPLETE'
       - name: Acquire exact source bytes using independent transports
         shell: powershell
         run: |
           $candidate = Join-Path $env:GITHUB_WORKSPACE 'Docs\H4.0-E.3.6.3-A3.4.2-B-Legacy-PDF-Byte-Pin-Candidates.json'
           $output = Join-Path $env:GITHUB_WORKSPACE 'evidence\intel-legacy-pdf-byte-pin-evidence.json'
           & .\Tools\E3_6_3_A3_4_2_B\Acquire-IntelLegacyPdfBytePins.ps1 -CandidateManifestPath $candidate -OutputPath $output
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $?) { throw 'PowerShell acquisition script failed.' }
           if (-not (Test-Path -LiteralPath $output)) { throw 'Evidence manifest was not created.' }
           & .\Tools\E3_6_3_A3_4_2_B\Tests\Validate-IntelPdfEvidenceManifest.ps1 -ManifestPath $output -ExpectedHead $env:GITHUB_SHA -ExpectedRunId $env:GITHUB_RUN_ID
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $?) { throw 'PowerShell evidence validator failed.' }
       - name: Upload metadata-only source byte evidence
         uses: actions/upload-artifact@v4
         with:
