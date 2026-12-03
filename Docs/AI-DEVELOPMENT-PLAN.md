@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** A3.4.5/A3.4.6 Intel errata/stepping/source-scope closure, AMD APM source-use adjudication, then normative vector derivation and native decoder prerequisites. Latest branch head 0abe9f36105b360334613ce0add3ad1842582b72; A3.4.4 60/60 and same-head Stage 7A 170/158/23 passed.
+**Current focus:** A3.4.6-B source-use evidence closure or formally scoped Intel-only implementation; A3.4.5 stepping applicability for 835486; then complete Intel catalog/errata closure, followed by native exported ABI, source-qualified vectors and independently implemented Decoder A/B. The zero-entry corpus remains NOT_FROZEN and no native decoder is implemented.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -1009,3 +1009,22 @@ A3.4.3 must compare declared Intel product/ISA scope with the full authoritative
 ### Next gate sequence
 
 A3.4.5: item-level change/errata/clarification applicability, anchored only to verified document revisions and affected steppings. A3.4.6: close declared Intel source scope or produce explicit DEFER/EXCLUDE rows where official access is unavailable. A4: adjudicate source-use permission for AMD volumes or formally narrow supported vendor scope. Only then may C receive normative, rights-cleared source packages and independently derived expected results; the corpus must pass a separate freeze review. After that: full native ABI, independent Decoder A/B implementation, differential/fuzz qualification, and DPRB hardware-watchpoint/guard-page proof. Native decoder implementation is not authorized by a passing schema/verifier test alone.
+
+
+## 2026-12-03 — A3.4.6-A source-use gate qualified
+
+A3.4.6-A is **QUALIFIED** on exact source commit `5c37b8235c9c6fd2920442de8b014782cb13fc02`, Windows run `47166694924` / job `144468625874`, 20/20 assertions. It independently cross-binds the ten Intel SDM 093 volume identities to the canonical source register and checks the A4 AMD evidence for Volumes 2 and 3. It keeps source-use permission and corpus distribution explicitly NOT_ADJUDICATED/NOT_CLEARED; it does not infer legal permission.
+
+A same-head Stage 7A run on resulting session head `7608cfccf36f5a2257a77da92a72c5f813dd97ab` passed R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, UTF-8 validation 135 files and evidence binding 122 inputs. Run `47166694946`; artifact `15754239829` (12,040 bytes; SHA-256 `6268d2a42aa70cedfe07a90358e52414cf3bb90fe644bb3a4fac93a5c9403bd7`).
+
+### Remaining critical path
+
+1. A3.4.5 — resolve product-component physical stepping and current errata applicability without conflating CPUID signature with die stepping; keep HCC H-step DEFERRED absent a controlling source.
+2. A3.4.6-B — close the intended Intel software-implementation and derived-corpus use scope through independently reviewed, document-specific terms; do not infer permission or manufacture owner approval.
+3. A3.4.7 — finish the 835486 detailed HTML/PDF/errata scope or formally exclude its unpinned/unresolved portions.
+4. E.3.6.3-D — no immutable corpus freeze until all required sources have byte identity, current revision, errata impact, processor applicability and source-use disposition.
+5. E.3.6.4-ABI-EXPORTED — implement and qualify an externally callable native x64 decoder ABI and PE export contract; current internal string ABI is not sufficient.
+6. E.3.6.4/A and E.3.6.5/B — build Decoder A table-driven and Decoder B independent state-machine implementations only after a source-qualified corpus; no sharing parser/state/opcode semantics.
+7. DPRB — run native exact-span, 15-byte, guard-page, read-only and watchpoint qualification against both real exports; a protocol document alone is not execution evidence.
+
+No native Decoder A/B, frozen corpus, AMD support profile, physical-read PASS, PE-verifier promotion, RE-5 or merge is claimed.
