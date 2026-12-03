@@ -2224,3 +2224,25 @@ Commit `967ece98c7a2221b1cd73176b1dc14416b5f26cb` passed all three Windows workf
 - DLL/export run 47203585201/job 144601560704: SUCCESS, export tests 26/26, host/span tests 33/33, String ABI 11/11, Stage 7A 23/23. Artifact 15771154870, 4,388 bytes, SHA-256 `ed3e4cf0b35e68dd216af848d9664159c9b029b290690af81c2c30617c284131`.
 
 The result qualifies E.3.6.5.1 audit/validator and existing compiler regression only. No source rights or decoder qualification is implied. Next action: E.3.6.5.1-B.1/B.2 under Issue #136.
+
+
+## 2026-12-03 — E.3.6.5.1-B.1/B.2 capture hardening handoff
+
+**Starting repository HEAD:** `4d37f613d80a26e54028f60fdcae5c9bcc4a17f7` on `audit/h4-e36-2-decoder-contract`.
+
+A revised local implementation package was generated at `/mnt/data/E3.6.5.1-B1-B2-Metadata-Pin-Implementation-REVISED.zip` (SHA-256 `e07c81f49dabe1c89f1ed46d...` is tracked in the ChatGPT file artifact reference; the full package digest is available in the handoff manifest). It is **not pushed to the repository** and must not be described as present on the branch.
+
+Corrections in the revised handoff:
+- Replaced Hugging Face metadata `resolve/<commit>/...` URLs with the pinned `raw/<commit>/...` route; redirect following remains prohibited.
+- Reduced the sum of fixed per-file response bounds to 496 KiB under the 512 KiB aggregate cap and added an invariant test.
+- Tightened the x86-64.net LLVM license-copy check to accept only the exact LLVM B.0 LICENSE.TXT digest; the distinct Clang LICENSE digest cannot substitute.
+- Changed legal-text checks to strict UTF-8, failing closed on malformed bytes.
+- Added a required-metadata acquisition status separate from rights approval. Missing any required endpoint now makes capture exit 3; the workflow is set to preserve the report artifact with `if: always()` while the workflow remains failed.
+
+**Local verification:** 23/23 offline tests PASS; Python bytecode compilation PASS; workflow YAML parse PASS. These are local Linux/container results, not Windows CI.
+
+**Local live-capture attempt:** all 11 allowlisted metadata requests failed before an HTTP response because the execution container resolver returned `gaierror`; response bytes = 0. The capture command correctly exited 3 with `REQUIRED_METADATA_CAPTURE_INCOMPLETE`. Offline report structural validation exited 0. No instruction dataset, JSON instruction payload, Parquet, LFS/Xet object or archive was requested, parsed or retained.
+
+**Current acceptance boundary:** B.1 metadata identities remain NOT CAPTURED; B.1 substantive rights/provenance remains OPEN; B.2 remains BLOCKED; normative allowlist 0; corpus 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB against actual decoder exports NOT RUN; overall Reverse Engineering INCOMPLETE. The prior exact-head compiler regression remains valid only for its previously qualified commits and does not qualify this unpushed package.
+
+**Next engineering action:** integrate the revised package into this branch, run the new publisher-capture workflow and all existing E.3.6.5.1 eligibility, Stage 7A/cross-artifact and DLL/export regression gates on one exact Windows HEAD, then inspect the uploaded metadata report. Any missing/redirected/oversized required metadata endpoint must fail the capture job and be corrected without following redirects. Keep Issue #136 open until exact publisher byte pins and independent activity/provenance review are complete. B.2 stays disabled until the separate activity-scope gate clears.
