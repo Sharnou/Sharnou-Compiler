@@ -1139,3 +1139,13 @@ PR #128 remains OPEN / DRAFT / UNMERGED; no merge, default-branch promotion or o
 - Corpus is still zero-entry / NOT_FROZEN. Decoder A/B absent. The internal Win64 string pointer/length ABI does not establish an exported native API. DPRB has not been executed.
 - Next: A3.4.5 physical stepping/applicability; A3.4.6-B source-use disposition; then a native exported ABI milestone; source-qualified vector derivation; Decoder A/B and DPRB.
 - PR #128 remains OPEN / DRAFT / UNMERGED. No owner-attestation, signature, OWNER_ACCEPTED event, merge or default-branch promotion.
+
+
+## B6 - A3.4.6-B source-use activity enforcement (2026-12-03)
+
+- Intel and AMD source acquisition workflows are being converted to static-validation-only. They will not invoke network acquisition scripts or upload acquired-source artifacts.
+- Intel and AMD acquisition scripts hard-stop before module/network initialization. Historical byte hashes are preserved as identity evidence only; no new source acquisition occurs.
+- Intel Terms of Use clauses 4.1.14, 4.1.16 and 4.1.17 address automated searching/scripts, data mining/metadata harvesting and systematic downloads. Clauses 6.4 and 8.1 address other content/document uses. The SDM-specific software-implementation statement's interaction with those terms for public/commercial distribution remains unresolved.
+- AMD APM 40332 Rev4.09 page 2 prohibits reverse engineering/disassembly and provides no IP license. AMD APM-derived RE is excluded pending independently established permission or new authoritative terms.
+- A3.4.6-B policy and static tests are added. Exact-head Windows qualification is pending. This does not close Intel EDC catalog/errata gaps, the Intel 835486 PDF/stepping gap, source-use public distribution, corpus, ABI, decoders or DPRB.
+- No owner approval, personal attestation, identity disclosure, signature or financial commitment is required or invented.

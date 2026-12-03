@@ -2,6 +2,9 @@
 param([Parameter(Mandatory=$true)][string]$CandidateManifestPath,[Parameter(Mandatory=$true)][string]$OutputPath)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+
+# A3.4.6-B hard stop: AMD APM notice prohibits reverse engineering/disassembly; no verified permission is present.
+throw 'SOURCE_ACCESS_DISABLED: AMD source acquisition and AMD APM-derived reverse engineering are excluded. No HTTP request was made.'
 Import-Module (Join-Path $PSScriptRoot 'AmdApmBytePin.psm1') -Force -ErrorAction Stop
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
 $inputManifest=Get-Content -LiteralPath $CandidateManifestPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop

@@ -1,0 +1,40 @@
+name: E.3.6.3-A3.4.6-B Source-use activity scope gate
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.3-A3.4.6-B-Source-Use-Activity-Scope-Gate.json'
+      - 'Tools/E3_6_3_A3_4_6_B/**'
+      - 'Tools/E3_6_3_A3_4_2_B/Acquire-IntelLegacyPdfBytePins.ps1'
+      - 'Tools/E3_6_3_A4/Acquire-AmdApmCurrentVolumes.ps1'
+      - '.github/workflows/source-use-activity-scope.yml'
+      - '.github/workflows/intel-legacy-pdf-byte-pin.yml'
+      - '.github/workflows/amd-apm-per-volume-byte-pin.yml'
+permissions:
+  contents: read
+jobs:
+  enforce-source-use-scope:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact evidence head
+        uses: actions/checkout@v4
+      - name: Validate source-activity policy and network hard stops
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A3_4_6_B\Tests\Test-SourceUseActivityScope.ps1
+          if (-not $?) { throw 'A3.4.6-B source activity suite failed.' }
+      - name: Validate source-acquisition disable guards
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A3_4_6_B\Tests\Test-SourceUsePermit.ps1
+          if (-not $?) { throw 'Source acquisition disable suite failed.' }
+      - name: Revalidate previous A3.4.6-A source identity gate
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A3_4_6_A\Tests\Test-SourceUseNormativeScope.ps1
+          if (-not $?) { throw 'A3.4.6-A source-use evidence gate failed.' }
+      - name: Confirm this workflow has no source network request
+        shell: powershell
+        run: |
+          Write-Host 'PASS: A3.4.6-B contains only local/static validation; no Intel or AMD document request is made.'

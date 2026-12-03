@@ -2,6 +2,9 @@
 param([Parameter(Mandatory=$true)][string]$CandidateManifestPath,[Parameter(Mandatory=$true)][string]$OutputPath)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+
+# A3.4.6-B hard stop: automated Intel source acquisition is disabled for this public repository.
+throw 'SOURCE_ACCESS_DISABLED: INTEL source acquisition is disabled. Source-use and distribution scope are not adjudicated; no HTTP request was made.'
 Import-Module (Join-Path $PSScriptRoot 'IntelPdfBytePin.psm1') -Force -ErrorAction Stop
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
 $inputManifest=Get-Content -LiteralPath $CandidateManifestPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop

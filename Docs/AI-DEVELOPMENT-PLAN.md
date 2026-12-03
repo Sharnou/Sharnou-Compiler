@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** A3.4.6-B source-use evidence closure or formally scoped Intel-only implementation; A3.4.5 stepping applicability for 835486; then complete Intel catalog/errata closure, followed by native exported ABI, source-qualified vectors and independently implemented Decoder A/B. The zero-entry corpus remains NOT_FROZEN and no native decoder is implemented.
+**Current focus:** A3.4.6-B source-use activity enforcement; Intel source-use/distribution scope remains deferred and AMD APM-derived reverse engineering is excluded pending authoritative permission or new terms. Corpus, Decoder A/B and physical-read gates remain closed.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -1028,3 +1028,14 @@ A same-head Stage 7A run on resulting session head `7608cfccf36f5a2257a77da92a72
 7. DPRB — run native exact-span, 15-byte, guard-page, read-only and watchpoint qualification against both real exports; a protocol document alone is not execution evidence.
 
 No native Decoder A/B, frozen corpus, AMD support profile, physical-read PASS, PE-verifier promotion, RE-5 or merge is claimed.
+
+
+## A3.4.6-B - Source-use activity enforcement
+
+The public repository's Intel and AMD source-acquisition workflows are changed to static validation only. The corresponding acquisition scripts hard-stop before module or network initialization. This prevents automatic source collection while the relevant vendor terms remain unresolved.
+
+Intel SDM revision-093 source identity remains accepted as byte identity only. The SDM-specific notice contains a narrow software-implementation statement, but its interaction with the Intel Terms of Use for public/commercial distribution, automated collection and a public derived corpus remains NOT_ADJUDICATED. The Intel terms include clauses addressing automated searches/scripts (4.1.14), data mining/metadata harvesting (4.1.16), and systematic downloads (4.1.17), plus content/document-use terms (6.4 and 8.1).
+
+AMD APM 40332 Rev4.09 has an official notice stating no IP license, restricting unauthorized copying/distribution/other use, and prohibiting reverse engineering/disassembly. Existing Vol2/Vol3 hashes remain historical source-byte identity evidence; AMD APM-derived reverse engineering is excluded from the current scope pending independently established permission or new authoritative terms.
+
+A3.4.6-B adds a machine-readable policy, static fail-closed tests and an exact-head Windows workflow. It does not create vectors, clear source use, freeze the corpus, or authorize native decoders. No owner attestation or personal signature is required.

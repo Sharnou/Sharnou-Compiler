@@ -1,0 +1,176 @@
+{
+  "artifact": "SHARNOU.H4.E3.6.3.A3_4_6_B_SOURCE_USE_ACTIVITY_SCOPE_GATE",
+  "schema_version": "1.0.0",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "generated_date": "2026-12-03",
+  "source_lineage": {
+    "prior_gate_path": "Docs/H4.0-E.3.6.3-A3.4.6-A-Source-Use-and-Normative-Scope-Evidence.json",
+    "prior_gate_blob_sha1": "a4660db41f8500a02f495313920b00f02c590363",
+    "intel_sdm_catalog": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
+    "intel_sdm_specific_notice": "https://intel.github.io/SDM/notices-and-disclaimers.html",
+    "intel_terms": "https://www.intel.com/content/www/us/en/legal/terms-of-use.html",
+    "amd_apm_notice": "https://docs.amd.com/v/u/en-US/40332_4.09_APM_PUB"
+  },
+  "repository_context": {
+    "visibility": "PUBLIC",
+    "raw_intel_or_amd_pdf_bytes_committed": false,
+    "existing_source_hashes_are_identity_evidence_only": true,
+    "new_bulk_source_collection_allowed": false
+  },
+  "governance": {
+    "model": "EVIDENCE_ONLY",
+    "owner_approval_required": false,
+    "owner_approval_claimed": false,
+    "owner_attestation_required": false,
+    "personal_identity_required": false,
+    "financial_commitment_required": false,
+    "vendor_permission_is_distinct_from_owner_attestation": true,
+    "public_classification_is_not_a_permission_grant": true,
+    "http_success_is_not_a_permission_grant": true,
+    "hash_identity_is_not_a_permission_grant": true
+  },
+  "intel_sdm": {
+    "identity_status": "ACCEPTED_IDENTITY_ONLY",
+    "pinned_volume_count": 10,
+    "pinned_revision": "093",
+    "specific_notice": {
+      "source_document": "Intel Documentation Changes 252046-085, Revision 085, September 2026",
+      "location": "PDF page 2 / printed page 3",
+      "software_implementation_clause": "The notice permits software implementations based on the document and intended to execute on the referenced Intel products, subject to its stated conditions.",
+      "additional_restrictions": [
+        "No other express or implied intellectual-property license is granted.",
+        "No right is granted to modify or create derivatives of the document.",
+        "The document may not be used in connection with patent or other intellectual-property infringement analysis."
+      ],
+      "disposition": "NARROW_IMPLEMENTATION_WORDING_OBSERVED; NOT_A_GENERAL_DOCUMENT_OR_CORPUS_LICENSE"
+    },
+    "website_terms": {
+      "last_modified": "2024-06-21",
+      "clauses": [
+        {
+          "section": "2.2",
+          "finding": "Supplementary terms for specific materials can control where they conflict with or supersede general terms."
+        },
+        {
+          "section": "4.1.14",
+          "finding": "Automated searches against Intel systems, including bots, link checkers, scripts and web scraping, are restricted without prior written permission, subject to the stated exception."
+        },
+        {
+          "section": "4.1.16",
+          "finding": "Text mining, data mining and metadata harvesting are restricted by the posted terms."
+        },
+        {
+          "section": "4.1.17",
+          "finding": "Systematic or regular downloading of websites/materials or a material subset is restricted."
+        },
+        {
+          "section": "5.1",
+          "finding": "Intellectual-property rights are reserved except where expressly granted."
+        },
+        {
+          "section": "6.4",
+          "finding": "Content use is described for editorial and educational purposes; other use requires permission."
+        },
+        {
+          "section": "8.1",
+          "finding": "Document use is limited to informational, non-commercial personal use under stated conditions; other uses require express written permission."
+        }
+      ],
+      "relationship_to_specific_sdm_notice": "NOT_ADJUDICATED",
+      "public_or_commercial_distribution": "NOT_CLEARED"
+    },
+    "source_activity_dispositions": {
+      "exact_sdm_source_identity": "ACCEPT",
+      "narrow_software_implementation_wording": "OBSERVED_BUT_PROJECT_DISTRIBUTION_SCOPE_DEFERRED",
+      "automated_source_acquisition": "BLOCKED",
+      "automated_catalog_or_metadata_collection": "BLOCKED",
+      "systematic_document_download": "BLOCKED",
+      "copying_or_posting_manuals_or_manual_derivatives": "EXCLUDE",
+      "public_derived_vector_corpus": "DEFER",
+      "product_update_835486": "DEFER_PDF_NOT_BYTE_PINNED_AND_HCC_STEPPING_UNRESOLVED"
+    }
+  },
+  "amd_apm": {
+    "identity_status": "BYTE_IDENTITIES_RECORDED_FOR_VOLUMES_2_AND_3_ONLY",
+    "controlling_notice": {
+      "publication": "40332",
+      "revision": "4.09",
+      "date": "2026-03-09",
+      "location": "PDF page 2",
+      "observed_restrictions": [
+        "No express or implied intellectual-property license is granted.",
+        "Unauthorized copying, alteration, distribution, transmission, performance, display or other use is restricted.",
+        "The notice states: Reverse engineering or disassembly is prohibited."
+      ]
+    },
+    "byte_identity": {
+      "volume_2": {
+        "publication": "24593",
+        "revision": "3.46",
+        "byte_length": 15813681,
+        "sha256": "e4130d5aa26227b6a116d75af9e0f6e5adb4c034ff0d49a3c0fe73c3f49794cf",
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+      },
+      "volume_3": {
+        "publication": "24594",
+        "revision": "3.39",
+        "byte_length": 16226519,
+        "sha256": "b598514b19f204d973040d9867a7ffc48c949009a8b3dc86b20c9188e721ee45",
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+      },
+      "volume_1": {
+        "publication": "24592",
+        "revision": "3.24",
+        "status": "REVISION_OBSERVED_NOT_BYTE_PINNED"
+      },
+      "volume_4": {
+        "publication": "26568",
+        "revision": "3.26",
+        "status": "REVISION_OBSERVED_NOT_BYTE_PINNED"
+      },
+      "volume_5": {
+        "publication": "26569",
+        "revision": "3.16",
+        "status": "NDA_RESTRICTED_EXCLUDED"
+      }
+    },
+    "reverse_engineering_scope": "EXCLUDE_AMD_APM_DERIVED_WORK_PENDING_VERIFIED_PERMISSION_OR_NEW_AUTHORITATIVE_TERMS",
+    "byte_hashes_override_notice": false
+  },
+  "workflow_safety": {
+    "intel_legacy_pdf_acquisition_workflow": "STATIC VALIDATION ONLY; NETWORK ACQUISITION DISABLED",
+    "amd_apm_acquisition_workflow": "STATIC VALIDATION ONLY; NETWORK ACQUISITION DISABLED",
+    "intel_acquisition_script": "HARD_DISABLED_BEFORE_NETWORK_OR_HTTP_INITIALIZATION",
+    "amd_acquisition_script": "HARD_DISABLED_BEFORE_NETWORK_OR_HTTP_INITIALIZATION",
+    "network_requests_in_a3_4_6_b_workflows": 0,
+    "raw_pdf_retention_or_upload": false,
+    "access_control_bypass": "PROHIBITED",
+    "reenablement_condition": "A separately adjudicated engineering change must first bind genuine authority-issued permission, independently verified evidence, exact hosts, document IDs, activities, effective dates and expiry. A self-asserted JSON flag is insufficient."
+  },
+  "corpus_and_decoder": {
+    "vector_count": 0,
+    "status": "NOT_FROZEN",
+    "source_scope_status": "PARTIAL",
+    "source_use_status": "NOT_ADJUDICATED",
+    "freeze_eligible": false,
+    "decoder_implementation_authorized": false,
+    "decoder_a": "NOT_IMPLEMENTED",
+    "decoder_b": "NOT_IMPLEMENTED",
+    "physical_read_qualification": "NOT_RUN",
+    "amd_profile": "EXCLUDED_PENDING_PERMISSION",
+    "full_reverse_engineering_system": "NOT_COMPLETE"
+  },
+  "result": {
+    "status": "SOURCE_ACTIVITY_RESTRICTED; INTEL_DISTRIBUTION_SCOPE_DEFERRED; AMD_APM_REVERSE_ENGINEERING_EXCLUDED; CORPUS_NOT_FROZEN",
+    "no_owner_attestation_required": true,
+    "no_vendor_permission_inferred": true,
+    "blockers": [
+      "Resolve the interaction between Intel SDM-specific software-implementation wording and Intel Terms for public/commercial distribution.",
+      "Do not automate Intel source collection or systematic metadata harvesting while terms and permission remain unresolved.",
+      "Exclude AMD APM-derived reverse engineering while its official notice prohibits reverse engineering/disassembly and no superseding permission is established.",
+      "Resolve Intel product-update source identity, bytes, current revision, errata and stepping gaps.",
+      "Only after lawful source scope is established may normative vectors, immutable corpus, native ABI, Decoder A/B and physical-read qualification proceed."
+    ]
+  }
+}
