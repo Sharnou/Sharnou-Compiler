@@ -1,0 +1,801 @@
+{
+  "artifact": "SHARNOU.H4.E3.6.3.A3_4_4_INTEL_DECODER_RELATED_ERRATA_EXPANSION",
+  "schema_version": "1.0.0",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "generated_date": "2026-12-03",
+  "status": "PARTIAL_ONE_DOCUMENT_SUMMARY_INVENTORY_AND_TARGETED_DETAIL_SCREEN",
+  "governing_policy": {
+    "taxonomy": [
+      "DECODE_RULE_CHANGE",
+      "FEATURE_ENUMERATION_OR_GATING",
+      "PRODUCT_EXECUTION_ERRATUM",
+      "DOCUMENTATION_ONLY_CHANGE",
+      "NO_DECODER_IMPACT",
+      "UNRESOLVED_POTENTIAL_DECODER_IMPACT"
+    ],
+    "public_html_detail_is_not_a_pdf_byte_pin": true,
+    "item_classification_is_not_source_use_permission": true,
+    "owner_approval_required": false,
+    "owner_approval_claimed": false,
+    "exact_affected_stepping_mapping_claimed": false,
+    "canonical_source_register_modified": false,
+    "decoder_vectors_derived": false,
+    "corpus_frozen": false
+  },
+  "source_bindings": {
+    "a3_3_ledger_path": "Docs/H4.0-E.3.6.3-A3.3-Intel-Errata-Impact-Ledger.json",
+    "a3_3_ledger_blob_sha1": "93b36bba3d58b523274aaec0cef075afce9b4c6b",
+    "a3_4_3_catalog_path": "Docs/H4.0-E.3.6.3-A3.4.3-Intel-EDC-Catalog-Reconciliation.json",
+    "a3_4_3_catalog_blob_sha1": "7be30dd6b35b80b247da1f6484b1f4e3916b8250",
+    "pinned_source_documents": [
+      {
+        "document_id": "682436-041",
+        "byte_length": 1394316,
+        "sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7"
+      },
+      {
+        "document_id": "792254-026",
+        "byte_length": 1276680,
+        "sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a"
+      },
+      {
+        "document_id": "834774-025",
+        "byte_length": 1373186,
+        "sha256": "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7"
+      }
+    ],
+    "expansion_document": {
+      "document_id": "835486",
+      "title": "Intel Xeon 6900/6700/6500-Series Processors with P-Cores Specification Update",
+      "revision": "017US",
+      "current_publication_date": "2026-10-14",
+      "classification": "Public",
+      "official_summary_url": "https://edc.intel.com/content/www/vn/vi/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-summary-table/",
+      "official_details_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/errata-details/",
+      "source_evidence": "LIVE_PUBLIC_EDC_HTML_SUMMARY_AND_DETAIL_PAGES",
+      "current_metadata_status": "PUBLIC_EDC_PAGE_AND_REVISION_017US_CONFIRMED",
+      "pdf_byte_pin_status": "NOT_PINNED",
+      "pdf_sha256": null,
+      "pdf_byte_length": null,
+      "source_use_permission": "NOT_ADJUDICATED",
+      "product_scope": "Birch Stream Xeon 6900/6700/6500 Series processors with P-Cores",
+      "note": "The EDC page identifies ID 835486, date 10/14/2026, revision 017US and Public classification. This increment records the web-readable summary/detail content only; it does not claim exact PDF byte identity or exact affected stepping mapping."
+    }
+  },
+  "inventory": {
+    "document_id": "835486-017US",
+    "summary_table_inventory_status": "COMPLETE_PUBLIC_EDC_HTML_CAPTURE",
+    "summary_row_count": 103,
+    "summary_status_counts": {
+      "No Fix": 79,
+      "Fixed": 23,
+      "Removed": 1
+    },
+    "removed_row_count": 1,
+    "active_summary_row_count": 102,
+    "detail_screen_status": "TARGETED_FIVE_ITEM_PUBLIC_HTML_DETAIL_SCREEN",
+    "detail_screen_item_count": 5,
+    "remaining_detail_rows": "NOT_YET_SEMANTICALLY_ADJUDICATED",
+    "pdf_byte_pin_status": "NOT_PINNED",
+    "canonical_pin_promotion": false
+  },
+  "summary_table_rows": [
+    {
+      "erratum_id": "GNR1",
+      "status": "No Fix",
+      "title": "Intel VT-d Remapping Hardware Does Not Perform Reserved(0) Check on PGSNP Field of Scalable-Mode PASID Table Entry"
+    },
+    {
+      "erratum_id": "GNR2",
+      "status": "No Fix",
+      "title": "Remapping Hardware May Set Access/Dirty Bits in a First-stage Page-table Entry"
+    },
+    {
+      "erratum_id": "GNR3",
+      "status": "No Fix",
+      "title": "Machine Check Bank 4 UCNA Errors May Not be Signaled"
+    },
+    {
+      "erratum_id": "GNR4",
+      "status": "No Fix",
+      "title": "Platform May Hang if System Software Sends a Page Group Response or DevTLB Invalidation to Non-existent Requester ID"
+    },
+    {
+      "erratum_id": "GNR5",
+      "status": "No Fix",
+      "title": "Remapping Hardware Implements Bits [31:16] of the three Event Data Registers as Read-Writable"
+    },
+    {
+      "erratum_id": "GNR6",
+      "status": "No Fix",
+      "title": "Processor May Hang if Warm Reset Triggers During BIOS Initialization"
+    },
+    {
+      "erratum_id": "GNR7",
+      "status": "No Fix",
+      "title": "Unexpected Rollover in MBM Counters"
+    },
+    {
+      "erratum_id": "GNR8",
+      "status": "No Fix",
+      "title": "Remapping Hardware May Encounter Incorrect Error Code in Invalidation Queue Error Record Register"
+    },
+    {
+      "erratum_id": "GNR9",
+      "status": "No Fix",
+      "title": "Performance Monitoring Events TOPDOWN.BACKEND_BOUND_SLOTS and IDQ_BUBBLES May be Inaccurate"
+    },
+    {
+      "erratum_id": "GNR10",
+      "status": "No Fix",
+      "title": "Performance Monitoring Event IDQ.MS_UOPS May Undercount"
+    },
+    {
+      "erratum_id": "GNR11",
+      "status": "No Fix",
+      "title": "TILEDATA State May Be Saved Incorrectly"
+    },
+    {
+      "erratum_id": "GNR12",
+      "status": "No Fix",
+      "title": "RDT MBM May Overcount Memory Bandwidth Measurements"
+    },
+    {
+      "erratum_id": "GNR13",
+      "status": "No Fix",
+      "title": "Intel QAT Accelerator May Violate ATS Invalidation Completion Ordering"
+    },
+    {
+      "erratum_id": "GNR14",
+      "status": "No Fix",
+      "title": "Intel QAT Accelerator Device May Not Invalidate PASID Supervisor-Privilege Translations"
+    },
+    {
+      "erratum_id": "GNR15",
+      "status": "No Fix",
+      "title": "RTTO May Occur at Lower Link Speed And Reduce Link Width"
+    },
+    {
+      "erratum_id": "GNR16",
+      "status": "No Fix",
+      "title": "PCIe Root Port May Fail to Set The RICFM Bit"
+    },
+    {
+      "erratum_id": "GNR17",
+      "status": "No Fix",
+      "title": "Intel IAA Drop Initial Bits Field in AECS May Not Clear When Drop Initial Bits field is 8 Times Source1 Size"
+    },
+    {
+      "erratum_id": "GNR18",
+      "status": "No Fix",
+      "title": "Intel IAA/Intel DSA May Not Report Interrupt PASID Check Failure Error"
+    },
+    {
+      "erratum_id": "GNR19",
+      "status": "No Fix",
+      "title": "The Processor May Drop Noncompliant Posted Peer-to-Peer Transactions"
+    },
+    {
+      "erratum_id": "GNR20",
+      "status": "No Fix",
+      "title": "Single Step on Branches Might be Missed When VMM Enables Notification On VM Exit"
+    },
+    {
+      "erratum_id": "GNR21",
+      "status": "No Fix",
+      "title": "Remapping Hardware May Not Generate a Page Request Group Response Message While Operating in Legacy Mode or Abort DMA Mode"
+    },
+    {
+      "erratum_id": "GNR22",
+      "status": "Fixed",
+      "title": "Remapping Hardware May Abort ZLR to Second-Stage Write Only Pages"
+    },
+    {
+      "erratum_id": "GNR23",
+      "status": "No Fix",
+      "title": "Remapping Hardware Does Not Perform Reserved (0) Check in Page Response Descriptor"
+    },
+    {
+      "erratum_id": "GNR24",
+      "status": "Fixed",
+      "title": "The Time-Stamp Counter May Report an Incorrect Value"
+    },
+    {
+      "erratum_id": "GNR25",
+      "status": "No Fix",
+      "title": "CHA UCNA Errors May Be Incorrectly Controlled by MC7_CTL Enable Bits"
+    },
+    {
+      "erratum_id": "GNR26",
+      "status": "No Fix",
+      "title": "Errors May Occur During TOR CrashDump"
+    },
+    {
+      "erratum_id": "GNR27",
+      "status": "No Fix",
+      "title": "TOR_TIMEOUT May Occur Due to RID Values Outside Range Limit"
+    },
+    {
+      "erratum_id": "GNR28",
+      "status": "Removed",
+      "title": "Removed"
+    },
+    {
+      "erratum_id": "GNR29",
+      "status": "No Fix",
+      "title": "RETRY_RD_ERR_LOG_MISC.DDR5_9x4_half_device Bit May Be Incorrect"
+    },
+    {
+      "erratum_id": "GNR30",
+      "status": "No Fix",
+      "title": "Intel DSA Memory Write with Incorrect Parity May Result in a System Crash"
+    },
+    {
+      "erratum_id": "GNR31",
+      "status": "No Fix",
+      "title": "Intel IAA Expand Operation With PRLE Format Input May Return an Error"
+    },
+    {
+      "erratum_id": "GNR32",
+      "status": "No Fix",
+      "title": "RDT MBA Cannot Throttle to Minimum Bandwidth"
+    },
+    {
+      "erratum_id": "GNR33",
+      "status": "No Fix",
+      "title": "APPP Error May be Logged Incorrectly in Machine Check Status Register ADDRV"
+    },
+    {
+      "erratum_id": "GNR34",
+      "status": "No Fix",
+      "title": "Intel DSA Does Not Report IDPT Entry in SWERROR or Event Log"
+    },
+    {
+      "erratum_id": "GNR35",
+      "status": "No Fix",
+      "title": "UBOXERRMISC_CFG Registers Do Not Log Errors"
+    },
+    {
+      "erratum_id": "GNR36",
+      "status": "No Fix",
+      "title": "Intel DSA and Intel IAA Devices May Cause a Machine Check"
+    },
+    {
+      "erratum_id": "GNR37",
+      "status": "No Fix",
+      "title": "Intel DSA and Intel IAA Devices May Cause Invalid Translation Caching"
+    },
+    {
+      "erratum_id": "GNR38",
+      "status": "No Fix",
+      "title": "Incorrect FROM_IP Value For an RTM Abort in BTM or BTS May be Observed"
+    },
+    {
+      "erratum_id": "GNR39",
+      "status": "No Fix",
+      "title": "Intel PT Trace May Contain Incorrect Data When Configured With Single Range Output Larger Than 4KB"
+    },
+    {
+      "erratum_id": "GNR40",
+      "status": "No Fix",
+      "title": "S and AR Bits of MCi_STATUS Registers Unexpectedly Cleared by UCNA or CE"
+    },
+    {
+      "erratum_id": "GNR41",
+      "status": "No Fix",
+      "title": "Completion Timeout When Using Link IDE And Selective IDE"
+    },
+    {
+      "erratum_id": "GNR42",
+      "status": "No Fix",
+      "title": "Mirrored 128b ECC Mode May Not Log DRAM Address With Poison"
+    },
+    {
+      "erratum_id": "GNR43",
+      "status": "No Fix",
+      "title": "Processor May Hang When AMX_OPS_RETIRED PMON Event is Counted"
+    },
+    {
+      "erratum_id": "GNR44",
+      "status": "Fixed",
+      "title": "Some PECI Wire Commands May Not be Serviced"
+    },
+    {
+      "erratum_id": "GNR45",
+      "status": "No Fix",
+      "title": "System Hang When Page Request Message Issued From Discrete Device"
+    },
+    {
+      "erratum_id": "GNR46",
+      "status": "No Fix",
+      "title": "PLR and PEM PCS_PSTATE Not Asserted or Incremented"
+    },
+    {
+      "erratum_id": "GNR47",
+      "status": "Fixed",
+      "title": "Invalid BMC Frame Data During Reset Cycling"
+    },
+    {
+      "erratum_id": "GNR48",
+      "status": "No Fix",
+      "title": "Unable to Access 32-bit Address MMIO Registers Out of Band"
+    },
+    {
+      "erratum_id": "GNR49",
+      "status": "No Fix",
+      "title": "PCIe TLP May be Lost After Link Down Event"
+    },
+    {
+      "erratum_id": "GNR50",
+      "status": "No Fix",
+      "title": "Intel IAA Decompression Logic May Return Incorrect Values in Completion Record When All Source 1 Data is Dropped"
+    },
+    {
+      "erratum_id": "GNR51",
+      "status": "No Fix",
+      "title": "Remapping Hardware with Major Version Number 6 Incorrectly Advertises the ESRTPS Support"
+    },
+    {
+      "erratum_id": "GNR52",
+      "status": "No Fix",
+      "title": "Reserved(0) Check For a PASID Table Entry May Not Happen For a DMA Request"
+    },
+    {
+      "erratum_id": "GNR53",
+      "status": "No Fix",
+      "title": "Remapping Hardware Will Not Report The PASID Value For RTA.2 Faults in Modes Other Than Scalable Mode"
+    },
+    {
+      "erratum_id": "GNR54",
+      "status": "No Fix",
+      "title": "Remapping Hardware Does Not Perform a Reserved(0) Check in Interrupt Remap Table Entry"
+    },
+    {
+      "erratum_id": "GNR55",
+      "status": "No Fix",
+      "title": "Unexpected Recoveries With ASPM L1 in CXL Endpoint"
+    },
+    {
+      "erratum_id": "GNR56",
+      "status": "No Fix",
+      "title": "PCIe Infinite Recovery Loop During Link Equalization"
+    },
+    {
+      "erratum_id": "GNR57",
+      "status": "No Fix",
+      "title": "Incorrect B2CMI MCi_STATUS_SHADOW.CORRCOUNT Value"
+    },
+    {
+      "erratum_id": "GNR58",
+      "status": "Fixed",
+      "title": "Boot Failure During BIOS Update With Missing CHA RTID Table"
+    },
+    {
+      "erratum_id": "GNR59",
+      "status": "Fixed",
+      "title": "Incorrect RAPL PPL1 Limit"
+    },
+    {
+      "erratum_id": "GNR60",
+      "status": "No Fix",
+      "title": "Incorrect Values For CHA ALL0 And CHA ALL1"
+    },
+    {
+      "erratum_id": "GNR61",
+      "status": "Fixed",
+      "title": "Internal Timer Machine Check Error May Cause System Hang"
+    },
+    {
+      "erratum_id": "GNR62",
+      "status": "Fixed",
+      "title": "REP SCASB or REP CMPSB Instructions May Return Incorrect Results"
+    },
+    {
+      "erratum_id": "GNR63",
+      "status": "Fixed",
+      "title": "System Hang During Sideband And Traffic To B2CXL"
+    },
+    {
+      "erratum_id": "GNR64",
+      "status": "No Fix",
+      "title": "SYS_RESET_N Trigger May Lead to MCA_GPSB_TIMEOUT"
+    },
+    {
+      "erratum_id": "GNR65",
+      "status": "Fixed",
+      "title": "Intel OOBM Services Module RDIAMSREX Command Unable to Access MSRs Under IERR Conditions"
+    },
+    {
+      "erratum_id": "GNR66",
+      "status": "No Fix",
+      "title": "CXL Mode Incorrectly Identifies ASPM L1 Aborts"
+    },
+    {
+      "erratum_id": "GNR67",
+      "status": "No Fix",
+      "title": "PCIe Root Port May Not Reduce Link Width"
+    },
+    {
+      "erratum_id": "GNR68",
+      "status": "No Fix",
+      "title": "Intel PT Incorrect CR3-Filtering"
+    },
+    {
+      "erratum_id": "GNR69",
+      "status": "No Fix",
+      "title": "Address May Not be Logged For a UCR Error Detected in The MLC"
+    },
+    {
+      "erratum_id": "GNR70",
+      "status": "No Fix",
+      "title": "Incorrect Last Branch From Value in BTS Branch Record During a Task Switch"
+    },
+    {
+      "erratum_id": "GNR71",
+      "status": "No Fix",
+      "title": "VMREAD/VMWRITE Instructions May Not Fail When Accessing an Unsupported Field in VMCS"
+    },
+    {
+      "erratum_id": "GNR72",
+      "status": "No Fix",
+      "title": "PMON Unit Control Unfreeze May Cause COUNTERVALUE Registers to Overcount"
+    },
+    {
+      "erratum_id": "GNR73",
+      "status": "Fixed",
+      "title": "HPR_CAUSE0 Not Cleared With a Global Reset or Wake Event"
+    },
+    {
+      "erratum_id": "GNR74",
+      "status": "No Fix",
+      "title": "Performance Monitoring Event MEMORY_ACTIVITY.STALLS_L2_MISS May Undercount"
+    },
+    {
+      "erratum_id": "GNR75",
+      "status": "Fixed",
+      "title": "System Reset May Incorrectly Overwrite Previous Crashlog"
+    },
+    {
+      "erratum_id": "GNR76",
+      "status": "No Fix",
+      "title": "Instruction Timeout VM Exit Will Not Set Guest RFLAGS.RF During #UD"
+    },
+    {
+      "erratum_id": "GNR77",
+      "status": "No Fix",
+      "title": "Unexpected System Software Behavior on Systems With Intel Hyper-Threading Technology Enabled"
+    },
+    {
+      "erratum_id": "GNR78",
+      "status": "No Fix",
+      "title": "Debug Exceptions May be Lost or Misreported When MOV SS or POP SS Instruction is Not Followed by a Write to SP"
+    },
+    {
+      "erratum_id": "GNR79",
+      "status": "No Fix",
+      "title": "Certain VMCS Fields May be Incorrect During STM to VMX Transitions"
+    },
+    {
+      "erratum_id": "GNR80",
+      "status": "No Fix",
+      "title": "ICR Read May Not Generate an APIC-Access VM Exit"
+    },
+    {
+      "erratum_id": "GNR81",
+      "status": "Fixed",
+      "title": "MPX_FUSE_OVERRIDE Register May Trigger General Protection Fault"
+    },
+    {
+      "erratum_id": "GNR82",
+      "status": "No Fix",
+      "title": "ECC Error May be Logged as UECC Error With MRDIMM"
+    },
+    {
+      "erratum_id": "GNR83",
+      "status": "No Fix",
+      "title": "Execution of VAESIMC or VAESKEYGENASSIST With an Illegal Value For VEX.vvvv May Produce a #NM Exception"
+    },
+    {
+      "erratum_id": "GNR84",
+      "status": "Fixed",
+      "title": "TRL Limits Not Updated After Dynamic Intel SST Level Change"
+    },
+    {
+      "erratum_id": "GNR85",
+      "status": "No Fix",
+      "title": "Non-Zeroed Telemetry Buffer Counter"
+    },
+    {
+      "erratum_id": "GNR86",
+      "status": "No Fix",
+      "title": "Max Time Window Not Clamped For DRAM RAPL"
+    },
+    {
+      "erratum_id": "GNR87",
+      "status": "Fixed",
+      "title": "Incorrect Processor Voltage Regulator Power State During Idle Conditions"
+    },
+    {
+      "erratum_id": "GNR88",
+      "status": "Fixed",
+      "title": "Subsequent eSPI Virtual Wire NMI Events Not Recognized After Initial NMI"
+    },
+    {
+      "erratum_id": "GNR89",
+      "status": "Fixed",
+      "title": "Processor Core Frequency May Exceed Maximum Performance"
+    },
+    {
+      "erratum_id": "GNR90",
+      "status": "Fixed",
+      "title": "RDMSR to IA32_MCG_EXT_CTL May Not Generate #GP"
+    },
+    {
+      "erratum_id": "GNR91",
+      "status": "Fixed",
+      "title": "Incorrect Completion Reporting During Intel In-field Scan Initialization"
+    },
+    {
+      "erratum_id": "GNR92",
+      "status": "Fixed",
+      "title": "MCTP Commands Over PCIe During Intel VMD Discovery"
+    },
+    {
+      "erratum_id": "GNR93",
+      "status": "Fixed",
+      "title": "Overwritten Turbo Ratio Limit MSR (1ADh)"
+    },
+    {
+      "erratum_id": "GNR94",
+      "status": "Fixed",
+      "title": "Incorrect Intel OOBM Services Module Crashlog Watcher Completion Code on Subsequent Commands"
+    },
+    {
+      "erratum_id": "GNR95",
+      "status": "No Fix",
+      "title": "Incorrect Guest RFLAGS.RF on VM Entry"
+    },
+    {
+      "erratum_id": "GNR96",
+      "status": "No Fix",
+      "title": "Unexpected #PF Exception Might be Serviced Before a #GP Exception"
+    },
+    {
+      "erratum_id": "GNR97",
+      "status": "No Fix",
+      "title": "Incorrect MCACOD For L2 MCE"
+    },
+    {
+      "erratum_id": "GNR98",
+      "status": "No Fix",
+      "title": "MCE When Early OS Microcode Update to MCU 0x1000405 Release or Later"
+    },
+    {
+      "erratum_id": "GNR99",
+      "status": "Fixed",
+      "title": "Execution of IRET in Compatibility Mode May Free Supervisor Shadow Stack Token"
+    },
+    {
+      "erratum_id": "GNR100",
+      "status": "No Fix",
+      "title": "CMI Parity Error is Not Logged During WDB RF Conflict"
+    },
+    {
+      "erratum_id": "GNR101",
+      "status": "No Fix",
+      "title": "Incorrect Minimum Runtime Microcode Update Revision in 0x1000423 Release"
+    },
+    {
+      "erratum_id": "GNR102",
+      "status": "No Fix",
+      "title": "DICE AliasID Certificate DiceTcbInfo Encoding Deviation"
+    },
+    {
+      "erratum_id": "GNR103",
+      "status": "No Fix",
+      "title": "PIROM Core Count Incorrect SST-PP Reporting"
+    }
+  ],
+  "targeted_detail_adjudications": [
+    {
+      "item_id": "GNR83",
+      "title": "Execution of VAESIMC or VAESKEYGENASSIST With an Illegal Value For VEX.vvvv May Produce a #NM Exception",
+      "source_anchor": {
+        "html_detail_lines": [
+          937,
+          944
+        ],
+        "summary_table_row": "GNR83",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "VAESIMC and VAESKEYGENASSIST should raise #UD when the VEX.vvvv field is not 1111b. On affected Birch Stream product conditions, if CR0.TS=1, the processor may instead raise #NM.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "architectural_decode_rule": {
+        "encoding_condition": "VEX.vvvv must equal 1111b",
+        "invalid_encoding_result": "INVALID_ENCODING",
+        "architectural_exception": "#UD",
+        "changed": false
+      },
+      "product_execution_anomaly": {
+        "condition": "CR0.TS=1",
+        "observed_exception": "#NM may replace #UD"
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Do not treat the anomalous #NM result as making the illegal VEX encoding valid or as evidence that the instruction is supported. Decode validity remains governed by the encoding; product-specific exception behavior is separate.",
+      "creates_decoder_vector": false,
+      "no_overread_or_length_rule_change": true,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR76",
+      "title": "Instruction Timeout VM Exit Will Not Set Guest RFLAGS.RF During #UD",
+      "source_anchor": {
+        "html_detail_lines": [
+          876,
+          883
+        ],
+        "summary_table_row": "GNR76",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "When instruction-timeout VM-execution control is enabled and a VM exit with basic exit reason 75 occurs during delivery of #UD, Guest RFLAGS.RF (bit 16) is not set; resuming at the same instruction with a guest instruction breakpoint may cause repeated #DB.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "architectural_decode_rule": {
+        "changed": false,
+        "exception_recognition": "#UD delivery"
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Virtualization/debug runtime caveat only; no generic decoder vector.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR71",
+      "title": "VMREAD/VMWRITE Instructions May Not Fail When Accessing an Unsupported Field in VMCS",
+      "source_anchor": {
+        "html_detail_lines": [
+          836,
+          842
+        ],
+        "summary_table_row": "GNR71",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "A VMREAD or VMWRITE to an unsupported VMCS field should set ZF, record VM-instruction error 0Ch and leave the VMREAD destination unmodified. The processor may instead clear ZF, leave the error field unchanged and modify the VMREAD destination.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [
+          "VMREAD",
+          "VMWRITE"
+        ]
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "VMX execution semantics caveat only; no generic decoder vector.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR78",
+      "title": "Debug Exceptions May be Lost or Misreported When MOV SS or POP SS Instruction is Not Followed by a Write to SP",
+      "source_anchor": {
+        "html_detail_lines": [
+          892,
+          899
+        ],
+        "summary_table_row": "GNR78",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "If MOV SS or POP SS generated a debug exception and is not followed by an explicit SP write, the processor may lose the debug exception or misreport DR6 causes.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [
+          "MOV SS",
+          "POP SS"
+        ]
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Execution/debug semantics caveat only; no generic decoder vector.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR96",
+      "title": "Unexpected #PF Exception Might be Serviced Before a #GP Exception",
+      "source_anchor": {
+        "html_detail_lines": [
+          1041,
+          1051
+        ],
+        "summary_table_row": "GNR96",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "Instructions longer than 15 bytes should raise #GP. Under listed page/32-byte-chunk placement conditions, a page fault from a subsequent page may be serviced before #GP.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "architectural_decode_rule": {
+        "architectural_max_instruction_length": 15,
+        "overlength_result": "INVALID_ENCODING",
+        "exception_precedence_anomaly": "#PF may precede #GP under documented product-specific fetch conditions",
+        "changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Do not accept an instruction longer than 15 bytes; this exception-precedence anomaly does not authorize reading beyond the caller-provided span.",
+      "dprb_boundary": {
+        "architectural_max_instruction_length": 15,
+        "read_beyond_caller_span_allowed": false,
+        "decode_overlength_as_valid": false
+      },
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    }
+  ],
+  "cross_document_existing_adjudications": [
+    {
+      "item_id": "MTL084",
+      "source_document_id": "792254-026",
+      "current_revision": "026",
+      "classification": "PRODUCT_EXECUTION_ERRATUM",
+      "source_page": 65,
+      "source_pdf_sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
+      "relation": "Same AVX-IFMA missing-#UD exception anomaly; remains a previously adjudicated A3.3 item. CPUID.07H.01H:EAX[23] remains the feature gate."
+    },
+    {
+      "item_id": "ARL079",
+      "source_document_id": "834774-025",
+      "current_revision": "025",
+      "classification": "PRODUCT_EXECUTION_ERRATUM",
+      "source_page": 63,
+      "source_pdf_sha256": "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7",
+      "relation": "Same AVX-IFMA missing-#UD exception anomaly in the Series 2 family; preserve the existing A3.3 adjudication."
+    },
+    {
+      "item_id": "MTL078",
+      "source_document_id": "792254-026",
+      "current_revision": "026",
+      "classification": "PRODUCT_EXECUTION_ERRATUM",
+      "source_page": 61,
+      "source_pdf_sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
+      "relation": "Instruction-timeout VM-exit/RF state anomaly during #UD; no decode validity change."
+    },
+    {
+      "item_id": "ARL067",
+      "source_document_id": "834774-025",
+      "current_revision": "025",
+      "classification": "PRODUCT_EXECUTION_ERRATUM",
+      "source_page": 57,
+      "source_pdf_sha256": "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7",
+      "relation": "Same instruction-timeout VM-exit/RF state anomaly; preserve the existing A3.3 adjudication."
+    }
+  ],
+  "non_promotion_rules": [
+    "GNR83 does not make an illegal VEX.vvvv encoding valid; retain the architectural invalid-encoding result and record the CR0.TS-dependent #NM anomaly as product execution behavior.",
+    "GNR96 does not change the architectural 15-byte maximum or authorize reading beyond the caller-provided span.",
+    "VMREAD/VMWRITE, MOV SS/POP SS and instruction-timeout VM-exit errata change product execution/debug behavior after instruction recognition; they do not alter generic decode validity.",
+    "MTL084 and ARL079 remain existing A3.3 rows; this expansion links them without duplicating or reclassifying their canonical source evidence.",
+    "835486 is public HTML evidence only. No PDF byte hash, exact stepping mapping or canonical source pin is asserted.",
+    "Every remaining 835486 summary entry is inventoried but not detail-adjudicated by this increment.",
+    "The full 35-ID Intel universe, full EDC catalog, other blocked-document details, all specification changes/clarifications and full product applicability remain open."
+  ],
+  "exit_gates": [
+    "A3.4.4-B: acquire and independently byte-pin 835486 Rev017US if public access permits; otherwise preserve a typed blocker and do not bypass access restrictions.",
+    "A3.4.4-C: inspect remaining potentially decoder-relevant entries in the full 835486 detail section and all 35 linked documents.",
+    "A3.4.5: reconcile current-revision changes, errata, clarifications and product/stepping applicability across the declared Intel set.",
+    "A3.4.6: close the declared Intel source scope only when the full catalog census and every required detail/byte/use gate have evidence.",
+    "A4: resolve Vol1 Rev3.25 and Vol4 Rev3.27 from official AMD source pages and preserve Vol5 NDA restriction; source-use permission for Vol2/Vol3 is still not adjudicated.",
+    "B/C/D vector schema, source-derived vectors and corpus freeze remain blocked by these source/rights gaps."
+  ],
+  "result": {
+    "summary_rows": 103,
+    "active_rows": 102,
+    "detailed_public_html_screen_rows": 5,
+    "cross_document_existing_refs": 4,
+    "source_document_835486_byte_pinned": false,
+    "source_use_terms_cleared": false,
+    "full_intel_catalog_complete": false,
+    "full_errata_detail_inventory_complete": false,
+    "exact_stepping_applicability_complete": false,
+    "decoder_vectors_derived": 0,
+    "corpus_frozen": false,
+    "technical_state": "NOT_FULLY_QUALIFIED"
+  }
+}

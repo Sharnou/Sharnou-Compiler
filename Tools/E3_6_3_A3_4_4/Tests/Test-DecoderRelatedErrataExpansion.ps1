@@ -1,0 +1,67 @@
+[CmdletBinding()]
+param()
+Set-StrictMode -Version Latest
+$ErrorActionPreference='Stop'
+$ledgerPath=Join-Path $PSScriptRoot '..\..\..\Docs\H4.0-E.3.6.3-A3.4.4-Decoder-Related-Errata-Expansion.json'
+$j=Get-Content -LiteralPath $ledgerPath -Raw -Encoding UTF8|ConvertFrom-Json -ErrorAction Stop
+$script:passed=0
+function Assert-True{param([bool]$Condition,[string]$Message);if(-not $Condition){throw $Message};$script:passed++;Write-Host ('PASS: '+$Message)}
+function Assert-Rejects{param([scriptblock]$Action,[string]$Message);$rejected=$false;try{& $Action}catch{$rejected=$true};Assert-True $rejected $Message}
+function Test-Ledger($x){
+ if($x.artifact -cne 'SHARNOU.H4.E3.6.3.A3_4_4_INTEL_DECODER_RELATED_ERRATA_EXPANSION'){return $false}
+ if($x.status -cne 'PARTIAL_ONE_DOCUMENT_SUMMARY_INVENTORY_AND_TARGETED_DETAIL_SCREEN'){return $false}
+ if($x.inventory.document_id -cne '835486-017US' -or $x.inventory.summary_row_count -ne 103){return $false}
+ if(@($x.summary_table_rows).Count -ne 103 -or @($x.summary_table_rows.erratum_id|Select-Object -Unique).Count -ne 103){return $false}
+ if($x.inventory.pdf_byte_pin_status -cne 'NOT_PINNED' -or $x.expansion_document.pdf_sha256 -ne $null -or $x.expansion_document.pdf_byte_length -ne $null){return $false}
+ if($x.governing_policy.canonical_source_register_modified -ne $false -or $x.governing_policy.decoder_vectors_derived -ne $false -or $x.governing_policy.corpus_frozen -ne $false){return $false}
+ foreach($r in $x.targeted_detail_adjudications){
+  if(@($x.summary_table_rows|Where-Object{$_.erratum_id -eq $r.item_id}).Count -ne 1){return $false}
+  if($r.source_document_id -ne '835486-017US' -or $r.technical_classification -ne 'PRODUCT_EXECUTION_ERRATUM'){return $false}
+  if($r.creates_decoder_vector -ne $false -or $r.adjudication_status -notmatch '^PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW'){return $false}
+ }
+ $g83=@($x.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR83'})[0]
+ if($g83.architectural_decode_rule.invalid_encoding_result -ne 'INVALID_ENCODING' -or $g83.architectural_decode_rule.changed -ne $false -or $g83.product_execution_anomaly.condition -ne 'CR0.TS=1'){return $false}
+ $g96=@($x.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR96'})[0]
+ if($g96.dprb_boundary.architectural_max_instruction_length -ne 15 -or $g96.dprb_boundary.read_beyond_caller_span_allowed -ne $false){return $false}
+ return $true
+}
+Assert-True ($j.artifact -eq 'SHARNOU.H4.E3.6.3.A3_4_4_INTEL_DECODER_RELATED_ERRATA_EXPANSION') 'ledger schema identity is exact'
+Assert-True ($j.source_bindings.a3_3_ledger_blob_sha1 -eq '93b36bba3d58b523274aaec0cef075afce9b4c6b') 'A3.3 parent ledger is blob-pinned'
+Assert-True ($j.source_bindings.a3_4_3_catalog_blob_sha1 -eq '7be30dd6b35b80b247da1f6484b1f4e3916b8250') 'A3.4.3 parent catalog is blob-pinned'
+Assert-True ($j.inventory.document_id -eq '835486-017US') 'correct public EDC document identity is selected'
+Assert-True ($j.inventory.summary_row_count -eq 103 -and $j.inventory.active_summary_row_count -eq 102) '103 summary IDs including the removed GNR28 row are retained'
+Assert-True (@($j.summary_table_rows.erratum_id|Select-Object -Unique).Count -eq 103) 'all summary row IDs are unique'
+Assert-True (@($j.summary_table_rows|Where-Object{$_.erratum_id -eq 'GNR28' -and $_.status -eq 'Removed'}).Count -eq 1) 'removed GNR28 is preserved as Removed, not silently dropped'
+Assert-True (@($j.summary_table_rows|Where-Object{$_.erratum_id -eq 'GNR83' -and $_.status -eq 'No Fix'}).Count -eq 1) 'GNR83 summary row status is preserved'
+Assert-True ($j.targeted_detail_adjudications.Count -eq 5) 'five targeted detail records are explicitly represented'
+Assert-True (@($j.targeted_detail_adjudications.item_id|Select-Object -Unique).Count -eq 5) 'five targeted detail IDs are unique'
+Assert-True (@($j.cross_document_existing_adjudications.item_id|Select-Object -Unique).Count -eq 4) 'four existing A3.3 items are referenced without duplicate item creation'
+Assert-True ($j.expansion_document.classification -eq 'Public' -and $j.expansion_document.revision -eq '017US') 'public document metadata and revision are explicit'
+Assert-True ($j.expansion_document.pdf_byte_pin_status -eq 'NOT_PINNED' -and $null -eq $j.expansion_document.pdf_sha256) 'public HTML is not misrepresented as a byte pin'
+Assert-True ($j.governing_policy.source_use_permission -ne 'CLEARED_FOR_PROJECT_USE') 'source-use permission is not silently granted'
+Assert-True ($j.governing_policy.decoder_vectors_derived -eq $false -and $j.governing_policy.corpus_frozen -eq $false) 'no vector or corpus promotion is claimed'
+Assert-True (Test-Ledger $j) 'complete ledger invariants pass'
+$g83=@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR83'})[0]
+Assert-True ($g83.architectural_decode_rule.invalid_encoding_result -eq 'INVALID_ENCODING') 'GNR83 illegal VEX.vvvv remains architecturally invalid'
+Assert-True ($g83.product_execution_anomaly.condition -eq 'CR0.TS=1') 'GNR83 CR0.TS condition is preserved'
+Assert-True ($g83.decoder_oracle_effect -eq 'NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY') 'GNR83 does not alter decoder validity'
+$g96=@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR96'})[0]
+Assert-True ($g96.dprb_boundary.architectural_max_instruction_length -eq 15 -and -not $g96.dprb_boundary.read_beyond_caller_span_allowed) 'GNR96 cannot weaken the 15-byte/no-overread boundary'
+$g71=@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR71'})[0]
+Assert-True ($g71.decoder_oracle_effect -eq 'NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY') 'VMREAD/VMWRITE erratum remains outside generic decoder validity'
+Assert-True (@($j.cross_document_existing_adjudications|Where-Object{$_.item_id -eq 'MTL084' -and $_.source_document_id -eq '792254-026'}).Count -eq 1) 'MTL084 cross-reference points to the pinned 792254 source'
+Assert-True (@($j.cross_document_existing_adjudications|Where-Object{$_.item_id -eq 'ARL079' -and $_.source_document_id -eq '834774-025'}).Count -eq 1) 'ARL079 cross-reference points to the pinned 834774 source'
+$bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.expansion_document.pdf_sha256='a'*64
+Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'Unpinned source hash was promoted'}} 'mutation: unpinned 835486 cannot acquire a fabricated hash'
+$bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.targeted_detail_adjudications[0].creates_decoder_vector=$true
+Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'erratum created a vector'}} 'mutation: errata do not create decode vectors without a normative rule change'
+$bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.targeted_detail_adjudications[0].technical_classification='DECODE_RULE_CHANGE'
+Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'classification promoted'}} 'mutation: product execution erratum cannot be silently reclassified'
+$bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.targeted_detail_adjudications[4].dprb_boundary.read_beyond_caller_span_allowed=$true
+Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'DPRB overread allowed'}} 'mutation: GNR96 cannot authorize caller-span overread'
+$bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.summary_table_rows=@($bad.summary_table_rows|Select-Object -Skip 1)
+Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'summary row missing'}} 'mutation: missing summary row is detected'
+$bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.governing_policy.corpus_frozen=$true
+Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'corpus frozen'}} 'mutation: corpus freeze cannot be promoted by errata inventory'
+if($script:passed -ne 29){throw ('Expected 29 assertions; actual '+$script:passed)}
+Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/29 PASS')
