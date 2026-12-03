@@ -38,7 +38,7 @@ Assert-True (@($j.targeted_detail_adjudications.item_id|Select-Object -Unique).C
 Assert-True (@($j.cross_document_existing_adjudications.item_id|Select-Object -Unique).Count -eq 4) 'four existing A3.3 items are referenced without duplicate item creation'
 Assert-True ($j.expansion_document.classification -eq 'Public' -and $j.expansion_document.revision -eq '017US') 'public document metadata and revision are explicit'
 Assert-True ($j.expansion_document.pdf_byte_pin_status -eq 'NOT_PINNED' -and $null -eq $j.expansion_document.pdf_sha256) 'public HTML is not misrepresented as a byte pin'
-Assert-True ($j.governing_policy.source_use_permission -ne 'CLEARED_FOR_PROJECT_USE') 'source-use permission is not silently granted'
+Assert-True ($j.expansion_document.source_use_permission -eq 'NOT_ADJUDICATED') 'source-use permission is explicitly unadjudicated'
 Assert-True ($j.governing_policy.decoder_vectors_derived -eq $false -and $j.governing_policy.corpus_frozen -eq $false) 'no vector or corpus promotion is claimed'
 Assert-True (Test-Ledger $j) 'complete ledger invariants pass'
 $g83=@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR83'})[0]
