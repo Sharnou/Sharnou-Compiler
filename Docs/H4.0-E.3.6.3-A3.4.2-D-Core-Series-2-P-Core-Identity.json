@@ -1,0 +1,67 @@
+{
+  "artifact": "SHARNOU.H4.E3.6.3.A3_4_2_D_CORE_SERIES_2_P_CORE_IDENTITY_ADJUDICATION",
+  "schema_version": "1.0.0",
+  "created_date": "2026-12-03",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "status": "DEFERRED_NO_PUBLIC_SPECIFICATION_UPDATE_ID_CONFIRMED",
+  "source_scope": {
+    "source_topic": "Intel Core Series 2 processors with P-cores",
+    "official_product_announcement": "https://www.intel.com/content/www/us/en/newsroom/news/client-computing/intel-launches-core-series-2-processors-expands-edge-ai-portfolio.html",
+    "official_product_family_page": "https://www.intel.com/content/www/us/en/products/details/processors/core/edge.html",
+    "announcement_date": "2026-03-09",
+    "candidate_reference_origin": "Docs/H4.0-E.3.6.3-A3.4.0-Intel-Microcode-Release-Note-Candidate-Census.json",
+    "source_reference_tag": "20260811",
+    "exact_specification_update_document_id": null,
+    "exact_specification_update_title": null,
+    "exact_official_specification_update_url": null,
+    "exact_revision": null,
+    "exact_publication_date": null,
+    "source_pdf_sha256": null,
+    "source_pdf_byte_length": null
+  },
+  "identity_review": {
+    "disposition": "DEFER",
+    "findings": [
+      "The official product announcement confirms the Core Series 2 product family with P-cores, but does not identify an associated Specification Update document number or PDF.",
+      "The official Core product-family page is a product catalogue, not a Specification Update identity record.",
+      "The earlier discovery pass did not capture a document ID or a direct Specification Update URL for this exact family.",
+      "The Intel Datasheets and Specification Updates EDC catalog has not yet been exhaustively enumerated and compared for this product family."
+    ],
+    "evidence_boundary": "This is a bounded discovery result. It does not prove that no Specification Update exists, that no internal/customer document exists, or that the Intel EDC catalog contains no applicable entry."
+  },
+  "exclusions": [
+    {
+      "id": "834774",
+      "title": "Intel Core Ultra Processors (Series 2) Specification Update",
+      "disposition": "NOT_AN_ALIAS",
+      "reason": "Core Ultra Series 2 is a distinct product family from Core Series 2 with P-cores. Product name similarity is not document identity."
+    },
+    {
+      "id": "615781",
+      "title": "Intel Core Processors (Series 2) performance index",
+      "disposition": "NOT_A_SPECIFICATION_UPDATE",
+      "reason": "A performance-index/product-information record is not a Specification Update and cannot supply a normative errata or decoder-source identity."
+    }
+  ],
+  "non_promotion": {
+    "canonical_source_register_modified": false,
+    "canonical_source_pin_counts_promoted": false,
+    "document_id_inferred": false,
+    "revision_inferred": false,
+    "pdf_url_guessed": false,
+    "sha256_claimed": false,
+    "corpus_vectors_derived": false,
+    "corpus_use_allowed": false,
+    "owner_approval_required": false,
+    "owner_approval_claimed": false
+  },
+  "closure_requirements": [
+    "Obtain an Intel EDC public product/document record explicitly associating the Core Series 2 with P-cores to a Specification Update document number; or",
+    "Obtain an authoritative complete Intel EDC Datasheets and Specification Updates catalog export/versioned listing and demonstrate that no applicable public Specification Update is present within the declared search scope.",
+    "If a document is found, verify its product-family applicability, official document ID, revision/date, exact PDF bytes, byte length and SHA-256 through two independent transports.",
+    "Review publication/revision history and all errata or specification changes that could affect instruction decode validity, feature enumeration, processor signatures or applicable processor profiles.",
+    "Record a typed ACCEPT/REVISE/DEFER/EXCLUDE disposition for every relevant item; retain unresolved potential decoder impact as a blocker."
+  ],
+  "next_gate": "A3.4.3 authoritative Intel EDC catalog-completeness reconciliation; revisit this DEFER only when authoritative catalog evidence is available."
+}

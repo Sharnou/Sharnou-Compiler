@@ -1,0 +1,26 @@
+name: E.3.6.3-A3.4.2-D Core Series 2 P-core identity guard
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.3-A3.4.2-D-Core-Series-2-P-Core-Identity.json'
+      - 'Tools/E3_6_3_A3_4_2_D/**'
+      - '.github/workflows/intel-core-series2-pcore-identity.yml'
+permissions:
+  contents: read
+concurrency:
+  group: intel-core-series2-pcore-identity-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify-deferred-identity:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+      - name: Run fail-closed identity and non-promotion tests
+        shell: powershell
+        run: |
+          & .\Tools\E3_6_3_A3_4_2_D\Tests\Test-CoreSeries2PcoreIdentity.ps1
+          if (-not $?) { throw 'A3.4.2-D identity guard tests failed.' }
+          Write-Host 'A342D_IDENTITY_GUARDS_COMPLETE'
