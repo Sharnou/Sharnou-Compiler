@@ -1,12 +1,34 @@
 # Sharnou Compiler and Engine - Accepted Development Plan
 
-**Last maintained:** 2026-11-20 22:49 Africa/Cairo
+**Last maintained:** 2026-12-03 11:16 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
 **Current focus:** Milestone 7A - native control flow  
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
+
+## 0. Mandatory output qualification gate for every milestone (effective 2026-12-03)
+
+This rule governs every compiler, PE/ABI, decoder, graphics, renderer, Engine, IDE, Honour War, and SharnouDevAgent milestone, including sub-milestones and competing candidate branches.
+
+**No milestone may be selected, preferred over another, recommended as the next milestone, approved, accepted, promoted, or advanced until its actual output has been obtained, inspected, and qualified against explicit acceptance criteria.** This is a hard gate, not a planning preference.
+
+Qualification requires all applicable items below:
+
+1. **Exact identity:** bind the repository, branch, commit SHA, tree SHA, relevant source/test/fixture Git blob IDs and SHA-256 hashes, toolchain/runtime identity, and exact candidate artifact hashes. A branch name, PR title, plan, or prior chat summary is not an identity.
+2. **Actual output inspection:** obtain and inspect the real produced output for the milestone. Depending on scope this includes native PE files and their headers/directories/relocations/unwind data, machine code and branch destinations, generated schemas/corpora/reports, actual rendered frames or pixels, runtime state, service/process behavior, or agent checkpoint/restart artifacts. A workflow label or test count is not a substitute for the output itself.
+3. **Acceptance mapping:** map every mandatory requirement to a concrete check and observed output. Record expected versus actual behavior, positive/negative/boundary cases, failures, skips, inconclusive results, and unsupported capabilities. Do not silently waive missing checks.
+4. **Exact-head execution:** run the required tests on the exact candidate commit and bind each result to workflow/run/attempt/job/step, Windows runner, command, process exit code, and artifact. All mandatory suites must apply to the same candidate head and relevant produced artifacts unless the specification explicitly requires a different independently identified stage.
+5. **Artifact integrity and runtime proof:** verify artifact provenance and hashes independently where applicable. Native, graphics, Engine, service, and agent milestones require the runtime behavior specified by their acceptance criteria; static review, source presence, successful compilation, or unrelated regression tests do not establish runtime qualification.
+6. **Independent evidence and failure handling:** retain failed attempts and explain the actual defect or infrastructure/tool failure. Distinguish a test failure from a workflow/scheduler failure. A passing subset cannot hide failed, skipped, missing, stale, or inconclusive required checks.
+7. **Candidate comparison:** do not rank or choose among competing milestones/candidates until each candidate being compared has passed its own applicable output qualification. Compare only against the same explicit requirements and evidence standard. If any necessary output or evidence is unavailable, leave the decision **UNDECIDED / NOT QUALIFIED**.
+8. **Separate authorities:** product-scope authorization, permission to write source, permission to dispatch workflows, technical qualification, owner acceptance, merge, and promotion are distinct states. One never implies another. Do not infer owner approval from silence, a plan, an issue label, a passing workflow, or assistant judgment. Where owner approval is required, request/record it only after the technical qualification evidence is complete.
+
+Until the gate passes, report the milestone as **PROPOSED / NOT SELECTED / NOT QUALIFIED** (or **BLOCKED** with the exact missing evidence). Do not declare a successor milestone or present a preferred candidate. Continue only already-authorized evidence collection or prerequisite work that does not decide the milestone.
+
+Historical statements that a roadmap scope is USER-APPROVED mean only that the user approved the desired product scope. They do not select a particular implementation, qualify its output, approve a candidate branch, or mark any milestone complete. This Section 0 supersedes any older wording that could be read as allowing selection or advancement from a plan, partial CI pass, or uninspected artifact.
+
 
 ## 1. Product objective
 
