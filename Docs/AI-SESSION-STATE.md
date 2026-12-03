@@ -1875,3 +1875,12 @@ The final Intel A2 source-pin run is 47058584672/job 144088066442 on head `88c53
 - Historical failed runs 47084242691, 47084384082 and 47084521155 are preserved; final run 47084755208 passed.
 - Next: A3.4.1-B cover/revision audit for 12 newly pinned docs; A3.4.1-C resolve official EDC routes or document blockers for 20 blocked; A3.4.2 legacy URL/title-only mapping; A3.4.3 complete EDC catalog reconciliation; A3.4.4 per-document item inventory; A3.4.5 complete item-level decoder-impact adjudication; A3.4.6 Intel source closure. A4 AMD source/use-terms disposition and E.3.6.4-ABI remain parallel.
 - No source vector, SKU selection, frozen corpus, native Decoder A/B, native pointer ABI, or physical read proof is claimed.
+
+
+## Final A3.4.1 report-bearing revision qualification — 2026-12-03
+
+- The report/register/AI-record revision at HEAD `928812c0f295252b761d139be7ba16a194071d64`, tree `c3d941a6141d46133a7fc33456862d3d7a3cd8fc`, passed exact-head Windows Stage 7A push run **47086337893** / job **144183296595**.
+- Results: R2.6 170/170; R2.7.1–R2.7.9 153/153; source encoding 5/5; repository 84/84 UTF-8/no-BOM; Stage 7A 23/23; exact-head evidence binding 102 files.
+- Artifact 15709681055; ZIP 10,210 bytes, SHA-256 `ebc38ebcdb8b164fc7aaa129848be9d036de96cc913f059fb12240003801dff2`; embedded JSON 33,097 bytes, SHA-256 `506ab4362d8a19531c03f93f6afea2cecc6db09d0b5bd907c773d14ab0ada2ad`. Both hashes were recomputed locally; embedded HEAD/tree/status match.
+- This is a push-run qualification only. No same-head PR event qualification is claimed.
+- Source set remains PARTIAL: 26/46 pinned, 20/46 blocked; no vectors/corpus. Current next steps remain A3.4.1-B/C, A3.4.2, A3.4.3, A3.4.4, A3.4.5, A3.4.6; A4 AMD terms and E.3.6.4-ABI in parallel.

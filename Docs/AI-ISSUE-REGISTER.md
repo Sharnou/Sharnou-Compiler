@@ -1023,3 +1023,13 @@ Final documentation-bearing HEAD `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5` pass
 - Stage7A exact code-head push run 47084754907/job 144177703026 SUCCESS: R2.6 170/170; R2.7 151/151; encoding 5/5; repo 83/83; Stage7A 23/23; evidence bindings 101. Artifact 15707757804; ZIP SHA `0379d0cfa2b6b61c04d5b5137a497fc094115c8d9b69ffacf07d3a9736ada43f`; embedded JSON SHA `a177c7ce2f55443c44e728fde57498dd7359ef79c1aefcd7ab16deb221d3e74a`. No same-head pull_request event claim.
 - Next: A3.4.1-B exact cover/revision inspection for 12 new byte pins; A3.4.1-C permitted official access route resolution/typed blockers for remaining 20; A3.4.2 legacy URL and P-core reference reconciliation; A3.4.3 Intel EDC catalog coverage; A3.4.4 full document item inventory; A3.4.5 current-revision impact adjudication; A3.4.6 closure. A4 AMD source-use disposition and E.3.6.4-ABI in parallel.
 - No owner approval, vector derivation, SKU choice or corpus freeze is claimed. PR #128 and #130 remain open/draft/unmerged.
+
+
+## Final A3.4.1 report-bearing exact-head qualification — 2026-12-03
+
+- Exact report/register-bearing HEAD `928812c0f295252b761d139be7ba16a194071d64` / tree `c3d941a6141d46133a7fc33456862d3d7a3cd8fc`; Windows Stage 7A push run 47086337893/job 144183296595 SUCCESS.
+- R2.6 170/170; R2.7.1–R2.7.9 153/153; encoding 5/5; repository 84/84 UTF-8/no-BOM; Stage 7A 23/23; evidence binding 102 files.
+- Artifact 15709681055; ZIP SHA-256 `ebc38ebcdb8b164fc7aaa129848be9d036de96cc913f059fb12240003801dff2`; embedded JSON SHA-256 `506ab4362d8a19531c03f93f6afea2cecc6db09d0b5bd907c773d14ab0ada2ad`. Hashes independently recomputed; embedded status/head/tree match.
+- This is push-run only; no same-head pull_request event qualification is claimed.
+- Intel source universe remains PARTIAL: 26/46 pinned; 20/46 blocked. No vectors or corpus. Owner approval not required or claimed.
+- Next: A3.4.1-B and C; A3.4.2; A3.4.3; A3.4.4; A3.4.5; A3.4.6. A4 AMD and E.3.6.4-ABI in parallel. PR #128/#130 remain open/draft/unmerged.

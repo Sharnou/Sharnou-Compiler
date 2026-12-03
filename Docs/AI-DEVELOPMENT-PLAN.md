@@ -878,3 +878,10 @@ The source universe remains **PARTIAL**:
 **Next dependency sequence:** A3.4.1-B cover/revision audit for 12 new pins → A3.4.1-C route-resolution/typed blockers for 20 failed candidate IDs → A3.4.2 resolve 11 legacy URLs + title-only Core Series 2 P-core → A3.4.3 compare against the authoritative Intel EDC catalog → A3.4.4 per-document errata/change/clarification inventory → A3.4.5 full current-revision item adjudication → A3.4.6 Intel evidence closure. A4 AMD per-volume identities/use-terms (or scope deferral) and E.3.6.4-ABI continue in parallel.
 
 No vectors are derived and the corpus is not frozen. Decoder A/B and native physical-read qualification remain blocked on the corpus and ABI prerequisites.
+
+
+## A3.4.1 report/register final exact-head qualification — 2026-12-03
+
+The report, R3 source register and AI state/plan/issue records at HEAD `928812c0f295252b761d139be7ba16a194071d64`, tree `c3d941a6141d46133a7fc33456862d3d7a3cd8fc`, passed Windows Stage 7A push run 47086337893/job 144183296595. R2.6 170/170; R2.7.1–R2.7.9 153/153; encoding 5/5; repository 84/84 UTF-8/no-BOM; Stage7A 23/23; exact-head binding 102 inputs. Artifact 15709681055: ZIP SHA-256 `ebc38ebcdb8b164fc7aaa129848be9d036de96cc913f059fb12240003801dff2`; embedded JSON SHA-256 `506ab4362d8a19531c03f93f6afea2cecc6db09d0b5bd907c773d14ab0ada2ad`. Both hashes independently recomputed and embedded HEAD/tree/status match. Push run only; no same-head PR event claim.
+
+The source universe is still PARTIAL (26/46 pinned, 20/46 blocked). Next: B cover/revision audit for the 12 new pins, C route resolution/typed blockers for 20 blocked, A3.4.2 legacy/title-only reconciliation, A3.4.3 authoritative EDC catalog completeness, A3.4.4 item inventory, A3.4.5 impact adjudication, A3.4.6 closure. A4 and ABI continue in parallel.

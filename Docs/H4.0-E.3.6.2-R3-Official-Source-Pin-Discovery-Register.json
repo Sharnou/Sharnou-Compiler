@@ -361,7 +361,11 @@
         "initial_acquisition_transport": "System.Net.HttpClient",
         "independently_reverified_pinned_count": 26,
         "independently_reverified_blocked_count": 20,
-        "raw_pdfs_retained_or_uploaded": false
+        "raw_pdfs_retained_or_uploaded": false,
+        "document_inventory_status": "PARTIAL_26_OF_46_PINNED_20_BLOCKED",
+        "code_and_report_head_qualified": true,
+        "qualification_commit": "928812c0f295252b761d139be7ba16a194071d64",
+        "qualification_run": 47086337893
       },
       "artifact": {
         "artifact_id": 15708032049,
@@ -743,7 +747,34 @@
         },
         "important_interpretation": "HTTP 403 is the observed HTTP response, not proof of why Intel denied access. Do not infer that all other blocked documents are confidential."
       },
-      "inventory_status": "Every one of 35 numeric candidates has a row. The 20 unpinned candidates remain explicitly BLOCKED and are excluded from the byte-pin PASS count."
+      "inventory_status": "Every one of 35 numeric candidates has a row. The 20 unpinned candidates remain explicitly BLOCKED and are excluded from the byte-pin PASS count.",
+      "documentation_bearing_qualification": {
+        "status": "PASS",
+        "head_sha": "928812c0f295252b761d139be7ba16a194071d64",
+        "tree_sha": "c3d941a6141d46133a7fc33456862d3d7a3cd8fc",
+        "workflow_run_id": 47086337893,
+        "workflow_run_number": 1097,
+        "job_id": 144183296595,
+        "event": "push",
+        "r26_tests": "170/170 PASS",
+        "r27_tests": "153/153 PASS",
+        "source_encoding": "5/5 PASS",
+        "repository_utf8_no_bom": "84/84 PASS",
+        "stage7a": "23/23 PASS",
+        "exact_head_evidence_binding_files": 102,
+        "artifact": {
+          "id": 15709681055,
+          "name": "r2-7-evidence-binding-47086337893-attempt-1",
+          "zip_bytes": 10210,
+          "zip_sha256": "ebc38ebcdb8b164fc7aaa129848be9d036de96cc913f059fb12240003801dff2",
+          "json_file": "r2-7-evidence-binding.json",
+          "json_bytes": 33097,
+          "json_sha256": "506ab4362d8a19531c03f93f6afea2cecc6db09d0b5bd907c773d14ab0ada2ad",
+          "exact_head_and_tree_bound": true
+        },
+        "same_head_pull_request_event": "NOT_FOUND_NO_CLAIM",
+        "merge_or_default_branch_update": "NOT_PERFORMED"
+      }
     }
   },
   "amd": {
