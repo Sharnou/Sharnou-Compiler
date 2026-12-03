@@ -62,6 +62,9 @@ function Get-IndependentIntelDocumentIdentity {
         '332831-093US' = 'https://cdrdv2-public.intel.com/929362/332831-093-sdm-vol-3d.pdf'
         '335592-093US' = 'https://cdrdv2-public.intel.com/929363/335592-093-sdm-vol-4.pdf'
         '252046-085' = 'https://cdrdv2-public.intel.com/929348/252046-085-sdm-change-document.pdf'
+        '682436-041' = 'https://edc.intel.com/output/DownloadPdfDocument?id=11788'
+        '792254-026' = 'https://edc.intel.com/output/DownloadPdfDocument?id=11864'
+        '834774-025' = 'https://edc.intel.com/output/DownloadPdfDocument?id=11866'
     }
 
     if (-not $allowed.ContainsKey([string]$Document.document_id)) {

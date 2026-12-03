@@ -29,11 +29,14 @@ Assert-ValidPdfBytes -Bytes $sample
 Assert-True ((Get-Sha256Hex -Bytes $sample) -eq '904636248025ad20fb9c6bd8b700179a2a42edb5df3636e926c7e09055ee3f75') 'SHA-256 helper matches a fixed known digest'
 
 $documents = @(Get-IntelSdmDocuments)
-Assert-True ($documents.Count -eq 11) 'source table contains eleven explicitly listed Intel SDM PDFs'
-Assert-True ((@($documents.document_id) -join ',') -eq '253665-093US,253666-093US,253667-093US,326018-093US,334569-093US,253668-093US,253669-093US,326019-093US,332831-093US,335592-093US,252046-085') 'source document identities are pinned and ordered'
-Assert-True ((@($documents.url | Select-Object -Unique).Count) -eq 11) 'source URLs are unique and fixed'
-Assert-True ($documents[-1].identity_note -like '*Resolved from the exact official linked PDF*') 'documentation-change identity is resolved from the official linked PDF cover and revision history'
-Assert-True ($documents[-1].revision -eq '085') 'documentation-change document is normalized to the verified 085 revision'
+Assert-True ($documents.Count -eq 14) 'source table contains fourteen Intel SDM and product Specification Update PDFs'
+Assert-True ((@($documents.document_id) -join ',') -eq '253665-093US,253666-093US,253667-093US,326018-093US,334569-093US,253668-093US,253669-093US,326019-093US,332831-093US,335592-093US,252046-085,682436-041,792254-026,834774-025') 'source document identities are pinned and ordered'
+Assert-True ((@($documents.url | Select-Object -Unique).Count) -eq 14) 'source URLs are unique and fixed'
+$changeDocument = @($documents | Where-Object { $_.document_id -eq '252046-085' })[0]
+Assert-True ($changeDocument.identity_note -like '*Resolved from the exact official linked PDF*') 'documentation-change identity is resolved from the official linked PDF cover and revision history'
+Assert-True ($changeDocument.revision -eq '085') 'documentation-change document is normalized to the verified 085 revision'
+$specUpdates = @($documents | Where-Object { $_.volume -like 'SPEC-*' })
+Assert-True ($specUpdates.Count -eq 3 -and (@($specUpdates.document_id) -join ',') -eq '682436-041,792254-026,834774-025') 'three Intel product Specification Update sources are fixed and explicitly classified'
 $verifierText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\Tools\E3_6_3\Verify-IntelSdmManifest.ps1'))
 Assert-True ($verifierText -like '*Document Number 252046-085*' -and $verifierText -notlike '*identity conflict remains*') 'verification output preserves the resolved 252046-085 document identity'
 Assert-True (@($documents | Where-Object { $_.volume -in @('1','3A','3B','3C','3D','4') }).Count -eq 6) 'all remaining Intel architecture, system-programming, and MSR volumes are present'
@@ -72,5 +75,5 @@ Assert-Throws { Assert-DocumentByteIdentity -Document $wrongHash -Bytes $sample 
 $wrongLength = [pscustomobject]@{ document_id='fixture.pdf'; byte_length=([int64]$sample.LongLength + 1); sha256=(Get-IndependentSha256 -Bytes $sample) }
 Assert-Throws { Assert-DocumentByteIdentity -Document $wrongLength -Bytes $sample } 'independent digest verifier rejects wrong byte length'
 
-if ($script:passed -ne 21) { throw "Expected 21 source-manifest regression tests; passed $script:passed." }
-Write-Host ("Intel source-manifest tests: {0}/21 PASS" -f $script:passed)
+if ($script:passed -ne 22) { throw "Expected 22 source-manifest regression tests; passed $script:passed." }
+Write-Host ("Intel source-manifest tests: {0}/22 PASS" -f $script:passed)
