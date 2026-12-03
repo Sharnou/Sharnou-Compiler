@@ -829,3 +829,10 @@ The A3.3 ledger/report and regression suite passed on exact branch head `d4264d0
 The initial A3.3 attempt 47069255394 remains retained as historical FAILED evidence; two assertion/metadata synchronization defects were fixed on the final head. No same-head PR event confirmation is claimed. No owner approval is required or claimed.
 
 **Next:** A3.4 full Intel Specification Update catalog coverage and remaining-item reconciliation; then A4 AMD APM per-volume bytes/source-use disposition (or explicit deferral), B schema, C source-derived vectors and D immutable evidence-qualified corpus. E.3.6.4-ABI continues in parallel. No SKU selected, vector derived or corpus frozen.
+
+
+## Final A3.3 documentation-bearing exact-head qualification — 2026-12-03
+
+The final A3.3 ledger/report and AI plan/session/issue register are committed at `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5`, tree `163ccef4d8ba064d665872799bd488f5705b9c9c`. Windows Stage 7A push run **47070123904** / job **144127096382** completed SUCCESS: R2.6 170/170, R2.7.1–R2.7.8 144/144, encoding 5/5, repository 81/81 UTF-8/no-BOM, Stage 7A 23/23, and 98 exact-head evidence bindings. Artifact 15701361914: ZIP SHA-256 `98a069e348d14044cd0b0d5286ed032702b55f02bff576294133bb8cd4b8f805`; embedded JSON SHA-256 `6e7fedb188592b218b3ffdab0c211abd30a19e67e982984ee1ddc64ca57a7194`. Both hashes were independently recomputed. This is a push-run qualification; no same-head pull_request event confirmation is claimed.
+
+The 16-item A3.3 candidate set is adjudicated, but A3.4 full Intel product-update catalog/item reconciliation remains the immediate next milestone. AMD APM source terms, B/C/D corpus milestones and E.3.6.4-ABI remain pending.

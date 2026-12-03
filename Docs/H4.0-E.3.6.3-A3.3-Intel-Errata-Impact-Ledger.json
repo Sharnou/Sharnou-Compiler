@@ -953,11 +953,11 @@
   ],
   "qualification": {
     "status": "EXACT_HEAD_WINDOWS_QUALIFIED",
-    "head_sha": "d4264d033bbe28faffb1901a0309e3b2b0170f5e",
-    "tree_sha": "984a55d3d091cf4b7c2523f01c6b1f833d427953",
-    "push_workflow_run_id": 47069429403,
-    "push_workflow_run_number": 1081,
-    "windows_job_id": 144124729807,
+    "head_sha": "04c89f810a5eb2097c97bdfd8b4d51f91b263bf5",
+    "tree_sha": "163ccef4d8ba064d665872799bd488f5705b9c9c",
+    "push_workflow_run_id": 47070123904,
+    "push_workflow_run_number": 1082,
+    "windows_job_id": 144127096382,
     "conclusion": "SUCCESS",
     "test_results": {
       "r26": "170/170 PASS",
@@ -968,27 +968,41 @@
       "exact_head_source_evidence_bindings": 98
     },
     "evidence_artifact": {
-      "id": 15701211357,
-      "name": "r2-7-evidence-binding-47069429403-attempt-1",
-      "zip_bytes": 9836,
-      "zip_sha256": "5a80dd484e48f54678d91197560832e4d2f0660314b7f46f32fa0758a451ae7f",
+      "id": 15701361914,
+      "name": "r2-7-evidence-binding-47070123904-attempt-1",
+      "zip_bytes": 9833,
+      "zip_sha256": "98a069e348d14044cd0b0d5286ed032702b55f02bff576294133bb8cd4b8f805",
       "embedded_json_name": "r2-7-evidence-binding.json",
       "embedded_json_bytes": 31850,
-      "embedded_json_sha256": "c1e7b506ef33d8d48d377deae8b8a2f6cb295437991608ac96fe6df2ae5c756a",
+      "embedded_json_sha256": "6e7fedb188592b218b3ffdab0c211abd30a19e67e982984ee1ddc64ca57a7194",
       "embedded_status": "PASS",
-      "embedded_head_sha": "d4264d033bbe28faffb1901a0309e3b2b0170f5e",
-      "embedded_tree_sha": "984a55d3d091cf4b7c2523f01c6b1f833d427953"
+      "embedded_head_sha": "04c89f810a5eb2097c97bdfd8b4d51f91b263bf5",
+      "embedded_tree_sha": "163ccef4d8ba064d665872799bd488f5705b9c9c"
     },
     "independent_artifact_recheck": {
       "zip_sha256_recomputed": true,
       "embedded_json_sha256_recomputed": true,
       "embedded_head_and_tree_match": true
     },
-    "pr_event_confirmation": "NOT_OBTAINED_FOR_THIS_HEAD",
-    "limits": [
-      "Push-run qualification covers repository regression, source encoding and Stage 7A only.",
-      "No same-head pull_request event result is claimed.",
-      "No native Decoder A/B or physical-read proof is executed; golden corpus is not frozen."
-    ]
-  }
+    "same_head_pull_request_event": "NOT_OBTAINED",
+    "qualification_scope": "Final documentation-bearing A3.3 head has passed the Windows Stage 7A push workflow and its 144-test combined R2.7 suite. This is not native decoder or corpus qualification."
+  },
+  "qualification_history": [
+    {
+      "head_sha": "d4264d033bbe28faffb1901a0309e3b2b0170f5e",
+      "tree_sha": "984a55d3d091cf4b7c2523f01c6b1f833d427953",
+      "workflow_run_id": 47069429403,
+      "job_id": 144124729807,
+      "conclusion": "SUCCESS",
+      "results": {
+        "r26": "170/170 PASS",
+        "r27": "144/144 PASS",
+        "source_encoding": "5/5 PASS",
+        "repository_utf8_no_bom": 81,
+        "stage7a": "23/23 PASS",
+        "source_binding": 98
+      },
+      "superseded_by_final_documented_head": true
+    }
+  ]
 }

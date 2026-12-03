@@ -996,3 +996,8 @@ A3.3 classifies 16 targeted candidates: 11 product-execution errata, 5 no-decode
 A3.3 passed exact-head Windows Stage 7A at `d4264d033bbe28faffb1901a0309e3b2b0170f5e`: run 47069429403/job 144124729807 SUCCESS; R2.6 170/170; R2.7 144/144; encoding 5/5; repository 81/81 UTF-8/no-BOM; Stage 7A 23/23; evidence binding 98 inputs. Artifact 15701211357, ZIP SHA-256 `5a80dd484e48f54678d91197560832e4d2f0660314b7f46f32fa0758a451ae7f`; embedded JSON SHA-256 `c1e7b506ef33d8d48d377deae8b8a2f6cb295437991608ac96fe6df2ae5c756a`. Both were independently recomputed; embedded HEAD/tree match.
 
 This ledger covers 16 targeted candidates, not all items in the three source documents. A3.4 is required for full Intel catalog reconciliation. No owner approval, SKU selection, vector derivation or corpus freeze is claimed. No same-head PR event confirmation is claimed.
+
+
+## Final A3.3 exact-head evidence record — 2026-12-03
+
+Final documentation-bearing HEAD `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5` passed Stage 7A Windows push run 47070123904/job 144127096382. R2.6 170/170; R2.7 144/144; source encoding 5/5; repository 81/81 UTF-8/no-BOM; Stage7A 23/23; 98 exact-head inputs. Artifact 15701361914 / ZIP SHA-256 `98a069e348d14044cd0b0d5286ed032702b55f02bff576294133bb8cd4b8f805`; embedded JSON SHA-256 `6e7fedb188592b218b3ffdab0c211abd30a19e67e982984ee1ddc64ca57a7194`. Independent digest recheck passed. No separate same-head PR event confirmation is claimed. A3.4 remains open.

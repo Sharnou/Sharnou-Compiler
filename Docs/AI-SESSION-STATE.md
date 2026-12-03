@@ -1835,3 +1835,14 @@ The final Intel A2 source-pin run is 47058584672/job 144088066442 on head `88c53
 - First A3.3 run 47069255394 remains historical FAILED evidence; two assertions were repaired on the final head.
 - No same-head pull_request event confirmation is claimed. PR #128 remains OPEN / DRAFT / UNMERGED.
 - A3.3 adjudicates 16 targeted candidates only. A3.4 full Intel catalog/item reconciliation remains pending; corpus is NOT FROZEN.
+
+
+## Final A3.3 documentation-bearing exact-head qualification — 2026-12-03
+
+- Final head `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5`, tree `163ccef4d8ba064d665872799bd488f5705b9c9c`.
+- Stage 7A Windows push run **47070123904** (run 1082), job **144127096382**: SUCCESS.
+- R2.6 170/170; combined R2.7.1–R2.7.8 144/144; encoding 5/5; repository UTF-8/no-BOM 81/81; Stage 7A 23/23; exact-head evidence binding 98 source/evidence inputs.
+- Artifact **15701361914**, ZIP **9,833 bytes**, SHA-256 `98a069e348d14044cd0b0d5286ed032702b55f02bff576294133bb8cd4b8f805`; embedded JSON **31,850 bytes**, SHA-256 `6e7fedb188592b218b3ffdab0c211abd30a19e67e982984ee1ddc64ca57a7194`. Both digests independently recomputed; embedded status/head/tree match.
+- This is a push-run qualification only; no separate same-head pull_request event result is claimed. PR #128 remains open/draft/unmerged.
+- The first A3.3 test attempt (47069255394) remains recorded as failed historical evidence; final exact-head R2.7 suite passed 144/144 after correcting its two assertions.
+- A3.3 is still a targeted 16-item candidate adjudication, not complete catalog review. A3.4 remains next. No owner approval is required or claimed; no product SKU selected; no vector created; corpus NOT FROZEN.
