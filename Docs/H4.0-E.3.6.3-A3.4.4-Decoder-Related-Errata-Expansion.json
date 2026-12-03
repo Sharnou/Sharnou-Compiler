@@ -625,7 +625,8 @@
       "feature_profile_treatment": "Do not treat the anomalous #NM result as making the illegal VEX encoding valid or as evidence that the instruction is supported. Decode validity remains governed by the encoding; product-specific exception behavior is separate.",
       "creates_decoder_vector": false,
       "no_overread_or_length_rule_change": true,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "source_document_id": "835486-017US"
     },
     {
       "item_id": "GNR76",
@@ -647,7 +648,8 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
       "feature_profile_treatment": "Virtualization/debug runtime caveat only; no generic decoder vector.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "source_document_id": "835486-017US"
     },
     {
       "item_id": "GNR71",
@@ -672,7 +674,8 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
       "feature_profile_treatment": "VMX execution semantics caveat only; no generic decoder vector.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "source_document_id": "835486-017US"
     },
     {
       "item_id": "GNR78",
@@ -697,7 +700,8 @@
       "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
       "feature_profile_treatment": "Execution/debug semantics caveat only; no generic decoder vector.",
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "source_document_id": "835486-017US"
     },
     {
       "item_id": "GNR96",
@@ -726,7 +730,8 @@
         "decode_overlength_as_valid": false
       },
       "creates_decoder_vector": false,
-      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
+      "source_document_id": "835486-017US"
     }
   ],
   "cross_document_existing_adjudications": [
