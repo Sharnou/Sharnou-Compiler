@@ -253,6 +253,21 @@ function Test-IntelPdfEvidenceManifest {
             if([string]$row.first_transport -cne 'System.Net.HttpClient' -or [string]$row.second_transport -cne 'System.Net.HttpWebRequest'){throw ('Independent transport provenance mismatch: '+$row.document_id+'.')}
             if([string]$row.first_status_code -ne '200' -or [string]$row.second_status_code -ne '200'){throw ('Successful pin lacks two HTTP 200 responses: '+$row.document_id+'.')}
             if([string]$row.sha256 -cnotmatch '^[0-9a-f]{64}
+            if([string]$row.first_sha256 -cne [string]$row.sha256 -or [string]$row.second_sha256 -cne [string]$row.sha256){throw ('Independent SHA-256 mismatch: '+$row.document_id+'.')}
+            if([int64]$row.byte_length -le 4096 -or [int64]$row.first_byte_length -ne [int64]$row.byte_length -or [int64]$row.second_byte_length -ne [int64]$row.byte_length){throw ('Independent byte-length mismatch: '+$row.document_id+'.')}
+        }else{
+            $blocked++
+            if([string]$row.status -notmatch '^BLOCKED_'){throw ('Unknown non-success status: '+$row.document_id+'.')}
+            if($row.status -ceq 'BLOCKED_HTTP_403' -and [string]$row.first_status_code -ne '403' -and [string]$row.second_status_code -ne '403'){throw ('HTTP-403 classification lacks an observed HTTP-403 response: '+$row.document_id+'.')}
+        }
+    }
+    if([int]$Manifest.byte_pinned_count -ne $pinned -or [int]$Manifest.blocked_count -ne $blocked){throw 'Aggregate counts do not match the result rows.'}
+    $status=if($blocked -eq 0){'ALL_CANDIDATE_BYTES_PINNED'}else{'PARTIAL'}
+    if($Manifest.status -cne $status){throw 'Overall status does not match per-document outcomes.'}
+    [pscustomobject]@{valid=$true;candidate_count=$rows.Count;byte_pinned_count=$pinned;blocked_count=$blocked;status=$status}
+}
+
+Export-ModuleMember -Function Test-IntelPdfAllowedUrl,Get-IntelPdfSha256,Test-IntelPdfPayload,Test-IntelPdfCorpusEligible,Test-IntelPdfEvidenceManifest,Invoke-IntelPdfDualPin
 ){throw ('Malformed canonical SHA-256: '+$row.document_id+'.')}
             if([string]$row.first_sha256 -cne [string]$row.sha256 -or [string]$row.second_sha256 -cne [string]$row.sha256){throw ('Independent SHA-256 mismatch: '+$row.document_id+'.')}
             if([int64]$row.byte_length -le 4096 -or [int64]$row.first_byte_length -ne [int64]$row.byte_length -or [int64]$row.second_byte_length -ne [int64]$row.byte_length){throw ('Independent byte-length mismatch: '+$row.document_id+'.')}
