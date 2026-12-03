@@ -31,16 +31,35 @@
   },
   "scope": {
     "legacy_references_accounted": 11,
-    "candidate_document_ids_identified": 10,
+    "candidate_document_ids_identified": 12,
     "exact_legacy_redirects_observed": 0,
     "references_with_existing_canonical_byte_pins": 2,
-    "candidate_documents_needing_new_byte_pins_or_revision_verification": 7,
+    "candidate_documents_needing_new_byte_pins_or_revision_verification": 10,
     "ambiguous_legacy_references": 1,
     "provisional_candidate_identity_references": 2,
     "unlinked_text_references": 1,
     "canonical_source_register_modified": false,
     "canonical_source_pin_counts_promoted": false,
-    "new_sha256_claims": 0
+    "new_sha256_claims": 0,
+    "existing_canonical_pin_document_ids": [
+      "336345",
+      "337346"
+    ],
+    "unique_candidate_document_ids": [
+      "330785",
+      "332317",
+      "332689",
+      "334663",
+      "336345",
+      "337346",
+      "338014",
+      "341079",
+      "613537",
+      "615213",
+      "714071",
+      "730694"
+    ],
+    "accounting_formula": "Unique candidate document IDs minus distinct existing canonical pin document IDs; ambiguous alternate IDs remain separate and are not merged by title."
   },
   "legacy_references": [
     {
@@ -392,7 +411,7 @@
     "current_branch_requalification": {
       "required": true,
       "reason": "The original A3.4.2 workflow passed on 6d870..., then subsequent R3 and source-blob evidence commits advanced the branch. Exact-head qualification is required before marking this ledger implementation qualified at the new head.",
-      "status": "PENDING_TRIGGERED_BY_THIS_LEDGER_REVISION"
+      "status": "PENDING_TRIGGERED_BY_CORRECTED_CANDIDATE_ID_ACCOUNTING"
     }
   }
 }
