@@ -19,6 +19,7 @@ on:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Tools/SharnouPEVerify.ps1'
       - 'Tests/Test-PeDllExports.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
       - 'Tests/Test-StringPointerLengthAbi.ps1'
       - 'Tests/Test-Stage7A.ps1'
       - 'Test.ps1'
