@@ -75,9 +75,9 @@
     },
     "removed_row_count": 1,
     "active_summary_row_count": 102,
-    "detail_screen_status": "TARGETED_ELEVEN_ITEM_PUBLIC_HTML_DETAIL_SCREEN",
-    "detail_screen_item_count": 11,
-    "remaining_detail_rows": "91_ACTIVE_SUMMARY_ROWS_NOT_YET_SEMANTICALLY_ADJUDICATED",
+    "detail_screen_status": "TARGETED_FIFTEEN_ITEM_PUBLIC_HTML_DETAIL_SCREEN",
+    "detail_screen_item_count": 15,
+    "remaining_detail_rows": "87_ACTIVE_SUMMARY_ROWS_NOT_YET_SEMANTICALLY_ADJUDICATED",
     "pdf_byte_pin_status": "NOT_PINNED",
     "canonical_pin_promotion": false
   },
@@ -886,6 +886,117 @@
       "feature_profile_treatment": "This affects CET shadow-stack execution state for IRET in compatibility mode. The instruction encoding and decoded operation remain the same; do not convert this product-specific execution anomaly into a generic decode vector.",
       "creates_decoder_vector": false,
       "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR11",
+      "title": "TILEDATA State May Be Saved Incorrectly",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          365,
+          371
+        ],
+        "summary_table_row": "GNR11",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "If XRSTOR or XRSTORS faults or causes a VM exit while restoring TILECFG to its initial configuration and restoring TILEDATA, a subsequent XSAVE, XSAVEC, XSAVEOPT or XSAVES before retrying the original instruction may incorrectly save the TILEDATA component as all zeroes.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "affected_domain": "AMX_XSTATE_SAVE_RESTORE_SEMANTICS",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [
+          "XRSTOR",
+          "XRSTORS",
+          "XSAVE",
+          "XSAVEC",
+          "XSAVEOPT",
+          "XSAVES"
+        ],
+        "encoding_validity_changed": false,
+        "instruction_length_changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This is a state-management/result anomaly following a fault or VM exit in xstate restore/save flows. The instruction encodings, decode validity and lengths are unchanged; preserve the AMX/xstate execution caveat separately.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR20",
+      "title": "Single Step on Branches Might be Missed When VMM Enables Notification On VM Exit",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          435,
+          442
+        ],
+        "summary_table_row": "GNR20",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "Under complex microarchitectural conditions, branch single-step configured by IA32_DEBUGCTLMSR and TF while in a guest may be missed when the VMM enables notification-on-VM-exit and the code page's dirty access bit is not set.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "affected_domain": "VIRTUALIZATION_DEBUG_AND_BRANCH_SINGLE_STEP",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [],
+        "instruction_recognition_changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This concerns guest debug/VM-exit observation of executed branches, not decoding of the branch instructions themselves. No generic decode vector is justified.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR61",
+      "title": "Internal Timer Machine Check Error May Cause System Hang",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          754,
+          762
+        ],
+        "summary_table_row": "GNR61",
+        "summary_status": "Fixed"
+      },
+      "source_problem": "Under complex microarchitectural conditions, an internal timer machine-check error may occur while executing AMX instructions under stress and can hang the system.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "affected_domain": "AMX_INSTRUCTION_EXECUTION_AND_MACHINE_CHECK",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [
+          "AMX instructions"
+        ],
+        "encoding_validity_changed": false,
+        "instruction_length_changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This is an AMX execution/machine-check reliability issue under stress, not a change to instruction recognition, AMX feature enumeration or instruction length.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR77",
+      "title": "Unexpected System Software Behavior on Systems With Intel Hyper-Threading Technology Enabled",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          884,
+          891
+        ],
+        "summary_table_row": "GNR77",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "With Hyper-Threading enabled, instruction execution on one logical thread may be delayed by long-latency instructions and microarchitectural conditions generated by its peer logical thread.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "affected_domain": "MICROARCHITECTURAL_THREAD_SCHEDULING_AND_EXECUTION_LATENCY",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [],
+        "instruction_recognition_changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This is a microarchitectural execution-latency behavior; instruction bytes and decode semantics are not changed.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
     }
   ],
   "cross_document_existing_adjudications": [
@@ -948,7 +1059,7 @@
   "result": {
     "summary_rows": 103,
     "active_rows": 102,
-    "detailed_public_html_screen_rows": 11,
+    "detailed_public_html_screen_rows": 15,
     "cross_document_existing_refs": 4,
     "source_document_835486_byte_pinned": false,
     "source_use_terms_cleared": false,
@@ -958,7 +1069,7 @@
     "decoder_vectors_derived": 0,
     "corpus_frozen": false,
     "technical_state": "NOT_FULLY_QUALIFIED",
-    "remaining_active_summary_rows_not_detail_adjudicated": 91
+    "remaining_active_summary_rows_not_detail_adjudicated": 87
   },
   "expansion_document": {
     "document_id": "835486",
