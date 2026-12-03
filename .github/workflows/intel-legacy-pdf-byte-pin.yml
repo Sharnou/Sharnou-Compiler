@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: intel-legacy-pdf-byte-pin-\${{ github.ref }}
+  group: intel-legacy-pdf-byte-pin-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   pin-public-pdf-bytes:
@@ -34,7 +34,7 @@ jobs:
       - name: Upload metadata-only source byte evidence
         uses: actions/upload-artifact@v4
         with:
-          name: intel-legacy-pdf-byte-pin-evidence-\${{ github.run_id }}-attempt-\${{ github.run_attempt }}
-          path: \${{ runner.temp }}/intel-legacy-pdf-byte-pin-evidence.json
+          name: intel-legacy-pdf-byte-pin-evidence-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: evidence/intel-legacy-pdf-byte-pin-evidence.json
           if-no-files-found: error
           retention-days: 90
