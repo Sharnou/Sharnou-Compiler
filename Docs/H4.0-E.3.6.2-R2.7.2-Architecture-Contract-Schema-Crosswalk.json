@@ -17,7 +17,7 @@
   "source_artifacts": [
     {
       "path": ".github/workflows/stage7a-control-flow.yml",
-      "git_blob_sha1": "777db551356f7e3d319f7c7f11c5676de8deb9c8"
+      "git_blob_sha1": "5f40aa25a7b67ce279e2d7c4160506ade3e5703a"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decision-Record.json",
@@ -85,7 +85,7 @@
     },
     {
       "path": "Tests/Test-R2.7.py",
-      "git_blob_sha1": "ae1d79361b174217551dbe7cbcfc68c672bbb852"
+      "git_blob_sha1": "114470ba9181b604da7e74e605907132b5cd64c4"
     },
     {
       "path": "Tools/R2_6/contract.py",
@@ -7875,21 +7875,40 @@
       }
     ],
     "latest_refresh": {
-      "refreshed_from_parent_commit": "0bf767b677afbb33bc8cd23ddeb6b4d35cfd0631",
-      "reason": "R2.7.9 aligns the evidence-binding JSON key/diagnostic with the newly expanded combined suite and adds a regression guarding that schema. The runner/workflow blob IDs are refreshed; previous IDs are retained.",
+      "refreshed_from_parent_commit": "f3bdfda464dd894073735c7cd761a621f72f6b64",
+      "reason": "R2.7.10 adds the Intel A3.4.1-B cover/revision regression module, extends the combined runner, and updates the Stage 7A suite label. The two changed source blobs are refreshed to the exact current Git identities; all superseded identities are preserved in previous refresh records.",
       "previous_values_preserved": true,
       "entries": [
         {
-          "path": "Tests/Test-R2.7.py",
-          "previous_git_blob_sha1": "8a5e793877e4b8175082441dc3a434623c9d08de",
-          "current_git_blob_sha1": "ae1d79361b174217551dbe7cbcfc68c672bbb852"
+          "path": ".github/workflows/stage7a-control-flow.yml",
+          "previous_git_blob_sha1": "777db551356f7e3d319f7c7f11c5676de8deb9c8",
+          "current_git_blob_sha1": "5f40aa25a7b67ce279e2d7c4160506ade3e5703a"
         },
         {
-          "path": ".github/workflows/stage7a-control-flow.yml",
-          "previous_git_blob_sha1": "5186c97fcff7cc64946cfb2914e97d639bd450db",
-          "current_git_blob_sha1": "777db551356f7e3d319f7c7f11c5676de8deb9c8"
+          "path": "Tests/Test-R2.7.py",
+          "previous_git_blob_sha1": "ae1d79361b174217551dbe7cbcfc68c672bbb852",
+          "current_git_blob_sha1": "114470ba9181b604da7e74e605907132b5cd64c4"
         }
       ]
-    }
+    },
+    "previous_refreshes": [
+      {
+        "refreshed_from_parent_commit": "0bf767b677afbb33bc8cd23ddeb6b4d35cfd0631",
+        "reason": "R2.7.9 aligns the evidence-binding JSON key/diagnostic with the newly expanded combined suite and adds a regression guarding that schema. The runner/workflow blob IDs are refreshed; previous IDs are retained.",
+        "previous_values_preserved": true,
+        "entries": [
+          {
+            "path": "Tests/Test-R2.7.py",
+            "previous_git_blob_sha1": "8a5e793877e4b8175082441dc3a434623c9d08de",
+            "current_git_blob_sha1": "ae1d79361b174217551dbe7cbcfc68c672bbb852"
+          },
+          {
+            "path": ".github/workflows/stage7a-control-flow.yml",
+            "previous_git_blob_sha1": "5186c97fcff7cc64946cfb2914e97d639bd450db",
+            "current_git_blob_sha1": "777db551356f7e3d319f7c7f11c5676de8deb9c8"
+          }
+        ]
+      }
+    ]
   }
 }
