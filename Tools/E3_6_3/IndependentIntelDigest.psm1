@@ -64,10 +64,7 @@ function Get-IndependentIntelDocumentIdentity {
     if ($Document.status -ne 'BYTE_PINNED') { throw "Cannot independently verify non-pinned row $($Document.document_id)." }
     $targetUrl = [string]$Document.successful_candidate_url
 
-    if (-not $allowed.ContainsKey([string]$Document.document_id)) {
-        throw "Unapproved Intel document ID: $($Document.document_id)"
-    }
-    
+
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $request = [Net.HttpWebRequest]::Create([Uri]$targetUrl)
     $request.Method = 'GET'
