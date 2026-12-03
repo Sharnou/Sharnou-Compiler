@@ -321,6 +321,8 @@ function ConvertTo-IntelRouteResult {
     }
 
     $pageSignals=$null;$secondSignals=$null;$links=@()
+    $pdfEvidence = New-Object 'System.Collections.Generic.List[object]'
+    $pdfPasses = @()
     try{
         if($First.status -ne 200 -or $firstType -notin @('text/html','application/xhtml+xml')){throw "First public page response was HTTP $($First.status), content type $firstType."}
         if($Second.status -ne 200 -or $secondType -notin @('text/html','application/xhtml+xml')){throw "Independent public page response was HTTP $($Second.status), content type $secondType."}
@@ -332,7 +334,6 @@ function ConvertTo-IntelRouteResult {
         $links1=@(Get-IntelPdfLinksFromHtml -Html $firstPage -BaseUrl $First.final_url)
         $links2=@(Get-IntelPdfLinksFromHtml -Html $secondPage -BaseUrl $Second.final_url)
         $links=@($links1+$links2 | Select-Object -Unique | Sort-Object)
-        $pdfEvidence = New-Object 'System.Collections.Generic.List[object]'
         foreach ($pdfUrl in @($links | Select-Object -First 10)) {
             $pdfEvidence.Add((Get-IntelPdfRouteEvidence -DocumentId $Candidate.document_id -Url $pdfUrl))
         }
