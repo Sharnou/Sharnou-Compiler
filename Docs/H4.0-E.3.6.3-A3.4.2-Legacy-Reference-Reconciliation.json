@@ -31,12 +31,12 @@
   },
   "scope": {
     "legacy_references_accounted": 11,
-    "candidate_document_ids_identified": 12,
+    "candidate_document_ids_identified": 11,
     "exact_legacy_redirects_observed": 0,
     "references_with_existing_canonical_byte_pins": 2,
-    "candidate_documents_needing_new_byte_pins_or_revision_verification": 10,
-    "ambiguous_legacy_references": 1,
-    "provisional_candidate_identity_references": 2,
+    "candidate_documents_needing_new_byte_pins_or_revision_verification": 9,
+    "ambiguous_legacy_references": 0,
+    "provisional_candidate_identity_references": 1,
     "unlinked_text_references": 1,
     "canonical_source_register_modified": false,
     "canonical_source_pin_counts_promoted": false,
@@ -55,11 +55,10 @@
       "338014",
       "341079",
       "613537",
-      "615213",
       "714071",
       "730694"
     ],
-    "accounting_formula": "Unique candidate document IDs minus distinct existing canonical pin document IDs; ambiguous alternate IDs remain separate and are not merged by title."
+    "accounting_formula": "Unique publication document numbers after reconciling legacy content-delivery identifiers to their current Intel EDC publication IDs, minus distinct existing canonical byte-pinned document numbers. Do not count content IDs such as 615213 as separate publications."
   },
   "legacy_references": [
     {
@@ -277,35 +276,43 @@
         "20200508",
         "20191115"
       ],
-      "disposition": "AMBIGUOUS_MULTIPLE_OFFICIAL_DOCUMENT_RECORDS",
+      "disposition": "MATCHED_OFFICIAL_DOCUMENT_ID_WITH_LEGACY_CONTENT_ID_ALIAS",
       "candidate_documents": [
         {
           "document_id": "341079",
           "title": "10th Generation Intel Core Processor Specification Update",
-          "identity_evidence": "Official Intel content-details record and EDC public page identify document 341079; EDC page has observed revision 023 posted 2026-04-01.",
+          "identity_evidence": "Intel's current public EDC record identifies document 341079 and displays version 023, date 2026-04-01, classification Public. The legacy Intel content-details record 615213 has the same publication title and its official iframe download target is cdrdv2.intel.com/v1/dl/getContent/615213?fileName=615213_013.pdf&view=true. An independent technical paper cites that getContent/615213 route as document 341079-013. This supports treating 615213 as a historical delivery/content identifier for document 341079, not as a separate publication number.",
           "evidence_urls": [
             "https://www.intel.com/content/www/us/en/content-details/341079/10th-generation-intel-core-processor-specification-update.html",
-            "https://edc.intel.com/content/www/us/en/design/products/platforms/details/ice-lake-ultra-mobile-u/10th-generation-core-processor-specification-update/"
+            "https://edc.intel.com/content/www/us/en/design/ipla/software-development-platforms/client/platforms/ice-lake-ultra-mobile-u/10th-generation-core-processor-specification-update/",
+            "https://www.intel.com/content/www/us/en/content-details/615213/10th-generation-intel-core-processor-specification-update.html",
+            "https://cdrdv2.intel.com/v1/dl/getContent/615213?fileName=615213_013.pdf&view=true",
+            "https://www.ceid.upatras.gr/webpages/faculty/gpapad/assets/papers/micro2022_sazeides.pdf"
           ],
-          "observed_revision": "023",
-          "observed_date": "2026-04-01",
-          "revision_currentness": "EDC_PAGE_CURRENT_VERSION_OBSERVED_NOT_BYTE_PINNED",
-          "byte_pin_status": "BLOCKED_OR_NOT_BYTE_PINNED_IN_CANONICAL_LEDGER"
-        },
-        {
-          "document_id": "615213",
-          "title": "10th Generation Intel Core Processor Specification Update",
-          "identity_evidence": "A second official Intel content-details record has the same high-level 10th Gen title but is a distinct document ID; exact relationship to 341079 and this legacy URL has not been proven.",
-          "evidence_urls": [
-            "https://www.intel.com/content/www/us/en/content-details/615213/10th-generation-intel-core-processor-specification-update.html"
-          ],
-          "observed_revision": null,
-          "observed_date": null,
-          "revision_currentness": "NOT_ESTABLISHED",
-          "byte_pin_status": "BLOCKED_HTTP_403_IN_CANONICAL_LEDGER"
+          "official_edc_version": "023",
+          "official_edc_date": "2026-04-01",
+          "official_edc_classification": "Public",
+          "legacy_content_delivery_id": "615213",
+          "legacy_content_filename": "615213_013.pdf",
+          "legacy_document_number_identity": "341079",
+          "revision_currentness": "OFFICIAL_EDC_VERSION_023_OBSERVED_2026_04_01_NOT_BYTE_PINNED",
+          "byte_pin_status": "BLOCKED_OR_NOT_BYTE_PINNED_IN_CANONICAL_LEDGER",
+          "source_use_terms_status": "REVIEW_REQUIRED_NOT_A_LEGAL_CONCLUSION"
         }
       ],
-      "notes": "Do not merge 341079 and 615213 by title. The legacy URL remains ambiguous until exact page/document association and product/processor scope are confirmed."
+      "notes": "The two content-details identifiers are no longer counted as two Specification Update document numbers. Current public EDC identity is 341079, EDC version 023 (2026-04-01). 615213 is retained as a legacy content-delivery ID alias to the 341079 publication. The old marketing URL's redirect chain and 615213 PDF bytes were not independently captured; do not claim a hash or promote the canonical source pin.",
+      "legacy_content_id_aliases": [
+        {
+          "content_id": "615213",
+          "content_details_url": "https://www.intel.com/content/www/us/en/content-details/615213/10th-generation-intel-core-processor-specification-update.html",
+          "official_download_url": "https://cdrdv2.intel.com/v1/dl/getContent/615213?fileName=615213_013.pdf&view=true",
+          "alias_of_document_id": "341079",
+          "alias_basis": "Same publication title in both Intel content-details records; official EDC publication identity 341079; legacy download target names 615213_013.pdf; independent bibliographic cross-reference labels the same route as document 341079-013.",
+          "raw_pdf_bytes_independently_pinned": false,
+          "exact_redirect_from_legacy_marketing_url_observed": false,
+          "status": "LEGACY_CONTENT_ID_ALIAS_RECONCILED_DOCUMENT_NUMBER_NOT_DUPLICATED"
+        }
+      ]
     },
     {
       "legacy_ref_id": "LEG-10",
@@ -410,8 +417,8 @@
     },
     "current_branch_requalification": {
       "required": true,
-      "reason": "The original A3.4.2 workflow passed on 6d870..., then subsequent R3 and source-blob evidence commits advanced the branch. Exact-head qualification is required before marking this ledger implementation qualified at the new head.",
-      "status": "PENDING_TRIGGERED_BY_CORRECTED_CANDIDATE_ID_ACCOUNTING"
+      "reason": "A3.4.2-C alias adjudication is an additive crosswalk change and requires exact-head Windows qualification.",
+      "status": "PENDING"
     }
   }
 }
