@@ -15,11 +15,11 @@ $manifest = Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | Convert
 if ($manifest.status -ne 'PASS') { throw 'First-acquisition manifest is not PASS.' }
 if ($manifest.repository -ne 'Sharnou/Sharnou-Compiler') { throw 'Manifest repository mismatch.' }
 if ($manifest.head_sha -ne $head) { throw "Manifest HEAD mismatch: $($manifest.head_sha) != $head" }
-if (@($manifest.documents).Count -ne 4 -or [int]$manifest.document_count -ne 4) {
-    throw 'Manifest must contain exactly four Intel instruction-reference volumes.'
+if (@($manifest.documents).Count -ne 11 -or [int]$manifest.document_count -ne 11) {
+    throw 'Manifest must contain exactly eleven catalog-pinned Intel SDM documents.'
 }
 
-$expectedIds = @('253666-093US','253667-093US','326018-093US','334569-093US')
+$expectedIds = @('253665-093US','253666-093US','253667-093US','326018-093US','334569-093US','253668-093US','253669-093US','326019-093US','332831-093US','335592-093US','252046-085-linked-cover-084')
 $actualIds = @($manifest.documents | ForEach-Object { [string]$_.document_id })
 if (($actualIds -join ',') -ne ($expectedIds -join ',')) {
     throw 'Manifest document IDs do not match the fixed volume 2A-2D sequence.'
@@ -33,7 +33,7 @@ foreach ($document in $manifest.documents) {
     Write-Host ("PASS: {0}; bytes={1}; sha256={2}" -f $result.document_id, $result.byte_length, $result.sha256)
 }
 
-if ($results.Count -ne 4 -or @($results | Where-Object { -not $_.matched_first_acquisition }).Count -ne 0) {
+if ($results.Count -ne 11 -or @($results | Where-Object { -not $_.matched_first_acquisition }).Count -ne 0) {
     throw 'Independent source byte verification is incomplete.'
 }
 
@@ -58,4 +58,4 @@ if (-not [string]::IsNullOrWhiteSpace($directory) -and -not (Test-Path -LiteralP
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
 }
 [IO.File]::WriteAllText($OutputPath, ($json + [Environment]::NewLine), $encoding)
-Write-Host 'PASS: all four Intel source PDF byte identities independently re-fetched and matched.'
+Write-Host 'PASS: all eleven Intel SDM linked PDF byte identities independently re-fetched and matched. The documentation-change identity conflict remains a separate open adjudication.'

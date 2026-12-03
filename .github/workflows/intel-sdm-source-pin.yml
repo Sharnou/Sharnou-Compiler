@@ -1,4 +1,4 @@
-name: E.3.6.3-A1 Intel SDM source byte pin
+name: E.3.6.3-A2 remaining Intel SDM source byte pin
 
 on:
   push:
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: intel-sdm-source-pin-${{ github.ref }}
+  group: intel-sdm-source-pin-a2-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -50,7 +50,7 @@ jobs:
       - name: Upload metadata-only source identity and independent verification
         uses: actions/upload-artifact@v4
         with:
-          name: intel-sdm-source-identity-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          name: intel-sdm-a2-source-identity-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/intel-sdm-source-identity-manifest.json
             ${{ runner.temp }}/intel-sdm-source-byte-verification.json

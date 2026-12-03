@@ -20,7 +20,7 @@ if (-not [string]::IsNullOrWhiteSpace($expectedHead) -and
 }
 
 $documents = @(Get-IntelSdmDocuments)
-if ($documents.Count -ne 4) { throw "Expected four Intel instruction-reference volumes; found $($documents.Count)." }
+if ($documents.Count -ne 11) { throw "Expected eleven catalog-pinned Intel SDM documents; found $($documents.Count)." }
 
 $entries = [System.Collections.Generic.List[object]]::new()
 foreach ($document in $documents) {
@@ -42,7 +42,7 @@ foreach ($document in $documents) {
     }
     if (-not $completed) { throw "BLOCKED: failed to retrieve and validate $($document.document_id) after three attempts: $lastFailure" }
 }
-if ($entries.Count -ne 4) { throw "Manifest is incomplete: expected 4 documents, found $($entries.Count)." }
+if ($entries.Count -ne 11) { throw "Manifest is incomplete: expected 11 documents, found $($entries.Count)." }
 
 $manifest = [pscustomobject][ordered]@{
     schema = 'SHARNOU.INTEL_SDM_SOURCE_IDENTITY_MANIFEST'

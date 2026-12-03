@@ -51,10 +51,17 @@ function Get-IndependentIntelDocumentIdentity {
     )
 
     $allowed = @{
+        '253665-093US' = 'https://cdrdv2-public.intel.com/929351/253665-093-sdm-vol-1.pdf'
         '253666-093US' = 'https://cdrdv2-public.intel.com/929353/253666-093-sdm-vol-2a.pdf'
         '253667-093US' = 'https://cdrdv2-public.intel.com/929354/253667-093-sdm-vol-2b.pdf'
         '326018-093US' = 'https://cdrdv2-public.intel.com/929355/326018-093-sdm-vol-2c.pdf'
         '334569-093US' = 'https://cdrdv2-public.intel.com/929356/334569-093-sdm-vol-2d.pdf'
+        '253668-093US' = 'https://cdrdv2-public.intel.com/929359/253668-093-sdm-vol-3a.pdf'
+        '253669-093US' = 'https://cdrdv2-public.intel.com/929360/253669-093-sdm-vol-3b.pdf'
+        '326019-093US' = 'https://cdrdv2-public.intel.com/929361/326019-093-sdm-vol-3c.pdf'
+        '332831-093US' = 'https://cdrdv2-public.intel.com/929362/332831-093-sdm-vol-3d.pdf'
+        '335592-093US' = 'https://cdrdv2-public.intel.com/929363/335592-093-sdm-vol-4.pdf'
+        '252046-085-linked-cover-084' = 'https://cdrdv2-public.intel.com/929348/252046-085-sdm-change-document.pdf'
     }
 
     if (-not $allowed.ContainsKey([string]$Document.document_id)) {
