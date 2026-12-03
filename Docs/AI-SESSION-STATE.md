@@ -1285,3 +1285,12 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Native agent status: PR #7's previously qualified executable is a test orchestrator, not a source-generating autonomous agent. No native SharnouCompiler.exe build, autonomous agent build/deployment, persistent worker/checkpoint recovery, or restart/runtime proof occurred in this session. Full native SharnouDevAgent remains NOT IMPLEMENTED / NOT DEPLOYED / BLOCKED.
 - Evidence classifications: REPOSITORY PRESENT / STATIC REVIEWED for the fetched governing documents and PR metadata; WINDOWS CI PASS only for the exact historical/candidate runs listed above; BLOCKED for the latest default-branch workflow; NOT RUN for compiler tests on the current documentation head and for native compiler/agent build/runtime.
 - Milestone decision: NONE selected, ranked, approved, accepted, promoted, or advanced in this session. This session changes governance only; it does not select a next engineering milestone. Continue evidence collection only under already-authorized scope and do not infer a successor milestone.
+
+
+### Documentation-commit workflow results - 2026-12-03 11:16 Africa/Cairo
+
+- Plan-only commit de363b657990843e2561e0deeace8ad97f954742 triggered Windows push run 47074722804, job windows-stage7a / 144142859310: FAILURE. "Verify source encoding" failed; "Run native compiler control-flow tests" SKIPPED. The compiler suite did not execute. This is the already-known ASCII-only workflow validator rejecting valid UTF-8 documentation, not a compiler failure.
+- Session-state commit 6291962223944ff236d3b2f0f7bb072eab9d3c4f triggered Windows push run 47074794597, job windows-stage7a / 144143106799: FAILURE with the same encoding-step failure and compiler-test step SKIPPED. Process exit code 1; compiler positives 0, negatives 0, compiler tests executed 0.
+- Both runs are bound to their exact commit heads. No compiler implementation or test result is inferred from either run. The workflow encoding defect remains BLOCKED and was not modified under this governance-only task.
+- The following session-state persistence commit uses the GitHub Actions skip directive because the same unchanged validator has twice failed before tests; this prevents knowingly triggering a third redundant workflow run. Therefore that persistence commit has no Windows CI result and is classified NOT RUN for CI.
+- Current default branch HEAD before this final persistence append: 6291962223944ff236d3b2f0f7bb072eab9d3c4f. Governance update only; no milestone selected or approved.
