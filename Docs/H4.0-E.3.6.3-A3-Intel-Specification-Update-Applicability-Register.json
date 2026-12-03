@@ -10,7 +10,7 @@
     "technical_gate": "EXACT_SOURCE_BYTES + CPUID_SCOPE_BINDING + ITEM_LEVEL_APPLICABILITY_CLASSIFICATION + INDEPENDENT_REVIEW",
     "owner_accepted_event": "Optional governance metadata only when an actual event exists; never generated, inferred or required."
   },
-  "status": "TARGETED_A3_3_ITEM_ADJUDICATION_COMPLETE_FULL_A3_4_CATALOG_RECONCILIATION_PENDING",
+  "status": "A3_3_TARGETED_ITEM_ADJUDICATION_COMPLETE_A3_4_0_CENSUS_SNAPSHOT_GENERATED_CATALOG_CLOSURE_PENDING",
   "scope_contract": {
     "decoder_model": "VENDOR_NEUTRAL_AMD64_ARCHITECTURAL_DECODER",
     "target_product_sku_scope": "NOT_SELECTED",
@@ -223,9 +223,9 @@
     },
     {
       "id": "E.3.6.3-A3.4",
-      "title": "Full Intel Specification Update Catalog Coverage and Item Reconciliation",
-      "status": "PENDING",
-      "exit": "Enumerate all applicable current official Intel update families against declared ISA-feature scope; reconcile revisions, affected products/steppings and every remaining decoder-relevant item. No mandatory unresolved potential impact may remain."
+      "title": "Intel Specification Update Catalog Census and Remaining-Item Reconciliation",
+      "status": "A3.4.0_CENSUS_GENERATED_FULL_EDC_RECONCILIATION_PENDING",
+      "exit": "The pinned 43-release Intel microcode history, all 35 linked document IDs, 11 legacy URLs and one unlinked title-only candidate are accounted for; then byte-pin, reconcile with EDC, inventory each item and adjudicate all in-scope items. This release-note snapshot is not itself the complete EDC catalog."
     },
     {
       "id": "E.3.6.3-A4",
@@ -415,5 +415,21 @@
     "unresolved_candidates": 0,
     "vectors_derived": 0,
     "corpus_frozen": false
+  },
+  "a3_4_0_census": {
+    "status": "GENERATED_PENDING_EXACT_HEAD_WINDOWS_QUALIFICATION",
+    "path": "Docs/H4.0-E.3.6.3-A3.4.0-Intel-Microcode-Release-Note-Candidate-Census.json",
+    "source_upstream_commit": "d71fe4e2f0f70a49ebbac7f2c7e915f181361974",
+    "source_upstream_blob_sha1": "7b6882a7c0abb5540863657d80704cdeb680edd6",
+    "release_sections": 43,
+    "linked_document_number_count": 35,
+    "existing_seed_pins": 3,
+    "remaining_linked_documents_to_pin": 32,
+    "legacy_external_reference_urls": 11,
+    "unlinked_text_candidates": 1,
+    "full_intel_edc_catalog_proven": false,
+    "product_sku_selected": false,
+    "owner_approval_required": false,
+    "owner_approval_claimed": false
   }
 }

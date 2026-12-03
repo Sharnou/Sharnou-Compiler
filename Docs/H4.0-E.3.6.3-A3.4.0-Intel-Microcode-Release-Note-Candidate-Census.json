@@ -1,0 +1,1133 @@
+{
+  "artifact": "SHARNOU.H4.E3.6.3.A3_4_0.INTEL_MICROCODE_RELEASE_NOTE_CANDIDATE_CENSUS",
+  "schema_version": "1.0.0",
+  "created_date": "2026-12-03",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "status": "CENSUS_SNAPSHOT_QUALIFIED_FULL_INTEL_EDC_CATALOG_CLOSURE_NOT_PROVEN",
+  "governing_policy": {
+    "owner_approval_required": false,
+    "owner_approval_claimed": false,
+    "owner_accepted_event": "Optional governance metadata only when an actual event exists; never generated, inferred or required.",
+    "technical_gate": "PINNED_DISCOVERY_SOURCE + DETERMINISTIC_CANDIDATE_EXTRACTION + EXPLICIT_UNRESOLVED_REFERENCE_ACCOUNTING + EXACT_HEAD_TEST_BINDING",
+    "product_sku_selected": false,
+    "base_decoder_scope": "VENDOR_NEUTRAL_AMD64_ARCHITECTURAL_DECODER",
+    "product_errata_universal_decode_oracle": false
+  },
+  "source_snapshot": {
+    "repository": "intel/Intel-Linux-Processor-Microcode-Data-Files",
+    "path": "releasenote.md",
+    "upstream_commit": "d71fe4e2f0f70a49ebbac7f2c7e915f181361974",
+    "upstream_commit_date": "2026-11-10T16:23:03Z",
+    "git_blob_sha1": "7b6882a7c0abb5540863657d80704cdeb680edd6",
+    "git_blob_bytes": 157503,
+    "canonical_url": "https://github.com/intel/Intel-Linux-Processor-Microcode-Data-Files/blob/d71fe4e2f0f70a49ebbac7f2c7e915f181361974/releasenote.md",
+    "raw_url": "https://raw.githubusercontent.com/intel/Intel-Linux-Processor-Microcode-Data-Files/d71fe4e2f0f70a49ebbac7f2c7e915f181361974/releasenote.md",
+    "newest_release_tag": "20261110",
+    "oldest_release_tag": "20190312",
+    "release_section_count": 43,
+    "release_tags": [
+      "20261110",
+      "20260925",
+      "20260812",
+      "20260811",
+      "20260512",
+      "20260227",
+      "20260210",
+      "20251111",
+      "20250812",
+      "20250512",
+      "20250211",
+      "20241112",
+      "20241029",
+      "20240910",
+      "20240813",
+      "20240531",
+      "20240514",
+      "20240312",
+      "20231114",
+      "20230808",
+      "20230512",
+      "20230214",
+      "20221108",
+      "20220809",
+      "20220510",
+      "20220419",
+      "2022027",
+      "20210608",
+      "20210216",
+      "20201118",
+      "20201112",
+      "20201110",
+      "20200616",
+      "20200609",
+      "20200520",
+      "20200508",
+      "20191115",
+      "20191113",
+      "20191112",
+      "20190918",
+      "20190618",
+      "20190514",
+      "20190312"
+    ],
+    "role": "Official Intel-maintained microcode release notes used as a secondary discovery index for product Specification Update references. This is not asserted to be the Intel EDC catalog or a complete list of Intel Specification Updates."
+  },
+  "census": {
+    "linked_document_number_count": 35,
+    "initial_seed_documents_already_byte_pinned": 3,
+    "remaining_linked_documents_not_yet_byte_pinned": 32,
+    "legacy_external_reference_url_count": 11,
+    "unlinked_text_only_candidate_count": 1,
+    "product_update_item_inventory_complete": false,
+    "current_document_revisions_resolved_for_all_candidates": false,
+    "edc_catalog_exhaustive": false,
+    "complete_intel_product_update_catalog_proven": false
+  },
+  "linked_documents": [
+    {
+      "document_number": "332689",
+      "title": "6th Gen Intel® Processor Family Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/332689"
+      ],
+      "release_tags": [
+        "20210608",
+        "20201110",
+        "20191115"
+      ],
+      "first_seen_release": "20191115",
+      "latest_seen_release": "20210608",
+      "reference_count": 3,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/332689",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "334663",
+      "title": "7th and 8th Generation Intel® Core™ Processor Specification Update",
+      "aliases": [
+        "7th and 8th Generation Intel® Core™ Processor Family Specification Update"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/334663"
+      ],
+      "release_tags": [
+        "20240813",
+        "20240312",
+        "20230808",
+        "2022027"
+      ],
+      "first_seen_release": "2022027",
+      "latest_seen_release": "20240813",
+      "reference_count": 4,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/334663",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "336345",
+      "title": "Intel® Atom® C3000 Processor Product Family Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/336345"
+      ],
+      "release_tags": [
+        "20240312"
+      ],
+      "first_seen_release": "20240312",
+      "latest_seen_release": "20240312",
+      "reference_count": 1,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/336345",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "336562",
+      "title": "Intel® Pentium® Silver and Intel® Celeron® Processor Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/336562"
+      ],
+      "release_tags": [
+        "20250512",
+        "20240531",
+        "20240312"
+      ],
+      "first_seen_release": "20240312",
+      "latest_seen_release": "20250512",
+      "reference_count": 3,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/336562",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "337346",
+      "title": "8th and 9th Generation Intel® Core™ Processor Family Spec Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/337346"
+      ],
+      "release_tags": [
+        "20250512",
+        "20250211",
+        "20240813",
+        "20240312",
+        "20230808"
+      ],
+      "first_seen_release": "20230808",
+      "latest_seen_release": "20250512",
+      "reference_count": 5,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/337346",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "338025",
+      "title": "8th Generation Intel® Core™ Processor Families Specification Update",
+      "aliases": [
+        "8th Generation Intel(R) Core(TM) Processor Specification Update"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/338025"
+      ],
+      "release_tags": [
+        "20240813",
+        "20240312",
+        "20230808",
+        "20221108",
+        "2022027"
+      ],
+      "first_seen_release": "2022027",
+      "latest_seen_release": "20240813",
+      "reference_count": 5,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/338025",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "338848",
+      "title": "2nd Generation Intel® Xeon® Processor Scalable Family Specification Update",
+      "aliases": [
+        "Second Generation Intel® Xeon® Processor Scalable Family Specification Update"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/338848"
+      ],
+      "release_tags": [
+        "20250512",
+        "20240813",
+        "20240312",
+        "20230808",
+        "20220510",
+        "20210608",
+        "20201110",
+        "2022027"
+      ],
+      "first_seen_release": "2022027",
+      "latest_seen_release": "20250512",
+      "reference_count": 8,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/338848",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "338854",
+      "title": "Intel® Xeon® D-2100 Processor Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/338854"
+      ],
+      "release_tags": [
+        "20230808"
+      ],
+      "first_seen_release": "20230808",
+      "latest_seen_release": "20230808",
+      "reference_count": 1,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/338854",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "341079",
+      "title": "10th Gen Intel® Core™ Processor Families Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/341079"
+      ],
+      "release_tags": [
+        "20260811",
+        "20260210",
+        "20250512",
+        "20240813",
+        "20240312",
+        "20231114",
+        "20230808",
+        "2022027"
+      ],
+      "first_seen_release": "2022027",
+      "latest_seen_release": "20260811",
+      "reference_count": 8,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/341079",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "612204",
+      "title": "Intel Atom® Processor E3900 Specification Update Addendum",
+      "aliases": [
+        "Intel® Atom® Processor E3900 Series"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/612204"
+      ],
+      "release_tags": [
+        "20220510",
+        "20220419"
+      ],
+      "first_seen_release": "20220419",
+      "latest_seen_release": "20220510",
+      "reference_count": 2,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/612204",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "613537",
+      "title": "Intel® Xeon® Processor Scalable Family Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/613537"
+      ],
+      "release_tags": [
+        "20240312",
+        "20230808",
+        "20210608",
+        "20201110"
+      ],
+      "first_seen_release": "20201110",
+      "latest_seen_release": "20240312",
+      "reference_count": 4,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/613537",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "615213",
+      "title": "10th Gen Intel® Core™ Processor Families Specification Update",
+      "aliases": [
+        "10th Generation Intel® Core™ Processor Specification Update",
+        "10th Generation Intel(R) Core(TM) Processor Specification Update"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/615213"
+      ],
+      "release_tags": [
+        "20250512",
+        "20240813",
+        "20240312",
+        "20230808",
+        "20221108",
+        "2022027"
+      ],
+      "first_seen_release": "2022027",
+      "latest_seen_release": "20250512",
+      "reference_count": 6,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/615213",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "631123",
+      "title": "11th Gen Intel® Core™ Processor Specification Update",
+      "aliases": [
+        "11th Generation Intel® Core™ Processor Family Specification Update"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/631123"
+      ],
+      "release_tags": [
+        "20260210",
+        "20250512",
+        "20250211",
+        "20240813",
+        "20240312",
+        "20231114",
+        "20230808",
+        "2022027"
+      ],
+      "first_seen_release": "2022027",
+      "latest_seen_release": "20260210",
+      "reference_count": 8,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/631123",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "634542",
+      "title": "Intel® Pentium® Silver and Intel® Celeron® Processor Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/634542"
+      ],
+      "release_tags": [
+        "20240312"
+      ],
+      "first_seen_release": "20240312",
+      "latest_seen_release": "20240312",
+      "reference_count": 1,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/634542",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "634808",
+      "title": "11th Generation Intel(R) Core(TM) Processor Specification Update",
+      "aliases": [
+        "11th Generation Intel® Core™ Processor Specification Update"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/634808"
+      ],
+      "release_tags": [
+        "20221108",
+        "2022027"
+      ],
+      "first_seen_release": "2022027",
+      "latest_seen_release": "20221108",
+      "reference_count": 2,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/634808",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "634897",
+      "title": "3rd Generation Intel® Xeon® Scalable Processors Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/634897"
+      ],
+      "release_tags": [
+        "20250512",
+        "20240813",
+        "20240312",
+        "20231114",
+        "20230808"
+      ],
+      "first_seen_release": "20230808",
+      "latest_seen_release": "20250512",
+      "reference_count": 5,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/634897",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "636674",
+      "title": "Intel® Atom® x6000E Series, and Intel® Pentium® and Celeron® N and J Series Processors for Internet of Things (IoT) Applications",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/636674"
+      ],
+      "release_tags": [
+        "20240813",
+        "20240312"
+      ],
+      "first_seen_release": "20240312",
+      "latest_seen_release": "20240813",
+      "reference_count": 2,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/636674",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "637780",
+      "title": "3rd Generation Intel® Xeon® Processor Scalable Family Specification Update",
+      "aliases": [
+        "3rd Gen Intel® Xeon® Processor Scalable Family Specification Update",
+        "3rd Generation Intel® Xeon® Scalable Processors Specification Update",
+        "Third Generation Intel® Xeon® Processor Scalable Family Specification Update"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/637780"
+      ],
+      "release_tags": [
+        "20260811",
+        "20260210",
+        "20250812",
+        "20250512",
+        "20250211",
+        "20241112",
+        "20240813",
+        "20240312",
+        "20230808",
+        "20210608",
+        "2022027"
+      ],
+      "first_seen_release": "2022027",
+      "latest_seen_release": "20260811",
+      "reference_count": 11,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/637780",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "682436",
+      "title": "12th Generation Intel® Core™ Processor Family",
+      "aliases": [
+        "12th Generation Intel(R) Core(TM) Processor Specification Update"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/682436"
+      ],
+      "release_tags": [
+        "20260210",
+        "20251111",
+        "20250512",
+        "20250211",
+        "20241112",
+        "20240910",
+        "20240813",
+        "20240514",
+        "20240312",
+        "20231114",
+        "20230808",
+        "20221108"
+      ],
+      "first_seen_release": "20221108",
+      "latest_seen_release": "20260210",
+      "reference_count": 12,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/682436",
+      "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+      "existing_seed_pin": {
+        "revision": "041",
+        "byte_length": 1394316,
+        "sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7"
+      },
+      "revision_status": "PINNED_FOR_A3_1_INITIAL_SEED"
+    },
+    {
+      "document_number": "709192",
+      "title": "Intel® Xeon® E-2300 Processor Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/709192"
+      ],
+      "release_tags": [
+        "20260811",
+        "20260210",
+        "20250512",
+        "20250211",
+        "20240813",
+        "20240312",
+        "20231114",
+        "20230808"
+      ],
+      "first_seen_release": "20230808",
+      "latest_seen_release": "20260811",
+      "reference_count": 8,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/709192",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "714069",
+      "title": "Intel® Xeon® D-1700 and D-1800 Processor Family Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/714069"
+      ],
+      "release_tags": [
+        "20241112"
+      ],
+      "first_seen_release": "20241112",
+      "latest_seen_release": "20241112",
+      "reference_count": 1,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/714069",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "714071",
+      "title": "Intel® Xeon® D-2700 Processor Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/714071"
+      ],
+      "release_tags": [
+        "20260811",
+        "20260210",
+        "20250812",
+        "20250512",
+        "20250211",
+        "20241112",
+        "20240813",
+        "20240312",
+        "20231114",
+        "20230808"
+      ],
+      "first_seen_release": "20230808",
+      "latest_seen_release": "20260811",
+      "reference_count": 10,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/714071",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "740518",
+      "title": "13th/14th Gen Intel® Core™ Processor Specification Update",
+      "aliases": [
+        "13th Generation Intel® Core™ Processor Specification Update",
+        "14th/13th Generation Intel® Core™ Processor Specification Update",
+        "13th/14th Generation Intel® Core™ Processor Specification Update",
+        "14th & 13th Generation Intel® Core™ Processor Specification Update",
+        "13th Generation Intel(R) Core(TM) Processor Specification Update"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/740518"
+      ],
+      "release_tags": [
+        "20261110",
+        "20260811",
+        "20260210",
+        "20251111",
+        "20250812",
+        "20250512",
+        "20250211",
+        "20241112",
+        "20241029",
+        "20240910",
+        "20240813",
+        "20240514",
+        "20240312",
+        "20231114",
+        "20230808",
+        "20221108"
+      ],
+      "first_seen_release": "20221108",
+      "latest_seen_release": "20261110",
+      "reference_count": 16,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/740518",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "764616",
+      "title": "Intel® Processors and Intel® Core™ i3 N-Series",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/764616"
+      ],
+      "release_tags": [
+        "20260210",
+        "20251111",
+        "20250512",
+        "20250211",
+        "20240910",
+        "20240813",
+        "20240514",
+        "20240312",
+        "20231114",
+        "20230808"
+      ],
+      "first_seen_release": "20230808",
+      "latest_seen_release": "20260210",
+      "reference_count": 10,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/764616",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "772415",
+      "title": "4th Gen Intel® Xeon® Scalable Processors Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/772415"
+      ],
+      "release_tags": [
+        "20261110",
+        "20260811",
+        "20260512",
+        "20260210",
+        "20251111",
+        "20250812",
+        "20250512",
+        "20250211",
+        "20241112",
+        "20240514",
+        "20240312",
+        "20231114",
+        "20230808"
+      ],
+      "first_seen_release": "20230808",
+      "latest_seen_release": "20261110",
+      "reference_count": 13,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/772415",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "792254",
+      "title": "Intel® Core™ Ultra Processor",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/792254"
+      ],
+      "release_tags": [
+        "20260925",
+        "20260811",
+        "20260210",
+        "20250812",
+        "20250512",
+        "20250211",
+        "20241112",
+        "20240910",
+        "20240813",
+        "20240312"
+      ],
+      "first_seen_release": "20240312",
+      "latest_seen_release": "20260925",
+      "reference_count": 10,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/792254",
+      "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+      "existing_seed_pin": {
+        "revision": "026",
+        "byte_length": 1276680,
+        "sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a"
+      },
+      "revision_status": "PINNED_FOR_A3_1_INITIAL_SEED"
+    },
+    {
+      "document_number": "793902",
+      "title": "5th Gen Intel® Xeon® Scalable Processors Specification Update",
+      "aliases": [
+        "5th Gen Intel® Xeon® Processor Scalable Family"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/793902"
+      ],
+      "release_tags": [
+        "20261110",
+        "20260811",
+        "20260512",
+        "20260210",
+        "20251111",
+        "20250812",
+        "20250512",
+        "20250211",
+        "20241112",
+        "20240514",
+        "20240312"
+      ],
+      "first_seen_release": "20240312",
+      "latest_seen_release": "20261110",
+      "reference_count": 11,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/793902",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "820922",
+      "title": "Intel® Xeon® 6700 Series Processors with E-cores Specification Update",
+      "aliases": [
+        "Intel® Xeon® 6700 Series Processors with E-cores",
+        "Intel® Xeon® 6700-Series Processor Specification Update"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/820922"
+      ],
+      "release_tags": [
+        "20261110",
+        "20260811",
+        "20260512",
+        "20251111",
+        "20250812",
+        "20250512",
+        "20250211"
+      ],
+      "first_seen_release": "20250211",
+      "latest_seen_release": "20261110",
+      "reference_count": 7,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/820922",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "827538",
+      "title": "Intel® Core™ Ultra 200 V Series Processor",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/827538"
+      ],
+      "release_tags": [
+        "20260811",
+        "20260512",
+        "20251111",
+        "20250812",
+        "20250512"
+      ],
+      "first_seen_release": "20250512",
+      "latest_seen_release": "20260811",
+      "reference_count": 5,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/827538",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "834774",
+      "title": "Intel® Core™ Ultra Processor (Series 2)",
+      "aliases": [
+        "Intel® Core™ Ultra Processors (Series 2)",
+        "Intel® Core™ Ultra 200 V Series Processor (Series2)"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/834774",
+        "https://cdrdv2.intel.com/v1/dl/getContent/834774?explicitVersion=true?"
+      ],
+      "release_tags": [
+        "20260811",
+        "20260512",
+        "20260210",
+        "20251111",
+        "20250812",
+        "20250512"
+      ],
+      "first_seen_release": "20250512",
+      "latest_seen_release": "20260811",
+      "reference_count": 6,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/834774",
+      "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+      "existing_seed_pin": {
+        "revision": "025",
+        "byte_length": 1373186,
+        "sha256": "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7"
+      },
+      "revision_status": "PINNED_FOR_A3_1_INITIAL_SEED"
+    },
+    {
+      "document_number": "835486",
+      "title": "Intel® Xeon® 6900/6700/6500 Series Processors with P-cores Specification Update",
+      "aliases": [
+        "Intel® Xeon® 6900/6700/6500 Series Processors with P-cores",
+        "6th Gen Intel® Xeon® Scalable Processors Specification Update"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/835486"
+      ],
+      "release_tags": [
+        "20261110",
+        "20260811",
+        "20260512",
+        "20260210",
+        "20251111",
+        "20250812",
+        "20250512"
+      ],
+      "first_seen_release": "20250512",
+      "latest_seen_release": "20261110",
+      "reference_count": 7,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/835486",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "843306",
+      "title": "Intel® Xeon® 6700P-B/6500P-B-Series SoC with P-Cores Specification Update",
+      "aliases": [
+        "Intel® Xeon® 6700P-B/6500P-B-Series SoC with P-Cores"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/843306",
+        "https://cdrdv2.intel.com/v1/dl/getContent/843306/view?wapkw=intel%20xeon%206700P-B"
+      ],
+      "release_tags": [
+        "20261110",
+        "20260811",
+        "20260512",
+        "20260227",
+        "20260210",
+        "20251111"
+      ],
+      "first_seen_release": "20251111",
+      "latest_seen_release": "20261110",
+      "reference_count": 6,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/843306",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "869992",
+      "title": "Intel® Core™ Ultra Processors (Series 3) Specification Update",
+      "aliases": [
+        "Intel® Core™ Ultra Processors (Series 3)"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/869992"
+      ],
+      "release_tags": [
+        "20261110",
+        "20260811",
+        "20260512"
+      ],
+      "first_seen_release": "20260512",
+      "latest_seen_release": "20261110",
+      "reference_count": 3,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/869992",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "914196",
+      "title": "Intel® Core™ Processors (Series 3) Specification Update",
+      "aliases": [
+        "Intel® Core™ Processors (Series 3)"
+      ],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/914196"
+      ],
+      "release_tags": [
+        "20261110",
+        "20260811"
+      ],
+      "first_seen_release": "20260811",
+      "latest_seen_release": "20261110",
+      "reference_count": 2,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/914196",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    },
+    {
+      "document_number": "917802",
+      "title": "Intel® Xeon® 6900E+ Series Processors Specification Update",
+      "aliases": [],
+      "urls": [
+        "https://cdrdv2.intel.com/v1/dl/getContent/917802"
+      ],
+      "release_tags": [
+        "20261110"
+      ],
+      "first_seen_release": "20261110",
+      "latest_seen_release": "20261110",
+      "reference_count": 1,
+      "canonical_acquisition_url": "https://cdrdv2-public.intel.com/v1/dl/getContent/917802",
+      "status": "DISCOVERY_ONLY_RAW_BYTES_NOT_YET_PINNED",
+      "revision_status": "CURRENT_REVISION_TO_BE_READ_FROM_ACQUIRED_PDF"
+    }
+  ],
+  "legacy_external_references": [
+    {
+      "title": "Intel(R) Xeon(R) D-2700 Processor Family Specification Update",
+      "url": "https://www.intel.com/content/www/us/en/content-details/714071/intel-xeon-d-2700-processor-family-specification-update.html",
+      "releases": [
+        "20221108"
+      ],
+      "numeric_id_in_url": "714071",
+      "reconciliation_status": "POSSIBLE_NUMERIC_DOCUMENT_ID_ALIAS_REQUIRES_PDF_COVER_MATCH"
+    },
+    {
+      "title": "Intel Atom® C3000 Processor Product Family Specification Update",
+      "url": "https://www.intel.com/content/www/us/en/processors/atom/atom-c3000-family-spec-update.html?wapkw=processor+specification+update",
+      "releases": [
+        "20220510"
+      ],
+      "numeric_id_in_url": null,
+      "reconciliation_status": "LEGACY_PAGE_WITHOUT_DIRECT_DOCUMENT_ID"
+    },
+    {
+      "title": "7th Gen and 8th Gen (U Quad-Core) Intel® Processor Families Specification Update",
+      "url": "https://www.intel.com/content/www/us/en/processors/core/7th-gen-core-family-spec-update.html",
+      "releases": [
+        "20210608",
+        "20201110",
+        "20191115"
+      ],
+      "numeric_id_in_url": null,
+      "reconciliation_status": "LEGACY_PAGE_WITHOUT_DIRECT_DOCUMENT_ID"
+    },
+    {
+      "title": "6th Generation Intel® Processor Family Specification Update",
+      "url": "https://www.intel.com/content/www/us/en/processors/core/desktop-6th-gen-core-family-spec-update.html",
+      "releases": [
+        "2022027"
+      ],
+      "numeric_id_in_url": null,
+      "reconciliation_status": "LEGACY_PAGE_WITHOUT_DIRECT_DOCUMENT_ID"
+    },
+    {
+      "title": "Intel® Xeon® Processor Scalable Family Specification Update",
+      "url": "https://www.intel.com/content/www/us/en/processors/xeon/scalable/xeon-scalable-spec-update.html?wapkw=processor+specification+update",
+      "releases": [
+        "20220510",
+        "2022027"
+      ],
+      "numeric_id_in_url": null,
+      "reconciliation_status": "LEGACY_PAGE_WITHOUT_DIRECT_DOCUMENT_ID"
+    },
+    {
+      "title": "Intel® Xeon® E3-1200 v6 Processor Family Specification Update",
+      "url": "https://www.intel.com/content/www/us/en/processors/xeon/xeon-e3-1200v6-spec-update.html",
+      "releases": [
+        "20210608",
+        "20201110",
+        "20191115"
+      ],
+      "numeric_id_in_url": null,
+      "reconciliation_status": "LEGACY_PAGE_WITHOUT_DIRECT_DOCUMENT_ID"
+    },
+    {
+      "title": "Intel® Xeon® Processor E5 v3 Product Family Specification Update",
+      "url": "https://www.intel.com/content/www/us/en/processors/xeon/xeon-e5-v3-spec-update.html?wapkw=processor+spec+update+e5",
+      "releases": [
+        "20210608",
+        "20201110"
+      ],
+      "numeric_id_in_url": null,
+      "reconciliation_status": "LEGACY_PAGE_WITHOUT_DIRECT_DOCUMENT_ID"
+    },
+    {
+      "title": "Intel® Xeon® E7-8800 and E7-4800 v3 Processor Specification Update",
+      "url": "https://www.intel.com/content/www/us/en/processors/xeon/xeon-e7-v3-spec-update.html",
+      "releases": [
+        "20210608",
+        "20190918"
+      ],
+      "numeric_id_in_url": null,
+      "reconciliation_status": "LEGACY_PAGE_WITHOUT_DIRECT_DOCUMENT_ID"
+    },
+    {
+      "title": "10th Gen Intel® Core™ Processor Families Specification Update",
+      "url": "https://www.intel.com/content/www/us/en/products/docs/processors/core/10th-gen-core-families-specification-update.html",
+      "releases": [
+        "20210608",
+        "20201110",
+        "20200508",
+        "20191115"
+      ],
+      "numeric_id_in_url": null,
+      "reconciliation_status": "LEGACY_PAGE_WITHOUT_DIRECT_DOCUMENT_ID"
+    },
+    {
+      "title": "8th and 9th Generation Intel(R) Core(TM) Processor Family Specification Update",
+      "url": "https://www.intel.com/content/www/us/en/products/docs/processors/core/8th-gen-core-spec-update.html?wapkw=processor+specification+update",
+      "releases": [
+        "20221108"
+      ],
+      "numeric_id_in_url": null,
+      "reconciliation_status": "LEGACY_PAGE_WITHOUT_DIRECT_DOCUMENT_ID"
+    },
+    {
+      "title": "Intel® Xeon® E-2100 and E-2200 Processor Family Specification Update",
+      "url": "https://www.intel.com/content/www/us/en/products/docs/processors/xeon/xeon-e-2100-specification-update.html",
+      "releases": [
+        "20210608",
+        "20201110",
+        "20191115"
+      ],
+      "numeric_id_in_url": null,
+      "reconciliation_status": "LEGACY_PAGE_WITHOUT_DIRECT_DOCUMENT_ID"
+    }
+  ],
+  "unlinked_text_candidates": [
+    {
+      "title": "Intel ®Core Series 2 Processors with P-cores",
+      "releases": [
+        "20260811"
+      ],
+      "reconciliation_status": "UNLINKED_RELEASE_NOTE_REFERENCE_DOCUMENT_ID_AND_OFFICIAL_SOURCE_URL_UNRESOLVED"
+    }
+  ],
+  "reconciliation_rules": [
+    "A numeric getContent document ID is a discovery identity only; current revision and exact bytes must be confirmed by acquisition and PDF-cover inspection.",
+    "Do not merge different document IDs because titles look similar. Retain each ID until exact cover/revision evidence establishes supersession or duplication.",
+    "Legacy Intel product pages are separate source references. A number embedded in a URL is only a possible alias until its PDF cover and exact bytes match.",
+    "The Intel Core Series 2 P-core reference is retained as unresolved because the release-note entry provides no official Specification Update URL or document number.",
+    "No discovered product family is a selected Sharnou target SKU or universal AMD64 decoder profile.",
+    "The 35 IDs are exhaustive only for numeric getContent links in this exact pinned release-note snapshot. They do not prove Intel EDC collection completeness."
+  ],
+  "existing_a3_3_boundary": {
+    "adjudicated_candidates": 16,
+    "classification_counts": {
+      "PRODUCT_EXECUTION_ERRATUM": 11,
+      "NO_DECODER_IMPACT": 5,
+      "DECODE_RULE_CHANGE": 0,
+      "FEATURE_ENUMERATION_OR_GATING": 0,
+      "DOCUMENTATION_ONLY_CHANGE": 0,
+      "UNRESOLVED_POTENTIAL_DECODER_IMPACT": 0
+    },
+    "full_catalog_item_inventory_complete": false,
+    "unresolved_candidates_in_that_targeted_16_item_set": 0,
+    "vectors_derived": 0,
+    "corpus_frozen": false
+  },
+  "next_milestones": [
+    {
+      "id": "E.3.6.3-A3.4.0",
+      "title": "Intel microcode release-note candidate census",
+      "status": "THIS_CENSUS_SNAPSHOT",
+      "exit": "The pinned note snapshot, 43 release sections, all 35 linked document IDs, 11 legacy URLs and one unlinked title-only candidate are machine-readable and test-bound."
+    },
+    {
+      "id": "E.3.6.3-A3.4.1",
+      "title": "Byte-pin all 32 remaining linked Intel Specification Update candidates",
+      "status": "PENDING",
+      "exit": "For every candidate, acquire current official PDF bytes, HTTP/content metadata, exact length/SHA-256, PDF header/EOF checks and a second independently implemented retrieval with matching identity. No raw PDF retained or uploaded."
+    },
+    {
+      "id": "E.3.6.3-A3.4.2",
+      "title": "Resolve legacy URL aliases and unlinked product-family references",
+      "status": "PENDING",
+      "exit": "Map each legacy page to a verified numeric document ID/current revision or keep it explicitly unresolved; identify the official Core Series 2 P-core Specification Update or retain a hard blocker."
+    },
+    {
+      "id": "E.3.6.3-A3.4.3",
+      "title": "Current Intel EDC collection reconciliation",
+      "status": "PENDING",
+      "exit": "Compare the microcode discovery universe to the primary Intel EDC Datasheets and Specification Updates collection; enumerate missing families/document IDs and reconcile current revisions/supersession."
+    },
+    {
+      "id": "E.3.6.3-A3.4.4",
+      "title": "Full per-document errata/spec-change inventory",
+      "status": "PENDING",
+      "exit": "Inventory every item with document hash, printed-page/table/row anchors, current status, added/changed/removed state, affected product line/stepping and normative-section cross-reference."
+    },
+    {
+      "id": "E.3.6.3-A3.4.5",
+      "title": "Complete decoder-impact classification and A3.3 reconciliation",
+      "status": "PENDING",
+      "exit": "Reconcile every prior A3.3 decision to current source revisions; classify each mandatory item under the six-state A3 taxonomy; unresolved potential impact blocks affected scope."
+    },
+    {
+      "id": "E.3.6.3-A3.4.6",
+      "title": "Evidence-qualified Intel A3 closure",
+      "status": "PENDING",
+      "exit": "Catalog-source denominator reconciled, mandatory documents byte-pinned, every mandatory item adjudicated, source-use constraints recorded and no unresolved mandatory decoder/feature impact remains."
+    },
+    {
+      "id": "E.3.6.3-A4",
+      "title": "AMD APM per-volume byte pinning and source-use disposition",
+      "status": "PARALLEL_PENDING",
+      "exit": "Per-volume revision, exact byte length/SHA-256, independent re-fetch and source-use disposition, or explicit technical scope deferral."
+    },
+    {
+      "id": "E.3.6.3-B/C/D",
+      "title": "Closed schema, specification-derived vectors and immutable corpus",
+      "status": "BLOCKED_PENDING_A3_AND_SOURCE_TERMS",
+      "exit": "Closed feature/vector contract; provenance-derived vectors with independent checks; immutable evidence-qualified corpus release."
+    },
+    {
+      "id": "E.3.6.4-ABI",
+      "title": "Sharnou native 64-bit pointer/length ABI",
+      "status": "PARALLEL_PENDING",
+      "exit": "Actual Sharnou-generated PE32+ caller/callee preserves a 64-bit pointer and bounded length under Windows AMD64 ABI with exact source/tool/binary hashes and adversarial tests."
+    }
+  ],
+  "hard_nonclaims": [
+    "This census is not the complete Intel EDC catalog.",
+    "The 32 remaining linked documents are not byte-pinned by A3.4.0.",
+    "The 11 legacy references and one unlinked product-family reference are not silently excluded.",
+    "The A3.3 targeted 16-item review is not a full per-document item inventory.",
+    "No product SKU has been selected.",
+    "No vectors are derived and the corpus is not frozen.",
+    "No native Decoder A/B, pointer/length ABI pass, physical-read proof, PE-verifier promotion or RE-5 execution is claimed."
+  ]
+}
