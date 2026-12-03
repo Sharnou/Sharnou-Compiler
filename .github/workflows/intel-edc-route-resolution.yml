@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: intel-edc-route-resolution-\${{ github.ref }}
+  group: intel-edc-route-resolution-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -40,7 +40,7 @@ jobs:
       - name: Upload metadata-only route-resolution evidence
         uses: actions/upload-artifact@v4
         with:
-          name: intel-edc-public-route-resolution-\${{ github.run_id }}-attempt-\${{ github.run_attempt }}
-          path: \${{ runner.temp }}/intel-edc-public-route-resolution.json
+          name: intel-edc-public-route-resolution-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/intel-edc-public-route-resolution.json
           if-no-files-found: error
           retention-days: 90
