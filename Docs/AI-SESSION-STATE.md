@@ -2261,3 +2261,18 @@ Corrections in the revised handoff:
 **Immediate next action:** E.3.6.5.1-B.1.P.2 — exact-head Windows publisher-metadata capture qualification. Apply the archive on the current branch after verifying/reconciling head drift, preserve existing source eligibility and audit files, run the combined suite, commit, run capture/eligibility/Stage 7A/DLL regression workflows on one final head, inspect the report and artifact digest, and bind only observed metadata hashes. Re-run all relevant workflows after any evidence-binding commit.
 
 **Hard safety boundary:** no ISA x86.json, x86-64.net insn.json, BinPrey Parquet/Xet/LFS, archive, instruction record, or vendor-source payload was requested or ingested. The publisher-declared ISA x86 data digest remains NOT independently verified. B.1 rights/provenance is OPEN / NOT ADJUDICATED, B.2 BLOCKED, normative allowlist 0, corpus 0 / NOT_FROZEN, Decoder A/B NOT IMPLEMENTED, DPRB against actual exports NOT RUN, and overall Reverse Engineering INCOMPLETE.
+
+
+## 2026-12-04 — E.3.6.5.1-B.1.P.2.1 exact-head Windows execution
+
+The four publisher-pin implementation paths are integrated on feature branch `audit/h4-e36-2-decoder-contract`. Final integration source head before this evidence note: `10d1d055f155d079029adc1c1c85ed6327695aef`.
+
+- Integrated Windows offline suite: **51/51 PASS**, 0 failures, 0 skips. Run `47231050034`, job `144697914400`, Windows Server 2025. The run verified the pinned package SHA-256, preserved the three source-eligibility/audit blobs, exact target base, Python compilation, eligibility CLI and committed three-file candidate integration. The workflow file was then added in a second commit using the GitHub repository connector because the Actions job token does not hold `workflows` permission.
+- Publisher metadata capture: run `47231179639` on exact head `10d1d055f155d079029adc1c1c85ed6327695aef`; nine required endpoints returned bounded HTTP 200; structural report validation PASS; content gate FAIL (exit 4) because the site-served `llvm-LICENSE.txt` SHA-256 equals the pinned Clang subdirectory license rather than the distinct pinned LLVM root `LICENSE.TXT`. Two optional BinPrey LICENSE/NOTICE paths returned 404. Report SHA-256 `cbebbe63bcd7d7d5988540cc1cebfd7bc26f5eda922f290d60170c0982ad7232`, artifact `15785203611`, ZIP SHA-256 `add587d1e4534273cd6b5c31aa4023717c3a7a3e65f396e34dad8d635c6def41`.
+- Source-eligibility workflow: run `47231179542` on exact head `10d1d055f155d079029adc1c1c85ed6327695aef`, SUCCESS.
+- Stage 7A/cross-artifact workflow: run `47231179528` on exact head `10d1d055f155d079029adc1c1c85ed6327695aef`, SUCCESS; R2.6, R2.7.1–R2.7.10, native control-flow and exact-head evidence-binding all passed. Artifact `15786706702`, 12,200 bytes, ZIP SHA-256 `050928002f90725a3ec491cf87e9b2c6b6adf3c492590884c224bbb046cb0c58`.
+- PE32+ DLL/export workflow did not trigger on this four-file integration because its push path filter excludes E.3.6.5.1 files. The last known successful run `47213492333` is on predecessor head `82e0492d...`; it is not exact-head evidence for this integration.
+
+The capture failure is an observed publisher-copy identity discrepancy, not a test-suite failure and not license adjudication. The contract and source-audit evidence record preserve the mismatch without relaxing the content gate.
+
+PR #128 remains OPEN / DRAFT / UNMERGED. B.1 rights/provenance remains unresolved; B.2 remains blocked; no dataset payload was requested or ingested; corpus remains 0 / NOT_FROZEN; Decoder A/B and DPRB remain unqualified.

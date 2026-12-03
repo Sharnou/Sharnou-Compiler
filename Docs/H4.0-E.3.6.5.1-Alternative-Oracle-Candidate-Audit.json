@@ -389,7 +389,41 @@
         "artifact_bytes": 12204,
         "artifact_sha256": "03822bedf2d386737765c8f2bf33ab0d95e19877c4bb342363eff5915cdf124b"
       },
-      "scope_note": "These runs qualify the E.3.6.5.1 audit validator and existing compiler regression only; no candidate dataset was downloaded or ingested and no decoder/DPRB claim is made."
+      "scope_note": "These runs qualify the E.3.6.5.1 audit validator and existing compiler regression only; no candidate dataset was downloaded or ingested and no decoder/DPRB claim is made.",
+      "latest_b1_metadata_capture": {
+        "commit": "10d1d055f155d079029adc1c1c85ed6327695aef",
+        "workflow": "E3.6.5.1 Publisher License and Notice Pin Capture",
+        "run_id": 47231179639,
+        "conclusion": "FAILURE_CONTENT_IDENTITY_MISMATCH",
+        "runner": "Windows Server 2025",
+        "required_endpoints": 9,
+        "required_http_200_captured": 9,
+        "optional_endpoints": 2,
+        "optional_404": [
+          "binprey-pinned-license-file",
+          "binprey-pinned-notice-file"
+        ],
+        "total_metadata_bytes": 105260,
+        "report_sha256": "cbebbe63bcd7d7d5988540cc1cebfd7bc26f5eda922f290d60170c0982ad7232",
+        "artifact_id": 15785203611,
+        "artifact_bytes": 2986,
+        "artifact_zip_sha256": "add587d1e4534273cd6b5c31aa4023717c3a7a3e65f396e34dad8d635c6def41",
+        "structural_report_validation": "PASS",
+        "capture_commit_binding": "10d1d055f155d079029adc1c1c85ed6327695aef",
+        "required_content_checks_pass": false,
+        "failed_check": "x86_site_llvm_license_matches_b0_upstream_sha256",
+        "observed_site_copy_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+        "pinned_llvm_root_license_sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+        "pinned_clang_license_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+        "disposition": "UNRESOLVED_PUBLISHER_COPY_IDENTITY_DISCREPANCY",
+        "b1_status": "PARTIAL_BLOCKED",
+        "b2_status": "BLOCKED_NO_DATA_FETCH_OR_HASH_ATTEMPTED",
+        "dataset_files_requested": [],
+        "dataset_payloads_retained": false,
+        "corpus_admission": "NONE",
+        "normative_vector_count": 0,
+        "normative_corpus_status": "NOT_FROZEN"
+      }
     },
     "source_pin_supplement": {
       "reviewed_at": "2026-12-03",
