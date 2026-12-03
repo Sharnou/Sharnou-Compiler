@@ -46,7 +46,7 @@ Assert-True ($j.legacy_reference_reconciliation.unlinked_text_candidates[0].stat
 Assert-True ($j.a3_3_boundary.candidate_items -eq 16) 'A3.3 remains bounded to 16 items'
 Assert-True ($j.a3_3_boundary.classification_counts.PRODUCT_EXECUTION_ERRATUM -eq 11 -and $j.a3_3_boundary.classification_counts.NO_DECODER_IMPACT -eq 5) 'A3.3 baseline categories remain 11/5'
 Assert-True (@($j.non_promotion_rules|Where-Object{$_ -match 'EDC page metadata.*separate evidence dimensions'}).Count -eq 1) 'metadata, route and byte identity remain separate evidence dimensions'
-Assert-True (@($j.next_gates|Where-Object{$_ -match 'complete authoritative Intel EDC'}).Count -eq 1) 'complete catalog export remains explicit gate'
+Assert-True (@($j.next_gates|Where-Object{$_ -match 'complete versioned Intel EDC Datasheets and Specification Updates collection inventory'}).Count -eq 1) 'complete catalog export remains explicit gate'
 $bad=$j|ConvertTo-Json -Depth 60|ConvertFrom-Json;$bad.public_edc_metadata_records=@($bad.public_edc_metadata_records|Select-Object -Skip 1)
 Assert-Rejects {if($bad.public_edc_metadata_records.Count -ne 9){throw 'Missing EDC row'}} 'mutation: public EDC row deletion detected'
 $bad=$j|ConvertTo-Json -Depth 60|ConvertFrom-Json;$bad.confidential_edc_records[0].classification='Public'
