@@ -45,6 +45,15 @@ Assert-True ($m.volumes[4].source_use_permission -eq 'BLOCKED_NDA_TERMS_REVIEW')
 Assert-True ($m.policy.raw_pdf_retention_or_upload -eq $false -and $m.policy.corpus_use_allowed -eq $false) 'raw PDF retention and corpus use disabled'
 Assert-True (@($m.acquisition_batch|Where-Object{-not(Test-AmdOfficialUrl $_.pdf_url)}).Count -eq 0) 'both acquisition endpoints use official AMD HTTPS'
 Assert-True ($m.prior_baseline.combined_sha256 -eq 'NOT_OBTAINED') 'combined-manual digest is not fabricated'
+Assert-True ($m.consolidated_publication_discovery.publication_number -eq '40332') 'AMD consolidated APM document identity is recorded'
+Assert-True ($m.consolidated_publication_discovery.revision -eq '4.09' -and $m.consolidated_publication_discovery.publication_date -eq 'March 2026') 'official combined manual revision/date are recorded'
+Assert-True ($m.consolidated_publication_discovery.document_classification -eq 'AMD_PUBLIC_USE_MARKING_PRESENT') 'AMD Public Use marking is captured without claiming licence clearance'
+Assert-True ($m.consolidated_publication_discovery.extracted_per_volume_identity_observation.revision -eq '3.24' -and $m.consolidated_publication_discovery.extracted_per_volume_identity_observation.publication -eq '24592') 'consolidated front matter identifies Vol1 24592 Rev3.24'
+Assert-True ($m.volumes[0].last_official_revision_located -eq '3.24' -and $m.volumes[0].status -eq 'OFFICIAL_REVISION_3_24_LOCATED_CANDIDATE_3_25_UNVERIFIED') 'Vol1 secondary 3.25 candidate remains unverified against official 3.24 page'
+Assert-True ($m.volumes[3].last_official_revision_located -eq '3.26' -and $m.volumes[3].status -eq 'OFFICIAL_REVISION_3_26_LOCATED_CANDIDATE_3_27_UNVERIFIED') 'Vol4 secondary 3.27 candidate remains unverified against official 3.26 page'
+Assert-True ($m.consolidated_publication_discovery.terms_observed.reverse_engineering_or_disassembly_prohibited_notice -eq $true) 'AMD reverse-engineering/disassembly notice is preserved as a source-use flag'
+Assert-True ($m.consolidated_publication_discovery.terms_observed.no_ip_license_granted -eq $true -and $m.consolidated_publication_discovery.terms_observed.unauthorized_copy_alter_distribution_transmission_performance_display_or_other_use_prohibited -eq $true) 'AMD no-IP-license and restricted-use notices are captured'
+Assert-True ($m.consolidated_publication_discovery.terms_observed.source_use_permission -eq 'NOT_ADJUDICATED' -and $m.policy.corpus_use_allowed -eq $false) 'AMD consolidated public-use marking does not silently authorize corpus use'
 $valid=Test-AmdApmRefreshManifest -Manifest $m
 Assert-True ($valid.valid -and $valid.volume_count -eq 5 -and $valid.acquisition_candidate_count -eq 2) 'A4 source manifest validator accepts the bounded acquisition scope'
 $bad=$m|ConvertTo-Json -Depth 30|ConvertFrom-Json;$bad.volumes[4].source_use_permission='PUBLIC'
@@ -55,5 +64,5 @@ $bad=$m|ConvertTo-Json -Depth 30|ConvertFrom-Json;$bad.volumes[0].status='OFFICI
 Assert-Rejects {Test-AmdApmRefreshManifest -Manifest $bad} 'mutation: secondary Vol1 candidate cannot be promoted to official'
 $bad=$m|ConvertTo-Json -Depth 30|ConvertFrom-Json;$bad.acquisition_batch[0].pdf_url='https://example.com/fake.pdf'
 Assert-Rejects {Test-AmdApmRefreshManifest -Manifest $bad} 'mutation: non-AMD document endpoint rejected'
-if($script:passed -ne 31){throw ('Expected 31 assertions; actual '+$script:passed)}
-Write-Host ('A4 AMD APM source/revision/PDF tests: '+$script:passed+'/31 PASS')
+if($script:passed -ne 40){throw ('Expected 40 assertions; actual '+$script:passed)}
+Write-Host ('A4 AMD APM source/revision/PDF tests: '+$script:passed+'/40 PASS')

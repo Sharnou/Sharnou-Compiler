@@ -69,7 +69,9 @@
     "source_use_permission": "NOT_ADJUDICATED",
     "corpus_use_allowed": false,
     "owner_approval_required": false,
-    "owner_approval_claimed": false
+    "owner_approval_claimed": false,
+    "combined_publication_40332_hash": "NOT_OBTAINED",
+    "additional_source_use_flag": "40332 public-use notice includes no-IP-license, restrictions on copying/alteration/distribution and reverse-engineering/disassembly-prohibited notice; legal/source-use review required."
   },
   "volumes": [
     {
@@ -82,8 +84,12 @@
       "candidate_revision": "3.25",
       "candidate_date": "May 2026",
       "candidate_evidence": "Secondary listing only; official AMD page/PDF endpoint for 3.25 not verified.",
-      "status": "NEWER_REVISION_CANDIDATE_NOT_OFFICIALLY_VERIFIED",
-      "byte_pin_status": "NOT_PINNED"
+      "status": "OFFICIAL_REVISION_3_24_LOCATED_CANDIDATE_3_25_UNVERIFIED",
+      "byte_pin_status": "NOT_PINNED",
+      "last_official_revision_located": "3.24",
+      "last_official_revision_date": "2025-08-08",
+      "last_official_page": "https://docs.amd.com/v/u/en-US/24592_3.24",
+      "official_revision_observation": "AMD official document page and the 40332 combined-publication front matter both identify publication 24592 Rev3.24. Secondary-only 3.25 candidate is not verified; this pass did not establish absolute currentness."
     },
     {
       "volume": 2,
@@ -124,8 +130,12 @@
       "candidate_revision": "3.27",
       "candidate_date": "July 2026",
       "candidate_evidence": "Secondary listing only; official AMD page/PDF endpoint for 3.27 not verified.",
-      "status": "NEWER_REVISION_CANDIDATE_NOT_OFFICIALLY_VERIFIED",
-      "byte_pin_status": "NOT_PINNED"
+      "status": "OFFICIAL_REVISION_3_26_LOCATED_CANDIDATE_3_27_UNVERIFIED",
+      "byte_pin_status": "NOT_PINNED",
+      "last_official_revision_located": "3.26",
+      "last_official_revision_date": "2026-01-14",
+      "last_official_page": "https://docs.amd.com/v/u/en-US/26568_3.26_APM_Vol4",
+      "official_revision_observation": "AMD official document page identifies publication 26568 Rev3.26. Secondary-only 3.27 candidate is not verified; this pass did not establish absolute currentness."
     },
     {
       "volume": 5,
@@ -238,5 +248,50 @@
     "corpus_use_allowed": false,
     "note": "This run pins official metadata-verified APM Vol2 Rev3.46 and Vol3 Rev3.39 PDF bytes through independent transports. It does not close AMD source terms, revisions for Vol1/Vol4, NDA Vol5, errata, applicability or corpus eligibility."
   },
-  "status": "REVISION_REFRESH_PARTIAL_TWO_VOLUME_BYTE_PINS_QUALIFIED"
+  "status": "REVISION_REFRESH_PARTIAL_TWO_VOLUME_BYTE_PINS_QUALIFIED",
+  "consolidated_publication_discovery": {
+    "publication_number": "40332",
+    "title": "AMD64 Architecture Programmer's Manual, Volumes 1-5",
+    "revision": "4.09",
+    "publication_date": "March 2026",
+    "official_document_page": "https://docs.amd.com/v/u/en-US/40332_4.09_APM_PUB",
+    "official_pdf_url": "https://docs.amd.com/api/khub/documents/68GKiN0gMEd6bMddsmhPwg/content",
+    "official_document_status": "OFFICIAL_AMD_DOCUMENT_PAGE_AND_PDF_CONTENT_FOUND",
+    "document_classification": "AMD_PUBLIC_USE_MARKING_PRESENT",
+    "combined_pdf_byte_pin_status": "NOT_PINNED_IN_A4",
+    "combined_pdf_sha256": null,
+    "extracted_per_volume_identity_observation": {
+      "volume": 1,
+      "publication": "24592",
+      "revision": "3.24",
+      "date": "August 2025",
+      "evidence_location": "Official combined document text, front matter lines 34-43 of web-extracted PDF content",
+      "meaning": "The combined publication front matter embeds/identifies Vol1 publication 24592 Rev3.24. This does not prove that the combined publication supersedes separate per-volume source records or establishes newer Vol2-Vol5 revision identities."
+    },
+    "terms_observed": {
+      "public_use_label": true,
+      "no_ip_license_granted": true,
+      "unauthorized_copy_alter_distribution_transmission_performance_display_or_other_use_prohibited": true,
+      "reverse_engineering_or_disassembly_prohibited_notice": true,
+      "mpeg_patent_license_notice": true,
+      "source_use_permission": "NOT_ADJUDICATED",
+      "corpus_use_allowed": false,
+      "review_status": "LEGAL_AND_SOURCE_USE_REVIEW_REQUIRED_NOT_CLEARED",
+      "source_locations": [
+        "front matter paragraphs 16-18",
+        "front matter line 27",
+        "front matter line 28"
+      ],
+      "note": "The notice is recorded verbatim as a source-use risk flag. This register does not interpret enforceability or determine its scope; it blocks source-use/corpus promotion until qualified review."
+    },
+    "relationship_to_per_volume_records": "RELATED_COMBINED_PUBLICATION_NOT_A_REPLACEMENT_FOR_INDEPENDENT_PER_VOLUME_PUBLICATION_IDENTITY",
+    "non_promotion_rules": [
+      "Do not replace individual publication IDs 24592, 24593, 24594, 26568 or 26569 with 40332.",
+      "Do not infer per-volume revision numbers from the combined-publication revision 4.09.",
+      "The observed Vol1 section explicitly identifies 24592 Rev3.24; it does not substantiate the secondary-only candidate 3.25.",
+      "Official AMD page search located Vol4 26568 Rev3.26; it does not substantiate the secondary-only candidate 3.27.",
+      "AMD Public Use marking is not a project-use licence and does not erase the no-IP-license or reverse-engineering/disassembly notices.",
+      "No source bytes from publication 40332 are pinned in this increment; its combined-document hash remains null."
+    ]
+  }
 }
