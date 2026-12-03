@@ -26,7 +26,7 @@ function Test-OutcomeContract($x){
  }
  return $true
 }
-Assert-True ($j.artifact -eq 'SHARNOU.H4.E3.6.2.R3.TECHNICAL_DISPOSITION_MATRIX') 'R3 matrix identity is valid'
+Assert-True ($j.artifact -eq 'SHARNOU.H4.E3.6.2.R3.EVIDENCE_ONLY_TECHNICAL_DISPOSITION') 'R3 matrix identity is valid'
 Assert-True ($j.rows.Count -eq 86 -and $j.result.requirement_count -eq 86) 'all 86 requirement rows are retained'
 Assert-True (@($j.rows.requirement_id|Select-Object -Unique).Count -eq 86) 'requirement identities are unique'
 Assert-True ($null -ne $j.governing_policy.technical_adjudication_outcomes -and $j.governing_policy.technical_adjudication_outcomes.Count -eq 4) 'four normative technical outcomes are declared'
