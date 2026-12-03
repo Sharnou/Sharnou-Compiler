@@ -1,0 +1,93 @@
+name: E3.6.5.1 B1.P2.1 Integration Bootstrap
+on:
+  push:
+    branches: [staging/e3651-b1p21-integrated-qualification]
+    paths:
+      - '.bootstrap/package.part*'
+      - '.github/workflows/e3651-b1p21-integration-bootstrap.yml'
+permissions:
+  contents: write
+concurrency:
+  group: e3651-b1p21-bootstrap
+  cancel-in-progress: false
+jobs:
+  integrate:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reassemble pinned package and verify exact staging base
+        shell: pwsh
+        run: |
+          $base = '82e0492d0a45689c1251e2ce5a73ec26cfc89c29'
+          if ($env:GITHUB_REF -ne 'refs/heads/staging/e3651-b1p21-integrated-qualification') { throw 'Wrong staging ref.' }
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Staging checkout SHA mismatch.' }
+          if ((git rev-parse 'HEAD^').Trim() -ne $base) { throw 'Staging parent mismatch.' }
+          $b64 = (Get-Content -Raw '.bootstrap/package.part1') + (Get-Content -Raw '.bootstrap/package.part2') + (Get-Content -Raw '.bootstrap/package.part3') + (Get-Content -Raw '.bootstrap/package.part4') + (Get-Content -Raw '.bootstrap/package.part5') + (Get-Content -Raw '.bootstrap/package.part6')
+          $zip = Join-Path $env:RUNNER_TEMP 'package.zip'
+          [IO.File]::WriteAllBytes($zip, [Convert]::FromBase64String($b64))
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          if ($hash -ne 'a65aed036251deeda6f294bccc7c43453cf3a87d60886958acd16322cd3cbb73') { throw "Package SHA-256 mismatch: $hash" }
+          "PACKAGE_SHA256=$hash" >> $env:GITHUB_STEP_SUMMARY
+          "ZIP_PATH=$zip" >> $env:GITHUB_ENV
+          "BASE_SHA=$base" >> $env:GITHUB_ENV
+      - name: Verify target branch and extract package at target base
+        shell: pwsh
+        run: |
+          $target = 'audit/h4-e36-2-decoder-contract'
+          git fetch origin "refs/heads/${target}:refs/remotes/origin/${target}"
+          if ($LASTEXITCODE -ne 0) { throw 'Target fetch failed.' }
+          if ((git rev-parse "refs/remotes/origin/$target").Trim() -ne $env:BASE_SHA) { throw 'Target branch moved; aborting integration.' }
+          git switch --detach $env:BASE_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Could not switch to target base.' }
+          python -c "import pathlib,zipfile; z=zipfile.ZipFile(r'$env:ZIP_PATH'); e=['Tools/E3_6_5_1/capture_publisher_notice_pins.py','Tests/E3_6_5_1/test_publisher_pin_capture.py','.github/workflows/e3-6-5-1-publisher-pin-capture.yml','Docs/H4.0-E.3.6.5.1-Publisher-Pin-Capture-Contract.md']; n=z.namelist(); assert sorted(n)==sorted(e),(n,e); assert all(not pathlib.PurePosixPath(x).is_absolute() and '..' not in pathlib.PurePosixPath(x).parts for x in n); z.extractall(pathlib.Path.cwd())"
+          if ($LASTEXITCODE -ne 0) { throw 'Package extraction guard failed.' }
+          if ((git rev-parse 'HEAD:Tools/E3_6_5_1/source_eligibility.py').Trim() -ne 'c6609a091dde527b22fab4c3ae59d8b5ab9fcd28') { throw 'Eligibility tool was overwritten.' }
+          if ((git rev-parse 'HEAD:Tests/E3_6_5_1/test_source_eligibility.py').Trim() -ne 'e907fca95ad3958ec169deeb2c3ea7ff018c957b') { throw 'Eligibility tests were overwritten.' }
+          if ((git rev-parse 'HEAD:Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json').Trim() -ne '5e3019ea7bff5cf031c5379c6dd60549fccc3a9b') { throw 'Eligibility audit was overwritten.' }
+      - name: Run exactly 51 integrated tests and static gates
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP '51-tests.log'
+          python -m unittest discover -s Tests/E3_6_5_1 -p 'test_*.py' -v 2>&1 | Tee-Object $log
+          if ($LASTEXITCODE -ne 0) { throw 'Integrated tests failed.' }
+          $text = Get-Content -Raw $log
+          if ($text -notmatch 'Ran 51 tests' -or $text -notmatch '(?m)^OK\s*$') { throw 'Exactly 51 passing tests required.' }
+          python -m py_compile Tools/E3_6_5_1/source_eligibility.py Tools/E3_6_5_1/capture_publisher_notice_pins.py
+          if ($LASTEXITCODE -ne 0) { throw 'Python compilation failed.' }
+          python Tools/E3_6_5_1/source_eligibility.py --audit Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json
+          if ($LASTEXITCODE -ne 0) { throw 'Eligibility audit CLI failed.' }
+          $wf = Get-Content -Raw '.github/workflows/e3-6-5-1-publisher-pin-capture.yml'
+          if ($wf -match '(?m)^\s*pull_request:' -or $wf -notmatch 'git rev-parse HEAD') { throw 'Capture branch/HEAD guard validation failed.' }
+          "INTEGRATED_TESTS=51/51 PASS" >> $env:GITHUB_STEP_SUMMARY
+          "TEST_LOG=$log" >> $env:GITHUB_ENV
+      - name: Commit three non-workflow files on original target base and publish candidate ref
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue Tests/E3_6_5_1/__pycache__, Tools/E3_6_5_1/__pycache__
+          $paths = @('Docs/H4.0-E.3.6.5.1-Publisher-Pin-Capture-Contract.md','Tests/E3_6_5_1/test_publisher_pin_capture.py','Tools/E3_6_5_1/capture_publisher_notice_pins.py')
+          git add -- $paths
+          git diff --cached --check
+          if ($LASTEXITCODE -ne 0) { throw 'Cached diff check failed.' }
+          $actual = @(git diff --cached --name-only | Sort-Object)
+          $expected = @($paths | Sort-Object)
+          if (Compare-Object $expected $actual) { throw 'Staged file set is not exactly the three non-workflow package paths.' }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'feat(e3.6.5.1): integrate publisher metadata capture implementation'
+          if ($LASTEXITCODE -ne 0) { throw 'Integration commit failed.' }
+          $commit = (git rev-parse HEAD).Trim()
+          if ((git rev-parse 'HEAD^').Trim() -ne $env:BASE_SHA) { throw 'Integration commit parent is not the inspected target base.' }
+          git push origin "${commit}:refs/heads/candidate/e3651-b1p21-integration"
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing candidate integration ref failed.' }
+          "CANDIDATE_INTEGRATION_COMMIT=$commit" >> $env:GITHUB_STEP_SUMMARY
+      - name: Preserve integrated local test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e3651-b1p21-51-test-integration-evidence
+          path: ${{ runner.temp }}/51-tests.log
+          if-no-files-found: warn
+          retention-days: 14
