@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** The current head is regression-clean for Stage 7A and the source-use safety gates. The internal Win64 four-GP-slot String ABI is qualified within its narrow contract. Do not begin Decoder A/B or corpus release while Intel source-use/distribution and normative provenance remain unresolved; AMD APM-derived reverse engineering remains excluded. Next work is evidence-only source-scope adjudication and separate external/stack/unwind ABI requirements, not decoder implementation.
+**Current focus:** E.3.6.4-EXPORTED-1 is now QUALIFIED on exact-head Windows evidence: Sharnou PE32+ DLL writer and deterministic exports pass 26/26 adversarial/profile checks, with internal String ABI 11/11 and preserved EXE/Stage 7A 23/23. R2.6 170/170, R2.7.1-R2.7.10 158/158, encoding 142 files and exact evidence binding 124 inputs also pass. Next is real PowerShell host invocation and safe span ABI qualification. The overall Reverse Engineering system remains INCOMPLETE; source-use/corpus gates remain blocking for decoder semantics.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -1138,3 +1138,28 @@ The Intel SDM notice provides a narrow software-implementation statement for exe
 No derived vectors or corpus freeze can occur until each source's exact official identity/current revision, section/page anchor, errata impact, processor applicability and permitted use/distribution scope are adjudicated. Once the corpus is legitimate and frozen, Decoder A and B must be implemented independently and each must pass differential/fuzz qualification. DPRB-PROTOCOL-2 must then execute against both real decoder exports; the protocol document alone is not physical-read evidence.
 
 **System status:** Reverse Engineering remains INCOMPLETE. No personal owner attestation or signature is a technical gate. PR #128 remains OPEN / DRAFT / UNMERGED.
+
+
+## 2026-12-03 — E.3.6.4-EXPORTED-1 qualified on exact-head Windows evidence
+
+**Status: QUALIFIED — PE32+ DLL writer, deterministic export tables and strict separate DLL verifier profile.** This does not claim an externally invoked ABI or decoder implementation.
+
+Exact tested head: `bc2c7d8391b9c471c86ed210f3ba8a9b625cfeba`.
+
+- Stage 7A [run 47185628480](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47185628480), job 144536675005: SUCCESS. R2.6 170/170; R2.7.1–R2.7.10 158/158; Stage 7A 23/23; encoding 142/142; exact evidence binding 124 tracked inputs.
+- DLL profile [run 47185628492](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47185628492), job 144536793002: SUCCESS. DLL/export adversarial tests 26/26; existing internal String ABI 11/11; existing EXE control and Stage 7A 23/23.
+- Actual Sharnou-produced PE32+ DLL: 4,096 bytes; SHA-256 `8b7cddc6c301cd8cdc0546d52b6a2b1b117657e753b568bb54ac09a0f48759d0`. Two named exports; five sections; strict verifier PASS; no OS imports in the initial EXPORTED-1 DLL profile.
+- DLL artifact [15765194973](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47185628492/artifacts/15765194973): 2,588 bytes; SHA-256 `d47b5fba773809f91df4341f3efe1d469ecabd6810f72f69b9af649ce67b43ca`.
+- Stage 7A evidence artifact [15764617453](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47185628480/artifacts/15764617453): 12,199 bytes; SHA-256 `38f1728cf7e50f419fae897acba78b0e52fa7f757b7c85712f89f45577aa973f`.
+
+The implementation keeps default EXE mode unchanged: the dedicated EXE control fixture still builds, passes the original EXE verifier, and executes with output `17`; the full Stage 7A control-flow suite remains 23/23.
+
+Two historical prequalification failure causes were repaired and preserved: PowerShell interpolation of `$outputLabel:` was invalid, then an adversarial test's out-of-range UInt32 poison constant was incorrectly converted. Final exact-head runs passed all steps; the earlier failed runs remain in history.
+
+### Remaining export/ABI work
+
+EXPORTED-1 does not call the DLL from an external host. `LoadLibraryW`/`GetProcAddress`, native function-pointer invocation, high-address pointer marshalling, re-entrancy and repeated-call tests remain pending. The current DLL fixture is a synthetic string-comparison probe, not an instruction decoder. Safe bounded byte-span intrinsics and their memory-boundary qualification remain separate.
+
+**Next:** E.3.6.4-EXPORTED-4 — PowerShell 5.1 host invocation via in-box .NET interop, without `Add-Type` or a secondary compiler; validate exact Win64 pointer/length mapping, null/zero-length cases, result values, high addresses and re-entrancy. Then finish EXPORTED-2/3/5.
+
+Normative-source blockers remain unchanged: Intel distribution/derived-corpus use NOT_ADJUDICATED; AMD APM-derived RE EXCLUDED; corpus 0/NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB physical-read proof NOT RUN. Overall Reverse Engineering remains INCOMPLETE. PR #128 remains OPEN / DRAFT / UNMERGED.
