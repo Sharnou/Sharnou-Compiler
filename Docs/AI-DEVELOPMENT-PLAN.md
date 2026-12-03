@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** A3.4.2-C 10th Generation Intel document/content-ID alias reconciliation; A3.4.2-B tooling is qualified but source access is 0/5 due paired HTTP 403 responses. A3.4.3 authoritative catalog completeness, AMD source terms, corpus/ABI and native decoder gates remain open.
+**Current focus:** A3.4.2-D Core Series 2 P-core source identity disposition and A4 AMD APM source-scope refresh; Intel legacy alias crosswalk is qualified, and the five A3.4.2-B candidates remain byte-blocked by paired HTTP 403.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -951,3 +951,17 @@ The official public EDC page for 10th Generation Intel Core Specification Update
 This resolves the duplicate-publication accounting error, but does not pin either 341079's current PDF bytes or the historical 615213 revision bytes. The separate legacy marketing URL redirect was not observed. Crosswalk count is now 11 distinct publication IDs, 2 existing pins and 9 requiring new byte/revision evidence.
 
 Next: qualify A3.4.2-C and the two explicit A3.4.2-B Windows test stages; A3.4.2-D remains a formal unresolved identity investigation for Core Series 2 P-cores; then A3.4.3 catalog completeness.
+
+
+## 2026-12-03 — Qualified source tooling and remaining corpus prerequisites
+
+A3.4.2-C is qualified on exact commit `71cd0813796e030e08f6c7bdfca800d4a1782ced` (run `47129388790`): 32/32 tests. The crosswalk has 11 distinct publication IDs after treating 615213 as a legacy delivery alias of current publication 341079, version 023 dated 2026-04-01. There are two existing canonical byte pins and nine publication IDs requiring new byte/revision evidence; the Xeon E5 candidate 330785 remains provisional, and Core Series 2 P-cores remain unlinked.
+
+A3.4.2-B and Stage 7A passed on exact head `1ca2eef7f984411daa691c2483e63a9c3eb9a46b`:
+- A3.4.2-B run `47129470794`: 34/34 candidate/PDF guard tests; 18/18 evidence-manifest mutation tests; five actual dual-transport acquisition outcomes; exact-head/run evidence validation; artifact upload.
+- All five PDFs returned HTTP 403 via both independent transports. The correct aggregate is PARTIAL, 0/5 byte-pinned, 5/5 blocked; do not bypass or relabel access denial as pin success.
+- Stage 7A run `47129470604`: R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, evidence binding 114 files.
+
+The current AMD reference snapshot is stale: APM Vol1 now has a discovered 3.25 (May 2026) candidate, Vol2 3.46 (Oct 2026), Vol3 3.39 (Oct 2026), Vol4 3.27 (July 2026), and Vol5 3.16 (Nov 2021). The earlier 3.24/3.44/3.37 references must not be treated as current without comparison. A4 must repin exact current official bytes and revision histories before vectors use AMD-derived rules.
+
+Next: A3.4.2-D P-core identity audit and A4 AMD current-revision source acquisition (metadata-first, byte-pin only after independently matched actual downloads). A3.4.3 still requires a true Intel EDC catalog comparison; A3.4.4–A3.4.6 must adjudicate complete source items, not only 16 targeted errata candidates. Corpus remains frozen=false. Native Decoder A/B have not started; the native pointer ABI and physical-read guard-page tests remain not qualified.
