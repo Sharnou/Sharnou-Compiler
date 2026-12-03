@@ -61,7 +61,7 @@ function Get-IndependentIntelDocumentIdentity {
         '326019-093US' = 'https://cdrdv2-public.intel.com/929361/326019-093-sdm-vol-3c.pdf'
         '332831-093US' = 'https://cdrdv2-public.intel.com/929362/332831-093-sdm-vol-3d.pdf'
         '335592-093US' = 'https://cdrdv2-public.intel.com/929363/335592-093-sdm-vol-4.pdf'
-        '252046-085-linked-cover-084' = 'https://cdrdv2-public.intel.com/929348/252046-085-sdm-change-document.pdf'
+        '252046-085' = 'https://cdrdv2-public.intel.com/929348/252046-085-sdm-change-document.pdf'
     }
 
     if (-not $allowed.ContainsKey([string]$Document.document_id)) {

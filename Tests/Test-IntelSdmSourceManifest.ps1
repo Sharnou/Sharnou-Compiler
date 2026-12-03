@@ -30,9 +30,10 @@ Assert-True ((Get-Sha256Hex -Bytes $sample) -eq '904636248025ad20fb9c6bd8b700179
 
 $documents = @(Get-IntelSdmDocuments)
 Assert-True ($documents.Count -eq 11) 'source table contains eleven explicitly listed Intel SDM PDFs'
-Assert-True ((@($documents.document_id) -join ',') -eq '253665-093US,253666-093US,253667-093US,326018-093US,334569-093US,253668-093US,253669-093US,326019-093US,332831-093US,335592-093US,252046-085-linked-cover-084') 'source document identities are pinned and ordered'
+Assert-True ((@($documents.document_id) -join ',') -eq '253665-093US,253666-093US,253667-093US,326018-093US,334569-093US,253668-093US,253669-093US,326019-093US,332831-093US,335592-093US,252046-085') 'source document identities are pinned and ordered'
 Assert-True ((@($documents.url | Select-Object -Unique).Count) -eq 11) 'source URLs are unique and fixed'
-Assert-True ($documents[-1].identity_note -like '*conflict remains unresolved*') 'documentation-change identity mismatch remains explicit and unadjudicated'
+Assert-True ($documents[-1].identity_note -like '*Resolved from the exact official linked PDF*') 'documentation-change identity is resolved from the official linked PDF cover and revision history'
+Assert-True ($documents[-1].revision -eq '085') 'documentation-change document is normalized to the verified 085 revision'
 Assert-True (@($documents | Where-Object { $_.volume -in @('1','3A','3B','3C','3D','4') }).Count -eq 6) 'all remaining Intel architecture, system-programming, and MSR volumes are present'
 
 $record = New-IntelPdfManifestEntry -Document $documents[0] -Bytes $sample -StatusCode 200 -ContentType 'application/pdf' -FinalUrl $documents[0].url -RetrievedUtc '2026-12-03T00:00:00.0000000Z' -MinimumBytes 16
@@ -52,5 +53,5 @@ Assert-Throws { Assert-DocumentByteIdentity -Document $wrongHash -Bytes $sample 
 $wrongLength = [pscustomobject]@{ document_id='fixture.pdf'; byte_length=([int64]$sample.LongLength + 1); sha256=(Get-IndependentSha256 -Bytes $sample) }
 Assert-Throws { Assert-DocumentByteIdentity -Document $wrongLength -Bytes $sample } 'independent digest verifier rejects wrong byte length'
 
-if ($script:passed -ne 16) { throw "Expected 16 source-manifest regression tests; passed $script:passed." }
-Write-Host ("Intel source-manifest tests: {0}/16 PASS" -f $script:passed)
+if ($script:passed -ne 17) { throw "Expected 17 source-manifest regression tests; passed $script:passed." }
+Write-Host ("Intel source-manifest tests: {0}/17 PASS" -f $script:passed)
