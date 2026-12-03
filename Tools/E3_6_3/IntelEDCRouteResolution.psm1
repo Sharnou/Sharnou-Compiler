@@ -27,6 +27,16 @@ function Get-IntelEDCRouteCandidates {
     )
 }
 
+function ConvertTo-IntelMediaType {
+    [CmdletBinding()]
+    param([AllowNull()][string] $ContentType)
+
+    if ([string]::IsNullOrWhiteSpace($ContentType)) { return '' }
+    $separator = $ContentType.IndexOf(';')
+    if ($separator -ge 0) { $ContentType = $ContentType.Substring(0,$separator) }
+    return $ContentType.Trim().ToLowerInvariant()
+}
+
 function Get-IntelPageSignals {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)][string] $Html,[Parameter(Mandatory=$true)][string] $DocumentId)
@@ -169,8 +179,8 @@ function Get-IntelHttpWebRequestBytes {
 function ConvertTo-IntelRouteResult {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)] $Candidate,[Parameter(Mandatory=$true)] $First,[Parameter(Mandatory=$true)] $Second)
-    $firstType=[string]$First.content_type
-    $secondType=[string]$Second.content_type
+    $firstType=ConvertTo-IntelMediaType -ContentType ([string]$First.content_type)
+    $secondType=ConvertTo-IntelMediaType -ContentType ([string]$Second.content_type)
     $firstBytes=[byte[]]$First.bytes
     $secondBytes=[byte[]]$Second.bytes
 
@@ -222,4 +232,4 @@ function ConvertTo-IntelRouteResult {
     }
 }
 
-Export-ModuleMember -Function Test-ApprovedIntelRouteUri, Get-IntelEDCRouteCandidates, Get-IntelPageSignals, Get-IntelPdfLinksFromHtml, Assert-IntelPdfBytes, Get-IntelSha256, Get-IntelHttpClientBytes, Get-IntelHttpWebRequestBytes, ConvertTo-IntelRouteResult
+Export-ModuleMember -Function Test-ApprovedIntelRouteUri, Get-IntelEDCRouteCandidates, ConvertTo-IntelMediaType, Get-IntelPageSignals, Get-IntelPdfLinksFromHtml, Assert-IntelPdfBytes, Get-IntelSha256, Get-IntelHttpClientBytes, Get-IntelHttpWebRequestBytes, ConvertTo-IntelRouteResult

@@ -14,6 +14,8 @@ Assert-True (Test-ApprovedIntelRouteUri 'https://cdrdv2-public.intel.com/123/fil
 Assert-False (Test-ApprovedIntelRouteUri 'http://edc.intel.com/content/x') 'plain HTTP rejected'
 Assert-False (Test-ApprovedIntelRouteUri 'https://example.com/file.pdf') 'unrelated host rejected'
 Assert-False (Test-ApprovedIntelRouteUri 'https://user@edc.intel.com/file.pdf') 'user information in route rejected'
+Assert-True ((ConvertTo-IntelMediaType 'text/html; charset=utf-8') -eq 'text/html') 'HTML content type parameters are normalized safely'
+Assert-True ((ConvertTo-IntelMediaType 'application/pdf') -eq 'application/pdf') 'PDF content type remains normalized'
 
 $html='<!doctype html><html><head><title>Test</title></head><body><h1>Intel Xeon Processor Specification Update</h1><span>ID</span><span>820922</span><span>Public</span><button>Download as PDF</button></body></html>'
 $signals=Get-IntelPageSignals -Html $html -DocumentId '820922'
@@ -39,5 +41,5 @@ $thrown=$false
 try{Assert-IntelPdfBytes -Bytes $badPdf}catch{$thrown=$true}
 Assert-True $thrown 'HTML payload rejected as PDF'
 
-if($script:passed -ne 17){throw "Expected 17 route-resolution tests; passed $script:passed."}
-Write-Host ("Intel EDC route-resolution tests: {0}/17 PASS" -f $script:passed)
+if($script:passed -ne 19){throw "Expected 19 route-resolution tests; passed $script:passed."}
+Write-Host ("Intel EDC route-resolution tests: {0}/19 PASS" -f $script:passed)
