@@ -10,7 +10,7 @@ function Assert-Rejects{param([scriptblock]$Action,[string]$Message);$rejected=$
 function Test-Ledger($x){
  if($x.artifact -cne 'SHARNOU.H4.E3.6.3.A3_4_4_INTEL_DECODER_RELATED_ERRATA_EXPANSION'){return $false}
  if($x.status -cne 'PARTIAL_ONE_DOCUMENT_SUMMARY_INVENTORY_AND_TARGETED_DETAIL_SCREEN'){return $false}
- if($x.inventory.document_id -cne '835486-017US' -or $x.inventory.summary_row_count -ne 103 -or $x.inventory.detail_screen_item_count -ne 19){return $false}
+ if($x.inventory.document_id -cne '835486-017US' -or $x.inventory.summary_row_count -ne 103 -or $x.inventory.detail_screen_item_count -ne 25){return $false}
  if($x.expansion_document.product_identification.canonical_signature -cne '0x000A06D1' -or $x.expansion_document.product_identification.component_rows.UCC.physical_stepping -cne 'B' -or $x.expansion_document.product_identification.component_rows.XCC.physical_stepping -cne 'B' -or $x.expansion_document.product_identification.component_rows.HCC.physical_stepping -cne 'H'){return $false}
  if(@($x.summary_table_rows).Count -ne 103 -or @($x.summary_table_rows.erratum_id|Select-Object -Unique).Count -ne 103){return $false}
  if($x.expansion_document.errata_summary_table.status_columns.Count -ne 1 -or $x.expansion_document.errata_summary_table.status_columns[0] -cne 'B-Step'){return $false}
@@ -46,16 +46,16 @@ Assert-True ($j.inventory.summary_row_count -eq 103 -and $j.inventory.active_sum
 Assert-True (@($j.summary_table_rows.erratum_id|Select-Object -Unique).Count -eq 103) 'all summary row IDs are unique'
 Assert-True (@($j.summary_table_rows|Where-Object{$_.erratum_id -eq 'GNR28' -and $_.status -eq 'Removed'}).Count -eq 1) 'removed GNR28 is preserved as Removed, not silently dropped'
 Assert-True (@($j.summary_table_rows|Where-Object{$_.erratum_id -eq 'GNR83' -and $_.status -eq 'No Fix'}).Count -eq 1) 'GNR83 summary row status is preserved'
-Assert-True ($j.targeted_detail_adjudications.Count -eq 19) 'nineteen targeted detail records are explicitly represented'
-Assert-True ($j.targeted_detail_adjudications.Count -eq 19 -and $j.inventory.detail_screen_item_count -eq 19) 'nineteen selected erratum details are screened'
+Assert-True ($j.targeted_detail_adjudications.Count -eq 25) 'nineteen targeted detail records are explicitly represented'
+Assert-True ($j.targeted_detail_adjudications.Count -eq 19 -and $j.inventory.detail_screen_item_count -eq 25) 'nineteen selected erratum details are screened'
 Assert-True (@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR102' -and $_.technical_classification -eq 'PLATFORM_SECURITY_OR_MANAGEMENT_ERRATUM' -and $_.creates_decoder_vector -eq $false}).Count -eq 1) 'GNR102 is classified as platform certificate/attestation behavior, not decoder validity'
 Assert-True (@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR103' -and $_.technical_classification -eq 'PLATFORM_SECURITY_OR_MANAGEMENT_ERRATUM' -and $_.creates_decoder_vector -eq $false}).Count -eq 1) 'GNR103 is classified as platform management telemetry, not decoder validity'
 Assert-True (@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR102' -and $_.source_anchor.html_detail_lines[0] -eq 1091 -and $_.source_anchor.html_detail_lines[1] -eq 1098}).Count -eq 1) 'GNR102 detail anchor is tied to the official 017US HTML page'
 Assert-True (@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR103' -and $_.source_anchor.html_detail_lines[0] -eq 1099 -and $_.source_anchor.html_detail_lines[1] -eq 1106}).Count -eq 1) 'GNR103 detail anchor is tied to the official 017US HTML page'
 Assert-True ($j.expansion_document.revision_history_status -eq '017US_REVISION_HISTORY_HTML_VERIFIED' -and $j.expansion_document.latest_revision_change -match 'GNR102 and GNR103') 'revision history binds the two new detail rows to 017US'
-Assert-True ($j.result.remaining_active_summary_rows_not_detail_adjudicated -eq 83 -and $j.result.full_errata_detail_inventory_complete -eq $false) 'remaining 83 active rows are kept explicitly unadjudicated'
+Assert-True ($j.result.remaining_active_summary_rows_not_detail_adjudicated -eq 77 -and $j.result.full_errata_detail_inventory_complete -eq $false) 'remaining 83 active rows are kept explicitly unadjudicated'
 
-Assert-True (@($j.targeted_detail_adjudications.item_id|Select-Object -Unique).Count -eq 19) 'nineteen targeted detail IDs are unique'
+Assert-True (@($j.targeted_detail_adjudications.item_id|Select-Object -Unique).Count -eq 25) 'nineteen targeted detail IDs are unique'
 Assert-True (@($j.cross_document_existing_adjudications.item_id|Select-Object -Unique).Count -eq 5) 'five cross-document source identities are referenced without merging product families'
 Assert-True ($j.expansion_document.classification -eq 'Public' -and $j.expansion_document.revision -eq '017US') 'public document metadata and revision are explicit'
 Assert-True ($j.expansion_document.pdf_byte_pin_status -eq 'NOT_PINNED' -and $null -eq $j.expansion_document.pdf_sha256) 'public HTML is not misrepresented as a byte pin'
@@ -93,6 +93,12 @@ foreach($id in @('GNR80','GNR81','GNR93','GNR95')){
  Assert-True ($row.decoder_oracle_effect -eq 'NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH') ($id+' has no generic instruction decode validity/length impact')
 }
 
+foreach($id in @('GNR38','GNR43','GNR46','GNR53','GNR65','GNR79')){
+ $row=@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq $id})[0]
+ Assert-True ($null -ne $row -and $row.technical_classification -eq 'PRODUCT_EXECUTION_ERRATUM' -and $row.creates_decoder_vector -eq $false) ($id+' is classified as product/platform behavior, not a decode vector')
+ Assert-True ($row.source_anchor.html_detail_lines.Count -eq 2 -and $row.source_anchor.summary_table_row -eq $id -and $row.source_document_id -eq '835486-017US') ($id+' binds its official EDC HTML detail span')
+ Assert-True ($row.decoder_oracle_effect -eq 'NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH') ($id+' cannot change the generic decoder oracle')
+}
 foreach($id in @('GNR11','GNR20','GNR61','GNR77')){
  $row=@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq $id})[0]
  Assert-True ($null -ne $row -and $row.technical_classification -eq 'PRODUCT_EXECUTION_ERRATUM' -and $row.creates_decoder_vector -eq $false) ($id+' remains product-execution behavior, not a decode vector')
@@ -132,5 +138,5 @@ $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.summary_table_rows[0].sou
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'summary HTML anchor altered'}} 'mutation: summary table row anchors are integrity checked'
 $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.governing_policy.corpus_frozen=$true
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'corpus frozen'}} 'mutation: corpus freeze cannot be promoted by errata inventory'
-if($script:passed -ne 84){throw ('Expected 84 assertions; actual '+$script:passed)}
-Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/84 PASS')
+if($script:passed -ne 104){throw ('Expected 104 assertions; actual '+$script:passed)}
+Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/104 PASS')
