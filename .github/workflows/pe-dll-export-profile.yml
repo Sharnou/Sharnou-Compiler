@@ -11,6 +11,10 @@ on:
       - 'Tests/Test-StringPointerLengthAbi.ps1'
       - 'Tests/Test-Stage7A.ps1'
       - 'Test.ps1'
+      - 'Docs/AI-SESSION-STATE.md'
+      - 'Docs/AI-DEVELOPMENT-PLAN.md'
+      - 'Docs/AI-ISSUE-REGISTER.md'
+      - 'Docs/H4.0-E.3.6.4-EXPORTED-Native-Decoder-ABI-and-DLL-Qualification.md'
       - '.github/workflows/pe-dll-export-profile.yml'
   pull_request:
     branches:
