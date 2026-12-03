@@ -1331,3 +1331,16 @@ A revised implementation ZIP was generated, but **is not committed to the reposi
 Local checks: 23/23 offline tests PASS; Python bytecode compile PASS; workflow YAML parse PASS. Local capture could not reach any of the 11 allowlisted metadata hosts because the execution container DNS resolver returned `gaierror`; 0 response bytes were obtained and the capture CLI exited 3 as designed. This does not establish publisher endpoint availability or Windows qualification.
 
 No dataset payload was requested or ingested. B.1 publisher raw pins remain NOT CAPTURED, independent review remains OPEN, B.2 BLOCKED, corpus 0 / NOT_FROZEN. **Next action:** apply the revised package to `audit/h4-e36-2-decoder-contract`, then exact-head qualify it on Windows and inspect the diagnostic/evidence artifact. Issue #136 remains OPEN.
+
+
+## 2026-12-03 — E.3.6.5.1-B.1.P.2 hardened handoff
+
+A further adversarial pass repaired the local B.1 metadata-capture package. The package is **not yet committed** to audit/h4-e36-2-decoder-contract; its inspected starting HEAD was f2f38a6c5963322c9929f18a4502c00c77eac22d.
+
+Fixed defects: strict UTF-8 for the BinPrey card and ISA Database NOTICE; rejection of duplicate/malformed ISA manifest JSON; a closed-schema report validator binding every source ID to requested URL, observed final URL, role and required flag; strict row/status/byte-count/digest/header/timestamp/aggregate checks; cross-checking XED and LLVM site-copy SHA-256 against their distinct exact B.0 upstream hashes; and a separate required-content check so HTTP 200 with empty/mismatched metadata cannot pass. The capture CLI is fail-closed with exit 3 for incomplete required HTTP capture and exit 4 for required content-check failures. Every successful row records its observed final URL, which must equal the fixed requested URL.
+
+Local evidence: publisher capture suite **37/37 PASS**; py_compile PASS; workflow YAML parse PASS; ZIP integrity and embedded SHA256SUMS PASS. The integrated branch is expected to discover 51 tests (37 new capture tests + 14 existing source-eligibility tests), but that combined count has not been run in the actual checkout. The local live diagnostic attempted 11 metadata-only URLs, received zero HTTP responses/zero bytes due DNS gaierror, produced an internally valid incomplete report and exited 3. This is not publisher availability evidence or Windows qualification.
+
+Hardened package SHA-256: 905c8e999c51a276156767b66417a028a271962c4969471a5f34999a723704a9. B.1.P.2 action document SHA-256: a877b641097d4999bdf70fe1483670bb3e5595dba210dc7e94c5bb17c512e292. The next executable action is **E.3.6.5.1-B.1.P.2 — Exact-head Windows Publisher-Metadata Capture Qualification**: apply the package without overwriting the existing eligibility validator/tests/audit JSON, run all tests, commit, run the capture plus eligibility/Stage 7A/DLL regression workflows on exact same final HEAD, inspect the uploaded report, and bind only observed metadata hashes after review.
+
+No dataset payload was requested, fetched, parsed or retained. ISA x86.json publisher-declared SHA remains unverified. B.1 rights/provenance remains OPEN / NOT ADJUDICATED; B.2 remains BLOCKED; corpus 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB NOT RUN. Issue #136 remains OPEN.
