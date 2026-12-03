@@ -2214,3 +2214,13 @@ These qualify the audit validator and existing compiler regression only. E.3.6.5
 - BinPrey dataset page shows 18 CPU subsets, 3 contributors, 196,698,992 rows and 995 MB. x86Tester generator LICENSE hash is pinned; dataset contributor rights and per-Parquet hashes remain unresolved.
 - E.3.6.5.1-B.0 is complete only for the listed upstream LICENSE files. B.1/B.2 remain outstanding; no candidate data files were downloaded or ingested. Immediate next target: B.1/B.2 publisher license/NOTICE and immutable dataset artifact pinning, followed by B.3 field-level source partition and B.4 independent activity review.
 - Corpus remains 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB actual exports NOT RUN; overall Reverse Engineering INCOMPLETE. Existing qualification at HEAD 75a3f479... is not qualification for this new update commit.
+
+
+## E.3.6.5.1-B source-pin update — exact-head CI result
+
+Commit `967ece98c7a2221b1cd73176b1dc14416b5f26cb` passed all three Windows workflows on its exact head:
+- Eligibility gate run 47203585372/job 144601560040: SUCCESS, 14/14 adversarial tests, six source entries, normative allowlist 0.
+- Stage 7A/cross-artifact run 47203585099/job 144601563138: SUCCESS, 149 UTF-8 files, R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, evidence binding 124 inputs. Artifact 15772428449, 12,199 bytes, SHA-256 `0e9feb80f4e413b8cdc21a18266d615ea8b50fa286799c148b5479c407cd3a47`.
+- DLL/export run 47203585201/job 144601560704: SUCCESS, export tests 26/26, host/span tests 33/33, String ABI 11/11, Stage 7A 23/23. Artifact 15771154870, 4,388 bytes, SHA-256 `ed3e4cf0b35e68dd216af848d9664159c9b029b290690af81c2c30617c284131`.
+
+The result qualifies E.3.6.5.1 audit/validator and existing compiler regression only. No source rights or decoder qualification is implied. Next action: E.3.6.5.1-B.1/B.2 under Issue #136.

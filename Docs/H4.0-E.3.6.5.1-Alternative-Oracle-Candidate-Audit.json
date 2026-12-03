@@ -440,6 +440,46 @@
         "BinPrey selected Parquet object hashes and generator lineage per CPU subset"
       ],
       "no_candidate_data_downloaded": true
+    },
+    "latest_exact_head_qualification": {
+      "commit": "967ece98c7a2221b1cd73176b1dc14416b5f26cb",
+      "eligibility_gate": {
+        "run_id": 47203585372,
+        "job_id": 144601560040,
+        "conclusion": "SUCCESS",
+        "tests_passed": 14,
+        "tests_failed": 0,
+        "source_count": 6,
+        "normative_allowlist_count": 0,
+        "cli": "AUDIT STRUCTURE PASS"
+      },
+      "stage7a_cross_artifact": {
+        "run_id": 47203585099,
+        "job_id": 144601563138,
+        "conclusion": "SUCCESS",
+        "runner": "Windows Server 2025",
+        "utf8_files": 149,
+        "r26_tests": 170,
+        "r27_tests": 158,
+        "stage7a_tests": 23,
+        "evidence_binding_inputs": 124,
+        "artifact_id": 15772428449,
+        "artifact_bytes": 12199,
+        "artifact_sha256": "0e9feb80f4e413b8cdc21a18266d615ea8b50fa286799c148b5479c407cd3a47"
+      },
+      "dll_export_profile": {
+        "run_id": 47203585201,
+        "job_id": 144601560704,
+        "conclusion": "SUCCESS",
+        "export_tests": 26,
+        "host_invocation_and_span_tests": 33,
+        "string_pointer_length_abi_tests": 11,
+        "stage7a_tests": 23,
+        "artifact_id": 15771154870,
+        "artifact_bytes": 4388,
+        "artifact_sha256": "ed3e4cf0b35e68dd216af848d9664159c9b029b290690af81c2c30617c284131"
+      },
+      "scope_boundary": "These exact-head runs qualify the E.3.6.5.1 audit validator and the existing compiler/DLL regression scope only. They do not qualify candidate source rights, candidate semantic correctness, a normative corpus, Decoder A/B, or DPRB physical-read safety."
     }
   }
 }

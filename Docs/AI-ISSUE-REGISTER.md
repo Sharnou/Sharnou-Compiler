@@ -1312,3 +1312,13 @@ Intel public/commercial source-use and derived-corpus distribution remain NOT_AD
 - x86-64.net publisher describes mixed CC BY 4.0, Apache-2.0 and Apache-2.0-with-LLVM-Exceptions field provenance. Site-served Notice and dataset raw hashes missing. AMD PPR-derived Zen 3–Zen 6 CPU fields remain excluded.
 - BinPrey dataset shows 18 subsets, 3 contributors, 196,698,992 rows, 995 MB. Generator LICENSE pinned; dataset contributor rights and Parquet object hashes missing.
 - Next: B.1/B.2 site license/NOTICE byte pinning and immutable dataset artifact hashes; do not ingest data until B.4 independent activity gate passes. Issue #135 remains OPEN/BLOCKED for the remaining B work.
+
+
+### E.3.6.5.1-B — exact-head Windows qualification (2026-12-03)
+
+Commit `967ece98c7a2221b1cd73176b1dc14416b5f26cb` passed all three Windows workflows:
+- E.3.6.5.1 gate run 47203585372/job 144601560040: SUCCESS, 14/14, six source records, zero normative allowlist entries.
+- Stage 7A run 47203585099/job 144601563138: SUCCESS, UTF-8 149 files, R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, evidence binding 124 inputs. Artifact 15772428449: 12,199 bytes, SHA-256 `0e9feb80f4e413b8cdc21a18266d615ea8b50fa286799c148b5479c407cd3a47`.
+- DLL profile run 47203585201/job 144601560704: SUCCESS, export 26/26, host/span 33/33, String ABI 11/11, Stage 7A 23/23. Artifact 15771154870: 4,388 bytes, SHA-256 `ed3e4cf0b35e68dd216af848d9664159c9b029b290690af81c2c30617c284131`.
+
+These are bounded engineering qualification results, not legal/source or decoder qualification. Issue #136 tracks publisher notice and dataset artifact pins. Corpus remains 0 / NOT_FROZEN.
