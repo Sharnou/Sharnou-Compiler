@@ -1,0 +1,47 @@
+name: E.3.6.3-A1 Intel SDM source byte pin
+
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Tools/E3_6_3/**'
+      - 'Tests/Test-IntelSdmSourceManifest.ps1'
+      - '.github/workflows/intel-sdm-source-pin.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: intel-sdm-source-pin-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pin-intel-source-bytes:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+
+      - name: Run source-manifest unit tests (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          & .\Tests\Test-IntelSdmSourceManifest.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Acquire official Intel instruction-reference PDFs and hash raw bytes
+        shell: powershell
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'intel-sdm-source-identity-manifest.json'
+          & .\Tools\E3_6_3\Acquire-IntelSdmManifest.ps1 -OutputPath $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path -LiteralPath $output)) { throw 'Source identity manifest was not created.' }
+
+      - name: Upload metadata-only source identity manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: intel-sdm-source-identity-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/intel-sdm-source-identity-manifest.json
+          if-no-files-found: error
+          retention-days: 90
