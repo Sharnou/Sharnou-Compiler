@@ -369,8 +369,13 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
                 self.assertEqual(row["status"], "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED")
                 self.assertEqual(row["byte_length"], byte_length)
                 self.assertEqual(row["sha256"], digest)
-                self.assertEqual(row["revision"], "NOT_YET_READ_FROM_PDF")
-                self.assertEqual(row["publication_date"], "NOT_YET_READ_FROM_PDF")
+                audit = row["cover_revision_audit"]
+                self.assertEqual(row["revision"], audit["printed_revision"])
+                self.assertEqual(row["publication_date"], audit["printed_publication_date"])
+                self.assertEqual(audit["source_pin_byte_length"], byte_length)
+                self.assertEqual(audit["source_pin_sha256"], digest)
+                self.assertEqual(audit["cover_pdf_page_number"], 1)
+                self.assertTrue(audit["revision_history_current_entry"])
                 self.assertTrue(row["successful_url"].startswith("https://cdrdv2-public.intel.com/"))
 
 
