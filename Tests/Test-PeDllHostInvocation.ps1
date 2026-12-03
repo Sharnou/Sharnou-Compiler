@@ -10,6 +10,7 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 $script:passed = 0
 $script:failed = 0
 $script:dllModule = [IntPtr]::Zero
+$freeMethod = $null
 $script:allocations = New-Object 'System.Collections.Generic.List[System.IntPtr]'
 
 function Record-Result {
