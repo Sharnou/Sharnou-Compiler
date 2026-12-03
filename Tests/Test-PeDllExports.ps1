@@ -222,7 +222,7 @@ export fn Sharnou_RE_AProbe(string input, string output) {
         param($b, $l); Set-U32At -Bytes $b -Offset ($l.Optional + 116) -Value 39
     }
     Invoke-Mutant -Name 'function-table-out-of-range' -Mutation {
-        param($b, $l); Set-U32At -Bytes $b -Offset ($l.ExportOffset + 28) -Value ([UInt32]([UInt64]::MaxValue - 15))
+        param($b, $l); Set-U32At -Bytes $b -Offset ($l.ExportOffset + 28) -Value ([UInt32]([UInt64]([UInt32]::MaxValue) - [UInt64]15))
     }
     Invoke-Mutant -Name 'invalid-ordinal-index' -Mutation {
         param($b, $l); Set-U16At -Bytes $b -Offset ($l.OrdinalsOffset + 2) -Value ([UInt16]0xFFFF)
