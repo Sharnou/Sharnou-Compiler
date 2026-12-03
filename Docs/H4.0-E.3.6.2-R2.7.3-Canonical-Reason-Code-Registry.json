@@ -43,7 +43,7 @@
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.7.7-Decoder-Boundary-Conformance-and-Next-Milestones.md",
-      "git_blob_sha1": "c5b18f721949a6d703534e7d99134547c35eb11e"
+      "git_blob_sha1": "a25eaaa0c44f52aad8d6598a51d487291831446d"
     },
     {
       "path": "Tests/R2_6/fixtures/r2_6_4/fixture-manifest.csv",
@@ -6514,7 +6514,15 @@
           }
         ]
       }
-    ]
+    ],
+    "post_r3_governance_refresh": {
+      "reason": "R3 evidence-only governance supersession was appended to the R2.7.7 boundary/next-milestones document. The prior blob identity is retained here and both current-source bindings are refreshed to the observed repository Git blob.",
+      "path": "Docs/H4.0-E.3.6.2-R2.7.7-Decoder-Boundary-Conformance-and-Next-Milestones.md",
+      "previous_git_blob_sha1": "c5b18f721949a6d703534e7d99134547c35eb11e",
+      "current_git_blob_sha1": "a25eaaa0c44f52aad8d6598a51d487291831446d",
+      "previous_value_preserved": true,
+      "status": "CURRENT_BLOB_RECONCILED"
+    }
   },
   "protocol_conformance_amendment": {
     "milestone": "R2.7.7",
@@ -6528,7 +6536,7 @@
       "Docs/H4.0-E.3.6.2-Decoder-Physical-Read-Boundary-Qualification-Protocol.md": "cefd94a179bd465ad96ab79ef82c3fbec8dd78d5",
       "Tests/R2_7/test_r2_7_3.py": "b3885beb1c3683791fa0952998b30c2ad4747aea",
       "Docs/H4.0-E.3.6.2-R2.7.3-Canonical-Reason-Code-Registry-and-Fixture-Coverage-Closure.md": "ec1664dadef08b874881d5d37fd2aa3827a1e797",
-      "Docs/H4.0-E.3.6.2-R2.7.7-Decoder-Boundary-Conformance-and-Next-Milestones.md": "c5b18f721949a6d703534e7d99134547c35eb11e"
+      "Docs/H4.0-E.3.6.2-R2.7.7-Decoder-Boundary-Conformance-and-Next-Milestones.md": "a25eaaa0c44f52aad8d6598a51d487291831446d"
     }
   }
 }
