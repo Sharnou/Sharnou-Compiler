@@ -820,3 +820,12 @@ A3.3 adjudicates a bounded set of 16 candidates bound to exact byte-pinned Intel
 The ledger/report intentionally do not claim a full review of every erratum in the three documents or of the complete Intel Product Specification Update catalog. A3.4 remains mandatory. No target SKU is selected, no vectors are derived and the corpus is not frozen.
 
 Next: A3.4 full catalog/revision/item reconciliation; A4 AMD APM per-volume byte pin and source-use disposition (or explicit scope deferral); B closed vector schema; C exact-source vector derivation and independent check; D immutable evidence-qualified corpus. E.3.6.4-ABI runs in parallel. Native Decoder A/B and physical-read execution remain blocked on the corpus and ABI prerequisites.
+
+
+## A3.3 final exact-head Windows qualification — 2026-12-03
+
+The A3.3 ledger/report and regression suite passed on exact branch head `d4264d033bbe28faffb1901a0309e3b2b0170f5e`, tree `984a55d3d091cf4b7c2523f01c6b1f833d427953`: Windows Stage 7A push run **47069429403** / job **144124729807** SUCCESS. R2.6 170/170; R2.7 144/144; encoding 5/5; repository scan 81/81; Stage 7A 23/23; 98 evidence-bound inputs. Artifact 15701211357, ZIP SHA-256 `5a80dd484e48f54678d91197560832e4d2f0660314b7f46f32fa0758a451ae7f`; embedded JSON SHA-256 `c1e7b506ef33d8d48d377deae8b8a2f6cb295437991608ac96fe6df2ae5c756a`. Both digests were independently recomputed.
+
+The initial A3.3 attempt 47069255394 remains retained as historical FAILED evidence; two assertion/metadata synchronization defects were fixed on the final head. No same-head PR event confirmation is claimed. No owner approval is required or claimed.
+
+**Next:** A3.4 full Intel Specification Update catalog coverage and remaining-item reconciliation; then A4 AMD APM per-volume bytes/source-use disposition (or explicit deferral), B schema, C source-derived vectors and D immutable evidence-qualified corpus. E.3.6.4-ABI continues in parallel. No SKU selected, vector derived or corpus frozen.

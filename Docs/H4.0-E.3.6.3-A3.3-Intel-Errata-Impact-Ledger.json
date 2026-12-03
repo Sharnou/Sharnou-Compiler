@@ -950,5 +950,45 @@
       "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
       "source_review_note": "Preserve the source's N/A/No Fix status vector; no product line is selected."
     }
-  ]
+  ],
+  "qualification": {
+    "status": "EXACT_HEAD_WINDOWS_QUALIFIED",
+    "head_sha": "d4264d033bbe28faffb1901a0309e3b2b0170f5e",
+    "tree_sha": "984a55d3d091cf4b7c2523f01c6b1f833d427953",
+    "push_workflow_run_id": 47069429403,
+    "push_workflow_run_number": 1081,
+    "windows_job_id": 144124729807,
+    "conclusion": "SUCCESS",
+    "test_results": {
+      "r26": "170/170 PASS",
+      "r27_1_through_r27_8": "144/144 PASS",
+      "source_encoding": "5/5 PASS",
+      "repository_utf8_without_bom_files": 81,
+      "stage7a": "23/23 PASS",
+      "exact_head_source_evidence_bindings": 98
+    },
+    "evidence_artifact": {
+      "id": 15701211357,
+      "name": "r2-7-evidence-binding-47069429403-attempt-1",
+      "zip_bytes": 9836,
+      "zip_sha256": "5a80dd484e48f54678d91197560832e4d2f0660314b7f46f32fa0758a451ae7f",
+      "embedded_json_name": "r2-7-evidence-binding.json",
+      "embedded_json_bytes": 31850,
+      "embedded_json_sha256": "c1e7b506ef33d8d48d377deae8b8a2f6cb295437991608ac96fe6df2ae5c756a",
+      "embedded_status": "PASS",
+      "embedded_head_sha": "d4264d033bbe28faffb1901a0309e3b2b0170f5e",
+      "embedded_tree_sha": "984a55d3d091cf4b7c2523f01c6b1f833d427953"
+    },
+    "independent_artifact_recheck": {
+      "zip_sha256_recomputed": true,
+      "embedded_json_sha256_recomputed": true,
+      "embedded_head_and_tree_match": true
+    },
+    "pr_event_confirmation": "NOT_OBTAINED_FOR_THIS_HEAD",
+    "limits": [
+      "Push-run qualification covers repository regression, source encoding and Stage 7A only.",
+      "No same-head pull_request event result is claimed.",
+      "No native Decoder A/B or physical-read proof is executed; golden corpus is not frozen."
+    ]
+  }
 }

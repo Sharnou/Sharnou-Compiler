@@ -989,3 +989,10 @@ Next milestone is **A3.3 Item-Level Intel Errata/Clarification/Decode-Impact Adj
 The controlling sequence is A3.0 applicability contract → A3.1 source-byte pinning → A3.2 CPUID/stepping transcription → A3.3 targeted item-level adjudication → A3.4 full Intel Specification Update catalog reconciliation → A4 AMD APM per-volume/source-use disposition → B/C/D. A3.2's 17/17 independent algorithmic field recomputation passed; no second human review is claimed.
 
 A3.3 classifies 16 targeted candidates: 11 product-execution errata, 5 no-decoder-impact controls, zero unresolved inside the candidate set. It does not claim full item-by-item review or catalog closure. A3.4 remains open. ADL004/MTL084/ARL079 missing-#UD behavior does not override CPUID gating; overlength exception-order cases do not alter the 15-byte maximum or memory-span safety. No SKU profile, vector or corpus is selected/created.
+
+
+## A3.3 exact-head qualification result — 2026-12-03
+
+A3.3 passed exact-head Windows Stage 7A at `d4264d033bbe28faffb1901a0309e3b2b0170f5e`: run 47069429403/job 144124729807 SUCCESS; R2.6 170/170; R2.7 144/144; encoding 5/5; repository 81/81 UTF-8/no-BOM; Stage 7A 23/23; evidence binding 98 inputs. Artifact 15701211357, ZIP SHA-256 `5a80dd484e48f54678d91197560832e4d2f0660314b7f46f32fa0758a451ae7f`; embedded JSON SHA-256 `c1e7b506ef33d8d48d377deae8b8a2f6cb295437991608ac96fe6df2ae5c756a`. Both were independently recomputed; embedded HEAD/tree match.
+
+This ledger covers 16 targeted candidates, not all items in the three source documents. A3.4 is required for full Intel catalog reconciliation. No owner approval, SKU selection, vector derivation or corpus freeze is claimed. No same-head PR event confirmation is claimed.

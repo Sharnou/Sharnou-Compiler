@@ -1825,3 +1825,13 @@ The final Intel A2 source-pin run is 47058584672/job 144088066442 on head `88c53
 - New ledger: `Docs/H4.0-E.3.6.3-A3.3-Intel-Errata-Impact-Ledger.json`; report: `Docs/H4.0-E.3.6.3-A3.3-Intel-Errata-Impact-Adjudication.md`. Each targeted item binds source SHA-256, byte length, printed detail page, summary table/status slots, classification, rationale and feature/decoder effect.
 - A3.3 is bounded to the 16 selected candidates, not full document/catalog closure. A3.4 remains pending to enumerate applicable Intel update families and disposition all remaining mandatory items. No product SKU selected, no decoder vector derived, corpus NOT FROZEN.
 - AMD APM individual volume identities/source-use terms remain unresolved. Native 64-bit pointer/length ABI, Decoder A/B and DPRB hardware physical-read proof remain unqualified. No PR merge, PE-verifier promotion, RE-5 or default-branch update.
+
+
+## A3.3 final exact-head Windows qualification — 2026-12-03
+
+- Exact qualified head `d4264d033bbe28faffb1901a0309e3b2b0170f5e`, tree `984a55d3d091cf4b7c2523f01c6b1f833d427953`.
+- Stage 7A push run **47069429403** / job **144124729807**: SUCCESS. R2.6 170/170; R2.7.1–R2.7.8 144/144; encoding 5/5; repository 81/81 UTF-8/no-BOM; Stage 7A 23/23; 98 exact-head evidence bindings.
+- Artifact **15701211357**: ZIP 9,836 bytes / SHA-256 `5a80dd484e48f54678d91197560832e4d2f0660314b7f46f32fa0758a451ae7f`; embedded JSON 31,850 bytes / SHA-256 `c1e7b506ef33d8d48d377deae8b8a2f6cb295437991608ac96fe6df2ae5c756a`. Hashes independently recomputed; embedded HEAD/tree match.
+- First A3.3 run 47069255394 remains historical FAILED evidence; two assertions were repaired on the final head.
+- No same-head pull_request event confirmation is claimed. PR #128 remains OPEN / DRAFT / UNMERGED.
+- A3.3 adjudicates 16 targeted candidates only. A3.4 full Intel catalog/item reconciliation remains pending; corpus is NOT FROZEN.
