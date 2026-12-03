@@ -87,7 +87,9 @@ try {
     $loadMethod = $nativeType.GetMethod('LoadLibraryW')
     $getMethod = $nativeType.GetMethod('GetProcAddress')
     $freeMethod = $nativeType.GetMethod('FreeLibrary')
-    $script:dllModule = [IntPtr]$loadMethod.Invoke($null, [object[]]@($dllPath))
+    $loadArgs = [object[]]::new(1)
+    $loadArgs[0] = [string]$dllPath
+    $script:dllModule = [IntPtr]$loadMethod.Invoke([object]$null, $loadArgs)
     Record-Result -Name 'LoadLibraryW loads the actual Sharnou-generated PE32+ DLL' -Passed ($script:dllModule -ne [IntPtr]::Zero)
     if ($script:dllModule -eq [IntPtr]::Zero) { throw 'LoadLibraryW returned NULL.' }
 
@@ -96,8 +98,14 @@ try {
     $delegateModule = $delegateAssembly.DefineDynamicModule('SharnouExportDelegateModule')
     $delegateType = New-DecoderDelegateType -Module $delegateModule
 
-    $aPointer = [IntPtr]$getMethod.Invoke($null, [object[]]@($script:dllModule, 'Sharnou_RE_AProbe'))
-    $zPointer = [IntPtr]$getMethod.Invoke($null, [object[]]@($script:dllModule, 'Sharnou_RE_ZProbe'))
+    $getArgsA = [object[]]::new(2)
+    $getArgsA[0] = [IntPtr]$script:dllModule
+    $getArgsA[1] = [string]'Sharnou_RE_AProbe'
+    $getArgsZ = [object[]]::new(2)
+    $getArgsZ[0] = [IntPtr]$script:dllModule
+    $getArgsZ[1] = [string]'Sharnou_RE_ZProbe'
+    $aPointer = [IntPtr]$getMethod.Invoke([object]$null, $getArgsA)
+    $zPointer = [IntPtr]$getMethod.Invoke([object]$null, $getArgsZ)
     Record-Result -Name 'GetProcAddress resolves each exact case-sensitive export name' -Passed ($aPointer -ne [IntPtr]::Zero -and $zPointer -ne [IntPtr]::Zero)
     if ($aPointer -eq [IntPtr]::Zero -or $zPointer -eq [IntPtr]::Zero) { throw 'GetProcAddress failed for one or more expected exports.' }
 
@@ -177,6 +185,10 @@ try {
         if ($ptr -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal($ptr) }
     }
     if ($script:dllModule -ne [IntPtr]::Zero -and $null -ne $freeMethod) {
-        try { $null = $freeMethod.Invoke($null, [object[]]@($script:dllModule)) } catch { }
+        try {
+            $freeArgs = [object[]]::new(1)
+            $freeArgs[0] = [IntPtr]$script:dllModule
+            $null = $freeMethod.Invoke([object]$null, $freeArgs)
+        } catch { }
     }
 }
