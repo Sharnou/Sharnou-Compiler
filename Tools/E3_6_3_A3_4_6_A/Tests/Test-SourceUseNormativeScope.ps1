@@ -61,5 +61,5 @@ $bad=$l|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.governance.owner_approval
 Assert-True (-not(Test-SourceScope $bad $r)) 'mutation: fabricated owner approval is rejected'
 $bad=$l|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.source_use_assessment.intel_sdm.volumes=@($bad.source_use_assessment.intel_sdm.volumes|Select-Object -Skip 1)
 Assert-True (-not(Test-SourceScope $bad $r)) 'mutation: missing Intel volume identity is rejected'
-if($script:passed -ne 19){throw ('Expected 19 assertions; actual '+$script:passed)}
-Write-Host ('A3.4.6-A source-use gate tests: '+$script:passed+'/19 PASS')
+if($script:passed -ne 20){throw ('Expected 20 assertions; actual '+$script:passed)}
+Write-Host ('A3.4.6-A source-use gate tests: '+$script:passed+'/20 PASS')
