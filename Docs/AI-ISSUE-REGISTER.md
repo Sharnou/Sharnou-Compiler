@@ -1170,3 +1170,12 @@ A3.4.6-B is QUALIFIED on exact head 6e53c1e9e7458c1d3aca788132ca9c8c329e0bc1:
 - Metadata artifact 15761025374: 1,443 bytes, ZIP SHA-256 cb444f80e9af50594d0115527599f73995f1adbc5a8e9fd8076a4dd8f863bbff.
 - Qualified only for internal Win64 four-GP-slot string pointer/length pairs, the RCX/RDX, RDX/R8 and R8/R9 placements, 64-bit dereference, type/slot diagnostics, and 32-byte home-space reservation.
 - External exported C ABI, stack args, varargs, FP/vector calling convention, exceptions/unwind, Decoder A/B ABI and physical-read boundary remain open.
+
+
+## E.3.6.4-ABI internal Win64 qualification - PASS within declared scope
+
+Exact run 47174605094 / job 144496906070 on code head 4b7dbc804d344be044d99a7ea471489736647839 passed 11/11. Sharnou-generated PE: 6,144 bytes, SHA-256 10fea9a934e2fe148a08d3dd11eee2ee51a72987bc708067ce3323368832706e. SharnouPEVerify and runtime passed; output 3/1/0/8/12/15. Metadata artifact 15761025374 (1,443 bytes; SHA-256 cb444f80e9af50594d0115527599f73995f1adbc5a8e9fd8076a4dd8f863bbff).
+
+Same-head Stage 7A run 47174604981 passed R2.6 170, R2.7.1-R2.7.10 158, Stage 7A 23/23 and evidence binding 124 inputs. Artifact 15759726815 (12,205 bytes; SHA-256 9a0ddaab2e13eaf7c09ae7318831e034dd30270b49490969d07ab454b2fa0807).
+
+Qualified scope is internal Win64 string pointer/length pairs in RCX/RDX, RDX/R8 and R8/R9, pointer dereference, typed parameter checks, four GP slots and 32-byte shadow/home space. External C ABI, stack parameters, varargs, FP/vector calling convention, exception/unwind, native decoder and physical-read qualification remain open.
