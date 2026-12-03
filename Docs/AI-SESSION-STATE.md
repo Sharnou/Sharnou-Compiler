@@ -2246,3 +2246,18 @@ Corrections in the revised handoff:
 **Current acceptance boundary:** B.1 metadata identities remain NOT CAPTURED; B.1 substantive rights/provenance remains OPEN; B.2 remains BLOCKED; normative allowlist 0; corpus 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB against actual decoder exports NOT RUN; overall Reverse Engineering INCOMPLETE. The prior exact-head compiler regression remains valid only for its previously qualified commits and does not qualify this unpushed package.
 
 **Next engineering action:** integrate the revised package into this branch, run the new publisher-capture workflow and all existing E.3.6.5.1 eligibility, Stage 7A/cross-artifact and DLL/export regression gates on one exact Windows HEAD, then inspect the uploaded metadata report. Any missing/redirected/oversized required metadata endpoint must fail the capture job and be corrected without following redirects. Keep Issue #136 open until exact publisher byte pins and independent activity/provenance review are complete. B.2 stays disabled until the separate activity-scope gate clears.
+
+
+## 2026-12-03 — E.3.6.5.1-B.1.P.2 hardened implementation handoff
+
+**Inspected base:** f2f38a6c5963322c9929f18a4502c00c77eac22d on audit/h4-e36-2-decoder-contract. The hardened source package remains local and has not been committed. PR #128 remains OPEN / DRAFT / UNMERGED; Issue #136 remains OPEN.
+
+**Local package:** E3.6.5.1-B1-B2-Metadata-Pin-Implementation-HARDENED.zip, SHA-256 905c8e999c51a276156767b66417a028a271962c4969471a5f34999a723704a9. Companion action: E.3.6.5.1-B1-P2-NEXT-ENGINEERING-ACTION.md, SHA-256 a877b641097d4999bdf70fe1483670bb3e5595dba210dc7e94c5bb17c512e292.
+
+**Corrections made:** strict UTF-8 for the BinPrey card and ISA NOTICE; duplicate-key and nested-shape checks for ISA manifest JSON; closed-schema and URL/role/required/final-URL binding for report rows; canonical order and strict HTTP/status/count/digest/header/UTC/aggregate checks; cross-checks for exact XED and LLVM B.0 hashes; status-report anti-spoof checks; and distinct exit outcomes for missing required HTTP capture (3) versus required content/identity failure (4). No successful row may claim a final URL different from its requested allowlisted URL.
+
+**Local qualification:** 37/37 offline publisher-capture tests PASS; py_compile PASS; YAML parse PASS; ZIP/file checksums PASS. The existing repository's 14 source eligibility tests remain intact; expected integrated discovery is 51 tests but has not yet run in the actual checkout. A fresh local metadata-only attempt across 11 URLs failed at DNS resolution (gaierror) before HTTP response: 0 responses, 0 bytes, exit 3. The report itself passes structural validation. This is not publisher availability evidence and not Windows qualification.
+
+**Immediate next action:** E.3.6.5.1-B.1.P.2 — exact-head Windows publisher-metadata capture qualification. Apply the archive on the current branch after verifying/reconciling head drift, preserve existing source eligibility and audit files, run the combined suite, commit, run capture/eligibility/Stage 7A/DLL regression workflows on one final head, inspect the report and artifact digest, and bind only observed metadata hashes. Re-run all relevant workflows after any evidence-binding commit.
+
+**Hard safety boundary:** no ISA x86.json, x86-64.net insn.json, BinPrey Parquet/Xet/LFS, archive, instruction record, or vendor-source payload was requested or ingested. The publisher-declared ISA x86 data digest remains NOT independently verified. B.1 rights/provenance is OPEN / NOT ADJUDICATED, B.2 BLOCKED, normative allowlist 0, corpus 0 / NOT_FROZEN, Decoder A/B NOT IMPLEMENTED, DPRB against actual exports NOT RUN, and overall Reverse Engineering INCOMPLETE.
