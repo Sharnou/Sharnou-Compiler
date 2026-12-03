@@ -1192,3 +1192,8 @@ The new span helpers are not an instruction decoder and the PAGE_NOACCESS tests 
 Intel public/commercial implementation and derived-corpus distribution use remain NOT_ADJUDICATED; Intel catalog/current revision/errata/processor applicability remain PARTIAL; AMD APM-derived RE remains EXCLUDED pending authoritative permission or changed controlling terms. Automatic source acquisition remains disabled. Corpus 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB hardware-watchpoint proof against real decoder exports NOT RUN; final differential and PE-analysis integration NOT COMPLETE.
 
 **Overall Reverse Engineering remains INCOMPLETE.** Keep PR #128 open/draft/unmerged, and do not promote this bounded native ABI qualification into a decoder or system-completion claim.
+
+
+## Current next action — E.3.6.5.1-B.1.P.2 (2026-12-03)
+
+The next executable action is **Exact-head Windows Publisher-Metadata Capture Qualification**, not B.2 dataset acquisition. A hardened local package was generated (SHA-256 905c8e999c51a276156767b66417a028a271962c4969471a5f34999a723704a9) with 37/37 offline capture tests passing, strict URL/final-URL and closed-report validation, strict metadata UTF-8/JSON handling, and separate fail-closed HTTP/content gates. It is not yet committed or Windows-qualified. Apply it to audit/h4-e36-2-decoder-contract, preserve the 14-test source-eligibility gate and audit JSON, then qualify the integrated 51-test suite and all existing Windows regressions on one exact final head. Inspect publisher metadata artifact hashes before updating the audit record. Do not fetch any candidate dataset payload. B.1 rights/provenance stays OPEN; B.2 BLOCKED; normative corpus 0 / NOT_FROZEN.
