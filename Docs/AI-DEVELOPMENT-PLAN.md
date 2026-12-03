@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** A3.4.1-D route-artifact evidence reconciliation; Intel/AMD source closure, vector corpus and native decoder implementation remain evidence-gated
+**Current focus:** E.3.6.3-A3.4.2 legacy URL and title-only product-reference reconciliation; Intel catalog and AMD source closure, vector corpus, ABI and native decoders remain evidence-gated
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -912,3 +912,14 @@ The D implementation is now present in `Tools/E3_6_3_Audit` with an exact artifa
 7. E.3.6.4-ABI native 64-bit pointer/length ABI proof, followed by independent Decoder A/B and DPRB physical-read qualification.
 
 No decoder implementation, corpus freeze, PE-verifier promotion, RE-5, default-branch update or merge is authorized by this documentation/audit increment.
+
+
+## 2026-12-03 — A3.4.1-D qualification and next source-reconciliation increment
+
+A3.4.1-D is **QUALIFIED** on exact head `5f6c5612d0b097d7ee775ef0558413870cbe2597`, Windows run `47113954401` / job `144279790103`. The suite passed 24/24; the pinned A3.4.1-C artifact 15720895110 was independently downloaded and ZIP-hash checked (4,471 bytes; SHA-256 `bbbc503b33c26d0eb8191887b588e7847a5d9ecf25e2315b5703c6841b93c85e`). The ten route candidates reconcile to 9 public HTML pages, 4 independent PDF byte matches, 5 page-only records, one unpinned historical direct-PDF record, 9 candidates without a public page route and confidential hard block 631123. The immutable reconciliation output is artifact 15722398361 (1,752 bytes; SHA-256 `4e866b49bb38a75b4ce53e006c06bc6331aa5eda0e7bf6122455931400bff1d3`).
+
+This qualifies the audit tooling and route-artifact integrity. It does **not** promote four PDFs into the canonical source register: their cover/revision identity and errata applicability still need adjudication. The canonical register remains 26/46 overall documents and 15/35 numeric Specification Update candidates byte-pinned, with 20 candidates blocked. The overall Intel set is PARTIAL.
+
+Same-head Windows Stage 7A run `47113954515` passed R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23 and evidence binding 109 tracked inputs.
+
+**Next:** E.3.6.3-A3.4.2 — reconcile the 11 legacy product-update URLs and title-only Core Series 2 P-core reference. For each source, resolve an exact official document ID/revision and URL or retain a typed unresolved record. Then complete A3.4.3 authoritative Intel EDC catalog comparison, A3.4.4 item inventory, A3.4.5 decoder-impact adjudication and A3.4.6 declared-scope closure. AMD remains a separate A4 source-identity/use-terms gate. R3 evidence-only governance supersedes the historical owner-acceptance prerequisite; never synthesize OWNER_ACCEPTED.
