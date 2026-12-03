@@ -1089,3 +1089,14 @@ Final documentation-bearing HEAD `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5` pass
 - AMD APM revisions previously recorded are not current enough for A4 finalization. Discovery now identifies Vol1 24592 Rev3.25 (May 2026), Vol2 24593 Rev3.46 (Oct 2026), Vol3 24594 Rev3.39 (Oct 2026), Vol4 26568 Rev3.27 (July 2026), Vol5 26569 Rev3.16 (Nov 2021). A4 requires official-byte pins and revision-history comparison for this set before corpus use.
 - A3.4.2-D Core Series 2 with P-cores remains no-public-Specification-Update-ID/source-URL DEFERRED. Do not substitute 834774 (Core Ultra Series 2) or 615781 (performance index).
 - Full Reverse Engineering remains NOT COMPLETE: immutable source-derived corpus, AMD source adjudication, native pointer ABI, Decoder A/B, PE read-only analysis integration and physical-read proof remain open.
+
+
+## B6 — AMD A4 exact-byte evidence (2026-12-03)
+
+- A4 run `47133167649` on exact head `142a8c4b20ec268ce50835022c5fe3ede9b9bd89` passed **31/31** revision/PDF tests and **15/15** evidence-manifest tests, completed both official source acquisitions, validated the exact head/run and uploaded metadata-only evidence.
+- AMD APM Vol2 publication 24593 Rev3.46 (2026-10-28): 15,813,681 bytes, SHA-256 `e4130d5aa26227b6a116d75af9e0f6e5adb4c034ff0d49a3c0fe73c3f49794cf`.
+- AMD APM Vol3 publication 24594 Rev3.39 (2026-10-28): 16,226,519 bytes, SHA-256 `b598514b19f204d973040d9867a7ffc48c949009a8b3dc86b20c9188e721ee45`.
+- Both documents independently retrieved by HttpClient and HttpWebRequest, HTTP 200/200, equal lengths and SHA-256. Artifact 15739715735, 1,512-byte ZIP, SHA-256 `730c9623f5ff80ee9cfab72984b0b384ec30808a32cf13d0edfa66f60bedd3d1`; internal JSON 6,113 bytes, SHA-256 `09ac9995a66e0576a82d53beb5928253c3626747ce548aabcb0f058610fdbe48`.
+- Source-use permission and corpus eligibility remain unadjudicated. No raw manual bytes were uploaded or stored. A4 overall is PARTIAL: Vol1 3.25 and Vol4 3.27 lack official page confirmation; Vol5 3.16 is NDA-restricted.
+- Same-head Stage 7A run `47133167397`: R2.6 170; R2.7.1–R2.7.10 158; Stage7A 23/23; evidence binding 116 tracked files.
+- Next source gates: A3.4.3 authoritative Intel EDC catalog completeness; A3.4.4–A3.4.6 Intel errata/change/applicability closure; A4 remaining AMD source revisions and terms. Corpus and native Decoder A/B remain blocked.
