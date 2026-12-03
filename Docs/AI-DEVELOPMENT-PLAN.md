@@ -856,3 +856,25 @@ Exact A3.4.0 code-bearing head `ca1bdfc9650a9c5e052253074e022a4bfb06f7c7`, tree 
 7. Parallel **A4** AMD APM per-volume pinning/source-use disposition and **E.3.6.4-ABI** Sharnou-owned 64-bit pointer/length ABI proof. B/C/D remains gated.
 
 No selected CPU SKU, no vector, no frozen corpus and no native Decoder A/B or physical-read pass are claimed.
+
+
+## Current milestone state — A3.4.1 complete as an evidence-capture gate; source set PARTIAL — 2026-12-03
+
+The evidence-only gate remains controlling; no personal approval is required or claimed.
+
+A3.4.1 repaired the source acquisition pipeline and created a complete 46-row metadata ledger. The Windows source workflow run 47084755208/job 144177705281 passed its 34-test PowerShell 5.1 regression/parser suite, acquired every candidate or retained a typed blocker, and independently re-fetched all successfully acquired documents with a second .NET transport.
+
+The source universe remains **PARTIAL**:
+- All 10 Intel SDM volumes and the 252046-085 Documentation Changes PDF are pinned.
+- The three A3.1 seeds 682436-041, 792254-026 and 834774-025 remain pinned.
+- Twelve additional numeric Intel Specification Update candidates have new exact byte identities.
+- **26/46** total rows are pinned and independently re-fetched.
+- **20/46** rows remain BLOCKED_HTTP_403 with null byte length/SHA-256. Candidate 631123 is additionally classified Intel Confidential; do not bypass access restrictions.
+- No revisions/dates for the 12 newly pinned PDFs are treated as verified until the exact PDF covers/revision histories are inspected.
+- Manifest artifact 15708032049, ZIP SHA-256 `a9617b9e450630c0a56d67bd45dc118192df51171913e1be89bae643bbb1ed9c`; manifest JSON SHA `468d74423760f03cf0875a2dfa99f276d7e87a9e7635541d9b71f17c7b38a697`; independent verification JSON SHA `c278e0bc64b4a75fff057c741069b7b1456a32270b6906fe5622194f83fa4784`. Raw PDFs were not retained or uploaded.
+- Stage7A exact code-head run 47084754907/job 144177703026 succeeded: R2.6 170, R2.7.1–R2.7.9 151, encoding 5, 83 UTF-8/no-BOM files, Stage7A 23, evidence binding 101. Artifact 15707757804, ZIP SHA `0379d0cfa2b6b61c04d5b5137a497fc094115c8d9b69ffacf07d3a9736ada43f`; JSON SHA `a177c7ce2f55443c44e728fde57498dd7359ef79c1aefcd7ab16deb221d3e74a`. This is a push-run qualification; no same-head PR event is claimed.
+- Historical failure runs 47084242691, 47084384082 and 47084521155 are preserved.
+
+**Next dependency sequence:** A3.4.1-B cover/revision audit for 12 new pins → A3.4.1-C route-resolution/typed blockers for 20 failed candidate IDs → A3.4.2 resolve 11 legacy URLs + title-only Core Series 2 P-core → A3.4.3 compare against the authoritative Intel EDC catalog → A3.4.4 per-document errata/change/clarification inventory → A3.4.5 full current-revision item adjudication → A3.4.6 Intel evidence closure. A4 AMD per-volume identities/use-terms (or scope deferral) and E.3.6.4-ABI continue in parallel.
+
+No vectors are derived and the corpus is not frozen. Decoder A/B and native physical-read qualification remain blocked on the corpus and ABI prerequisites.

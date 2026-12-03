@@ -1012,3 +1012,14 @@ Final documentation-bearing HEAD `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5` pass
 - Failed attempts 47075965076 and 47076175541 are retained; the first had one stale A3.3 status assertion; the second had the evidence-writer suite-key mismatch. Both were fixed and final 151/151 PASS.
 - Next: A3.4.1 byte-pin 32 remaining docs; A3.4.2 reconcile legacy/unlinked references; A3.4.3 compare with official Intel EDC catalog; A3.4.4 complete item inventory; A3.4.5 full errata impact adjudication; A3.4.6 Intel evidence closure. A4 AMD source/terms disposition and E.3.6.4-ABI remain parallel.
 - No owner approval, signature, personal commitment or identity disclosure is required or claimed. No SKU chosen, no vector or frozen corpus, no native decoder/ABI/physical-read qualification.
+
+
+## 2026-12-03 — A3.4.1 per-document Intel Specification Update evidence ledger
+
+- Exact source workflow run 47084755208/job 144177705281 SUCCESS; 34/34 Windows PowerShell 5.1 source-manifest regressions; every one of the 46 committed documents has a manifest row; first and independent retrieval completed.
+- Inventory status is PARTIAL, not PASS: 26/46 byte-pinned and independently re-fetched; 20/46 BLOCKED_HTTP_403. Within the 35 numeric Specification Update candidates, 15/35 are byte-pinned (3 A3.1 seeds + 12 newly acquired), 20/35 remain blocked.
+- Source artifact 15708032049, ZIP SHA `a9617b9e450630c0a56d67bd45dc118192df51171913e1be89bae643bbb1ed9c`; manifest JSON SHA `468d74423760f03cf0875a2dfa99f276d7e87a9e7635541d9b71f17c7b38a697`; independent verification JSON SHA `c278e0bc64b4a75fff057c741069b7b1456a32270b6906fe5622194f83fa4784`. No raw PDFs persisted/uploaded.
+- Candidate 631123 is officially marked Intel Confidential; no access-control bypass. HTTP 403 on other candidates does not establish confidential classification.
+- Stage7A exact code-head push run 47084754907/job 144177703026 SUCCESS: R2.6 170/170; R2.7 151/151; encoding 5/5; repo 83/83; Stage7A 23/23; evidence bindings 101. Artifact 15707757804; ZIP SHA `0379d0cfa2b6b61c04d5b5137a497fc094115c8d9b69ffacf07d3a9736ada43f`; embedded JSON SHA `a177c7ce2f55443c44e728fde57498dd7359ef79c1aefcd7ab16deb221d3e74a`. No same-head pull_request event claim.
+- Next: A3.4.1-B exact cover/revision inspection for 12 new byte pins; A3.4.1-C permitted official access route resolution/typed blockers for remaining 20; A3.4.2 legacy URL and P-core reference reconciliation; A3.4.3 Intel EDC catalog coverage; A3.4.4 full document item inventory; A3.4.5 current-revision impact adjudication; A3.4.6 closure. A4 AMD source-use disposition and E.3.6.4-ABI in parallel.
+- No owner approval, vector derivation, SKU choice or corpus freeze is claimed. PR #128 and #130 remain open/draft/unmerged.

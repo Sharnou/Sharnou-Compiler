@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "retrieval_date": "2026-12-03",
   "repository": "Sharnou/Sharnou-Compiler",
-  "status": "INTEL_SDM_CORE_SET_BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+  "status": "INTEL_SDMS_PINNED_SPECIFICATION_UPDATE_SET_PARTIAL",
   "hash_policy": "SHA-256 and byte length are calculated over exact raw PDF response bytes. Each document was acquired through System.Net.HttpClient and independently re-fetched with System.Net.HttpWebRequest; byte length and SHA-256 matched. Raw PDFs are not persisted or uploaded. Hashes identify the acquired bytes and do not replace publisher signatures, licensing review, errata applicability analysis, or source-page mapping.",
   "intel": {
     "official_landing_page": "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html",
@@ -331,6 +331,419 @@
       "location": "PDF page 2 (printed page 3), Notices & Disclaimers",
       "observed_text_summary": "The document permits software implementations based on the document, while limiting document modification/derivative rights and stating no other IP license. This is recorded as document text, not a legal opinion about reproducing tables, vectors, or excerpts in a public corpus.",
       "status": "DOCUMENT_TEXT_RECORDED; DERIVED-CORPUS-DISTRIBUTION-REVIEW-REMAINS-OPEN"
+    },
+    "specification_update_discovery": {
+      "discovery_source": {
+        "source_repository": "Intel microcode release-note data",
+        "source_commit": "d71fe4e2f0f70a49ebbac7f2c7e915f181361974",
+        "source_blob": "7b6882a7c0abb5540863657d80704cdeb680edd6",
+        "source_file_bytes": 157503,
+        "release_sections": 43,
+        "numeric_document_ids": 35,
+        "scope_limit": "This is a secondary discovery census, not the complete Intel EDC Datasheets and Specification Updates catalog. The full EDC comparison remains A3.4.3."
+      },
+      "current_result": {
+        "status": "PARTIAL",
+        "expected_candidate_count": 35,
+        "previously_pinned_seed_count": 3,
+        "additional_candidate_count": 32,
+        "additional_candidates_pinned": 12,
+        "additional_candidates_blocked": 20,
+        "candidate_pinned_total": 15,
+        "full_46_document_inventory_pinned": 26,
+        "full_46_document_inventory_blocked": 20,
+        "source_workflow_run_id": 47084755208,
+        "source_workflow_job_id": 144177705281,
+        "source_tool_head": "3e0ce43bad91b22b0cc77933eb43458216879e6b",
+        "manifest_ledger_complete": true,
+        "source_set_complete": false,
+        "independent_reverification_transport": "System.Net.HttpWebRequest",
+        "initial_acquisition_transport": "System.Net.HttpClient",
+        "independently_reverified_pinned_count": 26,
+        "independently_reverified_blocked_count": 20,
+        "raw_pdfs_retained_or_uploaded": false
+      },
+      "artifact": {
+        "artifact_id": 15708032049,
+        "name": "intel-sdm-a3-4-1-source-evidence-47084755208-attempt-1",
+        "archive_bytes": 12549,
+        "archive_sha256": "a9617b9e450630c0a56d67bd45dc118192df51171913e1be89bae643bbb1ed9c",
+        "manifest_file": {
+          "name": "intel-sdm-source-identity-manifest.json",
+          "bytes": 131192,
+          "sha256": "468d74423760f03cf0875a2dfa99f276d7e87a9e7635541d9b71f17c7b38a697"
+        },
+        "independent_verification_file": {
+          "name": "intel-sdm-source-byte-verification.json",
+          "bytes": 45881,
+          "sha256": "c278e0bc64b4a75fff057c741069b7b1456a32270b6906fe5622194f83fa4784"
+        }
+      },
+      "original_seed_pins": [
+        {
+          "document_id": "682436-041",
+          "title": "12th Generation Intel Core Processor Specification Update",
+          "byte_length": 1394316,
+          "sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7",
+          "source": "A3.1",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "document_id": "792254-026",
+          "title": "Intel Core Ultra Processor Specification Update",
+          "byte_length": 1276680,
+          "sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
+          "source": "A3.1",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        },
+        {
+          "document_id": "834774-025",
+          "title": "Intel Core Ultra Processors (Series 2) Specification Update",
+          "byte_length": 1373186,
+          "sha256": "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7",
+          "source": "A3.1",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED"
+        }
+      ],
+      "additional_successful_byte_pins": [
+        {
+          "document_id": "336345",
+          "title": "Intel Atom C3000 Processor Specification Update",
+          "byte_length": 609935,
+          "sha256": "849a1ed015ad40cffa3d2386f2d3d300ac28bf57a770b35efe2d0595b7a5a893",
+          "successful_url": "https://cdrdv2-public.intel.com/336345/336345_C3000_SU_Rev022.pdf",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+          "revision": "NOT_YET_READ_FROM_PDF",
+          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "first_acquisition_transport": "System.Net.HttpClient",
+          "independent_reverification_transport": "System.Net.HttpWebRequest"
+        },
+        {
+          "document_id": "336562",
+          "title": "Intel Pentium Silver and Intel Celeron Processor Specification Update",
+          "byte_length": 416464,
+          "sha256": "6157f50416039766277e98240ea0d4b73de6f2b3ba5e0a5d323f140b5ef943b9",
+          "successful_url": "https://cdrdv2-public.intel.com/336562/336562_Intel%C2%AE%20Pentium%C2%AE%20Silver%20and%20Intel%C2%AE%20Celeron%C2%AE%20Processors%20_rev007.pdf",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+          "revision": "NOT_YET_READ_FROM_PDF",
+          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "first_acquisition_transport": "System.Net.HttpClient",
+          "independent_reverification_transport": "System.Net.HttpWebRequest"
+        },
+        {
+          "document_id": "337346",
+          "title": "8th and 9th Generation Intel Core Processor Family Specification Update",
+          "byte_length": 927149,
+          "sha256": "454ba48aa5b74f63764e38f17c82bbc6ad2acb621304ba1b41655a1846d5e5f4",
+          "successful_url": "https://cdrdv2-public.intel.com/337346/337346_008.pdf",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+          "revision": "NOT_YET_READ_FROM_PDF",
+          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "first_acquisition_transport": "System.Net.HttpClient",
+          "independent_reverification_transport": "System.Net.HttpWebRequest"
+        },
+        {
+          "document_id": "338848",
+          "title": "2nd Generation Intel Xeon Processor Scalable Family Specification Update",
+          "byte_length": 937133,
+          "sha256": "49ba22ce4851f6c44245ea94e7ee3273bb447f0ba34c0238c5d71eb6e39f1940",
+          "successful_url": "https://cdrdv2-public.intel.com/338848/338848_2nd%20Gen%20Intel%C2%AE%20Xeon%C2%AE%20Scalable%20Processors%20Specification%20Update_Rev028US.pdf",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+          "revision": "NOT_YET_READ_FROM_PDF",
+          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "first_acquisition_transport": "System.Net.HttpClient",
+          "independent_reverification_transport": "System.Net.HttpWebRequest"
+        },
+        {
+          "document_id": "338854",
+          "title": "Intel Xeon D-2100 Processor Specification Update",
+          "byte_length": 808550,
+          "sha256": "377d245e9d9be1cd053b2de3752f6063f2bde3f4e90e0a72a36e8496d3541a86",
+          "successful_url": "https://cdrdv2-public.intel.com/338854/338854_Intel%C2%AE%20Xeon%C2%AE%20D-2100%20Processor_Rev019US.pdf",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+          "revision": "NOT_YET_READ_FROM_PDF",
+          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "first_acquisition_transport": "System.Net.HttpClient",
+          "independent_reverification_transport": "System.Net.HttpWebRequest"
+        },
+        {
+          "document_id": "612204",
+          "title": "Intel Atom Processor E3900 Specification Update Addendum",
+          "byte_length": 372146,
+          "sha256": "cec441aae8abfe46a546b2336293ab5b3e6de6440d653e0baade2cddfe02aea6",
+          "successful_url": "https://cdrdv2-public.intel.com/612204/612204-002-APL-I%20Spec%20Update%20Addendum.pdf",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+          "revision": "NOT_YET_READ_FROM_PDF",
+          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "first_acquisition_transport": "System.Net.HttpClient",
+          "independent_reverification_transport": "System.Net.HttpWebRequest"
+        },
+        {
+          "document_id": "634542",
+          "title": "Intel Pentium Silver and Intel Celeron Processor Specification Update",
+          "byte_length": 340382,
+          "sha256": "520cf9fc0ffb32d5d8019cbcbc7b002f1a1c8e1446a999790f7dad1623d12364",
+          "successful_url": "https://cdrdv2-public.intel.com/634542/634542-001.pdf",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+          "revision": "NOT_YET_READ_FROM_PDF",
+          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "first_acquisition_transport": "System.Net.HttpClient",
+          "independent_reverification_transport": "System.Net.HttpWebRequest"
+        },
+        {
+          "document_id": "634808",
+          "title": "11th Generation Intel Core Processor Specification Update",
+          "byte_length": 401051,
+          "sha256": "7e28cacfd053acaf1ec4e007702f09e1aa449d2bc6c945908160765d439c9c33",
+          "successful_url": "https://cdrdv2-public.intel.com/634808/634808_012.pdf",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+          "revision": "NOT_YET_READ_FROM_PDF",
+          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "first_acquisition_transport": "System.Net.HttpClient",
+          "independent_reverification_transport": "System.Net.HttpWebRequest"
+        },
+        {
+          "document_id": "634897",
+          "title": "3rd Generation Intel Xeon Scalable Processors (Cooper Lake) Specification Update",
+          "byte_length": 281166,
+          "sha256": "118eaed01bd0711a1e8a45b32759575e4aa147d2b680f925e68e409a027d4095",
+          "successful_url": "https://cdrdv2-public.intel.com/634897/634897_3rd%20Generation%20Intel%20Xeon%20Scalable%20Processors%20codename%20Cooper%20Lake%20Specification%20Update_Rev015US.pdf",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+          "revision": "NOT_YET_READ_FROM_PDF",
+          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "first_acquisition_transport": "System.Net.HttpClient",
+          "independent_reverification_transport": "System.Net.HttpWebRequest"
+        },
+        {
+          "document_id": "637780",
+          "title": "3rd Generation Intel Xeon Processor Scalable Family Specification Update",
+          "byte_length": 720987,
+          "sha256": "b7bdf798371941505dad79d190d90995cd20872437cddf74ef0e18591549f8d3",
+          "successful_url": "https://cdrdv2-public.intel.com/637780/637780_3rd_Gen_Xeon_Scalable_Spec_Update_026US.pdf",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+          "revision": "NOT_YET_READ_FROM_PDF",
+          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "first_acquisition_transport": "System.Net.HttpClient",
+          "independent_reverification_transport": "System.Net.HttpWebRequest"
+        },
+        {
+          "document_id": "709192",
+          "title": "Intel Xeon E-2300 Processor Family Specification Update",
+          "byte_length": 450259,
+          "sha256": "95d659150849ee3fae1a92cde94195305072aa926585abdc52e64e05dc9ed6b4",
+          "successful_url": "https://cdrdv2-public.intel.com/709192/709192_Intel%C2%AE%20Xeon%C2%AE%20E-2300%20Processor%20Family%20Specification%20Update_Rev004US.pdf",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+          "revision": "NOT_YET_READ_FROM_PDF",
+          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "first_acquisition_transport": "System.Net.HttpClient",
+          "independent_reverification_transport": "System.Net.HttpWebRequest"
+        },
+        {
+          "document_id": "764616",
+          "title": "Intel Processors and Intel Core i3 N-Series",
+          "byte_length": 315112,
+          "sha256": "4e50a4974c47b0f11122524dfc60f87b535c2b74ce00211bc8375b4245ae8e54",
+          "successful_url": "https://cdrdv2-public.intel.com/764616/764616_004.pdf",
+          "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+          "revision": "NOT_YET_READ_FROM_PDF",
+          "publication_date": "NOT_YET_READ_FROM_PDF",
+          "first_acquisition_transport": "System.Net.HttpClient",
+          "independent_reverification_transport": "System.Net.HttpWebRequest"
+        }
+      ],
+      "blocked_candidates": [
+        {
+          "document_id": "332689",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "334663",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 2,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "338025",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 2,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "341079",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "613537",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 2,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "615213",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "631123",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "636674",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 2,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "714069",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "714071",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 2,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "740518",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "772415",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "793902",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "820922",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "827538",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 2,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "835486",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "843306",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "869992",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 2,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "914196",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        },
+        {
+          "document_id": "917802",
+          "status": "BLOCKED_HTTP_403",
+          "attempt_count": 1,
+          "hashes_claimed": false,
+          "byte_length_claimed": false,
+          "final_url_claimed": false,
+          "action": "Resolve a permitted official public EDC/CDN document route or retain an explicit catalog-access blocker. Do not bypass access controls and do not invent a revision or digest."
+        }
+      ],
+      "blocked_classification": {
+        "common_response": "HTTP 403 across all candidate URLs attempted in the run",
+        "confidential_candidate": {
+          "document_id": "631123",
+          "classification": "INTEL_CONFIDENTIAL",
+          "public_access_status": "BLOCKED",
+          "policy": "Do not attempt to bypass access controls. Do not derive a generic decoder corpus vector from this source. Product-specific errata remains out of generic architectural scope unless its use is lawfully authorized and impact is independently adjudicated."
+        },
+        "important_interpretation": "HTTP 403 is the observed HTTP response, not proof of why Intel denied access. Do not infer that all other blocked documents are confidential."
+      },
+      "inventory_status": "Every one of 35 numeric candidates has a row. The 20 unpinned candidates remain explicitly BLOCKED and are excluded from the byte-pin PASS count."
     }
   },
   "amd": {
@@ -391,17 +804,21 @@
   },
   "global_byte_status": {
     "raw_pdf_bytes_obtained_in_this_pass": true,
-    "raw_pdf_sha256_values_obtained": 11,
-    "independent_reverification_count": 11,
+    "raw_pdf_sha256_values_obtained": 26,
+    "independent_reverification_count": 26,
     "raw_pdf_files_retained_or_uploaded": false,
     "source_page_count": 0,
     "corpus_vectors_derived": 0,
     "corpus_frozen": false,
     "explicit_blockers": [
-      "Intel CPU-family/model-specific Specification Updates and their applicability to any selected CPU/feature profile have not yet been inventoried or byte-pinned. The Intel Documentation Changes PDF identifies them as the current characterized-errata source.",
-      "No official source-page/section mappings have yet been normalized into decoder vectors.",
-      "AMD APM per-volume identities/revisions and source-use terms remain incomplete; AMD-derived corpus work remains blocked pending source-use terms review."
+      "Twenty of the 35 Intel numeric Specification Update candidates remain BLOCKED after all committed official candidate URLs attempted in A3.4.1 returned HTTP 403.",
+      "Document 631123 is classified Intel Confidential in the current Intel EDC result; no access-control bypass is permitted. A public decoder corpus cannot rely on this source.",
+      "The 12 additional documents that were byte-pinned still require exact PDF-cover/revision-history transcription before their revision/date fields may be treated as verified.",
+      "Eleven legacy product-update URLs and one unlinked Core Series 2 P-core title-only reference have not yet been reconciled to official current document identities.",
+      "The microcode release-note census is not a complete authoritative Intel EDC catalog; the EDC catalog comparison remains mandatory.",
+      "No official source-page/section mapping has yet been normalized into decoder golden vectors.",
+      "AMD APM per-volume identities and source-use terms remain incomplete; AMD-derived corpus work remains gated."
     ]
   },
-  "source_pin_policy": "SHA-256 values are calculated over exact raw PDF response bytes. Each of the four Intel volumes was fetched by System.Net.HttpClient and re-fetched by a separate System.Net.HttpWebRequest implementation; both byte lengths and SHA-256 values matched. The raw PDFs were not persisted to disk or uploaded; only metadata manifests and hashes were retained. These hashes establish the identity of the acquired bytes, not publisher signature authenticity or permission to use copyrighted material."
+  "source_pin_policy": "Raw PDF bytes are held in memory only. Every BYTE_PINNED record has exact byte length and SHA-256 derived from the acquired bytes and independently reproduced with HttpWebRequest. Every blocked record has null byte length and null SHA-256. A source inventory can be PARTIAL while its manifest ledger is complete: inaccessible documents must remain explicit BLOCKED rows. HTTP 403 is recorded without inferring a reason. No source-use permission is inferred from public URLs."
 }
