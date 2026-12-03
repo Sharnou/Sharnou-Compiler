@@ -275,6 +275,13 @@ function Test-IntelPdfEvidenceManifest {
     $pinned = 0
     $blocked = 0
     foreach ($row in $rows) {
+        if (($row.PSObject.Properties.Name -contains 'first_transport') -and ($row.PSObject.Properties.Name -contains 'second_transport')) {
+            if ([string]$row.first_transport -cne 'System.Net.HttpClient' -or [string]$row.second_transport -cne 'System.Net.HttpWebRequest') {
+                throw ('Transport provenance mismatch: '+$row.document_id+'.')
+            }
+        } elseif ($row.status -ceq 'BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED') {
+            throw ('A successful pin is missing its two independent transport identities: '+$row.document_id+'.')
+        }
         if ($row.source_use_permission -cne 'NOT_ADJUDICATED' -or $row.corpus_use_allowed -ne $false) { throw ('Source-use gate was improperly promoted for '+$row.document_id+'.') }
         if ($row.PSObject.Properties.Name -contains 'bytes' -or $row.PSObject.Properties.Name -contains 'raw_pdf') { throw ('Raw PDF bytes were embedded for '+$row.document_id+'.') }
         foreach ($field in @('requested_url','first_final_url','second_final_url')) {
@@ -285,7 +292,6 @@ function Test-IntelPdfEvidenceManifest {
         if ($row.PSObject.Properties.Name -contains 'sha256' -and $row.status -cne 'BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED') { throw ('Non-pinned row contains a canonical SHA-256: '+$row.document_id+'.') }
         if ($row.status -ceq 'BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED') {
             $pinned++
-            if ([string]$row.first_transport -cne 'System.Net.HttpClient' -or [string]$row.second_transport -cne 'System.Net.HttpWebRequest') { throw ('Independent transport provenance mismatch: '+$row.document_id+'.') }
             if ([string]$row.first_status_code -ne '200' -or [string]$row.second_status_code -ne '200') { throw ('Successful pin lacks two HTTP 200 responses: '+$row.document_id+'.') }
             if (-not (Test-IntelSha256 ([string]$row.sha256))) { throw ('Malformed canonical SHA-256: '+$row.document_id+'.') }
             if ([string]$row.first_sha256 -cne [string]$row.sha256 -or [string]$row.second_sha256 -cne [string]$row.sha256) { throw ('Independent SHA-256 mismatch: '+$row.document_id+'.') }
