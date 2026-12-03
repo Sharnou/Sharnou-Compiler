@@ -253,6 +253,10 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
                 "normalized_model": ((extended_model << 4) | base_model) if base_family in (0x6, 0xF) else base_model,
             }
 
+        qualification = data["qualification"]
+        self.assertEqual(qualification["status"], "EXACT_HEAD_WINDOWS_QUALIFIED")
+        self.assertEqual(qualification["tests"]["a3_2_row_count"], 17)
+        self.assertEqual(qualification["tests"]["a3_2_dual_algorithm_checks"], "17/17 PASS")
         for row in rows:
             with self.subTest(row=row["record_id"]):
                 primary = decode_cpuid_signature(row["canonical_cpuid_signature"])
@@ -260,6 +264,9 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
                 self.assertEqual(primary, independent)
                 self.assertEqual(primary, row["independently_recomputed_fields"])
                 self.assertEqual(row["independent_check"]["status"], "PASS")
+                self.assertEqual(row["independent_check"]["verified_in_workflow_run"], qualification["workflow_run_id"])
+                self.assertEqual(row["independent_check"]["exact_head"], qualification["head_sha"])
+                self.assertEqual(row["independent_check"]["second_human_reviewer"], "NOT_CLAIMED")
 
     def test_a3_2_cpuid_transcription_keeps_product_stepping_and_signature_distinct(self):
         path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json"

@@ -973,3 +973,12 @@ A3.1 seed byte acquisition workflow run 47061212933/job 144096897121 passed 22/2
 The final register/report/test head `316ecdec33e296d4a302fb5557d8658c96477f5d` passed Stage 7A run 47062466293/job 144101108785: R2.6 170/170, R2.7 133/133, encoding 5/5, repository 78 UTF-8/no-BOM, Stage 7A 23/23 and 92 evidence bindings. Artifact 15696624521; ZIP SHA-256 `9f1eb216b5a169599ea781864de90cad793dfc2f086f9a9a2fd71440bc25405c`; JSON SHA-256 `e510d52eb7c8dcf0945009b6d56131eaf5f803bf6c74071643c6106d15c48199`.
 
 This does not establish exhaustive Intel product-update catalog coverage or classify errata items. A3.2/A3.3/A3.4 remain open; no product SKU chosen, no corpus vectors/freeze. The evidence-only gate remains in effect, with no owner approval claimed or required.
+
+
+## A3.2 final exact-head qualification — 2026-12-03
+
+A3.2 is qualified at exact head `a6916aab5b6192e81ccf9b8ff58942446bfe3e91`, tree `608cf05755b5fbbd6099c63d3c02f68a4bd105a1`, Windows Stage 7A run **47065371673** / job **144110887670**: SUCCESS. R2.6 170/170; R2.7 137/137; source encoding 5/5; repository 80 UTF-8/no-BOM; Stage 7A 23/23; source binding 96 paths. Artifact **15698684974**, ZIP SHA-256 `ed5bb08593db3af986b4a65af67e135b8d7c86b3874bdb2d1f09df3516e63314`; embedded JSON 31,249 bytes, SHA-256 `305d2567be6e8c466e74c03ecbc0ac998ac9a85ccf286cd1abbe7bdebac0f0e2`.
+
+The 17 CPUID/stepping rows have exact A3.1 source bindings and passed the distinct bit-string versus mask/shift recomputation. This is not a second human review and is not CPU product qualification.
+
+Next milestone is **A3.3 Item-Level Intel Errata/Clarification/Decode-Impact Adjudication**. A3.4 catalog coverage remains after A3.3. No errata is yet adjudicated, no vectors are derived, and the corpus is not frozen. No owner approval is required or claimed.

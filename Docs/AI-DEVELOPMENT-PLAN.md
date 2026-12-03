@@ -798,3 +798,14 @@ The three initial Intel Product Specification Update seed documents are byte-pin
 The updated A3 register/report and audit test then passed exact-head Stage 7A at `316ecdec33e296d4a302fb5557d8658c96477f5d`: run 47062466293/job 144101108785, R2.6 170/170, R2.7 133/133, encoding 5/5, 78 UTF-8/no-BOM files, Stage 7A 23/23 and 92 evidence bindings. Artifact 15696624521; ZIP digest `9f1eb216b5a169599ea781864de90cad793dfc2f086f9a9a2fd71440bc25405c`; embedded JSON digest `e510d52eb7c8dcf0945009b6d56131eaf5f803bf6c74071643c6106d15c48199`.
 
 Next: A3.2 CPUID/stepping transcription and independent review; A3.3 item-level errata impact; A3.4 catalog coverage. Then A4 AMD per-volume/source-use gate, B schema, C vectors and D corpus release. No CPU SKU selected, no errata item adjudicated, no vectors derived, corpus not frozen.
+
+
+## Current milestone update — E.3.6.3-A3.2 PASS
+
+A3.2 is complete for the 17 CPUID/stepping identification rows transcribed from the three initial Intel product Specification Update seed PDFs. Each row is bound to the exact A3.1 PDF SHA-256 and printed page. A separate bit-string slicing implementation matched the primary fixed-width mask-and-shift decoder for all eight raw CPUID fields and normalized family/model on all 17 rows.
+
+Exact-head Windows qualification: commit `a6916aab5b6192e81ccf9b8ff58942446bfe3e91`, tree `608cf05755b5fbbd6099c63d3c02f68a4bd105a1`, Stage 7A run 47065371673/job 144110887670 SUCCESS. R2.6 170/170; R2.7.1–R2.7.8 137/137; encoding 5/5; 80 UTF-8/no-BOM files; Stage7A 23/23; 96 evidence-bound inputs. Artifact 15698684974; ZIP SHA-256 `ed5bb08593db3af986b4a65af67e135b8d7c86b3874bdb2d1f09df3516e63314`; embedded JSON 31,249 bytes, SHA-256 `305d2567be6e8c466e74c03ecbc0ac998ac9a85ccf286cd1abbe7bdebac0f0e2`.
+
+This qualifies transcription and a second, dissimilar algorithmic bitfield calculation only. No second human reviewer is claimed; no product SKU is selected; no erratum impact is adjudicated; no vector or corpus is created.
+
+**Immediate next milestone: E.3.6.3-A3.3 — Item-Level Intel Errata/Clarification/Decode-Impact Adjudication.** It must inventory applicable errata/clarifications from the pinned updates, classify each item using the closed A3 taxonomy, bind the exact source document/hash/page/identifier and affected product/stepping, and map any potential decode/feature effect back to the governing SDM section. Any unresolved potential decoder impact blocks the affected scope. Then A3.4 catalog coverage, A4 AMD source disposition, B schema, C vectors, D corpus. E.3.6.4-ABI runs in parallel.

@@ -1803,3 +1803,13 @@ The final Intel A2 source-pin run is 47058584672/job 144088066442 on head `88c53
 - Final docs/test exact head `316ecdec33e296d4a302fb5557d8658c96477f5d`, tree `680e8d021b06c73aafb0e49367bca01247b88057`: Stage 7A run 47062466293/job 144101108785 SUCCESS; R2.6 170/170, R2.7 133/133, encoding 5/5, 78 UTF-8/no-BOM, Stage 7A 23/23, source binding 92. Artifact 15696624521; ZIP SHA-256 `9f1eb216b5a169599ea781864de90cad793dfc2f086f9a9a2fd71440bc25405c`; embedded JSON SHA-256 `e510d52eb7c8dcf0945009b6d56131eaf5f803bf6c74071643c6106d15c48199`.
 - A3.1 closes only the initial three-document seed byte acquisition. CPUID/stepping transcriptions and product update item-impact classifications remain pending independent review; catalog completeness is not established; no SKU selected, no vectors generated, corpus not frozen.
 - Next: A3.2 transcription/review, A3.3 item-level impact classification, A3.4 catalog coverage; A4 AMD per-volume/source-terms gate, B schema, C vectors, D immutable corpus. E.3.6.4-ABI remains parallel.
+
+
+## 2026-12-03 — E.3.6.3-A3.2 qualified: 17 CPUID/stepping rows
+
+- A3.2 transcribed 17 product-line rows from the three A3.1 byte-pinned Intel Specification Updates: seven from 682436 Rev041, three from 792254 Rev026, and seven from 834774 Rev025. Each row records its exact source PDF SHA-256, byte length, printed page, source table cells, product line, stepping label, and CPUID signature.
+- Primary CPUID signature decoder uses fixed-width mask-and-shift extraction. The independent test uses binary-string slicing and recomputes all eight raw fields plus normalized family/model. **17/17 rows matched**.
+- Final exact-head Stage7A: commit `a6916aab5b6192e81ccf9b8ff58942446bfe3e91`, tree `608cf05755b5fbbd6099c63d3c02f68a4bd105a1`, run **47065371673** / job **144110887670**, SUCCESS. R2.6 170/170; R2.7.1–R2.7.8 137/137; encoding 5/5; repository 80 UTF-8/no-BOM; Stage7A 23/23; 96 evidence-bound inputs.
+- Evidence artifact **15698684974**; ZIP SHA-256 `ed5bb08593db3af986b4a65af67e135b8d7c86b3874bdb2d1f09df3516e63314`; embedded JSON **31,249 bytes**, SHA-256 `305d2567be6e8c466e74c03ecbc0ac998ac9a85ccf286cd1abbe7bdebac0f0e2`.
+- No product SKU/stepping is selected as a Sharnou target profile. No erratum item is adjudicated, no vectors are derived, and corpus is not frozen. No second human review or owner approval is claimed.
+- Next: **E.3.6.3-A3.3 — Item-Level Intel Errata/Clarification/Decode-Impact Adjudication**, followed by A3.4 catalog coverage, A4 AMD APM per-volume/source-use disposition, B vector schema, C specification-derived vectors, D immutable evidence-qualified corpus. E.3.6.4-ABI remains parallel.
