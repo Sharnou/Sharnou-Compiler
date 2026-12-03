@@ -64,5 +64,9 @@ $bad=$m|ConvertTo-Json -Depth 30|ConvertFrom-Json;$bad.volumes[0].status='OFFICI
 Assert-Rejects {Test-AmdApmRefreshManifest -Manifest $bad} 'mutation: secondary Vol1 candidate cannot be promoted to official'
 $bad=$m|ConvertTo-Json -Depth 30|ConvertFrom-Json;$bad.acquisition_batch[0].pdf_url='https://example.com/fake.pdf'
 Assert-Rejects {Test-AmdApmRefreshManifest -Manifest $bad} 'mutation: non-AMD document endpoint rejected'
-if($script:passed -ne 40){throw ('Expected 40 assertions; actual '+$script:passed)}
-Write-Host ('A4 AMD APM source/revision/PDF tests: '+$script:passed+'/40 PASS')
+$bad=$m|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.consolidated_publication_discovery.terms_observed.source_use_permission='CLEARED_FOR_PROJECT_USE'
+Assert-Rejects {Test-AmdApmRefreshManifest -Manifest $bad} 'mutation: AMD 40332 terms cannot be silently promoted to project use'
+$bad=$m|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.volumes[0].last_official_revision_located='3.25'
+Assert-Rejects {Test-AmdApmRefreshManifest -Manifest $bad} 'mutation: unverified Vol1 secondary revision cannot replace official 3.24 identity'
+if($script:passed -ne 42){throw ('Expected 42 assertions; actual '+$script:passed)}
+Write-Host ('A4 AMD APM source/revision/PDF tests: '+$script:passed+'/42 PASS')

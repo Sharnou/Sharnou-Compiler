@@ -54,10 +54,15 @@ function Test-AmdApmRefreshManifest {
     $v1=@($Manifest.volumes|Where-Object{$_.publication -eq '24592'})[0]
     $v4=@($Manifest.volumes|Where-Object{$_.publication -eq '26568'})[0]
     $v5=@($Manifest.volumes|Where-Object{$_.publication -eq '26569'})[0]
-    if($v1.status -cne 'NEWER_REVISION_CANDIDATE_NOT_OFFICIALLY_VERIFIED' -or $v1.candidate_revision -cne '3.25'){throw 'Vol1 newer revision must remain a secondary-only candidate.'}
-    if($v4.status -cne 'NEWER_REVISION_CANDIDATE_NOT_OFFICIALLY_VERIFIED' -or $v4.candidate_revision -cne '3.27'){throw 'Vol4 newer revision must remain a secondary-only candidate.'}
+    if($v1.status -cne 'OFFICIAL_REVISION_3_24_LOCATED_CANDIDATE_3_25_UNVERIFIED' -or $v1.candidate_revision -cne '3.25' -or $v1.last_official_revision_located -cne '3.24'){throw 'Vol1 official 3.24 identity and secondary-only 3.25 candidate must remain distinct.'}
+    if($v4.status -cne 'OFFICIAL_REVISION_3_26_LOCATED_CANDIDATE_3_27_UNVERIFIED' -or $v4.candidate_revision -cne '3.27' -or $v4.last_official_revision_located -cne '3.26'){throw 'Vol4 official 3.26 identity and secondary-only 3.27 candidate must remain distinct.'}
     if($v5.source_use_permission -cne 'BLOCKED_NDA_TERMS_REVIEW' -or $v5.publication -cne '26569'){throw 'Vol5 NDA source-use blocker must remain explicit.'}
-    if($Manifest.policy.raw_pdf_retention_or_upload -ne $false -or $Manifest.policy.corpus_use_allowed -ne $false -or $Manifest.policy.canonical_source_register_modified -ne $false){throw 'A4 must not retain PDFs, authorize corpus use or mutate canonical pins.'}
+    $combined=$Manifest.consolidated_publication_discovery
+    if($null -eq $combined -or $combined.publication_number -cne '40332' -or $combined.revision -cne '4.09'){throw 'Official combined AMD APM 40332 Rev4.09 discovery record is missing.'}
+    if($combined.combined_pdf_sha256 -ne $null -or $Manifest.prior_baseline.combined_sha256 -cne 'NOT_OBTAINED'){throw 'Combined AMD publication must not acquire a fabricated byte hash.'}
+    if($combined.terms_observed.reverse_engineering_or_disassembly_prohibited_notice -ne $true -or $combined.terms_observed.no_ip_license_granted -ne $true -or $combined.terms_observed.unauthorized_copy_alter_distribution_transmission_performance_display_or_other_use_prohibited -ne $true){throw 'AMD combined-publication source-use notices are incomplete.'}
+    if($combined.terms_observed.source_use_permission -cne 'NOT_ADJUDICATED' -or $Manifest.policy.source_use_permission -cne 'NOT_ADJUDICATED' -or $Manifest.policy.corpus_use_allowed -ne $false){throw 'AMD source-use/corpus permission must remain unadjudicated and blocked.'}
+    if($Manifest.policy.raw_pdf_retention_or_upload -ne $false -or $Manifest.policy.canonical_source_register_modified -ne $false){throw 'A4 must not retain PDFs or mutate canonical pins.'}
     return [pscustomobject]@{valid=$true;volume_count=5;acquisition_candidate_count=2;eligible_publications=@('24593','24594')}
 }
 function Read-AmdPdfStream {
