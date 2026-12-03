@@ -71,6 +71,6 @@ $partial.results[0].first_status_code=200;$partial.results[0].second_status_code
 Assert-Rejects {Test-IntelPdfEvidenceManifest -Manifest $partial -ExpectedHead 'c66a23de1014e3e2cfc68296089f134796485b78' -ExpectedRunId '47119083458'} 'HTTP-403 status without HTTP-403 response rejected'
 $partial=$sample|ConvertTo-Json -Depth 20|ConvertFrom-Json
 $partial.results[0].first_final_url='https://example.com/fake.pdf'
-Assert-Rejects {Test-IntelPdfEvidenceManifest -Manifest $partial -ExpectedHead 'c66a23de1014e3e2cfc682960f134796485b78' -ExpectedRunId '47119083458'} 'redirect outside Intel HTTPS allowlist rejected'
+Assert-Rejects {Test-IntelPdfEvidenceManifest -Manifest $partial -ExpectedHead 'c66a23de1014e3e2cfc68296089f134796485b78' -ExpectedRunId '47119083458'} 'redirect outside Intel HTTPS allowlist rejected'
 if($script:passed -ne 18){throw ('Expected 18 assertions; actual '+$script:passed)}
 Write-Host ('A3.4.2-B byte-evidence artifact tests: '+$script:passed+'/18 PASS')
