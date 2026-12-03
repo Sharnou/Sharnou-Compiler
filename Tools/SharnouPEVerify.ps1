@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [string] $Path
+    [string] $Path,
+    [ValidateSet('Executable', 'DynamicLibrary')]
+    [string] $ImageKind = 'Executable'
 )
 
 Set-StrictMode -Version Latest
@@ -62,6 +64,29 @@ function Read-AsciiZAtRva {
     }
     Fail-PE 'Unterminated import string.'
 }
+function Assert-RvaRangeWithin {
+    param([UInt64] $Rva, [UInt64] $Size, [UInt64] $RegionRva, [UInt64] $RegionSize, [string] $Description)
+    if ($Size -eq 0 -or $Rva -lt $RegionRva -or ($Rva + $Size) -gt ($RegionRva + $RegionSize)) {
+        Fail-PE "$Description is outside its permitted RVA region."
+    }
+}
+function Read-AsciiZWithinRange {
+    param([UInt64] $Rva, [UInt64] $RegionRva, [UInt64] $RegionSize, [object[]] $Sections, [byte[]] $Bytes, [string] $Description)
+    Assert-RvaRangeWithin -Rva $Rva -Size 1 -RegionRva $RegionRva -RegionSize $RegionSize -Description $Description
+    $regionEnd = $RegionRva + $RegionSize
+    $builder = [System.Text.StringBuilder]::new()
+    for ($cursor = $Rva; $cursor -lt $regionEnd; $cursor++) {
+        $offset = Convert-RvaToOffset -Rva $cursor -Size 1 -Sections $Sections -FileSize $Bytes.Length
+        $value = $Bytes[$offset]
+        if ($value -eq 0) {
+            if ($builder.Length -eq 0) { Fail-PE "$Description is empty." }
+            return $builder.ToString()
+        }
+        if ($value -gt 127) { Fail-PE "$Description contains non-ASCII bytes." }
+        $null = $builder.Append([char]$value)
+    }
+    Fail-PE "$Description is not null-terminated inside the export directory."
+}
 
 $file = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).Path
 $bytes = [System.IO.File]::ReadAllBytes($file)
@@ -73,7 +98,14 @@ if ($bytes[$pe] -ne 0x50 -or $bytes[$pe + 1] -ne 0x45 -or $bytes[$pe + 2] -ne 0 
 if ((Read-U16 -Bytes $bytes -Offset ($pe + 4)) -ne 0x8664) { Fail-PE 'COFF machine is not AMD64.' }
 $sectionCount = [int](Read-U16 -Bytes $bytes -Offset ($pe + 6))
 $optionalSize = [int](Read-U16 -Bytes $bytes -Offset ($pe + 20))
-if ($sectionCount -ne 4 -or $optionalSize -lt 240) { Fail-PE 'Expected four sections and a complete PE32+ optional header.' }
+$expectedSectionCount = if ($ImageKind -eq 'DynamicLibrary') { 5 } else { 4 }
+if ($sectionCount -ne $expectedSectionCount -or $optionalSize -lt 240) { Fail-PE "Expected $expectedSectionCount sections and a complete PE32+ optional header." }
+$fileCharacteristics = [UInt16](Read-U16 -Bytes $bytes -Offset ($pe + 22))
+if ($ImageKind -eq 'DynamicLibrary') {
+    if (($fileCharacteristics -band 0x2000) -eq 0) { Fail-PE 'IMAGE_FILE_DLL is not set for DynamicLibrary verification.' }
+} elseif (($fileCharacteristics -band 0x2000) -ne 0) {
+    Fail-PE 'IMAGE_FILE_DLL is set but Executable verification was requested.'
+}
 $opt = $pe + 24
 if ((Read-U16 -Bytes $bytes -Offset $opt) -ne 0x020B) { Fail-PE 'Optional header is not PE32+.' }
 $entryRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 16))
@@ -106,18 +138,28 @@ for ($index = 0; $index -lt $sectionCount; $index++) {
     if (($rawPointer + $rawSize) -gt [UInt64]$bytes.Length -or ($rva + $virtualSize) -gt $sizeImage) { Fail-PE "Section '$name' exceeds its image bounds." }
     $sections.Add([pscustomobject]@{ Name = $name; VirtualSize = $virtualSize; Rva = $rva; RawSize = $rawSize; RawPointer = $rawPointer; Flags = $flags })
 }
-foreach ($name in @('.text', '.rdata', '.idata', '.reloc')) { if (-not $seenNames.Contains($name)) { Fail-PE "Missing section '$name'." } }
+$requiredSectionNames = if ($ImageKind -eq 'DynamicLibrary') { @('.text', '.rdata', '.idata', '.reloc', '.edata') } else { @('.text', '.rdata', '.idata', '.reloc') }
+foreach ($name in $requiredSectionNames) { if (-not $seenNames.Contains($name)) { Fail-PE "Missing required section '$name'." } }
 
 $text = $sections | Where-Object Name -eq '.text' | Select-Object -First 1
 $rdata = $sections | Where-Object Name -eq '.rdata' | Select-Object -First 1
 $idata = $sections | Where-Object Name -eq '.idata' | Select-Object -First 1
 $reloc = $sections | Where-Object Name -eq '.reloc' | Select-Object -First 1
+$edata = if ($ImageKind -eq 'DynamicLibrary') { $sections | Where-Object Name -eq '.edata' | Select-Object -First 1 } else { $null }
 if ($text.Rva -ne 0x1000) { Fail-PE '.text must start at RVA 0x1000.' }
 $expectedRdata = $text.Rva + (Align-Up-PE -Value $text.VirtualSize -Alignment $sectionAlignment)
 $expectedIdata = $rdata.Rva + (Align-Up-PE -Value $rdata.VirtualSize -Alignment $sectionAlignment)
 $expectedReloc = $idata.Rva + (Align-Up-PE -Value $idata.VirtualSize -Alignment $sectionAlignment)
 if ($rdata.Rva -ne $expectedRdata -or $idata.Rva -ne $expectedIdata -or $reloc.Rva -ne $expectedReloc) { Fail-PE 'Section RVAs do not follow the aligned preceding sections.' }
-$expectedSizeImage = $reloc.Rva + (Align-Up-PE -Value $reloc.VirtualSize -Alignment $sectionAlignment)
+if ($ImageKind -eq 'DynamicLibrary') {
+    $expectedEdata = $reloc.Rva + (Align-Up-PE -Value $reloc.VirtualSize -Alignment $sectionAlignment)
+    if ($edata.Rva -ne $expectedEdata) { Fail-PE '.edata does not immediately follow the aligned .reloc section.' }
+}
+$expectedSizeImage = if ($ImageKind -eq 'DynamicLibrary') {
+    $edata.Rva + (Align-Up-PE -Value $edata.VirtualSize -Alignment $sectionAlignment)
+} else {
+    $reloc.Rva + (Align-Up-PE -Value $reloc.VirtualSize -Alignment $sectionAlignment)
+}
 if ($sizeImage -ne $expectedSizeImage) { Fail-PE 'SizeOfImage does not match the final aligned section.' }
 foreach ($a in $sections) {
     foreach ($b in $sections) {
@@ -130,7 +172,12 @@ foreach ($a in $sections) {
 }
 if (($text.Flags -band 0x60000000) -ne 0x60000000 -or ($text.Flags -band 0x80000000) -ne 0) { Fail-PE '.text must be read/execute and not writable.' }
 if (($rdata.Flags -band 0x40000000) -eq 0 -or ($rdata.Flags -band 0xA0000000) -ne 0) { Fail-PE '.rdata must be read-only data.' }
-if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472) { Fail-PE '.idata must be readable and writable.' }
+if ($ImageKind -eq 'Executable') {
+    if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472) { Fail-PE '.idata must be readable and writable.' }
+} else {
+    if (($idata.Flags -band 0x40000000) -eq 0 -or ($idata.Flags -band 0xA0000000) -ne 0) { Fail-PE 'DLL .idata must be read-only and non-executable.' }
+    if (($edata.Flags -band 0x40000000) -eq 0 -or ($edata.Flags -band 0xA0000000) -ne 0) { Fail-PE '.edata must be read-only and non-executable.' }
+}
 if (($reloc.Flags -band 0x02000000) -eq 0) { Fail-PE '.reloc must be discardable.' }
 if ($entryRva -lt $text.Rva -or $entryRva -ge ($text.Rva + $text.VirtualSize)) { Fail-PE 'Entry point is outside .text.' }
 
