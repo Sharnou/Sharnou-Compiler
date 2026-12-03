@@ -1,0 +1,16 @@
+{
+  "schema_id": "SHARNOU.E3.6.3.AMD64_DECODER_CORPUS_MANIFEST",
+  "schema_version": "1.0.0",
+  "status": "NOT_FROZEN",
+  "vector_schema_id": "SHARNOU.E3.6.3.AMD64_DECODER_VECTOR",
+  "vector_schema_version": "1.0.0",
+  "corpus_version": "0.1.0-draft",
+  "vector_count": 0,
+  "vector_ids": [],
+  "corpus_sha256": null,
+  "source_scope_status": "PARTIAL",
+  "source_use_status": "NOT_ADJUDICATED",
+  "freeze_eligible": false,
+  "decoder_implementation_authorized": false,
+  "note": "Schema-only milestone. No specification-derived vectors exist in this manifest."
+}
