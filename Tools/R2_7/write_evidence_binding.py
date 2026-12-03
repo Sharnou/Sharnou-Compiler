@@ -98,7 +98,7 @@ def tracked_input_paths() -> list[str]:
     )
     docs_prefix = "Docs/H4.0-E.3.6.2-"
     a3_prefixes = (
-        "Docs/H4.0-E.3.6.3-A3-",
+        "Docs/H4.0-E.3.6.3-A3",
     )
     selected = [
         path for path in paths

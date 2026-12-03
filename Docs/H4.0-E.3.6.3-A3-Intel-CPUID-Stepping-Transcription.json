@@ -94,10 +94,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -144,10 +146,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -194,10 +198,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -244,10 +250,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -294,10 +302,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -344,10 +354,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -394,10 +406,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -444,10 +458,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -494,10 +510,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -544,10 +562,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -594,10 +614,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -644,10 +666,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -694,10 +718,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -743,10 +769,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -792,10 +820,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -841,10 +871,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -890,10 +922,12 @@
       },
       "independent_check": {
         "method_id": "SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1",
-        "status": "IMPLEMENTED_EXACT_HEAD_TEST_PENDING",
+        "status": "PASS",
         "compared_against": "Separate bit-string slicing implementation in R2.7 test suite",
         "source_table_field_crosscheck": "CPUID_SIGNATURE_AND_STEPPING_LABEL",
-        "second_human_reviewer": "NOT_CLAIMED"
+        "second_human_reviewer": "NOT_CLAIMED",
+        "verified_in_workflow_run": 47064509553,
+        "exact_head": "94b70f2fad4e23129d380664669354cdff5aee0e"
       },
       "source_transcription_status": "TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF",
       "target_profile_status": "NOT_SELECTED_BY_THIS_MILESTONE"
@@ -968,6 +1002,8 @@
       "algorithmic_independent_recomputation": "PASS",
       "independent_human_reviewer": "NOT_CLAIMED",
       "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED"
-    }
+    },
+    "rows_verified": "17/17",
+    "source_binding_paths": 94
   }
 }
