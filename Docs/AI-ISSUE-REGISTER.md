@@ -951,3 +951,16 @@ Exact head `345b9e0ae57281c311aa40299150b5364489bd34`, tree `657f115c577d3a50d0c
 The A3.0 contract separates vendor/mode/architectural feature decoding from product/stepping-specific errata. Three current Intel EDC Specification Update candidates are recorded as metadata-only discoveries: 682436 Rev041 (12th Gen Core), 792254 Rev026 (Core Ultra Processor) and 834774 Rev025 (Core Ultra Series 2). The PDFs have not been downloaded or byte-pinned yet; hashes/byte lengths remain null. No CPU SKU is selected by A3.0, no errata item has been adjudicated and no vectors are derived.
 
 Next: A3.1 byte-pin relevant Intel updates; A3.2 classify every potentially decode/feature-affecting item and bind CPUID/stepping applicability; A3.3 finalize CPU feature-profile mapping. Then A4 AMD per-volume/terms, B vector schema, C vectors, D corpus freeze; E.3.6.4-ABI in parallel.
+
+
+## E.3.6.3-A3.1 — PASS for three initial Intel product Specification Update source seeds
+
+- Source workflow 47061212933/job 144096897121 SUCCESS, 22/22 Windows PowerShell tests; fourteen-document combined Intel manifest acquired and independently re-fetched 14/14.
+- Newly pinned:
+  - 682436 Rev041: 1,394,316 bytes, SHA-256 `fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7`.
+  - 792254 Rev026: 1,276,680 bytes, SHA-256 `281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a`.
+  - 834774 Rev025: 1,373,186 bytes, SHA-256 `1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7`.
+- Artifact 15696673899; ZIP SHA-256 `9e013f772f71bce6ceb7db7f1bfa072f32eac0b20c8e6a398ea444aad6307be3`; manifest SHA-256 `799ae80dd060ec3bb24ca7a0ce3fd0a915a57d73c1439ee0594a0a28c3af3936`; independent-verification SHA-256 `85c4f5800327c3f2e7308984a6b20ae5367cd497687da22faef5e8c3fb77e6d8`. No raw PDFs persisted/uploaded.
+- Stage7A source head 6b650951e5e295552e186ff030fc78200fe6f213, run 47061212959/job 144096896515 SUCCESS; R2.6 170/170, R2.7 132/132, encoding 5/5, 77 UTF-8/no-BOM, Stage7A 23/23, 92 source bindings. Artifact 15695998963, ZIP SHA-256 `3480592cf2673037d1a24b9435ef62983697f7b477fc5e28b4539a878d224e14`.
+- Scope remains limited to the three seed docs; not an exhaustive Intel product-update inventory. CPUID table transcription, independent review and item-level errata adjudication remain pending. No SKU selected, no vectors/corpus freeze.
+- Next A3.2 CPUID/stepping transcription + independent review; A3.3 item-level decode/feature impact; A3.4 catalog coverage. Then A4 AMD APM terms and byte pins, B schema, C vectors, D freeze; E.3.6.4-ABI in parallel.

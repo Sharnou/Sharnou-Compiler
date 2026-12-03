@@ -1782,3 +1782,15 @@ The final Intel A2 source-pin run is 47058584672/job 144088066442 on head `88c53
 - Static A3 tests enforce no invented product CPU profile, no mislabeled metadata-only source as pinned, and a fail-closed classification for unresolved potential decoder impact. The failed predecessor run 47060186605 (one field-name mismatch) is preserved; corrected exact head passed.
 - Next: E.3.6.3-A3.1 pin the three seed Spec Update PDFs (plus expand catalog to all applicable families derived from declared ISA scope); A3.2 item-level errata/clarification classification; A3.3 CPUID/feature mapping. Then A4 AMD five-volume/source-terms adjudication, B closed vector schema, C spec-derived vectors, D immutable evidence-qualified corpus. E.3.6.4-ABI remains parallel.
 - A3.0 is not A3 complete: 0 Spec Update byte hashes, 0 item adjudications, 0 derived vectors, no corpus freeze. No product SKU support or errata behavior is claimed.
+
+
+## 2026-12-03 — E.3.6.3-A3.1 Intel Specification Update seed byte pins
+
+- A3.1 acquired three initial Intel product Specification Update PDFs and independently re-fetched each using a distinct .NET transport. Exact identities:
+  - 682436 Rev041: 1,394,316 bytes, SHA-256 `fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7`.
+  - 792254 Rev026: 1,276,680 bytes, SHA-256 `281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a`.
+  - 834774 Rev025: 1,373,186 bytes, SHA-256 `1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7`.
+- A3.1 source workflow run 47061212933/job 144096897121 SUCCESS; Windows PowerShell 5.1 22/22 tests; fourteen-document combined manifest acquired and independently re-fetched 14/14. Artifact 15696673899, ZIP SHA-256 `9e013f772f71bce6ceb7db7f1bfa072f32eac0b20c8e6a398ea444aad6307be3`; manifest SHA-256 `799ae80dd060ec3bb24ca7a0ce3fd0a915a57d73c1439ee0594a0a28c3af3936`; verification SHA-256 `85c4f5800327c3f2e7308984a6b20ae5367cd497687da22faef5e8c3fb77e6d8`. Raw PDFs memory-only; metadata manifests only.
+- Stage7A code qualification on source-tool head `6b650951e5e295552e186ff030fc78200fe6f213`, tree `38a34911b2d15b38417a2b6c57359b7bd673ef07`: run 47061212959/job 144096896515 PASS; R2.6 170/170, R2.7 132/132, encoding 5/5, 77 UTF-8/no-BOM files, Stage7A 23/23, 92 source bindings. Artifact 15695998963, ZIP SHA-256 `3480592cf2673037d1a24b9435ef62983697f7b477fc5e28b4539a878d224e14`; embedded JSON SHA-256 `bb2b646cf3fe7277dbff3927d3d10a578c83dd819ca36e6cd97e115f2acd903c`.
+- This pins only the three initial seeds; catalog completeness is not established. CPUID/stepping transcription and independent review remain pending. No errata item is adjudicated; no SKU selected; zero vectors; corpus not frozen.
+- Next: A3.2 CPUID/stepping transcription + independent review; A3.3 item-level decoder-impact classification; A3.4 catalog completeness. Then A4 AMD per-volume byte/source-terms gate, B schema, C vectors, D immutable corpus. E.3.6.4-ABI remains parallel.

@@ -775,3 +775,17 @@ A3.0 establishes the technical separation between universal architectural decodi
 A3.0 exact-head qualification: head `345b9e0ae57281c311aa40299150b5364489bd34`, tree `657f115c577d3a50d0c8c7faf9848ad562149fbb`, run 47060322077/job 144093905050 SUCCESS; 170 R2.6, 132 R2.7, 5 encoding, 77 UTF-8/no-BOM, Stage 7A 23/23, 92 source bindings. Artifact 15697536524, ZIP SHA-256 `4860e6c850544e73ced1218950e14f971c0612c2f69d2e65bee480523ed50dff`, JSON SHA-256 `8d25be3ecc5de225928e95584ab71fe8a6dbf54fddd22f3a534061791cf02d21`.
 
 **Next dependency sequence:** A3.1 pin the three official Intel Specification Update seed PDFs (682436/041, 792254/026, 834774/025), expand discovery to all applicable processor documentation using the stated ISA-feature scope, independently re-fetch each exact byte set. A3.2 classify relevant errata/clarifications and resolve CPUID/stepping applicability. A3.3 build CPUID-to-feature profile mapping. Then A4 pin AMD APM per-volume docs and resolve source-use terms or formally defer AMD-derived corpus scope; B strict vector schema/scope; C source-derived vectors and independent derivations; D immutable evidence-qualified corpus. E.3.6.4-ABI continues in parallel. The Intel manuals are byte-pinned; the three product Specification Update candidates are NOT byte-pinned and no erratum items are adjudicated. Corpus remains not frozen.
+
+
+## Current progress — E.3.6.3-A3.1 passed for three initial Intel product Specification Update seeds
+
+Three official Intel product Specification Update seed PDFs are now byte-pinned and independently re-fetched:
+- 682436 Rev041: 1,394,316 bytes / `fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7`.
+- 792254 Rev026: 1,276,680 bytes / `281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a`.
+- 834774 Rev025: 1,373,186 bytes / `1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7`.
+
+A3.1 acquisition run 47061212933/job 144096897121 passed 22/22 PowerShell 5.1 tests and independently matched all 14 documents in the combined source set. Artifact 15696673899 / ZIP SHA-256 `9e013f772f71bce6ceb7db7f1bfa072f32eac0b20c8e6a398ea444aad6307be3`. Raw PDFs were held in memory only. Exact document identities, byte lengths and hashes are in the A3 applicability register.
+
+The code-bearing source-tool head `6b650951e5e295552e186ff030fc78200fe6f213` passed Stage 7A run 47061212959/job 144096896515: R2.6 170/170; R2.7 132/132; encoding 5/5; 77 UTF-8/no-BOM; Stage 7A 23/23; 92 source bindings.
+
+**Next:** A3.2 CPUID/stepping table transcription with exact source anchors and independent review; A3.3 item-level impact classification; A3.4 Intel Specification Update catalog completeness against the declared feature scope. The three documents remain an initial seed set, not exhaustive. No errata adjudication, product SKU selection, vector derivation or corpus freeze is claimed. Then A4 AMD source pin/terms, B schema, C vectors and D immutable corpus; E.3.6.4-ABI in parallel.

@@ -140,29 +140,57 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
         self.assertFalse(contract["product_sku_specific_execution_errata_are_universal_decoder_oracle"])
         self.assertIn("vendor_id", contract["architecture_decode_profile_dimensions"])
         self.assertIn("architectural_extension_feature_set", contract["architecture_decode_profile_dimensions"])
-        self.assertEqual(register["status"], "PROFILE_NEUTRAL_CONTRACT_DEFINED_DISCOVERY_ONLY")
+        self.assertEqual(register["status"], "PROFILE_NEUTRAL_CONTRACT_DEFINED_INITIAL_INTEL_SPEC_UPDATE_SEEDS_BYTE_PINNED")
         self.assertEqual(register["a3_0_exit_status"]["source_byte_pin_count"], 0)
         self.assertEqual(register["a3_0_exit_status"]["item_level_errata_adjudicated"], 0)
         self.assertFalse(register["a3_0_exit_status"]["corpus_frozen"])
 
-    def test_a3_specification_update_discoveries_are_never_mislabeled_as_byte_pinned(self):
+    def test_a3_specification_update_seed_documents_are_byte_pinned_and_independently_verified(self):
         path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Register.json"
         register = json.loads(path.read_text(encoding="utf-8"))
         candidates = register["source_discovery"]["candidates"]
         self.assertEqual(len(candidates), 3)
         expected = {
-            ("682436", "041", "October 2026"),
-            ("792254", "026", "November 2026"),
-            ("834774", "025", "November 2026"),
+            ("682436", "041", "October 2026"): (1394316, "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7"),
+            ("792254", "026", "November 2026"): (1276680, "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a"),
+            ("834774", "025", "November 2026"): (1373186, "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7"),
         }
         actual = {(x["document_number"], x["revision"], x["publication_date"]) for x in candidates}
-        self.assertEqual(actual, expected)
+        self.assertEqual(actual, set(expected))
         for candidate in candidates:
+            byte_length, digest = expected[(candidate["document_number"], candidate["revision"], candidate["publication_date"])]
             with self.subTest(document=candidate["document_number"]):
-                self.assertEqual(candidate["status"], "DISCOVERED_METADATA_ONLY_NOT_BYTE_PINNED")
-                self.assertIsNone(candidate["raw_pdf_sha256"])
-                self.assertIsNone(candidate["byte_length"])
-                self.assertTrue(candidate["direct_pdf_url"].startswith("https://edc.intel.com/output/DownloadPdfDocument?id="))
+                self.assertEqual(candidate["status"], "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED")
+                self.assertEqual(candidate["source_document_id"], candidate["document_number"] + "-" + candidate["revision"])
+                self.assertEqual(candidate["byte_length"], byte_length)
+                self.assertEqual(candidate["raw_pdf_sha256"], digest)
+                self.assertEqual(candidate["http_status"], 200)
+                self.assertEqual(candidate["content_type"], "application/pdf")
+                self.assertEqual(candidate["independent_reverification"]["status"], "PASS")
+                self.assertTrue(candidate["independent_reverification"]["matched_byte_length_and_sha256"])
+                self.assertEqual(candidate["first_acquisition_transport"], "System.Net.HttpClient")
+                self.assertEqual(candidate["independent_verification_transport"], "System.Net.HttpWebRequest")
+                self.assertFalse(candidate["raw_pdf_retained_or_uploaded"])
+                self.assertEqual(candidate["source_transcription_status"], "PENDING_INDEPENDENT_REVIEW")
+
+    def test_a3_1_acquisition_artifact_binds_the_fourteen_document_run(self):
+        path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Register.json"
+        register = json.loads(path.read_text(encoding="utf-8"))
+        evidence = register["a3_1_acquisition_evidence"]
+        self.assertEqual(evidence["status"], "PASS")
+        self.assertEqual(evidence["source_tool_commit"], "6b650951e5e295552e186ff030fc78200fe6f213")
+        self.assertEqual(evidence["source_tree"], "38a34911b2d15b38417a2b6c57359b7bd673ef07")
+        self.assertEqual(evidence["workflow_run_id"], 47061212933)
+        self.assertEqual(evidence["job_id"], 144096897121)
+        self.assertEqual(evidence["artifact_id"], 15696673899)
+        self.assertEqual(evidence["artifact_zip_sha256"], "9e013f772f71bce6ceb7db7f1bfa072f32eac0b20c8e6a398ea444aad6307be3")
+        self.assertEqual(evidence["manifest_file"]["sha256"], "799ae80dd060ec3bb24ca7a0ce3fd0a915a57d73c1439ee0594a0a28c3af3936")
+        self.assertEqual(evidence["independent_verification_file"]["sha256"], "85c4f5800327c3f2e7308984a6b20ae5367cd497687da22faef5e8c3fb77e6d8")
+        self.assertEqual(evidence["manifest_document_count"], 14)
+        self.assertEqual(evidence["independently_reverified_document_count"], 14)
+        self.assertEqual(evidence["product_specification_updates_pinned"], 3)
+        self.assertEqual(evidence["unit_tests"], "22/22 PASS")
+        self.assertFalse(evidence["raw_pdf_files_persisted_or_uploaded"])
 
     def test_a3_classification_contract_fails_closed_on_unresolved_decode_impact(self):
         path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Register.json"

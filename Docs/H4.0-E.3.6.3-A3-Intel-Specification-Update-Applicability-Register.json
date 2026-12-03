@@ -10,7 +10,7 @@
     "technical_gate": "EXACT_SOURCE_BYTES + CPUID_SCOPE_BINDING + ITEM_LEVEL_APPLICABILITY_CLASSIFICATION + INDEPENDENT_REVIEW",
     "owner_accepted_event": "Optional governance metadata only when an actual event exists; never generated, inferred or required."
   },
-  "status": "PROFILE_NEUTRAL_CONTRACT_DEFINED_DISCOVERY_ONLY",
+  "status": "PROFILE_NEUTRAL_CONTRACT_DEFINED_INITIAL_INTEL_SPEC_UPDATE_SEEDS_BYTE_PINNED",
   "scope_contract": {
     "decoder_model": "VENDOR_NEUTRAL_AMD64_ARCHITECTURAL_DECODER",
     "target_product_sku_scope": "NOT_SELECTED",
@@ -74,7 +74,7 @@
   ],
   "source_discovery": {
     "discovery_date": "2026-12-03",
-    "source_status": "METADATA_DISCOVERY_ONLY_NO_RAW_SPECIFICATION_UPDATE_BYTES_ACQUIRED_IN_A3_0",
+    "source_status": "THREE_SEED_PRODUCT_SPECIFICATION_UPDATES_BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED; CATALOG_EXPANSION_AND_ITEM_ADJUDICATION_PENDING",
     "candidates": [
       {
         "family": "12th Generation Intel Core Processor",
@@ -91,10 +91,24 @@
           "0x906A4"
         ],
         "observed_cpuid_source_page": "PDF printed page 10 and subsequent CPUID/processor-line table",
-        "status": "DISCOVERED_METADATA_ONLY_NOT_BYTE_PINNED",
-        "raw_pdf_sha256": null,
-        "byte_length": null,
-        "note": "The source contains product-line/stepping CPUID identification. These values are discovery evidence, not selected Sharnou target profiles."
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "raw_pdf_sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7",
+        "byte_length": 1394316,
+        "note": "The source contains product-line/stepping CPUID identification. These values are discovery evidence, not selected Sharnou target profiles.",
+        "source_document_id": "682436-041",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "final_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11788",
+        "first_acquisition_transport": "System.Net.HttpClient",
+        "first_retrieved_utc": "2026-12-03T07:50:44.3733072Z",
+        "independent_verification_transport": "System.Net.HttpWebRequest",
+        "independent_retrieved_utc": "2026-12-03T07:50:56.6626165Z",
+        "independent_reverification": {
+          "status": "PASS",
+          "matched_byte_length_and_sha256": true
+        },
+        "raw_pdf_retained_or_uploaded": false,
+        "source_transcription_status": "PENDING_INDEPENDENT_REVIEW"
       },
       {
         "family": "Intel Core Ultra Processor",
@@ -106,10 +120,24 @@
         "catalog_discovery_source": "Intel EDC current revision page and current specification-update PDF result",
         "observed_cpuid_signatures": [],
         "observed_cpuid_source_page": null,
-        "status": "DISCOVERED_METADATA_ONLY_NOT_BYTE_PINNED",
-        "raw_pdf_sha256": null,
-        "byte_length": null,
-        "note": "The current revision history lists additions through MTL085 in November 2026; the CPUID table and complete affected SKU scope must be extracted from the exact PDF bytes."
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "raw_pdf_sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
+        "byte_length": 1276680,
+        "note": "The current revision history lists additions through MTL085 in November 2026; the CPUID table and complete affected SKU scope must be extracted from the exact PDF bytes.",
+        "source_document_id": "792254-026",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "final_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11864",
+        "first_acquisition_transport": "System.Net.HttpClient",
+        "first_retrieved_utc": "2026-12-03T07:50:46.1277617Z",
+        "independent_verification_transport": "System.Net.HttpWebRequest",
+        "independent_retrieved_utc": "2026-12-03T07:50:58.2579893Z",
+        "independent_reverification": {
+          "status": "PASS",
+          "matched_byte_length_and_sha256": true
+        },
+        "raw_pdf_retained_or_uploaded": false,
+        "source_transcription_status": "PENDING_INDEPENDENT_REVIEW"
       },
       {
         "family": "Intel Core Ultra Processors (Series 2)",
@@ -125,12 +153,35 @@
           "0xB0650"
         ],
         "observed_cpuid_source_page": "PDF printed page 10 (identification table)",
-        "status": "DISCOVERED_METADATA_ONLY_NOT_BYTE_PINNED",
-        "raw_pdf_sha256": null,
-        "byte_length": null,
-        "note": "The CPUID table includes product/stepping mappings. The revision history shows Rev 025 added ARL080 in November 2026. This is a catalog seed, not proof this processor family belongs in the Sharnou supported target set."
+        "status": "BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED",
+        "raw_pdf_sha256": "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7",
+        "byte_length": 1373186,
+        "note": "The CPUID table includes product/stepping mappings. The revision history shows Rev 025 added ARL080 in November 2026. This is a catalog seed, not proof this processor family belongs in the Sharnou supported target set.",
+        "source_document_id": "834774-025",
+        "http_status": 200,
+        "content_type": "application/pdf",
+        "final_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11866",
+        "first_acquisition_transport": "System.Net.HttpClient",
+        "first_retrieved_utc": "2026-12-03T07:50:47.7893109Z",
+        "independent_verification_transport": "System.Net.HttpWebRequest",
+        "independent_retrieved_utc": "2026-12-03T07:50:59.8021895Z",
+        "independent_reverification": {
+          "status": "PASS",
+          "matched_byte_length_and_sha256": true
+        },
+        "raw_pdf_retained_or_uploaded": false,
+        "source_transcription_status": "PENDING_INDEPENDENT_REVIEW"
       }
-    ]
+    ],
+    "scope_completeness": "INITIAL_SEED_SET_ONLY_NOT_EXHAUSTIVE",
+    "initial_seed_scope": {
+      "rationale": "A3.1 pins the three initial official Intel Product Specification Update seeds discovered in A3.0. The source list is not exhaustive and does not imply that any of these product families is a selected Sharnou target profile.",
+      "candidate_documents": 3,
+      "raw_byte_pins": 3,
+      "independent_reverification_count": 3,
+      "raw_pdf_files_retained_or_uploaded": false
+    },
+    "candidate_transcription_policy": "Observed CPUID signatures retained from metadata/discovery notes are not yet authoritative profile mappings. They must be transcribed from these exact pinned bytes with page/table/row/processor-line anchors and independently checked in A3.2. No product target profiles are selected."
   },
   "a3_0_exit_status": {
     "source_byte_pin_count": 0,
@@ -155,17 +206,18 @@
     {
       "id": "E.3.6.3-A3.1",
       "title": "Official Intel Specification Update Byte Pinning",
-      "exit": "Download each declared source candidate from official Intel EDC URLs, verify PDF signature, exact length/SHA-256, independently re-fetch with a different transport, and retain metadata-only manifests. No guessed hashes."
+      "exit": "Download each declared source candidate from official Intel EDC URLs, verify PDF signature, exact length/SHA-256, independently re-fetch with a different transport, and retain metadata-only manifests. No guessed hashes.",
+      "status": "COMPLETED_FOR_THREE_INITIAL_SEED_DOCUMENTS_NOT_EXHAUSTIVE"
     },
     {
       "id": "E.3.6.3-A3.2",
-      "title": "Item-Level Errata/Clarification/Change Impact Classification",
-      "exit": "For every relevant entry, bind document hash and printed/PDF page, affected processor lines/steppings, exact CPUID signatures and classification enum. All potential decoder/feature impacts independently reviewed; zero unresolved mandatory items."
+      "title": "CPUID/Stepping Transcription, Independent Review and Item-Level Impact Classification",
+      "exit": "Transcribe each relevant CPUID/stepping table from the exact pinned PDF hash with printed/PDF page, row, processor line and all register fields; independently review the transcriptions; classify each in-scope erratum/change as decode-rule change, feature enumeration/gating, product execution erratum, documentation-only, no decoder impact or unresolved. Zero unresolved mandatory impacts."
     },
     {
       "id": "E.3.6.3-A3.3",
-      "title": "CPUID and Feature-Profile Applicability Matrix",
-      "exit": "Create exact vendor/family/model/stepping to CPUID-signature mappings and architectural feature conditions. Every profile mapping has source-page anchors, test fixtures and negative mismatch tests. If no product SKU profiles are declared, leave product-specific claims explicitly out of scope."
+      "title": "Intel Specification Update Catalog Coverage Reconciliation",
+      "exit": "Reconcile the official product-update catalog against the explicitly declared vendor/ISA-feature coverage and supported product scope. Show why each family is included or excluded; never call a three-document seed set exhaustive."
     },
     {
       "id": "E.3.6.3-A4",
@@ -231,5 +283,49 @@
       "No vectors have been derived; the corpus is not frozen.",
       "No native pointer/length ABI, Decoder A/B or physical-read test is qualified."
     ]
+  },
+  "a3_1_acquisition_evidence": {
+    "status": "PASS",
+    "source_tool_commit": "6b650951e5e295552e186ff030fc78200fe6f213",
+    "source_tree": "38a34911b2d15b38417a2b6c57359b7bd673ef07",
+    "workflow_run_id": 47061212933,
+    "workflow_run_number": 12,
+    "job_id": 144096897121,
+    "artifact_id": 15696673899,
+    "artifact_name": "intel-sdm-a3-1-source-identity-47061212933-attempt-1",
+    "artifact_zip_bytes": 5126,
+    "artifact_zip_sha256": "9e013f772f71bce6ceb7db7f1bfa072f32eac0b20c8e6a398ea444aad6307be3",
+    "manifest_file": {
+      "name": "intel-sdm-source-identity-manifest.json",
+      "byte_length": 21652,
+      "sha256": "799ae80dd060ec3bb24ca7a0ce3fd0a915a57d73c1439ee0594a0a28c3af3936"
+    },
+    "independent_verification_file": {
+      "name": "intel-sdm-source-byte-verification.json",
+      "byte_length": 15672,
+      "sha256": "85c4f5800327c3f2e7308984a6b20ae5367cd497687da22faef5e8c3fb77e6d8"
+    },
+    "acquisition_transport": "System.Net.HttpClient",
+    "independent_verification_transport": "System.Net.HttpWebRequest",
+    "manifest_document_count": 14,
+    "independently_reverified_document_count": 14,
+    "product_specification_updates_pinned": 3,
+    "unit_tests": "22/22 PASS",
+    "raw_pdf_files_persisted_or_uploaded": false,
+    "scope_note": "The combined 14-document manifest includes the eleven previously pinned Intel SDM/Documentation Changes sources and these three Product Specification Updates. Only metadata manifests and hashes were uploaded."
+  },
+  "a3_1_exit_status": {
+    "status": "INITIAL_SEED_SOURCE_BYTES_PINNED",
+    "product_specification_update_count": 3,
+    "independent_reverification_count": 3,
+    "item_level_errata_adjudications": 0,
+    "independently_reviewed_cpuid_mappings": 0,
+    "selected_product_sku_profiles": 0,
+    "unresolved_decode_impact_count": "NOT_YET_ASSESSED",
+    "catalog_scope_exhaustive": false,
+    "corpus_vectors_derived": 0,
+    "corpus_frozen": false,
+    "result": "A3.1 PASS FOR THREE INITIAL SEED DOCUMENTS ONLY; A3.2 ITEM-LEVEL REVIEW AND A3.4 CATALOG COVERAGE REMAIN OPEN.",
+    "next_gate": "E.3.6.3-A3.2 — exact CPUID/stepping transcription, field-level independent review and item-level errata/clarification classification."
   }
 }
