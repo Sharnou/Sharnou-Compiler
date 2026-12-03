@@ -30,6 +30,13 @@ function Test-Ledger($x){
   if([int]$detail[0].source_anchor.html_detail_lines[0] -ne $expectedNewDetailAnchors[$detailId][0] -or [int]$detail[0].source_anchor.html_detail_lines[1] -ne $expectedNewDetailAnchors[$detailId][1]){return $false}
   if($detail[0].technical_classification -cne 'PRODUCT_EXECUTION_ERRATUM' -or $detail[0].creates_decoder_vector -ne $false){return $false}
  }
+
+ if($null -eq $x.decoder_relevance_screen -or $x.decoder_relevance_screen.summary_row_total -ne 103 -or $x.decoder_relevance_screen.active_summary_row_total -ne 102){return $false}
+ if($x.decoder_relevance_screen.potentially_instruction_or_feature_adjacent_title_candidates -ne 19 -or $x.decoder_relevance_screen.title_candidates_with_detail_screen -ne 19 -or $x.decoder_relevance_screen.active_rows_title_only_and_detail_deferred -ne 83){return $false}
+ if(@($x.decoder_relevance_screen.triage_rows).Count -ne 103 -or @($x.decoder_relevance_screen.triage_rows.erratum_id|Select-Object -Unique).Count -ne 103){return $false}
+ if(@($x.decoder_relevance_screen.triage_rows|Where-Object{$_.triage_disposition -eq 'DETAIL_SCREENED_NO_GENERIC_DECODE_RULE_CHANGE'}).Count -ne 19){return $false}
+ if(@($x.decoder_relevance_screen.triage_rows|Where-Object{$_.triage_disposition -eq 'TITLE_ONLY_NO_OBVIOUS_INSTRUCTION_ENCODING_VALIDITY_OR_LENGTH_CUE'}).Count -ne 83){return $false}
+ if($x.decoder_relevance_screen.corpus_vectors_created -ne 0 -or $x.decoder_relevance_screen.corpus_frozen -ne $false -or $x.decoder_relevance_screen.full_document_detail_review_complete -ne $false){return $false}
  if($x.inventory.pdf_byte_pin_status -cne 'NOT_PINNED' -or $x.expansion_document.pdf_sha256 -ne $null -or $x.expansion_document.pdf_byte_length -ne $null){return $false}
  if($x.governing_policy.canonical_source_register_modified -ne $false -or $x.governing_policy.decoder_vectors_derived -ne $false -or $x.governing_policy.corpus_frozen -ne $false){return $false}
  foreach($r in $x.targeted_detail_adjudications){
@@ -94,6 +101,12 @@ foreach($id in @('GNR62','GNR70','GNR90','GNR99')){
  Assert-True ($row.decoder_oracle_effect -eq 'NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH') ($id+' cannot alter generic decoder validity or length')
 }
 
+
+Assert-True ($j.decoder_relevance_screen.triage_rows.Count -eq 103 -and $j.decoder_relevance_screen.potentially_instruction_or_feature_adjacent_title_candidates -eq 19) 'all 103 summary titles are triaged and 19 potential instruction/feature candidates isolated'
+Assert-True (@($j.decoder_relevance_screen.triage_rows|Where-Object{$_.triage_disposition -eq 'DETAIL_SCREENED_NO_GENERIC_DECODE_RULE_CHANGE'}).Count -eq 19) 'all 19 instruction-adjacent summary candidates have official HTML detail screening'
+Assert-True (@($j.decoder_relevance_screen.triage_rows|Where-Object{$_.triage_disposition -eq 'TITLE_ONLY_NO_OBVIOUS_INSTRUCTION_ENCODING_VALIDITY_OR_LENGTH_CUE'}).Count -eq 83 -and $j.decoder_relevance_screen.full_document_detail_review_complete -eq $false) '83 remaining active rows stay title-only and deferred, not silently accepted'
+Assert-True ($j.decoder_relevance_screen.corpus_vectors_created -eq 0 -and $j.decoder_relevance_screen.corpus_frozen -eq $false) 'summary-title triage cannot create decoder vectors or freeze the corpus'
+
 Assert-True ($j.governing_policy.decoder_vectors_derived -eq $false -and $j.governing_policy.corpus_frozen -eq $false) 'no vector or corpus promotion is claimed'
 foreach($id in @('GNR80','GNR81','GNR93','GNR95')){
  $row=@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq $id})[0]
@@ -154,5 +167,5 @@ Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'new targeted detail missing'}}
 $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json
 $bad.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR38'}|ForEach-Object{$_.source_anchor.html_detail_lines[0]=573}
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'official detail anchor changed'}} 'mutation: GNR38 official detail anchor is integrity checked'
-if($script:passed -ne 104){throw ('Expected 104 assertions; actual '+$script:passed)}
-Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/104 PASS')
+if($script:passed -ne 108){throw ('Expected 108 assertions; actual '+$script:passed)}
+Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/108 PASS')
