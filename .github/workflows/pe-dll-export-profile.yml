@@ -1,0 +1,67 @@
+name: Sharnou PE32+ DLL Export Profile
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tests/Test-PeDllExports.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+      - 'Tests/Test-Stage7A.ps1'
+      - 'Test.ps1'
+      - '.github/workflows/pe-dll-export-profile.yml'
+  pull_request:
+    branches:
+      - Sharnou-Compiler
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tests/Test-PeDllExports.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+      - 'Tests/Test-Stage7A.ps1'
+      - 'Test.ps1'
+      - '.github/workflows/pe-dll-export-profile.yml'
+permissions:
+  contents: read
+concurrency:
+  group: pe-dll-export-profile-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows-pe-dll-profile:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+
+      - name: Test Sharnou-generated DLL exports and hostile PE mutations
+        shell: powershell
+        run: |
+          & .\Tests\Test-PeDllExports.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $?) { exit 1 }
+
+      - name: Preserve internal Win64 string ABI regression
+        shell: powershell
+        run: |
+          & .\Tests\Test-StringPointerLengthAbi.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $?) { exit 1 }
+
+      - name: Preserve native Stage 7A executable regression
+        shell: powershell
+        run: |
+          & .\Test.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $?) { exit 1 }
+
+      - name: Upload bounded DLL profile qualification evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: pe-dll-export-profile-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            Build/PeDllExports/pe-dll-export-profile-evidence.json
+            Build/PeDllExports/Sharnou.dll
+            Build/PeDllExports/ExeControl.exe
+          if-no-files-found: error
+          retention-days: 90
