@@ -23,6 +23,8 @@ jobs:
         run: |
           & .\Tools\E3_6_3_A3_4_2_B\Tests\Test-IntelPdfBytePin.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\Tools\E3_6_3_A3_4_2_B\Tests\Test-IntelPdfEvidenceManifest.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Acquire exact source bytes using independent transports
         shell: powershell
         run: |
