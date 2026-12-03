@@ -809,3 +809,14 @@ Exact-head Windows qualification: commit `a6916aab5b6192e81ccf9b8ff58942446bfe3e
 This qualifies transcription and a second, dissimilar algorithmic bitfield calculation only. No second human reviewer is claimed; no product SKU is selected; no erratum impact is adjudicated; no vector or corpus is created.
 
 **Immediate next milestone: E.3.6.3-A3.3 — Item-Level Intel Errata/Clarification/Decode-Impact Adjudication.** It must inventory applicable errata/clarifications from the pinned updates, classify each item using the closed A3 taxonomy, bind the exact source document/hash/page/identifier and affected product/stepping, and map any potential decode/feature effect back to the governing SDM section. Any unresolved potential decoder impact blocks the affected scope. Then A3.4 catalog coverage, A4 AMD source disposition, B schema, C vectors, D corpus. E.3.6.4-ABI runs in parallel.
+
+
+## Current engineering milestone — E.3.6.3-A3.3 — 2026-12-03
+
+A3's authoritative sequence is A3.0 applicability contract → A3.1 three seed PDF byte pins → A3.2 17-row CPUID/stepping transcription → A3.3 targeted item-level errata/clarification/decode-impact adjudication → A3.4 full Intel Specification Update catalog reconciliation. A3.2's dissimilar algorithmic recomputation passed 17/17; no second human review is claimed.
+
+A3.3 adjudicates a bounded set of 16 candidates bound to exact byte-pinned Intel PDFs and printed pages. Disposition: 11 PRODUCT_EXECUTION_ERRATUM and 5 NO_DECODER_IMPACT, zero unresolved within the selected 16. Crucially, ADL004/MTL084/ARL079 product-specific missing-#UD anomalies do not override CPUID feature gating; absence of #UD is not a feature-enable signal. ADL015/017/018/039 exception-order behavior does not change the 15-byte instruction maximum or DPRB request-span protections. PMU and TLB topology issues remain outside the decode oracle.
+
+The ledger/report intentionally do not claim a full review of every erratum in the three documents or of the complete Intel Product Specification Update catalog. A3.4 remains mandatory. No target SKU is selected, no vectors are derived and the corpus is not frozen.
+
+Next: A3.4 full catalog/revision/item reconciliation; A4 AMD APM per-volume byte pin and source-use disposition (or explicit scope deferral); B closed vector schema; C exact-source vector derivation and independent check; D immutable evidence-qualified corpus. E.3.6.4-ABI runs in parallel. Native Decoder A/B and physical-read execution remain blocked on the corpus and ABI prerequisites.

@@ -10,7 +10,7 @@
     "technical_gate": "EXACT_SOURCE_BYTES + CPUID_SCOPE_BINDING + ITEM_LEVEL_APPLICABILITY_CLASSIFICATION + INDEPENDENT_REVIEW",
     "owner_accepted_event": "Optional governance metadata only when an actual event exists; never generated, inferred or required."
   },
-  "status": "PROFILE_NEUTRAL_CONTRACT_DEFINED_INITIAL_INTEL_SPEC_UPDATE_SEEDS_BYTE_PINNED",
+  "status": "TARGETED_A3_3_ITEM_ADJUDICATION_COMPLETE_FULL_A3_4_CATALOG_RECONCILIATION_PENDING",
   "scope_contract": {
     "decoder_model": "VENDOR_NEUTRAL_AMD64_ARCHITECTURAL_DECODER",
     "target_product_sku_scope": "NOT_SELECTED",
@@ -205,44 +205,57 @@
   "next_milestones": [
     {
       "id": "E.3.6.3-A3.1",
-      "title": "Official Intel Specification Update Byte Pinning",
-      "exit": "Download each declared source candidate from official Intel EDC URLs, verify PDF signature, exact length/SHA-256, independently re-fetch with a different transport, and retain metadata-only manifests. No guessed hashes.",
-      "status": "COMPLETED_FOR_THREE_INITIAL_SEED_DOCUMENTS_NOT_EXHAUSTIVE"
+      "title": "Initial Intel Specification Update Seed Byte Pinning",
+      "status": "PASS_FOR_THREE_INITIAL_SEED_DOCUMENTS_NOT_EXHAUSTIVE",
+      "exit": "Exact official bytes, byte length/SHA-256 and independent second retrieval."
     },
     {
       "id": "E.3.6.3-A3.2",
-      "title": "CPUID/Stepping Transcription, Independent Review and Item-Level Impact Classification",
-      "exit": "Transcribe each relevant CPUID/stepping table from the exact pinned PDF hash with printed/PDF page, row, processor line and all register fields; independently review the transcriptions; classify each in-scope erratum/change as decode-rule change, feature enumeration/gating, product execution erratum, documentation-only, no decoder impact or unresolved. Zero unresolved mandatory impacts."
+      "title": "CPUID/Stepping Table Transcription",
+      "status": "PASS_FOR_17_ROWS_DUAL_ALGORITHM_RECOMPUTATION_SECOND_HUMAN_REVIEW_NOT_CLAIMED",
+      "exit": "Each row binds source hash/page/table and raw CPUID signature; two dissimilar algorithms agree. No product SKU is selected."
     },
     {
       "id": "E.3.6.3-A3.3",
-      "title": "Intel Specification Update Catalog Coverage Reconciliation",
-      "exit": "Reconcile the official product-update catalog against the explicitly declared vendor/ISA-feature coverage and supported product scope. Show why each family is included or excluded; never call a three-document seed set exhaustive."
+      "title": "Targeted Item-Level Intel Errata/Clarification/Decode-Impact Adjudication",
+      "status": "PASS_FOR_16_ENUMERATED_CANDIDATES_FULL_CATALOG_SCREEN_PENDING",
+      "exit": "Each candidate binds exact source hash/page/status vector, closed taxonomy and rationale. The remaining catalog is expressly not yet adjudicated."
+    },
+    {
+      "id": "E.3.6.3-A3.4",
+      "title": "Full Intel Specification Update Catalog Coverage and Item Reconciliation",
+      "status": "PENDING",
+      "exit": "Enumerate all applicable current official Intel update families against declared ISA-feature scope; reconcile revisions, affected products/steppings and every remaining decoder-relevant item. No mandatory unresolved potential impact may remain."
     },
     {
       "id": "E.3.6.3-A4",
       "title": "AMD APM Per-Volume Byte Pinning and Source-Use Disposition",
-      "exit": "Identify current per-volume publication/revision; acquire exact PDF bytes and independently re-hash; review source-use terms or defer AMD corpus scope."
+      "status": "PENDING",
+      "exit": "Per-volume revision, exact byte length/SHA-256, independent re-fetch and source-use terms disposition, or explicit AMD scope deferral."
     },
     {
       "id": "E.3.6.3-B",
       "title": "Closed Instruction Vector Schema and Feature Scope",
-      "exit": "Versioned closed schema, deterministic canonical serialization, feature preconditions, decode outcomes and mutation-tested validators."
+      "status": "PENDING",
+      "exit": "Closed versioned schema, deterministic canonical serialization, feature preconditions, decode outcomes and mutation-tested validators."
     },
     {
       "id": "E.3.6.3-C",
       "title": "Specification-Derived Golden Vectors",
-      "exit": "Exact source hash/page/section/field-bit provenance, explicit hand derivation, dissimilar independent check and ambiguity register."
+      "status": "PENDING",
+      "exit": "Exact source hash/page/section/field-bit provenance, explicit derivation and dissimilar independent check."
     },
     {
       "id": "E.3.6.3-D",
-      "title": "Evidence-Qualified Immutable Corpus Release",
-      "exit": "Mandatory vectors complete, no unresolved normative differences, canonical per-vector hashes, complete coverage manifest, independent verification and append-only release policy. No personal approval event."
+      "title": "Immutable Evidence-Qualified Corpus Release",
+      "status": "PENDING",
+      "exit": "Mandatory source/vector coverage, zero unresolved normative conflicts, canonical hashes, independent verification and append-only release."
     },
     {
       "id": "E.3.6.4-ABI",
       "title": "Sharnou Native 64-bit Pointer/Length ABI",
-      "exit": "Actual Sharnou-generated PE32+ caller/callee preserves a 64-bit pointer and bounded length under Windows AMD64 ABI; exact tool/source/binary hashes and adversarial boundary tests."
+      "status": "PARALLEL_PENDING",
+      "exit": "Actual Sharnou-generated PE32+ caller/callee preserves a 64-bit pointer and bounded length under Windows AMD64 ABI, with exact tool/source/binary hashes and adversarial tests."
     }
   ],
   "a3_0_qualification": {
@@ -362,5 +375,45 @@
       "It does not establish product SKU profiles, exhaustive Intel Specification Update catalog coverage, decoder vectors or corpus freeze.",
       "It does not qualify native decoder code, pointer/length ABI or physical memory-read behavior."
     ]
+  },
+  "a3_2_transcription_evidence": {
+    "path": "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json",
+    "source_blob_sha1": "185ea578a6e1d11be7c36fb170f3a90049edea18",
+    "row_count": 17,
+    "rows_by_document": {
+      "682436-041": 7,
+      "792254-026": 3,
+      "834774-025": 7
+    },
+    "qualification": {
+      "head_sha": "a6916aab5b6192e81ccf9b8ff58942446bfe3e91",
+      "tree_sha": "608cf05755b5fbbd6099c63d3c02f68a4bd105a1",
+      "workflow_run_id": 47065371673,
+      "job_id": 144110887670,
+      "r27": "137/137 PASS",
+      "dual_algorithm_result": "17/17 PASS"
+    },
+    "second_human_reviewer": "NOT_CLAIMED",
+    "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED"
+  },
+  "a3_3_item_adjudication": {
+    "status": "TARGETED_CANDIDATE_ADJUDICATION_COMPLETE_FULL_CATALOG_RECONCILIATION_PENDING",
+    "ledger_path": "Docs/H4.0-E.3.6.3-A3.3-Intel-Errata-Impact-Ledger.json",
+    "candidates_adjudicated": 16,
+    "classification_counts": {
+      "PRODUCT_EXECUTION_ERRATUM": 11,
+      "NO_DECODER_IMPACT": 5,
+      "DECODE_RULE_CHANGE": 0,
+      "FEATURE_ENUMERATION_OR_GATING": 0,
+      "DOCUMENTATION_ONLY_CHANGE": 0,
+      "UNRESOLVED_POTENTIAL_DECODER_IMPACT": 0
+    },
+    "second_human_reviewer": "NOT_CLAIMED",
+    "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+    "full_document_item_inventory_complete": false,
+    "catalog_scope_exhaustive": false,
+    "unresolved_candidates": 0,
+    "vectors_derived": 0,
+    "corpus_frozen": false
   }
 }

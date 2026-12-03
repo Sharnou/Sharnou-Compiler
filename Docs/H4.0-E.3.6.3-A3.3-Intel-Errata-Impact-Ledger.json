@@ -1,0 +1,954 @@
+{
+  "artifact": "SHARNOU.H4.E3.6.3.A3.3.INTEL_ERRATA_IMPACT_LEDGER",
+  "schema_version": "1.0.0",
+  "generated_date": "2026-12-03",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "source_parent_head": "0cdc9a15a33ca35257de1c5e505aa5670bf0cb43",
+  "status": "TARGETED_CANDIDATE_ADJUDICATION_COMPLETE_FULL_CATALOG_RECONCILIATION_PENDING",
+  "governing_policy": {
+    "technical_qualification_requires_personal_owner_approval": false,
+    "owner_approval_claimed": false,
+    "owner_approval_event_required": false,
+    "second_human_reviewer": "NOT_CLAIMED",
+    "source_of_truth": "Exact byte-pinned official Intel Specification Update PDFs and their printed-page errata detail/summary tables.",
+    "scope_warning": "Only the 16 named candidate items are adjudicated in this ledger. This is not a complete review of every entry in the three documents or a comprehensive Intel product-update catalog."
+  },
+  "source_set": [
+    {
+      "document_id": "682436-041",
+      "document_number": "682436",
+      "revision": "041",
+      "byte_length": 1394316,
+      "sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7",
+      "url": "https://edc.intel.com/output/DownloadPdfDocument?id=11788"
+    },
+    {
+      "document_id": "792254-026",
+      "document_number": "792254",
+      "revision": "026",
+      "byte_length": 1276680,
+      "sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
+      "url": "https://edc.intel.com/output/DownloadPdfDocument?id=11864"
+    },
+    {
+      "document_id": "834774-025",
+      "document_number": "834774",
+      "revision": "025",
+      "byte_length": 1373186,
+      "sha256": "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7",
+      "url": "https://edc.intel.com/output/DownloadPdfDocument?id=11866"
+    }
+  ],
+  "classification_taxonomy": [
+    {
+      "id": "DECODE_RULE_CHANGE",
+      "meaning": "A formal specification change/clarification changes valid instruction encodings, opcode/prefix interpretation, operand constraints, instruction attributes or the decoded result.",
+      "corpus_effect": "Potentially normative; map directly to controlling SDM/APM section and create a versioned vector or source correction.",
+      "exit_requirement": "Exact affected source bytes, document/page/section/table, superseded normative text, revised rule and independent derivation."
+    },
+    {
+      "id": "FEATURE_ENUMERATION_OR_GATING",
+      "meaning": "A change affects CPUID enumeration, architectural feature availability, enablement preconditions or mode/OS state prerequisites for an instruction family.",
+      "corpus_effect": "Affects feature-profile eligibility, not the intrinsic decoding algorithm unless the specification explicitly changes encoding recognition.",
+      "exit_requirement": "Exact CPUID leaf/register/bit and processor-signature applicability, mapped to feature-profile contract."
+    },
+    {
+      "id": "PRODUCT_EXECUTION_ERRATUM",
+      "meaning": "A product/stepping-specific defect changes execution or observable processor behavior after instruction recognition, but does not change architectural decode validity.",
+      "corpus_effect": "Out of the generic decoder expected-result oracle; retain as a separate product-profile caveat when a product profile is selected.",
+      "exit_requirement": "Exact affected products/steppings and evidence that decode output is unaffected."
+    },
+    {
+      "id": "DOCUMENTATION_ONLY_CHANGE",
+      "meaning": "A typo, omission or editorial correction with no architectural change.",
+      "corpus_effect": "No new decode vector unless it corrects an actual normative encoding/feature statement.",
+      "exit_requirement": "Exact correction and its controlling replacement source."
+    },
+    {
+      "id": "NO_DECODER_IMPACT",
+      "meaning": "Thermal, power, electrical, platform, package, performance, security mitigation or other product note that does not change decode rules or feature eligibility.",
+      "corpus_effect": "Explicitly excluded from the decoder oracle.",
+      "exit_requirement": "Item-level rationale and affected scope."
+    },
+    {
+      "id": "UNRESOLVED_POTENTIAL_DECODER_IMPACT",
+      "meaning": "Available evidence cannot determine whether an item affects encoding, instruction recognition or feature preconditions.",
+      "corpus_effect": "BLOCKS A3 closure for the affected family/feature scope and cannot enter a PASS denominator.",
+      "exit_requirement": "Further source evidence and independent adjudication; no default exclusion."
+    }
+  ],
+  "screening_method": {
+    "type": "TARGETED_SEMANTIC_CANDIDATE_SCREEN",
+    "source_areas": [
+      "Errata Summary Table",
+      "Errata Details"
+    ],
+    "screening_topics": [
+      "invalid opcode/#UD behavior and CPUID non-enumeration",
+      "instructions longer than 15 bytes and exception priority",
+      "instruction-breakpoint/#GP/#PF/#CP precedence",
+      "CET shadow-stack execution/fault behavior",
+      "VM-exit/debug-state behavior during #UD",
+      "PMU event-count and CPUID topology negative controls"
+    ],
+    "exact_candidate_rows_reviewed": 16,
+    "all_other_items": "NOT_YET_ADJUDICATED_BY_THIS_MILESTONE"
+  },
+  "classification_counts": {
+    "PRODUCT_EXECUTION_ERRATUM": 11,
+    "NO_DECODER_IMPACT": 5,
+    "DECODE_RULE_CHANGE": 0,
+    "FEATURE_ENUMERATION_OR_GATING": 0,
+    "DOCUMENTATION_ONLY_CHANGE": 0,
+    "UNRESOLVED_POTENTIAL_DECODER_IMPACT": 0
+  },
+  "candidate_exit": {
+    "candidate_count": 16,
+    "candidates_adjudicated": 16,
+    "unresolved_within_candidate_set": 0,
+    "direct_architectural_decode_rule_changes_identified": 0,
+    "normative_feature_bit_changes_identified": 0,
+    "product_profiles_selected": 0,
+    "full_document_item_inventory_complete": false,
+    "catalog_scope_exhaustive": false,
+    "vectors_derived": 0,
+    "corpus_frozen": false
+  },
+  "cross_cutting_adjudications": {
+    "non_enumerated_feature_ud": {
+      "items": [
+        "ADL004",
+        "MTL084",
+        "ARL079"
+      ],
+      "disposition": "PRODUCT_EXECUTION_ERRATUM",
+      "rule": "The architectural CPUID feature bit remains the availability gate. Product-specific failure to raise #UD does not enable the feature and does not modify generic instruction recognition.",
+      "feature_profile_must_not_infer_support_from_missing_ud": true
+    },
+    "overlength_exception_priority": {
+      "items": [
+        "ADL015",
+        "ADL017",
+        "ADL018",
+        "ADL039"
+      ],
+      "disposition": "PRODUCT_EXECUTION_ERRATUM",
+      "architectural_maximum_instruction_length": 15,
+      "dprb_protocol_changed": false,
+      "caller_span_overread_authorized": false,
+      "rule": "Exception delivery order for invalid overlength instructions is not a license to accept an instruction longer than 15 bytes or read beyond the caller's supplied span."
+    },
+    "topology_and_pmu": {
+      "items": [
+        "ADL035",
+        "MTL012",
+        "MTL013",
+        "MTL019",
+        "ARL078"
+      ],
+      "disposition": "NO_DECODER_IMPACT",
+      "rule": "TLB-way reporting and PMU event-count inaccuracies do not change instruction encoding, decoded attributes or feature eligibility."
+    }
+  },
+  "a3_2_transcription_link": {
+    "path": "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json",
+    "source_blob_sha1": {
+      "content": "{\n  \"artifact\": \"SHARNOU.H4.E3.6.3.A3.2.CPUID_STEPPING_TRANSCRIPTION_REGISTER\",\n  \"schema_version\": \"1.0.0\",\n  \"generated_date\": \"2026-12-03\",\n  \"repository\": \"Sharnou/Sharnou-Compiler\",\n  \"branch\": \"audit/h4-e36-2-decoder-contract\",\n  \"status\": \"SOURCE_TRANSCRIPTION_COMPLETE_DUAL_ALGORITHM_RECOMPUTATION_PASS_SECOND_HUMAN_REVIEW_NOT_CLAIMED\",\n  \"governing_policy\": {\n    \"personal_owner_approval_required\": false,\n    \"owner_approval_claimed\": false,\n    \"separate_human_owner_signature_required\": false,\n    \"technical_gate\": \"Exact source-byte binding, page/table anchored rows, closed CPUID signature decode, two dissimilar bitfield implementations agree, and fail-closed source-profile invariants pass.\",\n    \"no_product_profile_assumed\": true\n  },\n  \"scope\": {\n    \"source_documents\": [\n      \"682436-041\",\n      \"792254-026\",\n      \"834774-025\"\n    ],\n    \"total_transcribed_product_line_rows\": 17,\n    \"rows_by_document\": {\n      \"682436-041\": 7,\n      \"792254-026\": 3,\n      \"834774-025\": 7\n    },\n    \"coverage_statement\": \"All processor/product-line rows visible in the CPUID identification tables of the three pinned seed PDFs are transcribed. This is not a claim that the three product families constitute the complete Intel product-update catalog.\",\n    \"no_sku_selected\": true,\n    \"errata_item_classifications\": 0,\n    \"decode_vectors_derived\": 0,\n    \"corpus_frozen\": false\n  },\n  \"decode_contract\": {\n    \"signature_source\": \"CPUID.(EAX=1):EAX processor signature, as described in the pinned Intel Specification Update CPUID-table notes.\",\n    \"fields\": {\n      \"reserved_31_28\": \"Bits 31:28\",\n      \"extended_family_27_20\": \"Bits 27:20\",\n      \"extended_model_19_16\": \"Bits 19:16\",\n      \"reserved_15_14\": \"Bits 15:14\",\n      \"processor_type_13_12\": \"Bits 13:12\",\n      \"family_code_11_8\": \"Bits 11:8\",\n      \"model_number_7_4\": \"Bits 7:4\",\n      \"stepping_id_3_0\": \"Bits 3:0\"\n    },\n    \"normalized_family_rule\": \"base_family + extended_family when base_family is 0xF; otherwise base_family.\",\n    \"normalized_model_rule\": \"(extended_model << 4) | base_model when base_family is 0x6 or 0xF; otherwise base_model.\",\n    \"reserved_bits_are_recorded_but_not_used_as_processor_identity\": true\n  },\n  \"independent_methods\": {\n    \"primary\": \"Tools/E3_6_3/cpuid_signature.py — fixed-width mask-and-shift extraction.\",\n    \"independent\": \"R2.7 test module — binary-string slicing by documented bit positions; no shared helper calls.\",\n    \"equality_requirement\": \"All eight raw fields plus normalized family/model must match for all 17 rows in exact-head Windows qualification.\"\n  },\n  \"transcription_rows\": [\n    {\n      \"record_id\": \"682436-ADL-S-8-8\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"682436\",\n      \"document_revision\": \"041\",\n      \"source_document_id\": \"682436-041\",\n      \"source_pdf_sha256\": \"fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7\",\n      \"source_pdf_byte_length\": 1394316,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11788\",\n      \"source_printed_page\": 10,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ADL-S 8+8\",\n      \"source_stepping_label\": null,\n      \"source_cpuid_literal\": \"0x90672\",\n      \"canonical_cpuid_signature\": \"0x00090672\",\n      \"source_row_cells\": [\n        \"ADL-S 8+8\",\n        \"0x90672\",\n        \"Reserved\",\n        \"0000000b\",\n        \"1001b\",\n        \"Reserved\",\n        \"00b\",\n        \"0110b\",\n        \"0111b\",\n        \"0010b\"\n      ],\n      \"source_table_column_format\": \"FULL_FIELD_COLUMNS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 9,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 7,\n        \"stepping_id_3_0\": 2,\n        \"normalized_family\": 6,\n        \"normalized_model\": 151\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"682436-ADL-HX-8-8\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"682436\",\n      \"document_revision\": \"041\",\n      \"source_document_id\": \"682436-041\",\n      \"source_pdf_sha256\": \"fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7\",\n      \"source_pdf_byte_length\": 1394316,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11788\",\n      \"source_printed_page\": 10,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ADL-HX 8+8\",\n      \"source_stepping_label\": null,\n      \"source_cpuid_literal\": \"0x90672\",\n      \"canonical_cpuid_signature\": \"0x00090672\",\n      \"source_row_cells\": [\n        \"ADL-HX 8+8\",\n        \"0x90672\",\n        \"Reserved\",\n        \"0000000b\",\n        \"1001b\",\n        \"Reserved\",\n        \"00b\",\n        \"0110b\",\n        \"0111b\",\n        \"0010b\"\n      ],\n      \"source_table_column_format\": \"FULL_FIELD_COLUMNS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 9,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 7,\n        \"stepping_id_3_0\": 2,\n        \"normalized_family\": 6,\n        \"normalized_model\": 151\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"682436-ADL-S-6-0\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"682436\",\n      \"document_revision\": \"041\",\n      \"source_document_id\": \"682436-041\",\n      \"source_pdf_sha256\": \"fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7\",\n      \"source_pdf_byte_length\": 1394316,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11788\",\n      \"source_printed_page\": 10,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ADL-S 6+0\",\n      \"source_stepping_label\": null,\n      \"source_cpuid_literal\": \"0x90675\",\n      \"canonical_cpuid_signature\": \"0x00090675\",\n      \"source_row_cells\": [\n        \"ADL-S 6+0\",\n        \"0x90675\",\n        \"Reserved\",\n        \"0000000b\",\n        \"1001b\",\n        \"Reserved\",\n        \"00b\",\n        \"0110b\",\n        \"0111b\",\n        \"0101b\"\n      ],\n      \"source_table_column_format\": \"FULL_FIELD_COLUMNS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 9,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 7,\n        \"stepping_id_3_0\": 5,\n        \"normalized_family\": 6,\n        \"normalized_model\": 151\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"682436-ADL-H-6-8\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"682436\",\n      \"document_revision\": \"041\",\n      \"source_document_id\": \"682436-041\",\n      \"source_pdf_sha256\": \"fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7\",\n      \"source_pdf_byte_length\": 1394316,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11788\",\n      \"source_printed_page\": 10,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ADL-H 6+8\",\n      \"source_stepping_label\": null,\n      \"source_cpuid_literal\": \"0x906A3\",\n      \"canonical_cpuid_signature\": \"0x000906A3\",\n      \"source_row_cells\": [\n        \"ADL-H 6+8\",\n        \"0x906A3\",\n        \"Reserved\",\n        \"0000000b\",\n        \"1001b\",\n        \"Reserved\",\n        \"00b\",\n        \"0110b\",\n        \"1010b\",\n        \"0011b\"\n      ],\n      \"source_table_column_format\": \"FULL_FIELD_COLUMNS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 9,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 10,\n        \"stepping_id_3_0\": 3,\n        \"normalized_family\": 6,\n        \"normalized_model\": 154\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"682436-ADL-P-6-8\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"682436\",\n      \"document_revision\": \"041\",\n      \"source_document_id\": \"682436-041\",\n      \"source_pdf_sha256\": \"fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7\",\n      \"source_pdf_byte_length\": 1394316,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11788\",\n      \"source_printed_page\": 10,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ADL-P 6+8\",\n      \"source_stepping_label\": null,\n      \"source_cpuid_literal\": \"0x906A4\",\n      \"canonical_cpuid_signature\": \"0x000906A4\",\n      \"source_row_cells\": [\n        \"ADL-P 6+8\",\n        \"0x906A4\",\n        \"Reserved\",\n        \"0000000b\",\n        \"1001b\",\n        \"Reserved\",\n        \"00b\",\n        \"0110b\",\n        \"1010b\",\n        \"0100b\"\n      ],\n      \"source_table_column_format\": \"FULL_FIELD_COLUMNS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 9,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 10,\n        \"stepping_id_3_0\": 4,\n        \"normalized_family\": 6,\n        \"normalized_model\": 154\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"682436-ADL-U15W-2-8\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"682436\",\n      \"document_revision\": \"041\",\n      \"source_document_id\": \"682436-041\",\n      \"source_pdf_sha256\": \"fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7\",\n      \"source_pdf_byte_length\": 1394316,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11788\",\n      \"source_printed_page\": 10,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ADL-U15W 2+8\",\n      \"source_stepping_label\": null,\n      \"source_cpuid_literal\": \"0x906A4\",\n      \"canonical_cpuid_signature\": \"0x000906A4\",\n      \"source_row_cells\": [\n        \"ADL-U15W 2+8\",\n        \"0x906A4\",\n        \"Reserved\",\n        \"0000000b\",\n        \"1001b\",\n        \"Reserved\",\n        \"00b\",\n        \"0110b\",\n        \"1010b\",\n        \"0100b\"\n      ],\n      \"source_table_column_format\": \"FULL_FIELD_COLUMNS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 9,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 10,\n        \"stepping_id_3_0\": 4,\n        \"normalized_family\": 6,\n        \"normalized_model\": 154\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"682436-ADL-U9W-2-8\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"682436\",\n      \"document_revision\": \"041\",\n      \"source_document_id\": \"682436-041\",\n      \"source_pdf_sha256\": \"fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7\",\n      \"source_pdf_byte_length\": 1394316,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11788\",\n      \"source_printed_page\": 10,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ADL-U9W 2+8\",\n      \"source_stepping_label\": null,\n      \"source_cpuid_literal\": \"0x906A4\",\n      \"canonical_cpuid_signature\": \"0x000906A4\",\n      \"source_row_cells\": [\n        \"ADL-U9W 2+8\",\n        \"0x906A4\",\n        \"Reserved\",\n        \"0000000b\",\n        \"1001b\",\n        \"Reserved\",\n        \"00b\",\n        \"0110b\",\n        \"1010b\",\n        \"0100b\"\n      ],\n      \"source_table_column_format\": \"FULL_FIELD_COLUMNS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 9,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 10,\n        \"stepping_id_3_0\": 4,\n        \"normalized_family\": 6,\n        \"normalized_model\": 154\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"792254-MTL-H-6P-8E\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"792254\",\n      \"document_revision\": \"026\",\n      \"source_document_id\": \"792254-026\",\n      \"source_pdf_sha256\": \"281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a\",\n      \"source_pdf_byte_length\": 1276680,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11864\",\n      \"source_printed_page\": 9,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"MTL-H 6P+8E\",\n      \"source_stepping_label\": \"C0\",\n      \"source_cpuid_literal\": \"0xA06A4\",\n      \"canonical_cpuid_signature\": \"0x000A06A4\",\n      \"source_row_cells\": [\n        \"MTL-H 6P+8E\",\n        \"C0\",\n        \"0xA06A4\",\n        \"Reserved\",\n        \"0000000b\",\n        \"1010b\",\n        \"Reserved\",\n        \"00b\",\n        \"0110b\",\n        \"1010b\"\n      ],\n      \"source_table_column_format\": \"FULL_FIELD_COLUMNS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 10,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 10,\n        \"stepping_id_3_0\": 4,\n        \"normalized_family\": 6,\n        \"normalized_model\": 170\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"792254-MTL-U-2P-8E\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"792254\",\n      \"document_revision\": \"026\",\n      \"source_document_id\": \"792254-026\",\n      \"source_pdf_sha256\": \"281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a\",\n      \"source_pdf_byte_length\": 1276680,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11864\",\n      \"source_printed_page\": 9,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"MTL-U 2P+8E\",\n      \"source_stepping_label\": \"C0\",\n      \"source_cpuid_literal\": \"0xA06A4\",\n      \"canonical_cpuid_signature\": \"0x000A06A4\",\n      \"source_row_cells\": [\n        \"MTL-U 2P+8E\",\n        \"C0\",\n        \"0xA06A4\",\n        \"Reserved\",\n        \"0000000b\",\n        \"1010b\",\n        \"Reserved\",\n        \"00b\",\n        \"0110b\",\n        \"1010b\"\n      ],\n      \"source_table_column_format\": \"FULL_FIELD_COLUMNS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 10,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 10,\n        \"stepping_id_3_0\": 4,\n        \"normalized_family\": 6,\n        \"normalized_model\": 170\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"792254-MTL-U-TYPE4-2P-8E\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"792254\",\n      \"document_revision\": \"026\",\n      \"source_document_id\": \"792254-026\",\n      \"source_pdf_sha256\": \"281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a\",\n      \"source_pdf_byte_length\": 1276680,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11864\",\n      \"source_printed_page\": 9,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"MTL-U Type4 2P+8E\",\n      \"source_stepping_label\": \"C0\",\n      \"source_cpuid_literal\": \"0xA06A4\",\n      \"canonical_cpuid_signature\": \"0x000A06A4\",\n      \"source_row_cells\": [\n        \"MTL-U Type4 2P+8E\",\n        \"C0\",\n        \"0xA06A4\",\n        \"Reserved\",\n        \"0000000b\",\n        \"1010b\",\n        \"Reserved\",\n        \"00b\",\n        \"0110b\",\n        \"1010b\"\n      ],\n      \"source_table_column_format\": \"FULL_FIELD_COLUMNS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 10,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 10,\n        \"stepping_id_3_0\": 4,\n        \"normalized_family\": 6,\n        \"normalized_model\": 170\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"DIRECT_FIELD_COLUMNS_AND_CPUID_SIGNATURE\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"834774-ARL-S-8P-16E\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"834774\",\n      \"document_revision\": \"025\",\n      \"source_document_id\": \"834774-025\",\n      \"source_pdf_sha256\": \"1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7\",\n      \"source_pdf_byte_length\": 1373186,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11866\",\n      \"source_printed_page\": 9,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ARL-S 8P+16E\",\n      \"source_stepping_label\": \"B0\",\n      \"source_cpuid_literal\": \"C0662h\",\n      \"canonical_cpuid_signature\": \"0x000C0662\",\n      \"source_row_cells\": [\n        \"ARL-S 8P+16E\",\n        \"B0\",\n        \"C0662h\",\n        \"Reserved\",\n        \"00h\",\n        \"Ch\",\n        \"Reserved\",\n        \"0h\",\n        \"6h\",\n        \"2h\"\n      ],\n      \"source_table_column_format\": \"COMPACT_FIELDS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 12,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 6,\n        \"stepping_id_3_0\": 2,\n        \"normalized_family\": 6,\n        \"normalized_model\": 198\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"CPUID_SIGNATURE_AND_STEPPING_LABEL\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"834774-ARL-S-6P-8E\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"834774\",\n      \"document_revision\": \"025\",\n      \"source_document_id\": \"834774-025\",\n      \"source_pdf_sha256\": \"1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7\",\n      \"source_pdf_byte_length\": 1373186,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11866\",\n      \"source_printed_page\": 9,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ARL-S 6P+8E\",\n      \"source_stepping_label\": \"B0\",\n      \"source_cpuid_literal\": \"C0662h\",\n      \"canonical_cpuid_signature\": \"0x000C0662\",\n      \"source_row_cells\": [\n        \"ARL-S 6P+8E\",\n        \"B0\",\n        \"C0662h\",\n        \"Reserved\",\n        \"00h\",\n        \"Ch\",\n        \"Reserved\",\n        \"0h\",\n        \"6h\",\n        \"2h\"\n      ],\n      \"source_table_column_format\": \"COMPACT_FIELDS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 12,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 6,\n        \"stepping_id_3_0\": 2,\n        \"normalized_family\": 6,\n        \"normalized_model\": 198\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"CPUID_SIGNATURE_AND_STEPPING_LABEL\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"834774-ARL-HX-8P-16E\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"834774\",\n      \"document_revision\": \"025\",\n      \"source_document_id\": \"834774-025\",\n      \"source_pdf_sha256\": \"1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7\",\n      \"source_pdf_byte_length\": 1373186,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11866\",\n      \"source_printed_page\": 9,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ARL-HX 8P+16E\",\n      \"source_stepping_label\": \"B0\",\n      \"source_cpuid_literal\": \"C0662h\",\n      \"canonical_cpuid_signature\": \"0x000C0662\",\n      \"source_row_cells\": [\n        \"ARL-HX 8P+16E\",\n        \"B0\",\n        \"C0662h\",\n        \"Reserved\",\n        \"00h\",\n        \"Ch\",\n        \"Reserved\",\n        \"0h\",\n        \"6h\",\n        \"2h\"\n      ],\n      \"source_table_column_format\": \"COMPACT_FIELDS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 12,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 6,\n        \"stepping_id_3_0\": 2,\n        \"normalized_family\": 6,\n        \"normalized_model\": 198\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"CPUID_SIGNATURE_AND_STEPPING_LABEL\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"834774-ARL-H-6P-8E\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"834774\",\n      \"document_revision\": \"025\",\n      \"source_document_id\": \"834774-025\",\n      \"source_pdf_sha256\": \"1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7\",\n      \"source_pdf_byte_length\": 1373186,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11866\",\n      \"source_printed_page\": 10,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ARL-H 6P+8E\",\n      \"source_stepping_label\": \"A1\",\n      \"source_cpuid_literal\": \"C0652h\",\n      \"canonical_cpuid_signature\": \"0x000C0652\",\n      \"source_row_cells\": [\n        \"ARL-H 6P+8E\",\n        \"A1\",\n        \"C0652h\",\n        \"Reserved 00h\",\n        \"Ch\",\n        \"Reserved 0h\",\n        \"6h\",\n        \"5h\",\n        \"2h\"\n      ],\n      \"source_table_column_format\": \"COMPACT_FIELDS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 12,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 5,\n        \"stepping_id_3_0\": 2,\n        \"normalized_family\": 6,\n        \"normalized_model\": 197\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"CPUID_SIGNATURE_AND_STEPPING_LABEL\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"834774-ARL-U-2P-8E\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"834774\",\n      \"document_revision\": \"025\",\n      \"source_document_id\": \"834774-025\",\n      \"source_pdf_sha256\": \"1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7\",\n      \"source_pdf_byte_length\": 1373186,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11866\",\n      \"source_printed_page\": 10,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ARL-U 2P+8E\",\n      \"source_stepping_label\": \"A0\",\n      \"source_cpuid_literal\": \"B0650h\",\n      \"canonical_cpuid_signature\": \"0x000B0650\",\n      \"source_row_cells\": [\n        \"ARL-U 2P+8E\",\n        \"A0\",\n        \"B0650h\",\n        \"Reserved 00h\",\n        \"Bh\",\n        \"Reserved 0h\",\n        \"6h\",\n        \"5h\",\n        \"0h\"\n      ],\n      \"source_table_column_format\": \"COMPACT_FIELDS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 11,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 5,\n        \"stepping_id_3_0\": 0,\n        \"normalized_family\": 6,\n        \"normalized_model\": 181\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"CPUID_SIGNATURE_AND_STEPPING_LABEL\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"834774-ARL-S-PLUS-8P-16E\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"834774\",\n      \"document_revision\": \"025\",\n      \"source_document_id\": \"834774-025\",\n      \"source_pdf_sha256\": \"1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7\",\n      \"source_pdf_byte_length\": 1373186,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11866\",\n      \"source_printed_page\": 10,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ARL-S Plus 8P+16E\",\n      \"source_stepping_label\": \"B0\",\n      \"source_cpuid_literal\": \"C0662h\",\n      \"canonical_cpuid_signature\": \"0x000C0662\",\n      \"source_row_cells\": [\n        \"ARL-S Plus 8P+16E\",\n        \"B0\",\n        \"C0662h\",\n        \"Reserved 00h\",\n        \"Ch\",\n        \"Reserved 0h\",\n        \"6h\",\n        \"6h\",\n        \"2h\"\n      ],\n      \"source_table_column_format\": \"COMPACT_FIELDS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 12,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 6,\n        \"stepping_id_3_0\": 2,\n        \"normalized_family\": 6,\n        \"normalized_model\": 198\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"CPUID_SIGNATURE_AND_STEPPING_LABEL\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    },\n    {\n      \"record_id\": \"834774-ARL-HX-PLUS-8P-16E\",\n      \"vendor_id\": \"GenuineIntel\",\n      \"document_number\": \"834774\",\n      \"document_revision\": \"025\",\n      \"source_document_id\": \"834774-025\",\n      \"source_pdf_sha256\": \"1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7\",\n      \"source_pdf_byte_length\": 1373186,\n      \"source_url\": \"https://edc.intel.com/output/DownloadPdfDocument?id=11866\",\n      \"source_printed_page\": 10,\n      \"source_table\": \"Table 2-1 — Component/Processor Lines Identification\",\n      \"product_line\": \"ARL-HX Plus 8P+16E\",\n      \"source_stepping_label\": \"B0\",\n      \"source_cpuid_literal\": \"C0662h\",\n      \"canonical_cpuid_signature\": \"0x000C0662\",\n      \"source_row_cells\": [\n        \"ARL-HX Plus 8P+16E\",\n        \"B0\",\n        \"C0662h\",\n        \"Reserved 00h\",\n        \"Ch\",\n        \"Reserved 0h\",\n        \"6h\",\n        \"6h\",\n        \"2h\"\n      ],\n      \"source_table_column_format\": \"COMPACT_FIELDS\",\n      \"independently_recomputed_fields\": {\n        \"reserved_31_28\": 0,\n        \"extended_family_27_20\": 0,\n        \"extended_model_19_16\": 12,\n        \"reserved_15_14\": 0,\n        \"processor_type_13_12\": 0,\n        \"family_code_11_8\": 6,\n        \"model_number_7_4\": 6,\n        \"stepping_id_3_0\": 2,\n        \"normalized_family\": 6,\n        \"normalized_model\": 198\n      },\n      \"independent_check\": {\n        \"method_id\": \"SHARNOU.CPUID.FIELD-DECODE.MASK-SHIFT.V1\",\n        \"status\": \"PASS\",\n        \"compared_against\": \"Separate bit-string slicing implementation in R2.7 test suite\",\n        \"source_table_field_crosscheck\": \"CPUID_SIGNATURE_AND_STEPPING_LABEL\",\n        \"second_human_reviewer\": \"NOT_CLAIMED\",\n        \"verified_in_workflow_run\": 47065371673,\n        \"exact_head\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\"\n      },\n      \"source_transcription_status\": \"TRANSCRIBED_FROM_PINNED_OFFICIAL_PDF\",\n      \"target_profile_status\": \"NOT_SELECTED_BY_THIS_MILESTONE\"\n    }\n  ],\n  \"gates\": {\n    \"source_sha_binding\": \"PASS\",\n    \"source_page_anchor\": \"PASS\",\n    \"row_preservation\": \"PASS\",\n    \"primary_bitfield_decoder\": \"PASS\",\n    \"independent_bitstring_recomputation\": \"PASS\",\n    \"product_sku_selection\": \"NONE\",\n    \"cpuid_to_feature_profile_adjudication\": \"NOT_IN_SCOPE_OF_A3.2_TRANSCRIPTION\",\n    \"errata_impact_classification\": \"NEXT_MILESTONE_A3.3\"\n  },\n  \"next_milestones\": [\n    {\n      \"id\": \"E.3.6.3-A3.2-QUAL\",\n      \"title\": \"Qualify CPUID/stepping transcription and independent bitfield recomputation\",\n      \"exit\": \"17 source rows, exact source hashes/pages, dual algorithms agree, duplicate signature/product-line rows preserved, no SKU selected.\",\n      \"status\": \"COMPLETED\"\n    },\n    {\n      \"id\": \"E.3.6.3-A3.3\",\n      \"title\": \"Item-Level Intel Errata/Clarification/Decode-Impact Adjudication\",\n      \"exit\": \"Each in-scope update item has exact document hash, item ID, page, affected processor line/stepping and controlling SDM section; classify as decode-rule change, feature gating, product execution erratum, documentation-only, no decoder impact or unresolved. Unresolved potential decode/feature impact blocks the affected scope.\"\n    },\n    {\n      \"id\": \"E.3.6.3-A3.4\",\n      \"title\": \"Intel product Specification Update catalog coverage reconciliation\",\n      \"exit\": \"Demonstrate catalog coverage for selected architectural feature set and any declared product profiles; explicit exclusions and no inferred supported SKU.\"\n    },\n    {\n      \"id\": \"E.3.6.3-A4\",\n      \"title\": \"AMD APM per-volume byte pins and source-use disposition\",\n      \"exit\": \"Per-volume exact revisions, byte lengths, hashes, independent re-fetch, source-use terms review or formal AMD corpus scope deferral.\"\n    }\n  ],\n  \"qualification\": {\n    \"status\": \"EXACT_HEAD_WINDOWS_QUALIFIED\",\n    \"workflow_run_id\": 47065371673,\n    \"workflow_run_number\": 1077,\n    \"job_id\": 144110887670,\n    \"head_sha\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\",\n    \"tree_sha\": \"608cf05755b5fbbd6099c63d3c02f68a4bd105a1\",\n    \"result\": \"SUCCESS\",\n    \"tests\": {\n      \"r26\": \"170/170 PASS\",\n      \"r27_1_through_r27_8\": \"137/137 PASS\",\n      \"a3_2_row_count\": 17,\n      \"a3_2_dual_algorithm_checks\": \"17/17 PASS\",\n      \"source_encoding\": \"5/5 PASS\",\n      \"repository_utf8_no_bom_files\": 80,\n      \"stage7a\": \"23/23 PASS\",\n      \"source_binding_files\": 96\n    },\n    \"artifact\": {\n      \"id\": 15698684974,\n      \"name\": \"r2-7-evidence-binding-47065371673-attempt-1\",\n      \"zip_bytes\": 9661,\n      \"zip_sha256\": \"ed5bb08593db3af986b4a65af67e135b8d7c86b3874bdb2d1f09df3516e63314\",\n      \"embedded_json_name\": \"r2-7-evidence-binding.json\",\n      \"embedded_json_bytes\": 31249,\n      \"embedded_json_sha256\": \"305d2567be6e8c466e74c03ecbc0ac998ac9a85ccf286cd1abbe7bdebac0f0e2\",\n      \"embedded_status\": \"PASS\",\n      \"embedded_head_sha\": \"a6916aab5b6192e81ccf9b8ff58942446bfe3e91\",\n      \"embedded_tree_sha\": \"608cf05755b5fbbd6099c63d3c02f68a4bd105a1\"\n    },\n    \"source_review_boundary\": {\n      \"source_pdf_byte_identity\": \"INHERITED_FROM_A3_1_PASS\",\n      \"transcription_provenance\": \"SOURCE_PAGES_AND_PINNED_HASHES_BOUND\",\n      \"primary_decoder\": \"FIXED_WIDTH_MASK_AND_SHIFT\",\n      \"independent_recomputation\": \"SEPARATE_BINARY_STRING_SLICING\",\n      \"algorithmic_independent_recomputation\": \"PASS_17_OF_17\",\n      \"independent_human_reviewer\": \"NOT_CLAIMED\",\n      \"owner_approval\": \"NOT_REQUIRED_AND_NOT_CLAIMED\",\n      \"product_sku_profiles_selected\": 0\n    }\n  }\n}\n",
+      "encoding": "utf-8",
+      "sha": "185ea578a6e1d11be7c36fb170f3a90049edea18",
+      "display_url": "https://github.com/Sharnou/Sharnou-Compiler/blob/audit/h4-e36-2-decoder-contract/Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json",
+      "display_title": "H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json"
+    },
+    "row_count": 17,
+    "source_document_row_counts": {
+      "682436-041": 7,
+      "792254-026": 3,
+      "834774-025": 7
+    },
+    "qualification_head": "a6916aab5b6192e81ccf9b8ff58942446bfe3e91",
+    "dual_algorithm_result": "17/17 PASS",
+    "human_second_review": "NOT_CLAIMED"
+  },
+  "residual_gates": {
+    "a3_4_full_catalog_item_reconciliation": "PENDING",
+    "all_remaining_errata_and_clarifications": "NOT_YET_ADJUDICATED",
+    "product_line_and_stepping_scope_for_all_items": "PENDING",
+    "amd_apm_source_use_disposition": "PENDING",
+    "vector_schema": "NOT_FROZEN",
+    "vectors_derived": 0,
+    "corpus_frozen": false,
+    "native_pointer_length_abi": "NOT_QUALIFIED",
+    "decoder_a": "NOT_IMPLEMENTED",
+    "decoder_b": "NOT_IMPLEMENTED",
+    "physical_read_proof": "NOT_RUN"
+  },
+  "items": [
+    {
+      "item_id": "ADL004",
+      "source_document_id": "682436-041",
+      "source_document_number": "682436",
+      "source_revision": "041",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11788",
+      "source_pdf_byte_length": 1394316,
+      "source_pdf_sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7",
+      "erratum_title": "BMI1, BMI2, LZCNT, ADXC and ADOX may not generate #UD",
+      "source_anchors": {
+        "detail_printed_pages": [
+          27,
+          28
+        ],
+        "summary_table_printed_pages": [
+          17
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary table continued across printed pages 17 and 19; columns S, H/P, U and HX."
+      },
+      "source_problem_paraphrase": "The listed instructions may fail to raise #UD even where the corresponding CPUID feature bits do not enumerate support.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "classification_rationale": "This describes product-specific invalid-opcode exception behavior after instruction recognition, not a normative change to encoding validity or a change to the meaning of the feature bits.",
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Continue to require the corresponding CPUID feature predicate. On affected product lines, do not use the absence of #UD as a feature detector.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "The source recommends checking CPUID rather than relying on #UD for feature detection."
+    },
+    {
+      "item_id": "ADL015",
+      "source_document_id": "682436-041",
+      "source_document_number": "682436",
+      "source_revision": "041",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11788",
+      "source_pdf_byte_length": 1394316,
+      "source_pdf_sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7",
+      "erratum_title": "#UD may be serviced before other exceptions",
+      "source_anchors": {
+        "detail_printed_pages": [
+          33
+        ],
+        "summary_table_printed_pages": [
+          17
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary table continued across printed pages 17 and 19; columns S, H/P, U and HX."
+      },
+      "source_problem_paraphrase": "Under specified conditions, #UD may be delivered before another exception, including malformed instructions longer than 15 bytes or certain CS-limit conditions.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "classification_rationale": "The reported behavior concerns product-specific exception delivery/priority for invalid instructions, not a new instruction length or an encoding rule.",
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "The architectural instruction length remains capped at 15 bytes; preserve strict request-boundary and no-overread rules.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "No change to instruction recognition, result semantics, maximum length or physical-read test protocol.",
+      "architectural_max_instruction_length": 15,
+      "changes_dprb_protocol": false,
+      "permits_read_beyond_caller_span": false
+    },
+    {
+      "item_id": "ADL017",
+      "source_document_id": "682436-041",
+      "source_document_number": "682436",
+      "source_revision": "041",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11788",
+      "source_pdf_byte_length": 1394316,
+      "source_pdf_sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7",
+      "erratum_title": "#GP may be serviced before an instruction breakpoint",
+      "source_anchors": {
+        "detail_printed_pages": [
+          34,
+          35
+        ],
+        "summary_table_printed_pages": [
+          17
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary table continued across printed pages 17 and 19; columns S, H/P, U and HX."
+      },
+      "source_problem_paraphrase": "For specified malformed instructions longer than 15 bytes, #GP may be serviced ahead of an instruction breakpoint.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "classification_rationale": "This is product-specific exception ordering for an invalid overlength instruction, not a change to architectural decoder acceptance.",
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Retain the 15-byte limit and strict buffer boundary checks; do not emulate the erratum as a valid decode outcome.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "No change to bytes_examined bounds or DPRB-PROTOCOL-2.",
+      "architectural_max_instruction_length": 15,
+      "changes_dprb_protocol": false,
+      "permits_read_beyond_caller_span": false
+    },
+    {
+      "item_id": "ADL018",
+      "source_document_id": "682436-041",
+      "source_document_number": "682436",
+      "source_revision": "041",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11788",
+      "source_pdf_byte_length": 1394316,
+      "source_pdf_sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7",
+      "erratum_title": "Unexpected #PF may be serviced before #GP",
+      "source_anchors": {
+        "detail_printed_pages": [
+          35
+        ],
+        "summary_table_printed_pages": [
+          17
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary table continued across printed pages 17 and 19; columns S, H/P, U and HX."
+      },
+      "source_problem_paraphrase": "Under the stated page-boundary and overlength conditions, a later-page #PF may be serviced before #GP.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "classification_rationale": "This is exception arbitration on affected products for malformed instructions, not a change to encoding validity or allowed memory access.",
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Maintain strict 15-byte and caller-span rules. Product page-fault order does not authorize decoder overread.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "DPRB-PROTOCOL-2 remains unchanged.",
+      "architectural_max_instruction_length": 15,
+      "changes_dprb_protocol": false,
+      "permits_read_beyond_caller_span": false
+    },
+    {
+      "item_id": "ADL035",
+      "source_document_id": "682436-041",
+      "source_document_number": "682436",
+      "source_revision": "041",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11788",
+      "source_pdf_byte_length": 1394316,
+      "source_pdf_sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7",
+      "erratum_title": "CPUID reports an incorrect Load-DTLB number of ways",
+      "source_anchors": {
+        "detail_printed_pages": [
+          44
+        ],
+        "summary_table_printed_pages": [
+          19
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary table continued across printed pages 17 and 19; columns S, H/P, U and HX."
+      },
+      "source_problem_paraphrase": "CPUID leaf 18H subleaf 04H reports four Load-DTLB ways instead of six.",
+      "technical_classification": "NO_DECODER_IMPACT",
+      "classification_rationale": "The affected field is a TLB geometry descriptor, not a decoder feature-enumeration predicate, instruction-encoding rule or architectural instruction attribute.",
+      "decoder_oracle_effect": "NO_CHANGE",
+      "feature_profile_treatment": "If CPUID topology reporting is ever modeled, preserve this only as a product-specific topology caveat; it does not affect decode eligibility.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "Explicit negative control: CPUID data is not automatically a decoder feature bit."
+    },
+    {
+      "item_id": "ADL036",
+      "source_document_id": "682436-041",
+      "source_document_number": "682436",
+      "source_revision": "041",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11788",
+      "source_pdf_byte_length": 1394316,
+      "source_pdf_sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7",
+      "erratum_title": "Unaligned CET-SS stack token does not signal #GP",
+      "source_anchors": {
+        "detail_printed_pages": [
+          44,
+          45
+        ],
+        "summary_table_printed_pages": [
+          19
+        ],
+        "status_columns": [
+          "Fixed",
+          "Fixed",
+          "Fixed",
+          "Fixed"
+        ],
+        "context": "Intel Specification Update summary table continued across printed pages 17 and 19; columns S, H/P, U and HX."
+      },
+      "source_problem_paraphrase": "Under stated supervisor CET shadow-stack conditions, an inter-privilege far CALL or event-delivery stack switch may fail to signal #GP for a misaligned token/frame region.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "classification_rationale": "This changes product execution/fault behavior during shadow-stack state transitions, not the encoding or decoded attributes of the far CALL.",
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Keep CET-SS feature and state prerequisites separate from product execution errata. The summary marks the listed status slots Fixed.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "Fixed",
+          "Fixed",
+          "Fixed",
+          "Fixed"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "No decode vector is created."
+    },
+    {
+      "item_id": "ADL039",
+      "source_document_id": "682436-041",
+      "source_document_number": "682436",
+      "source_revision": "041",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11788",
+      "source_pdf_byte_length": 1394316,
+      "source_pdf_sha256": "fd9a1a7765d25aef72bf5883b9524f8652e4af5d088b033a01b4d0fd598a02a7",
+      "erratum_title": "For instructions longer than 15 bytes, #GP is prioritized over #CP",
+      "source_anchors": {
+        "detail_printed_pages": [
+          46,
+          47
+        ],
+        "summary_table_printed_pages": [
+          19
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary table continued across printed pages 17 and 19; columns S, H/P, U and HX."
+      },
+      "source_problem_paraphrase": "For a malformed overlength instruction at an indirect branch target under ENDBRANCH tracking, #GP may be prioritized over #CP.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "classification_rationale": "The issue is product-specific exception precedence for an instruction already invalid under the architectural length limit.",
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Keep the 15-byte maximum and exact caller memory-span rules unchanged.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "No valid decode vector is produced for an overlength instruction.",
+      "architectural_max_instruction_length": 15,
+      "changes_dprb_protocol": false,
+      "permits_read_beyond_caller_span": false
+    },
+    {
+      "item_id": "MTL012",
+      "source_document_id": "792254-026",
+      "source_document_number": "792254",
+      "source_revision": "026",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11864",
+      "source_pdf_byte_length": 1276680,
+      "source_pdf_sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
+      "erratum_title": "Branch Instruction Retired may not count CALLs to the next sequential instruction",
+      "source_anchors": {
+        "detail_printed_pages": [
+          26,
+          27
+        ],
+        "summary_table_printed_pages": [
+          12
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary-table processor-line columns H 6P+8E, U 2P+8E and U Type4 2P+8E are defined in the header on printed page 11."
+      },
+      "source_problem_paraphrase": "The BR_INST_RETIRED performance event may fail to count a CALL whose target is the next sequential instruction.",
+      "technical_classification": "NO_DECODER_IMPACT",
+      "classification_rationale": "This is a performance-monitoring event-count issue, not an instruction encoding, architectural decode or feature-eligibility change.",
+      "decoder_oracle_effect": "NO_CHANGE",
+      "feature_profile_treatment": "Keep outside the decoder oracle.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "The source notes LBR control-flow tracing should not be affected."
+    },
+    {
+      "item_id": "MTL013",
+      "source_document_id": "792254-026",
+      "source_document_number": "792254",
+      "source_revision": "026",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11864",
+      "source_pdf_byte_length": 1276680,
+      "source_pdf_sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
+      "erratum_title": "Branch Instruction Retired may overcount selected branches and complex instructions",
+      "source_anchors": {
+        "detail_printed_pages": [
+          27,
+          28
+        ],
+        "summary_table_printed_pages": [
+          13
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary-table processor-line columns H 6P+8E, U 2P+8E and U Type4 2P+8E are defined in the header on printed page 11."
+      },
+      "source_problem_paraphrase": "BR_INST_RETIRED may overcount selected far control-transfer, return, IRET, VMX, SGX/SMX and C-state flows.",
+      "technical_classification": "NO_DECODER_IMPACT",
+      "classification_rationale": "The defect changes PMU event accounting, not decoded instruction bytes, result attributes or architectural feature availability.",
+      "decoder_oracle_effect": "NO_CHANGE",
+      "feature_profile_treatment": "Keep as a performance-monitoring caveat outside decoder vectors.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "No decode or feature-profile change."
+    },
+    {
+      "item_id": "MTL019",
+      "source_document_id": "792254-026",
+      "source_document_number": "792254",
+      "source_revision": "026",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11864",
+      "source_pdf_byte_length": 1276680,
+      "source_pdf_sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
+      "erratum_title": "IDQ.MS_UOPS may undercount",
+      "source_anchors": {
+        "detail_printed_pages": [
+          30,
+          31
+        ],
+        "summary_table_printed_pages": [
+          18
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary-table processor-line columns H 6P+8E, U 2P+8E and U Type4 2P+8E are defined in the header on printed page 11."
+      },
+      "source_problem_paraphrase": "IDQ micro-operation delivery events may undercount micro-operations sourced from the Decode Stream Buffer.",
+      "technical_classification": "NO_DECODER_IMPACT",
+      "classification_rationale": "This is a PMU event accounting defect and supplies no evidence of changed instruction encoding recognition.",
+      "decoder_oracle_effect": "NO_CHANGE",
+      "feature_profile_treatment": "Keep outside the decoder expected-result oracle.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "No decode or architectural feature effect."
+    },
+    {
+      "item_id": "MTL069",
+      "source_document_id": "792254-026",
+      "source_document_number": "792254",
+      "source_revision": "026",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11864",
+      "source_pdf_byte_length": 1276680,
+      "source_pdf_sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
+      "erratum_title": "REP SCASB or REP CMPSB instructions may return incorrect results",
+      "source_anchors": {
+        "detail_printed_pages": [
+          56
+        ],
+        "summary_table_printed_pages": [
+          18
+        ],
+        "status_columns": [
+          "Fixed",
+          "Fixed",
+          "Fixed"
+        ],
+        "context": "Intel Specification Update summary-table processor-line columns H 6P+8E, U 2P+8E and U Type4 2P+8E are defined in the header on printed page 11."
+      },
+      "source_problem_paraphrase": "Under concurrent modification of the memory being accessed, REP SCASB or REP CMPSB may return incorrect execution results.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "classification_rationale": "This is an execution-result erratum, not a change to REP prefix decoding or the instruction's decoded attributes. The summary marks all three status slots Fixed.",
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Keep the architectural string-operation and REP semantics intact; do not create a decoder-specific alternate result.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "Fixed",
+          "Fixed",
+          "Fixed"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "Historical product execution behavior only."
+    },
+    {
+      "item_id": "MTL078",
+      "source_document_id": "792254-026",
+      "source_document_number": "792254",
+      "source_revision": "026",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11864",
+      "source_pdf_byte_length": 1276680,
+      "source_pdf_sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
+      "erratum_title": "Instruction timeout VM exit will not set guest RFLAGS.RF during #UD",
+      "source_anchors": {
+        "detail_printed_pages": [
+          61
+        ],
+        "summary_table_printed_pages": [
+          19
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary-table processor-line columns H 6P+8E, U 2P+8E and U Type4 2P+8E are defined in the header on printed page 11."
+      },
+      "source_problem_paraphrase": "An instruction-timeout VM exit during #UD delivery may fail to set guest RFLAGS.RF and can lead to a repeated breakpoint after resume.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "classification_rationale": "This is VMX/debug-state handling during exception delivery, not instruction recognition or encoding validity.",
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Keep in a separate virtualization/runtime profile if implemented; no generic decoder vector.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "No decode or feature bit change."
+    },
+    {
+      "item_id": "MTL084",
+      "source_document_id": "792254-026",
+      "source_document_number": "792254",
+      "source_revision": "026",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11864",
+      "source_pdf_byte_length": 1276680,
+      "source_pdf_sha256": "281466c1d6a65aff00937e5ed1e9034ed13705bd5020d50ee8dabe92c9c94f6a",
+      "erratum_title": "Missing #UD fault for non-enumerated AVX-IFMA instructions",
+      "source_anchors": {
+        "detail_printed_pages": [
+          64,
+          65
+        ],
+        "summary_table_printed_pages": [
+          20
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary-table processor-line columns H 6P+8E, U 2P+8E and U Type4 2P+8E are defined in the header on printed page 11."
+      },
+      "source_problem_paraphrase": "AVX-IFMA instructions may fail to raise #UD when CPUID.07H.01H:EAX[23] (AVX_IFMA) is zero.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "classification_rationale": "This is product-specific exception behavior; it does not correct or negate the architectural AVX_IFMA feature bit.",
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Require AVX_IFMA=1 for the feature profile. Do not infer availability from a missing #UD on affected processors.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "Feature gate remains CPUID-based; no decode-vector mutation."
+    },
+    {
+      "item_id": "ARL067",
+      "source_document_id": "834774-025",
+      "source_document_number": "834774",
+      "source_revision": "025",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11866",
+      "source_pdf_byte_length": 1373186,
+      "source_pdf_sha256": "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7",
+      "erratum_title": "Instruction timeout VM exit will not set guest RFLAGS.RF during #UD",
+      "source_anchors": {
+        "detail_printed_pages": [
+          57
+        ],
+        "summary_table_printed_pages": [
+          22
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary table uses five status columns; the continuation rows do not reproduce their headings in the selected printed-page slice, so slot labels are preserved without assigning a processor-line meaning."
+      },
+      "source_problem_paraphrase": "An instruction-timeout VM exit during #UD delivery may fail to set guest RFLAGS.RF and cause repeated instruction breakpoints after guest resume.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "classification_rationale": "This changes VMX guest debug-state behavior, not instruction decoding.",
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "Keep outside the generic decode oracle.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "The summary table shows No Fix across all five status slots."
+    },
+    {
+      "item_id": "ARL078",
+      "source_document_id": "834774-025",
+      "source_document_number": "834774",
+      "source_revision": "025",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11866",
+      "source_pdf_byte_length": 1373186,
+      "source_pdf_sha256": "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7",
+      "erratum_title": "Undercount of performance monitoring events for Walk Pending",
+      "source_anchors": {
+        "detail_printed_pages": [
+          63
+        ],
+        "summary_table_printed_pages": [
+          23
+        ],
+        "status_columns": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "context": "Intel Specification Update summary table uses five status columns; the continuation rows do not reproduce their headings in the selected printed-page slice, so slot labels are preserved without assigning a processor-line meaning."
+      },
+      "source_problem_paraphrase": "DTLB load/store misses WALK_PENDING events may undercount under high page-walk concurrency.",
+      "technical_classification": "NO_DECODER_IMPACT",
+      "classification_rationale": "This is a performance-counter measurement defect only.",
+      "decoder_oracle_effect": "NO_CHANGE",
+      "feature_profile_treatment": "Keep outside the decoder and architectural feature profile.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix",
+          "No Fix"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "No instruction encoding or feature impact."
+    },
+    {
+      "item_id": "ARL079",
+      "source_document_id": "834774-025",
+      "source_document_number": "834774",
+      "source_revision": "025",
+      "source_pdf_url": "https://edc.intel.com/output/DownloadPdfDocument?id=11866",
+      "source_pdf_byte_length": 1373186,
+      "source_pdf_sha256": "1dda00ee76a3f8ac87e6127e31ec935c2ea90e9200f53b95d30599c3049758d7",
+      "erratum_title": "Missing #UD fault for non-enumerated AVX-IFMA instructions",
+      "source_anchors": {
+        "detail_printed_pages": [
+          63
+        ],
+        "summary_table_printed_pages": [
+          23
+        ],
+        "status_columns": [
+          "N/A",
+          "N/A",
+          "N/A",
+          "No Fix",
+          "N/A"
+        ],
+        "context": "Intel Specification Update summary table uses five status columns; the continuation rows do not reproduce their headings in the selected printed-page slice, so slot labels are preserved without assigning a processor-line meaning."
+      },
+      "source_problem_paraphrase": "AVX-IFMA instructions may fail to raise #UD when CPUID.07H.01H:EAX[23] indicates AVX_IFMA is not enumerated.",
+      "technical_classification": "PRODUCT_EXECUTION_ERRATUM",
+      "classification_rationale": "This repeats a product-specific exception anomaly; it does not change the architectural CPUID feature predicate or the decoder's feature gating.",
+      "decoder_oracle_effect": "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY",
+      "feature_profile_treatment": "AVX_IFMA remains unavailable when the CPUID bit is zero; absence of #UD is not feature proof.",
+      "product_applicability": {
+        "status": "SOURCE_STATUS_VECTOR_RECORDED_TARGET_PROFILE_NOT_SELECTED",
+        "product_status_vector": [
+          "N/A",
+          "N/A",
+          "N/A",
+          "No Fix",
+          "N/A"
+        ],
+        "selected_product_sku": false,
+        "exact_affected_stepping_mapping": "NOT_ASSERTED_BY_THIS_LEDGER",
+        "note": "The source product-line status vector is retained. This milestone does not select a Sharnou target SKU or infer additional exact stepping applicability."
+      },
+      "creates_decoder_vector": false,
+      "technical_disposition": "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN",
+      "second_human_reviewer": "NOT_CLAIMED",
+      "owner_approval": "NOT_REQUIRED_AND_NOT_CLAIMED",
+      "source_review_note": "Preserve the source's N/A/No Fix status vector; no product line is selected."
+    }
+  ]
+}

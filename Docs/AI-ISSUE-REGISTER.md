@@ -982,3 +982,10 @@ A3.2 is qualified at exact head `a6916aab5b6192e81ccf9b8ff58942446bfe3e91`, tree
 The 17 CPUID/stepping rows have exact A3.1 source bindings and passed the distinct bit-string versus mask/shift recomputation. This is not a second human review and is not CPU product qualification.
 
 Next milestone is **A3.3 Item-Level Intel Errata/Clarification/Decode-Impact Adjudication**. A3.4 catalog coverage remains after A3.3. No errata is yet adjudicated, no vectors are derived, and the corpus is not frozen. No owner approval is required or claimed.
+
+
+## 2026-12-03 — A3.3 targeted Intel errata adjudication and milestone sequence correction
+
+The controlling sequence is A3.0 applicability contract → A3.1 source-byte pinning → A3.2 CPUID/stepping transcription → A3.3 targeted item-level adjudication → A3.4 full Intel Specification Update catalog reconciliation → A4 AMD APM per-volume/source-use disposition → B/C/D. A3.2's 17/17 independent algorithmic field recomputation passed; no second human review is claimed.
+
+A3.3 classifies 16 targeted candidates: 11 product-execution errata, 5 no-decoder-impact controls, zero unresolved inside the candidate set. It does not claim full item-by-item review or catalog closure. A3.4 remains open. ADL004/MTL084/ARL079 missing-#UD behavior does not override CPUID gating; overlength exception-order cases do not alter the 15-byte maximum or memory-span safety. No SKU profile, vector or corpus is selected/created.

@@ -320,3 +320,89 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class R273IntelErrataImpactAdjudicationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ledger_path = ROOT / "Docs/H4.0-E.3.6.3-A3.3-Intel-Errata-Impact-Ledger.json"
+        cls.register_path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Register.json"
+        cls.contract_path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-Specification-Update-Applicability-Contract.md"
+        cls.ledger = json.loads(cls.ledger_path.read_text(encoding="utf-8"))
+        cls.register = json.loads(cls.register_path.read_text(encoding="utf-8"))
+        cls.items = {row["item_id"]: row for row in cls.ledger["items"]}
+
+    def test_a3_3_all_candidates_bind_exact_pinned_document_hash_and_printed_pages(self):
+        self.assertEqual(self.ledger["candidate_exit"]["candidate_count"], 16)
+        self.assertEqual(self.ledger["candidate_exit"]["candidates_adjudicated"], 16)
+        source_by_id = {row["document_id"]: row for row in self.ledger["source_set"]}
+        self.assertEqual(len(self.items), 16)
+        for item_id, row in self.items.items():
+            with self.subTest(item=item_id):
+                source = source_by_id[row["source_document_id"]]
+                self.assertEqual(row["source_pdf_sha256"], source["sha256"])
+                self.assertEqual(row["source_pdf_byte_length"], source["byte_length"])
+                self.assertTrue(row["source_pdf_url"].startswith("https://edc.intel.com/"))
+                self.assertTrue(row["source_anchors"]["detail_printed_pages"])
+                self.assertTrue(row["source_anchors"]["summary_table_printed_pages"])
+                self.assertEqual(row["technical_disposition"], "CANDIDATE_ADJUDICATED_WITHIN_TARGETED_SCREEN")
+
+    def test_a3_3_non_enumerated_feature_ud_anomalies_do_not_change_architectural_feature_gate(self):
+        for item_id in ("ADL004", "MTL084", "ARL079"):
+            row = self.items[item_id]
+            with self.subTest(item=item_id):
+                self.assertEqual(row["technical_classification"], "PRODUCT_EXECUTION_ERRATUM")
+                self.assertEqual(row["decoder_oracle_effect"], "NO_CHANGE_TO_ARCHITECTURAL_INSTRUCTION_RECOGNITION_OR_VALIDITY")
+                self.assertIn("CPUID", row["feature_profile_treatment"])
+                self.assertFalse(row["creates_decoder_vector"])
+
+    def test_a3_3_overlength_exception_priority_does_not_relax_length_or_dprb(self):
+        for item_id in ("ADL015", "ADL017", "ADL018", "ADL039"):
+            row = self.items[item_id]
+            with self.subTest(item=item_id):
+                self.assertEqual(row["technical_classification"], "PRODUCT_EXECUTION_ERRATUM")
+                self.assertEqual(row["architectural_max_instruction_length"], 15)
+                self.assertFalse(row["changes_dprb_protocol"])
+                self.assertFalse(row["permits_read_beyond_caller_span"])
+
+    def test_a3_3_topology_and_pmu_candidates_are_outside_decoder_oracle(self):
+        for item_id in ("ADL035", "MTL012", "MTL013", "MTL019", "ARL078"):
+            row = self.items[item_id]
+            with self.subTest(item=item_id):
+                self.assertEqual(row["technical_classification"], "NO_DECODER_IMPACT")
+                self.assertEqual(row["decoder_oracle_effect"], "NO_CHANGE")
+                self.assertFalse(row["creates_decoder_vector"])
+
+    def test_a3_3_classification_counts_and_candidate_fail_closed_state_are_exact(self):
+        self.assertEqual(self.ledger["classification_counts"], {
+            "PRODUCT_EXECUTION_ERRATUM": 11,
+            "NO_DECODER_IMPACT": 5,
+            "DECODE_RULE_CHANGE": 0,
+            "FEATURE_ENUMERATION_OR_GATING": 0,
+            "DOCUMENTATION_ONLY_CHANGE": 0,
+            "UNRESOLVED_POTENTIAL_DECODER_IMPACT": 0,
+        })
+        self.assertEqual(self.ledger["candidate_exit"]["unresolved_within_candidate_set"], 0)
+        self.assertEqual(self.ledger["governing_policy"]["second_human_reviewer"], "NOT_CLAIMED")
+        self.assertFalse(self.ledger["governing_policy"]["technical_qualification_requires_personal_owner_approval"])
+
+    def test_a3_3_does_not_claim_full_catalog_coverage_or_freeze_vectors(self):
+        self.assertFalse(self.ledger["candidate_exit"]["full_document_item_inventory_complete"])
+        self.assertFalse(self.ledger["candidate_exit"]["catalog_scope_exhaustive"])
+        self.assertEqual(self.ledger["residual_gates"]["a3_4_full_catalog_item_reconciliation"], "PENDING")
+        self.assertEqual(self.ledger["residual_gates"]["vectors_derived"], 0)
+        self.assertFalse(self.ledger["residual_gates"]["corpus_frozen"])
+
+    def test_a3_sequence_correction_is_machine_bound_and_has_no_owner_approval_gate(self):
+        sequence = [row["id"] for row in self.register["next_milestones"]]
+        self.assertEqual(sequence[:5], [
+            "E.3.6.3-A3.1", "E.3.6.3-A3.2", "E.3.6.3-A3.3",
+            "E.3.6.3-A3.4", "E.3.6.3-A4"
+        ])
+        self.assertEqual(self.register["a3_2_transcription_evidence"]["row_count"], 17)
+        self.assertEqual(self.register["a3_2_transcription_evidence"]["second_human_reviewer"], "NOT_CLAIMED")
+        self.assertEqual(self.register["a3_3_item_adjudication"]["candidates_adjudicated"], 16)
+        self.assertEqual(self.register["a3_3_item_adjudication"]["owner_approval"], "NOT_REQUIRED_AND_NOT_CLAIMED")
+        contract = self.contract_path.read_text(encoding="utf-8")
+        self.assertIn("## 11. Governing A3 sequence correction", contract)
+        self.assertIn("A3.4 — Full Intel Specification Update catalog coverage", contract)
