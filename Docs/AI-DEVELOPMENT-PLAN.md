@@ -3,7 +3,7 @@
 **Last maintained:** 2026-12-03 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
-**Current focus:** A4 per-volume AMD APM source-use/revision adjudication and A3.4.3 Intel authoritative catalog completeness; two current AMD volume byte identities now qualified, but the AMD source set is still PARTIAL.
+**Current focus:** A3.4.5/A3.4.6 Intel errata/stepping/source-scope closure, AMD APM source-use adjudication, then normative vector derivation and native decoder prerequisites. Latest branch head 0abe9f36105b360334613ce0add3ad1842582b72; A3.4.4 60/60 and same-head Stage 7A 170/158/23 passed.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
@@ -986,3 +986,26 @@ This is a per-volume exact-byte qualification, not rights or corpus authorizatio
 ### Remaining E.3.6.3 source gates
 
 A3.4.3 must compare declared Intel product/ISA scope with the full authoritative Intel EDC catalog. A3.4.4–A3.4.6 must close per-document errata/change inventory, affected product/stepping applicability and decoder impact. A4 must resolve Vol1/Vol4 official latest revisions, source-use permission and Vol5 access/use scope (or formally exclude affected decoder families). Then the closed vector schema, specification-derived corpus, native 64-bit pointer ABI, two independent decoders, PE analysis integration and physical-read boundary tests remain sequential gates.
+
+
+## 2026-12-03 — E.3.6.3 verified continuation
+
+### Qualified engineering increments
+
+- **A3.4.4:** exact-head Windows run `47156490622` at `0abe9f36105b360334613ce0add3ad1842582b72`, 60/60 tests. It preserves the full 103-row 835486 Rev017US summary (102 active, one Removed) and 15 anchored targeted detail screens. 87 active summary items remain unadjudicated; 835486 source PDF byte identity and exact stepping map are still missing. The 15 screens are provisional public-HTML interpretations, not source-byte or stepping qualification.
+- **Stage 7A / cross-artifact regression:** same-head run `47156490639` passed R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, encoding check 132 files and exact-head R2.7.10 evidence binding for 120 tracked files. Evidence artifact 15751946168 (11,866 bytes; SHA-256 `8fcd03f32704dce8a32d25a037aeb3f274bb309d57c4f6719dc3d3490d674fd2`).
+- **B vector contract:** 35/35 on head `20d99f3a58e2fc0b0e03656f825ea8694b1f6b84`, run 47153802338. It verifies schema and vector envelopes only; it invents no normative instruction vectors.
+- **C independent derivation/release gate:** 13/13 on head `09eb1974d8423155544c3ced5ad3fa83d2728775`, run 47154910788. It requires two independent derivations, exact source-anchor bindings, source-use/revision/errata/applicability/conflict gates, and an independent reviewer. The existing corpus remains empty and NOT_FROZEN.
+
+### Source coverage and evidence gaps that remain hard blockers
+
+1. Intel numeric candidates: 15/35 byte-pinned; 20 remain blocked. A3.4.2-B tooling is qualified (run 47129470794) but 5/5 selected legacy PDF requests returned HTTP 403 on both transports. Artifact 15735001889 is metadata-only evidence (1,896 bytes; SHA-256 `270a0ebe9d3361c5e76735cb89a6b9ad74bde72f886ede27f23d0c33ae456a7a`). Never bypass the access restriction or promote a 403 response to a source pin.
+2. Intel total source inventory: 26/46 byte-pinned overall. A3.4.3 metadata reconciliation passed 45/45 but captured 12 public EDC metadata records for 35 candidates; 631123 remains confidential and 20 candidate IDs are blocked. The evidence does not establish complete catalog export/pagination.
+3. A3.4.2-C reconciles 615213 as a delivery alias to 341079 but does not claim the legacy marketing redirect was directly observed. A3.4.2-D correctly leaves Core Series 2 with P-cores DEFERRED: no document ID, PDF, revision or hash is established.
+4. A3.4.4 has 15 targeted detail screens, not a complete item-level inventory. GNR11/20/61/62/70/71/76/77/78/83/90/96/99/102/103 are recorded as product/execution/trace/MSR/CET behaviors with no generic decode-validity or length change. The other 87 active rows and exact stepping maps remain open.
+5. AMD A4 independently pins Vol2 24593 Rev3.46 and Vol3 24594 Rev3.39. Vol1's official revision remains 3.24 (3.25 secondary-only); Vol4's official revision remains 3.26 (3.27 secondary-only); Vol5 is NDA-restricted. Source-use permission for Vol2/Vol3 remains NOT_ADJUDICATED. No AMD-derived corpus use is permitted by this status.
+6. The native ABI qualification remains limited to the internal pointer/length convention. Full external C ABI, stack argument and unwind interoperability still require separate exact tests.
+
+### Next gate sequence
+
+A3.4.5: item-level change/errata/clarification applicability, anchored only to verified document revisions and affected steppings. A3.4.6: close declared Intel source scope or produce explicit DEFER/EXCLUDE rows where official access is unavailable. A4: adjudicate source-use permission for AMD volumes or formally narrow supported vendor scope. Only then may C receive normative, rights-cleared source packages and independently derived expected results; the corpus must pass a separate freeze review. After that: full native ABI, independent Decoder A/B implementation, differential/fuzz qualification, and DPRB hardware-watchpoint/guard-page proof. Native decoder implementation is not authorized by a passing schema/verifier test alone.

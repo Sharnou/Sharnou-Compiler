@@ -1100,3 +1100,31 @@ Final documentation-bearing HEAD `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5` pass
 - Source-use permission and corpus eligibility remain unadjudicated. No raw manual bytes were uploaded or stored. A4 overall is PARTIAL: Vol1 3.25 and Vol4 3.27 lack official page confirmation; Vol5 3.16 is NDA-restricted.
 - Same-head Stage 7A run `47133167397`: R2.6 170; R2.7.1–R2.7.10 158; Stage7A 23/23; evidence binding 116 tracked files.
 - Next source gates: A3.4.3 authoritative Intel EDC catalog completeness; A3.4.4–A3.4.6 Intel errata/change/applicability closure; A4 remaining AMD source revisions and terms. Corpus and native Decoder A/B remain blocked.
+
+
+## 2026-12-03 — Exact-head Reverse Engineering status update
+
+### A3.4.4 — targeted Intel errata expansion qualified (not full errata closure)
+
+- Exact-head run `47156490622`, commit `0abe9f36105b360334613ce0add3ad1842582b72`, job `144431816824`: **60/60 PASS**.
+- Full Rev017US summary table: 103 rows, 102 active, GNR28 Removed. Fifteen selected detailed items have HTML anchors and explicit decoder-impact classifications: GNR11, GNR20, GNR61, GNR62, GNR70, GNR71, GNR76, GNR77, GNR78, GNR83, GNR90, GNR96, GNR99, GNR102 and GNR103.
+- **87 active item details remain unadjudicated.** 835486 PDF byte identity, exact affected-stepping table mapping and source-use decision remain open. No normative vectors or corpus eligibility were promoted. Keep the broad Intel errata scope blocker open.
+
+### E.3.6.3-B and C — contract gates qualified
+
+- B vector contract: 35/35 on exact head `20d99f3a58e2fc0b0e03656f825ea8694b1f6b84` (run 47153802338). Schema/verifier correctness only; zero vectors created.
+- C derivation/corpus release gate: 13/13 on exact head `09eb1974d8423155544c3ced5ad3fa83d2728775` (run 47154910788). Synthetic packages cannot be corpus-eligible; normative candidates require two distinct derivations, source anchors, cleared source-use/current revision/errata/applicability/conflict state and independent review. Corpus remains empty and NOT_FROZEN.
+
+### Source and native execution blockers retained
+
+- A3.4.2-B run 47129470794 succeeded as an acquisition tool, not as source coverage: five Intel PDF candidates were all paired HTTP 403; 0/5 pins. Metadata-only artifact 15735001889, 1,896 bytes, SHA-256 `270a0ebe9d3361c5e76735cb89a6b9ad74bde72f886ede27f23d0c33ae456a7a`. Do not bypass.
+- A3.4.3 metadata reconciliation passed 45/45, but catalogue completeness remains PARTIAL (12 public EDC metadata records captured; 20 candidate IDs blocked; 631123 confidential).
+- A3.4.2-C corrects 615213 alias relation to 341079; A3.4.2-D explicitly defers the Core Series 2 P-core identity with no document ID/PDF/revision/hash.
+- A4 exact-byte acquisition: AMD Vol2/Vol3 are pinned (24593 Rev3.46 and 24594 Rev3.39); source-use permission NOT_ADJUDICATED. Vol1/Vol4 newer revision claims remain secondary-only; Vol5 NDA-restricted.
+- Native Decoder A/B have not started. Full external ABI, unwind/stack arguments and physical-read guard-page/watchpoint qualification remain open. The reverse-engineering system is not yet complete.
+
+### Current exact-head regression
+
+Same-head Stage 7A run 47156490639 / job 144431816846 passed R2.6 170; R2.7.1–R2.7.10 158; Stage 7A 23/23; UTF-8 checks 132 files; R2.7.10 evidence binding 120 tracked files. Artifact 15751946168 (11,866 bytes; SHA-256 `8fcd03f32704dce8a32d25a037aeb3f274bb309d57c4f6719dc3d3490d674fd2`).
+
+PR #128 remains OPEN / DRAFT / UNMERGED; no merge, default-branch promotion or owner-acceptance event is claimed.
