@@ -230,7 +230,8 @@ class R278SourceAcquisitionEvidenceTests(unittest.TestCase):
         import re
         from Tools.E3_6_3.cpuid_signature import decode_cpuid_signature
         path = ROOT / "Docs/H4.0-E.3.6.3-A3-Intel-CPUID-Stepping-Transcription.json"
-        rows = json.loads(path.read_text(encoding="utf-8"))["transcription_rows"]
+        data = json.loads(path.read_text(encoding="utf-8"))
+        rows = data["transcription_rows"]
 
         def independent_bit_slice_decode(signature):
             if not isinstance(signature, str) or re.fullmatch(r"0[xX][0-9a-fA-F]{1,8}", signature) is None:
