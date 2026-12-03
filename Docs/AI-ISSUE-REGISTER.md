@@ -1060,3 +1060,13 @@ Final documentation-bearing HEAD `04c89f810a5eb2097c97bdfd8b4d51f91b263bf5` pass
 - Same-head Stage 7A run `47113954515` passed R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, evidence binding 109 tracked inputs.
 - The canonical source register has not been changed. Four route PDFs are provisional and are not added to the source pin denominator until cover/revision and errata impact review.
 - Next target is A3.4.2 legacy URL/title-only reference reconciliation. Preserve AMD source-use blocker, corpus-not-frozen status, native ABI/decoder/physical-read blockers, M1–M6 baseline provenance issue and historical ABI audit.
+
+
+## B5 — A3.4.2-B legacy Intel PDF byte acquisition (2026-12-03)
+
+- Five explicit candidate document URLs are listed in the A3.4.2-B candidate manifest: 714071, 334663, 730694, 332317 and 338014.
+- The pipeline uses independent HttpClient/HttpWebRequest retrieval, a closed Intel HTTPS host allowlist, per-redirect host validation, PDF framing checks, 20 MiB memory cap, exact byte/hash equality and metadata-only artifact output.
+- Source-use permission, current revision, errata applicability and processor scope remain separate gates. The new eligibility predicate rejects a byte pin unless all are explicitly adjudicated.
+- The first workflow attempts revealed and repaired the malformed Windows artifact upload path. The redirect-evidence mutation test's expected source-head pin was corrected.
+- **Status: IMPLEMENTATION PRESENT; FINAL CURRENT-HEAD QUALIFICATION PENDING.** Do not mark byte-pin success from workflow completion alone; inspect all five result rows, exact run/head binding and metadata artifact. HTTP 403 remains a blocker; do not bypass it.
+- Canonical Intel source counts remain unchanged. No new hashes have been promoted to the canonical source register.
