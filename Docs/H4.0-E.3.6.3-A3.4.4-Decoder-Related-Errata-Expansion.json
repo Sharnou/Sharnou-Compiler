@@ -75,9 +75,9 @@
     },
     "removed_row_count": 1,
     "active_summary_row_count": 102,
-    "detail_screen_status": "TARGETED_FIFTEEN_ITEM_PUBLIC_HTML_DETAIL_SCREEN",
-    "detail_screen_item_count": 15,
-    "remaining_detail_rows": "87_ACTIVE_SUMMARY_ROWS_NOT_YET_SEMANTICALLY_ADJUDICATED",
+    "detail_screen_status": "TARGETED_NINETEEN_ITEM_PUBLIC_HTML_DETAIL_SCREEN",
+    "detail_screen_item_count": 19,
+    "remaining_detail_rows": "83_ACTIVE_SUMMARY_ROWS_NOT_YET_SEMANTICALLY_ADJUDICATED",
     "pdf_byte_pin_status": "NOT_PINNED",
     "canonical_pin_promotion": false
   },
@@ -997,6 +997,117 @@
       "feature_profile_treatment": "This is a microarchitectural execution-latency behavior; instruction bytes and decode semantics are not changed.",
       "creates_decoder_vector": false,
       "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR80",
+      "title": "ICR Read May Not Generate an APIC-Access VM Exit",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          912,
+          916
+        ],
+        "summary_table_row": "GNR80",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "When virtualize APIC accesses and IPI virtualization are enabled while virtual-interrupt delivery and APIC-register virtualization are disabled, an MMIO read of the Interrupt Command Register may return data from the virtual-APIC page instead of causing the expected APIC-access VM exit.",
+      "technical_classification": "PRODUCT_VIRTUALIZATION_EXECUTION_ERRATUM",
+      "affected_domain": "APIC_VIRTUALIZATION_AND_VM_EXIT_SEMANTICS",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_operations": [
+          "MMIO read of APIC ICR"
+        ],
+        "instruction_recognition_changed": false,
+        "instruction_length_changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This is VMX/APIC virtualization behavior for an MMIO access and VM-exit condition, not a change to any instruction encoding or boundary. It must not generate a generic opcode vector.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR81",
+      "title": "MPX_FUSE_OVERRIDE Register May Trigger General Protection Fault",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          920,
+          928
+        ],
+        "summary_table_row": "GNR81",
+        "summary_status": "Fixed"
+      },
+      "source_problem": "Writes to the MPX_FUSE_OVERRIDE MSR (0xA6) may enable the deprecated Intel MPX feature, and a general-protection exception may occur.",
+      "technical_classification": "PRODUCT_MSR_CONFIGURATION_ERRATUM",
+      "affected_domain": "MSR_CONFIGURATION_AND_FEATURE_FUSE_BEHAVIOR",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [
+          "WRMSR"
+        ],
+        "encoding_validity_changed": false,
+        "instruction_length_changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "The item concerns the runtime effect of writing a particular MSR and a product-specific #GP consequence. WRMSR decode remains unchanged; MPX feature availability and MSR behavior are distinct from generic instruction recognition.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR93",
+      "title": "Overwritten Turbo Ratio Limit MSR (1ADh)",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          1016,
+          1023
+        ],
+        "summary_table_row": "GNR93",
+        "summary_status": "Fixed"
+      },
+      "source_problem": "When Intel Speed Select Technology - Turbo Frequency is enabled, turbo ratio limit consolidation logic may overwrite user-configured values in the TURBO_RATIO_LIMIT_RATIOS MSR (0x1AD), affecting frequency capping.",
+      "technical_classification": "PRODUCT_MSR_CONFIGURATION_ERRATUM",
+      "affected_domain": "MSR_CONFIGURATION_AND_POWER_PERFORMANCE_CONTROL",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [
+          "RDMSR",
+          "WRMSR"
+        ],
+        "encoding_validity_changed": false,
+        "instruction_length_changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This affects product MSR state and frequency-control results, not RDMSR/WRMSR encodings, operands or instruction length. Keep MSR feature configuration separate from decode validity.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR95",
+      "title": "Incorrect Guest RFLAGS.RF on VM Entry",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          1032,
+          1040
+        ],
+        "summary_table_row": "GNR95",
+        "summary_status": "No Fix"
+      },
+      "source_problem": "When user-interrupt support is enabled (CR4.UINTR=1) and a VM exit occurs during user-interrupt delivery because of a fault, the processor may incorrectly set guest RFLAGS.RF to 1 on VM entry.",
+      "technical_classification": "PRODUCT_VIRTUALIZATION_EXECUTION_ERRATUM",
+      "affected_domain": "UINTR_AND_VMX_GUEST_RFLAGS_STATE",
+      "architectural_decode_rule": {
+        "changed": false,
+        "recognized_instructions": [],
+        "instruction_recognition_changed": false,
+        "instruction_length_changed": false
+      },
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "This is a VM-entry guest-state anomaly coupled to user-interrupt delivery. It changes runtime state behavior, not instruction decoding, instruction length or generic validity.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
     }
   ],
   "cross_document_existing_adjudications": [
@@ -1059,7 +1170,7 @@
   "result": {
     "summary_rows": 103,
     "active_rows": 102,
-    "detailed_public_html_screen_rows": 15,
+    "detailed_public_html_screen_rows": 19,
     "cross_document_existing_refs": 4,
     "source_document_835486_byte_pinned": false,
     "source_use_terms_cleared": false,
@@ -1069,7 +1180,7 @@
     "decoder_vectors_derived": 0,
     "corpus_frozen": false,
     "technical_state": "NOT_FULLY_QUALIFIED",
-    "remaining_active_summary_rows_not_detail_adjudicated": 87
+    "remaining_active_summary_rows_not_detail_adjudicated": 83
   },
   "expansion_document": {
     "document_id": "835486",
