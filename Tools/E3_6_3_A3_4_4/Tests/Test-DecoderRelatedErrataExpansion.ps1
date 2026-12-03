@@ -16,7 +16,7 @@ function Test-Ledger($x){
  if($x.governing_policy.canonical_source_register_modified -ne $false -or $x.governing_policy.decoder_vectors_derived -ne $false -or $x.governing_policy.corpus_frozen -ne $false){return $false}
  foreach($r in $x.targeted_detail_adjudications){
   if(@($x.summary_table_rows|Where-Object{$_.erratum_id -eq $r.item_id}).Count -ne 1){return $false}
-  if($r.source_document_id -ne '835486-017US' -or $r.technical_classification -ne 'PRODUCT_EXECUTION_ERRATUM'){return $false}
+  if($r.source_document_id -ne '835486-017US' -or @('PRODUCT_EXECUTION_ERRATUM','PLATFORM_SECURITY_OR_MANAGEMENT_ERRATUM') -notcontains $r.technical_classification){return $false}
   if($r.creates_decoder_vector -ne $false -or $r.adjudication_status -notmatch '^PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW'){return $false}
  }
  $g83=@($x.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR83'})[0]
@@ -33,8 +33,16 @@ Assert-True ($j.inventory.summary_row_count -eq 103 -and $j.inventory.active_sum
 Assert-True (@($j.summary_table_rows.erratum_id|Select-Object -Unique).Count -eq 103) 'all summary row IDs are unique'
 Assert-True (@($j.summary_table_rows|Where-Object{$_.erratum_id -eq 'GNR28' -and $_.status -eq 'Removed'}).Count -eq 1) 'removed GNR28 is preserved as Removed, not silently dropped'
 Assert-True (@($j.summary_table_rows|Where-Object{$_.erratum_id -eq 'GNR83' -and $_.status -eq 'No Fix'}).Count -eq 1) 'GNR83 summary row status is preserved'
-Assert-True ($j.targeted_detail_adjudications.Count -eq 5) 'five targeted detail records are explicitly represented'
-Assert-True (@($j.targeted_detail_adjudications.item_id|Select-Object -Unique).Count -eq 5) 'five targeted detail IDs are unique'
+Assert-True ($j.targeted_detail_adjudications.Count -eq 7) 'seven targeted detail records are explicitly represented'
+Assert-True ($j.targeted_detail_adjudications.Count -eq 7 -and $j.inventory.detail_screen_item_count -eq 7) 'seven selected erratum details are screened'
+Assert-True (@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR102' -and $_.technical_classification -eq 'PLATFORM_SECURITY_OR_MANAGEMENT_ERRATUM' -and $_.creates_decoder_vector -eq $false}).Count -eq 1) 'GNR102 is classified as platform certificate/attestation behavior, not decoder validity'
+Assert-True (@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR103' -and $_.technical_classification -eq 'PLATFORM_SECURITY_OR_MANAGEMENT_ERRATUM' -and $_.creates_decoder_vector -eq $false}).Count -eq 1) 'GNR103 is classified as platform management telemetry, not decoder validity'
+Assert-True (@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR102' -and $_.source_anchor.html_detail_lines[0] -eq 1091 -and $_.source_anchor.html_detail_lines[1] -eq 1098}).Count -eq 1) 'GNR102 detail anchor is tied to the official 017US HTML page'
+Assert-True (@($j.targeted_detail_adjudications|Where-Object{$_.item_id -eq 'GNR103' -and $_.source_anchor.html_detail_lines[0] -eq 1099 -and $_.source_anchor.html_detail_lines[1] -eq 1106}).Count -eq 1) 'GNR103 detail anchor is tied to the official 017US HTML page'
+Assert-True ($j.expansion_document.revision_history_status -eq '017US_REVISION_HISTORY_HTML_VERIFIED' -and $j.expansion_document.latest_revision_change -match 'GNR102 and GNR103') 'revision history binds the two new detail rows to 017US'
+Assert-True ($j.result.remaining_active_summary_rows_not_detail_adjudicated -eq 95 -and $j.result.full_errata_detail_inventory_complete -eq $false) 'remaining 95 active rows are kept explicitly unadjudicated'
+
+Assert-True (@($j.targeted_detail_adjudications.item_id|Select-Object -Unique).Count -eq 7) 'seven targeted detail IDs are unique'
 Assert-True (@($j.cross_document_existing_adjudications.item_id|Select-Object -Unique).Count -eq 4) 'four existing A3.3 items are referenced without duplicate item creation'
 Assert-True ($j.expansion_document.classification -eq 'Public' -and $j.expansion_document.revision -eq '017US') 'public document metadata and revision are explicit'
 Assert-True ($j.expansion_document.pdf_byte_pin_status -eq 'NOT_PINNED' -and $null -eq $j.expansion_document.pdf_sha256) 'public HTML is not misrepresented as a byte pin'
@@ -63,5 +71,5 @@ $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.summary_table_rows=@($bad
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'summary row missing'}} 'mutation: missing summary row is detected'
 $bad=$j|ConvertTo-Json -Depth 40|ConvertFrom-Json;$bad.governing_policy.corpus_frozen=$true
 Assert-Rejects {if(-not(Test-Ledger $bad)){throw 'corpus frozen'}} 'mutation: corpus freeze cannot be promoted by errata inventory'
-if($script:passed -ne 29){throw ('Expected 29 assertions; actual '+$script:passed)}
-Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/29 PASS')
+if($script:passed -ne 36){throw ('Expected 36 assertions; actual '+$script:passed)}
+Write-Host ('A3.4.4 Intel errata expansion tests: '+$script:passed+'/36 PASS')

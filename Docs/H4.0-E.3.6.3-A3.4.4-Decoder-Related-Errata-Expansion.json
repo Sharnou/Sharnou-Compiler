@@ -12,7 +12,8 @@
       "PRODUCT_EXECUTION_ERRATUM",
       "DOCUMENTATION_ONLY_CHANGE",
       "NO_DECODER_IMPACT",
-      "UNRESOLVED_POTENTIAL_DECODER_IMPACT"
+      "UNRESOLVED_POTENTIAL_DECODER_IMPACT",
+      "PLATFORM_SECURITY_OR_MANAGEMENT_ERRATUM"
     ],
     "public_html_detail_is_not_a_pdf_byte_pin": true,
     "item_classification_is_not_source_use_permission": true,
@@ -74,9 +75,9 @@
     },
     "removed_row_count": 1,
     "active_summary_row_count": 102,
-    "detail_screen_status": "TARGETED_FIVE_ITEM_PUBLIC_HTML_DETAIL_SCREEN",
-    "detail_screen_item_count": 5,
-    "remaining_detail_rows": "NOT_YET_SEMANTICALLY_ADJUDICATED",
+    "detail_screen_status": "TARGETED_SEVEN_ITEM_PUBLIC_HTML_DETAIL_SCREEN",
+    "detail_screen_item_count": 7,
+    "remaining_detail_rows": "95_ACTIVE_SUMMARY_ROWS_NOT_YET_SEMANTICALLY_ADJUDICATED",
     "pdf_byte_pin_status": "NOT_PINNED",
     "canonical_pin_promotion": false
   },
@@ -732,6 +733,49 @@
       "creates_decoder_vector": false,
       "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING",
       "source_document_id": "835486-017US"
+    },
+    {
+      "item_id": "GNR102",
+      "title": "DICE AliasID Certificate DiceTcbInfo Encoding Deviation",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          1091,
+          1098
+        ],
+        "summary_table_row": "GNR102",
+        "summary_status": "No Fix",
+        "revision_history": "017US added GNR102 to GNR103 in October 2026"
+      },
+      "source_problem": "The DICE AliasID certificate encodes the DiceTcbInfo extension (OID 2.23.133.5.4.1) with an extra wrapping SEQUENCE not permitted by the ASN.1 definition in Section 7.3 of the TCG DICE Attestation Architecture v1.2.",
+      "technical_classification": "PLATFORM_SECURITY_OR_MANAGEMENT_ERRATUM",
+      "affected_domain": "DEVICE_IDENTITY_AND_ATTESTATION_CERTIFICATE_PARSING",
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "Certificate/attestation parser interoperability issue; not an instruction decoder feature, instruction encoding, or CPU feature gate.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
+    },
+    {
+      "item_id": "GNR103",
+      "title": "PIROM Core Count Incorrect SST-PP Reporting",
+      "source_document_id": "835486-017US",
+      "source_anchor": {
+        "html_detail_lines": [
+          1099,
+          1106
+        ],
+        "summary_table_row": "GNR103",
+        "summary_status": "No Fix",
+        "revision_history": "017US added GNR102 to GNR103 in October 2026"
+      },
+      "source_problem": "The PIROM Number of Cores field on certain Xeon 6700/6500-series processors incorrectly reports SST-PP0 core count. Affected listed SKUs: 6725P, 6730P, 6535P, 6741P, 6745P, 6747P, and 6750P.",
+      "technical_classification": "PLATFORM_SECURITY_OR_MANAGEMENT_ERRATUM",
+      "affected_domain": "PLATFORM_INVENTORY_AND_MANAGEMENT_TELEMETRY",
+      "decoder_oracle_effect": "NO_CHANGE_TO_AMD64_INSTRUCTION_RECOGNITION_VALIDITY_OR_LENGTH",
+      "feature_profile_treatment": "BMC/management-reporting anomaly. Intel directs management firmware to use PECI or SMBIOS Type 4 populated by BIOS from CPUID leaf 0x1F; this does not change CPUID decode semantics or instruction support.",
+      "workaround": "Use PECI or SMBIOS Type 4 (populated by BIOS from CPUID leaf 0x1F) for the core count.",
+      "creates_decoder_vector": false,
+      "adjudication_status": "PROVISIONAL_PUBLIC_HTML_DETAIL_REVIEW_PENDING_SOURCE_PDF_BYTE_PIN_AND_STEPPING_MAPPING"
     }
   ],
   "cross_document_existing_adjudications": [
@@ -779,7 +823,9 @@
     "MTL084 and ARL079 remain existing A3.3 rows; this expansion links them without duplicating or reclassifying their canonical source evidence.",
     "835486 is public HTML evidence only. No PDF byte hash, exact stepping mapping or canonical source pin is asserted.",
     "Every remaining 835486 summary entry is inventoried but not detail-adjudicated by this increment.",
-    "The full 35-ID Intel universe, full EDC catalog, other blocked-document details, all specification changes/clarifications and full product applicability remain open."
+    "The full 35-ID Intel universe, full EDC catalog, other blocked-document details, all specification changes/clarifications and full product applicability remain open.",
+    "GNR102 is a DICE certificate ASN.1 encoding/conformance erratum, not an AMD64 instruction decode or CPU feature-gating change.",
+    "GNR103 is a PIROM/SST-PP platform inventory reporting erratum; the listed SKU scope and PECI/SMBIOS workaround do not change CPUID instruction decoding or the decoder's CPU feature model."
   ],
   "exit_gates": [
     "A3.4.4-B: acquire and independently byte-pin 835486 Rev017US if public access permits; otherwise preserve a typed blocker and do not bypass access restrictions.",
@@ -792,7 +838,7 @@
   "result": {
     "summary_rows": 103,
     "active_rows": 102,
-    "detailed_public_html_screen_rows": 5,
+    "detailed_public_html_screen_rows": 7,
     "cross_document_existing_refs": 4,
     "source_document_835486_byte_pinned": false,
     "source_use_terms_cleared": false,
@@ -801,7 +847,8 @@
     "exact_stepping_applicability_complete": false,
     "decoder_vectors_derived": 0,
     "corpus_frozen": false,
-    "technical_state": "NOT_FULLY_QUALIFIED"
+    "technical_state": "NOT_FULLY_QUALIFIED",
+    "remaining_active_summary_rows_not_detail_adjudicated": 95
   },
   "expansion_document": {
     "document_id": "835486",
@@ -818,6 +865,9 @@
     "pdf_byte_length": null,
     "source_use_permission": "NOT_ADJUDICATED",
     "product_scope": "Birch Stream Xeon 6900/6700/6500 Series processors with P-Cores",
-    "note": "The EDC page identifies ID 835486, date 10/14/2026, revision 017US and Public classification. This record binds the summary/detail HTML evidence only; it does not claim byte identity or exact affected stepping mapping."
+    "note": "The EDC page identifies ID 835486, date 10/14/2026, revision 017US and Public classification. This record binds the summary/detail HTML evidence only; it does not claim byte identity or exact affected stepping mapping.",
+    "revision_history_status": "017US_REVISION_HISTORY_HTML_VERIFIED",
+    "revision_history_url": "https://edc.intel.com/content/www/us/en/design/products-and-solutions/processors-and-chipsets/birch-stream/xeon-6900-6700-6500-series-processors-with-p-cores-specification-update/revision-history/",
+    "latest_revision_change": "017US added GNR102 and GNR103 and updated GNR56 and GNR98; October 2026."
   }
 }
