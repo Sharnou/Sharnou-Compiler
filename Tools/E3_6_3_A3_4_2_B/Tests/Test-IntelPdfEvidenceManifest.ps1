@@ -58,7 +58,7 @@ $bad=$sample|ConvertTo-Json -Depth 20|ConvertFrom-Json;$bad.results[0].status='U
 Assert-Rejects {Test-IntelPdfEvidenceManifest -Manifest $bad -ExpectedHead 'c66a23de1014e3e2cfc68296089f134796485b78' -ExpectedRunId '47119083458'} 'unknown row status rejected'
 $partial=$sample|ConvertTo-Json -Depth 20|ConvertFrom-Json
 $row=$partial.results[0]
-$row.status='BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED';$row.first_status_code=200;$row.second_status_code=200
+$row.status='BYTE_PINNED_AND_INDEPENDENTLY_REVERIFIED';$row.first_status_code=200;$row.second_status_code=200;$row.first_content_type='application/pdf';$row.second_content_type='application/pdf'
 $row.first_sha256='a'*64;$row.second_sha256='a'*64;$row.sha256='a'*64
 $row.byte_length=5000;$row.first_byte_length=5000;$row.second_byte_length=5000
 $partial.byte_pinned_count=1;$partial.blocked_count=4
