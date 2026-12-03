@@ -25,7 +25,7 @@
     },
     {
       "path": "Docs/H4.0-E.3.6.2-Decoder-Architecture.md",
-      "git_blob_sha1": "bf3254cb2551b11dcc191efe1225be0c7c10aeaa"
+      "git_blob_sha1": "ac5014e5b76cc5041f81d4166b24a2e9145d34e6"
     },
     {
       "path": "Docs/H4.0-E.3.6.2-R2.1-R2.2-Status-and-Boundary-Semantics.md",
@@ -7909,6 +7909,15 @@
           }
         ]
       }
-    ]
+    ],
+    "r3_governance_reconciliation": {
+      "path": "Docs/H4.0-E.3.6.2-Decoder-Architecture.md",
+      "previous_git_blob_sha1": "bf3254cb2551b11dcc191efe1225be0c7c10aeaa",
+      "current_git_blob_sha1": "ac5014e5b76cc5041f81d4166b24a2e9145d34e6",
+      "source_commit": "fc1fe720b7e3474e46cc98977594dd7ed5ed5427",
+      "reason": "R3 evidence-only governance supersession was appended to the decoder architecture document. The R2.7.2 source-artifact crosswalk retained the previous document blob and caused exact-byte regressions; this refresh binds the current source artifact.",
+      "previous_value_preserved": true,
+      "status": "CURRENT_SOURCE_BLOB_RECONCILED"
+    }
   }
 }
