@@ -67,6 +67,11 @@ jobs:
           Get-Content -LiteralPath $testLog | ForEach-Object { Write-Host $_ }
           if ($testExit -ne 0) { exit $testExit }
 
+      - name: Re-run NC.3A processor observation contract suite
+        shell: powershell
+        run: |
+          python -I -S .\Tests\NC_3A\run_tests.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run native compiler control-flow tests
         shell: powershell
         run: |
