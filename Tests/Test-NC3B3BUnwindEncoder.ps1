@@ -209,9 +209,10 @@ export fn Alpha(string left, string right) {
     let equal = sh_string_equal(left, right);
     return equal + 1;
 }
-export fn Beta(int value) {
-    let adjusted = value + 3;
-    return adjusted / value;
+export fn Beta(string left, string right) {
+    let length = sh_string_length(left);
+    let divisor = length - 1;
+    return length / divisor;
 }
 fn Inner(int value) {
     let adjusted = value + 3;
