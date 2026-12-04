@@ -231,7 +231,7 @@ A processor CPUID profile is processor identification/capability observation, no
 4. Close the Windows x64 unwind strategy for the CPUID call boundary and surrounding Sharnou caller, including exception/failure paths.
 5. Implement a CPUID-specific result adapter and tests for exact EAX/ECX leaf/subleaf inputs and atomic EAX/EBX/ECX/EDX output, including a nonzero subleaf.
 6. Verify the generated PE import table; direct CPUID must not add unapproved imports.
-7. PASS on current candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1: NC.3A 62/62, R2.6 170/170, R2.7 158/158, Stage 7A 23/23 and NC.3B.1 stack probe. DLL/host/ABI regressions passed on preceding code/test head 1d18c5110fa23061510c86f928b3da0a9d985256.
+7. PASS on current candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1, Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013): NC.3A 62/62, R2.6 170/170, R2.7 158/158, Stage 7A 23/23 and NC.3B.1 stack probe. DLL/host/ABI regressions passed on preceding code/test head 1d18c5110fa23061510c86f928b3da0a9d985256.
 8. PASS for currently configured branch-native regression workflows on their recorded exact heads. A future CPUID implementation must add exact-head CPUID tests and rerun them before GO.
 9. User-PC installation boundary: only Sharnou Engine.exe is permitted. Confirm no external installation/download is required.
 10. Verify no C++, C++ wrapper, CMake, AOCL build system or SimNow artifact enters the diff; REA review is mandatory for any prospective external source/data/docs.
@@ -275,3 +275,7 @@ These documents are linked as technical references. Their text is not copied int
 - Isolated stack-probe run [47352234261](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352234261), job 145107387280: SUCCESS, 4/4; frame size 0x36A0; executable SHA-256 903C45CDF3A0BFE11F09B9D9EB0C34684F01610CAB00FF293C1CA571211D743F.
 - The user's PC installation policy remains: Sharnou Engine.exe is the only program permitted to be downloaded and installed. CI used pre-provisioned Windows runner software only. No external program was installed on the user's PC.
 - No CPUID/XGETBV instruction was emitted or executed. NC.3B remains NO_GO_FOR_CPUID_EXECUTION due to RBX preservation, unwind policy and wire-ABI ownership/length decision.
+
+### NC.3A revalidation on NC.3B candidate — run 47354563013
+
+The NC.3B branch workflow now reruns the NC.3A schema/semantic suite on the exact candidate head. Run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013), job 145115539780, head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1, passed NC.3A 62/62, R2.6 170/170, R2.7 158/158, frozen Stage 7A 23/23, NC.3B.1 stack-probe 4/4, and R2.7.10 evidence binding for 124 inputs. Artifact 15851541082 (12,205 bytes; ZIP SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1). This closes the contract-suite regression on the current NC.3B candidate, not native CPUID qualification.
