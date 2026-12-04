@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - audit/h4-e36-2-decoder-contract
-      - nc3b/readiness-audit
     paths:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Tools/SharnouPEVerify.ps1'
