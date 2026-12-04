@@ -2653,3 +2653,15 @@ The two existing Windows workflows passed on the starting documentation head `41
 
 ### Exact-head validation note
 This work changes documentation only. The push will trigger Windows workflows. Do not claim qualification until the new final commit SHA is queried and the corresponding workflow runs conclude successfully. Prior runs on HEAD `6b5f10622ff4382a8b8334e0d1191afc948e10d6` do not qualify later documentation commits.
+
+
+### Final plan synchronization — 2026-12-04
+
+- Master development plan `Docs/AI-DEVELOPMENT-PLAN.md` now explicitly supersedes the previous vendor-manual request path with the user-directed no-contact GitHub-only strategy. It prohibits promoting implementation consensus into E.3.6.7 normative truth.
+- Latest completed governance/source-audit commit before this session-state update: `8e7ff2839c25b378286f837974bedcce5bf6858f`.
+- Active milestone tracker: `Docs/H4.0-E.3.6.5-Authority-Reentry-Next-Milestones.md`; active evidence report: `Docs/H4.0-E.3.6.5.6-AMD-ROCm-GitHub-Only-Source-Pivot.md`.
+- R1 Intel/AMD request drafts and contact-routing record are archived and marked SUPERSEDED / DO NOT SEND.
+- The no-contact engineering target sequence is NC.1 license/source ledger, NC.2 AOCL-Utils CPUID boundary, NC.3 AMD CPU profile layer, NC.4 licensed non-normative decoder-oracle matrix, NC.5 non-normative compatibility corpus; separate GFX-NC.1 AMDGPU ISA source inventory.
+- No vendor contact occurred. No manual/PPR/ROCm ISA payload, AOCL SimNow profile data, or third-party mirror payload was ingested.
+- Exact normative gates remain unchanged: positive normative source admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED under existing normative contract; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+- The documentation push triggers Windows Actions. Do not claim exact-head workflow success until the resulting runs are queried for the final session-state commit.
