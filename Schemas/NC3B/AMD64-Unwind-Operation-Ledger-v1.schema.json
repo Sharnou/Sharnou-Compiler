@@ -142,6 +142,15 @@
           "state_interval_end": {
             "type": "integer",
             "minimum": 1
+          },
+          "allocation_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 8,
+            "maximum": 4294967295,
+            "multipleOf": 8
           }
         }
       }
