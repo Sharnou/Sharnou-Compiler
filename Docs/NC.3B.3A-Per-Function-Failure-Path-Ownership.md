@@ -224,3 +224,27 @@ NC.3B.3A must:
 - reject any call instruction or unclassified control-flow operation inside the formal prologue unless it is an explicitly admitted and separately tested stack-probe sequence.
 
 The entry's unwind record must describe only genuine prologue operations. The main entry body may then call the existing Windows API under the normal Win64 call-alignment/home-space contract.
+
+
+### 8.5 Initial version-1 profile forbids body-only nonvolatile save phases
+
+The NC.3B.3B initial encoder profile deliberately supports Flags=0 and does not implement UNW_FLAG_CHAININFO. Therefore, the initial NC.3B.3A implementation must not leave a nonvolatile register saved only during a body interval.
+
+Required policy:
+- Determine each function's nonvolatile register clobber set before code emission.
+- Add the required nonvolatile registers to that function's prologue save list.
+- Push them after establishing RBP and before allocating the local frame; record one UWOP_PUSH_NONVOL per saved register.
+- Include the pushed-register bytes in the total RBP-relative frame extent; compute the SUB RSP amount separately so the final body RSP remains 16-byte aligned.
+- Restore registers in reverse push order using POP instructions in the epilogue. The legal epilogue begins with LEA RSP, negative-push-byte-count[RBP], followed by those POPs, POP RBP, RET.
+- Remove the redundant body-only save/restore sequences in StringEqual and MemoryFill once their function-wide prologues own RSI/RDI.
+- Make the opt-in NC.3B.2 RBX test intrinsic declare RBX as a function-wide nonvolatile clobber, so the compiler saves it in the prologue and restores it in the common epilogue; the intrinsic only performs the deliberate body clobber.
+- If a body operation cannot be converted to this full-function-save model or rewritten with volatile registers, stop NC.3B.3A and design a separately authorized chained/split-unwind extension before proceeding.
+
+For version 1, every nonvolatile register modified by a function is saved for the entire function lifetime in the admitted prologue. No body-phase split or chained RUNTIME_FUNCTION records are accepted.
+
+Update frame arithmetic explicitly:
+- TotalFrameBytesBelowRbp = pushed nonvolatile bytes + SubAllocationBytes.
+- TotalFrameBytesBelowRbp is 16-byte aligned for the normal call-site stack alignment convention.
+- SubAllocationBytes = TotalFrameBytesBelowRbp - pushed nonvolatile bytes.
+- .xdata allocation unwind op describes SubAllocationBytes; each pushed register has its own UWOP_PUSH_NONVOL.
+- Local-slot displacement calculations use TotalFrameBytesBelowRbp, not only the SUB RSP immediate.
