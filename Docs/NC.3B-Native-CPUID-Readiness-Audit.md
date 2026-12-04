@@ -89,21 +89,23 @@ The eventual primitive must capture the EBX result before restoring the caller's
 
 **Disposition:** explicit nonvolatile preservation and test are required before CPUID authorization.
 
-#### Blocker B — stack allocation crosses the page-probe threshold
+#### Blocker B — stack allocation crossed the page-probe threshold — FIXED / WINDOWS CI PASS
 
-The current `Set-FrameSize` formula gives:
-- `TempSlots >= 8`;
-- `ScratchPosition >= 0x100`;
-- `required = ScratchPosition + 0x1010`;
-- minimum aligned frame size = `0x1110` (4,368 bytes).
+The original source used one direct stack subtraction while the Set-FrameSize formula guaranteed a minimum frame of 0x1110 (4,368 bytes), above the Windows page-probe threshold.
 
-The prologue emits a single `sub rsp, FrameSize`. It does not emit page-by-page probes or call a Sharnou-owned probe helper. The PE optional header sets StackReserve to `0x100000` and StackCommit to `0x1000`. Thus every current function frame is greater than one page, while the prologue has no explicit stack-probe sequence.
+**Repair:** Stage0/SharnouCompiler.ps1 now emits a Sharnou-owned Emit-StackProbe path for every frame allocation >= 0x1000. It stores the exact target address in volatile R10, walks down in 0x1000-byte steps with volatile RAX, touches each intermediate page, touches the exact final target, and only then subtracts the frame size from RSP. Frames smaller than one page retain a direct subtraction. There is no __chkstk, CRT, or external helper call/import.
 
-Microsoft's x64 prolog documentation says that when fixed stack allocation is at least one page, the stack range must be probed before RSP is modified; it documents `__chkstk` for this purpose. citeturn403534search6
+**Windows evidence:** a 300-local fixture produced a 0x36A0 frame. The native Sharnou executable passed PE verification and ran with output 300. A separate test validated the page-step, address compare/branch, page touches, final target touch, and exact equality between probed and allocated frame sizes.
 
-The normal Windows test suites passing is evidence of current observed runs, but they do not prove correct behavior across a guard-page boundary or for large frames. This audit therefore records a **static ABI conformance blocker**, not a reproduced runtime crash.
+- Combined compiler/R2.6/R2.7/stack-probe run [47352333507](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333507), job 145107728603, exact code/test/workflow head 1d18c5110fa23061510c86f928b3da0a9d985256: Stage 7A 23/23; R2.6 170/170; R2.7.1–R2.7.10 158/158; NC.3B.1 step succeeded; R2.7.10 evidence binding passed for 124 tracked inputs.
+- DLL/host/ABI/stack-probe run [47352333682](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333682), job 145107729030, same exact head: DLL profile 26/26; DLL host invocation 33/33; String pointer/length ABI 11/11; Stage 7A 23/23; stack-probe 4/4.
+- Isolated NC.3B.1 run [47352234261](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352234261), job 145107387280: 4/4; frame size 0x36A0; executable SHA-256 903C45CDF3A0BFE11F09B9D9EB0C34684F01610CAB00FF293C1CA571211D743F.
 
-**Disposition:** implement a Sharnou-owned page-probe sequence/helper and add guarded-stack tests, or provide equivalent Windows evidence that meets the documented requirement. Do not import a CRT/compiler helper.
+The original frozen Tests/Test-Stage7A.ps1 was restored unchanged (blob 80d8df1c9a6da7c8fb6f2b414c2929f07ba44804) and continues to report 23/23. Stack-probe cases are run separately; they do not change the frozen Stage 7A count or R2.7 pinned source records. An earlier attempt expanded the frozen Stage 7A suite and correctly failed R2.7.10 exact-count binding; that change was reverted.
+
+**Qualification boundary:** the measured native frame is 0x36A0. The tests demonstrate native growth for that multi-page frame and inspect the emitted page-probe loop. Exact 0x1000 and 0x1001 frame boundaries, alternate page-size environments, and general exception unwinding have not been separately qualified. The separate .pdata/.xdata unwind blocker remains open.
+
+**Disposition:** NC.3B.1 = WINDOWS_CI_PASS_PAGE_PROBE_AND_LARGE_FRAME. This stack-probe blocker is closed within the stated test boundary; RBX preservation, unwind policy and result-buffer ABI remain open.
 
 #### Blocker C — unwind metadata is absent / not qualified
 
@@ -187,7 +189,7 @@ The existing Stage 7A and DLL workflow push triggers do not include `nc3b/readin
 | Four-register atomic capture | No native tuple emitter/output contract | NOT QUALIFIED |
 | RBX nonvolatile preservation | Required by ABI; no CPUID preservation path/test | BLOCKED |
 | Existing Win64 4-slot ABI | Native DLL host tests 33/33 and String ABI 11/11 | PARTIALLY QUALIFIED |
-| Large-frame stack probing | Minimum frame 0x1110; single sub rsp; no probe | BLOCKED |
+| Large-frame stack probing | Sharnou-owned page stepping, exact target touch, native 0x36A0 frame; Windows run 47352333507 and isolated 47352234261 | WINDOWS CI PASS — NC.3B.1 |
 | Windows x64 unwind information | No .pdata/.xdata or Exception Directory test | NOT QUALIFIED |
 | Direct CPUID imports | Instruction itself needs no import | NO CHANGE REQUIRED |
 | Processor-group API imports | Not in current IAT/verifier set | NOT IMPLEMENTED |
@@ -224,7 +226,7 @@ A processor CPUID profile is processor identification/capability observation, no
 ## 8. NC.3B GO gates — all must pass before CPUID emission or execution
 
 1. Freeze the binary request/result/status wire contract and a Sharnou Engine memory ownership interface.
-2. Repair and Windows-qualify the large-frame stack probe requirement.
+2. COMPLETE — NC.3B.1 page-probe correction passed Windows CI, including native large-frame execution and emitted-sequence verification.
 3. Close the RBX nonvolatile preservation rule with exact machine-code and host-sentinel tests.
 4. Close the unwind strategy for the CPUID call boundary, including failure/exception paths.
 5. Add exact input leaf/subleaf and atomic four-register native tests, including at least one nonzero subleaf.
@@ -252,7 +254,7 @@ Until every GO gate is proven, `implementation_authorized=false`.
 | **NC.3F** | Per-logical-processor snapshot | Group-aware affinity, repeated snapshots, topology drift and partial-result semantics | Multi-group Windows evidence where runner exposes it |
 | **NC.3G** | Sharnou Engine integration | Expose observation via Engine-owned memory and public Sharnou API only | Engine-only install/deployment and real PC runtime acceptance |
 
-**The next executable engineering milestone is NC.3B.1, not CPUID emission.** Keep CPUID execution unauthorized until all ten GO gates above are satisfied.
+**NC.3B.1 is complete. The next dependency-ordered target is NC.3B.2 — RBX nonvolatile preservation and call-boundary ABI qualification, followed by NC.3B.3 unwind policy and NC.3B.4 wire-ABI freeze.** Keep CPUID execution unauthorized until all ten GO gates above are satisfied.
 
 ## 10. Evidence references
 
@@ -263,3 +265,12 @@ Until every GO gate is proven, `implementation_authorized=false`.
 - NC.3A static contract run [47343719150](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47343719150).
 
 These documents are linked as technical references. Their text is not copied into Sharnou source. Any future copying or redistribution remains subject to REA and applicable terms.
+
+## 11. NC.3B.1 completion record — 2026-12-04
+
+- Final combined source/test/workflow head: 1d18c5110fa23061510c86f928b3da0a9d985256.
+- Compiler/R2.6/R2.7/Stage 7A/stack-probe run [47352333507](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333507), job 145107728603: SUCCESS. R2.6 170/170; R2.7 158/158; frozen Stage 7A 23/23; NC.3B.1 separate stack-probe step passed; R2.7.10 binding passed for 124 tracked inputs.
+- DLL/host/ABI/stack-probe run [47352333682](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333682), job 145107729030: SUCCESS. DLL profile 26/26; host invocation 33/33; String ABI 11/11; Stage 7A 23/23; NC.3B.1 4/4.
+- Isolated stack-probe run [47352234261](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352234261), job 145107387280: SUCCESS, 4/4; frame size 0x36A0; executable SHA-256 903C45CDF3A0BFE11F09B9D9EB0C34684F01610CAB00FF293C1CA571211D743F.
+- The user's PC installation policy remains: Sharnou Engine.exe is the only program permitted to be downloaded and installed. CI used pre-provisioned Windows runner software only. No external program was installed on the user's PC.
+- No CPUID/XGETBV instruction was emitted or executed. NC.3B remains NO_GO_FOR_CPUID_EXECUTION due to RBX preservation, unwind policy and wire-ABI ownership/length decision.
