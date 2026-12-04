@@ -103,12 +103,6 @@ jobs:
           & .\Tests\Test-NC3B3A-FunctionOwnership.ps1
           if (-not $?) { exit 1 }
 
-      - name: Qualify independent NC.3B.3D raw-byte PE verifier
-        shell: pwsh
-        run: |
-          & .\Tests\Test-NC3B3DIndependentPEUnwindVerify.ps1
-          if (-not $?) { exit 1 }
-
       - name: Preserve NC.3A contract regression
         shell: pwsh
         run: |
@@ -161,6 +155,12 @@ jobs:
         shell: pwsh
         run: |
           & .\Tests\Test-StringPointerLengthAbi.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Qualify independent NC.3B.3D raw-byte PE verifier
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3DIndependentPEUnwindVerify.ps1
           if (-not $?) { exit 1 }
 
       - name: Run Windows OS static function-table and virtual-unwind tests
