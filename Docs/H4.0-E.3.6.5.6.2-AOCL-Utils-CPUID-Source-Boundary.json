@@ -549,7 +549,7 @@
     "NC1_USER_LINKED_SCREEN": "COMPLETE_STATIC_AUDIT",
     "NC1_AOCL_FILE_LICENSE_LEDGER": "COMPLETE_FOR_DECLARED_CPUID_CLOSURE",
     "NC1_FULL_REPOSITORY_WIDE_LICENSE_CENSUS": "PARTIAL_OPEN",
-    "NC2_AOCL_CPUID_SOURCE_BOUNDARY": "COMPLETE_STATIC_AUDIT_PENDING_WINDOWS_LEDGER_CI",
+    "NC2_AOCL_CPUID_SOURCE_BOUNDARY": "WINDOWS_CI_PASS_19_OF_19",
     "LICENSE_REUSE_CANDIDATE_FILES": 3,
     "SIMNOW_PROFILE_DATA": "QUARANTINED_NOT_ADMITTED",
     "E365_NORMATIVE_ALLOWLIST": 0,
@@ -560,5 +560,15 @@
     "DECODER_B": "NOT_AUTHORIZED",
     "DPRB": "NOT_RUN",
     "E3611": "NOT_COMPLETE"
+  },
+  "windows_qualification": {
+    "status": "WINDOWS_CI_PASS",
+    "run_id": 47338024212,
+    "run_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47338024212",
+    "job_id": 145058295475,
+    "tested_commit": "5ae219a3778b9cf61486b4cc12de13a1f13bd5bb",
+    "tests_passed": 19,
+    "tests_failed": 0,
+    "tests_skipped": 0
   }
 }

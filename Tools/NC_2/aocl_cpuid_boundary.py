@@ -55,7 +55,7 @@ def validate(doc):
     for k in ("source_files_copied_into_sharnou","simnow_profiles_read","simnow_profiles_parsed","aocl_compiles_or_tests_run","native_cpuid_execution","external_toolchain_invocations","vendor_contacts"):
         if ex.get(k)!=0: e.append(k+" must remain zero")
     s=doc.get("milestone_state",{})
-    want={"NC1_AOCL_FILE_LICENSE_LEDGER":"COMPLETE_FOR_DECLARED_CPUID_CLOSURE","NC1_FULL_REPOSITORY_WIDE_LICENSE_CENSUS":"PARTIAL_OPEN","NC2_AOCL_CPUID_SOURCE_BOUNDARY":"COMPLETE_STATIC_AUDIT_PENDING_WINDOWS_LEDGER_CI","SIMNOW_PROFILE_DATA":"QUARANTINED_NOT_ADMITTED","E367_CORPUS":"NOT_FROZEN","DECODER_A":"NOT_AUTHORIZED","DECODER_B":"NOT_AUTHORIZED","DPRB":"NOT_RUN","E3611":"NOT_COMPLETE"}
+    want={"NC1_AOCL_FILE_LICENSE_LEDGER":"COMPLETE_FOR_DECLARED_CPUID_CLOSURE","NC1_FULL_REPOSITORY_WIDE_LICENSE_CENSUS":"PARTIAL_OPEN","NC2_AOCL_CPUID_SOURCE_BOUNDARY":"WINDOWS_CI_PASS_19_OF_19","SIMNOW_PROFILE_DATA":"QUARANTINED_NOT_ADMITTED","E367_CORPUS":"NOT_FROZEN","DECODER_A":"NOT_AUTHORIZED","DECODER_B":"NOT_AUTHORIZED","DPRB":"NOT_RUN","E3611":"NOT_COMPLETE"}
     for k,v in want.items():
         if s.get(k)!=v: e.append("milestone_state."+k+" mismatch")
     for k in ("E365_NORMATIVE_ALLOWLIST","E366_INSTRUCTION_FORMS","E367_NORMATIVE_VECTORS"):
