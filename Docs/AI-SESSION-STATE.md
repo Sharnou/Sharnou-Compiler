@@ -2852,3 +2852,47 @@ No source was copied into Sharnou. The files are not a compiler/runtime dependen
 - NC.3A suite was added to the NC.3B branch workflow and rerun against the candidate head. It is static schema/semantic contract validation and does not execute CPUID/XGETBV or change affinity.
 - NC.3B.1 stack probe remains WINDOWS_CI_PASS_PAGE_PROBE_AND_LARGE_FRAME; tested frame 0x36A0, output 300. Separate DLL/host/ABI qualification remains 26/26, 33/33, 11/11, Stage 7A 23/23, stack-probe 4/4 on code/test head 1d18c5110fa23061510c86f928b3da0a9d985256.
 - The NC.3B decision is still NO_GO_FOR_CPUID_EXECUTION. RBX preservation, unwind policy, and wire ABI still block CPUID. Next is NC.3B.2 RBX preservation/caller sentinel; then NC.3B.3 unwind; NC.3B.4 wire ABI; NC.3B.5 emitter fixture with execution disabled; NC.3B.6 GO/NO-GO.
+
+
+## NC.3B continuation — NC.3B.2, NC.3B.3 and NC.3B.4 readiness review (2026-12-04)
+
+**Active branch:** nc3b/readiness-audit  
+**Code/test/workflow qualification head for NC.3B.2:** 60dfda74a9efc0dec565a9ccf9f28a1e1d048b6e  
+**Draft PR #152:** OPEN / DRAFT / UNMERGED; follow branch head; do not merge.
+
+### NC.3B.2 — RBX save/restore primitive: WINDOWS CI PASS, bounded fixture only
+
+- Compiler update: gated internal test intrinsic and RBP-relative RBX save/load emitters. Test-only intrinsic is unavailable by default and requires -EnableInternalAbiTestIntrinsics.
+- Fixture: Examples/NC3B/RbxAbiProbe.sharnou; test: Tests/Test-RbxAbiPreservation.ps1.
+- Native test DLL SHA-256: c5043d566de8b58d018d1c9dc47e2a9723e0bd1fcc120a7c6cf7fd0303a5a431.
+- Caller seeded RBX=0xA1B2C3D4E5F60718; generated Sharnou code deliberately clobbered RBX=0x1122334455667788, restored same frame slot, and native caller observed the original sentinel after return.
+- Compiler regression run 47357551459 / job 145126013755: NC.3A 62/62, R2.6 170/170, R2.7.1–R2.7.10 158/158, frozen Stage 7A 23/23, B.1 4/4, B.2 12/12, exact-head evidence binding PASS for 124 inputs.
+- DLL/host/ABI run 47357551404 / job 145126013892: DLL profile 26/26, native host 33/33, String ABI 11/11, Stage 7A 23/23, B.1 4/4, B.2 12/12.
+- Artifacts: compiler binding 15853647335, 12,208 bytes, ZIP SHA-256 cde0ff677b84fe4373502923f5973396a7fdb362b549614490ef8acb6e3d92ed; DLL profile 15851599007, 6,113 bytes, ZIP SHA-256 35eb43bd0e665f8849b80a24650ad52b69acf2262ba307e85a0fff7bdb3a11b9.
+- Important boundary: B.2 proves a normal-return save/clobber/restore fixture, not CPUID, not capture of CPUID's EBX before RBX restore, and not exception unwind through the generated DLL. Only the caller test thunk received a dynamic unwind table.
+
+### NC.3B.3 — unwind readiness: DESIGN COMPLETE; IMPLEMENTATION NOT STARTED
+
+- Report: Docs/NC.3B.3-Win64-Unwind-Metadata-Readiness-Design.md.
+- Current PE output has no .pdata/.xdata and optional-header Exception Directory index 3 is zero. PE verifier still requires current 4/5 section profiles and does not validate runtime-function entries/unwind codes.
+- Proposed unwind sequence for current prologue: UWOP_PUSH_NONVOL RBP; UWOP_SET_FPREG RBP with offset 0 (RBP is set equal to RSP before fixed allocation); UWOP_ALLOC_LARGE for the final SUB RSP. Page-probe loop uses volatile RAX/R10 and leaves RSP unchanged until final allocation.
+- The DynamicLibrary shared __runtime_fail epilogue cannot be covered by one fixed function table entry because it returns using different active function frames. Initial implementation should emit per-function failure epilogues inside non-overlapping function ranges.
+- Implement .pdata/.xdata + Exception Directory, update PE verifier/mutant tests, add RtlLookupFunctionEntry/RtlVirtualUnwind and real OS unwind/exception tests. No such implementation/test exists yet.
+
+### NC.3B.4 — request/result wire ABI: PROPOSED, NOT FROZEN
+
+- Report: Docs/NC.3B.4-CPUID-Request-Result-Wire-ABI-Design.md.
+- Schema: Docs/NC.3B.4-CPUID-Request-Result-Wire-ABI.json.
+- Proposed existing two-String Win64 ABI: request = exactly 8 bytes (u32 little-endian leaf at 0; u32 little-endian ECX subleaf at 4); response = exactly 16 bytes (EAX, EBX, ECX, EDX, each u32 little-endian). Return status is signed Int32; provisional statuses 0, -1 invalid request, -2 invalid response; -3 reserved and undefined pending concrete backend failure.
+- Borrowed caller-owned buffers, synchronous lifetime, no pointer retention/allocation. Caller guarantees mapped/readable/writable memory; non-null/canonical/length/overflow validation does not prove OS mapping or page permissions. "Atomic result" means all four values come from one CPUID invocation and are staged before output writes, not a hardware-atomic 16-byte store. Draft not implemented, frozen or public.
+
+### Current decision and next work
+
+NC.3B status remains NO_GO_FOR_CPUID_EXECUTION; implementation_authorized=false. Next executable work: NC.3B.3 implement static unwind tables and verifier, per-function failure ranges, then Windows OS unwind tests. NC.3B.4 wire ABI may continue as static contract design in parallel; only after that is frozen and B.3 qualified may B.5 create a CPUID emitter fixture with execution disabled. B.6 remains final GO/NO-GO gate before actual CPUID. No CPUID/XGETBV instruction has been emitted or executed.
+
+Preserve:
+- E.3.6.5 source admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN.
+- Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+- No Intel/AMD contact; SimNow data unread/quarantined; no AOCL source imported/built.
+- No C++, C++ wrappers, CMake, external compiler/assembler/linker/toolchain, package, driver or new import for this work.
+- Only Sharnou Engine.exe may be downloaded/installed on the user's PC; GitHub CI used pre-provisioned Windows runner software only.
