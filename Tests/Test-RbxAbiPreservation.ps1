@@ -62,27 +62,41 @@ function Get-TextSection {
 }
 function Test-RbxSaveRestoreSequence {
     param([byte[]] $Image, [int] $Offset, [int] $Length)
-    # The exact emitter contract is:
-    # mov [rbp+disp32],rbx ; mov rbx,imm64 ; mov rbx,[rbp+same disp32]
+    # NC.3B.3A requires a whole-function PUSH RBX before the body and a matching
+    # reverse-order POP RBX in the legal common epilogue. Body-only frame slots
+    # are no longer the accepted ABI-preservation mechanism.
     $end = $Offset + $Length
-    for ($i = $Offset; $i -le ($end - 24); $i++) {
-        if ($Image[$i] -ne 0x48 -or $Image[$i+1] -ne 0x89 -or $Image[$i+2] -ne 0x9D) { continue }
-        $saveDisp = [byte[]]::new(4)
-        [Buffer]::BlockCopy($Image, $i+3, $saveDisp, 0, 4)
-        $mov = $i + 7
-        if ($Image[$mov] -ne 0x48 -or $Image[$mov+1] -ne 0xBB) { continue }
-        $imm = [BitConverter]::ToUInt64($Image, $mov+2)
-        $load = $mov + 10
-        if ($Image[$load] -ne 0x48 -or $Image[$load+1] -ne 0x8B -or $Image[$load+2] -ne 0x9D) { continue }
-        $loadDisp = [byte[]]::new(4)
-        [Buffer]::BlockCopy($Image, $load+3, $loadDisp, 0, 4)
-        $same = $true
-        for ($j = 0; $j -lt 4; $j++) { if ($saveDisp[$j] -ne $loadDisp[$j]) { $same = $false; break } }
-        if ($same -and $imm -eq [UInt64]0x1122334455667788) {
-            return [pscustomobject]@{ Found=$true; Offset=$i; Displacement=[BitConverter]::ToInt32($saveDisp,0); Clobber=$imm }
+    $sentinel = [UInt64]0x1122334455667788
+    for ($i = $Offset; $i -le ($end - 2); $i++) {
+        if ($Image[$i] -ne 0x55 -or $Image[$i+1] -ne 0x53) { continue } # push rbp; push rbx
+        $clobber = -1
+        $epilogue = -1
+        for ($j = $i + 2; $j -le ($end - 10); $j++) {
+            if ($Image[$j] -eq 0x48 -and $Image[$j+1] -eq 0xBB) {
+                $observed = [BitConverter]::ToUInt64($Image,$j+2)
+                if ($observed -eq $sentinel) { $clobber = $j; break }
+            }
+        }
+        if ($clobber -lt 0) { continue }
+        for ($j = $clobber + 10; $j -le ($end - 10); $j++) {
+            if ($Image[$j] -eq 0x48 -and $Image[$j+1] -eq 0x8D -and $Image[$j+2] -eq 0xA5) {
+                $disp = [BitConverter]::ToInt32($Image,$j+3)
+                $tail = $j + 7
+                if ($Image[$tail] -eq 0x5B -and $Image[$tail+1] -eq 0x5D -and $Image[$tail+2] -eq 0xC3) {
+                    $epilogue = $j
+                    return [pscustomobject]@{
+                        Found=$true
+                        ProloguePushOffset=$i
+                        ClobberOffset=$clobber
+                        EpilogueOffset=$epilogue
+                        StackTrimDisplacement=$disp
+                        Clobber=$sentinel
+                    }
+                }
+            }
         }
     }
-    return [pscustomobject]@{ Found=$false; Offset=-1; Displacement=0; Clobber=[UInt64]0 }
+    return [pscustomobject]@{ Found=$false; ProloguePushOffset=-1; ClobberOffset=-1; EpilogueOffset=-1; StackTrimDisplacement=0; Clobber=[UInt64]0 }
 }
 function New-NativeInteropType {
     $assemblyName = [Reflection.AssemblyName]::new('SharnouRbxInterop')
@@ -158,7 +172,7 @@ try {
     $image = [IO.File]::ReadAllBytes($dllPath)
     $text = Get-TextSection -Bytes $image
     $sequence = Test-RbxSaveRestoreSequence -Image $image -Offset $text.Offset -Length $text.Size
-    Record-Result -Name 'Emitted code saves original RBX, deliberately clobbers RBX, and reloads from the exact same frame slot' -Success $sequence.Found -Detail "Sequence was not found in .text; result=$($sequence | ConvertTo-Json -Compress)"
+    Record-Result -Name 'Emitted function prologue pushes RBX, body deliberately clobbers it, and legal common epilogue POP restores it' -Success $sequence.Found -Detail "Prologue/clobber/epilogue sequence was not found in .text; result=$($sequence | ConvertTo-Json -Compress)"
 
     $script:nativeType = New-NativeInteropType
     $loadArgs = [object[]]::new(1); $loadArgs[0] = [string]$dllPath
@@ -251,11 +265,14 @@ try {
         verifier_sha256 = Get-FileSha256 -Path $verifier
         fixture_sha256 = Get-FileSha256 -Path $source
         test_sha256 = Get-FileSha256 -Path $MyInvocation.MyCommand.Path
-        saved_frame_displacement = $sequence.Displacement
+        saved_frame_displacement = $sequence.StackTrimDisplacement
+        prologue_push_offset = $sequence.ProloguePushOffset
+        body_clobber_offset = $sequence.ClobberOffset
+        legal_epilogue_offset = $sequence.EpilogueOffset
         test_clobber_value_hex = ('0x{0:X16}' -f $sequence.Clobber)
         caller_sentinel_hex = ('0x{0:X16}' -f $sentinel)
         observed_rbx_hex = ('0x{0:X16}' -f $observed)
-        result = 'PASS_RBX_CALLEE_PRESERVATION_TEST_ONLY'
+        result = 'PASS_RBX_PROLOGUE_PUSH_AND_EPILOGUE_POP_TEST_ONLY'
         explicit_nonclaims = @('no CPUID instruction emitted or executed','no XGETBV instruction emitted or executed','no nonvolatile register save/restore unwind metadata added to Sharnou functions','no general PE unwind qualification','no arbitrary memory access API','no processor identity or feature profile')
     }
     [IO.File]::WriteAllText($evidencePath,($evidence | ConvertTo-Json -Depth 8),$utf8)
