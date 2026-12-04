@@ -2332,3 +2332,27 @@ The source eligibility regression was refined to reflect the current evidence st
 The fail-closed regression also binds the expected exact ISA Database LICENSE/NOTICE/manifest hashes, x86-64.net `insn-NOTICE.txt` hash, and BinPrey pinned card hash. This prevents a wrong metadata response from silently replacing the recorded identities while preserving the rule that metadata hashing alone does not authorize retention, parsing, CI, redistribution or commercial use.
 
 The resulting commit requires exact-head Windows execution of the combined publisher/eligibility suite, the committed eligibility CLI, Stage 7A/cross-artifact checks and the PE32+ DLL/export regression. The source rights/provenance disposition remains unchanged: B.1 PARTIAL_BLOCKED, B.2 blocked, normative corpus 0 / NOT_FROZEN.
+
+
+## 2026-12-04 — P2.2 final metadata recapture and evidence-binding checkpoint
+
+**Source audit evidence head:** `f591a74f9ff0653e2d7f9a815400f3524e97dfc3`. This commit updated the machine-readable candidate audit to record the immediately preceding 54-test P2.2 capture and preserved the prior d9e4 capture as historical evidence.
+
+A further publisher/eligibility qualification was run on this exact audit head:
+- Workflow: E3.6.5.1 Publisher License and Notice Pin Capture.
+- Run: `47235712238`, job `144714145044` — SUCCESS.
+- Combined publisher/eligibility tests: **54/54 PASS**.
+- Committed source-eligibility CLI: `AUDIT STRUCTURE PASS`; 6 sources; normative allowlist 0.
+- Required metadata endpoints: 9/9 HTTP 200; content checks PASS; detached report structural validation PASS.
+- Metadata total: 105,260 bytes.
+- Report: 11,335 bytes, SHA-256 `f5fc073250a2d5c003cfc81e99418268055f17b3d2581b73daf88a6e6fbc502d`; its `capture_commit` equals `f591a74f9ff0653e2d7f9a815400f3524e97dfc3`; capture timestamp `2026-12-04T00:22:54+00:00`.
+- Artifact `15788723616`: 2,988 bytes; ZIP SHA-256 `008dce0ef926dad5ab7360de5fadbf156ffa9406835e0049f718549f340b31dd`.
+- Report state: B.1 `PARTIAL_BLOCKED`; B.2 `BLOCKED_NO_DATA_FETCH_OR_HASH_ATTEMPTED`; no candidate payload requests, retention or parsing; corpus `0 / NOT_FROZEN`.
+
+The capture response bodies remain discarded by design. The identity hashes do not establish activity rights, a contributor chain, or per-field provenance. BinPrey LICENSE/NOTICE remain 404 at the pinned revision; the ISA x86.json digest is publisher-declared only; x86-64.net insn.json was not requested and AMD PPR-derived fields remain excluded.
+
+**Compiler/native regression evidence on parent source/test head** `70c47408abc7e63d8f926e1e1aa480773e2471c1` (the following `f591a74` commit changed only this audit JSON):
+- Stage 7A run `47235432698`, job `144713161110`: R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, evidence binding 124 files; SUCCESS. Artifact `15787672838`, 12,191 bytes, ZIP SHA-256 `650f0fe952cbc691a0ed9abaf1c3ccff68f79018fc45250130448462646dce38`.
+- PE32+ DLL/export run `47235432697`, job `144713161183`: PE exports 26/26, native host/span 33/33, String pointer/length ABI 11/11, native Stage 7A 23/23; SUCCESS. Artifact `15789096735`, 4,387 bytes, ZIP SHA-256 `efb55a6debd3082a0a81b8697ca4d9d965ecbd5d43be01ecbc7217ccae138dd8`.
+
+The native/compiler results are exact for `70c474`; they are not falsely relabeled as runs on `f591a74`. The P2.2 audit-head capture was separately requalified on `f591a74`. Overall RE remains INCOMPLETE; normative allowlist 0 / corpus NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB actual exports NOT RUN. PR #128 remains OPEN / DRAFT / UNMERGED, default branch unchanged.
