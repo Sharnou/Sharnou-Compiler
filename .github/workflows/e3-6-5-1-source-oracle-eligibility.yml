@@ -6,8 +6,10 @@ on:
       - audit/h4-e36-2-decoder-contract
     paths:
       - 'Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json'
+      - 'Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json'
       - 'Docs/H4.0-E.3.6.5.1-Activity-Scope-Matrix.json'
       - 'Tools/E3_6_5_1/**'
+      - 'Tests/E3_6_5_1/**'
       - 'Tests/E3_6_5_1/**'
       - '.github/workflows/e3-6-5-1-source-oracle-eligibility.yml'
   pull_request:
@@ -65,3 +67,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'E.3.6.5.1 audit gate failed.' }
           python Tools/E3_6_5_1/source_activity_scope.py --audit Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json --matrix Docs/H4.0-E.3.6.5.1-Activity-Scope-Matrix.json
           if ($LASTEXITCODE -ne 0) { throw 'E.3.6.5.1 source/field/activity-scope gate failed.' }
+
+      - name: Validate E.3.6.5 current-release source boundary
+        shell: pwsh
+        run: |
+          python Tools/E3_6_5_1/source_boundary.py --decision Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json
+          if ($LASTEXITCODE -ne 0) { throw 'E.3.6.5 current-release source boundary failed.' }
