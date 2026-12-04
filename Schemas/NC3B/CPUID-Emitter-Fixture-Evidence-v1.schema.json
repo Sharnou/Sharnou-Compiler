@@ -1,0 +1,278 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/CPUID-Emitter-Fixture-Evidence-v1.schema.json",
+  "title": "Sharnou NC.3B.5 Execution-Disabled CPUID Emitter Fixture Evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "repository",
+    "source_commit",
+    "wire_abi_commit",
+    "fixture_file_name",
+    "fixture_size_bytes",
+    "fixture_sha256",
+    "instruction_map",
+    "wire_abi_binding",
+    "register_state",
+    "execution_controls",
+    "pe_isolation",
+    "imports",
+    "tests",
+    "result"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "status": {
+      "const": "EXECUTION_DISABLED_FIXTURE"
+    },
+    "repository": {
+      "const": "Sharnou/Sharnou-Compiler"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "wire_abi_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "fixture_file_name": {
+      "const": "cpuid-emitter-fixture.bin"
+    },
+    "fixture_size_bytes": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 65536
+    },
+    "fixture_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "instruction_map": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/instruction"
+      }
+    },
+    "wire_abi_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request_size_bytes",
+        "response_size_bytes",
+        "request_leaf_offset",
+        "request_subleaf_offset",
+        "response_field_order"
+      ],
+      "properties": {
+        "request_size_bytes": {
+          "const": 8
+        },
+        "response_size_bytes": {
+          "const": 16
+        },
+        "request_leaf_offset": {
+          "const": 0
+        },
+        "request_subleaf_offset": {
+          "const": 4
+        },
+        "response_field_order": {
+          "const": [
+            "eax",
+            "ebx",
+            "ecx",
+            "edx"
+          ]
+        }
+      }
+    },
+    "register_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rbx_save_declared",
+        "ebx_capture_before_rbx_restore",
+        "rbx_restore_declared",
+        "static_order_verified"
+      ],
+      "properties": {
+        "rbx_save_declared": {
+          "const": true
+        },
+        "ebx_capture_before_rbx_restore": {
+          "const": true
+        },
+        "rbx_restore_declared": {
+          "const": true
+        },
+        "static_order_verified": {
+          "const": true
+        }
+      }
+    },
+    "execution_controls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "data_only_fixture",
+        "linked_into_pe_text",
+        "executable_mapping_created",
+        "runtime_invocations",
+        "cpuid_executed",
+        "xgetbv_emitted",
+        "xgetbv_executed"
+      ],
+      "properties": {
+        "data_only_fixture": {
+          "const": true
+        },
+        "linked_into_pe_text": {
+          "const": false
+        },
+        "executable_mapping_created": {
+          "const": false
+        },
+        "runtime_invocations": {
+          "const": 0
+        },
+        "cpuid_executed": {
+          "const": false
+        },
+        "xgetbv_emitted": {
+          "const": false
+        },
+        "xgetbv_executed": {
+          "const": false
+        }
+      }
+    },
+    "pe_isolation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture_referenced_by_export",
+        "fixture_referenced_by_runtime_function",
+        "fixture_present_in_pdata",
+        "fixture_present_in_xdata"
+      ],
+      "properties": {
+        "fixture_referenced_by_export": {
+          "const": false
+        },
+        "fixture_referenced_by_runtime_function": {
+          "const": false
+        },
+        "fixture_present_in_pdata": {
+          "const": false
+        },
+        "fixture_present_in_xdata": {
+          "const": false
+        }
+      }
+    },
+    "imports": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "new_dlls",
+        "new_api_imports"
+      ],
+      "properties": {
+        "new_dlls": {
+          "const": []
+        },
+        "new_api_imports": {
+          "const": []
+        }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "positive_count",
+        "negative_count",
+        "passed",
+        "failed",
+        "skipped"
+      ],
+      "properties": {
+        "positive_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "negative_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "passed": {
+          "type": "integer",
+          "minimum": 30
+        },
+        "failed": {
+          "const": 0
+        },
+        "skipped": {
+          "const": 0
+        }
+      }
+    },
+    "result": {
+      "const": "PASS_EXECUTION_DISABLED_CPUID_FIXTURE"
+    }
+  },
+  "$defs": {
+    "instruction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "instruction_id",
+        "mnemonic",
+        "offset",
+        "length",
+        "hex",
+        "sha256"
+      ],
+      "properties": {
+        "instruction_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mnemonic": {
+          "enum": [
+            "CPUID",
+            "MOV",
+            "PUSH",
+            "POP",
+            "LEA",
+            "RET",
+            "OTHER"
+          ]
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 15
+        },
+        "hex": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{2})+$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    }
+  }
+}
