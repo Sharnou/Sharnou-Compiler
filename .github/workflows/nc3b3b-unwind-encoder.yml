@@ -1,0 +1,178 @@
+name: NC.3B.3B Windows AMD64 UNWIND_INFO Encoder Qualification
+
+on:
+  pull_request:
+    branches:
+      - nc/nc-3b-3a-function-failure-ownership
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tests/Test-NC3B3BUnwindEncoder.ps1'
+      - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
+      - 'Schemas/NC3B/AMD64-Unwind-Operation-Ledger-v1.schema.json'
+      - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v1.schema.json'
+      - 'Docs/NC.3B.3B-Sharnou-Native-UNWIND-INFO-Encoder.md'
+      - 'Tests/Test-RbxAbiPreservation.ps1'
+      - 'Tests/Test-StackProbe.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+      - '.github/workflows/nc3b3b-unwind-encoder.yml'
+  push:
+    branches:
+      - nc/nc-3b-3b-native-unwind-encoder
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tests/Test-NC3B3BUnwindEncoder.ps1'
+      - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
+      - 'Schemas/NC3B/AMD64-Unwind-Operation-Ledger-v1.schema.json'
+      - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v1.schema.json'
+      - 'Docs/NC.3B.3B-Sharnou-Native-UNWIND-INFO-Encoder.md'
+      - 'Tests/Test-RbxAbiPreservation.ps1'
+      - 'Tests/Test-StackProbe.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+      - '.github/workflows/nc3b3b-unwind-encoder.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nc3b3b-unwind-encoder-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-exact-head-qualification:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      EXPECTED_SOURCE_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_SOURCE_REF: \${{ github.head_ref || github.ref_name }}
+      EXPECTED_BASE_REF: \${{ github.event.pull_request.base.ref || '' }}
+      SHARNOU_EXACT_HEAD_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate source commit
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ env.EXPECTED_SOURCE_SHA }}
+          fetch-depth: 1
+
+      - name: Bind qualification to the exact PR candidate commit
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:EXPECTED_SOURCE_SHA) {
+            throw "Exact-head mismatch: checked out $actual, expected $env:EXPECTED_SOURCE_SHA"
+          }
+          if ($env:EXPECTED_SOURCE_SHA -notmatch '^[a-fA-F0-9]{40}$') {
+            throw 'Candidate source SHA is not a full 40-character commit ID.'
+          }
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -ne 'nc/nc-3b-3a-function-failure-ownership') {
+            throw "Unexpected PR base branch: $env:EXPECTED_BASE_REF"
+          }
+          "SHARNOU_EXACT_HEAD_SHA=$actual" >> $env:GITHUB_ENV
+          "NC.3B.3B exact source head: $actual" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Set up the pinned Python regression runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Qualify encoder golden cases, negative cases, DLL and executable integration
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3BUnwindEncoder.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.3A exact-head ownership and epilogue qualification
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3A-FunctionOwnership.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3A contract regression
+        shell: pwsh
+        run: |
+          python .\Tests\NC_3A\run_tests.py --report .\Build\NC_3B\NC3B3B\nc3a-regression-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve R2.6 frozen regression
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.6.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve R2.7.1 through R2.7.10 frozen regression
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.7.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve Stage 7A executable regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Stage7A.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.1 multi-page stack-probe regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StackProbe.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.2 RBX callee-preservation and caller-sentinel regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-RbxAbiPreservation.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve DLL exports and hostile PE mutations
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllExports.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve actual DLL host invocation
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllHostInvocation.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve four-slot Win64 string pointer-length ABI
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StringPointerLengthAbi.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Bind test evidence to exact candidate head
+        if: always()
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          "Candidate source: $actual" >> $env:GITHUB_STEP_SUMMARY
+          "Expected source: $env:EXPECTED_SOURCE_SHA" >> $env:GITHUB_STEP_SUMMARY
+          if ($actual -ne $env:EXPECTED_SOURCE_SHA) { throw 'Qualification checkout changed from expected exact head.' }
+          $evidencePath = '.\Build\NC3B\UnwindEncoder\nc3b3b-unwind-encoder-evidence.json'
+          if (Test-Path -LiteralPath $evidencePath) {
+            $e = Get-Content -LiteralPath $evidencePath -Raw | ConvertFrom-Json
+            "NC.3B.3B: $($e.result); passed=$($e.passed); failed=$($e.failed)" >> $env:GITHUB_STEP_SUMMARY
+            if ($e.source_head_sha -ne $actual) { throw 'Encoder evidence source SHA does not match exact checkout.' }
+          }
+
+      - name: Upload exact-head encoder artifacts and regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nc3b3b-unwind-encoder-\${{ github.run_id }}-attempt-\${{ github.run_attempt }}
+          path: |
+            Build/NC3B/UnwindEncoder/
+            Build/NC3B/FunctionOwnership/
+            Build/NC3B/RbxAbi/
+            Build/NC3B/StackProbe/
+            Build/PeDllExports/
+            Build/NC_3B/NC3B3B/
+          if-no-files-found: warn
+          retention-days: 90
