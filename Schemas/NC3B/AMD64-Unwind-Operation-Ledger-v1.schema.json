@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/unwind-operation-ledger-v1.json",
+  "title": "Sharnou AMD64 Unwind Operation Ledger v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "function_id",
+    "code_start_offset",
+    "code_end_offset",
+    "prologue_size",
+    "sub_allocation_bytes",
+    "pushed_nonvolatile_bytes",
+    "total_stack_delta_bytes",
+    "frame_pointer_offset_bytes",
+    "prologue_saved_nonvolatile",
+    "frame_register",
+    "operations",
+    "frame_offset"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "function_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "code_start_offset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "code_end_offset": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    "prologue_size": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255
+    },
+    "frame_register": {
+      "const": 5
+    },
+    "frame_offset": {
+      "const": 15
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation_id",
+          "opcode",
+          "code_offset",
+          "instruction_start",
+          "instruction_end",
+          "register",
+          "stack_offset",
+          "operand_slots"
+        ],
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "opcode": {
+            "enum": [
+              "UWOP_PUSH_NONVOL",
+              "UWOP_ALLOC_LARGE",
+              "UWOP_ALLOC_SMALL",
+              "UWOP_SET_FPREG",
+              "UWOP_SAVE_NONVOL",
+              "UWOP_SAVE_NONVOL_FAR"
+            ]
+          },
+          "code_offset": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "instruction_start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 254
+          },
+          "instruction_end": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
+          },
+          "register": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              null
+            ]
+          },
+          "stack_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 4294967295
+          },
+          "operand_slots": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "emitted_bytes_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "state_interval_start": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "state_interval_end": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "prologue_bytes_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "sub_allocation_bytes": {
+      "type": "integer",
+      "minimum": 256,
+      "maximum": 1048576,
+      "multipleOf": 8
+    },
+    "pushed_nonvolatile_bytes": {
+      "type": "integer",
+      "minimum": 8,
+      "maximum": 64,
+      "multipleOf": 8
+    },
+    "prologue_saved_nonvolatile": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          3,
+          6,
+          7,
+          12,
+          13,
+          14,
+          15
+        ]
+      }
+    },
+    "total_stack_delta_bytes": {
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 1048640,
+      "multipleOf": 8
+    },
+    "frame_pointer_offset_bytes": {
+      "const": 240
+    }
+  }
+}
