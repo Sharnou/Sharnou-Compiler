@@ -242,11 +242,12 @@ Required policy:
 For version 1, every nonvolatile register modified by a function is saved for the entire function lifetime in the admitted prologue. No body-phase split or chained RUNTIME_FUNCTION records are accepted.
 
 Update frame arithmetic explicitly:
-- TotalFrameBytesBelowRbp = pushed nonvolatile bytes + SubAllocationBytes.
-- TotalFrameBytesBelowRbp is 16-byte aligned for the normal call-site stack alignment convention.
-- SubAllocationBytes = TotalFrameBytesBelowRbp - pushed nonvolatile bytes.
-- .xdata allocation unwind op describes SubAllocationBytes; each pushed register has its own UWOP_PUSH_NONVOL.
-- Local-slot displacement calculations use TotalFrameBytesBelowRbp, not only the SUB RSP immediate.
+- FramePointerOffsetBytes = 0xF0; FrameRegister=RBP; FrameOffset=15.
+- PushedNonvolatileBytes = 8 * (1 + number of extra nonvolatile registers), including the mandatory saved RBP.
+- SubAllocationBytes is selected so RequiredLocalBytes are covered and PushedNonvolatileBytes + SubAllocationBytes preserves 16-byte body/call alignment. It is a multiple of 8 and may be 8 mod 16 when the extra-push count is odd.
+- TotalStackDeltaBytes = PushedNonvolatileBytes + SubAllocationBytes.
+- The .xdata allocation unwind op describes SubAllocationBytes; each pushed register has its own UWOP_PUSH_NONVOL; UWOP_SET_FPREG describes the LEA RBP after allocation.
+- Local-slot displacement is SlotPosition-FramePointerOffsetBytes, not SlotPosition-FrameSize.
 
 
 ### 8.6 NC.3B.2 RBX regression must keep its 12-case contract while changing its byte oracle
@@ -261,3 +262,20 @@ NC.3B.3A implementation must update the NC.3B.2 byte-level assertion to verify:
 - the test-only intrinsic remains unavailable unless the explicit internal ABI test switch is supplied.
 
 Keep the frozen NC.3B.2 case count at 12/12. Rename/rewrite the relevant assertion in place only if the evidence policy permits the NC.3B-specific suite's source identity update; otherwise add a separate NC.3B.3A-qualified test harness and preserve the original 12/12 historical artifact as historical evidence. Do not claim the old body-store pattern remains the accepted encoding.
+
+
+### 8.7 Freeze the standard prologue ordering and frame-pointer anchor
+
+The initial v1 prologue ordering is deliberately aligned with the documented Windows x64 sequence of nonvolatile pushes, fixed allocation, then frame-pointer establishment:
+
+1. PUSH RBP.
+2. PUSH each additional saved nonvolatile GPR required by the function.
+3. Perform the Sharnou volatile page-probe loop from the current RSP.
+4. SUB RSP, SubAllocationBytes.
+5. LEA RBP, [RSP+0xF0].
+6. Home parameters and finish any explicitly admitted prologue-only stores.
+7. Mark PrologueEndOffset before executable-entry initialization or function body code.
+
+The version-1 UNWIND_INFO frame fields are RBP register code 5 and FrameOffset nibble 15 (0xF0 bytes). SubAllocationBytes must exceed 0xF0. The frame-slot address formula is RBP + SlotPosition - 0xF0. The epilogue begins LEA RSP, [RBP + SubAllocationBytes - 0xF0], then POPs the additional saved nonvolatile registers in reverse order, POP RBP, RET.
+
+Do not keep the former MOV RBP,RSP frame-establishment instruction in this v1 prologue. The OS qualification must verify the new prologue and epilogue sequence at each legal instruction boundary.
