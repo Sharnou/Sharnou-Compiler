@@ -1,0 +1,491 @@
+{
+  "schema_id": "SHARNOU-E3.6.5-CURRENT-RELEASE-SOURCE-BOUNDARY",
+  "schema_version": 1,
+  "decision_date": "2026-12-04",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "basis_commit": "b4512f46d258744aae1e10bd95e01c3b1d261f9b",
+  "disposition": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE",
+  "legal_conclusion": false,
+  "required_activities": [
+    "human_review",
+    "local_retention",
+    "automated_retrieval",
+    "parsing_text_mining",
+    "independent_derivation",
+    "ci_processing",
+    "expected_result_publication",
+    "redistribution",
+    "commercial_use"
+  ],
+  "allowed_activity_statuses": [
+    "LIMITED",
+    "EXCLUDED",
+    "NOT_ADJUDICATED"
+  ],
+  "sources": [
+    {
+      "id": "intel-sdm-revision-093",
+      "name": "Intel 64 and IA-32 Architectures Software Developer's Manual, revision 093",
+      "source_class": "official_vendor_specification",
+      "role": "IDENTITY_ONLY_NO_CURRENT_RELEASE_NORMATIVE_USE",
+      "rights_status": "NOT_LEGALLY_ADJUDICATED",
+      "provenance_status": "IDENTITY_ONLY",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://www.intel.com/content/www/us/en/legal/terms-of-use.html",
+        "https://intel.github.io/SDM/notices-and-disclaimers.html",
+        "https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html"
+      ],
+      "reason_codes": [
+        "AUTOMATED_SEARCH_RESTRICTION",
+        "TEXT_AND_DATA_MINING_RESTRICTION",
+        "SYSTEMATIC_DOWNLOAD_RESTRICTION",
+        "DOCUMENT_USE_LIMITED_BY_PUBLISHED_TERMS",
+        "EXACT_PROJECT_ACTIVITY_PERMISSION_NOT_RECORDED"
+      ],
+      "notes": [
+        "The SDM notice contains a software-implementation statement limited to implementations intended to execute on the Intel products referenced by the document, while also saying no rights are granted to create document modifications or derivatives. This project has not obtained a qualified interpretation of how that notice interacts with the general website terms for its cross-vendor AMD64 scope, automated processing, CI, publication, redistribution and commercial activities.",
+        "Current-release engineering disposition: no SDM-derived normative inputs or automated retrieval, parsing, independent derivation, CI processing, expected-result publication or redistribution. Existing pins remain identity evidence only. This is not a legal conclusion that every possible use is prohibited."
+      ]
+    },
+    {
+      "id": "amd-apm-rev-boundary",
+      "name": "AMD64 Architecture Programmer's Manual and associated AMD APM/PPR material",
+      "source_class": "official_vendor_specification",
+      "role": "EXCLUDED_FROM_CURRENT_RELEASE_NORMATIVE_PROCESSING",
+      "rights_status": "NOT_LEGALLY_ADJUDICATED",
+      "provenance_status": "IDENTITY_ONLY_OR_PARTIAL",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "EXCLUDED",
+        "local_retention": "EXCLUDED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://www.amd.com/en/legal/copyright.html",
+        "https://docs.amd.com/v/u/en-US/24592_3.24"
+      ],
+      "reason_codes": [
+        "AMD_SITE_PERSONAL_INFORMATIONAL_USE_TERMS",
+        "AMD_COMMERCIAL_PUBLIC_USE_RESTRICTION",
+        "DOCUMENT_NOTICE_AND_SCOPE_NOT_INDEPENDENTLY_ADJUDICATED",
+        "NO_EXACT_ACTIVITY_PERMISSION_RECORDED"
+      ],
+      "notes": [
+        "AMD's published site terms limit use to personal/informational purposes and restrict copying, modification, publication, distribution and commercial/public use absent prior written permission. The AMD64 manual is labelled AMD Public Use, but that label is not treated by this engineering gate as a broad corpus-derivation, CI or redistribution license. No legal conclusion is made."
+      ]
+    },
+    {
+      "id": "amd-ppr-derived-third-party-fields",
+      "name": "AMD PPR-derived CPU/feature/processor fields disclosed in x86-64.net",
+      "source_class": "third_party_mixed_dataset_fields",
+      "role": "PERMANENT_FIELD_EXCLUSION",
+      "rights_status": "EXCLUDED_FROM_CURRENT_RELEASE",
+      "provenance_status": "PUBLISHER_DISCLOSURE_ONLY",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "EXCLUDED",
+        "local_retention": "EXCLUDED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://x86-64.net/about/",
+        "https://x86-64.net/data/insn-NOTICE.txt"
+      ],
+      "reason_codes": [
+        "AMD_PPR_DERIVED_FIELD_EXCLUSION",
+        "MIXED_DATASET_PROVENANCE",
+        "DATASET_BYTES_NOT_PINNED"
+      ],
+      "notes": [
+        "AMD PPR-derived CPU, feature, family/model/stepping and Zen processor metadata is excluded independently of the licensing claimed for other fields in the same dataset."
+      ]
+    },
+    {
+      "id": "isa-database-x86",
+      "name": "ISA Database x86 records, publisher snapshot 2026-11-25",
+      "source_class": "curated_instruction_reference",
+      "role": "LIMITED_SECONDARY_REFERENCE_CANDIDATE",
+      "rights_status": "PUBLISHER_CC0_CLAIM_NOT_INDEPENDENTLY_ADJUDICATED",
+      "provenance_status": "PARTIAL",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://instructionsets.com/data/",
+        "https://instructionsets.com/api/",
+        "https://instructionsets.com/changes/"
+      ],
+      "reason_codes": [
+        "RAW_X86_JSON_NOT_PINNED",
+        "NOTICE_TO_FIELD_MAPPING_INCOMPLETE",
+        "THIRD_PARTY_TEXT_DISCLOSED",
+        "SEMANTIC_ACCURACY_NOT_MEASURED",
+        "NO_INDEPENDENT_ACTIVITY_REVIEW"
+      ],
+      "notes": [
+        "Publisher describes a CC0 dataset but also discloses third-party text retained under its owners' terms, LLM extraction/revision of x86 records, and that semantic correctness of prose/pseudocode is not measured. Publisher-declared x86.json digest has not been independently checked against payload bytes. No data rows are admitted."
+      ]
+    },
+    {
+      "id": "x86net-xed-derived-fields",
+      "name": "x86-64.net XED-derived instruction-form and encoding fields",
+      "source_class": "mixed_license_curated_dataset_fields",
+      "role": "LIMITED_CORROBORATIVE_REFERENCE_CANDIDATE",
+      "rights_status": "MIXED_LICENSE_AND_PROVENANCE_NOT_FULLY_ADJUDICATED",
+      "provenance_status": "PARTIAL",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://x86-64.net/about/",
+        "https://x86-64.net/data/insn-NOTICE.txt",
+        "https://github.com/intelxed/xed"
+      ],
+      "reason_codes": [
+        "INSN_JSON_NOT_PINNED",
+        "FIELD_LEVEL_PROVENANCE_NOT_VERIFIED",
+        "NOTICE_AND_LICENSE_MAPPING_PENDING",
+        "NOT_AN_INDEPENDENT_NORMATIVE_SPECIFICATION"
+      ],
+      "notes": [
+        "The aggregate insn.json bytes and field lineage are not pinned. XED is a software reference implementation, not an independently ratified architecture specification. No dataset rows are admitted."
+      ]
+    },
+    {
+      "id": "x86net-clang-intrinsic-fields",
+      "name": "x86-64.net Clang-derived intrinsic names and signatures",
+      "source_class": "mixed_license_curated_dataset_fields",
+      "role": "EXCLUDED_FROM_DECODER_SEMANTICS",
+      "rights_status": "SOURCE_PATH_MAPPING_ONLY",
+      "provenance_status": "PARTIAL",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://x86-64.net/about/",
+        "https://github.com/llvm/llvm-project"
+      ],
+      "reason_codes": [
+        "NOT_DECODER_SEMANTICS",
+        "INSN_JSON_NOT_PINNED",
+        "MIXED_LICENSE_FIELD_MAP_PENDING"
+      ],
+      "notes": [
+        "Clang intrinsic names/signatures are API metadata and do not define instruction decoding semantics. The publisher license-copy identity mapping to a pinned Clang subtree license is technical evidence only, not rights clearance."
+      ]
+    },
+    {
+      "id": "x86net-site-authored-summaries",
+      "name": "x86-64.net site-authored summaries",
+      "source_class": "mixed_license_curated_dataset_fields",
+      "role": "LIMITED_CORROBORATIVE_REFERENCE_CANDIDATE",
+      "rights_status": "CC_BY_CLAIM_AND_ATTRIBUTION_MAPPING_NOT_INDEPENDENTLY_REVIEWED",
+      "provenance_status": "PARTIAL",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://x86-64.net/about/",
+        "https://x86-64.net/data/insn-NOTICE.txt"
+      ],
+      "reason_codes": [
+        "INSN_JSON_NOT_PINNED",
+        "ATTRIBUTION_MAPPING_PENDING",
+        "NOT_NORMATIVE_AUTHORITY"
+      ],
+      "notes": [
+        "Publisher describes a CC BY 4.0 field class. Exact summary rows, file identity and attribution obligations have not been independently reviewed. No dataset ingestion or normative semantic use is admitted."
+      ]
+    },
+    {
+      "id": "binprey-hardware-observations",
+      "name": "BinPrey x86 hardware-observed instruction vectors",
+      "source_class": "hardware_observation_dataset",
+      "role": "OBSERVATION_ONLY_CANDIDATE",
+      "rights_status": "DATASET_LICENSE_AND_CONTRIBUTOR_RIGHTS_NOT_ESTABLISHED",
+      "provenance_status": "PARTIAL",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://huggingface.co/datasets/BinPrey/x86-instruction-test-vectors",
+        "https://github.com/BinPrey/x86Tester"
+      ],
+      "reason_codes": [
+        "DATASET_LICENSE_AND_NOTICE_MISSING_AT_PINNED_REVISION",
+        "CONTRIBUTOR_RIGHTS_NOT_VERIFIED",
+        "PARQUET_OBJECTS_NOT_PINNED",
+        "HARDWARE_OBSERVATIONS_NOT_NORMATIVE"
+      ],
+      "notes": [
+        "Dataset LICENSE and NOTICE endpoints returned 404 at the pinned revision. The generator repository's MIT license is not a grant from dataset contributors. No Parquet/Xet/LFS payload was requested. Hardware observations are processor-specific evidence, not normative architecture semantics."
+      ]
+    },
+    {
+      "id": "intel-xed-reference",
+      "name": "Intel XED reference decoder source",
+      "source_class": "licensed_reference_implementation",
+      "role": "CORROBORATIVE_DECODER_REFERENCE_ONLY",
+      "rights_status": "REPOSITORY_LICENSE_IDENTITY_PINNED_USE_REVIEW_INCOMPLETE",
+      "provenance_status": "UPSTREAM_COMMIT_AND_LICENSE_IDENTITY_PINNED",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "LIMITED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://github.com/intelxed/xed"
+      ],
+      "reason_codes": [
+        "REFERENCE_IMPLEMENTATION_NOT_NORMATIVE_SPEC",
+        "NOT_A_SHARNOU_PRODUCT_BUILD_DEPENDENCY",
+        "NO_INDEPENDENT_USE_REVIEW"
+      ],
+      "notes": [
+        "Pinned XED repository LICENSE identity is Apache-2.0. That does not grant rights to Intel SDM text or turn XED output into normative expected results. XED remains a corroborative reference only and is not a Sharnou build/runtime dependency."
+      ]
+    },
+    {
+      "id": "x86lean-formal-model",
+      "name": "x86lean formal x86-64 semantics",
+      "source_class": "independently_authored_formal_semantics_reference",
+      "upstream_revision": "5af7cc4d5ef8765e55e2e64078953a815f90be43",
+      "role": "LIMITED_SECONDARY_FORMAL_REFERENCE_ONLY",
+      "rights_status": "REPOSITORY_APACHE_LICENSE_IDENTIFIED_UNDERLYING_SDM_SCOPE_UNRESOLVED",
+      "provenance_status": "TRANSPARENT_PARTIAL_SOURCE_LOG",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://github.com/jyh/x86lean/tree/5af7cc4d5ef8765e55e2e64078953a815f90be43",
+        "https://github.com/jyh/x86lean/blob/5af7cc4d5ef8765e55e2e64078953a815f90be43/PROVENANCE.md",
+        "https://github.com/jyh/x86lean/blob/5af7cc4d5ef8765e55e2e64078953a815f90be43/TRUSTBASE.md"
+      ],
+      "reason_codes": [
+        "FORMAL_MODEL_NOT_RATIFIED_STANDARD",
+        "PROVENANCE_IDENTIFIES_INTEL_SDM_AS_SOURCE",
+        "UNDERLYING_SDM_GRANT_NOT_INTERPRETED_UPSTREAM",
+        "DECODER_TRUSTS_INTEL_XED",
+        "PARTIAL_USER_MODE_SCOPE"
+      ],
+      "notes": [
+        "The repository's Apache-2.0 license applies to its own licensed repository work. Its provenance log says Intel SDM is consulted for architectural intent, describes no open license for SDM text, and explicitly leaves interpretation of the SDM software-implementation grant for a formal model unresolved. Its README reports 200 mnemonics/1314 forms, uses Intel XED as the trusted byte decoder, and says no hardware co-simulation of step has run. It is a useful secondary research reference, not the current normative authority for Sharnou."
+      ]
+    },
+    {
+      "id": "sail-x86-formal-model",
+      "name": "sail-x86 formal model",
+      "source_class": "formal_semantics_reference",
+      "upstream_revision": "1829cb6ecc5f924b0fd920582953a2402357a12a",
+      "role": "LIMITED_CORROBORATIVE_REFERENCE_ONLY",
+      "rights_status": "REPOSITORY_MIT_LICENSE_IDENTIFIED_UNDERLYING_SDM_SCOPE_UNRESOLVED",
+      "provenance_status": "PUBLISHER_DESCRIPTION_ONLY",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://github.com/shina-lab/sail-x86/tree/1829cb6ecc5f924b0fd920582953a2402357a12a",
+        "https://github.com/shina-lab/sail-x86/blob/1829cb6ecc5f924b0fd920582953a2402357a12a/README.md",
+        "https://github.com/shina-lab/sail-x86/blob/1829cb6ecc5f924b0fd920582953a2402357a12a/LICENSE"
+      ],
+      "reason_codes": [
+        "FORMAL_MODEL_NOT_RATIFIED_STANDARD",
+        "MODEL_BASED_ON_INTEL_SDM_AND_HARDWARE",
+        "UNDERLYING_SOURCE_RIGHTS_NOT_REVIEWED",
+        "BUILD_DEPENDENCIES_CONFLICT_WITH_SHARNOU_POLICY"
+      ],
+      "notes": [
+        "The project README describes a formal model based on Intel SDM and actual hardware. Its source repository's MIT license does not on its own resolve permission for upstream Intel material. It requires Sail, CMake and GCC/Clang with C++23 for build, so it cannot be a Sharnou product build dependency."
+      ]
+    },
+    {
+      "id": "kframework-x86-semantics",
+      "name": "K Framework X86-64 semantics",
+      "source_class": "formal_semantics_reference",
+      "upstream_revision": "592380aea04820ea11cfa5475b343f0257f2474e",
+      "role": "LIMITED_CORROBORATIVE_REFERENCE_ONLY",
+      "rights_status": "SOFTWARE_LICENSE_IDENTIFIED_UNDERLYING_SPEC_SOURCE_RIGHTS_NOT_ADJUDICATED",
+      "provenance_status": "PARTIAL",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://github.com/kframework/X86-64-semantics/tree/592380aea04820ea11cfa5475b343f0257f2474e"
+      ],
+      "reason_codes": [
+        "FORMAL_MODEL_NOT_RATIFIED_STANDARD",
+        "HASWELL_USER_LEVEL_SCOPE",
+        "UNDERLYING_SPEC_SOURCE_RIGHTS_NOT_ADJUDICATED",
+        "NO_NORMATIVE_ADMISSION"
+      ],
+      "notes": [
+        "This is a formal semantics model and secondary technical reference, not a ratified architecture standard. Its stated Haswell user-level scope does not cover all AMD64 system, extension or processor applicability questions."
+      ]
+    },
+    {
+      "id": "acl2-x86isa-reference",
+      "name": "ACL2 x86isa executable semantics",
+      "source_class": "licensed_executable_reference",
+      "role": "CORROBORATIVE_EXECUTABLE_REFERENCE_ONLY",
+      "rights_status": "BSD_3_LICENSE_REPORTED_IN_UPSTREAM_PROVENANCE",
+      "provenance_status": "PARTIAL",
+      "normative_admission": false,
+      "activity_decisions": {
+        "human_review": "LIMITED",
+        "local_retention": "NOT_ADJUDICATED",
+        "automated_retrieval": "EXCLUDED",
+        "parsing_text_mining": "EXCLUDED",
+        "independent_derivation": "EXCLUDED",
+        "ci_processing": "EXCLUDED",
+        "expected_result_publication": "EXCLUDED",
+        "redistribution": "EXCLUDED",
+        "commercial_use": "EXCLUDED"
+      },
+      "evidence": [
+        "https://github.com/acl2/acl2"
+      ],
+      "reason_codes": [
+        "EXECUTABLE_REFERENCE_NOT_NORMATIVE_SPEC",
+        "UPSTREAM_PROVENANCE_NOT_FULLY_REAUDITED",
+        "NOT_A_SHARNOU_PRODUCT_BUILD_DEPENDENCY"
+      ],
+      "notes": [
+        "Retained as a potential executable corroboration/reference only. It is not itself a ratified architecture specification and cannot be the sole source of expected results."
+      ]
+    }
+  ],
+  "current_release_boundary": {
+    "normative_corpus_allowlist": [],
+    "normative_supported_instruction_forms": 0,
+    "normative_vector_count": 0,
+    "corpus_status": "NOT_FROZEN",
+    "corpus_freeze_eligible": false,
+    "decoder_implementation_authorized": false,
+    "vendor_source_acquisition_enabled": false,
+    "candidate_payload_acquisition_authorized": false,
+    "normative_expected_result_publication_authorized": false,
+    "support_claim": "NO_NORMATIVE_AMD64_INSTRUCTION_SEMANTICS_CLAIM",
+    "reason": "No source has passed the combined authority, activity-specific rights, exact-byte provenance, revision, errata, processor-applicability, semantic-quality and independent-review requirements for normative expected results."
+  },
+  "governance": {
+    "decision_kind": "CONSERVATIVE_ENGINEERING_ADMISSION_BOUNDARY",
+    "legal_opinion": false,
+    "independent_substantive_review_status": "NOT_RECORDED",
+    "independent_review_required_before_any_positive_admission": true,
+    "no_personal_attestation_required": true,
+    "admission_rule": "A source may be admitted only when exact source bytes, revision, field provenance and permission for each required activity are independently reviewed and bound to the canonical scope digest.",
+    "permitted_next_work": "E.3.6.6 may generate schemas, taxonomy, source-neutral catalog validation and coverage accounting. Every instruction form must remain UNKNOWN_SOURCE or OUT_OF_SCOPE until the relevant normative source is admitted.",
+    "blocked_next_work": "E.3.6.7 normative corpus population/freeze, Decoder A/B implementation, DPRB and normative differential qualification."
+  },
+  "hard_stops": [
+    "No Intel SDM or AMD APM/PPR source payload retrieval, automated processing, independent corpus derivation, CI processing, expected-result publication or redistribution.",
+    "No ISA Database x86.json, x86-64.net insn.json or BinPrey Parquet/Xet/LFS payload retrieval, hashing, parsing or retention.",
+    "No copying/importing x86lean, sail-x86, K, ACL2 x86isa or XED implementation code/tables into Sharnou product source or build dependencies.",
+    "No normative vectors from memory, secondary formal models, decoder agreement or hardware observations alone.",
+    "No corpus freeze or Decoder A/B implementation before an authoritative normative source is admitted and the immutable corpus is frozen."
+  ]
+}
