@@ -1,0 +1,447 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sharnou:e3.6.7:amd64-corpus-release-gate:1.0.0",
+  "title": "Sharnou E.3.6.7 AMD64 Corpus Release Gate",
+  "description": "Closed machine-readable readiness report. BLOCKED_NO_NORMATIVE_AUTHORITY is a fail-closed status, not a corpus release.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "schema_version",
+    "milestone",
+    "status",
+    "repository",
+    "branch",
+    "dependency_commits",
+    "source_boundary",
+    "catalog",
+    "processor_applicability",
+    "coverage",
+    "corpus_manifest",
+    "derivation_contract",
+    "counts",
+    "release_gates",
+    "freeze",
+    "decoder_implementation",
+    "execution_scope",
+    "notes"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "SHARNOU.E3.6.7.AMD64_CORPUS_RELEASE_GATE"
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "milestone": {
+      "const": "E.3.6.7"
+    },
+    "status": {
+      "enum": [
+        "BLOCKED_NO_NORMATIVE_AUTHORITY",
+        "READY_FOR_INDEPENDENT_FREEZE_REVIEW"
+      ]
+    },
+    "repository": {
+      "type": "string",
+      "const": "Sharnou/Sharnou-Compiler"
+    },
+    "branch": {
+      "type": "string",
+      "const": "audit/h4-e36-2-decoder-contract"
+    },
+    "dependency_commits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "e366_qualified_code_head",
+        "e366_latest_docs_head"
+      ],
+      "properties": {
+        "e366_qualified_code_head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "e366_latest_docs_head": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      }
+    },
+    "source_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "git_blob_sha1",
+        "disposition",
+        "normative_source_count",
+        "normative_allowlist_count",
+        "legal_conclusion"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "git_blob_sha1": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "disposition": {
+          "type": "string"
+        },
+        "normative_source_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "normative_allowlist_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "legal_conclusion": {
+          "const": "NONE_RECORDED"
+        }
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "git_blob_sha1",
+        "status",
+        "profile_selection",
+        "instruction_form_count",
+        "supported_instruction_form_count"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "git_blob_sha1": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "status": {
+          "type": "string"
+        },
+        "profile_selection": {
+          "type": "string"
+        },
+        "instruction_form_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "supported_instruction_form_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "processor_applicability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "git_blob_sha1",
+        "status",
+        "processor_profile_count",
+        "feature_interpretation_count",
+        "errata_applicability_count"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "git_blob_sha1": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "status": {
+          "type": "string"
+        },
+        "processor_profile_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "feature_interpretation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errata_applicability_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "taxonomy_path",
+        "taxonomy_git_blob_sha1",
+        "coverage_map_path",
+        "coverage_cell_count",
+        "unknown_source_cell_count",
+        "out_of_scope_cell_count",
+        "normative_vector_count"
+      ],
+      "properties": {
+        "taxonomy_path": {
+          "type": "string"
+        },
+        "taxonomy_git_blob_sha1": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "coverage_map_path": {
+          "type": "string"
+        },
+        "coverage_cell_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown_source_cell_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "out_of_scope_cell_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "normative_vector_count": {
+          "const": 0
+        }
+      }
+    },
+    "corpus_manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "git_blob_sha1",
+        "status",
+        "vector_count",
+        "vector_ids",
+        "corpus_sha256",
+        "source_scope_status",
+        "source_use_status",
+        "freeze_eligible",
+        "decoder_implementation_authorized"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "git_blob_sha1": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "status": {
+          "const": "NOT_FROZEN"
+        },
+        "vector_count": {
+          "const": 0
+        },
+        "vector_ids": {
+          "type": "array",
+          "maxItems": 0
+        },
+        "corpus_sha256": {
+          "type": "null"
+        },
+        "source_scope_status": {
+          "type": "string"
+        },
+        "source_use_status": {
+          "type": "string"
+        },
+        "freeze_eligible": {
+          "const": false
+        },
+        "decoder_implementation_authorized": {
+          "const": false
+        }
+      }
+    },
+    "derivation_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "git_blob_sha1",
+        "package_validation_available",
+        "independent_derivation_requirement",
+        "third_party_reviewer_requirement",
+        "synthetic_packages_normative_eligible"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "git_blob_sha1": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "package_validation_available": {
+          "const": true
+        },
+        "independent_derivation_requirement": {
+          "const": 2
+        },
+        "third_party_reviewer_requirement": {
+          "const": 1
+        },
+        "synthetic_packages_normative_eligible": {
+          "const": false
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "normative_vectors",
+        "corpus_candidate_packages",
+        "independent_derivations",
+        "qualified_third_party_reviews",
+        "unresolved_discrepancies",
+        "discrepancy_assessment"
+      ],
+      "properties": {
+        "normative_vectors": {
+          "const": 0
+        },
+        "corpus_candidate_packages": {
+          "const": 0
+        },
+        "independent_derivations": {
+          "const": 0
+        },
+        "qualified_third_party_reviews": {
+          "const": 0
+        },
+        "unresolved_discrepancies": {
+          "const": null
+        },
+        "discrepancy_assessment": {
+          "const": "NOT_PERFORMED_NO_NORMATIVE_DERIVATIONS"
+        }
+      }
+    },
+    "release_gates": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "gate_id",
+          "status",
+          "reason_code",
+          "evidence_path"
+        ],
+        "properties": {
+          "gate_id": {
+            "type": "string"
+          },
+          "status": {
+            "const": "BLOCKED"
+          },
+          "reason_code": {
+            "type": "string"
+          },
+          "evidence_path": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "freeze": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eligible",
+        "performed",
+        "corpus_digest",
+        "immutable"
+      ],
+      "properties": {
+        "eligible": {
+          "const": false
+        },
+        "performed": {
+          "const": false
+        },
+        "corpus_digest": {
+          "type": "null"
+        },
+        "immutable": {
+          "const": false
+        }
+      }
+    },
+    "decoder_implementation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorized",
+        "reason_code"
+      ],
+      "properties": {
+        "authorized": {
+          "const": false
+        },
+        "reason_code": {
+          "type": "string"
+        }
+      }
+    },
+    "execution_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vendor_payload_acquisition",
+        "candidate_dataset_ingestion",
+        "normative_vector_generation",
+        "independent_derivation",
+        "third_party_review",
+        "corpus_freeze",
+        "decoder_implementation"
+      ],
+      "properties": {
+        "vendor_payload_acquisition": {
+          "const": "NOT_PERFORMED"
+        },
+        "candidate_dataset_ingestion": {
+          "const": "NOT_PERFORMED"
+        },
+        "normative_vector_generation": {
+          "const": "NOT_PERFORMED"
+        },
+        "independent_derivation": {
+          "const": "NOT_PERFORMED"
+        },
+        "third_party_review": {
+          "const": "NOT_PERFORMED"
+        },
+        "corpus_freeze": {
+          "const": "NOT_PERFORMED"
+        },
+        "decoder_implementation": {
+          "const": "NOT_AUTHORIZED"
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

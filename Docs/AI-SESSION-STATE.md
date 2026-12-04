@@ -2497,3 +2497,16 @@ The inventory contains 25 accounting dimensions: 24 UNKNOWN_SOURCE and one OUT_O
 - No vendor payload acquisition, decoding, normative vector generation, corpus freeze or hardware CPUID probing performed.
 
 Issue #141 remains OPEN because the normative source/profile closure requirement is not met. Issue #142 remains OPEN / BLOCKED. No milestone or reverse-engineering system completion is claimed.
+
+
+## E.3.6.7 corpus release dependency gate generated — Windows qualification pending — 2026-12-04
+
+- Starting branch: `audit/h4-e36-2-decoder-contract`; starting HEAD: `8de230db5537c68086e018f466bfa29db3c8c205`; PR #128 remains OPEN / DRAFT / UNMERGED.
+- Added a source-neutral/fail-closed readiness report, nine-gate release decision, 25-cell catalog-to-corpus map, explicit not-assessed discrepancy ledger, strict validator, combined regression runner and Windows workflow.
+- The implementation pins the existing E.3.6.5 decision, E.3.6.6 catalog/processor/taxonomy, E.3.6.3-B vector schema, E.3.6.3-C derivation verifier and canonical E.3.6.3 corpus manifest by Git object identity.
+- It reuses `validate_corpus_release_candidate` from E.3.6.3-C with an empty package set and requires the existing release verifier to reject it.
+- Expected current state: no normative sources, no selected profile/forms, 25 coverage cells (24 UNKNOWN_SOURCE / 1 OUT_OF_SCOPE), zero normative vectors, zero corpus candidate packages, zero independent derivations/reviews, corpus NOT_FROZEN, freeze ineligible, Decoder A/B unauthorized.
+- The discrepancy ledger is `NO_NORMATIVE_DERIVATIONS_PERFORMED`; unresolved discrepancy count is null/unassessed. Empty does not imply agreement.
+- No vendor/dataset payload, expected decode result, instruction vector, derivation, reviewer record, corpus digest, freeze, or decoder implementation was created.
+- Exact-head Windows CI qualification: PENDING. No test-success claim is made before the new workflow and combined B/C/E.3.6.5/.6 suite complete and are inspected.
+- E.3.6.7 overall disposition remains BLOCKED_NO_NORMATIVE_AUTHORITY; the workflow will qualify only the blocked-state enforcement. E.3.6.8/.9 unauthorized; E.3.6.10 NOT RUN; E.3.6.11 NOT COMPLETE.

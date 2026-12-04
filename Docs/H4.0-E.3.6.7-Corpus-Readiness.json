@@ -1,0 +1,156 @@
+{
+  "schema_id": "SHARNOU.E3.6.7.AMD64_CORPUS_RELEASE_GATE",
+  "schema_version": "1.0.0",
+  "milestone": "E.3.6.7",
+  "status": "BLOCKED_NO_NORMATIVE_AUTHORITY",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "dependency_commits": {
+    "e366_qualified_code_head": "3e05506d2029a68d638180d3cc6d96602d187833",
+    "e366_latest_docs_head": "8de230db5537c68086e018f466bfa29db3c8c205"
+  },
+  "source_boundary": {
+    "path": "Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json",
+    "git_blob_sha1": "1933229fc2c7e8896a47a41c833acbfdc0cde7c2",
+    "disposition": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE",
+    "normative_source_count": 0,
+    "normative_allowlist_count": 0,
+    "legal_conclusion": "NONE_RECORDED"
+  },
+  "catalog": {
+    "path": "Docs/H4.0-E.3.6.6-AMD64-Coverage-Catalog.json",
+    "git_blob_sha1": "db1937528a692b9f38decc9c41d8acb8f7bf9636",
+    "status": "PARTIAL_BLOCKED",
+    "profile_selection": "UNSELECTED",
+    "instruction_form_count": 0,
+    "supported_instruction_form_count": 0
+  },
+  "processor_applicability": {
+    "path": "Docs/H4.0-E.3.6.6-Processor-Applicability.json",
+    "git_blob_sha1": "2fa35544a4da615c5793a23ee53b789bec766b44",
+    "status": "BLOCKED_NO_NORMATIVE_AUTHORITY",
+    "processor_profile_count": 0,
+    "feature_interpretation_count": 0,
+    "errata_applicability_count": 0
+  },
+  "coverage": {
+    "taxonomy_path": "Docs/H4.0-E.3.6.6-Coverage-Taxonomy.json",
+    "taxonomy_git_blob_sha1": "8734ca5c18a3e0476b5ff47afd85ef7346c0a5a8",
+    "coverage_map_path": "Docs/H4.0-E.3.6.7-Catalog-to-Corpus-Coverage.csv",
+    "coverage_cell_count": 25,
+    "unknown_source_cell_count": 24,
+    "out_of_scope_cell_count": 1,
+    "normative_vector_count": 0
+  },
+  "corpus_manifest": {
+    "path": "Docs/H4.0-E.3.6.3-Decoder-Corpus-Manifest.json",
+    "git_blob_sha1": "f64e2094966e165d95ce6733c03b8b660f4459cd",
+    "status": "NOT_FROZEN",
+    "vector_count": 0,
+    "vector_ids": [],
+    "corpus_sha256": null,
+    "source_scope_status": "PARTIAL",
+    "source_use_status": "NOT_ADJUDICATED",
+    "freeze_eligible": false,
+    "decoder_implementation_authorized": false
+  },
+  "derivation_contract": {
+    "path": "Tools/E3_6_3_C/derivation_package.py",
+    "git_blob_sha1": "fa881058c550ffa1a5b7440dc089dbd13925f0d3",
+    "package_validation_available": true,
+    "independent_derivation_requirement": 2,
+    "third_party_reviewer_requirement": 1,
+    "synthetic_packages_normative_eligible": false
+  },
+  "counts": {
+    "normative_vectors": 0,
+    "corpus_candidate_packages": 0,
+    "independent_derivations": 0,
+    "qualified_third_party_reviews": 0,
+    "unresolved_discrepancies": null,
+    "discrepancy_assessment": "NOT_PERFORMED_NO_NORMATIVE_DERIVATIONS"
+  },
+  "release_gates": [
+    {
+      "gate_id": "SOURCE_AUTHORITY",
+      "status": "BLOCKED",
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED",
+      "evidence_path": "Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json"
+    },
+    {
+      "gate_id": "CATALOG_PROFILE",
+      "status": "BLOCKED",
+      "reason_code": "NO_SOURCE_BACKED_INSTRUCTION_FORMS_OR_SELECTED_PROFILE",
+      "evidence_path": "Docs/H4.0-E.3.6.6-AMD64-Coverage-Catalog.json"
+    },
+    {
+      "gate_id": "COVERAGE_CLOSURE",
+      "status": "BLOCKED",
+      "reason_code": "UNKNOWN_SOURCE_COVERAGE_REMAINS",
+      "evidence_path": "Docs/H4.0-E.3.6.7-Catalog-to-Corpus-Coverage.csv"
+    },
+    {
+      "gate_id": "SOURCE_USE",
+      "status": "BLOCKED",
+      "reason_code": "NO_CURRENT_RELEASE_NORMATIVE_SOURCE_USE_ADMISSION",
+      "evidence_path": "Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json"
+    },
+    {
+      "gate_id": "VECTOR_SET",
+      "status": "BLOCKED",
+      "reason_code": "ZERO_NORMATIVE_VECTORS",
+      "evidence_path": "Docs/H4.0-E.3.6.3-Decoder-Corpus-Manifest.json"
+    },
+    {
+      "gate_id": "INDEPENDENT_DERIVATIONS",
+      "status": "BLOCKED",
+      "reason_code": "NO_NORMATIVE_VECTOR_DERIVATIONS",
+      "evidence_path": "Docs/H4.0-E.3.6.3-C-Independent-Derivation-and-Corpus-Release-Gate.md"
+    },
+    {
+      "gate_id": "THIRD_PARTY_REVIEW",
+      "status": "BLOCKED",
+      "reason_code": "NO_NORMATIVE_VECTOR_REVIEW_RECORDS",
+      "evidence_path": "Tools/E3_6_3_C/derivation_package.py"
+    },
+    {
+      "gate_id": "ERRATA_AND_PROCESSOR_APPLICABILITY",
+      "status": "BLOCKED",
+      "reason_code": "NO_SOURCE_BACKED_ERRATA_OR_PROCESSOR_APPLICABILITY",
+      "evidence_path": "Docs/H4.0-E.3.6.6-Processor-Applicability.json"
+    },
+    {
+      "gate_id": "IMMUTABLE_FREEZE",
+      "status": "BLOCKED",
+      "reason_code": "EMPTY_CORPUS_NOT_ELIGIBLE_FOR_FREEZE",
+      "evidence_path": "Docs/H4.0-E.3.6.3-Decoder-Corpus-Manifest.json"
+    }
+  ],
+  "freeze": {
+    "eligible": false,
+    "performed": false,
+    "corpus_digest": null,
+    "immutable": false
+  },
+  "decoder_implementation": {
+    "authorized": false,
+    "reason_code": "CORPUS_NOT_FROZEN"
+  },
+  "execution_scope": {
+    "vendor_payload_acquisition": "NOT_PERFORMED",
+    "candidate_dataset_ingestion": "NOT_PERFORMED",
+    "normative_vector_generation": "NOT_PERFORMED",
+    "independent_derivation": "NOT_PERFORMED",
+    "third_party_review": "NOT_PERFORMED",
+    "corpus_freeze": "NOT_PERFORMED",
+    "decoder_implementation": "NOT_AUTHORIZED"
+  },
+  "notes": [
+    "This is a fail-closed dependency gate, not a normative corpus and not a freeze record.",
+    "The existing E.3.6.3-C verifier is reused; no replacement derivation or package-validation logic is introduced.",
+    "A synthetic package may exercise verifier tests only and can never become CORPUS_CANDIDATE or enter the normative corpus.",
+    "The zero-discrepancy count is not asserted: no normative derivations were performed, so discrepancy assessment is NOT_PERFORMED.",
+    "No source payload, dataset payload, expected decode result or instruction vector was created, retrieved, parsed, retained or published.",
+    "E.3.6.7 may resume only after E.3.6.5 admits an exact activity-authorized source and E.3.6.6 supplies a source-backed selected profile and supported forms."
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "schema_id": "SHARNOU.E3.6.7.DISCREPANCY_LEDGER",
+  "schema_version": "1.0.0",
+  "milestone": "E.3.6.7",
+  "status": "NO_NORMATIVE_DERIVATIONS_PERFORMED",
+  "assessment_performed": false,
+  "entries": [],
+  "note": "An empty ledger here means no derivation/disagreement exercise has occurred. It does not assert that the AMD64 specification contains no ambiguities or that two expected-result derivations agree."
+}

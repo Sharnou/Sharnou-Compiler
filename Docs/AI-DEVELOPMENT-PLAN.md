@@ -1207,7 +1207,7 @@ The detailed implementation contract is [H4.0-E.3.6.5-to-E.3.6.11-Implementation
 |---|---|---|
 | E.3.6.5 Intel/AMD source eligibility and rights | #133, #134–#140 | PARTIAL/BLOCKED; exact activity rights and normative authority not established |
 | E.3.6.6 AMD64 catalog and processor applicability | #141 | PARTIAL_BLOCKED: 25 source-neutral coverage cells (24 UNKNOWN_SOURCE / 1 OUT_OF_SCOPE), zero instruction forms and zero processor applicability records; full declared-profile closure BLOCKED_NO_NORMATIVE_AUTHORITY |
-| E.3.6.7 independently derived corpus and freeze | #142 | Depends on E.3.6.5 and .6; corpus remains 0 / NOT_FROZEN |
+| E.3.6.7 independently derived corpus and freeze | #142 | BLOCKED_NO_NORMATIVE_AUTHORITY: fail-closed readiness/release gate and coverage reconciliation scaffold being added; normative corpus remains 0 / NOT_FROZEN; no expected vectors are created |
 | E.3.6.8 Decoder A | #143 | Not authorized until .7 is frozen |
 | E.3.6.9 Decoder B | #144 | Independent implementation after .7; no shared decode logic with A |
 | E.3.6.10 DPRB physical-read qualification | #145 | Requires both actual native exports and production adapter |
@@ -1250,3 +1250,22 @@ Tracking: issue #141. Implementation paths:
 The source-neutral inventory is 25 cells: 24 `UNKNOWN_SOURCE`, one `OUT_OF_SCOPE` for AMD PPR-derived third-party processor/feature fields. Instruction forms, supported forms, processor profiles, feature interpretations, OS-state observations and errata applicability records are all zero. The candidate AMD64 long-mode profile remains UNSELECTED. CPUID/OS-state observations are not architectural meaning; no feature or applicability is inferred.
 
 **Acceptance status:** PARTIAL_BLOCKED / BLOCKED_NO_NORMATIVE_AUTHORITY for full profile/catalog closure. Source-neutral scaffolding alone passed exact-head Windows qualification: [run 47314856506](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47314856506), job 144979168110, code/test/workflow HEAD `3e05506d2029a68d638180d3cc6d96602d187833`, Windows Server 2025, Python 3.12.10, 117/117 combined E.3.6.5/E.3.6.6 tests, 0 failures, 0 errors, 0 skips; validator errors 0. Evidence artifact 15829972566, 1,832 bytes, ZIP SHA-256 `4aea93c2f02384683709bed6ea31148f5a6bdc42b6ba234fcc53c94e090a78d6`. The same final code HEAD passed [compiler cross-artifact / Stage 7A run 47314856493](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47314856493): R2.6 170/170, R2.7.1–R2.7.10 158/158, Stage 7A 23/23, source-encoding validation 166/166 files, exact evidence binding 124 inputs. E.3.6.7 stays 0 / NOT_FROZEN; Decoder A/B are not authorized. This scaffold does not claim complete AMD64 coverage.
+
+
+## 17. E.3.6.7 normative corpus release dependency gate — 2026-12-04
+
+The E.3.6.7 implementation is deliberately a **blocked-state release gate**, not a corpus generator. It reuses the qualified E.3.6.3-B vector contract and E.3.6.3-C derivation/freeze verifier. It cross-checks the currently admitted E.3.6.5 source decision, the E.3.6.6 empty/unselected catalog, and the canonical E.3.6.3 corpus manifest.
+
+Generated artifacts:
+- `Schemas/E3.6.7/amd64-corpus-release-gate.schema.json`
+- `Docs/H4.0-E.3.6.7-Corpus-Readiness.json`
+- `Docs/H4.0-E.3.6.7-Catalog-to-Corpus-Coverage.csv`
+- `Docs/H4.0-E.3.6.7-Discrepancy-Ledger.json`
+- `Docs/H4.0-E.3.6.7-Corpus-Release-Gate.md`
+- `Tools/E3_6_7/corpus_gate.py`, `Tests/E3_6_7/`, and `.github/workflows/e3-6-7-corpus-gate.yml`
+
+The readiness gate expects zero current-release normative sources, zero instruction forms, 25 catalog accounting cells (24 UNKNOWN_SOURCE / 1 OUT_OF_SCOPE), zero normative vectors, zero derivations and zero reviewer records. The coverage map gives every cell zero normative vectors. The canonical corpus manifest remains byte-identical at 0 / NOT_FROZEN. The existing E.3.6.3-C final release function is exercised with an empty package set and must reject release.
+
+No vector, source payload, expected decode record, derivation, reviewer acceptance, corpus digest, or freeze record is created. Synthetic fixtures remain verifier-test-only. The discrepancy ledger says NO_NORMATIVE_DERIVATIONS_PERFORMED; unresolved discrepancy count is unassessed/null, not asserted to be zero.
+
+**Milestone status:** BLOCKED_NO_NORMATIVE_AUTHORITY. A successful Windows workflow, when observed, will qualify only enforcement of this blocked state. It will not accept/freeze the corpus or authorize Decoder A/B. E.3.6.8–E.3.6.11 remain gated.

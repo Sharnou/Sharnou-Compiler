@@ -1391,3 +1391,20 @@ No opcode semantics, source-backed forms, feature interpretations, or processor/
 **Windows qualification:** source-neutral scaffold PASS on exact code/test/workflow HEAD `3e05506d2029a68d638180d3cc6d96602d187833`: [run 47314856506](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47314856506), job 144979168110, Windows Server 2025 / Python 3.12.10, 117/117 combined E.3.6.5/E.3.6.6 tests, 0 failures/errors/skips, validator errors 0. Evidence artifact 15829972566 (1,832 bytes), ZIP SHA-256 `4aea93c2f02384683709bed6ea31148f5a6bdc42b6ba234fcc53c94e090a78d6`. Same HEAD cross-artifact workflow [47314856493](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47314856493): R2.6 170/170; R2.7.1–R2.7.10 158/158; Stage 7A 23/23; source encoding 166 files; evidence binding 124 inputs. Two earlier E.3.6.6 qualification attempts failed and were preserved: run 47314507320 exposed Windows CRLF/hash/CSV handling and isolated-import path issues; run 47314714791 exposed one incorrectly escaped CRLF regression fixture. Both defects were corrected before the final successful exact-head run. This qualifies scaffolding only, not a complete AMD64 profile/catalog or normative applicability.
 
 Issue #141 remains OPEN until a normative source/profile can be admitted and all required source-backed catalog/applicability closure criteria pass. Issue #142 remains BLOCKED_NO_NORMATIVE_AUTHORITY; corpus 0 / NOT_FROZEN. Decoder A/B, DPRB and E.3.6.11 remain gated.
+
+
+## E.3.6.7 — Normative corpus release dependency gate (#142) — 2026-12-04
+
+**Engineering objective at this dependency state:** preserve the existing zero-vector, NOT_FROZEN corpus and make its release refusal machine-verifiable. Do not fabricate a specification-derived vector when E.3.6.5 admits no normative source and E.3.6.6 has zero instruction forms.
+
+Implementation (Windows qualification pending):
+- A readiness schema and JSON report with nine explicit blocked release gates.
+- A 25-cell catalog-to-corpus ledger: 24 BLOCKED_UNKNOWN_SOURCE, one EXCLUDED; zero normative vectors in every row.
+- An explicit discrepancy ledger with status NO_NORMATIVE_DERIVATIONS_PERFORMED. An unresolved discrepancy count is UNASSESSED, not zero.
+- A strict validator that pins E.3.6.5/.6 source-of-truth objects, existing E.3.6.3-B vector schema, E.3.6.3-C derivation verifier and canonical empty corpus manifest.
+- The final release predicate from E.3.6.3-C is reused and must refuse an empty package set.
+- A combined standard-library test runner and Windows exact-head workflow, preserving E.3.6.5/.6 and E.3.6.3-B/C regressions.
+
+No normative expected-result package, source payload, vector, derivation, third-party review, freeze digest, or decoder authorization is generated. A green gate qualifies blocked-state enforcement only; it is not corpus acceptance.
+
+**Status:** BLOCKED_NO_NORMATIVE_AUTHORITY. Current corpus 0 / NOT_FROZEN. E.3.6.8 Decoder A and E.3.6.9 Decoder B remain unauthorized. E.3.6.10 DPRB requires their real exports and remains NOT RUN. E.3.6.11 remains NOT COMPLETE.
