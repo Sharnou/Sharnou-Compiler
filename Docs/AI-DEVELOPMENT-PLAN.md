@@ -1289,3 +1289,17 @@ The bounded screen adds an offline fail-closed validator, adversarial tests, iso
 ## 19. NC.1-A exact-head Windows qualification — 2026-12-04
 
 The NC.1 user-linked repository audit implementation passed exact-head Windows CI on `d874e7c74ef9c0568b8acda7ead48eb1fc520bbf`: [run 47334417578](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47334417578), **13/13** tests, 0 failures/errors/skips. The same commit passed the existing Stage 7A [run 47334417408](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47334417408) and PE32+ DLL Export Profile [run 47334417438](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47334417438). This closes only the new NC.1 linked-source audit test gate. The full source/license ledger remains PARTIAL_OPEN; NC.2 AOCL-Utils CPUID file-level license/dependency review is next. The normative allowlist remains 0 and E.3.6.7 remains 0 / NOT_FROZEN.
+
+## 20. NC.2 — AOCL-Utils CPUID file-level license and dependency boundary — 2026-12-04
+
+Tracking: [Issue #147](https://github.com/Sharnou/Sharnou-Compiler/issues/147). Canonical report and ledger:
+- `Docs/H4.0-E.3.6.5.6.2-AOCL-Utils-CPUID-File-License-and-Dependency-Audit.md`
+- `Docs/H4.0-E.3.6.5.6.2-AOCL-Utils-CPUID-Source-Boundary.json`
+- Offline validator/tests: `Tools/NC_2/`, `Tests/NC_2/`
+- Windows exact-head gate: `.github/workflows/nc2-aocl-cpuid-boundary.yml`
+
+The source pin is AOCL-Utils 6.0.0 commit `059f9a41719c6586507ad6f0bd9095565a1bbbf1`, tree `cf53c91406151ad2be61a92738980430a85d9f4b`. The root license states file-by-file BSD-3-Clause/MIT/NCSA licensing. The three-file minimal C core candidate (`cpuid_core.h`, `cpuid_flags.h`, `au_platform.h`) has individually inspected BSD-3-Clause headers. No code was copied or built.
+
+C++ wrappers/CMake/generated header/test support are excluded from the minimal Sharnou runtime candidate. The header generator has no file-level license header in the inspected content and is excluded. Static review records Windows nonzero-subleaf loss, `usable == avail` without XGETBV/XCR0 gating, Zen mapping reliance on MockTest.hh and lack of normative per-row feature provenance. SimNow remains unread/quarantined (255 blobs / 85 directories).
+
+**NC.2 status:** COMPLETE_STATIC_AUDIT_PENDING_WINDOWS_LEDGER_CI. This qualifies only the source/license/dependency boundary; a Sharnou-native adapter is a later, separately scoped implementation. NC.1 whole-repository-wide license census remains PARTIAL_OPEN. E.3.6.5 allowlist 0, E.3.6.6 forms 0, E.3.6.7 corpus 0 / NOT_FROZEN; Decoder A/B unauthorized; DPRB not run.

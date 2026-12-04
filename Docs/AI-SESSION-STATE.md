@@ -2739,3 +2739,47 @@ The final source-ledger/test/workflow commit `d874e7c74ef9c0568b8acda7ead48eb1fc
 These runs all identify the same exact commit `d874e7c74ef9c0568b8acda7ead48eb1fc520bbf`. The NC.1 run qualifies only the offline audit validator/test workflow. Stage 7A and DLL results preserve the existing compiler regression/ABI scope; neither constitutes a decoder qualification. No external payload was acquired, built, or executed. No OS driver/service/registry/device state was modified.
 
 **Disposition:** user-linked NC.1 repository screen COMPLETE_STATIC_AUDIT; full NC.1 license ledger PARTIAL_OPEN; next bounded task NC.2 AOCL-Utils per-file CPUID source/license/dependency review. E.3.6.5 normative allowlist remains 0; E.3.6.6 instruction forms 0; E.3.6.7 remains 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE. PR #128 remains OPEN / DRAFT / UNMERGED.
+
+## Latest session entry — 2026-12-04 — NC.2 AOCL-Utils CPUID file-level source boundary
+
+**Starting branch:** `audit/h4-e36-2-decoder-contract`  
+**Starting HEAD:** `107094d132e60ce1718bdf35298fb5399c143811`  
+**Tracking:** [Issue #147](https://github.com/Sharnou/Sharnou-Compiler/issues/147)  
+**PR #128:** OPEN / DRAFT / UNMERGED.
+
+### Upstream and license evidence
+- AOCL-Utils 6.0.0 exact commit: `059f9a41719c6586507ad6f0bd9095565a1bbbf1`.
+- Exact Git tree: `cf53c91406151ad2be61a92738980430a85d9f4b`.
+- Root `License.txt` declares file-by-file BSD-3-Clause/MIT/NCSA licensing. The selected C-core files were individually inspected and carry BSD 3-Clause headers.
+- Root `NOTICES.txt` identifies GoogleTest 1.17.0 BSD-3-Clause for test infrastructure only.
+- The new ledger stores exact Git blob SHA-1s and Git tree byte sizes; these are not raw-file SHA-256 claims.
+
+### Selected candidate and exclusions
+The minimal BSD-3-Clause source-reuse candidate is exactly:
+1. `SDK/Include/Capi/au/cpuid/cpuid_core.h`
+2. `SDK/Include/Capi/au/cpuid/cpuid_flags.h`
+3. `SDK/Include/Capi/au/cpuid/au_platform.h`
+
+No source was copied into Sharnou. The files are not a compiler/runtime dependency. C++ wrappers, their Au SDK/Status/Error closure, CMake build definitions, generated single-header and test support are separately classified and excluded from the minimal Sharnou candidate. The generator `scripts/tools/unify_cpuid.py` has no file-level license header in the inspected content and is excluded.
+
+### Static correctness blockers
+- Windows `au_cpuid_raw` only forwards ECX subleaf through `__cpuidex` for a narrow pair of leaves; do not reuse that Windows path unchanged.
+- `usable` flags are set identically to `avail`; no XGETBV/XCR0 validation exists in the pinned core. Treat as CPUID-observed flags only, not OS-usable ISA.
+- Zen generation mapping comments identify `MockTest.hh` as ground truth; do not use the mapping while its SimNow profile evidence is quarantined.
+- Feature-map rows lack per-row normative source locations and independent derivations; they remain non-normative.
+- Family parser is limited to known AMD families 17h–1Bh and clamps others to UNKNOWN.
+
+### Quarantine and execution
+- SimNow subtree `029f318279c18a10696c922d0486595d4ac1c098`: 255 file blobs / 85 directories. Contents were not fetched/read/parsed; per-file data provenance/license remains unresolved.
+- AOCL build/tests: 0. Native CPUID execution: 0. Sharnou source files copied: 0. Vendor contacts: 0.
+- No MSVC, Clang, CMake, GCC, assembler, linker or other external toolchain was invoked.
+
+### Status
+- NC.1 user-linked repository screen: COMPLETE_STATIC_AUDIT.
+- NC.1 AOCL file/license ledger: COMPLETE_FOR_DECLARED_CPUID_CLOSURE.
+- NC.1 full repository-wide license census: PARTIAL_OPEN.
+- NC.2 AOCL CPUID source boundary: COMPLETE_STATIC_AUDIT_PENDING_WINDOWS_LEDGER_CI.
+- Three BSD-3-Clause file reuse candidates identified; no direct Sharnou integration.
+- E.3.6.5 normative allowlist 0; E.3.6.6 forms 0; E.3.6.7 corpus 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+
+**Next target:** define a separately scoped Sharnou-native CPUID observation contract/adapter, with leaf+subleaf fidelity, four-register result, OS-state-usable feature separation, and calibrated per-core affinity behavior. Do not import AOCL wholesale or promote its CPUID observations into normative AMD64 instruction data.

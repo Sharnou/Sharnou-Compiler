@@ -1498,3 +1498,13 @@ Offline validator/tests/workflow added. Local preflight 15/15 passed on Python 3
 - NC.1 audit workflow [47334417578](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47334417578): SUCCESS, 13/13, zero failures/errors/skips.
 - Existing Stage 7A [47334417408](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47334417408) and PE32+ DLL Export Profile [47334417438](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47334417438) also passed on the same exact head.
 - Scope is source-ledger/validator qualification plus inherited regressions only. No third-party payload, compiler or driver was executed/imported. Full NC.1 inventory remains PARTIAL_OPEN; NC.2 AOCL-Utils source boundary is next. Normative allowlist 0; corpus 0/NOT_FROZEN.
+
+### NC.2 — AOCL-Utils CPUID source boundary
+
+- Tracking issue: [#147 — AOCL-Utils CPUID source boundary and licensed reuse candidate](https://github.com/Sharnou/Sharnou-Compiler/issues/147).
+- Upstream AOCL-Utils 6.0.0 commit `059f9a41719c6586507ad6f0bd9095565a1bbbf1`, Git tree `cf53c91406151ad2be61a92738980430a85d9f4b`.
+- The root license is file-by-file; the minimal pure-C CPUID core candidates `cpuid_core.h`, `cpuid_flags.h`, `au_platform.h` each have BSD-3-Clause headers. All other C++ wrappers, test/build files, generated header and generator are classified separately.
+- Static blockers: Windows generic nonzero ECX subleaf not preserved; `usable` flags equal `avail` without XGETBV/XCR0; Zen table comments identify MockTest.hh as ground truth; feature-map has no per-row normative lineage; family parsing is limited to 17h–1Bh.
+- SimNow subtree 255 blobs / 85 directories is unread and quarantined.
+- No source copied, no AOCL build/tests, no native CPUID execution, no external toolchain, no vendor contact.
+- NC.2 source boundary COMPLETE_STATIC_AUDIT_PENDING_WINDOWS_LEDGER_CI. NC.1 whole-repository-wide license census remains PARTIAL_OPEN. The three BSD3 files are reuse candidates only; Sharnou integration is not implemented. E.3.6.5/6/7 normative gates remain zero/blocked.

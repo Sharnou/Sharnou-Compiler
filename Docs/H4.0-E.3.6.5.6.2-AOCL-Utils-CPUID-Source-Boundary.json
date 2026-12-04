@@ -1,0 +1,564 @@
+{
+  "schema_id": "sharnou.nc2.aocl_utils_cpuid_source_boundary",
+  "schema_version": 1,
+  "audit_date": "2026-12-04",
+  "project": {
+    "branch": "audit/h4-e36-2-decoder-contract",
+    "reviewed_head": "107094d132e60ce1718bdf35298fb5399c143811",
+    "tracking_issue": 147,
+    "pr": 128
+  },
+  "upstream": {
+    "repository": "amd/aocl-utils",
+    "release": "AOCL-Utils 6.0.0",
+    "branch": "main",
+    "commit": "059f9a41719c6586507ad6f0bd9095565a1bbbf1",
+    "commit_date": "2026-11-11T08:01:48Z",
+    "tree_sha1": "cf53c91406151ad2be61a92738980430a85d9f4b",
+    "license_file": {
+      "path": "License.txt",
+      "git_blob_sha1": "36308f156d65f9ecfaf4bff0efd40e978334bee1",
+      "tree_size_bytes": 5079,
+      "model": "FILE_BY_FILE",
+      "licenses": [
+        "BSD-3-Clause",
+        "MIT",
+        "NCSA"
+      ]
+    },
+    "notices_file": {
+      "path": "NOTICES.txt",
+      "git_blob_sha1": "29ccfcd91f14def034e2078f09b061a7068847e5",
+      "tree_size_bytes": 1994,
+      "third_party": [
+        {
+          "name": "google-googletest",
+          "version": "1.17.0",
+          "license": "BSD-3-Clause",
+          "scope": "TEST_ONLY"
+        }
+      ]
+    }
+  },
+  "identity_semantics": {
+    "git_blob_sha1": "Git object identity, not a raw-file SHA-256",
+    "file_size": "Exact Git tree blob size in bytes",
+    "sha256_claims": "NONE"
+  },
+  "license_policy": {
+    "candidate": "BSD-3-Clause",
+    "header_evidence": "Individually inspected file headers match the standard BSD 3-Clause conditions and disclaimer.",
+    "obligations": [
+      "Retain copyright, conditions and disclaimer in source redistribution.",
+      "Reproduce copyright, conditions and disclaimer in binary redistribution documentation/materials.",
+      "Do not use AMD or contributor names to endorse/promote without specific prior written permission."
+    ],
+    "independent_legal_opinion": "NOT_OBTAINED",
+    "characterization": "Engineering boundary based on the published root license and per-file headers; not a legal opinion."
+  },
+  "minimal_c_core_candidate": {
+    "status": "LICENSE_REUSE_CANDIDATE_NOT_IMPORTED",
+    "files": [
+      "SDK/Include/Capi/au/cpuid/cpuid_core.h",
+      "SDK/Include/Capi/au/cpuid/cpuid_flags.h",
+      "SDK/Include/Capi/au/cpuid/au_platform.h"
+    ],
+    "direct_dependencies": [
+      "ISO C headers: stdbool.h, stddef.h, stdint.h, stdio.h, string.h",
+      "Windows: <intrin.h>, __cpuid/__cpuidex and Win32 thread-affinity imports",
+      "Linux: <sys/syscall.h>, affinity syscalls and GCC-compatible inline assembly"
+    ],
+    "direct_sharnou_build_compatibility": "NOT_ESTABLISHED",
+    "integration": "NOT_IMPORTED_NOT_BUILT_NOT_EXECUTED",
+    "use_limit": "BSD-3-Clause source-reuse candidate subject to preserving the file headers and redistribution conditions; not a Sharnou compiler dependency or normative source."
+  },
+  "files": [
+    {
+      "path": "SDK/Include/Capi/au/cpuid/cpuid_core.h",
+      "git_blob_sha1": "c3a7d21475ef58c9e29cb7600f9e2292c4cd2ed8",
+      "tree_size_bytes": 59499,
+      "role": "PURE_C_CPUID_CORE",
+      "disposition": "LICENSE_REUSE_CANDIDATE_NOT_IMPORTED",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Capi/au/cpuid/cpuid_flags.h",
+      "git_blob_sha1": "ad377954ac646ae6086aa0792cdea6c32274e64e",
+      "tree_size_bytes": 6589,
+      "role": "PURE_C_ENUMS_FEATURE_NAMES",
+      "disposition": "LICENSE_REUSE_CANDIDATE_NOT_IMPORTED",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Capi/au/cpuid/au_platform.h",
+      "git_blob_sha1": "12a32502bd5c681772f2d0200417711dfd76804c",
+      "tree_size_bytes": 3458,
+      "role": "PURE_C_PLATFORM_MACROS",
+      "disposition": "LICENSE_REUSE_CANDIDATE_NOT_IMPORTED",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Capi/au/cpuid/cpuid.h",
+      "git_blob_sha1": "cf1bb6928cb73b40715f16d4e67e663b42513cad",
+      "tree_size_bytes": 14041,
+      "role": "C_API_WRAPPER",
+      "disposition": "LICENSED_BUT_NOT_IN_MINIMAL_CORE",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Capi/au/cpuid/cpuid_inline.h",
+      "git_blob_sha1": "c97f42623310cd0bb6428f5b1b163250bdc7b15c",
+      "tree_size_bytes": 2200,
+      "role": "INLINE_LINKAGE_WRAPPER",
+      "disposition": "LICENSED_BUT_NOT_IN_MINIMAL_CORE",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Capi/au/cpuid/cpuid_shared.h",
+      "git_blob_sha1": "5252a03bb0ab0067bdc6196a840541c5ba44b511",
+      "tree_size_bytes": 2151,
+      "role": "C_API_SHARED_SUPPORT",
+      "disposition": "LICENSED_BUT_NOT_IN_MINIMAL_CORE",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Capi/au/cpuid/cache.h",
+      "git_blob_sha1": "b1ca270e78a257407f00980c2797964ed42b9147",
+      "tree_size_bytes": 2569,
+      "role": "C_API_CACHE_HEADER",
+      "disposition": "LICENSED_BUT_NOT_IN_MINIMAL_CORE",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Capi/au/cpuid/mockcpuid.h",
+      "git_blob_sha1": "acba3f5adeee150fec59862b102fc534ff6122eb",
+      "tree_size_bytes": 3840,
+      "role": "MOCK_CPUID_HEADER",
+      "disposition": "EXCLUDED_MOCK_ONLY",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Capi/au/cpuid/mockcpuid_sentinel.h",
+      "git_blob_sha1": "2e640479571a8928c58fa4d26d474f9d4fb5d755",
+      "tree_size_bytes": 1954,
+      "role": "MOCK_SENTINEL_HEADER",
+      "disposition": "EXCLUDED_MOCK_ONLY",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Capi/au/cpuid/au_cpuid_header_only.h",
+      "git_blob_sha1": "e80a752b9263cae8406f4131ec1e235443c48a98",
+      "tree_size_bytes": 105141,
+      "role": "GENERATED_AGGREGATE_HEADER",
+      "disposition": "EXCLUDED_GENERATED_NOT_SOURCE_OF_TRUTH",
+      "file_header_license": "EMBEDDED_BSD3_HEADERS"
+    },
+    {
+      "path": "SDK/Include/Capi/au/au.h",
+      "git_blob_sha1": "1e2e74f2a8dc7be6d112de7158e3612f1d01edce",
+      "tree_size_bytes": 1746,
+      "role": "C_API_BASE_HEADER",
+      "disposition": "LICENSED_C_API_DEPENDENCY",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Capi/au/enum.h",
+      "git_blob_sha1": "d65a665c396bf0ee0251e5af09270df0aff2d548",
+      "tree_size_bytes": 4291,
+      "role": "C_API_ENUM_MACROS",
+      "disposition": "LICENSED_C_API_DEPENDENCY",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Capi/au/macros.h",
+      "git_blob_sha1": "9c0b800d24c94c262a16cac27227b02db3c0c35c",
+      "tree_size_bytes": 2879,
+      "role": "C_API_EXPORT_MACROS",
+      "disposition": "LICENSED_C_API_DEPENDENCY",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Capi/au/types.h",
+      "git_blob_sha1": "82e1830042068c48ca37586ec30d2fee467b2fab",
+      "tree_size_bytes": 2460,
+      "role": "C_API_TYPES",
+      "disposition": "LICENSED_C_API_DEPENDENCY",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Cpuid/Cache.cc",
+      "git_blob_sha1": "c27575655c73f4e1c39b286460ef5176bc174371",
+      "tree_size_bytes": 2695,
+      "role": "CXX_CPUID_CACHE",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Cpuid/CacheInfo.cc",
+      "git_blob_sha1": "d189adfa04db8f8ae11befe43cd6663af61e54b3",
+      "tree_size_bytes": 2771,
+      "role": "CXX_CACHE_MODEL",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Cpuid/Cpuid.cc",
+      "git_blob_sha1": "62f58592d782ce5e5502f1b35f8e74c782ecd038",
+      "tree_size_bytes": 2494,
+      "role": "CXX_CPU_INFO",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Cpuid/CpuidUtils.cc",
+      "git_blob_sha1": "e3562ebc0330fd0e38b8574fd4157af0f9049222",
+      "tree_size_bytes": 4825,
+      "role": "CXX_CPUID_ADAPTER",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Cpuid/X86Cpu.cc",
+      "git_blob_sha1": "85936637287fc570395e418b93199c9241fbcbd9",
+      "tree_size_bytes": 4516,
+      "role": "CXX_X86_CPU_ADAPTER",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Cpuid/X86RawData.cc",
+      "git_blob_sha1": "b2b37c772de5525b6cccc240c09015b08d04d802",
+      "tree_size_bytes": 3991,
+      "role": "CXX_X86_RAW_BRIDGE",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Cpuid/X86RawData.hh",
+      "git_blob_sha1": "d69dc3924f0425c67af4c25555e917b55b21fe0e",
+      "tree_size_bytes": 3431,
+      "role": "CXX_PRIVATE_HEADER",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Cpuid/CMakeLists.txt",
+      "git_blob_sha1": "2e953e4226c139bd90c22118b91d07c83f3e7574",
+      "tree_size_bytes": 5595,
+      "role": "CMAKE_BUILD_DEFINITION",
+      "disposition": "EXCLUDED_EXTERNAL_BUILD_SYSTEM",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Capi/cpuid.cc",
+      "git_blob_sha1": "53a700f85470e3a0fd938ecc91e6e38aa702f683",
+      "tree_size_bytes": 1937,
+      "role": "CXX_C_API_EXPORT_SHIM",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Capi/cpuid_c_export.c",
+      "git_blob_sha1": "d04e1efbcb24f0a3756ab2c0fd5144b136fc14ec",
+      "tree_size_bytes": 1859,
+      "role": "C_C_API_EXPORT_SHIM",
+      "disposition": "LICENSED_BUT_NOT_IN_MINIMAL_CORE",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Cpuid/Cpuid.hh",
+      "git_blob_sha1": "23828415830758342c60737ce725cb0b36f25fcf",
+      "tree_size_bytes": 2819,
+      "role": "CXX_PUBLIC_API",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Cpuid/CpuidUtils.hh",
+      "git_blob_sha1": "ce37640ca5d31f26083bf586e962fe05867fb55f",
+      "tree_size_bytes": 6001,
+      "role": "CXX_PUBLIC_API",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Cpuid/X86Cpu.hh",
+      "git_blob_sha1": "b65c841d8b851773b3df6dc0cf5054051370bf02",
+      "tree_size_bytes": 21788,
+      "role": "CXX_PUBLIC_API",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Cpuid/CacheInfo.hh",
+      "git_blob_sha1": "af293694e936df297a2471f3fddcb7dee9e8b747",
+      "tree_size_bytes": 6695,
+      "role": "CXX_PUBLIC_API",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Cpuid/Enum.hh",
+      "git_blob_sha1": "fce5a4493ce35faea4e367e7829862a7fd32d3d5",
+      "tree_size_bytes": 6560,
+      "role": "CXX_ENUM_MIRROR",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Interface/Cpuid/ICpu.hh",
+      "git_blob_sha1": "84fd33dd2c0e22881555a4367865281f62c52be6",
+      "tree_size_bytes": 3923,
+      "role": "CXX_INTERFACE",
+      "disposition": "LICENSED_CXX_REFERENCE_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Au.hh",
+      "git_blob_sha1": "a7e5e75c392c6d14cb44c26bcb59787b63183d74",
+      "tree_size_bytes": 2243,
+      "role": "CXX_SDK_SUPPORT",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Assert.hh",
+      "git_blob_sha1": "b99d3b5e12fd5af314125d1dc8d79d9d335b9722",
+      "tree_size_bytes": 2103,
+      "role": "CXX_ASSERT_SUPPORT",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Defs.hh",
+      "git_blob_sha1": "166419c7477f9e15f8547221aa9f2ffbd60aa77c",
+      "tree_size_bytes": 6229,
+      "role": "CXX_DEFINITION_MACROS",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Types.hh",
+      "git_blob_sha1": "116cf6151a1a52149114076c6c98bc1fe853dca5",
+      "tree_size_bytes": 2916,
+      "role": "CXX_TYPE_ALIASES",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Memory/BufferView.hh",
+      "git_blob_sha1": "0911a9df965351d7a3bcdcd2f2ae77a39010150e",
+      "tree_size_bytes": 3834,
+      "role": "CXX_BUFFER_VIEW",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/StatusOr.hh",
+      "git_blob_sha1": "5d3cf5544a9c98334799d61b85f8d8894f2c0ea5",
+      "tree_size_bytes": 5356,
+      "role": "CXX_STATUS_OR",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Status.hh",
+      "git_blob_sha1": "c6fc57074ebcb015ad04644ede37301b6e295e99",
+      "tree_size_bytes": 8621,
+      "role": "CXX_STATUS",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "SDK/Include/Au/Error.hh",
+      "git_blob_sha1": "a6702dac7b1f8e7a68495152d2b7c2d18ab181bc",
+      "tree_size_bytes": 5158,
+      "role": "CXX_ERROR",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Private/Au/Misc.hh",
+      "git_blob_sha1": "72c0de930477acad03cb1821455b48fa8498e45e",
+      "tree_size_bytes": 3628,
+      "role": "CXX_PRIVATE_HELPERS",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Private/Au/AssertImpl.hh",
+      "git_blob_sha1": "4d3de0ac6d48b270a49c17cb6ce4ce0d531aa31e",
+      "tree_size_bytes": 3601,
+      "role": "CXX_PRIVATE_ASSERT",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Core/Status.cc",
+      "git_blob_sha1": "2fc2cd8b05c52515c4d577e49c6f0002c7724de3",
+      "tree_size_bytes": 2513,
+      "role": "CXX_STATUS_IMPL",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Core/GenericError.cc",
+      "git_blob_sha1": "31caedf93eae14de71cda084085f8624f3ce2e13",
+      "tree_size_bytes": 5369,
+      "role": "CXX_ERROR_IMPL",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Core/SourceLocation.cc",
+      "git_blob_sha1": "68819c38577e7bef432add89adc55c37d27234bb",
+      "tree_size_bytes": 2466,
+      "role": "CXX_SOURCE_LOCATION_IMPL",
+      "disposition": "LICENSED_CXX_DEPENDENCY_NOT_FOR_SHARNOU_BUILD",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Tests/Cpuid/CapiTest.cc",
+      "git_blob_sha1": "d1ade40966b4b0947d2eb2a61263ac0e032f1178",
+      "tree_size_bytes": 22462,
+      "role": "CPUID_TEST",
+      "disposition": "EXCLUDED_TEST_SIMNOW_REFERENCES",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Tests/Cpuid/CpuidTest.cc",
+      "git_blob_sha1": "8e171dd56f824640d34c387a423e1bdc18fa1b7c",
+      "tree_size_bytes": 10213,
+      "role": "CPUID_TEST",
+      "disposition": "EXCLUDED_TEST_ONLY",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Tests/Cpuid/CpuidTest.hh",
+      "git_blob_sha1": "85a21d1c1457d0841c5b739d769423df2dbdab59",
+      "tree_size_bytes": 4086,
+      "role": "CPUID_TEST_HEADER",
+      "disposition": "EXCLUDED_TEST_ONLY",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "Library/Tests/Cpuid/Mock/MockTest.hh",
+      "git_blob_sha1": "138766649870910bd3707b56b20d37181c79b908",
+      "tree_size_bytes": 28720,
+      "role": "MOCK_EXPECTATION_TABLE",
+      "disposition": "EXCLUDED_QUARANTINED_TEST_SUPPORT",
+      "file_header_license": "BSD-3-Clause"
+    },
+    {
+      "path": "scripts/tools/unify_cpuid.py",
+      "git_blob_sha1": "92cde62e8b9ce6a32dd828ecd8732ae99c7fcf10",
+      "tree_size_bytes": 12014,
+      "role": "HEADER_GENERATOR",
+      "disposition": "EXCLUDED_NO_FILE_LEVEL_LICENSE_HEADER",
+      "file_header_license": "NO_FILE_LEVEL_LICENSE_HEADER_FOUND"
+    }
+  ],
+  "quarantines": [
+    {
+      "path": "Library/Tests/Cpuid/Mock/simnowdata/",
+      "tree_sha1": "029f318279c18a10696c922d0486595d4ac1c098",
+      "blob_file_count": 255,
+      "directory_count": 85,
+      "contents_inspected": false,
+      "acquired_or_parsed": false,
+      "file_level_license_and_provenance": "NOT_ESTABLISHED",
+      "disposition": "QUARANTINED_NOT_ADMITTED"
+    }
+  ],
+  "third_party": {
+    "notices_blob_sha1": "29ccfcd91f14def034e2078f09b061a7068847e5",
+    "components": [
+      {
+        "name": "google-googletest",
+        "version": "1.17.0",
+        "license": "BSD-3-Clause",
+        "scope": "TEST_ONLY"
+      }
+    ]
+  },
+  "static_findings": [
+    {
+      "id": "NC2-F001",
+      "severity": "HIGH",
+      "source": "SDK/Include/Capi/au/cpuid/cpuid_core.h",
+      "lines": "79-110",
+      "finding": "Windows au_cpuid_raw calls __cpuidex only for leaf 7 or leaf 1/subleaf 1; otherwise __cpuid(info,eax) ignores the requested ECX subleaf.",
+      "impact": "Nonzero ECX subleafs on other leaves are not preserved. The C++ cache helper requests leaf 0x8000001D with changing ECX; this path cannot be assumed correct on Windows.",
+      "disposition": "DO_NOT_REUSE_RAW_CPUID_WINDOWS_PATH_UNCHANGED"
+    },
+    {
+      "id": "NC2-F002",
+      "severity": "HIGH",
+      "source": "SDK/Include/Capi/au/cpuid/cpuid_core.h",
+      "lines": "1043-1130",
+      "finding": "au_cpuid_init sets the same matched flags in avail and usable. No XGETBV instruction or XCR0 read/check exists in the pinned core.",
+      "impact": "usable and derived x86-64 level outputs are not proven OS-state gated; AVX-family bits must remain CPUID-observed only.",
+      "disposition": "OBSERVED_CPUID_FLAGS_ONLY; DO_NOT_TRUST_USABLE_OR_X86_LEVEL_RESULTS"
+    },
+    {
+      "id": "NC2-F003",
+      "severity": "HIGH",
+      "source": "SDK/Include/Capi/au/cpuid/cpuid_core.h",
+      "lines": "855-875",
+      "finding": "Zen family/model mapping comments state MockTest.hh is its ground truth; tests load files from the quarantined SimNow tree.",
+      "impact": "Do not import or rely on Zen generation mapping until separate profile provenance exists.",
+      "disposition": "EXCLUDE_ZEN_GENERATION_TABLE_FROM_SHARNOU_PROFILE"
+    },
+    {
+      "id": "NC2-F004",
+      "severity": "MEDIUM",
+      "source": "SDK/Include/Capi/au/cpuid/cpuid_core.h",
+      "lines": "126-135",
+      "finding": "Family helper clamps values below Family 17h or above 1Bh to UNKNOWN.",
+      "impact": "AMD-family helper, not a generic x86 family parser.",
+      "disposition": "AMD_FAMILY_SCOPE_ONLY_NOT_GENERIC_X86_FAMILY_ORACLE"
+    },
+    {
+      "id": "NC2-F005",
+      "severity": "MEDIUM",
+      "source": "SDK/Include/Capi/au/cpuid/cpuid_core.h",
+      "lines": "590-791",
+      "finding": "Feature-map records have no per-row normative source locations, revisions or independent derivation in this audit.",
+      "impact": "Implementation metadata must not be promoted to normative expected results.",
+      "disposition": "NON_NORMATIVE_IMPLEMENTATION_OBSERVATION_ONLY"
+    }
+  ],
+  "dependency_decisions": {
+    "minimal_c_core": "cpuid_core.h -> au_platform.h + cpuid_flags.h + standard C headers + target OS/compiler primitives",
+    "cpp_wrappers": "Depend on Au C++ SDK, STL, generated Au/Config.h, private helpers, Windows.h and Status/Error sources; exclude from Sharnou direct integration.",
+    "cmake": "BSD-3-Clause target definition but uses CMake/C++ targets; excluded.",
+    "generated_header": "au_cpuid_header_only.h is generated; source of truth is canonical headers.",
+    "generator": "scripts/tools/unify_cpuid.py lacks inspected file-level license header; excluded.",
+    "test_dependency": "GoogleTest listed in NOTICES is test-only, not in minimal C runtime core."
+  },
+  "execution_record": {
+    "source_files_copied_into_sharnou": 0,
+    "simnow_profiles_read": 0,
+    "simnow_profiles_parsed": 0,
+    "aocl_compiles_or_tests_run": 0,
+    "native_cpuid_execution": 0,
+    "external_toolchain_invocations": 0,
+    "vendor_contacts": 0
+  },
+  "milestone_state": {
+    "NC1_USER_LINKED_SCREEN": "COMPLETE_STATIC_AUDIT",
+    "NC1_AOCL_FILE_LICENSE_LEDGER": "COMPLETE_FOR_DECLARED_CPUID_CLOSURE",
+    "NC1_FULL_REPOSITORY_WIDE_LICENSE_CENSUS": "PARTIAL_OPEN",
+    "NC2_AOCL_CPUID_SOURCE_BOUNDARY": "COMPLETE_STATIC_AUDIT_PENDING_WINDOWS_LEDGER_CI",
+    "LICENSE_REUSE_CANDIDATE_FILES": 3,
+    "SIMNOW_PROFILE_DATA": "QUARANTINED_NOT_ADMITTED",
+    "E365_NORMATIVE_ALLOWLIST": 0,
+    "E366_INSTRUCTION_FORMS": 0,
+    "E367_NORMATIVE_VECTORS": 0,
+    "E367_CORPUS": "NOT_FROZEN",
+    "DECODER_A": "NOT_AUTHORIZED",
+    "DECODER_B": "NOT_AUTHORIZED",
+    "DPRB": "NOT_RUN",
+    "E3611": "NOT_COMPLETE"
+  }
+}

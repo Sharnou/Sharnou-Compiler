@@ -1,0 +1,31 @@
+name: NC.2 AOCL CPUID Source Boundary
+
+on:
+  push:
+    branches: [audit/h4-e36-2-decoder-contract]
+    paths:
+      - 'Docs/H4.0-E.3.6.5.6.2-AOCL-Utils-CPUID-Source-Boundary.json'
+      - 'Tools/NC_2/**'
+      - 'Tests/NC_2/**'
+      - '.github/workflows/nc2-aocl-cpuid-boundary.yml'
+  pull_request:
+    branches: [Sharnou-Compiler]
+    paths:
+      - 'Docs/H4.0-E.3.6.5.6.2-AOCL-Utils-CPUID-Source-Boundary.json'
+      - 'Tools/NC_2/**'
+      - 'Tests/NC_2/**'
+      - '.github/workflows/nc2-aocl-cpuid-boundary.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact candidate head
+        uses: actions/checkout@v4
+      - name: Run offline CPUID boundary tests
+        shell: pwsh
+        run: python -I -S Tests/NC_2/run_tests.py

@@ -173,3 +173,8 @@ See [E.3.6.5.6 — AMD / ROCm GitHub Repository Audit and No-Contact Source Pivo
 - [NC.1-A user-linked payload/compiler repository audit](Docs/H4.0-E.3.6.5.6.1-Linked-Payload-Repository-Audit.md)
 - [NC.1-A machine-readable source and license ledger](Docs/H4.0-E.3.6.5.6.1-Linked-Payload-Repository-Audit.json)
 - [NC.1 offline audit validator and tests](Tools/NC_1/linked_payload_audit.py)
+
+- [NC.2 AOCL-Utils CPUID file-level license/dependency audit](Docs/H4.0-E.3.6.5.6.2-AOCL-Utils-CPUID-File-License-and-Dependency-Audit.md)
+- [NC.2 AOCL-Utils CPUID source-boundary ledger](Docs/H4.0-E.3.6.5.6.2-AOCL-Utils-CPUID-Source-Boundary.json)
+- [NC.2 CPUID boundary validator and tests](Tools/NC_2/aocl_cpuid_boundary.py)
+- [NC.2 tracking issue #147](https://github.com/Sharnou/Sharnou-Compiler/issues/147)
