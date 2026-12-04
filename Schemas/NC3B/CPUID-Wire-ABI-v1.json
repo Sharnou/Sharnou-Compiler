@@ -1,0 +1,84 @@
+{
+  "schema_id": "sharnou.nc3b.cpuid_wire_abi",
+  "schema_version": 1,
+  "status": "PROPOSED_NOT_FROZEN",
+  "execution_authorized": false,
+  "symbol": "Sharnou_CPUID_QueryV1",
+  "calling_convention": "windows_x64",
+  "arguments": [
+    {
+      "index": 0,
+      "name": "request",
+      "source_type": "String",
+      "register_pointer": "RCX",
+      "register_length": "RDX",
+      "exact_length_bytes": 8,
+      "access": "read_only"
+    },
+    {
+      "index": 1,
+      "name": "response",
+      "source_type": "String",
+      "register_pointer": "R8",
+      "register_length": "R9",
+      "exact_length_bytes": 16,
+      "access": "writable"
+    }
+  ],
+  "request": {
+    "size_bytes": 8,
+    "endianness": "little",
+    "fields": [
+      {"name":"leaf_eax","offset":0,"width_bytes":4,"type":"uint32"},
+      {"name":"subleaf_ecx","offset":4,"width_bytes":4,"type":"uint32"}
+    ]
+  },
+  "response": {
+    "size_bytes": 16,
+    "endianness": "little",
+    "fields": [
+      {"name":"eax","offset":0,"width_bytes":4,"type":"uint32"},
+      {"name":"ebx","offset":4,"width_bytes":4,"type":"uint32"},
+      {"name":"ecx","offset":8,"width_bytes":4,"type":"uint32"},
+      {"name":"edx","offset":12,"width_bytes":4,"type":"uint32"}
+    ],
+    "signed_conversion": false,
+    "logical_record_atomicity": "one_query_snapshot; not a hardware_atomic_128_bit_store"
+  },
+  "return": {
+    "register": "EAX",
+    "type": "int32_status",
+    "statuses": {
+      "0":"SH_CPUID_STATUS_OK",
+      "1":"SH_CPUID_STATUS_NULL_REQUEST",
+      "2":"SH_CPUID_STATUS_NULL_RESPONSE",
+      "3":"SH_CPUID_STATUS_REQUEST_LENGTH",
+      "4":"SH_CPUID_STATUS_RESPONSE_LENGTH",
+      "5":"SH_CPUID_STATUS_ADDRESS_OVERFLOW",
+      "6":"SH_CPUID_STATUS_BUFFER_OVERLAP",
+      "7":"SH_CPUID_STATUS_UNAVAILABLE_RESERVED",
+      "255":"SH_CPUID_STATUS_INTERNAL"
+    }
+  },
+  "buffer_rules": {
+    "caller_owned": true,
+    "synchronous_only": true,
+    "callee_retains_pointer": false,
+    "request_response_disjoint": true,
+    "exact_lengths_required": true,
+    "unaligned_access_allowed": true,
+    "mapped_memory_precondition": "caller_guarantees readable request and writable response for full call",
+    "no_partial_response_on_returned_error": true,
+    "pointer_overflow_check": true
+  },
+  "test_policy": {
+    "deterministic_test_values_only": true,
+    "cpuid_opcode_emitted": false,
+    "cpuid_opcode_executed": false,
+    "minimum_named_cases": 16
+  },
+  "imports": {
+    "new_dlls": [],
+    "new_api_imports": []
+  }
+}
