@@ -1,0 +1,194 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)][string] $BinaryPath,
+    [Parameter(Mandatory = $true)][string] $ManifestPath
+)
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+function Stop-Verify { param([string]$Message) throw "NC.3B.3B independent UNWIND_INFO verifier: $Message" }
+function Get-Hash {
+    param([byte[]]$Bytes)
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try { ([BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace('-','').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+}
+function Get-Bytes {
+    param([byte[]]$Bytes,[int]$Start,[int]$Length)
+    if($Start -lt 0 -or $Length -lt 0 -or ($Start+$Length) -gt $Bytes.Length) { Stop-Verify "slice outside binary: $Start+$Length" }
+    $slice=[byte[]]::new($Length)
+    if($Length -gt 0) { [Buffer]::BlockCopy($Bytes,$Start,$slice,0,$Length) }
+    return ,$slice
+}
+function Get-RegisterName {
+    param([int]$Code)
+    switch($Code) {
+        3 {'RBX'} 5 {'RBP'} 6 {'RSI'} 7 {'RDI'} 12 {'R12'} 13 {'R13'} 14 {'R14'} 15 {'R15'}
+        default { Stop-Verify "nonvolatile opcode uses invalid register code $Code" }
+    }
+}
+function Decode-OneRecord {
+    param([byte[]]$Bytes,[int]$Offset,[int]$Length)
+    if($Length -lt 4 -or ($Length % 4) -ne 0) { Stop-Verify "record at $Offset is not a DWORD-sized UNWIND_INFO record" }
+    $record=Get-Bytes -Bytes $Bytes -Start $Offset -Length $Length
+    $version=[int]($record[0] -band 0x07)
+    $flags=[int]($record[0] -shr 3)
+    if($version -ne 1 -or $flags -ne 0) { Stop-Verify "record at $Offset has unsupported version/flags ($version/$flags)" }
+    $prolog=[int]$record[1]
+    $count=[int]$record[2]
+    $frameRegister=[int]($record[3] -band 0x0F)
+    $frameOffset=[int]($record[3] -shr 4)
+    if($prolog -lt 1 -or $frameRegister -ne 5 -or $frameOffset -ne 15) { Stop-Verify "record at $Offset has invalid prologue or frame-register header" }
+    $paddedCount=$count + ($count % 2)
+    $requiredLength=4 + (2 * $paddedCount)
+    if($Length -ne $requiredLength) { Stop-Verify "record at $Offset length does not equal aligned CountOfCodes extent" }
+    $ops=[Collections.Generic.List[object]]::new()
+    $slots=[Collections.Generic.List[string]]::new()
+    $slotIndex=0
+    $lastOffset=256
+    while($slotIndex -lt $count) {
+        $position=4+(2*$slotIndex)
+        $word=[int][BitConverter]::ToUInt16($record,$position)
+        $codeOffset=$word -band 0xFF
+        $opByte=($word -shr 8) -band 0xFF
+        $op=$opByte -band 0x0F
+        $opInfo=($opByte -shr 4) -band 0x0F
+        if($codeOffset -lt 1 -or $codeOffset -gt $prolog -or $codeOffset -ge $lastOffset) {
+            Stop-Verify "CodeOffset order/range violation in record at $Offset slot $slotIndex"
+        }
+        $lastOffset=$codeOffset
+        $register=$null
+        $stackOffset=$null
+        $operandSlots=0
+        $opcode=''
+        switch($op) {
+            0 {
+                $opcode='UWOP_PUSH_NONVOL'
+                $register=$opInfo
+                $null=Get-RegisterName -Code $register
+            }
+            1 {
+                $opcode='UWOP_ALLOC_LARGE'
+                if($opInfo -eq 0) {
+                    $operandSlots=1
+                    if(($slotIndex+1) -ge $count) { Stop-Verify 'truncated ALLOC_LARGE opinfo=0 operand' }
+                    $units=[UInt64][BitConverter]::ToUInt16($record,4+(2*($slotIndex+1)))
+                    $stackOffset=[UInt64]($units*8)
+                } elseif($opInfo -eq 1) {
+                    $operandSlots=2
+                    if(($slotIndex+2) -ge $count) { Stop-Verify 'truncated ALLOC_LARGE opinfo=1 operand' }
+                    $lo=[UInt64][BitConverter]::ToUInt16($record,4+(2*($slotIndex+1)))
+                    $hi=[UInt64][BitConverter]::ToUInt16($record,4+(2*($slotIndex+2)))
+                    $stackOffset=($hi -shl 16) -bor $lo
+                } else { Stop-Verify "reserved ALLOC_LARGE OpInfo $opInfo" }
+                if($stackOffset -le 128 -or ($stackOffset % 8) -ne 0) { Stop-Verify 'decoded ALLOC_LARGE size is invalid' }
+            }
+            2 {
+                $opcode='UWOP_ALLOC_SMALL'
+                $stackOffset=[int](($opInfo+1)*8)
+            }
+            3 {
+                $opcode='UWOP_SET_FPREG'
+                if($opInfo -ne 0) { Stop-Verify 'SET_FPREG OpInfo must be zero' }
+                $register=5
+            }
+            4 {
+                $opcode='UWOP_SAVE_NONVOL'
+                $register=$opInfo
+                $null=Get-RegisterName -Code $register
+                $operandSlots=1
+                if(($slotIndex+1) -ge $count) { Stop-Verify 'truncated SAVE_NONVOL operand' }
+                $units=[UInt64][BitConverter]::ToUInt16($record,4+(2*($slotIndex+1)))
+                $stackOffset=[UInt64]($units*8)
+            }
+            5 {
+                $opcode='UWOP_SAVE_NONVOL_FAR'
+                $register=$opInfo
+                $null=Get-RegisterName -Code $register
+                $operandSlots=2
+                if(($slotIndex+2) -ge $count) { Stop-Verify 'truncated SAVE_NONVOL_FAR operand' }
+                $lo=[UInt64][BitConverter]::ToUInt16($record,4+(2*($slotIndex+1)))
+                $hi=[UInt64][BitConverter]::ToUInt16($record,4+(2*($slotIndex+2)))
+                $stackOffset=($hi -shl 16) -bor $lo
+            }
+            default { Stop-Verify "unsupported UnwindOp $op" }
+        }
+        for($k=0;$k -le $operandSlots;$k++) {
+            $slots.Add(('{0:X4}' -f [BitConverter]::ToUInt16($record,4+(2*($slotIndex+$k)))))
+        }
+        $ops.Add([pscustomobject]@{
+            opcode=$opcode
+            code_offset=$codeOffset
+            register=$register
+            stack_offset=$stackOffset
+            operand_slots=$operandSlots
+        })
+        $slotIndex += 1+$operandSlots
+    }
+    if(($count % 2) -ne 0) {
+        $padding=[BitConverter]::ToUInt16($record,4+(2*$count))
+        if($padding -ne 0) { Stop-Verify "record at $Offset has nonzero alignment padding" }
+    }
+    return [pscustomobject]@{
+        version=$version
+        flags=$flags
+        size_of_prolog=$prolog
+        count_of_codes=$count
+        frame_register=$frameRegister
+        frame_offset=$frameOffset
+        operations=$ops.ToArray()
+        slots_hex=$slots -join ' '
+        record=$record
+    }
+}
+
+if(-not (Test-Path -LiteralPath $BinaryPath -PathType Leaf)) { Stop-Verify "binary not found: $BinaryPath" }
+if(-not (Test-Path -LiteralPath $ManifestPath -PathType Leaf)) { Stop-Verify "manifest not found: $ManifestPath" }
+$binary=[IO.File]::ReadAllBytes([IO.Path]::GetFullPath($BinaryPath))
+$manifest=Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
+if([int]$manifest.schema_version -ne 1 -or [string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_FLAGS_ZERO') { Stop-Verify 'unsupported manifest schema/profile' }
+if([string]$manifest.source_commit -notmatch '^[a-f0-9]{40}$' -or [string]$manifest.text_sha256 -notmatch '^[a-f0-9]{64}$') { Stop-Verify 'manifest source/text digest is malformed' }
+if([string]$manifest.binary_sha256 -cne (Get-Hash -Bytes $binary)) { Stop-Verify 'binary sidecar digest does not match manifest' }
+if([int]$manifest.binary_size_bytes -ne $binary.Length) { Stop-Verify 'binary sidecar size does not match manifest' }
+if(-not [bool]$manifest.records_dword_aligned -or [bool]$manifest.pe_exception_directory_emitted -or [bool]$manifest.pe_pdata_emitted -or [bool]$manifest.pe_xdata_emitted) {
+    Stop-Verify 'manifest claims invalid alignment or premature PE exception-directory integration'
+}
+$records=@($manifest.records)
+if($records.Count -ne [int]$manifest.record_count -or $records.Count -lt 1) { Stop-Verify 'manifest record count mismatch or empty record set' }
+$cursor=0
+$previousCodeStart=-1
+foreach($item in $records) {
+    if([int]$item.sidecar_offset -ne $cursor) { Stop-Verify "record $($item.function_id) sidecar offset is not contiguous" }
+    if([int]$item.code_start_offset -lt $previousCodeStart -or [int]$item.code_end_offset -le [int]$item.code_start_offset) {
+        Stop-Verify "record $($item.function_id) code-range ordering is invalid"
+    }
+    $previousCodeStart=[int]$item.code_start_offset
+    $length=[int]$item.record_size_bytes
+    $decoded=Decode-OneRecord -Bytes $binary -Offset $cursor -Length $length
+    $slice=[byte[]]$decoded.record
+    if([string]$item.unwind_info_sha256 -cne (Get-Hash -Bytes $slice)) { Stop-Verify "record digest mismatch for $($item.function_id)" }
+    $hex=([BitConverter]::ToString($slice)).Replace('-','').ToLowerInvariant()
+    if([string]$item.unwind_info_hex -cne $hex) { Stop-Verify "record hex mismatch for $($item.function_id)" }
+    if([int]$item.count_of_codes -ne $decoded.count_of_codes -or [int]$item.prologue_size -ne $decoded.size_of_prolog) {
+        Stop-Verify "header/manifest field mismatch for $($item.function_id)"
+    }
+    if([int]$item.frame_register -ne $decoded.frame_register -or [int]$item.frame_offset -ne $decoded.frame_offset) {
+        Stop-Verify "frame-register/offset mismatch for $($item.function_id)"
+    }
+    $expectedOps=@($item.operation_records)
+    if($expectedOps.Count -ne $decoded.operations.Count) { Stop-Verify "decoded operation count mismatch for $($item.function_id)" }
+    for($i=0;$i -lt $expectedOps.Count;$i++) {
+        $a=$expectedOps[$i]; $b=$decoded.operations[$i]
+        if([string]$a.opcode -cne [string]$b.opcode -or [int]$a.code_offset -ne [int]$b.code_offset -or
+            (($null -eq $a.register) -ne ($null -eq $b.register)) -or
+            ($null -ne $a.register -and [int]$a.register -ne [int]$b.register) -or
+            (($null -eq $a.stack_offset) -ne ($null -eq $b.stack_offset)) -or
+            ($null -ne $a.stack_offset -and [UInt64]$a.stack_offset -ne [UInt64]$b.stack_offset) -or
+            [int]$a.operand_slots -ne [int]$b.operand_slots) {
+            Stop-Verify "decoded operation mismatch for $($item.function_id) at index $i"
+        }
+    }
+    $cursor += $length
+}
+if($cursor -ne $binary.Length) { Stop-Verify 'unreferenced or trailing bytes remain in the binary sidecar' }
+Write-Host ("NC.3B.3B independent UNWIND_INFO verifier: PASS; records={0}; bytes={1}; sha256={2}" -f $records.Count,$binary.Length,$manifest.binary_sha256)
