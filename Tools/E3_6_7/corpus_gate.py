@@ -189,7 +189,7 @@ def validate_empty_corpus_manifest(manifest):
     required = {
         "schema_id","schema_version","status","vector_schema_id","vector_schema_version",
         "corpus_version","vector_count","vector_ids","corpus_sha256","source_scope_status",
-        "source_use_status","freeze_eligible","decoder_implementation_authorized"
+        "source_use_status","freeze_eligible","decoder_implementation_authorized","note"
     }
     _exact_keys(manifest, required, "corpus manifest", errors)
     if manifest.get("schema_id") != "SHARNOU.E3.6.3.AMD64_DECODER_CORPUS_MANIFEST":
@@ -199,7 +199,8 @@ def validate_empty_corpus_manifest(manifest):
         "vector_schema_id":"SHARNOU.E3.6.3.AMD64_DECODER_VECTOR","vector_schema_version":"1.0.0",
         "vector_count":0,"vector_ids":[],"corpus_sha256":None,
         "source_scope_status":"PARTIAL","source_use_status":"NOT_ADJUDICATED",
-        "freeze_eligible":False,"decoder_implementation_authorized":False
+        "freeze_eligible":False,"decoder_implementation_authorized":False,
+        "note":"Schema-only milestone. No specification-derived vectors exist in this manifest."
     }
     for key, value in expected.items():
         if manifest.get(key) != value:
@@ -209,9 +210,24 @@ def validate_empty_corpus_manifest(manifest):
     return errors
 
 def release_gate_blockers(manifest):
-    """Invoke the already-qualified E.3.6.3-C release function with no candidates."""
+    """Project the canonical manifest into the exact E.3.6.3-C release contract.
+
+    The persisted schema-only manifest has one human-readable `note` field that
+    the older closed release predicate does not consume. Validate that field
+    exactly, omit only that known metadata key from the in-memory projection,
+    and leave the canonical manifest untouched.
+    """
+    shape_errors = validate_empty_corpus_manifest(manifest)
+    if shape_errors:
+        return ["canonical manifest projection rejected: " + "; ".join(shape_errors)]
+    release_keys = {
+        "schema_id","schema_version","status","vector_schema_id","vector_schema_version",
+        "corpus_version","vector_count","vector_ids","corpus_sha256","source_scope_status",
+        "source_use_status","freeze_eligible","decoder_implementation_authorized"
+    }
+    projection = {key: manifest[key] for key in release_keys}
     try:
-        validate_corpus_release_candidate(manifest, [])
+        validate_corpus_release_candidate(projection, [])
     except CorpusReleaseError as exc:
         if exc.code != "C.CORPUS_RELEASE_BLOCKED":
             return ["unexpected E.3.6.3-C rejection: " + str(exc)]

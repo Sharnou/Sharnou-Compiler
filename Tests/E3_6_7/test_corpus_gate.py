@@ -84,6 +84,18 @@ class E367CorpusReleaseGateTests(unittest.TestCase):
   changed=copy.deepcopy(self.manifest)
   changed["status"]="READY_FOR_REVIEW"
   self.assertTrue(validate_empty_corpus_manifest(changed))
+
+ def test_release_gate_adapter_validates_and_omits_only_canonical_note(self):
+  original=copy.deepcopy(self.manifest)
+  blockers=release_gate_blockers(self.manifest)
+  self.assertIn("no_qualified_vector_packages",blockers)
+  self.assertEqual(self.manifest,original)
+ def test_unknown_canonical_manifest_field_is_rejected_by_adapter(self):
+  changed=copy.deepcopy(self.manifest)
+  changed["unknown"]=True
+  blockers=release_gate_blockers(changed)
+  self.assertTrue(any("canonical manifest projection rejected" in x for x in blockers))
+
  def test_freeze_eligibility_cannot_be_promoted(self):
   changed=copy.deepcopy(self.manifest)
   changed["freeze_eligible"]=True
