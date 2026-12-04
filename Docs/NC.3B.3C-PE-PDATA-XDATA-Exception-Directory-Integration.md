@@ -183,9 +183,9 @@ Minimum: 20 named tests, zero skipped, with independent expected/actual maps.
 
 ### 9.2 Exact-head Windows evidence
 
-**Canonical pull-request workflow:** [Run #31 — 47437206606](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47437206606)  
-**Exact source head:** `581bcabb98e4b7f61ceb6e24465e1da6f0686c5a`  
-**Event:** `pull_request`  
+**Canonical exact-head qualification:** [Run #33 — 47437552016](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47437552016)  
+**Qualified source head:** `ab29294146bb7af9f9b7251e8aeb6e3cc89a3f21`  
+**Event:** `push`  
 **Conclusion:** `success`; all 21 workflow and post-job steps completed. There were zero failed steps and zero skipped steps.
 
 The encoder-plus-linker fixture suite recorded **64 passed, 0 failed**:
@@ -214,11 +214,11 @@ The dedicated NC.3B.3C structural and malformed-metadata test suite recorded **4
 **Exact-head evidence artifact:** `nc3b3b-unwind-encoder-47437195261-attempt-1`  
 Artifact ID: `15894548795` · Size: `146,673` bytes · SHA-256: `d37179ee6b9fd49a3ce59027f2c7e48f48955c2bca47abecda017a3184cef2a3`.
 
-The canonical pull-request event re-ran that same exact source head in run #31. Its artifact is `nc3b3b-unwind-encoder-47437206606-attempt-1`, artifact ID `15895033620`, size `146,695` bytes, SHA-256 `16d2000d86da647829c6867bf83c8fab101b9e4b10593aad4e71a699a1abd10a`.
+The exact-head artifact is `nc3b3b-unwind-encoder-47437552016-attempt-1`, artifact ID `15894719110`, size `146,681` bytes, SHA-256 `2a6b4900a61325ec14492e7f069fcbcaa233e8ca8207944a07d9b22dcf2eef6b`.
 
 ### 9.4 Acceptance boundary
 
-**NC.3B.3C writer implementation and exact-head Windows linker qualification: PASS** at `581bcabb98e4b7f61ceb6e24465e1da6f0686c5a`.
+**NC.3B.3C writer implementation and exact-head Windows linker qualification: PASS** at `ab29294146bb7af9f9b7251e8aeb6e3cc89a3f21`.
 
 This is not the final unwind acceptance decision:
 - The NC.3B.3D verifier must independently parse the final serialized PE, not reuse the writer's code or trust its link-map.
