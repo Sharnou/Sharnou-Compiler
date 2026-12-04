@@ -98,9 +98,25 @@ function Test-RbxSaveRestoreSequence {
     }
     return [pscustomobject]@{ Found=$false; ProloguePushOffset=-1; ClobberOffset=-1; EpilogueOffset=-1; StackTrimDisplacement=0; Clobber=[UInt64]0 }
 }
+function New-DynamicAssembly {
+    param([Reflection.AssemblyName] $Name)
+    # .NET (Core/5+) exposes AssemblyBuilder.DefineDynamicAssembly; .NET
+    # Framework exposes the equivalent on AppDomain. Keep both runtimes usable.
+    $method = [Reflection.Emit.AssemblyBuilder].GetMethod(
+        'DefineDynamicAssembly',
+        [Reflection.BindingFlags]::Public -bor [Reflection.BindingFlags]::Static,
+        $null,
+        [Type[]]@([Reflection.AssemblyName],[Reflection.Emit.AssemblyBuilderAccess]),
+        $null
+    )
+    if ($null -ne $method) {
+        return $method.Invoke($null,[object[]]@($Name,[Reflection.Emit.AssemblyBuilderAccess]::Run))
+    }
+    return [AppDomain]::CurrentDomain.DefineDynamicAssembly($Name,[Reflection.Emit.AssemblyBuilderAccess]::Run)
+}
 function New-NativeInteropType {
     $assemblyName = [Reflection.AssemblyName]::new('SharnouRbxInterop')
-    $assembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly($assemblyName, [Reflection.Emit.AssemblyBuilderAccess]::Run)
+    $assembly = New-DynamicAssembly -Name $assemblyName
     $module = $assembly.DefineDynamicModule('SharnouRbxInteropModule')
     $typeBuilder = $module.DefineType('SharnouRbxInteropMethods', [Reflection.TypeAttributes]::Public -bor [Reflection.TypeAttributes]::Abstract -bor [Reflection.TypeAttributes]::Sealed)
     $attrs = [Reflection.MethodAttributes]::Public -bor [Reflection.MethodAttributes]::Static -bor [Reflection.MethodAttributes]::PinvokeImpl
@@ -186,7 +202,7 @@ try {
     if ($functionPointer -eq [IntPtr]::Zero) { throw 'RBX probe export was not found.' }
 
     $assemblyName = [Reflection.AssemblyName]::new('SharnouRbxDelegates')
-    $assembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly($assemblyName,[Reflection.Emit.AssemblyBuilderAccess]::Run)
+    $assembly = New-DynamicAssembly -Name $assemblyName
     $moduleBuilder = $assembly.DefineDynamicModule('SharnouRbxDelegatesModule')
     $params = [Type[]]@([IntPtr],[UInt32],[IntPtr],[UInt32])
     $exportType = New-UnmanagedDelegateType -Module $moduleBuilder -Name 'SharnouRbxExportDelegate' -ReturnType ([int]) -ParameterTypes $params
