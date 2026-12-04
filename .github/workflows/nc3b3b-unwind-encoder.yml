@@ -82,7 +82,8 @@ jobs:
           if ($env:EXPECTED_SOURCE_SHA -notmatch '^[a-fA-F0-9]{40}$') {
             throw 'Candidate source SHA is not a full 40-character commit ID.'
           }
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -ne 'nc/nc-3b-3a-function-failure-ownership') {
+          $permittedBaseRefs = @('nc/nc-3b-3a-function-failure-ownership', 'nc/nc-3b-3b-native-unwind-encoder')
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $permittedBaseRefs -notcontains $env:EXPECTED_BASE_REF) {
             throw "Unexpected PR base branch: $env:EXPECTED_BASE_REF"
           }
           "SHARNOU_EXACT_HEAD_SHA=$actual" >> $env:GITHUB_ENV
