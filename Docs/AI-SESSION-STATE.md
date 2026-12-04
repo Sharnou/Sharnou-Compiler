@@ -2416,3 +2416,34 @@ The native/compiler results are exact for `70c474`; they are not falsely relabel
 Intel SDM-derived automated processing/derived corpus use and AMD APM/PPR-derived reverse engineering remain excluded for the current release unless exact activity-specific permission is independently established. Do not obtain excluded source payloads or promote secondary/hardware observations into normative truth. The catalog may only claim a narrow source-backed profile. Decoder A/B remain gated on immutable corpus freeze.
 
 PR #128 remains OPEN / DRAFT / UNMERGED. The self-hosted DevAgent GitHub-auth milestone remains deferred until E.3.6.5–E.3.6.11 and the associated release gate are genuinely complete.
+
+
+## E.3.6.5 current-release normative boundary implemented and Windows-qualified — 2026-12-04
+
+### Decision
+The current-release source eligibility decision is **CLOSED BY EXCLUSION**, not by legal clearance. The decision records 13 source/candidate classes across all nine required activities. No normative source is admitted; no instruction form/vector is claimed as normatively supported. Intel SDM and AMD APM/PPR derived inputs remain excluded from current-release normative/automated corpus processing absent exact permission and independent review. Alternative datasets and formal models remain limited secondary references or observations, not normative authorities.
+
+Canonical files:
+- `Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.md`
+- `Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json`
+- `Tools/E3_6_5_1/source_boundary.py`
+- `Tests/E3_6_5_1/test_source_boundary.py`
+
+### Exact-head Windows evidence
+Tested code/test/workflow head: `9df588f4a43d478e683afac9fdb995cf4be98b95`.
+- Run [47309662054](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47309662054), job `144961491422`: SUCCESS; 88/88 tests on Windows Server 2025. Source eligibility audit structure PASS, activity-scope matrix PASS, current-release boundary PASS, existing audit/matrix reconciliation PASS. Thirteen source classes; normative allowlist 0; normative vectors 0; corpus NOT_FROZEN. Legal conclusion NONE; independent substantive review NOT_RECORDED.
+- Run [47309661987](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47309661987), job `144961513033`: SUCCESS; metadata-only capture 11 records / 105,260 bytes. Data payload retrieval/parsing/retention NOT PERFORMED. BinPrey dataset LICENSE and NOTICE endpoints HTTP 404. Artifact 15828876433, 2,986 bytes, SHA-256 `187fe79b75ed5f0d196c02f7752a7d8d4b8e231222f0622c0f82377695935745`.
+- Run [47309661959](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47309661959), job `144961457942`: SUCCESS; R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23, evidence binding 124 inputs.
+
+A previous integration run failed because the new validator call omitted its required existing-audit and activity-matrix arguments; the workflow was corrected and the latest exact-head run above passed. Preserve the failed attempt in Actions history.
+
+### Status and next action
+- Current-release E.3.6.5 boundary: CLOSED BY EXCLUSION.
+- Broader positive rights/provenance adjudication: OPEN / NOT LEGALLY ADJUDICATED; issues #133/#134 stay open.
+- E.3.6.6: may proceed source-neutral schemas/taxonomy/coverage accounting only; all forms UNKNOWN_SOURCE or OUT_OF_SCOPE until a normative source is admitted.
+- E.3.6.7: BLOCKED_NO_NORMATIVE_AUTHORITY; corpus 0/NOT_FROZEN.
+- E.3.6.8/9: Decoder A/B NOT AUTHORIZED / NOT IMPLEMENTED.
+- E.3.6.10: DPRB against actual decoder exports NOT RUN.
+- E.3.6.11: differential/fuzz/PE integration NOT COMPLETE.
+
+No candidate dataset or excluded vendor payload was acquired. PR #128 remains OPEN / DRAFT / UNMERGED. SHARNOU-DEVAGENT-SELFHOST-GITHUB-AUTH-01 remains deferred until the remaining reverse-engineering gates are genuinely complete.
