@@ -107,9 +107,9 @@ function New-NativeInteropType {
     $release = $typeBuilder.DefinePInvokeMethod('VirtualFree','kernel32.dll','VirtualFree',$attrs,[Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr],[UIntPtr],[UInt32]),[Runtime.InteropServices.CallingConvention]::Winapi,[Runtime.InteropServices.CharSet]::None)
     $release.SetImplementationFlags($release.GetMethodImplementationFlags() -bor $preserve)
 
-    $add = $typeBuilder.DefinePInvokeMethod('RtlAddFunctionTable','ntdll.dll','RtlAddFunctionTable',$attrs,[Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr],[UInt32],[UInt64]),[Runtime.InteropServices.CallingConvention]::Winapi,[Runtime.InteropServices.CharSet]::None)
+    $add = $typeBuilder.DefinePInvokeMethod('RtlAddFunctionTable','kernel32.dll','RtlAddFunctionTable',$attrs,[Reflection.CallingConventions]::Standard,[byte],[Type[]]@([IntPtr],[UInt32],[UInt64]),[Runtime.InteropServices.CallingConvention]::Winapi,[Runtime.InteropServices.CharSet]::None)
     $add.SetImplementationFlags($add.GetMethodImplementationFlags() -bor $preserve)
-    $delete = $typeBuilder.DefinePInvokeMethod('RtlDeleteFunctionTable','ntdll.dll','RtlDeleteFunctionTable',$attrs,[Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr]),[Runtime.InteropServices.CallingConvention]::Winapi,[Runtime.InteropServices.CharSet]::None)
+    $delete = $typeBuilder.DefinePInvokeMethod('RtlDeleteFunctionTable','kernel32.dll','RtlDeleteFunctionTable',$attrs,[Reflection.CallingConventions]::Standard,[byte],[Type[]]@([IntPtr]),[Runtime.InteropServices.CallingConvention]::Winapi,[Runtime.InteropServices.CharSet]::None)
     $delete.SetImplementationFlags($delete.GetMethodImplementationFlags() -bor $preserve)
     return $typeBuilder.CreateType()
 }
@@ -222,7 +222,8 @@ try {
     $addArgs[0] = $script:functionTable
     $addArgs[1] = [UInt32]1
     $addArgs[2] = [UInt64]$script:shimMemory.ToInt64()
-    $script:functionTableRegistered = [bool]$script:nativeType.GetMethod('RtlAddFunctionTable').Invoke([object]::Null,$addArgs)
+    $addResult = [byte]$script:nativeType.GetMethod('RtlAddFunctionTable').Invoke([object]::Null,$addArgs)
+    $script:functionTableRegistered = ($addResult -ne 0)
     Record-Result -Name 'RtlAddFunctionTable registers the test caller prologue/unwind description' -Success $script:functionTableRegistered
     if (-not $script:functionTableRegistered) { throw 'RtlAddFunctionTable rejected the test thunk unwind record.' }
 
