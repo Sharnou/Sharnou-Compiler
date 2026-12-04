@@ -75,19 +75,21 @@ Existing code and tests provide evidence for:
 
 These results do **not** prove the complete Windows x64 ABI. In particular, they do not verify RBX preservation under a CPUID instruction, exception unwinding, or a large-frame stack probe.
 
-#### Blocker A — RBX is nonvolatile
+#### Blocker A — RBX nonvolatile preservation — FIXED FOR THE SAVE/RESTORE MECHANISM; CPUID OUTPUT ORDER NOT YET QUALIFIED
 
-The `CPUID` instruction writes EAX, EBX, ECX and EDX. On Windows x64, RBX is nonvolatile and must be preserved by a function that uses it. Microsoft's ABI register table identifies RBX as nonvolatile. citeturn403534search0turn403534search5
+The CPUID instruction writes EAX, EBX, ECX and EDX. On Windows x64, RBX is nonvolatile and any callee that uses it must restore the caller's value. Microsoft's ABI register table identifies RBX as nonvolatile. citeturn403534search0turn403534search3
 
-The compiler's current emitters contain EAX/ECX/EDX and R8/R9 frame helpers, but no `Emit-StoreEbxFrame` / `Emit-LoadEbxFrame` helpers and no CPUID test that:
-1. seeds RBX with a sentinel at a native caller boundary;
-2. invokes the Sharnou CPUID operation;
-3. verifies EAX/EBX/ECX/EDX output;
-4. verifies the caller's original RBX value is unchanged.
+**NC.3B.2 implementation:** Stage0 now contains explicit RBP-relative RBX store/load emitters and an opt-in internal ABI test intrinsic. Without `-EnableInternalAbiTestIntrinsics`, the intrinsic is not registered and test source is rejected with a source-located diagnostic. The qualified sequence stores RBX to a frame slot, clobbers RBX with a distinct 64-bit value, and reloads RBX from the same slot before returning.
 
-The eventual primitive must capture the EBX result before restoring the caller's RBX. A single CPUID result must be captured before any subsequent CPUID changes the four result registers.
+**Native caller-sentinel proof:** a generated Sharnou DLL was loaded and invoked from a 64-bit PowerShell 5.1 host. A separate raw AMD64 caller thunk installed sentinel `0xA1B2C3D4E5F60718`, invoked the exported Sharnou function, then observed that exact sentinel in RBX after return. The thunk itself was registered with a dynamic runtime-function table so the test wrapper had its own unwind description. The DLL test itself remained in the current no-import PE export profile.
 
-**Disposition:** explicit nonvolatile preservation and test are required before CPUID authorization.
+Exact source/test/workflow head `60dfda74a9efc0dec565a9ccf9f28a1e1d048b6e`:
+- [Compiler and full regression run 47357551459](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47357551459), job `145126013755`: NC.3A 62/62, R2.6 170/170, R2.7.1–R2.7.10 158/158, Stage 7A 23/23, NC.3B.1 4/4, NC.3B.2 12/12; R2.7.10 exact-head binding passed for 124 tracked inputs.
+- [DLL/host/ABI run 47357551404](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47357551404), job `145126013892`: DLL profile 26/26, host invocation 33/33, String ABI 11/11, Stage 7A 23/23, NC.3B.1 4/4 and NC.3B.2 12/12.
+
+**Qualification boundary:** this proves the save/clobber/restore mechanism and a normal-return host sentinel. It does not execute CPUID, verify that the actual CPUID EBX output is copied into the result record before caller RBX is restored, or qualify exception unwinding through the generated Sharnou function. The dynamic unwind record belongs only to the test caller thunk; Sharnou's generated DLL still has no qualified static `.pdata`/`.xdata` data.
+
+**Disposition:** `NC.3B.2 = WINDOWS_CI_PASS_RBX_PRESERVATION_FIXTURE_ONLY`. The RBX save/restore emitter/caller-preservation primitive is qualified for the tested normal-return path. The eventual CPUID operation's capture-before-restore ordering remains part of NC.3B.5/3B.6; overall CPUID remains unauthorized.
 
 #### Blocker B — stack allocation crossed the page-probe threshold — FIXED / WINDOWS CI PASS
 
@@ -187,7 +189,7 @@ The original Stage 7A and DLL workflows remain byte-identical because their iden
 | CPUID instruction | No CPUID emitter or instruction test | NOT IMPLEMENTED |
 | Exact leaf/subleaf inputs | No native query interface/test | NOT QUALIFIED |
 | Four-register atomic capture | No native tuple emitter/output contract | NOT QUALIFIED |
-| RBX nonvolatile preservation | Required by ABI; no CPUID preservation path/test | BLOCKED |
+| RBX nonvolatile preservation | Gated RBX save/restore emitter; 12/12 Windows tests; caller observed sentinel 0xA1B2C3D4E5F60718 | WINDOWS CI PASS — NC.3B.2 FIXTURE ONLY |
 | Existing Win64 4-slot ABI | Native DLL host tests 33/33 and String ABI 11/11 | PARTIALLY QUALIFIED |
 | Large-frame stack probing | Sharnou-owned page stepping, exact target touch, native 0x36A0 frame; Windows run 47352333507 and isolated 47352234261 | WINDOWS CI PASS — NC.3B.1 |
 | Windows x64 unwind information | No .pdata/.xdata or Exception Directory test | NOT QUALIFIED |
@@ -203,7 +205,7 @@ The original Stage 7A and DLL workflows remain byte-identical because their iden
 The readiness audit identified these engineering corrections before CPUID can be authorized:
 
 1. **Stack probe — fixed and Windows-qualified (NC.3B.1).** The Sharnou-owned page-step/touch sequence is implemented; exact-head runs 47352333507 and 47354563013 pass the page-probe regression. See Sections 3.2 and 11. Do not use an external __chkstk/CRT helper. Exact threshold and alternate-page-size tests remain optional hardening, not the current critical blocker.
-2. **RBX preservation — still open.** CPUID overwrites EBX while RBX is nonvolatile under the Windows x64 ABI. A CPUID-capable path must capture the EBX output and restore the caller's RBX before return. Add explicit emitted-byte and host caller-sentinel testing; do not infer preservation from ordinary functions that currently do not modify RBX.
+2. **RBX preservation — save/restore primitive passed; CPUID ordering still open.** NC.3B.2 qualified the compiler's frame save / intentional clobber / same-slot restore and the native caller sentinel. NC.3B.5/3B.6 must still prove CPUID writes EBX, Sharnou captures that value to the response record, and restores caller RBX before returning the status. No CPUID code has been emitted or run.
 3. **Unwind policy — still open.** Determine whether the final CPUID adapter can be a true leaf under Windows x64 rules and whether the surrounding Sharnou caller can be unwound safely. Otherwise add .pdata/.xdata generation, Exception Directory validation and OS unwind tests. A true leaf has no stack allocation/call and does not modify any nonvolatile register at its observable boundaries; this needs exact instruction-level review and fault-path testing.
 4. **Wire record — still open.** Freeze an 8-byte input / 16-byte output byte contract and separate status result, with exact length, bounds, non-null pointer, ownership and lifetime behavior. Never funnel arbitrary register bit patterns through signed Integer.
 5. **Branch-specific CI — configured and Windows-qualified for the current non-CPUID readiness suite.** NC3B-specific copies preserve the original R2.7-pinned workflows. Current exact head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1 passed the NC.3A 62/62 suite, R2.6, R2.7, Stage 7A and the separate page-probe test. The separate DLL/host/ABI workflow passed on code/test head 1d18c5110fa23061510c86f928b3da0a9d985256. CPUID-specific tests still do not exist.
@@ -227,7 +229,7 @@ A processor CPUID profile is processor identification/capability observation, no
 
 1. Freeze the binary request/result/status wire contract and Sharnou Engine-owned memory ownership interface.
 2. COMPLETE — NC.3B.1 Sharnou-owned page probe, Windows native 0x36A0 large-frame execution and emitted-sequence verification.
-3. Close RBX nonvolatile preservation with exact machine-code review and native host caller-sentinel tests.
+3. COMPLETE FOR THE SAVE/RESTORE PRIMITIVE ONLY — NC.3B.2 emitted-byte check and native host caller-sentinel passed 12/12. Still required: CPUID EBX capture-before-restore ordering in B.5/B.6.
 4. Close the Windows x64 unwind strategy for the CPUID call boundary and surrounding Sharnou caller, including exception/failure paths.
 5. Implement a CPUID-specific result adapter and tests for exact EAX/ECX leaf/subleaf inputs and atomic EAX/EBX/ECX/EDX output, including a nonzero subleaf.
 6. Verify the generated PE import table; direct CPUID must not add unapproved imports.
@@ -243,7 +245,7 @@ Until every GO gate is proven, implementation_authorized=false.
 | Milestone | Target | Scope | Exit evidence |
 |---|---|---|---|
 | **NC.3B.1** | Win64 stack-probe correction | COMPLETE; Sharnou-owned page-by-page touching before SUB RSP | Windows 4/4 probe tests and native 0x36A0 frame run; exact evidence in Section 11 |
-| **NC.3B.2** | RBX and call-boundary ABI qualification | Preserve caller RBX while capturing CPUID EBX; define volatile scratch/register ownership and cleanup | Emitted-byte inspection + native caller sentinel + exact-head Windows test |
+| **NC.3B.2** | RBX nonvolatile save/restore primitive | COMPLETE for the gated test fixture: save, deliberate clobber, same-slot restore, native caller sentinel | 12/12 on exact head 60dfda74a9efc0dec565a9ccf9f28a1e1d048b6e; runs 47357551459/47357551404 |
 | **NC.3B.3** | Unwind/exception boundary | Decide leaf/nonleaf strategy; constrain or implement .pdata/.xdata and Exception Directory handling | OS unwind/exception tests prove the selected strategy |
 | **NC.3B.4** | CPUID request/result wire ABI | Freeze 8-byte request, 16-byte little-endian four-register response, status, ownership/lifetime and bounds | Schema, host-buffer and malformed-length tests; no CPUID execution |
 | **NC.3B.5** | CPUID backend emitter fixture | Validate instruction bytes and output staging without executing CPUID | Static byte checks and PE import verification; execution remains disabled |
@@ -279,3 +281,16 @@ These documents are linked as technical references. Their text is not copied int
 ### NC.3A revalidation on NC.3B candidate — run 47354563013
 
 The NC.3B branch workflow now reruns the NC.3A schema/semantic suite on the exact candidate head. Run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013), job 145115539780, head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1, passed NC.3A 62/62, R2.6 170/170, R2.7 158/158, frozen Stage 7A 23/23, NC.3B.1 stack-probe 4/4, and R2.7.10 evidence binding for 124 inputs. Artifact 15851541082 (12,205 bytes; ZIP SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1). This closes the contract-suite regression on the current NC.3B candidate, not native CPUID qualification.
+
+
+## 12. NC.3B.2 completion record — 2026-12-04
+
+- Exact code/test/workflow HEAD: `60dfda74a9efc0dec565a9ccf9f28a1e1d048b6e`.
+- Compiler / NC.3A / R2.6 / R2.7 / Stage 7A / B.1 / B.2 run [47357551459](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47357551459), job `145126013755`: SUCCESS. NC.3A 62/62; R2.6 170/170; R2.7 158/158; Stage 7A 23/23; NC.3B.1 4/4; NC.3B.2 12/12; exact-head evidence binding PASS for 124 tracked inputs.
+- DLL / host / String ABI / Stage 7A / B.1 / B.2 run [47357551404](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47357551404), job `145126013892`: SUCCESS. DLL profile 26/26; host invocation 33/33; String ABI 11/11; Stage 7A 23/23; NC.3B.1 4/4; NC.3B.2 12/12.
+- RBX test DLL SHA-256: `c5043d566de8b58d018d1c9dc47e2a9723e0bd1fcc120a7c6cf7fd0303a5a431`.
+- Compiler evidence artifact [15853647335](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47357551459/artifacts/15853647335), 12,208 bytes; ZIP SHA-256 `cde0ff677b84fe4373502923f5973396a7fdb362b549614490ef8acb6e3d92ed`.
+- DLL/host evidence artifact [15851599007](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47357551404/artifacts/15851599007), 6,113 bytes; ZIP SHA-256 `35eb43bd0e665f8849b80a24650ad52b69acf2262ba307e85a0fff7bdb3a11b9`.
+- An earlier B.2 harness attempt failed with a PowerShell 5.1 reflection error for `[object]::Null`; the test was corrected to pass `$null`, and both current-head workflows then passed. The failed attempt is retained in run history.
+- Only the test caller thunk has a dynamic runtime-function/unwind record. No Sharnou-generated PE .pdata/.xdata or Exception Directory was added; B.3 remains open.
+- No CPUID/XGETBV instruction was emitted or executed. Capture of the real CPUID EBX output before restoring RBX remains B.5/B.6 work. Overall status remains `NO_GO_FOR_CPUID_EXECUTION`.
