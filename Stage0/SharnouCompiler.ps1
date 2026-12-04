@@ -2230,11 +2230,14 @@ $ledgerJson = $ledger | ConvertTo-Json -Depth 16
 
 # NC.3B.3B creates relocation-independent UNWIND_INFO sidecars only. It does not
 # modify the linked PE image or emit .pdata/.xdata/Exception Directory entries.
+$ownershipVerifierPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\NC3B3AOwnershipVerify.ps1'))
 $unwindEncoderPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B3BUnwindEncoder.ps1'))
 $unwindBinaryPath = $outputFullPath + '.unwindinfo.bin'
 $unwindManifestPath = $outputFullPath + '.unwindinfo.json'
 try {
+    if (-not (Test-Path -LiteralPath $ownershipVerifierPath -PathType Leaf)) { throw "NC.3B.3A ownership verifier is missing: $ownershipVerifierPath" }
     if (-not (Test-Path -LiteralPath $unwindEncoderPath -PathType Leaf)) { throw "UNWIND_INFO encoder is missing: $unwindEncoderPath" }
+    & $ownershipVerifierPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -ExpectedHeadSha $sourceCommit
     & $unwindEncoderPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -BinaryOutputPath $unwindBinaryPath -ManifestOutputPath $unwindManifestPath -ExpectedHeadSha $sourceCommit
     if (-not (Test-Path -LiteralPath $unwindBinaryPath -PathType Leaf) -or -not (Test-Path -LiteralPath $unwindManifestPath -PathType Leaf)) {
         throw 'UNWIND_INFO encoder did not produce both required sidecars.'
