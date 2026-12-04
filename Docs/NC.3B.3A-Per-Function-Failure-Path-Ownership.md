@@ -247,3 +247,17 @@ Update frame arithmetic explicitly:
 - SubAllocationBytes = TotalFrameBytesBelowRbp - pushed nonvolatile bytes.
 - .xdata allocation unwind op describes SubAllocationBytes; each pushed register has its own UWOP_PUSH_NONVOL.
 - Local-slot displacement calculations use TotalFrameBytesBelowRbp, not only the SUB RSP immediate.
+
+
+### 8.6 NC.3B.2 RBX regression must keep its 12-case contract while changing its byte oracle
+
+The existing NC.3B.2 test harness searches for a body sequence that stores RBX to an RBP-relative slot, clobbers RBX, and reloads it. That exact byte pattern is incompatible with the v1 whole-function-prologue save policy.
+
+NC.3B.3A implementation must update the NC.3B.2 byte-level assertion to verify:
+- the generated function prologue pushes RBX before the body;
+- the body performs the deliberate test clobber;
+- the legal common epilogue restores RBX by POP in reverse prologue push order;
+- the caller-sentinel thunk still observes the exact incoming RBX value after return;
+- the test-only intrinsic remains unavailable unless the explicit internal ABI test switch is supplied.
+
+Keep the frozen NC.3B.2 case count at 12/12. Rename/rewrite the relevant assertion in place only if the evidence policy permits the NC.3B-specific suite's source identity update; otherwise add a separate NC.3B.3A-qualified test harness and preserve the original 12/12 historical artifact as historical evidence. Do not claim the old body-store pattern remains the accepted encoding.
