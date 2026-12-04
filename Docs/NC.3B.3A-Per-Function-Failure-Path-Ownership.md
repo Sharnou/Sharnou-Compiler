@@ -207,3 +207,20 @@ The unwind operation ledger must record the offset from function start to the by
 - Microsoft x64 unwind-code operation ordering and offsets: https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64
 
 **Consequence:** NC.3B.3A acceptance now requires both OS-recognizable epilogues and a complete nonvolatile-register state-transition inventory. The previously listed 16 layout assertions remain a minimum; add dedicated positive/negative assertions for these newly found cases.
+
+
+### 8.4 Executable-entry API setup must not remain inside the unwind prologue
+
+A further source inspection of Emit-Prologue found that the Executable path emits GetStdHandle, a Win64 call home area, a call through the IAT, status checks, and branches to the runtime-failure path before function-body emission begins.
+
+A Windows x64 prologue is a restricted instruction region. Arbitrary runtime API calls and general failure branches must not be hidden inside the prologue merely because they are emitted by a function named Emit-Prologue.
+
+NC.3B.3A must:
+- end the formal prologue immediately after all supported frame setup and parameter-home stores;
+- record PrologueEndOffset at that exact byte boundary;
+- move executable-entry GetStdHandle/runtime initialization into the entry function body, after the formal prologue boundary;
+- route initialization failures to the entry-owned failure/termination path;
+- test a ControlPc immediately before and after the prologue boundary;
+- reject any call instruction or unclassified control-flow operation inside the formal prologue unless it is an explicitly admitted and separately tested stack-probe sequence.
+
+The entry's unwind record must describe only genuine prologue operations. The main entry body may then call the existing Windows API under the normal Win64 call-alignment/home-space contract.
