@@ -1448,3 +1448,17 @@ No normative expected-result package, source payload, vector, derivation, third-
 **R1 disposition:** `PREPARED_WITH_APPLICANT_IDENTITY_AND_AMD_ROUTING_BLOCKERS`. The applicant's registered legal entity, authorized representative, business contact details and submission authority are missing. No permission request has been submitted and no rights-holder response has been received.
 
 **No downstream change:** current-release boundary CLOSED BY EXCLUSION; positive source admission BLOCKED_PENDING_AUTHORITY_AND_INDEPENDENT_REVIEW; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB against actual exports NOT RUN; E.3.6.11 NOT COMPLETE. Candidate payload acquisition remains disabled.
+
+
+## 2026-12-04 — E.3.6.5 GitHub repository source audit
+
+Detailed evidence: `Docs/H4.0-E.3.6.5.5-GitHub-Source-Repository-Audit.md`.
+
+- Intel `intel/SDM` inspected at commit `35eface1b7ee003a1cda95005ec5fd83de658a64` (2026-10-13). It has 741 instruction XML files and broad machine-readable preview assets, but is based on SDM Version 92 (June 2026), not the current official Version 093 (updated 2026-10-09). Intel README calls it a preview, not the official description; FAQ/announcement say it is incomplete, not yet sufficiently tested, and contains omitted instruction families/features. Its notice is not a general OSS grant; it does not grant document-derivative rights, and its software-implementation clause refers to Intel products. Repo data combines SDM and XED. **Disposition: reference-only; no source admission or payload ingestion.**
+- AMD GitHub search found `amd/amd_energy`, a narrow RAPL energy driver whose README references PPRs 55570, 56176 and 55898 for selected models, not a full APM/PPR set. Its 56176 description conflicts on Family17h Model31h vs Model71h.
+- `AMDESE/bmc-ppr` is a BMC DIMM Post Package Repair application, not a CPU Processor Programming Reference. `AMDESE/rasdaemon` is RAS/MCE implementation code, not a primary architecture source.
+- Official AMD portal PPR candidate IDs cross-checked: 57238 (Family1Ah Models00h–0Fh C1_0.49 PUB, 2026-03-13), 57883 (Family1Ah Model11h B0 PUB, 2024-10-11), and 57930 (Family1Ah Model70h A0 PUB, 2025-06-27). These are non-exhaustive, processor-specific identity leads, not rights grants.
+- Updated Intel R1.1 draft to state that the Intel SDM preview is not included in the Version 093 request and would require separate exact-commit/XED lineage scope. Updated AMD R1.2 draft with PPR candidate discovery leads and unresolved 56176 mismatch.
+- No instruction XML, gzip payload, PPR ZIP, manual PDF or third-party mirror was downloaded or ingested; no vectors/derivations generated.
+
+**R1 status remains PREPARED_WITH_APPLICANT_IDENTITY_AND_AMD_ROUTING_BLOCKERS.** R2 written permission instruments and R3 independent review do not exist. Normative allowlist 0; E.3.6.7 0 / NOT_FROZEN; Decoder A/B unauthorized; DPRB not run; E.3.6.11 incomplete.
