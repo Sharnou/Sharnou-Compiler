@@ -1,6 +1,6 @@
 # AI Issue Register - Sharnou Compiler
 
-**Last reviewed:** 2026-12-03
+**Last reviewed:** 2026-12-04
 **Live session tracker:** [Issue #8 - AI Development Plan and Live Session State](https://github.com/Sharnou/Sharnou-Compiler/issues/8)
 
 This register separates active blockers from historical findings. Do not close an issue or mark a risk resolved without the stated evidence.
@@ -1433,3 +1433,18 @@ No normative expected-result package, source payload, vector, derivation, third-
 - **No positive source admission or legal conclusion.** Independent substantive review remains NOT RECORDED. Current-release boundary remains CLOSED BY EXCLUSION; normative allowlist 0; corpus 0 / NOT_FROZEN.
 - The older B.1.P.2 local handoff text was superseded: metadata-only capture was already qualified by run 47235712238 (54/54, 9/9 required endpoints); source/activity/boundary controls were included in E.3.6.7 Windows run 47317104655 (192/192) on its exact code/test/workflow HEAD. Hash capture and passing policy tests are not permission.
 - **Next action:** obtain explicit source-specific written authority for the exact activities and product scope from the rights holder, then obtain independent qualified review bound to exact hashes. No payload acquisition, corpus generation, Decoder A/B, DPRB or E.3.6.11 work is authorized before these gates pass. Issues #133 and #134 remain OPEN.
+
+
+## 2026-12-04 — E.3.6.5-R1.1–R1.4 permission request preparation
+
+**Tracking:** [Issue #133](https://github.com/Sharnou/Sharnou-Compiler/issues/133); persistent status [Issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8).
+
+- Intel request draft: `Docs/H4.0-E.3.6.5-R1.1-Intel-SDM-Rev093-Permission-Request.md`. It covers SDM Version 093, the four logical volumes and applicable Documentation Changes, all nine activity decisions, private CI, public expected-result publication, commercial distribution, downstream customer use, and a separate Intel-only versus cross-vendor scope determination. The official Intel Terms §6.4 route `copyrightagent@intel.com` is verified. The request is **NOT SENT**.
+- AMD request draft: `Docs/H4.0-E.3.6.5-R1.2-AMD-APM-Permission-Request.md`. Its schedule identifies Publication 40332 Rev. 4.09, Vol. 1 Publication 24592 Rev. 3.24, Vol. 2 Publication 24593 Rev. 3.46, Vol. 3 Publication 24594 Rev. 3.39, Vol. 4 Publication 26568 Rev. 3.26, and Vol. 5 Publication 26569 Rev. 3.16. Official AMD pages currently identify Vol. 2 Rev. 3.46 and Vol. 3 Rev. 3.39 (both 2026-10-28). The other revisions are last-recorded official identities and must be reconfirmed by AMD; secondary newer-revision claims are not treated as established. Vol. 5 is marked AMD Confidential — Distribution with NDA and remains excluded. Exact PPR inventory/revisions remain unknown. The request is **NOT SENT**.
+- Routing audit: Intel's direct permission request address is verified against its published Terms §6.4. AMD's official Contact AMD directory is a verified general directory, but no dedicated public APM/PPR permission intake address was found. `DMCA@amd.com` is a takedown/counter-notice channel and is not to be used for licensing. `amd.trademarks@amd.com` is published for the separate Media Library agreement and is not assumed to cover APM/PPR permissions. AMD routing remains blocked pending direct confirmation.
+- Chain-of-custody template: `Docs/H4.0-E.3.6.5-R1.3-R1.4-Contact-Routing-and-Chain-of-Custody.md`. It requires actual sent bytes, attachment hashes, recipient verification, timestamp, delivery evidence, case number, original response records and instrument hashes; no placeholder values are treated as actual evidence.
+- Consolidated milestone and README links were updated. See `Docs/H4.0-E.3.6.5-Authority-Reentry-Next-Milestones.md`.
+
+**R1 disposition:** `PREPARED_WITH_APPLICANT_IDENTITY_AND_AMD_ROUTING_BLOCKERS`. The applicant's registered legal entity, authorized representative, business contact details and submission authority are missing. No permission request has been submitted and no rights-holder response has been received.
+
+**No downstream change:** current-release boundary CLOSED BY EXCLUSION; positive source admission BLOCKED_PENDING_AUTHORITY_AND_INDEPENDENT_REVIEW; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB against actual exports NOT RUN; E.3.6.11 NOT COMPLETE. Candidate payload acquisition remains disabled.
