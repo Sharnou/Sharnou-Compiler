@@ -2665,3 +2665,24 @@ This work changes documentation only. The push will trigger Windows workflows. D
 - No vendor contact occurred. No manual/PPR/ROCm ISA payload, AOCL SimNow profile data, or third-party mirror payload was ingested.
 - Exact normative gates remain unchanged: positive normative source admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED under existing normative contract; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
 - The documentation push triggers Windows Actions. Do not claim exact-head workflow success until the resulting runs are queried for the final session-state commit.
+
+
+### Final repository and qualification checkpoint — 2026-12-04
+
+- Latest prior session-state commit: `bcfd889f6911b06ef47c1c90e58fbcf213fa53c8`.
+- The issue register no-contact update is committed at `7f8e9cb8c133180d0b674b1c8f587cd97727c218`.
+- The master development plan no-contact update is committed at `8e7ff2839c25b378286f837974bedcce5bf6858f`.
+- The detailed no-contact source pivot report is committed at `5be6021a9ac951386ce1eced503d518917514c13`.
+- The authority milestone plan, README and R1 archive markers are updated in subsequent commits recorded by GitHub. Intel R1.1, AMD R1.2 and contact-routing R1.3/R1.4 are archival **SUPERSEDED / DO NOT SEND** documents.
+- GitHub issue #8 body and issues #133/#134 comments were updated to record the user's explicit no-contact direction, source classifications, license boundaries and unchanged normative gate state.
+- PR #128 was rechecked: OPEN / DRAFT / UNMERGED.
+
+**Windows qualification at the latest observed commit `bcfd889f6911b06ef47c1c90e58fbcf213fa53c8`:**
+- PE32+ DLL Export Profile run `47331715992`: COMPLETED / SUCCESS.
+- Stage 7A run `47331716136`: IN_PROGRESS at the check.
+- The successful DLL profile run is documentation-head regression evidence only. It does not validate source licensing, source authority, CPUID data provenance, normative vectors or decoder/DPRB gates.
+- The in-progress Stage 7A run is not reported as a pass. Any subsequent session-state commit requires a fresh exact-head run lookup.
+
+**Next actionable work:** NC.1 repository/file-license ledger; then NC.2 AOCL-Utils CPUID source boundary. Before any file is incorporated, record its pinned blob SHA, individual header/license, root license and NOTICE obligations, third-party provenance, permitted distribution conditions and intended use. Quarantine the SimNow mock profiles until their specific data provenance and file-level license are independently established. Keep GPU ISA work under a separate GFX namespace.
+
+**No-contact directive remains active:** do not send permission requests, emails, portal submissions or other licensing inquiries to Intel or AMD.
