@@ -146,3 +146,14 @@ Fixture/validator process statuses are stable:
 
 The R2.7.1 candidate passed exact-head Windows run [46932818353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932818353) on `75766b8670830c7a8ee6abf1258492de6a9b6f54`: R2.6 170/170, R2.7.1 9/9, source encoding 5/5, repository scan 55/55 UTF-8/no-BOM, Stage 7A 23/23, all steps successful on Windows Server 2025 x64. The prior failed attempt [46932730105](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46932730105) is preserved. The documentation/status head `2d0ddcbf2af89751c9831de5c33666835d777645` passed [46933011040](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46933011040); the subsequent decision-record update is rechecked by its own exact-head workflow. This is validation tooling only; it does not build or execute a Sharnou decoder/compiler, and does not authorize decoder implementation, corpus freeze, PE verifier promotion, RE-5, or PR merge.
 
+
+
+## E.3.6.5 source-authority re-entry request package
+
+The current permission-request preparation and routing disposition are tracked in:
+- [E.3.6.5 Authority Re-entry milestone plan](Docs/H4.0-E.3.6.5-Authority-Reentry-Next-Milestones.md)
+- [Intel SDM Version 093 permission request](Docs/H4.0-E.3.6.5-R1.1-Intel-SDM-Rev093-Permission-Request.md)
+- [AMD APM/PPR permission request](Docs/H4.0-E.3.6.5-R1.2-AMD-APM-Permission-Request.md)
+- [Contact routing and chain-of-custody controls](Docs/H4.0-E.3.6.5-R1.3-R1.4-Contact-Routing-and-Chain-of-Custody.md)
+
+These are unsent drafts. Intel's official permission-request email is identified in its Terms §6.4. AMD's official contact directory is available, but a direct external IP-permission intake has not been verified. Do not send requests until applicant identity and authority are completed and the AMD route is confirmed. All normative-source and downstream decoder gates remain blocked.
