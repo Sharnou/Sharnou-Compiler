@@ -164,7 +164,7 @@ The DLL generated in that test run had SHA-256 `0455aaa4d42f8497c84fb52d1bf6b0ce
 
 These workflows do not include CPUID/XGETBV tests, RBX-preservation tests, large-frame guard-page probing, nonzero CPUID subleaf fidelity or four-register output verification.
 
-The existing Stage 7A and DLL workflow push triggers do not include `nc3b/readiness-audit`. A follow-up native test branch must have its own exact-head workflow or explicit branch trigger; otherwise its source changes will not run these existing workflows automatically.
+The original Stage 7A and DLL workflows remain byte-identical because their identities are pinned by R2.7 cross-artifact checks. Separate NC3B-specific copies now trigger on `nc3b/readiness-audit`: `.github/workflows/nc3b-stage7a-control-flow.yml` and `.github/workflows/nc3b-pe-dll-export-profile.yml`; `.github/workflows/nc3b-stack-probe.yml` is the isolated stack-probe workflow. The exact-head combined Stage7A/R2.6/R2.7/stack-probe run 47352333507 and DLL/host/ABI/stack-probe run 47352333682 both passed. This closes the branch-CI trigger gap for the current readiness suite, not the CPUID-specific test gap.
 
 **Disposition:** Windows native test infrastructure exists and is useful; CPUID-specific evidence does not exist.
 
@@ -195,7 +195,7 @@ The existing Stage 7A and DLL workflow push triggers do not include `nc3b/readin
 | Processor-group API imports | Not in current IAT/verifier set | NOT IMPLEMENTED |
 | Native Windows test harness | EXE + DLL build/load/run suites exist | PRESENT |
 | CPUID-specific Windows tests | None | NOT IMPLEMENTED |
-| NC.3B branch workflows | Current Stage7A/DLL push filters exclude branch | MUST ADD BEFORE NATIVE TESTING |
+| NC.3B branch workflows | Separate NC3B Stage7A, DLL/host/ABI and stack-probe workflows; exact-head runs 47352333507/33682 PASS | WINDOWS CI PASS FOR CURRENT REGRESSION SUITES |
 | Four-register public API/writable buffer | Candidate wire format only; ownership unresolved | DESIGN REQUIRED |
 
 ## 6. Root-cause disposition and fixes
