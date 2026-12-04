@@ -1,0 +1,155 @@
+name: NC.3B.3A Windows Function-Ownership Qualification
+
+on:
+  pull_request:
+    branches:
+      - nc3b/readiness-audit
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
+      - 'Tests/Test-RbxAbiPreservation.ps1'
+      - '.github/workflows/nc3b3a-function-ownership.yml'
+  push:
+    branches:
+      - nc/nc-3b-3a-function-failure-ownership
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
+      - 'Tests/Test-RbxAbiPreservation.ps1'
+      - '.github/workflows/nc3b3a-function-ownership.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nc3b3a-function-ownership-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-exact-head-qualification:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      EXPECTED_SOURCE_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_SOURCE_REF: \${{ github.head_ref || github.ref_name }}
+      EXPECTED_BASE_REF: \${{ github.event.pull_request.base.ref || '' }}
+      SHARNOU_EXACT_HEAD_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate source commit
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ env.EXPECTED_SOURCE_SHA }}
+          fetch-depth: 1
+
+      - name: Bind the run to the exact PR candidate commit
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:EXPECTED_SOURCE_SHA) {
+            throw "Exact-head mismatch: checked out $actual, expected $env:EXPECTED_SOURCE_SHA"
+          }
+          if ($env:EXPECTED_SOURCE_SHA -notmatch '^[a-fA-F0-9]{40}$') {
+            throw 'Candidate source SHA is not a full 40-character commit ID.'
+          }
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -ne 'nc3b/readiness-audit') {
+            throw "Unexpected PR base branch: $env:EXPECTED_BASE_REF"
+          }
+          "SHARNOU_EXACT_HEAD_SHA=$actual" >> $env:GITHUB_ENV
+          "QUALIFIED_SOURCE_REF=$env:EXPECTED_SOURCE_REF" >> $env:GITHUB_ENV
+          "NC.3B.3A exact source head: $actual" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Set up the pinned Python regression runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Qualify function-owned failure paths, ranges, frame layout and epilogues
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3A-FunctionOwnership.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3A contract regression
+        shell: pwsh
+        run: |
+          python .\Tests\NC_3A\run_tests.py --report .\Build\NC_3A\nc3b3a-regression-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve R2.6 frozen regression
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.6.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve R2.7.1 through R2.7.10 frozen regression entry point
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.7.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve Stage 7A executable regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Stage7A.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.1 multi-page stack-probe regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StackProbe.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.2 RBX callee-preservation and caller-sentinel regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-RbxAbiPreservation.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve DLL exports and hostile PE mutations
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllExports.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve actual DLL host invocation
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllHostInvocation.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve four-slot Win64 string pointer-length ABI
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StringPointerLengthAbi.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Bind source, verifier, and regression outcomes into the run summary
+        if: always()
+        shell: pwsh
+        run: |
+          $head = (git rev-parse HEAD).Trim()
+          "Candidate source: $head" >> $env:GITHUB_STEP_SUMMARY
+          "Expected source: $env:EXPECTED_SOURCE_SHA" >> $env:GITHUB_STEP_SUMMARY
+          if ($head -ne $env:EXPECTED_SOURCE_SHA) { throw 'Evidence checkout no longer matches expected source head.' }
+          if (Test-Path .\Build\NC3B\FunctionOwnership\nc3b3a-function-ownership-evidence.json) {
+            $e = Get-Content .\Build\NC3B\FunctionOwnership\nc3b3a-function-ownership-evidence.json -Raw | ConvertFrom-Json
+            "NC.3B.3A: $($e.result); passed=$($e.passed); failed=$($e.failed); skipped=$($e.skipped)" >> $env:GITHUB_STEP_SUMMARY
+            if ($e.source_head_sha -ne $head) { throw 'NC.3B.3A evidence is not bound to the exact checked-out head.' }
+          }
+
+      - name: Upload exact-head qualification evidence and generated test fixtures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nc3b3a-function-ownership-\${{ github.run_id }}-attempt-\${{ github.run_attempt }}
+          path: |
+            Build/NC3B/FunctionOwnership/
+            Build/NC3B/RbxAbi/
+            Build/NC3B/StackProbe/
+            Build/PeDllExports/
+            Build/NC_3A/nc3b3a-regression-report.json
+          if-no-files-found: warn
+          retention-days: 90
