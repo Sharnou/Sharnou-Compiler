@@ -89,7 +89,7 @@ Do not omit records for the normal Sharnou generated functions: they push RBP, a
 7. Reject duplicate, overlapping, reversed or out-of-image records.
 8. Build .pdata, .xdata, and section headers using checked alignment/size arithmetic.
 9. Patch Exception Directory index 3, update image sizes, and serialize the full PE atomically.
-10. Run the compiler's internal PE structural validation and the independent NC.3B.3D verifier before committing the output file. On any failure, remove the partial output and retain source bytes unchanged.
+10. Run the writer's internal PE structural validation against the staged candidate, then atomically publish only the staged test artifact from this milestone. Do not make the NC.3B.3C compiler path depend on the not-yet-implemented NC.3B.3D verifier. NC.3B.3D independently parses the staged serialized PE in the subsequent milestone; final NC.3B.3C acceptance/merge remains blocked until that independent verifier passes. On any writer or internal-validation failure, delete the temporary candidate and retain source bytes unchanged.
 11. Emit a link-map report binding each function ID, code RVA range, runtime-function record index, unwind RVA, unwind record digest, and PE SHA-256.
 
 The linker must produce deterministic section ordering, record ordering, raw padding, and file bytes for the same source/compiler input.
@@ -152,7 +152,8 @@ Minimum: 20 named tests, zero skipped, with independent expected/actual maps.
 - NC.3B.3A must be accepted: function-specific failure paths, legal Windows x64 epilogues, and body nonvolatile-register state intervals are resolved.
 - NC.3B.3B encoder golden tests must pass.
 - No code is declared OS-unwindable merely because the linker generated records.
-- NC.3B.3D must independently validate the serialized image.
+- NC.3B.3C's writer must produce a staged candidate and perform self-contained structural checks without a circular dependency on the later verifier.
+- NC.3B.3D must independently validate the staged serialized image before NC.3B.3C is accepted or merged.
 - NC.3B.3E must prove Windows recognizes and executes the corresponding unwind operations.
 - No CPUID/XGETBV instruction emitted or executed.
 - No added import or DLL dependency; no original DLL copied or bundled.
