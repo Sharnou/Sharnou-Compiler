@@ -317,9 +317,12 @@ function Initialize-SyntheticFrame {
 
     foreach ($register in @('RBX','RSI','RDI','R12','R13','R14','R15')) {
         $value = [UInt64]$sentinels[$register]
-        if ($State -eq 'Body') { $value = Get-ClobberValue -Register $register }
-        elseif ($State -eq 'Epilogue' -and $register -in @($LedgerFunction.extra_nonvolatile_push_order)) {
-            if ($popped -notcontains $register) { $value = Get-ClobberValue -Register $register }
+        $savedForWholeFunction = @($LedgerFunction.extra_nonvolatile_push_order) -ccontains $register
+        if ($State -eq 'Body' -and $savedForWholeFunction) {
+            $value = Get-ClobberValue -Register $register
+        }
+        elseif ($State -eq 'Epilogue' -and $savedForWholeFunction -and $popped -notcontains $register) {
+            $value = Get-ClobberValue -Register $register
         }
         Set-ContextRegister -Context $Memory.context -Register $register -Value $value
     }
