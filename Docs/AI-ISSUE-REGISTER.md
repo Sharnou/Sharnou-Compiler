@@ -1565,3 +1565,16 @@ Offline validator/tests/workflow added. Local preflight 15/15 passed on Python 3
 - Artifact 15851541082, 12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1.
 - The NC.3A contract tests are now part of the NC.3B branch workflow. This does not execute CPUID or XGETBV.
 - CPUID remains NO_GO: RBX preservation, unwind policy and four-register buffer ABI remain open. Stack probe fixed for tested 0x36A0 frame. Next NC.3B.2 RBX caller-sentinel proof.
+
+
+## NC.3B continuation — NC.3B.2 passed, NC.3B.3/3B.4 readiness (2026-12-04)
+
+- B.2 report: Docs/NC.3B.2-RBX-Nonvolatile-Preservation-and-Windows-Qualification.md.
+- Compiler run [47357551459](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47357551459), exact code/test/workflow head 60dfda74a9efc0dec565a9ccf9f28a1e1d048b6e: NC3A 62/62, R2.6 170/170, R2.7 158/158, Stage 7A 23/23, B.1 4/4, B.2 12/12; exact-head evidence binding PASS, 124 inputs.
+- DLL/host/ABI run [47357551404](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47357551404), same exact head: DLL 26/26, host 33/33, String ABI 11/11, Stage 7A 23/23, B.1 4/4, B.2 12/12.
+- B.2 verifies RBX frame save/clobber/restore and native caller sentinel; not CPUID or exception unwind through the DLL.
+- B.3 design report: Docs/NC.3B.3-Win64-Unwind-Metadata-Readiness-Design.md. Implementation not started; PE has no .pdata/.xdata or Exception Directory, and shared DLL failure tail needs function-specific ranges.
+- B.4 draft report/schema: Docs/NC.3B.4-CPUID-Request-Result-Wire-ABI-Design.md and Docs/NC.3B.4-CPUID-Request-Result-Wire-ABI.json. Proposed exact request 8 bytes/response 16 bytes; not frozen or implemented.
+- Decision remains NO_GO_FOR_CPUID_EXECUTION; implementation_authorized=false. Next executable target B.3.
+- E.3.6.5 admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0/NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+- No CPUID/XGETBV, vendor contact, AOCL import/build or SimNow read; no C++/CMake/external toolchain. Only Sharnou Engine.exe may be downloaded/installed on user's PC.
