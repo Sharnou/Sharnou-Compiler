@@ -1749,7 +1749,9 @@ $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
 $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force }
+foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'))) {
+    if (Test-Path -LiteralPath $stalePath) { Remove-Item -LiteralPath $stalePath -Force }
+}
 
 $script:OutputKind = $OutputKind
 $script:EnableInternalAbiTestIntrinsics = [bool]$EnableInternalAbiTestIntrinsics
@@ -2225,6 +2227,27 @@ $ledger = [pscustomobject][ordered]@{
 }
 $ledgerJson = $ledger | ConvertTo-Json -Depth 16
 [System.IO.File]::WriteAllText($ownershipLedgerPath, $ledgerJson, [System.Text.UTF8Encoding]::new($false))
+
+# NC.3B.3B creates relocation-independent UNWIND_INFO sidecars only. It does not
+# modify the linked PE image or emit .pdata/.xdata/Exception Directory entries.
+$ownershipVerifierPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\NC3B3AOwnershipVerify.ps1'))
+$unwindEncoderPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B3BUnwindEncoder.ps1'))
+$unwindBinaryPath = $outputFullPath + '.unwindinfo.bin'
+$unwindManifestPath = $outputFullPath + '.unwindinfo.json'
+try {
+    if (-not (Test-Path -LiteralPath $ownershipVerifierPath -PathType Leaf)) { throw "NC.3B.3A ownership verifier is missing: $ownershipVerifierPath" }
+    if (-not (Test-Path -LiteralPath $unwindEncoderPath -PathType Leaf)) { throw "UNWIND_INFO encoder is missing: $unwindEncoderPath" }
+    & $ownershipVerifierPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -ExpectedHeadSha $sourceCommit
+    & $unwindEncoderPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -BinaryOutputPath $unwindBinaryPath -ManifestOutputPath $unwindManifestPath -ExpectedHeadSha $sourceCommit
+    if (-not (Test-Path -LiteralPath $unwindBinaryPath -PathType Leaf) -or -not (Test-Path -LiteralPath $unwindManifestPath -PathType Leaf)) {
+        throw 'UNWIND_INFO encoder did not produce both required sidecars.'
+    }
+} catch {
+    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath)) {
+        if (Test-Path -LiteralPath $failedOutput) { Remove-Item -LiteralPath $failedOutput -Force -ErrorAction SilentlyContinue }
+    }
+    throw ("Linked image rejected because NC.3B.3B metadata encoding failed: {0}" -f $_.Exception.Message)
+}
 $sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash
 $outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
 Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
