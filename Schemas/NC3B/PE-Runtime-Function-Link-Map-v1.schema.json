@@ -1,0 +1,23 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://sharnou.dev/schemas/nc3b/pe-runtime-function-link-map-v1.schema.json",
+  "title":"Sharnou PE Runtime Function Link Map v1",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","machine","image_kind","source_commit","text_section","pdata_section","xdata_section","exception_directory","functions"],
+  "properties":{
+    "schema_version":{"const":1},
+    "machine":{"const":"AMD64"},
+    "image_kind":{"enum":["Executable","DynamicLibrary"]},
+    "source_commit":{"type":"string","pattern":"^[a-f0-9]{40}$"},
+    "pe_sha256":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"},
+    "text_section":{"$ref":"#/$defs/section"},
+    "pdata_section":{"$ref":"#/$defs/section"},
+    "xdata_section":{"$ref":"#/$defs/section"},
+    "exception_directory":{"type":"object","additionalProperties":false,"required":["rva","size","record_count"],"properties":{"rva":{"type":"integer","minimum":0,"maximum":4294967295},"size":{"type":"integer","minimum":0,"maximum":4294967295,"multipleOf":12},"record_count":{"type":"integer","minimum":0,"maximum":357913941}},"allOf":[{"if":{"properties":{"record_count":{"const":0}}},"then":{"properties":{"rva":{"const":0},"size":{"const":0}}}}]},
+    "functions":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["function_id","kind","begin_rva","end_rva","unwind_rva","unwind_sha256"],"properties":{"function_id":{"type":"string","minLength":1},"kind":{"enum":["nonleaf","leaf","split_nonleaf"]},"begin_rva":{"type":"integer","minimum":0,"maximum":4294967295},"end_rva":{"type":"integer","minimum":1,"maximum":4294967295},"unwind_rva":{"type":"integer","minimum":0,"maximum":4294967295},"unwind_sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}}}},
+    "legacy_imports_preserved":{"const":true},
+    "legacy_exports_preserved":{"type":"boolean"}
+  },
+  "$defs":{"section":{"type":"object","additionalProperties":false,"required":["rva","virtual_size","raw_pointer","raw_size","characteristics"],"properties":{"rva":{"type":"integer","minimum":1,"maximum":4294967295},"virtual_size":{"type":"integer","minimum":0,"maximum":4294967295},"raw_pointer":{"type":"integer","minimum":0,"maximum":4294967295},"raw_size":{"type":"integer","minimum":0,"maximum":4294967295},"characteristics":{"type":"integer","minimum":0,"maximum":4294967295}}}}
+}
