@@ -204,7 +204,7 @@ for($i=0;$i -lt $runtimeRecords.Count;$i++) {
     [Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]$record.end_rva),0,$pdataBytes,$offset+4,4)
     [Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]$unwindRva),0,$pdataBytes,$offset+8,4)
     $functionMap.Add([pscustomobject][ordered]@{
-        function_id=$record.function_id; symbol=$record.symbol; runtime_function_index=$i
+        function_id=$record.function_id; symbol=$record.symbol; kind='nonleaf'; runtime_function_index=$i
         begin_rva=[UInt32]$record.begin_rva; end_rva=[UInt32]$record.end_rva
         unwind_rva=[UInt32]$unwindRva; unwind_sidecar_offset=$record.unwind_sidecar_offset
         unwind_size_bytes=$record.unwind_size_bytes; unwind_sha256=$record.unwind_info_sha256
