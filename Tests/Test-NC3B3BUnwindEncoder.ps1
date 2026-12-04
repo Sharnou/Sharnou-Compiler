@@ -117,11 +117,11 @@ try {
     $save=Encode-UnwindInfoRecord -SizeOfProlog 8 -FrameRegister 5 -FrameOffset 15 -Operations @(
         (New-TestOperation -Id 'save-rbx' -Opcode 'UWOP_SAVE_NONVOL' -CodeOffset 8 -Register 3 -StackOffset 0x20)
     )
-    Assert-TestBytes -Actual $save.bytes -ExpectedHex '010801f508340400' -Name 'UWOP_SAVE_NONVOL encodes a scaled 16-bit stack offset'
+    Assert-TestBytes -Actual $save.bytes -ExpectedHex '010802f508340400' -Name 'UWOP_SAVE_NONVOL encodes a scaled 16-bit stack offset'
     $saveFar=Encode-UnwindInfoRecord -SizeOfProlog 8 -FrameRegister 5 -FrameOffset 15 -Operations @(
         (New-TestOperation -Id 'save-rsi-far' -Opcode 'UWOP_SAVE_NONVOL_FAR' -CodeOffset 8 -Register 6 -StackOffset 0x12345678)
     )
-    Assert-TestBytes -Actual $saveFar.bytes -ExpectedHex '010801f508650078563412' -Name 'UWOP_SAVE_NONVOL_FAR encodes little-endian 32-bit stack offset'
+    Assert-TestBytes -Actual $saveFar.bytes -ExpectedHex '010803f50865785634120000' -Name 'UWOP_SAVE_NONVOL_FAR encodes little-endian 32-bit stack offset'
 
     $registerCodes=@(3,5,6,7,12,13,14,15)
     foreach($code in $registerCodes) {
