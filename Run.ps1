@@ -14,7 +14,8 @@ $cases = @(
     [pscustomobject]@{ Name = 'FunctionControlFlow'; Expected = ('10' + $nl + '7') },
     [pscustomobject]@{ Name = 'SignedComparisonEdges'; Expected = ('signed less' + $nl + 'minimum inclusive' + $nl + 'signed greater' + $nl + 'maximum inclusive' + $nl + 'not equal') },
     [pscustomobject]@{ Name = 'WhileFalse'; Expected = 'zero iterations' },
-    [pscustomobject]@{ Name = 'ComparisonPrecedence'; Expected = 'arithmetic before comparison' }
+    [pscustomobject]@{ Name = 'ComparisonPrecedence'; Expected = 'arithmetic before comparison' },
+    [pscustomobject]@{ Name = 'LargeStackFrame'; Expected = '300' }
 )
 try {
     foreach ($case in $cases) {
