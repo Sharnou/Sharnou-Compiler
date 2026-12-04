@@ -222,3 +222,8 @@ The user's PC installation rule is unchanged: **Sharnou Engine.exe is the only p
 ### NC.3B exact-candidate contract regression
 
 The NC.3B branch reran the complete NC.3A contract suite on the exact candidate head [2e303b5f27ca2da9a527b2a68dd23fbf015bebc1](https://github.com/Sharnou/Sharnou-Compiler/commit/2e303b5f27ca2da9a527b2a68dd23fbf015bebc1): Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013) passed NC.3A 62/62, R2.6 170/170, R2.7 158/158, Stage 7A 23/23, stack probe 4/4, and 124-input R2.7.10 evidence binding. Artifact 15851541082 (12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1). This remains static NC.3A contract validation; no CPUID/XGETBV execution.
+
+
+### NC.3B final candidate cross-gate
+
+On exact candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1, Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013) passed NC.3A 62/62, R2.6 170/170, R2.7 158/158, frozen Stage 7A 23/23, NC.3B.1 stack-probe 4/4, and 124-input exact-head evidence binding. Artifact 15851541082, 12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1. The NC.3B CPUID decision remains NO-GO due to RBX preservation, unwind and wire-ABI blockers.
