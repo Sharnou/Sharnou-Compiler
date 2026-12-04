@@ -154,3 +154,56 @@ A static range-map PASS does not qualify OS unwinding.
 - Keep all changes draft/unmerged until the exact-head Windows evidence and artifacts are independently inspected.
 
 **Current disposition:** implementation contract generated; compiler source is unchanged; NC.3B.3A remains NOT IMPLEMENTED / NOT QUALIFIED.
+
+
+## 8. Additional exact-head unwind blockers discovered during source inspection
+
+The following two issues must be resolved in NC.3B.3A before NC.3B.3B can treat the emitted layout as unwindable.
+
+### 8.1 Current epilogue is not in the documented Windows x64 epilogue grammar
+
+The current emitter's `Emit-Epilogue` writes:
+
+```asm
+mov rsp, rbp
+pop rbp
+ret
+```
+
+The Windows x64 epilogue grammar does not permit an arbitrary `mov rsp,rbp` as the stack-trim instruction. For a frame-pointer function, the epilogue must use the permitted `lea rsp, displacement[FrameRegister]` form, then zero or more nonvolatile-register pops and a return or permitted tail jump.
+
+For the current frame convention (`RBP = RSP` immediately after `push rbp`, before local allocation), the candidate replacement is:
+
+```asm
+lea rsp, [rbp+0]
+pop rbp
+ret
+```
+
+The emitted bytes, exact instruction boundaries, and OS epilogue recognition must be verified. All normal and per-function failure epilogues must use a documented legal form. Do not merely rename the old bytes in the metadata.
+
+### 8.2 Body-time writes to nonvolatile RSI/RDI need unwind-state modeling
+
+Source inspection found body-time nonvolatile-register saves/restores, including:
+- `StringEqual`: saves RSI and RDI to frame slots, uses them for `repe cmpsb`, then reloads them.
+- `MemoryFill`: saves RDI, uses `rep stosb`, then reloads RDI.
+
+The current operations are not part of the function prologue. A function-level unwind record that describes only RBP and the fixed stack allocation would not by itself describe the changed RSI/RDI state if an exception/interrupt unwound from the interval after the body clobber and before restoration.
+
+NC.3B.3A must inventory every write to a Windows x64 nonvolatile register over the entire function, not just prologue instructions. Choose one of these evidence-backed strategies per operation:
+1. Move the save into the prologue and keep the register saved for the full function lifetime, if semantics and performance remain acceptable.
+2. Split the code range and use a rigorously valid chained/split unwind representation for the exact interval, with non-overlapping `RUNTIME_FUNCTION` ranges and independently verified boundaries.
+3. Eliminate the nonvolatile clobber by using a volatile register or another proven equivalent sequence.
+
+A normal-return save/restore test is not sufficient to prove exception unwindability during the clobbered interval. The NC.3B.3E OS tests must exercise whichever strategy is selected.
+
+### 8.3 Prologue operation offsets are instruction-end offsets
+
+The unwind operation ledger must record the offset from function start to the byte immediately after the instruction that performs the corresponding operation. Unwind-code slots are ordered by descending offset. The prologue must fit the version-1 one-byte `SizeOfProlog` / code-offset limits; fail closed if any supported prologue exceeds 255 bytes.
+
+### References for these corrections
+
+- Microsoft x64 prolog/epilog grammar: https://learn.microsoft.com/en-us/cpp/build/prolog-and-epilog
+- Microsoft x64 unwind-code operation ordering and offsets: https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64
+
+**Consequence:** NC.3B.3A acceptance now requires both OS-recognizable epilogues and a complete nonvolatile-register state-transition inventory. The previously listed 16 layout assertions remain a minimum; add dedicated positive/negative assertions for these newly found cases.
