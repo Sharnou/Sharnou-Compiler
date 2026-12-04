@@ -1,8 +1,8 @@
 # NC.3B.3F — Exact-Head Unwind Integration, Regression, and Acceptance Gate
 
-**Status:** INTEGRATION ACCEPTANCE CONTRACT / NOT RUN / NOT ACCEPTED  
+**Status:** IMPLEMENTED / EXACT-HEAD WINDOWS INTEGRATION ACCEPTANCE PASS / REVIEW PENDING  
 **Parent:** NC.3B.3E Windows OS function-table and virtual-unwind qualification  
-**Baseline:** NC.3B.3E current candidate head 21246cc378cfb83e0759d529e2e02a9775e1f0dc  
+**Qualified predecessor head:** `76ffbd504979286e2460ac45b76740447d67a874`  
 **Purpose:** close NC.3B.3A–3E as one evidence-bound native PE unwind capability.
 
 ## 1. Scope
@@ -179,3 +179,76 @@ Only PASS_UNWIND_QUALIFIED closes NC.3B.3A–3F. It does not authorize CPUID ins
 - Every missing gate remains explicitly BLOCKED.
 
 **Disposition:** integration acceptance contract only. NC.3B.3A–3F are not claimed complete by this specification.
+
+
+## 13. NC.3B.3F implementation and final exact-head Windows acceptance
+
+### 13.1 Implemented integration workflow
+
+NC.3B.3F now contains:
+- `Tests/Test-NC3B3FUnwindIntegrationAcceptance.ps1` — consumes exact-head predecessor reports and individual workflow step outcomes; checks source-head consistency, positive PE fixture hashes, predecessor status, regression cardinalities, Windows OS lookup/unwind counts, cleanup, and schema shape; then produces a machine-readable decision and evidence package.
+- `.github/workflows/nc3b3f-unwind-integration-acceptance.yml` — checks out the exact PR head, reruns all NC.3B.3A–3E suites in dependency order, reruns the frozen regression matrix, and invokes the aggregate acceptance step.
+- `Schemas/NC3B/Unwind-Integration-Decision-v1.schema.json` — machine decision schema, including explicit diagnostics.
+
+The workflow fails closed. A skipped or missing predecessor/test/report cannot produce PASS. The aggregate records five predecessor gates, nine inherited regression gates, independently parsed PE fixtures, Windows OS lookup/virtual-unwind counts, source/test/workflow hashes, and a deterministic evidence-manifest and package inventory.
+
+The evidence ZIP has stable entry ordering, fixed ZIP timestamps and no compression. The archive contains run-specific Windows observations and their absolute address values; consequently its exact ZIP SHA is a per-run evidence identifier, not a promise that separate Windows processes will produce byte-identical raw OS observations. The decision's `artifact.sha256` is the SHA-256 of the evidence manifest; the exact ZIP SHA is separately written to the `.zip.sha256` sidecar and also recorded by the GitHub artifact service.
+
+### 13.2 Final exact-head Windows result
+
+**Workflow:** [NC.3B.3F run #12 — 47445056166](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47445056166)  
+**Exact source head:** `b4a03e0c5d4bf3c25c6ff4f241581691e726d89b`  
+**PR base:** `nc/nc-3b-3e-windows-os-unwind-qualification` at `76ffbd504979286e2460ac45b76740447d67a874`  
+**Workflow conclusion:** SUCCESS. All 22 job/post-job steps completed; zero failed and zero skipped.
+
+**Aggregate decision:** `PASS_UNWIND_QUALIFIED`  
+**Predecessor gates:** 5/5 PASS.  
+**Frozen regression gates:** 9/9 PASS.  
+**Windows OS evidence:** 88 function-table lookup cases, 81 virtual-unwind cases, zero skipped.
+
+Exact-head suite evidence:
+| Suite | Result |
+|---|---:|
+| NC.3B.3A function ownership | 57 passed / 0 failed / 0 skipped |
+| NC.3B.3C PE writer/integration | 64 passed / 0 failed |
+| NC.3B.3C PE mutation verifier | 42 passed / 0 failed |
+| NC.3B.3D independent PE verifier | 45 passed / 0 failed; 10 positive fixtures and 34 mutations |
+| NC.3B.3E Windows OS unwind | 179 passed / 0 failed; 88 lookups and 81 virtual unwinds |
+| NC.3A contract | 62 / 62 |
+| R2.6 | 170 / 170 |
+| R2.7.1–R2.7.10 | 158 / 158 |
+| Stage 7A | 23 / 23 |
+| NC.3B.1 stack probe | 4 / 4 |
+| NC.3B.2 RBX ABI and caller sentinel | 12 / 12 |
+| PE32+ DLL export profile | 26 / 26 |
+| Native DLL host invocation | 33 / 33 |
+| Win64 string pointer/length ABI | 11 / 11 |
+
+The aggregate reported **5/5 predecessor gates and 9/9 regression gates PASS**. The OS harness also confirmed all synthetic allocations were released and all generated modules were unloaded. PE hashes from the static Windows-loaded fixtures were cross-checked against the independent positive-fixture ledger.
+
+### 13.3 Evidence artifacts
+
+**Deterministic inner evidence package:** `nc3b3f-unwind-qualified-b4a03e0c5d4b.zip`  
+**Inner ZIP SHA-256:** `6970bc0a62d37ad7a4c2a4d99508da4ed04cf080683862ca31801a1404b4f522`
+
+**GitHub workflow artifact:** `nc3b3f-unwind-integration-47445056166-attempt-1`  
+Artifact ID: `15899256907` · Size: `369,952` bytes · GitHub artifact digest: `100f0299e85bd844977cdd440894ccb2ffb93f30e3d9732092479bd69564bba8`.
+
+The uploaded artifact includes the aggregate ZIP, separate machine decision and ZIP hash, all five predecessor evidence reports, generated PE fixtures and the supporting regression evidence directories. The aggregate decision JSON is `Build/NC3B/IntegrationAcceptance/nc3b3f-unwind-acceptance-decision.json`.
+
+### 13.4 Final engineering disposition
+
+**NC.3B.3A through NC.3B.3F: PASS_UNWIND_QUALIFIED for the admitted AMD64 PE32+ Version-1, Flags-0, full-function nonvolatile-push profile.**
+
+This acceptance establishes:
+- Sharnou-generated function ranges and legal prologue/epilogue ownership.
+- Deterministic UNWIND_INFO encoding.
+- Actual PE .pdata/.xdata and Exception Directory index 3 integration.
+- Independent serialized-PE validation and malformed-metadata rejection.
+- Windows static function-table lookup and OS virtual-unwind behavior for the tested code states.
+
+It does **not** establish language-specific SEH dispatch, exception handlers or termination handlers, catch/destructor semantics, CHAININFO, split ranges, or asynchronous exception propagation. Those are outside the admitted v1 profile.
+
+No CPUID or XGETBV instruction was emitted or executed. No production processor-observation API is authorized. No compiler import-table expansion, system-DLL replacement, merge, release, or default-branch update is authorized.
+
+PR #164 remains OPEN / DRAFT / UNMERGED pending formal review. NC.3B.4, NC.3B.5 and NC.3B.6 remain separate mandatory gates before any future processor instruction implementation or execution.
