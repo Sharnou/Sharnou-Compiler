@@ -6,6 +6,9 @@
 **Current focus:** E.3.6.4-EXPORTED-1 through EXPORTED-5 are qualified on exact-head Windows evidence, bounded to synthetic DLL/export/span probes. R2.6 170/170; R2.7.1-R2.7.10 158/158; Stage 7A 23/23; encoding 143/143; exact binding 124 files. DLL profile 26/26; host/span/guard page 33/33; internal String ABI 11/11; EXE compatibility PASS. A 7,168-byte Sharnou PE32+ DLL with 13 exports was built, loaded and invoked. Decoder A/B, normative corpus and DPRB remain open; overall Reverse Engineering is INCOMPLETE.
 **Status source:** `Docs/AI-SESSION-STATE.md`; mandatory process: `AI_START_HERE.md`.
 
+
+> **Source-strategy decision — 2026-12-04:** The user directed that Intel and AMD must not be contacted for permission. The previously planned E.3.6.3-A official vendor-manual provenance/request path and all Intel/AMD request drafts are superseded for execution; drafts are archived and marked DO NOT SEND. Follow [E.3.6.5.6 — AMD / ROCm GitHub No-Contact Source Pivot](H4.0-E.3.6.5.6-AMD-ROCm-GitHub-Only-Source-Pivot.md) and the [E.3.6.5 authority milestone tracker](H4.0-E.3.6.5-Authority-Reentry-Next-Milestones.md). Work may proceed on individually license-verified GitHub implementation sources, CPUID/processor profiles, licensed decoder differential testing, and a separately namespaced AMDGPU/GFX branch. These sources do **not** automatically establish normative x86/AMD64 architecture truth. Do not call an implementation-differential dataset a normative corpus, do not freeze E.3.6.7 from implementation consensus, and do not authorize existing Decoder A/B under the normative milestone contract. E.3.6.7 remains 0 / NOT_FROZEN; the full Reverse Engineering system remains INCOMPLETE.
+
 This is the master roadmap/map for the accepted Sharnou direction. A status marked user-reported records the user's Windows validation report, not an independent test executed by the AI.
 
 ## 1. Product objective
