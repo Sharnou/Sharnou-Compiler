@@ -1518,3 +1518,13 @@ Offline validator/tests/workflow added. Local preflight 15/15 passed on Python 3
 - Initial run [47337663415](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47337663415) failed two test assertions caused by inconsistent formatting of the F002 disposition string; the test/validator expectation was corrected. Run [47337843579](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47337843579) then passed 19/19; the final exact-head run passed again after correcting the core-header tree size.
 - No AOCL build, native CPUID execution, source import, SimNow read, external compiler, or vendor contact occurred.
 - Disposition: NC.2 WINDOWS_CI_PASS_19_OF_19; minimal three-file BSD-3-Clause source-reuse candidate only. NC.1 full repository-wide license census PARTIAL_OPEN. Normative E.3.6.5/6/7 states unchanged.
+
+
+## NC.3 — Sharnou-native AMD64 processor observation (2026-12-04)
+
+- Tracking issue: [#149](https://github.com/Sharnou/Sharnou-Compiler/issues/149).
+- Design: `Docs/NC.3-Sharnou-Native-AMD64-Processor-Observation-Design.md`; machine contract: `Docs/NC.3-Processor-Observation-Contract.json`.
+- Status: DESIGN_ONLY / NOT IMPLEMENTED / NOT WINDOWS-QUALIFIED. No native instruction execution, external program download/install, source import, C++ wrapper, or CMake file.
+- Required contract: exact CPUID leaf/subleaf, atomic four-register result, separate CPUID_REPORTED/OS_USABLE states, guarded XGETBV/XCR0, per-logical-processor group-aware snapshots, affinity restoration, explicit failure statuses, and mandatory REA license/provenance gate.
+- Hard exclusions: C++ wrappers/source, CMake, third-party tools/programs, SimNow mock data, vendor contact, decoder/corpus promotion.
+- Normative E.3.6.5–E.3.6.11 gates remain unchanged and blocked as recorded in session state.
