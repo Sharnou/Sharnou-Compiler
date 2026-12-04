@@ -54,13 +54,14 @@ function Get-PopBytes {
     }
 }
 function Test-Epilogue {
-    param([byte[]]$Text,[object]$Function,[int]$StartOffset,[string]$Name)
+    param([byte[]]$Text,[object]$Function,[int]$StartOffset,[int]$EndOffset,[string]$Name)
     $expected=[System.Collections.Generic.List[byte]]::new()
     $expected.AddRange([byte[]]@(0x48,0x8D,0xA5))
     $expected.AddRange([BitConverter]::GetBytes([int]([int]$Function.sub_allocation_bytes - 0xF0)))
     $registers=@($Function.extra_nonvolatile_push_order)
     for($i=$registers.Count-1;$i -ge 0;$i--) { $expected.AddRange((Get-PopBytes -Register ([string]$registers[$i]))) }
     $expected.AddRange([byte[]]@(0x5D,0xC3))
+    Assert-True ($EndOffset -eq ($StartOffset+$expected.Count)) "$Name epilogue end offset does not match its instruction sequence length"
     $actual=Get-ByteSlice -Bytes $Text -Start $StartOffset -Length $expected.Count
     Assert-Bytes -Actual $actual -Expected $expected.ToArray() -Message "$Name is not the exact legal LEA/reverse-POP/POP-RBP/RET epilogue"
 }
@@ -151,6 +152,8 @@ foreach($fn in $functions) {
     Assert-True (([int]$fn.total_stack_delta_bytes%16) -eq 8) "entry/body stack alignment invariant mismatch for $id"
     $prologue=Get-ByteSlice -Bytes $text -Start $start -Length ($proEnd-$start)
     Assert-True ([string]$fn.prologue_sha256 -ceq (Get-Sha256Bytes -Bytes $prologue)) "prologue SHA-256 mismatch for $id"
+    $ownedRange=Get-ByteSlice -Bytes $text -Start $start -Length ($end-$start)
+    Assert-True ([string]$fn.range_sha256 -ceq (Get-Sha256Bytes -Bytes $ownedRange)) "function range SHA-256 mismatch for $id"
     for($scan=0;$scan -lt ($prologue.Length-1);$scan++) {
         Assert-True (-not ($prologue[$scan] -eq 0xFF -and $prologue[$scan+1] -eq 0x15)) "IAT CALL instruction appears inside formal prologue for $id"
     }
@@ -162,16 +165,21 @@ foreach($fn in $functions) {
         $pushCursor += $push.Length
     }
     $ops=@($fn.prologue_operations)
-    Assert-True ($ops.Count -ge (3+$extra.Count)) "prologue operation ledger is incomplete for $id"
     $pushOps=@($ops | Where-Object { $_.kind -eq 'push_nonvol' })
+    Assert-True ($ops.Count -ge (3+$extra.Count)) "prologue operation ledger is incomplete for $id"
     Assert-True ($pushOps.Count -eq (1+$extra.Count)) "push_nonvol operation count mismatch for $id"
     $expectedPushRegisters=@('RBP')+$extra
     for($pushIndex=0;$pushIndex -lt $expectedPushRegisters.Count;$pushIndex++) {
+        $expectedStart=$pushCursor-$start
         Assert-True ([string]$pushOps[$pushIndex].register -ceq [string]$expectedPushRegisters[$pushIndex]) "push_nonvol ledger order mismatch for $id"
-        Assert-True ([int]$pushOps[$pushIndex].instruction_start -ge 0 -and [int]$pushOps[$pushIndex].instruction_end -le ($proEnd-$start)) "push_nonvol operation escapes prologue for $id"
+        Assert-True ([int]$pushOps[$pushIndex].instruction_start -eq $expectedStart) "push_nonvol ledger start mismatch for $id"
+        Assert-True ([int]$pushOps[$pushIndex].instruction_end -gt [int]$pushOps[$pushIndex].instruction_start) "push_nonvol ledger extent invalid for $id"
+        $pushCursor += 0
     }
     $sortedOperationStarts=@($ops | ForEach-Object { [int]$_.instruction_start } | Sort-Object)
-    for($opIndex=0;$opIndex -lt $ops.Count;$opIndex++) { Assert-True ([int]$ops[$opIndex].instruction_start -eq [int]$sortedOperationStarts[$opIndex]) "prologue operation ledger is not in emission order for $id" }
+    for($opIndex=0;$opIndex -lt $ops.Count;$opIndex++) {
+        Assert-True ([int]$ops[$opIndex].instruction_start -eq [int]$sortedOperationStarts[$opIndex]) "prologue operation ledger is not in emission order for $id"
+    }
     $allocationOps=@($ops | Where-Object { $_.kind -eq 'alloc_stack' })
     $frameOps=@($ops | Where-Object { $_.kind -eq 'set_frame_pointer' })
     Assert-True ($allocationOps.Count -eq 1) "expected exactly one alloc_stack operation for $id"
@@ -192,9 +200,30 @@ foreach($fn in $functions) {
     Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $frameStart -Length 8) -Expected ([byte[]]@(0x48,0x8D,0xAC,0x24,0xF0,0x00,0x00,0x00)) -Message "LEA RBP,[RSP+0xF0] not emitted for $id"
     $allocOp=$allocationOps[0]
     $allocStart=$start+[int]$allocOp.instruction_start
+    Assert-True ($allocStart -ge $pushCursor) "stack allocation precedes required nonvolatile pushes for $id"
+    $probeOps=@($ops | Where-Object { $_.kind -eq 'stack_probe' })
+    Assert-True ($probeOps.Count -le 1) "more than one stack-probe operation recorded for $id"
+    if($probeOps.Count -eq 1) {
+        $probeStart=$start+[int]$probeOps[0].instruction_start
+        $probeEnd=$start+[int]$probeOps[0].instruction_end
+        Assert-True ($probeStart -eq $pushCursor -and $probeEnd -eq $allocStart) "stack-probe operation does not exactly bridge pushes and allocation for $id"
+    } else {
+        Assert-True ($allocStart -eq $pushCursor) "unrecorded code exists between nonvolatile pushes and stack allocation for $id"
+    }
+    $frameOp=$frameOps[0]
+    $frameStart=$start+[int]$frameOp.instruction_start
+    Assert-True ($frameStart -eq ($allocStart+7)) "frame pointer is not established immediately after SUB RSP for $id"
+    $homeOps=@($ops | Where-Object { $_.kind -eq 'parameter_home' })
+    Assert-True ($homeOps.Count -le 1) "multiple parameter-home operation groups recorded for $id"
+    if($homeOps.Count -eq 1) {
+        Assert-True ([int]$homeOps[0].instruction_start -eq ($frameStart+8-$start)) "parameter homes do not follow frame-pointer establishment for $id"
+        Assert-True ($proEnd -eq ($start+[int]$homeOps[0].instruction_end)) "prologue end does not follow final parameter home for $id"
+    } else {
+        Assert-True ($proEnd -eq ($frameStart+8)) "prologue end does not immediately follow frame-pointer establishment for $id"
+    }
     Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $allocStart -Length 7) -Expected ([byte[]]@(0x48,0x81,0xEC)+[BitConverter]::GetBytes([int]$fn.sub_allocation_bytes)) -Message "SUB RSP allocation bytes mismatch for $id"
-    Test-Epilogue -Text $text -Function $fn -StartOffset $normalStart -Name "$id normal"
-    Test-Epilogue -Text $text -Function $fn -StartOffset $failureStart -Name "$id failure"
+    Test-Epilogue -Text $text -Function $fn -StartOffset $normalStart -EndOffset $normalEnd -Name "$id normal"
+    Test-Epilogue -Text $text -Function $fn -StartOffset $failureStart -EndOffset $failureEnd -Name "$id failure"
     Assert-True ([int]$fn.failure_label_offset -ge [int]$fn.normal_epilogue_end_offset) "failure label overlaps normal epilogue for $id"
     if([string]$fn.kind -eq 'executable_entry') {
         Assert-True ([int]$fn.entry_initialization_start_offset -ge $proEnd) 'executable startup API initialization remains inside the formal prologue'
