@@ -12,6 +12,8 @@ on:
       - 'Tests/Test-StringPointerLengthAbi.ps1'
       - 'Tests/Test-Stage7A.ps1'
       - 'Tests/Test-StackProbe.ps1'
+      - 'Tests/Test-RbxAbiPreservation.ps1'
+      - 'Examples/NC3B/RbxAbiProbe.sharnou'
       - 'Test.ps1'
       - 'Docs/AI-SESSION-STATE.md'
       - 'Docs/AI-DEVELOPMENT-PLAN.md'
@@ -77,6 +79,12 @@ jobs:
           & .\Tests\Test-StackProbe.ps1
           if (-not $?) { exit 1 }
 
+      - name: Run NC.3B.2 native RBX preservation and caller-sentinel test
+        shell: powershell
+        run: |
+          & .\Tests\Test-RbxAbiPreservation.ps1
+          if (-not $?) { exit 1 }
+
       - name: Upload bounded DLL profile qualification evidence
         uses: actions/upload-artifact@v4
         with:
@@ -86,5 +94,7 @@ jobs:
             Build/PeDllExports/pe-dll-host-invocation-evidence.json
             Build/PeDllExports/Sharnou.dll
             Build/PeDllExports/ExeControl.exe
+            Build/NC3B/RbxAbi/rbx-abi-preservation-evidence.json
+            Build/NC3B/RbxAbi/SharnouRbxAbi.dll
           if-no-files-found: error
           retention-days: 90
