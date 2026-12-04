@@ -17,6 +17,7 @@ on:
       - 'Docs/AI-ISSUE-REGISTER.md'
       - 'Docs/H4.0-E.3.6.4-EXPORTED-Native-Decoder-ABI-and-DLL-Qualification.md'
       - '.github/workflows/pe-dll-export-profile.yml'
+      - '.github/workflows/nc3b-pe-dll-export-profile.yml'
   pull_request:
     branches:
       - Sharnou-Compiler
