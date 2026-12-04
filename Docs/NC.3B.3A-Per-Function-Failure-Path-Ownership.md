@@ -160,7 +160,7 @@ A static range-map PASS does not qualify OS unwinding.
 
 The following two issues must be resolved in NC.3B.3A before NC.3B.3B can treat the emitted layout as unwindable.
 
-### 8.1 Current epilogue is not in the documented Windows x64 epilogue grammar
+### 8.1 Historical epilogue finding — current replacement is defined in 8.7
 
 The current emitter's `Emit-Epilogue` writes:
 
@@ -170,9 +170,7 @@ pop rbp
 ret
 ```
 
-The Windows x64 epilogue grammar does not permit an arbitrary `mov rsp,rbp` as the stack-trim instruction. For a frame-pointer function, the epilogue must use the permitted `lea rsp, displacement[FrameRegister]` form, then zero or more nonvolatile-register pops and a return or permitted tail jump.
-
-For the former frame convention (`RBP = RSP` immediately after `push rbp`, before local allocation), the candidate LEA replacement would be:
+The Windows x64 epilogue grammar does not permit an arbitrary `mov rsp,rbp` as the stack-trim instruction. For a frame-pointer function, the epilogue must use the permitted `lea rsp, displacement[FrameRegister]` form, then zero or more nonvolatile-register pops and a return or permitted tail jump. The following former-frame LEA is retained only as historical analysis and is NOT the v1 sequence; Section 8.7/8.8 supersedes it with the post-allocation RBP anchor:
 
 ```asm
 lea rsp, [rbp+0]
