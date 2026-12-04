@@ -1422,3 +1422,14 @@ Preserved first-attempt failure [47316919940](https://github.com/Sharnou/Sharnou
 No normative expected-result package, source payload, vector, derivation, third-party review, freeze digest, or decoder authorization is generated. A green gate qualifies blocked-state enforcement only; it is not corpus acceptance.
 
 **Status:** BLOCKED_NO_NORMATIVE_AUTHORITY. Current corpus 0 / NOT_FROZEN. E.3.6.8 Decoder A and E.3.6.9 Decoder B remain unauthorized. E.3.6.10 DPRB requires their real exports and remains NOT RUN. E.3.6.11 remains NOT COMPLETE.
+
+
+## 2026-12-04 — E.3.6.5 normative-source authority re-entry audit
+
+- Added `Docs/H4.0-E.3.6.5-Authority-Reentry-Evidence-Audit.md` after reviewing current official Intel and AMD source notices/terms and the existing alternative-source evidence.
+- Intel SDM v093 landing page is current as of 2026-10-09. Intel Terms of Use §8.1 requires express written permission for uses outside the standard informational/non-commercial personal-use grant; the SDM implementation notice is not treated as a blanket grant for CI, derived-vector publication, redistribution or commercial dataset distribution. Intel lists `copyrightagent@intel.com` for permission requests under §6.4.
+- AMD APM Vol. 1 (24592 Rev. 3.24, Aug 2025) states no IP license is granted; AMD site terms restrict business/commercial/public use and require prior written permission for copying/distribution. `[AMD Public Use]` is not treated as a substitute license.
+- ISA Database, x86-64.net, BinPrey and Intel XED remain curated/reference/observation classes; none supplies a primary normative AMD64 authority for this product. Details and URLs are in the authority re-entry audit.
+- **No positive source admission or legal conclusion.** Independent substantive review remains NOT RECORDED. Current-release boundary remains CLOSED BY EXCLUSION; normative allowlist 0; corpus 0 / NOT_FROZEN.
+- The older B.1.P.2 local handoff text was superseded: metadata-only capture was already qualified by run 47235712238 (54/54, 9/9 required endpoints); source/activity/boundary controls were included in E.3.6.7 Windows run 47317104655 (192/192) on its exact code/test/workflow HEAD. Hash capture and passing policy tests are not permission.
+- **Next action:** obtain explicit source-specific written authority for the exact activities and product scope from the rights holder, then obtain independent qualified review bound to exact hashes. No payload acquisition, corpus generation, Decoder A/B, DPRB or E.3.6.11 work is authorized before these gates pass. Issues #133 and #134 remain OPEN.
