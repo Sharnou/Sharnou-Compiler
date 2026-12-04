@@ -63,9 +63,41 @@ class SourceEligibilityTests(unittest.TestCase):
         source["status"] = "ELIGIBLE"
         changed["normative_corpus_allowlist"] = [source["id"]]
         errors = validate_audit(changed)
-        self.assertTrue(any("license_file_sha256" in e for e in errors))
-        self.assertTrue(any("notice_file_sha256" in e for e in errors))
+        self.assertTrue(any("license_file_sha256 is not a verified SHA-256" in e for e in errors))
+        self.assertTrue(any("notice file digest is not VERIFIED" in e for e in errors))
         self.assertTrue(any("source provenance is not VERIFIED" in e for e in errors))
+
+    def test_publisher_metadata_hashes_do_not_clear_rights_or_authorize_payload_use(self):
+        isa = next(s for s in self.audit["sources"] if s["id"] == "isa-database-x86")
+        x86 = next(s for s in self.audit["sources"] if s["id"] == "x86-64-net-insn")
+        binprey = next(s for s in self.audit["sources"] if s["id"] == "binprey-x86-hardware-vectors")
+
+        self.assertEqual(isa["identity"]["license_hash_status"], "CAPTURED_SHA256")
+        self.assertEqual(isa["identity"]["notice_hash_status"], "CAPTURED_SHA256")
+        self.assertEqual(isa["identity"]["publisher_manifest_sha256_status"], "CAPTURED_SHA256")
+        self.assertFalse(isa["identity"]["publisher_declared_digest_independently_verified"])
+        self.assertIsNone(isa["identity"]["raw_x86_json_sha256"])
+        self.assertEqual(isa["status"], "LIMITED")
+
+        self.assertEqual(x86["identity"]["notice_hash_status"], "CAPTURED_SHA256")
+        self.assertEqual(x86["identity"]["site_notice_raw_hash_status"], "CAPTURED_SHA256")
+        self.assertEqual(x86["identity"]["dataset_hash_status"], "NOT_CAPTURED")
+        self.assertEqual(x86["status"], "LIMITED")
+
+        self.assertEqual(binprey["identity"]["dataset_card_hash_status"], "CAPTURED_SHA256")
+        self.assertEqual(binprey["identity"]["dataset_license_endpoint_http_status"], 404)
+        self.assertEqual(binprey["identity"]["dataset_notice_endpoint_http_status"], 404)
+        self.assertFalse(binprey["identity"]["contributor_rights_chain_verified"])
+        self.assertEqual(binprey["status"], "LIMITED")
+
+        for source in (isa, x86, binprey):
+            self.assertEqual(source["activity_decisions"]["automated_retrieval"], "EXCLUDED")
+            self.assertEqual(source["activity_decisions"]["parsing_text_mining"], "EXCLUDED")
+            self.assertEqual(source["activity_decisions"]["ci_processing"], "EXCLUDED")
+        self.assertEqual(self.audit["normative_corpus_allowlist"], [])
+        self.assertFalse(self.audit["governance"]["vendor_source_acquisition_enabled"])
+        self.assertFalse(self.audit["governance"]["p2_2_reconciliation"]["b2_payload_acquisition_authorized"])
+        self.assertEqual(validate_audit(self.audit), [])
 
     def test_hardware_observations_cannot_be_normative(self):
         changed = copy.deepcopy(self.audit)
