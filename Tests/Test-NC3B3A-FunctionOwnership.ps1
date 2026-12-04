@@ -42,13 +42,25 @@ function Invoke-ExpectedVerifierReject {
     catch { $rejected=$true }
     Record-Result -Name $Name -Success $rejected -Detail 'Independent verifier accepted an adversarially mutated ownership ledger.'
 }
+function Test-SchemaObjectShape {
+    param([object]$Record,[object]$SchemaNode)
+    if($null -eq $Record -or $null -eq $SchemaNode) { return $false }
+    $allowed=@($SchemaNode.properties.PSObject.Properties.Name)
+    $required=@($SchemaNode.required)
+    $actual=@($Record.PSObject.Properties.Name)
+    foreach($key in $required) { if($actual -notcontains [string]$key) { return $false } }
+    foreach($key in $actual) { if($allowed -notcontains [string]$key) { return $false } }
+    return $true
+}
 function Get-FileSha256 {
     param([string]$Path)
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 try {
     if(-not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess) { throw 'NC.3B.3A qualification requires a 64-bit Windows runner and 64-bit PowerShell.' }
-    foreach($path in @($compiler,$verifier)) { if(-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Required input is missing: $path" } }
+    $schemaPath = Join-Path $repoRoot 'Schemas\NC3B\Function-Code-Ownership-Ledger-v1.schema.json'
+    foreach($path in @($compiler,$verifier,$schemaPath)) { if(-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Required input is missing: $path" } }
+    $ownershipSchema = Get-Content -LiteralPath $schemaPath -Raw | ConvertFrom-Json
     if([string]$env:SHARNOU_EXACT_HEAD_SHA -notmatch '^[a-fA-F0-9]{40}$') {
         $head = (& git -C $repoRoot rev-parse HEAD).Trim()
         if($head -notmatch '^[a-fA-F0-9]{40}$') { throw 'Could not bind qualification to a full exact source commit SHA.' }
@@ -94,7 +106,16 @@ print("NC3B3A ownership test");
     Record-Result -Name 'Independent verifier accepts actual DLL .text bytes and ownership ledger' -Success $true
 
     $dllLedger = Get-Content -LiteralPath $dllLedgerPath -Raw | ConvertFrom-Json
+    Record-Result -Name 'DLL ownership sidecar root conforms to v1 schema allowlist and required fields' -Success (Test-SchemaObjectShape -Record $dllLedger -SchemaNode $ownershipSchema)
     $dllFunctions = @($dllLedger.functions)
+    $functionSchema = $ownershipSchema.'$defs'.function
+    $prologueOperationSchema = $ownershipSchema.'$defs'.prologueOperation
+    $branchEdgeSchema = $ownershipSchema.'$defs'.branchEdge
+    $leafRangeSchema = $ownershipSchema.'$defs'.leafRange
+    Record-Result -Name 'Every DLL function record conforms to v1 schema allowlist and required fields' -Success (@($dllFunctions | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $functionSchema) }).Count -eq 0)
+    Record-Result -Name 'Every prologue operation record conforms to v1 schema allowlist and required fields' -Success (@($dllFunctions | ForEach-Object { $_.prologue_operations } | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $prologueOperationSchema) }).Count -eq 0)
+    Record-Result -Name 'Every DLL branch edge conforms to v1 schema allowlist and required fields' -Success (@($dllLedger.branch_edges | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $branchEdgeSchema) }).Count -eq 0)
+    Record-Result -Name 'Every DLL leaf range conforms to v1 schema allowlist and required fields' -Success (@($dllLedger.leaf_ranges | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $leafRangeSchema) }).Count -eq 0)
     Record-Result -Name 'DLL ledger contains Alpha, Beta, Inner and Outer functions' -Success ($dllFunctions.Count -eq 4) -Detail "Observed $($dllFunctions.Count) records."
     Record-Result -Name 'Every emitted function has a unique stable function identity' -Success (@($dllFunctions.function_id | Select-Object -Unique).Count -eq $dllFunctions.Count)
     Record-Result -Name 'Every emitted function owns a unique failure label' -Success (@($dllFunctions.failure_label | Select-Object -Unique).Count -eq $dllFunctions.Count)
@@ -120,6 +141,8 @@ print("NC3B3A ownership test");
     Invoke-IndependentVerifier -Image $exePath -Ledger $exeLedgerPath
     Record-Result -Name 'Independent verifier accepts actual executable .text bytes and ownership ledger' -Success $true
     $exeLedger = Get-Content -LiteralPath $exeLedgerPath -Raw | ConvertFrom-Json
+    Record-Result -Name 'Executable ownership sidecar root conforms to v1 schema allowlist and required fields' -Success (Test-SchemaObjectShape -Record $exeLedger -SchemaNode $ownershipSchema)
+    Record-Result -Name 'Every executable function record conforms to v1 schema allowlist and required fields' -Success (@($exeLedger.functions | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $functionSchema) }).Count -eq 0)
     $entry = @($exeLedger.functions | Where-Object { $_.kind -eq 'executable_entry' }) | Select-Object -First 1
     Record-Result -Name 'Executable entry has an explicit exclusive code range and private failure label' -Success ($null -ne $entry -and $entry.failure_label -ceq '__entry_runtime_fail')
     Record-Result -Name 'GetStdHandle startup initialization begins after PrologueEndOffset' -Success ([int]$entry.entry_initialization_start_offset -ge [int]$entry.prologue_end_offset)
