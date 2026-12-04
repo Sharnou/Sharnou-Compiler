@@ -56,7 +56,7 @@ class SourceEligibilityTests(unittest.TestCase):
         self.assertTrue(any("source class is not normative_specification" in e for e in errors))
         self.assertTrue(any("raw_content_sha256 is not a verified SHA-256" in e for e in errors))
 
-    def test_missing_license_and_notice_pins_block_admission(self):
+    def test_unverified_license_and_notice_metadata_block_admission(self):
         changed = copy.deepcopy(self.audit)
         source = next(s for s in changed["sources"] if s["id"] == "x86-64-net-insn")
         source["source_class"] = "normative_specification"
@@ -73,18 +73,23 @@ class SourceEligibilityTests(unittest.TestCase):
         binprey = next(s for s in self.audit["sources"] if s["id"] == "binprey-x86-hardware-vectors")
 
         self.assertEqual(isa["identity"]["license_hash_status"], "CAPTURED_SHA256")
+        self.assertEqual(isa["identity"]["license_file_sha256"], "4d3ff23234f12010c4c4f7a2e8f499a09ab8ad424bb4d5b583a143e9452d2c8e")
         self.assertEqual(isa["identity"]["notice_hash_status"], "CAPTURED_SHA256")
+        self.assertEqual(isa["identity"]["notice_file_sha256"], "cdcf9513b9d80ca9956f3dfe3c280716ee1ded4154a4effe172fcf74fdf58a39")
         self.assertEqual(isa["identity"]["publisher_manifest_sha256_status"], "CAPTURED_SHA256")
+        self.assertEqual(isa["identity"]["publisher_manifest_sha256"], "5f47b49feb38b9e851587f3360ac16d6e1f4dd83b09f1aabb31aa6a7626a7afe")
         self.assertFalse(isa["identity"]["publisher_declared_digest_independently_verified"])
         self.assertIsNone(isa["identity"]["raw_x86_json_sha256"])
         self.assertEqual(isa["status"], "LIMITED")
 
         self.assertEqual(x86["identity"]["notice_hash_status"], "CAPTURED_SHA256")
+        self.assertEqual(x86["identity"]["notice_file_sha256"], "76e5f03481cac2cf965e4886e973edb83433833eeebb9d66554f644790f7d5ed")
         self.assertEqual(x86["identity"]["site_notice_raw_hash_status"], "CAPTURED_SHA256")
         self.assertEqual(x86["identity"]["dataset_hash_status"], "NOT_CAPTURED")
         self.assertEqual(x86["status"], "LIMITED")
 
         self.assertEqual(binprey["identity"]["dataset_card_hash_status"], "CAPTURED_SHA256")
+        self.assertEqual(binprey["identity"]["dataset_card_sha256"], "1fa869fc3dd8e498efc8ac560d866959e9c69b1bb544ae1d5b65312d48bed632")
         self.assertEqual(binprey["identity"]["dataset_license_endpoint_http_status"], 404)
         self.assertEqual(binprey["identity"]["dataset_notice_endpoint_http_status"], 404)
         self.assertFalse(binprey["identity"]["contributor_rights_chain_verified"])
