@@ -9,6 +9,7 @@ Before any AI-assisted source generation, bug investigation, compiler repair, te
 - [Master development plan and milestone map](Docs/AI-DEVELOPMENT-PLAN.md)
 - [Latest AI session state and next action](Docs/AI-SESSION-STATE.md)
 - [Known issue and blocker register](Docs/AI-ISSUE-REGISTER.md)
+- [E.3.6.5–E.3.6.11 AMD64 reverse-engineering implementation blueprint](Docs/H4.0-E.3.6.5-to-E.3.6.11-Implementation-Blueprint.md)
 - [Persistent AI status issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8)
 - [Restore exact 83-case regression baseline - issue #9](https://github.com/Sharnou/Sharnou-Compiler/issues/9)
 - [Milestone 7A Windows acceptance - issue #10](https://github.com/Sharnou/Sharnou-Compiler/issues/10)
