@@ -2561,3 +2561,39 @@ This was documentation and web-source verification only. No compiler source, nat
 
 ### Boundaries preserved
 No permission request was sent; no applicant identity or signatory was fabricated; no legal conclusion or independent reviewer acceptance was claimed; no source payload was acquired; AMD Volume 5 and third-party AMD PPR-derived fields remain excluded. The normative allowlist remains 0 and E.3.6.7 remains 0 / NOT_FROZEN. Decoder A/B remain NOT AUTHORIZED, DPRB against actual exports NOT RUN, and E.3.6.11 NOT COMPLETE.
+
+
+## Latest session entry — 2026-12-04 — GitHub source repository audit
+
+**Starting HEAD:** `4134ce0f1b26b0a882621ec0b0b63f43bd9b4f1a`  
+**Branch:** `audit/h4-e36-2-decoder-contract`  
+**PR #128:** OPEN / DRAFT / UNMERGED.
+
+### Intel `intel/SDM` inspected
+- Official Intel GitHub organization repository; inspected main commit `35eface1b7ee003a1cda95005ec5fd83de658a64`, dated 2026-10-13.
+- Tree metadata: 3,233 entries / 3,218 blobs; 741 instruction XML records, 741 instruction HTML pages, 749 definition pages, 102 category XML files, compressed index/definitions/intrinsics/performance data; no PDFs.
+- Repository README and FAQ call it a preview, not the official architecture description. Release notes say Version 92 (June 2026) and near-complete Volume 2 ch. 3–6 coverage. FAQ/announcement say the specification is incomplete, has untested areas and is not yet sufficiently validated for reliance; major feature omissions are documented.
+- Its notice grants no general IP license except unmodified copy and specifically identified 0BSD sample code; a software-implementation clause is limited to Intel referenced products, and the notice grants no document-derivative rights. Repo description says data combines SDM and XED.
+- Current official Intel SDM listing identifies Version 093, updated 2026-10-09. Thus the GitHub preview is not a current or complete substitute for SDM Version 093 and is not admitted as normative.
+
+### AMD GitHub search
+- `amd/amd_energy`: AMD-owned narrow RAPL energy-monitoring driver; README references PPR candidates 55570, 56176 and 55898 for selected Family 17h/19h models, not a complete AMD64 source collection. The 56176 README model label and URL conflict (31h vs 71h), unresolved.
+- `AMDESE/bmc-ppr`: BMC Post Package Repair for DIMMs, not CPU PPR documentation.
+- `AMDESE/rasdaemon`: RAS/MCE software and AMD SMCA handling code, not a primary architecture source.
+- Official AMD portal identity leads cross-checked for PPRs 57238 (Family 1Ah Models 00h–0Fh C1_0.49 PUB, 2026-03-13), 57883 (Family 1Ah Model 11h B0 PUB, 2024-10-11), and 57930 (Family 1Ah Model 70h A0 PUB, 2025-06-27). These are processor-specific and non-exhaustive; AMD must confirm exact applicability and rights.
+- Other code repositories surfaced manual references but are discovery indexes only. No third-party manual mirror was used.
+
+### Files committed
+- `Docs/H4.0-E.3.6.5.5-GitHub-Source-Repository-Audit.md` — detailed audit, source classification and implications.
+- `Docs/H4.0-E.3.6.5-R1.1-Intel-SDM-Rev093-Permission-Request.md` — conditional section clarifies that `intel/SDM` preview data is not part of the Version 093 request; use would require a separate exact-commit/XED-lineage addendum.
+- `Docs/H4.0-E.3.6.5-R1.2-AMD-APM-Permission-Request.md` — added the PPR identity leads and the 56176 model-name discrepancy.
+- `Docs/H4.0-E.3.6.5-Authority-Reentry-Next-Milestones.md` and `README.md` — linked and summarized the audit.
+
+### Inspection and safety boundary
+Only repository metadata, tree path/size counts, README/FAQ/release-note/license notice text and selected public AMD document identity pages were inspected. No Intel instruction XML, compressed JSON/XML payload, AMD PPR ZIP, manual PDF or third-party mirror content was fetched, retained, parsed or ingested. No expected-result vectors, derivations, decoder implementation or independent review were created.
+
+### Exact status
+This work is discovery-only. Current-release source boundary remains CLOSED BY EXCLUSION; positive admission remains BLOCKED_PENDING_AUTHORITY_AND_INDEPENDENT_REVIEW; E.3.6.6 remains BLOCKED; E.3.6.7 remains 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE. Candidate payload acquisition remains disabled. No legal conclusion or permission is claimed.
+
+### Qualification
+The two existing Windows workflows passed on the starting documentation head `4134ce0f1b26b0a882621ec0b0b63f43bd9b4f1a`: Stage 7A run `47324819733` and DLL Export Profile run `47324819701`. Those results predate the source-audit documentation commits and do not qualify the new final documentation head. Exact-head Windows workflow recheck is required after this session's final commit.
