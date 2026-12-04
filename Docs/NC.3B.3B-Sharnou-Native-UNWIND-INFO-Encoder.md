@@ -193,10 +193,10 @@ For each generated PE, the compiler emits two adjacent sidecars: `.unwindinfo.bi
 
 ### 12.2 Exact-head Windows evidence
 
-**Canonical PR workflow:** [Run #16 — 47433382920](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47433382920)  
-**Exact source head:** `8445605f362d15aab6bba4575805fd8590ed225b`  
+**Canonical PR workflow:** [Run #18 — 47433704490](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47433704490)  
+**Exact source head:** `4a607ab7e15edc8c54b6cd34e6ce84691311a193`  
 **Event:** `pull_request`  
-**Conclusion:** `success`; all 20 job and post-job steps completed successfully, with no failed or skipped workflow steps.
+**Conclusion:** `success`; all 20 job and post-job steps completed successfully, with no failed or skipped workflow steps. The final docs-bearing head was rerun after the implementation record was added.
 
 Encoder qualification:
 - **54 passed, 0 failed** in the NC.3B.3B encoder suite.
@@ -222,12 +222,12 @@ Inherited frozen regression matrix, all passing on that same exact PR head:
 | Native DLL host invocation | 33 / 33 |
 | Win64 string pointer/length ABI | 11 / 11 |
 
-**Artifact:** `nc3b3b-unwind-encoder-47433382920-attempt-1`  
-Artifact ID: `15895000258` · Size: `137,350` bytes · SHA-256: `1ef41516d48a6e31609b53059b81b78f3172485af3f279faa21742f7a891be09`.
+**Artifact:** `nc3b3b-unwind-encoder-47433704490-attempt-1`  
+Artifact ID: `15894177011` · Size: `137,335` bytes · SHA-256: `2c995a4fda3f8cc046bbde2a09716ee585ccb985d234d030472b2b6df85aaa4c`.
 
 ### 12.3 Disposition and strict scope boundary
 
-**NC.3B.3B encoder implementation and exact-head Windows qualification: PASS** at `8445605f362d15aab6bba4575805fd8590ed225b`. This is an encoder/sidecar qualification, not a Windows OS unwind qualification and not a PE exception-directory integration.
+**NC.3B.3B encoder implementation and exact-head Windows qualification: PASS** at `4a607ab7e15edc8c54b6cd34e6ce84691311a193`. This is an encoder/sidecar qualification, not a Windows OS unwind qualification and not a PE exception-directory integration.
 
 - No `.pdata` or `.xdata` is emitted.
 - PE Optional Header Exception Directory index 3 remains zero and is asserted by the tests.
