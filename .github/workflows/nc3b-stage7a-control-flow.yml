@@ -94,6 +94,12 @@ jobs:
           & .\Tests\Test-StackProbe.ps1
           if (-not $?) { exit 1 }
 
+      - name: Run NC.3B.2 native RBX preservation and caller-sentinel test
+        shell: powershell
+        run: |
+          & .\Tests\Test-RbxAbiPreservation.ps1
+          if (-not $?) { exit 1 }
+
       - name: Generate exact-head run-bound evidence binding (R2.7.6)
         shell: powershell
         run: |
