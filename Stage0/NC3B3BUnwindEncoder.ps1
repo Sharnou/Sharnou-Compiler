@@ -364,6 +364,9 @@ $peText = Read-UnwindPeText -Path $ImagePath
 $ledger = Get-Content -LiteralPath $LedgerPath -Raw | ConvertFrom-Json
 if ([int]$ledger.schema_version -ne 1) { Stop-Unwind 'unsupported NC.3B.3A ownership ledger schema version' }
 if (@('Executable','DynamicLibrary') -notcontains [string]$ledger.image_kind) { Stop-Unwind 'unsupported PE image kind' }
+foreach ($flag in @('ranges_sorted_nonoverlapping','all_error_edges_function_local','all_prologues_legal','all_epilogues_legal')) {
+    if (-not [bool]$ledger.$flag) { Stop-Unwind "NC.3B.3A ownership prerequisite flag is false: $flag" }
+}
 if ([string]$ledger.source_commit -notmatch '^[a-f0-9]{40}$') { Stop-Unwind 'ledger source_commit is not a full lowercase SHA-1' }
 if (-not [string]::IsNullOrEmpty($ExpectedHeadSha)) {
     if ($ExpectedHeadSha -notmatch '^[a-fA-F0-9]{40}$' -or [string]$ledger.source_commit -cne $ExpectedHeadSha.ToLowerInvariant()) {
@@ -375,6 +378,10 @@ if ([int]$ledger.text_size_bytes -ne $text.Length) { Stop-Unwind 'ledger .text s
 if ([string]$ledger.text_sha256 -cne (Get-UnwindSha256 -Bytes $text)) { Stop-Unwind 'ledger .text SHA-256 does not match linked PE image' }
 $functions = @($ledger.functions)
 if ($functions.Count -lt 1) { Stop-Unwind 'ownership ledger has no unwindable functions' }
+$functionIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+foreach ($fn in $functions) {
+    if (-not $functionIds.Add([string]$fn.function_id)) { Stop-Unwind "duplicate function_id in ownership ledger: $($fn.function_id)" }
+}
 
 $allRanges = [Collections.Generic.List[object]]::new()
 foreach ($fn in $functions) {
@@ -394,29 +401,89 @@ foreach ($fn in $functions) {
     if ([int]$fn.frame_register -ne 5 -or [int]$fn.frame_offset -ne 15 -or [int]$fn.frame_pointer_offset_bytes -ne 0xF0) {
         Stop-Unwind "frame-register anchor mismatch for $($fn.function_id)"
     }
+    $rangeBytes = Get-UnwindBytes -Bytes $text -Start $start -Length ($end - $start)
+    if ((Get-UnwindSha256 -Bytes $rangeBytes) -cne [string]$fn.range_sha256) { Stop-Unwind "function range hash mismatch for $($fn.function_id)" }
     $prologueBytes = Get-UnwindBytes -Bytes $text -Start $start -Length ($prologueEnd - $start)
     if ((Get-UnwindSha256 -Bytes $prologueBytes) -cne [string]$fn.prologue_sha256) { Stop-Unwind "prologue hash mismatch for $($fn.function_id)" }
-    foreach ($operation in $fn.prologue_operations) {
-        $opStart = $start + [int]$operation.instruction_start
-        $opLength = [int]$operation.instruction_end - [int]$operation.instruction_start
-        if ($opLength -le 0) { Stop-Unwind "empty prologue operation $($operation.operation_id)" }
+    $prologueOperations = @($fn.prologue_operations)
+    if ($prologueOperations.Count -lt 3) { Stop-Unwind "too few prologue operations for $($fn.function_id)" }
+    $lastOperationEnd = 0
+    foreach ($operation in $prologueOperations) {
+        $relativeStart = [int]$operation.instruction_start
+        $relativeEnd = [int]$operation.instruction_end
+        if ($relativeStart -lt $lastOperationEnd -or $relativeEnd -le $relativeStart -or $relativeEnd -gt ($prologueEnd - $start)) {
+            Stop-Unwind "unordered or invalid prologue operation range: $($operation.operation_id)"
+        }
+        if ([int]$operation.code_offset -ne $relativeEnd) { Stop-Unwind "operation CodeOffset is not its instruction-end offset: $($operation.operation_id)" }
+        $opStart = $start + $relativeStart
+        $opLength = $relativeEnd - $relativeStart
         $opBytes = Get-UnwindBytes -Bytes $text -Start $opStart -Length $opLength
         if ((Get-UnwindSha256 -Bytes $opBytes) -cne [string]$operation.instruction_sha256) {
             Stop-Unwind "prologue operation byte hash mismatch: $($operation.operation_id)"
         }
+        $lastOperationEnd = $relativeEnd
     }
-    $allocOps = @($fn.prologue_operations | Where-Object { $_.kind -eq 'alloc_stack' })
+    $pushOps = @($prologueOperations | Where-Object { $_.kind -eq 'push_nonvol' })
+    $expectedRegisters = @('RBP') + @($fn.extra_nonvolatile_push_order)
+    if ($pushOps.Count -ne $expectedRegisters.Count) { Stop-Unwind "nonvolatile push count mismatch for $($fn.function_id)" }
+    $pushCursor = 0
+    for ($pushIndex = 0; $pushIndex -lt $pushOps.Count; $pushIndex++) {
+        $push = $pushOps[$pushIndex]
+        if ([string]$push.register -cne [string]$expectedRegisters[$pushIndex] -or [int]$push.instruction_start -ne $pushCursor) {
+            Stop-Unwind "nonvolatile push order/offset mismatch for $($fn.function_id)"
+        }
+        $expectedPushBytes = switch ([string]$push.register) {
+            'RBP' { [byte[]]@(0x55) }
+            'RBX' { [byte[]]@(0x53) }
+            'RSI' { [byte[]]@(0x56) }
+            'RDI' { [byte[]]@(0x57) }
+            'R12' { [byte[]]@(0x41,0x54) }
+            'R13' { [byte[]]@(0x41,0x55) }
+            'R14' { [byte[]]@(0x41,0x56) }
+            'R15' { [byte[]]@(0x41,0x57) }
+            default { Stop-Unwind "unsupported pushed register '$($push.register)' in $($fn.function_id)" }
+        }
+        $observedPush = Get-UnwindBytes -Bytes $text -Start ($start + [int]$push.instruction_start) -Length ([int]$push.instruction_end - [int]$push.instruction_start)
+        Assert-UnwindBytes -Actual $observedPush -Expected $expectedPushBytes -Description "PUSH $($push.register) for $($fn.function_id)"
+        $pushCursor = [int]$push.instruction_end
+    }
+    $probeOps = @($prologueOperations | Where-Object { $_.kind -eq 'stack_probe' })
+    if ($probeOps.Count -gt 1) { Stop-Unwind "multiple stack-probe operations for $($fn.function_id)" }
+    $allocOps = @($prologueOperations | Where-Object { $_.kind -eq 'alloc_stack' })
     if ($allocOps.Count -ne 1) { Stop-Unwind "expected one allocation operation for $($fn.function_id)" }
     $alloc = $allocOps[0]
-    $allocStart = $start + [int]$alloc.instruction_start
+    $allocRelativeStart = [int]$alloc.instruction_start
+    $allocRelativeEnd = [int]$alloc.instruction_end
+    if ($allocRelativeEnd -ne ($allocRelativeStart + 7) -or [int]$alloc.immediate -ne [int]$fn.sub_allocation_bytes) {
+        Stop-Unwind "SUB RSP instruction length/immediate mismatch for $($fn.function_id)"
+    }
+    if ($probeOps.Count -eq 1) {
+        if ([int]$probeOps[0].instruction_start -ne $pushCursor -or [int]$probeOps[0].instruction_end -ne $allocRelativeStart) {
+            Stop-Unwind "stack probe does not exactly bridge nonvolatile pushes and SUB RSP for $($fn.function_id)"
+        }
+    } elseif ($allocRelativeStart -ne $pushCursor) {
+        Stop-Unwind "unrecorded code exists between nonvolatile pushes and SUB RSP for $($fn.function_id)"
+    }
+    $allocStart = $start + $allocRelativeStart
     $allocBytes = Get-UnwindBytes -Bytes $text -Start $allocStart -Length 7
     $expectedAlloc = [byte[]]@(0x48,0x81,0xEC) + [BitConverter]::GetBytes([int]$fn.sub_allocation_bytes)
     Assert-UnwindBytes -Actual $allocBytes -Expected $expectedAlloc -Description "SUB RSP immediate for $($fn.function_id)"
-    $frameOps = @($fn.prologue_operations | Where-Object { $_.kind -eq 'set_frame_pointer' })
+    $frameOps = @($prologueOperations | Where-Object { $_.kind -eq 'set_frame_pointer' })
     if ($frameOps.Count -ne 1) { Stop-Unwind "expected one SET_FPREG operation for $($fn.function_id)" }
+    if ([int]$frameOps[0].instruction_start -ne $allocRelativeEnd -or [int]$frameOps[0].instruction_end -ne ($allocRelativeEnd + 8)) {
+        Stop-Unwind "SET_FPREG instruction is not immediately after SUB RSP for $($fn.function_id)"
+    }
     $frameStart = $start + [int]$frameOps[0].instruction_start
     $frameBytes = Get-UnwindBytes -Bytes $text -Start $frameStart -Length 8
     Assert-UnwindBytes -Actual $frameBytes -Expected ([byte[]]@(0x48,0x8D,0xAC,0x24,0xF0,0x00,0x00,0x00)) -Description "LEA RBP,[RSP+0xF0] for $($fn.function_id)"
+    $homeOps = @($prologueOperations | Where-Object { $_.kind -eq 'parameter_home' })
+    if ($homeOps.Count -gt 1) { Stop-Unwind "multiple parameter-home operation groups for $($fn.function_id)" }
+    $formalPrologueEnd = [int]$frameOps[0].instruction_end
+    if ($homeOps.Count -eq 1) {
+        if ([int]$homeOps[0].instruction_start -ne $formalPrologueEnd) { Stop-Unwind "parameter homes do not follow SET_FPREG for $($fn.function_id)" }
+        $formalPrologueEnd = [int]$homeOps[0].instruction_end
+    }
+    if ($prologueEnd -ne ($start + $formalPrologueEnd)) { Stop-Unwind "PrologueEndOffset does not match final prologue instruction for $($fn.function_id)" }
 }
 $combinedRanges = @($allRanges.ToArray()) + @($ledger.leaf_ranges | ForEach-Object { [pscustomobject]@{ start = [int]$_.code_start_offset; end = [int]$_.code_end_offset; id = [string]$_.symbol } })
 $combinedRanges = @($combinedRanges | Sort-Object start)
