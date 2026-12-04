@@ -1990,6 +1990,7 @@ foreach ($fixup in $script:CodeFixups) {
                 target_offset = [int]$targetOffset
                 source_function_id = [string]$fixup.OwnerFunctionId
                 target_function_id = if ($fixup.Kind -eq 'Call') { [string]$fixup.TargetFunctionId } else { [string]$fixup.OwnerFunctionId }
+                target_label = [string]$fixup.Target
                 edge_kind = [string]$fixup.EdgeKind
             })
         }
