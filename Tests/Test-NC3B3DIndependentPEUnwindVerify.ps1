@@ -105,10 +105,14 @@ function Convert-RvaToOffset {
 }
 function Invoke-IndependentVerify {
     param([string]$Image,[string]$Ledger,[string]$LinkMap='',[string]$Report='')
-    $args=@('-ImagePath',$Image,'-LedgerPath',$Ledger,'-ExpectedHeadSha',$script:head)
-    if(-not [string]::IsNullOrWhiteSpace($LinkMap)){$args+=@('-LinkMapPath',$LinkMap)}
-    if(-not [string]::IsNullOrWhiteSpace($Report)){$args+=@('-ReportPath',$Report)}
-    return (& $verifier @args)
+    $invokeArguments=@{
+        ImagePath=$Image
+        LedgerPath=$Ledger
+        ExpectedHeadSha=$script:head
+    }
+    if(-not [string]::IsNullOrWhiteSpace($LinkMap)){$invokeArguments.LinkMapPath=$LinkMap}
+    if(-not [string]::IsNullOrWhiteSpace($Report)){$invokeArguments.ReportPath=$Report}
+    return (& $verifier @invokeArguments)
 }
 function Invoke-Mutant {
     param([string]$Name,[scriptblock]$Mutation,[string]$Source=$script:dllPath)
@@ -172,37 +176,29 @@ try{
     }
     $script:dllPath=Join-Path $repoRoot 'Build\NC3B\UnwindEncoder\UnwindEncoderProbe.dll'
     if(-not(Test-Path -LiteralPath $script:dllPath -PathType Leaf)){throw 'Primary four-function DLL fixture is unavailable for adversarial mutation tests.'}
-    $layout=Read-ImageLayout -Bytes ([IO.File]::ReadAllBytes($script:dllPath))
-    $pdataOffset=Convert-RvaToOffset -Layout $layout -Rva $layout.map['.pdata'].rva -Length $layout.map['.pdata'].virtual_size
-    $xdataOffset=Convert-RvaToOffset -Layout $layout -Rva $layout.map['.xdata'].rva -Length $layout.map['.xdata'].virtual_size
-    $firstBegin=[UInt32](Get-U32 ([IO.File]::ReadAllBytes($script:dllPath)) $pdataOffset)
-    $firstEnd=[UInt32](Get-U32 ([IO.File]::ReadAllBytes($script:dllPath)) ($pdataOffset+4))
-    $firstUnwind=[UInt32](Get-U32 ([IO.File]::ReadAllBytes($script:dllPath)) ($pdataOffset+8))
-    $dllBytes=[IO.File]::ReadAllBytes($script:dllPath)
-    $firstUnwindOffset=Convert-RvaToOffset -Layout $layout -Rva $firstUnwind -Length 4
-    $firstCodeCount=[int]$dllBytes[$firstUnwindOffset+2]
-    $firstOperationOffset=$firstUnwindOffset+4
-    $firstWord=[UInt16](Get-U16 $dllBytes $firstOperationOffset)
-    $secondWord=[UInt16](Get-U16 $dllBytes ($firstOperationOffset+2))
+    $script:oddDllPath=Join-Path $repoRoot 'Build\NC3B\RbxAbi\SharnouRbxAbi.dll'
+    if(-not(Test-Path -LiteralPath $script:oddDllPath -PathType Leaf)){throw 'RBX whole-function-push DLL fixture is unavailable for odd-slot mutation tests.'}
+    $oddLayout=Read-ImageLayout -Bytes ([IO.File]::ReadAllBytes($script:oddDllPath))
+    $oddBytes=[IO.File]::ReadAllBytes($script:oddDllPath)
     $oddRecord=$null
     $largeAllocRecord=$null
-    for($i=0;$i -lt [int]($layout.exception_size/12);$i++){
-        $p=$pdataOffset+($i*12)
-        $u=[UInt32](Get-U32 $dllBytes ($p+8))
-        $uoff=Convert-RvaToOffset -Layout $layout -Rva $u -Length 4
-        $count=[int]$dllBytes[$uoff+2]
+    for($i=0;$i -lt [int]($oddLayout.exception_size/12);$i++){
+        $p=(Convert-RvaToOffset -Layout $oddLayout -Rva $oddLayout.map['.pdata'].rva -Length $oddLayout.map['.pdata'].virtual_size)+($i*12)
+        $u=[UInt32](Get-U32 $oddBytes ($p+8))
+        $uoff=Convert-RvaToOffset -Layout $oddLayout -Rva $u -Length 4
+        $count=[int]$oddBytes[$uoff+2]
         $record=[pscustomobject]@{p=$p;unwindRva=$u;unwindOffset=$uoff;count=$count}
         if(($count%2) -eq 1 -and $null -eq $oddRecord){$oddRecord=$record}
         $slot=0
         while($slot -lt $count){
-            $w=[UInt16](Get-U16 $dllBytes ($uoff+4+($slot*2)))
+            $w=[UInt16](Get-U16 $oddBytes ($uoff+4+($slot*2)))
             $opByte=[int]($w -shr 8);$op=$opByte -band 0x0F;$opInfo=($opByte -shr 4) -band 0x0F
             if($op -eq 1 -and $null -eq $largeAllocRecord){$largeAllocRecord=[pscustomobject]@{record=$record;slot=$slot;opInfo=$opInfo}}
             $slots=if($op -eq 1 -and $opInfo -eq 0){1}elseif($op -eq 1 -and $opInfo -eq 1){2}elseif($op -eq 4){1}elseif($op -eq 5){2}else{0}
             $slot+=1+$slots
         }
     }
-    if($null -eq $oddRecord -or $null -eq $largeAllocRecord){throw 'Mutation seed lacks an odd-slot record or ALLOC_LARGE operation.'}
+    if($null -eq $oddRecord -or $null -eq $largeAllocRecord){throw 'RBX mutation seed lacks an odd-slot record or ALLOC_LARGE operation.'}
 
     Invoke-Mutant -Name 'invalid-mz-signature' -Mutation {param($b,$l) Set-Byte $b 0 0}
     Invoke-Mutant -Name 'invalid-pe-signature' -Mutation {param($b,$l) $pe=[int](Get-U32 $b 0x3C);Set-Byte $b $pe 0}
@@ -228,12 +224,12 @@ try{
     Invoke-Mutant -Name 'unsupported-unwind-version' -Mutation {param($b,$l) $x=Convert-RvaToOffset $l $oddRecord.unwindRva 4;Set-Byte $b $x 2}
     Invoke-Mutant -Name 'unsupported-unwind-flags' -Mutation {param($b,$l) $x=Convert-RvaToOffset $l $oddRecord.unwindRva 4;Set-Byte $b $x 9}
     Invoke-Mutant -Name 'truncated-unwind-code-array' -Mutation {param($b,$l) $x=Convert-RvaToOffset $l $oddRecord.unwindRva 4;Set-Byte $b ($x+2) 255}
-    Invoke-Mutant -Name 'nonzero-unwind-alignment-slot' -Mutation {param($b,$l) $x=$oddRecord.unwindOffset+4+(2*$oddRecord.count);Set-U16 $b $x 1}
-    Invoke-Mutant -Name 'unsupported-unwind-opcode' -Mutation {param($b,$l) $x=$oddRecord.unwindOffset+5;$old=[byte]$b[$x];$new=[byte](($old -band 0xF0)-bor 0x06);Set-Byte $b $x $new}
-    Invoke-Mutant -Name 'truncated-alloc-large-operand' -Mutation {param($b,$l) $x=$largeAllocRecord.record.unwindOffset+2;Set-Byte $b ($largeAllocRecord.record.unwindOffset+2) ([byte]($largeAllocRecord.record.count - 1))}
-    Invoke-Mutant -Name 'codeoffset-exceeds-prologue' -Mutation {param($b,$l) $x=$oddRecord.unwindOffset+4;Set-Byte $b $x 255}
-    Invoke-Mutant -Name 'frame-register-invalid' -Mutation {param($b,$l) $x=$oddRecord.unwindOffset+3;$old=[byte]$b[$x];Set-Byte $b $x ([byte](($old -band 0xF0)-bor 4))}
-    Invoke-Mutant -Name 'frame-offset-invalid' -Mutation {param($b,$l) $x=$oddRecord.unwindOffset+3;$old=[byte]$b[$x];Set-Byte $b $x ([byte](($old -band 0x0F)-bor 0xE0))}
+    Invoke-Mutant -Name 'nonzero-unwind-alignment-slot' -Source $script:oddDllPath -Mutation {param($b,$l) $x=$oddRecord.unwindOffset+4+(2*$oddRecord.count);Set-U16 $b $x 1}
+    Invoke-Mutant -Name 'unsupported-unwind-opcode' -Source $script:oddDllPath -Mutation {param($b,$l) $x=$oddRecord.unwindOffset+5;$old=[byte]$b[$x];$new=[byte](($old -band 0xF0)-bor 0x06);Set-Byte $b $x $new}
+    Invoke-Mutant -Name 'truncated-alloc-large-operand' -Source $script:oddDllPath -Mutation {param($b,$l) $x=$largeAllocRecord.record.unwindOffset+2;Set-Byte $b ($largeAllocRecord.record.unwindOffset+2) ([byte]($largeAllocRecord.record.count - 1))}
+    Invoke-Mutant -Name 'codeoffset-exceeds-prologue' -Source $script:oddDllPath -Mutation {param($b,$l) $x=$oddRecord.unwindOffset+4;Set-Byte $b $x 255}
+    Invoke-Mutant -Name 'frame-register-invalid' -Source $script:oddDllPath -Mutation {param($b,$l) $x=$oddRecord.unwindOffset+3;$old=[byte]$b[$x];Set-Byte $b $x ([byte](($old -band 0xF0)-bor 4))}
+    Invoke-Mutant -Name 'frame-offset-invalid' -Source $script:oddDllPath -Mutation {param($b,$l) $x=$oddRecord.unwindOffset+3;$old=[byte]$b[$x];Set-Byte $b $x ([byte](($old -band 0x0F)-bor 0xE0))}
     Invoke-Mutant -Name 'xdata-raw-pointer-past-file' -Mutation {param($b,$l) Set-U32 $b ($l.map['.xdata'].header+20) ([UInt32]($b.Length+0x200))}
     Invoke-Mutant -Name 'size-of-image-mismatch' -Mutation {param($b,$l) Set-U32 $b ($l.optional+56) ((Get-U32 $b ($l.optional+56))+0x1000)}
     Invoke-Mutant -Name 'base-relocation-directory-outside-reloc' -Mutation {param($b,$l) Set-U32 $b ($l.optional+152) 0x7FFFFFFF}
