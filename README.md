@@ -197,3 +197,23 @@ NC.3 is design-only. It specifies exact CPUID leaf/subleaf requests, atomic EAX/
 - [NC.3A workflow](.github/workflows/nc3a-processor-contract.yml)
 
 NC.3A passed 62/62 on Windows Server 2025, exact code/test/workflow head `54b1e164e3dbb7146a4ef41edd6e95c4ebf364a3`, run [47343719150](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47343719150). This is static contract and adversarial-test qualification only; it does not execute CPUID/XGETBV or change affinity. The only program permitted to be downloaded and installed on the user's PC is **Sharnou Engine.exe**. CI used the runtime already provisioned on its hosted runner and did not install packages.
+
+
+## NC.3B — Native CPUID readiness review
+
+- [NC.3B readiness audit](Docs/NC.3B-Native-CPUID-Readiness-Audit.md)
+- [NC.3B machine-readable readiness decision](Docs/NC.3B-Readiness-Decision.json)
+- [NC.3B tracking issue #151](https://github.com/Sharnou/Sharnou-Compiler/issues/151)
+- [NC.3B draft implementation PR #152](https://github.com/Sharnou/Sharnou-Compiler/pull/152)
+
+**Current decision: NO_GO_FOR_CPUID_EXECUTION.** Sharnou has literal machine-byte emission, native PE32+ build/verification and Windows runtime test infrastructure. NC.3B.1 repaired the page-probe prologue and passed exact-head Windows tests. The remaining blockers are RBX preservation, Windows x64 unwind/exception strategy, and the four-register request/result buffer ABI. No CPUID or XGETBV instruction has been emitted or executed.
+
+### NC.3B.1 — Win64 stack-probe correction
+
+- [NC.3B.1 fix and Windows qualification report](Docs/NC.3B.1-Stack-Probe-Fix-and-Windows-Qualification.md)
+- [Separate stack-probe test](Tests/Test-StackProbe.ps1)
+- [Dedicated stack-probe workflow](.github/workflows/nc3b-stack-probe.yml)
+
+Exact-head Windows run [47352333507](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333507) passed R2.6 170/170, R2.7 158/158, frozen Stage 7A 23/23, the separate NC.3B.1 test, and exact-head evidence binding for 124 inputs. DLL/host/ABI run [47352333682](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333682) passed 26/26, 33/33, 11/11, Stage 7A 23/23 and stack-probe 4/4. Tested large frame: 0x36A0 bytes; native output: 300.
+
+The user's PC installation rule is unchanged: **Sharnou Engine.exe is the only program permitted to be downloaded and installed on the user's PC.** No C++, C++ wrappers, CMake, external toolchain, external helper, AOCL dependency or SimNow data was added. REA remains mandatory for every potential external code/data/documentation item.
