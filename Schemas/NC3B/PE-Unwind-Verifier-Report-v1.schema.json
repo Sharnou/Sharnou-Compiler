@@ -1,0 +1,21 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://sharnou.dev/schemas/nc3b/pe-unwind-verifier-report-v1.schema.json",
+  "title":"NC.3B.3D PE Unwind Verifier Report v1",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema_version","source_commit","verifier_commit","pe_sha256","image_kind","pe_parse","exception_directory","runtime_functions","positive_cases","mutations","result"],
+  "properties":{
+    "schema_version":{"const":1},
+    "source_commit":{"type":"string","pattern":"^[a-f0-9]{40}$"},
+    "verifier_commit":{"type":"string","pattern":"^[a-f0-9]{40}$"},
+    "pe_sha256":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"},
+    "image_kind":{"enum":["Executable","DynamicLibrary"]},
+    "pe_parse":{"type":"object","required":["machine","optional_magic","section_count","sections"],"properties":{"machine":{"const":"AMD64"},"optional_magic":{"const":"PE32+"},"section_count":{"type":"integer","minimum":1},"sections":{"type":"array"}}},
+    "exception_directory":{"type":"object","required":["rva","size","record_count"],"properties":{"rva":{"type":"integer","minimum":0},"size":{"type":"integer","minimum":0,"multipleOf":12},"record_count":{"type":"integer","minimum":0}}},
+    "runtime_functions":{"type":"array","items":{"type":"object","required":["begin_rva","end_rva","unwind_rva","version","flags","size_of_prolog","count_of_codes","decoded_operations","valid"],"properties":{"begin_rva":{"type":"integer","minimum":0},"end_rva":{"type":"integer","minimum":1},"unwind_rva":{"type":"integer","minimum":0},"version":{"const":1},"flags":{"const":0},"size_of_prolog":{"type":"integer","minimum":0,"maximum":255},"count_of_codes":{"type":"integer","minimum":0,"maximum":255},"decoded_operations":{"type":"array"},"valid":{"type":"boolean"}}}},
+    "positive_cases":{"type":"array","items":{"type":"object","required":["case_id","passed","pe_sha256"],"properties":{"case_id":{"type":"string"},"passed":{"type":"boolean"},"pe_sha256":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"}}}},
+    "mutations":{"type":"array","items":{"type":"object","required":["case_id","offset","before_hex","after_hex","rejected","diagnostic","sha256"],"properties":{"case_id":{"type":"string"},"offset":{"type":"integer","minimum":0},"before_hex":{"type":"string"},"after_hex":{"type":"string"},"rejected":{"const":true},"diagnostic":{"type":"string"},"sha256":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"}}}},
+    "result":{"enum":["PASS","FAIL","BLOCKED"]}
+  }
+}
