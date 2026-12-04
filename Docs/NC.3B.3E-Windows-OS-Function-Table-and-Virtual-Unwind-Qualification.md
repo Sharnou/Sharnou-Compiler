@@ -195,8 +195,8 @@ The harness parses caller/clobber sentinels from hexadecimal text using \`[Conve
 
 ### 12.1 Final exact-head Windows run
 
-**Workflow:** [Run #16 — 47443302325](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47443302325)  
-**Exact source head:** \`1f616fd16dcabecf711612074a19dafa6dfdffd3\`  
+**Workflow:** [Run #18 — 47443491408](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47443491408)  
+**Exact source head:** \`535a353e005e70ec6583bd7d7c929383fdfd43b4\`  
 **Runner:** Windows x64 / PowerShell 7 / Python 3.12  
 **Conclusion:** SUCCESS. All 21 job/post-job steps completed; zero failed steps and zero skipped steps. Exact-head binding succeeded.
 
@@ -229,12 +229,12 @@ The same exact-head workflow also ran the independent NC.3B.3D PE-byte verifier 
 | Native DLL host invocation | 33 / 33 |
 | Win64 string pointer/length ABI | 11 / 11 |
 
-**Evidence artifact:** \`nc3b3e-windows-os-unwind-47443037491-attempt-1\`  
-Artifact ID: \`15897298965\` · Size: \`289,027\` bytes · ZIP SHA-256: \`fd46648e14d9a0ae3b6ee796207c292ca95aa18ef16621a4752798027f95cef9\`.
+**Evidence artifact:** \`nc3b3e-windows-os-unwind-47443491408-attempt-1\`  
+Artifact ID: \`15898202825\` · Size: \`289,328\` bytes · ZIP SHA-256: \`23b1d04cb431f30f4cf15f265a1cf65c627ad0c746cbdeb53a0e8cf0453ec571\`.
 
 ### 12.2 Acceptance boundary
 
-**NC.3B.3E Windows OS function-table lookup and virtual-unwind qualification: PASS** at exact source head \`1f616fd16dcabecf711612074a19dafa6dfdffd3\`.
+**NC.3B.3E Windows OS function-table lookup and virtual-unwind qualification: PASS** at exact source head \`535a353e005e70ec6583bd7d7c929383fdfd43b4\`.
 
 This evidence establishes OS recognition and virtual-unwind behavior for the admitted static flags-zero unwind records and the exercised prologue/body/epilogue states. It does **not** establish language-specific exception dispatch, handler/termination-handler behavior, catch semantics, asynchronous exception propagation, or full SEH compatibility. No handler metadata or CHAININFO is enabled.
 
