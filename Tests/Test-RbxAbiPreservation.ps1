@@ -195,7 +195,7 @@ try {
     $bytes = [Collections.Generic.List[byte]]::new()
     $bytes.AddRange([byte[]]@(0x53,0x48,0x83,0xEC,0x20)) # push rbx; sub rsp,32 (valid x64 prologue)
     $bytes.AddRange([byte[]]@(0x48,0xBB)); $bytes.AddRange([BitConverter]::GetBytes($sentinel)) # mov rbx,sentinel
-    $bytes.AddRange([byte[]]@(0x49,0xBB)); $bytes.AddRange([BitConverter]::GetBytes([UInt64]$functionPointer.ToInt64()) # mov r11,target
+    $bytes.AddRange([byte[]]@(0x49,0xBB)); $bytes.AddRange([BitConverter]::GetBytes([UInt64]$functionPointer.ToInt64())) # mov r11,target
     $bytes.AddRange([byte[]]@(0x41,0xFF,0xD3,0x48,0x89,0xD8,0x48,0x83,0xC4,0x20,0x5B,0xC3)) # call r11; mov rax,rbx; add rsp,32; pop rbx; ret
     $shimCode = $bytes.ToArray()
     $script:shimMemory = [IntPtr]$script:nativeType.GetMethod('VirtualAlloc').Invoke([object]::Null,[object[]]@([IntPtr]::Zero,[UIntPtr]::new([UInt64]4096),[UInt32]0x3000,[UInt32]0x04))
@@ -260,9 +260,9 @@ try {
     [IO.File]::WriteAllText($evidencePath,($evidence | ConvertTo-Json -Depth 8),$utf8)
     Write-Host ("NC.3B.2 RBX ABI tests: {0} passed, {1} failed, {2} total." -f $script:passed,$script:failed,$total)
     Write-Host ("DLL SHA-256: " + $evidence.output_dll_sha256)
-    if ($script:failed -ne 0 -or $total -ne 11) { throw "NC.3B.2 test accounting failed: expected 11, observed $total, failures $($script:failed)." }
+    if ($script:failed -ne 0 -or $total -ne 12) { throw "NC.3B.2 test accounting failed: expected 12, observed $total, failures $($script:failed)." }
 } catch {
-    $script:failed++
+    if ($script:failed -eq 0) { $script:failed = 1 }
     Write-Host ("NC.3B.2 RBX ABI tests: {0} passed, {1} failed, {2} total." -f $script:passed,$script:failed,($script:passed+$script:failed))
     Write-Error $_
     exit 1
