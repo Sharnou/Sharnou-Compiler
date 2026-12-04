@@ -98,7 +98,7 @@ class E366CatalogContractTests(unittest.TestCase):
   data=b"test identity"; self.assertEqual(len(git_blob_sha1(data)),40)
   self.assertNotEqual(git_blob_sha1(data),__import__("hashlib").sha256(data).hexdigest())
  def test_git_blob_hash_normalizes_windows_checkout_crlf(self):
-  self.assertEqual(git_blob_sha1(b"alpha\\r\\nbeta\\r\\n"),git_blob_sha1(b"alpha\\nbeta\\n"))
+  self.assertEqual(git_blob_sha1(b"alpha\r\nbeta\r\n"),git_blob_sha1(b"alpha\nbeta\n"))
  def test_report_separates_scaffolding_pass_from_milestone_block(self):
   report=build_report(ROOT,{"status":"PASS","tests_run":1})
   self.assertEqual(report["milestone_acceptance_status"],"PARTIAL_BLOCKED")
