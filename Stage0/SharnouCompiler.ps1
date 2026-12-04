@@ -656,7 +656,8 @@ function Emit-CallFunction {
     param([string] $Name)
     if ($null -eq $script:ActiveContext) { throw 'Function call emitted without an owning function/entry context.' }
     if (-not $script:Functions.ContainsKey($Name)) { throw "Internal linker error: unresolved function symbol '$Name'." }
-    Emit-Bytes -Bytes ([byte[]]@(0xE8)); $sourceOffset = $script:Code.Count - 5; $dispOffset = $script:Code.Count; Emit-I32 -Value 0
+    $sourceOffset = $script:Code.Count
+    Emit-Bytes -Bytes ([byte[]]@(0xE8)); $dispOffset = $script:Code.Count; Emit-I32 -Value 0
     $targetFunction = $script:Functions[$Name]
     $script:CodeFixups.Add([pscustomobject]@{ Kind = 'Call'; EdgeKind = 'call'; SourceOffset = $sourceOffset; OwnerFunctionId = [string]$script:ActiveContext.FunctionId; TargetFunctionId = [string]$targetFunction.Context.FunctionId; DispOffset = $dispOffset; Target = $targetFunction.Label })
 }
