@@ -1,10 +1,10 @@
 {
   "schema_id": "SHARNOU-E3.6.5.1-SOURCE-ELIGIBILITY-AUDIT",
   "schema_version": 1,
-  "audit_date": "2026-12-03",
+  "audit_date": "2026-12-04",
   "repository": "Sharnou/Sharnou-Compiler",
   "branch": "audit/h4-e36-2-decoder-contract",
-  "based_on_commit": "ed297c1020d255b96d655ab8b8157460f6e74bce",
+  "based_on_commit": "d9e4ce0b7dd8b6778fc68e045185b72dd59daa08",
   "disposition": "TRIAGE_COMPLETE_USE_NOT_CLEARED",
   "normative_corpus_allowlist": [],
   "required_activities": [
@@ -30,16 +30,16 @@
         "raw_content_sha256": null,
         "raw_content_sha256_status": "NOT_CAPTURED",
         "publisher_manifest_path": "manifest.json",
-        "publisher_manifest_sha256": null,
-        "publisher_manifest_sha256_status": "NOT_CAPTURED",
+        "publisher_manifest_sha256": "5f47b49feb38b9e851587f3360ac16d6e1f4dd83b09f1aabb31aa6a7626a7afe",
+        "publisher_manifest_sha256_status": "CAPTURED_SHA256",
         "publisher_declared_x86_json_sha256": "57b377d379cb6b4c7a2500a4c6aceaf923dbb3e9d712b3ec558f1da7e9fb4e8a",
         "publisher_declared_digest_independently_verified": false,
         "license_file": "LICENSE",
-        "license_file_sha256": null,
-        "license_hash_status": "NOT_CAPTURED",
+        "license_file_sha256": "4d3ff23234f12010c4c4f7a2e8f499a09ab8ad424bb4d5b583a143e9452d2c8e",
+        "license_hash_status": "CAPTURED_SHA256",
         "notice_file": "NOTICE",
-        "notice_file_sha256": null,
-        "notice_hash_status": "NOT_CAPTURED",
+        "notice_file_sha256": "cdcf9513b9d80ca9956f3dfe3c280716ee1ded4154a4effe172fcf74fdf58a39",
+        "notice_hash_status": "CAPTURED_SHA256",
         "publisher_manifest_url": "https://instructionsets.com/data/manifest.json",
         "publisher_snapshot_date": "2026-11-25",
         "publisher_total_records": 6691,
@@ -54,10 +54,19 @@
         "publisher_x86_mnemonic_count": 927,
         "publisher_x86_data_file": "x86.json",
         "publisher_x86_data_file_bytes_claimed": "1.2 MB",
-        "publisher_manifest_raw_sha256_status": "NOT_CAPTURED",
+        "publisher_manifest_raw_sha256_status": "CAPTURED_SHA256",
         "license_file_bytes_claimed": "4 KB",
         "notice_file_bytes_claimed": "26 KB",
-        "publisher_data_page_url": "https://instructionsets.com/data/"
+        "publisher_data_page_url": "https://instructionsets.com/data/",
+        "license_file_bytes": 3905,
+        "notice_file_bytes": 26851,
+        "publisher_manifest_bytes": 3905,
+        "metadata_capture_commit": "d9e4ce0b7dd8b6778fc68e045185b72dd59daa08",
+        "metadata_capture_run_id": 47232934950,
+        "metadata_capture_report_sha256": "1579bcaf6196a5ae31bc773bb5e6c7cdac5f53c5d355e8532d126b7e2a708c79",
+        "metadata_response_bodies_retained": false,
+        "raw_x86_json_sha256": null,
+        "raw_x86_json_hash_status": "NOT_CAPTURED"
       },
       "claimed_license": {
         "identifier": "CC0-1.0",
@@ -67,7 +76,7 @@
       },
       "provenance": {
         "status": "PARTIAL",
-        "summary": "Current publisher manifest snapshot is 2026-11-25 and reports 6,691 total records, including 957 x86 records and 927 x86 mnemonics. The publisher says x86 records were extracted from vendor specifications with a language model and repaired; its page reports 97.9% sampled mnemonic corroboration. The publisher says 9.65 MB of vendor prose was removed across the full dataset, including the x86/ARM sdm field, while some third-party text remains in other records under its owners' terms and is described by the site-wide NOTICE. Exact LICENSE, NOTICE, manifest bytes and raw x86.json bytes are not pinned in this audit; the x86.json SHA-256 is publisher-declared and not independently verified."
+        "summary": "The publisher snapshot and metadata response byte identities are now captured on exact integration head d9e4ce0b7dd8b6778fc68e045185b72dd59daa08: LICENSE 3,905 bytes (SHA-256 4d3ff23234f12010c4c4f7a2e8f499a09ab8ad424bb4d5b583a143e9452d2c8e), NOTICE 26,851 bytes (cdcf9513b9d80ca9956f3dfe3c280716ee1ded4154a4effe172fcf74fdf58a39), and manifest.json 3,905 bytes (5f47b49feb38b9e851587f3360ac16d6e1f4dd83b09f1aabb31aa6a7626a7afe). The capture report discarded response bodies, so this pin proves the captured response identities, not completed human review of retained NOTICE text or record fields. The publisher states CC0-1.0 for its dataset while disclosing third-party text remaining in records under their respective terms; x86 records were extracted from vendor specifications with a language model and repaired. The 97.9% figure is sampled mnemonic corroboration, not semantic validation; the publisher says semantic correctness of prose/pseudocode is not measured. The x86.json SHA-256 remains publisher-declared only and was not fetched or independently verified."
       },
       "quality": {
         "role": "SECONDARY_CURATED_REFERENCE_ONLY",
@@ -85,7 +94,7 @@
         "commercial_use": "NOT_ADJUDICATED"
       },
       "status": "LIMITED",
-      "current_decision": "RESEARCH_LEAD_ONLY_NOT_ADMITTED"
+      "current_decision": "METADATA_IDENTITIES_CAPTURED_FIELD_LEVEL_NOTICE_REVIEW_AND_ACTIVITY_ADJUDICATION_PENDING"
     },
     {
       "id": "x86-64-net-insn",
@@ -101,8 +110,8 @@
         "dataset_file_sha256": null,
         "dataset_hash_status": "NOT_CAPTURED",
         "notice_file": "insn-NOTICE.txt",
-        "notice_file_sha256": null,
-        "notice_hash_status": "NOT_CAPTURED",
+        "notice_file_sha256": "76e5f03481cac2cf965e4886e973edb83433833eeebb9d66554f644790f7d5ed",
+        "notice_hash_status": "CAPTURED_SHA256",
         "xed_upstream_commit": "0bcb6237345c5066726dcc08b3d87928df3b5b26",
         "clang_upstream_commit": "85ac560262434c9ccfc0c183ec22d4138ed647fb",
         "xed_license_git_blob_sha": "7b1fcae7b322e9270a48a68ddc374870069f3533",
@@ -114,8 +123,8 @@
         "xed_release": "v2026.08.23",
         "clang_release": "23.1.2",
         "site_notice_content_inspected": true,
-        "site_notice_raw_sha256": null,
-        "site_notice_raw_hash_status": "NOT_CAPTURED",
+        "site_notice_raw_sha256": "76e5f03481cac2cf965e4886e973edb83433833eeebb9d66554f644790f7d5ed",
+        "site_notice_raw_hash_status": "CAPTURED_SHA256",
         "site_xed_license_url": "https://x86-64.net/licenses/intel-xed-LICENSE.txt",
         "site_llvm_license_url": "https://x86-64.net/licenses/llvm-LICENSE.txt",
         "xed_upstream_license_path": "LICENSE",
@@ -139,7 +148,21 @@
         "site_llvm_license_copy_source_commit": "85ac560262434c9ccfc0c183ec22d4138ed647fb",
         "site_llvm_license_copy_source_bytes": 15140,
         "site_llvm_license_copy_source_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
-        "site_llvm_license_copy_source_git_blob": "24806ab4c9eb291db4d28e159901f7a0901b9fd1"
+        "site_llvm_license_copy_source_git_blob": "24806ab4c9eb291db4d28e159901f7a0901b9fd1",
+        "notice_file_bytes": 587,
+        "site_notice_raw_bytes": 587,
+        "site_xed_license_copy_sha256": "7330526e510d83ee5da23f9653b67024fefab6d0a56bfa76dfdf2497aef647c6",
+        "site_xed_license_copy_bytes": 10027,
+        "site_xed_license_copy_hash_status": "CAPTURED_SHA256_MATCHES_PINNED_XED_LICENSE",
+        "site_clang_license_copy_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+        "site_clang_license_copy_bytes": 15140,
+        "site_clang_license_copy_hash_status": "CAPTURED_SHA256_MATCHES_PINNED_CLANG_SUBTREE_LICENSE",
+        "metadata_capture_commit": "d9e4ce0b7dd8b6778fc68e045185b72dd59daa08",
+        "metadata_capture_run_id": 47232934950,
+        "metadata_capture_report_sha256": "1579bcaf6196a5ae31bc773bb5e6c7cdac5f53c5d355e8532d126b7e2a708c79",
+        "metadata_response_bodies_retained": false,
+        "insn_json_sha256": null,
+        "insn_json_hash_status": "NOT_CAPTURED"
       },
       "claimed_license": {
         "identifier": "MIXED_CC-BY-4.0_APACHE-2.0_APACHE-2.0-WITH-LLVM-EXCEPTIONS",
@@ -149,7 +172,7 @@
       },
       "provenance": {
         "status": "PARTIAL_WITH_UPSTREAM_LICENSE_PINS",
-        "summary": "The publisher's about page (updated 2026-11-11) says insn.json is 4.9 MB and is generated from Intel XED v2026.08.23 commit 0bcb6237345c5066726dcc08b3d87928df3b5b26 and Clang 23.1.2 commit 85ac560262434c9ccfc0c183ec22d4138ed647fb. It describes field classes and split licensing: site-authored summaries under CC BY 4.0, XED-derived forms/encodings/operands/flags/exceptions/attributes/ISA metadata under Apache-2.0, and Clang-derived intrinsic data under Apache-2.0 with LLVM Exceptions. The two-line insn-NOTICE.txt was text-inspected and identifies XED and Clang provenance, but its raw bytes/hash and insn.json bytes/hash remain unpinned. Exact upstream XED and LLVM/Clang LICENSE files are pinned and SHA-256 recorded. CPU/processor mapping includes AMD Zen 3–Zen 6 fields sourced from AMD Processor Programming References; those fields must be excluded. No dataset file was ingested. Source-path reconciliation: the publisher's About page states that C intrinsics are derived from Clang 23.1.2 x86 headers at commit 85ac560262434c9ccfc0c183ec22d4138ed647fb. The site-served /licenses/llvm-LICENSE.txt response captured on 2026-12-03 was 15,140 bytes and its SHA-256 equals the exact clang/LICENSE.TXT file at that commit (ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47), not the distinct 15,141-byte LLVM root LICENSE.TXT (8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee). The endpoint is therefore mapped to the Clang source-subtree license for byte-identity verification; this technical mapping is not a rights or legal-sufficiency adjudication."
+        "summary": "The publisher metadata response identities are captured on exact integration head d9e4ce0b7dd8b6778fc68e045185b72dd59daa08. insn-NOTICE.txt is 587 bytes, SHA-256 76e5f03481cac2cf965e4886e973edb83433833eeebb9d66554f644790f7d5ed; the site XED license copy is 10,027 bytes and matches the pinned XED LICENSE SHA-256 7330526e510d83ee5da23f9653b67024fefab6d0a56bfa76dfdf2497aef647c6; the publisher endpoint named llvm-LICENSE.txt is 15,140 bytes and matches the pinned Clang source-subtree clang/LICENSE.TXT SHA-256 ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47, not the distinct LLVM root LICENSE.TXT. Current publisher About/NOTICE material attributes instruction forms, encodings, operands, flags, exceptions, attributes and ISA metadata to XED under Apache-2.0; site-authored summaries to CC BY 4.0; and Clang intrinsic material to Apache-2.0 with LLVM Exceptions. The publisher identifies AMD PPR-derived CPU/feature/processor fields, which remain excluded. The metadata capture discarded response bodies; insn.json was not requested, and no row/field parser or ingestion was run. These identity pins do not clear use rights, per-field provenance or activity scopes."
       },
       "quality": {
         "role": "CORROBORATIVE_REFERENCE_ONLY",
@@ -167,7 +190,7 @@
         "commercial_use": "NOT_ADJUDICATED"
       },
       "status": "LIMITED",
-      "current_decision": "PROMISING_CORROBORATIVE_LEAD_EXACT_SNAPSHOT_NOTICE_AND_FIELD_FILTERS_REQUIRED"
+      "current_decision": "NOTICE_AND_UPSTREAM_LICENSE_COPY_IDENTITIES_CAPTURED_DATASET_UNPINNED_FIELD_FILTER_AND_ACTIVITY_REVIEW_PENDING"
     },
     {
       "id": "binprey-x86-hardware-vectors",
@@ -195,17 +218,31 @@
         "dataset_data_tree_page": "https://huggingface.co/datasets/BinPrey/x86-instruction-test-vectors/tree/main/data",
         "generator_license_file_sha256": "71096769a522aff286c5da52fcb6da12b0c6d1c4ffeae5ed02111b6825ac49cc",
         "generator_license_bytes": 1064,
-        "generator_license_hash_status": "VERIFIED_UTF8_FILE_CONTENT"
+        "generator_license_hash_status": "VERIFIED_UTF8_FILE_CONTENT",
+        "dataset_card_sha256": "1fa869fc3dd8e498efc8ac560d866959e9c69b1bb544ae1d5b65312d48bed632",
+        "dataset_card_bytes": 8088,
+        "dataset_card_hash_status": "CAPTURED_SHA256",
+        "dataset_license_endpoint_http_status": 404,
+        "dataset_notice_endpoint_http_status": 404,
+        "dataset_license_artifact_status": "NOT_FOUND_AT_PINNED_REVISION",
+        "dataset_notice_artifact_status": "NOT_FOUND_AT_PINNED_REVISION",
+        "metadata_capture_commit": "d9e4ce0b7dd8b6778fc68e045185b72dd59daa08",
+        "metadata_capture_run_id": 47232934950,
+        "metadata_capture_report_sha256": "1579bcaf6196a5ae31bc773bb5e6c7cdac5f53c5d355e8532d126b7e2a708c79",
+        "metadata_response_bodies_retained": false,
+        "contributor_rights_chain_verified": false,
+        "parquet_hashes_obtained": false
       },
       "claimed_license": {
         "identifier": "MIT",
         "evidence": "Hugging Face dataset-card license metadata; generator repository also has MIT LICENSE",
         "exact_dataset_license_text_reviewed": false,
-        "contributor_rights_chain_verified": false
+        "contributor_rights_chain_verified": false,
+        "dataset_license_artifact_status": "NOT_FOUND_AT_PINNED_REVISION"
       },
       "provenance": {
         "status": "PARTIAL",
-        "summary": "Hugging Face dataset card currently labels the dataset MIT and describes 18 processor-specific Parquet subsets, 3 contributors, 196,698,992 rows and approximately 995 MB. Its current displayed dataset commit is 486580e3b535be5180a3b71b81a13136cf827d96. The x86Tester generator repository is pinned to 684fc1f9d6e9d5c211267024193f8f6b63b0a157 and its 1,064-byte MIT LICENSE has been SHA-256 pinned. The dataset-card license metadata is not a per-Parquet license artifact; contributor rights, per-file object hashes and exact generator commit used for each subset remain unbound. Dataset files were not downloaded."
+        "summary": "The pinned dataset card at commit 486580e3b535be5180a3b71b81a13136cf827d96 was captured as 8,088 bytes, SHA-256 1fa869fc3dd8e498efc8ac560d866959e9c69b1bb544ae1d5b65312d48bed632. The card labels the dataset MIT and reports 18 processor subsets, 3 contributors, 196,698,992 rows and approximately 995 MB. The pinned-revision LICENSE and NOTICE metadata paths returned HTTP 404 in exact-head capture; the x86Tester generator MIT license is a separate artifact and does not prove contributor grants for the dataset files. No Parquet/Xet/LFS object IDs or bytes were requested, hashed or retained; per-subset generator lineage and contributor permissions remain unverified. Dataset role remains CPU-specific empirical observation only, never normative semantics."
       },
       "quality": {
         "role": "CPU_SPECIFIC_EMPIRICAL_OBSERVATION_ONLY",
@@ -223,7 +260,7 @@
         "commercial_use": "NOT_ADJUDICATED"
       },
       "status": "LIMITED",
-      "current_decision": "EMPIRICAL_CORROBORATION_CANDIDATE_NOT_NORMATIVE_NOT_INGESTIBLE"
+      "current_decision": "CARD_IDENTITY_CAPTURED_DATASET_RIGHTS_AND_CONTRIBUTOR_PROVENANCE_NOT_ADJUDICATED"
     },
     {
       "id": "intel-xed-reference",
@@ -503,17 +540,46 @@
         }
       },
       "still_missing": [
-        "ISA Database LICENSE raw SHA-256",
-        "ISA Database NOTICE raw SHA-256",
-        "ISA Database manifest raw SHA-256",
-        "ISA Database x86.json raw bytes and independent SHA-256 verification",
-        "x86-64.net insn-NOTICE.txt raw SHA-256",
-        "x86-64.net insn.json raw SHA-256",
-        "BinPrey dataset license artifact or contributor rights chain",
-        "BinPrey selected Parquet object hashes and generator lineage per CPU subset",
-        "fresh exact-head metadata capture with the corrected Clang source-subtree license mapping"
+        "ISA Database x86.json raw bytes and independently computed SHA-256; publisher-declared digest remains unverified.",
+        "ISA Database NOTICE body-to-x86-retained-field mapping, third-party text inventory and independently reviewed field/activity disposition; the capture pinned the response hash but discarded its body.",
+        "x86-64.net insn.json exact bytes/hash and record-level source provenance/field allow-deny map; no dataset payload was requested.",
+        "BinPrey dataset file-level license/notice chain, contributor grants, per-Parquet Xet/LFS hashes, per-subset CPU identities and exact generator lineage.",
+        "Independent substantive source/activity-scope review bound to the exact metadata and upstream-license digests."
       ],
-      "no_candidate_data_downloaded": true
+      "no_candidate_data_downloaded": true,
+      "latest_publisher_capture": {
+        "commit": "d9e4ce0b7dd8b6778fc68e045185b72dd59daa08",
+        "workflow": "E3.6.5.1 Publisher License and Notice Pin Capture",
+        "run_id": 47232934950,
+        "job_id": 144704469412,
+        "conclusion": "SUCCESS",
+        "runner": "Windows Server 2025 / windows-2025-vs2026",
+        "combined_tests_passed": 53,
+        "combined_tests_failed": 0,
+        "required_endpoints": 9,
+        "required_http_200_captured": 9,
+        "required_content_checks_pass": true,
+        "structural_report_validation": "PASS",
+        "optional_endpoints": 2,
+        "optional_404": [
+          "binprey-pinned-license-file",
+          "binprey-pinned-notice-file"
+        ],
+        "total_metadata_bytes": 105260,
+        "report_sha256": "1579bcaf6196a5ae31bc773bb5e6c7cdac5f53c5d355e8532d126b7e2a708c79",
+        "artifact_id": 15785504644,
+        "artifact_bytes": 2984,
+        "artifact_zip_sha256": "1def87518cb3ad13458d62b8b8713c776f614eb6eb34df84b418164ac565875f",
+        "capture_commit_binding": "d9e4ce0b7dd8b6778fc68e045185b72dd59daa08",
+        "b1_metadata_identity_capture": "PASS",
+        "b1_substantive_rights_provenance": "PARTIAL_BLOCKED",
+        "b2_status": "BLOCKED_NO_DATA_FETCH_OR_HASH_ATTEMPTED",
+        "dataset_files_requested": [],
+        "dataset_payloads_retained": false,
+        "corpus_admission": "NONE",
+        "normative_vector_count": 0,
+        "normative_corpus_status": "NOT_FROZEN"
+      }
     },
     "latest_exact_head_qualification": {
       "commit": "967ece98c7a2221b1cd73176b1dc14416b5f26cb",
@@ -554,6 +620,71 @@
         "artifact_sha256": "ed3e4cf0b35e68dd216af848d9664159c9b029b290690af81c2c30617c284131"
       },
       "scope_boundary": "These exact-head runs qualify the E.3.6.5.1 audit validator and the existing compiler/DLL regression scope only. They do not qualify candidate source rights, candidate semantic correctness, a normative corpus, Decoder A/B, or DPRB physical-read safety."
+    },
+    "latest_b1_metadata_capture": {
+      "commit": "d9e4ce0b7dd8b6778fc68e045185b72dd59daa08",
+      "workflow": "E3.6.5.1 Publisher License and Notice Pin Capture",
+      "run_id": 47232934950,
+      "job_id": 144704469412,
+      "conclusion": "SUCCESS",
+      "runner": "Windows Server 2025 / windows-2025-vs2026",
+      "combined_tests_passed": 53,
+      "combined_tests_failed": 0,
+      "required_endpoints": 9,
+      "required_http_200_captured": 9,
+      "required_content_checks_pass": true,
+      "structural_report_validation": "PASS",
+      "optional_endpoints": 2,
+      "optional_404": [
+        "binprey-pinned-license-file",
+        "binprey-pinned-notice-file"
+      ],
+      "total_metadata_bytes": 105260,
+      "report_sha256": "1579bcaf6196a5ae31bc773bb5e6c7cdac5f53c5d355e8532d126b7e2a708c79",
+      "artifact_id": 15785504644,
+      "artifact_bytes": 2984,
+      "artifact_zip_sha256": "1def87518cb3ad13458d62b8b8713c776f614eb6eb34df84b418164ac565875f",
+      "capture_commit_binding": "d9e4ce0b7dd8b6778fc68e045185b72dd59daa08",
+      "b1_metadata_identity_capture": "PASS",
+      "b1_substantive_rights_provenance": "PARTIAL_BLOCKED",
+      "b2_status": "BLOCKED_NO_DATA_FETCH_OR_HASH_ATTEMPTED",
+      "dataset_files_requested": [],
+      "dataset_payloads_retained": false,
+      "corpus_admission": "NONE",
+      "normative_vector_count": 0,
+      "normative_corpus_status": "NOT_FROZEN"
+    },
+    "latest_b1_copy_mapping_adjudication": {
+      "reviewed_at": "2026-12-04",
+      "status": "EXACT_HEAD_WINDOWS_RECAPTURE_PASS_SOURCE_PATH_MAPPING_CONFIRMED",
+      "publisher_about_url": "https://x86-64.net/about/",
+      "publisher_license_endpoint": "https://x86-64.net/licenses/llvm-LICENSE.txt",
+      "publisher_declared_intrinsic_source": "Clang x86 headers",
+      "publisher_declared_clang_revision": "23.1.2",
+      "upstream_commit": "85ac560262434c9ccfc0c183ec22d4138ed647fb",
+      "selected_upstream_license_path": "clang/LICENSE.TXT",
+      "selected_upstream_license_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+      "selected_upstream_license_bytes": 15140,
+      "distinct_llvm_root_license_sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+      "prior_capture_commit": "6290850363decce7f5945a8394b6705b1d670b30",
+      "prior_capture_report_sha256": "71cb3f81728326b4b5961956111feaf12100fae89c647155bc1d6369f07e34c1",
+      "successful_requalification_commit": "d9e4ce0b7dd8b6778fc68e045185b72dd59daa08",
+      "successful_requalification_run_id": 47232934950,
+      "successful_report_sha256": "1579bcaf6196a5ae31bc773bb5e6c7cdac5f53c5d355e8532d126b7e2a708c79",
+      "observed_site_copy_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+      "observed_site_copy_bytes": 15140,
+      "conclusion": "EXACT_SITE_RESPONSE_MATCHES_PINNED_CLANG_SUBTREE_LICENSE_AND_DIFFERS_FROM_LLVM_ROOT_LICENSE",
+      "rights_or_legal_conclusion": "NONE"
+    },
+    "p2_2_reconciliation": {
+      "technical_metadata_identity_reconciliation": "PASS_ON_D9E4CE0",
+      "substantive_rights_provenance_adjudication": "PARTIAL_BLOCKED",
+      "independent_review": "PENDING",
+      "activity_decisions_changed": false,
+      "normative_allowlist_count": 0,
+      "corpus_frozen": false,
+      "b2_payload_acquisition_authorized": false,
+      "note": "Captured metadata SHA-256 values identify exact bounded responses. The capture report intentionally retained no response bodies. Hash capture, web-visible publisher statements, and a technical source-path match are not a rights grant or an independent use-scope decision."
     }
   }
 }
