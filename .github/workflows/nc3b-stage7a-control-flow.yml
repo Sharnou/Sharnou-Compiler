@@ -83,6 +83,12 @@ jobs:
           Get-Content -LiteralPath $stageLog | ForEach-Object { Write-Host $_ }
           if ($stageExit -ne 0) { exit $stageExit }
 
+      - name: Run separate NC.3B.1 multi-page stack-probe regression
+        shell: powershell
+        run: |
+          & .\Tests\Test-StackProbe.ps1
+          if (-not $?) { exit 1 }
+
       - name: Generate exact-head run-bound evidence binding (R2.7.6)
         shell: powershell
         run: |
