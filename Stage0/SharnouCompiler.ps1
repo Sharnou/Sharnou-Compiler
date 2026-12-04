@@ -525,7 +525,7 @@ function Parse-FunctionDeclaration {
     }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope; $script:BlockDepth = 0; $script:CurrentFunction = $func
-    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
+    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramSpecs.Count; $i++) {
         $pt = $func.Parameters[$i]
@@ -1502,22 +1502,22 @@ function Add-ExpressionNonvolatileClobbers {
         Add-ExpressionNonvolatileClobbers -Node $Node.Right -Registers $Registers
     }
 }
+function Add-StatementsNonvolatileClobbers {
+    param([object[]] $Statements, [System.Collections.Generic.HashSet[string]] $Registers)
+    foreach ($statement in $Statements) {
+        if ($null -ne $statement.Expression) { Add-ExpressionNonvolatileClobbers -Node $statement.Expression -Registers $Registers }
+        if ($null -ne $statement.Statements -and $statement.Statements.Count -gt 0) {
+            Add-StatementsNonvolatileClobbers -Statements $statement.Statements -Registers $Registers
+        }
+        if ($null -ne $statement.ElseStatements -and $statement.ElseStatements.Count -gt 0) {
+            Add-StatementsNonvolatileClobbers -Statements $statement.ElseStatements -Registers $Registers
+        }
+    }
+}
 function Initialize-ContextNonvolatileClobbers {
     param([object] $Context, [object[]] $Statements, [object] $ReturnExpression = $null)
     $registers = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
-    foreach ($statement in $Statements) {
-        if ($null -ne $statement.Expression) { Add-ExpressionNonvolatileClobbers -Node $statement.Expression -Registers $registers }
-        if ($null -ne $statement.Statements -and $statement.Statements.Count -gt 0) {
-            Initialize-ContextNonvolatileClobbers -Context ([pscustomobject]@{ SavedNonvolatileRegisters = [string[]]@() }) -Statements $statement.Statements
-            foreach ($child in $statement.Statements) {
-                if ($null -ne $child.Expression) { Add-ExpressionNonvolatileClobbers -Node $child.Expression -Registers $registers }
-                if ($null -ne $child.Statements) { foreach ($nested in $child.Statements) { if ($null -ne $nested.Expression) { Add-ExpressionNonvolatileClobbers -Node $nested.Expression -Registers $registers } } }
-            }
-        }
-        if ($null -ne $statement.ElseStatements -and $statement.ElseStatements.Count -gt 0) {
-            foreach ($child in $statement.ElseStatements) { if ($null -ne $child.Expression) { Add-ExpressionNonvolatileClobbers -Node $child.Expression -Registers $registers } }
-        }
-    }
+    Add-StatementsNonvolatileClobbers -Statements $Statements -Registers $registers
     if ($null -ne $ReturnExpression) { Add-ExpressionNonvolatileClobbers -Node $ReturnExpression -Registers $registers }
     $order = @('RBX','RSI','RDI','R12','R13','R14','R15')
     $saved = [System.Collections.Generic.List[string]]::new()
@@ -1798,7 +1798,7 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
 }
 
 $script:MainStatements = [System.Collections.Generic.List[object]]::new()
-$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
+$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; TotalStackDeltaBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; EntryInitializationStartOffset = -1; EntryInitializationEndOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
 $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope
 $script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
