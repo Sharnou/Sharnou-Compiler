@@ -2323,3 +2323,12 @@ The next commit binds this test and session-state update to one new exact HEAD. 
 **Next engineering sequence:** (1) obtain authoritative BinPrey contributor/data-file rights and exact per-subset provenance; (2) perform exact-hash-bound human review of ISA NOTICE and third-party retained fields; (3) complete the x86-64.net field/source/attribution allow-deny map while excluding AMD PPR-derived fields; (4) obtain independent per-source, per-activity adjudication for all nine activities; (5) update eligibility only with source-backed accepted evidence, then separately reconsider B.2. B.2 stays blocked until B.1 closes.
 
 Issue #138 is OPEN and contains the P2.2 evidence and residual blockers. PR #128 remains OPEN / DRAFT / UNMERGED. Default branch `Sharnou-Compiler` was not updated. Normative allowlist is 0; corpus is 0 / NOT_FROZEN; Decoder A/B are NOT IMPLEMENTED; DPRB against actual decoder exports is NOT RUN; overall Reverse Engineering remains INCOMPLETE.
+
+
+## 2026-12-04 — P2.2 source-eligibility regression precision refinement
+
+The source eligibility regression was refined to reflect the current evidence state accurately: the license/notice metadata bytes may be captured, but their digest status remains `CAPTURED_SHA256`, not rights-cleared `VERIFIED`. The test name now identifies unverified metadata as the blocking condition rather than claiming that all metadata hashes are missing.
+
+The fail-closed regression also binds the expected exact ISA Database LICENSE/NOTICE/manifest hashes, x86-64.net `insn-NOTICE.txt` hash, and BinPrey pinned card hash. This prevents a wrong metadata response from silently replacing the recorded identities while preserving the rule that metadata hashing alone does not authorize retention, parsing, CI, redistribution or commercial use.
+
+The resulting commit requires exact-head Windows execution of the combined publisher/eligibility suite, the committed eligibility CLI, Stage 7A/cross-artifact checks and the PE32+ DLL/export regression. The source rights/provenance disposition remains unchanged: B.1 PARTIAL_BLOCKED, B.2 blocked, normative corpus 0 / NOT_FROZEN.
