@@ -151,6 +151,9 @@ foreach($fn in $functions) {
     Assert-True (([int]$fn.total_stack_delta_bytes%16) -eq 8) "entry/body stack alignment invariant mismatch for $id"
     $prologue=Get-ByteSlice -Bytes $text -Start $start -Length ($proEnd-$start)
     Assert-True ([string]$fn.prologue_sha256 -ceq (Get-Sha256Bytes -Bytes $prologue)) "prologue SHA-256 mismatch for $id"
+    for($scan=0;$scan -lt ($prologue.Length-1);$scan++) {
+        Assert-True (-not ($prologue[$scan] -eq 0xFF -and $prologue[$scan+1] -eq 0x15)) "IAT CALL instruction appears inside formal prologue for $id"
+    }
     Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $start -Length 1) -Expected ([byte[]]@(0x55)) -Message "mandatory PUSH RBP missing for $id"
     $pushCursor=$start+1
     foreach($register in $extra) {
@@ -159,7 +162,16 @@ foreach($fn in $functions) {
         $pushCursor += $push.Length
     }
     $ops=@($fn.prologue_operations)
-    Assert-True ($ops.Count -ge (2+$extra.Count)) "prologue operation ledger is incomplete for $id"
+    Assert-True ($ops.Count -ge (3+$extra.Count)) "prologue operation ledger is incomplete for $id"
+    $pushOps=@($ops | Where-Object { $_.kind -eq 'push_nonvol' })
+    Assert-True ($pushOps.Count -eq (1+$extra.Count)) "push_nonvol operation count mismatch for $id"
+    $expectedPushRegisters=@('RBP')+$extra
+    for($pushIndex=0;$pushIndex -lt $expectedPushRegisters.Count;$pushIndex++) {
+        Assert-True ([string]$pushOps[$pushIndex].register -ceq [string]$expectedPushRegisters[$pushIndex]) "push_nonvol ledger order mismatch for $id"
+        Assert-True ([int]$pushOps[$pushIndex].instruction_start -ge 0 -and [int]$pushOps[$pushIndex].instruction_end -le ($proEnd-$start)) "push_nonvol operation escapes prologue for $id"
+    }
+    $sortedOperationStarts=@($ops | ForEach-Object { [int]$_.instruction_start } | Sort-Object)
+    for($opIndex=0;$opIndex -lt $ops.Count;$opIndex++) { Assert-True ([int]$ops[$opIndex].instruction_start -eq [int]$sortedOperationStarts[$opIndex]) "prologue operation ledger is not in emission order for $id" }
     $allocationOps=@($ops | Where-Object { $_.kind -eq 'alloc_stack' })
     $frameOps=@($ops | Where-Object { $_.kind -eq 'set_frame_pointer' })
     Assert-True ($allocationOps.Count -eq 1) "expected exactly one alloc_stack operation for $id"
@@ -167,6 +179,8 @@ foreach($fn in $functions) {
     Assert-True ($frameOps.Count -eq 1) "expected exactly one frame-pointer operation for $id"
     Assert-True ([int]$frameOps[0].immediate -eq 0xF0 -and [string]$frameOps[0].register -ceq 'RBP') "frame-pointer operation metadata mismatch for $id"
     foreach($op in $ops) {
+        Assert-True (@('push_nonvol','stack_probe','alloc_stack','set_frame_pointer','parameter_home') -contains [string]$op.kind) "unknown prologue operation kind '$($op.kind)' for $id"
+        Assert-True ([int]$op.instruction_start -ge 0 -and [int]$op.instruction_end -le ($proEnd-$start)) "prologue operation escapes formal prologue for $id"
         $opStart=$start+[int]$op.instruction_start
         $opEnd=$start+[int]$op.instruction_end
         Assert-True ($op.instruction_end -gt $op.instruction_start -and [int]$op.code_offset -eq [int]$op.instruction_end) "invalid instruction-end offset for $($op.operation_id)"
@@ -207,6 +221,9 @@ foreach($edge in @($ledger.branch_edges)) {
     Assert-True ($byId.ContainsKey($sourceId)) "branch source '$sourceId' is unowned"
     $owner=$byId[$sourceId]
     Assert-True ($source -ge [int]$owner.code_start_offset -and $source -lt [int]$owner.code_end_offset) "branch source offset is outside $sourceId"
+    if([string]$edge.edge_kind -ne 'call' -and [string]$edge.target_label -ceq [string]$owner.failure_label) {
+        Assert-True ($target -eq [int]$owner.failure_label_offset) "private failure-label destination offset mismatch for $sourceId"
+    }
     if([string]$edge.edge_kind -eq 'call') {
         Assert-True ($byId.ContainsKey($targetId)) "call target '$targetId' is not a compiler function"
         $targetFn=$byId[$targetId]
