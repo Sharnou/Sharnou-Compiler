@@ -60,6 +60,17 @@ class ActivityScopeMatrixTests(unittest.TestCase):
   self.assertTrue(validate_scope_matrix(self.audit,m))
   m=copy.deepcopy(self.matrix); m["scope_records"][0]["activity_decisions"]["human_review"]=[]
   self.assertTrue(validate_scope_matrix(self.audit,m))
+ def test_unhashable_and_malformed_json_values_fail_closed_without_exception(self):
+  mutations=[
+   lambda m:m.update({"required_activities":[[]]}),
+   lambda m:m["scope_records"][0].update({"source_id":[]}),
+   lambda m:m["scope_records"][0].update({"scope_type":[]}),
+   lambda m:m["scope_records"][0]["target_identity"].update({"status":[]}),
+   lambda m:m["scope_records"][0]["evidence"][0].update({"digest_status":[]}),
+  ]
+  for mutate in mutations:
+   m=copy.deepcopy(self.matrix); mutate(m)
+   self.assertTrue(validate_scope_matrix(self.audit,m))
  def test_binding_changes_when_scope_changes(self):
   s=copy.deepcopy(self.matrix["scope_records"][0]); old=scope_binding_sha256(s); s["activity_decisions"]["commercial_use"]="EXCLUDED"
   self.assertNotEqual(old,scope_binding_sha256(s))

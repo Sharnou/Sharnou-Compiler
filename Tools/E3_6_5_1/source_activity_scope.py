@@ -47,7 +47,7 @@ def validate_scope_matrix(audit:Any,matrix:Any)->list[str]:
     if matrix.get("schema_id")!=SCHEMA_ID or matrix.get("schema_version")!=1: errors.append("unsupported activity-scope schema")
     if matrix.get("repository")!=audit.get("repository") or matrix.get("branch")!=audit.get("branch"): errors.append("matrix repository/branch does not match source audit")
     required_activities=matrix.get("required_activities")
-    if not isinstance(required_activities,list) or required_activities!=audit.get("required_activities") or set(required_activities)!=ACTIVITIES: errors.append("matrix required_activities does not match the closed activity set")
+    if not isinstance(required_activities,list) or not all(isinstance(x,str) for x in required_activities) or required_activities!=audit.get("required_activities") or len(required_activities)!=len(ACTIVITIES) or any(x not in ACTIVITIES for x in required_activities): errors.append("matrix required_activities does not match the closed activity set")
     if not _member(matrix.get("disposition"),{"PENDING_EXTERNAL_EVIDENCE_AND_INDEPENDENT_REVIEW","ADJUDICATED_WITH_EXCLUSIONS"}): errors.append("matrix disposition is invalid")
     sources=audit.get("sources",[]); by_id={s.get("id"):s for s in sources if isinstance(s,dict) and isinstance(s.get("id"),str)}
     records=matrix.get("scope_records")
@@ -63,7 +63,8 @@ def validate_scope_matrix(audit:Any,matrix:Any)->list[str]:
         if not isinstance(sid,str) or not sid.strip(): errors.append(f"{p}.scope_id must be a non-empty string")
         elif sid in seen: errors.append(f"duplicate scope_id: {sid}")
         else: seen.add(sid)
-        src=by_id.get(s.get("source_id"))
+        source_id=s.get("source_id")
+        src=by_id.get(source_id) if isinstance(source_id,str) else None
         if src is None: errors.append(f"{p} references unknown source_id: {s.get('source_id')}")
         else: covered.add(s["source_id"])
         if not _member(s.get("scope_type"),SCOPE_TYPES): errors.append(f"{p}.scope_type is invalid")
@@ -76,8 +77,8 @@ def validate_scope_matrix(audit:Any,matrix:Any)->list[str]:
         if not isinstance(ident,dict) or set(ident)!={"status","sha256","revision_pinned"}: errors.append(f"{p}.target_identity has an invalid shape"); ident={}
         if not _member(ident.get("status"),IDENTITY_STATES): errors.append(f"{p}.target_identity.status is invalid")
         if not isinstance(ident.get("revision_pinned"),bool): errors.append(f"{p}.target_identity.revision_pinned must be boolean")
-        if ident.get("status") in {"CAPTURED_SHA256","VERIFIED"} and not _sha(ident.get("sha256")): errors.append(f"{p}.target_identity requires a valid SHA-256 for its status")
-        if ident.get("status") in {"NOT_CAPTURED","IDENTITY_ONLY","NOT_FOUND"} and ident.get("sha256") is not None: errors.append(f"{p}.target_identity must not carry a data digest for its status")
+        if _member(ident.get("status"),{"CAPTURED_SHA256","VERIFIED"}) and not _sha(ident.get("sha256")): errors.append(f"{p}.target_identity requires a valid SHA-256 for its status")
+        if _member(ident.get("status"),{"NOT_CAPTURED","IDENTITY_ONLY","NOT_FOUND"}) and ident.get("sha256") is not None: errors.append(f"{p}.target_identity must not carry a data digest for its status")
         if not _member(s.get("rights_status"),RIGHTS_STATES): errors.append(f"{p}.rights_status is invalid")
         if not _member(s.get("provenance_status"),PROVENANCE_STATES): errors.append(f"{p}.provenance_status is invalid")
         evs=s.get("evidence")
@@ -91,8 +92,8 @@ def validate_scope_matrix(audit:Any,matrix:Any)->list[str]:
             else: ev_ids.add(eid)
             if not isinstance(e.get("path"),str) or not e["path"].strip(): errors.append(f"{ep}.path must be a non-empty string")
             if not _member(e.get("digest_status"),EVIDENCE_STATES): errors.append(f"{ep}.digest_status is invalid")
-            if e.get("digest_status") in {"CAPTURED_SHA256","VERIFIED"} and not _sha(e.get("sha256")): errors.append(f"{ep} requires a valid SHA-256 for its digest status")
-            if e.get("digest_status") in {"NOT_CAPTURED","NOT_FOUND"} and e.get("sha256") is not None: errors.append(f"{ep} must not carry a SHA-256 when bytes were not captured")
+            if _member(e.get("digest_status"),{"CAPTURED_SHA256","VERIFIED"}) and not _sha(e.get("sha256")): errors.append(f"{ep} requires a valid SHA-256 for its digest status")
+            if _member(e.get("digest_status"),{"NOT_CAPTURED","NOT_FOUND"}) and e.get("sha256") is not None: errors.append(f"{ep} must not carry a SHA-256 when bytes were not captured")
             for flag in ("body_retained","verified_copy_available","content_reviewed"):
                 if not isinstance(e.get(flag),bool): errors.append(f"{ep}.{flag} must be boolean")
             if e.get("content_reviewed") and (not e.get("verified_copy_available") or e.get("digest_status")!="VERIFIED"): errors.append(f"{ep} content_reviewed requires verified copy and VERIFIED bytes")
@@ -104,7 +105,8 @@ def validate_scope_matrix(audit:Any,matrix:Any)->list[str]:
                 if not _member(value,DECISIONS): errors.append(f"{p}.activity_decisions.{activity} is invalid"); continue
                 if value!="ELIGIBLE" or src is None: continue
                 if src.get("status")=="EXCLUDED": errors.append(f"{p}: excluded source cannot yield an ELIGIBLE scope")
-                if src.get("activity_decisions",{}).get(activity)!="ELIGIBLE": errors.append(f"{p}: scope {activity} cannot exceed its source-level decision")
+                source_decisions=src.get("activity_decisions")
+                if not isinstance(source_decisions,dict) or source_decisions.get(activity)!="ELIGIBLE": errors.append(f"{p}: scope {activity} cannot exceed its source-level decision")
                 if s.get("permanent_exclusion") is True: errors.append(f"{p}: permanently excluded scope cannot be ELIGIBLE")
                 if ident.get("status")!="VERIFIED" or not _sha(ident.get("sha256")): errors.append(f"{p}: ELIGIBLE activity requires VERIFIED target artifact bytes")
                 if s.get("rights_status")!="VERIFIED": errors.append(f"{p}: ELIGIBLE activity requires VERIFIED rights status")
@@ -112,7 +114,7 @@ def validate_scope_matrix(audit:Any,matrix:Any)->list[str]:
                 if not isinstance(s.get("independent_review"),dict) or s["independent_review"].get("status")!="ACCEPTED": errors.append(f"{p}: ELIGIBLE activity requires ACCEPTED independent review")
                 if not evs or any(not isinstance(e,dict) or e.get("digest_status")!="VERIFIED" or e.get("content_reviewed") is not True or e.get("verified_copy_available") is not True for e in evs): errors.append(f"{p}: ELIGIBLE activity requires hash-verified, content-reviewed evidence")
         _validate_review(s,errors,p)
-        if s.get("scope_type") in {"AMD_PPR_DERIVED","AMD_APM_DERIVED"}:
+        if _member(s.get("scope_type"),{"AMD_PPR_DERIVED","AMD_APM_DERIVED"}):
             if s.get("permanent_exclusion") is not True: errors.append(f"{p}: AMD-derived source scope must remain permanently excluded")
             if any(v!="EXCLUDED" for v in ds.values()): errors.append(f"{p}: AMD-derived source scope activities must all remain EXCLUDED")
     if set(by_id)-covered: errors.append("scope matrix omits source IDs: "+", ".join(sorted(set(by_id)-covered)))
