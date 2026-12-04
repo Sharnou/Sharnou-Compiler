@@ -191,7 +191,18 @@ function Invoke-LeafLookup {
 }
 
 function Convert-HexToUInt64 {
-    param([Parameter(Mandatory=$true)][ValidatePattern('^[0-9A-Fa-f]{1,16}    return @{
+    param(
+        [Parameter(Mandatory=$true)]
+        [ValidatePattern('^[0-9A-Fa-f]{1,16}$')]
+        [string]$Hex
+    )
+    # Parse as UInt64 directly. PowerShell hexadecimal literals with bit 63 set
+    # may first become negative Int64 values and then fail a UInt64 cast.
+    return [Convert]::ToUInt64($Hex,16)
+}
+
+function Get-CallerSentinels {
+    return @{
         RBX = (Convert-HexToUInt64 '1122334455667788')
         RBP = (Convert-HexToUInt64 '2233445566778899')
         RSI = (Convert-HexToUInt64 '33445566778899AA')
@@ -249,7 +260,6 @@ function Initialize-SyntheticFrame {
         [int]$EpilogueStartRelative = 0
     )
     $sentinels = Get-CallerSentinels
-    Record-Result -Name 'Caller sentinels preserve full unsigned 64-bit bit patterns' -Success ($sentinels.R15 -eq (Convert-HexToUInt64 '8899AABBCCDDEEFF') -and (Get-ClobberValue -Register 'RBX') -eq (Convert-HexToUInt64 'A1A1A1A1A1A1A1A1'))
     $pushOrder = @('RBP') + @($LedgerFunction.extra_nonvolatile_push_order)
     $pushBytes = [UInt64](8 * $pushOrder.Count)
     $sub = [UInt64]$LedgerFunction.sub_allocation_bytes
@@ -510,6 +520,11 @@ try {
 
     $schema = Get-Content -LiteralPath $schemaPath -Raw | ConvertFrom-Json
     Record-Result -Name 'Windows OS evidence schema parses and declares closed root object' -Success ($schema.type -ceq 'object' -and $schema.additionalProperties -eq $false)
+    $sentinelProbe = Get-CallerSentinels
+    Record-Result -Name 'Caller sentinels preserve full unsigned 64-bit bit patterns' -Success (
+        $sentinelProbe.R15 -eq (Convert-HexToUInt64 '8899AABBCCDDEEFF') -and
+        (Get-ClobberValue -Register 'RBX') -eq (Convert-HexToUInt64 'A1A1A1A1A1A1A1A1')
+    )
 
     $nativeSource = @'
 using System;
