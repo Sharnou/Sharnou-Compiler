@@ -2367,3 +2367,11 @@ The native/compiler results are exact for `70c474`; they are not falsely relabel
 - No source activity is promoted to ELIGIBLE; no independent reviewer, permission or content review is invented.
 - No candidate payload was fetched, parsed, retained or hashed. B.2 remains blocked; corpus 0 / NOT_FROZEN; Decoder A/B unauthorized; DPRB not run.
 - Windows qualification is pending; this entry makes no test-success claim before the exact-head runs are inspected.
+
+
+## P2.2 evidence-register reconciliation — 2026-12-04
+
+- Corrected the audit's `latest_b1_metadata_capture` pointer to the latest successful metadata-only report: run 47235712238, exact capture head `f591a74f9ff0653e2d7f9a815400f3524e97dfc3`, 54/54 combined tests, 9/9 required endpoints and report SHA-256 `f5fc073250a2d5c003cfc81e99418268055f17b3d2581b73daf88a6e6fbc502d`.
+- Preserved prior captures 47235426889 and 47232934950 in `metadata_capture_history`; this is a pointer reconciliation, not deletion or replacement of history.
+- The newest report remains metadata-only: no candidate payload request, parsing, retention or corpus admission. B.1 substantive adjudication remains PARTIAL_BLOCKED; B.2 remains blocked.
+- The P2.3 implementation commit is `b8e5cba21671d9b2e5fbd3dca20dfdc01cf222be`. Exact-head Windows validation for this new code remains unobserved.

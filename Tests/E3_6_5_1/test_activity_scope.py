@@ -55,6 +55,11 @@ class ActivityScopeMatrixTests(unittest.TestCase):
   s["independent_review"]={"status":"ACCEPTED","reviewer_identity":"Reviewer","reviewer_qualifications":"Qualified","independent_of_preparer":False,"reviewed_scope_sha256":"0"*64,"review_digest_sha256":"1"*64,"content_reviewed":True}
   err=validate_scope_matrix(self.audit,m)
   self.assertTrue(any("must be independent" in x or "does not bind the exact current scope" in x for x in err))
+ def test_null_and_non_string_activity_values_fail_closed_without_exception(self):
+  m=copy.deepcopy(self.matrix); m["required_activities"]=None
+  self.assertTrue(validate_scope_matrix(self.audit,m))
+  m=copy.deepcopy(self.matrix); m["scope_records"][0]["activity_decisions"]["human_review"]=[]
+  self.assertTrue(validate_scope_matrix(self.audit,m))
  def test_binding_changes_when_scope_changes(self):
   s=copy.deepcopy(self.matrix["scope_records"][0]); old=scope_binding_sha256(s); s["activity_decisions"]["commercial_use"]="EXCLUDED"
   self.assertNotEqual(old,scope_binding_sha256(s))
