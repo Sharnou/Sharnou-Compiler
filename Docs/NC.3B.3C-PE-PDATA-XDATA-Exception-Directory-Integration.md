@@ -1,6 +1,6 @@
 # NC.3B.3C — PE32+ .pdata/.xdata and Exception Directory Integration
 
-**Status:** IMPLEMENTATION CONTRACT READY / PE WRITER NOT IMPLEMENTED / NOT QUALIFIED  
+**Status:** IMPLEMENTED / EXACT-HEAD WINDOWS LINKER QUALIFICATION PASS / NC.3B.3D AND OS UNWIND GATES PENDING  
 **Parent:** NC.3B.3B Sharnou-native version-1 UNWIND_INFO encoder  
 **Qualified encoder baseline:** `e0b2de783e07d09fd65467ae4ec99ff211ec1532` (NC.3B.3B exact-head Windows qualification PASS)  
 **Original specification draft baseline:** `9234ed064d46852f464bb5efb9c4f73a81066c21`  
@@ -165,4 +165,65 @@ Minimum: 20 named tests, zero skipped, with independent expected/actual maps.
 - Microsoft x64 exception handling: https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64
 - Microsoft x64 prolog and epilog: https://learn.microsoft.com/en-us/cpp/build/prolog-and-epilog
 
-**Disposition:** PE integration contract generated only. No linker changes, sections, PE images, imports, or Windows qualification are claimed.
+
+
+## 9. Source implementation and exact-head Windows qualification
+
+**Implementation status:** the Sharnou compiler now integrates NC.3B.3B UNWIND_INFO sidecars into actual generated AMD64 PE32+ DLL and EXE images. This implementation assigns final image RVAs only after legacy sections and final .text ranges are known.
+
+### 9.1 Implemented source and validation components
+
+- `Stage0/NC3B3CPeExceptionIntegrate.ps1` — checks the exact ownership ledger and encoder sidecars; assigns final RVAs; builds sorted 12-byte `RUNTIME_FUNCTION` records; appends `.pdata` and `.xdata`; patches Exception Directory index 3; emits a function link map; and rejects mismatched source/text/sidecar digests.
+- `Stage0/SharnouCompiler.ps1` — invokes the linker integration after NC.3B.3A ownership verification and NC.3B.3B encoding. Partial images and all sidecars are deleted on integration failure.
+- `Tools/SharnouPEVerify.ps1` — validates both legacy-only intermediate images and final six-/seven-section images, including PE directory fields, section ordering, RUNTIME_FUNCTION bounds/order, UNWIND_INFO headers/opcodes/CodeOffsets, and section permissions.
+- `Tests/Test-NC3B3C-PeExceptionDirectory.ps1` — verifies actual linked DLL/EXE metadata and performs malformed-image parser tests. Mutated images are never executed.
+- `Tests/Test-NC3B3BUnwindEncoder.ps1` — carries forward encoder byte oracles and actual end-to-end compiler fixtures through final PE integration.
+- `Schemas/NC3B/PE-Runtime-Function-Link-Map-v1.schema.json` — describes function mappings, section layout, directories and SHA-256 provenance.
+- `.github/workflows/nc3b3b-unwind-encoder.yml` — exact-head Windows workflow for the complete NC.3B.3C chain and frozen regressions.
+
+### 9.2 Exact-head Windows evidence
+
+**Canonical pull-request workflow:** [Run #31 — 47437206606](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47437206606)  
+**Exact source head:** `581bcabb98e4b7f61ceb6e24465e1da6f0686c5a`  
+**Event:** `pull_request`  
+**Conclusion:** `success`; all 21 workflow and post-job steps completed. There were zero failed steps and zero skipped steps.
+
+The encoder-plus-linker fixture suite recorded **64 passed, 0 failed**:
+- DLL fixture: four runtime-function entries; final PE verifier PASS.
+- EXE fixture: one runtime-function entry; final PE verifier PASS.
+- The sidecar records were converted into final image-relative RVA fields only after final code/section layout.
+- Both final images contain .pdata/.xdata and a populated Exception Directory index 3.
+
+The dedicated NC.3B.3C structural and malformed-metadata test suite recorded **42 passed, 0 failed**. It checked positive EXE/DLL section layout and directory consistency, read-only section attributes, alignment, runtime-function ordering/ranges, unwind pointers, legacy relocation and import invariants, and rejected the adversarial directory/section/range/opcode mutations. The mutation fixtures were used only as verifier inputs and were not executed.
+
+### 9.3 Inherited frozen regression matrix on the same exact head
+
+| Suite | Result |
+|---|---:|
+| NC.3B.3A ownership/prologue/epilogue | 57 passed / 0 failed / 0 skipped |
+| NC.3A contract | 62 / 62 |
+| R2.6 | 170 / 170 |
+| R2.7.1–R2.7.10 | 158 / 158 |
+| Stage 7A | 23 / 23 |
+| NC.3B.1 stack probe | 4 / 4 |
+| NC.3B.2 RBX ABI + caller sentinel | 12 / 12 |
+| PE32+ DLL export profile | 26 / 26 |
+| Native DLL host invocation | 33 / 33 |
+| Win64 string pointer/length ABI | 11 / 11 |
+
+**Exact-head evidence artifact:** `nc3b3b-unwind-encoder-47437195261-attempt-1`  
+Artifact ID: `15894548795` · Size: `146,673` bytes · SHA-256: `d37179ee6b9fd49a3ce59027f2c7e48f48955c2bca47abecda017a3184cef2a3`.
+
+The canonical pull-request event re-ran that same exact source head in run #31. Its artifact is `nc3b3b-unwind-encoder-47437206606-attempt-1`, artifact ID `15895033620`, size `146,695` bytes, SHA-256 `16d2000d86da647829c6867bf83c8fab101b9e4b10593aad4e71a699a1abd10a`.
+
+### 9.4 Acceptance boundary
+
+**NC.3B.3C writer implementation and exact-head Windows linker qualification: PASS** at `581bcabb98e4b7f61ceb6e24465e1da6f0686c5a`.
+
+This is not the final unwind acceptance decision:
+- The NC.3B.3D verifier must independently parse the final serialized PE, not reuse the writer's code or trust its link-map.
+- NC.3B.3E must use Windows `RtlLookupFunctionEntry` and `RtlVirtualUnwind` to prove actual OS lookup and virtual-unwind behavior on the generated static image records.
+- No language-specific SEH interoperability is claimed.
+- No CPUID/XGETBV or import-table changes are authorized.
+- PR #161 remains OPEN / DRAFT / UNMERGED pending the independent NC.3B.3D gate and formal review.
+
