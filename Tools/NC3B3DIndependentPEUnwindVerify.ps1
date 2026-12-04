@@ -360,6 +360,7 @@ function Test-NC3DPrologueLedger {
         $expectedPush=@('RBP')+@($fn.extra_nonvolatile_push_order)
         $actualPush=@($ops|Where-Object {$_.kind -eq 'push_nonvol'})
         if($actualPush.Count -ne $expectedPush.Count){Stop-NC3B3D "prologue nonvolatile push inventory mismatch for '$id'"}
+        $pushOrdinal=0
         for($i=0;$i -lt $ops.Count;$i++){
             $op=$ops[$i];$start=[int]$op.instruction_start;$end=[int]$op.instruction_end
             if($start -ne $cursor -or $end -le $start -or $end -gt $prologueSize -or [int]$op.code_offset -ne $end){Stop-NC3B3D "prologue operation range/order mismatch for '$id'"}
@@ -373,8 +374,8 @@ function Test-NC3DPrologueLedger {
                     $pushBytesMatch=($bytes.Length -eq $expectedBytes.Length)
                     if($pushBytesMatch){for($byteIndex=0;$byteIndex -lt $bytes.Length;$byteIndex++){if($bytes[$byteIndex] -ne $expectedBytes[$byteIndex]){$pushBytesMatch=$false;break}}}
                     if(-not $pushBytesMatch){Stop-NC3B3D "PUSH $register instruction does not match emitted bytes"}
-                    $pushOrdinal=[int](@($actualPush|Where-Object {[int]$_.instruction_start -le $start}).Count-1)
-                    if($pushOrdinal -lt 0 -or $pushOrdinal -ge $expectedPush.Count -or $register -cne [string]$expectedPush[$pushOrdinal]){Stop-NC3B3D "saved-register push order mismatch for '$id'"}
+                    if($pushOrdinal -ge $expectedPush.Count -or $register -cne [string]$expectedPush[$pushOrdinal]){Stop-NC3B3D "saved-register push order mismatch for '$id'"}
+                    $pushOrdinal++
                 }
                 'alloc_stack' {
                     if($end-$start -ne 7 -or $bytes[0]-ne 0x48 -or $bytes[1]-ne 0x81 -or $bytes[2]-ne 0xEC){Stop-NC3B3D "SUB RSP encoding invalid for '$id'"}
@@ -419,7 +420,9 @@ function Test-NC3DPrologueLedger {
         }
         if($cursor -ne $prologueSize){Stop-NC3B3D "prologue operation records do not consume SizeOfProlog for '$id'"}
         $decodedPushes=@($runtime.Unwind.Operations|Where-Object {$_.Opcode -eq 'UWOP_PUSH_NONVOL'})
+        $decodedSaves=@($runtime.Unwind.Operations|Where-Object {$_.Opcode -in @('UWOP_SAVE_NONVOL','UWOP_SAVE_NONVOL_FAR')})
         if($decodedPushes.Count -ne $actualPush.Count){Stop-NC3B3D "UNWIND_INFO PUSH_NONVOL count differs from prologue for '$id'"}
+        if($decodedSaves.Count -ne 0){Stop-NC3B3D "UWOP_SAVE_NONVOL state is not admitted by the Sharnou full-function-push v1 policy for '$id'"}
         foreach($p in $actualPush){
             $code=switch([string]$p.register){'RBP'{5}'RBX'{3}'RSI'{6}'RDI'{7}'R12'{12}'R13'{13}'R14'{14}'R15'{15}}
             if(-not (@($runtime.Unwind.Operations|Where-Object {$_.Opcode -eq 'UWOP_PUSH_NONVOL' -and $_.CodeOffset -eq [int]$p.code_offset -and $_.Register -eq $code}).Count -eq 1)){Stop-NC3B3D "UNWIND_INFO does not describe PUSH $($p.register) at exact CodeOffset"}
@@ -428,6 +431,7 @@ function Test-NC3DPrologueLedger {
         if($allocation.Count -ne 1 -or [UInt64]$allocation[0].AllocationBytes -ne [UInt64]$fn.sub_allocation_bytes){Stop-NC3B3D "UNWIND_INFO stack allocation does not match emitted SUB for '$id'"}
         $setFrame=@($runtime.Unwind.Operations|Where-Object {$_.Opcode -eq 'UWOP_SET_FPREG'})
         if($setFrame.Count -ne 1){Stop-NC3B3D "UNWIND_INFO must contain exactly one SET_FPREG for '$id'"}
+        if($runtime.Unwind.Operations.Count -ne ($actualPush.Count+2)){Stop-NC3B3D "UNWIND_INFO contains an operation not represented by the admitted prologue state for '$id'"}
         $frameLedger=@($ops|Where-Object {$_.kind -eq 'set_frame_pointer'})[0]
         if($setFrame[0].CodeOffset -ne [int]$frameLedger.code_offset){Stop-NC3B3D "UNWIND_INFO SET_FPREG offset differs from LEA for '$id'"}
     }
