@@ -180,7 +180,7 @@ $regressionSpecs=@(
 $regressionGates=[Collections.Generic.List[object]]::new()
 $allRegressions=$true
 foreach($spec in $regressionSpecs) {
-    $outcome=if($null -ne $stepResults -and $null -ne $stepResults.PSObject.Properties[$spec.step]){[string]$stepResults.($spec.step)}else{'missing'}
+    $outcome=if($null -ne $stepResults -and $null -ne $stepResults.PSObject.Properties[$spec.step]){[string]$stepResults.PSObject.Properties[$spec.step].Value}else{'missing'}
     $passed=if($outcome -ceq 'success'){$spec.count}else{0}
     $failed=if($passed -eq $spec.count){0}else{1}
     if($failed -ne 0){$allRegressions=$false;Add-Diagnostic "FAIL_REGRESSION: $($spec.suite) outcome=$outcome"}
@@ -229,6 +229,15 @@ $sourcePaths=@(
 'Tests\Test-NC3B3C-PeExceptionDirectory.ps1',
 'Tests\Test-NC3B3DIndependentPEUnwindVerify.ps1',
 'Tests\Test-NC3B3EWindowsOSUnwind.ps1',
+'Tests\Test-RbxAbiPreservation.ps1',
+'Tests\Test-StackProbe.ps1',
+'Tests\Test-PeDllExports.ps1',
+'Tests\Test-PeDllHostInvocation.ps1',
+'Tests\Test-StringPointerLengthAbi.ps1',
+'Tests\Test-Stage7A.ps1',
+'Tests\Test-R2.6.py',
+'Tests\Test-R2.7.py',
+'Tests\NC_3A\run_tests.py',
 'Schemas\NC3B\Function-Code-Ownership-Ledger-v1.schema.json',
 'Schemas\NC3B\AMD64-Unwind-Operation-Ledger-v1.schema.json',
 'Schemas\NC3B\UNWIND-INFO-Encoding-Manifest-v1.schema.json',
