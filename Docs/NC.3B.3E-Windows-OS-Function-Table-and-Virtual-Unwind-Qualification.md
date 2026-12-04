@@ -1,8 +1,8 @@
 # NC.3B.3E — Windows OS Function-Table and Virtual-Unwind Qualification
 
-**Status:** WINDOWS QUALIFICATION CONTRACT / NOT RUN / NOT QUALIFIED  
+**Status:** IMPLEMENTED / EXACT-HEAD WINDOWS OS QUALIFICATION PASS / LANGUAGE-SPECIFIC SEH DISPATCH NOT QUALIFIED  
 **Parent:** NC.3B.3D independent PE unwind verifier  
-**Baseline:** NC.3B.3D current candidate head 688161f6089f3ff14702efdf1eaef42f73c2369a  
+**Qualified verifier baseline:** NC.3B.3D exact-head Windows parser qualification 45/45, incorporated into the NC.3B.3E run below  
 **Platform:** Windows x64, existing pre-provisioned GitHub-hosted runner  
 **OS APIs:** Kernel32.dll documented exports only; no direct ntdll.dll import.
 
@@ -184,4 +184,61 @@ Minimum result: every mandatory case PASS, zero skips, zero unexplained API fail
 - x64 exception handling: https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64
 - x64 prolog and epilog: https://learn.microsoft.com/en-us/cpp/build/prolog-and-epilog
 
-**Disposition:** Windows OS qualification contract only. No Windows OS API test has been run for Sharnou-generated static .pdata/.xdata images.
+**Historical disposition before implementation:** Windows OS qualification contract only. See Section 12 for the executed native OS qualification record.
+
+
+## 12. Implemented Windows OS qualification and exact-head evidence
+
+**Implementation:** the Windows x64 test harness is implemented in \`Tests/Test-NC3B3EWindowsOSUnwind.ps1\`. It loads actual Sharnou-generated PE32+ DLL fixtures and calls the documented Kernel32 entry points for static table lookup and virtual unwind. It creates committed synthetic stack and AMD64 CONTEXT storage, checks saved caller register values, exercises function/prologue/body/epilogue PCs, verifies genuine leaf exclusion, and releases all mappings/modules in cleanup paths.
+
+The harness parses caller/clobber sentinels from hexadecimal text using \`[Convert]::ToUInt64\`. This avoids PowerShell's signed Int64 interpretation of high-bit hexadecimal literals. The final evidence report checks the 64-bit pointer-size condition using \`[IntPtr]::Size\`.
+
+### 12.1 Final exact-head Windows run
+
+**Workflow:** [Run #13 — 47443037491](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47443037491)  
+**Exact source head:** \`1f616fd16dcabecf711612074a19dafa6dfdffd3\`  
+**Runner:** Windows x64 / PowerShell 7 / Python 3.12  
+**Conclusion:** SUCCESS. All 21 job/post-job steps completed; zero failed steps and zero skipped steps. Exact-head binding succeeded.
+
+Windows OS qualification result:
+- **179 passed, 0 failed.**
+- **88** static lookup case assertions recorded by the report.
+- **81** \`RtlVirtualUnwind\` synthetic-context cases passed.
+- Static function-table lookup passed for encoder DLL, RBX-preservation DLL, and multi-page stack-probe DLL.
+- Prologue/body control PCs and legal normal/failure epilogue boundaries were covered.
+- The harness confirmed that the two genuine leaf controls do not resolve to static runtime-function entries.
+- The non-image control PC returned no fabricated/static function-table entry.
+- Synthetic allocations were released, and all generated modules were unloaded.
+
+The same exact-head workflow also ran the independent NC.3B.3D PE-byte verifier and every inherited regression step successfully. Key suite results:
+
+| Suite | Result |
+|---|---:|
+| NC.3B.3C PE exception-directory positive/mutation suite | 64 passed / 0 failed |
+| NC.3B.3C independent PE verifier mutation suite | 42 passed / 0 failed |
+| NC.3B.3A function ownership | 57 passed / 0 failed / 0 skipped |
+| NC.3B.3D independent PE unwind verifier | 45 passed / 0 failed; 10 positive fixtures, 34 mutations |
+| NC.3B.1 stack probe | 4 / 4 |
+| NC.3B.2 RBX ABI and caller sentinel | 12 / 12 |
+| NC.3B.3E Windows OS unwind | 179 passed / 0 failed |
+| NC.3A contract | 62 / 62 |
+| R2.6 | 170 / 170 |
+| R2.7.1–R2.7.10 | 158 / 158 |
+| Stage 7A | 23 / 23 |
+| PE32+ DLL export profile | 26 / 26 |
+| Native DLL host invocation | 33 / 33 |
+| Win64 string pointer/length ABI | 11 / 11 |
+
+**Evidence artifact:** \`nc3b3e-windows-os-unwind-47443037491-attempt-1\`  
+Artifact ID: \`15897298965\` · Size: \`289,027\` bytes · ZIP SHA-256: \`fd46648e14d9a0ae3b6ee796207c292ca95aa18ef16621a4752798027f95cef9\`.
+
+### 12.2 Acceptance boundary
+
+**NC.3B.3E Windows OS function-table lookup and virtual-unwind qualification: PASS** at exact source head \`1f616fd16dcabecf711612074a19dafa6dfdffd3\`.
+
+This evidence establishes OS recognition and virtual-unwind behavior for the admitted static flags-zero unwind records and the exercised prologue/body/epilogue states. It does **not** establish language-specific exception dispatch, handler/termination-handler behavior, catch semantics, asynchronous exception propagation, or full SEH compatibility. No handler metadata or CHAININFO is enabled.
+
+No CPUID or XGETBV instruction was emitted or executed. The generated DLL remains no-import. The harness uses OS-provided Kernel32 APIs; no Windows DLL binary was copied, bundled, renamed, or replaced.
+
+PR #163 remains OPEN / DRAFT / UNMERGED pending review. The next acceptance step is to bind this exact evidence into NC.3B.3F and confirm all predecessor heads and artifacts without weakening any predecessor gate.
+
