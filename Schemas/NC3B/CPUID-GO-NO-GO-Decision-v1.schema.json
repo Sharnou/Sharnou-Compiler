@@ -1,0 +1,280 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/cpuid-go-no-go-decision-v1.schema.json",
+  "title": "Sharnou NC.3B.6 CPUID GO/NO-GO Decision v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "repository",
+    "source_commit",
+    "predecessor_commits",
+    "predecessor_gates",
+    "wire_abi",
+    "emitter_fixture",
+    "pe_invariants",
+    "regressions",
+    "review_checks",
+    "decision",
+    "execution_authorized",
+    "cpuid_executed",
+    "xgetbv_executed",
+    "blockers"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "repository": {
+      "const": "Sharnou/Sharnou-Compiler"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "predecessor_commits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "3b3f",
+        "3b4",
+        "3b5"
+      ],
+      "properties": {
+        "3b3f": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "3b4": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "3b5": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        }
+      }
+    },
+    "predecessor_gates": {
+      "type": "array",
+      "minItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "gate",
+          "status",
+          "source_commit",
+          "evidence_sha256"
+        ],
+        "properties": {
+          "gate": {
+            "enum": [
+              "NC.3B.3F",
+              "NC.3B.4",
+              "NC.3B.5",
+              "PE_IMPORTS",
+              "WIN64_ABI"
+            ]
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "BLOCKED"
+            ]
+          },
+          "source_commit": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "evidence_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "wire_abi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frozen",
+        "fake_backend_only",
+        "tests_passed",
+        "tests_failed",
+        "tests_skipped",
+        "request_bytes",
+        "response_bytes"
+      ],
+      "properties": {
+        "frozen": {
+          "type": "boolean"
+        },
+        "fake_backend_only": {
+          "const": true
+        },
+        "tests_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tests_failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tests_skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "request_bytes": {
+          "const": 8
+        },
+        "response_bytes": {
+          "const": 16
+        }
+      }
+    },
+    "emitter_fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture_sha256",
+        "independent_decode_pass",
+        "data_only",
+        "runtime_invocations",
+        "rbx_capture_before_restore"
+      ],
+      "properties": {
+        "fixture_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "independent_decode_pass": {
+          "type": "boolean"
+        },
+        "data_only": {
+          "const": true
+        },
+        "runtime_invocations": {
+          "const": 0
+        },
+        "rbx_capture_before_restore": {
+          "type": "boolean"
+        }
+      }
+    },
+    "pe_invariants": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "new_dlls",
+        "new_api_imports",
+        "legacy_imports_preserved",
+        "legacy_exports_preserved",
+        "relocations_preserved"
+      ],
+      "properties": {
+        "new_dlls": {
+          "const": []
+        },
+        "new_api_imports": {
+          "const": []
+        },
+        "legacy_imports_preserved": {
+          "type": "boolean"
+        },
+        "legacy_exports_preserved": {
+          "type": "boolean"
+        },
+        "relocations_preserved": {
+          "type": "boolean"
+        }
+      }
+    },
+    "regressions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "suite",
+          "passed",
+          "failed",
+          "skipped",
+          "source_commit"
+        ],
+        "properties": {
+          "suite": {
+            "type": "string",
+            "minLength": 1
+          },
+          "passed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "source_commit": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          }
+        }
+      }
+    },
+    "review_checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "passed",
+        "failed",
+        "skipped",
+        "minimum_required"
+      ],
+      "properties": {
+        "passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minimum_required": {
+          "const": 25
+        }
+      }
+    },
+    "decision": {
+      "enum": [
+        "GO_FOR_SEPARATE_AUTHORIZATION",
+        "NO_GO",
+        "BLOCKED_MISSING_EVIDENCE"
+      ]
+    },
+    "execution_authorized": {
+      "const": false
+    },
+    "cpuid_executed": {
+      "const": false
+    },
+    "xgetbv_executed": {
+      "const": false
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
