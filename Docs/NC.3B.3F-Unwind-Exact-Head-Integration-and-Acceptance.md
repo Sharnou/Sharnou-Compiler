@@ -1,6 +1,6 @@
 # NC.3B.3F — Exact-Head Unwind Integration, Regression, and Acceptance Gate
 
-**Status:** IMPLEMENTED / BLOCKED_PENDING_NC3B3E_V2_EXACT_HEAD_AGGREGATE_REQUALIFICATION  
+**Status:** IMPLEMENTED / NC.3B.3F EXACT-HEAD AGGREGATE QUALIFICATION PASS / FORMAL REVIEW PENDING  
 **Parent:** NC.3B.3E Windows OS function-table and virtual-unwind qualification  
 **Required NC.3B.3E v2 predecessor head:** `723ba27c613574001fed5704d1a8a88436db77f0`  
 **Purpose:** close NC.3B.3A–3E as one evidence-bound native PE unwind capability.
@@ -222,22 +222,63 @@ The schema-v2 report binds its source and workflow commits to the exact tested h
 
 The stack-probe DLL also carries a separate exact-head NC.3B.3D independent-verifier report at `Build/NC3B/WindowsOSUnwind/WindowsOSStackProbe.independent.json`. This report validates the third OS-loaded module against its own raw PE bytes, ownership ledger and link map. The integration contract therefore requires two OS DLL hashes to match the NC.3B.3D positive-fixture collection and the stack-probe DLL hash to match this standalone independent report; it does not incorrectly require all three to be members of the same positive-fixture array.
 
-### 13.4 Corrected NC.3B.3F aggregate requalification gate
+### 13.4 Final exact-head aggregate qualification — PASS
 
-The next candidate must contain the NC.3B.3E v2 harness/schema/workflow and the stricter 3F aggregation test, decision schema and workflow. It must run the aggregate on one new exact source head and prove:
+**Workflow:** [exact-head-unwind-acceptance — run 47449272430](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47449272430)  
+**Exact source/workflow head:** `176a2fabebf7b7e5c1a65fd54724e296d08c664e`  
+**Workflow conclusion:** SUCCESS. All 22 job/post-job steps completed successfully; zero failed or skipped steps.
 
-1. NC.3B.3E report schema v2; both source/workflow commits equal the candidate head.
-2. At least 332 passing assertions, 166 passing lookup cases, 147 passing virtual-unwind cases, and zero failed/skipped assertions.
-3. At least 18 range boundaries, 54 stack-probe instruction boundaries in both arrays, 12 first-POP epilogue cases and three independent repeatability pairs.
-4. Input `CONTEXT.Rip == ControlPc`; valid input/output SHA-256 values; unchanged stack; aligned CONTEXT/stack; precise establisher-frame comparisons; and successful cleanup.
-5. All three Windows-loaded PE images independently cross-linked: the two established DLL fixtures against the NC.3B.3D positive-fixture hashes, and `WindowsOSStackProbe.dll` against its exact-head standalone independent PE-verifier report.
-6. All five predecessor gates and all nine frozen regression suites pass at the new exact source head; source inventory includes v2 test/schema/workflow files.
-7. Decision schema v2 and a deterministic acceptance ZIP whose SHA-256 sidecar is verified against the exact package bytes. Missing reports/packages, wrong schema/head, incomplete evidence, regression drift or hash mismatch must fail closed.
+**Outer evidence artifact:** `nc3b3f-unwind-integration-47449272430-attempt-1`  
+Artifact ID `15901940749`; size 423,354 bytes; SHA-256 `9652889e966cff4770a33a791a59604e963dac238586e96fb0f3c03831351d08`.
 
-**Current disposition:** NC.3B.3E v2 is PASS. NC.3B.3F is **BLOCKED_PENDING_V2_EXACT_HEAD_AGGREGATE_REQUALIFICATION**. Run #16 is not accepted as closure. Do not merge or promote the compiler baseline based on that historical result.
+**Aggregate decision:** `PASS_UNWIND_QUALIFIED`, decision schema v2, zero diagnostics. Both `candidate_commit` and `workflow_commit` equal the exact head above.
+
+#### Exact-head predecessor and regression results
+
+All five predecessor gates passed on the same exact head:
+- NC.3B.3A ownership: 57 passed, 0 failed, 0 skipped.
+- NC.3B.3B encoder: 64 passed, 0 failed, 0 skipped.
+- NC.3B.3C PE integration: 42 passed, 0 failed, 0 skipped.
+- NC.3B.3D independent PE unwind verifier: 45 passed, 0 failed, 0 skipped.
+- NC.3B.3E Windows OS function-table/virtual-unwind v2: 332 passed, 0 failed, 0 skipped.
+
+All nine frozen regression suites also passed at the same head: **499 / 499, zero failures, zero skips**. This includes the NC.3A contract (62), R2.6 (170), R2.7.1–R2.7.10 (158), Stage 7A (23), NC.3B.1 stack probe (4), NC.3B.2 RBX ABI/caller sentinel (12), PE32+ DLL exports (26), native DLL host invocation (33), and Win64 string pointer/length ABI (11).
+
+#### Actual Windows OS virtual-unwind proof
+
+The embedded schema-v2 NC.3B.3E report binds both source and workflow commits to `176a2fabebf7b7e5c1a65fd54724e296d08c664e` and reports:
+
+| Measurement | Exact-head result |
+|---|---:|
+| Windows OS assertions | 332 PASS / 0 FAIL |
+| `RtlLookupFunctionEntry` | 166 PASS / 0 FAIL |
+| `RtlVirtualUnwind` | 147 PASS / 0 FAIL |
+| Synthetic stack unchanged | 147 / 147 |
+| Function-range boundary lookups | 18 |
+| Verified stack-probe instruction-boundary lookups | 54 |
+| Matching stack-probe virtual-unwind cases | 54 |
+| First-POP epilogue ControlPc cases | 12 |
+| Independent-sentinel repeatability pairs | 3 / 3 |
+| AMD64 CONTEXT allocations checked | 147; all 16-byte aligned |
+| Generated DLL fixtures | 3 |
+| Native allocation/module cleanup | PASS |
+
+The actual Windows runner was **Microsoft Windows Server 2025 Datacenter, build 26100, AMD64**. The exact PE image hashes were independently cross-linked:
+- `UnwindEncoderProbe.dll`: `5a0b83d599dd2eed2b47b16f22c726e72ce5dec1345b39f0cabc6c6699bf8f09`, matched a NC.3B.3D positive fixture.
+- `SharnouRbxAbi.dll`: `e236a1bf6c164707121e7531a48a4ba6e52bd7336867c9d904f638655cc20476`, matched a NC.3B.3D positive fixture.
+- `WindowsOSStackProbe.dll`: `1fffb86779aff93737bf1b1a1816e1cb3b65d246d52ab32c8aec62b0fd822f6e`, matched the exact-head standalone NC.3B.3D independent report. That report binds source and verifier commits to this head and independently confirms AMD64 PE32+, zero imports, a valid Version-1 Flags-0 runtime-function record, ownership-ledger cross-check and link-map hash match.
+
+The deterministic nested acceptance package is `nc3b3f-unwind-qualified-176a2fabebf7.zip`. Its SHA-256 is `7c1c92cd01417c4dd3f46b4a8b1d7097066fb603fe85cdc42039117638fcf587`; the sidecar exactly matches the package bytes and name. The embedded manifest contains 20 individually hashed evidence files; **20/20 manifest entries** independently matched their packaged size and SHA-256. The archive contains 22 entries including the manifest and decision. The manifest SHA-256 is `28227d943eb5dff3b7174765fc31638238241e9ff6c2830b09afc419ef4dff36`, matching the decision's artifact-manifest digest.
+
+#### Final disposition
+
+**NC.3B.3E Windows OS static function-table/virtual-unwind qualification: PASS.**  
+**NC.3B.3F exact-head unwind integration and acceptance gate: PASS — `PASS_UNWIND_QUALIFIED`.**
+
+The earlier NC.3B.3F run #16 remains historical only because it used E evidence schema v1. It is superseded by this exact-head v2 aggregate run. PR #164 remains OPEN / DRAFT / UNMERGED pending formal review; PR #163 likewise remains OPEN / DRAFT / UNMERGED. No merge or compiler-baseline promotion is implied by the workflow result.
 
 ### 13.5 Acceptance scope
 
-A future successful exact-head NC.3B.3F aggregate can claim only the admitted AMD64 PE32+ Version-1, Flags-0, full-function nonvolatile-push profile and proven Windows static function-table / virtual-unwind behavior. It does not establish language-specific SEH dispatch, exception/termination handlers, catch/destructor semantics, CHAININFO, split ranges or asynchronous exception propagation.
+The successful exact-head NC.3B.3F aggregate can claim only the admitted AMD64 PE32+ Version-1, Flags-0, full-function nonvolatile-push profile and proven Windows static function-table / virtual-unwind behavior. It does not establish language-specific SEH dispatch, exception/termination handlers, catch/destructor semantics, CHAININFO, split ranges or asynchronous exception propagation.
 
 No CPUID or XGETBV instruction was emitted or executed by NC.3B.3E. Processor-instruction work remains separately gated.
