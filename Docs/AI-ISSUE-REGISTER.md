@@ -1542,3 +1542,18 @@ Offline validator/tests/workflow added. Local preflight 15/15 passed on Python 3
 - Qualification is static contract enforcement only. No CPUID/XGETBV instruction, XCR0 read, affinity change, hardware profile, native Sharnou build or runtime test occurred.
 - REA remains mandatory for all external code/data/docs; preserve applicable copyrights, notices, licenses, attribution and redistribution conditions. No C++ wrapper, CMake, AOCL source, SimNow data or vendor contact.
 - Status: NC.3A WINDOWS_CI_PASS_62_OF_62; NC.3B NOT STARTED. E.3.6.5 admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+
+
+## NC.3B — native CPUID readiness and NC.3B.1 stack-probe repair (2026-12-04)
+
+- Audit: Docs/NC.3B-Native-CPUID-Readiness-Audit.md.
+- Machine decision: Docs/NC.3B-Readiness-Decision.json.
+- NC.3B.1 report: Docs/NC.3B.1-Stack-Probe-Fix-and-Windows-Qualification.md.
+- Tracking issue #151. Branch nc3b/readiness-audit.
+- Decision: NO_GO_FOR_CPUID_EXECUTION. CPUID and XGETBV have not been emitted or executed.
+- Stack-probe blocker FIXED/WINDOWS_CI_PASS for tested 0x36A0 frame. Exact-head combined run 47352333507 (R2.6 170, R2.7 158, frozen Stage 7A 23, stack probe step success, 124-file exact-head evidence binding) and DLL/host/ABI run 47352333682 (26/26, 33/33, 11/11, Stage 7A 23/23, stack probe 4/4). Isolated 47352234261 passed 4/4.
+- Frozen Test-Stage7A.ps1 restored to original 23-case blob; new stack-probe test is separate. No R2.7 source pin changes to old workflows.
+- Remaining blockers: RBX preservation, unwind policy and OS tests, result-buffer ABI ownership/length freeze, no CPUID native tests.
+- Next: NC.3B.2 RBX call-boundary preservation, NC.3B.3 unwind/exception boundary, NC.3B.4 wire ABI, NC.3B.5 disabled-execution emitter fixture, NC.3B.6 GO/NO-GO for actual CPUID. Later NC.3C processor-group API import/linker/verifier, NC.3D XGETBV/XCR0, NC.3E provenance profiles, NC.3F logical processor snapshots, NC.3G Engine integration.
+- User-PC policy: only Sharnou Engine.exe may be downloaded/installed. REA mandatory. No C++, C++ wrappers, CMake, external compiler/assembler/linker, SimNow or vendor contact.
+- E.3.6.5 admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0/NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
