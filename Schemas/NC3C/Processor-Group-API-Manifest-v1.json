@@ -1,0 +1,49 @@
+{
+  "schema_id": "sharnou.nc3c.processor_group_api_manifest",
+  "schema_version": 1,
+  "status": "PROPOSED_NOT_IMPLEMENTED",
+  "target_architecture": "AMD64",
+  "target_os": "Windows 10 x64",
+  "dll": "KERNEL32.dll",
+  "new_api_count": 8,
+  "api_imports": [
+    {"name":"GetActiveProcessorGroupCount","return":"WORD","parameters":[],"calling_convention":"WINAPI"},
+    {"name":"GetActiveProcessorCount","return":"DWORD","parameters":["WORD GroupNumber"],"calling_convention":"WINAPI"},
+    {"name":"GetLogicalProcessorInformationEx","return":"BOOL","parameters":["LOGICAL_PROCESSOR_RELATIONSHIP RelationshipType","PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX Buffer","PDWORD ReturnedLength"],"calling_convention":"WINAPI"},
+    {"name":"GetCurrentProcessorNumberEx","return":"VOID","parameters":["PPROCESSOR_NUMBER ProcNumber"],"calling_convention":"WINAPI"},
+    {"name":"GetCurrentThread","return":"HANDLE","parameters":[],"calling_convention":"WINAPI"},
+    {"name":"GetThreadGroupAffinity","return":"BOOL","parameters":["HANDLE Thread","PGROUP_AFFINITY GroupAffinity"],"calling_convention":"WINAPI"},
+    {"name":"SetThreadGroupAffinity","return":"BOOL","parameters":["HANDLE Thread","const GROUP_AFFINITY* GroupAffinity","PGROUP_AFFINITY PreviousGroupAffinity"],"calling_convention":"WINAPI"},
+    {"name":"GetLastError","return":"DWORD","parameters":[],"calling_convention":"WINAPI"}
+  ],
+  "existing_import_inventory": {
+    "distinct_dll_names": ["KERNEL32.dll","USER32.dll","D3D11.dll","DXGI.dll"],
+    "named_api_count": 25,
+    "preserve_all_existing_iat_rvas": true,
+    "expected_api_count_after_addition": 33,
+    "dynamic_library_import_profile": "must_remain_all_zero"
+  },
+  "structures_amd64": {
+    "PROCESSOR_NUMBER": {"size_bytes":4,"fields":[{"name":"Group","offset":0,"size":2},{"name":"Number","offset":2,"size":1},{"name":"Reserved","offset":3,"size":1}]},
+    "GROUP_AFFINITY": {"size_bytes":16,"fields":[{"name":"Mask","offset":0,"size":8},{"name":"Group","offset":8,"size":2},{"name":"Reserved","offset":10,"size":6}]},
+    "PROCESSOR_GROUP_INFO": {"size_bytes":48,"fields":[{"name":"MaximumProcessorCount","offset":0,"size":1},{"name":"ActiveProcessorCount","offset":1,"size":1},{"name":"Reserved","offset":2,"size":38},{"name":"ActiveProcessorMask","offset":40,"size":8}]},
+    "GROUP_RELATIONSHIP": {"payload_offset_from_outer_record":8,"active_group_count_offset_from_payload":2,"group_info_array_offset_from_payload":24,"processor_group_info_size":48}
+  },
+  "policies": {
+    "processor_identity": ["Group","Number"],
+    "active_mask_is_authoritative": true,
+    "contiguous_processor_number_assumption": false,
+    "topology_retry_max_attempts": 3,
+    "affinity_test_isolated_process": true,
+    "main_engine_thread_affinity_mutation": false,
+    "windows_11_server_2022_multigroup_default_requires_separate_policy": true,
+    "ntdll_import": false,
+    "cpuid_execution": false,
+    "xgetbv_execution": false
+  },
+  "test_minimums": {
+    "api_manifest_assertions": 16,
+    "pe_import_tests": 20,
+    "topology_parser_tests": 20
+  }
+}
