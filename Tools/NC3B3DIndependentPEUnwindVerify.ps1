@@ -76,7 +76,7 @@ function Read-NC3DPe {
     $directoryCount=[UInt32](Read-NC3D32 -Bytes $Bytes -Offset ($optional+108))
     if($sectionAlignment -lt 0x1000 -or ($sectionAlignment -band ($sectionAlignment-1)) -ne 0){Stop-NC3B3D 'SectionAlignment is not a supported power-of-two page alignment'}
     if($fileAlignment -lt 0x200 -or $fileAlignment -gt 0x10000 -or ($fileAlignment -band ($fileAlignment-1)) -ne 0){Stop-NC3B3D 'FileAlignment is outside supported PE values'}
-    if($directoryCount -lt 6 -or $directoryCount -gt [Math]::Floor(($optionalSize-112)/8)){Stop-NC3B3D 'NumberOfRvaAndSizes is inconsistent with OptionalHeader size or lacks required directories'}
+    if($directoryCount -lt 13 -or $directoryCount -gt [Math]::Floor(($optionalSize-112)/8)){Stop-NC3B3D 'NumberOfRvaAndSizes is inconsistent with OptionalHeader size or lacks required directories'}
     if($sizeHeaders -gt [UInt64]$Bytes.Length -or $sizeHeaders -lt ($optional+$optionalSize+([UInt64]$sectionCount*40))){Stop-NC3B3D 'SizeOfHeaders does not cover the complete section table'}
     if(($sizeHeaders % $fileAlignment) -ne 0){Stop-NC3B3D 'SizeOfHeaders is not FileAlignment-aligned'}
     $table=$optional+$optionalSize
@@ -370,20 +370,26 @@ function Test-NC3DPrologueLedger {
                     $register=[string]$op.register
                     if($actualPush.Count -eq 0){Stop-NC3B3D 'missing expected pushes'}
                     $expectedBytes=switch($register){'RBP'{[byte[]]@(0x55)}'RBX'{[byte[]]@(0x53)}'RSI'{[byte[]]@(0x56)}'RDI'{[byte[]]@(0x57)}'R12'{[byte[]]@(0x41,0x54)}'R13'{[byte[]]@(0x41,0x55)}'R14'{[byte[]]@(0x41,0x56)}'R15'{[byte[]]@(0x41,0x57)}default{Stop-NC3B3D "unsupported saved register '$register'"}}
-                    if($bytes.Length -ne $expectedBytes.Length -or -not [Linq.Enumerable]::SequenceEqual([byte[]]$bytes,[byte[]]$expectedBytes)){Stop-NC3B3D "PUSH $register instruction does not match emitted bytes"}
+                    $pushBytesMatch=($bytes.Length -eq $expectedBytes.Length)
+                    if($pushBytesMatch){for($byteIndex=0;$byteIndex -lt $bytes.Length;$byteIndex++){if($bytes[$byteIndex] -ne $expectedBytes[$byteIndex]){$pushBytesMatch=$false;break}}}
+                    if(-not $pushBytesMatch){Stop-NC3B3D "PUSH $register instruction does not match emitted bytes"}
                     if($register -cne [string]$expectedPush[@($actualPush|Where-Object {$_.instruction_start -le $start}).Count-1]){Stop-NC3B3D "saved-register push order mismatch for '$id'"}
                 }
                 'alloc_stack' {
                     if($end-$start -ne 7 -or $bytes[0]-ne 0x48 -or $bytes[1]-ne 0x81 -or $bytes[2]-ne 0xEC){Stop-NC3B3D "SUB RSP encoding invalid for '$id'"}
                     $imm=[Int32][BitConverter]::ToInt32($bytes,3)
                     if($imm -ne [int]$fn.sub_allocation_bytes -or $imm -ne [int]$op.immediate){Stop-NC3B3D "SUB RSP immediate mismatch for '$id'"}
+                    $allocationRecord=@($runtime.Unwind.Operations|Where-Object {$_.Opcode -in @('UWOP_ALLOC_SMALL','UWOP_ALLOC_LARGE') -and $_.CodeOffset -eq [int]$op.code_offset})
+                    if($allocationRecord.Count -ne 1){Stop-NC3B3D "UNWIND_INFO ALLOC operation does not use SUB instruction-end CodeOffset for '$id'"}
                 }
                 'set_frame_pointer' {
                     $expected=[byte[]]@(0x48,0x8D,0xAC,0x24,0xF0,0,0,0)
-                    if($bytes.Length -ne 8 -or -not [Linq.Enumerable]::SequenceEqual([byte[]]$bytes,[byte[]]$expected)){Stop-NC3B3D "LEA RBP,[RSP+0xF0] mismatch for '$id'"}
+                    $frameBytesMatch=($bytes.Length -eq 8)
+                    if($frameBytesMatch){for($byteIndex=0;$byteIndex -lt 8;$byteIndex++){if($bytes[$byteIndex] -ne $expected[$byteIndex]){$frameBytesMatch=$false;break}}}
+                    if(-not $frameBytesMatch){Stop-NC3B3D "LEA RBP,[RSP+0xF0] mismatch for '$id'"}
                 }
                 'stack_probe' {
-                    if($bytes.Length -ne 39 -or $bytes[0]-ne 0x49 -or $bytes[1]-ne 0x89 -or $bytes[2]-ne 0xE2 -or $bytes[9]-ne 0x48 -or $bytes[10]-ne 0x89 -or $bytes[11]-ne 0xE0 -or $bytes[12]-ne 0x48 -or $bytes[13]-ne 0x2D -or $bytes[14]-ne 0 -or $bytes[15]-ne 0x10 -or $bytes[16]-ne 0 -or $bytes[17]-ne 0 -or $bytes[18]-ne 0x4C -or $bytes[19]-ne 0x39 -or $bytes[20]-ne 0xD0 -or $bytes[21]-ne 0x0F -or $bytes[22]-ne 0x86 -or $bytes[27]-ne 0x85 -or $bytes[28]-ne 0 -or $bytes[29]-ne 0xE9 -or $bytes[34]-ne 0x4C -or $bytes[35]-ne 0x89 -or $bytes[36]-ne 0xD0 -or $bytes[37]-ne 0x85 -or $bytes[38]-ne 0){Stop-NC3B3D "page-probe instruction skeleton mismatch for '$id'"}
+                    if($bytes.Length -ne 39 -or $bytes[0]-ne 0x49 -or $bytes[1]-ne 0x89 -or $bytes[2]-ne 0xE2 -or $bytes[3]-ne 0x49 -or $bytes[4]-ne 0x81 -or $bytes[9]-ne 0x48 -or $bytes[10]-ne 0x89 -or $bytes[11]-ne 0xE0 -or $bytes[12]-ne 0x48 -or $bytes[13]-ne 0x2D -or $bytes[14]-ne 0 -or $bytes[15]-ne 0x10 -or $bytes[16]-ne 0 -or $bytes[17]-ne 0 -or $bytes[18]-ne 0x4C -or $bytes[19]-ne 0x39 -or $bytes[20]-ne 0xD0 -or $bytes[21]-ne 0x0F -or $bytes[22]-ne 0x86 -or $bytes[27]-ne 0x85 -or $bytes[28]-ne 0 -or $bytes[29]-ne 0xE9 -or $bytes[34]-ne 0x4C -or $bytes[35]-ne 0x89 -or $bytes[36]-ne 0xD0 -or $bytes[37]-ne 0x85 -or $bytes[38]-ne 0){Stop-NC3B3D "page-probe instruction skeleton mismatch for '$id'"}
                     $probeFrame=[Int32][BitConverter]::ToInt32($bytes,5)
                     if($probeFrame -ne [int]$fn.sub_allocation_bytes){Stop-NC3B3D "page-probe target differs from SUB allocation for '$id'"}
                     $jccDisp=[Int32][BitConverter]::ToInt32($bytes,23)
@@ -397,7 +403,7 @@ function Test-NC3DPrologueLedger {
                         if(($position+7) -le $bytes.Length -and $bytes[$position] -eq 0x48 -and $bytes[$position+1] -eq 0x89 -and $bytes[$position+2] -eq 0x8D){$length=7}
                         elseif(($position+7) -le $bytes.Length -and $bytes[$position] -eq 0x48 -and $bytes[$position+1] -eq 0x89 -and $bytes[$position+2] -eq 0x95){$length=7}
                         elseif(($position+7) -le $bytes.Length -and $bytes[$position] -eq 0x4C -and $bytes[$position+1] -eq 0x89 -and @([byte]0x85,[byte]0x8D) -contains $bytes[$position+2]){$length=7}
-                        elseif(($position+6) -le $bytes.Length -and $bytes[$position] -eq 0x44 -and $bytes[$position+1] -eq 0x89 -and @([byte]0x85,[byte]0x8D) -contains $bytes[$position+2]){$length=6}
+                        elseif(($position+7) -le $bytes.Length -and $bytes[$position] -eq 0x44 -and $bytes[$position+1] -eq 0x89 -and @([byte]0x85,[byte]0x8D) -contains $bytes[$position+2]){$length=7}
                         elseif(($position+6) -le $bytes.Length -and $bytes[$position] -eq 0x89 -and @([byte]0x8D,[byte]0x95) -contains $bytes[$position+1]){$length=6}
                         else{Stop-NC3B3D "unrecognized parameter-home store instruction at offset $position for '$id'"}
                         $dispOffset=$position+$length-4
@@ -444,8 +450,12 @@ function Verify-NC3DLinkMap {
     if(-not [bool]$link.legacy_imports_preserved -or -not [bool]$link.legacy_exports_preserved){Stop-NC3B3D 'link-map does not assert preservation of legacy import/export directories'}
     foreach($pair in @(@('text_section',$Pe.Text),@('pdata_section',$Pe.Pdata),@('xdata_section',$Pe.Xdata))){
         $name=$pair[0];$section=$pair[1];$mapped=$link.$name
+        $fieldMap=@{rva='Rva';virtual_size='VirtualSize';raw_pointer='RawPointer';raw_size='RawSize';characteristics='Characteristics'}
         foreach($field in @('rva','virtual_size','raw_pointer','raw_size','characteristics')){
-            if([UInt64]$mapped.$field -ne [UInt64]$section.$(([string]@{rva='Rva';virtual_size='VirtualSize';raw_pointer='RawPointer';raw_size='RawSize';characteristics='Characteristics'}[$field]))){Stop-NC3B3D "link-map $name.$field differs from independently parsed section"}
+            $sourceField=$fieldMap[$field]
+            $mappedValue=[UInt64]$mapped.$field
+            $actualValue=[UInt64]$section.PSObject.Properties[$sourceField].Value
+            if($mappedValue -ne $actualValue){Stop-NC3B3D "link-map section mismatch: $name field $field"}
         }
     }
     if([UInt64]$link.exception_directory.rva -ne $Pe.Exception.Rva -or [UInt64]$link.exception_directory.size -ne $Pe.Exception.Size -or [int]$link.exception_directory.record_count -ne $RuntimeFunctions.Count){Stop-NC3B3D 'link-map Exception Directory differs from independent PE parse'}
@@ -502,10 +512,11 @@ try{
     $ledger=Get-Content -LiteralPath $ledgerPathFull -Raw|ConvertFrom-Json
     if([string]$ledger.source_commit -notmatch '^[a-f0-9]{40}$'){Stop-NC3B3D 'ledger source_commit is not a full lowercase SHA-1'}
     if(-not [string]::IsNullOrWhiteSpace($ExpectedHeadSha) -and [string]$ledger.source_commit -cne $ExpectedHeadSha.ToLowerInvariant()){Stop-NC3B3D 'ownership ledger source_commit differs from requested exact head'}
-    $ledgerReport=Test-NC3DPrologueLedger -Pe $pe -Ledger $ledger -RuntimeFunctions $runtime.ToArray()
     # Bind parsed RUNTIME_FUNCTION entries to symbol/function IDs only after the byte parse.
     $functions=@($ledger.functions|Sort-Object code_start_offset)
+    if($functions.Count -ne $runtime.Count){Stop-NC3B3D 'ownership-ledger function count differs from parsed RUNTIME_FUNCTION count'}
     for($i=0;$i -lt $runtime.Count;$i++){$runtime[$i].FunctionId=[string]$functions[$i].function_id}
+    $ledgerReport=Test-NC3DPrologueLedger -Pe $pe -Ledger $ledger -RuntimeFunctions $runtime.ToArray()
     $linkReport=Verify-NC3DLinkMap -Pe $pe -RuntimeFunctions $runtime.ToArray() -Imports $imports -Exports $exports -Relocations $relocations -Path $linkPathFull
     $report=[pscustomobject][ordered]@{
         schema_version=1
@@ -545,6 +556,5 @@ try{
     Write-Host ("NC.3B.3D independent PE unwind verifier: PASS; kind={0}; sections={1}; runtime_functions={2}; imports={3}; exports={4}; PE_SHA256={5}" -f $pe.ImageKind,$pe.SectionCount,$runtime.Count,$imports.ApiCount,$exports.Count,$peHash)
     return $report
 }catch{
-    Write-Error $_
-    exit 1
+    throw $_
 }
