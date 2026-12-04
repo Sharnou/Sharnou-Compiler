@@ -196,8 +196,8 @@ The evidence ZIP has stable entry ordering, fixed ZIP timestamps and no compress
 
 ### 13.2 Final exact-head Windows result
 
-**Workflow:** [NC.3B.3F run #12 — 47445056166](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47445056166)  
-**Exact source head:** `b4a03e0c5d4bf3c25c6ff4f241581691e726d89b`  
+**Workflow:** [NC.3B.3F run #14 — 47445430180](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47445430180)  
+**Exact source head:** `eaa28d7dd758ccf7113233e36c0d77c0b3f00325`  
 **PR base:** `nc/nc-3b-3e-windows-os-unwind-qualification` at `76ffbd504979286e2460ac45b76740447d67a874`  
 **Workflow conclusion:** SUCCESS. All 22 job/post-job steps completed; zero failed and zero skipped.
 
@@ -228,11 +228,11 @@ The aggregate reported **5/5 predecessor gates and 9/9 regression gates PASS**. 
 
 ### 13.3 Evidence artifacts
 
-**Deterministic inner evidence package:** `nc3b3f-unwind-qualified-b4a03e0c5d4b.zip`  
-**Inner ZIP SHA-256:** `6970bc0a62d37ad7a4c2a4d99508da4ed04cf080683862ca31801a1404b4f522`
+**Deterministic inner evidence package:** `nc3b3f-unwind-qualified-eaa28d7dd758.zip`  
+**Inner ZIP SHA-256:** `e960f8b3059edacf4a43786183e318553d98bb4dd528ebd42243ba83929008ca`
 
-**GitHub workflow artifact:** `nc3b3f-unwind-integration-47445056166-attempt-1`  
-Artifact ID: `15899256907` · Size: `369,952` bytes · GitHub artifact digest: `100f0299e85bd844977cdd440894ccb2ffb93f30e3d9732092479bd69564bba8`.
+**GitHub workflow artifact:** `nc3b3f-unwind-integration-47445430180-attempt-1`  
+Artifact ID: `15899054213` · Size: `369,951` bytes · GitHub artifact digest: `0c05b93d9b608bf3dcf38dc4092c689ca18f390cd2e0c832968f9b8f11cd0153`.
 
 The uploaded artifact includes the aggregate ZIP, separate machine decision and ZIP hash, all five predecessor evidence reports, generated PE fixtures and the supporting regression evidence directories. The aggregate decision JSON is `Build/NC3B/IntegrationAcceptance/nc3b3f-unwind-acceptance-decision.json`.
 
