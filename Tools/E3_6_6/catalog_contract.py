@@ -29,7 +29,10 @@ ARTIFACT_PATHS = [
  SOURCE_PATH,VECTOR_PATH
 ]
 def git_blob_sha1(data):
- return hashlib.sha1(b"blob "+str(len(data)).encode("ascii")+b"\0"+data).hexdigest()
+ # Windows checkout may materialize repository LF text as CRLF. Normalize
+ # that checkout-only transformation before computing the canonical Git blob ID.
+ normalized=data.replace(b"\r\n",b"\n")
+ return hashlib.sha1(b"blob "+str(len(normalized)).encode("ascii")+b"\0"+normalized).hexdigest()
 def pairs_no_duplicates(pairs):
  result={}
  for key,value in pairs:
@@ -148,7 +151,7 @@ def validate_repository(root):
    if name=="csv":
     raw=path.read_bytes()
     if raw.startswith(b"\xef\xbb\xbf"): errors.append("coverage CSV must not contain UTF-8 BOM")
-    data[name]=raw.decode("utf-8",errors="strict")
+    data[name]=raw.replace(b"\r\n",b"\n").decode("utf-8",errors="strict")
    else: data[name]=load_json(path)
   except (OSError,UnicodeError,ValueError,json.JSONDecodeError) as exc:
    errors.append(name+" cannot be loaded: "+str(exc))

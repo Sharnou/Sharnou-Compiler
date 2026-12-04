@@ -4,6 +4,10 @@ from __future__ import annotations
 import argparse, json, os, sys, unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
+# The combined legacy source-eligibility tests import Tools.* as a namespace
+# package; -I removes the working directory from sys.path, so restore the exact
+# repository root explicitly before unittest discovery.
+sys.path.insert(0,str(ROOT))
 sys.path.insert(0,str(ROOT/"Tools"/"E3_6_6"))
 from catalog_contract import build_report, validate_repository
 def main():
