@@ -373,7 +373,8 @@ function Test-NC3DPrologueLedger {
                     $pushBytesMatch=($bytes.Length -eq $expectedBytes.Length)
                     if($pushBytesMatch){for($byteIndex=0;$byteIndex -lt $bytes.Length;$byteIndex++){if($bytes[$byteIndex] -ne $expectedBytes[$byteIndex]){$pushBytesMatch=$false;break}}}
                     if(-not $pushBytesMatch){Stop-NC3B3D "PUSH $register instruction does not match emitted bytes"}
-                    if($register -cne [string]$expectedPush[@($actualPush|Where-Object {$_.instruction_start -le $start}).Count-1]){Stop-NC3B3D "saved-register push order mismatch for '$id'"}
+                    $pushOrdinal=[int](@($actualPush|Where-Object {[int]$_.instruction_start -le $start}).Count-1)
+                    if($pushOrdinal -lt 0 -or $pushOrdinal -ge $expectedPush.Count -or $register -cne [string]$expectedPush[$pushOrdinal]){Stop-NC3B3D "saved-register push order mismatch for '$id'"}
                 }
                 'alloc_stack' {
                     if($end-$start -ne 7 -or $bytes[0]-ne 0x48 -or $bytes[1]-ne 0x81 -or $bytes[2]-ne 0xEC){Stop-NC3B3D "SUB RSP encoding invalid for '$id'"}
@@ -389,12 +390,12 @@ function Test-NC3DPrologueLedger {
                     if(-not $frameBytesMatch){Stop-NC3B3D "LEA RBP,[RSP+0xF0] mismatch for '$id'"}
                 }
                 'stack_probe' {
-                    if($bytes.Length -ne 39 -or $bytes[0]-ne 0x49 -or $bytes[1]-ne 0x89 -or $bytes[2]-ne 0xE2 -or $bytes[3]-ne 0x49 -or $bytes[4]-ne 0x81 -or $bytes[9]-ne 0x48 -or $bytes[10]-ne 0x89 -or $bytes[11]-ne 0xE0 -or $bytes[12]-ne 0x48 -or $bytes[13]-ne 0x2D -or $bytes[14]-ne 0 -or $bytes[15]-ne 0x10 -or $bytes[16]-ne 0 -or $bytes[17]-ne 0 -or $bytes[18]-ne 0x4C -or $bytes[19]-ne 0x39 -or $bytes[20]-ne 0xD0 -or $bytes[21]-ne 0x0F -or $bytes[22]-ne 0x86 -or $bytes[27]-ne 0x85 -or $bytes[28]-ne 0 -or $bytes[29]-ne 0xE9 -or $bytes[34]-ne 0x4C -or $bytes[35]-ne 0x89 -or $bytes[36]-ne 0xD0 -or $bytes[37]-ne 0x85 -or $bytes[38]-ne 0){Stop-NC3B3D "page-probe instruction skeleton mismatch for '$id'"}
-                    $probeFrame=[Int32][BitConverter]::ToInt32($bytes,5)
+                    if($bytes.Length -ne 40 -or $bytes[0]-ne 0x49 -or $bytes[1]-ne 0x89 -or $bytes[2]-ne 0xE2 -or $bytes[3]-ne 0x49 -or $bytes[4]-ne 0x81 -or $bytes[5]-ne 0xEA -or $bytes[10]-ne 0x48 -or $bytes[11]-ne 0x89 -or $bytes[12]-ne 0xE0 -or $bytes[13]-ne 0x48 -or $bytes[14]-ne 0x2D -or $bytes[15]-ne 0 -or $bytes[16]-ne 0x10 -or $bytes[17]-ne 0 -or $bytes[18]-ne 0 -or $bytes[19]-ne 0x4C -or $bytes[20]-ne 0x39 -or $bytes[21]-ne 0xD0 -or $bytes[22]-ne 0x0F -or $bytes[23]-ne 0x86 -or $bytes[28]-ne 0x85 -or $bytes[29]-ne 0 -or $bytes[30]-ne 0xE9 -or $bytes[35]-ne 0x4C -or $bytes[36]-ne 0x89 -or $bytes[37]-ne 0xD0 -or $bytes[38]-ne 0x85 -or $bytes[39]-ne 0){Stop-NC3B3D "page-probe instruction skeleton mismatch for '$id'"}
+                    $probeFrame=[Int32][BitConverter]::ToInt32($bytes,6)
                     if($probeFrame -ne [int]$fn.sub_allocation_bytes){Stop-NC3B3D "page-probe target differs from SUB allocation for '$id'"}
-                    $jccDisp=[Int32][BitConverter]::ToInt32($bytes,23)
-                    $jmpDisp=[Int32][BitConverter]::ToInt32($bytes,30)
-                    if((27+$jccDisp) -ne 34 -or (34+$jmpDisp) -ne 12){Stop-NC3B3D "page-probe branch targets do not match internal loop/final labels for '$id'"}
+                    $jccDisp=[Int32][BitConverter]::ToInt32($bytes,24)
+                    $jmpDisp=[Int32][BitConverter]::ToInt32($bytes,31)
+                    if((28+$jccDisp) -ne 35 -or (35+$jmpDisp) -ne 13){Stop-NC3B3D "page-probe branch targets do not match internal loop/final labels for '$id'"}
                 }
                 'parameter_home' {
                     $position=0
@@ -550,7 +551,7 @@ try{
     }
     if(-not [string]::IsNullOrWhiteSpace($ReportPath)){
         $reportPath=[IO.Path]::GetFullPath($ReportPath)
-        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($reportPath)|Out-Null
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($reportPath))|Out-Null
         [IO.File]::WriteAllText($reportPath,($report|ConvertTo-Json -Depth 32),[Text.UTF8Encoding]::new($false))
     }
     Write-Host ("NC.3B.3D independent PE unwind verifier: PASS; kind={0}; sections={1}; runtime_functions={2}; imports={3}; exports={4}; PE_SHA256={5}" -f $pe.ImageKind,$pe.SectionCount,$runtime.Count,$imports.ApiCount,$exports.Count,$peHash)
