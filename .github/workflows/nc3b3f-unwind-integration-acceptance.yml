@@ -85,7 +85,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nc3b3f-unwind-acceptance-\${{ github.ref }}
+  group: nc3b3f-unwind-acceptance-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -93,14 +93,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 120
     env:
-      EXPECTED_SOURCE_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
-      EXPECTED_BASE_REF: \${{ github.event.pull_request.base.ref || '' }}
-      SHARNOU_EXACT_HEAD_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Checkout exact candidate source commit
         uses: actions/checkout@v4
         with:
-          ref: \${{ env.EXPECTED_SOURCE_SHA }}
+          ref: ${{ env.EXPECTED_SOURCE_SHA }}
           fetch-depth: 1
 
       - name: Bind qualification to exact candidate head
@@ -218,7 +218,7 @@ jobs:
         shell: pwsh
         env:
           NC3B3F_STEP_RESULTS: >-
-            {"encoder":"\${{ steps.encoder.outcome }}","pe_integration":"\${{ steps.pe_integration.outcome }}","ownership":"\${{ steps.ownership.outcome }}","nc3a":"\${{ steps.nc3a.outcome }}","r26":"\${{ steps.r26.outcome }}","r27":"\${{ steps.r27.outcome }}","stage7a":"\${{ steps.stage7a.outcome }}","stack_probe":"\${{ steps.stack_probe.outcome }}","rbx":"\${{ steps.rbx.outcome }}","dll_exports":"\${{ steps.dll_exports.outcome }}","dll_host":"\${{ steps.dll_host.outcome }}","string_abi":"\${{ steps.string_abi.outcome }}","independent_pe":"\${{ steps.independent_pe.outcome }}","windows_os":"\${{ steps.windows_os.outcome }}"}
+            {"encoder":"${{ steps.encoder.outcome }}","pe_integration":"${{ steps.pe_integration.outcome }}","ownership":"${{ steps.ownership.outcome }}","nc3a":"${{ steps.nc3a.outcome }}","r26":"${{ steps.r26.outcome }}","r27":"${{ steps.r27.outcome }}","stage7a":"${{ steps.stage7a.outcome }}","stack_probe":"${{ steps.stack_probe.outcome }}","rbx":"${{ steps.rbx.outcome }}","dll_exports":"${{ steps.dll_exports.outcome }}","dll_host":"${{ steps.dll_host.outcome }}","string_abi":"${{ steps.string_abi.outcome }}","independent_pe":"${{ steps.independent_pe.outcome }}","windows_os":"${{ steps.windows_os.outcome }}"}
         run: |
           $actual = (git rev-parse HEAD).Trim()
           if ($actual -ne $env:EXPECTED_SOURCE_SHA) { throw 'Aggregate checkout differs from exact candidate SHA.' }
@@ -244,7 +244,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nc3b3f-unwind-integration-\${{ github.run_id }}-attempt-\${{ github.run_attempt }}
+          name: nc3b3f-unwind-integration-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: |
             Build/NC3B/IntegrationAcceptance/
             Build/NC3B/FunctionOwnership/
