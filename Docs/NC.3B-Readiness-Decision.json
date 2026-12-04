@@ -173,6 +173,43 @@
           "sha256": "b8c4a251612f0017ff4b816551cd51e9391833d9709d6876e2c9784111bcec33"
         }
       }
+    },
+    "nc3b_current_candidate": {
+      "head": "2e303b5f27ca2da9a527b2a68dd23fbf015bebc1",
+      "run_id": 47354563013,
+      "job_id": 145115539780,
+      "conclusion": "success",
+      "nc3a_contract": {
+        "passed": 62,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "r26": {
+        "passed": 170,
+        "failed": 0
+      },
+      "r27_1_to_r27_10": {
+        "passed": 158,
+        "failed": 0
+      },
+      "stage7a": {
+        "passed": 23,
+        "failed": 0
+      },
+      "stack_probe": {
+        "passed": 4,
+        "failed": 0
+      },
+      "r2710_evidence_binding": {
+        "status": "PASS",
+        "tracked_inputs": 124
+      },
+      "artifact": {
+        "id": 15851541082,
+        "size_bytes": 12205,
+        "sha256": "08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1"
+      }
     }
   },
   "blockers": [
