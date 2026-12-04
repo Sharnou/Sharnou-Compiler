@@ -162,12 +162,12 @@ try {
 
     $script:nativeType = New-NativeInteropType
     $loadArgs = [object[]]::new(1); $loadArgs[0] = [string]$dllPath
-    $script:module = [IntPtr]$script:nativeType.GetMethod('LoadLibraryW').Invoke([object]::Null,$loadArgs)
+    $script:module = [IntPtr]$script:nativeType.GetMethod('LoadLibraryW').Invoke($null,$loadArgs)
     Record-Result -Name 'LoadLibraryW loads the Sharnou-generated ABI test DLL' -Success ($script:module -ne [IntPtr]::Zero)
     if ($script:module -eq [IntPtr]::Zero) { throw 'LoadLibraryW returned NULL.' }
 
     $getArgs = [object[]]::new(2); $getArgs[0] = $script:module; $getArgs[1] = 'Sharnou_RE_RbxAbiProbe'
-    $functionPointer = [IntPtr]$script:nativeType.GetMethod('GetProcAddress').Invoke([object]::Null,$getArgs)
+    $functionPointer = [IntPtr]$script:nativeType.GetMethod('GetProcAddress').Invoke($null,$getArgs)
     Record-Result -Name 'GetProcAddress resolves the exact RBX probe export' -Success ($functionPointer -ne [IntPtr]::Zero)
     if ($functionPointer -eq [IntPtr]::Zero) { throw 'RBX probe export was not found.' }
 
@@ -198,7 +198,7 @@ try {
     $bytes.AddRange([byte[]]@(0x49,0xBB)); $bytes.AddRange([BitConverter]::GetBytes([UInt64]$functionPointer.ToInt64())) # mov r11,target
     $bytes.AddRange([byte[]]@(0x41,0xFF,0xD3,0x48,0x89,0xD8,0x48,0x83,0xC4,0x20,0x5B,0xC3)) # call r11; mov rax,rbx; add rsp,32; pop rbx; ret
     $shimCode = $bytes.ToArray()
-    $script:shimMemory = [IntPtr]$script:nativeType.GetMethod('VirtualAlloc').Invoke([object]::Null,[object[]]@([IntPtr]::Zero,[UIntPtr]::new([UInt64]4096),[UInt32]0x3000,[UInt32]0x04))
+    $script:shimMemory = [IntPtr]$script:nativeType.GetMethod('VirtualAlloc').Invoke($null,[object[]]@([IntPtr]::Zero,[UIntPtr]::new([UInt64]4096),[UInt32]0x3000,[UInt32]0x04))
     Record-Result -Name 'VirtualAlloc reserves a test thunk page' -Success ($script:shimMemory -ne [IntPtr]::Zero)
     if ($script:shimMemory -eq [IntPtr]::Zero) { throw 'VirtualAlloc failed for the RBX caller thunk.' }
     [Runtime.InteropServices.Marshal]::Copy($shimCode,0,$script:shimMemory,$shimCode.Length)
@@ -214,7 +214,7 @@ try {
     $protectArgs[1] = [UIntPtr]::new([UInt64]4096)
     $protectArgs[2] = [UInt32]0x20 # PAGE_EXECUTE_READ
     $protectArgs[3] = $oldProtect
-    $isRx = [bool]$script:nativeType.GetMethod('VirtualProtect').Invoke([object]::Null,$protectArgs)
+    $isRx = [bool]$script:nativeType.GetMethod('VirtualProtect').Invoke($null,$protectArgs)
     Record-Result -Name 'Caller thunk page is changed from RW to RX before execution' -Success $isRx
     if (-not $isRx) { throw 'VirtualProtect could not set PAGE_EXECUTE_READ on caller thunk.' }
 
@@ -222,7 +222,7 @@ try {
     $addArgs[0] = $script:functionTable
     $addArgs[1] = [UInt32]1
     $addArgs[2] = [UInt64]$script:shimMemory.ToInt64()
-    $addResult = [byte]$script:nativeType.GetMethod('RtlAddFunctionTable').Invoke([object]::Null,$addArgs)
+    $addResult = [byte]$script:nativeType.GetMethod('RtlAddFunctionTable').Invoke($null,$addArgs)
     $script:functionTableRegistered = ($addResult -ne 0)
     Record-Result -Name 'RtlAddFunctionTable registers the test caller prologue/unwind description' -Success $script:functionTableRegistered
     if (-not $script:functionTableRegistered) { throw 'RtlAddFunctionTable rejected the test thunk unwind record.' }
@@ -269,13 +269,13 @@ try {
     exit 1
 } finally {
     if ($script:functionTableRegistered -and $null -ne $script:nativeType) {
-        try { $null = $script:nativeType.GetMethod('RtlDeleteFunctionTable').Invoke([object]::Null,[object[]]@($script:functionTable)) } catch { }
+        try { $null = $script:nativeType.GetMethod('RtlDeleteFunctionTable').Invoke($null,[object[]]@($script:functionTable)) } catch { }
     }
     if ($script:shimMemory -ne [IntPtr]::Zero -and $null -ne $script:nativeType) {
-        try { $null = $script:nativeType.GetMethod('VirtualFree').Invoke([object]::Null,[object[]]@($script:shimMemory,[UIntPtr]::new([UInt64]0),[UInt32]0x8000)) } catch { }
+        try { $null = $script:nativeType.GetMethod('VirtualFree').Invoke($null,[object[]]@($script:shimMemory,[UIntPtr]::new([UInt64]0),[UInt32]0x8000)) } catch { }
     }
     if ($script:module -ne [IntPtr]::Zero -and $null -ne $script:nativeType) {
-        try { $null = $script:nativeType.GetMethod('FreeLibrary').Invoke([object]::Null,[object[]]@($script:module)) } catch { }
+        try { $null = $script:nativeType.GetMethod('FreeLibrary').Invoke($null,[object[]]@($script:module)) } catch { }
     }
     foreach ($ptr in $script:allocations) {
         if ($ptr -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal($ptr) }
