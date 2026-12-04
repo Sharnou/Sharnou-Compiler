@@ -250,8 +250,8 @@ try {
         schema_id = 'SHARNOU.NC3B2_RBX_ABI_PRESERVATION_EVIDENCE'
         schema_version = '1.0.0'
         repository = 'Sharnou/Sharnou-Compiler'
-        branch = 'nc3b/readiness-audit'
-        source_head_sha = [string]$env:GITHUB_SHA
+        branch = if (-not [string]::IsNullOrEmpty([string]$env:QUALIFIED_SOURCE_REF)) { [string]$env:QUALIFIED_SOURCE_REF } elseif (-not [string]::IsNullOrEmpty([string]$env:GITHUB_HEAD_REF)) { [string]$env:GITHUB_HEAD_REF } else { [string]$env:GITHUB_REF_NAME }
+        source_head_sha = (& git rev-parse HEAD).Trim()
         workflow_run_id = [string]$env:GITHUB_RUN_ID
         workflow_run_attempt = [string]$env:GITHUB_RUN_ATTEMPT
         runner_os = [string]$env:RUNNER_OS
@@ -265,7 +265,7 @@ try {
         verifier_sha256 = Get-FileSha256 -Path $verifier
         fixture_sha256 = Get-FileSha256 -Path $source
         test_sha256 = Get-FileSha256 -Path $MyInvocation.MyCommand.Path
-        saved_frame_displacement = $sequence.StackTrimDisplacement
+        stack_trim_displacement = $sequence.StackTrimDisplacement
         prologue_push_offset = $sequence.ProloguePushOffset
         body_clobber_offset = $sequence.ClobberOffset
         legal_epilogue_offset = $sequence.EpilogueOffset
