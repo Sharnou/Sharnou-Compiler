@@ -2597,3 +2597,14 @@ This work is discovery-only. Current-release source boundary remains CLOSED BY E
 
 ### Qualification
 The two existing Windows workflows passed on the starting documentation head `4134ce0f1b26b0a882621ec0b0b63f43bd9b4f1a`: Stage 7A run `47324819733` and DLL Export Profile run `47324819701`. Those results predate the source-audit documentation commits and do not qualify the new final documentation head. Exact-head Windows workflow recheck is required after this session's final commit.
+
+
+### Repository persistence / final-session checkpoint — 2026-12-04
+
+- GitHub source audit report created: `Docs/H4.0-E.3.6.5.5-GitHub-Source-Repository-Audit.md` (commit `3b586fa6fac93730e6656718cb12cb5d4508c564`).
+- Intel request updated to state that `intel/SDM` preview data is outside the Version 093 request and requires a separate exact-commit/XED-lineage addendum if selected (commit `94dd41a84d47895573abd3f8fe8930a8a61703e8`).
+- AMD request updated with the PPR discovery leads and the unresolved Publication 56176 Model 31h/71h identity conflict (commit `c4d15364b03ddade504c97a1ce76c4d038867ca7`).
+- Authority-reentry plan and README linked the new audit; issue register updated (commits `473364983a2af8701860976b920f78cc1950f3f0`, `f9fca1cf1fbab57a549d9064d8d0e8d8ffae2069`, `15d9e5e5dfdd8bce55036756b4d6753b0a960c4e`).
+- GitHub issue #8 body updated; source-research findings posted to #133, #134 and #8.
+- The exact source-research boundary remains metadata/readme/notice/tree-only. No instruction XML, compressed data payload, PPR archive, PDF, or third-party mirror was acquired or ingested.
+- Windows exact-head workflows were started on predecessor documentation head `15d9e5e5dfdd8bce55036756b4d6753b0a960c4e`: Stage 7A run `47328449235` and DLL Export Profile run `47328449181` were IN_PROGRESS at the last check. They are not passes for the subsequent session-state commit; final-head qualification must be checked independently.
