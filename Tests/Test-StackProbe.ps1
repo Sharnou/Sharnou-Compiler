@@ -78,7 +78,7 @@ try {
 
     $image = [IO.File]::ReadAllBytes($output)
     $text = Get-TextSection -Bytes $image
-    $prefix = [byte[]]@(0x55, 0x48, 0x89, 0xE5, 0x49, 0x89, 0xE2, 0x49, 0x81, 0xEA)
+    $prefix = [byte[]]@(0x55, 0x49, 0x89, 0xE2, 0x49, 0x81, 0xEA) # PUSH RBP; stack probe now begins before post-allocation RBP establishment
     $start = Find-Pattern -Bytes $image -Start $text.Offset -Length $text.Size -Pattern $prefix
     if ($start -lt 0) { throw 'Expected stack-probe prologue prefix was not found.' }
     $frameSize = [BitConverter]::ToUInt32($image, $start + $prefix.Length)

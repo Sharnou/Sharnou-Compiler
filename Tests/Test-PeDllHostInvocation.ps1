@@ -27,9 +27,23 @@ function Get-FileSha256 {
     try { return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
     finally { $sha.Dispose(); $stream.Dispose() }
 }
+function New-DynamicAssembly {
+    param([Reflection.AssemblyName] $Name)
+    $method = [Reflection.Emit.AssemblyBuilder].GetMethod(
+        'DefineDynamicAssembly',
+        [Reflection.BindingFlags]::Public -bor [Reflection.BindingFlags]::Static,
+        $null,
+        [Type[]]@([Reflection.AssemblyName],[Reflection.Emit.AssemblyBuilderAccess]),
+        $null
+    )
+    if ($null -ne $method) {
+        return $method.Invoke($null,[object[]]@($Name,[Reflection.Emit.AssemblyBuilderAccess]::Run))
+    }
+    return [AppDomain]::CurrentDomain.DefineDynamicAssembly($Name,[Reflection.Emit.AssemblyBuilderAccess]::Run)
+}
 function New-NativeInteropType {
     $assemblyName = New-Object Reflection.AssemblyName('SharnouNativeInterop')
-    $assembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly($assemblyName, [Reflection.Emit.AssemblyBuilderAccess]::Run)
+    $assembly = New-DynamicAssembly -Name $assemblyName
     $module = $assembly.DefineDynamicModule('SharnouNativeInteropModule')
     $typeBuilder = $module.DefineType('SharnouNativeInteropMethods', [Reflection.TypeAttributes]::Public -bor [Reflection.TypeAttributes]::Abstract -bor [Reflection.TypeAttributes]::Sealed)
     $attrs = [Reflection.MethodAttributes]::Public -bor [Reflection.MethodAttributes]::Static -bor [Reflection.MethodAttributes]::PinvokeImpl
@@ -181,7 +195,7 @@ try {
     if ($script:dllModule -eq [IntPtr]::Zero) { throw 'LoadLibraryW returned NULL.' }
 
     $assemblyName = New-Object Reflection.AssemblyName('SharnouExportDelegate')
-    $delegateAssembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly($assemblyName, [Reflection.Emit.AssemblyBuilderAccess]::Run)
+    $delegateAssembly = New-DynamicAssembly -Name $assemblyName
     $delegateModule = $delegateAssembly.DefineDynamicModule('SharnouExportDelegateModule')
     $delegateType = New-DecoderDelegateType -Module $delegateModule
 
