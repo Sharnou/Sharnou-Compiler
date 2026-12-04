@@ -62,11 +62,25 @@ function Read-PeExceptionDirectory {
     return [pscustomobject]@{rva=$exceptionRva;size=$exceptionSize}
 }
 
+function Test-SchemaShape {
+    param([object]$Value,[object]$SchemaNode)
+    if($null -eq $Value -or $null -eq $SchemaNode -or $null -eq $SchemaNode.properties) { return $false }
+    $allowed=@($SchemaNode.properties.PSObject.Properties.Name)
+    $required=@($SchemaNode.required)
+    $actual=@($Value.PSObject.Properties.Name)
+    foreach($key in $required) { if($actual -notcontains [string]$key) { return $false } }
+    foreach($key in $actual) { if($allowed -notcontains [string]$key) { return $false } }
+    return $true
+}
+
 try {
     if(-not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess) { throw 'NC.3B.3B qualification requires 64-bit Windows and 64-bit PowerShell.' }
-    foreach($required in @($compiler,$encoder,$peVerifier,$independentVerifier)) {
+    $manifestSchemaPath=Join-Path $repoRoot 'Schemas\NC3B\UNWIND-INFO-Encoding-Manifest-v1.schema.json'
+    foreach($required in @($compiler,$encoder,$peVerifier,$independentVerifier,$manifestSchemaPath)) {
         if(-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required source is missing: $required" }
     }
+    $manifestSchema=Get-Content -LiteralPath $manifestSchemaPath -Raw | ConvertFrom-Json
+    Record-Result -Name 'UNWIND_INFO manifest JSON Schema parses and declares closed root object' -Success ($manifestSchema.type -ceq 'object' -and $manifestSchema.additionalProperties -eq $false)
     $head=(& git -C $repoRoot rev-parse HEAD).Trim()
     if($head -notmatch '^[a-fA-F0-9]{40}$') { throw 'Could not read exact source head.' }
     if([string]$env:SHARNOU_EXACT_HEAD_SHA -notmatch '^[a-fA-F0-9]{40}$' -or $env:SHARNOU_EXACT_HEAD_SHA -cne $head) {
@@ -220,6 +234,11 @@ print("UNWIND_INFO encoder exact-head test");
     & $independentVerifier -BinaryPath ($dllPath+'.unwindinfo.bin') -ManifestPath ($dllPath+'.unwindinfo.json')
     Record-Result -Name 'Independent verifier accepts DLL UNWIND_INFO records and manifest' -Success $true
     $dllManifest=Get-Content -LiteralPath ($dllPath+'.unwindinfo.json') -Raw | ConvertFrom-Json
+    Record-Result -Name 'DLL UNWIND_INFO manifest matches schema root shape' -Success (Test-SchemaShape -Value $dllManifest -SchemaNode $manifestSchema)
+    $recordSchema=$manifestSchema.'$defs'.record
+    $operationSchema=$manifestSchema.'$defs'.decodedOperation
+    Record-Result -Name 'Every DLL encoded record matches schema property allowlist and required fields' -Success (@($dllManifest.records | Where-Object { -not (Test-SchemaShape -Value $_ -SchemaNode $recordSchema) }).Count -eq 0)
+    Record-Result -Name 'Every decoded DLL operation matches schema property allowlist and required fields' -Success (@($dllManifest.records | ForEach-Object { $_.operation_records } | Where-Object { -not (Test-SchemaShape -Value $_ -SchemaNode $operationSchema) }).Count -eq 0)
     Record-Result -Name 'DLL metadata source SHA is exact workflow head' -Success ([string]$dllManifest.source_commit -ceq $head)
     Record-Result -Name 'DLL has four encoded function records' -Success ([int]$dllManifest.record_count -eq 4)
     $dllException=Read-PeExceptionDirectory -Path $dllPath
@@ -231,6 +250,9 @@ print("UNWIND_INFO encoder exact-head test");
     & $independentVerifier -BinaryPath ($exePath+'.unwindinfo.bin') -ManifestPath ($exePath+'.unwindinfo.json')
     Record-Result -Name 'Independent verifier accepts executable UNWIND_INFO records and manifest' -Success $true
     $exeManifest=Get-Content -LiteralPath ($exePath+'.unwindinfo.json') -Raw | ConvertFrom-Json
+    Record-Result -Name 'Executable UNWIND_INFO manifest matches schema root shape' -Success (Test-SchemaShape -Value $exeManifest -SchemaNode $manifestSchema)
+    Record-Result -Name 'Executable records match schema property allowlist and required fields' -Success (@($exeManifest.records | Where-Object { -not (Test-SchemaShape -Value $_ -SchemaNode $recordSchema) }).Count -eq 0)
+    Record-Result -Name 'Executable decoded operations match schema property allowlist and required fields' -Success (@($exeManifest.records | ForEach-Object { $_.operation_records } | Where-Object { -not (Test-SchemaShape -Value $_ -SchemaNode $operationSchema) }).Count -eq 0)
     Record-Result -Name 'Executable metadata source SHA is exact workflow head' -Success ([string]$exeManifest.source_commit -ceq $head)
     $exeException=Read-PeExceptionDirectory -Path $exePath
     Record-Result -Name 'NC.3B.3B does not modify executable PE Exception Directory index 3' -Success ($exeException.rva -eq 0 -and $exeException.size -eq 0)
