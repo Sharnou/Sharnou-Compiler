@@ -109,13 +109,23 @@ The original frozen Tests/Test-Stage7A.ps1 was restored unchanged (blob 80d8df1c
 
 **Disposition:** NC.3B.1 = WINDOWS_CI_PASS_PAGE_PROBE_AND_LARGE_FRAME. This stack-probe blocker is closed within the stated test boundary; RBX preservation, unwind policy and result-buffer ABI remain open.
 
-#### Blocker C — unwind metadata is absent / not qualified
+#### Blocker C — PE unwind metadata absent / OS unwinder not qualified — DESIGN REVIEW COMPLETE, IMPLEMENTATION OPEN
 
-The current PE writer emits four sections for EXE (`.text`, `.rdata`, `.idata`, `.reloc`) and five for the restricted DLL profile (plus `.edata`). It does not generate `.pdata` / `.xdata` function unwind tables, and the current verifier does not validate a populated Exception Directory. There is no exact-head Windows test invoking OS stack unwinding through a Sharnou-generated nonleaf function.
+The current PE writer emits four sections for EXE (.text, .rdata, .idata, .reloc) and five for the restricted DLL profile (plus .edata). It does not generate .pdata/.xdata, leaves the PE Exception Directory (data-directory index 3, optional-header offsets +136/+140) zero, and the current verifier enforces the old 4/5-section shape without parsing a runtime-function table. No Windows test has used RtlLookupFunctionEntry/RtlVirtualUnwind against a Sharnou-generated nonleaf function.
 
-Microsoft documents that nonleaf functions with stack allocation/calls require unwind information for Windows x64 exception handling and stack unwinding. citeturn403534search0turn403534search11
+Microsoft's current x64 exception-handling documentation states that a runtime-function table entry is required for functions that allocate stack or call another function; the table is placed in .pdata, with function unwind information in .xdata. The RUNTIME_FUNCTION entries are image-relative and sorted. UNWIND_INFO records the prologue effects and nonvolatile-register save locations. citeturn514491view0turn342653search1
 
-**Disposition:** preserve as a separate ABI readiness issue. For a production-safe exported CPUID call, decide and test whether the primitive can be a true leaf routine and how the surrounding Sharnou call path is unwound; otherwise implement PE unwind metadata and verifier coverage. No exception/unwind compatibility claim is made here.
+**NC.3B.3 design review:** report Docs/NC.3B.3-Win64-Unwind-Metadata-Readiness-Design.md. The current prologue is a plausible encodable shape:
+- PUSH RBP: UWOP_PUSH_NONVOL, RBP register code 5, code offset 1.
+- MOV RBP,RSP: UWOP_SET_FPREG, RBP frame register code 5, frame offset zero (RBP is established when it equals RSP, before the fixed allocation).
+- the page-probe loop uses volatile RAX/R10 and does not modify RSP; its volatile moves/touches have no nonvolatile unwind records.
+- final SUB RSP,FrameSize: UWOP_ALLOC_LARGE, using info 0 with size/8 for allocations up to 512K-8, or info 1 with the unscaled 32-bit size above that.
+
+The 4-bit FrameOffset field is scaled by 16 and ranges 0–240; this does not itself block the current prologue because RBP is set before SUB RSP with a zero offset. The fixed allocation is then separately represented by UWOP_ALLOC_LARGE. This is an encoding design inference, not verified by an OS unwind test. Any RBX save needed by the real CPUID adapter must be included in its prologue as UWOP_SAVE_NONVOL / UWOP_SAVE_NONVOL_FAR (or use validated chained unwind ranges); the current B.2 test-only RBX save happens in the body and is not unwind-described.
+
+A separate code-layout blocker was found: DynamicLibrary arithmetic/builtin failures jump to one shared __runtime_fail tail, whose epilogue consumes whichever function's RBP frame is active. One RUNTIME_FUNCTION record cannot describe that same shared code address with multiple caller-specific function ranges/frame sizes. The B.3 implementation should emit per-function failure epilogues within each function's code range or use rigorously validated non-overlapping split ranges/chained unwind information.
+
+**Disposition:** NC.3B.3 = DESIGN_REVIEW_COMPLETE / IMPLEMENTATION_NOT_STARTED / NOT_WINDOWS_QUALIFIED. The next implementation must add .pdata/.xdata, Exception Directory emission, complete non-overlapping function ranges, per-function error epilogues, verifier/mutant coverage, and native OS lookup/unwind tests. Do not treat this static design review as closing the unwind blocker.
 
 ### 3.3 Four-register result representation — DESIGN DECISION REQUIRED
 
@@ -192,7 +202,7 @@ The original Stage 7A and DLL workflows remain byte-identical because their iden
 | RBX nonvolatile preservation | Gated RBX save/restore emitter; 12/12 Windows tests; caller observed sentinel 0xA1B2C3D4E5F60718 | WINDOWS CI PASS — NC.3B.2 FIXTURE ONLY |
 | Existing Win64 4-slot ABI | Native DLL host tests 33/33 and String ABI 11/11 | PARTIALLY QUALIFIED |
 | Large-frame stack probing | Sharnou-owned page stepping, exact target touch, native 0x36A0 frame; Windows run 47352333507 and isolated 47352234261 | WINDOWS CI PASS — NC.3B.1 |
-| Windows x64 unwind information | No .pdata/.xdata or Exception Directory test | NOT QUALIFIED |
+| Windows x64 unwind information | NC.3B.3 design pinned RUNTIME_FUNCTION/.pdata/.xdata, UNWIND_INFO operations, and shared-error-tail issue; no implementation or OS test yet | DESIGN COMPLETE / IMPLEMENTATION BLOCKED |
 | Direct CPUID imports | Instruction itself needs no import | NO CHANGE REQUIRED |
 | Processor-group API imports | Not in current IAT/verifier set | NOT IMPLEMENTED |
 | Native Windows test harness | EXE + DLL build/load/run suites exist | PRESENT |
@@ -230,7 +240,7 @@ A processor CPUID profile is processor identification/capability observation, no
 1. Freeze the binary request/result/status wire contract and Sharnou Engine-owned memory ownership interface.
 2. COMPLETE — NC.3B.1 Sharnou-owned page probe, Windows native 0x36A0 large-frame execution and emitted-sequence verification.
 3. COMPLETE FOR THE SAVE/RESTORE PRIMITIVE ONLY — NC.3B.2 emitted-byte check and native host caller-sentinel passed 12/12. Still required: CPUID EBX capture-before-restore ordering in B.5/B.6.
-4. Close the Windows x64 unwind strategy for the CPUID call boundary and surrounding Sharnou caller, including exception/failure paths.
+4. IMPLEMENT AND WINDOWS-QUALIFY NC.3B.3 .pdata/.xdata, Exception Directory, non-overlapping function ranges, per-function failure epilogues and OS unwind behavior.
 5. Implement a CPUID-specific result adapter and tests for exact EAX/ECX leaf/subleaf inputs and atomic EAX/EBX/ECX/EDX output, including a nonzero subleaf.
 6. Verify the generated PE import table; direct CPUID must not add unapproved imports.
 7. PASS on current candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1, Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013): NC.3A 62/62, R2.6 170/170, R2.7 158/158, Stage 7A 23/23 and NC.3B.1 stack probe. DLL/host/ABI regressions passed on preceding code/test head 1d18c5110fa23061510c86f928b3da0a9d985256.
@@ -246,7 +256,7 @@ Until every GO gate is proven, implementation_authorized=false.
 |---|---|---|---|
 | **NC.3B.1** | Win64 stack-probe correction | COMPLETE; Sharnou-owned page-by-page touching before SUB RSP | Windows 4/4 probe tests and native 0x36A0 frame run; exact evidence in Section 11 |
 | **NC.3B.2** | RBX nonvolatile save/restore primitive | COMPLETE for the gated test fixture: save, deliberate clobber, same-slot restore, native caller sentinel | 12/12 on exact head 60dfda74a9efc0dec565a9ccf9f28a1e1d048b6e; runs 47357551459/47357551404 |
-| **NC.3B.3** | Unwind/exception boundary | Decide leaf/nonleaf strategy; constrain or implement .pdata/.xdata and Exception Directory handling | OS unwind/exception tests prove the selected strategy |
+| **NC.3B.3** | PE unwind metadata and OS unwinder | DESIGN COMPLETE; add .pdata/.xdata, Exception Directory, per-function ranges/failure epilogues and native verifier tests | RtlLookupFunctionEntry + RtlVirtualUnwind + real OS unwind/exception test on generated Sharnou code |
 | **NC.3B.4** | CPUID request/result wire ABI | Freeze 8-byte request, 16-byte little-endian four-register response, status, ownership/lifetime and bounds | Schema, host-buffer and malformed-length tests; no CPUID execution |
 | **NC.3B.5** | CPUID backend emitter fixture | Validate instruction bytes and output staging without executing CPUID | Static byte checks and PE import verification; execution remains disabled |
 | **NC.3B.6** | Exact-head CPUID execution gate | Formal GO/NO-GO review after B.2–B.5; only then authorize one CPUID query path | Windows runtime tests for exact nonzero leaf/subleaf, atomic four-register output and RBX preservation |
@@ -294,3 +304,14 @@ The NC.3B branch workflow now reruns the NC.3A schema/semantic suite on the exac
 - An earlier B.2 harness attempt failed with a PowerShell 5.1 reflection error for `[object]::Null`; the test was corrected to pass `$null`, and both current-head workflows then passed. The failed attempt is retained in run history.
 - Only the test caller thunk has a dynamic runtime-function/unwind record. No Sharnou-generated PE .pdata/.xdata or Exception Directory was added; B.3 remains open.
 - No CPUID/XGETBV instruction was emitted or executed. Capture of the real CPUID EBX output before restoring RBX remains B.5/B.6 work. Overall status remains `NO_GO_FOR_CPUID_EXECUTION`.
+
+
+## 13. NC.3B.3 unwind readiness review — 2026-12-04
+
+- Design report: Docs/NC.3B.3-Win64-Unwind-Metadata-Readiness-Design.md.
+- Review baseline: 60dfda74a9efc0dec565a9ccf9f28a1e1d048b6e.
+- Static finding: no .pdata/.xdata sections, no Exception Directory (index 3), no RUNTIME_FUNCTION table, and no OS unwinder qualification exist in current PE output.
+- Encodable prologue candidate: PUSH RBP / MOV RBP,RSP / volatile page-probe / SUB RSP,FrameSize. Candidate unwind codes: UWOP_PUSH_NONVOL RBP, UWOP_SET_FPREG RBP with offset zero, UWOP_ALLOC_LARGE with the appropriate encoding. A future CPUID adapter must save RBX in its prologue and represent it with UWOP_SAVE_NONVOL/FAR or a separately qualified chained range.
+- Found code-layout problem: the DynamicLibrary shared __runtime_fail epilogue returns through the active function's RBP and cannot be represented by one fixed RUNTIME_FUNCTION range when each function has its own frame. Emit per-function error epilogues or formally split/chained ranges.
+- No unwind metadata was implemented in this review. No RtlLookupFunctionEntry/RtlVirtualUnwind or actual exception propagation test was run.
+- NC.3B.3 remains a hard blocker. CPUID/XGETBV remains not emitted or executed.
