@@ -1359,3 +1359,17 @@ Canonical blueprint: [H4.0-E.3.6.5-to-E.3.6.11-Implementation-Blueprint.md](H4.0
 - **E.3.6.11 — integration:** #146. Differential comparison, deterministic fuzz/mutation, mismatch ledger and hostile PE/import/export/relocation qualification.
 
 No issue is closed by this roadmap. No source payload was acquired, no corpus vector was created, and no decoder or DPRB execution was performed by this planning update. Preserve the existing source-acquisition hard stops and PR #128 OPEN / DRAFT / UNMERGED.
+
+
+## E.3.6.5 current-release boundary — 2026-12-04
+
+Canonical decision: `Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.md` and matching JSON. Enforcement: `Tools/E3_6_5_1/source_boundary.py`; adversarial suite: `Tests/E3_6_5_1/test_source_boundary.py`.
+
+**Current release: CLOSED BY EXCLUSION.** No normative source is admitted. This is an engineering admission boundary, not a legal conclusion. Independent substantive rights review is NOT RECORDED. Keep #133 and #134 OPEN for future source-specific positive admission.
+
+Exact code/test/workflow head `9df588f4a43d478e683afac9fdb995cf4be98b95`:
+- Windows E.3.6.5 run 47309662054/job 144961491422: SUCCESS, 88/88 tests; audit/activity scope reconciliation PASS; 13 source classes; allowlist 0; vectors 0; corpus NOT_FROZEN.
+- Metadata-only capture run 47309661987/job 144961513033: SUCCESS; 11 records / 105,260 bytes; no candidate dataset payload retrieval/parsing/retention; BinPrey LICENSE/NOTICE 404; artifact 15828876433 (2,986 bytes, SHA-256 `187fe79b75ed5f0d196c02f7752a7d8d4b8e231222f0622c0f82377695935745`).
+- Stage 7A/cross-artifact run 47309661959/job 144961457942: SUCCESS; R2.6 170; R2.7.1–R2.7.10 158; Stage 7A 23/23; evidence binding 124 inputs.
+
+Next: issue #141 may proceed with source-neutral schemas and coverage taxonomy only, marking all forms UNKNOWN_SOURCE or OUT_OF_SCOPE. #142 remains BLOCKED_NO_NORMATIVE_AUTHORITY; no corpus, Decoder A/B, DPRB or integration claims.
