@@ -227,28 +227,25 @@ The entry's unwind record must describe only genuine prologue operations. The ma
 
 ### 8.5 Initial version-1 profile forbids body-only nonvolatile save phases
 
-The NC.3B.3B initial encoder profile deliberately supports Flags=0 and does not implement UNW_FLAG_CHAININFO. Therefore, the initial NC.3B.3A implementation must not leave a nonvolatile register saved only during a body interval.
+The NC.3B.3B encoder supports Flags=0 and does not implement UNW_FLAG_CHAININFO. Therefore, NC.3B.3A v1 admits no body-only nonvolatile save interval and no split/chained RUNTIME_FUNCTION ranges.
 
 Required policy:
 - Determine each function's nonvolatile register clobber set before code emission.
-- Add the required nonvolatile registers to that function's prologue save list.
-- Push them after establishing RBP and before allocating the local frame; record one UWOP_PUSH_NONVOL per saved register.
-- Include the pushed-register bytes in the total RBP-relative frame extent; compute the SUB RSP amount separately so the final body RSP remains 16-byte aligned.
-- Restore registers in reverse push order using POP instructions in the epilogue. The legal epilogue begins with LEA RSP, negative-push-byte-count[RBP], followed by those POPs, POP RBP, RET.
-- Remove the redundant body-only save/restore sequences in StringEqual and MemoryFill once their function-wide prologues own RSI/RDI.
-- Make the opt-in NC.3B.2 RBX test intrinsic declare RBX as a function-wide nonvolatile clobber, so the compiler saves it in the prologue and restores it in the common epilogue; the intrinsic only performs the deliberate body clobber.
-- If a body operation cannot be converted to this full-function-save model or rewritten with volatile registers, stop NC.3B.3A and design a separately authorized chained/split-unwind extension before proceeding.
+- Emit the mandatory PUSH RBP, then push any additional nonvolatile GPRs required by that function (RBX, RSI, RDI, R12–R15).
+- Probe and allocate the local frame after the pushes, then establish the frame pointer with LEA RBP,[RSP+0xF0].
+- Record each PUSH_NONVOL, the ALLOC operation for the exact SUB RSP immediate only, and SET_FPREG for the final LEA.
+- Restore additional nonvolatile registers in reverse push order in the epilogue. The legal epilogue is LEA RSP,[RBP+SubAllocationBytes-0xF0], reverse-order POPs, POP RBP, RET.
+- Remove body-only save/restore sequences in StringEqual and MemoryFill once their function-wide prologues own RSI/RDI; rewrite them with volatile registers only if that preserves semantics and ABI constraints.
+- Make the opt-in NC.3B.2 RBX test intrinsic declare RBX as a function-wide nonvolatile clobber, so RBX is pushed in the prologue and restored by the common epilogue. The intrinsic body performs only the deliberate clobber.
+- If a body operation cannot be converted to a full-function prologue save or rewritten without nonvolatile clobbering, stop and design a separately reviewed CHAININFO extension; do not bypass the v1 constraint.
 
-For version 1, every nonvolatile register modified by a function is saved for the entire function lifetime in the admitted prologue. No body-phase split or chained RUNTIME_FUNCTION records are accepted.
-
-Update frame arithmetic explicitly:
-- FramePointerOffsetBytes = 0xF0; FrameRegister=RBP; FrameOffset=15.
-- Let n be the number of additional saved nonvolatile registers, excluding mandatory RBP. PushedNonvolatileBytes = 8 * (1+n), including saved RBP.
-- The function-entry RSP is 8 mod 16. After PUSH RBP and n additional pushes, the current RSP is (-8n) mod 16. Choose SubAllocationBytes = AlignUp(RequiredLocalBytes + 8*n, 16) - 8*n. This guarantees RequiredLocalBytes fit and body RSP is 16-byte aligned. Thus SubAllocationBytes is 0 mod 16 when n is even and 8 mod 16 when n is odd.
-- TotalStackDeltaBytes = PushedNonvolatileBytes + SubAllocationBytes; this is 8 mod 16 relative to function-entry RSP, as required to turn entry RSP (8 mod 16) into an aligned body RSP. Do not require the total delta itself to be 16-byte aligned.
-- The .xdata allocation unwind op describes SubAllocationBytes; each pushed register has its own UWOP_PUSH_NONVOL; UWOP_SET_FPREG describes the LEA RBP after allocation.
-- Local-slot displacement is SlotPosition-FramePointerOffsetBytes, not SlotPosition-FrameSize.
-
+Frame arithmetic:
+- n = number of extra saved nonvolatile GPRs, excluding mandatory RBP.
+- PushedNonvolatileBytes = 8*(1+n), including RBP.
+- RequiredLocalBytes = highest required frame slot/scratch extent.
+- SubAllocationBytes = AlignUp(RequiredLocalBytes + 8*n,16) - 8*n.
+- TotalStackDeltaBytes = PushedNonvolatileBytes + SubAllocationBytes. It is 8 mod16 relative to function-entry RSP and yields a 16-byte-aligned body RSP.
+- Frame register is RBP (code 5), FrameOffset nibble 15 (0xF0); local slots use displacement SlotPosition-0xF0.
 
 ### 8.6 NC.3B.2 RBX regression must keep its 12-case contract while changing its byte oracle
 
