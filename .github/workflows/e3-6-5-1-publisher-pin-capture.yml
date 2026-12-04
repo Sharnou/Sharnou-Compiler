@@ -56,6 +56,12 @@ jobs:
           python -m unittest discover -s Tests/E3_6_5_1 -p 'test_*.py' -v
           if ($LASTEXITCODE -ne 0) { throw 'E.3.6.5.1 offline regression tests failed.' }
 
+      - name: Validate committed source-eligibility audit
+        shell: pwsh
+        run: |
+          python Tools/E3_6_5_1/source_eligibility.py --audit Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json
+          if ($LASTEXITCODE -ne 0) { throw 'Committed E.3.6.5.1 source-eligibility audit did not pass its fail-closed validator.' }
+
       - name: Capture publisher license, notice and manifest metadata only
         shell: pwsh
         run: |
