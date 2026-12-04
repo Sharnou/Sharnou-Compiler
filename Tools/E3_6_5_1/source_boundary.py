@@ -225,17 +225,111 @@ def validate_decision(decision: Any) -> list[str]:
     return errors
 
 
+def validate_existing_records(audit: Any, matrix: Any) -> list[str]:
+    """Cross-check the new boundary against the previously committed B.1 records."""
+    errors: list[str] = []
+    if not isinstance(audit, dict):
+        return ["existing source audit must be a JSON object"]
+    if not isinstance(matrix, dict):
+        return ["existing activity matrix must be a JSON object"]
+
+    if audit.get("normative_corpus_allowlist") != []:
+        errors.append("existing audit normative_corpus_allowlist must remain empty")
+    governance = audit.get("governance", {})
+    expected_audit_flags = {
+        "vendor_source_acquisition_enabled": False,
+        "normative_corpus_frozen": False,
+        "normative_vector_count": 0,
+        "decoder_implementation_authorized": False,
+    }
+    for key, expected in expected_audit_flags.items():
+        if governance.get(key) != expected:
+            errors.append(f"existing audit governance.{key} must remain {expected!r}")
+    p22 = governance.get("p2_2_reconciliation", {})
+    if p22 and p22.get("b2_payload_acquisition_authorized") is not False:
+        errors.append("existing audit B.2 payload acquisition must remain unauthorized")
+
+    audit_sources = audit.get("sources")
+    if not isinstance(audit_sources, list):
+        errors.append("existing audit sources must be an array")
+        audit_sources = []
+    required_audit_ids = {"intel-sdm-normative-input", "amd-apm-derived-input"}
+    found_audit_ids: set[str] = set()
+    for index, source in enumerate(audit_sources):
+        if not isinstance(source, dict):
+            errors.append(f"existing audit sources[{index}] must be an object")
+            continue
+        source_id = source.get("id")
+        decisions = source.get("activity_decisions", {})
+        if source_id in required_audit_ids:
+            found_audit_ids.add(source_id)
+            if source.get("status") != "EXCLUDED":
+                errors.append(f"existing audit source {source_id} must remain EXCLUDED")
+        if isinstance(decisions, dict):
+            for activity, status in decisions.items():
+                if status == "ELIGIBLE":
+                    errors.append(f"existing audit source {source_id} activity {activity} cannot be ELIGIBLE")
+    for missing_id in sorted(required_audit_ids - found_audit_ids):
+        errors.append(f"existing audit is missing required vendor boundary {missing_id}")
+
+    if matrix.get("normative_allowlist") not in (None, []):
+        errors.append("existing matrix normative_allowlist must remain empty")
+    matrix_governance = matrix.get("governance", {})
+    for key, expected in {
+        "vendor_source_acquisition_enabled": False,
+        "b2_payload_acquisition_authorized": False,
+        "normative_corpus_frozen": False,
+        "decoder_implementation_authorized": False,
+    }.items():
+        if key in matrix_governance and matrix_governance.get(key) != expected:
+            errors.append(f"existing matrix governance.{key} must remain {expected!r}")
+
+    scopes = matrix.get("scope_records")
+    if not isinstance(scopes, list):
+        errors.append("existing activity matrix scope_records must be an array")
+        scopes = []
+    required_scope_ids = {"intel-sdm-revision-093-source", "amd-apm-derived-source"}
+    permanent_amd_id = "x86-net-amd-ppr-cpu-fields"
+    found_scope_ids: set[str] = set()
+    found_permanent_amd = False
+    for index, scope in enumerate(scopes):
+        if not isinstance(scope, dict):
+            errors.append(f"existing matrix scope_records[{index}] must be an object")
+            continue
+        scope_id = scope.get("scope_id")
+        decisions = scope.get("activity_decisions", {})
+        if scope_id in required_scope_ids:
+            found_scope_ids.add(scope_id)
+        if scope_id == permanent_amd_id:
+            found_permanent_amd = True
+            if scope.get("permanent_exclusion") is not True:
+                errors.append("AMD PPR-derived child scope must retain permanent_exclusion=true")
+        if isinstance(decisions, dict):
+            for activity, status in decisions.items():
+                if status == "ELIGIBLE":
+                    errors.append(f"existing matrix scope {scope_id} activity {activity} cannot be ELIGIBLE")
+    for missing_id in sorted(required_scope_ids - found_scope_ids):
+        errors.append(f"existing matrix is missing required vendor scope {missing_id}")
+    if not found_permanent_amd:
+        errors.append("existing matrix is missing permanent AMD PPR-derived field exclusion")
+    return errors
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--decision", required=True, help="Current-release source-boundary JSON")
+    parser.add_argument("--audit", required=True, help="Previously committed source eligibility audit JSON")
+    parser.add_argument("--matrix", required=True, help="Previously committed source/activity matrix JSON")
     args = parser.parse_args()
     try:
         decision = json.loads(Path(args.decision).read_text(encoding="utf-8"))
+        audit = json.loads(Path(args.audit).read_text(encoding="utf-8"))
+        matrix = json.loads(Path(args.matrix).read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        print(f"DECISION LOAD FAIL: {exc}", file=sys.stderr)
+        print(f"DECISION OR EXISTING RECORD LOAD FAIL: {exc}", file=sys.stderr)
         return 2
 
     errors = validate_decision(decision)
+    errors.extend(validate_existing_records(audit, matrix))
     if errors:
         for error in errors:
             print("FAIL: " + error, file=sys.stderr)
@@ -248,6 +342,7 @@ def main() -> int:
     print("CORPUS: NOT_FROZEN")
     print("LEGAL CONCLUSION: NONE")
     print("INDEPENDENT SUBSTANTIVE REVIEW: NOT_RECORDED")
+    print("EXISTING AUDIT / ACTIVITY MATRIX RECONCILIATION: PASS")
     return 0
 
 
