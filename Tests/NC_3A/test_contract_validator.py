@@ -284,7 +284,7 @@ class NC3AContractTests(unittest.TestCase):
         item["affinity_restore_status"] = "NOT_ATTEMPTED"
         self.assertInvalid(item)
 
-    def test_affinity_rejects_target_attribution_before_identity_mismatch(self):
+    def test_affinity_allows_no_attribution_before_identity_mismatch(self):
         item = affinity()
         item["current_processor_before"] = {"group": 0, "number": 0}
         item["observed_query_count"] = 0
@@ -328,8 +328,6 @@ class NC3AContractTests(unittest.TestCase):
         item["topology_after"][0]["active_count"] = 3
         item["topology_changed"] = True
         item["status"] = "PARTIAL"
-        item["expected_processors"].append({"group": 0, "number": 2})
-        item["missing_targets"].append({"group": 0, "number": 2})
         self.assertInvalid(item)
 
     def test_snapshot_accepts_unstable_topology_change(self):
@@ -337,8 +335,6 @@ class NC3AContractTests(unittest.TestCase):
         item["topology_after"][0]["active_count"] = 3
         item["topology_changed"] = True
         item["status"] = "UNSTABLE"
-        item["expected_processors"].append({"group": 0, "number": 2})
-        item["missing_targets"].append({"group": 0, "number": 2})
         self.assertValid(item)
 
     def test_snapshot_rejects_complete_with_missing_target(self):
