@@ -2386,3 +2386,33 @@ The native/compiler results are exact for `70c474`; they are not falsely relabel
 - The repository connector available in this session exposes read access to Actions runs and logs but no workflow-dispatch operation. No run was fabricated and no previous-head result is substituted for this commit.
 - Next qualification step: invoke both existing workflows from GitHub Actions for branch `audit/h4-e36-2-decoder-contract` at exact HEAD `e99a5d446ed7aacf8db35ba92eb4fd697b4104ae`, then inspect full job logs and bind the run IDs/artifacts to that commit.
 - B.1 remains PARTIAL_BLOCKED; B.2 remains blocked; normative allowlist and corpus remain zero; Decoder A/B are unauthorized and unimplemented; DPRB remains not run.
+
+
+## E.3.6.5–E.3.6.11 implementation blueprint generated — 2026-12-04
+
+### Work performed
+- Re-read the required current-branch AI preflight, session state, master development plan, issue register, README, the live E.3.6.5–E.3.6.12 roadmap, source/activity and candidate audit records, decoder architecture, vector contract, independent derivation contract, physical-read protocol, native ABI qualification document, relevant GitHub issues and PR #128.
+- Inspected branch `audit/h4-e36-2-decoder-contract` at starting HEAD `654e5ff2922bd18083ab84bf30c30cc24f496fba`. PR #128 was OPEN / DRAFT / UNMERGED.
+- Added `Docs/H4.0-E.3.6.5-to-E.3.6.11-Implementation-Blueprint.md`, expanding all seven milestones into dependency gates, source/right boundaries, catalog schemas, derivation requirements, independent decoder architectures, physical-read matrices, fuzzing and PE integration requirements.
+- Created issue #141 (E.3.6.6), #142 (E.3.6.7), #143 (E.3.6.8), #144 (E.3.6.9), #145 (E.3.6.10) and #146 (E.3.6.11). Updated #133 and #134 with blueprint references.
+- Updated this state record, the master plan, issue register, README navigation and canonical E.3.6.5–E.3.6.12 roadmap to link the new implementation blueprint.
+
+### Evidence classification
+- **REPOSITORY PRESENT / STATIC REVIEWED:** blueprint, milestone issue definitions and documentation links.
+- **NOT RUN:** no native decoder implementation, source payload processing, normative corpus construction, Windows build/test, hardware watchpoint calibration, DPRB or fuzz/PE integration execution was performed in this session.
+- Documentation/issue creation is not source-rights adjudication or milestone qualification.
+
+### Live milestone status (not promoted)
+| Milestone | Status |
+|---|---|
+| E.3.6.5 source eligibility | PARTIAL / BLOCKED; issue #133 and candidate audit #134–#140 remain active |
+| E.3.6.6 catalog/applicability | NOT CLOSED; issue #141 |
+| E.3.6.7 normative corpus | 0 / NOT_FROZEN; issue #142 |
+| E.3.6.8 Decoder A | NOT IMPLEMENTED; issue #143 |
+| E.3.6.9 Decoder B | NOT IMPLEMENTED; issue #144 |
+| E.3.6.10 DPRB on actual exports | NOT RUN; issue #145 |
+| E.3.6.11 differential/fuzz/PE integration | NOT COMPLETE; issue #146 |
+
+Intel SDM-derived automated processing/derived corpus use and AMD APM/PPR-derived reverse engineering remain excluded for the current release unless exact activity-specific permission is independently established. Do not obtain excluded source payloads or promote secondary/hardware observations into normative truth. The catalog may only claim a narrow source-backed profile. Decoder A/B remain gated on immutable corpus freeze.
+
+PR #128 remains OPEN / DRAFT / UNMERGED. The self-hosted DevAgent GitHub-auth milestone remains deferred until E.3.6.5–E.3.6.11 and the associated release gate are genuinely complete.
