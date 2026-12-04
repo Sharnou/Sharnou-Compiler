@@ -1,6 +1,6 @@
 # NC.3B.3A — Per-Function Failure-Path Ownership and Unwind-Safe Code Ranges
 
-**Status:** IMPLEMENTATION CONTRACT / NOT IMPLEMENTED / NOT QUALIFIED  
+**Status:** IMPLEMENTED / EXACT-HEAD WINDOWS CODE-LAYOUT QUALIFIED / WINDOWS OS UNWIND NOT YET QUALIFIED  
 **Baseline:** NC.3B.2 exact code/test/workflow head `60dfda74a9efc0dec565a9ccf9f28a1e1d048b6e`  
 **Parent:** NC.3B.3 Win64 unwind design review  
 **Purpose:** remove cross-function shared failure tails before static `.pdata`/`.xdata` emission.
@@ -153,7 +153,7 @@ A static range-map PASS does not qualify OS unwinding.
 - Preserve no-import DynamicLibrary output unless a separate future milestone explicitly changes that profile.
 - Keep all changes draft/unmerged until the exact-head Windows evidence and artifacts are independently inspected.
 
-**Current disposition:** implementation contract generated; compiler source is unchanged; NC.3B.3A remains NOT IMPLEMENTED / NOT QUALIFIED.
+**Historical disposition at specification publication:** implementation contract generated before the source patch. See Section 9 for the implemented source and exact-head Windows qualification record.
 
 
 ## 8. Additional exact-head unwind blockers discovered during source inspection
@@ -289,3 +289,30 @@ Set:
 This guarantees S >= R, S is a multiple of 8, and S mod 16 is 0 for even n / 8 for odd n. Starting from Windows x64 function-entry RSP mod16=8, PUSH RBP plus n extra pushes and SUB S yields body RSP mod16=0. P+S is therefore 8 mod16 relative to entry, not 0 mod16.
 
 Use checked integer arithmetic. Reject any underflow/overflow, S smaller than the highest frame slot extent, or S greater than the current Stage0 frame cap. The page-probe loop touches the exact S-byte target after the pushes; the 0xF0 frame-pointer anchor must lie inside the allocated region.
+
+## 9. Source implementation and exact-head Windows qualification
+
+**Implementation status:** the NC.3B.3A source changes, independent verifier, dedicated test harness, updated RBX and stack-probe byte oracles, and exact-head Windows workflow are implemented on `nc/nc-3b-3a-function-failure-ownership`.
+
+**Qualified source head:** `eb61078f527d27b8c57b86d8990bdb5c206de44d`.
+
+**Windows Actions run:** [47431356572 — NC.3B.3A Windows Function-Ownership Qualification](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47431356572). The run checked out the exact candidate SHA, completed successfully, and uploaded artifact `nc3b3a-function-ownership-47431356572-attempt-1` (artifact ID `15891593347`; SHA-256 `c4411545d31c77dee5258ff836a1a37501366fb080c6012bbc69bce6405f7410`).
+
+Observed exact-head results:
+
+| Suite | Result |
+|---|---:|
+| NC.3B.3A ownership, frame, prologue, epilogue and adversarial ledger tests | 56 passed / 0 failed / 0 skipped |
+| NC.3A contract | 62 passed |
+| R2.6 | 170 passed |
+| R2.7.1–R2.7.10 | 158 passed |
+| Stage 7A | 23/23 |
+| NC.3B.1 stack probe | 4/4 |
+| NC.3B.2 RBX ABI preservation | 12/12 |
+| PE32+ DLL export profile | 26/26 |
+| Native DLL host invocation | 33/33 |
+| Win64 string pointer/length ABI | 11/11 |
+
+The workflow reports success for every job step. These results qualify **NC.3B.3A code ownership and the emitted frame/prologue/epilogue layout** at the exact head above.
+
+**Explicit scope limit:** this is not Windows exception-unwind qualification. This milestone does not emit `.pdata`, `.xdata`, or `UNWIND_INFO`; it does not call or qualify `RtlLookupFunctionEntry` or `RtlVirtualUnwind`. Those remain downstream NC.3B.3B–3E gates. CPUID/XGETBV remain outside the implementation and test scope. PR #157 remains draft and unmerged pending review.
