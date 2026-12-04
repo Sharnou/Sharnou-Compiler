@@ -1322,3 +1322,35 @@ The no-contact processor-observation path is tracked by [issue #149](https://git
 User-PC policy: **Sharnou Engine.exe is the only program allowed to be downloaded and installed on the user's PC.** No external application, utility, package, driver, compiler, assembler, linker, toolchain or test runtime may be installed there. CI uses only pre-provisioned runner software; no package/toolchain installation.
 
 NC.3A does not execute CPUID/XGETBV, read XCR0, change affinity or qualify native behavior. NC.3B is the next scoped design/implementation gate and requires a separate Sharnou backend/import-table/ABI readiness review. E.3.6.5 source admission remains blocked; E.3.6.6 blocked; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+
+
+## NC.3B — Native CPUID readiness decision and NC.3B.1 repair (2026-12-04)
+
+Tracking: [NC.3B issue #151](https://github.com/Sharnou/Sharnou-Compiler/issues/151). Full audit: Docs/NC.3B-Native-CPUID-Readiness-Audit.md. Machine decision: Docs/NC.3B-Readiness-Decision.json.
+
+**Decision remains NO_GO_FOR_CPUID_EXECUTION.** The compiler has a literal AMD64 byte emitter and native Windows PE32+ build/run workflows, but it has no general instruction encoder, CPUID/XGETBV emitter, exact leaf/subleaf tests or atomic four-register output API. Three material readiness conditions remain: (1) RBX is a nonvolatile Windows x64 register and CPUID writes EBX; preservation is not yet implemented or tested, (2) the Windows x64 unwind policy and PE unwind metadata/OS tests are not qualified, and (3) the 8-byte request / 16-byte response buffer ABI, memory ownership, length guards and result status have not been frozen.
+
+### NC.3B.1 — stack-probe root cause fixed
+
+The previous generated prologue performed a single frame-size subtraction despite the compiler's minimum frame of 0x1110 bytes. A Sharnou-owned page-stepped stack probe was added; it touches each intermediate 4 KiB page and the exact target before changing RSP. It does not use __chkstk or any external CRT/compiler helper.
+
+Windows evidence on exact code/test/workflow head 1d18c5110fa23061510c86f928b3da0a9d985256:
+- [Run 47352333507](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333507): success; R2.6 170/170; R2.7.1–R2.7.10 158/158; frozen Stage 7A 23/23; NC.3B.1 stack-probe test succeeded; R2.7.10 evidence binding passed for 124 inputs.
+- [Run 47352333682](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333682): success; DLL profile 26/26; DLL host invocation 33/33; String ABI 11/11; Stage 7A 23/23; stack-probe 4/4.
+- [Isolated run 47352234261](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352234261): success 4/4, 0x36A0-byte frame, executable output 300, SHA-256 903C45CDF3A0BFE11F09B9D9EB0C34684F01610CAB00FF293C1CA571211D743F.
+
+The frozen Stage 7A file remains its original 23-case blob; stack-probe tests execute in a separate script/workflow step. No source pin used by the existing R2.7 evidence inventory was modified. The stack probe is now WINDOWS_CI_PASS within the tested 0x36A0-frame boundary. Exact 0x1000/0x1010 edge sizes and alternate page-size environments are useful follow-up tests; general unwind is a separate open issue.
+
+### Dependency-ordered milestones after NC.3B.1
+
+1. **NC.3B.2 — RBX nonvolatile preservation:** design and prove the leaf adapter/call-boundary register-save strategy, verify all argument/result values, and add a native caller-sentinel test before any CPUID execution.
+2. **NC.3B.3 — Windows x64 unwind policy:** decide whether the primitive can be a bounded leaf and close the caller's unwind obligations, or implement .pdata/.xdata, Exception Directory validation and OS unwind tests.
+3. **NC.3B.4 — Four-register wire ABI:** freeze the 8-byte leaf/subleaf request, 16-byte little-endian EAX/EBX/ECX/EDX response, status values, ownership/lifetime, non-null/range checks and exact buffer lengths.
+4. **NC.3B.5 — CPUID emitter fixture:** validate encoding and output staging with execution still disabled; no public builtin or runtime execution yet.
+5. **NC.3B.6 — CPUID GO/NO-GO checkpoint:** only after B.2–B.5 and exact-head Windows evidence; then authorize a single CPUID instruction path with nonzero-subleaf, atomic-four-register and RBX-preservation tests.
+6. **NC.3C — Processor-group API/import boundary:** coordinated Sharnou import table, PE linker and verifier support; missing-API behavior and group affinity tests.
+7. **NC.3D — XGETBV/XCR0:** require CPUID XSAVE and OSXSAVE, feature-specific state masks and additional OS permission checks.
+8. **NC.3E/3F — Provenance-bound profiles and per-logical-processor snapshots:** REA-reviewed feature maps, group identity, affinity restoration and topology-drift semantics.
+9. **NC.3G — Engine integration:** expose the capability only through Sharnou Engine.exe, with no separate user-PC program downloads or installs.
+
+REA remains mandatory before copying/adapting/redistributing any external source or data. SimNow remains quarantined; no vendor contact; no C++, C++ wrappers, CMake or external toolchain. The normative E.3.6.5–E.3.6.11 gates remain unchanged and blocked.
