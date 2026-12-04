@@ -1,0 +1,121 @@
+{
+  "schema_id": "sharnou.nc3.processor_observation_contract",
+  "schema_version": 1,
+  "status": "DESIGN_ONLY",
+  "implementation_authorized": false,
+  "target": "AMD64_WINDOWS",
+  "provenance_policy": {
+    "rea_required": true,
+    "vendor_contact": false,
+    "simnow_data": "QUARANTINED_NOT_ADMITTED",
+    "external_program_download_or_install": "PROHIBITED",
+    "cpp_wrappers": "PROHIBITED",
+    "cmake": "PROHIBITED",
+    "external_toolchain": "PROHIBITED"
+  },
+  "cpuid": {
+    "request": {
+      "leaf_eax": "uint32_exact",
+      "subleaf_ecx": "uint32_exact"
+    },
+    "result_registers": [
+      "EAX",
+      "EBX",
+      "ECX",
+      "EDX"
+    ],
+    "atomic_tuple": true,
+    "preserve_inputs": true,
+    "maximum_leaf_discovery": {
+      "basic_leaf": 0,
+      "extended_leaf": "0x80000000"
+    },
+    "unsupported_subleaf_requires_leaf_specific_rule": true
+  },
+  "query_status": [
+    "SUCCESS",
+    "UNSUPPORTED_LEAF",
+    "UNSUPPORTED_SUBLEAF",
+    "UNAVAILABLE",
+    "FAILED",
+    "NOT_ATTEMPTED",
+    "TOPOLOGY_CHANGED"
+  ],
+  "result_invariants": {
+    "registers_present_only_on_success": true,
+    "zero_tuple_valid_only_if_actually_returned": true,
+    "partial_register_tuple_is_failure": true
+  },
+  "feature_state": {
+    "cpuid_reported": [
+      "YES",
+      "NO",
+      "UNKNOWN"
+    ],
+    "os_usable": [
+      "YES",
+      "NO",
+      "UNKNOWN",
+      "NOT_APPLICABLE"
+    ],
+    "single_boolean_collapse_prohibited": true
+  },
+  "xgetbv": {
+    "index": 0,
+    "prerequisites": [
+      "CPUID.1:ECX[26] XSAVE == 1",
+      "CPUID.1:ECX[27] OSXSAVE == 1"
+    ],
+    "missing_prerequisite": "NOT_ATTEMPTED",
+    "record_xcr0_per_logical_processor": true,
+    "feature_specific_xcr0_masks": true,
+    "additional_os_permissions_must_be_verified": true
+  },
+  "windows_topology": {
+    "identity": [
+      "processor_group",
+      "group_relative_logical_processor_number"
+    ],
+    "logical_processor_not_physical_core": true,
+    "apis": [
+      "GetActiveProcessorGroupCount",
+      "GetActiveProcessorCount",
+      "GetCurrentProcessorNumberEx",
+      "SetThreadGroupAffinity",
+      "GetThreadGroupAffinity",
+      "GetLogicalProcessorInformationEx"
+    ],
+    "save_restore_affinity": true,
+    "topology_change_status": "TOPOLOGY_CHANGED"
+  },
+  "phases": [
+    "NC.3A_CONTRACT_SCHEMA_VALIDATOR",
+    "NC.3B_SHARNOU_CPUID_PRIMITIVE",
+    "NC.3C_LEAF_SUBLEAF_POLICY",
+    "NC.3D_XGETBV_XCR0",
+    "NC.3E_WINDOWS_GROUP_AFFINITY",
+    "NC.3F_IDENTITY_PROFILE",
+    "NC.3G_WINDOWS_QUALIFICATION"
+  ],
+  "exclusions": [
+    "C++",
+    "C++ wrappers",
+    "CMake",
+    "AOCL build system",
+    "SimNow data",
+    "external executables",
+    "external compilers",
+    "external assemblers",
+    "external linkers",
+    "vendor contact",
+    "normative decoder corpus",
+    "DPRB",
+    "E.3.6.11"
+  ],
+  "exit_criteria": {
+    "native_implementation": "NOT_STARTED",
+    "windows_qualification": "NOT_RUN",
+    "external_source_copy_count": 0,
+    "external_program_download_count": 0
+  }
+}
