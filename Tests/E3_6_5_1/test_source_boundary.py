@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Tools" / "E3_6_5_1"))
-from source_boundary import validate_decision
+from source_boundary import validate_decision, validate_existing_records
 
 
 class CurrentReleaseSourceBoundaryTests(unittest.TestCase):
@@ -91,6 +91,43 @@ class CurrentReleaseSourceBoundaryTests(unittest.TestCase):
         changed = copy.deepcopy(self.decision)
         changed["governance"]["independent_substantive_review_status"] = "ACCEPTED"
         self.assertTrue(any("NOT_RECORDED" in e for e in validate_decision(changed)))
+
+
+    def test_existing_audit_and_scope_matrix_reconcile(self):
+        audit = json.loads(
+            (ROOT / "Docs" / "H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json")
+            .read_text(encoding="utf-8")
+        )
+        matrix = json.loads(
+            (ROOT / "Docs" / "H4.0-E.3.6.5.1-Activity-Scope-Matrix.json")
+            .read_text(encoding="utf-8")
+        )
+        self.assertEqual(validate_existing_records(audit, matrix), [])
+
+    def test_existing_audit_cannot_enable_vendor_acquisition(self):
+        audit = json.loads(
+            (ROOT / "Docs" / "H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json")
+            .read_text(encoding="utf-8")
+        )
+        matrix = json.loads(
+            (ROOT / "Docs" / "H4.0-E.3.6.5.1-Activity-Scope-Matrix.json")
+            .read_text(encoding="utf-8")
+        )
+        audit["governance"]["vendor_source_acquisition_enabled"] = True
+        self.assertTrue(any("vendor_source_acquisition_enabled" in e for e in validate_existing_records(audit, matrix)))
+
+    def test_existing_matrix_cannot_remove_amd_ppr_permanent_exclusion(self):
+        audit = json.loads(
+            (ROOT / "Docs" / "H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json")
+            .read_text(encoding="utf-8")
+        )
+        matrix = json.loads(
+            (ROOT / "Docs" / "H4.0-E.3.6.5.1-Activity-Scope-Matrix.json")
+            .read_text(encoding="utf-8")
+        )
+        scope = next(x for x in matrix["scope_records"] if x["scope_id"] == "x86-net-amd-ppr-cpu-fields")
+        scope["permanent_exclusion"] = False
+        self.assertTrue(any("permanent_exclusion" in e for e in validate_existing_records(audit, matrix)))
 
     def test_personal_attestation_is_not_required(self):
         changed = copy.deepcopy(self.decision)
