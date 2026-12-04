@@ -117,6 +117,8 @@ print("NC3B3A ownership test");
     Record-Result -Name 'Every DLL branch edge conforms to v1 schema allowlist and required fields' -Success (@($dllLedger.branch_edges | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $branchEdgeSchema) }).Count -eq 0)
     Record-Result -Name 'Every DLL leaf range conforms to v1 schema allowlist and required fields' -Success (@($dllLedger.leaf_ranges | Where-Object { -not (Test-SchemaObjectShape -Record $_ -SchemaNode $leafRangeSchema) }).Count -eq 0)
     Record-Result -Name 'DLL ledger contains Alpha, Beta, Inner and Outer functions' -Success ($dllFunctions.Count -eq 4) -Detail "Observed $($dllFunctions.Count) records."
+    $unexpectedDllStartupOffsets = @($dllFunctions | Where-Object { $null -ne $_.entry_initialization_start_offset -or $null -ne $_.entry_initialization_end_offset }).Count
+    Record-Result -Name 'Non-entry DLL functions serialize both executable-startup offsets as null' -Success ($unexpectedDllStartupOffsets -eq 0) -Detail "Observed $unexpectedDllStartupOffsets DLL functions carrying executable-entry offsets."
     Record-Result -Name 'Every emitted function has a unique stable function identity' -Success (@($dllFunctions.function_id | Select-Object -Unique).Count -eq $dllFunctions.Count)
     Record-Result -Name 'Every emitted function owns a unique failure label' -Success (@($dllFunctions.failure_label | Select-Object -Unique).Count -eq $dllFunctions.Count)
     Record-Result -Name 'Arithmetic and runtime-check control-flow edges were recorded' -Success (@($dllLedger.branch_edges).Count -ge 4) -Detail "Observed $(@($dllLedger.branch_edges).Count) branches/calls."
