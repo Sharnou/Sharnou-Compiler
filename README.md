@@ -186,3 +186,14 @@ See [E.3.6.5.6 — AMD / ROCm GitHub Repository Audit and No-Contact Source Pivo
 - [NC.3 tracking issue #149](https://github.com/Sharnou/Sharnou-Compiler/issues/149)
 
 NC.3 is design-only. It specifies exact CPUID leaf/subleaf requests, atomic EAX/EBX/ECX/EDX results, separate CPUID-reported and OS-usable feature states, gated XGETBV/XCR0 checks, Windows processor-group/logical-processor snapshots, explicit outcomes, and mandatory REA licensing/provenance review. It does not implement or execute CPUID/XGETBV or qualify a native runtime.
+
+
+## NC.3A — Processor observation contract validation
+
+- [NC.3A contract schema](Schemas/NC3/processor-observation.schema.json)
+- [NC.3A validator](Tools/NC_3A/contract_validator.py)
+- [NC.3A adversarial tests](Tests/NC_3A/test_contract_validator.py)
+- [NC.3A Windows qualification report](Docs/NC.3A-Contract-Schema-and-Adversarial-Validation.md)
+- [NC.3A workflow](.github/workflows/nc3a-processor-contract.yml)
+
+NC.3A passed 62/62 on Windows Server 2025, exact code/test/workflow head `54b1e164e3dbb7146a4ef41edd6e95c4ebf364a3`, run [47343719150](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47343719150). This is static contract and adversarial-test qualification only; it does not execute CPUID/XGETBV or change affinity. The only program permitted to be downloaded and installed on the user's PC is **Sharnou Engine.exe**. CI used the runtime already provisioned on its hosted runner and did not install packages.
