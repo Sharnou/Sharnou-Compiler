@@ -243,9 +243,9 @@ For version 1, every nonvolatile register modified by a function is saved for th
 
 Update frame arithmetic explicitly:
 - FramePointerOffsetBytes = 0xF0; FrameRegister=RBP; FrameOffset=15.
-- PushedNonvolatileBytes = 8 * (1 + number of extra nonvolatile registers), including the mandatory saved RBP.
-- SubAllocationBytes is selected so RequiredLocalBytes are covered and PushedNonvolatileBytes + SubAllocationBytes preserves 16-byte body/call alignment. It is a multiple of 8 and may be 8 mod 16 when the extra-push count is odd.
-- TotalStackDeltaBytes = PushedNonvolatileBytes + SubAllocationBytes.
+- Let n be the number of additional saved nonvolatile registers, excluding mandatory RBP. PushedNonvolatileBytes = 8 * (1+n), including saved RBP.
+- The function-entry RSP is 8 mod 16. After PUSH RBP and n additional pushes, the current RSP is (-8n) mod 16. Choose SubAllocationBytes = AlignUp(RequiredLocalBytes + 8*n, 16) - 8*n. This guarantees RequiredLocalBytes fit and body RSP is 16-byte aligned. Thus SubAllocationBytes is 0 mod 16 when n is even and 8 mod 16 when n is odd.
+- TotalStackDeltaBytes = PushedNonvolatileBytes + SubAllocationBytes; this is 8 mod 16 relative to function-entry RSP, as required to turn entry RSP (8 mod 16) into an aligned body RSP. Do not require the total delta itself to be 16-byte aligned.
 - The .xdata allocation unwind op describes SubAllocationBytes; each pushed register has its own UWOP_PUSH_NONVOL; UWOP_SET_FPREG describes the LEA RBP after allocation.
 - Local-slot displacement is SlotPosition-FramePointerOffsetBytes, not SlotPosition-FrameSize.
 
@@ -279,3 +279,18 @@ The initial v1 prologue ordering is deliberately aligned with the documented Win
 The version-1 UNWIND_INFO frame fields are RBP register code 5 and FrameOffset nibble 15 (0xF0 bytes). SubAllocationBytes must exceed 0xF0. The frame-slot address formula is RBP + SlotPosition - 0xF0. The epilogue begins LEA RSP, [RBP + SubAllocationBytes - 0xF0], then POPs the additional saved nonvolatile registers in reverse order, POP RBP, RET.
 
 Do not keep the former MOV RBP,RSP frame-establishment instruction in this v1 prologue. The OS qualification must verify the new prologue and epilogue sequence at each legal instruction boundary.
+
+### 8.8 Exact frame allocation formula
+
+Let:
+- n = count of additional nonvolatile GPRs pushed after mandatory RBP.
+- P = 8 * (1+n) = total bytes pushed (RBP plus additional registers).
+- R = RequiredLocalBytes from the finalized slot/scratch layout.
+- S = SubAllocationBytes, the exact SUB RSP immediate.
+
+Set:
+`S = AlignUp(R + 8*n, 16) - 8*n`.
+
+This guarantees S >= R, S is a multiple of 8, and S mod 16 is 0 for even n / 8 for odd n. Starting from Windows x64 function-entry RSP mod16=8, PUSH RBP plus n extra pushes and SUB S yields body RSP mod16=0. P+S is therefore 8 mod16 relative to entry, not 0 mod16.
+
+Use checked integer arithmetic. Reject any underflow/overflow, S smaller than the highest frame slot extent, or S greater than the current Stage0 frame cap. The page-probe loop touches the exact S-byte target after the pushes; the 0xF0 frame-pointer anchor must lie inside the allocated region.
