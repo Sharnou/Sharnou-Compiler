@@ -1278,3 +1278,10 @@ The same exact code/test/workflow HEAD passed [cross-artifact and Stage 7A run 4
 An earlier first E.3.6.7 attempt [47316919940](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47316919940) ran 190 tests and failed four E.3.6.7 assertions because the canonical corpus manifest contains an exact human-readable `note` field that the older C release predicate does not consume. The repair validates that exact note and removes only it from an in-memory projection passed to E.3.6.3-C; the canonical manifest and verifier remain unchanged. The later exact-head run passed 192/192.
 
 This qualifies only the blocked-release enforcement and regression suite. It does not accept/freeze the corpus or authorize Decoder A/B. E.3.6.8–E.3.6.11 remain gated.
+
+
+## 18. NC.1-A user-linked payload/compiler source screening — 2026-12-04
+
+The user's requested GitHub sources have been screened and pinned in `Docs/H4.0-E.3.6.5.6.1-Linked-Payload-Repository-Audit.json` with a human-readable report. The screen confirms that the OpenCL reproducer is methodology-only, driver/Hyper-V workarounds are not compiler input, AMD-SP exploit research is excluded, OPTIMA is an unrelated enterprise data platform, IRON is an NPU API, and AMDGPU/GFX950 ISA is a separate GPU namespace. AOCL-Utils remains the CPU-side CPUID/profile candidate, subject to NC.2 per-file license and dependency review. Its SimNow mock profiles remain quarantined.
+
+The bounded screen adds an offline fail-closed validator, adversarial tests, isolated runner and Windows exact-head workflow. Local preflight passed 15/15 tests on Python 3.13.5; Windows exact-head CI is pending. NC.1 overall remains PARTIAL_OPEN because this is limited to the user's links, not a complete repository/file-license census. E.3.6.5 normative allowlist remains 0; E.3.6.6 forms 0; E.3.6.7 remains 0 / NOT_FROZEN. Decoder A/B remain unauthorized; DPRB remains not run.

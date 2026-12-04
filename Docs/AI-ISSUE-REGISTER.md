@@ -1482,3 +1482,12 @@ R1.1/R1.2 permission-request drafts and R1.3/R1.4 routing record are now marked 
 **New active sequence:** NC.1 pinned repository/license ledger; NC.2 AOCL-Utils CPUID source boundary (keep unverified mock data excluded); NC.3 Sharnou AMD CPUID/Zen feature profile; NC.4 license-compatible open-source x86 decoder implementation-oracle matrix; NC.5 deterministic **non-normative** compatibility corpus; separate GFX-NC.1 AMDGPU ISA workstream.
 
 **No normative-gate promotion:** current-release source boundary CLOSED BY EXCLUSION; positive normative admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED under the existing normative contract; DPRB NOT RUN; E.3.6.11 NOT COMPLETE. No manual/PPR payload, AMDGPU doc payload or AOCL SimNow profile data was ingested.
+
+
+## NC.1-A user-linked payload/compiler source audit — 2026-12-04
+
+The user-supplied AMD/OpenCL, AMD-SP, Radeon driver, Hyper-V reset, AMD organization, ROCm, and GitHub stability-fix sources were reviewed and recorded in `Docs/H4.0-E.3.6.5.6.1-Linked-Payload-Repository-Audit.md/.json`.
+
+Disposition: no drop-in Sharnou AMD64 compiler payload or demonstrated Sharnou compiler defect. `msoos/amdmiscompile` is an old OpenCL GPU differential reproducer with no root LICENSE in the inspected tree and an invalid suggested semantic edit; no code copied or run. AMD-SP exploit research is excluded. The Radeon PowerShell/C# workarounds are system-level only and were not executed. OPTIMA is unrelated; IRON is XDNA NPU; AMDGPU/GFX950 remains a separate GFX track. AOCL-Utils is the NC.2 CPUID/profile lead with file-by-file BSD/MIT/NCSA review required; SimNow mock data stays quarantined. The stability-fix topic points to a privileged registry/service/power/display utility which must not be run.
+
+Offline validator/tests/workflow added. Local preflight 15/15 passed on Python 3.13.5; exact-head Windows workflow pending. NC.1 user-link screen complete; full NC.1 inventory remains partial. Normative allowlist 0; E.3.6.6 forms 0; E.3.6.7 0/NOT_FROZEN; Decoder A/B not authorized; DPRB not run; E.3.6.11 incomplete. No vendor contact, payload acquisition, or payload execution.

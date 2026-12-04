@@ -1,0 +1,33 @@
+name: NC.1 Linked Payload Source Audit
+
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Docs/H4.0-E.3.6.5.6.1-Linked-Payload-Repository-Audit.json'
+      - 'Tools/NC_1/**'
+      - 'Tests/NC_1/**'
+      - '.github/workflows/nc1-linked-payload-audit.yml'
+  pull_request:
+    branches:
+      - Sharnou-Compiler
+    paths:
+      - 'Docs/H4.0-E.3.6.5.6.1-Linked-Payload-Repository-Audit.json'
+      - 'Tools/NC_1/**'
+      - 'Tests/NC_1/**'
+      - '.github/workflows/nc1-linked-payload-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout exact candidate head
+        uses: actions/checkout@v4
+      - name: Run offline source audit tests
+        shell: pwsh
+        run: python -I -S Tests/NC_1/run_tests.py

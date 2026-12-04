@@ -1,0 +1,274 @@
+{
+  "schema_id": "sharnou.nc1.linked_payload_repository_audit",
+  "schema_version": 1,
+  "audit_date": "2026-12-04",
+  "project": {
+    "repository": "Sharnou/Sharnou-Compiler",
+    "branch": "audit/h4-e36-2-decoder-contract",
+    "reviewed_base_commit": "ab629571a90d5c1c28d8d5692507eb6f9de00331"
+  },
+  "policy": {
+    "vendor_contact": "PROHIBITED_BY_USER_DIRECTIVE",
+    "normative_admission": "NONE",
+    "payload_acquisition": "NOT_PERFORMED",
+    "payload_execution": "NOT_PERFORMED",
+    "source_import": "NOT_PERFORMED",
+    "compiler_or_driver_modification": "NOT_PERFORMED"
+  },
+  "records": [
+    {
+      "id": "NC1-AMD-OPENCL-MISCOMPILE",
+      "repository": "msoos/amdmiscompile",
+      "branch": "master",
+      "commit": "19ab1a615edcfa71fd83d9eb9ecf45149c5bb2b7",
+      "date": "2014-02-05T12:42:44Z",
+      "tree": "5c2ab09e1f2dd80f968bcd1c7be8b14b0b2011e1",
+      "license": "NO_LICENSE_FILE_FOUND",
+      "license_blob": null,
+      "files": {
+        "README.md": "e30bb48457ca3bdeff53274943371230e111d165",
+        "calc.c": "59ab3c2eb547acb3f30cef6551b3f26adc739d01",
+        "kernel.c": "9768785c4d997b853190b8638a87660d541176d7",
+        "Makefile": "e15333272f4f68769ab9b44c2d4edea1d38e3ac7",
+        "emulator.cpp": "3ab5f8ca5b880f03ed1718b3716e9cffa8317093"
+      },
+      "domain": "AMD OpenCL GPU compiler optimizer miscompile reproducer",
+      "class": "NON_NORMATIVE_COMPILER_BUG_REPRODUCER",
+      "disposition": "REFERENCE_ONLY_NO_CODE_REUSE",
+      "notes": "CPU-emulator versus optimized OpenCL GPU differential test pattern; 2014 and not Sharnou AMD64 PE32+. Makefile invokes g++ and OpenCL. README proposed edit changes b & (~c) to b & c, changing semantics rather than proving a compiler fix. No root LICENSE means do not copy.",
+      "normative": false,
+      "imported": false,
+      "acquired": false,
+      "executed": false
+    },
+    {
+      "id": "NC1-AMD-SP-GLITCH",
+      "repository": "PSPReverse/amd-sp-glitch",
+      "branch": "main",
+      "commit": "fe022782a11fe717b9fc779f4bcf581bd7380349",
+      "date": "2022-09-05T14:29:33Z",
+      "tree": "888d722c379d0c99c3a659466f3508b9c5dcf346",
+      "license": "MIT",
+      "license_blob": "53d1f3d01864c35841739c55aeba9700657627b7",
+      "files": {
+        "README.md": "0e7b215da7a0368a7938b908310efe571eefb4ed",
+        "LICENSE": "53d1f3d01864c35841739c55aeba9700657627b7"
+      },
+      "domain": "AMD Secure Processor hardware fault-injection security research",
+      "class": "SECURITY_SENSITIVE_HARDWARE_EXPLOIT_RESEARCH",
+      "disposition": "EXCLUDED_FROM_COMPILER_AND_ENGINE_INTEGRATION",
+      "notes": "Exploit-oriented hardware research, not compiler correctness or AMD64 ISA material. MIT license does not alter security classification. Operational payloads were not inspected, retrieved, or executed.",
+      "normative": false,
+      "imported": false,
+      "acquired": false,
+      "executed": false,
+      "source_import": "PROHIBITED"
+    },
+    {
+      "id": "NC1-ATI-ATIECLXX-FIX",
+      "repository": "candygoogy/atieclxx-fix",
+      "branch": "main",
+      "commit": "547a11951b0ef454b23657b4714a0f47d193ffad",
+      "date": "2026-11-19T05:44:57Z",
+      "tree": "34c7e6a42d9101a71dc7470baf145afe11493d5a",
+      "license": "MIT",
+      "license_blob": "ca86d8ae39d42f29b0f01bb5226a7e86809e548d",
+      "files": {
+        "README.md": "a55482a576f5472aa6d11e78a98f79b47b11c459",
+        "atieclxx-fix.ps1": "357bded5431e7033173faa4c8daf5ce1165130e5",
+        "tests/Test-Logic.ps1": "8f40829b3c73189c266e3aed9c58e47c5df6845b"
+      },
+      "domain": "Windows AMD Radeon driver file-write workaround",
+      "class": "WINDOWS_DRIVER_WORKAROUND",
+      "disposition": "EXTERNAL_REFERENCE_ONLY_NO_EXECUTION",
+      "notes": "Fix/Undo paths alter ACLs on an AMD driver utility copy and require elevation. Version-specific Windows driver workaround; not compiler/ISA material. Do not execute during this compiler task.",
+      "normative": false,
+      "imported": false,
+      "acquired": false,
+      "executed": false
+    },
+    {
+      "id": "NC1-RADEON-RESET-BUG-FIX",
+      "repository": "inga-lovinde/RadeonResetBugFix",
+      "branch": "master",
+      "commit": "dcff47ce2714a83a9038538c583bdd83a73f7334",
+      "date": "2020-08-22T14:47:17Z",
+      "tree": "fb17d4f2a58f5fd2881cb1fb6205f46a341e460b",
+      "license": "Apache-2.0",
+      "license_blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "files": {
+        "README.md": "e9fe70cdd36c571d4466aa52ad979dddcd323185",
+        "RadeonResetBugFixService/Program.cs": "f27c7fcc9531d73f370ec9cf21dad3ab443f3e8d",
+        "RadeonResetBugFixService/Tasks/BasicTasks/DisableAmdVideoTask.cs": "6def5ca5bf11dfcb27b7439496c52e34824bfe13",
+        "RadeonResetBugFixService/Tasks/BasicTasks/EnableAmdVideoTask.cs": "16fa75110dec54451651cbbe375b244e46e88cec"
+      },
+      "domain": "Windows Hyper-V Radeon GPU passthrough/reset workaround",
+      "class": "WINDOWS_HYPERV_DEVICE_RESET_WORKAROUND",
+      "disposition": "EXTERNAL_REFERENCE_ONLY_NO_EXECUTION",
+      "notes": "Service install/uninstall and startup/shutdown operations change AMD video device state; README warns about host/guest stability. Do not install or execute in compiler CI.",
+      "normative": false,
+      "imported": false,
+      "acquired": false,
+      "executed": false
+    },
+    {
+      "id": "NC1-AMD-OPTIMA",
+      "repository": "amd/OPTIMA-Architecture",
+      "branch": "main",
+      "commit": "e7060a799fc3fe3be5bc8e7b6509112afb749523",
+      "date": "2026-07-30T05:04:52Z",
+      "tree": "93e91c6452f881e69a6d42fc640a7247f80fb1a8",
+      "license": "MIT_AMD_IT_ORIGINAL_CONTENT_ONLY",
+      "license_blob": "3e05ec2918df428ab2627157f2805beba3301433",
+      "files": {
+        "README.md": "e66b10770688c80caf0ef0ddcc5c1da4f55fcdd3",
+        "LICENSE": "3e05ec2918df428ab2627157f2805beba3301433",
+        "ARCHITECTURE.md": "4c96ab5ccb1eb52459cabe7fc837e445a111b174",
+        "THIRD-PARTY-NOTICES.md": "44394fc0f93a0d858197c66085ff2e675f815c24"
+      },
+      "domain": "AMD IT enterprise data-intelligence/lakehouse platform",
+      "class": "UNRELATED_ENTERPRISE_DATA_PLATFORM",
+      "disposition": "NOT_RELEVANT_TO_AMD64_COMPILER",
+      "notes": "Not CPU/ISA/compiler material. MIT notice scoped to AMD IT original content; third-party dependencies remain separate.",
+      "normative": false,
+      "imported": false,
+      "acquired": false,
+      "executed": false
+    },
+    {
+      "id": "NC1-AMD-IRON",
+      "repository": "amd/IRON",
+      "branch": "devel",
+      "commit": "de1a5497c290df8cfa6acc1ecb123482ed391e1e",
+      "date": "2026-11-25T07:43:51Z",
+      "tree": "bb67f995ef9ca2d8df01e33b47184b4e0ef59544",
+      "license": "Apache-2.0",
+      "license_blob": "137069b823873b8bcf42979bcf8e9371052d26a2",
+      "files": {
+        "README.md": "6047b2b17d8a286d279f23b67bec5adef1d86c14",
+        "LICENSE": "137069b823873b8bcf42979bcf8e9371052d26a2"
+      },
+      "domain": "AMD Ryzen AI XDNA NPU API built on MLIR-AIE",
+      "class": "AMD_NPU_COMPILER_RUNTIME_REFERENCE",
+      "disposition": "SEPARATE_NPU_TRACK_ONLY",
+      "notes": "NPU operator/graph programming reference; not x86 CPU compiler or ISA. MLIR-AIE/XRT and Python stack are separate dependencies.",
+      "normative": false,
+      "imported": false,
+      "acquired": false,
+      "executed": false
+    },
+    {
+      "id": "NC1-AMD-AOCL-UTILS",
+      "repository": "amd/aocl-utils",
+      "branch": "main",
+      "commit": "059f9a41719c6586507ad6f0bd9095565a1bbbf1",
+      "date": "2026-11-11T08:01:48Z",
+      "tree": "cf53c91406151ad2be61a92738980430a85d9f4b",
+      "license": "FILE_BY_FILE_BSD3_MIT_NCSA",
+      "license_blob": "36308f156d65f9ecfaf4bff0efd40e978334bee1",
+      "files": {
+        "Library/Cpuid/Cpuid.cc": "62f58592d782ce5e5502f1b35f8e74c782ecd038",
+        "Library/Cpuid/X86Cpu.cc": "85936637287fc570395e418b93199c9241fbcbd9",
+        "SDK/Include/Capi/au/cpuid/cpuid.h": "cf1bb6928cb73b40715f16d4e67e663b42513cad",
+        "SDK/Include/Capi/au/cpuid/cpuid_core.h": "c3a7d21475ef58c9e29cb7600f9e2292c4cd2ed8",
+        "SDK/Include/Capi/au/cpuid/cpuid_flags.h": "ad377954ac646ae6086aa0792cdea6c32274e64e"
+      },
+      "domain": "AMD x86 CPUID/Zen/processor-feature identification",
+      "class": "AMD64_CPU_PROFILE_IMPLEMENTATION_REFERENCE",
+      "disposition": "NC2_CANDIDATE_FILE_BY_FILE_REVIEW_REQUIRED",
+      "notes": "Best AMD CPU-side lead for vendor/family/model/stepping, Zen, feature/usable-ISA, x86-64 levels and topology/cache. Not instruction semantics. License.txt is file-by-file BSD-3-Clause/MIT/NCSA. The 255-entry Library/Tests/Cpuid/Mock/simnowdata data area remains QUARANTINED without separate per-record license/provenance.",
+      "normative": false,
+      "imported": false,
+      "acquired": false,
+      "executed": false,
+      "quarantined_paths": [
+        "Library/Tests/Cpuid/Mock/simnowdata/"
+      ]
+    },
+    {
+      "id": "NC1-ROCM-AMDGPU-ISA-SPEC",
+      "repository": "ROCm/amdgpu-isa-spec",
+      "branch": "main",
+      "commit": "180082a9f8893785869f31d0f9b8c3652dcb249e",
+      "date": "2026-12-03T00:40:48Z",
+      "tree": "d54e66c73f7a583ef698108c242c0c1539f06a40",
+      "license": "Apache-2.0-WITH-LLVM-EXCEPTIONS",
+      "license_blob": "d6ea07c5edbe94312b3ff821131c2faa9d6b1a3e",
+      "files": {
+        "gfx950/gfx950_opcodes.rst": "a94cf34c40f20b7ff862d969182e7e431436d318",
+        "gfx950/gfx950_operands.rst": "4107637cbc658c14868b71a57c8b14f98998db30",
+        "gfx950/AMDGPUAsmGFX950.rst": "2390d888c01e7196c876429a018c895ba029eb3d",
+        "AMDGPUOperandSyntax.rst": "247a10dd222e428376d939c27965c399ab278f0f",
+        "AMDGPUModifierSyntax.rst": "370d6883a5e5641fa04798a17b9f6e752a8f9fb3"
+      },
+      "domain": "AMDGPU/GFX950 GPU instruction syntax/opcode/operand specification",
+      "class": "AMDGPU_GFX_ISA_REFERENCE",
+      "disposition": "GFX_NC1_SEPARATE_TRACK_CANDIDATE",
+      "notes": "Useful for separate Sharnou GPU/GFX compiler; never populate AMD64 CPU catalog or corpus.",
+      "normative": false,
+      "imported": false,
+      "acquired": false,
+      "executed": false
+    },
+    {
+      "id": "NC1-GITHUB-STABILITY-FIX-TOPIC",
+      "type": "TOPIC",
+      "url": "https://github.com/topics/stability-fix",
+      "class": "DISCOVERY_INDEX_ONLY",
+      "disposition": "NO_SOURCE_ADMISSION_FROM_TOPIC",
+      "repositories_listed": [
+        "Khotyz/AMDSTABILITYOPTIMIZER"
+      ],
+      "notes": "GitHub topic index, not a repository or licensed source. Current page lists one repository. Topic metadata is not evidence of correctness or safety.",
+      "normative": false,
+      "acquired": false,
+      "executed": false
+    },
+    {
+      "id": "NC1-AMD-STABILITY-OPTIMIZER",
+      "repository": "Khotyz/AMDSTABILITYOPTIMIZER",
+      "branch": "main",
+      "commit": "5b5746a17296dfee1141e094b59d3a8dccfa905d",
+      "date": "2026-08-02T22:30:27Z",
+      "tree": "32f32b6da258ec33d9d91b05f770edbd8a037787",
+      "license": "MIT",
+      "license_blob": "56220083f9adc254f50e0433429fb0c2fc7fa385",
+      "files": {
+        "README.md": "6dbfc4e29d1631555ed88ab1afe3a4a1f4f0ea2c",
+        "AMD-Stability-Optimizer.ps1": "152fcdde5e43046e914757810ca395255db0abbe"
+      },
+      "domain": "Privileged Windows AMD Radeon stability/system configuration utility",
+      "class": "PRIVILEGED_WINDOWS_GPU_CONFIGURATION_TOOL",
+      "disposition": "EXTERNAL_REFERENCE_ONLY_DO_NOT_EXECUTE",
+      "notes": "README describes elevated registry, driver service, power, display and HDCP policy changes plus an in-memory remote PowerShell launch path. Do not execute or import.",
+      "normative": false,
+      "imported": false,
+      "acquired": false,
+      "executed": false
+    }
+  ],
+  "compiler_impact": {
+    "target": "Sharnou Stage0 native AMD64 PE32+ compiler",
+    "direct_sharnou_compiler_bug_confirmed": false,
+    "source_or_binary_modified": false,
+    "compiler_regression_test_added": false,
+    "finding": "No Sharnou defect was established. The OpenCL demo targets a different GPU execution/compiler path and requires g++ plus OpenCL; other supplied projects are OS workarounds, security research, enterprise data architecture, NPU API, or AMDGPU ISA. No source was imported or external payload run."
+  },
+  "milestone_state": {
+    "NC1_USER_LINKED_SCREEN": "COMPLETE_STATIC_AUDIT",
+    "NC1_FULL_SOURCE_LICENSE_LEDGER": "PARTIAL_OPEN",
+    "NC2_AOCL_CPUID_BOUNDARY": "NOT_STARTED",
+    "NC3_SHARNOU_AMD_CPU_PROFILE": "NOT_STARTED",
+    "NC4_LICENSED_DECODER_ORACLE_MATRIX": "NOT_STARTED",
+    "NC5_NON_NORMATIVE_COMPATIBILITY_CORPUS": "NOT_STARTED",
+    "GFX_NC1": "NOT_STARTED",
+    "E365_NORMATIVE_ALLOWLIST": 0,
+    "E366_INSTRUCTION_FORMS": 0,
+    "E367_NORMATIVE_VECTORS": 0,
+    "E367_CORPUS": "NOT_FROZEN",
+    "DECODER_A": "NOT_AUTHORIZED",
+    "DECODER_B": "NOT_AUTHORIZED",
+    "DPRB": "NOT_RUN",
+    "E3611": "NOT_COMPLETE"
+  }
+}

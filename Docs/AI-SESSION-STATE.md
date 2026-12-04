@@ -2686,3 +2686,44 @@ This work changes documentation only. The push will trigger Windows workflows. D
 **Next actionable work:** NC.1 repository/file-license ledger; then NC.2 AOCL-Utils CPUID source boundary. Before any file is incorporated, record its pinned blob SHA, individual header/license, root license and NOTICE obligations, third-party provenance, permitted distribution conditions and intended use. Quarantine the SimNow mock profiles until their specific data provenance and file-level license are independently established. Keep GPU ISA work under a separate GFX namespace.
 
 **No-contact directive remains active:** do not send permission requests, emails, portal submissions or other licensing inquiries to Intel or AMD.
+
+
+## Latest session entry — 2026-12-04 — NC.1-A user-linked payload/compiler source audit
+
+**Starting branch:** `audit/h4-e36-2-decoder-contract`  
+**Starting HEAD:** `ab629571a90d5c1c28d8d5692507eb6f9de00331`  
+**PR #128:** OPEN / DRAFT / UNMERGED.  
+**Task:** inspect the user-provided AMD/compiler/driver repositories and complete the bounded NC.1 source-audit files.
+
+### Files added
+- `Docs/H4.0-E.3.6.5.6.1-Linked-Payload-Repository-Audit.json` — pinned source candidate records (repository commits, tree SHAs and inspected Git blob IDs), license evidence and disposition.
+- `Docs/H4.0-E.3.6.5.6.1-Linked-Payload-Repository-Audit.md` — technical findings and next actions.
+- `Tools/NC_1/linked_payload_audit.py` — offline fail-closed ledger validator.
+- `Tests/NC_1/test_linked_payload_audit.py` and `Tests/NC_1/run_tests.py` — adversarial tests and isolated runner.
+- `.github/workflows/nc1-linked-payload-audit.yml` — Windows exact-head test workflow.
+- `Tests/NC_1/README.md` — test invocation.
+
+### Findings and decisions
+- The old AMD OpenCL miscompile reproducer is a differential-testing example, not a Sharnou AMD64 defect. The inspected tree has no root LICENSE; its Makefile uses g++ and OpenCL. The README's suggested source edit changes the expression rather than proving a compiler repair.
+- AMD-SP glitch research is excluded from compiler/Engine integration; no operational exploit payload was inspected or executed.
+- The atieclxx and RadeonReset projects are OS/driver workarounds, not compiler inputs; no registry, ACL, device, service or driver mutation was run.
+- AMD OPTIMA is an enterprise data platform; AMD IRON is an XDNA NPU API; neither is an x86 CPU ISA source.
+- AMD AOCL-Utils remains the best CPU-side CPUID/Zen/feature profile lead, but only file-by-file license/dependency reviewed files can be considered. Its SimNow mock profile set remains quarantined.
+- ROCm AMDGPU/GFX950 ISA is routed to a separate GFX workstream, never the AMD64 catalog.
+- The stability-fix topic leads to Khotyz/AMDSTABILITYOPTIMIZER, a privileged Windows registry/service/power/display configuration utility. It is not to be executed or integrated.
+
+### Tests / evidence
+- Local preflight: **15/15** audit-ledger tests passed on Python **3.13.5**, using the standard library only.
+- This was static metadata/source inspection plus offline ledger testing. No external payload was downloaded to Sharnou or executed; no Sharnou compiler build or Windows runtime test was performed.
+- The new Windows workflow is the required exact-head CI evidence; qualification is PENDING until its run completes on the resulting commit.
+- At the starting HEAD `ab629571a90d5c1c28d8d5692507eb6f9de00331`, the previously queried Windows push workflows were Stage 7A run **47331879816** and PE32+ DLL Export Profile run **47331879753**, both SUCCESS. They are predecessor-head regression evidence only, not qualification of this new commit.
+
+### Status
+- NC.1 user-linked repository screen: COMPLETE_STATIC_AUDIT.
+- NC.1 complete repository/file license ledger: PARTIAL_OPEN.
+- NC.2 AOCL-Utils CPUID boundary: NEXT.
+- E.3.6.5 normative allowlist 0; E.3.6.6 instruction forms 0; E.3.6.7 corpus 0 / NOT_FROZEN.
+- Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+- No vendor contact occurred or is authorized by this task. No source, compiler, PE output, or frozen baseline was changed.
+
+**Next action:** complete NC.2 AOCL-Utils per-file license/header/dependency review, keeping mock data excluded. Do not promote the source-audit result into normative AMD64 authority.

@@ -169,3 +169,7 @@ See [GitHub source-repository audit: Intel SDM preview and AMD64/PPR discovery](
 ## AMD / ROCm GitHub source audit
 
 See [E.3.6.5.6 — AMD / ROCm GitHub Repository Audit and No-Contact Source Pivot](Docs/H4.0-E.3.6.5.6-AMD-ROCm-GitHub-Only-Source-Pivot.md) for repository identities, exact inspected commits, file-level licensing distinctions, CPU-versus-GPU ISA boundaries and the next no-contact milestones.
+
+- [NC.1-A user-linked payload/compiler repository audit](Docs/H4.0-E.3.6.5.6.1-Linked-Payload-Repository-Audit.md)
+- [NC.1-A machine-readable source and license ledger](Docs/H4.0-E.3.6.5.6.1-Linked-Payload-Repository-Audit.json)
+- [NC.1 offline audit validator and tests](Tools/NC_1/linked_payload_audit.py)
