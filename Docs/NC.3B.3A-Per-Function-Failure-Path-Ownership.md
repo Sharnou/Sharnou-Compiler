@@ -172,7 +172,7 @@ ret
 
 The Windows x64 epilogue grammar does not permit an arbitrary `mov rsp,rbp` as the stack-trim instruction. For a frame-pointer function, the epilogue must use the permitted `lea rsp, displacement[FrameRegister]` form, then zero or more nonvolatile-register pops and a return or permitted tail jump.
 
-For the current frame convention (`RBP = RSP` immediately after `push rbp`, before local allocation), the candidate replacement is:
+For the former frame convention (`RBP = RSP` immediately after `push rbp`, before local allocation), the candidate LEA replacement would be:
 
 ```asm
 lea rsp, [rbp+0]
