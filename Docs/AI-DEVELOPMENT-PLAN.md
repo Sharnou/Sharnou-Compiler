@@ -1205,7 +1205,7 @@ The detailed implementation contract is [H4.0-E.3.6.5-to-E.3.6.11-Implementation
 
 | Milestone | Tracking | Dependency / status |
 |---|---|---|
-| E.3.6.5 Intel/AMD source eligibility and rights | #133, #134–#140 | PARTIAL/BLOCKED; exact activity rights and normative authority not established |
+| E.3.6.5 Intel/AMD source eligibility and rights | #133, #134–#140 | PARTIAL/BLOCKED; authority re-entry audit complete, but no source admitted; exact written activity-specific authority and independent qualified review remain missing. See [authority re-entry audit](H4.0-E.3.6.5-Authority-Reentry-Evidence-Audit.md) |
 | E.3.6.6 AMD64 catalog and processor applicability | #141 | PARTIAL_BLOCKED: 25 source-neutral coverage cells (24 UNKNOWN_SOURCE / 1 OUT_OF_SCOPE), zero instruction forms and zero processor applicability records; full declared-profile closure BLOCKED_NO_NORMATIVE_AUTHORITY |
 | E.3.6.7 independently derived corpus and freeze | #142 | BLOCKED_NO_NORMATIVE_AUTHORITY: blocked-release enforcement gate WINDOWS CI PASS (192/192 combined tests); normative corpus remains 0 / NOT_FROZEN; no expected vectors are created |
 | E.3.6.8 Decoder A | #143 | Not authorized until .7 is frozen |
