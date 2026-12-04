@@ -190,12 +190,11 @@ Source inspection found body-time nonvolatile-register saves/restores, including
 
 The current operations are not part of the function prologue. A function-level unwind record that describes only RBP and the fixed stack allocation would not by itself describe the changed RSI/RDI state if an exception/interrupt unwound from the interval after the body clobber and before restoration.
 
-NC.3B.3A must inventory every write to a Windows x64 nonvolatile register over the entire function, not just prologue instructions. Choose one of these evidence-backed strategies per operation:
-1. Move the save into the prologue and keep the register saved for the full function lifetime, if semantics and performance remain acceptable.
-2. Split the code range and use a rigorously valid chained/split unwind representation for the exact interval, with non-overlapping `RUNTIME_FUNCTION` ranges and independently verified boundaries.
-3. Eliminate the nonvolatile clobber by using a volatile register or another proven equivalent sequence.
+NC.3B.3A must inventory every write to a Windows x64 nonvolatile register over the entire function, not just prologue instructions. For the initial version-1 flags-zero profile, only two strategies are admitted:
+1. Move the save into the function prologue and keep the register saved for the full function lifetime, with a matching POP in the legal epilogue.
+2. Eliminate the nonvolatile clobber by using volatile registers or another proven equivalent sequence.
 
-A normal-return save/restore test is not sufficient to prove exception unwindability during the clobbered interval. The NC.3B.3E OS tests must exercise whichever strategy is selected.
+A split/chained unwind representation is explicitly out of scope for this initial chain because the NC.3B.3B encoder rejects CHAININFO. If neither admitted strategy can preserve behavior, stop and create a separately reviewed extension before continuing. A normal-return save/restore test is not sufficient to prove exception unwindability; the NC.3B.3E OS tests must construct a body context with deliberately clobbered nonvolatile registers and prove that RtlVirtualUnwind restores the prologue-saved sentinels.
 
 ### 8.3 Prologue operation offsets are instruction-end offsets
 
