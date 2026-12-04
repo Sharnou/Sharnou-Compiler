@@ -169,12 +169,14 @@ foreach($fn in $functions) {
     Assert-True ($ops.Count -ge (3+$extra.Count)) "prologue operation ledger is incomplete for $id"
     Assert-True ($pushOps.Count -eq (1+$extra.Count)) "push_nonvol operation count mismatch for $id"
     $expectedPushRegisters=@('RBP')+$extra
+    $expectedPushOffset=0
     for($pushIndex=0;$pushIndex -lt $expectedPushRegisters.Count;$pushIndex++) {
-        $expectedStart=$pushCursor-$start
-        Assert-True ([string]$pushOps[$pushIndex].register -ceq [string]$expectedPushRegisters[$pushIndex]) "push_nonvol ledger order mismatch for $id"
-        Assert-True ([int]$pushOps[$pushIndex].instruction_start -eq $expectedStart) "push_nonvol ledger start mismatch for $id"
-        Assert-True ([int]$pushOps[$pushIndex].instruction_end -gt [int]$pushOps[$pushIndex].instruction_start) "push_nonvol ledger extent invalid for $id"
-        $pushCursor += 0
+        $register=[string]$expectedPushRegisters[$pushIndex]
+        $pushBytes=if($register -eq 'RBP') { [byte[]]@(0x55) } else { Get-PushBytes -Register $register }
+        Assert-True ([string]$pushOps[$pushIndex].register -ceq $register) "push_nonvol ledger order mismatch for $id"
+        Assert-True ([int]$pushOps[$pushIndex].instruction_start -eq $expectedPushOffset) "push_nonvol ledger start mismatch for $id"
+        Assert-True ([int]$pushOps[$pushIndex].instruction_end -eq ($expectedPushOffset+$pushBytes.Length)) "push_nonvol ledger extent mismatch for $id"
+        $expectedPushOffset += $pushBytes.Length
     }
     $sortedOperationStarts=@($ops | ForEach-Object { [int]$_.instruction_start } | Sort-Object)
     for($opIndex=0;$opIndex -lt $ops.Count;$opIndex++) {
