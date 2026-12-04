@@ -34,11 +34,11 @@
     "atomic_register_tuple": "NOT_IMPLEMENTED",
     "rbx_nonvolatile_preservation": "BLOCKED_NO_CPUID_PATH_OR_TEST",
     "win64_four_slot_abi": "PARTIALLY_QUALIFIED",
-    "stack_probe": "BLOCKED",
+    "stack_probe": "WINDOWS_CI_PASS_PAGE_PROBE_AND_LARGE_FRAME",
     "minimum_frame_size_bytes": 4368,
     "minimum_frame_size_hex": "0x1110",
     "stack_commit_bytes": 4096,
-    "prologue": "SINGLE_SUB_RSP_WITHOUT_PAGE_PROBING",
+    "prologue": "PUSH_RBP_MOV_RBP_RSP; R10_EXACT_TARGET; RAX_PAGE_STEP_0x1000; TOUCH_EACH_INTERMEDIATE_PAGE; TOUCH_EXACT_TARGET; SUB_RSP",
     "unwind_metadata": "NOT_PRESENT_OR_QUALIFIED",
     "four_register_wire_abi": "DESIGN_REQUIRED",
     "signed_integer_only": "CURRENT_SOURCE_LANGUAGE_LIMITATION",
@@ -46,7 +46,18 @@
     "processor_group_iat": "NOT_IMPLEMENTED",
     "native_windows_test_harness": "PRESENT",
     "cpuid_runtime_tests": "NOT_PRESENT",
-    "nc3b_branch_specific_native_workflow": "NOT_PRESENT"
+    "nc3b_branch_specific_native_workflow": "PRESENT_WINDOWS_CI_PASS",
+    "stack_probe_detail": {
+      "minimum_current_frame_bytes": 4368,
+      "measured_frame_size_hex": "0x36A0",
+      "page_step_bytes": 4096,
+      "intermediate_pages_touched": true,
+      "exact_final_target_touched_before_sub_rsp": true,
+      "frame_size_match_checked": true,
+      "external_chkstk_crt_helper": false,
+      "exact_0x1000_and_0x1001_fixtures": "NOT_SEPARATELY_TESTED",
+      "unwind_metadata": "SEPARATE_OPEN_BLOCKER"
+    }
   },
   "evidence": {
     "stage7a": {
@@ -88,15 +99,88 @@
       "tests": 62,
       "passed": 62,
       "failed": 0
+    },
+    "nc3b1": {
+      "final_exact_head": "1d18c5110fa23061510c86f928b3da0a9d985256",
+      "stage7a_stack_probe_run": {
+        "run_id": 47352333507,
+        "job_id": 145107728603,
+        "conclusion": "success",
+        "r26": {
+          "passed": 170,
+          "failed": 0
+        },
+        "r27_1_to_r27_10": {
+          "passed": 158,
+          "failed": 0
+        },
+        "stage7a": {
+          "passed": 23,
+          "failed": 0
+        },
+        "stack_probe_step": "success",
+        "r2710_evidence_binding": "success",
+        "bound_inputs": 124
+      },
+      "dll_host_abi_stack_probe_run": {
+        "run_id": 47352333682,
+        "job_id": 145107729030,
+        "conclusion": "success",
+        "dll_export_profile": {
+          "passed": 26,
+          "failed": 0
+        },
+        "dll_host_invocation": {
+          "passed": 33,
+          "failed": 0
+        },
+        "string_pointer_length_abi": {
+          "passed": 11,
+          "failed": 0
+        },
+        "stage7a": {
+          "passed": 23,
+          "failed": 0
+        },
+        "stack_probe": {
+          "passed": 4,
+          "failed": 0
+        },
+        "dll_sha256": "59a7ae4630a39a0ac65cd884426f7c457f56abcf933ca2fb1ea23b67a7aaf0a2"
+      },
+      "isolated_stack_probe_run": {
+        "run_id": 47352234261,
+        "job_id": 145107387280,
+        "head": "894c0725077f736ccf68c03505e4eb324494f6f4",
+        "conclusion": "success",
+        "tests": {
+          "passed": 4,
+          "failed": 0
+        },
+        "frame_size_hex": "0x36A0",
+        "native_output": "300",
+        "executable_sha256": "903C45CDF3A0BFE11F09B9D9EB0C34684F01610CAB00FF293C1CA571211D743F"
+      },
+      "artifacts": {
+        "compiler_binding": {
+          "artifact_id": 15848224686,
+          "size_bytes": 12213,
+          "sha256": "7457e700103be927e3d7acf3bcddbbf8078290ae77a52ede318849665cfaebbe"
+        },
+        "dll_profile": {
+          "artifact_id": 15850512264,
+          "size_bytes": 4459,
+          "sha256": "b8c4a251612f0017ff4b816551cd51e9391833d9709d6876e2c9784111bcec33"
+        }
+      }
     }
   },
   "blockers": [
-    "STACK_PROBING_REQUIRED_FOR_FRAMES_AT_LEAST_ONE_PAGE",
     "RBX_NONVOLATILE_PRESERVATION_NOT_PROVEN",
     "UNWIND_POLICY_AND_OS_TESTS_NOT_CLOSED",
     "FOUR_REGISTER_BINARY_WIRE_ABI_NOT_FROZEN",
     "NO_CPUID_NATIVE_TESTS",
-    "NC3B_BRANCH_NATIVE_CI_TRIGGER_NOT_CONFIGURED"
+    "EXACT_0x1000_AND_0x1001_FRAME_BOUNDARY_FIXTURES_NOT_SEPARATELY_TESTED"
   ],
   "user_pc_policy": {
     "only_allowed_download_install_program": "Sharnou Engine.exe",
@@ -113,17 +197,16 @@
     "no_external_toolchain": true
   },
   "next_milestones": [
-    "NC.3B.1_STACK_PROBE",
-    "NC.3B.2_RBX_ABI",
-    "NC.3B.3_UNWIND",
-    "NC.3B.4_WIRE_ABI",
-    "NC.3B.5_EMITTER_FIXTURE",
-    "NC.3B.6_NATIVE_CPUID_EXECUTION_GATE",
-    "NC.3C_PROCESSOR_GROUP_API",
+    "NC.3B.2_RBX_NONVOLATILE_PRESERVATION",
+    "NC.3B.3_WIN64_UNWIND_POLICY_AND_OS_TESTS",
+    "NC.3B.4_CPUID_REQUEST_RESULT_WIRE_ABI",
+    "NC.3B.5_CPUID_EMITTER_FIXTURE_EXECUTION_DISABLED",
+    "NC.3B.6_CPUID_EXECUTION_GO_NO_GO",
+    "NC.3C_PROCESSOR_GROUP_API_IMPORT_LINKER_VERIFIER",
     "NC.3D_XGETBV_XCR0",
-    "NC.3E_PROVENANCE_BOUND_PROFILES",
+    "NC.3E_PROVENANCE_BOUND_PROCESSOR_PROFILES",
     "NC.3F_LOGICAL_PROCESSOR_SNAPSHOTS",
-    "NC.3G_ENGINE_INTEGRATION"
+    "NC.3G_SHARNOU_ENGINE_INTEGRATION"
   ],
   "normative_gates": {
     "e_3_6_5": "BLOCKED",
