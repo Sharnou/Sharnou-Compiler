@@ -13,6 +13,7 @@ on:
   pull_request:
     paths:
       - 'Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json'
+      - 'Docs/H4.0-E.3.6.5.1-Activity-Scope-Matrix.json'
       - 'Tools/E3_6_5_1/**'
       - 'Tests/E3_6_5_1/**'
       - '.github/workflows/e3-6-5-1-source-oracle-eligibility.yml'
@@ -21,12 +22,32 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: e3-6-5-1-source-eligibility-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   validate-source-eligibility:
     runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
     steps:
       - name: Checkout exact source head
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+      - name: Enforce exact feature-branch head
+        shell: pwsh
+        run: |
+          $expectedBranch = 'audit/h4-e36-2-decoder-contract'
+          if ($env:EXPECTED_HEAD_REF -ne $expectedBranch) { throw "Qualification must target $expectedBranch; actual ref: $env:EXPECTED_HEAD_REF" }
+          $checkedOutHead = (git rev-parse HEAD).Trim()
+          if ($checkedOutHead -ne $env:EXPECTED_HEAD_SHA) { throw "Checkout HEAD $checkedOutHead does not match expected head $env:EXPECTED_HEAD_SHA" }
+          "QUALIFIED_ELIGIBILITY_BRANCH=$expectedBranch" >> $env:GITHUB_STEP_SUMMARY
+          "QUALIFIED_ELIGIBILITY_SHA=$checkedOutHead" >> $env:GITHUB_STEP_SUMMARY
+          "QUALIFICATION_EVENT=$env:GITHUB_EVENT_NAME" >> $env:GITHUB_STEP_SUMMARY
       - name: Verify Python availability
         shell: pwsh
         run: |
@@ -37,7 +58,7 @@ jobs:
         run: |
           python -m unittest discover -s Tests/E3_6_5_1 -p 'test_*.py' -v
           if ($LASTEXITCODE -ne 0) { throw 'E.3.6.5.1 regression tests failed.' }
-      - name: Validate committed candidate audit
+      - name: Validate committed candidate audit and activity scope
         shell: pwsh
         run: |
           python Tools/E3_6_5_1/source_eligibility.py --audit Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json

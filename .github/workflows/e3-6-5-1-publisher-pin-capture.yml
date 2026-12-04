@@ -12,6 +12,7 @@ on:
       - 'Tools/E3_6_5_1/**'
       - 'Tests/E3_6_5_1/**'
       - '.github/workflows/e3-6-5-1-publisher-pin-capture.yml'
+      - '.github/workflows/e3-6-5-1-source-oracle-eligibility.yml'
   workflow_dispatch:
 
 permissions:
