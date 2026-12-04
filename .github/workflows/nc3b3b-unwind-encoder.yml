@@ -4,15 +4,22 @@ on:
   pull_request:
     branches:
       - nc/nc-3b-3a-function-failure-ownership
+      - nc/nc-3b-3b-native-unwind-encoder
     paths:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
       - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
       - 'Tests/Test-NC3B3BUnwindEncoder.ps1'
+      - 'Tests/Test-NC3B3C-PeExceptionDirectory.ps1'
+      - 'Tests/Test-PeDllExports.ps1'
       - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
       - 'Schemas/NC3B/AMD64-Unwind-Operation-Ledger-v1.schema.json'
       - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v1.schema.json'
+      - 'Schemas/NC3B/PE-Runtime-Function-Link-Map-v1.schema.json'
       - 'Docs/NC.3B.3B-Sharnou-Native-UNWIND-INFO-Encoder.md'
+      - 'Docs/NC.3B.3C-PE-PDATA-XDATA-Exception-Directory-Integration.md'
       - 'Tests/Test-RbxAbiPreservation.ps1'
       - 'Tests/Test-StackProbe.ps1'
       - 'Tests/Test-PeDllHostInvocation.ps1'
@@ -21,15 +28,22 @@ on:
   push:
     branches:
       - nc/nc-3b-3b-native-unwind-encoder
+      - nc/nc-3b-3c-pe-exception-directory
     paths:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
       - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
       - 'Tests/Test-NC3B3BUnwindEncoder.ps1'
+      - 'Tests/Test-NC3B3C-PeExceptionDirectory.ps1'
+      - 'Tests/Test-PeDllExports.ps1'
       - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
       - 'Schemas/NC3B/AMD64-Unwind-Operation-Ledger-v1.schema.json'
       - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v1.schema.json'
+      - 'Schemas/NC3B/PE-Runtime-Function-Link-Map-v1.schema.json'
       - 'Docs/NC.3B.3B-Sharnou-Native-UNWIND-INFO-Encoder.md'
+      - 'Docs/NC.3B.3C-PE-PDATA-XDATA-Exception-Directory-Integration.md'
       - 'Tests/Test-RbxAbiPreservation.ps1'
       - 'Tests/Test-StackProbe.ps1'
       - 'Tests/Test-PeDllHostInvocation.ps1'
@@ -70,7 +84,8 @@ jobs:
           if ($env:EXPECTED_SOURCE_SHA -notmatch '^[a-fA-F0-9]{40}$') {
             throw 'Candidate source SHA is not a full 40-character commit ID.'
           }
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -ne 'nc/nc-3b-3a-function-failure-ownership') {
+          $permittedBaseRefs = @('nc/nc-3b-3a-function-failure-ownership', 'nc/nc-3b-3b-native-unwind-encoder')
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $permittedBaseRefs -notcontains $env:EXPECTED_BASE_REF) {
             throw "Unexpected PR base branch: $env:EXPECTED_BASE_REF"
           }
           "SHARNOU_EXACT_HEAD_SHA=$actual" >> $env:GITHUB_ENV
@@ -81,10 +96,16 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Qualify encoder golden cases, negative cases, DLL and executable integration
+      - name: Qualify NC.3B.3B encoder and linked PE integration fixtures
         shell: pwsh
         run: |
           & .\Tests\Test-NC3B3BUnwindEncoder.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Qualify NC.3B.3C PE exception directory and adversarial metadata mutations
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3C-PeExceptionDirectory.ps1
           if (-not $?) { exit 1 }
 
       - name: Preserve NC.3B.3A exact-head ownership and epilogue qualification
@@ -158,7 +179,7 @@ jobs:
           $evidencePath = '.\Build\NC3B\UnwindEncoder\nc3b3b-unwind-encoder-evidence.json'
           if (Test-Path -LiteralPath $evidencePath) {
             $e = Get-Content -LiteralPath $evidencePath -Raw | ConvertFrom-Json
-            "NC.3B.3B: $($e.result); passed=$($e.passed); failed=$($e.failed)" >> $env:GITHUB_STEP_SUMMARY
+            "NC.3B.3C integrated encoder: $($e.result); passed=$($e.passed); failed=$($e.failed)" >> $env:GITHUB_STEP_SUMMARY
             if ($e.source_head_sha -ne $actual) { throw 'Encoder evidence source SHA does not match exact checkout.' }
           }
 
@@ -174,5 +195,6 @@ jobs:
             Build/NC3B/StackProbe/
             Build/PeDllExports/
             Build/NC_3B/NC3B3B/
+            Build/NC3B/PEExceptionIntegration/
           if-no-files-found: warn
           retention-days: 90

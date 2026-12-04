@@ -1749,7 +1749,7 @@ $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
 $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'))) {
+foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'))) {
     if (Test-Path -LiteralPath $stalePath) { Remove-Item -LiteralPath $stalePath -Force }
 }
 
@@ -2242,8 +2242,16 @@ try {
     if (-not (Test-Path -LiteralPath $unwindBinaryPath -PathType Leaf) -or -not (Test-Path -LiteralPath $unwindManifestPath -PathType Leaf)) {
         throw 'UNWIND_INFO encoder did not produce both required sidecars.'
     }
+
+    # NC.3B.3C assigns final image RVAs and integrates the validated records into
+    # .pdata/.xdata only after NC.3B.3B has emitted relocation-independent sidecars.
+    $peExceptionIntegratorPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B3CPeExceptionIntegrate.ps1'))
+    $unwindLinkMapPath = $outputFullPath + '.unwind-linkmap.json'
+    if (-not (Test-Path -LiteralPath $peExceptionIntegratorPath -PathType Leaf)) { throw "NC.3B.3C PE exception integrator is missing: $peExceptionIntegratorPath" }
+    & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit
+    if (-not (Test-Path -LiteralPath $unwindLinkMapPath -PathType Leaf)) { throw 'NC.3B.3C integration did not produce its required function link map.' }
 } catch {
-    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath)) {
+    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'))) {
         if (Test-Path -LiteralPath $failedOutput) { Remove-Item -LiteralPath $failedOutput -Force -ErrorAction SilentlyContinue }
     }
     throw ("Linked image rejected because NC.3B.3B metadata encoding failed: {0}" -f $_.Exception.Message)
@@ -2252,7 +2260,7 @@ $sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash
 $outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
 Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
-if ($script:OutputKind -eq 'DynamicLibrary') { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata; explicit exports; no OS imports.' }
-else { Write-Host 'Sections: .text, .rdata, .idata, .reloc; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll' }
+if ($script:OutputKind -eq 'DynamicLibrary') { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata, .pdata, .xdata; explicit exports; no OS imports.' }
+else { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .pdata, .xdata; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll' }
 Write-Host "SHA-256: $sha256"
 Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.' 

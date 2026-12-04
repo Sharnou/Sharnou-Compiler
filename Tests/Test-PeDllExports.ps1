@@ -203,7 +203,7 @@ export fn Sharnou_RE_WriteNullProbe(string input, string output) {
     $dllBytes = [IO.File]::ReadAllBytes($dllPath)
     $layout = Get-ImageLayout -Bytes $dllBytes
     $coffCharacteristics = Get-U16At -Bytes $dllBytes -Offset ($layout.Pe + 22)
-    Record-Result -Name 'AMD64 PE32+ DLL characteristics and five-section profile' -Passed ($layout.SectionCount -eq 5 -and (($coffCharacteristics -band 0x2000) -ne 0))
+    Record-Result -Name 'AMD64 PE32+ DLL characteristics and seven-section exception-unwind profile' -Passed ($layout.SectionCount -eq 7 -and (($coffCharacteristics -band 0x2000) -ne 0))
     Record-Result -Name 'Export directory contains thirteen named exports' -Passed ($layout.NumberOfFunctions -eq 13 -and $layout.NumberOfNames -eq 13)
     Record-Result -Name 'Export address/name/ordinal tables use canonical non-overlapping layout' -Passed ($layout.FunctionsRva -eq ($layout.ExportRva + 40) -and $layout.NamesRva -eq ($layout.FunctionsRva + 52) -and $layout.OrdinalsRva -eq ($layout.NamesRva + 52))
     $exportNames = @()

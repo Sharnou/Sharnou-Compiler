@@ -57,9 +57,26 @@ function Read-PeExceptionDirectory {
     $bytes=[IO.File]::ReadAllBytes($Path)
     $pe=[int][BitConverter]::ToUInt32($bytes,0x3C)
     $optional=$pe+24
+    $sectionCount=[int][BitConverter]::ToUInt16($bytes,$pe+6)
+    $sectionTable=$optional+[int][BitConverter]::ToUInt16($bytes,$pe+20)
+    $sections=@{}
+    for($i=0;$i -lt $sectionCount;$i++) {
+        $h=$sectionTable+($i*40)
+        $name=[Text.Encoding]::ASCII.GetString($bytes,$h,8).Trim([char[]]@(0))
+        $sections[$name]=[pscustomobject]@{
+            rva=[UInt32][BitConverter]::ToUInt32($bytes,$h+12)
+            virtual_size=[UInt32][BitConverter]::ToUInt32($bytes,$h+8)
+            raw_pointer=[UInt32][BitConverter]::ToUInt32($bytes,$h+20)
+            raw_size=[UInt32][BitConverter]::ToUInt32($bytes,$h+16)
+            characteristics=[UInt32][BitConverter]::ToUInt32($bytes,$h+36)
+        }
+    }
     $exceptionRva=[UInt32][BitConverter]::ToUInt32($bytes,$optional+112+(3*8))
     $exceptionSize=[UInt32][BitConverter]::ToUInt32($bytes,$optional+116+(3*8))
-    return [pscustomobject]@{rva=$exceptionRva;size=$exceptionSize}
+    return [pscustomobject]@{
+        rva=$exceptionRva;size=$exceptionSize;section_count=$sectionCount
+        pdata=$sections['.pdata'];xdata=$sections['.xdata'];bytes=$bytes
+    }
 }
 
 function Test-SchemaShape {
@@ -76,11 +93,14 @@ function Test-SchemaShape {
 try {
     if(-not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess) { throw 'NC.3B.3B qualification requires 64-bit Windows and 64-bit PowerShell.' }
     $manifestSchemaPath=Join-Path $repoRoot 'Schemas\NC3B\UNWIND-INFO-Encoding-Manifest-v1.schema.json'
-    foreach($required in @($compiler,$encoder,$peVerifier,$independentVerifier,$manifestSchemaPath)) {
+    $linkMapSchemaPath=Join-Path $repoRoot 'Schemas\NC3B\PE-Runtime-Function-Link-Map-v1.schema.json'
+    foreach($required in @($compiler,$encoder,$peVerifier,$independentVerifier,$manifestSchemaPath,$linkMapSchemaPath)) {
         if(-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required source is missing: $required" }
     }
     $manifestSchema=Get-Content -LiteralPath $manifestSchemaPath -Raw | ConvertFrom-Json
+    $linkMapSchema=Get-Content -LiteralPath $linkMapSchemaPath -Raw | ConvertFrom-Json
     Record-Result -Name 'UNWIND_INFO manifest JSON Schema parses and declares closed root object' -Success ($manifestSchema.type -ceq 'object' -and $manifestSchema.additionalProperties -eq $false)
+    Record-Result -Name 'PE runtime-function link-map JSON Schema parses and declares closed root object' -Success ($linkMapSchema.type -ceq 'object' -and $linkMapSchema.additionalProperties -eq $false)
     $head=(& git -C $repoRoot rev-parse HEAD).Trim()
     if($head -notmatch '^[a-fA-F0-9]{40}$') { throw 'Could not read exact source head.' }
     if([string]$env:SHARNOU_EXACT_HEAD_SHA -notmatch '^[a-fA-F0-9]{40}$' -or $env:SHARNOU_EXACT_HEAD_SHA -cne $head) {
@@ -243,7 +263,14 @@ print("UNWIND_INFO encoder exact-head test");
     Record-Result -Name 'DLL metadata source SHA is exact workflow head' -Success ([string]$dllManifest.source_commit -ceq $head)
     Record-Result -Name 'DLL has four encoded function records' -Success ([int]$dllManifest.record_count -eq 4)
     $dllException=Read-PeExceptionDirectory -Path $dllPath
-    Record-Result -Name 'NC.3B.3B does not modify DLL PE Exception Directory index 3' -Success ($dllException.rva -eq 0 -and $dllException.size -eq 0)
+    Record-Result -Name 'DLL has 7 ordered legacy-plus-unwind PE sections' -Success ($dllException.section_count -eq 7)
+    Record-Result -Name 'DLL Exception Directory index 3 points to all four 12-byte RUNTIME_FUNCTION entries' -Success ($dllException.rva -eq $dllException.pdata.rva -and $dllException.size -eq 48 -and $dllException.pdata.virtual_size -eq 48)
+    Record-Result -Name 'DLL .pdata and .xdata are read-only initialized-data sections' -Success (($dllException.pdata.characteristics -band 0x40000040) -eq 0x40000040 -and ($dllException.pdata.characteristics -band 0xA0000000) -eq 0 -and ($dllException.xdata.characteristics -band 0x40000040) -eq 0x40000040 -and ($dllException.xdata.characteristics -band 0xA0000000) -eq 0)
+    $dllLinkMapPath=$dllPath+'.unwind-linkmap.json'
+    Record-Result -Name 'DLL PE function-to-runtime-function link map exists' -Success (Test-Path -LiteralPath $dllLinkMapPath)
+    $dllLinkMap=Get-Content -LiteralPath $dllLinkMapPath -Raw | ConvertFrom-Json
+    Record-Result -Name 'DLL PE link map matches its schema root' -Success (Test-SchemaShape -Value $dllLinkMap -SchemaNode $linkMapSchema)
+    Record-Result -Name 'DLL link map binds its PE hash and exactly four runtime functions' -Success ([string]$dllLinkMap.pe_sha256 -ceq (Get-FileHash -LiteralPath $dllPath -Algorithm SHA256).Hash.ToLowerInvariant() -and [int]$dllLinkMap.exception_directory.record_count -eq 4 -and @($dllLinkMap.functions).Count -eq 4)
 
     & $compiler -Source $exeSource -Output $exePath -OutputKind Executable
     Record-Result -Name 'Compiler produces native executable and UNWIND_INFO sidecars' -Success ((Test-Path -LiteralPath $exePath) -and (Test-Path -LiteralPath ($exePath+'.unwindinfo.bin')) -and (Test-Path -LiteralPath ($exePath+'.unwindinfo.json')))
@@ -256,7 +283,13 @@ print("UNWIND_INFO encoder exact-head test");
     Record-Result -Name 'Executable decoded operations match schema property allowlist and required fields' -Success (@($exeManifest.records | ForEach-Object { $_.operation_records } | Where-Object { -not (Test-SchemaShape -Value $_ -SchemaNode $operationSchema) }).Count -eq 0)
     Record-Result -Name 'Executable metadata source SHA is exact workflow head' -Success ([string]$exeManifest.source_commit -ceq $head)
     $exeException=Read-PeExceptionDirectory -Path $exePath
-    Record-Result -Name 'NC.3B.3B does not modify executable PE Exception Directory index 3' -Success ($exeException.rva -eq 0 -and $exeException.size -eq 0)
+    Record-Result -Name 'EXE has 6 ordered legacy-plus-unwind PE sections' -Success ($exeException.section_count -eq 6)
+    Record-Result -Name 'EXE Exception Directory index 3 points to the entry RUNTIME_FUNCTION' -Success ($exeException.rva -eq $exeException.pdata.rva -and $exeException.size -eq 12 -and $exeException.pdata.virtual_size -eq 12)
+    $exeLinkMapPath=$exePath+'.unwind-linkmap.json'
+    Record-Result -Name 'EXE PE function-to-runtime-function link map exists' -Success (Test-Path -LiteralPath $exeLinkMapPath)
+    $exeLinkMap=Get-Content -LiteralPath $exeLinkMapPath -Raw | ConvertFrom-Json
+    Record-Result -Name 'EXE PE link map matches its schema root and single runtime-function entry' -Success ((Test-SchemaShape -Value $exeLinkMap -SchemaNode $linkMapSchema) -and [int]$exeLinkMap.exception_directory.record_count -eq 1 -and @($exeLinkMap.functions).Count -eq 1)
+    Record-Result -Name 'EXE link map binds its exact generated PE hash' -Success ([string]$exeLinkMap.pe_sha256 -ceq (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash.ToLowerInvariant())
     Record-Result -Name 'Encoded function records are independently DWORD aligned' -Success (@($dllManifest.records | Where-Object { $_.record_size_bytes % 4 -ne 0 }).Count -eq 0)
     Record-Result -Name 'Leaf callbacks remain omitted from UNWIND_INFO records' -Success (@($dllManifest.leaf_ranges_omitted).Count -ge 2)
 
@@ -280,19 +313,19 @@ print("UNWIND_INFO encoder exact-head test");
         total=$total
         assertions=$script:assertions.ToArray()
         explicit_nonclaims=@(
-            'no .pdata or .xdata PE section emitted',
-            'no PE Exception Directory index 3 modification',
-            'no final image RVAs assigned to unwind records',
+            'NC.3B.3C adds .pdata/.xdata and Exception Directory index 3 but does not perform OS unwind qualification',
+            'no RtlLookupFunctionEntry or RtlVirtualUnwind OS qualification',
+            'no separate CPUID/XGETBV execution authorization',
             'no RtlLookupFunctionEntry or RtlVirtualUnwind OS qualification',
             'no CPUID or XGETBV emission or execution'
         )
-        result=if($script:failed -eq 0 -and $total -ge 30){'PASS_NC3B3B_UNWIND_INFO_ENCODER'}else{'FAIL_NC3B3B_UNWIND_INFO_ENCODER'}
+        result=if($script:failed -eq 0 -and $total -ge 30){'PASS_NC3B3C_PE_EXCEPTION_INTEGRATION'}else{'FAIL_NC3B3C_PE_EXCEPTION_INTEGRATION'}
     }
     $evidencePath=Join-Path $build 'nc3b3b-unwind-encoder-evidence.json'
     [IO.File]::WriteAllText($evidencePath,($evidence|ConvertTo-Json -Depth 24),$utf8)
-    Write-Host ("NC.3B.3B UNWIND_INFO encoder tests: {0} passed, {1} failed, {2} total." -f $script:passed,$script:failed,$total)
+    Write-Host ("NC.3B.3C PE exception integration tests: {0} passed, {1} failed, {2} total." -f $script:passed,$script:failed,$total)
     Write-Host "Evidence: $evidencePath"
-    if($script:failed -ne 0 -or $total -lt 30) { throw "NC.3B.3B encoder qualification failed: passed=$($script:passed), failed=$($script:failed)." }
+    if($script:failed -ne 0 -or $total -lt 30) { throw "NC.3B.3C exception integration qualification failed: passed=$($script:passed), failed=$($script:failed)." }
 } catch {
     if($script:failed -eq 0) { $script:failed=1 }
     Write-Host ("NC.3B.3B UNWIND_INFO encoder tests: {0} passed, {1} failed, {2} total." -f $script:passed,$script:failed,($script:passed+$script:failed))
