@@ -1,6 +1,6 @@
 # NC.3B.3E — Windows OS Function-Table and Virtual-Unwind Qualification
 
-**Status:** IMPLEMENTED / EXACT-HEAD WINDOWS OS QUALIFICATION PASS / LANGUAGE-SPECIFIC SEH DISPATCH NOT QUALIFIED  
+**Status:** IMPLEMENTED / HEAD-SPECIFIC WINDOWS OS QUALIFICATION GATE / LANGUAGE-SPECIFIC SEH DISPATCH NOT QUALIFIED  
 **Parent:** NC.3B.3D independent PE unwind verifier  
 **Qualified verifier baseline:** NC.3B.3D exact-head Windows parser qualification 45/45, incorporated into the NC.3B.3E run below  
 **Platform:** Windows x64, existing pre-provisioned GitHub-hosted runner  
@@ -14,7 +14,7 @@ This milestone qualifies Windows table lookup and virtual unwinding for the admi
 
 ## 2. Exact OS API boundary
 
-The PowerShell 5.1 x64 harness may dynamically declare these documented Kernel32.dll APIs:
+The PowerShell 7 x64 harness may dynamically declare these documented Kernel32.dll APIs:
 - LoadLibraryW / FreeLibrary for mapping the Sharnou test DLL.
 - GetProcAddress for resolving the Sharnou exports under test.
 - VirtualAlloc / VirtualFree for aligned CONTEXT and synthetic stack storage.
@@ -46,7 +46,7 @@ For every nonleaf function/range:
 - Query a ControlPc in the function body.
 - Query legal prologue boundaries: before PUSH RBP; after each PUSH_NONVOL; during the volatile page-probe loop; immediately after SUB RSP but before frame-pointer LEA; immediately after LEA RBP,[RSP+0xF0]; and after parameter-home stores.
 - Query legal epilogue boundaries: at the LEA stack-trim instruction, at each supported POP, and at RET where the function-table semantics permit the PC to be considered inside the function.
-- Query a PC immediately before BeginAddress and at EndAddress as negative controls.
+- Query each range's BeginAddress-1, final byte at EndAddress-1, and exclusive EndAddress. Resolve adjacent ranges from the complete link map: a predecessor's EndAddress may be the next function's BeginAddress and must resolve to that next entry, not be blindly asserted null.
 - The v1 profile has one range per nonleaf function and flags=0; any split/chained range is a hard rejection, not an alternate accepted path.
 - Assert null for a genuine leaf function with no runtime-function entry, and assert non-null for every expected nonleaf PC.
 - Validate returned BeginAddress, EndAddress, UnwindData, image base, and containing module.
@@ -95,7 +95,7 @@ Construct separate synthetic contexts for:
 6. PC immediately after LEA RBP,[RSP+0xF0].
 7. PC in a prologue parameter-home store after frame-pointer establishment, if the final prologue ledger classifies it as prologue.
 
-Each context must represent the machine state that would exist at that instruction boundary. The expected restored context is calculated independently from the actual emitted instruction sequence, not copied from the encoder's own metadata report.
+Each context must represent the machine state that would exist at that instruction boundary, and CONTEXT.Rip must equal the ControlPc passed to RtlVirtualUnwind. The harness verifies the exact 40-byte stack-probe instruction stream directly in the raw PE and enumerates only decoder-verified instruction starts. The expected state is derived from the admitted function-ownership ledger; before OS calls, the independent NC.3B.3A ownership verifier checks the ledger's operation extents, prologue/epilogue bytes, stack allocation and frame-pointer encoding against the actual PE bytes. The Windows test does not treat arbitrary offsets or an unverified metadata report as instruction boundaries.
 
 ### 5.3 Epilogue-state matrix
 
@@ -108,7 +108,7 @@ The current Stage0 emitter's historic MOV RSP,RBP; POP RBP; RET sequence is not 
 
 Construct contexts at:
 - first epilogue instruction before LEA executes;
-- immediately after LEA (RSP now points at the last saved nonvolatile push);
+- immediately after LEA, at the first POP instruction (the prior version omitted this ControlPc);
 - immediately after each reverse-order POP;
 - immediately after POP RBP;
 - RET instruction boundary.
@@ -132,16 +132,19 @@ NC.3B.3A v1 policy requires every nonvolatile register clobbered by a function t
 ## 7. Minimum OS test matrix
 
 At minimum:
-- 8 positive and negative RtlLookupFunctionEntry probes.
-- 8 RtlVirtualUnwind caller RIP/RSP/RBP assertions.
-- 6 prologue phase contexts.
-- 4 epilogue phase contexts.
-- 4 nonvolatile register state tests covering saved RBP and any prologue-pushed RBX/RSI/RDI/R12–R15.
-- 2 genuine leaf controls.
-- 2 image-base/range identity checks.
-- 2 repeatability runs using the same PE hash and independent synthetic stack sentinels.
+- 166 or more RtlLookupFunctionEntry cases, including at least 18 BeginAddress-1 / EndAddress-1 / exclusive-EndAddress range-boundary cases.
+- 147 or more RtlVirtualUnwind cases across the three admitted DLL fixtures.
+- At least 54 verified stack-probe instruction-boundary cases in both lookup and virtual-unwind coverage. The raw probe bytes must match the admitted instruction sequence; the test must never use an arbitrary mid-instruction ControlPc.
+- At least 12 epilogue cases at the first POP immediately after the LEA stack trim.
+- Prologue/body state coverage before and after every PUSH, during the page-probe loop, after SUB RSP, after frame-register establishment, and after parameter-home stores.
+- Normal and failure epilogue coverage at LEA, each POP and RET.
+- Nonvolatile recovery for saved RBP and each prologue-pushed RBX/RSI/RDI/R12–R15 register.
+- Genuine leaf and non-image controls, exact image-base/range identity, and three repeatability pairs: same PE hash and ControlPc with distinct caller/clobber sentinels, pre-call CONTEXT hashes and stack hashes.
+- 16-byte alignment checks for every allocated AMD64 CONTEXT and synthetic stack; exact CONTEXT size/offset record; input/output CONTEXT and stack SHA-256; explicit proof that RtlVirtualUnwind leaves stack bytes unchanged.
 
-Each case has a stable ID, ControlPc RVA, function-entry triple, CONTEXT input hash, stack-memory hash, expected caller state, actual caller state, OS return data, and pass/fail result. Minimums are floors; all generated functions and all admitted operation forms must be covered.
+The floors are tied to the current six-function fixture inventory. Increasing or reducing fixture coverage requires a deliberate, reviewed update to the evidence floors; do not lower a failed run's floor to make it pass.
+
+Each case has a stable ID, ControlPc RVA/VA, exact function-entry triple, pre-call CONTEXT and stack hashes, separate post-call hashes, input register snapshot, explicit synthetic stack-slot layout, expected/actual caller state, establisher-frame result where defined, OS return data, and pass/fail result. Minimums are floors; all generated functions and all admitted operation forms must be covered.
 
 ## 8. Separate actual exception-dispatch boundary
 
@@ -161,9 +164,10 @@ Required deterministic evidence ZIP:
 - loaded image base and module identity;
 - raw .pdata/.xdata parsed entries;
 - all RtlLookupFunctionEntry inputs/returns and resolved fields;
-- CONTEXT layout/offset self-test;
-- synthetic stack layout, values, and hashes;
-- all RtlVirtualUnwind inputs/outputs and sentinel assertions;
+- AMD64 CONTEXT size, alignment, and exact register-offset record;
+- synthetic stack/CONTEXT input snapshots, saved-slot addresses and sentinel values;
+- pre-call and post-call CONTEXT/stack hashes for all RtlVirtualUnwind calls;
+- stack-unchanged assertions, precise establisher-frame comparisons in prologue/body, and caller sentinel results;
 - process exit code, cleanup results, and per-file SHA-256 manifest.
 
 Minimum result: every mandatory case PASS, zero skips, zero unexplained API failures, and exact-head evidence binding. A static parser PASS or a dynamic test-thunk table is not an OS PASS.
@@ -181,6 +185,7 @@ Minimum result: every mandatory case PASS, zero skips, zero unexplained API fail
 
 - RtlLookupFunctionEntry: https://learn.microsoft.com/en-us/windows/win32/api/winnt/nf-winnt-rtllookupfunctionentry
 - RtlVirtualUnwind: https://learn.microsoft.com/en-us/windows/win32/api/winnt/nf-winnt-rtlvirtualunwind
+- AMD64 establisher-frame semantics: https://learn.microsoft.com/en-us/windows/win32/devnotes/rtlvirtualunwind2
 - x64 exception handling: https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64
 - x64 prolog and epilog: https://learn.microsoft.com/en-us/cpp/build/prolog-and-epilog
 
@@ -193,52 +198,45 @@ Minimum result: every mandatory case PASS, zero skips, zero unexplained API fail
 
 The harness parses caller/clobber sentinels from hexadecimal text using \`[Convert]::ToUInt64\`. This avoids PowerShell's signed Int64 interpretation of high-bit hexadecimal literals. The final evidence report checks the 64-bit pointer-size condition using \`[IntPtr]::Size\`.
 
-### 12.1 Final exact-head Windows run
+### 12.1 Previous exact-head run — historical execution, not accepted evidence
 
-**Workflow:** [Run #18 — 47443491408](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47443491408)  
-**Exact source head:** \`535a353e005e70ec6583bd7d7c929383fdfd43b4\`  
-**Runner:** Windows x64 / PowerShell 7 / Python 3.12  
-**Conclusion:** SUCCESS. All 21 job/post-job steps completed; zero failed steps and zero skipped steps. Exact-head binding succeeded.
+**Workflow:** [Run #20 — 47443733757](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47443733757)  
+**Exact source head:** `76ffbd504979286e2460ac45b76740447d67a874`  
+**Runner:** Windows Server 2025 x64 / PowerShell 7.6 / Python 3.12  
+**Observed execution:** SUCCESS; 179 assertions passed, 0 failed; 88 lookup cases and 81 `RtlVirtualUnwind` cases.  
+**Artifact:** `nc3b3e-windows-os-unwind-47443733757-attempt-1`; ID `15897628625`; ZIP SHA-256 `f5f4f822e30b35665f4046e699184747654d9f83cf6462943f8ed77caf5640db`.
 
-Windows OS qualification result:
-- **179 passed, 0 failed.**
-- **88** static lookup case assertions recorded by the report.
-- **81** \`RtlVirtualUnwind\` synthetic-context cases passed.
-- Static function-table lookup passed for encoder DLL, RBX-preservation DLL, and multi-page stack-probe DLL.
-- Prologue/body control PCs and legal normal/failure epilogue boundaries were covered.
-- The harness confirmed that the two genuine leaf controls do not resolve to static runtime-function entries.
-- The non-image control PC returned no fabricated/static function-table entry.
-- Synthetic allocations were released, and all generated modules were unloaded.
+This was genuine Windows OS API execution against loaded Sharnou-generated PE images. It is retained as historical evidence, but **it is not accepted as final NC.3B.3E qualification**. Audit of the exact report and harness found material proof gaps:
 
-The same exact-head workflow also ran the independent NC.3B.3D PE-byte verifier and every inherited regression step successfully. Key suite results:
+- The fields named `context_sha256` and `stack_sha256` were calculated after `RtlVirtualUnwind`, so they did not identify the API input state. No distinct post-call hashes were captured.
+- The report did not prove that the unwinder left the synthetic stack unchanged.
+- The establisher-frame output was only range-checked, rather than compared with the exact documented RSP/frame-register result in prologue/body states.
+- The epilogue matrix missed the ControlPc at the first POP immediately after the seven-byte LEA stack trim.
+- The lookup matrix did not cover every range's BeginAddress-1, final in-range byte, and exclusive EndAddress with correct adjacent-function ownership.
+- The promised same-PE/same-ControlPc repeatability run with independent caller and stack sentinels was not implemented.
+- The stack-probe test used a hard-coded `instruction_start + 20` offset. For multiple fixtures that was inside a variable-length CMP instruction, not a valid instruction boundary.
+- The input `CONTEXT.Rip` was a fixed code address rather than the actual ControlPc passed to the OS API.
+- CONTEXT/stack alignment and the final workflow evidence gate were not sufficiently fail-closed.
 
-| Suite | Result |
-|---|---:|
-| NC.3B.3C PE exception-directory positive/mutation suite | 64 passed / 0 failed |
-| NC.3B.3C independent PE verifier mutation suite | 42 passed / 0 failed |
-| NC.3B.3A function ownership | 57 passed / 0 failed / 0 skipped |
-| NC.3B.3D independent PE unwind verifier | 45 passed / 0 failed; 10 positive fixtures, 34 mutations |
-| NC.3B.1 stack probe | 4 / 4 |
-| NC.3B.2 RBX ABI and caller sentinel | 12 / 12 |
-| NC.3B.3E Windows OS unwind | 179 passed / 0 failed |
-| NC.3A contract | 62 / 62 |
-| R2.6 | 170 / 170 |
-| R2.7.1–R2.7.10 | 158 / 158 |
-| Stage 7A | 23 / 23 |
-| PE32+ DLL export profile | 26 / 26 |
-| Native DLL host invocation | 33 / 33 |
-| Win64 string pointer/length ABI | 11 / 11 |
+The prior 179/0 summary therefore cannot be used as proof of correct Windows virtual unwinding. No NC.3B.3F acceptance may inherit that PASS claim.
 
-**Evidence artifact:** \`nc3b3e-windows-os-unwind-47443491408-attempt-1\`  
-Artifact ID: \`15898202825\` · Size: \`289,328\` bytes · ZIP SHA-256: \`23b1d04cb431f30f4cf15f265a1cf65c627ad0c746cbdeb53a0e8cf0453ec571\`.
+### 12.2 Corrected v2 exact-head qualification contract
 
-### 12.2 Acceptance boundary
+The corrected implementation is in `Tests/Test-NC3B3EWindowsOSUnwind.ps1`, with evidence contract `Schemas/NC3B/Windows-Unwind-OS-Evidence-v2.schema.json`. The v1 schema remains unchanged as historical evidence.
 
-**NC.3B.3E Windows OS function-table lookup and virtual-unwind qualification: PASS** at exact source head \`535a353e005e70ec6583bd7d7c929383fdfd43b4\`.
+The v2 Windows run must, on one exact candidate commit:
 
-This evidence establishes OS recognition and virtual-unwind behavior for the admitted static flags-zero unwind records and the exercised prologue/body/epilogue states. It does **not** establish language-specific exception dispatch, handler/termination-handler behavior, catch semantics, asynchronous exception propagation, or full SEH compatibility. No handler metadata or CHAININFO is enabled.
+1. Call the real Windows `RtlLookupFunctionEntry` and `RtlVirtualUnwind` APIs against the loaded candidate PE images; no synthetic dynamic function table may replace the image's static `.pdata`.
+2. Record the full pre-call 0x4D0-byte AMD64 CONTEXT hash and 0x40000-byte synthetic stack hash, the input register snapshot, ControlPc RVA/VA, CONTEXT pointer, image SHA-256, saved-slot addresses/values and sentinel variant. Record separate post-call CONTEXT and stack hashes.
+3. Require `CONTEXT.Rip == ControlPc`; require exact expected caller RIP/RSP/RBP and all saved nonvolatile registers; require the stack hash to remain unchanged.
+4. Compare `EstablisherFrame` exactly to current RSP until the frame register is established and to the frame-register value in the body. Do not claim a defined value for epilogue states.
+5. Verify the exact emitted 40-byte stack-probe sequence in the raw PE and call the OS APIs only at its nine decoded instruction starts and the recorded end boundary. This removes the previous mid-instruction probe.
+6. Exercise all runtime-function range boundaries, including adjacent-range ownership; exercise the first POP immediately after each normal/failure epilogue LEA; retain genuine leaf and non-image controls.
+7. Repeat the same body ControlPc on the same PE hash with two independent caller/clobber sentinel variants and distinct pre-call CONTEXT and stack hashes. All three generated DLL fixtures must have a complete repeatability pair.
+8. Verify 16-byte alignment for every native CONTEXT and stack allocation, the AMD64 CONTEXT size/offsets, committed stack bounds, all saved-slot bounds, and successful allocation/module cleanup.
+9. Enforce at least 166 lookup cases, 147 virtual-unwind cases, 54 instruction-boundary stack-probe cases in both lookup and unwind arrays, 18 range-boundary lookups, 12 first-POP epilogue cases, zero failed assertions/cases, and three independent-sentinel repeatability pairs.
+10. Fail the workflow if the evidence file is absent, schema version is not 2, source/workflow SHA differs from the checked-out exact head, any required case is missing/failed, any hash is malformed, the stack changed, or cleanup is incomplete. Upload the evidence and logs even on failure.
 
-No CPUID or XGETBV instruction was emitted or executed. The generated DLL remains no-import. The harness uses OS-provided Kernel32 APIs; no Windows DLL binary was copied, bundled, renamed, or replaced.
+The current evidence remains limited to the admitted AMD64 static flags-zero unwind records. It does not establish language-specific exception dispatch, handler/termination-handler behavior, catch semantics, asynchronous exception propagation, or full Windows SEH compatibility. No handler metadata or CHAININFO is enabled. No CPUID or XGETBV instruction is emitted or executed by NC.3B.3E.
 
-PR #163 remains OPEN / DRAFT / UNMERGED pending review. The next acceptance step is to bind this exact evidence into NC.3B.3F and confirm all predecessor heads and artifacts without weakening any predecessor gate.
-
+**Acceptance rule:** NC.3B.3E is accepted only from an independently inspected successful v2 artifact bound to the exact source head under test. PR #163 remains OPEN / DRAFT / UNMERGED until that proof is produced. NC.3B.3F remains BLOCKED until the corrected NC.3B.3E evidence and all predecessor evidence are independently verified.
