@@ -1,8 +1,9 @@
 # NC.3B.3C — PE32+ .pdata/.xdata and Exception Directory Integration
 
-**Status:** LINKER IMPLEMENTATION CONTRACT / NOT IMPLEMENTED / NOT QUALIFIED  
+**Status:** IMPLEMENTATION CONTRACT READY / PE WRITER NOT IMPLEMENTED / NOT QUALIFIED  
 **Parent:** NC.3B.3B Sharnou-native version-1 UNWIND_INFO encoder  
-**Baseline:** NC.3B.3B current candidate head 9234ed064d46852f464bb5efb9c4f73a81066c21  
+**Qualified encoder baseline:** `e0b2de783e07d09fd65467ae4ec99ff211ec1532` (NC.3B.3B exact-head Windows qualification PASS)  
+**Original specification draft baseline:** `9234ed064d46852f464bb5efb9c4f73a81066c21`  
 **Target:** AMD64 PE32+ EXE and restricted no-import DLL profile.
 
 ## 1. Objective
@@ -10,6 +11,19 @@
 Integrate accepted function-range records and encoded version-1 unwind data into actual Sharnou-generated PE32+ images. Emit sorted 12-byte AMD64 RUNTIME_FUNCTION records in .pdata, their referenced aligned UNWIND_INFO records in .xdata, and populate Optional Header DataDirectory index 3 (Exception Directory).
 
 The linker must assign all final RVAs after the final code/section layout. The encoder from NC.3B.3B must remain relocation-independent and must not guess final PE RVAs.
+
+
+## 1A. Predecessor acceptance record
+
+NC.3B.3B is no longer a specification-only dependency. The deterministic flags-zero encoder and compiler-sidecar integration passed the final docs-bearing exact-head Windows workflow:
+
+- Exact source head: `e0b2de783e07d09fd65467ae4ec99ff211ec1532`.
+- Workflow run: [47433915083](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47433915083), success; 20/20 workflow steps completed.
+- Encoder suite: 54 passed, 0 failed.
+- NC.3B.3A ownership verifier and all inherited frozen regressions passed on that exact head.
+- Encoder artifact: ID `15895670604`, SHA-256 `8a07e0e3739f4c5d64642f434d1cd2f3dbbe4f11cbe5b8e8e402c30e04d3060c`.
+
+The predecessor emits relocation-independent `.unwindinfo.bin` / `.unwindinfo.json` sidecars only. This contract is the next linker stage; it remains **NOT IMPLEMENTED** until the PE writer, linker map, and PE-level qualification below are complete.
 
 ## 2. Exact PE layout requirements
 
