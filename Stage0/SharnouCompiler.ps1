@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory = $true, Position = 1)]
     [string] $Output,
     [ValidateSet('Executable', 'DynamicLibrary')]
-    [string] $OutputKind = 'Executable'
+    [string] $OutputKind = 'Executable',
+    [switch] $EnableInternalAbiTestIntrinsics
 )
 
 Set-StrictMode -Version Latest
@@ -634,6 +635,8 @@ function Emit-LoadRdiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte
 function Emit-StoreRdiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-LoadRsiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0xB5)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-StoreRsiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xB5)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
+function Emit-LoadRbxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x9D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
+function Emit-StoreRbxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0x9D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-LeaRaxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-LeaR8CodeLabel {
     param([string] $Label)
@@ -795,6 +798,17 @@ function Emit-BuiltinCall {
     Emit-BuiltinArguments -Node $Node -BaseDepth $baseDepth
     for ($i = 0; $i -lt $Node.Arguments.Count; $i++) { $argSlots.Add((Get-TempSlotPosition -Depth ($baseDepth + $i))) }
     switch ($Node.Builtin) {
+        'AbiTestRbxClobber' {
+            if (-not $EnableInternalAbiTestIntrinsics) { throw 'Internal ABI qualification intrinsic used without its explicit compiler test switch.' }
+            # Use the next free temporary slot, save the incoming nonvolatile RBX,
+            # deliberately overwrite it, and restore it before the function returns.
+            $rbxSaveSlot = Get-TempSlotPosition -Depth $script:TempDepth
+            Emit-StoreRbxFrame -SlotPosition $rbxSaveSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0xBB, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11)) # mov rbx,0x1122334455667788
+            Emit-LoadRbxFrame -SlotPosition $rbxSaveSlot
+            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)) # success status
+            return
+        }
         'SpanReadByte' {
             # Caller input reads are bounded by the supplied length and the architectural 15-byte window.
             # Validate the entire span and pointer arithmetic before dereferencing.
@@ -1620,6 +1634,14 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_thread_sync_probe'; Builtin = 'ThreadSyncProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' }
 )
+if ($EnableInternalAbiTestIntrinsics) {
+    $builtinDefinitions += [pscustomobject]@{
+        Name = 'sh_abi_test_rbx_clobber'
+        Builtin = 'AbiTestRbxClobber'
+        ParameterTypes = @()
+        ReturnType = 'Integer'
+    }
+}
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 $script:Modules = [System.Collections.Generic.List[object]]::new()
 $script:ModuleMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
