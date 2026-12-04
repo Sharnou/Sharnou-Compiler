@@ -76,7 +76,7 @@
     {
       "path": "SDK/Include/Capi/au/cpuid/cpuid_core.h",
       "git_blob_sha1": "c3a7d21475ef58c9e29cb7600f9e2292c4cd2ed8",
-      "tree_size_bytes": 59499,
+      "tree_size_bytes": 59519,
       "role": "PURE_C_CPUID_CORE",
       "disposition": "LICENSE_REUSE_CANDIDATE_NOT_IMPORTED",
       "file_header_license": "BSD-3-Clause"
