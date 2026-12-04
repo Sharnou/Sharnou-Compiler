@@ -90,7 +90,7 @@ function Decode-OneRecord {
             3 {
                 $opcode='UWOP_SET_FPREG'
                 if($opInfo -ne 0) { Stop-Verify 'SET_FPREG OpInfo must be zero' }
-                $register=5
+                # SET_FPREG carries no register operand; the frame register is in header byte 3.
             }
             4 {
                 $opcode='UWOP_SAVE_NONVOL'
