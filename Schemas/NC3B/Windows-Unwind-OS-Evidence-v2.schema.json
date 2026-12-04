@@ -1,0 +1,665 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/windows-unwind-os-evidence-v2.schema.json",
+  "title": "NC.3B.3E Windows OS Unwind Evidence v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source_commit",
+    "workflow_commit",
+    "runner",
+    "pe_image",
+    "module",
+    "modules",
+    "lookup_cases",
+    "virtual_unwind_cases",
+    "context_layout",
+    "cleanup",
+    "assertions",
+    "result"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "workflow_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "runner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "os_name",
+        "os_build",
+        "architecture",
+        "powershell_version"
+      ],
+      "properties": {
+        "os_name": {
+          "type": "string"
+        },
+        "os_build": {
+          "type": "string"
+        },
+        "architecture": {
+          "const": "AMD64"
+        },
+        "powershell_version": {
+          "type": "string"
+        }
+      }
+    },
+    "pe_image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256",
+        "size_bytes",
+        "image_kind",
+        "exception_directory"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[A-Fa-f0-9]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "image_kind": {
+          "const": "DynamicLibrary"
+        },
+        "exception_directory": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rva",
+            "size"
+          ],
+          "properties": {
+            "rva": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "loaded",
+        "image_base",
+        "module_path",
+        "static_table_verified"
+      ],
+      "properties": {
+        "loaded": {
+          "const": true
+        },
+        "image_base": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "module_path": {
+          "type": "string"
+        },
+        "static_table_verified": {
+          "const": true
+        }
+      }
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "image_base",
+          "pe_sha256",
+          "runtime_function_count"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "image_base": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pe_sha256": {
+            "type": "string",
+            "pattern": "^[A-Fa-f0-9]{64}$"
+          },
+          "runtime_function_count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "lookup_cases": {
+      "type": "array",
+      "minItems": 166,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "case_id",
+          "control_pc_rva",
+          "expected_entry",
+          "actual_entry",
+          "passed"
+        ],
+        "properties": {
+          "case_id": {
+            "type": "string"
+          },
+          "control_pc_rva": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expected_entry": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "actual_entry": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "virtual_unwind_cases": {
+      "type": "array",
+      "minItems": 147,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "case_id",
+          "control_pc_rva",
+          "control_pc_va",
+          "context_pointer",
+          "image_sha256",
+          "sentinel_variant",
+          "context_sha256",
+          "stack_sha256",
+          "context_output_sha256",
+          "stack_output_sha256",
+          "context_input",
+          "stack_layout",
+          "stack_unchanged",
+          "expected",
+          "actual",
+          "passed"
+        ],
+        "properties": {
+          "case_id": {
+            "type": "string"
+          },
+          "control_pc_rva": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "control_pc_va": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "context_pointer": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "image_sha256": {
+            "type": "string",
+            "pattern": "^[A-Fa-f0-9]{64}$"
+          },
+          "sentinel_variant": {
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "context_sha256": {
+            "type": "string",
+            "pattern": "^[A-Fa-f0-9]{64}$"
+          },
+          "stack_sha256": {
+            "type": "string",
+            "pattern": "^[A-Fa-f0-9]{64}$"
+          },
+          "context_output_sha256": {
+            "type": "string",
+            "pattern": "^[A-Fa-f0-9]{64}$"
+          },
+          "stack_output_sha256": {
+            "type": "string",
+            "pattern": "^[A-Fa-f0-9]{64}$"
+          },
+          "context_input": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "context_flags",
+              "eflags",
+              "rbx",
+              "rsp",
+              "rbp",
+              "rsi",
+              "rdi",
+              "r12",
+              "r13",
+              "r14",
+              "r15",
+              "rip"
+            ],
+            "properties": {
+              "context_flags": {
+                "type": "integer"
+              },
+              "eflags": {
+                "type": "integer"
+              },
+              "rbx": {
+                "type": "integer"
+              },
+              "rsp": {
+                "type": "integer"
+              },
+              "rbp": {
+                "type": "integer"
+              },
+              "rsi": {
+                "type": "integer"
+              },
+              "rdi": {
+                "type": "integer"
+              },
+              "r12": {
+                "type": "integer"
+              },
+              "r13": {
+                "type": "integer"
+              },
+              "r14": {
+                "type": "integer"
+              },
+              "r15": {
+                "type": "integer"
+              },
+              "rip": {
+                "type": "integer"
+              }
+            }
+          },
+          "stack_layout": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stack_base",
+              "stack_size",
+              "entry_rsp",
+              "return_address_slot",
+              "return_address",
+              "saved_nonvolatile_slots"
+            ],
+            "properties": {
+              "stack_base": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "stack_size": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "entry_rsp": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "return_address_slot": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "return_address": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "saved_nonvolatile_slots": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "register",
+                    "slot_address",
+                    "stack_offset",
+                    "sentinel_value",
+                    "push_order_index"
+                  ],
+                  "properties": {
+                    "register": {
+                      "enum": [
+                        "RBP",
+                        "RBX",
+                        "RSI",
+                        "RDI",
+                        "R12",
+                        "R13",
+                        "R14",
+                        "R15"
+                      ]
+                    },
+                    "slot_address": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "stack_offset": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "sentinel_value": {
+                      "type": "integer"
+                    },
+                    "push_order_index": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "stack_unchanged": {
+            "type": "boolean"
+          },
+          "expected": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rip",
+              "rsp",
+              "rbp",
+              "rbx",
+              "rsi",
+              "rdi",
+              "r12",
+              "r13",
+              "r14",
+              "r15",
+              "establisher_frame",
+              "establisher_frame_defined",
+              "control_pc_va",
+              "context_rip_matches_control_pc"
+            ],
+            "properties": {
+              "rip": {
+                "type": "integer"
+              },
+              "rsp": {
+                "type": "integer"
+              },
+              "rbp": {
+                "type": "integer"
+              },
+              "rbx": {
+                "type": "integer"
+              },
+              "rsi": {
+                "type": "integer"
+              },
+              "rdi": {
+                "type": "integer"
+              },
+              "r12": {
+                "type": "integer"
+              },
+              "r13": {
+                "type": "integer"
+              },
+              "r14": {
+                "type": "integer"
+              },
+              "r15": {
+                "type": "integer"
+              },
+              "establisher_frame": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "establisher_frame_defined": {
+                "type": "boolean"
+              },
+              "control_pc_va": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "context_rip_matches_control_pc": {
+                "type": "boolean"
+              }
+            }
+          },
+          "actual": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rip",
+              "rsp",
+              "rbp",
+              "rbx",
+              "rsi",
+              "rdi",
+              "r12",
+              "r13",
+              "r14",
+              "r15",
+              "establisher_frame",
+              "handler_data",
+              "handler_return"
+            ],
+            "properties": {
+              "rip": {
+                "type": "integer"
+              },
+              "rsp": {
+                "type": "integer"
+              },
+              "rbp": {
+                "type": "integer"
+              },
+              "rbx": {
+                "type": "integer"
+              },
+              "rsi": {
+                "type": "integer"
+              },
+              "rdi": {
+                "type": "integer"
+              },
+              "r12": {
+                "type": "integer"
+              },
+              "r13": {
+                "type": "integer"
+              },
+              "r14": {
+                "type": "integer"
+              },
+              "r15": {
+                "type": "integer"
+              },
+              "establisher_frame": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "handler_data": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "handler_return": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "context_layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "size_bytes",
+        "alignment_bytes",
+        "context_allocations_checked",
+        "context_pointer_aligned",
+        "register_offsets",
+        "self_test_passed"
+      ],
+      "properties": {
+        "size_bytes": {
+          "const": 1232
+        },
+        "alignment_bytes": {
+          "const": 16
+        },
+        "context_allocations_checked": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "context_pointer_aligned": {
+          "type": "boolean"
+        },
+        "register_offsets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "RBX",
+            "RSP",
+            "RBP",
+            "RSI",
+            "RDI",
+            "R12",
+            "R13",
+            "R14",
+            "R15",
+            "RIP"
+          ],
+          "properties": {
+            "RBX": {
+              "const": 144
+            },
+            "RSP": {
+              "const": 152
+            },
+            "RBP": {
+              "const": 160
+            },
+            "RSI": {
+              "const": 168
+            },
+            "RDI": {
+              "const": 176
+            },
+            "R12": {
+              "const": 216
+            },
+            "R13": {
+              "const": 224
+            },
+            "R14": {
+              "const": 232
+            },
+            "R15": {
+              "const": 240
+            },
+            "RIP": {
+              "const": 248
+            }
+          }
+        },
+        "self_test_passed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "cleanup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "allocated_memory_released",
+        "module_unloaded",
+        "process_exit_code"
+      ],
+      "properties": {
+        "allocated_memory_released": {
+          "type": "boolean"
+        },
+        "module_unloaded": {
+          "type": "boolean"
+        },
+        "process_exit_code": {
+          "type": "integer"
+        }
+      }
+    },
+    "assertions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "result",
+          "detail"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "PASS",
+              "FAIL"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "result": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "BLOCKED"
+      ]
+    }
+  }
+}

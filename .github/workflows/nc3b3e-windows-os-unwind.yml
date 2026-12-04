@@ -1,0 +1,246 @@
+name: NC.3B.3E Windows OS Function-Table and Virtual-Unwind Qualification
+
+on:
+  pull_request:
+    branches:
+      - nc/nc-3b-3d-independent-pe-unwind-verifier
+    paths:
+      - 'Tests/Test-NC3B3EWindowsOSUnwind.ps1'
+      - 'Docs/NC.3B.3E-Windows-OS-Function-Table-and-Virtual-Unwind-Qualification.md'
+      - 'Schemas/NC3B/Windows-Unwind-OS-Evidence-v1.schema.json'
+      - 'Schemas/NC3B/Windows-Unwind-OS-Evidence-v2.schema.json'
+      - '.github/workflows/nc3b3e-windows-os-unwind.yml'
+      - 'Tools/NC3B3DIndependentPEUnwindVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Tests/Test-NC3B3BUnwindEncoder.ps1'
+      - 'Tests/Test-NC3B3C-PeExceptionDirectory.ps1'
+      - 'Tests/Test-NC3B3DIndependentPEUnwindVerify.ps1'
+      - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
+      - 'Tests/Test-RbxAbiPreservation.ps1'
+      - 'Tests/Test-StackProbe.ps1'
+      - 'Tests/Test-PeDllExports.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+  push:
+    branches:
+      - nc/nc-3b-3e-windows-os-unwind-qualification
+    paths:
+      - 'Tests/Test-NC3B3EWindowsOSUnwind.ps1'
+      - 'Docs/NC.3B.3E-Windows-OS-Function-Table-and-Virtual-Unwind-Qualification.md'
+      - 'Schemas/NC3B/Windows-Unwind-OS-Evidence-v1.schema.json'
+      - 'Schemas/NC3B/Windows-Unwind-OS-Evidence-v2.schema.json'
+      - '.github/workflows/nc3b3e-windows-os-unwind.yml'
+      - 'Tools/NC3B3DIndependentPEUnwindVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Tests/Test-NC3B3BUnwindEncoder.ps1'
+      - 'Tests/Test-NC3B3C-PeExceptionDirectory.ps1'
+      - 'Tests/Test-NC3B3DIndependentPEUnwindVerify.ps1'
+      - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
+      - 'Tests/Test-RbxAbiPreservation.ps1'
+      - 'Tests/Test-StackProbe.ps1'
+      - 'Tests/Test-PeDllExports.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nc3b3e-os-unwind-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-os-unwind:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.EXPECTED_SOURCE_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Bind qualification to exact candidate head
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:EXPECTED_SOURCE_SHA) { throw "Checked out $actual, expected $env:EXPECTED_SOURCE_SHA" }
+          if ($env:EXPECTED_SOURCE_SHA -notmatch '^[a-fA-F0-9]{40}$') { throw 'Candidate source SHA must be a full commit hash.' }
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -ne 'nc/nc-3b-3d-independent-pe-unwind-verifier') {
+            throw "Unexpected PR base branch: $env:EXPECTED_BASE_REF"
+          }
+          if ($env:EXPECTED_SOURCE_SHA -cne $actual) { throw 'Candidate head and checked-out commit are not byte-for-byte equal.' }
+          "SHARNOU_EXACT_HEAD_SHA=$actual" >> $env:GITHUB_ENV
+          "NC.3B.3E source head: $actual" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Generate native encoder and PE integration fixtures
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3BUnwindEncoder.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Qualify NC.3B.3C linked PE images
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3C-PeExceptionDirectory.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Qualify NC.3B.3A ownership and unwind prologues
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3A-FunctionOwnership.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3A contract regression
+        shell: pwsh
+        run: |
+          python .\Tests\NC_3A\run_tests.py --report .\Build\NC_3B\NC3B3E\nc3a-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve R2.6 frozen regression
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.6.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve R2.7 frozen regression
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.7.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve Stage 7A
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Stage7A.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve stack-probe regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StackProbe.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve RBX caller-sentinel regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-RbxAbiPreservation.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve PE DLL export regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllExports.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve native DLL host invocation
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllHostInvocation.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve four-slot Win64 string ABI
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StringPointerLengthAbi.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Qualify independent NC.3B.3D raw-byte PE verifier
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3DIndependentPEUnwindVerify.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Run Windows OS static function-table and virtual-unwind tests
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3EWindowsOSUnwind.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Bind and validate exact-head Windows OS unwind evidence
+        if: always()
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -cne $env:EXPECTED_SOURCE_SHA) { throw 'Evidence checkout differs from exact candidate head.' }
+          "Candidate source head: $actual" >> $env:GITHUB_STEP_SUMMARY
+          $evidencePath = '.\Build\NC3B\WindowsOSUnwind\nc3b3e-windows-os-unwind-evidence.json'
+          if (-not (Test-Path -LiteralPath $evidencePath -PathType Leaf)) { throw 'Required exact-head Windows OS unwind evidence is missing.' }
+          $e = Get-Content -LiteralPath $evidencePath -Raw | ConvertFrom-Json
+          if ($e.schema_version -ne 2) { throw 'Windows OS evidence is not schema v2.' }
+          if ($e.source_commit -cne $actual -or $e.workflow_commit -cne $actual) { throw 'OS unwind report source/workflow SHA is not the checked-out exact head.' }
+          if ($e.result -cne 'PASS') { throw "Windows OS unwind report result is $($e.result), not PASS." }
+          $lookupCases = @($e.lookup_cases)
+          $unwindCases = @($e.virtual_unwind_cases)
+          $assertions = @($e.assertions)
+          if ($lookupCases.Count -lt 166 -or $unwindCases.Count -lt 147 -or $assertions.Count -lt 1) { throw 'The v2 report is below mandatory lookup, virtual-unwind, or assertion floors.' }
+          if (@($assertions | Where-Object { $_.result -cne 'PASS' }).Count -ne 0) { throw 'The v2 report contains a failed assertion.' }
+          if (@($lookupCases | Where-Object { -not $_.passed }).Count -ne 0) { throw 'The v2 report contains a failed RtlLookupFunctionEntry case.' }
+          if (@($unwindCases | Where-Object { -not $_.passed -or -not $_.stack_unchanged }).Count -ne 0) { throw 'The v2 report contains a failed/mutating RtlVirtualUnwind case.' }
+          if (@($lookupCases | Group-Object case_id | Where-Object { $_.Count -ne 1 }).Count -ne 0) { throw 'Duplicate function-table lookup case identifiers found.' }
+          if (@($unwindCases | Group-Object case_id | Where-Object { $_.Count -ne 1 }).Count -ne 0) { throw 'Duplicate virtual-unwind case identifiers found.' }
+          if (@($lookupCases | Where-Object { $_.case_id -match '/boundary/' }).Count -lt 18) { throw 'Begin/end range-boundary lookup coverage is incomplete.' }
+          if (@($lookupCases | Where-Object { $_.case_id -match '/stack-probe/' }).Count -lt 54 -or @($unwindCases | Where-Object { $_.case_id -match '/stack-probe/' }).Count -lt 54) { throw 'Exact machine-instruction-boundary stack-probe coverage is incomplete.' }
+          if (@($unwindCases | Where-Object { $_.case_id -match '/after-lea-at-first-pop$' }).Count -lt 12) { throw 'Epilogue first-POP ControlPc coverage is incomplete.' }
+          $repeatCases = @($unwindCases | Where-Object { $_.case_id -match '/repeatability/sentinel-variant-[01]$' })
+          $repeatGroups = @($repeatCases | Group-Object { ([string]$_.case_id) -replace '/sentinel-variant-[01]$','' })
+          if ($repeatGroups.Count -lt 3) { throw 'Independent-sentinel repeatability pairs are missing from one or more PE fixtures.' }
+          foreach ($group in $repeatGroups) {
+            if ($group.Count -ne 2) { throw "Repeatability group is not exactly two cases: $($group.Name)" }
+            $a = $group.Group[0]; $b = $group.Group[1]
+            if ($a.image_sha256 -cne $b.image_sha256 -or $a.control_pc_va -ne $b.control_pc_va -or $a.context_sha256 -ceq $b.context_sha256 -or $a.stack_sha256 -ceq $b.stack_sha256 -or $a.sentinel_variant -eq $b.sentinel_variant) {
+              throw "Repeatability pair did not use identical code with independent input contexts/stacks: $($group.Name)"
+            }
+          }
+          foreach ($case in $unwindCases) {
+            foreach ($hash in @($case.image_sha256,$case.context_sha256,$case.stack_sha256,$case.context_output_sha256,$case.stack_output_sha256)) {
+              if ([string]$hash -notmatch '^[0-9a-fA-F]{64}$') { throw "Malformed SHA-256 evidence in virtual-unwind case $($case.case_id)." }
+            }
+            if ($case.context_input.rip -ne $case.control_pc_va -or -not $case.expected.context_rip_matches_control_pc -or $case.expected.control_pc_va -ne $case.control_pc_va) { throw "Input CONTEXT.Rip does not match ControlPc: $($case.case_id)" }
+            if (($case.context_pointer -band 0xF) -ne 0 -or ($case.stack_layout.stack_base -band 0xF) -ne 0) { throw "AMD64 context/stack alignment failed: $($case.case_id)" }
+            $stackBase = [UInt64]$case.stack_layout.stack_base
+            $stackLimit = $stackBase + [UInt64]$case.stack_layout.stack_size
+            if ($case.stack_layout.stack_size -ne 0x40000 -or ($case.stack_layout.entry_rsp -band 0xF) -ne 8 -or $case.stack_layout.return_address_slot -ne $case.stack_layout.entry_rsp) { throw "Synthetic stack bounds/entry alignment/return slot invalid: $($case.case_id)" }
+            if ($case.context_input.rsp -lt $stackBase -or $case.context_input.rsp -ge $stackLimit -or $case.stack_layout.entry_rsp -lt $stackBase -or ($case.stack_layout.entry_rsp + 8) -gt $stackLimit) { throw "Synthetic context stack pointer or return slot escapes committed stack: $($case.case_id)" }
+            foreach ($slot in $case.stack_layout.saved_nonvolatile_slots) {
+              if ($slot.slot_address -lt $stackBase -or ($slot.slot_address + 8) -gt $stackLimit) { throw "Saved nonvolatile slot escapes committed stack: $($case.case_id)" }
+            }
+          }
+          if (@($e.modules).Count -lt 3) { throw 'The report does not cover all three required generated PE modules.' }
+          if ($e.context_layout.size_bytes -ne 1232 -or $e.context_layout.alignment_bytes -ne 16 -or -not $e.context_layout.self_test_passed -or -not $e.context_layout.context_pointer_aligned -or $e.context_layout.context_allocations_checked -lt 1) { throw 'AMD64 CONTEXT layout/alignment proof failed.' }
+          if (-not $e.cleanup.allocated_memory_released -or -not $e.cleanup.module_unloaded -or $e.cleanup.process_exit_code -ne 0) { throw 'Native allocation/module cleanup proof failed.' }
+          "NC.3B.3E v2: PASS; assertions=$($assertions.Count); lookups=$($lookupCases.Count); virtual_unwinds=$($unwindCases.Count); repeatability_pairs=$($repeatGroups.Count)" >> $env:GITHUB_STEP_SUMMARY
+      - name: Upload exact-head Windows OS unwind evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nc3b3e-windows-os-unwind-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            Build/NC3B/WindowsOSUnwind/
+            Build/NC3B/UnwindEncoder/
+            Build/NC3B/PEExceptionIntegration/
+            Build/NC3B/IndependentPEUnwind/
+            Build/NC3B/FunctionOwnership/
+            Build/NC3B/RbxAbi/
+            Build/NC3B/StackProbe/
+            Build/PeDllExports/
+            Build/PeDllHostInvocation/
+            Build/StringPointerLengthAbi/
+          if-no-files-found: error
+          retention-days: 90
