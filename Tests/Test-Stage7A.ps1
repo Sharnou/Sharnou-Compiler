@@ -20,7 +20,8 @@ $positiveCases = @(
     [pscustomobject]@{ Name = 'control flow inside user functions'; File = 'FunctionControlFlow.sharnou'; Expected = ('10' + $nl + '7') },
     [pscustomobject]@{ Name = 'signed integer comparison boundaries'; File = 'SignedComparisonEdges.sharnou'; Expected = ('signed less' + $nl + 'minimum inclusive' + $nl + 'signed greater' + $nl + 'maximum inclusive' + $nl + 'not equal') },
     [pscustomobject]@{ Name = 'zero-iteration loop'; File = 'WhileFalse.sharnou'; Expected = 'zero iterations' },
-    [pscustomobject]@{ Name = 'arithmetic precedence before comparison'; File = 'ComparisonPrecedence.sharnou'; Expected = 'arithmetic before comparison' }
+    [pscustomobject]@{ Name = 'arithmetic precedence before comparison'; File = 'ComparisonPrecedence.sharnou'; Expected = 'arithmetic before comparison' },
+    [pscustomobject]@{ Name = 'large multi-page local stack frame'; File = 'LargeStackFrame.sharnou'; Expected = '300' }
 )
 $negativeCases = @(
     [pscustomobject]@{ Name = 'if condition requires parentheses'; Source = 'if 1 < 2 { print(1); }' },
@@ -202,7 +203,35 @@ try {
     }
     Record-Result -Name 'While emits a conditional exit and a backward JMP' -Passed $loopPassed -Detail $loopDetail
 
-    $expectedTotal = [int]($positiveCases.Count + $negativeCases.Count + 3)
+    $stackProbePassed = $true
+    $stackProbeDetail = ''
+    try {
+        $largeFrameExe = Join-Path $buildRoot 'LargeStackFrame.exe'
+        if (-not (Test-Path -LiteralPath $largeFrameExe -PathType Leaf)) { throw "Cannot inspect stack probes because $largeFrameExe was not produced." }
+        $image = [IO.File]::ReadAllBytes($largeFrameExe)
+        $textSection = Get-TextSection -Bytes $image
+        $probePatterns = @(
+            [pscustomobject]@{ Name = 'save current RSP as page-probe base'; Bytes = [byte[]]@(0x49, 0x89, 0xE2) },
+            [pscustomobject]@{ Name = 'calculate exact target stack address'; Bytes = [byte[]]@(0x49, 0x81, 0xEA) },
+            [pscustomobject]@{ Name = 'step one page at a time'; Bytes = [byte[]]@(0x48, 0x2D, 0x00, 0x10, 0x00, 0x00) },
+            [pscustomobject]@{ Name = 'compare probe address with target'; Bytes = [byte[]]@(0x4C, 0x39, 0xD0) },
+            [pscustomobject]@{ Name = 'branch to final target page'; Bytes = [byte[]]@(0x0F, 0x86) },
+            [pscustomobject]@{ Name = 'touch intermediate stack page'; Bytes = [byte[]]@(0x85, 0x00) },
+            [pscustomobject]@{ Name = 'move exact target to probe register'; Bytes = [byte[]]@(0x4C, 0x89, 0xD0) },
+            [pscustomobject]@{ Name = 'subtract frame only after probing'; Bytes = [byte[]]@(0x48, 0x81, 0xEC) }
+        )
+        foreach ($pattern in $probePatterns) {
+            if (-not (Find-BytePattern -Bytes $image -Start $textSection.Offset -Length $textSection.Size -Pattern $pattern.Bytes)) {
+                throw "Missing stack-probe instruction: $($pattern.Name)."
+            }
+        }
+    } catch {
+        $stackProbePassed = $false
+        $stackProbeDetail = [string]$_.Exception.Message
+    }
+    Record-Result -Name 'Large frame probes every page and the exact final stack address before SUB RSP' -Passed $stackProbePassed -Detail $stackProbeDetail
+
+    $expectedTotal = [int]($positiveCases.Count + $negativeCases.Count + 4)
     $actualTotal = [int]($script:PassedCount + $script:FailedCount)
     Write-Host ''
     Write-Host ("Stage 7A tests: {0} passed, {1} failed, {2} total." -f $script:PassedCount, $script:FailedCount, $actualTotal)
