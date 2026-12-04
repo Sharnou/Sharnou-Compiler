@@ -200,16 +200,16 @@ The original Stage 7A and DLL workflows remain byte-identical because their iden
 
 ## 6. Root-cause disposition and fixes
 
-This audit found no reason to change the existing CPUID-free compiler output or PR #128. It identified required engineering corrections before the CPUID primitive can be safe:
+The readiness audit identified these engineering corrections before CPUID can be authorized:
 
-1. **Stack probe:** add a Sharnou-owned page-touching prologue sequence or helper before subtracting any frame allocation >= 4096 bytes. Do not depend on `__chkstk` from an external compiler runtime. Test allocations below, at and above page boundaries, with an actual guard page and a deliberate large-frame write.
-2. **RBX preservation:** add explicit RBX frame save/restore emitters (or a proven equivalent) and a real native caller-sentinel test that verifies RBX is unchanged after the operation while the captured EBX result matches the instruction output.
-3. **Unwind policy:** decide whether the new primitive is emitted as a bounded leaf routine and whether all callers can unwind safely; otherwise add .pdata/.xdata generation, exception-directory verification and OS unwind tests. Do not infer unwind support from ordinary return tests.
-4. **Wire record:** freeze an 8-byte input / 16-byte output byte contract and status result, with exact length, bounds, alignment, ownership and lifetime behavior. Never funnel arbitrary register bit patterns through signed Integer.
-5. **Branch-specific CI:** add a Windows-only exact-head workflow on the NC.3B branch that runs the native tests from already-provisioned system tools only. Include existing Stage 7A and DLL/ABI regressions where applicable.
-6. **Import-table discipline:** keep the first CPUID instruction-only test free of OS imports. Add processor-group API imports in a later separately reviewed milestone, updating the builder and verifier as a single atomic change.
+1. **Stack probe — fixed and Windows-qualified (NC.3B.1).** The Sharnou-owned page-step/touch sequence is implemented; exact-head runs 47352333507 and 47354563013 pass the page-probe regression. See Sections 3.2 and 11. Do not use an external __chkstk/CRT helper. Exact threshold and alternate-page-size tests remain optional hardening, not the current critical blocker.
+2. **RBX preservation — still open.** CPUID overwrites EBX while RBX is nonvolatile under the Windows x64 ABI. A CPUID-capable path must capture the EBX output and restore the caller's RBX before return. Add explicit emitted-byte and host caller-sentinel testing; do not infer preservation from ordinary functions that currently do not modify RBX.
+3. **Unwind policy — still open.** Determine whether the final CPUID adapter can be a true leaf under Windows x64 rules and whether the surrounding Sharnou caller can be unwound safely. Otherwise add .pdata/.xdata generation, Exception Directory validation and OS unwind tests. A true leaf has no stack allocation/call and does not modify any nonvolatile register at its observable boundaries; this needs exact instruction-level review and fault-path testing.
+4. **Wire record — still open.** Freeze an 8-byte input / 16-byte output byte contract and separate status result, with exact length, bounds, non-null pointer, ownership and lifetime behavior. Never funnel arbitrary register bit patterns through signed Integer.
+5. **Branch-specific CI — configured and Windows-qualified for the current non-CPUID readiness suite.** NC3B-specific copies preserve the original R2.7-pinned workflows. Current exact head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1 passed the NC.3A 62/62 suite, R2.6, R2.7, Stage 7A and the separate page-probe test. The separate DLL/host/ABI workflow passed on code/test head 1d18c5110fa23061510c86f928b3da0a9d985256. CPUID-specific tests still do not exist.
+6. **Import-table discipline.** Keep the first CPUID instruction-only adapter free of OS imports. Processor-group APIs remain a separate import/linker/verifier milestone. Do not use undeclared GetProcAddress or silently expand the existing IAT.
 
-Items 1–5 are prerequisites for a later CPUID execution authorization. Item 6 is a prerequisite for cross-logical-processor inventory, but not for a single-current-logical-processor CPUID test.
+Items 2–4 and CPUID-specific qualification remain prerequisites for a later CPUID execution authorization. Processor-group API imports are prerequisites for cross-logical-processor collection, not for a first current-processor CPUID primitive.
 
 ## 7. Preserved Reverse Engineering status
 
@@ -225,36 +225,37 @@ A processor CPUID profile is processor identification/capability observation, no
 
 ## 8. NC.3B GO gates — all must pass before CPUID emission or execution
 
-1. Freeze the binary request/result/status wire contract and a Sharnou Engine memory ownership interface.
-2. COMPLETE — NC.3B.1 page-probe correction passed Windows CI, including native large-frame execution and emitted-sequence verification.
-3. Close the RBX nonvolatile preservation rule with exact machine-code and host-sentinel tests.
-4. Close the unwind strategy for the CPUID call boundary, including failure/exception paths.
-5. Add exact input leaf/subleaf and atomic four-register native tests, including at least one nonzero subleaf.
-6. Verify the generated PE import table and ensure direct CPUID operation adds no unapproved imports.
-7. Run the existing regression suites and NC.3A 62/62 contract tests on the exact candidate head.
-8. Run the branch-specific Windows workflow on the exact source/test/workflow head.
-9. Confirm there are no external installations on the user's PC; only Sharnou Engine.exe is permitted.
-10. Verify no C++, C++ wrapper, CMake, AOCL build system or SimNow artifact entered the diff.
+1. Freeze the binary request/result/status wire contract and Sharnou Engine-owned memory ownership interface.
+2. COMPLETE — NC.3B.1 Sharnou-owned page probe, Windows native 0x36A0 large-frame execution and emitted-sequence verification.
+3. Close RBX nonvolatile preservation with exact machine-code review and native host caller-sentinel tests.
+4. Close the Windows x64 unwind strategy for the CPUID call boundary and surrounding Sharnou caller, including exception/failure paths.
+5. Implement a CPUID-specific result adapter and tests for exact EAX/ECX leaf/subleaf inputs and atomic EAX/EBX/ECX/EDX output, including a nonzero subleaf.
+6. Verify the generated PE import table; direct CPUID must not add unapproved imports.
+7. PASS on current candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1: NC.3A 62/62, R2.6 170/170, R2.7 158/158, Stage 7A 23/23 and NC.3B.1 stack probe. DLL/host/ABI regressions passed on preceding code/test head 1d18c5110fa23061510c86f928b3da0a9d985256.
+8. PASS for currently configured branch-native regression workflows on their recorded exact heads. A future CPUID implementation must add exact-head CPUID tests and rerun them before GO.
+9. User-PC installation boundary: only Sharnou Engine.exe is permitted. Confirm no external installation/download is required.
+10. Verify no C++, C++ wrapper, CMake, AOCL build system or SimNow artifact enters the diff; REA review is mandatory for any prospective external source/data/docs.
 
-Until every GO gate is proven, `implementation_authorized=false`.
+Until every GO gate is proven, implementation_authorized=false.
 
 ## 9. Dependency-ordered next milestones
 
 | Milestone | Target | Scope | Exit evidence |
 |---|---|---|---|
-| **NC.3B.1** | Win64 stack-probe correction | Sharnou-owned page probing, exact frame allocation and guard-page regression; no CPUID | Windows test proves 0x1000/0x1001/multi-page allocations and actual frame accesses pass |
-| **NC.3B.2** | RBX and call-boundary ABI qualification | Save/restore RBX, argument-register preservation, stack alignment/home space, failure cleanup | Host sentinel + emitted-byte verification + exact-head Windows run |
-| **NC.3B.3** | Unwind/exception boundary | Determine leaf/nonleaf unwind requirement; implement or explicitly constrain and prove OS unwind behavior | OS unwind test and verifier; no unsupported exception claims |
-| **NC.3B.4** | CPUID request/result wire ABI | Freeze 8-byte input, 16-byte output, statuses, ownership/lifetime and length guards | Schema, docs and host ABI tests; no CPUID execution yet |
-| **NC.3B.5** | CPUID backend emitter qualification | Isolated code-generation fixture for the instruction bytes and RBX-save sequence, with execution disabled until GO | Source audit plus byte-level checks |
-| **NC.3B.6** | Exact-head CPUID execution gate | Only after B.1–B.5: execute a single CPUID per request and validate four outputs/inputs on Windows | Windows native runtime tests incl. nonzero subleaf and RBX sentinel |
+| **NC.3B.1** | Win64 stack-probe correction | COMPLETE; Sharnou-owned page-by-page touching before SUB RSP | Windows 4/4 probe tests and native 0x36A0 frame run; exact evidence in Section 11 |
+| **NC.3B.2** | RBX and call-boundary ABI qualification | Preserve caller RBX while capturing CPUID EBX; define volatile scratch/register ownership and cleanup | Emitted-byte inspection + native caller sentinel + exact-head Windows test |
+| **NC.3B.3** | Unwind/exception boundary | Decide leaf/nonleaf strategy; constrain or implement .pdata/.xdata and Exception Directory handling | OS unwind/exception tests prove the selected strategy |
+| **NC.3B.4** | CPUID request/result wire ABI | Freeze 8-byte request, 16-byte little-endian four-register response, status, ownership/lifetime and bounds | Schema, host-buffer and malformed-length tests; no CPUID execution |
+| **NC.3B.5** | CPUID backend emitter fixture | Validate instruction bytes and output staging without executing CPUID | Static byte checks and PE import verification; execution remains disabled |
+| **NC.3B.6** | Exact-head CPUID execution gate | Formal GO/NO-GO review after B.2–B.5; only then authorize one CPUID query path | Windows runtime tests for exact nonzero leaf/subleaf, atomic four-register output and RBX preservation |
+| **NC.3B.1A** | Stack-probe boundary hardening | Optional extra tests for aligned 0x1000/0x1010 frame edges and different page-size environments | Windows tests if a supported environment can exercise those exact cases |
 | **NC.3C** | Windows processor-group API boundary | Import declarations, IAT builder, PE verifier, group enumeration and affinity restoration | Missing-API, topology, group-boundary and restore-failure tests |
 | **NC.3D** | XGETBV/XCR0 observation | Gate XGETBV on XSAVE+OSXSAVE; per-logical-processor XCR0 and feature requirements | Positive/negative prerequisite and OS-usable-state tests |
-| **NC.3E** | Processor identity and provenance-bound profiles | Vendor/family/model/stepping, hypervisor reporting and per-feature source lineage | REA reviewed profile fields, no SimNow data, explicit UNKNOWN behavior |
+| **NC.3E** | Processor identity and provenance-bound profiles | Vendor/family/model/stepping, hypervisor reporting and per-feature source lineage | REA-reviewed profile fields, SimNow excluded, explicit UNKNOWN behavior |
 | **NC.3F** | Per-logical-processor snapshot | Group-aware affinity, repeated snapshots, topology drift and partial-result semantics | Multi-group Windows evidence where runner exposes it |
 | **NC.3G** | Sharnou Engine integration | Expose observation via Engine-owned memory and public Sharnou API only | Engine-only install/deployment and real PC runtime acceptance |
 
-**NC.3B.1 is complete. The next dependency-ordered target is NC.3B.2 — RBX nonvolatile preservation and call-boundary ABI qualification, followed by NC.3B.3 unwind policy and NC.3B.4 wire-ABI freeze.** Keep CPUID execution unauthorized until all ten GO gates above are satisfied.
+**Next executable target: NC.3B.2 — RBX preservation and caller-sentinel qualification.** CPUID emission and execution remain unauthorized until the B.2–B.6 GO gates are proven.
 
 ## 10. Evidence references
 
