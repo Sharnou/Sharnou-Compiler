@@ -2289,3 +2289,14 @@ This is a source-path/byte-identity mapping correction only. It is not a legal o
 The updated regression suite now has **38 publisher-capture tests + 14 source-eligibility tests = 52 integrated tests**. The next exact-head run must record all 52 tests, metadata response hashes, the corrected license-copy check, the two optional BinPrey 404s if still observed, and the capture report artifact hash.
 
 B.1 remains PARTIAL_BLOCKED pending the new capture plus independent ISA NOTICE/field review, BinPrey contributor-rights reconciliation, and activity-scope adjudication. B.2 remains BLOCKED_NO_DATA_FETCH_OR_HASH_ATTEMPTED. No candidate dataset payload has been requested or ingested. Normative allowlist and corpus remain zero / NOT_FROZEN. Decoder A/B and DPRB remain unqualified.
+
+
+## 2026-12-04 — B.1 source-path comparator regression repair
+
+The first Windows requalification attempt on commit `62a8570377512a87d09bc40b83be8658720d0b6e` exposed an incomplete comparator migration: `REQUIRED_CONTENT_CHECKS` used the new Clang-subtree check identifier, but the detached-report validator's closed check-name set and digest-binding assertion still referenced the superseded LLVM-root comparison. The 52-test run therefore failed four adversarial report-validation cases. The publisher capture was correctly skipped after the offline test gate failed.
+
+The validator was corrected in commit `2132d64704a6c1b5ce0eaa7e7b73808d9c4e42f0` so the closed-schema key set and exact row-to-digest binding use the same Clang-header source-subtree comparator. The publisher workflow was also hardened to establish its deterministic report path before running tests; if an earlier gate fails before report creation, the always-run validation step records that fact without a secondary argparse failure, and artifact upload warns rather than masking the primary failure.
+
+A new regression was added to pin the two distinct upstream license digests exactly and assert that the LLVM root license and Clang subproject license remain distinct. The suite target is now **39 publisher-capture tests + 14 eligibility tests = 53 integrated tests**.
+
+The next commit binds this test and session-state update to one new exact HEAD. The acceptance run must require all 53 tests to pass; then it must run the updated metadata capture and inspect its fresh artifact, plus source eligibility, Stage 7A/cross-artifact, and PE32+ DLL/export workflows on that same exact HEAD. The previous 52-test failure remains historical and is not represented as a pass.

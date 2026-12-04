@@ -149,6 +149,19 @@ class PublisherPinCaptureTests(unittest.TestCase):
             evaluation["checks"]["x86_site_llvm_license_copy_matches_clang_headers_subtree_b0_sha256"]
         )
 
+    def test_llvm_root_and_clang_subtree_license_pins_are_distinct_and_exact(self):
+        self.assertEqual(
+            LLVM_UPSTREAM_LICENSE_SHA256,
+            "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+        )
+        self.assertEqual(
+            CLANG_UPSTREAM_LICENSE_SHA256,
+            "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+        )
+        self.assertRegex(LLVM_UPSTREAM_LICENSE_SHA256, r"^[0-9a-f]{64}$")
+        self.assertRegex(CLANG_UPSTREAM_LICENSE_SHA256, r"^[0-9a-f]{64}$")
+        self.assertNotEqual(LLVM_UPSTREAM_LICENSE_SHA256, CLANG_UPSTREAM_LICENSE_SHA256)
+
     def test_fixed_xed_upstream_digest_is_sha256_not_git_blob_id(self):
         self.assertEqual(len(XED_UPSTREAM_LICENSE_SHA256), 64)
         self.assertRegex(XED_UPSTREAM_LICENSE_SHA256, r"^[0-9a-f]{64}$")
