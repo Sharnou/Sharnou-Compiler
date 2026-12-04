@@ -1,0 +1,265 @@
+# NC.3B — Native CPUID Primitive Readiness Audit
+
+**Audit date:** 2026-12-04 (Africa/Cairo)  
+**Status:** `NO_GO_FOR_CPUID_EXECUTION`  
+**Tracking:** [Issue #151](https://github.com/Sharnou/Sharnou-Compiler/issues/151)  
+**Parent design:** [Issue #149](https://github.com/Sharnou/Sharnou-Compiler/issues/149)  
+**Starting HEAD:** `75b3e84c7780c383a3ebead2ee20fb805df1b4b0` on `nc3a/processor-contract-validation`  
+**Audit branch:** `nc3b/readiness-audit`  
+**PR #128:** OPEN / DRAFT / UNMERGED, head `5438dab18ee7668595d1211842bc2e51820ad87f` (unchanged)  
+**PR #150:** OPEN / DRAFT / UNMERGED, head `75b3e84c7780c383a3ebead2ee20fb805df1b4b0` (unchanged)
+
+## 1. Executive decision
+
+The Sharnou bootstrap has the basic ability to emit literal AMD64 machine-code bytes, construct PE32+ images, link calls through a fixed IAT, and run native Windows executables and DLL exports. Existing Windows tests provide good evidence for the current restricted runtime surface.
+
+That is **not enough to authorize a CPUID implementation**.
+
+Two concrete ABI blockers were found in the current source:
+1. The generated stack frame is always larger than one page, but the prologue performs one direct `sub rsp, frameSize` without probing intervening pages.
+2. No CPUID-capable path has been tested for preserving the nonvolatile RBX register after CPUID overwrites EBX.
+
+A third required decision is unresolved: how the four uint32 register values are delivered without truncating or sign-converting them. Current Sharnou source-language values are signed 32-bit Integer and String(pointer+byte-length); there is no declared four-register/uint32 aggregate type or owned writable byte-buffer API.
+
+**Decision: CPUID instruction emission and execution remain NOT AUTHORIZED.** Do not add `0F A2` to the compiler, introduce a CPUID builtin, or execute CPUID from a Sharnou-produced executable until the readiness gates in Section 8 pass.
+
+This is a bounded engineering decision, not a claim that the whole compiler is unusable. Existing supported runtime operations and their recorded tests remain valid within their proven scope.
+
+## 2. Scope and exact sources reviewed
+
+All files were read from the NC.3A branch before creating this audit branch.
+
+| Source | Reviewed identity | Role |
+|---|---|---|
+| `Stage0/SharnouCompiler.ps1` | blob `6f46c49d32a7d08cc1450db62671bafa378fc764` | Stage 0 lexer/parser, AMD64 byte emission, prologue, PE linker |
+| `Tools/SharnouPEVerify.ps1` | blob `cc8164ccb128c893f5fae74a22d595b553b18aaa` | PE32+ import/section/relocation/export verifier |
+| `Tests/Test-Stage7A.ps1` | read from parent head `5438dab...` | compile/run/negative/control-flow regression |
+| `Tests/Test-PeDllExports.ps1` | parent head `5438dab...` | DLL export writer and malformed-image tests |
+| `Tests/Test-PeDllHostInvocation.ps1` | parent head `5438dab...` | PowerShell host calling actual native DLL exports |
+| `Tests/Test-StringPointerLengthAbi.ps1` | blob `2493ace307478e5bdbef105caf002d1b021253ae` | Internal Win64 and four-slot pointer/length ABI |
+| `.github/workflows/stage7a-control-flow.yml` | blob `5f40aa25a7b67ce279e2d7c4160506ade3e5703a` | Windows compiler build/run suite |
+| `.github/workflows/pe-dll-export-profile.yml` | blob `d19d9b6e263ec69d3262ed69d655e5b2e13cf840` | Windows DLL/export/host/ABI suite |
+
+No external source files, code or datasets were copied. No C++, C++ wrapper, CMake file or third-party program was introduced.
+
+## 3. Capability findings
+
+### 3.1 Native instruction-emission capability — PARTIAL / CPUID UNQUALIFIED
+
+The bootstrap uses a byte-list emitter:
+- `Emit-Bytes` appends caller-supplied byte sequences to `.text`.
+- `Emit-I32` writes checked signed 32-bit immediates/displacements.
+- Existing emitters hand-encode integer arithmetic, comparisons, conditional branches, calls, memory operations and string/span helpers.
+- The linker resolves Data, IAT, Code and Call fixups and rejects unresolved targets or out-of-range rel32 displacements.
+
+This is sufficient as an underlying mechanism to add a fixed CPUID byte sequence, but it is **not a general instruction encoder**. No instruction abstraction, CPUID/XGETBV emitter, CPUID-specific instruction-byte check or runtime test exists in the current source.
+
+The current compiler source contains no CPUID or XGETBV implementation. In particular:
+- no CPUID instruction sequence;
+- no exact EAX/ECX input preservation test;
+- no atomic four-register output capture;
+- no nonzero-subleaf test;
+- no CPUID feature/OS-state distinction at runtime.
+
+**Disposition:** emission mechanism exists; CPUID capability remains unimplemented and unqualified.
+
+### 3.2 Windows x64 ABI — PARTIAL; BLOCKED FOR CPUID
+
+Existing code and tests provide evidence for:
+- four integer/pointer argument registers RCX, RDX, R8 and R9;
+- the project's internal String representation as a 64-bit pointer plus 32-bit byte length occupying two register slots;
+- 32-byte home/shadow space in existing generated calls;
+- 16-byte stack alignment in ordinary generated call paths;
+- native DLL exports loaded and invoked by a 64-bit PowerShell 5.1 host;
+- repeated and concurrent calls through the existing restricted four-slot pointer/length export interface.
+
+These results do **not** prove the complete Windows x64 ABI. In particular, they do not verify RBX preservation under a CPUID instruction, exception unwinding, or a large-frame stack probe.
+
+#### Blocker A — RBX is nonvolatile
+
+The `CPUID` instruction writes EAX, EBX, ECX and EDX. On Windows x64, RBX is nonvolatile and must be preserved by a function that uses it. Microsoft's ABI register table identifies RBX as nonvolatile. citeturn403534search0turn403534search5
+
+The compiler's current emitters contain EAX/ECX/EDX and R8/R9 frame helpers, but no `Emit-StoreEbxFrame` / `Emit-LoadEbxFrame` helpers and no CPUID test that:
+1. seeds RBX with a sentinel at a native caller boundary;
+2. invokes the Sharnou CPUID operation;
+3. verifies EAX/EBX/ECX/EDX output;
+4. verifies the caller's original RBX value is unchanged.
+
+The eventual primitive must capture the EBX result before restoring the caller's RBX. A single CPUID result must be captured before any subsequent CPUID changes the four result registers.
+
+**Disposition:** explicit nonvolatile preservation and test are required before CPUID authorization.
+
+#### Blocker B — stack allocation crosses the page-probe threshold
+
+The current `Set-FrameSize` formula gives:
+- `TempSlots >= 8`;
+- `ScratchPosition >= 0x100`;
+- `required = ScratchPosition + 0x1010`;
+- minimum aligned frame size = `0x1110` (4,368 bytes).
+
+The prologue emits a single `sub rsp, FrameSize`. It does not emit page-by-page probes or call a Sharnou-owned probe helper. The PE optional header sets StackReserve to `0x100000` and StackCommit to `0x1000`. Thus every current function frame is greater than one page, while the prologue has no explicit stack-probe sequence.
+
+Microsoft's x64 prolog documentation says that when fixed stack allocation is at least one page, the stack range must be probed before RSP is modified; it documents `__chkstk` for this purpose. citeturn403534search6
+
+The normal Windows test suites passing is evidence of current observed runs, but they do not prove correct behavior across a guard-page boundary or for large frames. This audit therefore records a **static ABI conformance blocker**, not a reproduced runtime crash.
+
+**Disposition:** implement a Sharnou-owned page-probe sequence/helper and add guarded-stack tests, or provide equivalent Windows evidence that meets the documented requirement. Do not import a CRT/compiler helper.
+
+#### Blocker C — unwind metadata is absent / not qualified
+
+The current PE writer emits four sections for EXE (`.text`, `.rdata`, `.idata`, `.reloc`) and five for the restricted DLL profile (plus `.edata`). It does not generate `.pdata` / `.xdata` function unwind tables, and the current verifier does not validate a populated Exception Directory. There is no exact-head Windows test invoking OS stack unwinding through a Sharnou-generated nonleaf function.
+
+Microsoft documents that nonleaf functions with stack allocation/calls require unwind information for Windows x64 exception handling and stack unwinding. citeturn403534search0turn403534search11
+
+**Disposition:** preserve as a separate ABI readiness issue. For a production-safe exported CPUID call, decide and test whether the primitive can be a true leaf routine and how the surrounding Sharnou call path is unwound; otherwise implement PE unwind metadata and verifier coverage. No exception/unwind compatibility claim is made here.
+
+### 3.3 Four-register result representation — DESIGN DECISION REQUIRED
+
+The NC.3 contract requires EAX, EBX, ECX and EDX as one atomic result. Current source-level type support is signed 32-bit Integer and String(pointer+byte-length); the compiler has no uint32, uint64 or record/tuple return type and no general owned mutable byte-buffer constructor.
+
+This is not necessarily a reason to add a new general-purpose type system before the first primitive. The existing two-String native export ABI provides a possible bounded wire contract:
+- request buffer: 8 bytes, little-endian `leaf_eax` then `subleaf_ecx`;
+- response buffer: 16 bytes, little-endian `EAX`, `EBX`, `ECX`, `EDX`;
+- function return: a documented integer status, separate from the raw four-register record.
+
+Two String arguments use the existing four Win64 GP slots (pointer/length for each buffer), so this can be prototyped at the DLL/host boundary without passing uint32 values through signed Integer. However, it requires:
+- exact input/output length checks;
+- non-null and address-range checks;
+- a documented writable output-buffer ownership/lifetime rule;
+- explicit little-endian byte layout;
+- an atomic single-instruction result record;
+- a host-created test buffer in CI and a Sharnou Engine-owned buffer API before product integration.
+
+The current DLL verifier deliberately prohibits all OS imports in its EXPORTED-1 profile. That restriction is not an obstacle to a direct CPUID instruction, but it remains relevant to later processor-group APIs.
+
+**Disposition:** possible minimal wire approach identified; not accepted/frozen as a public Sharnou API until the design records buffer lifetime, status values and bounds.
+
+### 3.4 PE imports and Windows APIs — DIRECT CPUID: NO NEW IMPORT; TOPOLOGY: NOT READY
+
+The CPUID instruction itself does not need a DLL import. A minimal leaf/subleaf primitive can therefore avoid changing the current EXE import table, provided it remains a direct machine instruction and does not call a helper API.
+
+The current executable's imports are a fixed, manually emitted table. The PE verifier requires the current four DLLs and 25 named APIs; import descriptors, lookup tables, IAT offsets and import-by-name RVAs are generated in one coordinated linker block. The current DynamicLibrary verifier rejects all import/IAT directories and requires the DLL `.idata` payload to be all zeros.
+
+Later NC.3 processor-group enumeration is different: group-aware APIs such as `GetActiveProcessorGroupCount`, `GetActiveProcessorCount`, `GetCurrentProcessorNumberEx`, `SetThreadGroupAffinity` and `GetThreadGroupAffinity` are Windows system APIs, not CPU instructions. They are not in the present IAT map or verifier allowlist.
+
+**Disposition:**
+- Direct CPUID emitter: no import-table change required.
+- Processor-group enumeration/affinity: requires a separate import-table, ABI declaration, verifier and missing-API behavior milestone.
+- Do not silently use a new import or assume dynamic `GetProcAddress` support in generated Sharnou programs.
+
+### 3.5 Windows native test/qualification capability — EXISTS, BUT CURRENT WORKFLOWS DO NOT COVER NC.3B
+
+Exact-head Windows results on the NC.3 parent commit `5438dab18ee7668595d1211842bc2e51820ad87f`:
+
+| Workflow | Run / job | Result | What it proves |
+|---|---|---:|---|
+| Stage 7A | [47341721169](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47341721169) / `145070997889` | 23/23 | Native EXE compile, PE verify, execution, negative parser/type checks and selected opcode-presence checks |
+| DLL export profile | [47341721205](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47341721205) / `145071247112` | 26/26 | Native PE32+ DLL writer, export table and hostile PE mutations, EXE control run |
+| DLL host invocation | same DLL run | 33/33 | Real DLL load, exact named exports, four-slot pointer/length ABI, concurrent calls and guarded spans |
+| Internal String ABI | same DLL run | 11/11 | Existing Win64 pointer/length parameter placements and 32-byte home-area behavior |
+
+The DLL generated in that test run had SHA-256 `0455aaa4d42f8497c84fb52d1bf6b0ce972e14e7ccd66811b35090ad429f4bbf`.
+
+These workflows do not include CPUID/XGETBV tests, RBX-preservation tests, large-frame guard-page probing, nonzero CPUID subleaf fidelity or four-register output verification.
+
+The existing Stage 7A and DLL workflow push triggers do not include `nc3b/readiness-audit`. A follow-up native test branch must have its own exact-head workflow or explicit branch trigger; otherwise its source changes will not run these existing workflows automatically.
+
+**Disposition:** Windows native test infrastructure exists and is useful; CPUID-specific evidence does not exist.
+
+## 4. REA, source and user-PC constraints
+
+- No AOCL source was copied into this audit.
+- AOCL SimNow mock data remains `QUARANTINED / NOT_ADMITTED`.
+- REA must record the exact copyright holder, file-specific license, complete notices, attribution, redistribution conditions and provenance before any external code/data/documentation is copied, adapted or redistributed.
+- NC.3B uses no external source. Any future AOCL source reuse must preserve each file's applicable BSD-3-Clause/MIT/NCSA notices and all conditions determined by the NC.2 audit.
+- No Intel/AMD vendor contact.
+- No C++, C++ wrappers, CMake, external compiler, assembler, linker, package, driver, CPU utility or third-party executable.
+- **The only program permitted to be downloaded and installed on the user's PC is `Sharnou Engine.exe`.** GitHub CI may use only software already provisioned on its disposable runner; it must not install packages or bootstrap a toolchain.
+
+## 5. Readiness matrix
+
+| Capability | Evidence | Verdict |
+|---|---|---|
+| Literal AMD64 byte emission | `Emit-Bytes` and hand-coded emitters | PRESENT / STATIC REVIEWED |
+| General AMD64 encoder | No general assembler/encoder found | NOT PRESENT |
+| CPUID instruction | No CPUID emitter or instruction test | NOT IMPLEMENTED |
+| Exact leaf/subleaf inputs | No native query interface/test | NOT QUALIFIED |
+| Four-register atomic capture | No native tuple emitter/output contract | NOT QUALIFIED |
+| RBX nonvolatile preservation | Required by ABI; no CPUID preservation path/test | BLOCKED |
+| Existing Win64 4-slot ABI | Native DLL host tests 33/33 and String ABI 11/11 | PARTIALLY QUALIFIED |
+| Large-frame stack probing | Minimum frame 0x1110; single sub rsp; no probe | BLOCKED |
+| Windows x64 unwind information | No .pdata/.xdata or Exception Directory test | NOT QUALIFIED |
+| Direct CPUID imports | Instruction itself needs no import | NO CHANGE REQUIRED |
+| Processor-group API imports | Not in current IAT/verifier set | NOT IMPLEMENTED |
+| Native Windows test harness | EXE + DLL build/load/run suites exist | PRESENT |
+| CPUID-specific Windows tests | None | NOT IMPLEMENTED |
+| NC.3B branch workflows | Current Stage7A/DLL push filters exclude branch | MUST ADD BEFORE NATIVE TESTING |
+| Four-register public API/writable buffer | Candidate wire format only; ownership unresolved | DESIGN REQUIRED |
+
+## 6. Root-cause disposition and fixes
+
+This audit found no reason to change the existing CPUID-free compiler output or PR #128. It identified required engineering corrections before the CPUID primitive can be safe:
+
+1. **Stack probe:** add a Sharnou-owned page-touching prologue sequence or helper before subtracting any frame allocation >= 4096 bytes. Do not depend on `__chkstk` from an external compiler runtime. Test allocations below, at and above page boundaries, with an actual guard page and a deliberate large-frame write.
+2. **RBX preservation:** add explicit RBX frame save/restore emitters (or a proven equivalent) and a real native caller-sentinel test that verifies RBX is unchanged after the operation while the captured EBX result matches the instruction output.
+3. **Unwind policy:** decide whether the new primitive is emitted as a bounded leaf routine and whether all callers can unwind safely; otherwise add .pdata/.xdata generation, exception-directory verification and OS unwind tests. Do not infer unwind support from ordinary return tests.
+4. **Wire record:** freeze an 8-byte input / 16-byte output byte contract and status result, with exact length, bounds, alignment, ownership and lifetime behavior. Never funnel arbitrary register bit patterns through signed Integer.
+5. **Branch-specific CI:** add a Windows-only exact-head workflow on the NC.3B branch that runs the native tests from already-provisioned system tools only. Include existing Stage 7A and DLL/ABI regressions where applicable.
+6. **Import-table discipline:** keep the first CPUID instruction-only test free of OS imports. Add processor-group API imports in a later separately reviewed milestone, updating the builder and verifier as a single atomic change.
+
+Items 1–5 are prerequisites for a later CPUID execution authorization. Item 6 is a prerequisite for cross-logical-processor inventory, but not for a single-current-logical-processor CPUID test.
+
+## 7. Preserved Reverse Engineering status
+
+Nothing in NC.3B changes the architectural-source gates:
+- E.3.6.5 source admission: BLOCKED.
+- E.3.6.6 catalog authority: BLOCKED.
+- E.3.6.7 corpus: `0 / NOT_FROZEN`.
+- Decoder A/B: NOT AUTHORIZED under the normative milestone.
+- DPRB against actual decoder exports: NOT RUN.
+- E.3.6.11: NOT COMPLETE.
+
+A processor CPUID profile is processor identification/capability observation, not a decoder specification and not proof of AMD64 instruction semantics.
+
+## 8. NC.3B GO gates — all must pass before CPUID emission or execution
+
+1. Freeze the binary request/result/status wire contract and a Sharnou Engine memory ownership interface.
+2. Repair and Windows-qualify the large-frame stack probe requirement.
+3. Close the RBX nonvolatile preservation rule with exact machine-code and host-sentinel tests.
+4. Close the unwind strategy for the CPUID call boundary, including failure/exception paths.
+5. Add exact input leaf/subleaf and atomic four-register native tests, including at least one nonzero subleaf.
+6. Verify the generated PE import table and ensure direct CPUID operation adds no unapproved imports.
+7. Run the existing regression suites and NC.3A 62/62 contract tests on the exact candidate head.
+8. Run the branch-specific Windows workflow on the exact source/test/workflow head.
+9. Confirm there are no external installations on the user's PC; only Sharnou Engine.exe is permitted.
+10. Verify no C++, C++ wrapper, CMake, AOCL build system or SimNow artifact entered the diff.
+
+Until every GO gate is proven, `implementation_authorized=false`.
+
+## 9. Dependency-ordered next milestones
+
+| Milestone | Target | Scope | Exit evidence |
+|---|---|---|---|
+| **NC.3B.1** | Win64 stack-probe correction | Sharnou-owned page probing, exact frame allocation and guard-page regression; no CPUID | Windows test proves 0x1000/0x1001/multi-page allocations and actual frame accesses pass |
+| **NC.3B.2** | RBX and call-boundary ABI qualification | Save/restore RBX, argument-register preservation, stack alignment/home space, failure cleanup | Host sentinel + emitted-byte verification + exact-head Windows run |
+| **NC.3B.3** | Unwind/exception boundary | Determine leaf/nonleaf unwind requirement; implement or explicitly constrain and prove OS unwind behavior | OS unwind test and verifier; no unsupported exception claims |
+| **NC.3B.4** | CPUID request/result wire ABI | Freeze 8-byte input, 16-byte output, statuses, ownership/lifetime and length guards | Schema, docs and host ABI tests; no CPUID execution yet |
+| **NC.3B.5** | CPUID backend emitter qualification | Isolated code-generation fixture for the instruction bytes and RBX-save sequence, with execution disabled until GO | Source audit plus byte-level checks |
+| **NC.3B.6** | Exact-head CPUID execution gate | Only after B.1–B.5: execute a single CPUID per request and validate four outputs/inputs on Windows | Windows native runtime tests incl. nonzero subleaf and RBX sentinel |
+| **NC.3C** | Windows processor-group API boundary | Import declarations, IAT builder, PE verifier, group enumeration and affinity restoration | Missing-API, topology, group-boundary and restore-failure tests |
+| **NC.3D** | XGETBV/XCR0 observation | Gate XGETBV on XSAVE+OSXSAVE; per-logical-processor XCR0 and feature requirements | Positive/negative prerequisite and OS-usable-state tests |
+| **NC.3E** | Processor identity and provenance-bound profiles | Vendor/family/model/stepping, hypervisor reporting and per-feature source lineage | REA reviewed profile fields, no SimNow data, explicit UNKNOWN behavior |
+| **NC.3F** | Per-logical-processor snapshot | Group-aware affinity, repeated snapshots, topology drift and partial-result semantics | Multi-group Windows evidence where runner exposes it |
+| **NC.3G** | Sharnou Engine integration | Expose observation via Engine-owned memory and public Sharnou API only | Engine-only install/deployment and real PC runtime acceptance |
+
+**The next executable engineering milestone is NC.3B.1, not CPUID emission.** Keep CPUID execution unauthorized until all ten GO gates above are satisfied.
+
+## 10. Evidence references
+
+- Microsoft, [x64 Calling Convention](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention?view=msvc-170): volatile/nonvolatile registers, parameter registers, alignment, shadow space and unwindability.
+- Microsoft, [x64 Prolog and Epilog](https://learn.microsoft.com/en-us/cpp/build/prolog-and-epilog?view=msvc-170): fixed stack allocations at least one page must be probed before RSP is modified.
+- Stage 7A exact-head Windows run [47341721169](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47341721169).
+- DLL / host / String ABI exact-head Windows run [47341721205](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47341721205).
+- NC.3A static contract run [47343719150](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47343719150).
+
+These documents are linked as technical references. Their text is not copied into Sharnou source. Any future copying or redistribution remains subject to REA and applicable terms.
