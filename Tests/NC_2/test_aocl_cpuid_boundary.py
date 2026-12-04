@@ -40,7 +40,7 @@ class BoundaryTests(unittest.TestCase):
     def test_os_usable_state_finding_preserved(self):
         r=next(x for x in self.doc["static_findings"] if x["id"]=="NC2-F002")
         self.assertIn("XGETBV",r["finding"])
-        self.assertEqual(r["disposition"],"OBSERVED_CPUID_FLAGS_ONLY; DO NOT_TRUST_USABLE_OR_X86_LEVEL_RESULTS")
+        self.assertEqual(r["disposition"],"OBSERVED_CPUID_FLAGS_ONLY; DO_NOT_TRUST_USABLE_OR_X86_LEVEL_RESULTS")
     def test_zen_mapping_excluded(self):
         r=next(x for x in self.doc["static_findings"] if x["id"]=="NC2-F003")
         self.assertIn("MockTest.hh",r["finding"])

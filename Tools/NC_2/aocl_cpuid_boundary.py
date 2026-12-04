@@ -42,7 +42,7 @@ def validate(doc):
         if q.get("contents_inspected") is not False or q.get("acquired_or_parsed") is not False or q.get("disposition")!="QUARANTINED_NOT_ADMITTED": e.append("SimNow must remain unread and quarantined")
     required={
       "NC2-F001":"DO_NOT_REUSE_RAW_CPUID_WINDOWS_PATH_UNCHANGED",
-      "NC2-F002":"OBSERVED_CPUID_FLAGS_ONLY; DO NOT_TRUST_USABLE_OR_X86_LEVEL_RESULTS",
+      "NC2-F002":"OBSERVED_CPUID_FLAGS_ONLY; DO_NOT_TRUST_USABLE_OR_X86_LEVEL_RESULTS",
       "NC2-F003":"EXCLUDE_ZEN_GENERATION_TABLE_FROM_SHARNOU_PROFILE",
       "NC2-F004":"AMD_FAMILY_SCOPE_ONLY_NOT_GENERIC_X86_FAMILY_ORACLE",
       "NC2-F005":"NON_NORMATIVE_IMPLEMENTATION_OBSERVATION_ONLY"}
