@@ -288,7 +288,7 @@ print("UNWIND_INFO encoder exact-head test");
     $exeLinkMapPath=$exePath+'.unwind-linkmap.json'
     Record-Result -Name 'EXE PE function-to-runtime-function link map exists' -Success (Test-Path -LiteralPath $exeLinkMapPath)
     $exeLinkMap=Get-Content -LiteralPath $exeLinkMapPath -Raw | ConvertFrom-Json
-    Record-Result -Name 'EXE PE link map matches its schema root and single runtime-function entry' -Success (Test-SchemaShape -Value $exeLinkMap -SchemaNode $linkMapSchema -and [int]$exeLinkMap.exception_directory.record_count -eq 1 -and @($exeLinkMap.functions).Count -eq 1)
+    Record-Result -Name 'EXE PE link map matches its schema root and single runtime-function entry' -Success ((Test-SchemaShape -Value $exeLinkMap -SchemaNode $linkMapSchema) -and [int]$exeLinkMap.exception_directory.record_count -eq 1 -and @($exeLinkMap.functions).Count -eq 1)
     Record-Result -Name 'EXE link map binds its exact generated PE hash' -Success ([string]$exeLinkMap.pe_sha256 -ceq (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash.ToLowerInvariant())
     Record-Result -Name 'Encoded function records are independently DWORD aligned' -Success (@($dllManifest.records | Where-Object { $_.record_size_bytes % 4 -ne 0 }).Count -eq 0)
     Record-Result -Name 'Leaf callbacks remain omitted from UNWIND_INFO records' -Success (@($dllManifest.leaf_ranges_omitted).Count -ge 2)
