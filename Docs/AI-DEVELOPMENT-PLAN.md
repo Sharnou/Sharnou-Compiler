@@ -1354,3 +1354,8 @@ The frozen Stage 7A file remains its original 23-case blob; stack-probe tests ex
 9. **NC.3G — Engine integration:** expose the capability only through Sharnou Engine.exe, with no separate user-PC program downloads or installs.
 
 REA remains mandatory before copying/adapting/redistributing any external source or data. SimNow remains quarantined; no vendor contact; no C++, C++ wrappers, CMake or external toolchain. The normative E.3.6.5–E.3.6.11 gates remain unchanged and blocked.
+
+
+### NC.3B exact candidate cross-gate rerun
+
+Exact current candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1 passed Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013): NC.3A contract 62/62; R2.6 170/170; R2.7.1–R2.7.10 158/158; frozen Stage 7A 23/23; NC.3B.1 stack probe 4/4; exact-head evidence binding 124/124. Artifact 15851541082 (12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1). The branch's latest code/native readiness status is **NC.3B NO_GO_FOR_CPUID_EXECUTION**; the remaining blockers are RBX preservation, Windows x64 unwind policy and wire ABI. Stack probing is fixed for the tested 0x36A0 frame. NC.3B.2 RBX ABI proof is the next executable target.
