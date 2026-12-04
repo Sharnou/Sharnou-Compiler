@@ -478,7 +478,7 @@ def validate_report(report: Any) -> list[str]:
         "x86_about_mentions_mixed_license_and_dataset",
         "x86_notice_identifies_pinned_xed_and_clang",
         "x86_site_xed_license_matches_b0_upstream_sha256",
-        "x86_site_llvm_license_matches_b0_upstream_sha256",
+        "x86_site_llvm_license_copy_matches_clang_headers_subtree_b0_sha256",
         "binprey_card_revision_is_immutable",
         "binprey_card_declares_mit_metadata",
         "binprey_dataset_license_file_present",
@@ -675,10 +675,10 @@ def validate_report(report: Any) -> list[str]:
                     by_id.get("x86-64-net-xed-license", {}).get("sha256") == XED_UPSTREAM_LICENSE_SHA256
                 ):
                     errors.append("x86 site XED license comparison does not match the captured digest")
-                if checks.get("x86_site_llvm_license_matches_b0_upstream_sha256") is not (
-                    by_id.get("x86-64-net-llvm-license", {}).get("sha256") == LLVM_UPSTREAM_LICENSE_SHA256
+                if checks.get("x86_site_llvm_license_copy_matches_clang_headers_subtree_b0_sha256") is not (
+                    by_id.get("x86-64-net-llvm-license", {}).get("sha256") == CLANG_UPSTREAM_LICENSE_SHA256
                 ):
-                    errors.append("x86 site LLVM license comparison does not match the captured digest")
+                    errors.append("x86 site LLVM-labelled license copy does not match the pinned Clang header-subtree license digest")
             facts = evaluation.get("isa_manifest_facts")
             if isinstance(facts, dict):
                 declared_digest = facts.get("publisher_declared_x86_json_sha256")

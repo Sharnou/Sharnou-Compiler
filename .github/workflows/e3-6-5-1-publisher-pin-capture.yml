@@ -38,6 +38,12 @@ jobs:
           "QUALIFIED_CAPTURE_REF=$env:GITHUB_REF" >> $env:GITHUB_STEP_SUMMARY
           "QUALIFIED_CAPTURE_SHA=$checkedOutHead" >> $env:GITHUB_STEP_SUMMARY
 
+      - name: Establish deterministic diagnostic report path
+        shell: pwsh
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'e3-6-5-1-publisher-pin-evidence.json'
+          "PUBLISHER_PIN_REPORT=$report" >> $env:GITHUB_ENV
+
       - name: Verify Python availability
         shell: pwsh
         run: |
@@ -64,8 +70,13 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          python Tools/E3_6_5_1/capture_publisher_notice_pins.py --validate-report $env:PUBLISHER_PIN_REPORT
-          if ($LASTEXITCODE -ne 0) { throw 'Publisher metadata evidence report failed structural validation.' }
+          if (Test-Path -LiteralPath $env:PUBLISHER_PIN_REPORT -PathType Leaf) {
+            python Tools/E3_6_5_1/capture_publisher_notice_pins.py --validate-report "$env:PUBLISHER_PIN_REPORT"
+            if ($LASTEXITCODE -ne 0) { throw 'Publisher metadata evidence report failed structural validation.' }
+          } else {
+            'PUBLISHER_PIN_REPORT_NOT_CREATED=true' >> $env:GITHUB_STEP_SUMMARY
+            Write-Warning 'No report was produced because an earlier prerequisite failed.'
+          }
 
       - name: Upload metadata-only evidence
         if: always()
@@ -73,5 +84,5 @@ jobs:
         with:
           name: e3-6-5-1-publisher-metadata-pins
           path: ${{ env.PUBLISHER_PIN_REPORT }}
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
