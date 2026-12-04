@@ -25,7 +25,7 @@ function Assert-True { param([bool]$Condition,[string]$Message) if(-not $Conditi
 function Assert-Bytes {
     param([byte[]]$Actual,[byte[]]$Expected,[string]$Message)
     if($Actual.Length -ne $Expected.Length) { Stop-Verify "$Message (length $($Actual.Length) != $($Expected.Length))" }
-    for($i=0;$i -lt $Expected.Length;$i++) { if($Actual[$i] -ne $Expected[$i]) { Stop-Verify "$Message (byte $i: 0x$('{0:X2}' -f $Actual[$i]) != 0x$('{0:X2}' -f $Expected[$i]))" } }
+    for($i=0;$i -lt $Expected.Length;$i++) { if($Actual[$i] -ne $Expected[$i]) { Stop-Verify "$Message (byte ${i}: 0x$('{0:X2}' -f $Actual[$i]) != 0x$('{0:X2}' -f $Expected[$i]))" } }
 }
 function Get-PushBytes {
     param([string]$Register)
