@@ -1875,13 +1875,13 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
     $leafStart = $script:Code.Count
     Mark-CodeLabel -Label '__dllmain'
     Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3))
-    $script:LeafCodeRanges.Add([pscustomobject]@{ Symbol='__dllmain'; Kind='dll_entry_leaf'; CodeStartOffset=$leafStart; CodeEndOffset=$script:Code.Count; RequiredProperties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber') })
+    $script:LeafCodeRanges.Add([pscustomobject]@{ symbol='__dllmain'; kind='dll_entry_leaf'; code_start_offset=$leafStart; code_end_offset=$script:Code.Count; required_properties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber') })
 }
 # WINAPI thread callback used by the thread/synchronization smoke-test intrinsic.
 $workerStart = $script:Code.Count
 Mark-CodeLabel -Label '__sharnou_worker'
 Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0,0xC3)) # return DWORD 0
-$script:LeafCodeRanges.Add([pscustomobject]@{ Symbol='__sharnou_worker'; Kind='leaf_callback'; CodeStartOffset=$workerStart; CodeEndOffset=$script:Code.Count; RequiredProperties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber') })
+$script:LeafCodeRanges.Add([pscustomobject]@{ symbol='__sharnou_worker'; kind='leaf_callback'; code_start_offset=$workerStart; code_end_offset=$script:Code.Count; required_properties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber') })
 $codeBytes = $script:Code.ToArray()
 if ($codeBytes.Length -le 0) { throw 'Generated .text section is empty.' }
 if ($script:OutputKind -eq 'DynamicLibrary' -and @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' }).Count -gt 0) {
