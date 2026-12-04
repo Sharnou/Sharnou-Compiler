@@ -98,8 +98,11 @@ if ($bytes[$pe] -ne 0x50 -or $bytes[$pe + 1] -ne 0x45 -or $bytes[$pe + 2] -ne 0 
 if ((Read-U16 -Bytes $bytes -Offset ($pe + 4)) -ne 0x8664) { Fail-PE 'COFF machine is not AMD64.' }
 $sectionCount = [int](Read-U16 -Bytes $bytes -Offset ($pe + 6))
 $optionalSize = [int](Read-U16 -Bytes $bytes -Offset ($pe + 20))
-$expectedSectionCount = if ($ImageKind -eq 'DynamicLibrary') { 5 } else { 4 }
-if ($sectionCount -ne $expectedSectionCount -or $optionalSize -lt 240) { Fail-PE "Expected $expectedSectionCount sections and a complete PE32+ optional header." }
+$legacySectionCount = if ($ImageKind -eq 'DynamicLibrary') { 5 } else { 4 }
+$hasUnwindSections = $sectionCount -eq ($legacySectionCount + 2)
+if (($sectionCount -ne $legacySectionCount -and -not $hasUnwindSections) -or $optionalSize -lt 240) {
+    Fail-PE "Expected $legacySectionCount legacy sections, optionally followed by .pdata/.xdata, and a complete PE32+ optional header."
+}
 $fileCharacteristics = [UInt16](Read-U16 -Bytes $bytes -Offset ($pe + 22))
 if ($ImageKind -eq 'DynamicLibrary') {
     if (($fileCharacteristics -band 0x2000) -eq 0) { Fail-PE 'IMAGE_FILE_DLL is not set for DynamicLibrary verification.' }
@@ -139,13 +142,21 @@ for ($index = 0; $index -lt $sectionCount; $index++) {
     $sections.Add([pscustomobject]@{ Name = $name; VirtualSize = $virtualSize; Rva = $rva; RawSize = $rawSize; RawPointer = $rawPointer; Flags = $flags })
 }
 $requiredSectionNames = if ($ImageKind -eq 'DynamicLibrary') { @('.text', '.rdata', '.idata', '.reloc', '.edata') } else { @('.text', '.rdata', '.idata', '.reloc') }
+if ($hasUnwindSections) { $requiredSectionNames += @('.pdata', '.xdata') }
 foreach ($name in $requiredSectionNames) { if (-not $seenNames.Contains($name)) { Fail-PE "Missing required section '$name'." } }
+for ($sectionIndex = 0; $sectionIndex -lt $requiredSectionNames.Count; $sectionIndex++) {
+    if ($sections[$sectionIndex].Name -cne $requiredSectionNames[$sectionIndex]) {
+        Fail-PE "Section order mismatch at index $sectionIndex: expected '$($requiredSectionNames[$sectionIndex])', found '$($sections[$sectionIndex].Name)'."
+    }
+}
 
 $text = $sections | Where-Object Name -eq '.text' | Select-Object -First 1
 $rdata = $sections | Where-Object Name -eq '.rdata' | Select-Object -First 1
 $idata = $sections | Where-Object Name -eq '.idata' | Select-Object -First 1
 $reloc = $sections | Where-Object Name -eq '.reloc' | Select-Object -First 1
 $edata = if ($ImageKind -eq 'DynamicLibrary') { $sections | Where-Object Name -eq '.edata' | Select-Object -First 1 } else { $null }
+$pdata = if ($hasUnwindSections) { $sections | Where-Object Name -eq '.pdata' | Select-Object -First 1 } else { $null }
+$xdata = if ($hasUnwindSections) { $sections | Where-Object Name -eq '.xdata' | Select-Object -First 1 } else { $null }
 if ($text.Rva -ne 0x1000) { Fail-PE '.text must start at RVA 0x1000.' }
 $expectedRdata = $text.Rva + (Align-Up-PE -Value $text.VirtualSize -Alignment $sectionAlignment)
 $expectedIdata = $rdata.Rva + (Align-Up-PE -Value $rdata.VirtualSize -Alignment $sectionAlignment)
@@ -155,11 +166,19 @@ if ($ImageKind -eq 'DynamicLibrary') {
     $expectedEdata = $reloc.Rva + (Align-Up-PE -Value $reloc.VirtualSize -Alignment $sectionAlignment)
     if ($edata.Rva -ne $expectedEdata) { Fail-PE '.edata does not immediately follow the aligned .reloc section.' }
 }
-$expectedSizeImage = if ($ImageKind -eq 'DynamicLibrary') {
+$expectedLastLegacyRva = if ($ImageKind -eq 'DynamicLibrary') {
     $edata.Rva + (Align-Up-PE -Value $edata.VirtualSize -Alignment $sectionAlignment)
 } else {
     $reloc.Rva + (Align-Up-PE -Value $reloc.VirtualSize -Alignment $sectionAlignment)
 }
+if ($hasUnwindSections) {
+    $expectedPdataRva = $expectedLastLegacyRva
+    $expectedXdataRva = $expectedPdataRva + (Align-Up-PE -Value $pdata.VirtualSize -Alignment $sectionAlignment)
+    if ($pdata.Rva -ne $expectedPdataRva -or $xdata.Rva -ne $expectedXdataRva) {
+        Fail-PE '.pdata/.xdata are not appended after the final legacy section in the prescribed order.'
+    }
+    $expectedSizeImage = $xdata.Rva + (Align-Up-PE -Value $xdata.VirtualSize -Alignment $sectionAlignment)
+} else { $expectedSizeImage = $expectedLastLegacyRva }
 if ($sizeImage -ne $expectedSizeImage) { Fail-PE 'SizeOfImage does not match the final aligned section.' }
 foreach ($a in $sections) {
     foreach ($b in $sections) {
@@ -178,6 +197,16 @@ if ($ImageKind -eq 'Executable') {
     if (($idata.Flags -band 0x40000000) -eq 0 -or ($idata.Flags -band 0xA0000000) -ne 0) { Fail-PE 'DLL .idata must be read-only and non-executable.' }
     if (($edata.Flags -band 0x40000000) -eq 0 -or ($edata.Flags -band 0xA0000000) -ne 0) { Fail-PE '.edata must be read-only and non-executable.' }
 }
+if ($hasUnwindSections) {
+    foreach ($unwindSection in @($pdata, $xdata)) {
+        if (($unwindSection.Flags -band 0x40000040) -ne 0x40000040 -or ($unwindSection.Flags -band 0xA0000000) -ne 0) {
+            Fail-PE "$($unwindSection.Name) must be read-only initialized data and neither writable nor executable."
+        }
+    }
+    if (($pdata.VirtualSize % 12) -ne 0 -or $pdata.RawSize -lt $pdata.VirtualSize -or $xdata.VirtualSize -le 0) {
+        Fail-PE '.pdata size must be an exact multiple of 12 and .xdata must be nonempty.'
+    }
+}
 if (($reloc.Flags -band 0x02000000) -eq 0) { Fail-PE '.reloc must be discardable.' }
 if ($entryRva -lt $text.Rva -or $entryRva -ge ($text.Rva + $text.VirtualSize)) { Fail-PE 'Entry point is outside .text.' }
 
@@ -185,6 +214,74 @@ $importRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 120))
 $importSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 124))
 $relocRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 152))
 $relocSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 156))
+$exceptionRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 136))
+$exceptionSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 140))
+if (-not $hasUnwindSections) {
+    if ($exceptionRva -ne 0 -or $exceptionSize -ne 0) { Fail-PE 'Exception Directory index 3 is nonzero without .pdata/.xdata sections.' }
+} else {
+    if ($exceptionRva -ne $pdata.Rva -or $exceptionSize -ne $pdata.VirtualSize -or ($exceptionSize % 12) -ne 0 -or $exceptionSize -eq 0) {
+        Fail-PE 'Exception Directory index 3 does not exactly describe the .pdata RUNTIME_FUNCTION array.'
+    }
+    $pdataOffset = Convert-RvaToOffset -Rva $pdata.Rva -Size $pdata.VirtualSize -Sections $sections.ToArray() -FileSize $bytes.Length
+    $xdataOffset = Convert-RvaToOffset -Rva $xdata.Rva -Size $xdata.VirtualSize -Sections $sections.ToArray() -FileSize $bytes.Length
+    $recordCount = [int]($exceptionSize / 12)
+    $previousBegin = [UInt64]0
+    $previousEnd = [UInt64]0
+    $xdataRanges = [System.Collections.Generic.List[object]]::new()
+    for ($runtimeIndex = 0; $runtimeIndex -lt $recordCount; $runtimeIndex++) {
+        $recordOffset = $pdataOffset + ($runtimeIndex * 12)
+        $begin = [UInt64](Read-U32 -Bytes $bytes -Offset $recordOffset)
+        $end = [UInt64](Read-U32 -Bytes $bytes -Offset ($recordOffset + 4))
+        $unwind = [UInt64](Read-U32 -Bytes $bytes -Offset ($recordOffset + 8))
+        if ($begin -lt $text.Rva -or $end -le $begin -or $end -gt ($text.Rva + $text.VirtualSize)) { Fail-PE "RUNTIME_FUNCTION[$runtimeIndex] range is outside .text." }
+        if ($runtimeIndex -gt 0 -and ($begin -lt $previousBegin -or $begin -lt $previousEnd)) { Fail-PE 'RUNTIME_FUNCTION entries are not sorted and nonoverlapping by BeginAddress.' }
+        if (($unwind % 4) -ne 0 -or $unwind -lt $xdata.Rva -or ($unwind + 4) -gt ($xdata.Rva + $xdata.VirtualSize)) { Fail-PE "RUNTIME_FUNCTION[$runtimeIndex] UnwindData does not point to aligned .xdata." }
+        $unwindOffset = Convert-RvaToOffset -Rva $unwind -Size 4 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $header = [byte[]]@($bytes[$unwindOffset], $bytes[$unwindOffset + 1], $bytes[$unwindOffset + 2], $bytes[$unwindOffset + 3])
+        if (($header[0] -band 0x07) -ne 1 -or ($header[0] -shr 3) -ne 0) { Fail-PE "UNWIND_INFO[$runtimeIndex] has unsupported Version/Flags." }
+        if ($header[1] -lt 1 -or $header[2] -lt 1 -or ($header[3] -band 0x0F) -ne 5 -or ($header[3] -shr 4) -ne 15) { Fail-PE "UNWIND_INFO[$runtimeIndex] has unsupported prologue/frame header." }
+        $countOfCodes = [int]$header[2]
+        $recordLength = 4 + (2 * ($countOfCodes + ($countOfCodes % 2)))
+        if (($unwind - $xdata.Rva + $recordLength) -gt $xdata.VirtualSize) { Fail-PE "UNWIND_INFO[$runtimeIndex] extends beyond .xdata." }
+        $fullOffset = Convert-RvaToOffset -Rva $unwind -Size $recordLength -Sections $sections.ToArray() -FileSize $bytes.Length
+        $lastCodeOffset = 256
+        $slot = 0
+        while ($slot -lt $countOfCodes) {
+            $word = [UInt16](Read-U16 -Bytes $bytes -Offset ($fullOffset + 4 + (2 * $slot)))
+            $codeOffset = [int]($word -band 0xFF)
+            $opByte = [int]($word -shr 8)
+            $unwindOp = $opByte -band 0x0F
+            $opInfo = ($opByte -shr 4) -band 0x0F
+            if ($codeOffset -lt 1 -or $codeOffset -gt $header[1] -or $codeOffset -ge $lastCodeOffset) { Fail-PE "UNWIND_INFO[$runtimeIndex] CodeOffset order/range is invalid." }
+            $lastCodeOffset = $codeOffset
+            switch ($unwindOp) {
+                0 { if (@(3,5,6,7,12,13,14,15) -notcontains $opInfo) { Fail-PE 'UWOP_PUSH_NONVOL uses a volatile or reserved GPR.' }; $operandSlots = 0 }
+                1 {
+                    if ($opInfo -eq 0) { $operandSlots = 1 }
+                    elseif ($opInfo -eq 1) { $operandSlots = 2 }
+                    else { Fail-PE 'UWOP_ALLOC_LARGE has reserved OpInfo.' }
+                }
+                2 { $operandSlots = 0 }
+                3 { if ($opInfo -ne 0) { Fail-PE 'UWOP_SET_FPREG OpInfo must be zero.' }; $operandSlots = 0 }
+                4 { if (@(3,5,6,7,12,13,14,15) -notcontains $opInfo) { Fail-PE 'UWOP_SAVE_NONVOL uses a volatile or reserved GPR.' }; $operandSlots = 1 }
+                5 { if (@(3,5,6,7,12,13,14,15) -notcontains $opInfo) { Fail-PE 'UWOP_SAVE_NONVOL_FAR uses a volatile or reserved GPR.' }; $operandSlots = 2 }
+                default { Fail-PE "UNWIND_INFO[$runtimeIndex] contains unsupported UnwindOp $unwindOp." }
+            }
+            if (($slot + $operandSlots) -ge $countOfCodes) { Fail-PE "UNWIND_INFO[$runtimeIndex] contains truncated operation operands." }
+            $slot += 1 + $operandSlots
+        }
+        if (($countOfCodes % 2) -ne 0 -and (Read-U16 -Bytes $bytes -Offset ($fullOffset + 4 + (2 * $countOfCodes))) -ne 0) {
+            Fail-PE "UNWIND_INFO[$runtimeIndex] alignment padding is nonzero."
+        }
+        $xdataRanges.Add([pscustomobject]@{Start=$unwind;End=($unwind+$recordLength)})
+        $previousBegin = $begin
+        $previousEnd = $end
+    }
+    $orderedXdata = @($xdataRanges.ToArray() | Sort-Object Start)
+    for ($rangeIndex = 1; $rangeIndex -lt $orderedXdata.Count; $rangeIndex++) {
+        if ($orderedXdata[$rangeIndex].Start -lt $orderedXdata[$rangeIndex-1].End) { Fail-PE 'Referenced UNWIND_INFO records overlap in .xdata.' }
+    }
+}
 $iatRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 208))
 $iatSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 212))
 if ($ImageKind -eq 'Executable') {
@@ -320,7 +417,7 @@ $anchor = Read-U64 -Bytes $bytes -Offset $anchorOffset
 if ($anchor -ne ($imageBase + $entryRva)) { Fail-PE 'Relocation anchor does not equal ImageBase + entry-point RVA.' }
 
 if ($ImageKind -eq 'DynamicLibrary') {
-    Write-Host ("PE verifier: PASS - AMD64 PE32+ DLL, 5 sections, {0} named exports, no OS imports." -f $numberOfNames) -ForegroundColor Green
+    Write-Host ("PE verifier: PASS - AMD64 PE32+ DLL, {0} sections, {1} named exports, {2} runtime functions, no OS imports." -f $sectionCount, $numberOfNames, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green
 } else {
-    Write-Host ("PE verifier: PASS - AMD64 PE32+, 4 sections, {0} DLLs, {1} APIs, dynamic .text supported." -f $foundDlls.Count, $foundImports.Count) -ForegroundColor Green
+    Write-Host ("PE verifier: PASS - AMD64 PE32+, {0} sections, {1} DLLs, {2} APIs, {3} runtime functions." -f $sectionCount, $foundDlls.Count, $foundImports.Count, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green
 }
