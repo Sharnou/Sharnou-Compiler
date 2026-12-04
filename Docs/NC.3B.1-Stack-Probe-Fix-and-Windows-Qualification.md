@@ -74,3 +74,15 @@ Sharnou Engine.exe remains the only program permitted to be downloaded and insta
 ## 7. Result and next dependency
 
 NC.3B.1 is complete to the tested multi-page frame boundary. Stack probing is removed from the active blocker list. CPUID execution remains unauthorized because RBX nonvolatile preservation, Windows x64 unwind policy, and the four-register request/result buffer ABI have not been implemented and qualified. The next target is NC.3B.2 — RBX preservation and call-boundary ABI qualification.
+
+## 8. Requalification on the final NC.3B candidate head
+
+The candidate branch reran the full NC.3A contract suite on the exact current NC.3B source/test/workflow head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1:
+
+- [Windows run 47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013), job 145115539780 — SUCCESS.
+- NC.3A contract suite: 62/62, 0 failures, 0 errors, 0 skipped.
+- R2.6: 170/170; R2.7.1–R2.7.10: 158/158; frozen Stage 7A: 23/23; NC.3B.1 stack-probe test: 4/4.
+- R2.7.10 exact-head evidence binding: PASS for 124 tracked source/evidence inputs.
+- Metadata artifact 15851541082, 12,205 bytes; ZIP SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1.
+
+This run closes the NC.3A-on-NC.3B exact-candidate regression gate. It remains static contract validation for NC.3A; no CPUID or XGETBV instruction ran and no processor affinity was changed.
