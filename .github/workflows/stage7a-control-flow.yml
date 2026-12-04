@@ -5,6 +5,7 @@ on:
     branches:
       - milestone-7a-control-flow
       - audit/h4-e36-2-decoder-contract
+      - nc3b/readiness-audit
       - Sharnou-Compiler
   pull_request:
     branches:
