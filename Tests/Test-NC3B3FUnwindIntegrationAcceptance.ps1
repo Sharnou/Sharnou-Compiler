@@ -12,6 +12,11 @@ $decisionPath=Join-Path $build 'nc3b3f-unwind-acceptance-decision.json'
 $manifestPath=Join-Path $build 'evidence-manifest.json'
 $utf8=[Text.UTF8Encoding]::new($false)
 $script:diagnostics=[Collections.Generic.List[string]]::new()
+$script:missingEvidence=$false
+$script:provenanceFailure=$false
+$script:metadataFailure=$false
+$script:osFailure=$false
+$script:regressionFailure=$false
 
 function Add-Diagnostic {
     param([string]$Message)
@@ -37,10 +42,11 @@ function Read-JsonReport {
     param([string]$Path,[string]$Label)
     if(-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
         Add-Diagnostic "MISSING_EVIDENCE: $Label report missing: $Path"
+        $script:missingEvidence=$true
         return $null
     }
     try { return (Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json -ErrorAction Stop) }
-    catch { Add-Diagnostic "INVALID_EVIDENCE: $Label JSON parse failed: $($_.Exception.Message)"; return $null }
+    catch { Add-Diagnostic "INVALID_EVIDENCE: $Label JSON parse failed: $($_.Exception.Message)"; $script:missingEvidence=$true; return $null }
 }
 function Get-ReportHead {
     param([object]$Report)
@@ -85,16 +91,18 @@ $script:head=(& git -C $repoRoot rev-parse HEAD).Trim()
 $expectedHead=[string]$env:SHARNOU_EXACT_HEAD_SHA
 if($script:head -notmatch '^[a-f0-9]{40}$' -or $expectedHead -cne $script:head) {
     Add-Diagnostic "FAIL_PROVENANCE: exact-head mismatch; actual=$script:head expected=$expectedHead"
+    $script:provenanceFailure=$true
 }
 $stepResults=$null
 try { $stepResults=ConvertFrom-Json ([string]$env:NC3B3F_STEP_RESULTS) -ErrorAction Stop }
-catch { Add-Diagnostic "FAIL_PROVENANCE: missing or malformed workflow step outcome map" }
+catch { Add-Diagnostic "FAIL_PROVENANCE: missing or malformed workflow step outcome map"; $script:missingEvidence=$true }
 $requiredSteps=@('encoder','pe_integration','ownership','nc3a','r26','r27','stage7a','stack_probe','rbx','dll_exports','dll_host','string_abi','independent_pe','windows_os')
 $stepPassed=$true
 foreach($step in $requiredSteps) {
     $outcome=if($null -ne $stepResults -and $null -ne $stepResults.PSObject.Properties[$step]){[string]$stepResults.$step}else{'missing'}
     if($outcome -cne 'success') {
         $stepPassed=$false
+        if($outcome -in @('skipped','missing','cancelled')){$script:missingEvidence=$true}else{$script:regressionFailure=$true}
         Add-Diagnostic "FAIL_REGRESSION: workflow step '$step' outcome is '$outcome', expected success"
     }
 }
@@ -118,7 +126,7 @@ foreach($gate in $reportPaths.Keys) {
     $digest=if(Test-Path -LiteralPath $reportPath -PathType Leaf){Get-FileSha256 -Path $reportPath}else{''}
     $head=Get-ReportHead -Report $report
     $validHead=($head -ceq $script:head)
-    if($null -ne $report -and -not $validHead) { Add-Diagnostic "FAIL_PROVENANCE: NC.3B.3$gate report head '$head' does not match '$script:head'" }
+    if($null -ne $report -and -not $validHead) { Add-Diagnostic "FAIL_PROVENANCE: NC.3B.3$gate report head '$head' does not match '$script:head'"; $script:provenanceFailure=$true }
     $passed=0;$failed=1;$skipped=0;$status='BLOCKED';$ok=$false
     if($null -ne $report) {
         switch($gate) {
@@ -141,7 +149,7 @@ foreach($gate in $reportPaths.Keys) {
                 $positive=@($report.positive_cases).Count
                 $mutations=@($report.mutations).Count
                 $ok=($report.result -ceq 'PASS' -and $failed -eq 0 -and $skipped -eq 0 -and $positive -ge 6 -and $mutations -ge 28)
-                if(-not $ok){Add-Diagnostic "FAIL_METADATA: NC.3B.3D positive=$positive mutations=$mutations failed=$failed skipped=$skipped"}
+                if(-not $ok){$script:metadataFailure=$true;Add-Diagnostic "FAIL_METADATA: NC.3B.3D positive=$positive mutations=$mutations failed=$failed skipped=$skipped"}
             }
             '3E' {
                 $passed=[int]$report.assertions.Count
@@ -151,12 +159,17 @@ foreach($gate in $reportPaths.Keys) {
                 $virtual=@($report.virtual_unwind_cases).Count
                 $cleanup=($report.cleanup.allocated_memory_released -eq $true -and $report.cleanup.module_unloaded -eq $true)
                 $ok=($report.result -ceq 'PASS' -and $failed -eq 0 -and $skipped -eq 0 -and $lookup -ge 12 -and $virtual -ge 12 -and $cleanup)
-                if(-not $ok){Add-Diagnostic "FAIL_OS_UNWIND: lookup=$lookup virtual_unwind=$virtual failed=$failed skipped=$skipped cleanup=$cleanup"}
+                if(-not $ok){$script:osFailure=$true;Add-Diagnostic "FAIL_OS_UNWIND: lookup=$lookup virtual_unwind=$virtual failed=$failed skipped=$skipped cleanup=$cleanup"}
             }
         }
         if($validHead -and $ok){$status='PASS'}elseif(-not $validHead){$status='FAIL'}else{$status='FAIL'}
     }
-    if($status -ne 'PASS' -and -not ($gate -eq '3D' -or $gate -eq '3E')) { Add-Diagnostic "BLOCKED_MISSING_EVIDENCE: predecessor gate $gate is $status" }
+    if($status -ne 'PASS') {
+        if($null -eq $report){$script:missingEvidence=$true}
+        elseif($gate -eq '3E'){$script:osFailure=$true}
+        else{$script:metadataFailure=$true}
+        Add-Diagnostic "PREDECESSOR_GATE_NOT_PASS: gate $gate is $status"
+    }
     $gateFlags[$gate]=($status -eq 'PASS')
     $gateObjects[$gate]=New-Gate -Status $status -Head $head -Digest $digest -Passed $passed -Failed $failed -Skipped $skipped
 }
@@ -183,7 +196,7 @@ foreach($spec in $regressionSpecs) {
     $outcome=if($null -ne $stepResults -and $null -ne $stepResults.PSObject.Properties[$spec.step]){[string]$stepResults.PSObject.Properties[$spec.step].Value}else{'missing'}
     $passed=if($outcome -ceq 'success'){$spec.count}else{0}
     $failed=if($passed -eq $spec.count){0}else{1}
-    if($failed -ne 0){$allRegressions=$false;Add-Diagnostic "FAIL_REGRESSION: $($spec.suite) outcome=$outcome"}
+    if($failed -ne 0){$allRegressions=$false;$script:regressionFailure=$true;Add-Diagnostic "FAIL_REGRESSION: $($spec.suite) outcome=$outcome"}
     $regressionGates.Add([pscustomobject][ordered]@{suite=$spec.suite;expected_count=$spec.count;passed=$passed;failed=$failed;skipped=0;head=$script:head})
 }
 
@@ -202,6 +215,7 @@ if($null -ne $dReport) {
 }
 if($peFixtures.Count -lt 6 -or @($peFixtures | Where-Object {$_.independent_verifier_pass -ne $true}).Count -gt 0) {
     Add-Diagnostic "FAIL_METADATA: independent PE fixture set incomplete or contains a negative parse"
+    $script:metadataFailure=$true
     $allPredecessors=$false
 }
 $osHashMatches=0
@@ -213,6 +227,7 @@ if($null -ne $reports['3E'] -and $null -ne $dReport) {
 }
 if($osHashMatches -lt 1) {
     Add-Diagnostic "FAIL_PROVENANCE: no OS-loaded module hash matches an independently parsed PE fixture"
+    $script:provenanceFailure=$true
     $allPredecessors=$false
 }
 
@@ -257,6 +272,7 @@ foreach($relative in $sourcePaths) {
     $path=Join-Path $repoRoot $relative
     if(-not (Test-Path -LiteralPath $path -PathType Leaf)) {
         Add-Diagnostic "FAIL_PROVENANCE: required source/test/schema/workflow missing: $relative"
+        $script:provenanceFailure=$true
         $allPredecessors=$false
         continue
     }
@@ -330,10 +346,13 @@ if($null -ne $windows) {
     $os.skipped=@($windows.assertions | Where-Object {$_.result -match 'SKIP'}).Count
 }
 $decision='PASS_UNWIND_QUALIFIED'
-if(-not $allPredecessors){$decision='FAIL_METADATA'}
-if(-not $allRegressions){$decision='FAIL_REGRESSION'}
-if($os.virtual_unwind_passed -lt 12 -or $os.lookup_passed -lt 12 -or $os.skipped -ne 0){$decision='FAIL_OS_UNWIND'}
-if($script:diagnostics.Count -gt 0 -and $decision -eq 'PASS_UNWIND_QUALIFIED'){$decision='FAIL_PROVENANCE'}
+if($os.virtual_unwind_passed -lt 12 -or $os.lookup_passed -lt 12 -or $os.skipped -ne 0){$script:osFailure=$true}
+if(-not $allRegressions){$script:regressionFailure=$true}
+if($script:provenanceFailure){$decision='FAIL_PROVENANCE'}
+elseif($script:osFailure){$decision='FAIL_OS_UNWIND'}
+elseif($script:metadataFailure){$decision='FAIL_METADATA'}
+elseif($script:regressionFailure){$decision='FAIL_REGRESSION'}
+elseif($script:missingEvidence -or -not $allPredecessors){$decision='BLOCKED_MISSING_EVIDENCE'}
 
 $artifactName='nc3b3f-unwind-qualified-{0}.zip' -f $script:head.Substring(0,12)
 $decisionReport=[pscustomobject][ordered]@{
@@ -350,7 +369,7 @@ $decisionReport=[pscustomobject][ordered]@{
 }
 $schemaPath=Join-Path $repoRoot 'Schemas\NC3B\Unwind-Integration-Decision-v1.schema.json'
 $schema=Read-JsonReport -Path $schemaPath -Label '3F decision schema'
-if($null -eq $schema -or $schema.type -cne 'object' -or $schema.additionalProperties -ne $false){$decisionReport.decision='FAIL_METADATA';Add-Diagnostic 'Decision schema invalid or not closed at root'}
+if($null -eq $schema -or $schema.type -cne 'object' -or $schema.additionalProperties -ne $false -or @($schema.required | Where-Object {$_ -notin @('schema_version','candidate_commit','workflow_commit','predecessor_gates','regression_gates','pe_fixtures','windows_os_qualification','artifact','decision','diagnostics')}).Count -gt 0){$decisionReport.decision='FAIL_METADATA';Add-Diagnostic 'Decision schema invalid or not closed at root'}
 if($gateObjects.Count -ne 5){$decisionReport.decision='FAIL_METADATA';Add-Diagnostic 'Decision report must contain exactly five predecessor gates'}
 $decisionBytes=$utf8.GetBytes(($decisionReport|ConvertTo-Json -Depth 24))
 $decisionStagePath=Join-Path $stage 'decision.json'
