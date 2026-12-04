@@ -13,7 +13,9 @@
     "pdata_section",
     "xdata_section",
     "exception_directory",
-    "functions"
+    "functions",
+    "runtime_function_table_sha256",
+    "unwind_payload_sha256"
   ],
   "properties": {
     "schema_version": {
@@ -170,6 +172,14 @@
     },
     "legacy_exports_preserved": {
       "type": "boolean"
+    },
+    "runtime_function_table_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "unwind_payload_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
   },
   "$defs": {
