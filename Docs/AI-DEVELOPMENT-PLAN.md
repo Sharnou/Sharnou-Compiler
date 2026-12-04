@@ -1216,3 +1216,21 @@ The detailed implementation contract is [H4.0-E.3.6.5-to-E.3.6.11-Implementation
 Current release-source policy keeps Intel SDM-derived automated processing/corpus use and AMD APM/PPR-derived reverse engineering excluded unless exact activity-specific permission is independently established. Alternative candidate data remains reference/observation-only until file identity, provenance, rights and semantic quality are admitted. A narrower, source-backed decoder profile is preferred over an unsupported completeness claim.
 
 The DevAgent self-hosted GitHub authorization milestone remains deferred until the reverse-engineering completion sequence is actually closed; this planning update does not start it.
+
+
+## 15. E.3.6.5 current-release source boundary — 2026-12-04
+
+E.3.6.5 current-release engineering admission is **CLOSED BY EXCLUSION**, not by legal clearance. The decision and validator are:
+- `Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.md`
+- `Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json`
+- `Tools/E3_6_5_1/source_boundary.py`
+- `Tests/E3_6_5_1/test_source_boundary.py`
+
+The current release admits zero normative sources, zero normative instruction forms and zero normative vectors. Intel SDM and AMD APM/PPR-derived inputs are excluded from this release's normative/automated corpus activities absent exact activity-specific authority and independent review. ISA Database, x86-64.net and BinPrey remain non-normative candidates; x86lean, sail-x86, K and ACL2 are secondary reference models, not official normative authorities. No candidate payload was acquired.
+
+Windows exact code/test/workflow head `9df588f4a43d478e683afac9fdb995cf4be98b95`:
+- E.3.6.5 gate [47309662054](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47309662054): SUCCESS, 88/88 tests; source-boundary, prior audit and activity matrix checks PASS; allowlist 0; corpus 0/NOT_FROZEN.
+- Metadata-only capture [47309661987](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47309661987): SUCCESS, 11 metadata records / 105,260 bytes; no payload retrieval or parsing; BinPrey LICENSE/NOTICE HTTP 404.
+- Compiler cross-artifact [47309661959](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47309661959): SUCCESS, R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23 and 124 evidence inputs.
+
+Issue #133 and #134 remain open for any future positive source admission because no independent substantive rights review or authority-issued permission has been recorded. Issue #141 may now implement source-neutral catalog schemas/taxonomy and UNKNOWN_SOURCE / OUT_OF_SCOPE accounting only. Issue #142 remains BLOCKED_NO_NORMATIVE_AUTHORITY; Decoder A/B, DPRB and integration remain gated.
