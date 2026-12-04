@@ -1344,3 +1344,18 @@ Local evidence: publisher capture suite **37/37 PASS**; py_compile PASS; workflo
 Hardened package SHA-256: 905c8e999c51a276156767b66417a028a271962c4969471a5f34999a723704a9. B.1.P.2 action document SHA-256: a877b641097d4999bdf70fe1483670bb3e5595dba210dc7e94c5bb17c512e292. The next executable action is **E.3.6.5.1-B.1.P.2 — Exact-head Windows Publisher-Metadata Capture Qualification**: apply the package without overwriting the existing eligibility validator/tests/audit JSON, run all tests, commit, run the capture plus eligibility/Stage 7A/DLL regression workflows on exact same final HEAD, inspect the uploaded report, and bind only observed metadata hashes after review.
 
 No dataset payload was requested, fetched, parsed or retained. ISA x86.json publisher-declared SHA remains unverified. B.1 rights/provenance remains OPEN / NOT ADJUDICATED; B.2 remains BLOCKED; corpus 0 / NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB NOT RUN. Issue #136 remains OPEN.
+
+
+## E.3.6.5–E.3.6.11 detailed AMD64 reverse-engineering plan — 2026-12-04
+
+Canonical blueprint: [H4.0-E.3.6.5-to-E.3.6.11-Implementation-Blueprint.md](H4.0-E.3.6.5-to-E.3.6.11-Implementation-Blueprint.md).
+
+- **E.3.6.5 — source eligibility/rights:** #133 and candidate audit #134 (sub-work #135–#140). Intel SDM and AMD APM/PPR-derived corpus processing remain excluded unless exact activity-specific authorization is independently established. Candidate data is not normative by default.
+- **E.3.6.6 — AMD64 catalog/applicability:** #141. Build explicit schemas and coverage enumeration for a declared profile; unknown/excluded is not silently supported.
+- **E.3.6.7 — corpus/freeze:** #142. Requires source-admitted vectors, two independent derivations and a third reviewer, deterministic hashes and complete coverage reconciliation.
+- **E.3.6.8 — Decoder A:** #143. Table-driven Sharnou native decoder; starts only after the corpus is frozen.
+- **E.3.6.9 — Decoder B:** #144. Independent staged-state-machine implementation; no shared parser/tables/semantic helpers with A.
+- **E.3.6.10 — DPRB:** #145. Calibrated physical-read observation against both actual exports and adapter; PAGE_NOACCESS alone is insufficient.
+- **E.3.6.11 — integration:** #146. Differential comparison, deterministic fuzz/mutation, mismatch ledger and hostile PE/import/export/relocation qualification.
+
+No issue is closed by this roadmap. No source payload was acquired, no corpus vector was created, and no decoder or DPRB execution was performed by this planning update. Preserve the existing source-acquisition hard stops and PR #128 OPEN / DRAFT / UNMERGED.
