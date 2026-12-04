@@ -146,7 +146,7 @@ if ($hasUnwindSections) { $requiredSectionNames += @('.pdata', '.xdata') }
 foreach ($name in $requiredSectionNames) { if (-not $seenNames.Contains($name)) { Fail-PE "Missing required section '$name'." } }
 for ($sectionIndex = 0; $sectionIndex -lt $requiredSectionNames.Count; $sectionIndex++) {
     if ($sections[$sectionIndex].Name -cne $requiredSectionNames[$sectionIndex]) {
-        Fail-PE "Section order mismatch at index $sectionIndex: expected '$($requiredSectionNames[$sectionIndex])', found '$($sections[$sectionIndex].Name)'."
+        Fail-PE "Section order mismatch at index ${sectionIndex}: expected '$($requiredSectionNames[$sectionIndex])', found '$($sections[$sectionIndex].Name)'."
     }
 }
 
