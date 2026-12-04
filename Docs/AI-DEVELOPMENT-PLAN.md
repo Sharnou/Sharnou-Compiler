@@ -1197,3 +1197,22 @@ Intel public/commercial implementation and derived-corpus distribution use remai
 ## Current next action — E.3.6.5.1-B.1.P.2 (2026-12-03)
 
 The next executable action is **Exact-head Windows Publisher-Metadata Capture Qualification**, not B.2 dataset acquisition. A hardened local package was generated (SHA-256 905c8e999c51a276156767b66417a028a271962c4969471a5f34999a723704a9) with 37/37 offline capture tests passing, strict URL/final-URL and closed-report validation, strict metadata UTF-8/JSON handling, and separate fail-closed HTTP/content gates. It is not yet committed or Windows-qualified. Apply it to audit/h4-e36-2-decoder-contract, preserve the 14-test source-eligibility gate and audit JSON, then qualify the integrated 51-test suite and all existing Windows regressions on one exact final head. Inspect publisher metadata artifact hashes before updating the audit record. Do not fetch any candidate dataset payload. B.1 rights/provenance stays OPEN; B.2 BLOCKED; normative corpus 0 / NOT_FROZEN.
+
+
+## 14. E.3.6.5–E.3.6.11 AMD64 reverse-engineering implementation sequence — 2026-12-04
+
+The detailed implementation contract is [H4.0-E.3.6.5-to-E.3.6.11-Implementation-Blueprint.md](H4.0-E.3.6.5-to-E.3.6.11-Implementation-Blueprint.md).
+
+| Milestone | Tracking | Dependency / status |
+|---|---|---|
+| E.3.6.5 Intel/AMD source eligibility and rights | #133, #134–#140 | PARTIAL/BLOCKED; exact activity rights and normative authority not established |
+| E.3.6.6 AMD64 catalog and processor applicability | #141 | Depends on E.3.6.5; no guessed instruction/CPU applicability |
+| E.3.6.7 independently derived corpus and freeze | #142 | Depends on E.3.6.5 and .6; corpus remains 0 / NOT_FROZEN |
+| E.3.6.8 Decoder A | #143 | Not authorized until .7 is frozen |
+| E.3.6.9 Decoder B | #144 | Independent implementation after .7; no shared decode logic with A |
+| E.3.6.10 DPRB physical-read qualification | #145 | Requires both actual native exports and production adapter |
+| E.3.6.11 differential, fuzzing and PE integration | #146 | Requires .5–.10 accepted |
+
+Current release-source policy keeps Intel SDM-derived automated processing/corpus use and AMD APM/PPR-derived reverse engineering excluded unless exact activity-specific permission is independently established. Alternative candidate data remains reference/observation-only until file identity, provenance, rights and semantic quality are admitted. A narrower, source-backed decoder profile is preferred over an unsupported completeness claim.
+
+The DevAgent self-hosted GitHub authorization milestone remains deferred until the reverse-engineering completion sequence is actually closed; this planning update does not start it.
