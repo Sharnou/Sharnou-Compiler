@@ -1,0 +1,116 @@
+name: NC.3B Windows Compiler and Stack Probe Regression
+
+on:
+  push:
+    branches:
+      - milestone-7a-control-flow
+      - audit/h4-e36-2-decoder-contract
+      - nc3b/readiness-audit
+      - Sharnou-Compiler
+  pull_request:
+    branches:
+      - Sharnou-Compiler
+
+jobs:
+  windows-stage7a:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify source encoding
+        shell: powershell
+        run: |
+          $encodingLog = Join-Path $env:RUNNER_TEMP 'encoding.log'
+          & .\Tests\Test-SourceEncoding.ps1 *>&1 | Tee-Object -FilePath $encodingLog
+          if (-not $?) { exit 1 }
+
+      - name: Run R2.6 Python contract tests
+        shell: powershell
+        run: |
+          $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+          if ($null -eq $pythonCommand) {
+              Write-Error 'Python 3.12 or newer is required; no install/download fallback is permitted.'
+              exit 3
+          }
+          $pythonVersion = & python -I -S -c "import sys; print('{0}.{1}.{2}'.format(*sys.version_info[:3]))"
+          if ($LASTEXITCODE -ne 0) { exit 3 }
+          if ([version]::Parse($pythonVersion) -lt [version]'3.12') {
+              Write-Error "Python 3.12 or newer is required; found $pythonVersion."
+              exit 3
+          }
+          $testLog = Join-Path $env:RUNNER_TEMP 'r26-tests.log'
+          $stdoutLog = Join-Path $env:RUNNER_TEMP 'r26-stdout.log'
+          $stderrLog = Join-Path $env:RUNNER_TEMP 'r26-stderr.log'
+          $testScript = Join-Path $env:GITHUB_WORKSPACE 'Tests\Test-R2.6.py'
+          $process = Start-Process -FilePath $pythonCommand.Source -ArgumentList @('-I', '-S', $testScript) -WorkingDirectory $env:GITHUB_WORKSPACE -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+          $testExit = $process.ExitCode
+          $stdout = if (Test-Path -LiteralPath $stdoutLog) { [IO.File]::ReadAllText($stdoutLog) } else { '' }
+          $stderr = if (Test-Path -LiteralPath $stderrLog) { [IO.File]::ReadAllText($stderrLog) } else { '' }
+          [IO.File]::WriteAllText($testLog, ($stdout + [Environment]::NewLine + $stderr), [Text.UTF8Encoding]::new($false))
+          Get-Content -LiteralPath $testLog | ForEach-Object { Write-Host $_ }
+          if ($testExit -ne 0) { exit $testExit }
+
+      - name: Run R2.7 cross-artifact audits (R2.7.1 through R2.7.10)
+        shell: powershell
+        run: |
+          $testLog = Join-Path $env:RUNNER_TEMP 'r27-tests.log'
+          $stdoutLog = Join-Path $env:RUNNER_TEMP 'r27-stdout.log'
+          $stderrLog = Join-Path $env:RUNNER_TEMP 'r27-stderr.log'
+          $testScript = Join-Path $env:GITHUB_WORKSPACE 'Tests\Test-R2.7.py'
+          $python = (Get-Command python -ErrorAction Stop).Source
+          $process = Start-Process -FilePath $python -ArgumentList @('-I', '-S', $testScript) -WorkingDirectory $env:GITHUB_WORKSPACE -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+          $testExit = $process.ExitCode
+          $stdout = if (Test-Path -LiteralPath $stdoutLog) { [IO.File]::ReadAllText($stdoutLog) } else { '' }
+          $stderr = if (Test-Path -LiteralPath $stderrLog) { [IO.File]::ReadAllText($stderrLog) } else { '' }
+          [IO.File]::WriteAllText($testLog, ($stdout + [Environment]::NewLine + $stderr), [Text.UTF8Encoding]::new($false))
+          Get-Content -LiteralPath $testLog | ForEach-Object { Write-Host $_ }
+          if ($testExit -ne 0) { exit $testExit }
+
+      - name: Re-run NC.3A processor observation contract suite
+        shell: powershell
+        run: |
+          python -I -S .\Tests\NC_3A\run_tests.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run native compiler control-flow tests
+        shell: powershell
+        run: |
+          $stageLog = Join-Path $env:RUNNER_TEMP 'stage7a.log'
+          $stdoutLog = Join-Path $env:RUNNER_TEMP 'stage7a-stdout.log'
+          $stderrLog = Join-Path $env:RUNNER_TEMP 'stage7a-stderr.log'
+          $stageShell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          $stageScript = Join-Path $env:GITHUB_WORKSPACE 'Test.ps1'
+          $process = Start-Process -FilePath $stageShell -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $stageScript) -WorkingDirectory $env:GITHUB_WORKSPACE -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+          $stageExit = $process.ExitCode
+          $stdout = if (Test-Path -LiteralPath $stdoutLog) { [IO.File]::ReadAllText($stdoutLog) } else { '' }
+          $stderr = if (Test-Path -LiteralPath $stderrLog) { [IO.File]::ReadAllText($stderrLog) } else { '' }
+          [IO.File]::WriteAllText($stageLog, ($stdout + [Environment]::NewLine + $stderr), [Text.UTF8Encoding]::new($false))
+          Get-Content -LiteralPath $stageLog | ForEach-Object { Write-Host $_ }
+          if ($stageExit -ne 0) { exit $stageExit }
+
+      - name: Run separate NC.3B.1 multi-page stack-probe regression
+        shell: powershell
+        run: |
+          & .\Tests\Test-StackProbe.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Run NC.3B.2 native RBX preservation and caller-sentinel test
+        shell: powershell
+        run: |
+          & .\Tests\Test-RbxAbiPreservation.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Generate exact-head run-bound evidence binding (R2.7.6)
+        shell: powershell
+        run: |
+          $evidencePath = Join-Path $env:RUNNER_TEMP 'r2-7-evidence-binding.json'
+          & python -I -S .\Tools\R2_7\write_evidence_binding.py $evidencePath
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload R2.7.6 exact-head evidence-binding artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: r2-7-evidence-binding-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/r2-7-evidence-binding.json
+          if-no-files-found: error
+          retention-days: 90

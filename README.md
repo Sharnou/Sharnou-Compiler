@@ -197,3 +197,63 @@ NC.3 is design-only. It specifies exact CPUID leaf/subleaf requests, atomic EAX/
 - [NC.3A workflow](.github/workflows/nc3a-processor-contract.yml)
 
 NC.3A passed 62/62 on Windows Server 2025, exact code/test/workflow head `54b1e164e3dbb7146a4ef41edd6e95c4ebf364a3`, run [47343719150](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47343719150). This is static contract and adversarial-test qualification only; it does not execute CPUID/XGETBV or change affinity. The only program permitted to be downloaded and installed on the user's PC is **Sharnou Engine.exe**. CI used the runtime already provisioned on its hosted runner and did not install packages.
+
+
+## NC.3B — Native CPUID readiness review
+
+- [NC.3B readiness audit](Docs/NC.3B-Native-CPUID-Readiness-Audit.md)
+- [NC.3B machine-readable readiness decision](Docs/NC.3B-Readiness-Decision.json)
+- [NC.3B tracking issue #151](https://github.com/Sharnou/Sharnou-Compiler/issues/151)
+- [NC.3B draft implementation PR #152](https://github.com/Sharnou/Sharnou-Compiler/pull/152)
+
+**Current decision: NO_GO_FOR_CPUID_EXECUTION.** Sharnou has literal machine-byte emission, native PE32+ build/verification and Windows runtime test infrastructure. NC.3B.1 passed the tested multi-page stack-probe case. NC.3B.2 passed the gated RBX save/clobber/restore fixture and native caller-sentinel test. Remaining blockers are Sharnou-generated .pdata/.xdata and OS unwind qualification, CPUID EBX capture-before-RBX-restore ordering, and the unfrozen four-register wire ABI. No CPUID or XGETBV instruction has been emitted or executed.
+
+### NC.3B.1 — Win64 stack-probe correction
+
+- [NC.3B.1 fix and Windows qualification report](Docs/NC.3B.1-Stack-Probe-Fix-and-Windows-Qualification.md)
+- [Separate stack-probe test](Tests/Test-StackProbe.ps1)
+- [Dedicated stack-probe workflow](.github/workflows/nc3b-stack-probe.yml)
+
+Exact-head Windows run [47352333507](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333507) passed R2.6 170/170, R2.7 158/158, frozen Stage 7A 23/23, the separate NC.3B.1 test, and exact-head evidence binding for 124 inputs. DLL/host/ABI run [47352333682](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333682) passed 26/26, 33/33, 11/11, Stage 7A 23/23 and stack-probe 4/4. Tested large frame: 0x36A0 bytes; native output: 300.
+
+The user's PC installation rule is unchanged: **Sharnou Engine.exe is the only program permitted to be downloaded and installed on the user's PC.** No C++, C++ wrappers, CMake, external toolchain, external helper, AOCL dependency or SimNow data was added. REA remains mandatory for every potential external code/data/documentation item.
+
+
+### NC.3B exact-candidate contract regression
+
+The NC.3B branch reran the complete NC.3A contract suite on the exact candidate head [2e303b5f27ca2da9a527b2a68dd23fbf015bebc1](https://github.com/Sharnou/Sharnou-Compiler/commit/2e303b5f27ca2da9a527b2a68dd23fbf015bebc1): Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013) passed NC.3A 62/62, R2.6 170/170, R2.7 158/158, Stage 7A 23/23, stack probe 4/4, and 124-input R2.7.10 evidence binding. Artifact 15851541082 (12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1). This remains static NC.3A contract validation; no CPUID/XGETBV execution.
+
+
+### NC.3B final candidate cross-gate
+
+On exact candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1, Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013) passed NC.3A 62/62, R2.6 170/170, R2.7 158/158, frozen Stage 7A 23/23, NC.3B.1 stack-probe 4/4, and 124-input exact-head evidence binding. Artifact 15851541082, 12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1. The NC.3B CPUID decision remains NO-GO due to RBX preservation, unwind and wire-ABI blockers.
+
+
+### NC.3B.2 — RBX nonvolatile save/restore and caller-sentinel qualification
+
+- [NC.3B.2 RBX qualification report](Docs/NC.3B.2-RBX-Nonvolatile-Preservation-and-Windows-Qualification.md)
+- Test harness: Tests/Test-RbxAbiPreservation.ps1
+- Fixture: Examples/NC3B/RbxAbiProbe.sharnou
+
+Both Windows workflows passed on exact code/test/workflow head 60dfda74a9efc0dec565a9ccf9f28a1e1d048b6e:
+- [Compiler/NC.3A/R2.6/R2.7/Stage 7A/B.1/B.2 run 47357551459](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47357551459): NC.3A 62/62; R2.6 170/170; R2.7 158/158; Stage 7A 23/23; stack probe 4/4; RBX 12/12; exact-head evidence binding PASS for 124 tracked inputs.
+- [DLL/host/ABI/B.1/B.2 run 47357551404](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47357551404): DLL profile 26/26; host invocation 33/33; String ABI 11/11; Stage 7A 23/23; stack probe 4/4; RBX 12/12.
+
+The test-only compiler intrinsic is disabled by default. The generated DLL saved RBX, deliberately clobbered it, restored it from the same frame slot, and returned to a native caller that observed sentinel 0xA1B2C3D4E5F60718. This proves the bounded normal-return save/restore mechanism, not real CPUID output staging. The test caller thunk had its own dynamic unwind record; the Sharnou DLL did not gain .pdata/.xdata.
+
+### NC.3B.3 — Win64 unwind metadata readiness
+
+- [NC.3B.3 unwind design report](Docs/NC.3B.3-Win64-Unwind-Metadata-Readiness-Design.md)
+
+Static design is complete; implementation is not started or qualified. The linker must emit sorted RUNTIME_FUNCTION entries in .pdata, UNWIND_INFO records in .xdata, and a PE Exception Directory. DynamicLibrary shared __runtime_fail is a code-range problem: its epilogue depends on whichever function's RBP is active, so the initial design calls for per-function failure epilogues inside non-overlapping function ranges. A Windows OS unwinder test using RtlLookupFunctionEntry / RtlVirtualUnwind remains required.
+
+### NC.3B.4 — CPUID request/result wire ABI draft
+
+- [Wire ABI design](Docs/NC.3B.4-CPUID-Request-Result-Wire-ABI-Design.md)
+- [Machine-readable wire ABI draft](Docs/NC.3B.4-CPUID-Request-Result-Wire-ABI.json)
+
+Proposed interface: two borrowed String spans using the existing four Win64 GP slots; exactly 8 request bytes (leaf EAX + subleaf ECX) and 16 response bytes (EAX/EBX/ECX/EDX, little-endian). It defines provisional validation statuses and caller-owned synchronous buffer lifetime. It is **PROPOSED / NOT FROZEN / NOT IMPLEMENTED**. The caller must provide mapped/readable/writable memory; canonical-address validation does not prove memory is mapped or writable.
+
+**Remaining dependency order:** NC.3B.3 unwind implementation/OS qualification → NC.3B.4 wire ABI freeze and Engine-owned buffer lifetime → NC.3B.5 CPUID emitter fixture with execution disabled → NC.3B.6 exact-head GO/NO-GO. Only the GO decision can authorize actual CPUID execution.
+
+Normative E.3.6.5 admission remains BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.

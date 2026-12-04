@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-04 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
-**Branch:** `audit/h4-e36-2-decoder-contract`  
+**Branch:** `nc3b/readiness-audit`  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
 
 > This file is the live status snapshot, not a claim that the AI can monitor the repository in the background. Update it at the end of every completed AI work session.
@@ -11,7 +11,7 @@
 
 - **Accepted project direction:** self-contained Sharnou compiler, PE32+ linker, runtime/standard library, Engine, IDE, and Honour War for Windows x64.
 - **User-reported completed history:** Milestones 1-6 passed on the user's Windows PC.
-- **Current development focus:** NC.3A schema/contract validation is WINDOWS_CI_PASS_62_OF_62 on exact code/test/workflow head `54b1e164e3dbb7146a4ef41edd6e95c4ebf364a3` (run `47343719150`). This is static validation only; no CPUID/XGETBV execution or processor affinity change occurred. The only program permitted to be downloaded and installed on the user's PC is **Sharnou Engine.exe**; no other program/tool/package/driver/third-party executable is permitted. Use the Sharnou REA process for every external source/data copyright, license, notice, attribution and provenance review. The NC.1/NC.2 source audit remains as documented; AOCL SimNow mock data remains quarantined. The user explicitly prohibited vendor contact. E.3.6.5 normative source admission remains blocked; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED under the normative milestone contract; actual-export DPRB NOT RUN; E.3.6.11 NOT COMPLETE. Existing E.3.6.4 exported DLL/span ABI qualification remains limited to synthetic fixtures and does not satisfy decoder/DPRB gates.
+- **Current development focus:** NC.3B readiness audit remains `NO_GO_FOR_CPUID_EXECUTION`; actual CPUID/XGETBV emission and execution are unauthorized. NC.3B.1 fixed the page-probe prologue. Final NC.3B candidate head `2e303b5f27ca2da9a527b2a68dd23fbf015bebc1` passed Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013): NC.3A contract 62/62; R2.6 170/170; R2.7 158/158; frozen Stage 7A 23/23; separate stack-probe 4/4; 124-input exact-head evidence binding. Run [47352333682](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333682) on code/test head `1d18c5110fa23061510c86f928b3da0a9d985256` passed DLL profile 26/26, host 33/33, String ABI 11/11, Stage 7A 23/23 and stack-probe 4/4. Remaining gates: RBX nonvolatile preservation, Windows x64 unwind policy, and four-register request/result buffer ABI. The only program permitted to be downloaded and installed on the user's PC is **Sharnou Engine.exe**; no other standalone program/tool/package/driver/third-party executable is permitted. REA remains mandatory for any external source/data copyright, license, notice, attribution and provenance review. AOCL SimNow remains quarantined; no vendor contact. E.3.6.5 source admission remains BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
 - **Persistent AI status tracker:** [GitHub issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8); update its body and this file after every completed AI generation/repair session.
 - **Actionable blockers:** [Issue #1 - Windows x64 ABI and R25-R4 provenance](https://github.com/Sharnou/Sharnou-Compiler/issues/1); [Issue #9 - frozen 83-case baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9); [Issue #10 - user-local Milestone 7A acceptance](https://github.com/Sharnou/Sharnou-Compiler/issues/10); [Issue #14 - autonomous SharnouDevAgent](https://github.com/Sharnou/Sharnou-Compiler/issues/14); [Issue #133 - E.3.6.5 normative-source eligibility](https://github.com/Sharnou/Sharnou-Compiler/issues/133).
 - **Milestone 7A repository implementation:** present on the `Sharnou-Compiler` branch; implementation commit `943d24d857b89b9b30a426c8fb4025c05413d6a8`.
@@ -2827,3 +2827,72 @@ No source was copied into Sharnou. The files are not a compiler/runtime dependen
 - No CPUID or XGETBV instruction ran; no XCR0 was read; no affinity was changed; no native executable built; no source code or dataset copied. NC.3A validates record models only.
 - E.3.6.5 source admission remains blocked; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE. PR #128 remains OPEN / DRAFT / UNMERGED and its head was not changed.
 - Next: NC.3B readiness review and Sharnou-native CPUID primitive scope; do not execute instructions until native backend encoding, ABI, import-table and Windows qualification requirements are separately accepted.
+
+
+## NC.3B.1 — page-probe fix qualified; CPUID remains NO-GO (2026-12-04)
+
+- Active branch: nc3b/readiness-audit. Starting NC.3B head was 75b3e84c7780c383a3ebead2ee20fb805df1b4b0. Final NC.3B.1 combined code/test/workflow head: 1d18c5110fa23061510c86f928b3da0a9d985256.
+- NC.3B audit and machine decision: Docs/NC.3B-Native-CPUID-Readiness-Audit.md and Docs/NC.3B-Readiness-Decision.json. Tracking issue #151.
+- Fixed the old single SUB RSP prologue: Stage0 now emits a Sharnou-owned page-step probe, touches intermediate pages and exact target, then changes RSP. No __chkstk, CRT, external helper, C++, C++ wrapper, CMake or new import.
+- Added 300-local example, Build/Run integration and separate Tests/Test-StackProbe.ps1; original frozen Test-Stage7A.ps1 blob restored unchanged at 80d8df1c9a6da7c8fb6f2b414c2929f07ba44804 and Stage 7A remains 23 tests.
+- Combined exact-head Windows compiler/R2.6/R2.7/stack-probe run [47352333507](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333507), job 145107728603: success; R2.6 170/170; R2.7 158/158; Stage 7A 23/23; stack-probe step success; R2.7.10 evidence binding 124 files pass. Artifact 15848224686 (12,213 bytes; SHA-256 7457e700103be927e3d7acf3bcddbbf8078290ae77a52ede318849665cfaebbe).
+- Same-head DLL/host/ABI run [47352333682](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333682), job 145107729030: DLL 26/26; host invocation 33/33; String ABI 11/11; Stage 7A 23/23; stack probe 4/4. DLL SHA-256 59a7ae4630a39a0ac65cd884426f7c457f56abcf933ca2fb1ea23b67a7aaf0a2; artifact 15850512264 (4,459 bytes; SHA-256 b8c4a251612f0017ff4b816551cd51e9391833d9709d6876e2c9784111bcec33).
+- Isolated NC.3B.1 run [47352234261](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352234261), job 145107387280: 4/4; 0x36A0 frame; output 300; executable SHA-256 903C45CDF3A0BFE11F09B9D9EB0C34684F01610CAB00FF293C1CA571211D743F.
+- Qualification only covers the 0x36A0 multi-page frame tested; exact 0x1000/0x1010 edge sizes and alternate page-size behaviors remain follow-up validation. General .pdata/.xdata unwind policy remains separate and open.
+- **CPUID remains NOT AUTHORIZED.** RBX preservation is not yet proven; unwind strategy is not closed; four-register buffer ABI is not frozen. No CPUID/XGETBV executed, no hardware profile collected.
+- Next: NC.3B.2 RBX preservation and caller sentinel; NC.3B.3 unwind strategy; NC.3B.4 four-register buffer wire ABI; NC.3B.5 disabled-execution emitter fixture; then NC.3B.6 GO/NO-GO checkpoint.
+- E.3.6.5 source admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE. PR #128 and PR #150 remain open/draft/unmerged and untouched.
+
+
+## NC.3B exact candidate cross-gate validation — 2026-12-04
+
+- Final candidate head: `2e303b5f27ca2da9a527b2a68dd23fbf015bebc1`; branch nc3b/readiness-audit; PR #152 OPEN / DRAFT / UNMERGED.
+- Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013), job 145115539780: SUCCESS on exact head; NC.3A 62/62 (0 failures/errors/skips); R2.6 170/170; R2.7.1–R2.7.10 158/158; Stage 7A 23/23; NC.3B.1 stack-probe 4/4; R2.7.10 evidence binding PASS for 124 inputs.
+- Artifact 15851541082: 12,205 bytes; ZIP SHA-256 `08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1`.
+- NC.3A suite was added to the NC.3B branch workflow and rerun against the candidate head. It is static schema/semantic contract validation and does not execute CPUID/XGETBV or change affinity.
+- NC.3B.1 stack probe remains WINDOWS_CI_PASS_PAGE_PROBE_AND_LARGE_FRAME; tested frame 0x36A0, output 300. Separate DLL/host/ABI qualification remains 26/26, 33/33, 11/11, Stage 7A 23/23, stack-probe 4/4 on code/test head 1d18c5110fa23061510c86f928b3da0a9d985256.
+- The NC.3B decision is still NO_GO_FOR_CPUID_EXECUTION. RBX preservation, unwind policy, and wire ABI still block CPUID. Next is NC.3B.2 RBX preservation/caller sentinel; then NC.3B.3 unwind; NC.3B.4 wire ABI; NC.3B.5 emitter fixture with execution disabled; NC.3B.6 GO/NO-GO.
+
+
+## NC.3B continuation — NC.3B.2, NC.3B.3 and NC.3B.4 readiness review (2026-12-04)
+
+**Active branch:** nc3b/readiness-audit  
+**Code/test/workflow qualification head for NC.3B.2:** 60dfda74a9efc0dec565a9ccf9f28a1e1d048b6e  
+**Draft PR #152:** OPEN / DRAFT / UNMERGED; follow branch head; do not merge.
+
+### NC.3B.2 — RBX save/restore primitive: WINDOWS CI PASS, bounded fixture only
+
+- Compiler update: gated internal test intrinsic and RBP-relative RBX save/load emitters. Test-only intrinsic is unavailable by default and requires -EnableInternalAbiTestIntrinsics.
+- Fixture: Examples/NC3B/RbxAbiProbe.sharnou; test: Tests/Test-RbxAbiPreservation.ps1.
+- Native test DLL SHA-256: c5043d566de8b58d018d1c9dc47e2a9723e0bd1fcc120a7c6cf7fd0303a5a431.
+- Caller seeded RBX=0xA1B2C3D4E5F60718; generated Sharnou code deliberately clobbered RBX=0x1122334455667788, restored same frame slot, and native caller observed the original sentinel after return.
+- Compiler regression run 47357551459 / job 145126013755: NC.3A 62/62, R2.6 170/170, R2.7.1–R2.7.10 158/158, frozen Stage 7A 23/23, B.1 4/4, B.2 12/12, exact-head evidence binding PASS for 124 inputs.
+- DLL/host/ABI run 47357551404 / job 145126013892: DLL profile 26/26, native host 33/33, String ABI 11/11, Stage 7A 23/23, B.1 4/4, B.2 12/12.
+- Artifacts: compiler binding 15853647335, 12,208 bytes, ZIP SHA-256 cde0ff677b84fe4373502923f5973396a7fdb362b549614490ef8acb6e3d92ed; DLL profile 15851599007, 6,113 bytes, ZIP SHA-256 35eb43bd0e665f8849b80a24650ad52b69acf2262ba307e85a0fff7bdb3a11b9.
+- Important boundary: B.2 proves a normal-return save/clobber/restore fixture, not CPUID, not capture of CPUID's EBX before RBX restore, and not exception unwind through the generated DLL. Only the caller test thunk received a dynamic unwind table.
+
+### NC.3B.3 — unwind readiness: DESIGN COMPLETE; IMPLEMENTATION NOT STARTED
+
+- Report: Docs/NC.3B.3-Win64-Unwind-Metadata-Readiness-Design.md.
+- Current PE output has no .pdata/.xdata and optional-header Exception Directory index 3 is zero. PE verifier still requires current 4/5 section profiles and does not validate runtime-function entries/unwind codes.
+- Proposed unwind sequence for current prologue: UWOP_PUSH_NONVOL RBP; UWOP_SET_FPREG RBP with offset 0 (RBP is set equal to RSP before fixed allocation); UWOP_ALLOC_LARGE for the final SUB RSP. Page-probe loop uses volatile RAX/R10 and leaves RSP unchanged until final allocation.
+- The DynamicLibrary shared __runtime_fail epilogue cannot be covered by one fixed function table entry because it returns using different active function frames. Initial implementation should emit per-function failure epilogues inside non-overlapping function ranges.
+- Implement .pdata/.xdata + Exception Directory, update PE verifier/mutant tests, add RtlLookupFunctionEntry/RtlVirtualUnwind and real OS unwind/exception tests. No such implementation/test exists yet.
+
+### NC.3B.4 — request/result wire ABI: PROPOSED, NOT FROZEN
+
+- Report: Docs/NC.3B.4-CPUID-Request-Result-Wire-ABI-Design.md.
+- Schema: Docs/NC.3B.4-CPUID-Request-Result-Wire-ABI.json.
+- Proposed existing two-String Win64 ABI: request = exactly 8 bytes (u32 little-endian leaf at 0; u32 little-endian ECX subleaf at 4); response = exactly 16 bytes (EAX, EBX, ECX, EDX, each u32 little-endian). Return status is signed Int32; provisional statuses 0, -1 invalid request, -2 invalid response; -3 reserved and undefined pending concrete backend failure.
+- Borrowed caller-owned buffers, synchronous lifetime, no pointer retention/allocation. Caller guarantees mapped/readable/writable memory; non-null/canonical/length/overflow validation does not prove OS mapping or page permissions. "Atomic result" means all four values come from one CPUID invocation and are staged before output writes, not a hardware-atomic 16-byte store. Draft not implemented, frozen or public.
+
+### Current decision and next work
+
+NC.3B status remains NO_GO_FOR_CPUID_EXECUTION; implementation_authorized=false. Next executable work: NC.3B.3 implement static unwind tables and verifier, per-function failure ranges, then Windows OS unwind tests. NC.3B.4 wire ABI may continue as static contract design in parallel; only after that is frozen and B.3 qualified may B.5 create a CPUID emitter fixture with execution disabled. B.6 remains final GO/NO-GO gate before actual CPUID. No CPUID/XGETBV instruction has been emitted or executed.
+
+Preserve:
+- E.3.6.5 source admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN.
+- Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+- No Intel/AMD contact; SimNow data unread/quarantined; no AOCL source imported/built.
+- No C++, C++ wrappers, CMake, external compiler/assembler/linker/toolchain, package, driver or new import for this work.
+- Only Sharnou Engine.exe may be downloaded/installed on the user's PC; GitHub CI used pre-provisioned Windows runner software only.

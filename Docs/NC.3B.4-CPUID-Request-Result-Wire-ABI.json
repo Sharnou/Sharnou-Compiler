@@ -1,0 +1,148 @@
+{
+  "schema_id": "sharnou.nc3b4.cpuid_request_result_wire_abi",
+  "schema_version": "0.1.0",
+  "status": "PROPOSED_STATIC_DESIGN_NOT_FROZEN",
+  "implementation_authorized": false,
+  "cpuid_execution_authorized": false,
+  "public_api_reserved": false,
+  "signature": "export fn Sharnou_RE_CPUIDQuery(string request, string response)",
+  "calling_convention": "Windows x64 four GP-slot pointer-length ABI",
+  "arguments": {
+    "request": {
+      "registers": {
+        "pointer": "RCX",
+        "byte_length": "RDX"
+      },
+      "exact_length": 8,
+      "fields": [
+        {
+          "offset": 0,
+          "size": 4,
+          "name": "leaf_eax",
+          "encoding": "uint32_le",
+          "cpuid_input": "EAX"
+        },
+        {
+          "offset": 4,
+          "size": 4,
+          "name": "subleaf_ecx",
+          "encoding": "uint32_le",
+          "cpuid_input": "ECX"
+        }
+      ]
+    },
+    "response": {
+      "registers": {
+        "pointer": "R8",
+        "byte_length": "R9"
+      },
+      "exact_length": 16,
+      "fields": [
+        {
+          "offset": 0,
+          "size": 4,
+          "name": "eax",
+          "encoding": "uint32_le"
+        },
+        {
+          "offset": 4,
+          "size": 4,
+          "name": "ebx",
+          "encoding": "uint32_le"
+        },
+        {
+          "offset": 8,
+          "size": 4,
+          "name": "ecx",
+          "encoding": "uint32_le"
+        },
+        {
+          "offset": 12,
+          "size": 4,
+          "name": "edx",
+          "encoding": "uint32_le"
+        }
+      ]
+    }
+  },
+  "return_status": {
+    "signed_int32": true,
+    "values": [
+      {
+        "value": 0,
+        "name": "SUCCESS",
+        "meaning": "one CPUID result captured and written"
+      },
+      {
+        "value": -1,
+        "name": "INVALID_REQUEST_SPAN",
+        "meaning": "null/wrong length/noncanonical/overflow-range request"
+      },
+      {
+        "value": -2,
+        "name": "INVALID_RESPONSE_SPAN",
+        "meaning": "null/wrong length/noncanonical/overflow-range response"
+      },
+      {
+        "value": -3,
+        "name": "RESERVED_BACKEND_FAILURE",
+        "meaning": "undefined until concrete implementation failure is specified"
+      }
+    ]
+  },
+  "semantics": {
+    "exact_leaf_subleaf_fidelity": true,
+    "result_from_single_cpuid_invocation": true,
+    "stage_all_four_registers_before_output_writes": true,
+    "capture_ebx_before_restore_rbx": true,
+    "no_signed_conversion_of_register_bits": true,
+    "unsupported_leaf_reinterpretation": false,
+    "hardware_atomic_16_byte_write": false,
+    "cpuid_reported_is_not_os_usable": true,
+    "xgetbv_separate_and_prerequisite_gated": true
+  },
+  "memory_contract": {
+    "ownership": "caller-owned",
+    "lifetime": "synchronous-call-only",
+    "pointer_retention": "prohibited",
+    "allocation_or_free_by_runtime": "prohibited",
+    "precondition": "caller guarantees spans are mapped/readable or writable for call duration",
+    "validation": [
+      "non-null",
+      "exact length",
+      "canonical x64 address",
+      "overflow-safe end address"
+    ],
+    "mapped_or_writable_memory_proven_by_canonical_check": false,
+    "seH_memory_probe": "not implemented",
+    "output_unchanged_on_validation_failure": true
+  },
+  "concurrency": {
+    "reentrant_with_independent_buffers": true,
+    "request_immutable_during_call": true,
+    "writable_response_spans_must_not_overlap": true,
+    "processor_affinity": "current executing logical processor only"
+  },
+  "freeze_prerequisites": [
+    "NC.3B.3 PE unwind metadata and OS unwinder qualification",
+    "Sharnou Engine real buffer owner/allocation/lifetime interface",
+    "schema and malformed-length/invalid-span Windows tests",
+    "exact-head Windows test of leaf/subleaf fidelity and four-register result staging",
+    "PE import table proves instruction-only path adds no OS imports"
+  ],
+  "explicit_nonclaims": [
+    "no CPUID instruction emitted or executed",
+    "no XGETBV instruction emitted or executed",
+    "no CPU profile or feature usability claim",
+    "no per-logical-processor enumeration",
+    "no SEH validation of arbitrary pointer accessibility"
+  ],
+  "normative_gates": {
+    "e_3_6_5": "BLOCKED",
+    "e_3_6_6": "BLOCKED",
+    "e_3_6_7": "0 / NOT_FROZEN",
+    "decoder_a_b": "NOT_AUTHORIZED",
+    "dprb": "NOT_RUN",
+    "e_3_6_11": "NOT_COMPLETE"
+  }
+}

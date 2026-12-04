@@ -16,7 +16,8 @@ $examples = @(
     'FunctionControlFlow.sharnou',
     'SignedComparisonEdges.sharnou',
     'WhileFalse.sharnou',
-    'ComparisonPrecedence.sharnou'
+    'ComparisonPrecedence.sharnou',
+    'LargeStackFrame.sharnou'
 )
 try {
     foreach ($required in @($compiler, $verifier)) {

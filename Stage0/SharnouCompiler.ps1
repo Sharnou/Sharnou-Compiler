@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory = $true, Position = 1)]
     [string] $Output,
     [ValidateSet('Executable', 'DynamicLibrary')]
-    [string] $OutputKind = 'Executable'
+    [string] $OutputKind = 'Executable',
+    [switch] $EnableInternalAbiTestIntrinsics
 )
 
 Set-StrictMode -Version Latest
@@ -634,6 +635,8 @@ function Emit-LoadRdiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte
 function Emit-StoreRdiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xBD)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-LoadRsiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0xB5)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-StoreRsiFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xB5)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
+function Emit-LoadRbxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8B, 0x9D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
+function Emit-StoreRbxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0x9D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-LeaRaxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-LeaR8CodeLabel {
     param([string] $Label)
@@ -795,6 +798,17 @@ function Emit-BuiltinCall {
     Emit-BuiltinArguments -Node $Node -BaseDepth $baseDepth
     for ($i = 0; $i -lt $Node.Arguments.Count; $i++) { $argSlots.Add((Get-TempSlotPosition -Depth ($baseDepth + $i))) }
     switch ($Node.Builtin) {
+        'AbiTestRbxClobber' {
+            if (-not $script:EnableInternalAbiTestIntrinsics) { throw 'Internal ABI qualification intrinsic used without its explicit compiler test switch.' }
+            # Use the next free temporary slot, save the incoming nonvolatile RBX,
+            # deliberately overwrite it, and restore it before the function returns.
+            $rbxSaveSlot = Get-TempSlotPosition -Depth $script:TempDepth
+            Emit-StoreRbxFrame -SlotPosition $rbxSaveSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0xBB, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11)) # mov rbx,0x1122334455667788
+            Emit-LoadRbxFrame -SlotPosition $rbxSaveSlot
+            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)) # success status
+            return
+        }
         'SpanReadByte' {
             # Caller input reads are bounded by the supplied length and the architectural 15-byte window.
             # Validate the entire span and pointer arithmetic before dereferencing.
@@ -1476,10 +1490,37 @@ function Set-FrameSize {
     $Context.FrameSize = Align-Up -Value $required -Alignment 0x10
     if ($Context.FrameSize -gt 0x100000) { throw "Function or main frame is too large: $($Context.FrameSize) bytes." }
 }
+function Emit-StackProbe {
+    param([int] $FrameSize)
+    if ($FrameSize -le 0 -or ($FrameSize % 16) -ne 0) { throw "Invalid Windows x64 frame allocation: $FrameSize bytes." }
+    if ($FrameSize -lt 0x1000) {
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC)); Emit-I32 -Value $FrameSize
+        return
+    }
+
+    # Probe every page, plus the exact final frame address, before changing RSP.
+    # RAX and R10 are volatile under the Windows x64 ABI; argument registers are untouched.
+    $loopLabel = New-UniqueLabel -Prefix 'stack_probe_loop'
+    $finalLabel = New-UniqueLabel -Prefix 'stack_probe_final'
+    Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xE2)) # mov r10,rsp
+    Emit-Bytes -Bytes ([byte[]]@(0x49, 0x81, 0xEA)); Emit-I32 -Value $FrameSize # sub r10,FrameSize -> exact target
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xE0)) # mov rax,rsp
+    Mark-CodeLabel -Label $loopLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x2D, 0x00, 0x10, 0x00, 0x00)) # sub rax,0x1000
+    Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x39, 0xD0)) # cmp rax,r10
+    Emit-JumpConditional -ConditionCode 0x86 -Label $finalLabel # jbe exact target page
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0x00)) # test dword ptr [rax],eax: touch this page
+    Emit-Jump -Label $loopLabel
+    Mark-CodeLabel -Label $finalLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x89, 0xD0)) # mov rax,r10
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0x00)) # test dword ptr [rax],eax: touch exact final frame address
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC)); Emit-I32 -Value $FrameSize # sub rsp,FrameSize
+}
 function Emit-Prologue {
     param([object] $Context, [object] $Function = $null)
     $script:ActiveContext = $Context; $script:TempDepth = 0
-    Emit-Bytes -Bytes ([byte[]]@(0x55, 0x48, 0x89, 0xE5, 0x48, 0x81, 0xEC)); Emit-I32 -Value $Context.FrameSize
+    Emit-Bytes -Bytes ([byte[]]@(0x55, 0x48, 0x89, 0xE5)) # push rbp; mov rbp,rsp
+    Emit-StackProbe -FrameSize $Context.FrameSize
     if ($null -ne $Function) {
         $registerIndex = 0
         for ($i = 0; $i -lt $Function.Parameters.Count; $i++) {
@@ -1574,6 +1615,7 @@ if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]
 if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force }
 
 $script:OutputKind = $OutputKind
+$script:EnableInternalAbiTestIntrinsics = [bool]$EnableInternalAbiTestIntrinsics
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $builtinDefinitions = @(
@@ -1593,6 +1635,14 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_thread_sync_probe'; Builtin = 'ThreadSyncProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' }
 )
+if ($EnableInternalAbiTestIntrinsics) {
+    $builtinDefinitions += [pscustomobject]@{
+        Name = 'sh_abi_test_rbx_clobber'
+        Builtin = 'AbiTestRbxClobber'
+        ParameterTypes = @()
+        ReturnType = 'Integer'
+    }
+}
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 $script:Modules = [System.Collections.Generic.List[object]]::new()
 $script:ModuleMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)

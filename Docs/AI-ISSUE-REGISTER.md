@@ -1542,3 +1542,39 @@ Offline validator/tests/workflow added. Local preflight 15/15 passed on Python 3
 - Qualification is static contract enforcement only. No CPUID/XGETBV instruction, XCR0 read, affinity change, hardware profile, native Sharnou build or runtime test occurred.
 - REA remains mandatory for all external code/data/docs; preserve applicable copyrights, notices, licenses, attribution and redistribution conditions. No C++ wrapper, CMake, AOCL source, SimNow data or vendor contact.
 - Status: NC.3A WINDOWS_CI_PASS_62_OF_62; NC.3B NOT STARTED. E.3.6.5 admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+
+
+## NC.3B — native CPUID readiness and NC.3B.1 stack-probe repair (2026-12-04)
+
+- Audit: Docs/NC.3B-Native-CPUID-Readiness-Audit.md.
+- Machine decision: Docs/NC.3B-Readiness-Decision.json.
+- NC.3B.1 report: Docs/NC.3B.1-Stack-Probe-Fix-and-Windows-Qualification.md.
+- Tracking issue #151. Branch nc3b/readiness-audit.
+- Decision: NO_GO_FOR_CPUID_EXECUTION. CPUID and XGETBV have not been emitted or executed.
+- Stack-probe blocker FIXED/WINDOWS_CI_PASS for tested 0x36A0 frame. Exact-head combined run 47352333507 (R2.6 170, R2.7 158, frozen Stage 7A 23, stack probe step success, 124-file exact-head evidence binding) and DLL/host/ABI run 47352333682 (26/26, 33/33, 11/11, Stage 7A 23/23, stack probe 4/4). Isolated 47352234261 passed 4/4.
+- Frozen Test-Stage7A.ps1 restored to original 23-case blob; new stack-probe test is separate. No R2.7 source pin changes to old workflows.
+- Remaining blockers: RBX preservation, unwind policy and OS tests, result-buffer ABI ownership/length freeze, no CPUID native tests.
+- Next: NC.3B.2 RBX call-boundary preservation, NC.3B.3 unwind/exception boundary, NC.3B.4 wire ABI, NC.3B.5 disabled-execution emitter fixture, NC.3B.6 GO/NO-GO for actual CPUID. Later NC.3C processor-group API import/linker/verifier, NC.3D XGETBV/XCR0, NC.3E provenance profiles, NC.3F logical processor snapshots, NC.3G Engine integration.
+- User-PC policy: only Sharnou Engine.exe may be downloaded/installed. REA mandatory. No C++, C++ wrappers, CMake, external compiler/assembler/linker, SimNow or vendor contact.
+- E.3.6.5 admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0/NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+
+
+## NC.3B exact candidate cross-gate rerun — 2026-12-04
+
+- Current candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1, branch nc3b/readiness-audit. Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013), job 145115539780: SUCCESS; NC.3A 62/62; R2.6 170/170; R2.7 158/158; frozen Stage 7A 23/23; stack-probe 4/4; R2.7.10 binding 124 inputs PASS.
+- Artifact 15851541082, 12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1.
+- The NC.3A contract tests are now part of the NC.3B branch workflow. This does not execute CPUID or XGETBV.
+- CPUID remains NO_GO: RBX preservation, unwind policy and four-register buffer ABI remain open. Stack probe fixed for tested 0x36A0 frame. Next NC.3B.2 RBX caller-sentinel proof.
+
+
+## NC.3B continuation — NC.3B.2 passed, NC.3B.3/3B.4 readiness (2026-12-04)
+
+- B.2 report: Docs/NC.3B.2-RBX-Nonvolatile-Preservation-and-Windows-Qualification.md.
+- Compiler run [47357551459](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47357551459), exact code/test/workflow head 60dfda74a9efc0dec565a9ccf9f28a1e1d048b6e: NC3A 62/62, R2.6 170/170, R2.7 158/158, Stage 7A 23/23, B.1 4/4, B.2 12/12; exact-head evidence binding PASS, 124 inputs.
+- DLL/host/ABI run [47357551404](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47357551404), same exact head: DLL 26/26, host 33/33, String ABI 11/11, Stage 7A 23/23, B.1 4/4, B.2 12/12.
+- B.2 verifies RBX frame save/clobber/restore and native caller sentinel; not CPUID or exception unwind through the DLL.
+- B.3 design report: Docs/NC.3B.3-Win64-Unwind-Metadata-Readiness-Design.md. Implementation not started; PE has no .pdata/.xdata or Exception Directory, and shared DLL failure tail needs function-specific ranges.
+- B.4 draft report/schema: Docs/NC.3B.4-CPUID-Request-Result-Wire-ABI-Design.md and Docs/NC.3B.4-CPUID-Request-Result-Wire-ABI.json. Proposed exact request 8 bytes/response 16 bytes; not frozen or implemented.
+- Decision remains NO_GO_FOR_CPUID_EXECUTION; implementation_authorized=false. Next executable target B.3.
+- E.3.6.5 admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0/NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+- No CPUID/XGETBV, vendor contact, AOCL import/build or SimNow read; no C++/CMake/external toolchain. Only Sharnou Engine.exe may be downloaded/installed on user's PC.
