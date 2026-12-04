@@ -525,7 +525,7 @@ function Parse-FunctionDeclaration {
     }
     $open = Expect-Text -Text '{' -Description "'{' before function body"
     $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope; $script:BlockDepth = 0; $script:CurrentFunction = $func
-    $context = [pscustomobject]@{ Name = $name; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = [System.Collections.Generic.List[object]]::new() }
+    $context = [pscustomobject]@{ Name = $name; FunctionId = ('function:' + [string]$func.Index + ':' + $name); RuntimeFailureLabel = ('__runtime_fail_fn_' + [string]$func.Index); SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = [System.Collections.Generic.List[object]]::new() }
     $script:ActiveContext = $context
     for ($i = 0; $i -lt $paramSpecs.Count; $i++) {
         $pt = $func.Parameters[$i]
@@ -605,15 +605,23 @@ function Emit-DataAddress {
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x05)); $dispOffset = $script:Code.Count; Emit-I32 -Value 0
     $script:CodeFixups.Add([pscustomobject]@{ Kind = 'Data'; DispOffset = $dispOffset; Target = $DataItem })
 }
+function Get-ActiveFailureLabel {
+    if ($null -eq $script:ActiveContext -or [string]::IsNullOrEmpty([string]$script:ActiveContext.RuntimeFailureLabel)) { throw 'Runtime-failure edge emitted without an owning function/entry context.' }
+    return [string]$script:ActiveContext.RuntimeFailureLabel
+}
 function Emit-JumpConditional {
     param([byte] $ConditionCode, [string] $Label)
+    if ($null -eq $script:ActiveContext) { throw 'Conditional branch emitted without an owning function/entry context.' }
+    $sourceOffset = $script:Code.Count
     Emit-Bytes -Bytes ([byte[]]@(0x0F, $ConditionCode)); $dispOffset = $script:Code.Count; Emit-I32 -Value 0
-    $script:CodeFixups.Add([pscustomobject]@{ Kind = 'Code'; DispOffset = $dispOffset; Target = $Label })
+    $script:CodeFixups.Add([pscustomobject]@{ Kind = 'Code'; EdgeKind = 'conditional'; SourceOffset = $sourceOffset; OwnerFunctionId = [string]$script:ActiveContext.FunctionId; DispOffset = $dispOffset; Target = $Label })
 }
 function Emit-Jump {
     param([string] $Label)
+    if ($null -eq $script:ActiveContext) { throw 'Unconditional branch emitted without an owning function/entry context.' }
+    $sourceOffset = $script:Code.Count
     Emit-Bytes -Bytes ([byte[]]@(0xE9)); $dispOffset = $script:Code.Count; Emit-I32 -Value 0
-    $script:CodeFixups.Add([pscustomobject]@{ Kind = 'Code'; DispOffset = $dispOffset; Target = $Label })
+    $script:CodeFixups.Add([pscustomobject]@{ Kind = 'Code'; EdgeKind = 'unconditional'; SourceOffset = $sourceOffset; OwnerFunctionId = [string]$script:ActiveContext.FunctionId; DispOffset = $dispOffset; Target = $Label })
 }
 function New-UniqueLabel {
     param([string] $Prefix)
@@ -640,20 +648,24 @@ function Emit-StoreRbxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byt
 function Emit-LeaRaxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-LeaR8CodeLabel {
     param([string] $Label)
+    if ($null -eq $script:ActiveContext) { throw 'Code-address reference emitted without an owning function/entry context.' }
     Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x8D, 0x05)); $dispOffset = $script:Code.Count; Emit-I32 -Value 0
-    $script:CodeFixups.Add([pscustomobject]@{ Kind = 'Code'; DispOffset = $dispOffset; Target = $Label })
+    $script:CodeFixups.Add([pscustomobject]@{ Kind = 'CodeAddress'; OwnerFunctionId = [string]$script:ActiveContext.FunctionId; DispOffset = $dispOffset; Target = $Label })
 }
 function Emit-CallFunction {
     param([string] $Name)
+    if ($null -eq $script:ActiveContext) { throw 'Function call emitted without an owning function/entry context.' }
     if (-not $script:Functions.ContainsKey($Name)) { throw "Internal linker error: unresolved function symbol '$Name'." }
-    Emit-Bytes -Bytes ([byte[]]@(0xE8)); $dispOffset = $script:Code.Count; Emit-I32 -Value 0
-    $script:CodeFixups.Add([pscustomobject]@{ Kind = 'Call'; DispOffset = $dispOffset; Target = $script:Functions[$Name].Label })
+    Emit-Bytes -Bytes ([byte[]]@(0xE8)); $sourceOffset = $script:Code.Count - 5; $dispOffset = $script:Code.Count; Emit-I32 -Value 0
+    $targetFunction = $script:Functions[$Name]
+    $script:CodeFixups.Add([pscustomobject]@{ Kind = 'Call'; EdgeKind = 'call'; SourceOffset = $sourceOffset; OwnerFunctionId = [string]$script:ActiveContext.FunctionId; TargetFunctionId = [string]$targetFunction.Context.FunctionId; DispOffset = $dispOffset; Target = $targetFunction.Label })
 }
-function Mark-CodeLabel { param([string] $Label) if ($script:CodeLabels.ContainsKey($Label)) { throw "Duplicate internal code label: $Label" }; $script:CodeLabels.Add($Label, $script:Code.Count) }
+function Mark-CodeLabel { param([string] $Label) if ($script:CodeLabels.ContainsKey($Label)) { throw "Duplicate internal code label: $Label" }; $script:CodeLabels.Add($Label, $script:Code.Count); $owner = $null; if ($null -ne $script:ActiveContext) { $owner = [string]$script:ActiveContext.FunctionId }; $script:CodeLabelOwners.Add($Label, $owner) }
 function Get-FrameDisp {
     param([int] $SlotPosition)
-    $disp = [long]$SlotPosition - [long]$script:ActiveContext.FrameSize
-    if ($disp -ge 0 -or $disp -lt [int]::MinValue) { throw "Invalid stack-frame slot position: $SlotPosition" }
+    if ($null -eq $script:ActiveContext -or $SlotPosition -lt 0 -or $SlotPosition -ge [int]$script:ActiveContext.SubAllocationBytes) { throw "Invalid stack-frame slot position: $SlotPosition" }
+    $disp = [long]$SlotPosition - 0xF0
+    if ($disp -lt [int]::MinValue -or $disp -gt [int]::MaxValue) { throw "Frame displacement is outside signed disp32: $disp" }
     return [int32]$disp
 }
 function Emit-LoadEaxFrame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
@@ -773,8 +785,6 @@ function Emit-BuiltinCall {
             Emit-BuiltinArguments -Node $Node -BaseDepth $baseDepth
             $leftSlot = Get-TempSlotPosition -Depth $baseDepth
             $rightSlot = Get-TempSlotPosition -Depth ($baseDepth + 1)
-            $saveRsiSlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
-            $saveRdiSlot = Get-TempSlotPosition -Depth ($baseDepth + 3)
             $notEqual = New-UniqueLabel -Prefix 'string_equal_false'
             $emptyEqual = New-UniqueLabel -Prefix 'string_equal_empty'
             $done = New-UniqueLabel -Prefix 'string_equal_done'
@@ -782,11 +792,9 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($rightSlot + 8))
             Emit-Bytes -Bytes ([byte[]]@(0x39, 0xC8)); Emit-JumpConditional -ConditionCode 0x85 -Label $notEqual
             Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label $emptyEqual
-            Emit-StoreRsiFrame -SlotPosition $saveRsiSlot; Emit-StoreRdiFrame -SlotPosition $saveRdiSlot
             Emit-LoadRsiFrame -SlotPosition $leftSlot; Emit-LoadRdiFrame -SlotPosition $rightSlot
             Emit-Bytes -Bytes ([byte[]]@(0x8B, 0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition ($leftSlot + 8))
             Emit-Bytes -Bytes ([byte[]]@(0xF3, 0xA6, 0x0F, 0x94, 0xC0, 0x0F, 0xB6, 0xC0)) # REPE CMPSB; SETE AL; MOVZX EAX,AL
-            Emit-LoadRdiFrame -SlotPosition $saveRdiSlot; Emit-LoadRsiFrame -SlotPosition $saveRsiSlot
             Emit-Jump -Label $done
             Mark-CodeLabel -Label $emptyEqual; Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)); Emit-Jump -Label $done
             Mark-CodeLabel -Label $notEqual; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
@@ -800,12 +808,9 @@ function Emit-BuiltinCall {
     switch ($Node.Builtin) {
         'AbiTestRbxClobber' {
             if (-not $script:EnableInternalAbiTestIntrinsics) { throw 'Internal ABI qualification intrinsic used without its explicit compiler test switch.' }
-            # Use the next free temporary slot, save the incoming nonvolatile RBX,
-            # deliberately overwrite it, and restore it before the function returns.
-            $rbxSaveSlot = Get-TempSlotPosition -Depth $script:TempDepth
-            Emit-StoreRbxFrame -SlotPosition $rbxSaveSlot
+            # Function-wide clobber analysis has pushed RBX in the formal prologue.
+            # Deliberately overwrite it; the common epilogue restores the caller value.
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0xBB, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11)) # mov rbx,0x1122334455667788
-            Emit-LoadRbxFrame -SlotPosition $rbxSaveSlot
             Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)) # success status
             return
         }
@@ -911,13 +916,11 @@ function Emit-BuiltinCall {
             Emit-LoadEaxFrame -SlotPosition $valueSlot
             Emit-Bytes -Bytes ([byte[]]@(0x83, 0xF8, 0x00)); Emit-JumpConditional -ConditionCode 0x8C -Label $invalidLabel
             Emit-Bytes -Bytes ([byte[]]@(0x3D, 0xFF, 0x00, 0x00, 0x00)); Emit-JumpConditional -ConditionCode 0x8F -Label $invalidLabel
-            Emit-StoreRdiFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + 2)) # preserve nonvolatile RDI
             Emit-LeaRaxFrame -SlotPosition $script:ActiveContext.ScratchPosition
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC7)) # RDI = scratch buffer
             Emit-LoadEaxFrame -SlotPosition $lengthSlot; Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)) # ECX = length
             Emit-LoadEaxFrame -SlotPosition $valueSlot
             Emit-Bytes -Bytes ([byte[]]@(0xF3, 0xAA)) # REP STOSB; runtime memory fill
-            Emit-LoadRdiFrame -SlotPosition (Get-TempSlotPosition -Depth ($baseDepth + 2))
             Emit-LoadEaxFrame -SlotPosition $lengthSlot
             Emit-Jump -Label $doneLabel
             Mark-CodeLabel -Label $invalidLabel
@@ -1101,7 +1104,7 @@ function Emit-D3D11RenderDemo {
     $stdoutSlot = $scratch + 0x178
     $formatBufferSlot = $scratch + 0x200
     $formatLengthSlot = $scratch + 0x280
-    $failLabel = '__runtime_fail'
+    $failLabel = Get-ActiveFailureLabel
     $deviceCreated = New-UniqueLabel -Prefix 'd3d11_device_created'
     $hardwareFailed = New-UniqueLabel -Prefix 'd3d11_hardware_failed'
     $loopStart = New-UniqueLabel -Prefix 'd3d11_render_loop'
@@ -1316,7 +1319,7 @@ function Emit-IntegerExpression {
             if ($Node.Type -ne 'Integer') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: integer expression expected.' }
             Emit-LoadEaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16)); return
         }
-        'Unary' { Emit-IntegerExpression -Node $Node.Operand; if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }; return }
+        'Unary' { Emit-IntegerExpression -Node $Node.Operand; if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label (Get-ActiveFailureLabel) }; return }
         'Comparison' {
             Emit-IntegerExpression -Node $Node.Left
             $tempSlot = Get-TempSlotPosition -Depth $script:TempDepth
@@ -1345,15 +1348,15 @@ function Emit-IntegerExpression {
             Emit-IntegerExpression -Node $Node.Right; $script:TempDepth--
             Emit-Bytes -Bytes ([byte[]]@(0x89, 0xC1)); Emit-LoadEaxFrame -SlotPosition $tempSlot
             switch ($Node.Operator) {
-                '+' { Emit-Bytes -Bytes ([byte[]]@(0x01, 0xC8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }
-                '-' { Emit-Bytes -Bytes ([byte[]]@(0x29, 0xC8)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }
-                '*' { Emit-Bytes -Bytes ([byte[]]@(0x0F, 0xAF, 0xC1)); Emit-JumpConditional -ConditionCode 0x80 -Label '__runtime_fail' }
+                '+' { Emit-Bytes -Bytes ([byte[]]@(0x01, 0xC8)); Emit-JumpConditional -ConditionCode 0x80 -Label (Get-ActiveFailureLabel) }
+                '-' { Emit-Bytes -Bytes ([byte[]]@(0x29, 0xC8)); Emit-JumpConditional -ConditionCode 0x80 -Label (Get-ActiveFailureLabel) }
+                '*' { Emit-Bytes -Bytes ([byte[]]@(0x0F, 0xAF, 0xC1)); Emit-JumpConditional -ConditionCode 0x80 -Label (Get-ActiveFailureLabel) }
                 '/' {
-                    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC9)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+                    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC9)); Emit-JumpConditional -ConditionCode 0x84 -Label (Get-ActiveFailureLabel)
                     Emit-Bytes -Bytes ([byte[]]@(0x3D, 0x00, 0x00, 0x00, 0x80))
                     $continueLabel = '__divide_continue_' + [string]$script:UniqueLabel; $script:UniqueLabel++
                     Emit-JumpConditional -ConditionCode 0x85 -Label $continueLabel
-                    Emit-Bytes -Bytes ([byte[]]@(0x83, 0xF9, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+                    Emit-Bytes -Bytes ([byte[]]@(0x83, 0xF9, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label (Get-ActiveFailureLabel)
                     Mark-CodeLabel -Label $continueLabel; Emit-Bytes -Bytes ([byte[]]@(0x99, 0xF7, 0xF9))
                 }
                 default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message ("Unsupported arithmetic operator '{0}'." -f $Node.Operator) }
@@ -1419,7 +1422,7 @@ function Emit-StringExpression {
 function Emit-WriteCall {
     Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaR9Frame -SlotPosition 0x70
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0xC7, 0x44, 0x24, 0x20, 0, 0, 0, 0)); Emit-CallIat -TargetRva ([UInt32]0x3078)
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label (Get-ActiveFailureLabel)
 }
 function Emit-PrintString {
     param([object] $Node)
@@ -1429,9 +1432,9 @@ function Emit-PrintString {
 function Emit-PrintInteger {
     param([object] $Node)
     Emit-IntegerExpression -Node $Node; $formatItem = Register-DataConstant -Value '%d'; Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)); Emit-LeaRcxFrame -SlotPosition 0x30; Emit-DataAddress -DataItem $formatItem; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xC2)); Emit-CallIat -TargetRva ([UInt32]0x3090)
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x8E -Label '__runtime_fail'; Emit-StoreEaxFrame -SlotPosition 0x74
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x8E -Label (Get-ActiveFailureLabel); Emit-StoreEaxFrame -SlotPosition 0x74
     Emit-LoadEaxFrame -SlotPosition 0x74; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-Bytes -Bytes ([byte[]]@(0x48, 0x01, 0xC2)); Emit-Bytes -Bytes ([byte[]]@(0xC6, 0x02, 0x0D)); Emit-Bytes -Bytes ([byte[]]@(0xC6, 0x42, 0x01, 0x0A))
-    Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-LoadEaxFrame -SlotPosition 0x74; Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC0, 0x02)); Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)); Emit-LeaR9Frame -SlotPosition 0x70; Emit-Bytes -Bytes ([byte[]]@(0x48, 0xC7, 0x44, 0x24, 0x20, 0, 0, 0, 0)); Emit-CallIat -TargetRva ([UInt32]0x3078); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
+    Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaRdxFrame -SlotPosition 0x30; Emit-LoadEaxFrame -SlotPosition 0x74; Emit-Bytes -Bytes ([byte[]]@(0x83, 0xC0, 0x02)); Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xC0)); Emit-LeaR9Frame -SlotPosition 0x70; Emit-Bytes -Bytes ([byte[]]@(0x48, 0xC7, 0x44, 0x24, 0x20, 0, 0, 0, 0)); Emit-CallIat -TargetRva ([UInt32]0x3078); Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label (Get-ActiveFailureLabel)
 }
 function Emit-Statement {
     param([object] $Statement)
@@ -1482,51 +1485,162 @@ function Emit-Statement {
         default { Throw-SourceError -Line $Statement.Line -Column $Statement.Column -Message ("Unsupported statement kind '{0}'." -f $Statement.Kind) }
     }
 }
+function Add-ExpressionNonvolatileClobbers {
+    param([object] $Node, [System.Collections.Generic.HashSet[string]] $Registers)
+    if ($null -eq $Node) { return }
+    if ($Node.Kind -eq 'Call') {
+        switch ([string]$Node.Builtin) {
+            'StringEqual' { $null = $Registers.Add('RSI'); $null = $Registers.Add('RDI') }
+            'MemoryFill' { $null = $Registers.Add('RDI') }
+            'AbiTestRbxClobber' { $null = $Registers.Add('RBX') }
+        }
+        foreach ($argument in $Node.Arguments) { Add-ExpressionNonvolatileClobbers -Node $argument -Registers $Registers }
+    } elseif ($Node.Kind -eq 'Unary') {
+        Add-ExpressionNonvolatileClobbers -Node $Node.Operand -Registers $Registers
+    } elseif ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison') {
+        Add-ExpressionNonvolatileClobbers -Node $Node.Left -Registers $Registers
+        Add-ExpressionNonvolatileClobbers -Node $Node.Right -Registers $Registers
+    }
+}
+function Initialize-ContextNonvolatileClobbers {
+    param([object] $Context, [object[]] $Statements, [object] $ReturnExpression = $null)
+    $registers = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($statement in $Statements) {
+        if ($null -ne $statement.Expression) { Add-ExpressionNonvolatileClobbers -Node $statement.Expression -Registers $registers }
+        if ($null -ne $statement.Statements -and $statement.Statements.Count -gt 0) {
+            Initialize-ContextNonvolatileClobbers -Context ([pscustomobject]@{ SavedNonvolatileRegisters = [string[]]@() }) -Statements $statement.Statements
+            foreach ($child in $statement.Statements) {
+                if ($null -ne $child.Expression) { Add-ExpressionNonvolatileClobbers -Node $child.Expression -Registers $registers }
+                if ($null -ne $child.Statements) { foreach ($nested in $child.Statements) { if ($null -ne $nested.Expression) { Add-ExpressionNonvolatileClobbers -Node $nested.Expression -Registers $registers } } }
+            }
+        }
+        if ($null -ne $statement.ElseStatements -and $statement.ElseStatements.Count -gt 0) {
+            foreach ($child in $statement.ElseStatements) { if ($null -ne $child.Expression) { Add-ExpressionNonvolatileClobbers -Node $child.Expression -Registers $registers } }
+        }
+    }
+    if ($null -ne $ReturnExpression) { Add-ExpressionNonvolatileClobbers -Node $ReturnExpression -Registers $registers }
+    $order = @('RBX','RSI','RDI','R12','R13','R14','R15')
+    $saved = [System.Collections.Generic.List[string]]::new()
+    foreach ($register in $order) { if ($registers.Contains($register)) { $saved.Add($register) } }
+    $Context.SavedNonvolatileRegisters = [string[]]$saved.ToArray()
+}
+function Record-PrologueOperation {
+    param([object] $Context, [string] $Kind, [int] $Start, [int] $End, [string] $Register = '', [object] $Immediate = $null)
+    if ($End -le $Start -or $Start -lt $Context.CodeStartOffset -or $End -gt $script:Code.Count) {
+        throw "Invalid prologue operation boundary: $Kind $Start..$End."
+    }
+    $bytes = $script:Code.GetRange($Start, $End - $Start).ToArray()
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $digest = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+    $operationIndex = $Context.PrologueOperations.Count
+    $Context.PrologueOperations.Add([pscustomobject][ordered]@{
+        operation_id = ([string]$Context.FunctionId + ':prologue:' + [string]$operationIndex)
+        kind = $Kind
+        register = if ([string]::IsNullOrEmpty($Register)) { $null } else { $Register }
+        instruction_start = [int]($Start - $Context.CodeStartOffset)
+        instruction_end = [int]($End - $Context.CodeStartOffset)
+        code_offset = [int]($End - $Context.CodeStartOffset)
+        immediate = $Immediate
+        instruction_sha256 = $digest
+    })
+}
+function Get-NonvolatilePushBytes {
+    param([string] $Register)
+    switch ($Register) {
+        'RBX' { return [byte[]]@(0x53) }
+        'RSI' { return [byte[]]@(0x56) }
+        'RDI' { return [byte[]]@(0x57) }
+        'R12' { return [byte[]]@(0x41,0x54) }
+        'R13' { return [byte[]]@(0x41,0x55) }
+        'R14' { return [byte[]]@(0x41,0x56) }
+        'R15' { return [byte[]]@(0x41,0x57) }
+        default { throw "Unsupported nonvolatile GPR push: $Register" }
+    }
+}
+function Get-NonvolatilePopBytes {
+    param([string] $Register)
+    switch ($Register) {
+        'RBX' { return [byte[]]@(0x5B) }
+        'RSI' { return [byte[]]@(0x5E) }
+        'RDI' { return [byte[]]@(0x5F) }
+        'R12' { return [byte[]]@(0x41,0x5C) }
+        'R13' { return [byte[]]@(0x41,0x5D) }
+        'R14' { return [byte[]]@(0x41,0x5E) }
+        'R15' { return [byte[]]@(0x41,0x5F) }
+        default { throw "Unsupported nonvolatile GPR pop: $Register" }
+    }
+}
 function Set-FrameSize {
     param([object] $Context, [int] $NodeCount)
     $Context.TempSlots = [Math]::Max(8, ($NodeCount + 8))
     $Context.ScratchPosition = [int](0x80 + ([int]$Context.SlotCount * 16) + ([int]$Context.TempSlots * 16))
     $required = [int]($Context.ScratchPosition + 0x1010)
-    $Context.FrameSize = Align-Up -Value $required -Alignment 0x10
-    if ($Context.FrameSize -gt 0x100000) { throw "Function or main frame is too large: $($Context.FrameSize) bytes." }
+    $extraPushCount = [int]$Context.SavedNonvolatileRegisters.Count
+    $subAllocation = (Align-Up -Value ($required + (8 * $extraPushCount)) -Alignment 0x10) - (8 * $extraPushCount)
+    if ($subAllocation -lt $required -or $subAllocation -le 0xF0 -or ($subAllocation % 8) -ne 0) {
+        throw "Invalid unwindable stack allocation: required=$required extra_pushes=$extraPushCount allocation=$subAllocation."
+    }
+    if ($subAllocation -gt 0x100000) { throw "Function or main frame is too large: $subAllocation bytes." }
+    $Context.RequiredLocalBytes = $required
+    $Context.SubAllocationBytes = [int]$subAllocation
+    $Context.FrameSize = [int]$subAllocation
+    $Context.TotalStackDeltaBytes = [int](8 * (1 + $extraPushCount) + $subAllocation)
+    if (($Context.TotalStackDeltaBytes % 16) -ne 8) { throw 'Windows x64 stack-alignment invariant failed after nonvolatile pushes and local allocation.' }
 }
 function Emit-StackProbe {
     param([int] $FrameSize)
-    if ($FrameSize -le 0 -or ($FrameSize % 16) -ne 0) { throw "Invalid Windows x64 frame allocation: $FrameSize bytes." }
+    if ($FrameSize -le 0 -or ($FrameSize % 8) -ne 0) { throw "Invalid Windows x64 stack allocation: $FrameSize bytes." }
     if ($FrameSize -lt 0x1000) {
+        $allocationStart = $script:Code.Count
         Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC)); Emit-I32 -Value $FrameSize
+        Record-PrologueOperation -Context $script:ActiveContext -Kind 'alloc_stack' -Start $allocationStart -End $script:Code.Count -Immediate $FrameSize
         return
     }
 
-    # Probe every page, plus the exact final frame address, before changing RSP.
-    # RAX and R10 are volatile under the Windows x64 ABI; argument registers are untouched.
+    $probeStart = $script:Code.Count
     $loopLabel = New-UniqueLabel -Prefix 'stack_probe_loop'
     $finalLabel = New-UniqueLabel -Prefix 'stack_probe_final'
     Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xE2)) # mov r10,rsp
-    Emit-Bytes -Bytes ([byte[]]@(0x49, 0x81, 0xEA)); Emit-I32 -Value $FrameSize # sub r10,FrameSize -> exact target
+    Emit-Bytes -Bytes ([byte[]]@(0x49, 0x81, 0xEA)); Emit-I32 -Value $FrameSize
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xE0)) # mov rax,rsp
     Mark-CodeLabel -Label $loopLabel
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x2D, 0x00, 0x10, 0x00, 0x00)) # sub rax,0x1000
-    Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x39, 0xD0)) # cmp rax,r10
-    Emit-JumpConditional -ConditionCode 0x86 -Label $finalLabel # jbe exact target page
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0x00)) # test dword ptr [rax],eax: touch this page
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x2D, 0x00, 0x10, 0x00, 0x00))
+    Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x39, 0xD0))
+    Emit-JumpConditional -ConditionCode 0x86 -Label $finalLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0x00))
     Emit-Jump -Label $loopLabel
     Mark-CodeLabel -Label $finalLabel
-    Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x89, 0xD0)) # mov rax,r10
-    Emit-Bytes -Bytes ([byte[]]@(0x85, 0x00)) # test dword ptr [rax],eax: touch exact final frame address
-    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC)); Emit-I32 -Value $FrameSize # sub rsp,FrameSize
+    Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x89, 0xD0))
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0x00))
+    $allocationStart = $script:Code.Count
+    Record-PrologueOperation -Context $script:ActiveContext -Kind 'stack_probe' -Start $probeStart -End $allocationStart
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC)); Emit-I32 -Value $FrameSize
+    Record-PrologueOperation -Context $script:ActiveContext -Kind 'alloc_stack' -Start $allocationStart -End $script:Code.Count -Immediate $FrameSize
 }
 function Emit-Prologue {
     param([object] $Context, [object] $Function = $null)
+    if ($null -eq $Context -or [string]::IsNullOrEmpty([string]$Context.FunctionId)) { throw 'Function prologue has no stable owner identity.' }
     $script:ActiveContext = $Context; $script:TempDepth = 0
-    Emit-Bytes -Bytes ([byte[]]@(0x55, 0x48, 0x89, 0xE5)) # push rbp; mov rbp,rsp
-    Emit-StackProbe -FrameSize $Context.FrameSize
+    if ($Context.CodeStartOffset -lt 0) { $Context.CodeStartOffset = $script:Code.Count }
+    $pushStart = $script:Code.Count
+    Emit-Bytes -Bytes ([byte[]]@(0x55)) # mandatory push rbp
+    Record-PrologueOperation -Context $Context -Kind 'push_nonvol' -Start $pushStart -End $script:Code.Count -Register 'RBP'
+    foreach ($register in $Context.SavedNonvolatileRegisters) {
+        $pushStart = $script:Code.Count
+        Emit-Bytes -Bytes (Get-NonvolatilePushBytes -Register $register)
+        Record-PrologueOperation -Context $Context -Kind 'push_nonvol' -Start $pushStart -End $script:Code.Count -Register $register
+    }
+    Emit-StackProbe -FrameSize $Context.SubAllocationBytes
+    $frameStart = $script:Code.Count
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8D,0xAC,0x24,0xF0,0x00,0x00,0x00)) # lea rbp,[rsp+0xF0]
+    Record-PrologueOperation -Context $Context -Kind 'set_frame_pointer' -Start $frameStart -End $script:Code.Count -Register 'RBP' -Immediate 0xF0
     if ($null -ne $Function) {
+        $homeStart = $script:Code.Count
         $registerIndex = 0
         for ($i = 0; $i -lt $Function.Parameters.Count; $i++) {
             $slotPosition = 0x80 + ($i * 16)
             if ([string]$Function.Parameters[$i].Type -eq 'String') {
-                # String = 64-bit pointer in one GP argument register + zero-extended byte length in the next.
                 switch ($registerIndex) {
                     0 { Emit-StoreRcx64Frame -SlotPosition $slotPosition }
                     1 { Emit-StoreRdx64Frame -SlotPosition $slotPosition }
@@ -1552,15 +1666,37 @@ function Emit-Prologue {
                 $registerIndex++
             }
         }
+        if ($script:Code.Count -gt $homeStart) {
+            Record-PrologueOperation -Context $Context -Kind 'parameter_home' -Start $homeStart -End $script:Code.Count
+        }
     }
-    if ($script:OutputKind -eq 'Executable') {
-        Emit-Bytes -Bytes ([byte[]]@(0xB9, 0xF5, 0xFF, 0xFF, 0xFF, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3070); Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
-        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
-        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xF8, 0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label '__runtime_fail'
-        Emit-StoreRaxFrame -SlotPosition 0x78
+    $Context.PrologueEndOffset = $script:Code.Count
+    if (($Context.PrologueEndOffset - $Context.CodeStartOffset) -gt 255) {
+        throw "Windows x64 v1 prologue exceeds the 255-byte UNWIND_INFO limit: $($Context.Name)."
     }
 }
-function Emit-Epilogue { Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xEC, 0x5D, 0xC3)) }
+function Emit-ExecutableStartup {
+    if ($null -eq $script:ActiveContext -or $script:OutputKind -ne 'Executable') { throw 'Executable startup initialization emitted outside the entry body.' }
+    $script:ActiveContext.EntryInitializationStartOffset = $script:Code.Count
+    Emit-Bytes -Bytes ([byte[]]@(0xB9,0xF5,0xFF,0xFF,0xFF,0x48,0x83,0xEC,0x20)); Emit-CallIat -TargetRva ([UInt32]0x3070); Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x20))
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x85,0xC0)); Emit-JumpConditional -ConditionCode 0x84 -Label (Get-ActiveFailureLabel)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xF8,0xFF)); Emit-JumpConditional -ConditionCode 0x84 -Label (Get-ActiveFailureLabel)
+    Emit-StoreRaxFrame -SlotPosition 0x78
+    $script:ActiveContext.EntryInitializationEndOffset = $script:Code.Count
+}
+function Emit-Epilogue {
+    if ($null -eq $script:ActiveContext) { throw 'Epilogue emitted without an active function context.' }
+    $context = $script:ActiveContext
+    $start = $script:Code.Count
+    $trim = [int]$context.SubAllocationBytes - 0xF0
+    if ($trim -lt 0) { throw "Invalid epilogue stack trim for $($context.Name): $trim." }
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x8D,0xA5)); Emit-I32 -Value $trim # lea rsp,[rbp+SubAllocationBytes-0xF0]
+    for ($index = $context.SavedNonvolatileRegisters.Count - 1; $index -ge 0; $index--) {
+        Emit-Bytes -Bytes (Get-NonvolatilePopBytes -Register $context.SavedNonvolatileRegisters[$index])
+    }
+    Emit-Bytes -Bytes ([byte[]]@(0x5D,0xC3)) # pop rbp; ret
+    return [pscustomobject]@{ StartOffset = $start; EndOffset = $script:Code.Count }
+}
 function Test-ImageBasic {
     param([byte[]] $Image)
     if ($Image.Length -lt 0x400 -or $Image[0] -ne 0x4D -or $Image[1] -ne 0x5A) { throw 'Internal linker validation: invalid DOS header.' }
@@ -1662,55 +1798,90 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
 }
 
 $script:MainStatements = [System.Collections.Generic.List[object]]::new()
-$script:MainContext = [pscustomobject]@{ Name = '__entry'; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; Statements = $script:MainStatements }
+$script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:__entry'; RuntimeFailureLabel = '__entry_runtime_fail'; SlotCount = 0; TempSlots = 0; ScratchPosition = 0; FrameSize = 0; SubAllocationBytes = 0; RequiredLocalBytes = 0; SavedNonvolatileRegisters = [string[]]@(); PrologueOperations = [System.Collections.Generic.List[object]]::new(); CodeStartOffset = -1; PrologueEndOffset = -1; NormalEpilogueStartOffset = -1; NormalEpilogueEndOffset = -1; FailureLabelOffset = -1; FailureEpilogueStartOffset = -1; FailureEpilogueEndOffset = -1; CodeEndOffset = -1; Statements = $script:MainStatements }
 $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope
 $script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
 
-Set-FrameSize -Context $script:MainContext -NodeCount (Get-StatementsNodeCount -Statements $script:MainStatements.ToArray())
+if ($script:OutputKind -eq 'Executable') {
+    Initialize-ContextNonvolatileClobbers -Context $script:MainContext -Statements $script:MainStatements.ToArray()
+    Set-FrameSize -Context $script:MainContext -NodeCount (Get-StatementsNodeCount -Statements $script:MainStatements.ToArray())
+    $script:FunctionContexts.Add($script:MainContext)
+}
 foreach ($functionObject in $script:Functions.Values) {
     if ($null -eq $functionObject.Context) { throw "Function '$($functionObject.Name)' was declared but not parsed." }
+    Initialize-ContextNonvolatileClobbers -Context $functionObject.Context -Statements $functionObject.BodyStatements -ReturnExpression $functionObject.ReturnExpression
     Set-FrameSize -Context $functionObject.Context -NodeCount (Get-StatementsNodeCount -Statements $functionObject.BodyStatements -ReturnExpression $functionObject.ReturnExpression)
+    $script:FunctionContexts.Add($functionObject.Context)
 }
 
 $script:Code = [System.Collections.Generic.List[byte]]::new()
 $script:CodeFixups = [System.Collections.Generic.List[object]]::new()
 $script:CodeLabels = [System.Collections.Generic.Dictionary[string, int]]::new([System.StringComparer]::Ordinal)
+$script:CodeLabelOwners = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+$script:FunctionContexts = [System.Collections.Generic.List[object]]::new()
+$script:OwnershipBranchEdges = [System.Collections.Generic.List[object]]::new()
+$script:LeafCodeRanges = [System.Collections.Generic.List[object]]::new()
 $script:DataItems = [System.Collections.Generic.List[object]]::new()
 $script:DataMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:DataLength = 8 # reserved absolute entry-point anchor, patched by the base-relocation directory
 $script:UniqueLabel = 0
 
 if ($script:OutputKind -eq 'Executable') {
-    # Preserve the existing EXE entrypoint and process failure behavior.
+    $context = $script:MainContext
+    $context.CodeStartOffset = $script:Code.Count
+    $script:ActiveContext = $context
     Mark-CodeLabel -Label '__entry'
-    Emit-Prologue -Context $script:MainContext
+    Emit-Prologue -Context $context
+    Emit-ExecutableStartup
     foreach ($statement in $script:MainStatements) { Emit-Statement -Statement $statement }
-    Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC9, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0xCC))
-    Mark-CodeLabel -Label '__runtime_fail'
-    Emit-Bytes -Bytes ([byte[]]@(0xB9, 0x01, 0x00, 0x00, 0x00, 0x48, 0x83, 0xEC, 0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0xCC))
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC9,0x48,0x83,0xEC,0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x20,0xCC,0x31,0xC0))
+    $context.NormalEpilogueStartOffset = $script:Code.Count
+    $normalEntryEpilogue = Emit-Epilogue
+    $context.NormalEpilogueEndOffset = $normalEntryEpilogue.EndOffset
+    $context.FailureLabelOffset = $script:Code.Count
+    Mark-CodeLabel -Label $context.RuntimeFailureLabel
+    Emit-Bytes -Bytes ([byte[]]@(0xB9,0x01,0x00,0x00,0x00,0x48,0x83,0xEC,0x20)); Emit-CallIat -TargetRva ([UInt32]0x3080); Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x20,0xCC,0xB8,0x01,0x00,0x00,0x00))
+    $context.FailureEpilogueStartOffset = $script:Code.Count
+    $failureEntryEpilogue = Emit-Epilogue
+    $context.FailureEpilogueEndOffset = $failureEntryEpilogue.EndOffset
+    $context.CodeEndOffset = $script:Code.Count
 }
 
 foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
+    $context = $functionObject.Context
+    $context.CodeStartOffset = $script:Code.Count
+    $script:ActiveContext = $context
     Mark-CodeLabel -Label $functionObject.Label
-    Emit-Prologue -Context $functionObject.Context -Function $functionObject
+    Emit-Prologue -Context $context -Function $functionObject
     foreach ($statement in $functionObject.BodyStatements) { Emit-Statement -Statement $statement }
-    $script:ActiveContext = $functionObject.Context; $script:TempDepth = 0
+    $script:ActiveContext = $context; $script:TempDepth = 0
     Emit-IntegerExpression -Node $functionObject.ReturnExpression
-    Emit-Epilogue
+    $context.NormalEpilogueStartOffset = $script:Code.Count
+    $normalEpilogue = Emit-Epilogue
+    $context.NormalEpilogueEndOffset = $normalEpilogue.EndOffset
+    $context.FailureLabelOffset = $script:Code.Count
+    Mark-CodeLabel -Label $context.RuntimeFailureLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0)) # runtime failure returns zero to the host
+    $context.FailureEpilogueStartOffset = $script:Code.Count
+    $failureEpilogue = Emit-Epilogue
+    $context.FailureEpilogueEndOffset = $failureEpilogue.EndOffset
+    $context.CodeEndOffset = $script:Code.Count
 }
+
+$script:ActiveContext = $null
 if ($script:OutputKind -eq 'DynamicLibrary') {
     # DllMain returns TRUE without I/O, allocation, locking, OS imports, or mutable global state.
+    $leafStart = $script:Code.Count
     Mark-CodeLabel -Label '__dllmain'
-    Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00, 0xC3))
-    # Checked arithmetic errors return zero to the host; they never terminate its process.
-    Mark-CodeLabel -Label '__runtime_fail'
-    Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
-    Emit-Epilogue
+    Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3))
+    $script:LeafCodeRanges.Add([pscustomobject]@{ Symbol='__dllmain'; Kind='dll_entry_leaf'; CodeStartOffset=$leafStart; CodeEndOffset=$script:Code.Count; RequiredProperties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber') })
 }
 # WINAPI thread callback used by the thread/synchronization smoke-test intrinsic.
+$workerStart = $script:Code.Count
 Mark-CodeLabel -Label '__sharnou_worker'
-Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0, 0xC3)) # return DWORD 0
+Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0,0xC3)) # return DWORD 0
+$script:LeafCodeRanges.Add([pscustomobject]@{ Symbol='__sharnou_worker'; Kind='leaf_callback'; CodeStartOffset=$workerStart; CodeEndOffset=$script:Code.Count; RequiredProperties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber') })
 $codeBytes = $script:Code.ToArray()
 if ($codeBytes.Length -le 0) { throw 'Generated .text section is empty.' }
 if ($script:OutputKind -eq 'DynamicLibrary' -and @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' }).Count -gt 0) {
@@ -1769,12 +1940,59 @@ $sizeOfImage = if ($script:OutputKind -eq 'DynamicLibrary') { [UInt32]([long]$ed
 if ([UInt64]$sizeOfImage -gt [UInt32]::MaxValue) { throw 'Linked image exceeds the PE32+ 32-bit RVA address space.' }
 
 # Patch RIP-relative data references, IAT calls, conditional branches, and internal rel32 calls.
+$contextById = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+foreach ($context in $script:FunctionContexts) { $contextById.Add([string]$context.FunctionId, $context) }
+$orderedContexts = @($script:FunctionContexts | Sort-Object CodeStartOffset)
+for ($rangeIndex = 0; $rangeIndex -lt $orderedContexts.Count; $rangeIndex++) {
+    $context = $orderedContexts[$rangeIndex]
+    if ($context.CodeStartOffset -lt 0 -or $context.CodeEndOffset -le $context.CodeStartOffset -or $context.CodeEndOffset -gt $script:Code.Count) {
+        throw "Invalid or empty emitted function range for $($context.FunctionId)."
+    }
+    if ($rangeIndex -gt 0 -and $orderedContexts[$rangeIndex - 1].CodeEndOffset -gt $context.CodeStartOffset) {
+        throw "Overlapping emitted function ranges: $($orderedContexts[$rangeIndex - 1].FunctionId) and $($context.FunctionId)."
+    }
+    if ($context.PrologueEndOffset -le $context.CodeStartOffset -or ($context.PrologueEndOffset - $context.CodeStartOffset) -gt 255) {
+        throw "Invalid or oversized prologue boundary for $($context.FunctionId)."
+    }
+    if ($context.FailureLabelOffset -lt $context.PrologueEndOffset -or $context.FailureEpilogueEndOffset -ne $context.CodeEndOffset) {
+        throw "Missing or misplaced function-owned failure block for $($context.FunctionId)."
+    }
+}
 foreach ($fixup in $script:CodeFixups) {
     if ($fixup.Kind -eq 'Data') { $targetRva = [long]$dataRva + [long]$fixup.Target.Offset }
     elseif ($fixup.Kind -eq 'Iat') { $targetRva = [long]$idataRva + [long]$fixup.TargetOffset }
-    elseif ($fixup.Kind -eq 'Code' -or $fixup.Kind -eq 'Call') {
+    elseif ($fixup.Kind -eq 'Code' -or $fixup.Kind -eq 'Call' -or $fixup.Kind -eq 'CodeAddress') {
         if (-not $script:CodeLabels.ContainsKey([string]$fixup.Target)) { throw "Unresolved internal linker symbol: $($fixup.Target)" }
-        $targetRva = [long]$textRva + [long]$script:CodeLabels[[string]$fixup.Target]
+        $targetOffset = [int]$script:CodeLabels[[string]$fixup.Target]
+        $targetRva = [long]$textRva + [long]$targetOffset
+        if ($fixup.Kind -eq 'Code' -or $fixup.Kind -eq 'Call') {
+            if (-not $contextById.ContainsKey([string]$fixup.OwnerFunctionId)) { throw "Unowned branch/call fixup at .text+$($fixup.SourceOffset)." }
+            $owner = $contextById[[string]$fixup.OwnerFunctionId]
+            if ($fixup.SourceOffset -lt $owner.CodeStartOffset -or $fixup.SourceOffset -ge $owner.CodeEndOffset) {
+                throw "Branch/call source is outside its owning function range: $($fixup.OwnerFunctionId)."
+            }
+            if ($fixup.Kind -eq 'Code') {
+                if (-not $script:CodeLabelOwners.ContainsKey([string]$fixup.Target) -or $script:CodeLabelOwners[[string]$fixup.Target] -cne [string]$owner.FunctionId) {
+                    throw "Cross-function or unowned branch target '$($fixup.Target)' from $($owner.FunctionId)."
+                }
+                if ($targetOffset -lt $owner.CodeStartOffset -or $targetOffset -ge $owner.CodeEndOffset) {
+                    throw "Branch target '$($fixup.Target)' is outside owner range $($owner.FunctionId)."
+                }
+            } else {
+                if (-not $contextById.ContainsKey([string]$fixup.TargetFunctionId)) { throw "Call target '$($fixup.Target)' is not a registered function." }
+                $targetContext = $contextById[[string]$fixup.TargetFunctionId]
+                if ($targetOffset -ne $targetContext.CodeStartOffset -or $script:CodeLabelOwners[[string]$fixup.Target] -cne [string]$targetContext.FunctionId) {
+                    throw "Call target '$($fixup.Target)' does not identify its function entry."
+                }
+            }
+            $script:OwnershipBranchEdges.Add([pscustomobject]@{
+                source_offset = [int]$fixup.SourceOffset
+                target_offset = [int]$targetOffset
+                source_function_id = [string]$fixup.OwnerFunctionId
+                target_function_id = if ($fixup.Kind -eq 'Call') { [string]$fixup.TargetFunctionId } else { [string]$fixup.OwnerFunctionId }
+                edge_kind = [string]$fixup.EdgeKind
+            })
+        }
     } else { throw "Unknown code fixup kind: $($fixup.Kind)" }
     $nextRva = [long]0x1000 + [long]$fixup.DispOffset + 4; $displacement = $targetRva - $nextRva
     if ($displacement -lt [int]::MinValue -or $displacement -gt [int]::MaxValue) { throw "RIP-relative/call displacement is out of range: $displacement" }
@@ -1927,6 +2145,86 @@ try {
     if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue }
     throw ("Linked image failed post-write validation: {0}" -f $_.Exception.Message)
 }
+$ownershipLedgerPath = $outputFullPath + '.nc3b3a.json'
+$textSha = [Security.Cryptography.SHA256]::Create()
+try { $textDigest = ([BitConverter]::ToString($textSha.ComputeHash($codeBytes))).Replace('-', '').ToLowerInvariant() }
+finally { $textSha.Dispose() }
+$ownershipRecords = [System.Collections.Generic.List[object]]::new()
+foreach ($context in ($script:FunctionContexts | Sort-Object CodeStartOffset)) {
+    $prologueBytes = $script:Code.GetRange($context.CodeStartOffset, $context.PrologueEndOffset - $context.CodeStartOffset).ToArray()
+    $rangeBytes = $script:Code.GetRange($context.CodeStartOffset, $context.CodeEndOffset - $context.CodeStartOffset).ToArray()
+    $prologueHash = [Security.Cryptography.SHA256]::Create()
+    $rangeHash = [Security.Cryptography.SHA256]::Create()
+    try {
+        $prologueDigest = ([BitConverter]::ToString($prologueHash.ComputeHash($prologueBytes))).Replace('-', '').ToLowerInvariant()
+        $rangeDigest = ([BitConverter]::ToString($rangeHash.ComputeHash($rangeBytes))).Replace('-', '').ToLowerInvariant()
+    } finally { $prologueHash.Dispose(); $rangeHash.Dispose() }
+    $kind = if ($context.FunctionId -eq 'entry:__entry') { 'executable_entry' } elseif ($null -ne ($script:Functions.Values | Where-Object { $_.Context -eq $context -and $_.Exported } | Select-Object -First 1)) { 'exported_function' } else { 'internal_function' }
+    $ownedEdges = @($script:OwnershipBranchEdges | Where-Object { $_.source_function_id -ceq [string]$context.FunctionId })
+    $ownershipRecords.Add([pscustomobject][ordered]@{
+        function_id = [string]$context.FunctionId
+        symbol = [string]$context.Name
+        kind = $kind
+        code_start_offset = [int]$context.CodeStartOffset
+        prologue_end_offset = [int]$context.PrologueEndOffset
+        normal_epilogue_start_offset = [int]$context.NormalEpilogueStartOffset
+        normal_epilogue_end_offset = [int]$context.NormalEpilogueEndOffset
+        failure_label = [string]$context.RuntimeFailureLabel
+        failure_label_offset = [int]$context.FailureLabelOffset
+        failure_epilogue_start_offset = [int]$context.FailureEpilogueStartOffset
+        failure_epilogue_end_offset = [int]$context.FailureEpilogueEndOffset
+        code_end_offset = [int]$context.CodeEndOffset
+        frame_register = 5
+        frame_offset = 15
+        frame_pointer_offset_bytes = 240
+        extra_nonvolatile_push_order = @($context.SavedNonvolatileRegisters)
+        pushed_nonvolatile_bytes = [int](8 * (1 + $context.SavedNonvolatileRegisters.Count))
+        required_local_bytes = [int]$context.RequiredLocalBytes
+        sub_allocation_bytes = [int]$context.SubAllocationBytes
+        total_stack_delta_bytes = [int]$context.TotalStackDeltaBytes
+        prologue_sha256 = $prologueDigest
+        prologue_operations = @($context.PrologueOperations.ToArray())
+        branch_edges = $ownedEdges
+        entry_initialization_start_offset = if ($null -ne $context.PSObject.Properties['EntryInitializationStartOffset']) { [int]$context.EntryInitializationStartOffset } else { $null }
+        entry_initialization_end_offset = if ($null -ne $context.PSObject.Properties['EntryInitializationEndOffset']) { [int]$context.EntryInitializationEndOffset } else { $null }
+        range_sha256 = $rangeDigest
+    })
+}
+$sourceCommit = [string]$env:SHARNOU_EXACT_HEAD_SHA
+if ($sourceCommit -notmatch '^[a-fA-F0-9]{40}
+$outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
+Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
+Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
+if ($script:OutputKind -eq 'DynamicLibrary') { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata; explicit exports; no OS imports.' }
+else { Write-Host 'Sections: .text, .rdata, .idata, .reloc; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll' }
+Write-Host "SHA-256: $sha256"
+Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.' 
+) { $sourceCommit = [string]$env:GITHUB_SHA }
+if ($sourceCommit -notmatch '^[a-fA-F0-9]{40}
+$outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
+Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
+Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
+if ($script:OutputKind -eq 'DynamicLibrary') { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata; explicit exports; no OS imports.' }
+else { Write-Host 'Sections: .text, .rdata, .idata, .reloc; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll' }
+Write-Host "SHA-256: $sha256"
+Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.' 
+) { $sourceCommit = ('0' * 40) }
+$ledger = [pscustomobject][ordered]@{
+    schema_version = 1
+    image_kind = [string]$script:OutputKind
+    source_commit = $sourceCommit.ToLowerInvariant()
+    text_sha256 = $textDigest
+    text_size_bytes = [int]$codeBytes.Length
+    functions = @($ownershipRecords.ToArray())
+    leaf_ranges = @($script:LeafCodeRanges.ToArray())
+    branch_edges = @($script:OwnershipBranchEdges.ToArray())
+    ranges_sorted_nonoverlapping = $true
+    all_error_edges_function_local = $true
+    all_prologues_legal = $true
+    all_epilogues_legal = $true
+}
+$ledgerJson = $ledger | ConvertTo-Json -Depth 16
+[System.IO.File]::WriteAllText($ownershipLedgerPath, $ledgerJson, [System.Text.UTF8Encoding]::new($false))
 $sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash
 $outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
 Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
