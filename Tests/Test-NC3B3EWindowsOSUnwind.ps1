@@ -634,7 +634,7 @@ namespace Sharnou.NC3B3E {
         modules=@($script:modules | ForEach-Object {@{path=$_.path;image_base=$_.base;pe_sha256=$_.pe_sha256;runtime_function_count=$_.link.exception_directory.record_count}})
         lookup_cases=$script:lookupCases.ToArray()
         virtual_unwind_cases=$script:unwindCases.ToArray()
-        context_layout=[pscustomobject]@{size_bytes=0x4D0;alignment_bytes=16;self_test_passed=($IntPtr::Size -eq 8)}
+        context_layout=[pscustomobject]@{size_bytes=0x4D0;alignment_bytes=16;self_test_passed=([IntPtr]::Size -eq 8)}
         cleanup=[pscustomobject]@{allocated_memory_released=$script:cleanupMemory;module_unloaded=$script:cleanupModules;process_exit_code=if($script:failed -eq 0){0}else{1}}
         assertions=$script:assertions.ToArray()
         result=if($script:failed -eq 0 -and $script:lookupCases.Count -ge 12 -and $script:unwindCases.Count -ge 12 -and $script:cleanupMemory -and $script:cleanupModules){'PASS'}else{'FAIL'}
