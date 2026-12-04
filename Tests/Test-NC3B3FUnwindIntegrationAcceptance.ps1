@@ -345,6 +345,16 @@ if($null -ne $windows) {
     $os.virtual_unwind_passed=@($windows.virtual_unwind_cases).Count
     $os.skipped=@($windows.assertions | Where-Object {$_.result -match 'SKIP'}).Count
 }
+$schemaPath=Join-Path $repoRoot 'Schemas\NC3B\Unwind-Integration-Decision-v1.schema.json'
+$schema=Read-JsonReport -Path $schemaPath -Label '3F decision schema'
+if($null -eq $schema -or $schema.type -cne 'object' -or $schema.additionalProperties -ne $false -or @($schema.required | Where-Object {$_ -notin @('schema_version','candidate_commit','workflow_commit','predecessor_gates','regression_gates','pe_fixtures','windows_os_qualification','artifact','decision','diagnostics')}).Count -gt 0){
+    $script:metadataFailure=$true
+    Add-Diagnostic 'Decision schema invalid or not closed at root'
+}
+if($gateObjects.Count -ne 5){
+    $script:metadataFailure=$true
+    Add-Diagnostic 'Decision report must contain exactly five predecessor gates'
+}
 $decision='PASS_UNWIND_QUALIFIED'
 if($os.virtual_unwind_passed -lt 12 -or $os.lookup_passed -lt 12 -or $os.skipped -ne 0){$script:osFailure=$true}
 if(-not $allRegressions){$script:regressionFailure=$true}
@@ -367,10 +377,6 @@ $decisionReport=[pscustomobject][ordered]@{
     decision=$decision
     diagnostics=$script:diagnostics.ToArray()
 }
-$schemaPath=Join-Path $repoRoot 'Schemas\NC3B\Unwind-Integration-Decision-v1.schema.json'
-$schema=Read-JsonReport -Path $schemaPath -Label '3F decision schema'
-if($null -eq $schema -or $schema.type -cne 'object' -or $schema.additionalProperties -ne $false -or @($schema.required | Where-Object {$_ -notin @('schema_version','candidate_commit','workflow_commit','predecessor_gates','regression_gates','pe_fixtures','windows_os_qualification','artifact','decision','diagnostics')}).Count -gt 0){$decisionReport.decision='FAIL_METADATA';Add-Diagnostic 'Decision schema invalid or not closed at root'}
-if($gateObjects.Count -ne 5){$decisionReport.decision='FAIL_METADATA';Add-Diagnostic 'Decision report must contain exactly five predecessor gates'}
 $decisionBytes=$utf8.GetBytes(($decisionReport|ConvertTo-Json -Depth 24))
 $decisionStagePath=Join-Path $stage 'decision.json'
 [IO.File]::WriteAllBytes($decisionStagePath,$decisionBytes)
