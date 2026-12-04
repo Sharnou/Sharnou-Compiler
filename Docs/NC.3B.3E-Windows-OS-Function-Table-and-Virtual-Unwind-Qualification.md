@@ -210,7 +210,7 @@ This was genuine Windows OS API execution against loaded Sharnou-generated PE im
 
 - The fields named `context_sha256` and `stack_sha256` were calculated after `RtlVirtualUnwind`, so they did not identify the API input state. No distinct post-call hashes were captured.
 - The report did not prove that the unwinder left the synthetic stack unchanged.
-- The establisher-frame output was only range-checked, rather than compared with the exact documented RSP/frame-register result in prologue/body states.
+- The establisher-frame output was only range-checked, rather than compared with the exact documented RSP / (FrameRegister - FrameOffset*16) result in prologue/body states.
 - The epilogue matrix missed the ControlPc at the first POP immediately after the seven-byte LEA stack trim.
 - The lookup matrix did not cover every range's BeginAddress-1, final in-range byte, and exclusive EndAddress with correct adjacent-function ownership.
 - The promised same-PE/same-ControlPc repeatability run with independent caller and stack sentinels was not implemented.
@@ -229,7 +229,7 @@ The v2 Windows run must, on one exact candidate commit:
 1. Call the real Windows `RtlLookupFunctionEntry` and `RtlVirtualUnwind` APIs against the loaded candidate PE images; no synthetic dynamic function table may replace the image's static `.pdata`.
 2. Record the full pre-call 0x4D0-byte AMD64 CONTEXT hash and 0x40000-byte synthetic stack hash, the input register snapshot, ControlPc RVA/VA, CONTEXT pointer, image SHA-256, saved-slot addresses/values and sentinel variant. Record separate post-call CONTEXT and stack hashes.
 3. Require `CONTEXT.Rip == ControlPc`; require exact expected caller RIP/RSP/RBP and all saved nonvolatile registers; require the stack hash to remain unchanged.
-4. Compare `EstablisherFrame` exactly to current RSP until the frame register is established and to the frame-register value in the body. Do not claim a defined value for epilogue states.
+4. Compare `EstablisherFrame` exactly to current RSP until the frame register is established; after establishment, compare it to `FrameRegister - (FrameOffset * 16)`, which must equal the current fixed RSP frame base. Do not claim a defined value for epilogue states.
 5. Verify the exact emitted 40-byte stack-probe sequence in the raw PE and call the OS APIs only at its nine decoded instruction starts and the recorded end boundary. This removes the previous mid-instruction probe.
 6. Exercise all runtime-function range boundaries, including adjacent-range ownership; exercise the first POP immediately after each normal/failure epilogue LEA; retain genuine leaf and non-image controls.
 7. Repeat the same body ControlPc on the same PE hash with two independent caller/clobber sentinel variants and distinct pre-call CONTEXT and stack hashes. All three generated DLL fixtures must have a complete repeatability pair.

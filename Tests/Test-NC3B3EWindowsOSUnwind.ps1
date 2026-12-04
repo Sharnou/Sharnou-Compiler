@@ -428,8 +428,11 @@ function Initialize-SyntheticFrame {
     }
     elseif ($State -eq 'Body') {
         $currentRsp = [UInt64]($entryRsp - $pushBytes - $sub)
-        $currentRbp = [UInt64]($currentRsp + 0xF0)
-        $framePointerDefined = $true
+        if ($frameOps.Count -gt 0) {
+            $frameOffsetBytes = [UInt64]$frameOps[0].immediate
+            $currentRbp = [UInt64]($currentRsp + $frameOffsetBytes)
+            $framePointerDefined = $true
+        }
     }
     else {
         $popSequence = @($LedgerFunction.extra_nonvolatile_push_order)
@@ -479,7 +482,19 @@ function Initialize-SyntheticFrame {
     # then follows that frame-register value; it is undefined in an epilogue.
     $expectedEstablisherFrame = $null
     if ($State -ne 'Epilogue') {
-        $expectedEstablisherFrame = if ($framePointerDefined) { [UInt64]$currentRbp } else { [UInt64]$currentRsp }
+        if ($framePointerDefined) {
+            # AMD64 encodes FrameOffset in 16-byte units. Windows computes the
+            # establisher frame as FrameRegister - (FrameOffset * 16), not the
+            # raw frame-register value. This must equal the body's fixed RSP.
+            $frameOffsetBytes = [UInt64]$frameOps[0].immediate
+            $expectedEstablisherFrame = [UInt64]($currentRbp - $frameOffsetBytes)
+            if ($expectedEstablisherFrame -ne $currentRsp) {
+                throw "Synthetic frame invariant failed: FP - FrameOffsetBytes != current RSP for $($Function.function_id)."
+            }
+        }
+        else {
+            $expectedEstablisherFrame = [UInt64]$currentRsp
+        }
     }
     return [pscustomobject]@{
         entry_rsp = $entryRsp
