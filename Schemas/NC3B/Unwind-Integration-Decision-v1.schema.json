@@ -1,20 +1,245 @@
 {
-  "$schema":"https://json-schema.org/draft/2020-12/schema",
-  "$id":"https://sharnou.dev/schemas/nc3b/unwind-integration-decision-v1.schema.json",
-  "title":"NC.3B.3F Unwind Integration Decision v1",
-  "type":"object",
-  "additionalProperties":false,
-  "required":["schema_version","candidate_commit","workflow_commit","predecessor_gates","regression_gates","pe_fixtures","windows_os_qualification","artifact","decision"],
-  "properties":{
-    "schema_version":{"const":1},
-    "candidate_commit":{"type":"string","pattern":"^[a-f0-9]{40}$"},
-    "workflow_commit":{"type":"string","pattern":"^[a-f0-9]{40}$"},
-    "predecessor_gates":{"type":"object","required":["3A","3B","3C","3D","3E"],"properties":{"3A":{"$ref":"#/$defs/gate"},"3B":{"$ref":"#/$defs/gate"},"3C":{"$ref":"#/$defs/gate"},"3D":{"$ref":"#/$defs/gate"},"3E":{"$ref":"#/$defs/gate"}}},
-    "regression_gates":{"type":"array","items":{"type":"object","required":["suite","expected_count","passed","failed","skipped","head"],"properties":{"suite":{"type":"string"},"expected_count":{"type":"integer","minimum":0},"passed":{"type":"integer","minimum":0},"failed":{"type":"integer","minimum":0},"skipped":{"type":"integer","minimum":0},"head":{"type":"string","pattern":"^[a-f0-9]{40}$"}}}},
-    "pe_fixtures":{"type":"array","items":{"type":"object","required":["fixture_id","sha256","image_kind","independent_verifier_pass"],"properties":{"fixture_id":{"type":"string"},"sha256":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"},"image_kind":{"enum":["Executable","DynamicLibrary"]},"independent_verifier_pass":{"type":"boolean"}}}},
-    "windows_os_qualification":{"type":"object","required":["os_product","os_build","architecture","lookup_passed","virtual_unwind_passed","skipped"],"properties":{"os_product":{"type":"string"},"os_build":{"type":"string"},"architecture":{"const":"AMD64"},"lookup_passed":{"type":"integer","minimum":0},"virtual_unwind_passed":{"type":"integer","minimum":0},"skipped":{"type":"integer","minimum":0}}},
-    "artifact":{"type":"object","required":["file_name","sha256","file_count","manifest_verified"],"properties":{"file_name":{"type":"string"},"sha256":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"},"file_count":{"type":"integer","minimum":1},"manifest_verified":{"type":"boolean"}}},
-    "decision":{"enum":["PASS_UNWIND_QUALIFIED","BLOCKED_MISSING_EVIDENCE","FAIL_METADATA","FAIL_OS_UNWIND","FAIL_REGRESSION","FAIL_PROVENANCE"]}
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/unwind-integration-decision-v1.schema.json",
+  "title": "NC.3B.3F Unwind Integration Decision v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "candidate_commit",
+    "workflow_commit",
+    "predecessor_gates",
+    "regression_gates",
+    "pe_fixtures",
+    "windows_os_qualification",
+    "artifact",
+    "decision",
+    "diagnostics"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "candidate_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "workflow_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "predecessor_gates": {
+      "type": "object",
+      "required": [
+        "3A",
+        "3B",
+        "3C",
+        "3D",
+        "3E"
+      ],
+      "properties": {
+        "3A": {
+          "$ref": "#/$defs/gate"
+        },
+        "3B": {
+          "$ref": "#/$defs/gate"
+        },
+        "3C": {
+          "$ref": "#/$defs/gate"
+        },
+        "3D": {
+          "$ref": "#/$defs/gate"
+        },
+        "3E": {
+          "$ref": "#/$defs/gate"
+        }
+      }
+    },
+    "regression_gates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "suite",
+          "expected_count",
+          "passed",
+          "failed",
+          "skipped",
+          "head"
+        ],
+        "properties": {
+          "suite": {
+            "type": "string"
+          },
+          "expected_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "passed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "head": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          }
+        }
+      }
+    },
+    "pe_fixtures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "fixture_id",
+          "sha256",
+          "image_kind",
+          "independent_verifier_pass"
+        ],
+        "properties": {
+          "fixture_id": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[A-Fa-f0-9]{64}$"
+          },
+          "image_kind": {
+            "enum": [
+              "Executable",
+              "DynamicLibrary"
+            ]
+          },
+          "independent_verifier_pass": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "windows_os_qualification": {
+      "type": "object",
+      "required": [
+        "os_product",
+        "os_build",
+        "architecture",
+        "lookup_passed",
+        "virtual_unwind_passed",
+        "skipped"
+      ],
+      "properties": {
+        "os_product": {
+          "type": "string"
+        },
+        "os_build": {
+          "type": "string"
+        },
+        "architecture": {
+          "const": "AMD64"
+        },
+        "lookup_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "virtual_unwind_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "required": [
+        "file_name",
+        "sha256",
+        "file_count",
+        "manifest_verified"
+      ],
+      "properties": {
+        "file_name": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[A-Fa-f0-9]{64}$"
+        },
+        "file_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "manifest_verified": {
+          "type": "boolean"
+        }
+      }
+    },
+    "decision": {
+      "enum": [
+        "PASS_UNWIND_QUALIFIED",
+        "BLOCKED_MISSING_EVIDENCE",
+        "FAIL_METADATA",
+        "FAIL_OS_UNWIND",
+        "FAIL_REGRESSION",
+        "FAIL_PROVENANCE"
+      ]
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
   },
-  "$defs":{"gate":{"type":"object","required":["status","source_commit","evidence_sha256","passed","failed","skipped"],"properties":{"status":{"enum":["PASS","FAIL","BLOCKED"]},"source_commit":{"type":"string","pattern":"^[a-f0-9]{40}$"},"evidence_sha256":{"type":"string","pattern":"^[A-Fa-f0-9]{64}$"},"passed":{"type":"integer","minimum":0},"failed":{"type":"integer","minimum":0},"skipped":{"type":"integer","minimum":0}}}}
+  "$defs": {
+    "gate": {
+      "type": "object",
+      "required": [
+        "status",
+        "source_commit",
+        "evidence_sha256",
+        "passed",
+        "failed",
+        "skipped"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "BLOCKED"
+          ]
+        },
+        "source_commit": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "evidence_sha256": {
+          "type": "string",
+          "pattern": "^[A-Fa-f0-9]{64}$"
+        },
+        "passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
 }
