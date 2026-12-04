@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $compiler = Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
 $independentVerifier = Join-Path $repoRoot 'Tools\NC3B3DIndependentPEUnwindVerify.ps1'
-$schemaPath = Join-Path $repoRoot 'Schemas\NC3B\Windows-Unwind-OS-Evidence-v1.schema.json'
+$schemaPath = Join-Path $repoRoot 'Schemas\NC3B\Windows-Unwind-OS-Evidence-v2.schema.json'
 $build = Join-Path $repoRoot 'Build\NC3B\WindowsOSUnwind'
 $utf8 = [Text.UTF8Encoding]::new($false)
 
@@ -19,6 +19,8 @@ $script:modules = [Collections.Generic.List[object]]::new()
 $script:allocations = [Collections.Generic.List[IntPtr]]::new()
 $script:cleanupMemory = $true
 $script:cleanupModules = $true
+$script:contextAlignmentVerified = $true
+$script:contextAllocations = 0
 $script:head = (& git -C $repoRoot rev-parse HEAD).Trim()
 
 function Record-Result {
@@ -47,6 +49,53 @@ function Get-TestHash {
 function Convert-PointerToUInt64 {
     param([IntPtr]$Pointer)
     return [UInt64]$Pointer.ToInt64()
+}
+
+function Get-VerifiedStackProbeBoundaries {
+    param([object]$Module,[object]$Function,[object]$LedgerFunction)
+    $probeOps = @($LedgerFunction.prologue_operations | Where-Object { $_.kind -eq 'stack_probe' })
+    if ($probeOps.Count -ne 1) { throw "Expected exactly one recorded stack-probe sequence for $($LedgerFunction.function_id)." }
+    $probe = $probeOps[0]
+    $probeLength = [int]$probe.instruction_end - [int]$probe.instruction_start
+    if ($probeLength -ne 40) { throw "Unsupported stack-probe instruction length $probeLength for $($LedgerFunction.function_id)." }
+    $text = $Module.layout.sections['.text']
+    $codeOffset = [int]$LedgerFunction.code_start_offset
+    if ([UInt64]$Function.begin_rva -ne ([UInt64]$text.rva + [UInt64]$codeOffset)) {
+        throw "Link-map function RVA does not match .text + ownership-ledger code offset: $($LedgerFunction.function_id)."
+    }
+    $fileOffset = [int]([UInt64]$text.raw_pointer + [UInt64]$codeOffset + [UInt64]$probe.instruction_start)
+    if ($fileOffset -lt 0 -or ($fileOffset + $probeLength) -gt $Module.layout.bytes.Length) {
+        throw "Stack-probe byte range escapes the PE file: $($LedgerFunction.function_id)."
+    }
+
+    # Exact 40-byte stack-probe sequence. The nine listed offsets are verified
+    # instruction starts, not arbitrary offsets into the variable-length stream.
+    $expected = [Collections.Generic.List[byte]]::new()
+    $expected.AddRange([byte[]]@(0x49,0x89,0xE2,0x49,0x81,0xEA))
+    $expected.AddRange([BitConverter]::GetBytes([Int32]$LedgerFunction.sub_allocation_bytes))
+    $expected.AddRange([byte[]]@(
+        0x48,0x89,0xE0,
+        0x48,0x2D,0x00,0x10,0x00,0x00,
+        0x4C,0x39,0xD0,
+        0x0F,0x86,0x07,0x00,0x00,0x00,
+        0x85,0x00,
+        0xE9,0xEA,0xFF,0xFF,0xFF,
+        0x4C,0x89,0xD0,
+        0x85,0x00
+    ))
+    $expectedBytes = $expected.ToArray()
+    if ($expectedBytes.Length -ne $probeLength) { throw 'Internal stack-probe template length is inconsistent.' }
+    $actualBytes = [byte[]]::new($probeLength)
+    [Buffer]::BlockCopy($Module.layout.bytes,$fileOffset,$actualBytes,0,$probeLength)
+    $actualHash = Get-TestHash -Bytes $actualBytes
+    if ($actualHash -cne [string]$probe.instruction_sha256 -or
+        $actualHash -cne (Get-TestHash -Bytes $expectedBytes)) {
+        throw "Emitted stack-probe machine bytes do not match the independently admitted 40-byte sequence: $($LedgerFunction.function_id)."
+    }
+    Record-Result -Name "Raw PE stack-probe bytes and instruction boundaries: $($LedgerFunction.function_id)" -Success $true -Detail "sha256=$actualHash; exact length=$probeLength"
+
+    $instructionStarts = [int[]]@(3,10,13,19,22,28,30,35,38)
+    return [int[]]@($instructionStarts | ForEach-Object { [int]$probe.instruction_start + $_ })
 }
 
 function Read-PeLayout {
@@ -170,6 +219,61 @@ function Invoke-FunctionLookup {
     return [pscustomobject]@{ passed = $passed; entry = $entry; image_base = $imageBase; control_pc = $pc }
 }
 
+function Invoke-FunctionLookupBoundary {
+    param([object]$Module, [UInt64]$ControlRva, [string]$CaseId)
+    $owners = [Collections.Generic.List[object]]::new()
+    foreach ($candidate in $Module.link.functions) {
+        if ($ControlRva -ge [UInt64]$candidate.begin_rva -and $ControlRva -lt [UInt64]$candidate.end_rva) {
+            $owners.Add($candidate)
+        }
+    }
+    if ($owners.Count -gt 1) { throw "Overlapping static function ranges at lookup boundary RVA 0x$('{0:X}' -f $ControlRva)." }
+    $expectedFunction = if ($owners.Count -eq 1) { $owners[0] } else { $null }
+    $expectedPointer = if ($null -ne $expectedFunction) { Get-ExpectedFunctionEntry -Module $Module -Function $expectedFunction } else { [UInt64]0 }
+    $pc = [UInt64]($Module.base + $ControlRva)
+    $imageBase = [UInt64]0
+    $entry = [Sharnou.NC3B3E.Native]::RtlLookupFunctionEntry($pc, [ref]$imageBase, [IntPtr]::Zero)
+    $actualPointer = if ($entry -eq [IntPtr]::Zero) { [UInt64]0 } else { Convert-PointerToUInt64 -Pointer $entry }
+    $actual = $null
+    if ($entry -ne [IntPtr]::Zero) {
+        $actual = [pscustomobject]@{
+            pointer=$actualPointer
+            image_base=$imageBase
+            begin_rva=[UInt32][Sharnou.NC3B3E.Native]::ReadUInt32($entry,0)
+            end_rva=[UInt32][Sharnou.NC3B3E.Native]::ReadUInt32($entry,4)
+            unwind_rva=[UInt32][Sharnou.NC3B3E.Native]::ReadUInt32($entry,8)
+        }
+    }
+    $expected = $null
+    if ($null -ne $expectedFunction) {
+        $expected = [pscustomobject]@{
+            pointer=$expectedPointer
+            image_base=$Module.base
+            begin_rva=[UInt32]$expectedFunction.begin_rva
+            end_rva=[UInt32]$expectedFunction.end_rva
+            unwind_rva=[UInt32]$expectedFunction.unwind_rva
+        }
+    }
+    $passed = if ($null -eq $expectedFunction) {
+        $entry -eq [IntPtr]::Zero
+    } elseif ($null -eq $actual) {
+        $false
+    } else {
+        $actualPointer -eq $expectedPointer -and $imageBase -eq $Module.base -and
+        $actual.begin_rva -eq $expected.begin_rva -and
+        $actual.end_rva -eq $expected.end_rva -and
+        $actual.unwind_rva -eq $expected.unwind_rva
+    }
+    $script:lookupCases.Add([pscustomobject]@{
+        case_id=$CaseId
+        control_pc_rva=$ControlRva
+        expected_entry=$expected
+        actual_entry=$actual
+        passed=$passed
+    })
+    Record-Result -Name "RtlLookupFunctionEntry boundary: $CaseId" -Success $passed -Detail "rva=0x$('{0:X}' -f $ControlRva), expected=$expectedPointer, actual=$actualPointer"
+}
+
 function Invoke-LeafLookup {
     param([object]$Module, [object]$Leaf, [string]$CaseId)
     $textRva = [UInt64]$Module.layout.sections['.text'].rva
@@ -202,7 +306,8 @@ function Convert-HexToUInt64 {
 }
 
 function Get-CallerSentinels {
-    return @{
+    param([ValidateSet(0,1)][int]$Variant = 0)
+    $values = @{
         RBX = (Convert-HexToUInt64 '1122334455667788')
         RBP = (Convert-HexToUInt64 '2233445566778899')
         RSI = (Convert-HexToUInt64 '33445566778899AA')
@@ -212,6 +317,12 @@ function Get-CallerSentinels {
         R14 = (Convert-HexToUInt64 '778899AABBCCDDEE')
         R15 = (Convert-HexToUInt64 '8899AABBCCDDEEFF')
     }
+    if ($Variant -eq 1) {
+        foreach ($register in @('RBX','RBP','RSI','RDI','R12','R13','R14','R15')) {
+            $values[$register] = [UInt64]([UInt64]$values[$register] -bxor (Convert-HexToUInt64 '0F0F0F0F0F0F0F0F'))
+        }
+    }
+    return $values
 }
 
 function Get-ContextOffset {
@@ -221,14 +332,16 @@ function Get-ContextOffset {
 }
 
 function Get-ClobberValue {
-    param([string]$Register)
+    param([string]$Register, [ValidateSet(0,1)][int]$Variant = 0)
     $values = @{
         RBX=(Convert-HexToUInt64 'A1A1A1A1A1A1A1A1'); RBP=(Convert-HexToUInt64 'A2A2A2A2A2A2A2A2')
         RSI=(Convert-HexToUInt64 'A3A3A3A3A3A3A3A3'); RDI=(Convert-HexToUInt64 'A4A4A4A4A4A4A4A4')
         R12=(Convert-HexToUInt64 'A5A5A5A5A5A5A5A5'); R13=(Convert-HexToUInt64 'A6A6A6A6A6A6A6A6')
         R14=(Convert-HexToUInt64 'A7A7A7A7A7A7A7A7'); R15=(Convert-HexToUInt64 'A8A8A8A8A8A8A8A8')
     }
-    return [UInt64]$values[$Register]
+    $value = [UInt64]$values[$Register]
+    if ($Variant -eq 1) { $value = [UInt64]($value -bxor (Convert-HexToUInt64 '0101010101010101')) }
+    return $value
 }
 
 function New-SyntheticMemory {
@@ -237,10 +350,19 @@ function New-SyntheticMemory {
     if ($stack -eq [IntPtr]::Zero) { throw "VirtualAlloc stack failed; Win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
     $context = [Sharnou.NC3B3E.Native]::VirtualAlloc([IntPtr]::Zero, [UIntPtr]0x1000, 0x3000, 0x04)
     if ($context -eq [IntPtr]::Zero) {
-        [void][Sharnou.NC3B3E.Native]::VirtualFree($stack, [UIntPtr]::Zero, 0x8000)
+        if (-not [Sharnou.NC3B3E.Native]::VirtualFree($stack, [UIntPtr]::Zero, 0x8000)) { $script:cleanupMemory = $false }
         throw "VirtualAlloc CONTEXT failed; Win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
     }
-    return [pscustomobject]@{ stack = $stack; context = $context; stack_size = $StackSize; base = (Convert-PointerToUInt64 -Pointer $stack) }
+    $stackAddress = Convert-PointerToUInt64 -Pointer $stack
+    $contextAddress = Convert-PointerToUInt64 -Pointer $context
+    if (($stackAddress -band [UInt64]0xF) -ne 0 -or ($contextAddress -band [UInt64]0xF) -ne 0) {
+        $script:contextAlignmentVerified = $false
+        if (-not [Sharnou.NC3B3E.Native]::VirtualFree($context, [UIntPtr]::Zero, 0x8000)) { $script:cleanupMemory = $false }
+        if (-not [Sharnou.NC3B3E.Native]::VirtualFree($stack, [UIntPtr]::Zero, 0x8000)) { $script:cleanupMemory = $false }
+        throw 'Synthetic stack and AMD64 CONTEXT allocations must be 16-byte aligned.'
+    }
+    $script:contextAllocations++
+    return [pscustomobject]@{ stack = $stack; context = $context; stack_size = $StackSize; base = $stackAddress; context_address = $contextAddress }
 }
 
 function Set-ContextRegister {
@@ -257,9 +379,11 @@ function Initialize-SyntheticFrame {
         [int]$ControlOffset,
         [ValidateSet('Prologue','Body','Epilogue')][string]$State,
         [int]$ExecutedPops = 0,
-        [int]$EpilogueStartRelative = 0
+        [int]$EpilogueStartRelative = 0,
+        [ValidateSet(0,1)][int]$SentinelVariant = 0
     )
-    $sentinels = Get-CallerSentinels
+    $sentinels = Get-CallerSentinels -Variant $SentinelVariant
+    $framePointerDefined = $false
     $pushOrder = @('RBP') + @($LedgerFunction.extra_nonvolatile_push_order)
     $pushBytes = [UInt64](8 * $pushOrder.Count)
     $sub = [UInt64]$LedgerFunction.sub_allocation_bytes
@@ -267,11 +391,21 @@ function Initialize-SyntheticFrame {
     $returnRva = [UInt64]$Module.link.functions[0].begin_rva
     $returnAddress = [UInt64]($Module.base + $returnRva + 0x20)
     [Sharnou.NC3B3E.Native]::WriteUInt64($Memory.stack, [int]($entryRsp - $Memory.base), $returnAddress)
+    $savedSlots = [Collections.Generic.List[object]]::new()
 
     for ($i = 0; $i -lt $pushOrder.Count; $i++) {
         $register = [string]$pushOrder[$i]
         $slot = [UInt64]($entryRsp - [UInt64](8 * ($i + 1)))
-        [Sharnou.NC3B3E.Native]::WriteUInt64($Memory.stack, [int]($slot - $Memory.base), [UInt64]$sentinels[$register])
+        $slotOffset = [int]($slot - $Memory.base)
+        $slotValue = [UInt64]$sentinels[$register]
+        [Sharnou.NC3B3E.Native]::WriteUInt64($Memory.stack, $slotOffset, $slotValue)
+        $savedSlots.Add([pscustomobject]@{
+            register=$register
+            slot_address=$slot
+            stack_offset=$slotOffset
+            sentinel_value=$slotValue
+            push_order_index=$i
+        })
     }
 
     $operations = @($LedgerFunction.prologue_operations)
@@ -287,13 +421,18 @@ function Initialize-SyntheticFrame {
         $executedPushes = @($pushOps | Where-Object { [int]$_.instruction_end -le $ControlOffset })
         $allocExecuted = ([int]$allocOps[0].instruction_end -le $ControlOffset)
         $frameExecuted = ([int]$frameOps[0].instruction_end -le $ControlOffset)
+        $framePointerDefined = $frameExecuted
         $currentRsp = [UInt64]($entryRsp - [UInt64](8 * $executedPushes.Count))
         if ($allocExecuted) { $currentRsp = [UInt64]($currentRsp - $sub) }
         $currentRbp = if ($frameExecuted) { [UInt64]($currentRsp + 0xF0) } else { [UInt64]$sentinels.RBP }
     }
     elseif ($State -eq 'Body') {
         $currentRsp = [UInt64]($entryRsp - $pushBytes - $sub)
-        $currentRbp = [UInt64]($currentRsp + 0xF0)
+        if ($frameOps.Count -gt 0) {
+            $frameOffsetBytes = [UInt64]$frameOps[0].immediate
+            $currentRbp = [UInt64]($currentRsp + $frameOffsetBytes)
+            $framePointerDefined = $true
+        }
     }
     else {
         $popSequence = @($LedgerFunction.extra_nonvolatile_push_order)
@@ -324,20 +463,39 @@ function Initialize-SyntheticFrame {
     [Sharnou.NC3B3E.Native]::WriteUInt32($Memory.context, 0x44, 0x202)
     [Sharnou.NC3B3E.Native]::WriteUInt64($Memory.context, 0x98, $currentRsp)
     [Sharnou.NC3B3E.Native]::WriteUInt64($Memory.context, 0xA0, $currentRbp)
-    [Sharnou.NC3B3E.Native]::WriteUInt64($Memory.context, 0xF8, [UInt64]($Module.base + [UInt64]$Module.layout.sections['.text'].rva + 0x30))
+    # CONTEXT.Rip must describe the same interrupted instruction as ControlPc.
+    [Sharnou.NC3B3E.Native]::WriteUInt64($Memory.context, 0xF8, [UInt64]($Module.base + [UInt64]$Function.begin_rva + [UInt64]$ControlOffset))
 
     foreach ($register in @('RBX','RSI','RDI','R12','R13','R14','R15')) {
         $value = [UInt64]$sentinels[$register]
         $savedForWholeFunction = @($LedgerFunction.extra_nonvolatile_push_order) -ccontains $register
         if ($State -eq 'Body' -and $savedForWholeFunction) {
-            $value = Get-ClobberValue -Register $register
+            $value = Get-ClobberValue -Register $register -Variant $SentinelVariant
         }
         elseif ($State -eq 'Epilogue' -and $savedForWholeFunction -and $popped -notcontains $register) {
-            $value = Get-ClobberValue -Register $register
+            $value = Get-ClobberValue -Register $register -Variant $SentinelVariant
         }
         Set-ContextRegister -Context $Memory.context -Register $register -Value $value
     }
 
+    # AMD64 establisher frame follows RSP until the frame register is set,
+    # then follows that frame-register value; it is undefined in an epilogue.
+    $expectedEstablisherFrame = $null
+    if ($State -ne 'Epilogue') {
+        if ($framePointerDefined) {
+            # AMD64 encodes FrameOffset in 16-byte units. Windows computes the
+            # establisher frame as FrameRegister - (FrameOffset * 16), not the
+            # raw frame-register value. This must equal the body's fixed RSP.
+            $frameOffsetBytes = [UInt64]$frameOps[0].immediate
+            $expectedEstablisherFrame = [UInt64]($currentRbp - $frameOffsetBytes)
+            if ($expectedEstablisherFrame -ne $currentRsp) {
+                throw "Synthetic frame invariant failed: FP - FrameOffsetBytes != current RSP for $($Function.function_id)."
+            }
+        }
+        else {
+            $expectedEstablisherFrame = [UInt64]$currentRsp
+        }
+    }
     return [pscustomobject]@{
         entry_rsp = $entryRsp
         caller_rsp = [UInt64]($entryRsp + 8)
@@ -345,6 +503,16 @@ function Initialize-SyntheticFrame {
         caller_registers = $sentinels
         frame_rsp = $currentRsp
         frame_rbp = $currentRbp
+        establisher_frame_expected = $expectedEstablisherFrame
+        sentinel_variant = $SentinelVariant
+        stack_layout = [pscustomobject]@{
+            stack_base=$Memory.base
+            stack_size=$Memory.stack_size
+            entry_rsp=$entryRsp
+            return_address_slot=$entryRsp
+            return_address=$returnAddress
+            saved_nonvolatile_slots=$savedSlots.ToArray()
+        }
     }
 }
 
@@ -357,11 +525,12 @@ function Invoke-VirtualUnwindCase {
         [string]$CaseId,
         [ValidateSet('Prologue','Body','Epilogue')][string]$State,
         [int]$ExecutedPops = 0,
-        [int]$EpilogueStartRelative = 0
+        [int]$EpilogueStartRelative = 0,
+        [ValidateSet(0,1)][int]$SentinelVariant = 0
     )
     $memory = New-SyntheticMemory
     try {
-        $expected = Initialize-SyntheticFrame -Memory $memory -Module $Module -Function $Function -LedgerFunction $LedgerFunction -ControlOffset $RelativeOffset -State $State -ExecutedPops $ExecutedPops -EpilogueStartRelative $EpilogueStartRelative
+        $expected = Initialize-SyntheticFrame -Memory $memory -Module $Module -Function $Function -LedgerFunction $LedgerFunction -ControlOffset $RelativeOffset -State $State -ExecutedPops $ExecutedPops -EpilogueStartRelative $EpilogueStartRelative -SentinelVariant $SentinelVariant
         $pc = [UInt64]($Module.base + [UInt64]$Function.begin_rva + [UInt64]$RelativeOffset)
         $imageBase = [UInt64]0
         $entry = [Sharnou.NC3B3E.Native]::RtlLookupFunctionEntry($pc, [ref]$imageBase, [IntPtr]::Zero)
@@ -369,6 +538,28 @@ function Invoke-VirtualUnwindCase {
         $expectedEntry = Get-ExpectedFunctionEntry -Module $Module -Function $Function
         if ((Convert-PointerToUInt64 -Pointer $entry) -ne $expectedEntry) { throw "RUNTIME_FUNCTION pointer mismatch: $CaseId" }
 
+        # Capture the complete API input before RtlVirtualUnwind mutates CONTEXT.
+        $contextInputBytes = [byte[]]::new(0x4D0)
+        [Sharnou.NC3B3E.Native]::CopyToArray($memory.context, $contextInputBytes, $contextInputBytes.Length)
+        $stackInputBytes = [byte[]]::new($memory.stack_size)
+        [Sharnou.NC3B3E.Native]::CopyToArray($memory.stack, $stackInputBytes, $stackInputBytes.Length)
+        $contextInputHash = Get-TestHash -Bytes $contextInputBytes
+        $stackInputHash = Get-TestHash -Bytes $stackInputBytes
+        $contextInputSnapshot = [pscustomobject]@{
+            context_flags = [Sharnou.NC3B3E.Native]::ReadUInt32($memory.context, 0x30)
+            eflags = [Sharnou.NC3B3E.Native]::ReadUInt32($memory.context, 0x44)
+            rbx = [Sharnou.NC3B3E.Native]::ReadUInt64($memory.context, 0x90)
+            rsp = [Sharnou.NC3B3E.Native]::ReadUInt64($memory.context, 0x98)
+            rbp = [Sharnou.NC3B3E.Native]::ReadUInt64($memory.context, 0xA0)
+            rsi = [Sharnou.NC3B3E.Native]::ReadUInt64($memory.context, 0xA8)
+            rdi = [Sharnou.NC3B3E.Native]::ReadUInt64($memory.context, 0xB0)
+            r12 = [Sharnou.NC3B3E.Native]::ReadUInt64($memory.context, 0xD8)
+            r13 = [Sharnou.NC3B3E.Native]::ReadUInt64($memory.context, 0xE0)
+            r14 = [Sharnou.NC3B3E.Native]::ReadUInt64($memory.context, 0xE8)
+            r15 = [Sharnou.NC3B3E.Native]::ReadUInt64($memory.context, 0xF0)
+            rip = [Sharnou.NC3B3E.Native]::ReadUInt64($memory.context, 0xF8)
+        }
+        $controlPcMatchesContext = ($contextInputSnapshot.rip -eq $pc)
         $handlerData = [IntPtr]::Zero
         $establisher = [UInt64]0
         $handler = [Sharnou.NC3B3E.Native]::RtlVirtualUnwind(0, $imageBase, $pc, $entry, $memory.context, [ref]$handlerData, [ref]$establisher, [IntPtr]::Zero)
@@ -387,11 +578,25 @@ function Invoke-VirtualUnwindCase {
             handler_data = (Convert-PointerToUInt64 -Pointer $handlerData)
             handler_return = (Convert-PointerToUInt64 -Pointer $handler)
         }
+        $contextOutputBytes = [byte[]]::new(0x4D0)
+        [Sharnou.NC3B3E.Native]::CopyToArray($memory.context, $contextOutputBytes, $contextOutputBytes.Length)
+        $stackOutputBytes = [byte[]]::new($memory.stack_size)
+        [Sharnou.NC3B3E.Native]::CopyToArray($memory.stack, $stackOutputBytes, $stackOutputBytes.Length)
+        $contextOutputHash = Get-TestHash -Bytes $contextOutputBytes
+        $stackOutputHash = Get-TestHash -Bytes $stackOutputBytes
+        $stackUnchanged = ($stackInputHash -ceq $stackOutputHash)
+        $establisherFrameMatches = if ($null -ne $expected.establisher_frame_expected) {
+            $actual.establisher_frame -eq [UInt64]$expected.establisher_frame_expected
+        } else { $true }
         $expectedResult = [pscustomobject]@{
             rip=$expected.return_address; rsp=$expected.caller_rsp; rbp=$expected.caller_registers.RBP
             rbx=$expected.caller_registers.RBX; rsi=$expected.caller_registers.RSI; rdi=$expected.caller_registers.RDI
             r12=$expected.caller_registers.R12; r13=$expected.caller_registers.R13
             r14=$expected.caller_registers.R14; r15=$expected.caller_registers.R15
+            establisher_frame=$expected.establisher_frame_expected
+            establisher_frame_defined=($null -ne $expected.establisher_frame_expected)
+            control_pc_va=$pc
+            context_rip_matches_control_pc=$controlPcMatchesContext
         }
         $passed = (
             $actual.rip -eq $expectedResult.rip -and $actual.rsp -eq $expectedResult.rsp -and
@@ -399,23 +604,29 @@ function Invoke-VirtualUnwindCase {
             $actual.rsi -eq $expectedResult.rsi -and $actual.rdi -eq $expectedResult.rdi -and
             $actual.r12 -eq $expectedResult.r12 -and $actual.r13 -eq $expectedResult.r13 -and
             $actual.r14 -eq $expectedResult.r14 -and $actual.r15 -eq $expectedResult.r15 -and
-            $actual.handler_return -eq 0 -and $actual.establisher_frame -ge $memory.base -and
-            $actual.establisher_frame -lt ($memory.base + [UInt64]$memory.stack_size)
+            $actual.handler_return -eq 0 -and $stackUnchanged -and $establisherFrameMatches -and $controlPcMatchesContext
         )
-        $contextBytes = [byte[]]::new(0x4D0)
-        [Sharnou.NC3B3E.Native]::CopyToArray($memory.context, $contextBytes, $contextBytes.Length)
-        $stackBytes = [byte[]]::new($memory.stack_size)
-        [Sharnou.NC3B3E.Native]::CopyToArray($memory.stack, $stackBytes, $stackBytes.Length)
-        $script:unwindCases.Add([pscustomobject]@{
+        $caseRecord = [pscustomobject]@{
             case_id = $CaseId
             control_pc_rva = [UInt64]([UInt64]$Function.begin_rva + [UInt64]$RelativeOffset)
-            context_sha256 = (Get-TestHash -Bytes $contextBytes)
-            stack_sha256 = (Get-TestHash -Bytes $stackBytes)
+            control_pc_va = $pc
+            context_pointer = $memory.context_address
+            image_sha256 = $Module.pe_sha256
+            sentinel_variant = $SentinelVariant
+            context_sha256 = $contextInputHash
+            stack_sha256 = $stackInputHash
+            context_output_sha256 = $contextOutputHash
+            stack_output_sha256 = $stackOutputHash
+            context_input = $contextInputSnapshot
+            stack_layout = $expected.stack_layout
+            stack_unchanged = $stackUnchanged
             expected = $expectedResult
             actual = $actual
             passed = $passed
-        })
-        Record-Result -Name "RtlVirtualUnwind: $CaseId" -Success $passed -Detail ("RIP expected/actual=0x{0:X}/0x{1:X}; RSP=0x{2:X}/0x{3:X}; RBP=0x{4:X}/0x{5:X}" -f $expectedResult.rip,$actual.rip,$expectedResult.rsp,$actual.rsp,$expectedResult.rbp,$actual.rbp)
+        }
+        $script:unwindCases.Add($caseRecord)
+        Record-Result -Name "RtlVirtualUnwind: $CaseId" -Success $passed -Detail ("RIP expected/actual=0x{0:X}/0x{1:X}; RSP=0x{2:X}/0x{3:X}; establisher expected/actual={4}/{5}; stackUnchanged={6}" -f $expectedResult.rip,$actual.rip,$expectedResult.rsp,$actual.rsp,$expectedResult.establisher_frame,$actual.establisher_frame,$stackUnchanged)
+        return $caseRecord
     }
     finally {
         foreach ($pointer in @($memory.context, $memory.stack)) {
@@ -436,6 +647,13 @@ function Test-FunctionModule {
     foreach ($function in $functions) {
         $id = [string]$function.function_id
         if (-not $ledgerById.ContainsKey($id)) { throw "Function ownership record missing: $id" }
+        if ([UInt64]$function.begin_rva -gt 0) {
+            $beforeBegin = [UInt64]([UInt64]$function.begin_rva - [UInt64]1)
+            Invoke-FunctionLookupBoundary -Module $Module -ControlRva $beforeBegin -CaseId "$ModuleId/$id/boundary/before-begin"
+        }
+        $lastInside = [UInt64]([UInt64]$function.end_rva - [UInt64]1)
+        Invoke-FunctionLookupBoundary -Module $Module -ControlRva $lastInside -CaseId "$ModuleId/$id/boundary/last-byte-inside"
+        Invoke-FunctionLookupBoundary -Module $Module -ControlRva ([UInt64]$function.end_rva) -CaseId "$ModuleId/$id/boundary/end-exclusive"
         $ledgerFn = $ledgerById[$id]
         $functionStart = [int]$ledgerFn.code_start_offset
         $prologueSize = [int]$ledgerFn.prologue_end_offset - $functionStart
@@ -448,12 +666,17 @@ function Test-FunctionModule {
         }
 
         $offsets = [Collections.Generic.SortedSet[int]]::new()
+        $stackProbeBoundaryOffsets = [Collections.Generic.HashSet[int]]::new()
         $null = $offsets.Add(0)
         foreach ($operation in $ledgerFn.prologue_operations) {
             if ($operation.kind -in @('push_nonvol','alloc_stack','set_frame_pointer','parameter_home')) {
                 $null = $offsets.Add([int]$operation.instruction_end)
             } elseif ($operation.kind -eq 'stack_probe') {
-                $null = $offsets.Add([int]$operation.instruction_start + 20)
+                $verifiedProbeOffsets = Get-VerifiedStackProbeBoundaries -Module $Module -Function $function -LedgerFunction $ledgerFn
+                foreach ($probeRelative in $verifiedProbeOffsets) {
+                    $null = $offsets.Add($probeRelative)
+                    $null = $stackProbeBoundaryOffsets.Add($probeRelative)
+                }
                 $null = $offsets.Add([int]$operation.instruction_end)
             }
         }
@@ -462,10 +685,12 @@ function Test-FunctionModule {
 
         foreach ($relative in $offsets) {
             if ($relative -lt 0 -or $relative -ge [int]($function.end_rva - $function.begin_rva)) { continue }
-            $lookup = Invoke-FunctionLookup -Module $Module -Function $function -RelativeOffset $relative -CaseId "$ModuleId/$id/prologue-body/$relative"
+            $caseFamily = if ($stackProbeBoundaryOffsets.Contains([int]$relative)) { 'stack-probe' } else { 'prologue-body' }
+            $caseId = "$ModuleId/$id/$caseFamily/$relative"
+            $lookup = Invoke-FunctionLookup -Module $Module -Function $function -RelativeOffset $relative -CaseId $caseId
             if ($lookup.passed) {
                 $state = if ($relative -ge $prologueSize) { 'Body' } else { 'Prologue' }
-                Invoke-VirtualUnwindCase -Module $Module -Function $function -LedgerFunction $ledgerFn -RelativeOffset $relative -CaseId "$ModuleId/$id/prologue-body/$relative" -State $state
+                Invoke-VirtualUnwindCase -Module $Module -Function $function -LedgerFunction $ledgerFn -RelativeOffset $relative -CaseId $caseId -State $state
             }
         }
 
@@ -487,6 +712,7 @@ function Test-FunctionModule {
             $cursor = $segment.start + 7
             $points = [Collections.Generic.List[object]]::new()
             $points.Add([pscustomobject]@{relative=$segment.start;pops=0;name='lea-start'})
+            $points.Add([pscustomobject]@{relative=($segment.start + 7);pops=0;name='after-lea-at-first-pop'})
             $pops = 0
             foreach ($register in $popSequence) {
                 $popLength = if ($register -in @('R12','R13','R14','R15')) { 2 } else { 1 }
@@ -501,6 +727,22 @@ function Test-FunctionModule {
                     Invoke-VirtualUnwindCase -Module $Module -Function $function -LedgerFunction $ledgerFn -RelativeOffset $point.relative -CaseId "$ModuleId/$id/$($segment.name)/$($point.name)" -State Epilogue -ExecutedPops ([int]$point.pops) -EpilogueStartRelative $segment.start
                 }
             }
+        }
+
+        # Repeat the same body ControlPc against the same image with two distinct
+        # caller/clobber sentinel sets; both pre-call input hashes must differ.
+        if ([UInt32]$function.runtime_function_index -eq [UInt32]$functions[0].runtime_function_index) {
+            $repeatOffset = $prologueSize
+            $repeat0 = Invoke-VirtualUnwindCase -Module $Module -Function $function -LedgerFunction $ledgerFn -RelativeOffset $repeatOffset -CaseId "$ModuleId/$id/repeatability/sentinel-variant-0" -State Body -SentinelVariant 0
+            $repeat1 = Invoke-VirtualUnwindCase -Module $Module -Function $function -LedgerFunction $ledgerFn -RelativeOffset $repeatOffset -CaseId "$ModuleId/$id/repeatability/sentinel-variant-1" -State Body -SentinelVariant 1
+            $repeatabilityPassed = (
+                $repeat0.passed -and $repeat1.passed -and
+                $repeat0.image_sha256 -ceq $repeat1.image_sha256 -and
+                $repeat0.control_pc_rva -eq $repeat1.control_pc_rva -and
+                $repeat0.context_sha256 -cne $repeat1.context_sha256 -and
+                $repeat0.stack_sha256 -cne $repeat1.stack_sha256
+            )
+            Record-Result -Name "Repeated OS unwind is stable with independent sentinels: $ModuleId/$id" -Success $repeatabilityPassed
         }
     }
 
@@ -594,7 +836,7 @@ namespace Sharnou.NC3B3E {
         passed=$outsidePassed
     })
     Record-Result -Name 'Non-image control PC has no fabricated/static function-table entry' -Success $outsidePassed
-    Record-Result -Name 'AMD64 CONTEXT layout and alignment control' -Success ([IntPtr]::Size -eq 8)
+    Record-Result -Name 'AMD64 CONTEXT layout and 16-byte allocation alignment control' -Success ([IntPtr]::Size -eq 8 -and $script:contextAlignmentVerified -and $script:contextAllocations -ge 1)
 
     foreach ($pointer in $script:allocations) {
         if ($pointer -ne [IntPtr]::Zero -and -not [Sharnou.NC3B3E.Native]::VirtualFree($pointer,[UIntPtr]::Zero,0x8000)) { $script:cleanupMemory = $false }
@@ -612,7 +854,7 @@ namespace Sharnou.NC3B3E {
     $total = $script:passed + $script:failed
     $primary = $script:modules[0]
     $report = [pscustomobject][ordered]@{
-        schema_version=1
+        schema_version=2
         source_commit=$script:head
         workflow_commit=$script:head
         runner=[pscustomobject]@{
@@ -634,10 +876,17 @@ namespace Sharnou.NC3B3E {
         modules=@($script:modules | ForEach-Object {@{path=$_.path;image_base=$_.base;pe_sha256=$_.pe_sha256;runtime_function_count=$_.link.exception_directory.record_count}})
         lookup_cases=$script:lookupCases.ToArray()
         virtual_unwind_cases=$script:unwindCases.ToArray()
-        context_layout=[pscustomobject]@{size_bytes=0x4D0;alignment_bytes=16;self_test_passed=([IntPtr]::Size -eq 8)}
+        context_layout=[pscustomobject]@{
+            size_bytes=0x4D0
+            alignment_bytes=16
+            context_allocations_checked=$script:contextAllocations
+            context_pointer_aligned=$script:contextAlignmentVerified
+            register_offsets=[pscustomobject]@{RBX=0x90;RSP=0x98;RBP=0xA0;RSI=0xA8;RDI=0xB0;R12=0xD8;R13=0xE0;R14=0xE8;R15=0xF0;RIP=0xF8}
+            self_test_passed=([IntPtr]::Size -eq 8 -and $script:contextAlignmentVerified -and $script:contextAllocations -ge 1)
+        }
         cleanup=[pscustomobject]@{allocated_memory_released=$script:cleanupMemory;module_unloaded=$script:cleanupModules;process_exit_code=if($script:failed -eq 0){0}else{1}}
         assertions=$script:assertions.ToArray()
-        result=if($script:failed -eq 0 -and $script:lookupCases.Count -ge 12 -and $script:unwindCases.Count -ge 12 -and $script:cleanupMemory -and $script:cleanupModules){'PASS'}else{'FAIL'}
+        result=if($script:failed -eq 0 -and $script:lookupCases.Count -ge 166 -and $script:unwindCases.Count -ge 147 -and $script:cleanupMemory -and $script:cleanupModules -and $script:contextAlignmentVerified){'PASS'}else{'FAIL'}
     }
     [IO.File]::WriteAllText($reportPath,($report|ConvertTo-Json -Depth 40),$utf8)
     Write-Host ("NC.3B.3E Windows OS unwind tests: {0} passed, {1} failed, lookups={2}, virtual_unwinds={3}" -f $script:passed,$script:failed,$script:lookupCases.Count,$script:unwindCases.Count)
