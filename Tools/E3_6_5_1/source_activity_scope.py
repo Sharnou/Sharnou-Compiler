@@ -37,6 +37,9 @@ def _validate_review(scope:dict[str,Any],errors:list[str],p:str)->None:
         if not _sha(r.get("review_digest_sha256")): errors.append(f"{p}.accepted review_digest_sha256 must be a SHA-256")
         if r.get("reviewed_scope_sha256")!=scope_binding_sha256(scope): errors.append(f"{p}.reviewed_scope_sha256 does not bind the exact current scope")
         if r.get("content_reviewed") is not True: errors.append(f"{p}.accepted review must record exact content review")
+        # A JSON field cannot authenticate a reviewer or their qualifications. Keep every ACCEPTED
+        # record non-authoritative until a separately trusted attestation verifier is implemented.
+        errors.append(f"{p}.accepted review is non-authoritative: authenticated review attestation has not been verified")
 def validate_scope_matrix(audit:Any,matrix:Any)->list[str]:
     errors=[]
     if not isinstance(audit,dict): return ["audit must be an object"]
@@ -142,5 +145,6 @@ def main()->int:
     print("ACTIVITY SCOPE STRUCTURE PASS"); print(f"SCOPES: {len(matrix['scope_records'])}"); print(f"SOURCES COVERED: {len({s['source_id'] for s in matrix['scope_records']})}")
     print("ELIGIBLE ACTIVITY DECISIONS: "+str(sum(v=="ELIGIBLE" for s in matrix["scope_records"] for v in s["activity_decisions"].values())))
     print("Rights, provenance and semantic correctness remain subject to independent substantive review.")
+    print("Independent-review authenticity is NOT verified here; ACCEPTED records are blocked pending an external attestation verifier.")
     return 0
 if __name__=="__main__": raise SystemExit(main())

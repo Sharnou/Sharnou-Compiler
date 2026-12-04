@@ -74,7 +74,7 @@ class ActivityScopeMatrixTests(unittest.TestCase):
  def test_binding_changes_when_scope_changes(self):
   s=copy.deepcopy(self.matrix["scope_records"][0]); old=scope_binding_sha256(s); s["activity_decisions"]["commercial_use"]="EXCLUDED"
   self.assertNotEqual(old,scope_binding_sha256(s))
- def test_valid_review_fixture_can_clear_a_parent_eligible_activity(self):
+ def test_structurally_valid_review_fixture_cannot_authorize_without_authentication(self):
   a=copy.deepcopy(self.audit); m=copy.deepcopy(self.matrix); src=next(x for x in a["sources"] if x["id"]=="isa-database-x86")
   src["activity_decisions"]["human_review"]="ELIGIBLE"; s=m["scope_records"][0]
   s["target_identity"]={"status":"VERIFIED","sha256":"a"*64,"revision_pinned":True}; s["rights_status"]="VERIFIED"; s["provenance_status"]="VERIFIED"
@@ -82,5 +82,6 @@ class ActivityScopeMatrixTests(unittest.TestCase):
   s["activity_decisions"]["human_review"]="ELIGIBLE"
   s["independent_review"]={"status":"ACCEPTED","reviewer_identity":"independent-reviewer-id","reviewer_qualifications":"documented qualifications","independent_of_preparer":True,"reviewed_scope_sha256":None,"review_digest_sha256":"b"*64,"content_reviewed":True}
   s["independent_review"]["reviewed_scope_sha256"]=scope_binding_sha256(s)
-  self.assertEqual(validate_scope_matrix(a,m),[])
+  errors=validate_scope_matrix(a,m)
+  self.assertTrue(any("authenticated review attestation has not been verified" in x for x in errors))
 if __name__=="__main__": unittest.main(verbosity=2)
