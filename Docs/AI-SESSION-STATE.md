@@ -1294,3 +1294,48 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Both runs are bound to their exact commit heads. No compiler implementation or test result is inferred from either run. The workflow encoding defect remains BLOCKED and was not modified under this governance-only task.
 - The following session-state persistence commit uses the GitHub Actions skip directive because the same unchanged validator has twice failed before tests; this prevents knowingly triggering a third redundant workflow run. Therefore that persistence commit has no Windows CI result and is classified NOT RUN for CI.
 - Current default branch HEAD before this final persistence append: 6291962223944ff236d3b2f0f7bb072eab9d3c4f. Governance update only; no milestone selected or approved.
+
+
+## Scheduled engineering status - 2026-12-04 08:18 Africa/Cairo
+
+### Live repository audit
+- Compiler default branch: `Sharnou-Compiler`; HEAD `77f0f069fd28a1537bc7ebd2d45e0ec284070f2a`.
+- Compiler branch `audit/h4-e36-2-decoder-contract`; PR #128 OPEN / DRAFT / UNMERGED; exact head `654e5ff2922bd18083ab84bf30c30cc24f496fba`; base recorded by PR metadata as `0204cdb41d9b5c05e8cb413c9b36c843b21d9d24`.
+- PR #128 is an AMD64 decoder architecture/evidence and source-encoding workflow repair proposal. It contains no compiler implementation, native DevAgent, decoder implementation, corpus freeze or baseline promotion.
+- Other open compiler work remains extensive, including PRs #130, #122, #121, #120, #119, #118, #117, #115, #113, #111, #109, #107, #101, #99, #96, #95, #94, #93, #92, #91, #89, #88, #87, #86, #85, #84, #80, #79, #78, #76, #75, #72, #69, #67, #66, #63, #62, #60, #59, #57, #55, #54, #52, #50, #49, #48, #47, #46, #45, #44, #43, #42, #41, #39, and #38. Do not treat their presence as accepted or merged work.
+- Compiler open issues include #1, #8, #9, #10, #14 and the newer audit/qualification issues. Issue #14 remains OPEN.
+- IDE default branch `main`; PR #3 roadmap and PR #1 compiler pin remain OPEN. Latest available policy run is #44594245147 SUCCESS on PR #3 head `8901226ea82bd74e7520054df7ca059338ce3100`.
+- Engine default branch `main`; PR #2 roadmap and PR #1 compiler pin remain OPEN. Latest available policy run #44594247991 SUCCESS on PR #2 head `78242c74abbfebc3a6ab639491f673d886558c30`.
+- Honour War default branch `main`; PR #15 compiler pin remains OPEN. Latest available stack validation #44178026612 SUCCESS on main commit `6608c5607e187f05b39b198eeb595c2e89af595b`; a later issue-annotation run #46849682100 was SKIPPED, not a game build.
+- The six mandatory read-first files were fetched from the live compiler default branch before this status update: AGENTS.md, AI_START_HERE.md, Docs/AI-SESSION-STATE.md, Docs/AI-DEVELOPMENT-PLAN.md, Docs/AI-ISSUE-REGISTER.md, README.md. Relevant compiler source and Stage 7A tests were also fetched. Renderer roadmap was not required because no renderer work was performed.
+
+### Exact-head Windows CI evidence
+- Compiler run #47242314147 on PR #128 head `654e5ff2922bd18083ab84bf30c30cc24f496fba`: SUCCESS. Job `windows-stage7a` / `144735966416`; checkout, source encoding, R2.6 contracts, R2.7 cross-artifact audits, native compiler control-flow tests, evidence binding and artifact upload all concluded SUCCESS.
+- This workflow run establishes the job's success only. The retrieved job metadata did not expose per-test stdout/totals; therefore no new numeric test total is asserted here. The Stage 7A harness declares 8 positive, 12 negative and 3 instruction checks (23 total), but the exact run output was not independently extracted in this session.
+- The latest run head is a PR candidate, not the default branch. It does not qualify 7B, 7C, 7D, 7E, the 83-case original M1-M6 replay, native self-hosting or the AI agent.
+
+### Compiler and DevAgent status
+- Current compiler remains Stage 0 PowerShell/.NET bootstrap `Stage0/SharnouCompiler.ps1`; no self-hosted native Sharnou compiler has been established by the evidence reviewed in this run.
+- Stage 7A source/test are present; Stage 7A has historical Windows CI evidence, and this run's exact PR-head workflow step passed. No new runtime or user-local test was run.
+- Frozen M1-M6 original-archive provenance and the E.4 historical failure versus isolated Fix1 adjudication remain unresolved in the latest session record. PR #6 is not merged into default.
+- 7B remains proposal-level; 7C-7E remain incomplete.
+- PR #7 remains a native test orchestrator, not an AI code-generating agent. PR #18 remains an open/draft process-broker foundation whose current head lacks current-head security acceptance. No production inference runtime, task-to-patch agent, durable AI worker journal/checkpoint recovery, persistent Windows host deployment, forced-restart proof or end-to-end autonomous issue-to-PR proof is established. Model-facing process execution remains DISABLED.
+- Native SharnouDevAgent.exe as defined by the acceptance criteria: NOT BUILT / NOT QUALIFIED / NOT DEPLOYED. No verified import-table report or final agent SHA-256 exists.
+- External prerequisites not yet proven available: explicitly provisioned OpenAI API credentials, Perplexity API credentials, a persistent Windows host/service deployment target, and least-privilege GitHub credentials for the eventual agent. No provider connectivity is claimed.
+
+### Change and test accounting
+- Repository: Sharnou/Sharnou-Compiler.
+- Branch: default `Sharnou-Compiler` (status-only exception).
+- Starting default HEAD: `77f0f069fd28a1537bc7ebd2d45e0ec284070f2a`.
+- Changed paths in this session: `Docs/AI-SESSION-STATE.md` only. No compiler source, tests, fixtures, workflows, runtime, Engine or game source changes.
+- New workflow runs dispatched: none.
+- Workflow run inspected: #47242314147 SUCCESS; job #144735966416 SUCCESS. Numeric positive/negative case totals from that run: NOT EXTRACTED. Other recent runs noted above are policy/stack checks and are not agent acceptance.
+- Native agent build/runtime: NOT RUN / NOT AVAILABLE.
+- Evidence classification: repository/static inspection; WINDOWS CI PASS only for the exact workflow/job listed above; all native agent/service/restart and end-to-end agent gates NOT RUN or BLOCKED.
+
+### Next dependency-ordered action
+1. Continue the active compiler candidate's exact-head technical qualification without merging PR #128 or promoting unadjudicated artifacts.
+2. Resolve the baseline provenance and E.4 adjudication before accepting the historical baseline or proceeding with any dependent compiler milestone.
+3. Reconcile the current accepted 7B proposal against the frozen baseline and ABI gates, then implement only on a dedicated feature branch with same-head combined Windows evidence.
+4. In parallel only where dependencies permit, inspect and advance the actual DevAgent DGA implementation beyond design/test-orchestrator scaffolding; keep model-facing process execution disabled until the security broker, inference/runtime, policy and recovery gates pass.
+5. Persist the next run's status and update issue #8 again.
