@@ -1462,3 +1462,23 @@ Detailed evidence: `Docs/H4.0-E.3.6.5.5-GitHub-Source-Repository-Audit.md`.
 - No instruction XML, gzip payload, PPR ZIP, manual PDF or third-party mirror was downloaded or ingested; no vectors/derivations generated.
 
 **R1 status remains PREPARED_WITH_APPLICANT_IDENTITY_AND_AMD_ROUTING_BLOCKERS.** R2 written permission instruments and R3 independent review do not exist. Normative allowlist 0; E.3.6.7 0 / NOT_FROZEN; Decoder A/B unauthorized; DPRB not run; E.3.6.11 incomplete.
+
+
+## 2026-12-04 — User-directed no-contact decision and GitHub-only source pivot
+
+**User directive:** Do not ask Intel or AMD for permission. No vendor permission request is to be sent.
+
+Detailed source audit and plan: `Docs/H4.0-E.3.6.5.6-AMD-ROCm-GitHub-Only-Source-Pivot.md`.
+
+- `amd/OPTIMA-Architecture` is AMD IT's enterprise data-intelligence/lakehouse architecture, not an AMD64 CPU/ISA repository. Its MIT license does not change that technical classification.
+- `amd/aocl-utils` commit `059f9a41719c6586507ad6f0bd9095565a1bbbf1` (2026-11-11, AOCL-Utils 6.0.0) is the strongest CPU-side public lead: AMD CPUID vendor/family/model/stepping, Zen detection, feature flags, usable ISA, x86-64 levels, cache and topology. Its repository license is file-by-file BSD-3-Clause/MIT/NCSA; the inspected CPUID implementation/header files carry BSD-3-Clause notices. Only individually audited files may be reused under their notices and terms. The `Library/Tests/Cpuid/Mock/simnowdata/` profile files lack separate visible provenance/license evidence in the inspected records and remain QUARANTINED / NOT_ADMITTED.
+- `amd/Linux_ISP_Kernel` is a GPL-2.0 Linux kernel tree with CPUID CSV and AMD x86 CPU/IBS/MCE/SMCA implementation paths. Reference only; no direct source import into Sharnou under the current licensing model.
+- `amd/amd_energy`, `amd/amd_hsmp`, `amd/apml_modules` are narrow GPL system/energy-management implementations pointing at PPRs; they do not contain a complete AMD64 ISA reference.
+- `ROCm/amdgpu-isa-spec` (Apache-2.0 with LLVM Exceptions) documents AMDGPU/GFX ISA (including GFX950), not AMD64 CPU ISA. ROCm LLVM and rocm-systems are GPU compiler/emulation references in a separate namespace.
+- `amd/esmi_ib_library` is an NCSA telemetry-management library; `amd/embedded-x86-ai` is BSD-3 workshop/tutorial material with separate Ryzen AI EULA caveats, not a CPU ISA corpus.
+
+R1.1/R1.2 permission-request drafts and R1.3/R1.4 routing record are now marked SUPERSEDED / DO NOT SEND. The previous action to submit requests is cancelled. No vendor contact or permission request occurred.
+
+**New active sequence:** NC.1 pinned repository/license ledger; NC.2 AOCL-Utils CPUID source boundary (keep unverified mock data excluded); NC.3 Sharnou AMD CPUID/Zen feature profile; NC.4 license-compatible open-source x86 decoder implementation-oracle matrix; NC.5 deterministic **non-normative** compatibility corpus; separate GFX-NC.1 AMDGPU ISA workstream.
+
+**No normative-gate promotion:** current-release source boundary CLOSED BY EXCLUSION; positive normative admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED under the existing normative contract; DPRB NOT RUN; E.3.6.11 NOT COMPLETE. No manual/PPR payload, AMDGPU doc payload or AOCL SimNow profile data was ingested.
