@@ -1,15 +1,15 @@
 # NC.3B.3B — Sharnou-Native AMD64 UNWIND_INFO Encoder
 
-**Status:** IMPLEMENTATION CONTRACT / NOT IMPLEMENTED / NOT QUALIFIED  
+**Status:** IMPLEMENTED / EXACT-HEAD WINDOWS ENCODER QUALIFICATION PASS / WINDOWS OS UNWIND NOT QUALIFIED  
 **Parent:** NC.3B.3A per-function code ownership  
-**Branch baseline:** NC.3B.3A current candidate head `14bb4169067eb1c8f9f4418b0477ea9b97ad2f59`  
+**Qualified NC.3B.3A prerequisite:** `f9c2872cac206e7cf5ff30b87aca3cada939552f`  
 **Scope:** Encoder and deterministic metadata records only. Section emission is NC.3B.3C; independent parsing is NC.3B.3D.
 
 ## 1. Objective
 
 Implement a Sharnou-owned version-1 AMD64 `UNWIND_INFO` encoder. Its input is the finalized, compiler-generated function/prologue operation ledger emitted by an accepted NC.3B.3A implementation. It must not infer unwind operations from arbitrary byte patterns or accept an incomplete manually authored record.
 
-This PR target is not a claim of implementation. The current Stage0 compiler is unchanged by this specification.
+This document began as the implementation contract. Section 12 records the subsequently implemented compiler integration and exact-head Windows qualification.
 
 ## 2. Windows AMD64 version-1 binary contract
 
@@ -137,7 +137,7 @@ The encoder must not calculate final PE RVAs. The linker assigns those only afte
 - Microsoft x64 prolog and epilog: https://learn.microsoft.com/en-us/cpp/build/prolog-and-epilog
 - Microsoft x64 calling convention and unwindability: https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention
 
-**Disposition:** encoder contract generated only. No encoder code, .xdata section, Windows OS test, or milestone completion is claimed.
+**Historical disposition before source implementation:** encoder contract generated only; no encoder code or milestone completion was then claimed. See Section 12 for the current implementation and qualification record.
 
 
 ## 10. Clarification: full-function saved-register pushes are the v1 policy
@@ -173,3 +173,68 @@ The encoder input must distinguish:
 The unwind record contains PUSH_NONVOL for saved RBP and every additional saved nonvolatile register, ALLOC for SubAllocationBytes only, and SET_FPREG for the final LEA RBP,[RSP+0xF0]. The encoder must reject any mismatch between the formula, emitted SUB immediate, and decoded prologue.
 
 The NC.3B.1 regression must prove the probe loop touches the exact SubAllocationBytes target after all pushes, verifies the LEA frame-pointer anchor, covers RequiredLocalBytes, and reaches a 16-byte-aligned body RSP. The historical 0x36A0 no-extra-push fixture remains an unchanged control.
+
+
+## 12. Source implementation and exact-head Windows qualification
+
+**Implementation status:** the deterministic flags-zero AMD64 encoder is implemented and integrated into the compiler's output path on this branch. The encoder consumes the finalized NC.3B.3A ownership sidecar only after the independent NC.3B.3A PE/code-range verifier passes against the same exact source head and linked `.text` bytes.
+
+### 12.1 Implemented source files
+
+- `Stage0/NC3B3BUnwindEncoder.ps1` — encoder library and compiler sidecar generator.
+- `Stage0/SharnouCompiler.ps1` — invokes the independent ownership verifier, then the encoder; cleans up all generated outputs if either stage rejects the candidate.
+- `Tools/NC3B3BUnwindInfoVerify.ps1` — separate byte-level decoder and manifest verifier.
+- `Tests/Test-NC3B3BUnwindEncoder.ps1` — golden-byte, negative, schema-shape, DLL and executable integration assertions.
+- `Schemas/NC3B/AMD64-Unwind-Operation-Ledger-v1.schema.json` — operation input contract, including the allocation operand.
+- `Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v1.schema.json` — emitted sidecar manifest contract.
+- `.github/workflows/nc3b3b-unwind-encoder.yml` — exact-head Windows qualification and inherited regression matrix.
+
+For each generated PE, the compiler emits two adjacent sidecars: `.unwindinfo.bin` containing DWORD-aligned Version-1/Flags-0 records, and `.unwindinfo.json` containing source and text digests, per-function offsets, decoded operation records, record hex, and hashes. The PE image itself is not rewritten by NC.3B.3B.
+
+### 12.2 Exact-head Windows evidence
+
+**Canonical PR workflow:** [Run #16 — 47433382920](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47433382920)  
+**Exact source head:** `8445605f362d15aab6bba4575805fd8590ed225b`  
+**Event:** `pull_request`  
+**Conclusion:** `success`; all 20 job and post-job steps completed successfully, with no failed or skipped workflow steps.
+
+Encoder qualification:
+- **54 passed, 0 failed** in the NC.3B.3B encoder suite.
+- DLL integration: four function records, 52 sidecar bytes; independent verifier PASS.
+- EXE integration: one compiler entry record, 12 sidecar bytes; independent verifier PASS.
+- Both fixtures retained a zero PE Exception Directory index 3; the encoder made no `.pdata` or `.xdata` section changes.
+- Golden encodings cover the frame header and ordering, PUSH_NONVOL, SET_FPREG, ALLOC_SMALL, ALLOC_LARGE opinfo 0/1, SAVE_NONVOL, SAVE_NONVOL_FAR, odd-slot padding, and DWORD alignment.
+- Negative cases cover volatile/RSP register rejection, allocation bounds/alignment/overflow, unsupported operations, duplicate/out-of-range CodeOffsets, oversized prologues, and invalid frame-register/offset configuration.
+- The independent decoder verified emitted DLL and EXE records and their manifest representations.
+
+Inherited frozen regression matrix, all passing on that same exact PR head:
+
+| Suite | Result |
+|---|---:|
+| NC.3B.3A function ownership/prologue/epilogue | 57 passed / 0 failed / 0 skipped |
+| NC.3A contract | 62 / 62 |
+| R2.6 | 170 / 170 |
+| R2.7.1–R2.7.10 | 158 / 158 |
+| Stage 7A | 23 / 23 |
+| NC.3B.1 stack probe | 4 / 4 |
+| NC.3B.2 RBX ABI and caller sentinel | 12 / 12 |
+| PE32+ DLL export profile | 26 / 26 |
+| Native DLL host invocation | 33 / 33 |
+| Win64 string pointer/length ABI | 11 / 11 |
+
+**Artifact:** `nc3b3b-unwind-encoder-47433382920-attempt-1`  
+Artifact ID: `15895000258` · Size: `137,350` bytes · SHA-256: `1ef41516d48a6e31609b53059b81b78f3172485af3f279faa21742f7a891be09`.
+
+### 12.3 Disposition and strict scope boundary
+
+**NC.3B.3B encoder implementation and exact-head Windows qualification: PASS** at `8445605f362d15aab6bba4575805fd8590ed225b`. This is an encoder/sidecar qualification, not a Windows OS unwind qualification and not a PE exception-directory integration.
+
+- No `.pdata` or `.xdata` is emitted.
+- PE Optional Header Exception Directory index 3 remains zero and is asserted by the tests.
+- No final image RVAs are assigned to the records.
+- No `RtlLookupFunctionEntry` or `RtlVirtualUnwind` test of Sharnou-generated static metadata has been run.
+- No change to the executable import table is authorized.
+- No CPUID or XGETBV instruction is emitted or executed.
+- PR #160 remains OPEN / DRAFT / UNMERGED pending source review.
+
+The next implementation milestone is NC.3B.3C: consume these deterministic sidecars only after final PE function layout, assign final RVAs, append `.xdata` and sorted image-relative `.pdata`, set Exception Directory index 3, and independently verify that the pre-existing import/export/relocation layout remains intact.
