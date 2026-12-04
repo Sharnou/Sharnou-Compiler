@@ -157,3 +157,8 @@ The current permission-request preparation and routing disposition are tracked i
 - [Contact routing and chain-of-custody controls](Docs/H4.0-E.3.6.5-R1.3-R1.4-Contact-Routing-and-Chain-of-Custody.md)
 
 These are unsent drafts. Intel's official permission-request email is identified in its Terms §6.4. AMD's official contact directory is available, but a direct external IP-permission intake has not been verified. Do not send requests until applicant identity and authority are completed and the AMD route is confirmed. All normative-source and downstream decoder gates remain blocked.
+
+
+## E.3.6.5 GitHub source repository audit
+
+See [GitHub source-repository audit: Intel SDM preview and AMD64/PPR discovery](Docs/H4.0-E.3.6.5.5-GitHub-Source-Repository-Audit.md). This is a discovery-only report: the Intel `intel/SDM` repository is a Version 92-based preview with documented completeness/accuracy gaps and no blanket data-processing license; the AMD GitHub repositories located are narrow implementation/reference projects, not a complete authoritative APM/PPR archive. No source payload was ingested and no normative gate was promoted.
