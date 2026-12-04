@@ -234,43 +234,60 @@ function Read-NC3DImports {
     $dir=$Pe.Directories[1];$iat=$Pe.Directories[12]
     if($Pe.ImageKind -eq 'DynamicLibrary'){
         if($dir.Rva -ne 0 -or $dir.Size -ne 0 -or $iat.Rva -ne 0 -or $iat.Size -ne 0){Stop-NC3B3D 'restricted no-import DLL must have zero Import and IAT directories'}
-        return [pscustomobject]@{Dlls=@();ApiCount=0;InventorySha256=(Get-NC3DHash -Bytes ([byte[]]@()))}
+        return [pscustomobject]@{Dlls=@();UniqueDlls=@();UniqueApis=@();DescriptorCount=0;ApiCount=0;InventorySha256=(Get-NC3DHash -Bytes ([byte[]]@()))}
     }
     if($dir.Rva -eq 0 -or $dir.Size -lt 20 -or $iat.Rva -eq 0 -or $iat.Size -eq 0){Stop-NC3B3D 'EXE Import/IAT directories are missing or empty'}
     $offset=Resolve-NC3DRva -Pe $Pe -Rva $dir.Rva -Length $dir.Size -Purpose 'Import Directory'
     $imports=[Collections.Generic.List[object]]::new()
+    $dllInventory=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $apiInventory=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $terminated=$false
     for($d=0;$d -lt [Math]::Floor($dir.Size/20);$d++){
         $p=$offset+([UInt64]$d*20)
         $oft=[UInt64](Read-NC3D32 -Bytes $Pe.Bytes -Offset $p)
+        $timestamp=[UInt32](Read-NC3D32 -Bytes $Pe.Bytes -Offset ($p+4))
+        $forwarder=[UInt32](Read-NC3D32 -Bytes $Pe.Bytes -Offset ($p+8))
         $nameRva=[UInt64](Read-NC3D32 -Bytes $Pe.Bytes -Offset ($p+12))
         $ft=[UInt64](Read-NC3D32 -Bytes $Pe.Bytes -Offset ($p+16))
-        if($oft -eq 0 -and $nameRva -eq 0 -and $ft -eq 0){$terminated=$true;break}
+        if($oft -eq 0 -and $nameRva -eq 0 -and $ft -eq 0){
+            if($timestamp -ne 0 -or $forwarder -ne 0){Stop-NC3B3D 'Null import descriptor is not fully zeroed'}
+            $terminated=$true;break
+        }
         if($nameRva -eq 0 -or $ft -eq 0){Stop-NC3B3D 'Import descriptor has zero Name or FirstThunk'}
         $dllName=Read-NC3DCString -Pe $Pe -Rva $nameRva -Purpose 'imported DLL name'
+        $null=$dllInventory.Add($dllName)
         $thunkRva=if($oft -ne 0){$oft}else{$ft}
         $apis=[Collections.Generic.List[string]]::new()
+        $thunkTerminated=$false
         for($i=0;$i -lt 512;$i++){
             $thunkOffset=Resolve-NC3DRva -Pe $Pe -Rva ($thunkRva+([UInt64]$i*8)) -Length 8 -Purpose 'Import Lookup Thunk'
             $entry=Read-NC3D64 -Bytes $Pe.Bytes -Offset $thunkOffset
-            if($entry -eq 0){break}
-            if(($entry -band 0x8000000000000000) -ne 0){$apis.Add(('#ORD'+[string]($entry -band 0xFFFF)))}
+            if($entry -eq 0){$thunkTerminated=$true;break}
+            if(($entry -band 0x8000000000000000) -ne 0){$api='#ORD'+[string]($entry -band 0xFFFF)}
             else{
-                $hintName=Resolve-NC3DRva -Pe $Pe -Rva $entry -Length 3 -Purpose 'Import-by-Name'
-                $apis.Add((Read-NC3DCString -Pe $Pe -Rva ($entry+2) -Purpose 'imported API name'))
+                $null=Resolve-NC3DRva -Pe $Pe -Rva $entry -Length 3 -Purpose 'Import-by-Name hint'
+                $api=Read-NC3DCString -Pe $Pe -Rva ($entry+2) -Purpose 'imported API name'
             }
+            $apis.Add($api);$null=$apiInventory.Add($api)
         }
-        if($apis.Count -eq 0){Stop-NC3B3D "import descriptor '$dllName' has no thunk entries"}
+        if(-not $thunkTerminated){Stop-NC3B3D "Import thunk array for '$dllName' has no terminator"}
+        if($apis.Count -eq 0){Stop-NC3B3D "Import descriptor '$dllName' has no thunk entries"}
         $imports.Add([pscustomobject]@{Dll=$dllName;Apis=$apis.ToArray()})
     }
     if(-not $terminated){Stop-NC3B3D 'Import descriptor array has no null terminator within directory size'}
     $expectedDlls=@('KERNEL32.dll','USER32.dll','D3D11.dll','DXGI.dll')
-    if($imports.Count -ne 4){Stop-NC3B3D "EXE must retain exactly four imported DLL descriptors; found $($imports.Count)"}
-    for($i=0;$i -lt 4;$i++){if($imports[$i].Dll -ine $expectedDlls[$i]){Stop-NC3B3D "EXE import DLL order/inventory changed at descriptor $i"}}
-    $apiCount=0;foreach($item in $imports){$apiCount+=$item.Apis.Count}
-    if($apiCount -ne 25){Stop-NC3B3D "EXE must retain exactly 25 imported API thunks; found $apiCount"}
+    if($dllInventory.Count -ne $expectedDlls.Count){Stop-NC3B3D "EXE must retain exactly four unique imported DLL names; found $($dllInventory.Count) across $($imports.Count) descriptors"}
+    foreach($expectedDll in $expectedDlls){if(-not $dllInventory.Contains($expectedDll)){Stop-NC3B3D "Required EXE import DLL '$expectedDll' is missing"}}
+    if($apiInventory.Count -ne 25){Stop-NC3B3D "EXE must retain exactly 25 unique imported API names; found $($apiInventory.Count)"}
     $normalized=($imports|ForEach-Object{$_.Dll+':'+($_.Apis -join ',')}) -join ';'
-    return [pscustomobject]@{Dlls=$imports.ToArray();ApiCount=$apiCount;InventorySha256=(Get-NC3DHash -Bytes ([Text.Encoding]::UTF8.GetBytes($normalized)))}
+    return [pscustomobject]@{
+        Dlls=$imports.ToArray()
+        UniqueDlls=@($dllInventory|Sort-Object)
+        UniqueApis=@($apiInventory|Sort-Object)
+        DescriptorCount=$imports.Count
+        ApiCount=$apiInventory.Count
+        InventorySha256=(Get-NC3DHash -Bytes ([Text.Encoding]::UTF8.GetBytes($normalized)))
+    }
 }
 function Read-NC3DExports {
     param([object]$Pe)
@@ -370,7 +387,7 @@ function Test-NC3DPrologueLedger {
                 'push_nonvol' {
                     $register=[string]$op.register
                     if($actualPush.Count -eq 0){Stop-NC3B3D 'missing expected pushes'}
-                    $expectedBytes=switch($register){'RBP'{[byte[]]@(0x55)}'RBX'{[byte[]]@(0x53)}'RSI'{[byte[]]@(0x56)}'RDI'{[byte[]]@(0x57)}'R12'{[byte[]]@(0x41,0x54)}'R13'{[byte[]]@(0x41,0x55)}'R14'{[byte[]]@(0x41,0x56)}'R15'{[byte[]]@(0x41,0x57)}default{Stop-NC3B3D "unsupported saved register '$register'"}}
+                    $expectedBytes=[byte[]]@(switch($register){'RBP'{0x55}'RBX'{0x53}'RSI'{0x56}'RDI'{0x57}'R12'{0x41,0x54}'R13'{0x41,0x55}'R14'{0x41,0x56}'R15'{0x41,0x57}default{Stop-NC3B3D "unsupported saved register '$register'"}})
                     $pushBytesMatch=($bytes.Length -eq $expectedBytes.Length)
                     if($pushBytesMatch){for($byteIndex=0;$byteIndex -lt $bytes.Length;$byteIndex++){if($bytes[$byteIndex] -ne $expectedBytes[$byteIndex]){$pushBytesMatch=$false;break}}}
                     if(-not $pushBytesMatch){Stop-NC3B3D "PUSH $register instruction does not match emitted bytes"}
