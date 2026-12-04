@@ -178,3 +178,11 @@ See [E.3.6.5.6 — AMD / ROCm GitHub Repository Audit and No-Contact Source Pivo
 - [NC.2 AOCL-Utils CPUID source-boundary ledger](Docs/H4.0-E.3.6.5.6.2-AOCL-Utils-CPUID-Source-Boundary.json)
 - [NC.2 CPUID boundary validator and tests](Tools/NC_2/aocl_cpuid_boundary.py)
 - [NC.2 tracking issue #147](https://github.com/Sharnou/Sharnou-Compiler/issues/147)
+
+## NC.3 — Sharnou-native AMD64 processor observation
+
+- [NC.3 design](Docs/NC.3-Sharnou-Native-AMD64-Processor-Observation-Design.md)
+- [NC.3 machine-readable contract](Docs/NC.3-Processor-Observation-Contract.json)
+- [NC.3 tracking issue #149](https://github.com/Sharnou/Sharnou-Compiler/issues/149)
+
+NC.3 is design-only. It specifies exact CPUID leaf/subleaf requests, atomic EAX/EBX/ECX/EDX results, separate CPUID-reported and OS-usable feature states, gated XGETBV/XCR0 checks, Windows processor-group/logical-processor snapshots, explicit outcomes, and mandatory REA licensing/provenance review. It does not implement or execute CPUID/XGETBV or qualify a native runtime.
