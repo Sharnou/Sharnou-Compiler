@@ -30,26 +30,26 @@ function Assert-Bytes {
 function Get-PushBytes {
     param([string]$Register)
     switch($Register) {
-        'RBX' { return [byte[]]@(0x53) }
-        'RSI' { return [byte[]]@(0x56) }
-        'RDI' { return [byte[]]@(0x57) }
-        'R12' { return [byte[]]@(0x41,0x54) }
-        'R13' { return [byte[]]@(0x41,0x55) }
-        'R14' { return [byte[]]@(0x41,0x56) }
-        'R15' { return [byte[]]@(0x41,0x57) }
+        'RBX' { return ,([byte[]]@(0x53)) }
+        'RSI' { return ,([byte[]]@(0x56)) }
+        'RDI' { return ,([byte[]]@(0x57)) }
+        'R12' { return ,([byte[]]@(0x41,0x54)) }
+        'R13' { return ,([byte[]]@(0x41,0x55)) }
+        'R14' { return ,([byte[]]@(0x41,0x56)) }
+        'R15' { return ,([byte[]]@(0x41,0x57)) }
         default { Stop-Verify "unsupported pushed nonvolatile register '$Register'" }
     }
 }
 function Get-PopBytes {
     param([string]$Register)
     switch($Register) {
-        'RBX' { return [byte[]]@(0x5B) }
-        'RSI' { return [byte[]]@(0x5E) }
-        'RDI' { return [byte[]]@(0x5F) }
-        'R12' { return [byte[]]@(0x41,0x5C) }
-        'R13' { return [byte[]]@(0x41,0x5D) }
-        'R14' { return [byte[]]@(0x41,0x5E) }
-        'R15' { return [byte[]]@(0x41,0x5F) }
+        'RBX' { return ,([byte[]]@(0x5B)) }
+        'RSI' { return ,([byte[]]@(0x5E)) }
+        'RDI' { return ,([byte[]]@(0x5F)) }
+        'R12' { return ,([byte[]]@(0x41,0x5C)) }
+        'R13' { return ,([byte[]]@(0x41,0x5D)) }
+        'R14' { return ,([byte[]]@(0x41,0x5E)) }
+        'R15' { return ,([byte[]]@(0x41,0x5F)) }
         default { Stop-Verify "unsupported popped nonvolatile register '$Register'" }
     }
 }
@@ -160,7 +160,7 @@ foreach($fn in $functions) {
     Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $start -Length 1) -Expected ([byte[]]@(0x55)) -Message "mandatory PUSH RBP missing for $id"
     $pushCursor=$start+1
     foreach($register in $extra) {
-        $push=Get-PushBytes -Register ([string]$register)
+        $push=[byte[]]@(Get-PushBytes -Register ([string]$register))
         Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $pushCursor -Length $push.Length) -Expected $push -Message "prologue PUSH $register missing or misordered for $id"
         $pushCursor += $push.Length
     }
@@ -172,7 +172,7 @@ foreach($fn in $functions) {
     $expectedPushOffset=0
     for($pushIndex=0;$pushIndex -lt $expectedPushRegisters.Count;$pushIndex++) {
         $register=[string]$expectedPushRegisters[$pushIndex]
-        $pushBytes=if($register -eq 'RBP') { [byte[]]@(0x55) } else { Get-PushBytes -Register $register }
+        if($register -eq 'RBP') { $pushBytes=[byte[]]@(0x55) } else { $pushBytes=[byte[]]@(Get-PushBytes -Register $register) }
         Assert-True ([string]$pushOps[$pushIndex].register -ceq $register) "push_nonvol ledger order mismatch for $id"
         Assert-True ([int]$pushOps[$pushIndex].instruction_start -eq $expectedPushOffset) "push_nonvol ledger start mismatch for $id"
         Assert-True ([int]$pushOps[$pushIndex].instruction_end -eq ($expectedPushOffset+$pushBytes.Length)) "push_nonvol ledger extent mismatch for $id"
