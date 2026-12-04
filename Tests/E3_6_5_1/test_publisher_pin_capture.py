@@ -14,6 +14,7 @@ from Tools.E3_6_5_1.capture_publisher_notice_pins import (
     BINPREY_PINNED_COMMIT,
     ISA_X86_PUBLISHER_DECLARED_SHA256,
     LLVM_UPSTREAM_LICENSE_SHA256,
+    CLANG_UPSTREAM_LICENSE_SHA256,
     MAX_TOTAL_BYTES,
     SOURCES,
     XED_UPSTREAM_LICENSE_SHA256,
@@ -125,15 +126,28 @@ class PublisherPinCaptureTests(unittest.TestCase):
     def test_license_text_checks_fail_closed_on_invalid_utf8(self):
         self.assertFalse(capture_module._contains(b"\xffCC0 1.0", "CC0 1.0"))
 
-    def test_llvm_site_copy_must_match_llvm_not_clang_license(self):
+    def test_site_llvm_license_copy_matches_clang_headers_subtree_pin(self):
         captured = self._capture()
-        llvm_item = next(x for x in captured if x["id"] == "x86-64-net-llvm-license")
-        clang_digest = "e" * 64
-        llvm_item["sha256"] = clang_digest
+        site_copy = next(x for x in captured if x["id"] == "x86-64-net-llvm-license")
+        clang_subtree_digest = "e" * 64
+        site_copy["sha256"] = clang_subtree_digest
         with patch.object(capture_module, "LLVM_UPSTREAM_LICENSE_SHA256", "f" * 64), \
-             patch.object(capture_module, "CLANG_UPSTREAM_LICENSE_SHA256", clang_digest):
+             patch.object(capture_module, "CLANG_UPSTREAM_LICENSE_SHA256", clang_subtree_digest):
             evaluation = evaluate_capture(captured)
-        self.assertFalse(evaluation["checks"]["x86_site_llvm_license_matches_b0_upstream_sha256"])
+        self.assertTrue(
+            evaluation["checks"]["x86_site_llvm_license_copy_matches_clang_headers_subtree_b0_sha256"]
+        )
+
+    def test_site_llvm_license_copy_rejects_root_llvm_digest_when_clang_subtree_is_expected(self):
+        captured = self._capture()
+        site_copy = next(x for x in captured if x["id"] == "x86-64-net-llvm-license")
+        site_copy["sha256"] = "f" * 64
+        with patch.object(capture_module, "LLVM_UPSTREAM_LICENSE_SHA256", "f" * 64), \
+             patch.object(capture_module, "CLANG_UPSTREAM_LICENSE_SHA256", "e" * 64):
+            evaluation = evaluate_capture(captured)
+        self.assertFalse(
+            evaluation["checks"]["x86_site_llvm_license_copy_matches_clang_headers_subtree_b0_sha256"]
+        )
 
     def test_fixed_xed_upstream_digest_is_sha256_not_git_blob_id(self):
         self.assertEqual(len(XED_UPSTREAM_LICENSE_SHA256), 64)
@@ -202,11 +216,11 @@ class PublisherPinCaptureTests(unittest.TestCase):
         xed_body = next(x["_body_for_validation"] for x in captured if x["id"] == "x86-64-net-xed-license")
         llvm_body = next(x["_body_for_validation"] for x in captured if x["id"] == "x86-64-net-llvm-license")
         with patch.object(capture_module, "XED_UPSTREAM_LICENSE_SHA256", hashlib.sha256(xed_body).hexdigest()), \
-             patch.object(capture_module, "LLVM_UPSTREAM_LICENSE_SHA256", hashlib.sha256(llvm_body).hexdigest()), \
-             patch.object(capture_module, "CLANG_UPSTREAM_LICENSE_SHA256", "f" * 64):
+             patch.object(capture_module, "LLVM_UPSTREAM_LICENSE_SHA256", "f" * 64), \
+             patch.object(capture_module, "CLANG_UPSTREAM_LICENSE_SHA256", hashlib.sha256(llvm_body).hexdigest()):
             evaluation = evaluate_capture(captured)
         self.assertTrue(evaluation["checks"]["x86_site_xed_license_matches_b0_upstream_sha256"])
-        self.assertTrue(evaluation["checks"]["x86_site_llvm_license_matches_b0_upstream_sha256"])
+        self.assertTrue(evaluation["checks"]["x86_site_llvm_license_copy_matches_clang_headers_subtree_b0_sha256"])
         self.assertFalse(evaluation["binprey_rights_chain_verified"])
         self.assertFalse(evaluation["b1_gate_met"])
         self.assertFalse(evaluation["b2_authorized"])

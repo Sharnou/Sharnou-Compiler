@@ -134,7 +134,12 @@
         "clang_license_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
         "clang_license_hash_status": "VERIFIED_UTF8_FILE_CONTENT",
         "amd_ppr_derived_cpu_data_present": true,
-        "amd_ppr_exclusion_required": true
+        "amd_ppr_exclusion_required": true,
+        "site_llvm_license_copy_source_path": "clang/LICENSE.TXT",
+        "site_llvm_license_copy_source_commit": "85ac560262434c9ccfc0c183ec22d4138ed647fb",
+        "site_llvm_license_copy_source_bytes": 15140,
+        "site_llvm_license_copy_source_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+        "site_llvm_license_copy_source_git_blob": "24806ab4c9eb291db4d28e159901f7a0901b9fd1"
       },
       "claimed_license": {
         "identifier": "MIXED_CC-BY-4.0_APACHE-2.0_APACHE-2.0-WITH-LLVM-EXCEPTIONS",
@@ -144,7 +149,7 @@
       },
       "provenance": {
         "status": "PARTIAL_WITH_UPSTREAM_LICENSE_PINS",
-        "summary": "The publisher's about page (updated 2026-11-11) says insn.json is 4.9 MB and is generated from Intel XED v2026.08.23 commit 0bcb6237345c5066726dcc08b3d87928df3b5b26 and Clang 23.1.2 commit 85ac560262434c9ccfc0c183ec22d4138ed647fb. It describes field classes and split licensing: site-authored summaries under CC BY 4.0, XED-derived forms/encodings/operands/flags/exceptions/attributes/ISA metadata under Apache-2.0, and Clang-derived intrinsic data under Apache-2.0 with LLVM Exceptions. The two-line insn-NOTICE.txt was text-inspected and identifies XED and Clang provenance, but its raw bytes/hash and insn.json bytes/hash remain unpinned. Exact upstream XED and LLVM/Clang LICENSE files are pinned and SHA-256 recorded. CPU/processor mapping includes AMD Zen 3–Zen 6 fields sourced from AMD Processor Programming References; those fields must be excluded. No dataset file was ingested."
+        "summary": "The publisher's about page (updated 2026-11-11) says insn.json is 4.9 MB and is generated from Intel XED v2026.08.23 commit 0bcb6237345c5066726dcc08b3d87928df3b5b26 and Clang 23.1.2 commit 85ac560262434c9ccfc0c183ec22d4138ed647fb. It describes field classes and split licensing: site-authored summaries under CC BY 4.0, XED-derived forms/encodings/operands/flags/exceptions/attributes/ISA metadata under Apache-2.0, and Clang-derived intrinsic data under Apache-2.0 with LLVM Exceptions. The two-line insn-NOTICE.txt was text-inspected and identifies XED and Clang provenance, but its raw bytes/hash and insn.json bytes/hash remain unpinned. Exact upstream XED and LLVM/Clang LICENSE files are pinned and SHA-256 recorded. CPU/processor mapping includes AMD Zen 3–Zen 6 fields sourced from AMD Processor Programming References; those fields must be excluded. No dataset file was ingested. Source-path reconciliation: the publisher's About page states that C intrinsics are derived from Clang 23.1.2 x86 headers at commit 85ac560262434c9ccfc0c183ec22d4138ed647fb. The site-served /licenses/llvm-LICENSE.txt response captured on 2026-12-03 was 15,140 bytes and its SHA-256 equals the exact clang/LICENSE.TXT file at that commit (ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47), not the distinct 15,141-byte LLVM root LICENSE.TXT (8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee). The endpoint is therefore mapped to the Clang source-subtree license for byte-identity verification; this technical mapping is not a rights or legal-sufficiency adjudication."
       },
       "quality": {
         "role": "CORROBORATIVE_REFERENCE_ONLY",
@@ -423,6 +428,26 @@
         "corpus_admission": "NONE",
         "normative_vector_count": 0,
         "normative_corpus_status": "NOT_FROZEN"
+      },
+      "latest_b1_copy_mapping_adjudication": {
+        "reviewed_at": "2026-12-04",
+        "status": "TECHNICAL_SOURCE_PATH_MAPPING_RESOLVED_PENDING_EXACT_HEAD_RECAPTURE",
+        "publisher_about_url": "https://x86-64.net/about/",
+        "publisher_license_endpoint": "https://x86-64.net/licenses/llvm-LICENSE.txt",
+        "publisher_declared_intrinsic_source": "Clang x86 headers",
+        "publisher_declared_clang_revision": "23.1.2",
+        "upstream_commit": "85ac560262434c9ccfc0c183ec22d4138ed647fb",
+        "selected_upstream_license_path": "clang/LICENSE.TXT",
+        "selected_upstream_license_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+        "selected_upstream_license_bytes": 15140,
+        "distinct_llvm_root_license_sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+        "prior_capture_commit": "6290850363decce7f5945a8394b6705b1d670b30",
+        "prior_capture_report_sha256": "71cb3f81728326b4b5961956111feaf12100fae89c647155bc1d6369f07e34c1",
+        "observed_site_copy_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+        "observed_site_copy_bytes": 15140,
+        "conclusion": "PRIOR_EXIT_4_WAS_CAUSED_BY_COMPARISON_TO_WRONG_UPSTREAM_PATH_FOR_CLANG_HEADER_DERIVATIVE",
+        "rights_or_legal_conclusion": "NONE",
+        "requalification_required": true
       }
     },
     "source_pin_supplement": {
@@ -460,6 +485,21 @@
           "bytes": 1064,
           "sha256": "71096769a522aff286c5da52fcb6da12b0c6d1c4ffeae5ed02111b6825ac49cc",
           "git_blob": "bdb1981ea27764f4c83cba0a73778fa81b3e2b85"
+        },
+        "x86_64_net_site_llvm_license_copy": {
+          "publisher_url": "https://x86-64.net/licenses/llvm-LICENSE.txt",
+          "publisher_about_url": "https://x86-64.net/about/",
+          "repository": "llvm/llvm-project",
+          "commit": "85ac560262434c9ccfc0c183ec22d4138ed647fb",
+          "source_path": "clang/LICENSE.TXT",
+          "bytes": 15140,
+          "sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+          "git_blob": "24806ab4c9eb291db4d28e159901f7a0901b9fd1",
+          "observed_site_response_sha256": "ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47",
+          "observed_site_response_bytes": 15140,
+          "matching": "EXACT_SHA256_AND_BYTE_COUNT",
+          "mapping_basis": "Publisher About page states intrinsic signatures are derived from Clang x86 headers pinned to this commit; the observed site response is byte-identical to the Clang subdirectory LICENSE.TXT.",
+          "rights_adjudication": "NOT_MADE"
         }
       },
       "still_missing": [
@@ -469,9 +509,9 @@
         "ISA Database x86.json raw bytes and independent SHA-256 verification",
         "x86-64.net insn-NOTICE.txt raw SHA-256",
         "x86-64.net insn.json raw SHA-256",
-        "x86-64.net site-served license copies compared byte-for-byte to upstream license files",
         "BinPrey dataset license artifact or contributor rights chain",
-        "BinPrey selected Parquet object hashes and generator lineage per CPU subset"
+        "BinPrey selected Parquet object hashes and generator lineage per CPU subset",
+        "fresh exact-head metadata capture with the corrected Clang source-subtree license mapping"
       ],
       "no_candidate_data_downloaded": true
     },

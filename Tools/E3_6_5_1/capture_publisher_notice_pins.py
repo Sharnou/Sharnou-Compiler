@@ -123,7 +123,7 @@ REQUIRED_CONTENT_CHECKS = (
     "x86_about_mentions_mixed_license_and_dataset",
     "x86_notice_identifies_pinned_xed_and_clang",
     "x86_site_xed_license_matches_b0_upstream_sha256",
-    "x86_site_llvm_license_matches_b0_upstream_sha256",
+    "x86_site_llvm_license_copy_matches_clang_headers_subtree_b0_sha256",
     "binprey_card_revision_is_immutable",
     "binprey_card_declares_mit_metadata",
 )
@@ -294,8 +294,13 @@ def evaluate_capture(captured: list[dict[str, Any]]) -> dict[str, Any]:
         xed_copy.get("sha256") == XED_UPSTREAM_LICENSE_SHA256
     )
     llvm_copy_hash = by_id.get("x86-64-net-llvm-license", {}).get("sha256")
-    checks["x86_site_llvm_license_matches_b0_upstream_sha256"] = (
-        llvm_copy_hash == LLVM_UPSTREAM_LICENSE_SHA256
+    # The publisher states that its intrinsic data comes from Clang's x86
+    # headers, not from the LLVM monorepo root as a whole. At the pinned
+    # LLVM Project revision, the applicable source-subtree license is
+    # clang/LICENSE.TXT. The site's legacy "llvm-LICENSE.txt" filename is
+    # therefore checked against that exact source-path pin.
+    checks["x86_site_llvm_license_copy_matches_clang_headers_subtree_b0_sha256"] = (
+        llvm_copy_hash == CLANG_UPSTREAM_LICENSE_SHA256
     )
 
     card_bytes = bodies.get("binprey-pinned-dataset-card")

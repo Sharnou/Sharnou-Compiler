@@ -2276,3 +2276,16 @@ The four publisher-pin implementation paths are integrated on feature branch `au
 The capture failure is an observed publisher-copy identity discrepancy, not a test-suite failure and not license adjudication. The contract and source-audit evidence record preserve the mismatch without relaxing the content gate.
 
 PR #128 remains OPEN / DRAFT / UNMERGED. B.1 rights/provenance remains unresolved; B.2 remains blocked; no dataset payload was requested or ingested; corpus remains 0 / NOT_FROZEN; Decoder A/B and DPRB remain unqualified.
+
+
+## 2026-12-04 — E.3.6.5.1-B.1.P.2.2 source-path mapping correction
+
+The exact-head Windows metadata capture on `6290850363decce7f5945a8394b6705b1d670b30` revealed that the site endpoint named `llvm-LICENSE.txt` served 15,140 bytes whose SHA-256 matches the pinned LLVM Project subdirectory file `clang/LICENSE.TXT`, not the distinct 15,141-byte repository-root `LICENSE.TXT`. The prior comparator bound the site endpoint to the wrong upstream path for the publisher's declared source data.
+
+The publisher's About page states that its C intrinsic data comes from Clang's x86 headers at Clang 23.1.2 commit `85ac560262434c9ccfc0c183ec22d4138ed647fb` and that the intrinsic lists/signatures are derived from those headers. At that commit, the pinned `clang/LICENSE.TXT` is 15,140 bytes, SHA-256 `ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47`, Git blob `24806ab4c9eb291db4d28e159901f7a0901b9fd1`. The publisher response has the same exact byte count and digest. The LLVM root file remains separately pinned at 15,141 bytes, SHA-256 `8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee`.
+
+This is a source-path/byte-identity mapping correction only. It is not a legal opinion, a rights-chain grant, or approval of any dataset use. The capture comparator and tests are being updated to require the Clang source-subtree digest for that site endpoint, and a new exact-head Windows capture is required.
+
+The updated regression suite now has **38 publisher-capture tests + 14 source-eligibility tests = 52 integrated tests**. The next exact-head run must record all 52 tests, metadata response hashes, the corrected license-copy check, the two optional BinPrey 404s if still observed, and the capture report artifact hash.
+
+B.1 remains PARTIAL_BLOCKED pending the new capture plus independent ISA NOTICE/field review, BinPrey contributor-rights reconciliation, and activity-scope adjudication. B.2 remains BLOCKED_NO_DATA_FETCH_OR_HASH_ATTEMPTED. No candidate dataset payload has been requested or ingested. Normative allowlist and corpus remain zero / NOT_FROZEN. Decoder A/B and DPRB remain unqualified.
