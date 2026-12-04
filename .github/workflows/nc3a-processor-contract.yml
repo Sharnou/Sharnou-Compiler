@@ -1,0 +1,75 @@
+name: NC.3A Processor Observation Contract
+
+on:
+  push:
+    branches:
+      - nc3a/processor-contract-validation
+    paths:
+      - 'Docs/NC.3-Processor-Observation-Contract.json'
+      - 'Docs/NC.3-Sharnou-Native-AMD64-Processor-Observation-Design.md'
+      - 'Schemas/NC3/**'
+      - 'Tools/NC_3A/**'
+      - 'Tests/NC_3A/**'
+      - '.github/workflows/nc3a-processor-contract.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nc3a-processor-contract-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-contract:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.sha }}
+      EXPECTED_HEAD_REF: ${{ github.ref_name }}
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+
+      - name: Verify exact branch and checkout identity
+        shell: pwsh
+        run: |
+          $expectedBranch = 'nc3a/processor-contract-validation'
+          if ($env:EXPECTED_HEAD_REF -ne $expectedBranch) { throw "Unexpected branch: $env:EXPECTED_HEAD_REF" }
+          $checkedOutHead = (git rev-parse HEAD).Trim()
+          if ($checkedOutHead -ne $env:EXPECTED_HEAD_SHA) { throw "Checkout $checkedOutHead != expected $env:EXPECTED_HEAD_SHA" }
+          "QUALIFIED_SOURCE_HEAD=$checkedOutHead" >> $env:GITHUB_ENV
+          "Exact NC.3A source head: $checkedOutHead" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Verify pre-provisioned runner Python (no installation)
+        shell: pwsh
+        run: |
+          python --version
+          if ($LASTEXITCODE -ne 0) { throw 'Pre-provisioned CI Python is unavailable; do not install a replacement.' }
+
+      - name: Run dependency-free schema and adversarial tests
+        shell: pwsh
+        run: |
+          python -I -S .\Tests\NC_3A\run_tests.py --report .\Build\NC_3A\qualification-report.json
+          if ($LASTEXITCODE -ne 0) { throw 'NC.3A contract validation failed.' }
+
+      - name: Publish qualification summary
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path '.\Build\NC_3A\qualification-report.json') {
+            Get-Content '.\Build\NC_3A\qualification-report.json' -Raw
+          } else {
+            'NC.3A report was not generated.' | Write-Output
+          }
+
+      - name: Upload metadata-only qualification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nc3a-contract-validation-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: Build/NC_3A/qualification-report.json
+          if-no-files-found: warn
+          retention-days: 90

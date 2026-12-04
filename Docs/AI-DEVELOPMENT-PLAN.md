@@ -1311,3 +1311,14 @@ The AOCL-Utils CPUID source/dependency audit is **WINDOWS_CI_PASS_19_OF_19** on 
 The three-file BSD-3-Clause pure-C CPUID core remains a source-reuse candidate only; no source was imported, built, or run. SimNow remains quarantined. The entire AOCL repository license census remains PARTIAL_OPEN.
 
 **Next proposed action: NC.3 design-only Sharnou-native CPUID observation contract.** Define leaf/subleaf preservation, four-register result structure, per-core selection/affinity semantics, raw CPUID feature presence versus OS-enabled usability, and explicit unsupported/error states. This is a design/test-contract task first; no source implementation or external-toolchain dependency is implied.
+
+
+## NC.3 — Sharnou-native AMD64 processor observation / NC.3A status
+
+The no-contact processor-observation path is tracked by [issue #149](https://github.com/Sharnou/Sharnou-Compiler/issues/149). NC.3 design artifacts define exact CPUID leaf/subleaf inputs, EAX/EBX/ECX/EDX atomic outputs, separate CPUID-reported and OS-usable feature states, gated XGETBV/XCR0 checks, Windows processor-group/per-logical-processor snapshots and explicit outcomes. REA remains mandatory before any external source or dataset is copied, adapted or redistributed; AOCL SimNow mock data remains quarantined.
+
+**NC.3A is WINDOWS_CI_PASS_62_OF_62** (static schema and adversarial validation only): run [47343719150](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47343719150), exact code/test/workflow head `54b1e164e3dbb7146a4ef41edd6e95c4ebf364a3`, Windows Server 2025, Python 3.12.10 pre-provisioned on runner; 62 passed, 0 failures, 0 errors, 0 skipped. Artifact [15847431149](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47343719150/artifacts/15847431149), 461 bytes; ZIP SHA-256 `8e12bafbcc8a4f72a0702bf0ebc06a77a684d6e3c1024322b84c357eeb4748ea`. The first run's uint64 schema-boundary defect was corrected and retained in the audit trail.
+
+User-PC policy: **Sharnou Engine.exe is the only program allowed to be downloaded and installed on the user's PC.** No external application, utility, package, driver, compiler, assembler, linker, toolchain or test runtime may be installed there. CI uses only pre-provisioned runner software; no package/toolchain installation.
+
+NC.3A does not execute CPUID/XGETBV, read XCR0, change affinity or qualify native behavior. NC.3B is the next scoped design/implementation gate and requires a separate Sharnou backend/import-table/ABI readiness review. E.3.6.5 source admission remains blocked; E.3.6.6 blocked; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.

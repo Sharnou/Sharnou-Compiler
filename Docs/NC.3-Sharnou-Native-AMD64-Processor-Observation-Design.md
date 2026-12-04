@@ -22,7 +22,7 @@ The system must distinguish:
 
 1. Sharnou-native implementation only. Use Sharnou language/compiler/runtime and its own PE32+ backend/linker.
 2. No C++ wrappers, C++ implementation path, CMake files, or CMake dependency.
-3. The user's PC must never need an external program download or installation. No external compiler, assembler, linker, CPU utility, SDK installer, package manager, driver, runtime, or third-party executable. Windows system APIs already supplied by the supported Windows installation are allowed after import-table and OS-version checks.
+3. The **only program permitted to be downloaded and installed on the user's PC is `Sharnou Engine.exe`**. No other standalone program, tool, installer, compiler, assembler, linker, CPU utility, SDK, package manager, driver, runtime, or third-party executable may be downloaded or installed on that PC. Required Sharnou capabilities must ship inside or be delivered by the Sharnou Engine product itself. Windows system APIs already supplied by the supported Windows installation are allowed after import-table and OS-version checks. GitHub-hosted CI may use runtimes already provisioned on its disposable runner, but must not install packages or bootstrap a toolchain and must not require those runtimes on the user's PC.
 4. No Intel/AMD contact.
 5. The Sharnou Reverse Engineering Audit (REA) is mandatory before any external code, dataset, profile, specification extract, or generated artifact is copied, adapted, or redistributed. Record exact origin, immutable revision, file path, file/blob hash and size, copyright holder, complete applicable license/notice, attribution and redistribution conditions, exclusions, and review decision. A repository-level license is not assumed to cover every file.
 6. No AOCL SimNow mock data is admitted. It remains quarantined until REA independently establishes provenance and licensing.
@@ -215,7 +215,7 @@ No API names or import declarations in this design constitute proof that the cur
 
 ## 9. Proposed implementation sequence after design review
 
-- **NC.3A — Contract schema and validator:** freeze request/result/status/feature/topology record shapes; adversarial tests for invalid states and false success.
+- **NC.3A — Contract schema and validator:** freeze request/result/status/feature/topology record shapes; adversarial tests for invalid states and false success. NC.3A is schema/contract validation only; it must not execute CPUID/XGETBV or change processor affinity.
 - **NC.3B — Sharnou CPUID leaf/subleaf primitive:** preserve EAX and ECX exactly and capture four outputs; positive and negative tests including nonzero subleaf.
 - **NC.3C — Maximum-leaf and per-leaf subleaf policy:** bounds and unknown-leaf behavior; no unreviewed feature names.
 - **NC.3D — XGETBV/XCR0 state observation:** gate XGETBV; record raw XCR0; feature-specific OS usability evaluation.
@@ -223,7 +223,7 @@ No API names or import declarations in this design constitute proof that the cur
 - **NC.3F — Processor identity/profile derivation:** vendor/family/model/stepping, hypervisor disclosure, raw observations and provenance-linked feature mappings.
 - **NC.3G — Exact-head Windows qualification:** Sharnou-native runtime tests, import-table verification, affinity/cleanup/error tests, and multi-group coverage where available.
 
-Each implementation phase needs a separate scope review and exact-head Windows evidence. Design approval does not authorize source import, normative decoder work, corpus freeze, DPRB, or E.3.6.11.
+NC.3A uses the Python standard library only on a pre-provisioned GitHub Windows runner; it does not ask the user to download or install Python or any other helper. The sole permitted user-PC downloaded/installed program is `Sharnou Engine.exe`. Each implementation phase needs a separate scope review and exact-head Windows evidence. Design approval does not authorize source import, normative decoder work, corpus freeze, DPRB, or E.3.6.11.
 
 ## 10. Authoritative design references and scope boundaries
 

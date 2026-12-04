@@ -117,5 +117,20 @@
     "windows_qualification": "NOT_RUN",
     "external_source_copy_count": 0,
     "external_program_download_count": 0
+  },
+  "user_pc_policy": {
+    "only_allowed_download_install_program": "Sharnou Engine.exe",
+    "all_other_program_download_install": "PROHIBITED",
+    "external_tools_on_user_pc": "PROHIBITED",
+    "external_compilers_assemblers_linkers_packages_drivers_cpu_utilities": "PROHIBITED",
+    "CI_runner_preprovisioned_runtime_only": "NO_INSTALLATION_OR_PACKAGE_BOOTSTRAP"
+  },
+  "nc3a": {
+    "status": "IMPLEMENTATION_IN_PROGRESS",
+    "scope": "CONTRACT_SCHEMA_AND_ADVERSARIAL_TESTS_ONLY",
+    "native_cpuid_execution": false,
+    "xgetbv_execution": false,
+    "processor_affinity_changes": false,
+    "external_source_import": false
   }
 }

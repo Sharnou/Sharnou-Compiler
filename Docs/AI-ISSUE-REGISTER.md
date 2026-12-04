@@ -1528,3 +1528,17 @@ Offline validator/tests/workflow added. Local preflight 15/15 passed on Python 3
 - Required contract: exact CPUID leaf/subleaf, atomic four-register result, separate CPUID_REPORTED/OS_USABLE states, guarded XGETBV/XCR0, per-logical-processor group-aware snapshots, affinity restoration, explicit failure statuses, and mandatory REA license/provenance gate.
 - Hard exclusions: C++ wrappers/source, CMake, third-party tools/programs, SimNow mock data, vendor contact, decoder/corpus promotion.
 - Normative E.3.6.5–E.3.6.11 gates remain unchanged and blocked as recorded in session state.
+
+
+## NC.3A — Processor observation schema and adversarial validation (2026-12-04)
+
+- Tracking design issue: [#149](https://github.com/Sharnou/Sharnou-Compiler/issues/149).
+- Separate implementation branch: `nc3a/processor-contract-validation`, based on `audit/h4-e36-2-decoder-contract` at `5438dab18ee7668595d1211842bc2e51820ad87f`. PR #128 branch was not advanced.
+- Exact code/test/workflow qualification head: `54b1e164e3dbb7146a4ef41edd6e95c4ebf364a3`; Windows Actions run [47343719150](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47343719150), job `145077993075`: **62/62 pass**, 0 failures, 0 errors, 0 skips, Windows Server 2025, Python 3.12.10 already present on runner.
+- Artifact [15847431149](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47343719150/artifacts/15847431149), ZIP SHA-256 `8e12bafbcc8a4f72a0702bf0ebc06a77a684d6e3c1024322b84c357eeb4748ea`.
+- Scope: closed JSON schema and pure-standard-library semantic validator for CPUID requests/results, feature state, XGETBV prerequisites, affinity records and processor snapshots. Adversarial coverage includes exact input pair preservation, four-register atomicity, invalid status/register combinations, OS_USABLE contradictions, XSAVE/OSXSAVE gate, uint64 exactness, affinity failure, topology changes, strict JSON and unknown properties.
+- Initial failed run 47343490231 identified the uint64 max rounding issue; correction made schema bound an exact integer. Run 47343711856 passed 58/58; final head passed 62/62.
+- PC rule: only `Sharnou Engine.exe` may be downloaded/installed on the user's PC. CI used a pre-provisioned runner runtime only; no package/toolchain installation. No external program was installed on user's PC.
+- Qualification is static contract enforcement only. No CPUID/XGETBV instruction, XCR0 read, affinity change, hardware profile, native Sharnou build or runtime test occurred.
+- REA remains mandatory for all external code/data/docs; preserve applicable copyrights, notices, licenses, attribution and redistribution conditions. No C++ wrapper, CMake, AOCL source, SimNow data or vendor contact.
+- Status: NC.3A WINDOWS_CI_PASS_62_OF_62; NC.3B NOT STARTED. E.3.6.5 admission BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.

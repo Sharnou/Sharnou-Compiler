@@ -29,6 +29,7 @@ Also inspect the current branch, latest commit, relevant open issues, open pull 
 - Sharnou must own its language frontend, native x64 backend, PE linker, runtime contracts, standard library, and Engine integration.
 - Never introduce MSVC, Clang, Visual Studio, MSBuild, an external assembler, an external linker, or a substitute compiler.
 - Do not assume an external SDK/toolchain exists on the user's PC. Prefer declared Windows system APIs and fail-closed capability checks.
+- The only program permitted to be downloaded and installed on the user's PC is **Sharnou Engine.exe**. No other standalone program, tool, installer, compiler, assembler, linker, CPU utility, SDK, package, driver, runtime, or third-party executable may be downloaded or installed on that PC. Required Sharnou capabilities must ship inside or be delivered by Sharnou Engine.exe. GitHub-hosted CI may use runtimes already provisioned on its disposable runner, but must not install packages or bootstrap a toolchain and must not require those runtimes on the user's PC.
 - Do not download/install dependencies or invent compiler APIs, ABI behavior, import libraries, CRT support, or generated executable results.
 - Preserve the Windows x64 calling convention, stack alignment, shadow space, register preservation, import-table correctness, relocation correctness, and existing accepted regression baselines.
 - Source, scripts, tests, and generated text artifacts must be plain ASCII / UTF-8 without BOM unless a specific file format requires otherwise.
