@@ -2152,6 +2152,20 @@ try { $textDigest = ([BitConverter]::ToString($textSha.ComputeHash($codeBytes)))
 finally { $textSha.Dispose() }
 $ownershipRecords = [System.Collections.Generic.List[object]]::new()
 foreach ($context in ($script:FunctionContexts | Sort-Object CodeStartOffset)) {
+    # Branch/call fixups are resolved before this ledger is written. Recompute every
+    # instruction-operation digest from the final patched .text bytes, not the
+    # provisional zero-displacement bytes captured while emitting a stack probe.
+    foreach ($operation in $context.PrologueOperations) {
+        $operationStart = [int]$context.CodeStartOffset + [int]$operation.instruction_start
+        $operationLength = [int]$operation.instruction_end - [int]$operation.instruction_start
+        if ($operationLength -le 0 -or ($operationStart + $operationLength) -gt $script:Code.Count) {
+            throw "Prologue operation escapes final code image: $($operation.operation_id)."
+        }
+        $operationBytes = $script:Code.GetRange($operationStart, $operationLength).ToArray()
+        $operationSha = [Security.Cryptography.SHA256]::Create()
+        try { $operation.instruction_sha256 = ([BitConverter]::ToString($operationSha.ComputeHash($operationBytes))).Replace('-', '').ToLowerInvariant() }
+        finally { $operationSha.Dispose() }
+    }
     $prologueBytes = $script:Code.GetRange($context.CodeStartOffset, $context.PrologueEndOffset - $context.CodeStartOffset).ToArray()
     $rangeBytes = $script:Code.GetRange($context.CodeStartOffset, $context.CodeEndOffset - $context.CodeStartOffset).ToArray()
     $prologueHash = [Security.Cryptography.SHA256]::Create()
