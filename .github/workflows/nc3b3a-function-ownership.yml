@@ -9,6 +9,7 @@ on:
       - 'Tools/NC3B3AOwnershipVerify.ps1'
       - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
       - 'Tests/Test-RbxAbiPreservation.ps1'
+      - 'Tests/Test-StackProbe.ps1'
       - '.github/workflows/nc3b3a-function-ownership.yml'
   push:
     branches:
@@ -18,6 +19,7 @@ on:
       - 'Tools/NC3B3AOwnershipVerify.ps1'
       - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
       - 'Tests/Test-RbxAbiPreservation.ps1'
+      - 'Tests/Test-StackProbe.ps1'
       - '.github/workflows/nc3b3a-function-ownership.yml'
   workflow_dispatch:
 
