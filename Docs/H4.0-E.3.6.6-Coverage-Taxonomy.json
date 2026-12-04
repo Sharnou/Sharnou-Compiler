@@ -1,0 +1,216 @@
+{
+  "schema_id": "SHARNOU.E3.6.6.COVERAGE_TAXONOMY",
+  "schema_version": "1.0.0",
+  "milestone": "E.3.6.6",
+  "status": "SOURCE_NEUTRAL_INDEX_ONLY",
+  "description": "Closed accounting index of unresolved catalog dimensions; not instruction definitions or support claims.",
+  "provenance": {
+    "source_boundary_path": "Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json",
+    "source_boundary_git_blob_sha1": "1933229fc2c7e8896a47a41c833acbfdc0cde7c2",
+    "existing_vector_contract_path": "Schemas/E3.6.3/amd64-decoder-vector.schema.json",
+    "existing_vector_contract_git_blob_sha1": "61fe7486176ae939c6e8485215bfb0e0202d66cd",
+    "note": "Git blob SHA-1 identifies the exact repository object; it is distinct from file SHA-256 and conveys no rights clearance."
+  },
+  "entries": [
+    {
+      "coverage_id": "MAP.LEGACY_ONE_BYTE",
+      "dimension": "opcode_map",
+      "category": "Legacy one-byte map",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "MAP.LEGACY_0F",
+      "dimension": "opcode_map",
+      "category": "Legacy 0F-escaped map",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "MAP.LEGACY_0F38",
+      "dimension": "opcode_map",
+      "category": "Legacy 0F 38 map",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "MAP.LEGACY_0F3A",
+      "dimension": "opcode_map",
+      "category": "Legacy 0F 3A map",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "PREFIX.LEGACY_GROUPS",
+      "dimension": "prefix",
+      "category": "Legacy prefix groups and ordering",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "PREFIX.REX_INTERACTIONS",
+      "dimension": "prefix",
+      "category": "REX prefix interactions",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "ADDRESS.MODRM",
+      "dimension": "addressing",
+      "category": "ModRM addressing forms and constraints",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "ADDRESS.SIB",
+      "dimension": "addressing",
+      "category": "SIB addressing forms and constraints",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "ADDRESS.VSIB",
+      "dimension": "addressing",
+      "category": "VSIB addressing forms and constraints",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "LAYOUT.DISPLACEMENT",
+      "dimension": "layout",
+      "category": "Displacement widths and layouts",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "LAYOUT.IMMEDIATE",
+      "dimension": "layout",
+      "category": "Immediate widths and layouts",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "CONTROL.RELATIVE",
+      "dimension": "control_flow",
+      "category": "Relative control-flow encodings and target calculation",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "ENCODING.VEX",
+      "dimension": "encoding_family",
+      "category": "VEX encoding family and map selection",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "ENCODING.EVEX",
+      "dimension": "encoding_family",
+      "category": "EVEX encoding family, vector length and decorator fields",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "ENCODING.XOP_OTHER_VENDOR",
+      "dimension": "encoding_family",
+      "category": "XOP and other vendor-specific encoding families",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "LEGALITY.RESERVED_UNDEFINED_INVALID",
+      "dimension": "legality",
+      "category": "Reserved, undefined, invalid and mode-restricted encodings",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "OPERANDS.REGISTER_CLASS_WIDTH",
+      "dimension": "operand_model",
+      "category": "Register classes and width variants",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "OPERANDS.TEMPLATES",
+      "dimension": "operand_model",
+      "category": "Operand templates and operand-order rules",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "PROFILE.EXECUTION_MODE",
+      "dimension": "profile",
+      "category": "Execution-mode predicates",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "PROFILE.OPERAND_SIZE",
+      "dimension": "profile",
+      "category": "Operand-size defaults and overrides",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "PROFILE.ADDRESS_SIZE",
+      "dimension": "profile",
+      "category": "Address-size defaults and overrides",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "PROFILE.CPU_FEATURES",
+      "dimension": "processor_applicability",
+      "category": "Architectural CPU-feature predicates",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "PROFILE.OS_STATE",
+      "dimension": "processor_applicability",
+      "category": "OS-enabled extended-state prerequisites",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "PROFILE.ERRATA_STEPPING",
+      "dimension": "processor_applicability",
+      "category": "Product, family/model/stepping and errata applicability",
+      "disposition": "UNKNOWN_SOURCE",
+      "source_id": null,
+      "reason_code": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE"
+    },
+    {
+      "coverage_id": "SOURCE.AMD_PPR_DERIVED_FIELDS",
+      "dimension": "source_provenance",
+      "category": "AMD PPR-derived third-party processor/feature fields",
+      "disposition": "OUT_OF_SCOPE",
+      "source_id": "amd-ppr-derived-third-party-fields",
+      "reason_code": "AMD_PPR_DERIVED_FIELD_EXCLUSION"
+    }
+  ]
+}

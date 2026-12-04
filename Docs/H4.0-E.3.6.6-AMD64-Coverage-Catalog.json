@@ -1,0 +1,61 @@
+{
+  "schema_id": "SHARNOU.E3.6.6.AMD64_COVERAGE_CATALOG",
+  "schema_version": "1.0.0",
+  "milestone": "E.3.6.6",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "audit/h4-e36-2-decoder-contract",
+  "basis_commit": "0ad615cbfcc049f9f4c55c2fc2ae3ec5777bd4ac",
+  "milestone_status": "PARTIAL_BLOCKED",
+  "blocker": "BLOCKED_NO_NORMATIVE_AUTHORITY",
+  "source_boundary": {
+    "decision_path": "Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json",
+    "decision_git_blob_sha1": "1933229fc2c7e8896a47a41c833acbfdc0cde7c2",
+    "disposition": "NO_NORMATIVE_SOURCE_ADMITTED_CURRENT_RELEASE",
+    "normative_allowlist_count": 0,
+    "normative_supported_instruction_forms": 0,
+    "normative_vector_count": 0,
+    "corpus_status": "NOT_FROZEN",
+    "decoder_implementation_authorized": false,
+    "legal_conclusion": "NONE_RECORDED"
+  },
+  "profile": {
+    "profile_id": "SHARNOU.AMD64.CANDIDATE.UNSELECTED",
+    "selection_status": "UNSELECTED",
+    "candidate_execution_mode": "AMD64_LONG_MODE",
+    "profile_scope_status": "BLOCKED_NO_NORMATIVE_AUTHORITY",
+    "architectural_baseline": null,
+    "extension_profile": null,
+    "operand_size_policy": null,
+    "address_size_policy": null,
+    "vendor_policy": null,
+    "processor_applicability_status": "UNKNOWN_SOURCE",
+    "note": "Product target label only; no decoder profile is selected or declared supported."
+  },
+  "instruction_forms": [],
+  "coverage_taxonomy_path": "Docs/H4.0-E.3.6.6-Coverage-Taxonomy.json",
+  "coverage_csv_path": "Docs/H4.0-E.3.6.6-Excluded-and-Unknown-Coverage.csv",
+  "generated_counts": {
+    "instruction_forms": 0,
+    "supported_instruction_forms": 0,
+    "unknown_source_instruction_forms": 0,
+    "out_of_scope_instruction_forms": 0,
+    "coverage_cells": 25,
+    "coverage_cells_by_disposition": {
+      "UNKNOWN_SOURCE": 24,
+      "OUT_OF_SCOPE": 1
+    }
+  },
+  "generation": {
+    "algorithm_id": "SHARNOU-E3.6.6-COVERAGE-ENUMERATOR-1",
+    "deterministic": true,
+    "count_origin": "RECOMPUTED_FROM_INSTRUCTION_FORMS_AND_TAXONOMY",
+    "supported_form_claims_authorized": false
+  },
+  "hard_stops": [
+    "No normative source is admitted for current-release instruction semantics.",
+    "No form or feature may be inferred from memory, decoder agreement, formal models, or hardware observation.",
+    "No excluded vendor or third-party dataset payload may be acquired or processed.",
+    "No CPU feature or OS-state applicability may be inferred from raw CPUID or product family names alone.",
+    "No corpus generation, Decoder A/B implementation, or decoder qualification is authorized by this scaffold."
+  ]
+}

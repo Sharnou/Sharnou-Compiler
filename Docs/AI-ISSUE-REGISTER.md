@@ -1373,3 +1373,21 @@ Exact code/test/workflow head `9df588f4a43d478e683afac9fdb995cf4be98b95`:
 - Stage 7A/cross-artifact run 47309661959/job 144961457942: SUCCESS; R2.6 170; R2.7.1–R2.7.10 158; Stage 7A 23/23; evidence binding 124 inputs.
 
 Next: issue #141 may proceed with source-neutral schemas and coverage taxonomy only, marking all forms UNKNOWN_SOURCE or OUT_OF_SCOPE. #142 remains BLOCKED_NO_NORMATIVE_AUTHORITY; no corpus, Decoder A/B, DPRB or integration claims.
+
+
+## E.3.6.6 — AMD64 catalog and processor applicability (#141) — 2026-12-04
+
+**Status:** PARTIAL_BLOCKED / BLOCKED_NO_NORMATIVE_AUTHORITY.
+
+Source-neutral artifacts added on `audit/h4-e36-2-decoder-contract`:
+- Closed Draft 2020-12 instruction-form and processor-profile schemas.
+- Coverage taxonomy and deterministic CSV ledger: 25 inventory dimensions, 24 UNKNOWN_SOURCE and one OUT_OF_SCOPE for the AMD PPR-derived third-party field group.
+- Empty catalog and unselected candidate profile; instruction forms = 0, supported forms = 0.
+- Empty processor applicability records; processor profiles, feature interpretations, OS-state observations and errata records = 0.
+- Standard-library validator, adversarial tests and exact-head Windows workflow.
+
+No opcode semantics, source-backed forms, feature interpretations, or processor/stepping applicability are invented. Raw CPUID is observation-only. No AMD PPR fields may re-enter. The E.3.6.5 source boundary is pinned by its Git blob identity, and the pre-existing E.3.6.3 vector schema is likewise pinned. These object identities are not rights clearances.
+
+**Windows qualification:** NOT YET RUN / NOT YET QUALIFIED at the time of this implementation entry. Record exact run, head SHA, job ID, totals and artifact digest only after inspecting the actual Actions result.
+
+Issue #141 remains OPEN until a normative source/profile can be admitted and all required source-backed catalog/applicability closure criteria pass. Issue #142 remains BLOCKED_NO_NORMATIVE_AUTHORITY; corpus 0 / NOT_FROZEN. Decoder A/B, DPRB and E.3.6.11 remain gated.

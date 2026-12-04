@@ -1,0 +1,714 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sharnou:e3.6.6:amd64-instruction-form:1.0.0",
+  "title": "Sharnou E.3.6.6 AMD64 Instruction Form",
+  "description": "Closed form envelope only. Schema presence is not support. SUPPORTED forms require admitted source evidence and independent review.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "schema_version",
+    "form_id",
+    "profile_id",
+    "encoding_family",
+    "opcode_map_id",
+    "opcode_selector",
+    "prefix_constraints",
+    "modrm_constraints",
+    "sib_constraints",
+    "operand_templates",
+    "displacement_layout",
+    "immediate_layout",
+    "execution_mode",
+    "feature_requirements",
+    "os_state_requirements",
+    "errata_references",
+    "provenance",
+    "review_status",
+    "support_disposition",
+    "reason_code"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "SHARNOU.E3.6.6.AMD64_INSTRUCTION_FORM"
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "form_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "pattern": "^[A-Z0-9][A-Z0-9._:/-]{0,159}$"
+    },
+    "profile_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "encoding_family": {
+      "type": "string",
+      "enum": [
+        "LEGACY",
+        "REX",
+        "VEX",
+        "EVEX",
+        "XOP",
+        "OTHER_UNCLASSIFIED"
+      ]
+    },
+    "opcode_map_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 96
+    },
+    "opcode_selector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value_hex",
+        "mask_hex"
+      ],
+      "properties": {
+        "value_hex": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "pattern": "^[0-9a-f]{2}$"
+        },
+        "mask_hex": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "pattern": "^[0-9a-f]{2}$"
+        }
+      }
+    },
+    "prefix_constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mandatory_prefix",
+        "legacy_prefix_policy",
+        "rex_policy",
+        "vex_evex_policy"
+      ],
+      "properties": {
+        "mandatory_prefix": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "66",
+            "F2",
+            "F3",
+            "UNKNOWN_SOURCE"
+          ]
+        },
+        "legacy_prefix_policy": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "OPTIONAL",
+            "REQUIRED",
+            "FORBIDDEN",
+            "UNKNOWN_SOURCE"
+          ]
+        },
+        "rex_policy": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "OPTIONAL",
+            "REQUIRED",
+            "FORBIDDEN",
+            "UNKNOWN_SOURCE"
+          ]
+        },
+        "vex_evex_policy": {
+          "type": "string",
+          "enum": [
+            "NONE",
+            "VEX",
+            "EVEX",
+            "EITHER",
+            "UNKNOWN_SOURCE"
+          ]
+        }
+      }
+    },
+    "modrm_constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "presence",
+        "mod",
+        "reg",
+        "rm"
+      ],
+      "properties": {
+        "presence": {
+          "type": "string",
+          "enum": [
+            "REQUIRED",
+            "OPTIONAL",
+            "FORBIDDEN",
+            "UNKNOWN_SOURCE"
+          ]
+        },
+        "mod": {
+          "type": "string",
+          "enum": [
+            "ANY",
+            "REGISTER_ONLY",
+            "MEMORY_ONLY",
+            "UNKNOWN_SOURCE"
+          ]
+        },
+        "reg": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "rm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        }
+      }
+    },
+    "sib_constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "presence",
+        "index_rule",
+        "base_rule"
+      ],
+      "properties": {
+        "presence": {
+          "type": "string",
+          "enum": [
+            "REQUIRED",
+            "OPTIONAL",
+            "FORBIDDEN",
+            "UNKNOWN_SOURCE"
+          ]
+        },
+        "index_rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "base_rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        }
+      }
+    },
+    "operand_templates": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operand_id",
+          "role",
+          "register_class",
+          "width_rule",
+          "access"
+        ],
+        "properties": {
+          "operand_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "DESTINATION",
+              "SOURCE",
+              "SOURCE_DESTINATION",
+              "IMPLICIT",
+              "ADDRESS",
+              "UNKNOWN_SOURCE"
+            ]
+          },
+          "register_class": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "width_rule": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "READ",
+              "WRITE",
+              "READ_WRITE",
+              "NONE",
+              "UNKNOWN_SOURCE"
+            ]
+          }
+        }
+      }
+    },
+    "displacement_layout": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field_id",
+          "width_rule",
+          "position_rule",
+          "signedness"
+        ],
+        "properties": {
+          "field_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "width_rule": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "position_rule": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "signedness": {
+            "type": "string",
+            "enum": [
+              "SIGNED",
+              "UNSIGNED",
+              "NOT_APPLICABLE",
+              "UNKNOWN_SOURCE"
+            ]
+          }
+        }
+      }
+    },
+    "immediate_layout": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field_id",
+          "width_rule",
+          "position_rule",
+          "signedness"
+        ],
+        "properties": {
+          "field_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "width_rule": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "position_rule": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "signedness": {
+            "type": "string",
+            "enum": [
+              "SIGNED",
+              "UNSIGNED",
+              "NOT_APPLICABLE",
+              "UNKNOWN_SOURCE"
+            ]
+          }
+        }
+      }
+    },
+    "execution_mode": {
+      "type": "string",
+      "enum": [
+        "AMD64_LONG_MODE",
+        "COMPATIBILITY_MODE",
+        "LEGACY_MODE",
+        "UNKNOWN_SOURCE"
+      ]
+    },
+    "feature_requirements": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requirement_id",
+          "meaning_status",
+          "source_evidence_ids"
+        ],
+        "properties": {
+          "requirement_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "meaning_status": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN_SOURCE",
+              "OUT_OF_SCOPE",
+              "SOURCE_BACKED"
+            ]
+          },
+          "source_evidence_ids": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        }
+      }
+    },
+    "os_state_requirements": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requirement_id",
+          "meaning_status",
+          "source_evidence_ids"
+        ],
+        "properties": {
+          "requirement_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "meaning_status": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN_SOURCE",
+              "OUT_OF_SCOPE",
+              "SOURCE_BACKED"
+            ]
+          },
+          "source_evidence_ids": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        }
+      }
+    },
+    "errata_references": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sources",
+        "source_manifest_sha256",
+        "derivation_id",
+        "independent_review_evidence_id"
+      ],
+      "properties": {
+        "sources": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source_id",
+              "source_boundary_activity",
+              "document_revision",
+              "source_sha256",
+              "anchor_id",
+              "anchor_kind"
+            ],
+            "properties": {
+              "source_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "source_boundary_activity": {
+                "type": "string",
+                "enum": [
+                  "human_review",
+                  "local_retention",
+                  "automated_retrieval",
+                  "parsing_text_mining",
+                  "independent_derivation",
+                  "ci_processing",
+                  "expected_result_publication",
+                  "redistribution",
+                  "commercial_use"
+                ]
+              },
+              "document_revision": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "source_sha256": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64,
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "anchor_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "anchor_kind": {
+                "type": "string",
+                "enum": [
+                  "TABLE",
+                  "FIGURE",
+                  "TEXT",
+                  "BIT_FIELD",
+                  "EXCEPTION",
+                  "ERRATA",
+                  "REVISION_HISTORY",
+                  "CATALOG_ENTRY"
+                ]
+              }
+            }
+          }
+        },
+        "source_manifest_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "derivation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "independent_review_evidence_id": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        }
+      }
+    },
+    "review_status": {
+      "type": "string",
+      "enum": [
+        "NOT_REVIEWED",
+        "PENDING",
+        "INDEPENDENTLY_REVIEWED"
+      ]
+    },
+    "support_disposition": {
+      "type": "string",
+      "enum": [
+        "UNKNOWN_SOURCE",
+        "OUT_OF_SCOPE",
+        "SUPPORTED"
+      ]
+    },
+    "reason_code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    }
+  },
+  "$defs": {
+    "source_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "source_boundary_activity",
+        "document_revision",
+        "source_sha256",
+        "anchor_id",
+        "anchor_kind"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "source_boundary_activity": {
+          "type": "string",
+          "enum": [
+            "human_review",
+            "local_retention",
+            "automated_retrieval",
+            "parsing_text_mining",
+            "independent_derivation",
+            "ci_processing",
+            "expected_result_publication",
+            "redistribution",
+            "commercial_use"
+          ]
+        },
+        "document_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "source_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "anchor_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "anchor_kind": {
+          "type": "string",
+          "enum": [
+            "TABLE",
+            "FIGURE",
+            "TEXT",
+            "BIT_FIELD",
+            "EXCEPTION",
+            "ERRATA",
+            "REVISION_HISTORY",
+            "CATALOG_ENTRY"
+          ]
+        }
+      }
+    },
+    "requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirement_id",
+        "meaning_status",
+        "source_evidence_ids"
+      ],
+      "properties": {
+        "requirement_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "meaning_status": {
+          "type": "string",
+          "enum": [
+            "UNKNOWN_SOURCE",
+            "OUT_OF_SCOPE",
+            "SOURCE_BACKED"
+          ]
+        },
+        "source_evidence_ids": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      }
+    },
+    "field_layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field_id",
+        "width_rule",
+        "position_rule",
+        "signedness"
+      ],
+      "properties": {
+        "field_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "width_rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "position_rule": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "signedness": {
+          "type": "string",
+          "enum": [
+            "SIGNED",
+            "UNSIGNED",
+            "NOT_APPLICABLE",
+            "UNKNOWN_SOURCE"
+          ]
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "support_disposition": {
+            "const": "SUPPORTED"
+          }
+        },
+        "required": [
+          "support_disposition"
+        ]
+      },
+      "then": {
+        "properties": {
+          "provenance": {
+            "properties": {
+              "sources": {
+                "minItems": 1
+              },
+              "independent_review_evidence_id": {
+                "minLength": 1
+              }
+            }
+          },
+          "review_status": {
+            "const": "INDEPENDENTLY_REVIEWED"
+          }
+        }
+      }
+    }
+  ]
+}

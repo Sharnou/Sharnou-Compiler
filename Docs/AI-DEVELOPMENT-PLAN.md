@@ -1206,7 +1206,7 @@ The detailed implementation contract is [H4.0-E.3.6.5-to-E.3.6.11-Implementation
 | Milestone | Tracking | Dependency / status |
 |---|---|---|
 | E.3.6.5 Intel/AMD source eligibility and rights | #133, #134–#140 | PARTIAL/BLOCKED; exact activity rights and normative authority not established |
-| E.3.6.6 AMD64 catalog and processor applicability | #141 | Depends on E.3.6.5; no guessed instruction/CPU applicability |
+| E.3.6.6 AMD64 catalog and processor applicability | #141 | PARTIAL_BLOCKED: 25 source-neutral coverage cells (24 UNKNOWN_SOURCE / 1 OUT_OF_SCOPE), zero instruction forms and zero processor applicability records; full declared-profile closure BLOCKED_NO_NORMATIVE_AUTHORITY |
 | E.3.6.7 independently derived corpus and freeze | #142 | Depends on E.3.6.5 and .6; corpus remains 0 / NOT_FROZEN |
 | E.3.6.8 Decoder A | #143 | Not authorized until .7 is frozen |
 | E.3.6.9 Decoder B | #144 | Independent implementation after .7; no shared decode logic with A |
@@ -1234,3 +1234,19 @@ Windows exact code/test/workflow head `9df588f4a43d478e683afac9fdb995cf4be98b95`
 - Compiler cross-artifact [47309661959](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47309661959): SUCCESS, R2.6 170, R2.7.1–R2.7.10 158, Stage 7A 23/23 and 124 evidence inputs.
 
 Issue #133 and #134 remain open for any future positive source admission because no independent substantive rights review or authority-issued permission has been recorded. Issue #141 may now implement source-neutral catalog schemas/taxonomy and UNKNOWN_SOURCE / OUT_OF_SCOPE accounting only. Issue #142 remains BLOCKED_NO_NORMATIVE_AUTHORITY; Decoder A/B, DPRB and integration remain gated.
+
+
+## 16. E.3.6.6 source-neutral catalog and processor applicability scaffold — 2026-12-04
+
+Tracking: issue #141. Implementation paths:
+- `Schemas/E3.6.6/amd64-instruction-form.schema.json`
+- `Schemas/E3.6.6/amd64-processor-profile.schema.json`
+- `Docs/H4.0-E.3.6.6-Coverage-Taxonomy.json`
+- `Docs/H4.0-E.3.6.6-AMD64-Coverage-Catalog.json`
+- `Docs/H4.0-E.3.6.6-Processor-Applicability.json`
+- `Docs/H4.0-E.3.6.6-Excluded-and-Unknown-Coverage.csv`
+- `Tools/E3_6_6/catalog_contract.py`, `Tests/E3_6_6/`, and `.github/workflows/e3-6-6-catalog-contract.yml`
+
+The source-neutral inventory is 25 cells: 24 `UNKNOWN_SOURCE`, one `OUT_OF_SCOPE` for AMD PPR-derived third-party processor/feature fields. Instruction forms, supported forms, processor profiles, feature interpretations, OS-state observations and errata applicability records are all zero. The candidate AMD64 long-mode profile remains UNSELECTED. CPUID/OS-state observations are not architectural meaning; no feature or applicability is inferred.
+
+**Acceptance status:** PARTIAL_BLOCKED / BLOCKED_NO_NORMATIVE_AUTHORITY until a source is admitted under E.3.6.5 and the declared profile can be justified. Windows exact-head qualification is pending this implementation head. E.3.6.7 stays 0 / NOT_FROZEN; Decoder A/B are not authorized. This scaffold does not claim complete AMD64 coverage.

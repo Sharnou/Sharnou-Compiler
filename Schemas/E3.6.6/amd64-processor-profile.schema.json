@@ -1,0 +1,485 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sharnou:e3.6.6:amd64-processor-profile:1.0.0",
+  "title": "Sharnou E.3.6.6 AMD64 Processor Applicability Profile",
+  "description": "Closed processor observation/applicability envelope. Raw CPUID is observation-only; feature meaning requires admitted source evidence and independent review.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "schema_version",
+    "profile_id",
+    "vendor_identity",
+    "processor_identity",
+    "cpuid_observations",
+    "feature_interpretations",
+    "os_state_observations",
+    "errata_applicability",
+    "source_evidence",
+    "applicability_disposition",
+    "review_status",
+    "reason_code"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "SHARNOU.E3.6.6.AMD64_PROCESSOR_PROFILE"
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "profile_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "vendor_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vendor_string",
+        "identity_status"
+      ],
+      "properties": {
+        "vendor_string": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "identity_status": {
+          "type": "string",
+          "enum": [
+            "OBSERVED",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ]
+        }
+      }
+    },
+    "processor_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "family",
+        "model",
+        "stepping",
+        "microcode_revision",
+        "identity_status"
+      ],
+      "properties": {
+        "family": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "model": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "stepping": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "microcode_revision": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "identity_status": {
+          "type": "string",
+          "enum": [
+            "MEASURED",
+            "PARTIAL",
+            "UNKNOWN"
+          ]
+        }
+      }
+    },
+    "cpuid_observations": {
+      "type": "array",
+      "maxItems": 512,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "observation_id",
+          "leaf",
+          "subleaf",
+          "eax",
+          "ebx",
+          "ecx",
+          "edx",
+          "capture_status"
+        ],
+        "properties": {
+          "observation_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "leaf": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 8,
+            "pattern": "^[0-9a-fA-F]{8}$"
+          },
+          "subleaf": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 8,
+            "pattern": "^[0-9a-fA-F]{8}$"
+          },
+          "eax": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 8,
+            "pattern": "^[0-9a-fA-F]{8}$"
+          },
+          "ebx": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 8,
+            "pattern": "^[0-9a-fA-F]{8}$"
+          },
+          "ecx": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 8,
+            "pattern": "^[0-9a-fA-F]{8}$"
+          },
+          "edx": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 8,
+            "pattern": "^[0-9a-fA-F]{8}$"
+          },
+          "capture_status": {
+            "type": "string",
+            "enum": [
+              "RAW_OBSERVATION_ONLY",
+              "INCOMPLETE",
+              "UNKNOWN"
+            ]
+          }
+        }
+      }
+    },
+    "feature_interpretations": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feature_id",
+          "meaning_status",
+          "source_evidence_ids",
+          "review_status"
+        ],
+        "properties": {
+          "feature_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "meaning_status": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN_SOURCE",
+              "OUT_OF_SCOPE",
+              "SOURCE_BACKED"
+            ]
+          },
+          "source_evidence_ids": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "review_status": {
+            "type": "string",
+            "enum": [
+              "NOT_REVIEWED",
+              "PENDING",
+              "INDEPENDENTLY_REVIEWED"
+            ]
+          }
+        }
+      }
+    },
+    "os_state_observations": {
+      "type": "array",
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "observation_id",
+          "mechanism",
+          "state_value_hex",
+          "observation_status",
+          "source_evidence_ids"
+        ],
+        "properties": {
+          "observation_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "mechanism": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "state_value_hex": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "observation_status": {
+            "type": "string",
+            "enum": [
+              "OBSERVED_ONLY",
+              "UNKNOWN"
+            ]
+          },
+          "source_evidence_ids": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        }
+      }
+    },
+    "errata_applicability": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "erratum_id",
+          "applicability",
+          "source_evidence_ids",
+          "review_status"
+        ],
+        "properties": {
+          "erratum_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "applicability": {
+            "type": "string",
+            "enum": [
+              "APPLIES",
+              "DOES_NOT_APPLY",
+              "UNKNOWN"
+            ]
+          },
+          "source_evidence_ids": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "review_status": {
+            "type": "string",
+            "enum": [
+              "NOT_REVIEWED",
+              "PENDING",
+              "INDEPENDENTLY_REVIEWED"
+            ]
+          }
+        }
+      }
+    },
+    "source_evidence": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_id",
+          "source_boundary_activity",
+          "document_revision",
+          "source_sha256",
+          "anchor_id",
+          "anchor_kind"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "source_boundary_activity": {
+            "type": "string",
+            "enum": [
+              "human_review",
+              "local_retention",
+              "automated_retrieval",
+              "parsing_text_mining",
+              "independent_derivation",
+              "ci_processing",
+              "expected_result_publication",
+              "redistribution",
+              "commercial_use"
+            ]
+          },
+          "document_revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "source_sha256": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "anchor_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "anchor_kind": {
+            "type": "string",
+            "enum": [
+              "TABLE",
+              "FIGURE",
+              "TEXT",
+              "BIT_FIELD",
+              "EXCEPTION",
+              "ERRATA",
+              "REVISION_HISTORY",
+              "CATALOG_ENTRY"
+            ]
+          }
+        }
+      }
+    },
+    "applicability_disposition": {
+      "type": "string",
+      "enum": [
+        "UNKNOWN",
+        "OBSERVED_ONLY",
+        "SOURCE_BACKED",
+        "EXCLUDED"
+      ]
+    },
+    "review_status": {
+      "type": "string",
+      "enum": [
+        "NOT_REVIEWED",
+        "PENDING",
+        "INDEPENDENTLY_REVIEWED"
+      ]
+    },
+    "reason_code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    }
+  },
+  "$defs": {
+    "source_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "source_boundary_activity",
+        "document_revision",
+        "source_sha256",
+        "anchor_id",
+        "anchor_kind"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "source_boundary_activity": {
+          "type": "string",
+          "enum": [
+            "human_review",
+            "local_retention",
+            "automated_retrieval",
+            "parsing_text_mining",
+            "independent_derivation",
+            "ci_processing",
+            "expected_result_publication",
+            "redistribution",
+            "commercial_use"
+          ]
+        },
+        "document_revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "source_sha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "anchor_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "anchor_kind": {
+          "type": "string",
+          "enum": [
+            "TABLE",
+            "FIGURE",
+            "TEXT",
+            "BIT_FIELD",
+            "EXCEPTION",
+            "ERRATA",
+            "REVISION_HISTORY",
+            "CATALOG_ENTRY"
+          ]
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "applicability_disposition": {
+            "const": "SOURCE_BACKED"
+          }
+        },
+        "required": [
+          "applicability_disposition"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source_evidence": {
+            "minItems": 1
+          },
+          "review_status": {
+            "const": "INDEPENDENTLY_REVIEWED"
+          }
+        }
+      }
+    }
+  ]
+}

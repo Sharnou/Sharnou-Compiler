@@ -1,0 +1,79 @@
+name: E3.6.6 Source-Neutral AMD64 Catalog Contract
+on:
+  push:
+    branches:
+      - audit/h4-e36-2-decoder-contract
+    paths:
+      - 'Schemas/E3.6.6/**'
+      - 'Schemas/E3.6.3/amd64-decoder-vector.schema.json'
+      - 'Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json'
+      - 'Docs/H4.0-E.3.6.6-*'
+      - 'Tools/E3_6_5_1/**'
+      - 'Tools/E3_6_6/**'
+      - 'Tests/E3_6_5_1/**'
+      - 'Tests/E3_6_6/**'
+      - '.github/workflows/e3-6-6-catalog-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: e3-6-6-catalog-contract-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate-source-neutral-catalog:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.sha }}
+      EXPECTED_HEAD_REF: ${{ github.ref_name }}
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+      - name: Enforce exact branch and checkout identity
+        shell: pwsh
+        run: |
+          $expectedBranch = 'audit/h4-e36-2-decoder-contract'
+          if ($env:EXPECTED_HEAD_REF -ne $expectedBranch) { throw "Unexpected branch: $env:EXPECTED_HEAD_REF" }
+          $checkedOutHead = (git rev-parse HEAD).Trim()
+          if ($checkedOutHead -ne $env:EXPECTED_HEAD_SHA) { throw "Checkout $checkedOutHead != expected $env:EXPECTED_HEAD_SHA" }
+          "QUALIFIED_SOURCE_HEAD=$checkedOutHead" >> $env:GITHUB_ENV
+          "QUALIFIED_SOURCE_BRANCH=$expectedBranch" >> $env:GITHUB_ENV
+          "Exact source head: $checkedOutHead" >> $env:GITHUB_STEP_SUMMARY
+      - name: Verify in-box Python runtime
+        shell: pwsh
+        run: |
+          python --version
+          if ($LASTEXITCODE -ne 0) { throw 'Python runtime unavailable.' }
+      - name: Re-run E.3.6.5 source-boundary dependency gates
+        shell: pwsh
+        run: |
+          python -I -S .\Tools\E3_6_5_1\source_eligibility.py --audit .\Docs\H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json
+          if ($LASTEXITCODE -ne 0) { throw 'E.3.6.5.1 source audit failed.' }
+          python -I -S .\Tools\E3_6_5_1\source_activity_scope.py --audit .\Docs\H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json --matrix .\Docs\H4.0-E.3.6.5.1-Activity-Scope-Matrix.json
+          if ($LASTEXITCODE -ne 0) { throw 'E.3.6.5 activity scope failed.' }
+          python -I -S .\Tools\E3_6_5_1\source_boundary.py --decision .\Docs\H4.0-E.3.6.5-Current-Release-Source-Boundary.json --audit .\Docs\H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json --matrix .\Docs\H4.0-E.3.6.5.1-Activity-Scope-Matrix.json
+          if ($LASTEXITCODE -ne 0) { throw 'E.3.6.5 current-release boundary failed.' }
+      - name: Run combined E.3.6.5 and E.3.6.6 tests and validator
+        shell: pwsh
+        run: |
+          python -I -S .\Tests\E3_6_6\run_tests.py --report .\Build\E3_6_6\qualification-report.json
+          if ($LASTEXITCODE -ne 0) { throw 'Combined E.3.6.5/E.3.6.6 qualification failed.' }
+      - name: Publish evidence report
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path '.\Build\E3_6_6\qualification-report.json') {
+            Get-Content '.\Build\E3_6_6\qualification-report.json' -Raw
+          } else {
+            'No qualification report was generated.' | Write-Output
+          }
+      - name: Upload metadata-only evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e3-6-6-source-neutral-catalog-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: Build/E3_6_6/qualification-report.json
+          if-no-files-found: warn
+          retention-days: 90
