@@ -1476,10 +1476,37 @@ function Set-FrameSize {
     $Context.FrameSize = Align-Up -Value $required -Alignment 0x10
     if ($Context.FrameSize -gt 0x100000) { throw "Function or main frame is too large: $($Context.FrameSize) bytes." }
 }
+function Emit-StackProbe {
+    param([int] $FrameSize)
+    if ($FrameSize -le 0 -or ($FrameSize % 16) -ne 0) { throw "Invalid Windows x64 frame allocation: $FrameSize bytes." }
+    if ($FrameSize -lt 0x1000) {
+        Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC)); Emit-I32 -Value $FrameSize
+        return
+    }
+
+    # Probe every page, plus the exact final frame address, before changing RSP.
+    # RAX and R10 are volatile under the Windows x64 ABI; argument registers are untouched.
+    $loopLabel = New-UniqueLabel -Prefix 'stack_probe_loop'
+    $finalLabel = New-UniqueLabel -Prefix 'stack_probe_final'
+    Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xE2)) # mov r10,rsp
+    Emit-Bytes -Bytes ([byte[]]@(0x49, 0x81, 0xEA)); Emit-I32 -Value $FrameSize # sub r10,FrameSize -> exact target
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x89, 0xE0)) # mov rax,rsp
+    Mark-CodeLabel -Label $loopLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x2D, 0x00, 0x10, 0x00, 0x00)) # sub rax,0x1000
+    Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x39, 0xD0)) # cmp rax,r10
+    Emit-JumpConditional -ConditionCode 0x86 -Label $finalLabel # jbe exact target page
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0x00)) # test dword ptr [rax],eax: touch this page
+    Emit-Jump -Label $loopLabel
+    Mark-CodeLabel -Label $finalLabel
+    Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x89, 0xD0)) # mov rax,r10
+    Emit-Bytes -Bytes ([byte[]]@(0x85, 0x00)) # test dword ptr [rax],eax: touch exact final frame address
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x81, 0xEC)); Emit-I32 -Value $FrameSize # sub rsp,FrameSize
+}
 function Emit-Prologue {
     param([object] $Context, [object] $Function = $null)
     $script:ActiveContext = $Context; $script:TempDepth = 0
-    Emit-Bytes -Bytes ([byte[]]@(0x55, 0x48, 0x89, 0xE5, 0x48, 0x81, 0xEC)); Emit-I32 -Value $Context.FrameSize
+    Emit-Bytes -Bytes ([byte[]]@(0x55, 0x48, 0x89, 0xE5)) # push rbp; mov rbp,rsp
+    Emit-StackProbe -FrameSize $Context.FrameSize
     if ($null -ne $Function) {
         $registerIndex = 0
         for ($i = 0; $i -lt $Function.Parameters.Count; $i++) {
