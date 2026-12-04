@@ -1,0 +1,150 @@
+{
+  "schema_id": "sharnou.nc3b.native_cpuid_readiness_decision",
+  "schema_version": 1,
+  "audit_date": "2026-12-04",
+  "status": "NO_GO_FOR_CPUID_EXECUTION",
+  "implementation_authorized": false,
+  "repository": "Sharnou/Sharnou-Compiler",
+  "branch": "nc3b/readiness-audit",
+  "starting_head": "75b3e84c7780c383a3ebead2ee20fb805df1b4b0",
+  "source_evidence": {
+    "compiler": {
+      "path": "Stage0/SharnouCompiler.ps1",
+      "blob_sha": "6f46c49d32a7d08cc1450db62671bafa378fc764"
+    },
+    "pe_verifier": {
+      "path": "Tools/SharnouPEVerify.ps1",
+      "blob_sha": "cc8164ccb128c893f5fae74a22d595b553b18aaa"
+    },
+    "stage7a_workflow": {
+      "path": ".github/workflows/stage7a-control-flow.yml",
+      "blob_sha": "5f40aa25a7b67ce279e2d7c4160506ade3e5703a"
+    },
+    "dll_abi_workflow": {
+      "path": ".github/workflows/pe-dll-export-profile.yml",
+      "blob_sha": "d19d9b6e263ec69d3262ed69d655e5b2e13cf840"
+    }
+  },
+  "readiness": {
+    "literal_byte_emitter": "PRESENT_STATIC_REVIEWED",
+    "general_x64_encoder": "NOT_PRESENT",
+    "cpuid_emitter": "NOT_IMPLEMENTED",
+    "xgetbv_emitter": "NOT_IMPLEMENTED",
+    "leaf_subleaf_fidelity": "NOT_TESTED",
+    "atomic_register_tuple": "NOT_IMPLEMENTED",
+    "rbx_nonvolatile_preservation": "BLOCKED_NO_CPUID_PATH_OR_TEST",
+    "win64_four_slot_abi": "PARTIALLY_QUALIFIED",
+    "stack_probe": "BLOCKED",
+    "minimum_frame_size_bytes": 4368,
+    "minimum_frame_size_hex": "0x1110",
+    "stack_commit_bytes": 4096,
+    "prologue": "SINGLE_SUB_RSP_WITHOUT_PAGE_PROBING",
+    "unwind_metadata": "NOT_PRESENT_OR_QUALIFIED",
+    "four_register_wire_abi": "DESIGN_REQUIRED",
+    "signed_integer_only": "CURRENT_SOURCE_LANGUAGE_LIMITATION",
+    "direct_cpuid_iat_change": "NOT_REQUIRED",
+    "processor_group_iat": "NOT_IMPLEMENTED",
+    "native_windows_test_harness": "PRESENT",
+    "cpuid_runtime_tests": "NOT_PRESENT",
+    "nc3b_branch_specific_native_workflow": "NOT_PRESENT"
+  },
+  "evidence": {
+    "stage7a": {
+      "run_id": 47341721169,
+      "job_id": 145070997889,
+      "tests": 23,
+      "passed": 23,
+      "failed": 0,
+      "conclusion": "success",
+      "head": "5438dab18ee7668595d1211842bc2e51820ad87f"
+    },
+    "dll_export_profile": {
+      "run_id": 47341721205,
+      "job_id": 145071247112,
+      "tests": 26,
+      "passed": 26,
+      "failed": 0,
+      "conclusion": "success",
+      "head": "5438dab18ee7668595d1211842bc2e51820ad87f"
+    },
+    "dll_host_invocation": {
+      "tests": 33,
+      "passed": 33,
+      "failed": 0,
+      "conclusion": "success",
+      "run_id": 47341721205
+    },
+    "string_pointer_length_abi": {
+      "tests": 11,
+      "passed": 11,
+      "failed": 0,
+      "conclusion": "success",
+      "run_id": 47341721205
+    },
+    "dll_sha256": "0455aaa4d42f8497c84fb52d1bf6b0ce972e14e7ccd66811b35090ad429f4bbf",
+    "nc3a_contract": {
+      "run_id": 47343719150,
+      "head": "54b1e164e3dbb7146a4ef41edd6e95c4ebf364a3",
+      "tests": 62,
+      "passed": 62,
+      "failed": 0
+    }
+  },
+  "blockers": [
+    "STACK_PROBING_REQUIRED_FOR_FRAMES_AT_LEAST_ONE_PAGE",
+    "RBX_NONVOLATILE_PRESERVATION_NOT_PROVEN",
+    "UNWIND_POLICY_AND_OS_TESTS_NOT_CLOSED",
+    "FOUR_REGISTER_BINARY_WIRE_ABI_NOT_FROZEN",
+    "NO_CPUID_NATIVE_TESTS",
+    "NC3B_BRANCH_NATIVE_CI_TRIGGER_NOT_CONFIGURED"
+  ],
+  "user_pc_policy": {
+    "only_allowed_download_install_program": "Sharnou Engine.exe",
+    "all_other_program_download_install": "PROHIBITED",
+    "external_tools_on_user_pc": "PROHIBITED"
+  },
+  "source_policy": {
+    "rea_required": true,
+    "vendor_contact": false,
+    "simnow_data": "QUARANTINED_NOT_ADMITTED",
+    "no_cpp": true,
+    "no_cpp_wrappers": true,
+    "no_cmake": true,
+    "no_external_toolchain": true
+  },
+  "next_milestones": [
+    "NC.3B.1_STACK_PROBE",
+    "NC.3B.2_RBX_ABI",
+    "NC.3B.3_UNWIND",
+    "NC.3B.4_WIRE_ABI",
+    "NC.3B.5_EMITTER_FIXTURE",
+    "NC.3B.6_NATIVE_CPUID_EXECUTION_GATE",
+    "NC.3C_PROCESSOR_GROUP_API",
+    "NC.3D_XGETBV_XCR0",
+    "NC.3E_PROVENANCE_BOUND_PROFILES",
+    "NC.3F_LOGICAL_PROCESSOR_SNAPSHOTS",
+    "NC.3G_ENGINE_INTEGRATION"
+  ],
+  "normative_gates": {
+    "e_3_6_5": "BLOCKED",
+    "e_3_6_6": "BLOCKED",
+    "e_3_6_7_corpus": "0 / NOT_FROZEN",
+    "decoder_a_b": "NOT_AUTHORIZED",
+    "dprb": "NOT_RUN",
+    "e_3_6_11": "NOT_COMPLETE"
+  },
+  "pull_requests": {
+    "pr128": {
+      "state": "OPEN",
+      "draft": true,
+      "merged": false,
+      "head": "5438dab18ee7668595d1211842bc2e51820ad87f"
+    },
+    "pr150": {
+      "state": "OPEN",
+      "draft": true,
+      "merged": false,
+      "head": "75b3e84c7780c383a3ebead2ee20fb805df1b4b0"
+    }
+  }
+}
