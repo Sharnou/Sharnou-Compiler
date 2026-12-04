@@ -11,14 +11,14 @@
 
 - **Accepted project direction:** self-contained Sharnou compiler, PE32+ linker, runtime/standard library, Engine, IDE, and Honour War for Windows x64.
 - **User-reported completed history:** Milestones 1-6 passed on the user's Windows PC.
-- **Current development focus:** E.3.6.5-R1.1–R1.4 permission-request preparation. The Intel SDM Version 093 request and AMD APM/PPR request are drafted; Intel's official permission-request route is verified, while AMD's public contact directory is verified but no dedicated external IP-permission inbox is confirmed. Applicant legal identity/authority and AMD routing are outstanding. No request has been sent. E.3.6.5 positive source admission remains blocked; E.3.6.6 blocked; E.3.6.7 remains 0 / NOT_FROZEN; Decoder A/B unauthorized; DPRB not run; E.3.6.11 incomplete. Existing E.3.6.4 exported DLL/span ABI qualification remains limited to synthetic fixtures and does not satisfy decoder/DPRB gates.
+- **Current development focus:** E.3.6.5.6 no-contact GitHub source pivot. The user explicitly directed that Intel and AMD must not be contacted for permission. Intel/AMD R1.1/R1.2 requests and R1.3/R1.4 routing files are archival unsent drafts marked DO NOT SEND. The strongest CPU-side public repository candidate is AMD AOCL-Utils 6.0.0 (pinned commit `059f9a41719c6586507ad6f0bd9095565a1bbbf1`) for CPUID/vendor/family/model/stepping/Zen feature-profile code; use only individually license-verified files. Its SimNow mock data remains unadmitted pending provenance/license verification. ROCm AMDGPU ISA specifications are GPU/GFX only, not AMD64 CPU ISA. E.3.6.5 positive normative source admission remains blocked; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED under the normative milestone contract; actual-export DPRB NOT RUN; E.3.6.11 NOT COMPLETE. Existing E.3.6.4 exported DLL/span ABI qualification remains limited to synthetic fixtures and does not satisfy decoder/DPRB gates.
 - **Persistent AI status tracker:** [GitHub issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8); update its body and this file after every completed AI generation/repair session.
 - **Actionable blockers:** [Issue #1 - Windows x64 ABI and R25-R4 provenance](https://github.com/Sharnou/Sharnou-Compiler/issues/1); [Issue #9 - frozen 83-case baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9); [Issue #10 - user-local Milestone 7A acceptance](https://github.com/Sharnou/Sharnou-Compiler/issues/10); [Issue #14 - autonomous SharnouDevAgent](https://github.com/Sharnou/Sharnou-Compiler/issues/14); [Issue #133 - E.3.6.5 normative-source eligibility](https://github.com/Sharnou/Sharnou-Compiler/issues/133).
 - **Milestone 7A repository implementation:** present on the `Sharnou-Compiler` branch; implementation commit `943d24d857b89b9b30a426c8fb4025c05413d6a8`.
 - **Plan-map documentation commits:** `c403b4b725200000ba89944798a4bcca618c9885` (AI preflight), `5a5b2c89d0c0c0a4d85bb4111ecb145a83be7cb9` (master plan), `aeb086429bc98e5094bf4d881c02b9100e4cb893` (issue register), and `e47dd7d5634ed5ccc9302d2d59241790f6de3bdc` (README links). The current state file was subsequently updated to include GitHub issue numbers.
 - **Milestone 7A Windows CI:** default run [46366900353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46366900353) passed 23/23 on exact HEAD `66f44eaa354df93e373b02d81ccced002b3ec56a` (job `141674577333`); 8 positive runtime, 12 negative diagnostic, 3 instruction-presence checks. User-local acceptance remains NOT REPORTED.
 - **Frozen 83-case repository baseline:** PR #6 head `9dfe1bc09685a6f7deb9d29b5192b1aae0686039` passes 83/83 in run [44700641397](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641397), and Stage 7A 23/23 in run [44700641419](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641419) on the same head. PR #6 is OPEN / UNMERGED and 15 ahead / 73 behind at audit start; the baseline is absent from default. The manifest's original-manifest verification flag is unsupported until the original `SHA256SUMS.txt` is independently checked.
-- **Next action:** complete applicant legal identity and submission authority; obtain AMD's verified direct permission-request routing; then submit the prepared Intel and AMD requests through authorized channels. Until actual instruments and independent review exist, preserve the current-release exclusion, zero normative allowlist, 0 / NOT_FROZEN corpus, and all downstream blocks.
+- **Next action:** execute NC.1–NC.2 from `Docs/H4.0-E.3.6.5.6-AMD-ROCm-GitHub-Only-Source-Pivot.md`: establish a pinned repository/file-level license and provenance ledger, then isolate the AOCL-Utils CPUID code files whose explicit headers authorize reuse. Keep its mock CPUID data quarantined until its independent provenance and licensing are verified. Do not contact Intel or AMD. Do not promote any implementation-derived records into E.3.6.7 normative corpus.
 
 ## Verified project history (as reported by the user)
 
@@ -2608,3 +2608,48 @@ The two existing Windows workflows passed on the starting documentation head `41
 - GitHub issue #8 body updated; source-research findings posted to #133, #134 and #8.
 - The exact source-research boundary remains metadata/readme/notice/tree-only. No instruction XML, compressed data payload, PPR archive, PDF, or third-party mirror was acquired or ingested.
 - Windows exact-head workflows were started on predecessor documentation head `15d9e5e5dfdd8bce55036756b4d6753b0a960c4e`: Stage 7A run `47328449235` and DLL Export Profile run `47328449181` were IN_PROGRESS at the last check. They are not passes for the subsequent session-state commit; final-head qualification must be checked independently.
+
+
+## Latest session entry — 2026-12-04 — AMD / ROCm GitHub no-contact source pivot
+
+**Starting HEAD:** `6b5f10622ff4382a8b8334e0d1191afc948e10d6`  
+**Branch:** `audit/h4-e36-2-decoder-contract`  
+**User directive:** Do not ask Intel or AMD for permission; do not contact either vendor.  
+**PR #128:** OPEN / DRAFT / UNMERGED.
+
+### Repositories examined and findings
+- `amd/OPTIMA-Architecture`: enterprise data-intelligence/lakehouse reference architecture (MinIO/Iceberg/Nessie/Dremio/Trino/Dagster/Superset/PuppyGraph/LLM bot), MIT for AMD IT-authored content. Not CPU architecture, AMD64 ISA, APM/PPR or decoder data.
+- `amd/aocl-utils`: main commit `059f9a41719c6586507ad6f0bd9095565a1bbbf1`, dated 2026-11-11, AOCL-Utils 6.0.0. Contains AMD CPUID API/implementation for vendor, family, model, stepping, Zen microarchitecture, feature flags, usable ISA, x86-64 levels, cache/topology and hybrid-core detection. Repository license is file-by-file (BSD-3-Clause, MIT, NCSA); inspected CPUID implementation/header files carry BSD-3-Clause. Use only individually verified files, preserve notices and non-endorsement terms. The 255 `simnowdata` mock profile files do not show individual license/provenance information in the inspected records and remain quarantined / NOT ADMITTED.
+- `amd/Linux_ISP_Kernel`: commit `5b316a3d3ba4f799cb333c823b87f0793ea139a2` (2024-05-30); Linux kernel tree with x86 CPUID CSV and AMD CPU/IBS/MCE/SMCA handling. Root COPYING is GPL-2.0 WITH Linux-syscall-note. Implementation reference only; no direct inclusion into Sharnou code.
+- `amd/amd_energy`, `amd/amd_hsmp`, `amd/apml_modules`: narrow GPL-2.0 energy/MSR/system-management drivers that point to family-specific PPR documentation but do not contain a complete AMD64 manual.
+- `amd/esmi_ib_library`: E-SMI telemetry / platform-management library under NCSA; not instruction semantics.
+- `amd/embedded-x86-ai`: BSD-3-Clause workshops and Ryzen AI/ROCm demos for embedded x86 platforms; not an AMD64 instruction specification, and certain compiled uses invoke a separate Ryzen AI EULA.
+- `ROCm/amdgpu-isa-spec`: docs for AMDGPU instruction syntax, including GFX950 opcode/operand/assembly specifications; LICENSE Apache-2.0 with LLVM Exceptions. GPU ISA only; separate from AMD64 CPU work.
+- `ROCm/llvm-project`: AMD LLVM fork under Apache-2.0 with LLVM Exceptions; useful compiler implementation reference, especially AMDGPU additions; not AMD64 normative architecture source.
+- `ROCm/rocm-systems`: GPU profiler/emulation/system repository with CDNA/RDNA ISA models; multi-component licenses; GPU domain only.
+
+### Durable files updated
+- `Docs/H4.0-E.3.6.5.6-AMD-ROCm-GitHub-Only-Source-Pivot.md`: detailed source audit, no-contact decision, per-file license policy and next milestones.
+- `Docs/H4.0-E.3.6.5-Authority-Reentry-Next-Milestones.md`: R1 vendor request path superseded and NC.1–NC.5/GFX-NC.1 introduced.
+- R1.1 Intel, R1.2 AMD and R1.3/R1.4 route documents marked SUPERSEDED / DO NOT SEND.
+- `README.md` now identifies the active no-contact GitHub-only source path.
+
+### Technical boundaries
+- No Intel/AMD request was sent; no vendor contact has occurred.
+- No AMD PPR/manual payload was downloaded or processed.
+- No AOCL SimNow mock profile was ingested; its per-file license and source provenance remain unresolved.
+- No decoder vectors, normative forms, source-backed catalog, independent derivations, DPRB, or E.3.6.11 integration were generated.
+- AMDGPU/GFX ISA and AMD64/x86 CPU ISA remain separate namespaces and must not be conflated.
+
+### Current engineering gate state
+- E.3.6.5 current-release boundary: CLOSED BY EXCLUSION.
+- Positive normative source admission: BLOCKED (no approved normative source is admitted).
+- E.3.6.6: BLOCKED.
+- E.3.6.7: 0 / NOT_FROZEN.
+- Decoder A/B: NOT AUTHORIZED under the existing normative milestone contract.
+- DPRB against actual decoder exports: NOT RUN.
+- E.3.6.11: NOT COMPLETE.
+- PR #128: OPEN / DRAFT / UNMERGED.
+
+### Exact-head validation note
+This work changes documentation only. The push will trigger Windows workflows. Do not claim qualification until the new final commit SHA is queried and the corresponding workflow runs conclude successfully. Prior runs on HEAD `6b5f10622ff4382a8b8334e0d1191afc948e10d6` do not qualify later documentation commits.
