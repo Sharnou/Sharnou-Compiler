@@ -1207,7 +1207,7 @@ The detailed implementation contract is [H4.0-E.3.6.5-to-E.3.6.11-Implementation
 |---|---|---|
 | E.3.6.5 Intel/AMD source eligibility and rights | #133, #134–#140 | PARTIAL/BLOCKED; exact activity rights and normative authority not established |
 | E.3.6.6 AMD64 catalog and processor applicability | #141 | PARTIAL_BLOCKED: 25 source-neutral coverage cells (24 UNKNOWN_SOURCE / 1 OUT_OF_SCOPE), zero instruction forms and zero processor applicability records; full declared-profile closure BLOCKED_NO_NORMATIVE_AUTHORITY |
-| E.3.6.7 independently derived corpus and freeze | #142 | BLOCKED_NO_NORMATIVE_AUTHORITY: fail-closed readiness/release gate and coverage reconciliation scaffold being added; normative corpus remains 0 / NOT_FROZEN; no expected vectors are created |
+| E.3.6.7 independently derived corpus and freeze | #142 | BLOCKED_NO_NORMATIVE_AUTHORITY: blocked-release enforcement gate WINDOWS CI PASS (192/192 combined tests); normative corpus remains 0 / NOT_FROZEN; no expected vectors are created |
 | E.3.6.8 Decoder A | #143 | Not authorized until .7 is frozen |
 | E.3.6.9 Decoder B | #144 | Independent implementation after .7; no shared decode logic with A |
 | E.3.6.10 DPRB physical-read qualification | #145 | Requires both actual native exports and production adapter |
@@ -1268,4 +1268,10 @@ The readiness gate expects zero current-release normative sources, zero instruct
 
 No vector, source payload, expected decode record, derivation, reviewer acceptance, corpus digest, or freeze record is created. Synthetic fixtures remain verifier-test-only. The discrepancy ledger says NO_NORMATIVE_DERIVATIONS_PERFORMED; unresolved discrepancy count is unassessed/null, not asserted to be zero.
 
-**Milestone status:** BLOCKED_NO_NORMATIVE_AUTHORITY. A successful Windows workflow, when observed, will qualify only enforcement of this blocked state. It will not accept/freeze the corpus or authorize Decoder A/B. E.3.6.8–E.3.6.11 remain gated.
+**Milestone status:** BLOCKED_NO_NORMATIVE_AUTHORITY. The blocked-release enforcement gate passed exact-head Windows CI on code/test/workflow HEAD `c712119d6f899493947fcb21bc3cf995ac6000fc`: [run 47317104655](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47317104655), job `144986833035`, Windows Server 2025 / Python 3.12.10, **192/192 combined tests**, 0 failures, 0 errors, 0 skips; E.3.6.5 source and E.3.6.6 catalog dependency gates passed. Evidence artifact [15830009570](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47317104655/artifacts/15830009570), 2,053 bytes, ZIP SHA-256 `6b4288b9c412c4362fae36a7a56a311cb7452ecc3d1b542c9370dd4577d6adbe`.
+
+The same exact code/test/workflow HEAD passed [cross-artifact and Stage 7A run 47317104627](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47317104627): R2.6 170/170; R2.7.1–R2.7.10 158/158; Stage 7A 23/23; UTF-8/no-BOM 171 files; R2.7.10 evidence binding 124 inputs. Artifact [15830478300](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47317104627/artifacts/15830478300), 12,200 bytes, ZIP SHA-256 `de5d37f27fb1f51c00581723d9840bcbf4f9977b40c46639c3cb3cdab0231bed`.
+
+An earlier first E.3.6.7 attempt [47316919940](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47316919940) ran 190 tests and failed four E.3.6.7 assertions because the canonical corpus manifest contains an exact human-readable `note` field that the older C release predicate does not consume. The repair validates that exact note and removes only it from an in-memory projection passed to E.3.6.3-C; the canonical manifest and verifier remain unchanged. The later exact-head run passed 192/192.
+
+This qualifies only the blocked-release enforcement and regression suite. It does not accept/freeze the corpus or authorize Decoder A/B. E.3.6.8–E.3.6.11 remain gated.

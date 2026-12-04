@@ -2499,14 +2499,18 @@ The inventory contains 25 accounting dimensions: 24 UNKNOWN_SOURCE and one OUT_O
 Issue #141 remains OPEN because the normative source/profile closure requirement is not met. Issue #142 remains OPEN / BLOCKED. No milestone or reverse-engineering system completion is claimed.
 
 
-## E.3.6.7 corpus release dependency gate generated — Windows qualification pending — 2026-12-04
+## E.3.6.7 corpus release dependency gate — exact-head Windows qualification — 2026-12-04
 
-- Starting branch: `audit/h4-e36-2-decoder-contract`; starting HEAD: `8de230db5537c68086e018f466bfa29db3c8c205`; PR #128 remains OPEN / DRAFT / UNMERGED.
-- Added a source-neutral/fail-closed readiness report, nine-gate release decision, 25-cell catalog-to-corpus map, explicit not-assessed discrepancy ledger, strict validator, combined regression runner and Windows workflow.
-- The implementation pins the existing E.3.6.5 decision, E.3.6.6 catalog/processor/taxonomy, E.3.6.3-B vector schema, E.3.6.3-C derivation verifier and canonical E.3.6.3 corpus manifest by Git object identity.
-- It reuses `validate_corpus_release_candidate` from E.3.6.3-C with an empty package set and requires the existing release verifier to reject it.
-- Expected current state: no normative sources, no selected profile/forms, 25 coverage cells (24 UNKNOWN_SOURCE / 1 OUT_OF_SCOPE), zero normative vectors, zero corpus candidate packages, zero independent derivations/reviews, corpus NOT_FROZEN, freeze ineligible, Decoder A/B unauthorized.
-- The discrepancy ledger is `NO_NORMATIVE_DERIVATIONS_PERFORMED`; unresolved discrepancy count is null/unassessed. Empty does not imply agreement.
-- No vendor/dataset payload, expected decode result, instruction vector, derivation, reviewer record, corpus digest, freeze, or decoder implementation was created.
-- Exact-head Windows CI qualification: PENDING. No test-success claim is made before the new workflow and combined B/C/E.3.6.5/.6 suite complete and are inspected.
-- E.3.6.7 overall disposition remains BLOCKED_NO_NORMATIVE_AUTHORITY; the workflow will qualify only the blocked-state enforcement. E.3.6.8/.9 unauthorized; E.3.6.10 NOT RUN; E.3.6.11 NOT COMPLETE.
+- Starting branch HEAD: `8de230db5537c68086e018f466bfa29db3c8c205`.
+- Final code/test/workflow qualification HEAD: `c712119d6f899493947fcb21bc3cf995ac6000fc`; subsequent documentation-only status commit recorded below.
+- Added source-neutral readiness schema/report, nine blocked gates, 25-cell catalog-to-corpus ledger (24 BLOCKED_UNKNOWN_SOURCE / 1 EXCLUDED), explicit unassessed discrepancy ledger, validator, regression runner and Windows workflow.
+- Pins and reconciles current E.3.6.5 decision, E.3.6.6 catalog/processor/taxonomy, E.3.6.3-B vector schema, E.3.6.3-C derivation validator and canonical corpus manifest. The existing E.3.6.3-C release predicate is reused; no derivation algorithm was replaced.
+- The canonical empty manifest includes a documented human-readable `note` field not consumed by the older E.3.6.3-C closed predicate. The adapter validates that exact note value and removes only this metadata field from the in-memory projection passed to C. It does not mutate the persisted manifest or weaken any release criterion.
+- E.3.6.7 run [47317104655](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47317104655), job `144986833035`: **SUCCESS** on exact code/test/workflow HEAD above, Windows Server 2025 / Python 3.12.10. Combined E.3.6.5, E.3.6.6, E.3.6.3-B, E.3.6.3-C and E.3.6.7 tests: **192/192**, 0 failures, 0 errors, 0 skipped. Source eligibility/activity/boundary gates PASS; E.3.6.6 catalog validator PASS; readiness validator errors 0. Report label: `WINDOWS_CI_PASS_BLOCKED_RELEASE_ENFORCEMENT_ONLY`.
+- E.3.6.7 evidence artifact [15830009570](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47317104655/artifacts/15830009570): 2,053 bytes; ZIP SHA-256 `6b4288b9c412c4362fae36a7a56a311cb7452ecc3d1b542c9370dd4577d6adbe`.
+- Same exact code/test/workflow HEAD cross-artifact run [47317104627](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47317104627): SUCCESS; R2.6 170/170, R2.7.1–R2.7.10 158/158, Stage 7A 23/23, UTF-8/no-BOM 171 files, exact evidence binding 124 inputs. Artifact [15830478300](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47317104627/artifacts/15830478300): 12,200 bytes; ZIP SHA-256 `de5d37f27fb1f51c00581723d9840bcbf4f9977b40c46639c3cb3cdab0231bed`.
+- Preserved initial E.3.6.7 run [47316919940](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47316919940): 190 tests with four failures, all due the canonical manifest's `note` metadata differing from the older C verifier's closed input shape. The exact-note, in-memory projection adapter and two regressions repaired this; final head passed 192/192.
+- Current status: source-neutral blocked-release enforcement WINDOWS CI PASS. Actual normative corpus remains **0 / NOT_FROZEN**; source allowlist 0; instruction forms 0; selected profile none; independent derivations/reviews 0; discrepancy assessment NOT PERFORMED; freeze ineligible/not performed; Decoder A/B unauthorized; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+- No vendor or dataset payload was acquired/processed; no expected decode result, normative vector, independent derivation, third-party review, corpus digest or freeze record was created.
+
+PR #128 remains OPEN / DRAFT / UNMERGED. Issue #142 remains OPEN / BLOCKED_NO_NORMATIVE_AUTHORITY. The gate is accepted as blocked-state enforcement only, not corpus release or reverse-engineering completion.

@@ -1397,7 +1397,21 @@ Issue #141 remains OPEN until a normative source/profile can be admitted and all
 
 **Engineering objective at this dependency state:** preserve the existing zero-vector, NOT_FROZEN corpus and make its release refusal machine-verifiable. Do not fabricate a specification-derived vector when E.3.6.5 admits no normative source and E.3.6.6 has zero instruction forms.
 
-Implementation (Windows qualification pending):
+Implementation and exact-head Windows qualification:
+- Readiness schema and JSON report with nine explicit BLOCKED release gates.
+- 25-cell catalog-to-corpus ledger: 24 BLOCKED_UNKNOWN_SOURCE, one EXCLUDED; every row has zero normative vectors.
+- Explicit discrepancy ledger NO_NORMATIVE_DERIVATIONS_PERFORMED; unresolved discrepancy count is UNASSESSED/null, not zero.
+- Strict validator pins E.3.6.5/.6, E.3.6.3-B/C and the canonical empty corpus manifest.
+- Exact E.3.6.3-C final release predicate is invoked through a non-mutating adapter that validates and excludes only the canonical manifest's human-readable `note` metadata from the older C predicate's input shape.
+- Combined standard-library runner and Windows workflow preserve E.3.6.5/.6 and E.3.6.3-B/C regressions.
+
+**Windows CI:** [run 47317104655](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47317104655), exact code/test/workflow HEAD `c712119d6f899493947fcb21bc3cf995ac6000fc`, job `144986833035`, Windows Server 2025 / Python 3.12.10; **192/192 passed**, 0 failures/errors/skips, source/catalog dependency gates pass. Qualification `WINDOWS_CI_PASS_BLOCKED_RELEASE_ENFORCEMENT_ONLY`. Evidence artifact [15830009570](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47317104655/artifacts/15830009570), 2,053 bytes, ZIP SHA-256 `6b4288b9c412c4362fae36a7a56a311cb7452ecc3d1b542c9370dd4577d6adbe`.
+
+Same exact code/test/workflow HEAD cross-artifact run [47317104627](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47317104627): R2.6 170/170; R2.7.1–R2.7.10 158/158; Stage 7A 23/23; source encoding 171 files; evidence binding 124 inputs. Artifact [15830478300](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47317104627/artifacts/15830478300), 12,200 bytes, ZIP SHA-256 `de5d37f27fb1f51c00581723d9840bcbf4f9977b40c46639c3cb3cdab0231bed`.
+
+Preserved first-attempt failure [47316919940](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47316919940): 190 tests, four E.3.6.7 assertions failed because the canonical manifest has a `note` property omitted from the older C release verifier's closed key set. Adapter now validates this exact metadata field, omits only it from the in-memory C predicate projection, and leaves the manifest byte-identical.
+
+**Status:** BLOCKED_NO_NORMATIVE_AUTHORITY. Current corpus 0 / NOT_FROZEN. E.3.6.8/.9 unauthorized; E.3.6.10 DPRB NOT RUN; E.3.6.11 NOT COMPLETE. A green gate qualifies blocked-state enforcement only, not corpus acceptance.
 - A readiness schema and JSON report with nine explicit blocked release gates.
 - A 25-cell catalog-to-corpus ledger: 24 BLOCKED_UNKNOWN_SOURCE, one EXCLUDED; zero normative vectors in every row.
 - An explicit discrepancy ledger with status NO_NORMATIVE_DERIVATIONS_PERFORMED. An unresolved discrepancy count is UNASSESSED, not zero.

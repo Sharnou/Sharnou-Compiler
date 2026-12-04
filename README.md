@@ -40,6 +40,14 @@ The design choice is a purpose-built Sharnou language and toolchain, not a C++-c
 
 See [Docs/Renderer-Roadmap-3D-MMORPG.md](Docs/Renderer-Roadmap-3D-MMORPG.md) for the complete architecture, subsystem details, implementation phases, acceptance gates, and definition of done.
 
+## E.3.6.7 Corpus gate run
+
+From the repository root with Python 3.12+:
+
+    python -I -S Tests/E3_6_7/run_tests.py
+
+This combined gate rechecks E.3.6.5/.6 and E.3.6.3-B/C regression suites. A successful result proves only that the current blocked corpus-release state is enforced; it does not create or freeze a corpus.
+
 ## Milestone 7A - Control flow
 
 Stage 7A adds native if / else, while, and signed integer comparisons.
