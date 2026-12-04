@@ -1,8 +1,8 @@
 # NC.3B.3D — Independent PE32+ Unwind Metadata Verifier
 
-**Status:** VERIFIER IMPLEMENTATION CONTRACT / NOT IMPLEMENTED / NOT QUALIFIED  
+**Status:** IMPLEMENTED / EXACT-HEAD WINDOWS INDEPENDENT-VERIFIER QUALIFICATION PASS / OS UNWIND GATE PENDING  
 **Parent:** NC.3B.3C PE section and Exception Directory integration  
-**Baseline:** NC.3B.3C current candidate head 19d404fd9f084493b5e4bdc7df469c967848ad11  
+**Qualified parent head:** abb1aa8209777bdee47b8849efe66b8faba0549b  
 **Scope:** Independent parser and adversarial verifier tests. Windows OS execution is NC.3B.3E.
 
 ## 1. Objective and independence
@@ -173,4 +173,68 @@ Normative references:
 - https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64
 - https://learn.microsoft.com/en-us/cpp/build/prolog-and-epilog
 
-**Disposition:** verifier contract only. No independent parser, mutation suite, or qualification results are claimed.
+**Historical disposition before implementation:** verifier contract only. See Section 10 for the implemented parser and exact-head Windows evidence.
+
+
+## 10. Independent parser implementation and exact-head Windows qualification
+
+**Implementation status:** the independent PE32+ unwind parser and hostile-image qualification suite are implemented. The verifier starts from serialized PE file bytes and derives its own section map, Exception Directory, RUNTIME_FUNCTION records, UNWIND_INFO records, imports, exports and base-relocation inventory. It does not call the compiler's PE writer or the writer-side PE verifier as its parser.
+
+### 10.1 Implemented files
+
+- Tools/NC3B3DIndependentPEUnwindVerify.ps1 — independent PE32+ raw-byte parser, RVA resolver, unwind operation decoder, ledger/prologue byte cross-checker, import/export/relocation reader and link-map cross-checker.
+- Tests/Test-NC3B3DIndependentPEUnwindVerify.ps1 — ten positive PE fixture tests and 34 individually named malformed-image/link-map mutations. Mutated PE images are never loaded or executed.
+- Schemas/NC3B/PE-Unwind-Verifier-Report-v1.schema.json — report contract including parsed PE fields, runtime functions, mutation records, ownership-ledger cross-check and link-map cross-check.
+- .github/workflows/nc3b3d-independent-pe-unwind-verifier.yml — exact-head Windows qualification with NC.3B.3B/3C regeneration and all inherited regressions.
+
+The parser independently validates MZ/PE32+/AMD64 headers, section and file bounds, canonical legacy-plus-unwind section order, directory index 3, 12-byte sorted/nonoverlapping RUNTIME_FUNCTION entries, .pdata/.xdata section permissions, DWORD-aligned Version-1 Flags-0 UNWIND_INFO, CodeOffset ordering, operand slot lengths, frame declaration and prologue instruction boundaries. It then compares the independently decoded records to the separate NC.3B.3A source ledger and NC.3B.3C link map.
+
+The Win64 executable import check allows multiple import descriptors where the compiler emits them, while independently requiring the four expected unique DLL names and 25 unique API names. The restricted DLL must still have zero import and IAT directories. This preserves the actual existing PE import profile rather than incorrectly equating unique DLL names with descriptor count.
+
+### 10.2 Exact-head Windows qualification
+
+**Canonical pull-request workflow:** [Run #10 — 47439845273](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47439845273)  
+**Exact source head:** 4314d962e6eb460ffd984233560eaa45aab4f937  
+**Event:** pull_request  
+**Conclusion:** success; all 22 workflow and post-job steps completed with zero failed steps and zero skips.
+
+Dedicated NC.3B.3D result:
+
+- Independent verifier suite: **45 passed, 0 failed**.
+- Positive PE fixtures: **10/10**.
+- Adversarial mutations: **34/34 rejected**.
+- Ten fixtures: multi-function DLL, executable entry, ownership DLL/EXE controls, multi-page stack-probed executable, RBX callee-preservation DLL, DLL export profile, EXE import profile, string pointer/length ABI executable and Stage 7A function-control-flow executable.
+- Mutations cover malformed DOS/PE/COFF/Optional Headers, truncated/duplicate/missing sections, invalid section flags and raw pointers, malformed Exception Directory bounds, invalid/unsorted/overlapping RUNTIME_FUNCTION records, invalid UnwindData pointers, truncated/unsupported UNWIND_INFO, invalid CodeOffsets, operands, padding and frame fields, SizeOfImage mismatch and relocation-directory drift.
+- All 34 altered files were verifier-only inputs and were never executed.
+
+### 10.3 Frozen inherited regression matrix on the same exact source head
+
+| Suite | Result |
+|---|---:|
+| NC.3B.3C encoder + final PE integration fixtures | 64 / 64 |
+| NC.3B.3C PE integration + mutation suite | 42 / 42 |
+| NC.3B.3A ownership/prologue/epilogue | 57 passed / 0 failed / 0 skipped |
+| NC.3A contract | 62 / 62 |
+| R2.6 | 170 / 170 |
+| R2.7.1–R2.7.10 | 158 / 158 |
+| Stage 7A | 23 / 23 |
+| NC.3B.1 stack probe | 4 / 4 |
+| NC.3B.2 RBX ABI + caller sentinel | 12 / 12 |
+| PE32+ DLL export profile | 26 / 26 |
+| Native DLL host invocation | 33 / 33 |
+| Win64 string pointer/length ABI | 11 / 11 |
+
+**Exact-head artifact:** nc3b3d-independent-pe-unwind-47439845273-attempt-1  
+Artifact ID: 15897010744 · Size: 313,843 bytes · SHA-256: 4c2847759b1bb93536b5512b169ae373d2e64e1ebe702269b368441a4b80540d
+
+### 10.4 Decision and remaining boundary
+
+**NC.3B.3D independent PE verifier implementation and exact-head Windows parser qualification: PASS** at 4314d962e6eb460ffd984233560eaa45aab4f937.
+
+This confirms the PE structure and the admitted Sharnou unwind metadata subset through independent byte parsing and prologue cross-checks. It does not prove that the Windows OS will accept or execute these unwind records correctly. That remains the exclusive purpose of NC.3B.3E.
+
+- No RtlLookupFunctionEntry / RtlVirtualUnwind OS test is included in NC.3B.3D.
+- No language-specific SEH interoperability is claimed.
+- No CPUID/XGETBV or compiler import-table changes are authorized.
+- Keep PR #162 OPEN / DRAFT / UNMERGED until NC.3B.3E OS qualification and formal review are complete.
+
