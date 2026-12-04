@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - nc/nc-3b-3a-function-failure-ownership
+      - nc/nc-3b-3b-native-unwind-encoder
     paths:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Stage0/NC3B3BUnwindEncoder.ps1'
@@ -26,6 +27,7 @@ on:
   push:
     branches:
       - nc/nc-3b-3b-native-unwind-encoder
+      - nc/nc-3b-3c-pe-exception-directory
     paths:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Stage0/NC3B3BUnwindEncoder.ps1'
