@@ -1803,6 +1803,7 @@ $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope
 $script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
 
+$script:FunctionContexts = [System.Collections.Generic.List[object]]::new()
 if ($script:OutputKind -eq 'Executable') {
     Initialize-ContextNonvolatileClobbers -Context $script:MainContext -Statements $script:MainStatements.ToArray()
     Set-FrameSize -Context $script:MainContext -NodeCount (Get-StatementsNodeCount -Statements $script:MainStatements.ToArray())
@@ -1819,7 +1820,6 @@ $script:Code = [System.Collections.Generic.List[byte]]::new()
 $script:CodeFixups = [System.Collections.Generic.List[object]]::new()
 $script:CodeLabels = [System.Collections.Generic.Dictionary[string, int]]::new([System.StringComparer]::Ordinal)
 $script:CodeLabelOwners = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
-$script:FunctionContexts = [System.Collections.Generic.List[object]]::new()
 $script:OwnershipBranchEdges = [System.Collections.Generic.List[object]]::new()
 $script:LeafCodeRanges = [System.Collections.Generic.List[object]]::new()
 $script:DataItems = [System.Collections.Generic.List[object]]::new()
@@ -2192,24 +2192,8 @@ foreach ($context in ($script:FunctionContexts | Sort-Object CodeStartOffset)) {
     })
 }
 $sourceCommit = [string]$env:SHARNOU_EXACT_HEAD_SHA
-if ($sourceCommit -notmatch '^[a-fA-F0-9]{40}
-$outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
-Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
-Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
-if ($script:OutputKind -eq 'DynamicLibrary') { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata; explicit exports; no OS imports.' }
-else { Write-Host 'Sections: .text, .rdata, .idata, .reloc; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll' }
-Write-Host "SHA-256: $sha256"
-Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.' 
-) { $sourceCommit = [string]$env:GITHUB_SHA }
-if ($sourceCommit -notmatch '^[a-fA-F0-9]{40}
-$outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
-Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
-Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
-if ($script:OutputKind -eq 'DynamicLibrary') { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata; explicit exports; no OS imports.' }
-else { Write-Host 'Sections: .text, .rdata, .idata, .reloc; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll' }
-Write-Host "SHA-256: $sha256"
-Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.' 
-) { $sourceCommit = ('0' * 40) }
+if ($sourceCommit -notmatch '^[a-fA-F0-9]{40}$') { $sourceCommit = [string]$env:GITHUB_SHA }
+if ($sourceCommit -notmatch '^[a-fA-F0-9]{40}$') { $sourceCommit = ('0' * 40) }
 $ledger = [pscustomobject][ordered]@{
     schema_version = 1
     image_kind = [string]$script:OutputKind
