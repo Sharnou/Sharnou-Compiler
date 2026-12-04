@@ -1,0 +1,523 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Sharnou/Sharnou-Compiler/blob/nc3a/processor-contract-validation/Schemas/NC3/processor-observation.schema.json",
+  "title": "Sharnou NC.3 AMD64 processor observation records",
+  "description": "Closed-world record schema. Cross-field safety rules are enforced by the dependency-free NC.3A semantic validator.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/cpuidRequest"
+    },
+    {
+      "$ref": "#/$defs/cpuidResult"
+    },
+    {
+      "$ref": "#/$defs/featureState"
+    },
+    {
+      "$ref": "#/$defs/xgetbvState"
+    },
+    {
+      "$ref": "#/$defs/affinityRecord"
+    },
+    {
+      "$ref": "#/$defs/processorSnapshot"
+    }
+  ],
+  "$defs": {
+    "uint32": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "uint64": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709552000
+    },
+    "processor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "group",
+        "number"
+      ],
+      "properties": {
+        "group": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 63
+        }
+      }
+    },
+    "registers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "EAX",
+        "EBX",
+        "ECX",
+        "EDX"
+      ],
+      "properties": {
+        "EAX": {
+          "$ref": "#/$defs/uint32"
+        },
+        "EBX": {
+          "$ref": "#/$defs/uint32"
+        },
+        "ECX": {
+          "$ref": "#/$defs/uint32"
+        },
+        "EDX": {
+          "$ref": "#/$defs/uint32"
+        }
+      }
+    },
+    "cpuidRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "leaf_eax",
+        "subleaf_ecx",
+        "processor"
+      ],
+      "properties": {
+        "kind": {
+          "const": "CPUID_REQUEST"
+        },
+        "leaf_eax": {
+          "$ref": "#/$defs/uint32"
+        },
+        "subleaf_ecx": {
+          "$ref": "#/$defs/uint32"
+        },
+        "processor": {
+          "$ref": "#/$defs/processor"
+        }
+      }
+    },
+    "cpuidResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "leaf_eax",
+            "subleaf_ecx",
+            "processor",
+            "status",
+            "sequence_id",
+            "registers"
+          ],
+          "properties": {
+            "kind": {
+              "const": "CPUID_RESULT"
+            },
+            "leaf_eax": {
+              "$ref": "#/$defs/uint32"
+            },
+            "subleaf_ecx": {
+              "$ref": "#/$defs/uint32"
+            },
+            "processor": {
+              "$ref": "#/$defs/processor"
+            },
+            "status": {
+              "const": "SUCCESS"
+            },
+            "sequence_id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "registers": {
+              "$ref": "#/$defs/registers"
+            },
+            "error_code": {
+              "$ref": "#/$defs/uint32"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "leaf_eax",
+            "subleaf_ecx",
+            "processor",
+            "status",
+            "sequence_id"
+          ],
+          "properties": {
+            "kind": {
+              "const": "CPUID_RESULT"
+            },
+            "leaf_eax": {
+              "$ref": "#/$defs/uint32"
+            },
+            "subleaf_ecx": {
+              "$ref": "#/$defs/uint32"
+            },
+            "processor": {
+              "$ref": "#/$defs/processor"
+            },
+            "status": {
+              "enum": [
+                "UNSUPPORTED_LEAF",
+                "UNSUPPORTED_SUBLEAF",
+                "UNAVAILABLE",
+                "FAILED",
+                "NOT_ATTEMPTED",
+                "TOPOLOGY_CHANGED"
+              ]
+            },
+            "sequence_id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "error_code": {
+              "$ref": "#/$defs/uint32"
+            }
+          }
+        }
+      ]
+    },
+    "featureState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "feature_id",
+        "cpuid_reported",
+        "os_usable",
+        "prerequisite_expression",
+        "evidence_ids"
+      ],
+      "properties": {
+        "kind": {
+          "const": "FEATURE_STATE"
+        },
+        "feature_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "cpuid_reported": {
+          "enum": [
+            "YES",
+            "NO",
+            "UNKNOWN"
+          ]
+        },
+        "os_usable": {
+          "enum": [
+            "YES",
+            "NO",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ]
+        },
+        "prerequisite_expression": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "xgetbvState": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "processor",
+            "cpuid1_status",
+            "xsave",
+            "osxsave",
+            "status",
+            "sequence_id",
+            "xcr0_value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "XGETBV_STATE"
+            },
+            "processor": {
+              "$ref": "#/$defs/processor"
+            },
+            "cpuid1_status": {
+              "const": "SUCCESS"
+            },
+            "xsave": {
+              "const": true
+            },
+            "osxsave": {
+              "const": true
+            },
+            "status": {
+              "const": "SUCCESS"
+            },
+            "sequence_id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "xcr0_value": {
+              "$ref": "#/$defs/uint64"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "processor",
+            "cpuid1_status",
+            "xsave",
+            "osxsave",
+            "status",
+            "sequence_id"
+          ],
+          "properties": {
+            "kind": {
+              "const": "XGETBV_STATE"
+            },
+            "processor": {
+              "$ref": "#/$defs/processor"
+            },
+            "cpuid1_status": {
+              "enum": [
+                "SUCCESS",
+                "UNAVAILABLE",
+                "FAILED",
+                "NOT_ATTEMPTED"
+              ]
+            },
+            "xsave": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "osxsave": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "status": {
+              "enum": [
+                "NOT_ATTEMPTED",
+                "UNAVAILABLE",
+                "FAILED"
+              ]
+            },
+            "sequence_id": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "affinityRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "requested_processor",
+        "previous_affinity",
+        "affinity_set_status",
+        "current_processor_before",
+        "observed_query_count",
+        "current_processor_after",
+        "affinity_restore_status",
+        "target_attribution_valid"
+      ],
+      "properties": {
+        "kind": {
+          "const": "AFFINITY_RECORD"
+        },
+        "requested_processor": {
+          "$ref": "#/$defs/processor"
+        },
+        "previous_affinity": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "group",
+                "mask"
+              ],
+              "properties": {
+                "group": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "mask": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 18446744073709552000
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "affinity_set_status": {
+          "enum": [
+            "SUCCESS",
+            "FAILED",
+            "UNAVAILABLE"
+          ]
+        },
+        "current_processor_before": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/processor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observed_query_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "current_processor_after": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/processor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "affinity_restore_status": {
+          "enum": [
+            "SUCCESS",
+            "FAILED",
+            "UNAVAILABLE",
+            "NOT_ATTEMPTED"
+          ]
+        },
+        "target_attribution_valid": {
+          "type": "boolean"
+        }
+      }
+    },
+    "topologyGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "group",
+        "active_count"
+      ],
+      "properties": {
+        "group": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "active_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
+      }
+    },
+    "processorSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "status",
+        "topology_before",
+        "topology_after",
+        "topology_changed",
+        "expected_processors",
+        "affinity_records",
+        "missing_targets",
+        "affinity_restore_failures"
+      ],
+      "properties": {
+        "kind": {
+          "const": "PROCESSOR_SNAPSHOT"
+        },
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "PARTIAL",
+            "UNSTABLE"
+          ]
+        },
+        "topology_before": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/topologyGroup"
+          }
+        },
+        "topology_after": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/topologyGroup"
+          }
+        },
+        "topology_changed": {
+          "type": "boolean"
+        },
+        "expected_processors": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/processor"
+          },
+          "uniqueItems": true
+        },
+        "affinity_records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/affinityRecord"
+          }
+        },
+        "missing_targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/processor"
+          },
+          "uniqueItems": true
+        },
+        "affinity_restore_failures": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      }
+    }
+  }
+}
