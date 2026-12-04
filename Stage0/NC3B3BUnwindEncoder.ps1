@@ -289,17 +289,17 @@ function New-LedgerUnwindOperations {
         }
         $relativeStart = [int]$pushes[$i].instruction_start
         $relativeEnd = [int]$pushes[$i].instruction_end
-        $expectedPush = switch ([string]$pushes[$i].register) {
-            'RBP' { [byte[]]@(0x55) }
-            'RBX' { [byte[]]@(0x53) }
-            'RSI' { [byte[]]@(0x56) }
-            'RDI' { [byte[]]@(0x57) }
-            'R12' { [byte[]]@(0x41,0x54) }
-            'R13' { [byte[]]@(0x41,0x55) }
-            'R14' { [byte[]]@(0x41,0x56) }
-            'R15' { [byte[]]@(0x41,0x57) }
+        $expectedPush = [byte[]]@(switch ([string]$pushes[$i].register) {
+            'RBP' { 0x55 }
+            'RBX' { 0x53 }
+            'RSI' { 0x56 }
+            'RDI' { 0x57 }
+            'R12' { 0x41,0x54 }
+            'R13' { 0x41,0x55 }
+            'R14' { 0x41,0x56 }
+            'R15' { 0x41,0x57 }
             default { Stop-Unwind "unrecognized prologue push register '$($pushes[$i].register)'" }
-        }
+        })
         if (($relativeEnd - $relativeStart) -ne $expectedPush.Length) { Stop-Unwind "push instruction extent mismatch for $($Function.function_id)" }
         $records.Add([pscustomobject]@{
             operation_id = [string]$pushes[$i].operation_id
@@ -432,17 +432,17 @@ foreach ($fn in $functions) {
         if ([string]$push.register -cne [string]$expectedRegisters[$pushIndex] -or [int]$push.instruction_start -ne $pushCursor) {
             Stop-Unwind "nonvolatile push order/offset mismatch for $($fn.function_id)"
         }
-        $expectedPushBytes = switch ([string]$push.register) {
-            'RBP' { [byte[]]@(0x55) }
-            'RBX' { [byte[]]@(0x53) }
-            'RSI' { [byte[]]@(0x56) }
-            'RDI' { [byte[]]@(0x57) }
-            'R12' { [byte[]]@(0x41,0x54) }
-            'R13' { [byte[]]@(0x41,0x55) }
-            'R14' { [byte[]]@(0x41,0x56) }
-            'R15' { [byte[]]@(0x41,0x57) }
+        $expectedPushBytes = [byte[]]@(switch ([string]$push.register) {
+            'RBP' { 0x55 }
+            'RBX' { 0x53 }
+            'RSI' { 0x56 }
+            'RDI' { 0x57 }
+            'R12' { 0x41,0x54 }
+            'R13' { 0x41,0x55 }
+            'R14' { 0x41,0x56 }
+            'R15' { 0x41,0x57 }
             default { Stop-Unwind "unsupported pushed register '$($push.register)' in $($fn.function_id)" }
-        }
+        })
         $observedPush = Get-UnwindBytes -Bytes $text -Start ($start + [int]$push.instruction_start) -Length ([int]$push.instruction_end - [int]$push.instruction_start)
         Assert-UnwindBytes -Actual $observedPush -Expected $expectedPushBytes -Description "PUSH $($push.register) for $($fn.function_id)"
         $pushCursor = [int]$push.instruction_end
