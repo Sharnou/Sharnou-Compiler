@@ -11,6 +11,7 @@ on:
       - 'Tests/Test-PeDllHostInvocation.ps1'
       - 'Tests/Test-StringPointerLengthAbi.ps1'
       - 'Tests/Test-Stage7A.ps1'
+      - 'Tests/Test-StackProbe.ps1'
       - 'Test.ps1'
       - 'Docs/AI-SESSION-STATE.md'
       - 'Docs/AI-DEVELOPMENT-PLAN.md'
@@ -68,6 +69,12 @@ jobs:
         run: |
           & .\Test.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $?) { exit 1 }
+
+      - name: Run separate NC.3B.1 multi-page stack-probe regression
+        shell: powershell
+        run: |
+          & .\Tests\Test-StackProbe.ps1
           if (-not $?) { exit 1 }
 
       - name: Upload bounded DLL profile qualification evidence
