@@ -25,7 +25,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: nc3b3a-function-ownership-\${{ github.ref }}
+  group: nc3b3a-function-ownership-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -33,15 +33,15 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     env:
-      EXPECTED_SOURCE_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
-      EXPECTED_SOURCE_REF: \${{ github.head_ref || github.ref_name }}
-      EXPECTED_BASE_REF: \${{ github.event.pull_request.base.ref || '' }}
-      SHARNOU_EXACT_HEAD_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_SOURCE_REF: ${{ github.head_ref || github.ref_name }}
+      EXPECTED_BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - name: Checkout exact candidate source commit
         uses: actions/checkout@v4
         with:
-          ref: \${{ env.EXPECTED_SOURCE_SHA }}
+          ref: ${{ env.EXPECTED_SOURCE_SHA }}
           fetch-depth: 1
 
       - name: Bind the run to the exact PR candidate commit
@@ -144,7 +144,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nc3b3a-function-ownership-\${{ github.run_id }}-attempt-\${{ github.run_attempt }}
+          name: nc3b3a-function-ownership-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: |
             Build/NC3B/FunctionOwnership/
             Build/NC3B/RbxAbi/
