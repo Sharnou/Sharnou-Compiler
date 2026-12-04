@@ -2201,8 +2201,8 @@ foreach ($context in ($script:FunctionContexts | Sort-Object CodeStartOffset)) {
         prologue_sha256 = $prologueDigest
         prologue_operations = @($context.PrologueOperations.ToArray())
         branch_edges = $ownedEdges
-        entry_initialization_start_offset = if ($null -ne $context.PSObject.Properties['EntryInitializationStartOffset']) { [int]$context.EntryInitializationStartOffset } else { $null }
-        entry_initialization_end_offset = if ($null -ne $context.PSObject.Properties['EntryInitializationEndOffset']) { [int]$context.EntryInitializationEndOffset } else { $null }
+        entry_initialization_start_offset = if ($context.FunctionId -ceq 'entry:__entry') { [int]$context.EntryInitializationStartOffset } else { $null }
+        entry_initialization_end_offset = if ($context.FunctionId -ceq 'entry:__entry') { [int]$context.EntryInitializationEndOffset } else { $null }
         range_sha256 = $rangeDigest
     })
 }
