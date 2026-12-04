@@ -97,7 +97,7 @@ $sections=[Collections.Generic.List[object]]::new()
 for($i=0;$i -lt $sectionCount;$i++) { $sections.Add((Get-NC3B3CSectionHeader -Bytes $image -SectionTable $sectionTable -Index $i)) }
 $expectedLegacy=if($imageKind -ceq 'DynamicLibrary'){@('.text','.rdata','.idata','.reloc','.edata')}else{@('.text','.rdata','.idata','.reloc')}
 for($i=0;$i -lt $expectedLegacy.Count;$i++) {
-    if($sections[$i].Name -cne $expectedLegacy[$i]) { Stop-NC3B3C "legacy section order mismatch at index $i: $($sections[$i].Name)" }
+    if($sections[$i].Name -cne $expectedLegacy[$i]) { Stop-NC3B3C "legacy section order mismatch at index ${i}: $($sections[$i].Name)" }
 }
 $text=@($sections | Where-Object Name -ceq '.text')
 if($text.Count -ne 1) { Stop-NC3B3C 'exactly one .text section is required' }
