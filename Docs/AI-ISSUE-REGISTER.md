@@ -1491,3 +1491,10 @@ The user-supplied AMD/OpenCL, AMD-SP, Radeon driver, Hyper-V reset, AMD organiza
 Disposition: no drop-in Sharnou AMD64 compiler payload or demonstrated Sharnou compiler defect. `msoos/amdmiscompile` is an old OpenCL GPU differential reproducer with no root LICENSE in the inspected tree and an invalid suggested semantic edit; no code copied or run. AMD-SP exploit research is excluded. The Radeon PowerShell/C# workarounds are system-level only and were not executed. OPTIMA is unrelated; IRON is XDNA NPU; AMDGPU/GFX950 remains a separate GFX track. AOCL-Utils is the NC.2 CPUID/profile lead with file-by-file BSD/MIT/NCSA review required; SimNow mock data stays quarantined. The stability-fix topic points to a privileged registry/service/power/display utility which must not be run.
 
 Offline validator/tests/workflow added. Local preflight 15/15 passed on Python 3.13.5; exact-head Windows workflow pending. NC.1 user-link screen complete; full NC.1 inventory remains partial. Normative allowlist 0; E.3.6.6 forms 0; E.3.6.7 0/NOT_FROZEN; Decoder A/B not authorized; DPRB not run; E.3.6.11 incomplete. No vendor contact, payload acquisition, or payload execution.
+
+### NC.1-A user-linked payload audit — exact-head Windows result
+
+- Implementation/head: `d874e7c74ef9c0568b8acda7ead48eb1fc520bbf`.
+- NC.1 audit workflow [47334417578](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47334417578): SUCCESS, 13/13, zero failures/errors/skips.
+- Existing Stage 7A [47334417408](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47334417408) and PE32+ DLL Export Profile [47334417438](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47334417438) also passed on the same exact head.
+- Scope is source-ledger/validator qualification plus inherited regressions only. No third-party payload, compiler or driver was executed/imported. Full NC.1 inventory remains PARTIAL_OPEN; NC.2 AOCL-Utils source boundary is next. Normative allowlist 0; corpus 0/NOT_FROZEN.

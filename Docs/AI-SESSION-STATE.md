@@ -2727,3 +2727,15 @@ This work changes documentation only. The push will trigger Windows workflows. D
 - No vendor contact occurred or is authorized by this task. No source, compiler, PE output, or frozen baseline was changed.
 
 **Next action:** complete NC.2 AOCL-Utils per-file license/header/dependency review, keeping mock data excluded. Do not promote the source-audit result into normative AMD64 authority.
+
+### Exact-head qualification closure — NC.1-A, 2026-12-04
+
+The final source-ledger/test/workflow commit `d874e7c74ef9c0568b8acda7ead48eb1fc520bbf` completed exact-head Windows Actions qualification:
+
+- NC.1 Linked Payload Source Audit [run 47334417578](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47334417578), job `145046012186`: SUCCESS; **13/13** tests, 0 failures, 0 errors, 0 skips.
+- Sharnou Compiler Stage 7A [run 47334417408](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47334417408), job `145046012115`: SUCCESS.
+- Sharnou PE32+ DLL Export Profile [run 47334417438](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47334417438), job `145046012039`: SUCCESS.
+
+These runs all identify the same exact commit `d874e7c74ef9c0568b8acda7ead48eb1fc520bbf`. The NC.1 run qualifies only the offline audit validator/test workflow. Stage 7A and DLL results preserve the existing compiler regression/ABI scope; neither constitutes a decoder qualification. No external payload was acquired, built, or executed. No OS driver/service/registry/device state was modified.
+
+**Disposition:** user-linked NC.1 repository screen COMPLETE_STATIC_AUDIT; full NC.1 license ledger PARTIAL_OPEN; next bounded task NC.2 AOCL-Utils per-file CPUID source/license/dependency review. E.3.6.5 normative allowlist remains 0; E.3.6.6 instruction forms 0; E.3.6.7 remains 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE. PR #128 remains OPEN / DRAFT / UNMERGED.
