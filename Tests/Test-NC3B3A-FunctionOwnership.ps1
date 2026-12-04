@@ -165,15 +165,22 @@ print("NC3B3A ownership test");
     Invoke-ExpectedVerifierReject -Name 'Reject incorrect total stack delta' -MutatedLedger $m -MutationDirectory $mutationDirectory
     $m=Get-ObjectClone $base; $m.functions[0].prologue_operations[0].instruction_sha256=('F'*64)
     Invoke-ExpectedVerifierReject -Name 'Reject mutated prologue-operation hash' -MutatedLedger $m -MutationDirectory $mutationDirectory
+    $m=Get-ObjectClone $base; $m.functions[0].prologue_operations=@($m.functions[0].prologue_operations | Where-Object { $_.kind -ne 'push_nonvol' })
+    Invoke-ExpectedVerifierReject -Name 'Reject missing mandatory nonvolatile push operation' -MutatedLedger $m -MutationDirectory $mutationDirectory
+    $m=Get-ObjectClone $base; $m.functions[0].failure_label=$null
+    Invoke-ExpectedVerifierReject -Name 'Reject missing private failure label' -MutatedLedger $m -MutationDirectory $mutationDirectory
     $m=Get-ObjectClone $base; $m.branch_edges[0].source_offset=[int]$m.text_size_bytes+100
     Invoke-ExpectedVerifierReject -Name 'Reject branch source outside its owner range' -MutatedLedger $m -MutationDirectory $mutationDirectory
-    $m=Get-ObjectClone $base; $edge=@($m.branch_edges | Where-Object { $_.edge_kind -ne 'call' } | Select-Object -First 1)[0]; $edge.target_function_id=$m.functions[1].function_id
+    $m=Get-ObjectClone $base
+    $edge=@($m.branch_edges | Where-Object { $_.edge_kind -ne 'call' } | Select-Object -First 1)[0]
+    $other=@($m.functions | Where-Object { $_.function_id -cne $edge.source_function_id } | Select-Object -First 1)[0]
+    $edge.target_function_id=$other.function_id
     Invoke-ExpectedVerifierReject -Name 'Reject cross-function branch target' -MutatedLedger $m -MutationDirectory $mutationDirectory
     $m=Get-ObjectClone $base; $edge=@($m.branch_edges | Where-Object { $_.edge_kind -ne 'call' } | Select-Object -First 1)[0]; $edge.target_offset=[int]$m.text_size_bytes+1
     Invoke-ExpectedVerifierReject -Name 'Reject branch destination outside .text' -MutatedLedger $m -MutationDirectory $mutationDirectory
     $m=Get-ObjectClone $base; $m.functions[1].code_start_offset=$m.functions[0].code_start_offset
     Invoke-ExpectedVerifierReject -Name 'Reject overlapping function ranges' -MutatedLedger $m -MutationDirectory $mutationDirectory
-    $m=Get-ObjectClone $base; $m.leaf_ranges[0].code_end_offset=$m.functions[0].code_end_offset
+    $m=Get-ObjectClone $base; $m.leaf_ranges[0].code_start_offset=$m.functions[0].code_start_offset; $m.leaf_ranges[0].code_end_offset=$m.functions[0].code_end_offset
     Invoke-ExpectedVerifierReject -Name 'Reject overlapping leaf and function ranges' -MutatedLedger $m -MutationDirectory $mutationDirectory
     $m=Get-ObjectClone $base; $m.functions[0].extra_nonvolatile_push_order=@('RAX')
     Invoke-ExpectedVerifierReject -Name 'Reject nonvolatile clobber list containing volatile register' -MutatedLedger $m -MutationDirectory $mutationDirectory
