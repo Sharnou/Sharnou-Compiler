@@ -2447,3 +2447,53 @@ A previous integration run failed because the new validator call omitted its req
 - E.3.6.11: differential/fuzz/PE integration NOT COMPLETE.
 
 No candidate dataset or excluded vendor payload was acquired. PR #128 remains OPEN / DRAFT / UNMERGED. SHARNOU-DEVAGENT-SELFHOST-GITHUB-AUTH-01 remains deferred until the remaining reverse-engineering gates are genuinely complete.
+
+
+## E.3.6.6 source-neutral AMD64 catalog scaffolding — exact-head Windows qualification — 2026-12-04
+
+### Implementation
+
+Repository: `Sharnou/Sharnou-Compiler`  
+Branch: `audit/h4-e36-2-decoder-contract`  
+Final code/test/workflow qualification HEAD: `3e05506d2029a68d638180d3cc6d96602d187833`  
+PR #128 remains OPEN / DRAFT / UNMERGED.
+
+Added:
+- `Schemas/E3.6.6/amd64-instruction-form.schema.json`
+- `Schemas/E3.6.6/amd64-processor-profile.schema.json`
+- `Docs/H4.0-E.3.6.6-Coverage-Taxonomy.json`
+- `Docs/H4.0-E.3.6.6-AMD64-Coverage-Catalog.json`
+- `Docs/H4.0-E.3.6.6-Processor-Applicability.json`
+- `Docs/H4.0-E.3.6.6-Excluded-and-Unknown-Coverage.csv`
+- `Docs/H4.0-E.3.6.6-AMD64-Catalog-and-Applicability.md`
+- `Tools/E3_6_6/catalog_contract.py`
+- `Tests/E3_6_6/test_catalog_contract.py`, `Tests/E3_6_6/run_tests.py`
+- `.github/workflows/e3-6-6-catalog-contract.yml`
+
+The inventory contains 25 accounting dimensions: 24 UNKNOWN_SOURCE and one OUT_OF_SCOPE for AMD PPR-derived third-party processor/feature fields. It contains zero instruction forms, zero supported forms, zero processor profiles, zero feature interpretations, zero OS-state observation records and zero errata applicability records. Candidate profile remains UNSELECTED. CPUID/OS-state raw values are observation-only. No source-derived instruction semantics, vendor applicability, stepping or errata conclusions were invented.
+
+### Exact-head Windows evidence
+
+- E.3.6.6 combined gate [run 47314856506](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47314856506), job `144979168110`: SUCCESS on exact HEAD above, Windows Server 2025, Python 3.12.10. E.3.6.5 source audit/activity/boundary dependency steps all PASS. Combined tests: **117/117**, 0 failures, 0 errors, 0 skips. Source-neutral validator errors: 0. Qualification status: `WINDOWS_CI_PASS_SOURCE_NEUTRAL_SCAFFOLDING_ONLY`.
+- Evidence artifact [15829972566](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47314856506/artifacts/15829972566): 1,832 bytes; ZIP SHA-256 `4aea93c2f02384683709bed6ea31148f5a6bdc42b6ba234fcc53c94e090a78d6`.
+- Same exact HEAD compiler/cross-artifact run [47314856493](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47314856493), job `144979168382`: SUCCESS. R2.6 170/170; R2.7.1–R2.7.10 158/158; native Stage 7A 23/23; source encoding 166 repository files; exact R2.7.10 evidence binding 124 tracked inputs. Evidence artifact [15829299135](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47314856493/artifacts/15829299135): 12,205 bytes; ZIP SHA-256 `699d336a1c9b0736470c0585e310b0c945cb8b2f5cb5a5d3a9b2bf9629cab0b2`.
+
+### Preserved qualification failures and repairs
+
+- Initial E.3.6.6 run [47314507320](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47314507320), implementation HEAD `2fd8740f40200c6f72a9cdf56acbeee806454de6`: FAILED. Windows checkout line endings caused raw Git-blob identity and CSV projection mismatches; Python `-I` isolated-mode discovery also failed to expose the repository-root `Tools` namespace.
+- Second run [47314714791](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47314714791), HEAD `cfddf60eebf97fb97ccb67ea0d5a5f93a6cd1e47`: 117 tests, 116 passed and one failed because the CRLF regression test fixture was double-escaped. The source-neutral repository validator itself reported zero validation errors.
+- Repairs: normalize Windows CRLF to canonical LF before Git-blob identity and CSV comparison; add the repository root explicitly to the isolated test runner's import path; correct the CRLF test literal. Final exact-head gate then passed 117/117.
+
+### Status
+
+- E.3.6.6 source-neutral scaffolding: WINDOWS CI PASS.
+- Full declared AMD64 profile/catalog and source-backed applicability closure: PARTIAL_BLOCKED / BLOCKED_NO_NORMATIVE_AUTHORITY.
+- Coverage inventory: 25 cells; 24 UNKNOWN_SOURCE / 1 OUT_OF_SCOPE.
+- Instruction forms/support: 0 / 0; processor applicability records: 0.
+- Normative corpus: 0 / NOT_FROZEN; E.3.6.7 BLOCKED_NO_NORMATIVE_AUTHORITY.
+- Decoder A/B: NOT AUTHORIZED / NOT IMPLEMENTED.
+- DPRB against actual decoder exports: NOT RUN.
+- E.3.6.11 differential/fuzz/PE integration: NOT COMPLETE.
+- No vendor payload acquisition, decoding, normative vector generation, corpus freeze or hardware CPUID probing performed.
+
+Issue #141 remains OPEN because the normative source/profile closure requirement is not met. Issue #142 remains OPEN / BLOCKED. No milestone or reverse-engineering system completion is claimed.
