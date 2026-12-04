@@ -1359,3 +1359,22 @@ REA remains mandatory before copying/adapting/redistributing any external source
 ### NC.3B exact candidate cross-gate rerun
 
 Exact current candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1 passed Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013): NC.3A contract 62/62; R2.6 170/170; R2.7.1–R2.7.10 158/158; frozen Stage 7A 23/23; NC.3B.1 stack probe 4/4; exact-head evidence binding 124/124. Artifact 15851541082 (12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1). The branch's latest code/native readiness status is **NC.3B NO_GO_FOR_CPUID_EXECUTION**; the remaining blockers are RBX preservation, Windows x64 unwind policy and wire ABI. Stack probing is fixed for the tested 0x36A0 frame. NC.3B.2 RBX ABI proof is the next executable target.
+
+
+## NC.3B.3 / NC.3B.4 readiness continuation — 2026-12-04
+
+NC.3B.2 is now WINDOWS_CI_PASS for the bounded RBX save/clobber/restore fixture:
+- Exact head 60dfda74a9efc0dec565a9ccf9f28a1e1d048b6e.
+- Run 47357551459: NC3A 62, R2.6 170, R2.7 158, Stage 7A 23, NC3B.1 4, NC3B.2 12, 124-input R2.7 evidence binding pass.
+- Run 47357551404: DLL 26, host 33, String ABI 11, Stage 7A 23, NC3B.1 4, NC3B.2 12.
+- The native caller sentinel 0xA1B2C3D4E5F60718 survived a generated Sharnou DLL function that deliberately clobbered RBX then restored it. The intrinsic is test-only and gated by an explicit compiler switch.
+- This does not execute CPUID or prove actual CPUID EBX output capture-before-restore. Sharnou DLL still has no qualified static unwind information; only the test caller thunk has dynamic unwind registration.
+
+NC.3B.3 report Docs/NC.3B.3-Win64-Unwind-Metadata-Readiness-Design.md completes static design review but implementation remains blocked. Add .pdata/.xdata, Exception Directory (directory index 3), sorted RUNTIME_FUNCTION table, version-1 UNWIND_INFO code records, PE verifier and malformed-image tests. Replace the shared DynamicLibrary __runtime_fail epilogue with per-function error epilogues (or formally split/chained ranges). Qualify with RtlLookupFunctionEntry, RtlVirtualUnwind, and actual OS unwind/exception tests. Keep frozen R2.6/R2.7/Stage7A counts unchanged.
+
+NC.3B.4 is a draft, not frozen:
+- Docs/NC.3B.4-CPUID-Request-Result-Wire-ABI-Design.md
+- Docs/NC.3B.4-CPUID-Request-Result-Wire-ABI.json
+Proposed two-String ABI uses an exact 8-byte request (leaf EAX + subleaf ECX) and exact 16-byte little-endian EAX/EBX/ECX/EDX response, signed Int32 status and caller-owned synchronous buffers. Pointer checks do not prove mapping/page permissions. Public name and API remain unreserved until Engine buffer ownership and tests are frozen.
+
+**Next executable milestone: NC.3B.3 PE unwind implementation and Windows OS qualification.** CPUID remains NO_GO until B.3, B.4, B.5 and B.6 evidence is complete. Normative E.3.6.5–E.3.6.11 gates remain unchanged.
