@@ -2783,3 +2783,18 @@ No source was copied into Sharnou. The files are not a compiler/runtime dependen
 - E.3.6.5 normative allowlist 0; E.3.6.6 forms 0; E.3.6.7 corpus 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
 
 **Next target:** define a separately scoped Sharnou-native CPUID observation contract/adapter, with leaf+subleaf fidelity, four-register result, OS-state-usable feature separation, and calibrated per-core affinity behavior. Do not import AOCL wholesale or promote its CPUID observations into normative AMD64 instruction data.
+
+## NC.2 exact-head qualification closure — 2026-12-04
+
+**Final code/test/workflow HEAD:** `15b2be2f1474b064ef2ad031188e2a6164e6b7a8`  
+**Tracking:** [Issue #147](https://github.com/Sharnou/Sharnou-Compiler/issues/147)  
+**Windows evidence:** [NC.2 run 47338229086](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47338229086), job `145059002105`, SUCCESS.
+
+- NC.2 offline validator/test runner: **19/19**; 0 failures; 0 skipped.
+- All 48 ledger file records match the upstream pinned Git tree's blob IDs and byte sizes; 0 mismatches after correcting the `cpuid_core.h` tree size to 59,519 bytes.
+- First run [47337663415](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47337663415) preserved a two-assertion mismatch between the status string in the ledger and validator/test expectation. The expectation was corrected; [run 47337843579](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47337843579) passed 19/19, and final exact-head run 47338229086 passed 19/19.
+- This is static file/license/dependency ledger qualification only. AOCL was not built; CPUID was not executed; no source was copied; SimNow remained unread/quarantined; no external toolchain or vendor contact occurred.
+
+**NC.2:** WINDOWS_CI_PASS_19_OF_19. Three BSD-3-Clause source-reuse candidates identified, not imported. NC.1 whole-repository-wide license census remains PARTIAL_OPEN. E.3.6.5 normative allowlist 0; E.3.6.6 forms 0; E.3.6.7 corpus 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+
+**Next target:** NC.3 design-only Sharnou-native CPUID observation contract: exact leaf/subleaf input, EAX/EBX/ECX/EDX output, separate CPUID-reported and OS-usable capabilities, explicit unsupported/failure states, and a safe per-core affinity/snapshot contract. Do not implement until its scope, tests and Windows observation evidence are specified.

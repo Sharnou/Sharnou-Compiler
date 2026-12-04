@@ -1303,3 +1303,11 @@ The source pin is AOCL-Utils 6.0.0 commit `059f9a41719c6586507ad6f0bd9095565a1bb
 C++ wrappers/CMake/generated header/test support are excluded from the minimal Sharnou runtime candidate. The header generator has no file-level license header in the inspected content and is excluded. Static review records Windows nonzero-subleaf loss, `usable == avail` without XGETBV/XCR0 gating, Zen mapping reliance on MockTest.hh and lack of normative per-row feature provenance. SimNow remains unread/quarantined (255 blobs / 85 directories).
 
 **NC.2 status:** COMPLETE_STATIC_AUDIT_PENDING_WINDOWS_LEDGER_CI. This qualifies only the source/license/dependency boundary; a Sharnou-native adapter is a later, separately scoped implementation. NC.1 whole-repository-wide license census remains PARTIAL_OPEN. E.3.6.5 allowlist 0, E.3.6.6 forms 0, E.3.6.7 corpus 0 / NOT_FROZEN; Decoder A/B unauthorized; DPRB not run.
+
+## 21. NC.2 — exact-head Windows qualification and next dependency — 2026-12-04
+
+The AOCL-Utils CPUID source/dependency audit is **WINDOWS_CI_PASS_19_OF_19** on exact head `15b2be2f1474b064ef2ad031188e2a6164e6b7a8`: [run 47338229086](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47338229086), job `145059002105`. The 48 ledger file records were rechecked against the pinned upstream tree; blob IDs and tree sizes had zero mismatches. An earlier test run failed two string-expectation assertions; this was corrected and the first repaired run passed 19/19 before the final exact-head run also passed 19/19.
+
+The three-file BSD-3-Clause pure-C CPUID core remains a source-reuse candidate only; no source was imported, built, or run. SimNow remains quarantined. The entire AOCL repository license census remains PARTIAL_OPEN.
+
+**Next proposed action: NC.3 design-only Sharnou-native CPUID observation contract.** Define leaf/subleaf preservation, four-register result structure, per-core selection/affinity semantics, raw CPUID feature presence versus OS-enabled usability, and explicit unsupported/error states. This is a design/test-contract task first; no source implementation or external-toolchain dependency is implied.

@@ -1508,3 +1508,13 @@ Offline validator/tests/workflow added. Local preflight 15/15 passed on Python 3
 - SimNow subtree 255 blobs / 85 directories is unread and quarantined.
 - No source copied, no AOCL build/tests, no native CPUID execution, no external toolchain, no vendor contact.
 - NC.2 source boundary COMPLETE_STATIC_AUDIT_PENDING_WINDOWS_LEDGER_CI. NC.1 whole-repository-wide license census remains PARTIAL_OPEN. The three BSD3 files are reuse candidates only; Sharnou integration is not implemented. E.3.6.5/6/7 normative gates remain zero/blocked.
+
+### NC.2 — AOCL-Utils CPUID boundary exact-head result
+
+- Tracking issue: [#147](https://github.com/Sharnou/Sharnou-Compiler/issues/147).
+- Final exact code/test/workflow HEAD: `15b2be2f1474b064ef2ad031188e2a6164e6b7a8`.
+- Windows workflow [47338229086](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47338229086): SUCCESS; **19/19**, 0 failures, 0 skipped.
+- All 48 ledger file records reconcile to the pinned AOCL upstream Git tree with zero blob-ID/tree-size mismatches.
+- Initial run [47337663415](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47337663415) failed two test assertions caused by inconsistent formatting of the F002 disposition string; the test/validator expectation was corrected. Run [47337843579](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47337843579) then passed 19/19; the final exact-head run passed again after correcting the core-header tree size.
+- No AOCL build, native CPUID execution, source import, SimNow read, external compiler, or vendor contact occurred.
+- Disposition: NC.2 WINDOWS_CI_PASS_19_OF_19; minimal three-file BSD-3-Clause source-reuse candidate only. NC.1 full repository-wide license census PARTIAL_OPEN. Normative E.3.6.5/6/7 states unchanged.
