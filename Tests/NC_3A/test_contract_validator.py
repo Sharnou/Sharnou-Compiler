@@ -248,6 +248,11 @@ class NC3AContractTests(unittest.TestCase):
         del item["xcr0_value"]
         self.assertInvalid(item)
 
+    def test_xgetbv_accepts_max_uint64(self):
+        item = xgetbv()
+        item["xcr0_value"] = 18446744073709551615
+        self.assertValid(item)
+
     def test_xgetbv_rejects_xcr0_over_uint64(self):
         item = xgetbv()
         item["xcr0_value"] = 18446744073709551616
@@ -361,6 +366,11 @@ class NC3AContractTests(unittest.TestCase):
         item["affinity_records"].append(copy.deepcopy(item["affinity_records"][0]))
         self.assertInvalid(item)
 
+    def test_snapshot_rejects_duplicate_topology_group(self):
+        item = snapshot()
+        item["topology_before"].append({"group": 0, "active_count": 2})
+        self.assertInvalid(item)
+
     def test_snapshot_rejects_duplicate_expected_processor(self):
         item = snapshot()
         item["expected_processors"].append({"group": 0, "number": 1})
@@ -385,6 +395,22 @@ class NC3AContractTests(unittest.TestCase):
         item = request()
         item["processor"]["group"] = 65535
         self.assertValid(item)
+
+    def test_strict_json_loader_rejects_duplicate_properties(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "duplicate.json"
+            path.write_text('{"kind":"A","kind":"B"}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_json_strict(path)
+
+    def test_strict_json_loader_rejects_utf8_bom(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bom.json"
+            path.write_bytes(b"\\xef\\xbb\\xbf{}")
+            with self.assertRaises(ValueError):
+                load_json_strict(path)
 
 
 if __name__ == "__main__":
