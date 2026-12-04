@@ -2300,3 +2300,26 @@ The validator was corrected in commit `2132d64704a6c1b5ce0eaa7e7b73808d9c4e42f0`
 A new regression was added to pin the two distinct upstream license digests exactly and assert that the LLVM root license and Clang subproject license remain distinct. The suite target is now **39 publisher-capture tests + 14 eligibility tests = 53 integrated tests**.
 
 The next commit binds this test and session-state update to one new exact HEAD. The acceptance run must require all 53 tests to pass; then it must run the updated metadata capture and inspect its fresh artifact, plus source eligibility, Stage 7A/cross-artifact, and PE32+ DLL/export workflows on that same exact HEAD. The previous 52-test failure remains historical and is not represented as a pass.
+
+
+## 2026-12-04 — P2.2 publisher source/activity reconciliation — latest authoritative checkpoint
+
+**Qualified evidence head:** `c7f80358fe80b5e75f99a7be167718858e15d029` on `audit/h4-e36-2-decoder-contract`.
+
+- Updated `Docs/H4.0-E.3.6.5.1-Alternative-Oracle-Candidate-Audit.json` with metadata-only SHA-256 and byte-count pins from the exact-head P2.1 capture. ISA LICENSE/NOTICE/manifest, x86-64.net insn-NOTICE and site-served upstream LICENSE copies, and the pinned BinPrey dataset card are now identity-captured. Captured hashes are explicitly `CAPTURED_SHA256`, not rights-cleared `VERIFIED`.
+- Corrected x86-64.net source mapping is confirmed: site `llvm-LICENSE.txt` response is byte-identical to pinned Clang `clang/LICENSE.TXT` (15,140 bytes; SHA-256 `ebcd9bbf783a73d05c53ba4d586b8d5813dcdf3bbec50265860ccc885e606f47`), not LLVM root `LICENSE.TXT`.
+- BinPrey pinned dataset card is 8,088 bytes, SHA-256 `1fa869fc3dd8e498efc8ac560d866959e9c69b1bb544ae1d5b65312d48bed632`; pinned-revision dataset LICENSE and NOTICE endpoints returned HTTP 404. Contributor rights and data-file provenance remain unverified.
+- Added regression `test_publisher_metadata_hashes_do_not_clear_rights_or_authorize_payload_use`; combined Windows suite now passes **54/54** on the qualified head.
+- Publisher capture workflow now executes `Tools/E3_6_5_1/source_eligibility.py --audit ...` on the exact Windows checkout before any metadata capture.
+
+**Exact-head Windows qualification on `c7f80358fe80b5e75f99a7be167718858e15d029`:**
+- Publisher metadata + eligibility CLI: run `47234908284`, job `144711315281`, SUCCESS. 54 tests; audit CLI `AUDIT STRUCTURE PASS`; 6 sources; normative allowlist 0; 9/9 required metadata endpoints and content checks PASS; report structural validation PASS. Artifact `15788006795`, 2,987 bytes, ZIP SHA-256 `55dd8ce8194380473a8dad081e15aead838ea074e8ab7c92dace5ffa4e5cba24`.
+- Downloaded artifact verification: embedded report 11,335 bytes, SHA-256 `0588b34367bb60241aa1790678b08591afa6d5a278962ffb4ec60e86a3f440bc`; report capture_commit matches `c7f80358fe80b5e75f99a7be167718858e15d029`; timestamp `2026-12-04T00:17:05+00:00`. Evaluation states all required metadata captured/content passed, B.1 `PARTIAL_BLOCKED`, B.2 `BLOCKED_NO_DATA_FETCH_OR_HASH_ATTEMPTED`, no dataset payload requested/retained/parsed, and corpus `0 / NOT_FROZEN`.
+- Stage 7A/cross-artifact: run `47234908255`, job `144711314838`, SUCCESS. R2.6 170; R2.7.1–R2.7.10 158; Stage 7A 23/23; exact run-bound evidence binding covers 124 files. Artifact `15788532694`, 12,194 bytes, ZIP SHA-256 `6abca3791eaab0432df12d3029cdf27bbdd567124f5abbd00c448b85c6068254`.
+- PE32+ DLL/export remains last qualified on P2.1 implementation head `d9e4ce0b7dd8b6778fc68e045185b72dd59daa08`, run `47232934948`, job `144704467103`: exports 26/26; native host/span 33/33; String pointer/length ABI 11/11. P2.2 changed only audit/tests/docs/workflow, not native DLL/compiler implementation; it was not rerun on `c7f80358fe80b5e75f99a7be167718858e15d029` and must not be described as exact-head `c7f80358fe80b5e75f99a7be167718858e15d029` qualification.
+
+**Remaining gate:** B.1 substantive rights/provenance/activity adjudication is still PARTIAL_BLOCKED. ISA NOTICE-to-retained-field mapping and independent scope review remain pending; ISA `x86.json` digest is publisher-declared only; x86-64.net `insn.json` was not requested and AMD PPR-derived CPU fields stay excluded; BinPrey contributor rights and per-Parquet/generator lineage remain unverified. Activity decisions remain unchanged. No candidate dataset payload was requested, parsed, retained or ingested.
+
+**Next engineering sequence:** (1) obtain authoritative BinPrey contributor/data-file rights and exact per-subset provenance; (2) perform exact-hash-bound human review of ISA NOTICE and third-party retained fields; (3) complete the x86-64.net field/source/attribution allow-deny map while excluding AMD PPR-derived fields; (4) obtain independent per-source, per-activity adjudication for all nine activities; (5) update eligibility only with source-backed accepted evidence, then separately reconsider B.2. B.2 stays blocked until B.1 closes.
+
+Issue #138 is OPEN and contains the P2.2 evidence and residual blockers. PR #128 remains OPEN / DRAFT / UNMERGED. Default branch `Sharnou-Compiler` was not updated. Normative allowlist is 0; corpus is 0 / NOT_FROZEN; Decoder A/B are NOT IMPLEMENTED; DPRB against actual decoder exports is NOT RUN; overall Reverse Engineering remains INCOMPLETE.
