@@ -799,7 +799,7 @@ function Emit-BuiltinCall {
     for ($i = 0; $i -lt $Node.Arguments.Count; $i++) { $argSlots.Add((Get-TempSlotPosition -Depth ($baseDepth + $i))) }
     switch ($Node.Builtin) {
         'AbiTestRbxClobber' {
-            if (-not $EnableInternalAbiTestIntrinsics) { throw 'Internal ABI qualification intrinsic used without its explicit compiler test switch.' }
+            if (-not $script:EnableInternalAbiTestIntrinsics) { throw 'Internal ABI qualification intrinsic used without its explicit compiler test switch.' }
             # Use the next free temporary slot, save the incoming nonvolatile RBX,
             # deliberately overwrite it, and restore it before the function returns.
             $rbxSaveSlot = Get-TempSlotPosition -Depth $script:TempDepth
@@ -1615,6 +1615,7 @@ if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]
 if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force }
 
 $script:OutputKind = $OutputKind
+$script:EnableInternalAbiTestIntrinsics = [bool]$EnableInternalAbiTestIntrinsics
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $builtinDefinitions = @(
