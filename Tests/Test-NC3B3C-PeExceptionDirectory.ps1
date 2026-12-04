@@ -142,7 +142,7 @@ try{
     Invoke-Mutant -Name 'unwind-count-of-codes-zero' -Mutation {param($b,$l) $x=Convert-RvaToOffset $l $l.map['.xdata'].rva 4; $b[$x+2]=0}
     Invoke-Mutant -Name 'unwind-opcode-reserved' -Mutation {param($b,$l) $x=Convert-RvaToOffset $l $l.map['.xdata'].rva 8; $b[$x+5]=(($b[$x+5] -band 0xF0)-bor 0x06)}
     Invoke-Mutant -Name 'unwind-frame-register-invalid' -Mutation {param($b,$l) $x=Convert-RvaToOffset $l $l.map['.xdata'].rva 4; $b[$x+3]=(($b[$x+3] -band 0xF0)-bor 4)}
-    Invoke-Mutant -Name 'pdata-section-writable' -Mutation {param($b,$l) Set-U32 $b ($l.map['.pdata'].header+36) 0xC0000040}
+    Invoke-Mutant -Name 'pdata-section-writable' -Mutation {param($b,$l) Set-U32 $b ($l.map['.pdata'].header+36) ([UInt32]3221225536)}
     Invoke-Mutant -Name 'xdata-section-executable' -Mutation {param($b,$l) Set-U32 $b ($l.map['.xdata'].header+36) 0x60000040}
     Invoke-Mutant -Name 'section-count-mismatched' -Mutation {param($b,$l) Set-U16 $b ($l.pe+6) 6}
     Invoke-Mutant -Name 'section-order-swapped' -Mutation {param($b,$l) $a=$l.map['.pdata'].header;$c=$l.map['.xdata'].header;$tmp=[byte[]]::new(40);[Buffer]::BlockCopy($b,$a,$tmp,0,40);[Buffer]::BlockCopy($b,$c,$b,$a,40);[Buffer]::BlockCopy($tmp,0,$b,$c,40)}
