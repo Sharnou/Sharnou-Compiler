@@ -148,17 +148,24 @@ The R2.7.1 candidate passed exact-head Windows run [46932818353](https://github.
 
 
 
-## E.3.6.5 source-authority re-entry request package
+## E.3.6.5 no-contact GitHub source pivot
 
-The current permission-request preparation and routing disposition are tracked in:
-- [E.3.6.5 Authority Re-entry milestone plan](Docs/H4.0-E.3.6.5-Authority-Reentry-Next-Milestones.md)
-- [Intel SDM Version 093 permission request](Docs/H4.0-E.3.6.5-R1.1-Intel-SDM-Rev093-Permission-Request.md)
-- [AMD APM/PPR permission request](Docs/H4.0-E.3.6.5-R1.2-AMD-APM-Permission-Request.md)
-- [Contact routing and chain-of-custody controls](Docs/H4.0-E.3.6.5-R1.3-R1.4-Contact-Routing-and-Chain-of-Custody.md)
+**User decision (2026-12-04): do not contact Intel or AMD for permission.** The former Intel/AMD request documents and routing record are retained as archival, unsent drafts and are marked **DO NOT SEND**.
 
-These are unsent drafts. Intel's official permission-request email is identified in its Terms §6.4. AMD's official contact directory is available, but a direct external IP-permission intake has not been verified. Do not send requests until applicant identity and authority are completed and the AMD route is confirmed. All normative-source and downstream decoder gates remain blocked.
+The active path is:
+- [AMD / ROCm GitHub source audit and no-contact plan](Docs/H4.0-E.3.6.5.6-AMD-ROCm-GitHub-Only-Source-Pivot.md)
+- [Authority and engineering milestone tracker](Docs/H4.0-E.3.6.5-Authority-Reentry-Next-Milestones.md)
+
+Key source distinction: `amd/aocl-utils` is the useful AMD-owned CPUID/CPU-feature code candidate; `amd/OPTIMA-Architecture` is an enterprise data-lakehouse architecture, not a CPU ISA source; `ROCm/amdgpu-isa-spec` documents AMD GPU ISA, not AMD64 x86 CPU ISA. Use only file-level license-verified material. No vendor permission request is to be sent.
+
+The no-contact path supports CPUID/processor profiles and licensed implementation-differential testing, but does not establish normative architecture authority. E.3.6.7 remains 0 / NOT_FROZEN, Decoder A/B remain unauthorized under the existing normative milestone contract, and downstream integration remains blocked.
 
 
 ## E.3.6.5 GitHub source repository audit
 
 See [GitHub source-repository audit: Intel SDM preview and AMD64/PPR discovery](Docs/H4.0-E.3.6.5.5-GitHub-Source-Repository-Audit.md). This is a discovery-only report: the Intel `intel/SDM` repository is a Version 92-based preview with documented completeness/accuracy gaps and no blanket data-processing license; the AMD GitHub repositories located are narrow implementation/reference projects, not a complete authoritative APM/PPR archive. No source payload was ingested and no normative gate was promoted.
+
+
+## AMD / ROCm GitHub source audit
+
+See [E.3.6.5.6 — AMD / ROCm GitHub Repository Audit and No-Contact Source Pivot](Docs/H4.0-E.3.6.5.6-AMD-ROCm-GitHub-Only-Source-Pivot.md) for repository identities, exact inspected commits, file-level licensing distinctions, CPU-versus-GPU ISA boundaries and the next no-contact milestones.
