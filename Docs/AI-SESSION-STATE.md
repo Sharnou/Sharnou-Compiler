@@ -1,6 +1,6 @@
 # AI Session State - Sharnou Compiler
 
-**Last updated:** 2026-12-03 Africa/Cairo
+**Last updated:** 2026-12-04 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Branch:** `audit/h4-e36-2-decoder-contract`  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
@@ -2356,3 +2356,14 @@ The capture response bodies remain discarded by design. The identity hashes do n
 - PE32+ DLL/export run `47235432697`, job `144713161183`: PE exports 26/26, native host/span 33/33, String pointer/length ABI 11/11, native Stage 7A 23/23; SUCCESS. Artifact `15789096735`, 4,387 bytes, ZIP SHA-256 `efb55a6debd3082a0a81b8697ca4d9d965ecbd5d43be01ecbc7217ccae138dd8`.
 
 The native/compiler results are exact for `70c474`; they are not falsely relabeled as runs on `f591a74`. The P2.2 audit-head capture was separately requalified on `f591a74`. Overall RE remains INCOMPLETE; normative allowlist 0 / corpus NOT_FROZEN; Decoder A/B NOT IMPLEMENTED; DPRB actual exports NOT RUN. PR #128 remains OPEN / DRAFT / UNMERGED, default branch unchanged.
+
+
+## Reverse Engineering P2.3 implementation checkpoint — 2026-12-04
+
+- Starting branch `audit/h4-e36-2-decoder-contract`, HEAD `0678a670591526e24a7fde7db3471f14a69c97ca`; PR #128 remains OPEN / DRAFT / UNMERGED.
+- Added a machine-readable source/field/activity matrix with nine scopes covering all six source boundaries.
+- Added a fail-closed Python validator and adversarial tests for digest semantics, duplicate/unknown scopes, closed activity shape, source-level decision ceilings, AMD PPR/APM hard exclusions, reviewer independence and exact-scope binding.
+- Wired source eligibility and metadata-only publisher-capture Windows workflows to run the new validator.
+- No source activity is promoted to ELIGIBLE; no independent reviewer, permission or content review is invented.
+- No candidate payload was fetched, parsed, retained or hashed. B.2 remains blocked; corpus 0 / NOT_FROZEN; Decoder A/B unauthorized; DPRB not run.
+- Windows qualification is pending; this entry makes no test-success claim before the exact-head runs are inspected.
