@@ -10,6 +10,8 @@ on:
       - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
       - 'Tests/Test-RbxAbiPreservation.ps1'
       - 'Tests/Test-StackProbe.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
       - '.github/workflows/nc3b3a-function-ownership.yml'
   push:
     branches:
@@ -20,6 +22,8 @@ on:
       - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
       - 'Tests/Test-RbxAbiPreservation.ps1'
       - 'Tests/Test-StackProbe.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
       - '.github/workflows/nc3b3a-function-ownership.yml'
   workflow_dispatch:
 
