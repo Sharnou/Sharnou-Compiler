@@ -2375,3 +2375,14 @@ The native/compiler results are exact for `70c474`; they are not falsely relabel
 - Preserved prior captures 47235426889 and 47232934950 in `metadata_capture_history`; this is a pointer reconciliation, not deletion or replacement of history.
 - The newest report remains metadata-only: no candidate payload request, parsing, retention or corpus admission. B.1 substantive adjudication remains PARTIAL_BLOCKED; B.2 remains blocked.
 - The P2.3 implementation commit is `b8e5cba21671d9b2e5fbd3dca20dfdc01cf222be`. Exact-head Windows validation for this new code remains unobserved.
+
+
+## P2.3.1 qualification readiness — 2026-12-04
+
+- Hardened `source_activity_scope.py` to reject malformed non-string and unhashable values in activity sets, source IDs, scope types, target identity statuses, evidence digest statuses, and source activity maps without relying on Python set membership on untrusted values.
+- Added adversarial test method `test_unhashable_and_malformed_json_values_fail_closed_without_exception`, expanding the P2.3 activity-scope suite to 17 test methods.
+- Latest code/test HEAD: `e99a5d446ed7aacf8db35ba92eb4fd697b4104ae`.
+- GitHub Actions workflow definitions are active and contain the required matrix-validator invocation. However, querying Actions runs for the latest head and the branch history shows no Windows run for `e99a5d4` or its P2.3 parent. Commit status is `pending` with zero status checks. Therefore exact-head Windows qualification remains **NOT RUN / NOT QUALIFIED**.
+- The repository connector available in this session exposes read access to Actions runs and logs but no workflow-dispatch operation. No run was fabricated and no previous-head result is substituted for this commit.
+- Next qualification step: invoke both existing workflows from GitHub Actions for branch `audit/h4-e36-2-decoder-contract` at exact HEAD `e99a5d446ed7aacf8db35ba92eb4fd697b4104ae`, then inspect full job logs and bind the run IDs/artifacts to that commit.
+- B.1 remains PARTIAL_BLOCKED; B.2 remains blocked; normative allowlist and corpus remain zero; Decoder A/B are unauthorized and unimplemented; DPRB remains not run.
