@@ -1,0 +1,262 @@
+name: NC.3B.3F Exact-Head Unwind Integration and Acceptance
+
+on:
+  pull_request:
+    branches:
+      - nc/nc-3b-3e-windows-os-unwind-qualification
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tools/NC3B3DIndependentPEUnwindVerify.ps1'
+      - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
+      - 'Tests/Test-NC3B3BUnwindEncoder.ps1'
+      - 'Tests/Test-NC3B3C-PeExceptionDirectory.ps1'
+      - 'Tests/Test-NC3B3DIndependentPEUnwindVerify.ps1'
+      - 'Tests/Test-NC3B3EWindowsOSUnwind.ps1'
+      - 'Tests/Test-NC3B3FUnwindIntegrationAcceptance.ps1'
+      - 'Schemas/NC3B/Function-Code-Ownership-Ledger-v1.schema.json'
+      - 'Schemas/NC3B/AMD64-Unwind-Operation-Ledger-v1.schema.json'
+      - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v1.schema.json'
+      - 'Schemas/NC3B/PE-Runtime-Function-Link-Map-v1.schema.json'
+      - 'Schemas/NC3B/PE-Unwind-Verifier-Report-v1.schema.json'
+      - 'Schemas/NC3B/Windows-Unwind-OS-Evidence-v1.schema.json'
+      - 'Schemas/NC3B/Unwind-Integration-Decision-v1.schema.json'
+      - 'Docs/NC.3B.3F-Unwind-Exact-Head-Integration-and-Acceptance.md'
+      - '.github/workflows/nc3b3a-function-ownership.yml'
+      - '.github/workflows/nc3b3b-unwind-encoder.yml'
+      - '.github/workflows/nc3b3d-independent-pe-unwind-verifier.yml'
+      - '.github/workflows/nc3b3e-windows-os-unwind.yml'
+      - '.github/workflows/nc3b3f-unwind-integration-acceptance.yml'
+      - 'Tests/Test-RbxAbiPreservation.ps1'
+      - 'Tests/Test-StackProbe.ps1'
+      - 'Tests/Test-PeDllExports.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+      - 'Tests/Test-Stage7A.ps1'
+      - 'Tests/Test-R2.6.py'
+      - 'Tests/Test-R2.7.py'
+      - 'Tests/NC_3A/**'
+  push:
+    branches:
+      - nc/nc-3b-3f-unwind-integration-acceptance
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tools/NC3B3DIndependentPEUnwindVerify.ps1'
+      - 'Tests/Test-NC3B3A-FunctionOwnership.ps1'
+      - 'Tests/Test-NC3B3BUnwindEncoder.ps1'
+      - 'Tests/Test-NC3B3C-PeExceptionDirectory.ps1'
+      - 'Tests/Test-NC3B3DIndependentPEUnwindVerify.ps1'
+      - 'Tests/Test-NC3B3EWindowsOSUnwind.ps1'
+      - 'Tests/Test-NC3B3FUnwindIntegrationAcceptance.ps1'
+      - 'Schemas/NC3B/Function-Code-Ownership-Ledger-v1.schema.json'
+      - 'Schemas/NC3B/AMD64-Unwind-Operation-Ledger-v1.schema.json'
+      - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v1.schema.json'
+      - 'Schemas/NC3B/PE-Runtime-Function-Link-Map-v1.schema.json'
+      - 'Schemas/NC3B/PE-Unwind-Verifier-Report-v1.schema.json'
+      - 'Schemas/NC3B/Windows-Unwind-OS-Evidence-v1.schema.json'
+      - 'Schemas/NC3B/Unwind-Integration-Decision-v1.schema.json'
+      - 'Docs/NC.3B.3F-Unwind-Exact-Head-Integration-and-Acceptance.md'
+      - '.github/workflows/nc3b3a-function-ownership.yml'
+      - '.github/workflows/nc3b3b-unwind-encoder.yml'
+      - '.github/workflows/nc3b3d-independent-pe-unwind-verifier.yml'
+      - '.github/workflows/nc3b3e-windows-os-unwind.yml'
+      - '.github/workflows/nc3b3f-unwind-integration-acceptance.yml'
+      - 'Tests/Test-RbxAbiPreservation.ps1'
+      - 'Tests/Test-StackProbe.ps1'
+      - 'Tests/Test-PeDllExports.ps1'
+      - 'Tests/Test-PeDllHostInvocation.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+      - 'Tests/Test-Stage7A.ps1'
+      - 'Tests/Test-R2.6.py'
+      - 'Tests/Test-R2.7.py'
+      - 'Tests/NC_3A/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nc3b3f-unwind-acceptance-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  exact-head-unwind-acceptance:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      EXPECTED_SOURCE_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_BASE_REF: \${{ github.event.pull_request.base.ref || '' }}
+      SHARNOU_EXACT_HEAD_SHA: \${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate source commit
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ env.EXPECTED_SOURCE_SHA }}
+          fetch-depth: 1
+
+      - name: Bind qualification to exact candidate head
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:EXPECTED_SOURCE_SHA) { throw "Checked out $actual, expected $env:EXPECTED_SOURCE_SHA" }
+          if ($env:EXPECTED_SOURCE_SHA -notmatch '^[a-fA-F0-9]{40}$') { throw 'Candidate source SHA must be a full commit hash.' }
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -ne 'nc/nc-3b-3e-windows-os-unwind-qualification') {
+            throw "Unexpected PR base branch: $env:EXPECTED_BASE_REF"
+          }
+          "SHARNOU_EXACT_HEAD_SHA=$actual" >> $env:GITHUB_ENV
+          "NC.3B.3F candidate source: $actual" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Generate native UNWIND_INFO encoder and EXE/DLL fixtures
+        id: encoder
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3BUnwindEncoder.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Qualify PE .pdata/.xdata and Exception Directory integration
+        id: pe_integration
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3C-PeExceptionDirectory.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Qualify NC.3B.3A function ownership and epilogues
+        id: ownership
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3A-FunctionOwnership.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3A contract regression
+        id: nc3a
+        shell: pwsh
+        run: |
+          python .\Tests\NC_3A\run_tests.py --report .\Build\NC3B\NC3B3F\nc3a-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve R2.6 frozen regression
+        id: r26
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.6.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve R2.7 frozen regression
+        id: r27
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.7.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve Stage 7A regression
+        id: stage7a
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Stage7A.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.1 stack-probe regression
+        id: stack_probe
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StackProbe.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.2 RBX caller-sentinel regression
+        id: rbx
+        shell: pwsh
+        run: |
+          & .\Tests\Test-RbxAbiPreservation.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve PE32+ DLL export profile
+        id: dll_exports
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllExports.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve native DLL host invocation
+        id: dll_host
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllHostInvocation.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Preserve four-slot Win64 string pointer-length ABI
+        id: string_abi
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StringPointerLengthAbi.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Independently parse every positive PE fixture and reject metadata mutations
+        id: independent_pe
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3DIndependentPEUnwindVerify.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Qualify Windows static function-table lookup and virtual unwind
+        id: windows_os
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3EWindowsOSUnwind.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Aggregate predecessor gates and create deterministic evidence package
+        if: always()
+        shell: pwsh
+        env:
+          NC3B3F_STEP_RESULTS: >-
+            {"encoder":"\${{ steps.encoder.outcome }}","pe_integration":"\${{ steps.pe_integration.outcome }}","ownership":"\${{ steps.ownership.outcome }}","nc3a":"\${{ steps.nc3a.outcome }}","r26":"\${{ steps.r26.outcome }}","r27":"\${{ steps.r27.outcome }}","stage7a":"\${{ steps.stage7a.outcome }}","stack_probe":"\${{ steps.stack_probe.outcome }}","rbx":"\${{ steps.rbx.outcome }}","dll_exports":"\${{ steps.dll_exports.outcome }}","dll_host":"\${{ steps.dll_host.outcome }}","string_abi":"\${{ steps.string_abi.outcome }}","independent_pe":"\${{ steps.independent_pe.outcome }}","windows_os":"\${{ steps.windows_os.outcome }}"}
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:EXPECTED_SOURCE_SHA) { throw 'Aggregate checkout differs from exact candidate SHA.' }
+          & .\Tests\Test-NC3B3FUnwindIntegrationAcceptance.ps1
+          if (-not $?) { exit 1 }
+
+      - name: Bind aggregate decision to exact candidate head
+        if: always()
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -ne $env:EXPECTED_SOURCE_SHA) { throw 'Final aggregate source SHA mismatch.' }
+          "NC.3B.3F exact candidate: $actual" >> $env:GITHUB_STEP_SUMMARY
+          $decisionPath = '.\Build\NC3B\IntegrationAcceptance\nc3b3f-unwind-acceptance-decision.json'
+          if (Test-Path -LiteralPath $decisionPath) {
+            $d = Get-Content -LiteralPath $decisionPath -Raw | ConvertFrom-Json
+            "NC.3B.3F decision: $($d.decision)" >> $env:GITHUB_STEP_SUMMARY
+            "Predecessor gates: $($d.predecessor_gates.'3A'.status), $($d.predecessor_gates.'3B'.status), $($d.predecessor_gates.'3C'.status), $($d.predecessor_gates.'3D'.status), $($d.predecessor_gates.'3E'.status)" >> $env:GITHUB_STEP_SUMMARY
+            if ($d.candidate_commit -ne $actual) { throw 'Decision file is not bound to exact candidate.' }
+          }
+
+      - name: Upload aggregate unwind acceptance package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nc3b3f-unwind-integration-\${{ github.run_id }}-attempt-\${{ github.run_attempt }}
+          path: |
+            Build/NC3B/IntegrationAcceptance/
+            Build/NC3B/FunctionOwnership/
+            Build/NC3B/UnwindEncoder/
+            Build/NC3B/PEExceptionIntegration/
+            Build/NC3B/IndependentPEUnwind/
+            Build/NC3B/WindowsOSUnwind/
+            Build/NC3B/RbxAbi/
+            Build/NC3B/StackProbe/
+            Build/PeDllExports/
+            Build/PeDllHostInvocation/
+            Build/StringPointerLengthAbi/
+            Build/NC3B/NC3B3F/
+          if-no-files-found: warn
+          retention-days: 90
