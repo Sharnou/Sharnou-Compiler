@@ -244,28 +244,14 @@ fn CatchSiblingLow(int value) { return value + 103; }
 fn CleanupMetadataOnly(int value) { return value + 104; }
 '@
 $cases=@(
-    [pscustomobject]@{Name='reject callback with only three Pointer parameters';Suffix=@'
-export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord) { return 1; }
-'@},
-    [pscustomobject]@{Name='reject Integer callback parameter';Suffix=@'
-export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, int EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }
-'@},
-    [pscustomobject]@{Name='reject wrong callback parameter order';Suffix=@'
-export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer ContextRecord, pointer EstablisherFrame, pointer DispatcherContext) { return 1; }
-'@},
-    [pscustomobject]@{Name='reject non-exported callback';Suffix=@'
-fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }
-'@},
-    [pscustomobject]@{Name='reject wrong callback disposition';Suffix=@'
-export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 0; }
-'@},
+    [pscustomobject]@{Name='reject callback with only three Pointer parameters';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord) { return 1; }'},
+    [pscustomobject]@{Name='reject Integer callback parameter';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, int EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }'},
+    [pscustomobject]@{Name='reject wrong callback parameter order';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer ContextRecord, pointer EstablisherFrame, pointer DispatcherContext) { return 1; }'},
+    [pscustomobject]@{Name='reject non-exported callback';Suffix='fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }'},
+    [pscustomobject]@{Name='reject wrong callback disposition';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 0; }'},
     [pscustomobject]@{Name='reject absent callback declaration';Suffix=''},
-    [pscustomobject]@{Name='reject C1 leaf still mapped as EHANDLER';Suffix=@'
-export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }
-'@;MappedHandler='SharnouSehPersonality'},
-    [pscustomobject]@{Name='reject missing A landing-contract profile';Suffix=@'
-export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }
-'@;NoLanding=$true}
+    [pscustomobject]@{Name='reject C1 leaf still mapped as EHANDLER';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }';MappedHandler='SharnouSehPersonality'},
+    [pscustomobject]@{Name='reject missing A landing-contract profile';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }';NoLanding=$true}
 )
 foreach($case in $cases){
     $src=Join-Path $build ('negative-'+[Guid]::NewGuid().ToString('N')+'.shar')
