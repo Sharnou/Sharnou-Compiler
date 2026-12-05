@@ -1381,7 +1381,7 @@ C1 proves direct callback ABI, register placement, stack alignment, 32-byte shad
 
 | Milestone | Target | Status / tracking |
 |---|---|---|
-| 4C.2A | Manifest-bound C1 personality-leaf HandlerRVA admission, final PE check and independent B3 verification | NOT STARTED - [#181](https://github.com/Sharnou/Sharnou-Compiler/issues/181) |
+| 4C.2A | Manifest-bound C1 personality-leaf HandlerRVA admission, final PE check and independent B3 verification | IMPLEMENTATION CANDIDATE — [PR #183](https://github.com/Sharnou/Sharnou-Compiler/pull/183); exact-head Windows push/PR qualification pending |
 | 4C.2B | Same-frame generated RaiseException and raw KERNEL32.dll import/IAT proof | BLOCKED ON 4C.2A - [#182](https://github.com/Sharnou/Sharnou-Compiler/issues/182) |
 | 4C.2C | Debugger-observed real Windows frame dispatch into the generated EHANDLER | BLOCKED ON 4C.2A AND 4C.2B - [#173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
 | 4C.2 complete | C2A, C2B and C2C independently Windows-qualified | BLOCKED UNTIL 4C.2C PASS |
@@ -1415,3 +1415,12 @@ The original C2 has been split into three mandatory, independently qualified sub
 - **C2C [#173]:** observe the Windows dispatcher entering the personality using the isolated debugger trace. Pass the original application exception to Windows with `DBG_EXCEPTION_NOT_HANDLED`; consume only the exact test INT3 at the personality entry with `DBG_CONTINUE`.
 
 C3 is blocked until C2A, C2B and C2C all pass exact-head Windows qualification. The source-level issue is not a C1 test failure: C1 remains 41/41 on its recorded head, but does not test a handler map or actual RaiseException. This audit was static only; no compiler source was changed and no new Windows test was run.
+
+
+### NC.3B.4C.2A implementation-candidate update (2026-12-05)
+
+C2A implementation PR [#183](https://github.com/Sharnou/Sharnou-Compiler/pull/183) is OPEN / DRAFT / UNMERGED, based directly on the exact qualified C1 head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`. Current candidate head: `f0d8f3ab4b158a5dc0f212cf27f106960e8c0037`.
+
+The candidate updates the unwind encoder and final PE integrator to admit only the exact manifest-bound C1 personality leaf as HandlerRVA; passes its manifest into both from the compiler; and adds a generated DLL fixture, raw-PE/B3 independent verifier path and a dedicated Windows exact-head workflow. The fixture's DLL export signature was corrected to the compiler's exact two-String export ABI after two early CI attempts identified invalid test-fixture signatures.
+
+On the current head, the C2A test-fixture and independent B3-verifier steps have passed in both push and pull_request jobs. Full predecessor qualification and final exact-head acceptance steps are still running; therefore C2A is not yet accepted. See runs [47471910709](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47471910709) and [47471914691](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47471914691). Do not begin C2B until both complete successfully with no required skips. The docs-only roadmap PR #180 is not an implementation base.
