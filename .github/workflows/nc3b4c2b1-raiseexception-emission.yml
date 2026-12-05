@@ -37,6 +37,8 @@ on:
       - 'Schemas/NC3B/Native-SEH-Personality-Evidence-v1.schema.json'
       - 'Tests/Test-NC3B4C1NativePersonality.ps1'
       - 'Tests/Test-NC3B4C2AHandlerLeaf.ps1'
+      - 'Tests/Test-NC3B4C2B1RaiseExceptionEmission.ps1'
+      - '.github/workflows/nc3b4c2b1-raiseexception-emission.yml'
       - 'Tests/Validate-NC3B4C1PersonalitySchemas.py'
       - '.github/workflows/nc3b4c1-native-seh-personality.yml'
   push:
@@ -327,7 +329,7 @@ jobs:
           if($c2a.failed -ne 0 -or $c2a.result -cne 'PASS_C2A_NATIVE_PERSONALITY_HANDLER_LEAF' -or $c2a.native_dispatch_enabled -or $c2a.dispatcher_invocation_enabled -or $c2a.handler_data_size_bytes -ne 32 -or $c2a.handler_scope_count -ne 0){throw 'C2A personality-leaf qualification is not a pass or crossed the dispatch boundary.'}
           if(-not $b3.c2a_personality_leaf_verified -or $b3.c2a_mutation_rejections -lt 20 -or $b3.c2a_personality_leaf_evidence.source_commit -cne $actual){throw 'B3 independent C2A leaf validation or its mutation corpus is missing/invalid.'}
           "C2A assertions: $($c2a.passed) PASS / $($c2a.failed) FAIL; HandlerRVA=0x$('{0:X8}' -f $c2a.personality_rva); HandlerData=$($c2a.handler_data_size_bytes) bytes / $($c2a.handler_scope_count) scopes" >> $env:GITHUB_STEP_SUMMARY
-          $c2b1Report='.\\Build\\NC3B\\SEH4C2B1\\nc3b4c2b1-evidence.json'
+          $c2b1Report='.\Build\NC3B\SEH4C2B1\nc3b4c2b1-evidence.json'
           if(-not(Test-Path $c2b1Report)){throw 'C2B.1 evidence report is missing.'}
           $c2b1=Get-Content $c2b1Report -Raw|ConvertFrom-Json
           if($c2b1.source_commit -cne $actual -or $c2b1.workflow_commit -cne $actual){throw 'C2B.1 evidence does not bind exact source/workflow head.'}
