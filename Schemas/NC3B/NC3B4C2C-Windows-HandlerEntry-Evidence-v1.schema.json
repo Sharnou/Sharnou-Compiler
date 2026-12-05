@@ -536,7 +536,7 @@
           "on_disk_image_modified": {
             "const": false
           },
-          "thread_context": {
+          "context_snapshot": {
             "type": "object",
             "required": [
               "rip",
