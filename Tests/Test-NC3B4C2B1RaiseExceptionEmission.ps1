@@ -70,7 +70,7 @@ function Get-C2BPeLayout([byte[]]$Bytes,[object]$Ledger,[object]$Native){
  $text=@($sections|Where-Object {$_.name -ceq '.text'})[0];$idata=@($sections|Where-Object {$_.name -ceq '.idata'})[0];$pdata=@($sections|Where-Object {$_.name -ceq '.pdata'})[0]
  $importRva=Read-U32 $Bytes ($opt+120);$importSize=Read-U32 $Bytes ($opt+124);$iatRva=Read-U32 $Bytes ($opt+208);$iatSize=Read-U32 $Bytes ($opt+212)
  if($importRva -ne [UInt32]$idata.rva -or $importSize -ne 0x28 -or $iatRva -ne ([UInt32]([UInt64]$idata.rva+0x80)) -or $iatSize -ne 0x10){throw 'C2B.1 Import Directory/IAT data directories do not match the canonical bounded profile.'}
- if(($idata.flags -band 0xC0000000) -ne 0xC0000000 -or ($idata.flags -band 0x20000000) -ne 0){throw 'C2B.1 .idata must be readable, writable and non-executable.'}
+ if(($idata.flags -band [UInt32]3221225472) -ne [UInt32]3221225472 -or ($idata.flags -band [UInt32]536870912) -ne 0){throw 'C2B.1 .idata must be readable, writable and non-executable.'}
  $io=Rva-Offset $importRva $importSize $sections.ToArray() $Bytes.Length
  $oft=Read-U32 $Bytes $io;$dllRva=Read-U32 $Bytes ($io+12);$firstThunk=Read-U32 $Bytes ($io+16)
  if($oft -ne ([UInt32]([UInt64]$idata.rva+0xA0)) -or $dllRva -ne ([UInt32]([UInt64]$idata.rva+0x40)) -or $firstThunk -ne ([UInt32]([UInt64]$idata.rva+0x80)) -or (Read-U32 $Bytes ($io+4)) -ne 0 -or (Read-U32 $Bytes ($io+8)) -ne 0){throw 'C2B.1 import descriptor fields are not canonical.'}
