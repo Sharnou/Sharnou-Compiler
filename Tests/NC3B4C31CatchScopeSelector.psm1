@@ -173,9 +173,12 @@ function Assert-C3HandlerOwner {
         [Parameter(Mandatory=$true)][object[]]$RuntimeFunctions,
         [Parameter(Mandatory=$true)][UInt32]$TextCharacteristics
     )
-    if(($TextCharacteristics -band 0x20000000) -eq 0 -or
-       ($TextCharacteristics -band 0x40000000) -eq 0 -or
-       ($TextCharacteristics -band 0x80000000) -ne 0){
+    $imageScnMemExecute=[UInt32]::Parse('20000000',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+    $imageScnMemRead=[UInt32]::Parse('40000000',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+    $imageScnMemWrite=[UInt32]::Parse('80000000',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+    if(($TextCharacteristics -band $imageScnMemExecute) -eq [UInt32]0 -or
+       ($TextCharacteristics -band $imageScnMemRead) -eq [UInt32]0 -or
+       ($TextCharacteristics -band $imageScnMemWrite) -ne [UInt32]0){
         throw 'C3.1 candidate target .text is not readable/executable/non-writable.'
     }
     $matches=[Collections.Generic.List[object]]::new()
