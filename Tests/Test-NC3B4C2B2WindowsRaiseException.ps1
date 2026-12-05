@@ -55,7 +55,7 @@ function New-NativeMethods {
     $methods += $builder.DefinePInvokeMethod('GetProcAddress','kernel32.dll','GetProcAddress',$attributes,
         [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr],[IntPtr]),$cc,[Runtime.InteropServices.CharSet]::Ansi)
     $methods += $builder.DefinePInvokeMethod('GetModuleHandleW','kernel32.dll','GetModuleHandleW',$attributes,
-        [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([string]),$cc,[Runtime.InteropServices.CharSet]::Unicode)
+        [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr]),$cc,[Runtime.InteropServices.CharSet]::Unicode)
     foreach ($method in $methods) {
         $method.SetImplementationFlags($method.GetMethodImplementationFlags() -bor $preserve)
     }
