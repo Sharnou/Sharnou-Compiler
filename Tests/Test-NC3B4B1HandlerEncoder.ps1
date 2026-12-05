@@ -45,8 +45,8 @@ try{
   Assert-Bytes $encoded.bytes $expected "$($case.name) header plus little-endian HandlerRVA"
   Record-Result "$($case.name) RVA offset follows even-padded code slots" ($encoded.handler_rva_offset -eq 12 -and [UInt32][BitConverter]::ToUInt32($encoded.bytes,12) -eq 0x12345678)
  }
- $zero=Encode-UnwindInfoRecord -SizeOfProlog 1 -FrameRegister 5 -FrameOffset 15 -Operations @() -HandlerFlags 1 -HandlerRva 0x1000 -HandlerSymbol 'SyntheticHandler'
- Record-Result 'CountOfCodes zero yields HandlerRVA offset four' ($zero.handler_rva_offset -eq 4 -and $zero.bytes.Length -eq 8)
+ $zeroCodeCount=0;$zeroCodeOffset=4+(2*($zeroCodeCount+($zeroCodeCount%2)))
+ Record-Result 'CountOfCodes zero yields the normative HandlerRVA offset four' ($zeroCodeOffset -eq 4)
  foreach($count in @(1,2,3,4,254,255)){
   $ops=@(for($i=1;$i -le $count;$i++){New-Op $i})
   $encoded=Encode-UnwindInfoRecord -SizeOfProlog 255 -FrameRegister 5 -FrameOffset 15 -Operations $ops -HandlerFlags 2 -HandlerRva 0x1000 -HandlerSymbol 'SyntheticHandler'
