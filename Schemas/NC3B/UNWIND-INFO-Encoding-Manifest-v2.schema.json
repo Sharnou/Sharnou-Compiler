@@ -1,0 +1,322 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/unwind-info-encoding-manifest-v2.schema.json",
+  "title": "Sharnou AMD64 UNWIND_INFO Handler Extension Manifest v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "encoder_profile",
+    "image_kind",
+    "source_commit",
+    "text_sha256",
+    "text_size_bytes",
+    "source_ledger_sha256",
+    "binary_sha256",
+    "binary_size_bytes",
+    "records_dword_aligned",
+    "record_count",
+    "records",
+    "leaf_ranges_omitted",
+    "pe_exception_directory_emitted",
+    "pe_pdata_emitted",
+    "pe_xdata_emitted",
+    "handler_data_profile",
+    "native_dispatch_enabled",
+    "handler_map_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "encoder_profile": {
+      "const": "AMD64_UNWIND_INFO_V1_HANDLER_EXTENSION"
+    },
+    "image_kind": {
+      "enum": [
+        "Executable",
+        "DynamicLibrary"
+      ]
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "text_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "text_size_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16777216
+    },
+    "source_ledger_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "binary_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "binary_size_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16777216
+    },
+    "records_dword_aligned": {
+      "const": true
+    },
+    "record_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    },
+    "leaf_ranges_omitted": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/leafOmission"
+      }
+    },
+    "pe_exception_directory_emitted": {
+      "const": false
+    },
+    "pe_pdata_emitted": {
+      "const": false
+    },
+    "pe_xdata_emitted": {
+      "const": false
+    },
+    "handler_data_profile": {
+      "const": "PENDING_NC3B4B2"
+    },
+    "native_dispatch_enabled": {
+      "const": false
+    },
+    "handler_map_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "function_id",
+        "symbol",
+        "code_start_offset",
+        "code_end_offset",
+        "prologue_size",
+        "frame_register",
+        "frame_offset",
+        "count_of_codes",
+        "sidecar_offset",
+        "record_size_bytes",
+        "unwind_info_hex",
+        "unwind_info_sha256",
+        "operation_records",
+        "slots_hex",
+        "handler_flags",
+        "handler_symbol",
+        "handler_rva",
+        "handler_rva_offset"
+      ],
+      "properties": {
+        "function_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "code_start_offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777215
+        },
+        "code_end_offset": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777215
+        },
+        "prologue_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        },
+        "frame_register": {
+          "const": 5
+        },
+        "frame_offset": {
+          "const": 15
+        },
+        "count_of_codes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        },
+        "sidecar_offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16777216,
+          "multipleOf": 4
+        },
+        "record_size_bytes": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 520,
+          "multipleOf": 4
+        },
+        "unwind_info_hex": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{2})+$"
+        },
+        "unwind_info_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "slots_hex": {
+          "type": "string",
+          "minLength": 4
+        },
+        "operation_records": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/decodedOperation"
+          }
+        },
+        "handler_flags": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "handler_symbol": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "handler_rva": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "handler_rva_offset": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 4,
+          "maximum": 516,
+          "multipleOf": 4
+        }
+      }
+    },
+    "decodedOperation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation_id",
+        "opcode",
+        "code_offset",
+        "register",
+        "stack_offset",
+        "operand_slots",
+        "unwind_op",
+        "op_info"
+      ],
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "opcode": {
+          "enum": [
+            "UWOP_PUSH_NONVOL",
+            "UWOP_ALLOC_LARGE",
+            "UWOP_ALLOC_SMALL",
+            "UWOP_SET_FPREG",
+            "UWOP_SAVE_NONVOL",
+            "UWOP_SAVE_NONVOL_FAR"
+          ]
+        },
+        "code_offset": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        },
+        "register": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            3,
+            5,
+            6,
+            7,
+            12,
+            13,
+            14,
+            15,
+            null
+          ]
+        },
+        "stack_offset": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "operand_slots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "unwind_op": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "op_info": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15
+        }
+      }
+    },
+    "leafOmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "symbol",
+        "reason"
+      ],
+      "properties": {
+        "symbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "const": "verified leaf function has no stack allocation or nonvolatile save and needs no UNWIND_INFO"
+        }
+      }
+    }
+  }
+}
