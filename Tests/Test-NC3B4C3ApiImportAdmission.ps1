@@ -9,7 +9,9 @@ $build=Join-Path $root 'Build\NC3B\SEH4C3'
 $mut=Join-Path $build 'mutations'
 $head=(git -C $root rev-parse HEAD).Trim()
 $parent='2035d416bc5997175ad9a6f126fd1832d0db5dd9'
-$sdkVersion='10.0.26100.0'
+$c2b2Parent='e124473d9d7402dd977ce30bf5192c56f3125cbd'
+$expectedSdkVersion='10.0.26100.0'
+$sdkVersion=$null
 $raiseSlot=0xA0;$unwindSlot=0xA8
 if($head -notmatch '^[a-f0-9]{40}$'){throw 'Invalid source SHA.'}
 if($env:SHARNOU_EXACT_HEAD_SHA -and $head -cne $env:SHARNOU_EXACT_HEAD_SHA){throw 'C3.0 exact-head binding failed.'}
@@ -66,6 +68,45 @@ function Parse-SdkDeclaration([string]$text,[string]$api){
  $args=($m.Groups['args'].Value -replace '\s+',' ').Trim()
  return [pscustomobject]@{text=($m.Value -replace '\s+',' ').Trim();args=$args}
 }
+function Read-PEProfileDefault {
+ param([string]$Path)
+ $b=[IO.File]::ReadAllBytes($Path)
+ if($b.Length -lt 512 -or $b[0] -ne 0x4D -or $b[1] -ne 0x5A){throw 'Default profile is not an MZ image.'}
+ $p=[int](Read-U32 $b 0x3C);if($p -lt 0x40 -or ($p+24) -gt $b.Length -or $b[$p] -ne 0x50 -or $b[$p+1] -ne 0x45){throw 'Default profile PE header is invalid.'}
+ if((Read-U16 $b ($p+4)) -ne 0x8664){throw 'Default profile is not AMD64.'}
+ $o=$p+24;if((Read-U16 $b $o) -ne 0x20B){throw 'Default profile is not PE32+.'}
+ $count=[int](Read-U16 $b ($p+6));$table=$o+[int](Read-U16 $b ($p+20));$sections=@()
+ for($i=0;$i -lt $count;$i++){
+  $h=$table+$i*40
+  $sections+=,[pscustomobject]@{name=[Text.Encoding]::ASCII.GetString($b,$h,8).Trim([char[]]@(0));raw_pointer=(Read-U32 $b ($h+20));raw_size=(Read-U32 $b ($h+16));characteristics=(Read-U32 $b ($h+36))}
+ }
+ $id=@($sections|Where-Object {$_.name -ceq '.idata'})
+ if($id.Count -ne 1){throw 'Default profile must contain exactly one .idata section.'}
+ $id=$id[0]
+ if([UInt64]$id.raw_pointer+[UInt64]$id.raw_size -gt [UInt64]$b.Length){throw 'Default .idata exceeds file bounds.'}
+ $zero=$true
+ for($i=0;$i -lt [int]$id.raw_size;$i++){if($b[[int]$id.raw_pointer+$i] -ne 0){$zero=$false;break}}
+ $dirs=((Read-U32 $b ($o+120)) -eq 0 -and (Read-U32 $b ($o+124)) -eq 0 -and (Read-U32 $b ($o+208)) -eq 0 -and (Read-U32 $b ($o+212)) -eq 0)
+ return [pscustomobject]@{no_imports=($dirs -and $zero);import_directories_zero=$dirs;idata_all_zero=$zero;idata_read_only_non_executable=([UInt32]$id.characteristics -eq [UInt32]0x40000040);sha256=(Hash-Bytes $b)}
+}
+function Test-C2B1OneImportProfile {
+ param([string]$Path)
+ $b=[IO.File]::ReadAllBytes($Path);$p=[int](Read-U32 $b 0x3C);$o=$p+24
+ if((Read-U16 $b ($p+4)) -ne 0x8664 -or (Read-U16 $b $o) -ne 0x20B){throw 'C2B.1 preservation fixture is not AMD64 PE32+.'}
+ $count=[int](Read-U16 $b ($p+6));$table=$o+[int](Read-U16 $b ($p+20));$sections=@()
+ for($i=0;$i -lt $count;$i++){
+  $h=$table+$i*40
+  $sections+=,[pscustomobject]@{name=[Text.Encoding]::ASCII.GetString($b,$h,8).Trim([char[]]@(0));rva=(Read-U32 $b ($h+12));raw_pointer=(Read-U32 $b ($h+20));raw_size=(Read-U32 $b ($h+16));characteristics=(Read-U32 $b ($h+36))}
+ }
+ $id=@($sections|Where-Object {$_.name -ceq '.idata'});if($id.Count -ne 1){throw 'C2B.1 profile requires one .idata section.'};$id=$id[0];$off=[int]$id.raw_pointer
+ if((Read-U32 $b ($o+120)) -ne $id.rva -or (Read-U32 $b ($o+124)) -ne 0x28 -or (Read-U32 $b ($o+208)) -ne ($id.rva+0x80) -or (Read-U32 $b ($o+212)) -ne 0x10){throw 'C2B.1 import/IAT directories changed.'}
+ if((Read-U32 $b $off) -ne ($id.rva+0xA0) -or (Read-U32 $b ($off+12)) -ne ($id.rva+0x40) -or (Read-U32 $b ($off+16)) -ne ($id.rva+0x80)){throw 'C2B.1 descriptor tuple changed.'}
+ for($i=20;$i -lt 40;$i++){if($b[$off+$i] -ne 0){throw 'C2B.1 null descriptor changed.'}}
+ if((Read-U64 $b ($off+0xA0)) -ne ($id.rva+0x60) -or (Read-U64 $b ($off+0xA8)) -ne 0 -or (Read-U64 $b ($off+0x80)) -ne ($id.rva+0x60) -or (Read-U64 $b ($off+0x88)) -ne 0){throw 'C2B.1 ILT/IAT is not exactly one thunk.'}
+ if([Text.Encoding]::ASCII.GetString($b,$off+0x40,12) -cne 'KERNEL32.dll' -or $b[$off+0x4C] -ne 0 -or [Text.Encoding]::ASCII.GetString($b,$off+0x62,14) -cne 'RaiseException' -or $b[$off+0x70] -ne 0){throw 'C2B.1 import identity changed.'}
+ return [pscustomobject]@{sha256=(Hash-Bytes $b);imported_dll='KERNEL32.dll';imported_symbol='RaiseException';iat_rva=('0x{0:X8}' -f ($id.rva+0x80))}
+}
+
 try {
  $c2b2Path=Join-Path $root 'Build\NC3B\SEH4C2B2\c2b2-windows-raiseexception-evidence.json'
  $c2cPath=Join-Path $root 'Build\NC3B\SEH4C2C\c2c-windows-handler-entry-evidence.json'
@@ -73,8 +114,8 @@ try {
  $c2b2=Get-Content $c2b2Path -Raw|ConvertFrom-Json
  $c2c=Get-Content $c2cPath -Raw|ConvertFrom-Json
  if($c2b2.source_commit -cne $head -or $c2b2.workflow_commit -cne $head -or $c2b2.result -cne 'PASS_C2B2_WINDOWS_RAISEEXCEPTION_OBSERVED' -or $c2b2.failed -ne 0){throw 'C2B.2 is not a passing same-head predecessor.'}
- if($c2c.source_commit -cne $head -or $c2c.workflow_commit -cne $head -or $c2c.result -cne 'PASS_C2C_WINDOWS_HANDLER_ENTRY' -or $c2c.failed -ne 0 -or $c2c.implementation_parent_commit -cne $parent){throw 'C2C is not a passing exact-parent predecessor on the current head.'}
- Record-Result 'C2B.2 and C2C predecessor evidence are independently bound to this exact C3 candidate head' ($c2b2.source_commit -ceq $head -and $c2c.source_commit -ceq $head -and $c2c.implementation_parent_commit -ceq $parent)
+ if($c2c.source_commit -cne $head -or $c2c.workflow_commit -cne $head -or $c2c.result -cne 'PASS_C2C_WINDOWS_HANDLER_ENTRY' -or $c2c.failed -ne 0 -or $c2c.implementation_parent_commit -cne $c2b2Parent){throw 'C2C is not a passing exact-parent predecessor on the current head.'}
+ Record-Result 'C2B.2 and C2C predecessor evidence are independently bound to this exact C3 candidate head' ($c2b2.source_commit -ceq $head -and $c2c.source_commit -ceq $head -and $c2c.implementation_parent_commit -ceq $c2b2Parent)
  $os=Get-CimInstance Win32_OperatingSystem
  Record-Result 'Windows Server 2025 AMD64 host' ($os.Caption -match 'Windows Server 2025' -and $env:PROCESSOR_ARCHITECTURE -ceq 'AMD64') $os.Caption
  $pf=[Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
@@ -127,7 +168,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $null=Rva-Offset ([UInt32]$imp) 0x28 $sections $pe.Length
  $null=Rva-Offset ([UInt32]$iatRva) 0x18 $sections $pe.Length
  $ilt=Read-U32 $pe $io;$dllRva=Read-U32 $pe ($io+12);$iat=Read-U32 $pe ($io+16)
- if($ilt -ne ($idata.rva+$expectedImportRvaOffset) -or $dllRva -ne ($idata.rva+0x40) -or $iat -ne ($idata.rva+$raiseSlot) -or (Read-U32 $pe ($io+4)) -ne 0 -or (Read-U32 $pe ($io+8)) -ne 0){throw 'Import descriptor identity is invalid'}
+ if($ilt -ne ($idata.rva+0xC0) -or $dllRva -ne ($idata.rva+0x40) -or $iat -ne ($idata.rva+$raiseSlot) -or (Read-U32 $pe ($io+4)) -ne 0 -or (Read-U32 $pe ($io+8)) -ne 0){throw 'Import descriptor identity is invalid'}
  for($i=20;$i -lt 40;$i++){if($pe[$io+$i] -ne 0){throw 'Null descriptor is not zero'}}
  if((Read-U64 $pe ($io+0xC0)) -ne ($idata.rva+0x60) -or (Read-U64 $pe ($io+0xC8)) -ne ($idata.rva+0x78) -or (Read-U64 $pe ($io+0xD0)) -ne 0){throw 'ILT does not contain exactly RaiseException and RtlUnwindEx'}
  if((Read-U64 $pe ($io+0xA0)) -ne ($idata.rva+0x60) -or (Read-U64 $pe ($io+0xA8)) -ne ($idata.rva+0x78) -or (Read-U64 $pe ($io+0xB0)) -ne 0){throw 'IAT does not mirror exactly two named imports'}
