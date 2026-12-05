@@ -381,11 +381,17 @@ def main() -> int:
     for owner_key in ("exception_record_definition_header", "context_definition_header", "unwind_history_table_definition_header"):
         if report[owner_key] not in ("um/winnt.h", "Winternl.h"):
             fail(f"{owner_key} does not identify a captured SDK header")
-    if not report["declaration_signatures_consistent"]:
-        fail("SDK declaration occurrences do not normalize to one consistent signature")
+    if not report["declaration_abi_consistent"]:
+        fail("SDK declaration occurrences do not preserve the admitted x64 ABI")
     for key in ("rtlunwindex_declaration_occurrence_count", "rtlunwind_declaration_occurrence_count"):
         if not 1 <= report[key] <= 16:
             fail(f"{key} is outside the admitted 1..16 SDK declaration occurrence bound")
+    if (report["rtlunwindex_typed_history_occurrence_count"] < 1 or
+            report["rtlunwindex_typed_history_occurrence_count"] + report["rtlunwindex_opaque_history_occurrence_count"] != report["rtlunwindex_declaration_occurrence_count"]):
+        fail("RtlUnwindEx HistoryTable typed/opaque pointer occurrence counts do not reconcile")
+    expected_variants = 1 + int(report["rtlunwindex_opaque_history_occurrence_count"] > 0)
+    if report["rtlunwindex_signature_variant_count"] != expected_variants or expected_variants > 2:
+        fail("RtlUnwindEx declaration variants exceed the two approved pointer-compatible forms")
     declaration = report["rtlunwindex_declaration"]
     expected_ex_args = (
         "PVOID TargetFrame", "PVOID TargetIp", "PEXCEPTION_RECORD ExceptionRecord",
