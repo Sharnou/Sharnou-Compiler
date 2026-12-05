@@ -136,6 +136,7 @@ on:
       - 'Docs/AI-DEVELOPMENT-PLAN.md'
       - 'Docs/NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md'
       - '.github/workflows/nc3b4c2a-personality-leaf-handler.yml'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
       - 'Tests/NC3B4C31CatchScopeSelector.psm1'
       - 'Tests/Test-NC3B4C31CatchScopeSelection.ps1'
       - 'Tests/Validate-NC3B4C31CatchScopeSelection.py'
