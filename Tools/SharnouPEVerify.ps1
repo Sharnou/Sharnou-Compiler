@@ -4,12 +4,14 @@ param(
     [string] $Path,
     [ValidateSet('Executable', 'DynamicLibrary')]
     [string] $ImageKind = 'Executable',
-    [switch] $AllowNativeSehRaiseExceptionTestImport
+    [switch] $AllowNativeSehRaiseExceptionTestImport,
+    [switch] $AllowNativeSehCatchTransferImportTest
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-if ($AllowNativeSehRaiseExceptionTestImport -and $ImageKind -ne 'DynamicLibrary') { throw 'The native SEH RaiseException import profile is valid only for DynamicLibrary images.' }
+if (($AllowNativeSehRaiseExceptionTestImport -or $AllowNativeSehCatchTransferImportTest) -and $ImageKind -ne 'DynamicLibrary') { throw 'The native SEH test import profiles are valid only for DynamicLibrary images.' }
+if ($AllowNativeSehRaiseExceptionTestImport -and $AllowNativeSehCatchTransferImportTest) { throw 'C2B.1 and C3.0 import profiles are mutually exclusive.' }
 $handlerDataModule=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Stage0\NC3B4B2HandlerData.ps1'))
 if(-not (Test-Path -LiteralPath $handlerDataModule -PathType Leaf)){throw 'NC.3B.4B.2 HandlerData parser module is missing'}
 . $handlerDataModule
@@ -199,8 +201,8 @@ if (($rdata.Flags -band 0x40000000) -eq 0 -or ($rdata.Flags -band 0xA0000000) -n
 if ($ImageKind -eq 'Executable') {
     if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472) { Fail-PE '.idata must be readable and writable.' }
 } else {
-    if ($AllowNativeSehRaiseExceptionTestImport) {
-        if ($idata.Flags -ne [UInt32]3221225536) { Fail-PE 'C2B.1 DLL .idata must have the exact read/write initialized-data characteristics 0xC0000040.' }
+    if ($AllowNativeSehRaiseExceptionTestImport -or $AllowNativeSehCatchTransferImportTest) {
+        if ($idata.Flags -ne [UInt32]3221225536) { Fail-PE 'Opt-in native SEH test DLL .idata must have the exact read/write initialized-data characteristics 0xC0000040.' }
     } else {
         if (($idata.Flags -band 0x40000000) -eq 0 -or ($idata.Flags -band 0xA0000000) -ne 0) { Fail-PE 'DLL .idata must be read-only and non-executable.' }
     }
@@ -375,8 +377,72 @@ foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'Cre
         Fail-PE 'DLL base-relocation directory is missing or outside .reloc.'
     }
     $idataOffset = [int]$idata.RawPointer
-    if ($AllowNativeSehRaiseExceptionTestImport) {
+    if ($AllowNativeSehCatchTransferImportTest) {
+        # C3.0 is a separate closed profile: exactly two named KERNEL32 imports.
+        # The RaiseException thunk is retained from C2; RtlUnwindEx is second.
+        if ($importRva -ne $idata.Rva -or $importSize -ne 0x28 -or
+            $iatRva -ne ($idata.Rva + 0xA0) -or $iatSize -ne 0x18) {
+            Fail-PE 'C3.0 import/IAT directories do not match the exact two-import profile.'
+        }
+        if ($idata.VirtualSize -ne 0x200 -or $idata.RawSize -ne 0x200) {
+            Fail-PE 'C3.0 .idata must have the exact 0x200-byte virtual/raw size.'
+        }
+        $descriptor0 = $idataOffset
+        if ((Read-U32 -Bytes $bytes -Offset $descriptor0) -ne ($idata.Rva + 0xC0) -or
+            (Read-U32 -Bytes $bytes -Offset ($descriptor0 + 4)) -ne 0 -or
+            (Read-U32 -Bytes $bytes -Offset ($descriptor0 + 8)) -ne 0 -or
+            (Read-U32 -Bytes $bytes -Offset ($descriptor0 + 12)) -ne ($idata.Rva + 0x40) -or
+            (Read-U32 -Bytes $bytes -Offset ($descriptor0 + 16)) -ne ($idata.Rva + 0xA0)) {
+            Fail-PE 'C3.0 import descriptor is not the exact KERNEL32/ILT/IAT tuple.'
+        }
+        for ($i = 20; $i -lt 40; $i++) {
+            if ($bytes[$idataOffset + $i] -ne 0) { Fail-PE 'C3.0 null import descriptor is not completely zero.' }
+        }
+        if ((Read-U64 -Bytes $bytes -Offset ($idataOffset + 0xC0)) -ne ($idata.Rva + 0x60) -or
+            (Read-U64 -Bytes $bytes -Offset ($idataOffset + 0xC8)) -ne ($idata.Rva + 0x78) -or
+            (Read-U64 -Bytes $bytes -Offset ($idataOffset + 0xD0)) -ne 0) {
+            Fail-PE 'C3.0 import lookup table must contain exactly RaiseException, RtlUnwindEx and a null terminator.'
+        }
+        if ((Read-U64 -Bytes $bytes -Offset ($idataOffset + 0xA0)) -ne ($idata.Rva + 0x60) -or
+            (Read-U64 -Bytes $bytes -Offset ($idataOffset + 0xA8)) -ne ($idata.Rva + 0x78) -or
+            (Read-U64 -Bytes $bytes -Offset ($idataOffset + 0xB0)) -ne 0) {
+            Fail-PE 'C3.0 import address table must mirror exactly two named thunks and a null terminator.'
+        }
+        if ((Read-U16 -Bytes $bytes -Offset ($idataOffset + 0x60)) -ne 0) { Fail-PE 'C3.0 RaiseException import hint must be zero.' }
+        if ((Read-U16 -Bytes $bytes -Offset ($idataOffset + 0x78)) -ne 0) { Fail-PE 'C3.0 RtlUnwindEx import hint must be zero.' }
+        $dllName = [Text.Encoding]::ASCII.GetString($bytes, $idataOffset + 0x40, 12)
+        if ($dllName -cne 'KERNEL32.dll' -or $bytes[$idataOffset + 0x4C] -ne 0) { Fail-PE 'C3.0 import DLL name is not exactly KERNEL32.dll.' }
+        $raiseName = [Text.Encoding]::ASCII.GetString($bytes, $idataOffset + 0x62, 14)
+        if ($raiseName -cne 'RaiseException' -or $bytes[$idataOffset + 0x70] -ne 0) { Fail-PE 'C3.0 first import-by-name record is not exactly RaiseException.' }
+        $unwindName = [Text.Encoding]::ASCII.GetString($bytes, $idataOffset + 0x7A, 11)
+        if ($unwindName -cne 'RtlUnwindEx' -or $bytes[$idataOffset + 0x85] -ne 0) { Fail-PE 'C3.0 second import-by-name record is not exactly RtlUnwindEx.' }
+        $occupied = @(
+            [pscustomobject]@{Start=0x00;End=0x28},
+            [pscustomobject]@{Start=0x40;End=0x4D},
+            [pscustomobject]@{Start=0x60;End=0x71},
+            [pscustomobject]@{Start=0x78;End=0x86},
+            [pscustomobject]@{Start=0xA0;End=0xB8},
+            [pscustomobject]@{Start=0xC0;End=0xD8}
+        )
+        for ($i = 0; $i -lt [int]$idata.RawSize; $i++) {
+            $isOccupied = $false
+            foreach ($range in $occupied) { if ($i -ge $range.Start -and $i -lt $range.End) { $isOccupied = $true; break } }
+            if (-not $isOccupied -and $bytes[$idataOffset + $i] -ne 0) {
+                Fail-PE ("C3.0 .idata contains unexpected nonzero byte at +0x{0:X}." -f $i)
+            }
+        }
+        $null = Convert-RvaToOffset -Rva ($idata.Rva + 0xC0) -Size 24 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $null = Convert-RvaToOffset -Rva ($idata.Rva + 0xA0) -Size 24 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $null = Convert-RvaToOffset -Rva ($idata.Rva + 0x60) -Size 17 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $null = Convert-RvaToOffset -Rva ($idata.Rva + 0x78) -Size 14 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $foundDlls = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $foundImports = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        $null = $foundDlls.Add($dllName)
+        $null = $foundImports.Add($raiseName)
+        $null = $foundImports.Add($unwindName)
+    } elseif ($AllowNativeSehRaiseExceptionTestImport) {
         # C2B.1 is a closed, opt-in test image profile. It admits exactly one
+        # KERNEL32!RaiseException import and keeps the production DLL default inert. It admits exactly one
         # KERNEL32!RaiseException import and keeps the production DLL default inert.
         if ($importRva -ne $idata.Rva -or $importSize -ne 0x28 -or $iatRva -ne ($idata.Rva + 0x80) -or $iatSize -ne 0x10) {
             Fail-PE 'C2B.1 import/IAT directories do not match the exact one-import profile.'
@@ -501,7 +567,7 @@ $anchor = Read-U64 -Bytes $bytes -Offset $anchorOffset
 if ($anchor -ne ($imageBase + $entryRva)) { Fail-PE 'Relocation anchor does not equal ImageBase + entry-point RVA.' }
 
 if ($ImageKind -eq 'DynamicLibrary') {
-    $importLabel = if ($AllowNativeSehRaiseExceptionTestImport) { 'one KERNEL32.dll!RaiseException test import' } else { 'no OS imports' }
+    $importLabel = if ($AllowNativeSehCatchTransferImportTest) { 'two KERNEL32.dll!RaiseException/RtlUnwindEx C3.0 test imports' } elseif ($AllowNativeSehRaiseExceptionTestImport) { 'one KERNEL32.dll!RaiseException test import' } else { 'no OS imports' }
     Write-Host ("PE verifier: PASS - AMD64 PE32+ DLL, {0} sections, {1} named exports, {2} runtime functions, {3}." -f $sectionCount, $numberOfNames, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0}),$importLabel) -ForegroundColor Green
 } else {
     Write-Host ("PE verifier: PASS - AMD64 PE32+, {0} sections, {1} DLLs, {2} APIs, {3} runtime functions." -f $sectionCount, $foundDlls.Count, $foundImports.Count, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green
