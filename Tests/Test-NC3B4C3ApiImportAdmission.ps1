@@ -170,13 +170,15 @@ export fn PersonalityHandlerOwner(string left, string right) {
  try{
   $module=[IntPtr]$native.GetMethod('LoadLibraryW').Invoke($null,[object[]]@($dllPtr));$kernel=[IntPtr]$native.GetMethod('GetModuleHandleW').Invoke($null,[object[]]@($kernelPtr))
   if($module -eq [IntPtr]::Zero -or $kernel -eq [IntPtr]::Zero){throw 'Windows loader could not load the test image or Kernel32'}
-  $raiseExport=Proc-Address $native $kernel 'RaiseException';$unwindExport=Proc-Address $native $kernel 'RtlUnwindEx'
-  $loadedRaiseSlot=$base+[UInt64]$idata.rva+[UInt64]$raiseSlot
-  $loadedUnwindSlot=$base+[UInt64]$idata.rva+[UInt64]$unwindSlot
-  if($loadedRaiseSlot -gt [UInt64]::MaxValue -or $loadedUnwindSlot -gt [UInt64]::MaxValue){throw 'Loaded IAT slot arithmetic overflowed 64-bit address space'}
-  $loadedRaise=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,[int]([UInt64]$idata.rva+[UInt64]$raiseSlot)))
-  $loadedUnwind=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,[int]([UInt64]$idata.rva+[UInt64]$unwindSlot)))
   $base=[UInt64]$module.ToInt64()
+  $raiseExport=Proc-Address $native $kernel 'RaiseException';$unwindExport=Proc-Address $native $kernel 'RtlUnwindEx'
+  $raiseSlotRva=[UInt64]$idata.rva+[UInt64]$raiseSlot
+  $unwindSlotRva=[UInt64]$idata.rva+[UInt64]$unwindSlot
+  if($base -gt ([UInt64]::MaxValue-$raiseSlotRva) -or $base -gt ([UInt64]::MaxValue-$unwindSlotRva)){throw 'Loaded IAT slot arithmetic overflowed 64-bit address space'}
+  $loadedRaiseSlot=$base+$raiseSlotRva
+  $loadedUnwindSlot=$base+$unwindSlotRva
+  $loadedRaise=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,[int]$raiseSlotRva))
+  $loadedUnwind=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,[int]$unwindSlotRva))
   Record-Result 'Live loaded IAT RaiseException slot equals Kernel32 GetProcAddress result' ($raiseExport -ne [IntPtr]::Zero -and $loadedRaise -eq $raiseExport)
   Record-Result 'Live loaded IAT RtlUnwindEx slot equals Kernel32 GetProcAddress result' ($unwindExport -ne [IntPtr]::Zero -and $loadedUnwind -eq $unwindExport)
  }finally{
