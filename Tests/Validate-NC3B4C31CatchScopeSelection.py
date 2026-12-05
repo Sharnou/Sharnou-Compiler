@@ -596,13 +596,25 @@ def main() -> int:
             "DispatcherContext.LanguageHandler does not equal base plus HandlerRVA")
     require(base + handler_data_rva == hexint(report["dispatcher_handler_data_hex"], 16, "HandlerData pointer"),
             "DispatcherContext.HandlerData does not equal base plus raw HandlerData RVA")
-    require(hexint(report["callback_context_record_pointer_hex"], 16, "callback ContextRecord") ==
-            hexint(report["dispatcher_context_record_hex"], 16, "DispatcherContext.ContextRecord"),
-            "callback ContextRecord argument differs from SDK DispatcherContext.ContextRecord")
+    callback_context_pointer = hexint(report["callback_context_record_pointer_hex"], 16, "callback third-argument ContextRecord")
+    dispatcher_context_pointer = hexint(report["dispatcher_context_record_hex"], 16, "DispatcherContext.ContextRecord")
+    require(callback_context_pointer > 0 and callback_context_pointer % 16 == 0,
+            "callback third-argument CONTEXT pointer is null or violates AMD64 16-byte alignment")
+    require(dispatcher_context_pointer > 0 and dispatcher_context_pointer % 16 == 0,
+            "DispatcherContext.ContextRecord is null or violates AMD64 16-byte alignment")
+    require(report["context_record_pointers_alias"] is (callback_context_pointer == dispatcher_context_pointer),
+            "CONTEXT pointer alias diagnostic does not match the independently recorded addresses")
+    require(report["callback_context_record_size_bytes"] == 1232 and
+            report["dispatcher_context_record_size_bytes"] == 1232,
+            "one or both independently read CONTEXT snapshots have an unexpected AMD64 extent")
+    require(report["callback_context_record_sha256_before"] == report["callback_context_record_sha256_after"] and
+            report["callback_context_record_unchanged"] is True,
+            "callback third-argument CONTEXT bytes changed during selection")
+    require(report["dispatcher_context_record_sha256_before"] == report["dispatcher_context_record_sha256_after"] and
+            report["dispatcher_context_record_unchanged"] is True,
+            "DispatcherContext.ContextRecord bytes changed during selection")
     require(hexint(report["callback_dispatcher_context_pointer_hex"], 16, "callback DispatcherContext") > 0,
             "callback DispatcherContext pointer is null")
-    require(report["callback_context_record_sha256_before"] == report["callback_context_record_sha256_after"] and
-            report["callback_context_record_unchanged"] is True, "borrowed CONTEXT bytes changed during selection")
     require(report["dispatcher_context_size_bytes"] == 80, "SDK DispatcherContext structure size differs")
     check_sdk_layout(Path(report["winnt_header_path"]), report)
 

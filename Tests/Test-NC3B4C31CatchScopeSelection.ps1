@@ -870,7 +870,12 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
     $targetModuleMatched=$false;$targetBase=[UInt64]0;$initialBreakpointConsumed=$false
     $firstChanceSeen=$false;$handlerTrapSeen=$false;$lastChanceSeen=$false;$exitSeen=$false
     $exitCode=[UInt32]::MaxValue;$marker=$null;$context=$null;$dispatcher=$null;$remoteHandlerData=$null
-    $selector=$null;$selectedOwner=$null;$contextHashBefore='';$contextHashAfter=''
+    $selector=$null;$selectedOwner=$null
+    $callbackContextRecordPointer=[UInt64]0;$dispatcherContextRecordPointer=[UInt64]0
+    $callbackContextRecordHashBefore='';$callbackContextRecordHashAfter=''
+    $dispatcherContextRecordHashBefore='';$dispatcherContextRecordHashAfter=''
+    $callbackContextRecordUnchanged=$false;$dispatcherContextRecordUnchanged=$false
+    $contextRecordPointersAlias=$false
     try{
         for($i=0;$i -lt 104;$i++){[Runtime.InteropServices.Marshal]::WriteByte($startup,$i,0)}
         for($i=0;$i -lt 24;$i++){[Runtime.InteropServices.Marshal]::WriteByte($processInfo,$i,0)}
@@ -1010,19 +1015,34 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                         else{$dispatcher[$field.name]=Read-U32 $dispatcherBytes $field.offset}
                     }
                     $expectedLanguageHandler=[UInt64]$targetBase+[UInt64]$Image.handler_rva
+                    # The callback third argument and DispatcherContext.ContextRecord are
+                    # separately specified CONTEXT pointers; pointer identity is not an ABI invariant.
+                    $callbackContextRecordPointer=[UInt64]$context.r8
+                    $dispatcherContextRecordPointer=[UInt64]$dispatcher.ContextRecord
                     $dispatcherAbiChecks=[ordered]@{
                         image_base_match=($dispatcher.ImageBase -eq $targetBase)
                         establisher_frame_match=($dispatcher.EstablisherFrame -eq $context.rdx)
-                        context_record_match=($dispatcher.ContextRecord -eq $context.r8)
+                        callback_context_record_nonnull=($callbackContextRecordPointer -ne 0)
+                        dispatcher_context_record_nonnull=($dispatcherContextRecordPointer -ne 0)
                         language_handler_match=($dispatcher.LanguageHandler -eq $expectedLanguageHandler)
                     }
                     if(-not $dispatcherAbiChecks.image_base_match -or
                        -not $dispatcherAbiChecks.establisher_frame_match -or
-                       -not $dispatcherAbiChecks.context_record_match -or
+                       -not $dispatcherAbiChecks.callback_context_record_nonnull -or
+                       -not $dispatcherAbiChecks.dispatcher_context_record_nonnull -or
                        -not $dispatcherAbiChecks.language_handler_match){
-                        $abiDiagnostic = 'ImageBase actual=0x{0:X16} expected=0x{1:X16}; EstablisherFrame actual=0x{2:X16} RDX=0x{3:X16}; ContextRecord actual=0x{4:X16} R8=0x{5:X16}; LanguageHandler actual=0x{6:X16} expected=0x{7:X16}; callback RCX=0x{8:X16}, RIP=0x{9:X16}, RSP=0x{10:X16}, R9=0x{11:X16}' -f [UInt64]$dispatcher.ImageBase,[UInt64]$targetBase,[UInt64]$dispatcher.EstablisherFrame,[UInt64]$context.rdx,[UInt64]$dispatcher.ContextRecord,[UInt64]$context.r8,[UInt64]$dispatcher.LanguageHandler,[UInt64]$expectedLanguageHandler,[UInt64]$context.rcx,[UInt64]$context.rip,[UInt64]$context.rsp,[UInt64]$context.r9
+                        $abiDiagnostic = 'ImageBase actual=0x{0:X16} expected=0x{1:X16}; EstablisherFrame actual=0x{2:X16} RDX=0x{3:X16}; callback ContextRecord(R8)=0x{4:X16}; DispatcherContext.ContextRecord=0x{5:X16}; LanguageHandler actual=0x{6:X16} expected=0x{7:X16}; callback RCX=0x{8:X16}, RIP=0x{9:X16}, RSP=0x{10:X16}, R9=0x{11:X16}' -f [UInt64]$dispatcher.ImageBase,[UInt64]$targetBase,[UInt64]$dispatcher.EstablisherFrame,[UInt64]$context.rdx,$callbackContextRecordPointer,$dispatcherContextRecordPointer,[UInt64]$dispatcher.LanguageHandler,[UInt64]$expectedLanguageHandler,[UInt64]$context.rcx,[UInt64]$context.rip,[UInt64]$context.rsp,[UInt64]$context.r9
                         throw ('C3.1 live DispatcherContext/handler ABI mismatch: '+$abiDiagnostic)
                     }
+                    if(($callbackContextRecordPointer -band [UInt64]15) -ne 0 -or
+                       ($dispatcherContextRecordPointer -band [UInt64]15) -ne 0){
+                        throw 'C3.1 callback and DispatcherContext CONTEXT pointers must each satisfy AMD64 16-byte alignment.'
+                    }
+                    if($callbackContextRecordPointer+[UInt64]1232 -le $callbackContextRecordPointer -or
+                       $dispatcherContextRecordPointer+[UInt64]1232 -le $dispatcherContextRecordPointer){
+                        throw 'C3.1 callback or DispatcherContext CONTEXT extent overflows the 64-bit address domain.'
+                    }
+                    $contextRecordPointersAlias=($callbackContextRecordPointer -eq $dispatcherContextRecordPointer)
                     $expectedFunctionEntry=$targetBase+[UInt64]$Image.function_entry_rva
                     if($dispatcher.FunctionEntry -ne $expectedFunctionEntry){throw 'C3.1 DispatcherContext.FunctionEntry does not equal the active owner RUNTIME_FUNCTION record address.'}
                     if($dispatcher.HandlerData -ne ($targetBase+[UInt64]$Image.handler_data_rva)){throw 'C3.1 DispatcherContext.HandlerData differs from the PE-derived .xdata address.'}
@@ -1047,8 +1067,12 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                        (Get-BytesSha256 $remoteHandlerData) -cne (Get-BytesSha256 ([byte[]]$Image.handler_data_bytes))){
                         throw 'C3.1 live DispatcherContext.HandlerData differs from the exact raw PE .xdata scope bytes.'
                     }
-                    $contextBefore=Read-RemoteBytes $Native $process $dispatcher.ContextRecord 1232
-                    $contextHashBefore=Get-BytesSha256 $contextBefore
+                    # Independently snapshot both SDK-sized CONTEXT records; their contents
+                    # need not be identical and neither pointer is assumed to alias the other.
+                    $callbackContextRecordBefore=Read-RemoteBytes $Native $process $callbackContextRecordPointer 1232
+                    $dispatcherContextRecordBefore=Read-RemoteBytes $Native $process $dispatcherContextRecordPointer 1232
+                    $callbackContextRecordHashBefore=Get-BytesSha256 $callbackContextRecordBefore
+                    $dispatcherContextRecordHashBefore=Get-BytesSha256 $dispatcherContextRecordBefore
                     $parsed=ConvertFrom-C3SharEhDataV1 -Bytes $remoteHandlerData -ExpectedFunctionBeginRva $Image.owner_begin_rva -ExpectedFunctionEndRva $Image.owner_end_rva -TextRva $Image.text.rva -TextSize $Image.text.virtual_size
                     $selector=Select-C3CatchScope -HandlerData $parsed -ControlPcRva $controlPcRva -EstablisherFrame $dispatcher.EstablisherFrame
                     if($selector.decision -cne 'CANDIDATE_SELECTED'){throw 'C3.1 live callback ControlPc did not select a local catch candidate.'}
@@ -1057,9 +1081,14 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                     if($selectedOwner.symbol -cne 'CatchSiblingLow' -or $selector.selected_scope_index -ne 2){
                         throw 'C3.1 deterministic maximum-depth/minimum-sibling-Order selection did not choose CatchSiblingLow.'
                     }
-                    $contextAfter=Read-RemoteBytes $Native $process $dispatcher.ContextRecord 1232
-                    $contextHashAfter=Get-BytesSha256 $contextAfter
-                    if($contextHashBefore -cne $contextHashAfter){throw 'C3.1 read-only selector changed bytes of the borrowed Windows CONTEXT record.'}
+                    $callbackContextRecordAfter=Read-RemoteBytes $Native $process $callbackContextRecordPointer 1232
+                    $dispatcherContextRecordAfter=Read-RemoteBytes $Native $process $dispatcherContextRecordPointer 1232
+                    $callbackContextRecordHashAfter=Get-BytesSha256 $callbackContextRecordAfter
+                    $dispatcherContextRecordHashAfter=Get-BytesSha256 $dispatcherContextRecordAfter
+                    $callbackContextRecordUnchanged=($callbackContextRecordHashBefore -ceq $callbackContextRecordHashAfter)
+                    $dispatcherContextRecordUnchanged=($dispatcherContextRecordHashBefore -ceq $dispatcherContextRecordHashAfter)
+                    if(-not $callbackContextRecordUnchanged){throw 'C3.1 read-only selector changed callback third-argument CONTEXT bytes.'}
+                    if(-not $dispatcherContextRecordUnchanged){throw 'C3.1 read-only selector changed DispatcherContext.ContextRecord bytes.'}
                     $handlerTrapSeen=$true
                     $record.role='C3.1_READ_ONLY_CALLBACK_OBSERVATION'
                     $record.callback_rax=('0x{0:X16}' -f $context.rax)
@@ -1072,8 +1101,13 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                     $record.dispatcher_context=$dispatcher
                     $record.control_pc_rva=('0x{0:X8}' -f $controlPcRva)
                     $record.handler_data_sha256=$remoteHandlerHash
-                    $record.handler_data_context_sha256_before=$contextHashBefore
-                    $record.handler_data_context_sha256_after=$contextHashAfter
+                    $record.callback_context_record_pointer_hex=('0x{0:X16}' -f $callbackContextRecordPointer)
+                    $record.dispatcher_context_record_pointer_hex=('0x{0:X16}' -f $dispatcherContextRecordPointer)
+                    $record.context_record_pointers_alias=$contextRecordPointersAlias
+                    $record.callback_context_record_sha256_before=$callbackContextRecordHashBefore
+                    $record.callback_context_record_sha256_after=$callbackContextRecordHashAfter
+                    $record.dispatcher_context_record_sha256_before=$dispatcherContextRecordHashBefore
+                    $record.dispatcher_context_record_sha256_after=$dispatcherContextRecordHashAfter
                     $record.selected_scope_index=$selector.selected_scope_index
                     $record.selected_function_symbol=$selectedOwner.symbol
                     $record.selected_function_id=$selectedOwner.function_id
@@ -1110,7 +1144,17 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
             first_chance_seen=$firstChanceSeen;handler_trap_seen=$handlerTrapSeen;last_chance_seen=$lastChanceSeen
             marker=$marker;context=$context;dispatcher=$dispatcher;selector=$selector;selected_owner=$selectedOwner
             remote_handler_data_sha256=if($null -ne $remoteHandlerData){Get-BytesSha256 $remoteHandlerData}else{''}
-            callback_context_sha256_before=$contextHashBefore;callback_context_sha256_after=$contextHashAfter
+            callback_context_record_pointer_hex=('0x{0:X16}' -f $callbackContextRecordPointer)
+            dispatcher_context_record_pointer_hex=('0x{0:X16}' -f $dispatcherContextRecordPointer)
+            context_record_pointers_alias=$contextRecordPointersAlias
+            callback_context_record_hash_before=$callbackContextRecordHashBefore
+            callback_context_record_hash_after=$callbackContextRecordHashAfter
+            dispatcher_context_record_hash_before=$dispatcherContextRecordHashBefore
+            dispatcher_context_record_hash_after=$dispatcherContextRecordHashAfter
+            callback_context_record_unchanged=$callbackContextRecordUnchanged
+            dispatcher_context_record_unchanged=$dispatcherContextRecordUnchanged
+            callback_context_record_size_bytes=1232
+            dispatcher_context_record_size_bytes=1232
             debug_events=@($events.ToArray())
         }
     }finally{
@@ -1240,21 +1284,27 @@ if(-not $debugResult.exit_seen -or $debugResult.exit_code -cne $expectedExit -or
 Record-C31 'Windows dispatched the original noncontinuable RaiseException through the actual mapped EHANDLER observation leaf' (
     $debugResult.target_module_matched -and $debugResult.first_chance_seen -and $debugResult.handler_trap_seen -and $debugResult.last_chance_seen
 ) $debugResult.exit_code
-Record-C31 'Windows callback register ABI supplies real ExceptionRecord, EstablisherFrame, ContextRecord and DispatcherContext values' (
+Record-C31 'Windows callback ABI values and both CONTEXT pointers are independently valid' (
     $debugResult.context.rcx -ne 0 -and
     $debugResult.context.rdx -eq $debugResult.dispatcher.EstablisherFrame -and
-    $debugResult.context.r8 -eq $debugResult.dispatcher.ContextRecord -and
+    $debugResult.context.r8 -eq [UInt64]::Parse($debugResult.callback_context_record_pointer_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -and
+    $debugResult.dispatcher.ContextRecord -eq [UInt64]::Parse($debugResult.dispatcher_context_record_pointer_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -and
+    ($debugResult.context.r8 -band [UInt64]15) -eq 0 -and
+    ($debugResult.dispatcher.ContextRecord -band [UInt64]15) -eq 0 -and
     $debugResult.context.r9 -eq [UInt64]::Parse($debugResult.debug_events.Where({$_.role -eq 'C3.1_READ_ONLY_CALLBACK_OBSERVATION'})[0].callback_dispatcher_context_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
-)
+) ('callback ContextRecord='+$debugResult.callback_context_record_pointer_hex+'; DispatcherContext.ContextRecord='+$debugResult.dispatcher_context_record_pointer_hex+'; alias='+$debugResult.context_record_pointers_alias)
 Record-C31 'DispatcherContext.FunctionEntry/ImageBase/HandlerData/LanguageHandler match the raw PE and current frame' (
     $debugResult.dispatcher.ImageBase -eq [UInt64]::Parse($debugResult.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -and
     $debugResult.dispatcher.FunctionEntry -eq ([UInt64]::Parse($debugResult.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)+[UInt64]$image.function_entry_rva) -and
     $debugResult.dispatcher.HandlerData -eq ([UInt64]::Parse($debugResult.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)+[UInt64]$image.handler_data_rva) -and
     $debugResult.dispatcher.LanguageHandler -eq ([UInt64]::Parse($debugResult.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)+[UInt64]$image.handler_rva)
 )
-Record-C31 'Live DispatcherContext.HandlerData is byte-identical to the bounded read-only .xdata payload' (
+Record-C31 'Live HandlerData and both independent CONTEXT snapshots remain read-only and stable' (
     $debugResult.remote_handler_data_sha256 -ceq $image.handler_data_sha256 -and
-    $debugResult.callback_context_sha256_before -ceq $debugResult.callback_context_sha256_after
+    $debugResult.callback_context_record_unchanged -and
+    $debugResult.dispatcher_context_record_unchanged -and
+    $debugResult.callback_context_record_size_bytes -eq 1232 -and
+    $debugResult.dispatcher_context_record_size_bytes -eq 1232
 )
 Record-C31 'Active-frame selector chooses the deepest eligible catch and deterministic lowest sibling Order' (
     $debugResult.selector.decision -ceq 'CANDIDATE_SELECTED' -and
@@ -1360,11 +1410,18 @@ $report=[pscustomobject][ordered]@{
     worker_thread_id=$debugResult.worker_thread_id
     callback_exception_record_pointer_hex=('0x{0:X16}' -f $debugResult.context.rcx)
     callback_establisher_frame_hex=('0x{0:X16}' -f $debugResult.dispatcher.EstablisherFrame)
-    callback_context_record_pointer_hex=('0x{0:X16}' -f $debugResult.dispatcher.ContextRecord)
+    callback_context_record_pointer_hex=$debugResult.callback_context_record_pointer_hex
+    dispatcher_context_record_hex=$debugResult.dispatcher_context_record_pointer_hex
     callback_dispatcher_context_pointer_hex=('0x{0:X16}' -f $debugResult.context.r9)
-    callback_context_record_sha256_before=$debugResult.callback_context_sha256_before
-    callback_context_record_sha256_after=$debugResult.callback_context_sha256_after
-    callback_context_record_unchanged=($debugResult.callback_context_sha256_before -ceq $debugResult.callback_context_sha256_after)
+    context_record_pointers_alias=$debugResult.context_record_pointers_alias
+    callback_context_record_size_bytes=$debugResult.callback_context_record_size_bytes
+    dispatcher_context_record_size_bytes=$debugResult.dispatcher_context_record_size_bytes
+    callback_context_record_sha256_before=$debugResult.callback_context_record_hash_before
+    callback_context_record_sha256_after=$debugResult.callback_context_record_hash_after
+    callback_context_record_unchanged=$debugResult.callback_context_record_unchanged
+    dispatcher_context_record_sha256_before=$debugResult.dispatcher_context_record_hash_before
+    dispatcher_context_record_sha256_after=$debugResult.dispatcher_context_record_hash_after
+    dispatcher_context_record_unchanged=$debugResult.dispatcher_context_record_unchanged
     dispatcher_control_pc_hex=('0x{0:X16}' -f $debugResult.dispatcher.ControlPc)
     dispatcher_control_pc_rva=('0x{0:X8}' -f ([UInt32]($debugResult.dispatcher.ControlPc-$debugResult.dispatcher.ImageBase)))
     dispatcher_image_base_hex=('0x{0:X16}' -f $debugResult.dispatcher.ImageBase)

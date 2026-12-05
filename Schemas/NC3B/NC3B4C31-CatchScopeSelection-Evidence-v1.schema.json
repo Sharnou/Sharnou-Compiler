@@ -104,7 +104,13 @@
     "exception_object_lifecycle_enabled",
     "cpuid_executed",
     "xgetbv_executed",
-    "result"
+    "result",
+    "context_record_pointers_alias",
+    "callback_context_record_size_bytes",
+    "dispatcher_context_record_size_bytes",
+    "dispatcher_context_record_sha256_before",
+    "dispatcher_context_record_sha256_after",
+    "dispatcher_context_record_unchanged"
   ],
   "properties": {
     "schema_version": {
@@ -604,6 +610,24 @@
     },
     "result": {
       "const": "PASS_C31_CATCH_SCOPE_SELECTION"
+    },
+    "context_record_pointers_alias": {
+      "type": "boolean"
+    },
+    "callback_context_record_size_bytes": {
+      "const": 1232
+    },
+    "dispatcher_context_record_size_bytes": {
+      "const": 1232
+    },
+    "dispatcher_context_record_sha256_before": {
+      "$ref": "#/$defs/sha256"
+    },
+    "dispatcher_context_record_sha256_after": {
+      "$ref": "#/$defs/sha256"
+    },
+    "dispatcher_context_record_unchanged": {
+      "const": true
     }
   },
   "$defs": {
