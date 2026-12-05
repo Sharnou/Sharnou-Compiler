@@ -30,8 +30,8 @@ The Windows C3.1 observer is reused in a distinct -C322A fixture. While the real
 
 - DispatcherContext.FunctionEntry equals the address of the exact owner .pdata RUNTIME_FUNCTION row (not the row's BeginAddress).
 - DispatcherContext.EstablisherFrame equals the callback's live RDX argument and is 16-byte aligned.
-- The final owner prologue is independently decoded: `push rbp`, `sub rsp, 0x1160` (4448 bytes), and `lea rbp, [rsp+0xF0]`. The matching UNWIND_INFO uses frame register RBP and offset 240. Thus the fixed-allocation base is `RBP - 240`, which is the EstablisherFrame anchor for the owner-local continuation.
-- Entry RSP is 8 mod 16; the push plus fixed allocation leaves the owner body / EstablisherFrame 0 mod 16. The landing reserves 32-byte shadow space before calling the catch function, so the landing call's pre-call RSP remains 0 mod 16.
+- The final owner prologue is independently decoded: `push rbp`, `sub rsp, 0x1160` (4448 bytes), and `lea rbp, [rsp+0xF0]`. The matching UNWIND_INFO uses frame register RBP and offset 240, which means `RBP = RSP + 240` and the low fixed-allocation address is `RBP - 240`. Microsoft documents that, for an x64 function body with a frame pointer, `EstablisherFrame` is the value of that frame pointer; therefore the live `EstablisherFrame` is RBP, not `RBP - 240`.
+- The target-frame continuation contract expects landing-entry RSP to be the target frame value (`EstablisherFrame` / RBP). Its 32-byte shadow reservation then occupies `[RBP-32, RBP-1]`, wholly inside the fixed allocation `[RBP-240, RBP)`. The reservation is 16-byte aligned because the live target frame is 16-byte aligned. The independent verifier checks the prologue, unwind offset, containment and exact landing call bytes. The actual OS-restored RSP at TargetIp remains a runtime conformance gate in C3.2.2-C; no transfer is claimed by A.
 - Both borrowed CONTEXT records are hashed before and after inspection and remain unchanged; their register contents are not misused as the owner-frame register state.
 
 This is a live target-frame relationship proof, not evidence that the OS has transferred control to the landing block.
@@ -57,3 +57,9 @@ C3.2.2-A is not accepted until the push and pull-request runs pass on the same e
 - No cleanup, UHANDLER, exception-object lifecycle, CPUID or XGETBV implementation.
 - C3.2.2-B cannot begin before A's exact-head Windows and independent-verifier acceptance.
 - C3.2.2-C remains blocked until both A and B are accepted.
+
+## Normative Windows references
+
+- Microsoft Learn, [RtlVirtualUnwind2](https://learn.microsoft.com/en-us/windows/win32/devnotes/rtlvirtualunwind2): defines the x64 body `EstablisherFrame` as the frame-pointer value when the function has a frame pointer.
+- Microsoft Learn, [x64 exception handling](https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64?view=msvc-170): defines the frame-register offset as the scaled offset between RSP and the frame pointer, including that the frame pointer may point into the fixed stack allocation.
+- Microsoft Learn, [RtlUnwind2](https://learn.microsoft.com/en-us/windows/win32/api/winnt/nf-winnt-rtlunwind2): describes `TargetFrame` as the unwind target call frame and `TargetIp` as the continuation address.
