@@ -138,7 +138,7 @@ function Get-C2BPeLayout([byte[]]$Bytes,[object]$Ledger,[object]$Native){
   owner_begin=[UInt32]$begin;owner_end=[UInt32]$end;call_offset=$call;call_rva=[UInt32]([UInt64]$text.rva+$call)
   call_bytes=[BitConverter]::ToString($Bytes,([int]$text.raw_pointer+$call),6).Replace('-',' ')
   array_displacement=$arrayDisp;envelope_displacement=$envelopeDisp;handler_rva=[UInt32]$handlerRva;personality_rva=$personality
-  handler_data_size=[UInt32]$handlerDataSize;scope_count=[UInt32]$scopeCount;frame_allocation_bytes=[int]$owner[0].sub_allocation_bytes
+  handler_data_size=[UInt32]$handlerDataSize;scope_count=[UInt32]$scopeCount;frame_allocation_bytes=[int]$owner[0].sub_allocation_bytes;frame_payload_verified=$true
  }
 }
 function Invoke-CompilerReject([string]$Name,[string]$Source,[string[]]$Arguments){
@@ -183,11 +183,13 @@ export fn PersonalityHandlerOwner(string envelope, string spare) {
  Record-Result 'Exactly one same-owner RIP-relative FF 15 call targets the sole RaiseException IAT entry' ($layout.call_bytes.StartsWith('FF 15 '))
  Record-Result 'Win64 argument setup uses RCX/RDX/R8D/R9 and the exact 32-byte outgoing shadow area' ($layout.call_offset -ge $layout.owner_begin -and $layout.call_offset -lt $layout.owner_end)
  Record-Result '32-byte bounded versioned envelope and 24-byte ULONG_PTR array are emitted in separate compiler temporary slots' ($layout.envelope_displacement -lt 0 -and $layout.array_displacement -eq ($layout.envelope_displacement+32))
- Record-Result 'Raw owner bytes carry exact envelope magic/version/size, cookie, tag, pointer and zeroed reserved words' ($true)
+ Record-Result 'Raw owner bytes carry exact envelope magic/version/size, cookie, tag, pointer and zeroed reserved words' ($layout.frame_payload_verified)
  Record-Result 'Generated call-site instruction bytes and final DLL hash are available for evidence binding' ($layout.call_bytes -match '^FF 15 [0-9A-F]{2}( [0-9A-F]{2}){3}$' -and $dllHash -match '^[a-f0-9]{64}') $dllHash
  $raw=$bytes;$idataRaw=[int]$layout.idata.raw_pointer;$opt=[int](Read-U32 $raw 0x3C)+24
  Invoke-VerifierReject 'Reject unexpected import DLL name' $raw ($idataRaw+0x40) ([byte[]]@(0x58))
  Invoke-VerifierReject 'Reject unexpected import-by-name symbol' $raw ($idataRaw+0x62) ([byte[]]@(0x58))
+ Invoke-VerifierReject 'Reject altered ILT thunk RVA' $raw ($idataRaw+0xA0) ([BitConverter]::GetBytes([UInt64]([UInt64]$layout.idata.rva+0x70)))
+ Invoke-VerifierReject 'Reject altered IAT thunk RVA' $raw ($idataRaw+0x80) ([BitConverter]::GetBytes([UInt64]([UInt64]$layout.idata.rva+0x70)))
  Invoke-VerifierReject 'Reject second non-null import descriptor' $raw ($idataRaw+20) ([byte[]]@(1,0,0,0))
  Invoke-VerifierReject 'Reject nonzero hidden .idata payload outside the canonical import map' $raw ($idataRaw+0x1F0) ([byte[]]@(1))
  Invoke-VerifierReject 'Reject Import Directory size inconsistent with two descriptors' $raw ($opt+124) ([BitConverter]::GetBytes([UInt32]20))
@@ -215,11 +217,14 @@ export fn PersonalityHandlerOwner(string envelope, string spare) {
  Invoke-CompilerReject 'Reject C2B switch without C1 personality enablement' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehRaiseExceptionTest')
  Invoke-CompilerReject 'Reject C2B profile for executable output' $source @('-OutputKind','Executable','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest')
  Invoke-CompilerReject 'Reject C2B profile without the EHANDLER owner map' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindScopeMapPath',$scopeMapPath)
+ $wrongScope=Join-Path $build 'wrong-scope-map.json'
+ $nonzeroScope=[pscustomobject]@{schema_version=1;functions=@([pscustomobject]@{function_symbol='PersonalityHandlerOwner';scopes=@(1)})}
+ [IO.File]::WriteAllText($wrongScope,($nonzeroScope|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
  $wrongMap=Join-Path $build 'wrong-handler-map.json'
  $wrong=[pscustomobject]@{schema_version=1;handlers=@([pscustomobject]@{function_symbol='PersonalityHandlerOwner';handler_kind='EHANDLER';handler_symbol='NotTheC1Personality'})}
  [IO.File]::WriteAllText($wrongMap,($wrong|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
  Invoke-CompilerReject 'Reject a non-C1 EHANDLER symbol for the C2B owner' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$wrongMap,'-UnwindScopeMapPath',$scopeMapPath)
- Invoke-CompilerReject 'Reject a nonzero-scope C2B diagnostic owner' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$handlerMapPath)
+ Invoke-CompilerReject 'Reject a nonzero-scope C2B diagnostic owner' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$handlerMapPath,'-UnwindScopeMapPath',$wrongScope)
  Invoke-CompilerReject 'Reject arguments to the zero-argument C2B intrinsic' "export fn Invalid(string left, string right) { return sh_seh_raise_test(1); }" @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$handlerMapPath,'-UnwindScopeMapPath',$scopeMapPath)
  Invoke-CompilerReject 'Reject more than one inline RaiseException call in a single test DLL' "export fn Invalid(string left, string right) { return sh_seh_raise_test() + sh_seh_raise_test(); }" @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$handlerMapPath,'-UnwindScopeMapPath',$scopeMapPath)
 
