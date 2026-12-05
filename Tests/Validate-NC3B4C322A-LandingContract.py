@@ -469,10 +469,17 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
     require(live.get("landing_stack_base_source") == "TARGET_FRAME_ESTABLISHER_FRAME" and
             int(live.get("expected_landing_rsp_mod16", -1)) == 0,
             "landing post-unwind stack anchor/alignment contract is invalid")
+    require(contract.get("owner_establisher_frame_relation") == "RBP" and
+            contract.get("owner_fixed_allocation_base_relation") == "RBP_MINUS_240" and
+            int(contract.get("owner_fixed_allocation_base_delta_from_establisher_frame", 0)) == -240,
+            "static owner prologue does not distinguish the RBP EstablisherFrame from the lower fixed-allocation base")
     require(contract.get("landing_rsp_equals_establisher_frame") is True and
             contract.get("landing_stack_base_source") == "TARGET_FRAME_ESTABLISHER_FRAME" and
-            contract.get("owner_establisher_frame_relation") == "RBP_MINUS_240",
-            "static owner prologue does not bind landing RSP to the target-frame fixed allocation base")
+            int(contract.get("landing_shadow_space_bytes", 0)) == 32 and
+            contract.get("landing_shadow_space_within_fixed_allocation") is True and
+            32 <= unwind["frame_offset_bytes"] and
+            (live_frame - 32) >= (live_frame - unwind["frame_offset_bytes"]),
+            "landing shadow-space reservation is not contained within the fixed allocation below the target-frame EstablisherFrame")
     require(live_frame % 16 == 0 and int(live.get("establisher_frame_mod16", -1)) == 0,
             "live target frame allocation base is not 16-byte aligned")
     require(hexint(live.get("target_ip_rva"), "live TargetIp RVA") == landing_rva and
