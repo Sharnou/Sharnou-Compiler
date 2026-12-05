@@ -4,7 +4,8 @@ param(
     [string]$DllPath = '',
     [string]$MarkerPath = '',
     [UInt32]$IatRva = 0,
-    [string]$C321EvidencePath = ''
+    [string]$C321EvidencePath = '',
+    [switch]$EnableLandingContractProfile
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -16,6 +17,7 @@ $peVerifier = Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1'
 $selectorModule = Join-Path $PSScriptRoot 'NC3B4C31CatchScopeSelector.psm1'
 $c30ReportPath = Join-Path $repoRoot 'Build\NC3B\SEH4C3\c3-api-import-admission-evidence.json'
 $sourceHead = (git -C $repoRoot rev-parse HEAD).Trim()
+$script:LandingContractTestEnabled = [bool]$EnableLandingContractProfile
 $c30QualifiedHead = 'db0732c287f7739007eaa447ae27bef44b52fe9f'
 $c2cQualifiedHead = '2035d416bc5997175ad9a6f126fd1832d0db5dd9'
 $expectedSdkVersion = '10.0.26100.0'
@@ -660,11 +662,12 @@ function Read-FinalImage([string]$DllPath) {
 
 function Build-C31Fixture {
     New-Item -ItemType Directory -Path $buildRoot -Force|Out-Null
-    $preliminary=Join-Path $buildRoot 'CatchScopeOwner-Seed.dll'
-    $final=Join-Path $buildRoot 'CatchScopeOwner.dll'
-    $sourcePath=Join-Path $buildRoot 'CatchScopeOwner.shar'
-    $handlerMapPath=Join-Path $buildRoot 'handler-map.json'
-    $scopeMapPath=Join-Path $buildRoot 'scope-map.json'
+    $suffix=if($script:LandingContractTestEnabled){'-C322A'}else{''}
+    $preliminary=Join-Path $buildRoot ("CatchScopeOwner-Seed$suffix.dll")
+    $final=Join-Path $buildRoot ("CatchScopeOwner$suffix.dll")
+    $sourcePath=Join-Path $buildRoot ("CatchScopeOwner$suffix.shar")
+    $handlerMapPath=Join-Path $buildRoot ("handler-map$suffix.json")
+    $scopeMapPath=Join-Path $buildRoot ("scope-map$suffix.json")
     $source=@'
 export fn PersonalityHandlerOwner(string left, string right) {
     return sh_seh_raise_test() + sh_seh_unwind_import_test();
@@ -722,12 +725,22 @@ fn CleanupMetadataOnly(int value) {
     $raiseRelative=[Int64]$seedRaise.callsite_code_offset-[Int64]$ownerStart
     if($raiseRelative -lt 0 -or [UInt64]$raiseRelative -ge $ownerLength){throw 'C3.1 RaiseException callsite is outside the owner function.'}
     if($ownerLength -lt 4){throw 'C3.1 owner function is too short for a valid strict nested scope range.'}
+    # In the A profile, the landing is inserted exactly at the seed's ordinary
+    # epilogue boundary. End all language CATCH protected ranges before that
+    # continuation, while keeping the RaiseException callsite inside them.
+    $ownerProtectedEnd=[UInt64]$ownerLength
+    if($script:LandingContractTestEnabled){
+        $epilogueAbsolute=[UInt64]$owners[0].normal_epilogue_start_offset
+        if($epilogueAbsolute -lt $ownerStart -or $epilogueAbsolute -ge $ownerEnd){throw 'C3.2.2-A seed ledger has no valid normal-epilogue insertion boundary.'}
+        $ownerProtectedEnd=$epilogueAbsolute-$ownerStart
+        if($ownerProtectedEnd -le [UInt64]$raiseRelative -or $ownerProtectedEnd -ge $ownerLength){throw 'C3.2.2-A landing insertion boundary does not follow the protected RaiseException callsite and precede the owner epilogue.'}
+    }
     $childBegin=[UInt64][Math]::Max(1,[Math]::Max(1,$raiseRelative-8))
-    $childEnd=[UInt64]$ownerLength
+    $childEnd=$ownerProtectedEnd
     if($childBegin -ge $childEnd){throw 'C3.1 cannot create a valid nested catch protected range around RaiseException.'}
     $scopes=@(
         [pscustomobject]@{
-            protected_begin_offset=0;protected_end_offset=[UInt64]$ownerLength
+            protected_begin_offset=0;protected_end_offset=[UInt64]$ownerProtectedEnd
             handler_symbol='CatchRoot';filter_symbol=$null
             parent_scope_index=[UInt32]::MaxValue;kind='CATCH';flags=0;lexical_depth=0;order=0
         },
@@ -742,7 +755,7 @@ fn CleanupMetadataOnly(int value) {
             parent_scope_index=[UInt32]0;kind='CATCH';flags=0;lexical_depth=1;order=2
         },
         [pscustomobject]@{
-            protected_begin_offset=0;protected_end_offset=[UInt64]$ownerLength
+            protected_begin_offset=0;protected_end_offset=$(if($script:LandingContractTestEnabled){[UInt64]$childBegin}else{[UInt64]$ownerLength})
             handler_symbol='CleanupMetadataOnly';filter_symbol=$null
             parent_scope_index=[UInt32]::MaxValue;kind='CLEANUP';flags=0;lexical_depth=0;order=1
         }
@@ -762,8 +775,20 @@ fn CleanupMetadataOnly(int value) {
     if(Test-Path -LiteralPath $legacyDll -PathType Leaf){Remove-Item -LiteralPath $legacyDll -Force}
     if(-not $legacyRejected){throw 'C2B.1 one-import compiler profile unexpectedly admitted nonzero C3.1 scopes.'}
 
-    & $compiler -Source $sourcePath -Output $final -OutputKind DynamicLibrary -EnableNativeSehPersonality -EnableNativeSehRaiseExceptionTest -EnableNativeSehCatchTransferImportTest -EnableNativeSehCatchScopeSelectionTest -UnwindHandlerMapPath $handlerMapPath -UnwindScopeMapPath $scopeMapPath
-    if(-not $? -or -not(Test-Path -LiteralPath $final -PathType Leaf)){throw 'C3.1 final scope-selection compiler build failed.'}
+    $finalCompileArgs=@{
+        Source=$sourcePath
+        Output=$final
+        OutputKind='DynamicLibrary'
+        EnableNativeSehPersonality=$true
+        EnableNativeSehRaiseExceptionTest=$true
+        EnableNativeSehCatchTransferImportTest=$true
+        EnableNativeSehCatchScopeSelectionTest=$true
+        UnwindHandlerMapPath=$handlerMapPath
+        UnwindScopeMapPath=$scopeMapPath
+    }
+    if($script:LandingContractTestEnabled){$finalCompileArgs.EnableNativeSehLandingContractTest=$true}
+    & $compiler @finalCompileArgs
+    if(-not $? -or -not(Test-Path -LiteralPath $final -PathType Leaf)){throw 'C3.1/C3.2.2-A final scope-selection compiler build failed.'}
     & $peVerifier -Path $final -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest
     if(-not $?){throw 'Independent Sharnou PE verifier rejected the C3.1 final two-import image.'}
     return [pscustomobject]@{
@@ -1055,6 +1080,18 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                     $contextHashBefore=Get-BytesSha256 $callbackContextBefore
                     $dispatcherContextBefore=Read-RemoteBytes $Native $process $dispatcher.ContextRecord 1232
                     $dispatcherContextHashBefore=Get-BytesSha256 $dispatcherContextBefore
+                    if($script:LandingContractTestEnabled){
+                        # PEXCEPTION_ROUTINE.ContextRecord (callback R8) describes the
+                        # original exception point, not the owner's virtual-unwind frame.
+                        # Do not compare its RSP/RBP to this owner's EstablisherFrame.
+                        $liveEstablisher=[UInt64]$dispatcher.EstablisherFrame
+                        if(($liveEstablisher -band [UInt64]15) -ne 0){
+                            throw 'C3.2.2-A live DispatcherContext.EstablisherFrame is not 16-byte aligned.'
+                        }
+                        $record.establisher_frame_aligned_16=$true
+                        $record.landing_stack_base_source='TARGET_FRAME_ESTABLISHER_FRAME'
+                        $record.expected_landing_rsp_mod16=0
+                    }
                     $parsed=ConvertFrom-C3SharEhDataV1 -Bytes $remoteHandlerData -ExpectedFunctionBeginRva $Image.owner_begin_rva -ExpectedFunctionEndRva $Image.owner_end_rva -TextRva $Image.text.rva -TextSize $Image.text.virtual_size
                     $selector=Select-C3CatchScope -HandlerData $parsed -ControlPcRva $controlPcRva -EstablisherFrame $dispatcher.EstablisherFrame
                     if($selector.decision -cne 'CANDIDATE_SELECTED'){throw 'C3.1 live callback ControlPc did not select a local catch candidate.'}
@@ -1299,6 +1336,69 @@ foreach($forbidden in $forbiddenNames){
     if(@($native.GetMethods()|Where-Object {$_.Name -ceq $forbidden}).Count -ne 0){throw "C3.1 debugger unexpectedly exposes forbidden mutation API $forbidden."}
 }
 $debugResult=Invoke-C31Debugger -Native $native -Fixture $fixture -Image $image -Layout $layout -C321EvidencePath $C321EvidencePath
+if($script:LandingContractTestEnabled){
+    $contractPath=$image.path+'.native-seh-landing-contract.json'
+    if(-not(Test-Path -LiteralPath $contractPath -PathType Leaf)){throw 'C3.2.2-A compiler landing-contract evidence is missing.'}
+    $contract=Get-Content -LiteralPath $contractPath -Raw|ConvertFrom-Json
+    $liveEvents=@($debugResult.debug_events|Where-Object {$_.role -ceq 'C3.1_READ_ONLY_CALLBACK_OBSERVATION'})
+    if($liveEvents.Count -ne 1){throw 'C3.2.2-A requires exactly one live C3.1 callback observation for the exact A-profile image.'}
+    $liveEvent=$liveEvents[0]
+    $liveFrame=[UInt64]::Parse(([string]$liveEvent.callback_establisher_frame_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
+    $liveBase=[UInt64]::Parse(([string]$debugResult.target_module_base_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
+    $landingRva=[UInt32]::Parse(([string]$contract.landing_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
+    $ownerBeginRva=[UInt32]::Parse(([string]$contract.runtime_function_begin_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
+    $ownerEndRva=[UInt32]::Parse(([string]$contract.runtime_function_end_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
+    # DISPATCHER_CONTEXT.FunctionEntry is a pointer to the PRUNTIME_FUNCTION row in .pdata,
+    # not the function's BeginAddress. C3.1 Read-FinalImage records this row RVA.
+    $runtimeFunctionEntryRva=[UInt32]$image.function_entry_rva
+    $catchBeginRva=[UInt32]::Parse(([string]$contract.selected_catch_begin_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
+    $targetIp=$liveBase+[UInt64]$landingRva
+    if($liveFrame -lt [UInt64]240 -or $liveFrame -lt [UInt64]32){throw 'C3.2.2-A target-frame EstablisherFrame underflows the owner fixed-frame/shadow-space derivation.'}
+    $fixedAllocationLow=$liveFrame-[UInt64]240
+    $landingShadowBegin=$liveFrame-[UInt64]32
+    if(($fixedAllocationLow -band [UInt64]15) -ne 0 -or ($landingShadowBegin -band [UInt64]15) -ne 0){throw 'C3.2.2-A target-frame fixed allocation/shadow area is not 16-byte aligned.'}
+    if($contract.source_commit -cne $sourceHead -or $contract.final_pe_sha256 -cne $image.sha256 -or
+       $contract.result -cne 'PASS_C322A_STATIC_LANDING_CONTRACT' -or
+       $debugResult.dispatcher.FunctionEntry -ne ($liveBase+[UInt64]$runtimeFunctionEntryRva) -or
+       $liveFrame -ne $debugResult.dispatcher.EstablisherFrame -or
+       ($liveFrame -band [UInt64]15) -ne 0 -or $landingRva -lt $ownerBeginRva -or $landingRva -ge $ownerEndRva -or
+       $landingRva -eq $catchBeginRva -or $targetIp -lt $liveBase){
+        throw 'C3.2.2-A live callback frame does not bind to the exact owner-local landing continuation.'
+    }
+    $liveEvidence=[pscustomobject][ordered]@{
+        schema_version=1;milestone='NC.3B.4C.3.2.2-A-LIVE-FRAME'
+        source_commit=$sourceHead;final_pe_sha256=$image.sha256
+        landing_contract_sha256=(Get-FileHash -LiteralPath $contractPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        process_id=[UInt32]$debugResult.process_id;thread_id=[UInt32]$debugResult.worker_thread_id
+        image_base_hex=('0x{0:X16}' -f $liveBase)
+        dispatcher_function_entry_hex=('0x{0:X16}' -f [UInt64]$debugResult.dispatcher.FunctionEntry)
+        dispatcher_function_entry_rva=('0x{0:X8}' -f $runtimeFunctionEntryRva)
+        owner_runtime_function_begin_rva=('0x{0:X8}' -f $ownerBeginRva)
+        owner_runtime_function_end_rva=('0x{0:X8}' -f $ownerEndRva)
+        establisher_frame_hex=('0x{0:X16}' -f $liveFrame)
+        context_record_source='CALLBACK_ARGUMENT_R8'
+        target_frame_establisher_frame_hex=('0x{0:X16}' -f $liveFrame)
+        target_frame_fixed_allocation_low_hex=('0x{0:X16}' -f $fixedAllocationLow)
+        landing_stack_base_source='TARGET_FRAME_ESTABLISHER_FRAME'
+        expected_landing_rsp_equals_establisher_frame=$true
+        expected_landing_rsp_mod16=0
+        landing_shadow_space_begin_hex=('0x{0:X16}' -f $landingShadowBegin)
+        landing_shadow_space_end_hex=('0x{0:X16}' -f $liveFrame)
+        establisher_frame_mod16=0
+        target_frame_source='LIVE_DISPATCHER_CONTEXT_ESTABLISHER_FRAME'
+        target_ip_rva=('0x{0:X8}' -f $landingRva)
+        target_ip_absolute_hex=('0x{0:X16}' -f $targetIp)
+        target_ip_is_owner_local=$true
+        target_ip_is_selected_handler_entry=$false
+        callback_observation_count=1
+        callback_context_unmodified=($debugResult.callback_context_sha256_before -ceq $debugResult.callback_context_sha256_after)
+        dispatcher_context_unmodified=($debugResult.dispatcher_context_sha256_before -ceq $debugResult.dispatcher_context_sha256_after)
+        api_invocation_enabled=$false;api_executed=$false;transfer_performed=$false
+        cleanup_executed=$false;exception_object_lifecycle_enabled=$false;cpuid_executed=$false;xgetbv_executed=$false
+        result='PASS_C322A_LIVE_FRAME_BINDING'
+    }
+    Save-Json (Join-Path $buildRoot 'c3-2-2-a-live-frame-evidence.json') $liveEvidence
+}
 $expectedExit=('0x{0:X8}' -f $applicationException)
 if(-not $debugResult.exit_seen -or $debugResult.exit_code -cne $expectedExit -or
    -not $debugResult.target_module_matched -or -not $debugResult.initial_system_breakpoint_consumed -or
@@ -1494,7 +1594,8 @@ $report=[pscustomobject][ordered]@{
     xgetbv_executed=$false
     result=if($script:failed -eq 0 -and $mutationRejected -ge 20){'PASS_C31_CATCH_SCOPE_SELECTION'}else{'FAIL_C31_CATCH_SCOPE_SELECTION'}
 }
-$reportPath=Join-Path $buildRoot 'c3-1-catch-scope-selection-evidence.json'
+$reportName=if($script:LandingContractTestEnabled){'c3-1-catch-scope-selection-c322a-evidence.json'}else{'c3-1-catch-scope-selection-evidence.json'}
+$reportPath=Join-Path $buildRoot $reportName
 Save-Json $reportPath $report
 Write-Host ("C3.1 catch-scope selection: {0} PASS / {1} FAIL; malformed profiles rejected={2}" -f $script:passed,$script:failed,$mutationRejected)
 Write-Host "Evidence: $reportPath"

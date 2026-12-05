@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/NC3B4C322A-LandingContract-Evidence-v1.schema.json",
+  "title": "Sharnou C3.2.2-A Owner-Local Landing Contract Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "milestone",
+    "source_commit",
+    "final_pe_sha256",
+    "machine",
+    "image_kind",
+    "text_rva",
+    "text_raw_pointer",
+    "owner_symbol",
+    "owner_function_id",
+    "owner_code_start_offset",
+    "owner_code_end_offset",
+    "owner_begin_rva",
+    "owner_end_rva",
+    "owner_prologue_end_offset",
+    "owner_normal_epilogue_start_offset",
+    "owner_total_stack_delta_bytes",
+    "frame_register",
+    "frame_register_offset_bytes",
+    "runtime_function_index",
+    "landing_rsp_equals_establisher_frame",
+    "landing_stack_base_source",
+    "owner_establisher_frame_relation",
+    "owner_stack_allocation_bytes_hex",
+    "owner_stack_allocation_offset",
+    "owner_frame_register_assignment_bytes_hex",
+    "owner_frame_register_assignment_offset",
+    "runtime_function_begin_rva",
+    "runtime_function_end_rva",
+    "unwind_info_rva",
+    "unwind_flags",
+    "language_handler_symbol",
+    "language_handler_rva",
+    "branch_around_offset",
+    "branch_around_bytes_hex",
+    "landing_offset",
+    "landing_rva",
+    "target_ip_rva",
+    "landing_block_size_bytes",
+    "landing_block_bytes_hex",
+    "landing_call_offset",
+    "landing_call_rva",
+    "selected_scope_index",
+    "selected_catch_symbol",
+    "selected_catch_function_id",
+    "selected_catch_begin_rva",
+    "selected_catch_end_rva",
+    "normal_epilogue_offset",
+    "branch_around_target_offset",
+    "landing_exit_target_offset",
+    "expected_body_rsp_mod16",
+    "call_stack_allocation_bytes",
+    "callsite_pre_call_rsp_mod16",
+    "cleanup_overlap_rejected",
+    "api_invocation_enabled",
+    "api_executed",
+    "context_modified",
+    "transfer_performed",
+    "catch_code_executed",
+    "cleanup_executed",
+    "exception_object_lifecycle_enabled",
+    "cpuid_executed",
+    "xgetbv_executed",
+    "result",
+    "owner_fixed_allocation_base_relation",
+    "owner_fixed_allocation_base_delta_from_establisher_frame",
+    "landing_shadow_space_bytes",
+    "landing_shadow_space_within_fixed_allocation"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "milestone": {
+      "const": "NC.3B.4C.3.2.2-A"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "final_pe_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "machine": {
+      "const": "AMD64"
+    },
+    "image_kind": {
+      "const": "DynamicLibrary"
+    },
+    "text_rva": {
+      "const": "0x00001000"
+    },
+    "text_raw_pointer": {
+      "const": 1024
+    },
+    "owner_symbol": {
+      "const": "PersonalityHandlerOwner"
+    },
+    "owner_function_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner_code_start_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "owner_code_end_offset": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "owner_begin_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "owner_end_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "owner_prologue_end_offset": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "owner_normal_epilogue_start_offset": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "owner_total_stack_delta_bytes": {
+      "type": "integer",
+      "minimum": 8
+    },
+    "frame_register": {
+      "const": 5
+    },
+    "frame_register_offset_bytes": {
+      "const": 240
+    },
+    "runtime_function_index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "runtime_function_begin_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "runtime_function_end_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "unwind_info_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "unwind_flags": {
+      "const": 1
+    },
+    "language_handler_symbol": {
+      "const": "SharnouSehPersonality"
+    },
+    "language_handler_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "branch_around_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "branch_around_bytes_hex": {
+      "type": "string",
+      "pattern": "^e9[0-9a-f]{8}$"
+    },
+    "landing_offset": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "landing_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "target_ip_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "landing_block_size_bytes": {
+      "const": 24
+    },
+    "landing_block_bytes_hex": {
+      "type": "string",
+      "pattern": "^cc4883ec20b9[0-9a-f]{8}e8[0-9a-f]{8}4883c420e9[0-9a-f]{8}$"
+    },
+    "landing_call_offset": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "landing_call_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "selected_scope_index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "selected_catch_symbol": {
+      "const": "CatchSiblingLow"
+    },
+    "selected_catch_function_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "selected_catch_begin_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "selected_catch_end_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "normal_epilogue_offset": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "branch_around_target_offset": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "landing_exit_target_offset": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "expected_body_rsp_mod16": {
+      "const": 0
+    },
+    "call_stack_allocation_bytes": {
+      "const": 32
+    },
+    "callsite_pre_call_rsp_mod16": {
+      "const": 0
+    },
+    "cleanup_overlap_rejected": {
+      "const": true
+    },
+    "api_invocation_enabled": {
+      "const": false
+    },
+    "api_executed": {
+      "const": false
+    },
+    "context_modified": {
+      "const": false
+    },
+    "transfer_performed": {
+      "const": false
+    },
+    "catch_code_executed": {
+      "const": false
+    },
+    "cleanup_executed": {
+      "const": false
+    },
+    "exception_object_lifecycle_enabled": {
+      "const": false
+    },
+    "cpuid_executed": {
+      "const": false
+    },
+    "xgetbv_executed": {
+      "const": false
+    },
+    "result": {
+      "const": "PASS_C322A_STATIC_LANDING_CONTRACT"
+    },
+    "owner_frame_register_assignment_offset": {
+      "type": "integer",
+      "const": 48
+    },
+    "owner_frame_register_assignment_bytes_hex": {
+      "const": "488dac24f0000000"
+    },
+    "owner_stack_allocation_offset": {
+      "type": "integer",
+      "const": 41
+    },
+    "owner_stack_allocation_bytes_hex": {
+      "const": "4881ec60110000"
+    },
+    "owner_establisher_frame_relation": {
+      "const": "RBP"
+    },
+    "landing_stack_base_source": {
+      "const": "TARGET_FRAME_ESTABLISHER_FRAME"
+    },
+    "landing_rsp_equals_establisher_frame": {
+      "const": true
+    },
+    "owner_fixed_allocation_base_relation": {
+      "const": "RBP_MINUS_240"
+    },
+    "owner_fixed_allocation_base_delta_from_establisher_frame": {
+      "const": -240
+    },
+    "landing_shadow_space_bytes": {
+      "const": 32
+    },
+    "landing_shadow_space_within_fixed_allocation": {
+      "const": true
+    }
+  }
+}
