@@ -7,6 +7,7 @@ param(
     [string] $ExpectedHeadSha = '',
     [string] $HandlerMapPath = '',
     [string] $ScopeMapPath = '',
+    [string] $NativePersonalityManifestPath = '',
     [switch] $LibraryOnly
 )
 
@@ -120,6 +121,49 @@ function Get-UnwindProperty {
         Stop-Unwind "required property '$Name' is missing"
     }
     return $Object.PSObject.Properties[$Name].Value
+}
+
+function Get-ApprovedNativePersonalityLeaf {
+    param(
+        [string] $ManifestPath,
+        [object] $Ledger,
+        [byte[]] $Text,
+        [UInt32] $TextRva
+    )
+    if ([string]::IsNullOrWhiteSpace($ManifestPath) -or -not (Test-Path -LiteralPath $ManifestPath -PathType Leaf)) {
+        Stop-Unwind 'SharnouSehPersonality requires its native personality manifest; leaf fallback is disabled'
+    }
+    $manifestBytes=[IO.File]::ReadAllBytes([IO.Path]::GetFullPath($ManifestPath))
+    if($manifestBytes.Length -lt 1 -or $manifestBytes.Length -gt 65536){Stop-Unwind 'native personality manifest size is outside the 1..65536-byte limit'}
+    try { $nativeManifest=[Text.Encoding]::UTF8.GetString($manifestBytes) | ConvertFrom-Json }
+    catch { Stop-Unwind ('native personality manifest is invalid JSON: '+$_.Exception.Message) }
+    if([int]$nativeManifest.schema_version -ne 1 -or [string]$nativeManifest.profile_id -cne 'SHARNOU-WIN64-SEH-PERSONALITY-LEAF-V1') { Stop-Unwind 'unsupported native personality manifest profile' }
+    if([string]$nativeManifest.source_commit -cne [string]$Ledger.source_commit -or [string]$nativeManifest.image_kind -cne 'DynamicLibrary' -or [string]$Ledger.image_kind -cne 'DynamicLibrary') { Stop-Unwind 'native personality manifest source/image binding mismatch' }
+    if([string]$nativeManifest.machine -cne 'AMD64' -or [int]$nativeManifest.pointer_width_bits -ne 64 -or [string]$nativeManifest.calling_convention -cne 'Windows-x64') { Stop-Unwind 'native personality manifest machine or ABI mismatch' }
+    if([UInt32]$nativeManifest.text_rva -ne $TextRva -or [int]$nativeManifest.text_size_bytes -ne $Text.Length -or [string]$nativeManifest.text_sha256 -cne (Get-UnwindSha256 -Bytes $Text)) { Stop-Unwind 'native personality manifest does not bind the current linked .text bytes/RVA' }
+    foreach($flag in @('dispatcher_invocation_enabled','native_dispatch_enabled','filters_enabled','catch_transfer_enabled','cleanup_execution_enabled','cpuid_executed','xgetbv_executed')) {
+        if([bool]$nativeManifest.$flag){Stop-Unwind "native personality manifest prematurely enables $flag"}
+    }
+    $exports=@($nativeManifest.exports)
+    $duplicateSymbols=@($exports | Group-Object { [string]$_.symbol } | Where-Object Count -ne 1)
+    if($duplicateSymbols.Count -gt 0){Stop-Unwind 'native personality manifest contains duplicate export symbols'}
+    $manifestLeaf=@($exports | Where-Object { [string]$_.symbol -ceq 'SharnouSehPersonality' })
+    if($manifestLeaf.Count -ne 1){Stop-Unwind 'native personality manifest must contain exactly one SharnouSehPersonality entry'}
+    $leafEntries=@($Ledger.leaf_ranges | Where-Object { [string]$_.symbol -ceq 'SharnouSehPersonality' })
+    if($leafEntries.Count -ne 1){Stop-Unwind 'ownership ledger must contain exactly one SharnouSehPersonality leaf range'}
+    $m=$manifestLeaf[0];$leaf=$leafEntries[0]
+    $expectedHex='b801000000c3'
+    $expectedBytes=[byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)
+    $start=[Int64]$leaf.code_start_offset;$end=[Int64]$leaf.code_end_offset
+    if([string]$leaf.kind -cne 'native_seh_personality_leaf' -or $start -lt 0 -or $end -le $start -or $end -gt $Text.Length) { Stop-Unwind 'ownership ledger personality leaf kind/range is invalid' }
+    if([Int64]$m.code_start_offset -ne $start -or [Int64]$m.code_end_offset -ne $end -or [int]$m.size_bytes -ne ($end-$start) -or [UInt32]$m.rva -ne ([UInt64]$TextRva+[UInt64]$start)) { Stop-Unwind 'native personality manifest range/RVA differs from the ownership leaf' }
+    if([string]$m.kind -cne 'native_seh_personality_leaf' -or [string]$m.bytes_hex -cne $expectedHex -or [string]$m.sha256 -cne (Get-UnwindSha256 -Bytes $expectedBytes)) { Stop-Unwind 'native personality manifest does not describe the fixed ContinueSearch leaf' }
+    $properties=@($leaf.required_properties)
+    foreach($required in @('no_call','no_stack_adjustment','no_nonvolatile_clobber','win64_native_leaf')) { if($properties -cnotcontains $required){Stop-Unwind "personality leaf is missing required ownership property '$required'"} }
+    $actual=Get-UnwindBytes -Bytes $Text -Start ([int]$start) -Length ([int]($end-$start))
+    Assert-UnwindBytes -Actual $actual -Expected $expectedBytes -Description 'raw .text SharnouSehPersonality bytes'
+    if([string]$m.bytes_hex -cne (([BitConverter]::ToString($actual)).Replace('-','').ToLowerInvariant()) -or [string]$m.sha256 -cne (Get-UnwindSha256 -Bytes $actual)) { Stop-Unwind 'native personality manifest byte/hash binding mismatch' }
+    return [pscustomobject]@{symbol='SharnouSehPersonality';kind='native_seh_personality_leaf';code_start_offset=[int]$start;code_end_offset=[int]$end;rva=[UInt32]$m.rva;bytes=$actual;sha256=[string]$m.sha256}
 }
 
 function Add-UnwindSlot {
@@ -548,8 +592,13 @@ if (-not [string]::IsNullOrWhiteSpace($HandlerMapPath)) {
         if (@('EHANDLER','UHANDLER','BOTH') -cnotcontains $kind) { Stop-Unwind "unsupported handler kind '$kind'; CHAININFO is not admitted" }
         if ($handlerEntries.ContainsKey($functionSymbol)) { Stop-Unwind "duplicate handler map entry for '$functionSymbol'" }
         if (-not $functionBySymbol.ContainsKey($functionSymbol)) { Stop-Unwind "unknown mapped unwind function '$functionSymbol'" }
-        if (-not $functionBySymbol.ContainsKey($handlerSymbol)) { Stop-Unwind "handler target '$handlerSymbol' is not an owned same-image function" }
-        $target = $functionBySymbol[$handlerSymbol]
+        if ($functionBySymbol.ContainsKey($handlerSymbol)) {
+            $target = $functionBySymbol[$handlerSymbol]
+        } elseif ($handlerSymbol -ceq 'SharnouSehPersonality') {
+            $target = Get-ApprovedNativePersonalityLeaf -ManifestPath $NativePersonalityManifestPath -Ledger $ledger -Text $text -TextRva ([UInt32]$peText.text_rva)
+        } else {
+            Stop-Unwind "handler target '$handlerSymbol' is not an approved same-image function or native personality leaf"
+        }
         $targetStart = [UInt64]$target.code_start_offset
         $targetEnd = [UInt64]$target.code_end_offset
         if ($targetStart -ge $targetEnd -or $targetEnd -gt [UInt64]$text.Length) { Stop-Unwind "handler target '$handlerSymbol' is outside .text" }
