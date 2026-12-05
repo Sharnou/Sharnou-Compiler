@@ -431,6 +431,29 @@ jobs:
           & .\Tests\Test-NC3B4C322B1PointerAbi.ps1
           if(-not $?) { exit 1 }
 
+      - name: Verify inherited regression evidence exact-head binding
+        id: verify_regression_identity
+        shell: pwsh
+        run: |
+          $actual=(git rev-parse HEAD).Trim().ToLowerInvariant()
+          if($LASTEXITCODE -ne 0 -or $actual -cne $env:EXPECTED_SOURCE_SHA.ToLowerInvariant()){throw 'Regression evidence audit is not running on the expected exact source head.'}
+          $expectedBranch=if(-not [string]::IsNullOrWhiteSpace($env:GITHUB_HEAD_REF)){$env:GITHUB_HEAD_REF}else{$env:GITHUB_REF_NAME}
+          $paths=@(
+            'Build/NC3B/PointerAbi/pointer-abi-evidence.json',
+            'Build/PeDllExports/pe-dll-export-profile-evidence.json',
+            'Build/PeDllExports/pe-dll-host-invocation-evidence.json',
+            'Build/StringPointerLengthAbi/abi-qualification-evidence.json'
+          )
+          foreach($path in $paths){
+            if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required exact-head regression evidence missing: $path"}
+            $e=Get-Content -LiteralPath $path -Raw|ConvertFrom-Json
+            if([string]$e.source_head_sha -cne $actual){throw "Regression evidence source SHA mismatch: $path"}
+            if([string]$e.branch -cne $expectedBranch){throw "Regression evidence source branch mismatch: $path"}
+            if(($e.PSObject.Properties.Name -contains 'workflow_event_sha') -and [string]$e.workflow_event_sha -cne [string]$env:GITHUB_SHA){throw "Regression evidence event SHA provenance mismatch: $path"}
+            if([string]$e.workflow_run_id -cne [string]$env:GITHUB_RUN_ID){throw "Regression evidence belongs to a different workflow run: $path"}
+            if([int]$e.failed -ne 0 -or [int]$e.passed -le 0){throw "Regression evidence has failed or zero assertions: $path"}
+          }
+          "All inherited regression evidence binds exact source SHA $actual and current workflow run." >> $env:GITHUB_STEP_SUMMARY
       - name: Bind B.2 final DLL/evidence and enforce disabled transfer boundary
         id: b2_exact_head_binding
         shell: pwsh
@@ -476,6 +499,9 @@ jobs:
             Build/NC3B/PointerAbi/
             Tests/Test-NC3B4C322B2NonleafCallback.ps1
             Tests/Test-NC3B4C322B1PointerAbi.ps1
+            Tests/Test-PeDllExports.ps1
+            Tests/Test-PeDllHostInvocation.ps1
+            Tests/Test-StringPointerLengthAbi.ps1
             Docs/NC.3B.4C.3.2.2-B.1-Pointer-Parameter-ABI.md
             Docs/NC.3B.4C.3.2.2-B-Nonleaf-Callback-Helper-ABI.md
             Tests/NC3B4C31CatchScopeSelector.psm1
