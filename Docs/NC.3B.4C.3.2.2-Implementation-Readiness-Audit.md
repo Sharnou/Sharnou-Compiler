@@ -99,3 +99,43 @@ Run one controlled RtlUnwindEx invocation in a disposable child, landing exactly
 Independently reparse the final PE, imports/IAT/callsite, landing contract and evidence. Preserve all C3.2.1 gates. Qualify push and pull-request on the same exact head, then download and hash-check both artifacts.
 
 **Only after A–D are accepted is C3.2.2 complete.** C3.2.3 and C3.2.4 remain planning-only until then.
+## 10. Frozen C3.2.2-A/B design decision
+
+### 10.1 TargetIp is an owner-local continuation, not the selected handler function entry
+
+The C3.1-selected scope handler remains the semantic catch target, but its separate function entry is not used as the RtlUnwindEx TargetIp. TargetIp must instead identify a compiler-emitted continuation basic block inside the exact target frame's owning function (`PersonalityHandlerOwner` in the controlled fixture). This keeps the continuation in the frame whose EstablisherFrame is passed as TargetFrame. The continuation may then call the selected catch function using the ordinary Windows x64 ABI.
+
+Required landing layout:
+
+1. Normal execution after the RaiseException call must branch around the landing block to the owner's ordinary epilogue.
+2. The landing block is emitted inside the owner's `RUNTIME_FUNCTION` range, after the prologue and before the epilogue; it is a real instruction boundary and not a new function entry.
+3. The block may call the selected catch function using a compiler-verified 32-byte shadow-space reservation and a pre-call RSP of 0 mod 16, then joins the owner's normal epilogue.
+4. The C3.2.2 evidence must bind the landing RVA to the owner ledger record, the same owner `.pdata` row, its PE section and raw instruction bytes. `HandlerBeginRva` / `HandlerEndRva` continue to identify the selected catch function separately.
+5. The independent verifier must reject `TargetIp == selected HandlerBeginRva` unless the selected handler is itself the exact owner-local continuation (not the current C3.1 separate-function arrangement). It must reject a landing in a different `.pdata` row, the owner prologue, the owner epilogue, non-executable/writable data, or any range with UHANDLER/cleanup metadata.
+
+### 10.2 Native handler callback is a compiler-owned nonleaf function
+
+The C3.2.2 handler entry will be a normal compiler-owned function with the exact four-pointer Windows x64 PEXCEPTION_ROUTINE signature. The compiler must support a pointer-width parameter type distinct from `int` and from the two-register string ABI. The callback function must save the four incoming pointer values using the normal compiler prologue, have a valid `.pdata` / `.xdata` record describing every nonleaf stack/register operation, and preserve all nonvolatile registers.
+
+The implementation must not bolt a raw stack-adjusting call onto the existing six-byte `SharnouSehPersonality` leaf. The existing C1/C2/C3.1 observer leaf and default personality remain byte-for-byte unchanged. The new callback is a separate test-profile handler function.
+
+### 10.3 Callback-to-RtlUnwindEx argument staging proof
+
+From the callback's homed parameter values, the compiler-generated helper must construct:
+
+- RCX = current callback argument 2 (`EstablisherFrame`) for TargetFrame.
+- RDX = RIP-relative address of the owner-local landing label from section 10.1.
+- R8 = current callback argument 1 (`ExceptionRecord`).
+- R9 = fixed 64-bit test ReturnValue.
+- `[RSP+0x20]` = current callback argument 3 (`ContextRecord`, originally inbound R8).
+- `[RSP+0x28]` = NULL HistoryTable.
+
+The helper's emitted callsite must have 32-byte shadow space, 16 bytes of stack arguments, and a raw-code-derived 16-byte pre-call RSP alignment proof. The callsite is first qualified as a quarantined/non-executed probe. It is not made reachable and `RtlUnwindEx` is not invoked during A/B qualification. A/B runtime callback tests must still prove that Windows enters the compiler-owned handler function and that the helper's saved arguments match the live callback arguments while the observer breakpoint is active.
+
+### 10.4 A/B acceptance evidence
+
+C3.2.2-A closes only after the owner-local landing contract is present in emitted PE and independently proven against the live C3.1 callback frame and final raw `.pdata/.xdata`.
+
+C3.2.2-B closes only after Windows executes the new nonleaf handler callback in the disposable test process, the four live callback pointers are captured/homed without permutation or substitution, the prologue/unwind metadata and ABI callsite are independently verified, and the callsite remains non-executed. Both push and PR runs must pass on the same exact source SHA, with inherited C3.2.1 evidence preserved and artifacts downloaded/hashed.
+
+Until both A and B satisfy these gates, C3.2.2-C remains blocked. This design amendment does not authorize a live API invocation.
