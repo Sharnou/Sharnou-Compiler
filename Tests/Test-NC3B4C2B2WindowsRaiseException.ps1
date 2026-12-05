@@ -170,11 +170,11 @@ function Invoke-ChildMode {
             0x4D,0x8B,0x42,0x10,
             0x45,0x8B,0x4A,0x18,
             0x49,0x8B,0x42,0x20,
-            0x48,0x83,0xEC,0x28,
-            0xFF,0xD0,
-            0x48,0x83,0xC4,0x28,
-            0xC3
+            0xFF,0xE0
         )
+        # 24-byte leaf tail-call: preserve RSP and all nonvolatile registers;
+        # jump directly to the loaded owner so Windows unwinds through its real .pdata entry.
+        if ($thunkBytes.Length -ne 24) { throw 'Native C2B.2 x64 leaf tail-call thunk length is not the approved 24 bytes.' }
         if ($thunkBytes.Length -ne 33) { throw 'Native C2B.2 x64 ABI thunk length is not the approved 33 bytes.' }
         $sha = [Security.Cryptography.SHA256]::Create()
         try {
@@ -692,7 +692,8 @@ $debugForwarded = @($applicationDebugEvents | Where-Object { $_.continue_status 
 $orderedFirstLast = $applicationDebugEvents.Count -eq 2 -and $applicationDebugEvents[0].first_chance -eq $true -and $applicationDebugEvents[1].first_chance -eq $false
 Record-Result 'Child process loaded the exact generated DLL and Windows resolved the actual IAT to Kernel32 RaiseException' ($markerIatValid -and $markerLoadValid -and $marker.dll_path -ceq [IO.Path]::GetFullPath($image.Path) -and [UInt32]$marker.pid -eq $raised.process_id)
 Record-Result 'PersonalityHandlerOwner export address belongs to the loaded image and the child requested its native invocation' ($markerOwnerValid -and [bool]$marker.owner_call_requested)
-Record-Result 'Raised exception executes on the dedicated native worker thread, not a managed delegate invocation' ($marker.owner_call_mechanism -ceq 'CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE' -and [UInt32]$marker.worker_thread_id -eq $raised.exception_thread_id -and $marker.native_thread_thunk_bytes -eq 33 -and $marker.native_thread_thunk_sha256 -match '^[a-f0-9]{64}
+Record-Result 'Raised exception executes on the dedicated native worker thread through the pinned leaf tail-call thunk' ($marker.owner_call_mechanism -ceq 'CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE' -and [UInt32]$marker.worker_thread_id -eq $raised.exception_thread_id -and $marker.native_thread_thunk_bytes -eq 24 -and $marker.native_thread_thunk_sha256 -ceq 'f656696842c9f5b88394e1b0c2e49cb7f753e04baf6a7d81fdc4f813fd6b7251')
+Record-Result 'First- and last-chance events belong to the exact native worker thread' ($first.thread_id -eq [UInt32]$marker.worker_thread_id -and $last.thread_id -eq [UInt32]$marker.worker_thread_id)
 Record-Result 'The original first-chance application exception has exact code, flags, three arguments and Sharnou ABI tag' $firstValid
 Record-Result 'Argument[1] is a readable child-local SENV v1 envelope; argument[2] matches its generation cookie' ($firstValid -and [UInt64]::Parse($first.envelope_pointer_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -gt 0)
 Record-Result 'Debugger forwarded first-chance and last-chance notifications with DBG_EXCEPTION_NOT_HANDLED in order' ($debugForwarded -eq 2 -and $orderedFirstLast -and $null -ne $first -and $first.process_id -eq $raised.process_id)
