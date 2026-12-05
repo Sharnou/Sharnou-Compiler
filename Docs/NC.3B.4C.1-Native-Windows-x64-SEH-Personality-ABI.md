@@ -25,7 +25,7 @@ Return is a 32-bit `EXCEPTION_DISPOSITION` in EAX. The only implemented disposit
 `Stage0/SharnouCompiler.ps1 -EnableNativeSehPersonality` is permitted only for `-OutputKind DynamicLibrary`. It appends three compiler-owned, fixed machine-code leaf exports:
 - `SharnouSehPersonality`: `mov eax,1; ret`, the only admitted personality result.
 - `SharnouSehAbiProbe`: returns XOR of the low 32-bit values in the four Windows x64 argument registers, proving RCX/RDX/R8/R9 placement and EAX return.
-- `SharnouSehStackProbe`: verifies entry RSP alignment (RSP mod 16 = 8) and exercises all 32 bytes of caller-provided shadow space by writing and reading known values.
+- `SharnouSehStackProbe`: verifies entry RSP alignment (RSP mod 16 = 8) and writes/reads four distinct 64-bit sentinels at shadow-space offsets +8, +0x10, +0x18, and +0x20. The four qword accesses cover the complete 32-byte caller-provided shadow area, not merely the low DWORD of each 8-byte slot.
 
 Each leaf performs no calls, does not adjust RSP, and does not clobber nonvolatile registers. These leaves have no `.pdata` record because they make no stack changes and save no nonvolatile registers. They are listed in the ownership ledger's leaf ranges and checked against exact byte sequences by the independent NC.3B.3A ownership verifier.
 
