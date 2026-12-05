@@ -667,6 +667,7 @@ Record-Result 'No-raise control loads the exact DLL, matches child PID/path, val
 Record-Result 'No-raise control emitted no Sharnou application exception' ($control.application_exception_count -eq 0 -and $null -eq $control.first_chance -and $null -eq $control.last_chance)
 
 $raised = Invoke-DebuggedChild -Native $native -ScriptPath $scriptPath -ImagePath $image.Path -VerifiedIatRva $image.IatRva
+Write-Host ('C2B.2 raised child debug trace: ' + ($raised | ConvertTo-Json -Depth 14 -Compress))
 $marker = $raised.marker
 $markerIatValid = $null -ne $marker -and $marker.iat_target_hex -ceq $marker.kernel32_raiseexception_hex
 $markerLoadValid = $false
@@ -686,13 +687,13 @@ $firstValid = $null -ne $first -and $first.exception_code -ceq '0xE0530001' -and
     $first.envelope_size -eq 24 -and $first.envelope_flags -eq 0 -and $first.envelope_read_from_child_process
 $lastValid = $null -ne $last -and $last.exception_code -ceq '0xE0530001' -and $last.exception_flags -ceq '0x00000081' -and
     $last.parameter_count -eq 3 -and $last.forwarded_to_windows_as -ceq 'DBG_EXCEPTION_NOT_HANDLED'
-$applicationDebugEvents = @($raised.debug_events | Where-Object { $_.exception_code -ceq '0xE0530001' })
+$applicationDebugEvents = @($raised.debug_events | Where-Object { $_.PSObject.Properties.Name -contains 'exception_code' -and $_.exception_code -ceq '0xE0530001' })
 $debugForwarded = @($applicationDebugEvents | Where-Object { $_.continue_status -ceq '0x80010001' -and $_.continue_succeeded }).Count
 $orderedFirstLast = $applicationDebugEvents.Count -eq 2 -and $applicationDebugEvents[0].first_chance -eq $true -and $applicationDebugEvents[1].first_chance -eq $false
 Record-Result 'Child process loaded the exact generated DLL and Windows resolved the actual IAT to Kernel32 RaiseException' ($markerIatValid -and $markerLoadValid -and $marker.dll_path -ceq [IO.Path]::GetFullPath($image.Path) -and [UInt32]$marker.pid -eq $raised.process_id)
 Record-Result 'PersonalityHandlerOwner export address belongs to the loaded image and the child requested its native invocation' ($markerOwnerValid -and [bool]$marker.owner_call_requested)
-Record-Result 'Raised exception executes on the dedicated native worker thread through the pinned leaf tail-call thunk' ($marker.owner_call_mechanism -ceq 'CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE' -and [UInt32]$marker.worker_thread_id -eq $raised.exception_thread_id -and $marker.native_thread_thunk_bytes -eq 24 -and $marker.native_thread_thunk_sha256 -ceq 'f656696842c9f5b88394e1b0c2e49cb7f753e04baf6a7d81fdc4f813fd6b7251')
-Record-Result 'First- and last-chance events belong to the exact native worker thread' ($first.thread_id -eq [UInt32]$marker.worker_thread_id -and $last.thread_id -eq [UInt32]$marker.worker_thread_id)
+Record-Result 'Raised exception executes on the dedicated native worker thread through the pinned leaf tail-call thunk' ($null -ne $marker -and $marker.owner_call_mechanism -ceq 'CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE' -and [UInt32]$marker.worker_thread_id -eq $raised.exception_thread_id -and $marker.native_thread_thunk_bytes -eq 24 -and $marker.native_thread_thunk_sha256 -ceq 'f656696842c9f5b88394e1b0c2e49cb7f753e04baf6a7d81fdc4f813fd6b7251')
+Record-Result 'First- and last-chance events belong to the exact native worker thread' ($null -ne $marker -and $null -ne $first -and $null -ne $last -and $first.thread_id -eq [UInt32]$marker.worker_thread_id -and $last.thread_id -eq [UInt32]$marker.worker_thread_id)
 Record-Result 'The original first-chance application exception has exact code, flags, three arguments and Sharnou ABI tag' $firstValid
 Record-Result 'Argument[1] is a readable child-local SENV v1 envelope; argument[2] matches its generation cookie' ($firstValid -and [UInt64]::Parse($first.envelope_pointer_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -gt 0)
 Record-Result 'Debugger forwarded first-chance and last-chance notifications with DBG_EXCEPTION_NOT_HANDLED in order' ($debugForwarded -eq 2 -and $orderedFirstLast -and $null -ne $first -and $first.process_id -eq $raised.process_id)
