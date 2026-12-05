@@ -1,6 +1,6 @@
 # NC.3B.4C.2 through NC.3B.4G — Windows x64 SEH implementation and qualification roadmap
 
-**Status:** C1 AND C2A ARE EXACT-HEAD WINDOWS-CI-QUALIFIED; C2B IS THE NEXT EXECUTABLE GATE; C2C IS BLOCKED  
+**Status:** C1, C2A AND C2B.1 ARE EXACT-HEAD WINDOWS-CI-QUALIFIED; C2B.2 IS THE NEXT EXECUTABLE GATE; C2C IS BLOCKED  
 **Repository:** Sharnou/Sharnou-Compiler  
 **Roadmap base:** NC.3B.4C.1 exact candidate `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`  
 **C1 PR:** [#172](https://github.com/Sharnou/Sharnou-Compiler/pull/172), OPEN / DRAFT / UNMERGED  
@@ -155,7 +155,7 @@ A separate Windows exact-head push and pull_request qualification, both bound to
 ## 4. NC.3B.4C.3 — Catch target selection and Windows-mediated unwind transfer
 
 **Tracking:** [Issue #174](https://github.com/Sharnou/Sharnou-Compiler/issues/174)  
-**Prerequisite:** C2 exact-head Windows dispatch PASS.  
+**Prerequisite:** C2A, C2B.1 and C2B.2 exact-head PASS plus C2C debugger-proven OS personality entry PASS.  
 **Purpose:** select the correct catch activation and transfer control through the documented Windows unwind mechanism.
 
 ### API-selection gate
