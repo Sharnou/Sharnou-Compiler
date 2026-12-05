@@ -96,6 +96,16 @@ The frontend emits comparison nodes. The backend evaluates the left operand, sav
 
 An if condition emits test eax,eax followed by a near JZ rel32 branch. An if/else also emits a near JMP rel32 around the else body. A while loop marks its condition label, emits the condition and JZ rel32 exit, emits the body, and branches back with JMP rel32. Label references use the existing code-fixup pass. The Windows x64 calling convention, 32-byte shadow store, frame pointer, and stack alignment are unchanged.
 
+## Internal Windows x64 pointer parameter ABI (C3.2.2-B.1 candidate)
+
+The B.1 implementation candidate adds an explicit `pointer` parameter/local type, distinct from `int` and `string`. Pointer values are opaque 64-bit values occupying one Windows x64 GP argument slot (RCX, RDX, R8 or R9). String remains a 64-bit data pointer plus a 32-bit byte length and occupies two consecutive GP slots; Integer remains 32-bit and occupies one slot. Legacy untyped parameters continue to mean Integer.
+
+The current bounded pointer surface contains `sh_string_data(string)` (opaque pointer production) and `sh_pointer_equal(pointer, pointer)` (full-width equality). Implicit pointer/integer/string conversions, pointer printing and pointer returns are rejected. General pointer arithmetic, dereference, ownership/lifetime semantics, stack-passed arguments and public C ABI are not part of B.1.
+
+B.1 has its dedicated Windows qualification harness at `Tests/Test-NC3B4C322B1PointerAbi.ps1`. It checks actual Sharnou-generated PE execution, high-32-bit pointer preservation, all four GP slots, mixed Pointer/String/Integer parameter layouts, invalid conversions, and the unchanged String ABI / Stage 7A regression suites. The high-half assertion intrinsic is available only with `-EnableInternalAbiTestIntrinsics`. This is an implementation candidate until both exact-head Windows Server 2025 AMD64 push and PR evidence sets pass and are independently inspected.
+
+See [B.1 pointer ABI specification](Docs/NC.3B.4C.3.2.2-B.1-Pointer-Parameter-ABI.md) and [C3.2.2-B callback/helper specification](Docs/NC.3B.4C.3.2.2-B-Nonleaf-Callback-Helper-ABI.md). B.1 does not implement the nonleaf callback/helper and does not authorize C3.2.2-C.
+
 ## Commands
 
 Run from the repository root in 64-bit Windows PowerShell 5.1:
