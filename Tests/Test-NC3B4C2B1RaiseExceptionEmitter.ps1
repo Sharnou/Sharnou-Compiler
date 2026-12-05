@@ -147,13 +147,14 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $importNameNull=$pe[$hintNameOffset+16] -eq 0
  $idataWritable=($idata.characteristics -band 0x80000000) -ne 0
  $idataExecutable=($idata.characteristics -band 0x20000000) -ne 0
+ $idataExactFlags=([UInt32]$idata.characteristics -eq [UInt32]0xC0000040)
  $expectedDirs=($importRva -eq $idata.rva -and $importSize -eq 0x28 -and $iatRva -eq ($idata.rva+0x80) -and $iatSize -eq 0x10)
  $expectedDescriptor=($lookupRva -eq ($idata.rva+0xA0) -and $descriptorDll -eq ($idata.rva+0x40) -and $firstThunk -eq ($idata.rva+0x80) -and $descriptorTimestamp -eq 0 -and $descriptorForwarder -eq 0 -and $nullDescriptorZero)
  $expectedThunk=($iltFirst -eq ($idata.rva+0x60) -and $iltNull -eq 0 -and $iatFirst -eq ($idata.rva+0x60) -and $iatNull -eq 0 -and $hint -eq 0 -and $importName -ceq 'RaiseException' -and $importNameNull)
  Record-Result 'Final raw PE import and IAT directories are exact and bounded' ($expectedDirs -and $idata.virtual_size -eq 0x200 -and $idata.raw_size -eq 0x200)
  Record-Result 'Final raw PE has one KERNEL32.dll descriptor and a fully zero null descriptor' ($expectedDescriptor -and $dllName -ceq 'KERNEL32.dll' -and $dllNameNull)
  Record-Result 'Final raw PE ILT and IAT each contain only RaiseException and a null terminator' ($expectedThunk)
- Record-Result '.idata is loader-writable and remains non-executable' ($idataWritable -and -not $idataExecutable)
+ Record-Result '.idata has exact read/write initialized-data flags and remains non-executable' ($idataWritable -and -not $idataExecutable -and $idataExactFlags)
 
  # Validate unused .idata bytes independently: only descriptors, DLL/API names, ILT and IAT may be nonzero.
  $occupied=@(
@@ -182,18 +183,96 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $callRva=[UInt32]($text.rva+$callOffset)
  $callFileOffset=Convert-RvaToOffset -Rva $callRva -Length 12 -Sections $sections -FileLength $pe.Length
  $callBytes=[byte[]]$pe[$callFileOffset..($callFileOffset+11)]
- $callHex=([BitConverter]::ToString($callBytes)).Replace('-','').ToLowerInvariant()
+ $callInstructionBytes=[byte[]]$pe[$callFileOffset..($callFileOffset+5)]
+ $callInstructionHex=([BitConverter]::ToString($callInstructionBytes)).Replace('-','').ToLowerInvariant()
  $displacement=[BitConverter]::ToInt32($callBytes,2)
  $callTarget=[UInt64]([long]$callRva+6+[long]$displacement)
  $callsiteContained=($callOffset -ge [int]$owner[0].code_start_offset -and ($callOffset+6) -le [int]$owner[0].code_end_offset)
- $callAlignment=((([int]$owner[0].total_stack_delta_bytes % 16) -eq 8) -and ($callBytes[0] -eq 0xFF) -and ($callBytes[1] -eq 0x15))
- $shadowBefore=($pe[$callFileOffset-4] -eq 0x48 -and $pe[$callFileOffset-3] -eq 0x83 -and $pe[$callFileOffset-2] -eq 0xEC -and $pe[$callFileOffset-1] -eq 0x20)
+
+ # Reconstruct the compiler's complete pre-call byte stream. This checks the raw
+ # machine code for every argument register, frame-local envelope/vector and shadow area.
+ $expectedPrefix=[Collections.Generic.List[byte]]::new()
+ $envelopePosition=[int]$callsite.envelope_frame_offset
+ $argumentsPosition=[int]$callsite.arguments_frame_offset
+ $generationCookie=[UInt64]::Parse('C2B1000000000001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+ $abiTag=[UInt64]::Parse('534841524E4F5531',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+ foreach($store in @(
+  [pscustomobject]@{slot=$envelopePosition;value=[UInt32]0x564E4553},
+  [pscustomobject]@{slot=($envelopePosition+4);value=[UInt32]0x00180001},
+  [pscustomobject]@{slot=($envelopePosition+8);value=[UInt32]24},
+  [pscustomobject]@{slot=($envelopePosition+12);value=[UInt32]0}
+ )){
+  $expectedPrefix.AddRange([byte[]]@(0xC7,0x85))
+  $expectedPrefix.AddRange([BitConverter]::GetBytes([int32]($store.slot-0xF0)))
+  $expectedPrefix.AddRange([BitConverter]::GetBytes([UInt32]$store.value))
+ }
+ foreach($store64 in @(
+  [pscustomobject]@{slot=($envelopePosition+16);value=$generationCookie},
+  [pscustomobject]@{slot=$argumentsPosition;value=$abiTag}
+ )){
+  $expectedPrefix.AddRange([byte[]]@(0x48,0xB8))
+  $expectedPrefix.AddRange([BitConverter]::GetBytes([UInt64]$store64.value))
+  $expectedPrefix.AddRange([byte[]]@(0x48,0x89,0x85))
+  $expectedPrefix.AddRange([BitConverter]::GetBytes([int32]($store64.slot-0xF0)))
+ }
+ $expectedPrefix.AddRange([byte[]]@(0x48,0x8D,0x85))
+ $expectedPrefix.AddRange([BitConverter]::GetBytes([int32]($envelopePosition-0xF0)))
+ $expectedPrefix.AddRange([byte[]]@(0x48,0x89,0x85))
+ $expectedPrefix.AddRange([BitConverter]::GetBytes([int32](($argumentsPosition+8)-0xF0)))
+ $expectedPrefix.AddRange([byte[]]@(0x48,0xB8))
+ $expectedPrefix.AddRange([BitConverter]::GetBytes([UInt64]$generationCookie))
+ $expectedPrefix.AddRange([byte[]]@(0x48,0x89,0x85))
+ $expectedPrefix.AddRange([BitConverter]::GetBytes([int32](($argumentsPosition+16)-0xF0)))
+ $expectedPrefix.AddRange([byte[]]@(0xB9,0x01,0x00,0x53,0xE0))
+ $expectedPrefix.AddRange([byte[]]@(0xBA,0x01,0x00,0x00,0x00))
+ $expectedPrefix.AddRange([byte[]]@(0x41,0xB8,0x03,0x00,0x00,0x00))
+ $expectedPrefix.AddRange([byte[]]@(0x4C,0x8D,0x8D))
+ $expectedPrefix.AddRange([BitConverter]::GetBytes([int32]($argumentsPosition-0xF0)))
+ $expectedPrefix.AddRange([byte[]]@(0x48,0x83,0xEC,0x20))
+ $prefixFileOffset=$callFileOffset-$expectedPrefix.Count
+ $expectedPrefixMatches=$prefixFileOffset -ge [int]$text.raw_pointer
+ if($expectedPrefixMatches){
+  for($i=0;$i -lt $expectedPrefix.Count;$i++){
+   if($pe[$prefixFileOffset+$i] -ne $expectedPrefix[$i]){$expectedPrefixMatches=$false;break}
+  }
+ }
  $shadowAfter=($pe[$callFileOffset+6] -eq 0x48 -and $pe[$callFileOffset+7] -eq 0x83 -and $pe[$callFileOffset+8] -eq 0xC4 -and $pe[$callFileOffset+9] -eq 0x20)
  $postCall=$pe[$callFileOffset+10] -eq 0x31 -and $pe[$callFileOffset+11] -eq 0xC0
- Record-Result 'FF 15 disp32 callsite is inside mapped EHANDLER owner range' ($callsiteContained -and $callTarget -eq $iatRva -and $callsite.callsite_rva -eq $callRva)
- Record-Result 'Caller reserves the Win64 32-byte shadow area and maintains call alignment' ($shadowBefore -and $shadowAfter -and $postCall -and $callAlignment -and $callsite.caller_shadow_space_bytes -eq 32 -and $callsite.callsite_stack_alignment_bytes -eq 16)
- Record-Result 'Callsite is compiler-generated KERNEL32.dll!RaiseException with closed exception contract' ($callsite.imported_dll -ceq 'KERNEL32.dll' -and $callsite.imported_symbol -ceq 'RaiseException' -and $callsite.exception_code -eq 0xE0530001 -and $callsite.exception_flags -eq 1 -and $callsite.exception_parameter_count -eq 3 -and $callsite.abi_tag_hex -ceq '534841524E4F5531' -and $callsite.child_local_envelope -eq $true -and $callsite.envelope_size_bytes -eq 24)
- Record-Result 'C2A EHANDLER mapping survives final import-linked PE integration' ($linkedOwner[0].handler_symbol -ceq 'SharnouSehPersonality' -and [UInt32]$linkedOwner[0].handler_rva -gt 0 -and $callsite.handler_rva -eq $linkedOwner[0].handler_rva -and $callsite.handler_symbol -ceq 'SharnouSehPersonality' -and $exceptionRva -eq $pdata.rva -and $exceptionSize -gt 0 -and $unwind.native_dispatch_enabled -eq $false -and $link.native_dispatch_enabled -eq $false)
+ $callAlignment=(([int]$owner[0].total_stack_delta_bytes % 16) -eq 8)
+ Record-Result 'FF 15 disp32 callsite is inside mapped EHANDLER owner range and resolves to its IAT slot' ($callsiteContained -and $callInstructionHex.Substring(0,4) -ceq 'ff15' -and $callTarget -eq $iatRva -and $callsite.callsite_rva -eq $callRva -and $callsite.callsite_bytes_hex -ceq $callInstructionHex)
+ Record-Result 'Raw .text proves ECX/EDX/R8D/R9 setup, frame-local envelope/vector, shadow and alignment' ($expectedPrefixMatches -and $callAlignment -and $shadowAfter -and $postCall -and $callsite.caller_shadow_space_bytes -eq 32 -and $callsite.callsite_stack_alignment_bytes -eq 16)
+
+ # Parse final .pdata/.xdata rather than trusting the integrator's sidecar claim.
+ $xdata=@($sections|Where-Object {$_.name -ceq '.xdata'})
+ if($xdata.Count -ne 1 -or $exceptionSize -le 0 -or ($exceptionSize%12)-ne 0){throw 'C2B.1 final PE has no canonical .pdata/.xdata runtime-function directory.'}
+ $pdataOffset=Convert-RvaToOffset -Rva ([UInt32]$exceptionRva) -Length ([UInt32]$exceptionSize) -Sections $sections -FileLength $pe.Length
+ $ownerRva=[UInt32]([UInt64]$text.rva+[UInt64]$owner[0].code_start_offset)
+ $ownerEndRva=[UInt32]([UInt64]$text.rva+[UInt64]$owner[0].code_end_offset)
+ $personality=@($native.exports|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'})
+ if($personality.Count -ne 1){throw 'C2B.1 personality manifest does not contain exactly one C1 leaf.'}
+ $personalityRva=[UInt32]$personality[0].rva
+ $personalityEnd=[UInt32]($personalityRva+[UInt32]$personality[0].size_bytes)
+ $foundOwner=$false;$personalityHasRuntimeFunction=$false;$ownerUnwindRva=[UInt32]0
+ for($i=0;$i -lt [int]($exceptionSize/12);$i++){
+  $row=$pdataOffset+($i*12)
+  $begin=Read-U32 $pe $row;$end=Read-U32 $pe ($row+4);$unwindRva=Read-U32 $pe ($row+8)
+  if($begin -eq $ownerRva -and $end -eq $ownerEndRva){$foundOwner=$true;$ownerUnwindRva=$unwindRva}
+  if($personalityRva -lt $end -and $begin -lt $personalityEnd){$personalityHasRuntimeFunction=$true}
+ }
+ if(-not $foundOwner){throw 'C2B.1 raw .pdata lacks the exact mapped owner RUNTIME_FUNCTION.'}
+ $unwindOffset=Convert-RvaToOffset -Rva $ownerUnwindRva -Length 4 -Sections $sections -FileLength $pe.Length
+ $unwindCodeCount=[int]$pe[$unwindOffset+2]
+ $handlerOffset=4+2*($unwindCodeCount+($unwindCodeCount%2))
+ $rawHandlerFlags=[int]($pe[$unwindOffset] -shr 3)
+ $rawHandlerRva=Read-U32 $pe ($unwindOffset+$handlerOffset)
+ $handlerDataOffset=$unwindOffset+$handlerOffset+4
+ $handlerDataMagic=Read-U32 $pe $handlerDataOffset
+ $handlerDataVersion=Read-U16 $pe ($handlerDataOffset+4)
+ $handlerDataHeaderSize=Read-U16 $pe ($handlerDataOffset+6)
+ $handlerDataTotalSize=Read-U32 $pe ($handlerDataOffset+8)
+ $handlerScopeCount=Read-U32 $pe ($handlerDataOffset+12)
+ Record-Result 'Raw .pdata/.xdata contain the exact owner EHANDLER, C1 HandlerRVA and zero-scope SHAR_EH_DATA_V1' ($foundOwner -and -not $personalityHasRuntimeFunction -and ($rawHandlerFlags -band 1) -ne 0 -and $rawHandlerRva -eq $personalityRva -and $rawHandlerRva -eq [UInt32]$linkedOwner[0].handler_rva -and $handlerDataMagic -eq 0x48454853 -and $handlerDataVersion -eq 1 -and $handlerDataHeaderSize -eq 32 -and $handlerDataTotalSize -eq 32 -and $handlerScopeCount -eq 0)
+ Record-Result 'C2A HandlerRVA remains linked and dispatch remains disabled' ($linkedOwner[0].handler_symbol -ceq 'SharnouSehPersonality' -and [UInt32]$linkedOwner[0].handler_rva -gt 0 -and $callsite.handler_rva -eq $linkedOwner[0].handler_rva -and $callsite.handler_symbol -ceq 'SharnouSehPersonality' -and $exceptionRva -eq $pdata.rva -and $unwind.native_dispatch_enabled -eq $false -and $link.native_dispatch_enabled -eq $false)
  Record-Result 'Callsite evidence is source/head/image bound and dispatch remains disabled' ($callsite.source_commit -ceq $head -and $callsite.workflow_commit -ceq $head -and $ledger.source_commit -ceq $head -and $native.source_commit -ceq $head -and $callsite.final_pe_sha256 -ceq (Get-Sha256 $pe) -and -not $callsite.handler_entry_observed -and -not $callsite.dispatcher_invocation_enabled -and -not $callsite.native_dispatch_enabled -and -not $callsite.catch_transfer_enabled -and -not $callsite.cleanup_execution_enabled -and -not $callsite.cpuid_executed -and -not $callsite.xgetbv_executed)
 
  # Mutations must be rejected by the independent raw-PE verifier.
