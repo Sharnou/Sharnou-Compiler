@@ -35,31 +35,31 @@ function New-NativeMethods {
     $preserve = [Reflection.MethodImplAttributes]::PreserveSig
     $cc = [Runtime.InteropServices.CallingConvention]::Winapi
 
-    $null = $builder.DefinePInvokeMethod('CreateProcessW','kernel32.dll','CreateProcessW',$attributes,
+    $methods = @()
+    $methods += $builder.DefinePInvokeMethod('CreateProcessW','kernel32.dll','CreateProcessW',$attributes,
         [Reflection.CallingConventions]::Standard,[bool],
         [Type[]]@([string],[Text.StringBuilder],[IntPtr],[IntPtr],[bool],[UInt32],[IntPtr],[string],[IntPtr],[IntPtr]),
         $cc,[Runtime.InteropServices.CharSet]::Unicode)
-    $null = $builder.DefinePInvokeMethod('WaitForDebugEvent','kernel32.dll','WaitForDebugEvent',$attributes,
+    $methods += $builder.DefinePInvokeMethod('WaitForDebugEvent','kernel32.dll','WaitForDebugEvent',$attributes,
         [Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr],[UInt32]),$cc,[Runtime.InteropServices.CharSet]::None)
-    $null = $builder.DefinePInvokeMethod('ContinueDebugEvent','kernel32.dll','ContinueDebugEvent',$attributes,
+    $methods += $builder.DefinePInvokeMethod('ContinueDebugEvent','kernel32.dll','ContinueDebugEvent',$attributes,
         [Reflection.CallingConventions]::Standard,[bool],[Type[]]@([UInt32],[UInt32],[UInt32]),$cc,[Runtime.InteropServices.CharSet]::None)
-    $null = $builder.DefinePInvokeMethod('CloseHandle','kernel32.dll','CloseHandle',$attributes,
+    $methods += $builder.DefinePInvokeMethod('CloseHandle','kernel32.dll','CloseHandle',$attributes,
         [Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr]),$cc,[Runtime.InteropServices.CharSet]::None)
-    $null = $builder.DefinePInvokeMethod('TerminateProcess','kernel32.dll','TerminateProcess',$attributes,
+    $methods += $builder.DefinePInvokeMethod('TerminateProcess','kernel32.dll','TerminateProcess',$attributes,
         [Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr],[UInt32]),$cc,[Runtime.InteropServices.CharSet]::None)
-    $null = $builder.DefinePInvokeMethod('ReadProcessMemory','kernel32.dll','ReadProcessMemory',$attributes,
+    $methods += $builder.DefinePInvokeMethod('ReadProcessMemory','kernel32.dll','ReadProcessMemory',$attributes,
         [Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr],[IntPtr],[IntPtr],[UIntPtr],[IntPtr]),$cc,[Runtime.InteropServices.CharSet]::None)
-    $null = $builder.DefinePInvokeMethod('LoadLibraryW','kernel32.dll','LoadLibraryW',$attributes,
+    $methods += $builder.DefinePInvokeMethod('LoadLibraryW','kernel32.dll','LoadLibraryW',$attributes,
         [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([string]),$cc,[Runtime.InteropServices.CharSet]::Unicode)
-    $null = $builder.DefinePInvokeMethod('GetProcAddress','kernel32.dll','GetProcAddress',$attributes,
+    $methods += $builder.DefinePInvokeMethod('GetProcAddress','kernel32.dll','GetProcAddress',$attributes,
         [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr],[string]),$cc,[Runtime.InteropServices.CharSet]::Ansi)
-    $null = $builder.DefinePInvokeMethod('GetModuleHandleW','kernel32.dll','GetModuleHandleW',$attributes,
+    $methods += $builder.DefinePInvokeMethod('GetModuleHandleW','kernel32.dll','GetModuleHandleW',$attributes,
         [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([string]),$cc,[Runtime.InteropServices.CharSet]::Unicode)
-    $type = $builder.CreateType()
-    foreach ($method in $type.GetMethods([Reflection.BindingFlags]::Public -bor [Reflection.BindingFlags]::Static)) {
+    foreach ($method in $methods) {
         $method.SetImplementationFlags($method.GetMethodImplementationFlags() -bor $preserve)
     }
-    return $type
+    return $builder.CreateType()
 }
 
 function New-OwnerDelegateType {
@@ -140,9 +140,28 @@ function Invoke-ChildMode {
 
 function Quote-WindowsArgument {
     param([string]$Value)
-    if ($Value -notmatch '[\s"]') { return $Value }
-    $escaped = $Value.Replace('\','\\').Replace('"','\"')
-    return '"' + $escaped + '"'
+    $builder = [Text.StringBuilder]::new()
+    $null = $builder.Append('"')
+    $backslashes = 0
+    foreach ($character in $Value.ToCharArray()) {
+        if ($character -eq [char]92) {
+            $backslashes++
+            continue
+        }
+        if ($character -eq [char]34) {
+            if ($backslashes -gt 0) { $null = $builder.Append([string]([char]92) * (2 * $backslashes)) }
+            $null = $builder.Append([char]92)
+            $null = $builder.Append([char]34)
+            $backslashes = 0
+            continue
+        }
+        if ($backslashes -gt 0) { $null = $builder.Append([string]([char]92) * $backslashes) }
+        $null = $builder.Append($character)
+        $backslashes = 0
+    }
+    if ($backslashes -gt 0) { $null = $builder.Append([string]([char]92) * (2 * $backslashes)) }
+    $null = $builder.Append('"')
+    return $builder.ToString()
 }
 
 function Read-U16 {
@@ -176,7 +195,8 @@ function Read-C2B1Image {
         throw 'The C2B.1 workflow must run first and produce its exact-head DLL and evidence.'
     }
     $report = Get-Content -LiteralPath $evidence -Raw | ConvertFrom-Json
-    if ($report.source_commit -cne $sourceHead -or $report.workflow_commit -cne $sourceHead -or $report.result -cne 'PASS_C2B1_RAISEEXCEPTION_IMPORT_EMITTER' -or $report.failed -ne 0) {
+    if ($report.source_commit -cne $sourceHead -or $report.workflow_commit -cne $sourceHead -or $report.result -cne 'PASS_C2B1_RAISEEXCEPTION_IMPORT_EMITTER' -or $report.failed -ne 0 -or
+        $report.imported_dll -cne 'KERNEL32.dll' -or $report.imported_symbol -cne 'RaiseException') {
         throw 'C2B.1 evidence is not a passing report bound to this exact source/workflow head.'
     }
     $bytes = [IO.File]::ReadAllBytes($dll)
@@ -211,7 +231,8 @@ function Read-C2B1Image {
     $lookupRva = Read-U32 $bytes $descriptor
     $nameRva = Read-U32 $bytes ($descriptor+12)
     $firstThunkRva = Read-U32 $bytes ($descriptor+16)
-    if ($firstThunkRva -ne $iatDirectoryRva -or (Read-U32 $bytes ($descriptor+4)) -ne 0 -or (Read-U32 $bytes ($descriptor+8)) -ne 0) {
+    if ($firstThunkRva -ne $iatDirectoryRva -or (Read-U32 $bytes ($descriptor+4)) -ne 0 -or (Read-U32 $bytes ($descriptor+8)) -ne 0 -or
+        $false) {
         throw 'C2B.1 import descriptor and IAT data directory disagree.'
     }
     for ($i=20; $i -lt 40; $i++) { if ($bytes[$descriptor+$i] -ne 0) { throw 'C2B.1 import descriptor terminator is not zero.' } }
@@ -223,7 +244,8 @@ function Read-C2B1Image {
     if ((Read-U32 $bytes ($iltOffset+4)) -ne 0 -or (Read-U32 $bytes ($iltOffset+8)) -ne 0 -or (Read-U32 $bytes ($iltOffset+12)) -ne 0) {
         throw 'C2B.1 ILT does not contain exactly one named thunk and a null terminator.'
     }
-    if ((Read-U32 $bytes ($iatOffset+8)) -ne 0 -or (Read-U32 $bytes ($iatOffset+12)) -ne 0) { throw 'C2B.1 IAT terminator is not null.' }
+    if ((Read-U32 $bytes $iatOffset) -ne $hintNameRva -or (Read-U32 $bytes ($iatOffset+4)) -ne 0 -or
+        (Read-U32 $bytes ($iatOffset+8)) -ne 0 -or (Read-U32 $bytes ($iatOffset+12)) -ne 0) { throw 'C2B.1 IAT does not mirror the single ILT entry and null terminator.' }
     $hintOffset = Convert-RvaToOffset $hintNameRva 17 $sections $bytes.Length
     if ([Text.Encoding]::ASCII.GetString($bytes,$hintOffset+2,14) -cne 'RaiseException' -or $bytes[$hintOffset+16] -ne 0) {
         throw 'C2B.1 import-by-name is not exactly RaiseException.'
@@ -243,9 +265,9 @@ function Invoke-DebuggedChild {
     $markerPath = Join-Path $buildRoot ([Guid]::NewGuid().ToString('N') + '.child.json')
     $powershell = Join-Path $PSHOME 'pwsh.exe'
     if (-not (Test-Path -LiteralPath $powershell -PathType Leaf)) { throw 'The already-provisioned PowerShell host is unavailable.' }
-    $args = @('-NoLogo','-NoProfile','-NonInteractive','-File',$ScriptPath,'-ChildMode','-DllPath',$ImagePath,'-MarkerPath',$markerPath,'-IatRva',[string]$VerifiedIatRva)
-    if ($NoRaiseChild) { $args += '-NoRaise' }
-    $command = (Quote-WindowsArgument $powershell) + ' ' + (($args | ForEach-Object { Quote-WindowsArgument ([string]$_) }) -join ' ')
+    $childArgs = @('-NoLogo','-NoProfile','-NonInteractive','-File',$ScriptPath,'-ChildMode','-DllPath',$ImagePath,'-MarkerPath',$markerPath,'-IatRva',[string]$VerifiedIatRva)
+    if ($NoRaiseChild) { $childArgs += '-NoRaise' }
+    $command = (Quote-WindowsArgument $powershell) + ' ' + (($childArgs | ForEach-Object { Quote-WindowsArgument ([string]$_) }) -join ' ')
     $commandLine = [Text.StringBuilder]::new($command)
     $startup = [Runtime.InteropServices.Marshal]::AllocHGlobal(104)
     $processInfo = [Runtime.InteropServices.Marshal]::AllocHGlobal(24)
@@ -479,7 +501,7 @@ $report = [pscustomobject][ordered]@{
     application_exception_code='0xE0530001'; application_exception_flags='0x00000001'; parameter_count=3
     abi_tag_hex='0x534841524E4F5531'; generation_cookie_hex='0xC2B1000000000001'
     no_raise_control_exit_code=$control.exit_code; no_raise_control_application_exceptions=$control.application_exception_count
-    child_process_id=$raised.process_id; exception_thread_id=$raised.exception_thread_id
+    child_process_id=$raised.process_id; child_marker_process_id=if($null -ne $marker){[UInt32]$marker.pid}else{[UInt32]0}; exception_thread_id=$raised.exception_thread_id
     first_chance_observed=($null -ne $first); first_chance=$first
     last_chance_observed=($null -ne $last); last_chance=$last
     child_exit_seen=$raised.exit_seen; child_exit_code=$raised.exit_code
@@ -488,7 +510,7 @@ $report = [pscustomobject][ordered]@{
     child_iat_address_hex=if($null -ne $marker){$marker.iat_address_hex}else{''}
     child_iat_target_hex=if($null -ne $marker){$marker.iat_target_hex}else{''}
     child_kernel32_raiseexception_hex=if($null -ne $marker){$marker.kernel32_raiseexception_hex}else{''}
-    child_address_values_valid_only_until_exit=$true
+    child_address_values_invalidated_after_exit=$true
     debug_events=@($raised.debug_events.ToArray())
     handler_entry_observed=$false; dispatcher_invocation_enabled=$false; native_dispatch_enabled=$false
     catch_transfer_enabled=$false; cleanup_execution_enabled=$false; cpuid_executed=$false; xgetbv_executed=$false
