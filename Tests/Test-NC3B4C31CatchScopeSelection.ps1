@@ -1252,7 +1252,8 @@ Record-C31 'Windows dispatched the original noncontinuable RaiseException throug
 Record-C31 'Windows callback register ABI supplies real ExceptionRecord, EstablisherFrame, ContextRecord and DispatcherContext values' (
     $debugResult.context.rcx -ne 0 -and
     $debugResult.context.rdx -eq $debugResult.dispatcher.EstablisherFrame -and
-    $debugResult.context.r8 -eq $debugResult.dispatcher.ContextRecord -and
+    $debugResult.context.r8 -ne 0 -and ($debugResult.context.r8 -band [UInt64]15) -eq 0 -and
+    $debugResult.dispatcher.ContextRecord -ne 0 -and ($debugResult.dispatcher.ContextRecord -band [UInt64]15) -eq 0 -and
     $debugResult.context.r9 -eq [UInt64]::Parse($debugResult.debug_events.Where({$_.role -eq 'C3.1_READ_ONLY_CALLBACK_OBSERVATION'})[0].callback_dispatcher_context_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
 )
 Record-C31 'DispatcherContext.FunctionEntry/ImageBase/HandlerData/LanguageHandler match the raw PE and current frame' (
