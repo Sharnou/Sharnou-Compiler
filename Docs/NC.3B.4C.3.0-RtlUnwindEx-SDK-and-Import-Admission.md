@@ -44,7 +44,7 @@ The sidecar `.native-seh-rtlunwindex-callsite.json` binds the exact source/workf
 2. extracts and checks the six-parameter `RtlUnwindEx` and four-parameter `RtlUnwind` declarations and records the owning SDK headers for `EXCEPTION_RECORD`, `CONTEXT` and `UNWIND_HISTORY_TABLE`;
 3. builds the real compiler-owned EHANDLER DLL and independently parses PE32+, section extents, Import Directory, descriptor, ILT, IAT, import-by-name records, exact callsite bytes and RIP-relative IAT target;
 4. invokes the independent Sharnou PE verifier with its closed C3.0 profile;
-5. calls Windows `LoadLibraryW` for the test DLL, obtains `Kernel32!RaiseException` and `Kernel32!RtlUnwindEx` with `GetProcAddress`, and verifies that both live relocated IAT slots contain those exact export addresses;
+5. loads the test DLL and `kernel32.dll` through .NET `NativeLibrary.Load`, obtains `Kernel32!RaiseException` and `Kernel32!RtlUnwindEx` through `NativeLibrary.GetExport` (the Windows loader's module/export resolution), and verifies that both live relocated IAT slots contain those exact export addresses; it releases both module references after the pointer comparisons;
 6. unloads the test DLL without executing its owner export or either imported API;
 7. rebuilds the frozen C2B.1 one-import profile and a default no-import DLL, independently checks their actual PE bytes, and proves the default profile remains byte-deterministic;
 8. requires at least 20 malformed-import mutations to be rejected by the independent verifier.
