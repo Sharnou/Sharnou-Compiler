@@ -199,7 +199,7 @@ foreach ($flags in @(5,6,7,8,16,255)) {
 
 # Negative scope cases: invalid interval, wrong function owner, bad callback, bad kind,
 # cleanup carrying a filter, out-of-order parent, parent escaping child, and depth mismatch.
-$baseScope=[ordered]@{
+$baseScope=@{
   protected_begin_rva=0x1100;protected_end_rva=0x1120
   handler_begin_rva=0x1800;handler_end_rva=0x1820;filter_rva=0
   parent_scope_index=4294967295;kind=1;flags=0;lexical_depth=0;order=0
