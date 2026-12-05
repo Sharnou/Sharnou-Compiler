@@ -8,6 +8,7 @@ param(
     [string] $OutputKind = 'Executable',
     [switch] $EnableInternalAbiTestIntrinsics,
     [switch] $EnableNativeSehPersonality,
+    [switch] $EnableNativeSehDispatchProbe,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -16,13 +17,23 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
+$script:NativeSehDispatchProbeEnabled = [bool]$EnableNativeSehDispatchProbe
 $script:NativeSehLeafDefinitions = @()
+$script:NativeSehDispatchLeafDefinition = $null
+if ($script:NativeSehDispatchProbeEnabled -and -not $script:NativeSehPersonalityEnabled) { throw '-EnableNativeSehDispatchProbe requires -EnableNativeSehPersonality.' }
 if ($script:NativeSehPersonalityEnabled) {
     if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehPersonality is supported only with -OutputKind DynamicLibrary.' }
     $nativeSehModule = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B4C1NativePersonality.ps1'))
     if (-not (Test-Path -LiteralPath $nativeSehModule -PathType Leaf)) { throw "NC.3B.4C.1 native personality module is missing: $nativeSehModule" }
     . $nativeSehModule
     $script:NativeSehLeafDefinitions = @(Get-NC3B4C1NativeLeafExports)
+}
+if ($script:NativeSehDispatchProbeEnabled) {
+    if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehDispatchProbe is supported only with -OutputKind DynamicLibrary.' }
+    $nativeDispatchModule = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B4C2NativeDispatch.ps1'))
+    if (-not (Test-Path -LiteralPath $nativeDispatchModule -PathType Leaf)) { throw "NC.3B.4C.2 native dispatch module is missing: $nativeDispatchModule" }
+    . $nativeDispatchModule
+    $script:NativeSehDispatchLeafDefinition = Get-NC3B4C2NativeDispatchLeafDefinition
 }
 
 function Set-Bytes {
@@ -827,6 +838,19 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0xBB, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11)) # mov rbx,0x1122334455667788
             Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)) # success status
             return
+        }
+        'SehRaiseProbe' {
+            if (-not $script:NativeSehDispatchProbeEnabled) { throw 'sh_seh_raise_probe requires -EnableNativeSehDispatchProbe.' }
+            if ($argSlots.Count -ne 1) { throw 'The C2 RaiseException probe requires exactly one String argument.' }
+            # The first temp slot stores the counter pointer. Pass &slot as ULONG_PTR*
+            # so ExceptionInformation[0] is the pointer to the shared counter.
+            # RSP stays at RBP-0xF0; its first 32 bytes are reserved Win64 home space.
+            Emit-Bytes -Bytes ([byte[]]@(0xB9,0x02,0x00,0x53,0xE0)) # mov ecx,0xE0530002
+            Emit-Bytes -Bytes ([byte[]]@(0xBA,0x01,0x00,0x00,0x00)) # EXCEPTION_NONCONTINUABLE
+            Emit-Bytes -Bytes ([byte[]]@(0x41,0xB8,0x01,0x00,0x00,0x00)) # parameter count 1
+            Emit-Bytes -Bytes ([byte[]]@(0x4C,0x8D,0x8D)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $argSlots[0]) # lea r9,[rbp+slot]
+            Emit-CallIat -TargetRva ([UInt32]0x3070) # RaiseException; no untracked RSP change
+            Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0)) # defensive fallback
         }
         'SpanReadByte' {
             # Caller input reads are bounded by the supplied length and the architectural 15-byte window.
@@ -1762,7 +1786,7 @@ $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
 $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'))) {
+foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'), ($outputFullPath + '.native-seh-personality.json'), ($outputFullPath + '.native-seh-dispatch-probe.json'))) {
     if (Test-Path -LiteralPath $stalePath) { Remove-Item -LiteralPath $stalePath -Force }
 }
 
@@ -1787,6 +1811,7 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_thread_sync_probe'; Builtin = 'ThreadSyncProbe'; ParameterTypes = @(); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' }
 )
+if ($script:NativeSehDispatchProbeEnabled) { $builtinDefinitions += [pscustomobject]@{ Name='sh_seh_raise_probe'; Builtin='SehRaiseProbe'; ParameterTypes=@('String'); ReturnType='Integer' } }
 if ($EnableInternalAbiTestIntrinsics) {
     $builtinDefinitions += [pscustomobject]@{
         Name = 'sh_abi_test_rbx_clobber'
@@ -1810,6 +1835,7 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
     if ($exportedFunctions.Count -eq 0) { throw 'DynamicLibrary output requires at least one explicit export fn declaration; the SEH leaf profile does not replace the owned language-function baseline.' }
     if ($script:NativeSehPersonalityEnabled) {
         $reservedNativeNames=@('SharnouSehPersonality','SharnouSehAbiProbe','SharnouSehStackProbe')
+        if ($script:NativeSehDispatchProbeEnabled) { $reservedNativeNames += 'SharnouSehDispatchProbe' }
         foreach ($reservedName in $reservedNativeNames) {
             if ($script:Functions.ContainsKey($reservedName)) { throw "Function symbol '$reservedName' is reserved for the NC.3B.4C.1 native SEH leaf profile." }
         }
@@ -1912,24 +1938,35 @@ if ($script:NativeSehPersonalityEnabled) {
         Mark-CodeLabel -Label ([string]$leafDefinition.label)
         Emit-Bytes -Bytes ([byte[]]$leafDefinition.bytes)
         $leafEnd = $script:Code.Count
-        if (($leafEnd - $leafStart) -ne [int]$leafDefinition.expected_size_bytes) {
-            throw "NC.3B.4C.1 leaf '$($leafDefinition.symbol)' emitted an unexpected byte count."
-        }
+        if (($leafEnd - $leafStart) -ne [int]$leafDefinition.expected_size_bytes) { throw "NC.3B.4C.1 leaf '$($leafDefinition.symbol)' emitted an unexpected byte count." }
         $script:LeafCodeRanges.Add([pscustomobject]@{
-            symbol=[string]$leafDefinition.symbol
-            kind=[string]$leafDefinition.kind
-            code_start_offset=$leafStart
-            code_end_offset=$leafEnd
+            symbol=[string]$leafDefinition.symbol;kind=[string]$leafDefinition.kind
+            code_start_offset=$leafStart;code_end_offset=$leafEnd
             required_properties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber','win64_native_leaf')
         })
         $leafDefinition | Add-Member -NotePropertyName code_start_offset -NotePropertyValue ([int]$leafStart)
         $leafDefinition | Add-Member -NotePropertyName code_end_offset -NotePropertyValue ([int]$leafEnd)
     }
 }
+if ($script:NativeSehDispatchProbeEnabled) {
+    $leafDefinition=$script:NativeSehDispatchLeafDefinition
+    $leafStart=$script:Code.Count
+    Mark-CodeLabel -Label ([string]$leafDefinition.label)
+    Emit-Bytes -Bytes ([byte[]]$leafDefinition.bytes)
+    $leafEnd=$script:Code.Count
+    if (($leafEnd-$leafStart) -ne [int]$leafDefinition.expected_size_bytes) { throw 'C2 dispatch probe leaf emitted an unexpected byte count.' }
+    $script:LeafCodeRanges.Add([pscustomobject]@{
+        symbol=[string]$leafDefinition.symbol;kind=[string]$leafDefinition.kind
+        code_start_offset=$leafStart;code_end_offset=$leafEnd
+        required_properties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber','win64_native_leaf','test_only_exception_information_probe')
+    })
+    $leafDefinition | Add-Member -NotePropertyName code_start_offset -NotePropertyValue ([int]$leafStart)
+    $leafDefinition | Add-Member -NotePropertyName code_end_offset -NotePropertyValue ([int]$leafEnd)
+}
 $codeBytes = $script:Code.ToArray()
 if ($codeBytes.Length -le 0) { throw 'Generated .text section is empty.' }
-if ($script:OutputKind -eq 'DynamicLibrary' -and @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' }).Count -gt 0) {
-    throw 'DynamicLibrary output cannot contain OS-import call fixups in EXPORTED-1; console, file, window, thread, and graphics runtime calls are not allowed.'
+if ($script:OutputKind -eq 'DynamicLibrary' -and @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' }).Count -gt 0 -and -not $script:NativeSehDispatchProbeEnabled) {
+    throw 'DynamicLibrary import fixups are permitted only in the explicit NC.3B.4C.2 RaiseException probe profile.'
 }
 if ($codeBytes.Length -gt 0x01000000) { throw "Generated .text section is too large: $($codeBytes.Length) bytes; maximum is 16777216." }
 
@@ -1939,7 +1976,7 @@ $textRva = [UInt32]0x1000
 $textVirtualSpan = Align-Up -Value $codeBytes.Length -Alignment 0x1000
 if ($script:DataLength -gt 0x1000) { throw "Generated .rdata section is too large: $($script:DataLength) bytes; maximum is 4096." }
 $dataVirtualSpan = Align-Up -Value ([Math]::Max(8, $script:DataLength)) -Alignment 0x1000
-$idataLength = if ($script:OutputKind -eq 'DynamicLibrary') { 0x200 } else { 0x800 }
+$idataLength = if ($script:OutputKind -eq 'DynamicLibrary' -and -not $script:NativeSehDispatchProbeEnabled) { 0x200 } else { 0x800 }
 $idataVirtualSpan = Align-Up -Value $idataLength -Alignment 0x1000
 $relocVirtualSpan = Align-Up -Value 12 -Alignment 0x1000
 $dataRva = [UInt32]([long]$textRva + [long]$textVirtualSpan)
@@ -1951,6 +1988,11 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
     $exportTargets=[Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
     foreach ($exported in $exportedFunctions) { $exportTargets.Add([string]$exported.Name,[string]$exported.Label) }
     foreach ($leafDefinition in $script:NativeSehLeafDefinitions) {
+        if ($exportTargets.ContainsKey([string]$leafDefinition.symbol)) { throw "Duplicate DLL export symbol '$($leafDefinition.symbol)'." }
+        $exportTargets.Add([string]$leafDefinition.symbol,[string]$leafDefinition.label)
+    }
+    if ($script:NativeSehDispatchProbeEnabled) {
+        $leafDefinition=$script:NativeSehDispatchLeafDefinition
         if ($exportTargets.ContainsKey([string]$leafDefinition.symbol)) { throw "Duplicate DLL export symbol '$($leafDefinition.symbol)'." }
         $exportTargets.Add([string]$leafDefinition.symbol,[string]$leafDefinition.label)
     }
@@ -2068,10 +2110,13 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 $idata = [byte[]]::new($idataLength)
 # DLL images have no OS imports in EXPORTED-1. The historical EXE import map is unchanged.
 $descriptorBase = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0x700 }
-$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0xB4 }
+$importDirectorySize = if ($script:NativeSehDispatchProbeEnabled) { 0x28 } elseif ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0xB4 }
 if ($importDirectorySize -gt 0 -and ($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
 $importSets = @()
-if ($script:OutputKind -eq 'Executable') {
+if ($script:OutputKind -eq 'Executable' -or $script:NativeSehDispatchProbeEnabled) {
+if ($script:NativeSehDispatchProbeEnabled) {
+    $importSets=@([pscustomobject]@{Descriptor=0x00;Lookup=0x500;Iat=0x70;Dll='KERNEL32.dll';Names=@('RaiseException')})
+} else {
 $importSets = @(
     [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x500; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
     [pscustomobject]@{ Descriptor = 0x14; Lookup = 0x520; Iat = 0x90; Dll = 'USER32.dll'; Names = @('wsprintfA') },
@@ -2082,6 +2127,7 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
     [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') }
  )
+}
 $apiNameRvas = @{}
 $nameCursor = 0x280
 foreach ($set in $importSets) {
@@ -2129,6 +2175,7 @@ $script:StdLibIatOffsets = @{
     'D3D11CreateDeviceAndSwapChain' = [UInt32]0x130; 'CreateDXGIFactory' = [UInt32]0x140
     'QueryPerformanceCounter' = [UInt32]0x150; 'QueryPerformanceFrequency' = [UInt32]0x158; 'IsWindow' = [UInt32]0x168
 }
+if ($script:NativeSehDispatchProbeEnabled) { $script:StdLibIatOffsets['RaiseException']=[UInt32]0x70 }
 
 # One DIR64 relocation patches the absolute image-base + entry-point pointer at the dynamic .rdata RVA.
 $reloc = [byte[]]::new(0x200)
@@ -2161,9 +2208,9 @@ Set-U32 -Buffer $image -Offset ($opt + 52) -Value 0; Set-U32 -Buffer $image -Off
 Set-U16 -Buffer $image -Offset ($opt + 68) -Value 3; Set-U16 -Buffer $image -Offset ($opt + 70) -Value 0x0140
 Set-U64 -Buffer $image -Offset ($opt + 72) -Value ([UInt64]0x100000); Set-U64 -Buffer $image -Offset ($opt + 80) -Value ([UInt64]0x1000); Set-U64 -Buffer $image -Offset ($opt + 88) -Value ([UInt64]0x100000); Set-U64 -Buffer $image -Offset ($opt + 96) -Value ([UInt64]0x1000)
 Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 108) -Value 16
-if ($script:OutputKind -eq 'Executable') {
+if ($script:OutputKind -eq 'Executable' -or $script:NativeSehDispatchProbeEnabled) {
     Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
-    Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x108
+    Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value $(if($script:NativeSehDispatchProbeEnabled){0x10}else{0x108})
 }
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
 if ($script:OutputKind -eq 'DynamicLibrary') {
@@ -2175,7 +2222,7 @@ Set-Ascii -Buffer $image -Offset $sectionText -Value '.text'; Set-U32 -Buffer $i
 $sectionData = 0x1B0
 Set-Ascii -Buffer $image -Offset $sectionData -Value '.rdata'; Set-U32 -Buffer $image -Offset ($sectionData + 8) -Value $dataBytes.Length; Set-U32 -Buffer $image -Offset ($sectionData + 12) -Value $dataRva; Set-U32 -Buffer $image -Offset ($sectionData + 16) -Value $dataRawSize; Set-U32 -Buffer $image -Offset ($sectionData + 20) -Value $dataRawPointer; Set-U32 -Buffer $image -Offset ($sectionData + 36) -Value 0x40000040
 $sectionImport = 0x1D8
-$idataFlags = if ($script:OutputKind -eq 'DynamicLibrary') { [UInt32]0x40000040 } else { [UInt32]3221225536 }
+$idataFlags = if ($script:OutputKind -eq 'DynamicLibrary' -and -not $script:NativeSehDispatchProbeEnabled) { [UInt32]0x40000040 } else { [UInt32]3221225536 }
 Set-Ascii -Buffer $image -Offset $sectionImport -Value '.idata'; Set-U32 -Buffer $image -Offset ($sectionImport + 8) -Value $idata.Length; Set-U32 -Buffer $image -Offset ($sectionImport + 12) -Value $idataRva; Set-U32 -Buffer $image -Offset ($sectionImport + 16) -Value $idata.Length; Set-U32 -Buffer $image -Offset ($sectionImport + 20) -Value $idataRawPointer; Set-U32 -Buffer $image -Offset ($sectionImport + 36) -Value $idataFlags
 $sectionReloc = 0x200
 Set-Ascii -Buffer $image -Offset $sectionReloc -Value '.reloc'; Set-U32 -Buffer $image -Offset ($sectionReloc + 8) -Value 12; Set-U32 -Buffer $image -Offset ($sectionReloc + 12) -Value $relocRva; Set-U32 -Buffer $image -Offset ($sectionReloc + 16) -Value $reloc.Length; Set-U32 -Buffer $image -Offset ($sectionReloc + 20) -Value $relocRawPointer; Set-U32 -Buffer $image -Offset ($sectionReloc + 36) -Value 0x42000040
@@ -2191,7 +2238,8 @@ $verifierPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools
 try {
     [System.IO.File]::WriteAllBytes($outputFullPath, $image)
     if (-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { throw "PE verifier is missing: $verifierPath" }
-    if ($script:OutputKind -eq 'DynamicLibrary') { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary }
+    if ($script:OutputKind -eq 'DynamicLibrary' -and $script:NativeSehDispatchProbeEnabled) { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary -AllowNativeSehDispatchImport }
+    elseif ($script:OutputKind -eq 'DynamicLibrary') { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary }
     else { & $verifierPath -Path $outputFullPath -ImageKind Executable }
 } catch {
     if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue }
@@ -2325,6 +2373,38 @@ if ($script:NativeSehPersonalityEnabled) {
     Remove-Item -LiteralPath $nativeSehManifestPath -Force
 }
 
+$nativeSehDispatchManifestPath=$outputFullPath+'.native-seh-dispatch-probe.json'
+if ($script:NativeSehDispatchProbeEnabled) {
+    $leaf=$script:NativeSehDispatchLeafDefinition
+    $leafBytes=[byte[]]$leaf.bytes
+    $leafSha=[Security.Cryptography.SHA256]::Create()
+    try { $leafDigest=([BitConverter]::ToString($leafSha.ComputeHash($leafBytes))).Replace('-','').ToLowerInvariant() }
+    finally { $leafSha.Dispose() }
+    $dispatchManifest=[pscustomobject][ordered]@{
+        schema_version=1;profile_id='SHARNOU-WIN64-SEH-DISPATCH-PROBE-V1'
+        source_commit=$sourceCommit.ToLowerInvariant();image_kind='DynamicLibrary';machine='AMD64'
+        pointer_width_bits=64;calling_convention='Windows-x64'
+        handler_symbol=[string]$leaf.symbol;handler_kind=[string]$leaf.kind;handler_label=[string]$leaf.label
+        handler_code_start_offset=[int]$leaf.code_start_offset;handler_code_end_offset=[int]$leaf.code_end_offset
+        handler_rva=[UInt32]([UInt64]0x1000+[UInt64]$leaf.code_start_offset)
+        handler_size_bytes=$leafBytes.Length
+        handler_bytes_hex=([BitConverter]::ToString($leafBytes)).Replace('-','').ToLowerInvariant()
+        handler_sha256=$leafDigest
+        exception_code=[UInt32]$leaf.exception_code;exception_flags=[UInt32]$leaf.exception_flags
+        exception_parameter_count=[UInt32]$leaf.parameter_count;exception_information_index=[UInt32]$leaf.information_index
+        import_dll='KERNEL32.dll';import_api='RaiseException'
+        import_directory_rva=[UInt32]([UInt64]$idataRva+[UInt64]$descriptorBase)
+        import_directory_size=[UInt32]$importDirectorySize
+        iat_rva=[UInt32]([UInt64]$idataRva+[UInt64]0x70];iat_size_bytes=[UInt32]0x10
+        native_dispatch_invocation_enabled=$true;production_exception_handling_enabled=$false
+        filters_enabled=$false;catch_transfer_enabled=$false;cleanup_execution_enabled=$false
+        cpuid_executed=$false;xgetbv_executed=$false
+    }
+    [IO.File]::WriteAllText($nativeSehDispatchManifestPath,($dispatchManifest|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+} elseif (Test-Path -LiteralPath $nativeSehDispatchManifestPath) {
+    Remove-Item -LiteralPath $nativeSehDispatchManifestPath -Force
+}
+
 # NC.3B.3B creates relocation-independent UNWIND_INFO sidecars only. It does not
 # modify the linked PE image or emit .pdata/.xdata/Exception Directory entries.
 $ownershipVerifierPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\NC3B3AOwnershipVerify.ps1'))
@@ -2335,7 +2415,7 @@ try {
     if (-not (Test-Path -LiteralPath $ownershipVerifierPath -PathType Leaf)) { throw "NC.3B.3A ownership verifier is missing: $ownershipVerifierPath" }
     if (-not (Test-Path -LiteralPath $unwindEncoderPath -PathType Leaf)) { throw "UNWIND_INFO encoder is missing: $unwindEncoderPath" }
     & $ownershipVerifierPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -ExpectedHeadSha $sourceCommit
-    & $unwindEncoderPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -BinaryOutputPath $unwindBinaryPath -ManifestOutputPath $unwindManifestPath -ExpectedHeadSha $sourceCommit -HandlerMapPath $UnwindHandlerMapPath -ScopeMapPath $UnwindScopeMapPath
+    & $unwindEncoderPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -BinaryOutputPath $unwindBinaryPath -ManifestOutputPath $unwindManifestPath -ExpectedHeadSha $sourceCommit -HandlerMapPath $UnwindHandlerMapPath -ScopeMapPath $UnwindScopeMapPath -AllowNativeSehDispatchLeafHandler:$script:NativeSehDispatchProbeEnabled
     if (-not (Test-Path -LiteralPath $unwindBinaryPath -PathType Leaf) -or -not (Test-Path -LiteralPath $unwindManifestPath -PathType Leaf)) {
         throw 'UNWIND_INFO encoder did not produce both required sidecars.'
     }
@@ -2345,10 +2425,10 @@ try {
     $peExceptionIntegratorPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B3CPeExceptionIntegrate.ps1'))
     $unwindLinkMapPath = $outputFullPath + '.unwind-linkmap.json'
     if (-not (Test-Path -LiteralPath $peExceptionIntegratorPath -PathType Leaf)) { throw "NC.3B.3C PE exception integrator is missing: $peExceptionIntegratorPath" }
-    & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit
+    & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit -AllowNativeSehDispatchLeafHandler:$script:NativeSehDispatchProbeEnabled -AllowNativeSehDispatchImport:$script:NativeSehDispatchProbeEnabled
     if (-not (Test-Path -LiteralPath $unwindLinkMapPath -PathType Leaf)) { throw 'NC.3B.3C integration did not produce its required function link map.' }
 } catch {
-    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath)) {
+    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath, $nativeSehDispatchManifestPath)) {
         if (Test-Path -LiteralPath $failedOutput) { Remove-Item -LiteralPath $failedOutput -Force -ErrorAction SilentlyContinue }
     }
     throw ("Linked image rejected because NC.3B.3B metadata encoding failed: {0}" -f $_.Exception.Message)
@@ -2357,7 +2437,8 @@ $sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash
 $outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
 Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
-if ($script:OutputKind -eq 'DynamicLibrary') { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata, .pdata, .xdata; explicit exports; no OS imports.' }
+if ($script:OutputKind -eq 'DynamicLibrary' -and $script:NativeSehDispatchProbeEnabled) { Write-Host 'Sections: .text, .rdata, .idata (KERNEL32 RaiseException only), .reloc, .edata, .pdata, .xdata; test-only native dispatch probe.' }
+elseif ($script:OutputKind -eq 'DynamicLibrary') { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata, .pdata, .xdata; explicit exports; no OS imports.' }
 else { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .pdata, .xdata; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll' }
 Write-Host "SHA-256: $sha256"
 Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.' 
