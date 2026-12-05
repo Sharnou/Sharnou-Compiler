@@ -3,11 +3,13 @@ param(
     [Parameter(Mandatory = $true, Position = 0)]
     [string] $Path,
     [ValidateSet('Executable', 'DynamicLibrary')]
-    [string] $ImageKind = 'Executable'
+    [string] $ImageKind = 'Executable',
+    [switch] $AllowNativeSehRaiseExceptionTestImport
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if ($AllowNativeSehRaiseExceptionTestImport -and $ImageKind -ne 'DynamicLibrary') { throw 'The native SEH RaiseException import profile is valid only for DynamicLibrary images.' }
 $handlerDataModule=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Stage0\NC3B4B2HandlerData.ps1'))
 if(-not (Test-Path -LiteralPath $handlerDataModule -PathType Leaf)){throw 'NC.3B.4B.2 HandlerData parser module is missing'}
 . $handlerDataModule
@@ -197,7 +199,11 @@ if (($rdata.Flags -band 0x40000000) -eq 0 -or ($rdata.Flags -band 0xA0000000) -n
 if ($ImageKind -eq 'Executable') {
     if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472) { Fail-PE '.idata must be readable and writable.' }
 } else {
-    if (($idata.Flags -band 0x40000000) -eq 0 -or ($idata.Flags -band 0xA0000000) -ne 0) { Fail-PE 'DLL .idata must be read-only and non-executable.' }
+    if ($AllowNativeSehRaiseExceptionTestImport) {
+        if (($idata.Flags -band 0xC0000000) -ne 0xC0000000 -or ($idata.Flags -band 0x20000000) -ne 0) { Fail-PE 'C2B.1 DLL .idata must be readable/writable and non-executable for the loader-owned IAT.' }
+    } else {
+        if (($idata.Flags -band 0x40000000) -eq 0 -or ($idata.Flags -band 0xA0000000) -ne 0) { Fail-PE 'DLL .idata must be read-only and non-executable.' }
+    }
     if (($edata.Flags -band 0x40000000) -eq 0 -or ($edata.Flags -band 0xA0000000) -ne 0) { Fail-PE '.edata must be read-only and non-executable.' }
 }
 if ($hasUnwindSections) {
@@ -365,15 +371,63 @@ foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'Cre
     if (-not $foundImports.Contains($api)) { Fail-PE "Missing required imported API '$api'." }
 }
 } else {
-    if ($importRva -ne 0 -or $importSize -ne 0 -or $iatRva -ne 0 -or $iatSize -ne 0) {
-        Fail-PE 'EXPORTED-1 DLL profile must not carry import or IAT directories.'
-    }
     if ($relocSize -lt 12 -or $relocRva -lt $reloc.Rva -or ($relocRva + $relocSize) -gt ($reloc.Rva + $reloc.VirtualSize)) {
         Fail-PE 'DLL base-relocation directory is missing or outside .reloc.'
     }
     $idataOffset = [int]$idata.RawPointer
-    for ($i = 0; $i -lt [int]$idata.RawSize; $i++) {
-        if ($bytes[$idataOffset + $i] -ne 0) { Fail-PE 'No-import DLL .idata section must be all zero bytes.' }
+    if ($AllowNativeSehRaiseExceptionTestImport) {
+        # C2B.1 is a closed, opt-in test image profile. It admits exactly one
+        # KERNEL32!RaiseException import and keeps the production DLL default inert.
+        if ($importRva -ne $idata.Rva -or $importSize -ne 0x28 -or $iatRva -ne ($idata.Rva + 0x80) -or $iatSize -ne 0x10) {
+            Fail-PE 'C2B.1 import/IAT directories do not match the exact one-import profile.'
+        }
+        if ($idata.VirtualSize -ne 0x200 -or $idata.RawSize -ne 0x200) { Fail-PE 'C2B.1 .idata must have the exact 0x200-byte virtual/raw size.' }
+        $descriptor0 = $idataOffset
+        if ((Read-U32 -Bytes $bytes -Offset $descriptor0) -ne ($idata.Rva + 0xA0) -or
+            (Read-U32 -Bytes $bytes -Offset ($descriptor0 + 4)) -ne 0 -or
+            (Read-U32 -Bytes $bytes -Offset ($descriptor0 + 8)) -ne 0 -or
+            (Read-U32 -Bytes $bytes -Offset ($descriptor0 + 12)) -ne ($idata.Rva + 0x40) -or
+            (Read-U32 -Bytes $bytes -Offset ($descriptor0 + 16)) -ne ($idata.Rva + 0x80)) {
+            Fail-PE 'C2B.1 import descriptor is not the exact KERNEL32/ILT/IAT tuple.'
+        }
+        for ($i = 20; $i -lt 40; $i++) { if ($bytes[$idataOffset + $i] -ne 0) { Fail-PE 'C2B.1 null import descriptor is not completely zero.' } }
+        if ((Read-U64 -Bytes $bytes -Offset ($idataOffset + 0xA0)) -ne ($idata.Rva + 0x60) -or
+            (Read-U64 -Bytes $bytes -Offset ($idataOffset + 0xA8)) -ne 0) { Fail-PE 'C2B.1 import lookup table must contain exactly one named thunk and a null terminator.' }
+        if ((Read-U64 -Bytes $bytes -Offset ($idataOffset + 0x80)) -ne ($idata.Rva + 0x60) -or
+            (Read-U64 -Bytes $bytes -Offset ($idataOffset + 0x88)) -ne 0) { Fail-PE 'C2B.1 import address table must contain exactly one named thunk and a null terminator.' }
+        if ((Read-U16 -Bytes $bytes -Offset ($idataOffset + 0x60)) -ne 0) { Fail-PE 'C2B.1 RaiseException import hint must be zero.' }
+        $dllName = [Text.Encoding]::ASCII.GetString($bytes, $idataOffset + 0x40, 13)
+        if ($dllName -cne "KERNEL32.dll" -or $bytes[$idataOffset + 0x4D] -ne 0) { Fail-PE 'C2B.1 import DLL name is not exactly KERNEL32.dll.' }
+        $apiName = [Text.Encoding]::ASCII.GetString($bytes, $idataOffset + 0x62, 14)
+        if ($apiName -cne 'RaiseException' -or $bytes[$idataOffset + 0x70] -ne 0) { Fail-PE 'C2B.1 import-by-name record is not exactly RaiseException.' }
+        $occupied = @(
+            [pscustomobject]@{Start=0x00;End=0x28},
+            [pscustomobject]@{Start=0x40;End=0x4E},
+            [pscustomobject]@{Start=0x60;End=0x71},
+            [pscustomobject]@{Start=0x80;End=0x90},
+            [pscustomobject]@{Start=0xA0;End=0xB0}
+        )
+        for ($i = 0; $i -lt [int]$idata.RawSize; $i++) {
+            $isOccupied = $false
+            foreach ($range in $occupied) { if ($i -ge $range.Start -and $i -lt $range.End) { $isOccupied = $true; break } }
+            if (-not $isOccupied -and $bytes[$idataOffset + $i] -ne 0) { Fail-PE ("C2B.1 .idata contains unexpected nonzero byte at +0x{0:X}." -f $i) }
+        }
+        $null = Convert-RvaToOffset -Rva ($idata.Rva + 0xA0) -Size 16 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $null = Convert-RvaToOffset -Rva ($idata.Rva + 0x80) -Size 16 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $null = Convert-RvaToOffset -Rva ($idata.Rva + 0x60) -Size 17 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $foundDlls = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $foundImports = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        $null = $foundDlls.Add($dllName)
+        $null = $foundImports.Add($apiName)
+    } else {
+        if ($importRva -ne 0 -or $importSize -ne 0 -or $iatRva -ne 0 -or $iatSize -ne 0) {
+            Fail-PE 'EXPORTED-1 DLL profile must not carry import or IAT directories.'
+        }
+        for ($i = 0; $i -lt [int]$idata.RawSize; $i++) {
+            if ($bytes[$idataOffset + $i] -ne 0) { Fail-PE 'No-import DLL .idata section must be all zero bytes.' }
+        }
+        $foundDlls = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+        $foundImports = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     }
     $exportRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 112))
     $exportSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 116))
@@ -447,7 +501,8 @@ $anchor = Read-U64 -Bytes $bytes -Offset $anchorOffset
 if ($anchor -ne ($imageBase + $entryRva)) { Fail-PE 'Relocation anchor does not equal ImageBase + entry-point RVA.' }
 
 if ($ImageKind -eq 'DynamicLibrary') {
-    Write-Host ("PE verifier: PASS - AMD64 PE32+ DLL, {0} sections, {1} named exports, {2} runtime functions, no OS imports." -f $sectionCount, $numberOfNames, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green
+    $importLabel = if ($AllowNativeSehRaiseExceptionTestImport) { 'one KERNEL32.dll!RaiseException test import' } else { 'no OS imports' }
+    Write-Host ("PE verifier: PASS - AMD64 PE32+ DLL, {0} sections, {1} named exports, {2} runtime functions, {3}." -f $sectionCount, $numberOfNames, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0}),$importLabel) -ForegroundColor Green
 } else {
     Write-Host ("PE verifier: PASS - AMD64 PE32+, {0} sections, {1} DLLs, {2} APIs, {3} runtime functions." -f $sectionCount, $foundDlls.Count, $foundImports.Count, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green
 }
