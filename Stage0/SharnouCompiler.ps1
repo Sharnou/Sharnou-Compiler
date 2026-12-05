@@ -14,6 +14,7 @@ param(
     [switch] $EnableNativeSehTransferPreconditionsTest,
     [switch] $EnableNativeSehLandingContractTest,
     [switch] $EnableNativeSehNonleafCallbackTest,
+    [switch] $EnableNativeSehCallbackHelperAbiTest,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -28,6 +29,8 @@ $script:NativeSehCatchScopeSelectionTestEnabled = [bool]$EnableNativeSehCatchSco
 $script:NativeSehTransferPreconditionsTestEnabled = [bool]$EnableNativeSehTransferPreconditionsTest
 $script:NativeSehLandingContractTestEnabled = [bool]$EnableNativeSehLandingContractTest
 $script:NativeSehNonleafCallbackTestEnabled = [bool]$EnableNativeSehNonleafCallbackTest
+$script:NativeSehCallbackHelperAbiTestEnabled = [bool]$EnableNativeSehCallbackHelperAbiTest
+$script:NativeSehCallbackHelperSymbol = 'SharnouSehCallbackHelper'
 $script:NativeSehHandlerSymbol = if ($script:NativeSehNonleafCallbackTestEnabled) { 'SharnouSehPersonalityNonleaf' } else { 'SharnouSehPersonality' }
 $script:NativeSehRaiseScopeMap = $null
 $script:NativeSehLandingContracts = [System.Collections.Generic.List[object]]::new()
@@ -89,6 +92,12 @@ if ($script:NativeSehNonleafCallbackTestEnabled) {
         throw '-EnableNativeSehNonleafCallbackTest requires the DynamicLibrary C3.2.2-A landing-contract profile and all qualified C3.0/C3.1 prerequisites.'
     }
     if ($script:NativeSehTransferPreconditionsTestEnabled) { throw 'The B.2 nonleaf callback profile cannot be combined with the C3.2.1 static probe profile.' }
+}
+if ($script:NativeSehCallbackHelperAbiTestEnabled) {
+    if (-not $script:NativeSehNonleafCallbackTestEnabled -or $OutputKind -ne 'DynamicLibrary' -or -not $EnableInternalAbiTestIntrinsics) {
+        throw '-EnableNativeSehCallbackHelperAbiTest requires the B.2 DynamicLibrary callback profile and -EnableInternalAbiTestIntrinsics.'
+    }
+    if ($script:NativeSehTransferPreconditionsTestEnabled) { throw 'B.3 callback/helper ABI qualification cannot be combined with the C3.2.1 static probe profile.' }
 }
 if ($script:NativeSehLandingContractTestEnabled) {
     if ($OutputKind -ne 'DynamicLibrary' -or -not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehCatchScopeSelectionTestEnabled) {
@@ -725,6 +734,20 @@ function Add-BuiltinOccurrenceFromExpression {
         if ($null -ne $rightProperty) { Add-BuiltinOccurrenceFromExpression -Node $rightProperty.Value -BuiltinName $BuiltinName -Matches $Matches }
     }
 }
+function Get-ExpressionCallCount {
+    param([object] $Node)
+    if ($null -eq $Node) { return 0 }
+    $count = if ($Node.Kind -eq 'Call') { 1 } else { 0 }
+    if ($Node.Kind -eq 'Call') {
+        foreach ($argument in @($Node.Arguments)) { $count += Get-ExpressionCallCount -Node $argument }
+    } elseif ($Node.Kind -eq 'Unary') {
+        $count += Get-ExpressionCallCount -Node $Node.Operand
+    } elseif ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison') {
+        $count += Get-ExpressionCallCount -Node $Node.Left
+        $count += Get-ExpressionCallCount -Node $Node.Right
+    }
+    return [int]$count
+}
 function Add-BuiltinOccurrenceFromStatements {
     param([object[]] $Statements, [string] $BuiltinName, [System.Collections.Generic.List[object]] $Matches)
     foreach ($statement in $Statements) {
@@ -1105,6 +1128,20 @@ function Emit-BuiltinCall {
             # Deliberately overwrite it; the common epilogue restores the caller value.
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0xBB, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11)) # mov rbx,0x1122334455667788
             Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)) # success status
+            return
+        }
+        'AbiTestNonvolatileClobber' {
+            if (-not $script:EnableInternalAbiTestIntrinsics) { throw 'Internal ABI qualification intrinsic used without its explicit compiler test switch.' }
+            # Exercise every caller-preserved GPR except RBP, which remains the active frame register.
+            # The function-wide clobber pass forces saves in the prologue and restores in the epilogue.
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0xBB,0x11,0x11,0x22,0x22,0x33,0x33,0x44,0x44)) # RBX
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0xBE,0x22,0x22,0x33,0x33,0x44,0x44,0x55,0x55)) # RSI
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0xBF,0x33,0x33,0x44,0x44,0x55,0x55,0x66,0x66)) # RDI
+            Emit-Bytes -Bytes ([byte[]]@(0x49,0xBC,0x44,0x44,0x55,0x55,0x66,0x66,0x77,0x77)) # R12
+            Emit-Bytes -Bytes ([byte[]]@(0x49,0xBD,0x55,0x55,0x66,0x66,0x77,0x77,0x88,0x88)) # R13
+            Emit-Bytes -Bytes ([byte[]]@(0x49,0xBE,0x66,0x66,0x77,0x77,0x88,0x88,0x99,0x99)) # R14
+            Emit-Bytes -Bytes ([byte[]]@(0x49,0xBF,0x77,0x77,0x88,0x88,0x99,0x99,0xAA,0xAA)) # R15
+            Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00)) # success status
             return
         }
         'SpanReadByte' {
@@ -1814,6 +1851,7 @@ function Add-ExpressionNonvolatileClobbers {
             'StringEqual' { $null = $Registers.Add('RSI'); $null = $Registers.Add('RDI') }
             'MemoryFill' { $null = $Registers.Add('RDI') }
             'AbiTestRbxClobber' { $null = $Registers.Add('RBX') }
+            'AbiTestNonvolatileClobber' { foreach ($register in @('RBX','RSI','RDI','R12','R13','R14','R15')) { $null = $Registers.Add($register) } }
         }
         foreach ($argument in $Node.Arguments) { Add-ExpressionNonvolatileClobbers -Node $argument -Registers $Registers }
     } elseif ($Node.Kind -eq 'Unary') {
@@ -2118,6 +2156,12 @@ if ($EnableInternalAbiTestIntrinsics) {
         ParameterTypes = @()
         ReturnType = 'Integer'
     }
+    $builtinDefinitions += [pscustomobject]@{
+        Name = 'sh_abi_test_nonvolatile_clobber'
+        Builtin = 'AbiTestNonvolatileClobber'
+        ParameterTypes = @()
+        ReturnType = 'Integer'
+    }
 }
 if ($script:NativeSehRaiseExceptionTestEnabled) {
     $builtinDefinitions += [pscustomobject]@{
@@ -2199,7 +2243,60 @@ $script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $s
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
 if ($script:NativeSehNonleafCallbackTestEnabled) {
     $callbackFunction = $script:Functions['SharnouSehPersonalityNonleaf']
-    if ($null -eq $callbackFunction.ReturnExpression -or [string]$callbackFunction.ReturnExpression.Type -cne 'Integer' -or
+    if ($script:NativeSehCallbackHelperAbiTestEnabled) {
+        $helperSymbol = [string]$script:NativeSehCallbackHelperSymbol
+        if (-not $script:Functions.ContainsKey($helperSymbol)) { throw 'B.3 requires one declared SharnouSehCallbackHelper function.' }
+        $helperFunction = $script:Functions[$helperSymbol]
+        if (@($callbackFunction.BodyStatements).Count -ne 0) { throw 'B.3 callback must contain only the direct helper-forwarding return; callback-side statement execution is forbidden.' }
+        if (@($helperFunction.BodyStatements).Count -ne 0) { throw 'B.3 helper must be a read-only observer expression with no statement-side memory access or mutation.' }
+        if ([bool]$helperFunction.Exported) { throw 'B.3 callback helper must remain an internal non-exported function.' }
+        if (@($helperFunction.Parameters).Count -ne 4 -or @($helperFunction.Parameters | Where-Object { [string]$_.Type -cne 'Pointer' }).Count -ne 0) {
+            throw 'B.3 callback helper must declare exactly four Pointer parameters.'
+        }
+        if ($null -eq $callbackFunction.ReturnExpression -or $callbackFunction.ReturnExpression.Kind -cne 'Call' -or
+            -not [string]::IsNullOrEmpty([string]$callbackFunction.ReturnExpression.Builtin) -or
+            [string]$callbackFunction.ReturnExpression.Name -cne $helperSymbol -or
+            @($callbackFunction.ReturnExpression.Arguments).Count -ne 4) {
+            throw 'B.3 callback must directly return exactly one call to SharnouSehCallbackHelper with the four original parameters.'
+        }
+        $callbackArgumentNames = @('ExceptionRecord','EstablisherFrame','ContextRecord','DispatcherContext')
+        for ($argumentIndex=0; $argumentIndex -lt 4; $argumentIndex++) {
+            $argument = $callbackFunction.ReturnExpression.Arguments[$argumentIndex]
+            if ($argument.Kind -cne 'Variable' -or [string]$argument.Name -cne $callbackArgumentNames[$argumentIndex] -or [string]$argument.Type -cne 'Pointer') {
+                throw 'B.3 callback helper arguments must be the original ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext Pointer values in exact order.'
+            }
+        }
+        if ($null -eq $helperFunction.ReturnExpression -or [string]$helperFunction.ReturnExpression.Type -cne 'Integer') {
+            throw 'B.3 callback helper must return an Integer observer disposition.'
+        }
+        $pointerComparisons = [System.Collections.Generic.List[object]]::new()
+        Add-BuiltinOccurrenceFromExpression -Node $helperFunction.ReturnExpression -BuiltinName 'PointerEqual' -Matches $pointerComparisons
+        if ($pointerComparisons.Count -ne 4) { throw 'B.3 helper must compare all four opaque pointers exactly once.' }
+        $stringDataOccurrences = [System.Collections.Generic.List[object]]::new()
+        Add-BuiltinOccurrenceFromExpression -Node $helperFunction.ReturnExpression -BuiltinName 'StringData' -Matches $stringDataOccurrences
+        if ($stringDataOccurrences.Count -ne 4 -or (Get-ExpressionCallCount -Node $helperFunction.ReturnExpression) -ne 9) {
+            throw 'B.3 helper observer is restricted to exactly four read-only pointer comparisons, four constant-address loads, and one nonvolatile-register probe.'
+        }
+        $helperParameterNames = @('HelperExceptionRecord','HelperEstablisherFrame','HelperContextRecord','HelperDispatcherContext')
+        $sentinelNames = @('B3_SENTINEL_EXCEPTION','B3_SENTINEL_ESTABLISHER','B3_SENTINEL_CONTEXT','B3_SENTINEL_DISPATCHER')
+        for ($pointerIndex=0; $pointerIndex -lt 4; $pointerIndex++) {
+            $comparison = $pointerComparisons[$pointerIndex]
+            if (@($comparison.Arguments).Count -ne 2 -or $comparison.Arguments[0].Kind -cne 'Variable' -or
+                [string]$comparison.Arguments[0].Name -cne $helperParameterNames[$pointerIndex] -or
+                $comparison.Arguments[1].Kind -cne 'Call' -or [string]$comparison.Arguments[1].Builtin -cne 'StringData' -or
+                @($comparison.Arguments[1].Arguments).Count -ne 1 -or $comparison.Arguments[1].Arguments[0].Kind -cne 'String' -or
+                [string]$comparison.Arguments[1].Arguments[0].Value -cne $sentinelNames[$pointerIndex]) {
+                throw 'B.3 helper pointer observer comparisons must bind each original argument position to its distinct designated sentinel.'
+            }
+        }
+        $clobberOccurrences = [System.Collections.Generic.List[object]]::new()
+        Add-BuiltinOccurrenceFromExpression -Node $helperFunction.ReturnExpression -BuiltinName 'AbiTestNonvolatileClobber' -Matches $clobberOccurrences
+        if ($clobberOccurrences.Count -ne 1 -or $helperFunction.ReturnExpression.Kind -cne 'Comparison' -or
+            [string]$helperFunction.ReturnExpression.Operator -cne '==' -or
+            $helperFunction.ReturnExpression.Right.Kind -cne 'Integer' -or [Int64]$helperFunction.ReturnExpression.Right.Value -ne 5) {
+            throw 'B.3 helper observer must combine four ordered pointer comparisons and one nonvolatile-clobber probe into the exact success value 5.'
+        }
+    } elseif ($null -eq $callbackFunction.ReturnExpression -or [string]$callbackFunction.ReturnExpression.Type -cne 'Integer' -or
         $callbackFunction.ReturnExpression.Kind -cne 'Integer' -or [Int64]$callbackFunction.ReturnExpression.Value -ne 1) {
         throw 'B.2 callback must return the 32-bit EXCEPTION_CONTINUE_SEARCH value 1.'
     }

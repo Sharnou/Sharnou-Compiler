@@ -1,0 +1,24 @@
+name: B3 Workflow Trigger Sanity
+on:
+  push:
+    branches: [nc/nc-3b-4c-3-2-2b3-callback-helper-abi]
+jobs:
+  sanity:
+    runs-on: windows-2025
+    steps:
+      - name: Checkout candidate for YAML inspection
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify Windows runner workflow dispatch
+        shell: pwsh
+        run: |
+          Write-Host 'B3 workflow trigger and runner are operational.'
+      - name: Parse the B.3 workflow YAML from the candidate checkout
+        shell: pwsh
+        run: |
+          $python=Get-Command python -ErrorAction SilentlyContinue
+          if($null -eq $python){throw 'Python is unavailable on the diagnostic Windows runner.'}
+          python -c "import yaml; print('PyYAML available')" 2>$null
+          if($LASTEXITCODE -ne 0){python -m pip install --disable-pip-version-check PyYAML}
+          if($LASTEXITCODE -ne 0){throw 'PyYAML installation failed.'}
+          python -c "import yaml; p='.github/workflows/nc3b4c322b3-callback-helper-abi.yml'; x=yaml.safe_load(open(p,encoding='utf-8')); assert isinstance(x,dict) and 'jobs' in x and len(x['jobs'])>0; print('YAML parse and job-map check passed')"
+          if($LASTEXITCODE -ne 0){throw 'B.3 workflow YAML parsing failed.'}
