@@ -62,8 +62,8 @@
     "exception_thread_id": { "type": "integer", "minimum": 1 },
     "native_worker_thread_id": { "type": "integer", "minimum": 1 },
     "owner_call_mechanism": { "const": "CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE" },
-    "native_thread_thunk_bytes": { "const": 33 },
-    "native_thread_thunk_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "native_thread_thunk_bytes": { "const": 24 },
+    "native_thread_thunk_sha256": { "const": "f656696842c9f5b88394e1b0c2e49cb7f753e04baf6a7d81fdc4f813fd6b7251" },
     "first_chance_observed": { "const": true },
     "first_chance": {
       "type": "object",
