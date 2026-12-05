@@ -783,8 +783,9 @@ function Invoke-C2CDebuggedChild {
     $moduleLoadBases=[Collections.Generic.List[string]]::new()
     $moduleLoadPaths=[Collections.Generic.List[string]]::new()
     $firstChanceEvent=$null;$lastChanceEvent=$null
-    $applicationExceptionCount=0;$handlerEntryCount=0;$singleStepCount=0
-    $handlerPatchInstalled=$false;$handlerPatchArmed=$false;$handlerStepPending=$false
+    $applicationExceptionCount=0;$handlerEntryCount=0;$instructionStepCount=0;$singleStepCount=0;$handlerReturnCount=0
+    $handlerPatchInstalled=$false;$handlerPatchArmed=$false;$handlerStepPending=$false;$handlerReturnPending=$false
+    $handlerEntryRsp=[UInt64]0;$handlerReturnAddress=[UInt64]0
     $targetModuleMatched=$false;$targetModuleBase=[UInt64]0;$handlerAddress=[UInt64]0;$nativeWorkerThreadId=[UInt32]0
     $initialBreakpointConsumed=$false;$exitSeen=$false;$exitCode=[UInt32]::MaxValue
     $processId=[UInt32]0;$initialThreadId=[UInt32]0;$exceptionThreadId=[UInt32]0
@@ -1353,8 +1354,14 @@ $report=[pscustomobject][ordered]@{
     debugger_context_architecture='AMD64';debugger_context_size=1232;debugger_context_alignment=16
     handler_return_value_eax=1;handler_return_semantics='ExceptionContinueSearch'
     no_raise_handler_entries=$control.handler_entry_count
-    single_frame_handler_entries=$single.handler_entry_count;single_frame_single_steps=$single.single_step_count
-    multi_frame_handler_entries=$multi.handler_entry_count;multi_frame_single_steps=$multi.single_step_count
+    single_frame_handler_entries=$single.handler_entry_count
+    single_frame_instruction_steps=$single.instruction_step_count
+    single_frame_single_steps=$single.single_step_count
+    single_frame_continue_search_returns=$single.handler_return_count
+    multi_frame_handler_entries=$multi.handler_entry_count
+    multi_frame_instruction_steps=$multi.instruction_step_count
+    multi_frame_single_steps=$multi.single_step_count
+    multi_frame_continue_search_returns=$multi.handler_return_count
     no_raise_child_exit_code=$control.exit_code;single_child_exit_code=$single.exit_code;multi_child_exit_code=$multi.exit_code
     no_raise_target_module_base_hex=$control.target_module_base_hex
     single_target_module_base_hex=$single.target_module_base_hex
