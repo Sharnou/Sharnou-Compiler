@@ -173,7 +173,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $sections=@()
  for($i=0;$i -lt $n;$i++){
   $h=$st+$i*40
-  $sections+=,[pscustomobject]@{name=[Text.Encoding]::ASCII.GetString($pe,$h,8).Trim([char[]]@(0));virtual_size=(Read-U32 $pe ($h+8));rva=(Read-U32 $pe ($h+12));raw_size=(Read-U32 $pe ($h+16));raw_pointer=(Read-U32 $pe ($h+20));characteristics=(Read-U32 $pe ($h+36))}
+  $sections+=,[pscustomobject]@{header=$h;name=[Text.Encoding]::ASCII.GetString($pe,$h,8).Trim([char[]]@(0));virtual_size=(Read-U32 $pe ($h+8));rva=(Read-U32 $pe ($h+12));raw_size=(Read-U32 $pe ($h+16));raw_pointer=(Read-U32 $pe ($h+20));characteristics=(Read-U32 $pe ($h+36))}
  }
  $text=@($sections|Where-Object {$_.name -ceq '.text'});$idata=@($sections|Where-Object {$_.name -ceq '.idata'})
  if($text.Count -ne 1 -or $idata.Count -ne 1){throw 'Expected exactly one .text and .idata section'}
