@@ -153,7 +153,9 @@ function Get-SdkDispatcherLayout([string]$HeaderPath) {
     if(-not(Test-Path -LiteralPath $HeaderPath -PathType Leaf)){throw "Pinned SDK header is missing: $HeaderPath"}
     $header=[IO.File]::ReadAllText($HeaderPath)
     $clean=[regex]::Replace($header,'(?s)/\*.*?\*/|//[^\r\n]*',' ')
-    $pattern='(?is)typedef\s+struct\s+_DISPATCHER_CONTEXT\s*\{(?<body>.*?)\}\s*DISPATCHER_CONTEXT\s*,\s*\*PDISPATCHER_CONTEXT\s*;'
+    # Match the tagged struct body independently of whether winnt.h uses
+    # a combined typedef or a forward-declaration plus a separate typedef alias.
+    $pattern='(?is)\bstruct\s+_DISPATCHER_CONTEXT\s*\{(?<body>.*?)\}'
     $definitions=[regex]::Matches($clean,$pattern)
     if($definitions.Count -lt 1 -or $definitions.Count -gt 4){throw "Expected 1..4 SDK DISPATCHER_CONTEXT declarations; found $($definitions.Count)."}
     $names=@('ControlPc','ImageBase','FunctionEntry','EstablisherFrame','TargetIp','ContextRecord','LanguageHandler','HandlerData','HistoryTable','ScopeIndex','Fill0')
