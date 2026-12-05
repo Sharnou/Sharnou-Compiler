@@ -1,8 +1,8 @@
 # AI Session State - Sharnou Compiler
 
-**Last updated:** 2026-12-04 Africa/Cairo
+**Last updated:** 2026-12-05 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
-**Branch:** `nc3b/readiness-audit`  
+**Branch:** `nc/nc-3b-4c-2-through-4g-roadmap` (docs-only branch stacked on C1 exact head)  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
 
 > This file is the live status snapshot, not a claim that the AI can monitor the repository in the background. Update it at the end of every completed AI work session.
@@ -11,14 +11,14 @@
 
 - **Accepted project direction:** self-contained Sharnou compiler, PE32+ linker, runtime/standard library, Engine, IDE, and Honour War for Windows x64.
 - **User-reported completed history:** Milestones 1-6 passed on the user's Windows PC.
-- **Current development focus:** NC.3B readiness audit remains `NO_GO_FOR_CPUID_EXECUTION`; actual CPUID/XGETBV emission and execution are unauthorized. NC.3B.1 fixed the page-probe prologue. Final NC.3B candidate head `2e303b5f27ca2da9a527b2a68dd23fbf015bebc1` passed Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013): NC.3A contract 62/62; R2.6 170/170; R2.7 158/158; frozen Stage 7A 23/23; separate stack-probe 4/4; 124-input exact-head evidence binding. Run [47352333682](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47352333682) on code/test head `1d18c5110fa23061510c86f928b3da0a9d985256` passed DLL profile 26/26, host 33/33, String ABI 11/11, Stage 7A 23/23 and stack-probe 4/4. Remaining gates: RBX nonvolatile preservation, Windows x64 unwind policy, and four-register request/result buffer ABI. The only program permitted to be downloaded and installed on the user's PC is **Sharnou Engine.exe**; no other standalone program/tool/package/driver/third-party executable is permitted. REA remains mandatory for any external source/data copyright, license, notice, attribution and provenance review. AOCL SimNow remains quarantined; no vendor contact. E.3.6.5 source admission remains BLOCKED; E.3.6.6 BLOCKED; E.3.6.7 0 / NOT_FROZEN; Decoder A/B NOT AUTHORIZED; DPRB NOT RUN; E.3.6.11 NOT COMPLETE.
+- **Current development focus:** Windows x64 SEH chain NC.3B.4. C1 native personality ABI passed exact-head Windows CI 41/41 at `3e7d0217ab40f48404d91a00fcd04c31c10c0e01` (run 47464161081); PR #172 remains OPEN/DRAFT/UNMERGED. C2 is next; C3-C4 and 4D-4G are separately gated. The NC.3B CPUID decision remains NO_GO_FOR_CPUID_EXECUTION; no CPUID/XGETBV was executed. E.3.6.5–E.3.6.11 source/corpus blockers remain unchanged.
 - **Persistent AI status tracker:** [GitHub issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8); update its body and this file after every completed AI generation/repair session.
 - **Actionable blockers:** [Issue #1 - Windows x64 ABI and R25-R4 provenance](https://github.com/Sharnou/Sharnou-Compiler/issues/1); [Issue #9 - frozen 83-case baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9); [Issue #10 - user-local Milestone 7A acceptance](https://github.com/Sharnou/Sharnou-Compiler/issues/10); [Issue #14 - autonomous SharnouDevAgent](https://github.com/Sharnou/Sharnou-Compiler/issues/14); [Issue #133 - E.3.6.5 normative-source eligibility](https://github.com/Sharnou/Sharnou-Compiler/issues/133).
 - **Milestone 7A repository implementation:** present on the `Sharnou-Compiler` branch; implementation commit `943d24d857b89b9b30a426c8fb4025c05413d6a8`.
 - **Plan-map documentation commits:** `c403b4b725200000ba89944798a4bcca618c9885` (AI preflight), `5a5b2c89d0c0c0a4d85bb4111ecb145a83be7cb9` (master plan), `aeb086429bc98e5094bf4d881c02b9100e4cb893` (issue register), and `e47dd7d5634ed5ccc9302d2d59241790f6de3bdc` (README links). The current state file was subsequently updated to include GitHub issue numbers.
 - **Milestone 7A Windows CI:** default run [46366900353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46366900353) passed 23/23 on exact HEAD `66f44eaa354df93e373b02d81ccced002b3ec56a` (job `141674577333`); 8 positive runtime, 12 negative diagnostic, 3 instruction-presence checks. User-local acceptance remains NOT REPORTED.
 - **Frozen 83-case repository baseline:** PR #6 head `9dfe1bc09685a6f7deb9d29b5192b1aae0686039` passes 83/83 in run [44700641397](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641397), and Stage 7A 23/23 in run [44700641419](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641419) on the same head. PR #6 is OPEN / UNMERGED and 15 ahead / 73 behind at audit start; the baseline is absent from default. The manifest's original-manifest verification flag is unsupported until the original `SHA256SUMS.txt` is independently checked.
-- **Next action:** execute NC.1–NC.2 from `Docs/H4.0-E.3.6.5.6-AMD-ROCm-GitHub-Only-Source-Pivot.md`: establish a pinned repository/file-level license and provenance ledger, then isolate the AOCL-Utils CPUID code files whose explicit headers authorize reuse. Keep its mock CPUID data quarantined until its independent provenance and licensing are verified. Do not contact Intel or AMD. Do not promote any implementation-derived records into E.3.6.7 normative corpus.
+- **Next action:** start NC.3B.4C.2 from the exact qualified C1 head; implement a test-only debugger-observed frame-dispatch fixture, then require exact-head Windows evidence before C3. See `Docs/NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md` and issues #173–#179.
 
 ## Verified project history (as reported by the user)
 
@@ -2852,3 +2852,17 @@ No source was copied into Sharnou. The files are not a compiler/runtime dependen
 - NC.3A suite was added to the NC.3B branch workflow and rerun against the candidate head. It is static schema/semantic contract validation and does not execute CPUID/XGETBV or change affinity.
 - NC.3B.1 stack probe remains WINDOWS_CI_PASS_PAGE_PROBE_AND_LARGE_FRAME; tested frame 0x36A0, output 300. Separate DLL/host/ABI qualification remains 26/26, 33/33, 11/11, Stage 7A 23/23, stack-probe 4/4 on code/test head 1d18c5110fa23061510c86f928b3da0a9d985256.
 - The NC.3B decision is still NO_GO_FOR_CPUID_EXECUTION. RBX preservation, unwind policy, and wire ABI still block CPUID. Next is NC.3B.2 RBX preservation/caller sentinel; then NC.3B.3 unwind; NC.3B.4 wire ABI; NC.3B.5 emitter fixture with execution disabled; NC.3B.6 GO/NO-GO.
+
+
+
+## Latest session — Windows x64 SEH C1 qualification and next-milestone generation — 2026-12-05
+
+- Starting implementation head: `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`, branch `nc/nc-3b-4c-1-native-seh-personality`; C1 PR #172 OPEN / DRAFT / UNMERGED.
+- C1 Windows exact-head run [47464161081](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47464161081), job `145496809248`: SUCCESS; 41 PASS / 0 FAIL. Artifact 15908777508, SHA-256 `fc67c60febbf3316a0de961e5e6992867e87043009e927e2a92dc3ff2ad26cd8`; C1 report SHA-256 `655787f05a302648ebe410516c049a65b9f0e5250e0af804b9faad7b6c7855f4`.
+- Same-head inherited evidence: B1 46/46; B2 74/74; B3 32/32 with 22 mutation rejections; B4.4 42/42; NC.3B.3F aggregate acceptance passed. Direct C1 ABI proof is not OS dispatch.
+- Created the C1-G roadmap and milestone issues #173–#179. Next executable target: 4C.2 real OS dispatcher invocation. C3 must independently prove a documented unwind API and the actual final PE import table; C4 must prove UHANDLER cleanup exactly once; 4D-4G are strictly downstream.
+- C2 plan uses a test-only personality-entry INT3 observed by a parent debugger, with the original RaiseException continued as DBG_EXCEPTION_NOT_HANDLED and only the exact handler breakpoint consumed as DBG_CONTINUE. This is test-only instrumentation, not a production personality mechanism.
+- The official Microsoft Learn API requirements currently list RtlUnwind/RtlUnwindEx with Kernel32.dll/Kernel32.lib, but final import-table inspection and Windows symbol resolution remain mandatory; no guessed import is accepted.
+- Changed paths on the roadmap branch: `Docs/NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md`, `Docs/NC.3B.4C.1-Native-Windows-x64-SEH-Personality-ABI.md`, `Docs/AI-DEVELOPMENT-PLAN.md`, `Docs/AI-ISSUE-REGISTER.md`, and `README.md`, plus this session-state file. The branch is docs/governance only and is stacked on the C1 exact candidate.
+- No compiler, PE linker/verifier, runtime, test, fixture, workflow or game source was changed in this session. No native build or test was executed by the assistant. Evidence is repository/static review plus inspected Windows CI run 47464161081; all C2-G implementations/tests are NOT STARTED or blocked on predecessor gates.
+- PR #172 and PRs #167–#171 remain OPEN / DRAFT / UNMERGED. No merge, release, default-branch promotion, CPUID or XGETBV is authorized. The M1-M6 83-case suite must be present/hash-pinned before 4G can claim frozen-regression parity.
