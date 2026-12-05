@@ -441,14 +441,16 @@ function Read-FinalImage([string]$DllPath) {
     $ledgerPath=$DllPath+'.nc3b3a.json'
     $manifestPath=$DllPath+'.unwindinfo.json'
     $linkPath=$DllPath+'.unwind-linkmap.json'
+    $nativeManifestPath=$DllPath+'.native-seh-personality.json'
     $raiseSidecarPath=$DllPath+'.native-seh-raiseexception-callsite.json'
     $unwindSidecarPath=$DllPath+'.native-seh-rtlunwindex-callsite.json'
-    foreach($path in @($ledgerPath,$manifestPath,$linkPath,$raiseSidecarPath,$unwindSidecarPath)){
+    foreach($path in @($ledgerPath,$manifestPath,$linkPath,$nativeManifestPath,$raiseSidecarPath,$unwindSidecarPath)){
         if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "C3.1 final image sidecar is missing: $path"}
     }
     $ledger=Get-Content -LiteralPath $ledgerPath -Raw|ConvertFrom-Json
     $manifest=Get-Content -LiteralPath $manifestPath -Raw|ConvertFrom-Json
     $link=Get-Content -LiteralPath $linkPath -Raw|ConvertFrom-Json
+    $nativeManifest=Get-Content -LiteralPath $nativeManifestPath -Raw|ConvertFrom-Json
     $raiseCall=Get-Content -LiteralPath $raiseSidecarPath -Raw|ConvertFrom-Json
     $unwindCall=Get-Content -LiteralPath $unwindSidecarPath -Raw|ConvertFrom-Json
     $peHash=Get-BytesSha256 $bytes
@@ -458,9 +460,17 @@ function Read-FinalImage([string]$DllPath) {
     if($raiseCall.final_pe_sha256 -cne $peHash -or $unwindCall.final_pe_sha256 -cne $peHash -or $link.pe_sha256 -cne $peHash){
         throw 'C3.1 PE hash differs from one or more callsite/link sidecars.'
     }
+    if($nativeManifest.source_commit -cne $sourceHead -or -not [bool]$nativeManifest.catch_scope_selection_test_enabled -or
+       $nativeManifest.api_invocation_enabled -eq $true -or $nativeManifest.native_dispatch_enabled -or
+       $nativeManifest.catch_transfer_enabled -or $nativeManifest.cleanup_execution_enabled -or
+       $nativeManifest.cpuid_executed -or $nativeManifest.xgetbv_executed){throw 'C3.1 native personality manifest does not identify the explicit observer-only test profile.'}
+    $manifestPersonality=@($nativeManifest.exports|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'})
+    if($manifestPersonality.Count -ne 1 -or $manifestPersonality[0].bytes_hex -cne 'b801000000ccc3' -or $manifestPersonality[0].size_bytes -ne 7){
+        throw 'C3.1 native personality manifest does not bind the exact MOV EAX,1; INT3; RET observer leaf.'
+    }
     if($raiseCall.imported_dll -cne 'KERNEL32.dll' -or $raiseCall.imported_symbol -cne 'RaiseException' -or
        $unwindCall.imported_dll -cne 'KERNEL32.dll' -or $unwindCall.imported_symbol -cne 'RtlUnwindEx' -or
-       $unwindCall.api_invocation_enabled -eq $true){throw 'C3.1 import callsite sidecars do not preserve the import-only/no-invocation contract.'}
+       $unwindCall.api_invocation_enabled -eq $true -or $unwindCall.api_executed -eq $true){throw 'C3.1 import callsite sidecars do not preserve the import-only/no-invocation contract.'}
     $raiseCallRva=[UInt32]$raiseCall.callsite_rva
     $unwindCallRva=[UInt32]$unwindCall.callsite_rva
     if($raiseCallRva -ne ([UInt64]$text.rva+[UInt64]$raiseCall.callsite_code_offset) -or
@@ -502,6 +512,7 @@ function Read-FinalImage([string]$DllPath) {
         if($begin -eq [UInt32]$ownerBegin -and $end -eq [UInt32]$ownerEnd){$ownerRows.Add($row)}
     }
     if($ownerRows.Count -ne 1){throw 'C3.1 EHANDLER owner has no unique .pdata RUNTIME_FUNCTION row.'}
+    if([UInt64]$ownerRows[0].begin_rva -ne $ownerBegin -or [UInt64]$ownerRows[0].end_rva -ne $ownerEnd){throw 'C3.1 active .pdata row does not match the owner function range.'}
     $ownerRuntime=$ownerRows[0]
     $unwindOffset=Convert-RvaToOffset $ownerRuntime.unwind_rva 4 $sections $bytes.Length
     $unwindHeader=$bytes[$unwindOffset]
@@ -937,13 +948,13 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                         throw 'C3.1 live HandlerData extent overflows or escapes SizeOfImage.'
                     }
                     $remoteFunctionEntry=Read-RemoteBytes $Native $process $dispatcher.FunctionEntry 12
-                    if(-not [Linq.Enumerable]::SequenceEqual([byte[]]$remoteFunctionEntry,[byte[]]$Image.function_entry_bytes)){
+                    if((Get-BytesSha256 $remoteFunctionEntry) -cne (Get-BytesSha256 ([byte[]]$Image.function_entry_bytes))){
                         throw 'C3.1 live RUNTIME_FUNCTION row bytes differ from the independently parsed raw .pdata row.'
                     }
                     $remoteHandlerData=Read-RemoteBytes $Native $process $dispatcher.HandlerData $Image.handler_data_size
                     $remoteHandlerHash=Get-BytesSha256 $remoteHandlerData
                     if($remoteHandlerHash -cne $Image.handler_data_sha256 -or
-                       -not [Linq.Enumerable]::SequenceEqual([byte[]]$remoteHandlerData,[byte[]]$Image.handler_data_bytes)){
+                       (Get-BytesSha256 $remoteHandlerData) -cne (Get-BytesSha256 ([byte[]]$Image.handler_data_bytes))){
                         throw 'C3.1 live DispatcherContext.HandlerData differs from the exact raw PE .xdata scope bytes.'
                     }
                     $contextBefore=Read-RemoteBytes $Native $process $dispatcher.ContextRecord 1232
@@ -1045,6 +1056,10 @@ function Record-C31([string]$Name,[bool]$Passed,[string]$Detail=''){
 
 $c30=Get-Content -LiteralPath $c30ReportPath -Raw|ConvertFrom-Json
 $c30ReportSha=(Get-FileHash -LiteralPath $c30ReportPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$c30PePath=Join-Path $repoRoot 'Build\NC3B\SEH4C3\CatchTransferImportOwner.dll'
+if(-not(Test-Path -LiteralPath $c30PePath -PathType Leaf)){throw 'C3.1 C3.0 predecessor final PE is missing.'}
+$c30PeSha=(Get-FileHash -LiteralPath $c30PePath -Algorithm SHA256).Hash.ToLowerInvariant()
+if($c30PeSha -cne $c30.final_pe_sha256){throw 'C3.1 C3.0 predecessor final PE does not match its accepted report SHA-256.'}
 if($c30.source_commit -cne $sourceHead -or $c30.workflow_commit -cne $sourceHead -or
    $c30.qualified_parent_c2c -cne $c2cQualifiedHead -or
    $c30.result -cne 'PASS_C3_API_IMPORT_ADMISSION' -or
