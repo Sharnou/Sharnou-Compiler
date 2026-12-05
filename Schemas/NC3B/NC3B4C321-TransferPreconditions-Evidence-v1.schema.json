@@ -1,0 +1,573 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NC.3B.4C.3.2.1 Transfer Preconditions and Windows x64 ABI Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "milestone",
+    "source_commit",
+    "workflow_commit",
+    "qualified_c31_commit",
+    "qualified_c30_commit",
+    "qualified_c2c_commit",
+    "platform",
+    "architecture",
+    "windows_sdk_version",
+    "winnt_header_sha256",
+    "c31_report_sha256",
+    "c30_report_sha256",
+    "callback_snapshot_sha256",
+    "callback",
+    "abi_probe",
+    "arguments",
+    "mutation_rejections",
+    "mutations",
+    "passed",
+    "failed",
+    "total",
+    "assertions",
+    "preconditions_validated",
+    "api_invocation_enabled",
+    "api_executed",
+    "context_modified",
+    "transfer_performed",
+    "cleanup_executed",
+    "exception_object_lifecycle_enabled",
+    "production_dispatch_enabled",
+    "cpuid_executed",
+    "xgetbv_executed",
+    "result"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "milestone": {
+      "const": "NC.3B.4C.3.2.1"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "workflow_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "qualified_c31_commit": {
+      "const": "5a7bf45c601f0f3895942fa6adc0bb8d671fb774"
+    },
+    "qualified_c30_commit": {
+      "const": "db0732c287f7739007eaa447ae27bef44b52fe9"
+    },
+    "qualified_c2c_commit": {
+      "const": "2035d416bc5997175ad9a6f126fd1832d0db5dd9"
+    },
+    "platform": {
+      "const": "Windows Server 2025"
+    },
+    "architecture": {
+      "const": "AMD64"
+    },
+    "windows_sdk_version": {
+      "const": "10.0.26100.0"
+    },
+    "winnt_header_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "c31_report_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "c30_report_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "callback_snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "callback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "invocation_id",
+        "process_id",
+        "thread_id",
+        "exception_record_pointer_hex",
+        "exception_record_prefix_hex",
+        "exception_record_prefix_sha256",
+        "exception_code_hex",
+        "exception_flags_hex",
+        "establisher_frame_hex",
+        "target_frame_hex",
+        "target_ip_hex",
+        "context_r8_pointer_hex",
+        "dispatcher_context_pointer_hex",
+        "dispatcher_context_record_pointer_hex",
+        "context_sha256_before",
+        "context_sha256_after",
+        "dispatcher_context_sha256_before",
+        "dispatcher_context_sha256_after",
+        "image_base_hex",
+        "image_size",
+        "final_pe_sha256",
+        "selected_scope_index",
+        "selected_function_symbol",
+        "selected_function_id",
+        "handler_begin_rva",
+        "handler_end_rva",
+        "ownership_match_count",
+        "runtime_function_match_count",
+        "target_section_executable",
+        "context_argument_source",
+        "callback_return_disposition",
+        "captured_while_callback_suspended",
+        "borrowed_pointers_retained"
+      ],
+      "properties": {
+        "invocation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "process_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "thread_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "exception_record_pointer_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "exception_record_prefix_hex": {
+          "const": "010053e081000000"
+        },
+        "exception_record_prefix_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "exception_code_hex": {
+          "const": "0xE0530001"
+        },
+        "exception_flags_hex": {
+          "const": "0x00000081"
+        },
+        "establisher_frame_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "target_frame_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "target_ip_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "context_r8_pointer_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "dispatcher_context_pointer_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "dispatcher_context_record_pointer_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "context_sha256_before": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "context_sha256_after": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "dispatcher_context_sha256_before": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "dispatcher_context_sha256_after": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "image_base_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "image_size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "final_pe_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "selected_scope_index": {
+          "const": 2
+        },
+        "selected_function_symbol": {
+          "const": "CatchSiblingLow"
+        },
+        "selected_function_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "handler_begin_rva": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{8}$"
+        },
+        "handler_end_rva": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{8}$"
+        },
+        "ownership_match_count": {
+          "const": 1
+        },
+        "runtime_function_match_count": {
+          "const": 1
+        },
+        "target_section_executable": {
+          "const": true
+        },
+        "context_argument_source": {
+          "const": "CALLBACK_ARGUMENT_R8"
+        },
+        "callback_return_disposition": {
+          "const": "ExceptionContinueSearch"
+        },
+        "captured_while_callback_suspended": {
+          "const": true
+        },
+        "borrowed_pointers_retained": {
+          "const": false
+        }
+      }
+    },
+    "abi_probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "final_pe_path",
+        "final_pe_sha256",
+        "callsite_sidecar_path",
+        "callsite_sidecar_sha256",
+        "imported_dll",
+        "imported_symbol",
+        "imported_symbols",
+        "import_directory_rva",
+        "import_directory_size",
+        "iat_directory_rva",
+        "iat_directory_size",
+        "rtlunwindex_iat_rva",
+        "iat_module_base_hex",
+        "iat_slot_address_hex",
+        "iat_target_hex",
+        "kernel32_export_hex",
+        "live_iat_resolution_verified",
+        "callsite_rva",
+        "callsite_bytes_hex",
+        "callsite_prefix_hex",
+        "callsite_suffix_hex",
+        "callsite_target_rva",
+        "callsite_stack_allocation_bytes",
+        "caller_shadow_space_bytes",
+        "stack_argument_bytes",
+        "argument_count",
+        "register_markers",
+        "stack_markers",
+        "abi_probe_only",
+        "owner_export_invoked",
+        "api_invocation_enabled",
+        "api_executed"
+      ],
+      "properties": {
+        "final_pe_path": {
+          "const": "Build/NC3B/SEH4C321/TransferAbiOwner.dll"
+        },
+        "final_pe_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "callsite_sidecar_path": {
+          "const": "Build/NC3B/SEH4C321/TransferAbiOwner.dll.native-seh-rtlunwindex-callsite.json"
+        },
+        "callsite_sidecar_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "imported_dll": {
+          "const": "KERNEL32.dll"
+        },
+        "imported_symbol": {
+          "const": "RtlUnwindEx"
+        },
+        "imported_symbols": {
+          "const": [
+            "RaiseException",
+            "RtlUnwindEx"
+          ]
+        },
+        "import_directory_rva": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{8}$"
+        },
+        "import_directory_size": {
+          "const": 40
+        },
+        "iat_directory_rva": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{8}$"
+        },
+        "iat_directory_size": {
+          "const": 24
+        },
+        "rtlunwindex_iat_rva": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{8}$"
+        },
+        "iat_module_base_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "iat_slot_address_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "iat_target_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "kernel32_export_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "live_iat_resolution_verified": {
+          "const": true
+        },
+        "callsite_rva": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{8}$"
+        },
+        "callsite_bytes_hex": {
+          "type": "string",
+          "pattern": "^ff15[0-9a-f]{8}$"
+        },
+        "callsite_prefix_hex": {
+          "const": "48b9222222221111111148ba444444443333333349b8666666665555555549b931554f4e524148534883ec3048b88888888877777777488944242031c04889442428"
+        },
+        "callsite_suffix_hex": {
+          "const": "4883c43031c0"
+        },
+        "callsite_target_rva": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{8}$"
+        },
+        "callsite_stack_allocation_bytes": {
+          "const": 48
+        },
+        "caller_shadow_space_bytes": {
+          "const": 32
+        },
+        "stack_argument_bytes": {
+          "const": 16
+        },
+        "argument_count": {
+          "const": 6
+        },
+        "register_markers": {
+          "const": [
+            "RCX=0x1111111122222222",
+            "RDX=0x3333333344444444",
+            "R8=0x5555555566666666",
+            "R9=0x534841524E4F5531"
+          ]
+        },
+        "stack_markers": {
+          "const": [
+            "[RSP+0x20]=0x7777777788888888",
+            "[RSP+0x28]=0x0000000000000000"
+          ]
+        },
+        "abi_probe_only": {
+          "const": true
+        },
+        "owner_export_invoked": {
+          "const": false
+        },
+        "api_invocation_enabled": {
+          "const": false
+        },
+        "api_executed": {
+          "const": false
+        }
+      }
+    },
+    "arguments": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_frame",
+        "target_ip",
+        "exception_record",
+        "return_value",
+        "context_record",
+        "history_table"
+      ],
+      "properties": {
+        "target_frame": {
+          "$ref": "#/$defs/argument"
+        },
+        "target_ip": {
+          "$ref": "#/$defs/argument"
+        },
+        "exception_record": {
+          "$ref": "#/$defs/argument"
+        },
+        "return_value": {
+          "$ref": "#/$defs/argument"
+        },
+        "context_record": {
+          "$ref": "#/$defs/argument"
+        },
+        "history_table": {
+          "$ref": "#/$defs/argument"
+        }
+      }
+    },
+    "mutation_rejections": {
+      "type": "integer",
+      "minimum": 25
+    },
+    "mutations": {
+      "type": "array",
+      "minItems": 25,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "rejected",
+          "reason"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rejected": {
+            "const": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "passed": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "failed": {
+      "const": 0
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "assertions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "result",
+          "detail"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result": {
+            "const": "PASS"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "preconditions_validated": {
+      "const": true
+    },
+    "api_invocation_enabled": {
+      "const": false
+    },
+    "api_executed": {
+      "const": false
+    },
+    "context_modified": {
+      "const": false
+    },
+    "transfer_performed": {
+      "const": false
+    },
+    "cleanup_executed": {
+      "const": false
+    },
+    "exception_object_lifecycle_enabled": {
+      "const": false
+    },
+    "production_dispatch_enabled": {
+      "const": false
+    },
+    "cpuid_executed": {
+      "const": false
+    },
+    "xgetbv_executed": {
+      "const": false
+    },
+    "result": {
+      "const": "PASS_C321_TRANSFER_PRECONDITIONS_ABI"
+    }
+  },
+  "$defs": {
+    "argument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "location",
+        "value_hex",
+        "source"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

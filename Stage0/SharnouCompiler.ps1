@@ -11,6 +11,7 @@ param(
     [switch] $EnableNativeSehRaiseExceptionTest,
     [switch] $EnableNativeSehCatchTransferImportTest,
     [switch] $EnableNativeSehCatchScopeSelectionTest,
+    [switch] $EnableNativeSehTransferPreconditionsTest,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -22,6 +23,7 @@ $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
 $script:NativeSehRaiseExceptionTestEnabled = [bool]$EnableNativeSehRaiseExceptionTest
 $script:NativeSehCatchTransferImportTestEnabled = [bool]$EnableNativeSehCatchTransferImportTest
 $script:NativeSehCatchScopeSelectionTestEnabled = [bool]$EnableNativeSehCatchScopeSelectionTest
+$script:NativeSehTransferPreconditionsTestEnabled = [bool]$EnableNativeSehTransferPreconditionsTest
 $script:NativeSehRaiseExceptionOwnerSymbol = ''
 $script:NativeSehRaiseExceptionCode = [UInt32]::Parse('E0530001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $script:NativeSehRaiseCallSites = [System.Collections.Generic.List[object]]::new()
@@ -69,6 +71,10 @@ if ($script:NativeSehCatchScopeSelectionTestEnabled) {
     if (-not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled) {
         throw '-EnableNativeSehCatchScopeSelectionTest requires the native personality, RaiseException test import, and C3.0 two-import profile.'
     }
+}
+if ($script:NativeSehTransferPreconditionsTestEnabled) {
+    if (-not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled) { throw '-EnableNativeSehTransferPreconditionsTest requires the native personality and C3.0 two-import test profile.' }
+    if ($script:NativeSehCatchScopeSelectionTestEnabled) { throw 'C3.2.1 static ABI probe must be separate from the C3.1 live catch-scope fixture.' }
 }
 if ($script:NativeSehCatchTransferImportTestEnabled) {
     if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehCatchTransferImportTest is restricted to -OutputKind DynamicLibrary.' }
@@ -948,16 +954,29 @@ function Emit-BuiltinCall {
                 throw 'C3.0 RtlUnwindEx import callsite escaped its mapped EHANDLER owner frame.'
             }
             if ($script:NativeSehUnwindCallSites.Count -ne 0) { throw 'C3.0 permits exactly one emitted RtlUnwindEx import callsite.' }
-            # This opt-in intrinsic exists only to emit and inspect the real Kernel32 import/callsite.
-            # No C3.0 test invokes the owner export; the six zero arguments are never executed.
-            Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))       # EAX = 0 (test sentinel only)
-            Emit-Bytes -Bytes ([byte[]]@(0x31,0xC9))       # RCX = TargetFrame (NULL)
-            Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2))       # RDX = TargetIp (NULL)
-            Emit-Bytes -Bytes ([byte[]]@(0x45,0x31,0xC0))  # R8D = ExceptionRecord (NULL)
-            Emit-Bytes -Bytes ([byte[]]@(0x45,0x31,0xC9))  # R9D = ReturnValue (NULL)
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x30)) # 32-byte shadow + 16-byte stack argument area
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x20)) # ContextRecord (stack arg 5) = NULL
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x28)) # HistoryTable (stack arg 6) = NULL
+            # C3.0's original all-zero import probe stays unchanged by default.
+            # C3.2.1 emits distinct markers only in a static DLL that is load-tested
+            # but whose exported owner function is never invoked.
+            if ($script:NativeSehTransferPreconditionsTestEnabled) {
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9,0x22,0x22,0x22,0x22,0x11,0x11,0x11,0x11)) # RCX TargetFrame
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA,0x44,0x44,0x44,0x44,0x33,0x33,0x33,0x33)) # RDX TargetIp
+                Emit-Bytes -Bytes ([byte[]]@(0x49,0xB8,0x66,0x66,0x66,0x66,0x55,0x55,0x55,0x55)) # R8 ExceptionRecord
+                Emit-Bytes -Bytes ([byte[]]@(0x49,0xB9,0x31,0x55,0x4F,0x4E,0x52,0x41,0x48,0x53)) # R9 ReturnValue sentinel
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x30)) # shadow space + two stack args
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8,0x88,0x88,0x88,0x88,0x77,0x77,0x77,0x77)) # ContextRecord marker
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x20)) # [RSP+20h] argument 5
+                Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x28)) # [RSP+28h] NULL HistoryTable
+            } else {
+                Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+                Emit-Bytes -Bytes ([byte[]]@(0x31,0xC9))
+                Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2))
+                Emit-Bytes -Bytes ([byte[]]@(0x45,0x31,0xC0))
+                Emit-Bytes -Bytes ([byte[]]@(0x45,0x31,0xC9))
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x30))
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x20))
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x28))
+            }
             $unwindCallOffset = [int]$script:Code.Count
             Emit-CallIat -TargetRva ([UInt32]0x30A8) # C3.0 two-import profile: second KERNEL32 thunk
             Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x30))
@@ -975,6 +994,12 @@ function Emit-BuiltinCall {
                 stack_allocation_bytes = 48
                 call_instruction = 'FF 15 disp32'
                 api_invocation_enabled = $false
+                api_executed = $false
+                abi_probe_only = [bool]$script:NativeSehTransferPreconditionsTestEnabled
+                context_record_argument_source = 'CALLBACK_ARGUMENT_R8'
+                return_value_sentinel_hex = if ($script:NativeSehTransferPreconditionsTestEnabled) { '0x534841524E4F5531' } else { '' }
+                abi_probe_register_markers = if ($script:NativeSehTransferPreconditionsTestEnabled) { @('RCX=0x1111111122222222','RDX=0x3333333344444444','R8=0x5555555566666666','R9=0x534841524E4F5531') } else { @() }
+                abi_probe_stack_markers = if ($script:NativeSehTransferPreconditionsTestEnabled) { @('[RSP+0x20]=0x7777777788888888','[RSP+0x28]=0x0000000000000000') } else { @() }
             })
             return
         }
@@ -2780,6 +2805,11 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
             owner_handler_rva=[UInt32]$linkedOwner[0].handler_rva
             api_invocation_enabled=$false
             api_executed=$false
+            abi_probe_only=[bool]$unwindCallRecord.abi_probe_only
+            context_record_argument_source=[string]$unwindCallRecord.context_record_argument_source
+            return_value_sentinel_hex=[string]$unwindCallRecord.return_value_sentinel_hex
+            abi_probe_register_markers=@($unwindCallRecord.abi_probe_register_markers)
+            abi_probe_stack_markers=@($unwindCallRecord.abi_probe_stack_markers)
             catch_transfer_enabled=$false
             cleanup_execution_enabled=$false
             cpuid_executed=$false
