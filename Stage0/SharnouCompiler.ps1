@@ -2945,6 +2945,7 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         [IO.File]::WriteAllText($outputFullPath + '.native-seh-rtlunwindex-callsite.json',($unwindCallsiteReport|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
     }
 }
+try {
 if ($script:NativeSehLandingContractTestEnabled) {
     if ($script:NativeSehLandingContracts.Count -ne 1) { throw 'C3.2.2-A finalization requires exactly one owner-local landing contract.' }
     $landingRecord = $script:NativeSehLandingContracts[0]
@@ -3023,6 +3024,12 @@ if ($script:NativeSehLandingContractTestEnabled) {
         result='PASS_C322A_STATIC_LANDING_CONTRACT'
     }
     [IO.File]::WriteAllText($outputFullPath + '.native-seh-landing-contract.json',($landingReport|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+}
+} catch {
+    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath, ($outputFullPath + '.native-seh-landing-contract.json'))) {
+        if (Test-Path -LiteralPath $failedOutput) { Remove-Item -LiteralPath $failedOutput -Force -ErrorAction SilentlyContinue }
+    }
+    throw ("C3.2.2-A landing-contract finalization failed closed: {0}" -f $_.Exception.Message)
 }
 
 $outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
