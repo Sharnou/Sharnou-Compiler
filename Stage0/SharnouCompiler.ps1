@@ -1808,9 +1808,11 @@ if ($script:OutputKind -eq 'Executable' -and ($exportedFunctions.Count -gt 0 -or
 }
 if ($script:OutputKind -eq 'DynamicLibrary') {
     if ($exportedFunctions.Count -eq 0) { throw 'DynamicLibrary output requires at least one explicit export fn declaration; the SEH leaf profile does not replace the owned language-function baseline.' }
-    $reservedNativeNames=@('SharnouSehPersonality','SharnouSehAbiProbe','SharnouSehStackProbe')
-    foreach ($reservedName in $reservedNativeNames) {
-        if ($script:Functions.ContainsKey($reservedName)) { throw "Function symbol '$reservedName' is reserved for the NC.3B.4C.1 native SEH leaf profile." }
+    if ($script:NativeSehPersonalityEnabled) {
+        $reservedNativeNames=@('SharnouSehPersonality','SharnouSehAbiProbe','SharnouSehStackProbe')
+        foreach ($reservedName in $reservedNativeNames) {
+            if ($script:Functions.ContainsKey($reservedName)) { throw "Function symbol '$reservedName' is reserved for the NC.3B.4C.1 native SEH leaf profile." }
+        }
     }
     foreach ($exported in $exportedFunctions) {
         $script:SourceDisplay = $exported.ModulePath
