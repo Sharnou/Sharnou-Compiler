@@ -5,7 +5,6 @@ $ErrorActionPreference='Stop'
 
 $repoRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $compiler=Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
-$b2Test=Join-Path $repoRoot 'Tests\Test-NC3B4B2HandlerData.ps1'
 $build=Join-Path $repoRoot 'Build\NC3B\SEH4B2'
 $head=(git -C $repoRoot rev-parse HEAD).Trim()
 if($env:SHARNOU_EXACT_HEAD_SHA -and $head -cne $env:SHARNOU_EXACT_HEAD_SHA){throw 'NC.3B.4B.4 is not running at the bound exact source head.'}
@@ -105,10 +104,6 @@ function New-UnwindContext {
    saved_values=$savedValues
    expected_return=$returnAddress
    expected_establisher=([UInt64]($initialRbp-[UInt64]($frameOffset*16)))
-   cleanup={
-    if($contextRaw -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($contextRaw)}
-    if($stackRaw -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($stackRaw)}
-   }
   }
  }catch{
   if($contextRaw -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($contextRaw)}
@@ -145,9 +140,10 @@ public static class SharnouNativeRtlVirtualUnwind
 try{
  if(-not ('SharnouNativeRtlVirtualUnwind' -as [type])){Add-Type -TypeDefinition $nativeSource -Language CSharp}
  New-Item -ItemType Directory -Path $build -Force|Out-Null
- # The B2 test creates the exact same compiler-generated PE fixture and validates its serialization first.
- & $b2Test
- if(-not $?) { throw 'Predecessor NC.3B.4B.2 serializer and PE fixture generation failed.' }
+ # The workflow's predecessor B2 step has already generated and qualified this exact-head fixture.
+ if(-not(Test-Path -LiteralPath (Join-Path $build 'SEHHandlerDataProbe.dll'))){throw 'Qualified B2 PE fixture is missing.'}
+ if(-not(Test-Path -LiteralPath (Join-Path $build 'SEHHandlerDataProbe.dll.unwindinfo.json'))){throw 'Qualified B2 manifest v3 is missing.'}
+ if(-not(Test-Path -LiteralPath (Join-Path $build 'SEHHandlerDataProbe.dll.unwind-linkmap.json'))){throw 'Qualified B2 PE link-map v3 is missing.'}
 
  $dllPath=Join-Path $build 'SEHHandlerDataProbe.dll'
  $manifest=Get-Content ($dllPath+'.unwindinfo.json') -Raw|ConvertFrom-Json
@@ -203,7 +199,8 @@ try{
       Record-Result "RtlVirtualUnwind restores nonvolatile register $register for $($record.symbol)" ($actual -eq $expected) ("actual=0x{0:X} expected=0x{1:X}" -f $actual,$expected)
      }
     }finally{
-     & $frame.cleanup
+     if($frame.context_raw -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($frame.context_raw)}
+     if($frame.stack_raw -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($frame.stack_raw)}
     }
    }
   }
