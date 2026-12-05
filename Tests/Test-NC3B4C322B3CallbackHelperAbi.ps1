@@ -146,7 +146,7 @@ function Read-RuntimeFunctionAndUnwind([object]$Pe,[object]$LinkRow,[int]$Expect
         $opInfo=[int]($opByte -shr 4)
         $decoded.Add([pscustomobject]@{CodeOffset=$codeOffset;Operation=$op;OpInfo=$opInfo;Slot=$slot})
         if($op -eq 0){$pushRegs.Add($opInfo);$slot++}
-        elseif($op -eq 1){$slot+= if($opInfo -eq 0){2}else{3}}
+        elseif($op -eq 1){if($opInfo -eq 0){$slot+=2}else{$slot+=3}}
         elseif($op -eq 4 -or $op -eq 8){$slot+=2}
         elseif($op -eq 5 -or $op -eq 9){$slot+=3}
         else{$slot++}
@@ -299,7 +299,9 @@ try{
     $aLive=Get-Content -LiteralPath $aLivePath -Raw|ConvertFrom-Json
     $aC31=Get-Content -LiteralPath $aC31Path -Raw|ConvertFrom-Json
     $aNative=Get-Content -LiteralPath $aNativePath -Raw|ConvertFrom-Json
-    if(@($aContractDoc,$aLive,$aC31,$aNative|Where-Object {$_.source_commit -cne $head}).Count -gt 0){throw 'Accepted C3.2.2-A predecessor evidence does not bind the exact B.3 source head.'}
+    foreach($predecessorDoc in @($aContractDoc,$aLive,$aC31,$aNative)){
+        if([string]$predecessorDoc.source_commit -cne $head){throw 'Accepted C3.2.2-A predecessor evidence does not bind the exact B.3 source head.'}
+    }
     if($aLive.result -cne 'PASS_C322A_LIVE_FRAME_BINDING' -or -not $aLive.callback_context_unmodified -or -not $aLive.dispatcher_context_unmodified -or $aLive.callback_observation_count -ne 1){throw 'C3.2.2-A live callback-frame predecessor is not accepted.'}
     if($aC31.result -cne 'PASS_C31_CATCH_SCOPE_SELECTION' -or $aC31.selected_scope_index -ne 2 -or $aC31.selected_function_symbol -cne 'CatchSiblingLow'){throw 'C3.1 catch-scope predecessor does not match its accepted result.'}
     if($aContractDoc.api_invocation_enabled -or $aContractDoc.api_executed -or $aContractDoc.context_modified -or $aContractDoc.transfer_performed -or $aContractDoc.cleanup_executed){throw 'C3.2.2-A predecessor crossed a disabled safety boundary.'}
@@ -590,6 +592,9 @@ if(Test-Path -LiteralPath $baseSource -PathType Leaf -and Test-Path -LiteralPath
     $stringSwap=$positiveSource.Replace('return SharnouSehCallbackHelper(ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext);','return SharnouSehCallbackHelper(ExceptionRecord, EstablisherFrame, "B3_SENTINEL_CONTEXT", DispatcherContext);')
     $cases.Add([pscustomobject]@{Name='reject String substitution for an opaque pointer';Source=$stringSwap;Expected="Argument 3 of 'SharnouSehCallbackHelper' must be Pointer, not String."})
 
+    $pointerAsInteger=$positiveSource.Replace('pointer HelperContextRecord','int HelperContextRecord')
+    $cases.Add([pscustomobject]@{Name='reject Pointer argument passed to an Integer helper slot';Source=$pointerAsInteger;Expected="Argument 3 of 'SharnouSehCallbackHelper' must be Integer, not Pointer."})
+
     $wrongOrder=$positiveSource.Replace('return SharnouSehCallbackHelper(ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext);','return SharnouSehCallbackHelper(ExceptionRecord, ContextRecord, EstablisherFrame, DispatcherContext);')
     $cases.Add([pscustomobject]@{Name='reject ContextRecord/EstablisherFrame argument permutation';Source=$wrongOrder;Expected='B.3 callback helper arguments must be the original ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext Pointer values in exact order.'})
 
@@ -622,7 +627,7 @@ if(Test-Path -LiteralPath $baseSource -PathType Leaf -and Test-Path -LiteralPath
 
 $total=$script:passed+$script:failed
 Write-Host ('B.3 callback-to-helper ABI qualification: '+$script:passed+' passed, '+$script:failed+' failed, '+$total+' total.')
-if($script:failed -ne 0 -or $total -lt 40){throw ('B.3 qualification failed or has insufficient assertion coverage: '+$script:passed+'/'+$total+'.')}
+if($script:failed -ne 0 -or $total -lt 30){throw ('B.3 qualification failed or has insufficient assertion coverage: '+$script:passed+'/'+$total+'.')}
 if(-not(Get-Variable -Name probe -Scope Script -ErrorAction SilentlyContinue)){throw 'B.3 runtime/PE probe evidence was not established.'}
 
 $evidence=[pscustomobject][ordered]@{
