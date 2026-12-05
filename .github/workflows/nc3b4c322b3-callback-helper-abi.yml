@@ -605,7 +605,6 @@ jobs:
             Schemas/NC3B/PE-Runtime-Function-Link-Map-v2.schema.json
           if-no-files-found: warn
           retention-days: 30
-){throw 'B.3 generated callback/helper call is not a decoded direct E8 rel32 call.'}
           if($e.runtime_direct_probe_executed -ne $true -or $e.runtime_direct_probe_is_not_windows_dispatcher_proof -ne $true -or $e.runtime_correct_order_return -ne 1){throw 'B.3 runtime observer-only direct ABI probe is missing or has an invalid disposition.'}
           if(@($e.runtime_sentinel_pointer_hex | Select-Object -Unique).Count -ne 4 -or $e.runtime_swapped_12_return -ne 0 -or $e.runtime_swapped_23_return -ne 0 -or $e.runtime_wrong_first_return -ne 0 -or $e.runtime_wrong_last_return -ne 0){throw 'B.3 runtime pointer identity/order evidence is incomplete.'}
           if($e.helper_call_shadow_space_bytes -ne 32 -or $e.helper_call_stack_allocation_bytes -ne 32 -or $e.helper_call_pre_call_rsp_mod16 -ne 0 -or $e.callback_body_rsp_mod16 -ne 0 -or $e.helper_body_rsp_mod16 -ne 0 -or $e.helper_call_stack_argument_bytes -ne 0){throw 'B.3 shadow-space or pre-CALL/body stack-alignment evidence is invalid.'}
