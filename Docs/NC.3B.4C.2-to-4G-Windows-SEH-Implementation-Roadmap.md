@@ -39,7 +39,7 @@ The complete evidence is in PR #172 and artifact 15908777508. These counts quali
 
 ## 2. Dependency and change-control rules
 
-1. Chain the implementation branches strictly: C2 from the C1 candidate; C3 from qualified C2; C4 from qualified C3; 4D from qualified C4; 4E from qualified 4D; 4F from qualified 4E; 4G from qualified 4F.
+1. Chain the implementation branches strictly: C2A from the exact C1 candidate; C2B from qualified C2A; C2C from qualified C2B; C3 from fully qualified C2; C4 from qualified C3; 4D from qualified C4; 4E from qualified 4D; 4F from qualified 4E; 4G from qualified 4F.
 2. Do not merge a predecessor merely to make a successor branch. Use the exact qualified predecessor head as the next branch base, keep every PR open/draft/unmerged until its own source and evidence review, and record the exact base SHA in every issue and PR.
 3. Every milestone is an implementation plus independent verification plus Windows x64 qualification unit. A successful source-only test, direct callback invocation, RtlVirtualUnwind test or schema check cannot substitute for the required OS dispatch test.
 4. Preserve the ordinary no-SEH/Flags-0 PE output byte-for-byte where the milestone does not intentionally change it. Keep the existing B1-B4.4 and NC.3B.3F regression evidence on the same exact final head.
@@ -47,15 +47,64 @@ The complete evidence is in PR #172 and artifact 15908777508. These counts quali
 6. Do not use MSVC, Clang, Visual Studio, MSBuild, CMake, an external assembler/linker, CRT personality, private NTDLL dispatcher exports, or undocumented structures. Preserve the rule that only Sharnou Engine.exe may be downloaded/installed on the user's PC. No external toolchain may be introduced on CI.
 7. No CPUID/XGETBV work is part of this chain. No default-branch promotion, release, compiler baseline promotion or broad Windows SEH/C++ compatibility claim is authorized by a milestone pass.
 
-## 3. NC.3B.4C.2 — Real Windows frame-based dispatcher invocation
+## 2.1 NC.3B.4C.2A - Bind the C1 personality leaf as an approved EHANDLER target
+
+**Tracking:** [Issue #181](https://github.com/Sharnou/Sharnou-Compiler/issues/181)  
+**Parent:** exact qualified C1 head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01).  
+**Status:** NOT STARTED; blocks C2B and C2C.
+
+### Audit finding
+
+C1 emits `SharnouSehPersonality` as a true native leaf in `ledger.leaf_ranges`; it deliberately has no `RUNTIME_FUNCTION` record. Static review found that the current B1 unwind encoder and the NC.3B.3C PE integrator both resolve HandlerRVA targets only through ordinary `ledger.functions`. They therefore reject this exact C1 personality as the EHANDLER target. Existing B1/B2 handler maps use ordinary function targets, and C1's 41/41 ABI suite did not exercise a handler map. The leaf-target path is unqualified and is a concrete C2 prerequisite gap.
+
+### Required implementation
+
+- Preserve the handler-map owner rule: every function carrying EHANDLER/UHANDLER metadata must be an ordinary owned non-leaf function with its own valid `.pdata` record.
+- Extend handler-target resolution to accept exactly one approved native callback leaf in addition to existing ordinary owned function targets: `SharnouSehPersonality`, kind `native_seh_personality_leaf`.
+- Require a native-personality manifest bound to the same exact source commit, image kind, .text size and .text SHA-256. Verify the manifest entry's symbol, kind, code start/end, size, RVA, bytes and SHA-256 against the ownership ledger leaf range and the actual raw linked PE .text bytes.
+- For the first C2A profile, require the exact C1 leaf bytes `B8 01 00 00 00 C3` (ContinueSearch; RET) and validate that it has no call, stack adjustment or nonvolatile-register save. Do not authorize either ABI/stack probe leaf or arbitrary compiler leafs as callbacks.
+- Update both `Stage0/NC3B3BUnwindEncoder.ps1` and `Stage0/NC3B3CPeExceptionIntegrate.ps1`. The final PE integrator must independently re-read and validate final raw .text bytes, HandlerRVA and manifest binding; it must not trust encoder JSON as its authority.
+- Update the independent raw-PE verifier `Tests/NC3B4B3IndependentSEHVerifier.py` with an independent implementation and malformed-manifest / altered-byte / bad-RVA / wrong-head / arbitrary-leaf negative cases. Do not import or share the encoder's validator code with the independent verifier.
+- Keep the personality leaf out of `.pdata`; do not fabricate a runtime-function entry for a true leaf. Validate that the EHANDLER owner (not the handler leaf) has correct .pdata/.xdata ownership, image bounds and HandlerData location.
+- Exercise a zero-scope `SHAR_EH_DATA_V1` payload (exactly 32 bytes) on the owner function. Verify its bytes and read-only, non-executable .xdata placement independently. This does not enable catch or cleanup.
+- Preserve no-opt-in/default output bytes and imports; keep `native_dispatch_enabled=false`, filters/catch transfer/cleanup disabled.
+
+### Acceptance
+
+A positive native DLL must contain a real owner `RUNTIME_FUNCTION` with EHANDLER and a HandlerRVA that resolves to the exact approved personality leaf in .text; the leaf itself must remain absent from .pdata. The final raw PE, manifest, ownership ledger, handler map, zero-scope HandlerData and independent verifier must agree byte-for-byte. Negative mutations must reject arbitrary leafs, the ABI/stack probes, absent/stale manifests, mismatched source SHA, altered bytes/RVA/ranges/size and out-of-image targets before load/callback. Run exact-head Windows qualification and rerun C1, B1-B4.4 and NC.3B.3F regressions on the same head; retain SHA-256-bound evidence with no required skips.
+
+C2A does not call RaiseException or prove OS dispatch. No catch, cleanup, exception-object lifetime, rethrow or production dispatch claim is permitted.
+
+## 2.2 NC.3B.4C.2B - Generate the same-frame RaiseException call and prove the real PE import
+
+**Tracking:** [Issue #182](https://github.com/Sharnou/Sharnou-Compiler/issues/182)  
+**Parent:** exact C2A-qualified source head.  
+**Status:** BLOCKED ON C2A; blocks C2C.
+
+### Required implementation
+
+- Add a bounded, explicit C2-only test profile or compiler-owned lowering for the single Windows API `KERNEL32.dll!RaiseException`. Do not widen the default compiler import profile or create a general import-library subsystem as an unreviewed side effect.
+- The generated raising function must itself be the active Sharnou frame whose `RUNTIME_FUNCTION` carries the validated EHANDLER metadata. The imported call to RaiseException must occur while this frame is live, on the same thread and stack. A PowerShell/.NET P/Invoke or helper frame without the Sharnou EHANDLER record is not acceptable.
+- Use exception code `0xE0530001`, `EXCEPTION_NONCONTINUABLE` flag `0x1`, and exactly three 64-bit `ULONG_PTR` arguments: ABI tag `0x534841524E4F5531`, a child-process-local diagnostic-envelope pointer, and its generation cookie. Keep exception-code bit 28 clear.
+- Prove the x64 call ABI, 32-bit code/flags/count widths, pointer-sized argument array, call-site bytes/RVA, import thunk and IAT binding. The call target must be the imported RaiseException thunk.
+- Independently parse the final generated PE Import Directory and require the exact symbol `RaiseException` from `KERNEL32.dll`. Validate descriptors, ILT/IAT entries, name strings, bounds and loaded resolution. The actual import table of the generated child image, not source declarations or SDK documentation, is authoritative.
+- Keep the test envelope local to the child process. Keep all C2-only code/import behavior opt-in and absent from default profiles.
+
+### Acceptance
+
+Compile the actual DLL/image; independently verify its raw Import Directory, call-site bytes, target thunk, exception metadata, owner .pdata record and hashes. On Windows, load it and confirm the exact KERNEL32 import resolves. Invoke the generated raising export in a contained child under a parent debugger; capture the original first-chance software-exception event and payload, then pass it to the OS with `DBG_EXCEPTION_NOT_HANDLED`. Record child exit/termination and parent survival. The C2B report must state `handler_entry_observed=false`: proving RaiseException occurred is not proof the Sharnou personality was invoked. Re-run C2A, C1 and B1-B4.4/NC.3B.3F on the same exact head.
+
+C2B does not qualify handler invocation, catch transfer or cleanup. Those belong to C2C and later gates.
+
+## 3. NC.3B.4C.2C — Prove Windows frame-based dispatch enters the Sharnou EHANDLER
 
 **Tracking:** [Issue #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173)  
-**Prerequisite:** C1 exact-head Windows qualification above.  
+**Prerequisites:** independently qualified C2A (#181) and C2B (#182), both on exact source heads chained from C1.  
 **Purpose:** prove that a real software exception causes Windows to invoke the generated image's EHANDLER personality. Catch transfer is explicitly out of scope.
 
 ### Implementation
 
-- Add a separate opt-in C2 test profile, not enabled by default. Keep the C1 direct ABI test intact and continue testing it as a predecessor.
+- Add a C2C-only opt-in breakpoint instrumentation profile on top of C2A and C2B. Keep the C1 direct ABI test intact and continue testing it as a predecessor.
 - Use the 4A controlled software-exception contract: application code `0xE0530001`, noncontinuable flag, three bounded ULONG_PTR information arguments, ABI tag `0x534841524E4F5531`, test-only envelope pointer and generation cookie. The C2 envelope is diagnostic scaffolding only; it is not the production 4D object.
 - The C2 personality still returns only `ExceptionContinueSearch`. It must not select a catch, initiate unwind, run cleanup, or retain pointers to OS-owned structures.
 - Preferred proof mechanism: a test-only breakpoint instruction at the generated personality entry, followed by the exact C1 ContinueSearch return. Launch the child fixture under a parent debugger using documented Windows debug-process/event APIs. Pass the original application exception through with DBG_EXCEPTION_NOT_HANDLED so Windows performs frame search. When the C2 personality-entry breakpoint arrives, verify its exception address equals loaded image base + the independently parsed personality RVA, then consume only that breakpoint with DBG_CONTINUE so the generated personality resumes after INT 3 and returns ContinueSearch. Record the later last-chance/unhandled event and child exit. Filter process-start/loader breakpoints and unrelated events by event code, thread and exact address. Never mark the original RaiseException event handled. This proves the OS entered the generated frame-based handler without manually calling it or substituting VEH.
@@ -307,7 +356,10 @@ The NC.3B.4 C1-G chain is complete only when all of the following are true:
 | 4B.3 | Windows CI qualified in C1 same-head workflow, 32 PASS / 22 mutations rejected | [PR #170](https://github.com/Sharnou/Sharnou-Compiler/pull/170) |
 | 4B.4 | Windows CI qualified in C1 same-head workflow, 42 PASS | [PR #171](https://github.com/Sharnou/Sharnou-Compiler/pull/171) |
 | 4C.1 | WINDOWS CI PASS 41/41; open/draft PR | [PR #172](https://github.com/Sharnou/Sharnou-Compiler/pull/172) |
-| 4C.2 | NOT STARTED | [Issue #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
+| 4C.2A | NOT STARTED - personality leaf target path is not yet supported/qualified | [Issue #181](https://github.com/Sharnou/Sharnou-Compiler/issues/181) |
+| 4C.2B | BLOCKED ON 4C.2A - same-frame RaiseException call and actual PE import | [Issue #182](https://github.com/Sharnou/Sharnou-Compiler/issues/182) |
+| 4C.2C | BLOCKED ON 4C.2A AND 4C.2B - debugger-observed Windows handler entry | [Issue #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
+| 4C.2 complete | BLOCKED UNTIL 4C.2C WINDOWS CI PASS | C2A, C2B and C2C must each qualify |
 | 4C.3 | BLOCKED ON C2 | [Issue #174](https://github.com/Sharnou/Sharnou-Compiler/issues/174) |
 | 4C.4 | BLOCKED ON C3 | [Issue #175](https://github.com/Sharnou/Sharnou-Compiler/issues/175) |
 | 4D | BLOCKED ON C4 | [Issue #176](https://github.com/Sharnou/Sharnou-Compiler/issues/176) |
@@ -315,7 +367,7 @@ The NC.3B.4 C1-G chain is complete only when all of the following are true:
 | 4F | BLOCKED ON 4E | [Issue #178](https://github.com/Sharnou/Sharnou-Compiler/issues/178) |
 | 4G | BLOCKED ON 4F and frozen-regression availability | [Issue #179](https://github.com/Sharnou/Sharnou-Compiler/issues/179) |
 
-**Next executable engineering target: NC.3B.4C.2.** Start only from the exact qualified C1 head. First implement the isolated debugger-observed frame-dispatch fixture; then run exact-head Windows qualification and inspect the actual event trace, raw PE/import table and retained evidence before authorizing C3.
+**Next executable engineering target: NC.3B.4C.2A.** Start from exact C1 head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01` and repair manifest-bound native personality leaf targeting in the unwind encoder, final PE integrator and independent B3 verifier. Do not begin C2B until C2A passes exact-head Windows qualification. C2C then proves the real OS dispatcher entry; C3 remains blocked until all three C2 subgates pass.
 
 ## 12. Microsoft platform references
 
