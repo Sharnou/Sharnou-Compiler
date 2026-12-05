@@ -315,6 +315,12 @@ function Get-DebugImagePath([Type]$Native,[IntPtr]$FileHandle) {
         return Normalize-WindowsImagePath ([Runtime.InteropServices.Marshal]::PtrToStringUni($buffer,[int]$length))
     }finally{[Runtime.InteropServices.Marshal]::FreeHGlobal($buffer)}
 }
+function New-C31AsciiBuffer([string]$Value) {
+    $bytes=[Text.Encoding]::ASCII.GetBytes($Value)
+    $pointer=[Runtime.InteropServices.Marshal]::AllocHGlobal([Math]::Max(1,$bytes.Length))
+    if($bytes.Length -gt 0){[Runtime.InteropServices.Marshal]::Copy($bytes,0,$pointer,$bytes.Length)}
+    return [pscustomobject]@{Pointer=$pointer;Length=[UInt32]$bytes.Length}
+}
 function Invoke-ChildMode {
     if([string]::IsNullOrWhiteSpace($DllPath) -or [string]::IsNullOrWhiteSpace($MarkerPath) -or $IatRva -eq 0){
         throw 'C3.1 child mode requires exact DLL, marker and RaiseException IAT RVA.'
@@ -337,8 +343,22 @@ function Invoke-ChildMode {
     if($owner -eq [IntPtr]::Zero -or $raise -eq [IntPtr]::Zero -or $iatTarget -ne $raise){
         throw 'C3.1 child owner export or live RaiseException IAT slot is invalid.'
     }
-    [byte[]]$thunkBytes=@(0x48,0xB8,0,0,0,0,0,0,0,0,0xFF,0xE0)
-    [Buffer]::BlockCopy([BitConverter]::GetBytes([UInt64]$owner.ToInt64()),0,$thunkBytes,2,8)
+    # PersonalityHandlerOwner has the compiler's four-slot Win64 ABI:
+    # RCX=left string pointer, RDX=left byte length,
+    # R8=right string pointer, R9=right byte length.
+    $left=New-C31AsciiBuffer 'c31-left'
+    $right=New-C31AsciiBuffer 'c31-right'
+    $callSpec=[IntPtr]::Zero
+    [byte[]]$thunkBytes=@(
+        0x4C,0x8B,0xD1,
+        0x49,0x8B,0x0A,
+        0x41,0x8B,0x52,0x08,
+        0x4D,0x8B,0x42,0x10,
+        0x45,0x8B,0x4A,0x18,
+        0x49,0x8B,0x42,0x20,
+        0xFF,0xE0
+    )
+    if($thunkBytes.Length -ne 24){throw 'C3.1 native four-slot x64 tail-call thunk must remain exactly 24 bytes.'}
     $thunkHash=Get-BytesSha256 $thunkBytes
     $thunk=[IntPtr]::Zero;$threadIdPointer=[IntPtr]::Zero;$thread=[IntPtr]::Zero;$oldProtect=[IntPtr]::Zero
     try{
@@ -353,10 +373,17 @@ function Invoke-ChildMode {
         if(-not [bool]$native.GetMethod('FlushInstructionCache').Invoke($null,[object[]]@($currentProcess,$thunk,[UIntPtr]$thunkBytes.Length))){
             throw 'C3.1 harness thunk instruction cache flush failed.'
         }
+        $callSpec=[Runtime.InteropServices.Marshal]::AllocHGlobal(40)
+        for($i=0;$i -lt 40;$i++){[Runtime.InteropServices.Marshal]::WriteByte($callSpec,$i,0)}
+        [Runtime.InteropServices.Marshal]::WriteIntPtr($callSpec,0,$left.Pointer)
+        [Runtime.InteropServices.Marshal]::WriteInt32($callSpec,8,[int]$left.Length)
+        [Runtime.InteropServices.Marshal]::WriteIntPtr($callSpec,16,$right.Pointer)
+        [Runtime.InteropServices.Marshal]::WriteInt32($callSpec,24,[int]$right.Length)
+        [Runtime.InteropServices.Marshal]::WriteIntPtr($callSpec,32,$owner)
         $threadIdPointer=[Runtime.InteropServices.Marshal]::AllocHGlobal(4)
         [Runtime.InteropServices.Marshal]::WriteInt32($threadIdPointer,0)
         $thread=[IntPtr]$native.GetMethod('CreateThread').Invoke($null,[object[]]@(
-            [IntPtr]::Zero,[UIntPtr]::Zero,$thunk,[IntPtr]::Zero,[UInt32]4,$threadIdPointer))
+            [IntPtr]::Zero,[UIntPtr]::Zero,$thunk,$callSpec,[UInt32]4,$threadIdPointer))
         if($thread -eq [IntPtr]::Zero){throw 'C3.1 harness CreateThread(CREATE_SUSPENDED) failed.'}
         $threadId=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($threadIdPointer)
         if($threadId -eq 0){throw 'C3.1 harness worker thread ID is zero.'}
@@ -366,12 +393,16 @@ function Invoke-ChildMode {
             module_base_hex=('0x{0:X16}' -f [UInt64]$module.ToInt64())
             owner_export_hex=('0x{0:X16}' -f [UInt64]$owner.ToInt64())
             worker_thread_id=$threadId
+            owner_call_mechanism='CREATE_THREAD_NATIVE_X64_ABI_TAIL_CALL'
+            threadproc_thunk_bytes=$thunkBytes.Length
+            threadproc_thunk_sha256=$thunkHash
+            argument_abi='RCX=PTR;RDX=LEN;R8=PTR;R9=LEN'
+            left_argument_bytes=[int]$left.Length
+            right_argument_bytes=[int]$right.Length
             raiseexception_iat_rva=('0x{0:X8}' -f $IatRva)
             raiseexception_iat_address_hex=('0x{0:X16}' -f [UInt64]$iatAddress.ToInt64())
             raiseexception_iat_target_hex=('0x{0:X16}' -f [UInt64]$iatTarget.ToInt64())
             kernel32_raiseexception_export_hex=('0x{0:X16}' -f [UInt64]$raise.ToInt64())
-            threadproc_thunk_bytes=$thunkBytes.Length
-            threadproc_thunk_sha256=$thunkHash
             target_image_modified=$false
             context_modified=$false
             handler_data_write_occurred=$false
@@ -384,7 +415,7 @@ function Invoke-ChildMode {
     }finally{
         if($thread -ne [IntPtr]::Zero){$null=$native.GetMethod('CloseHandle').Invoke($null,[object[]]@($thread))}
         if($thunk -ne [IntPtr]::Zero){$null=$native.GetMethod('VirtualFree').Invoke($null,[object[]]@($thunk,[UIntPtr]::Zero,[UInt32]0x8000))}
-        foreach($pointer in @($threadIdPointer,$oldProtect)){
+        foreach($pointer in @($threadIdPointer,$oldProtect,$callSpec,$left.Pointer,$right.Pointer)){
             if($pointer -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($pointer)}
         }
     }
@@ -618,7 +649,7 @@ function Build-C31Fixture {
     $handlerMapPath=Join-Path $buildRoot 'handler-map.json'
     $scopeMapPath=Join-Path $buildRoot 'scope-map.json'
     $source=@'
-export fn PersonalityHandlerOwner() {
+export fn PersonalityHandlerOwner(string left, string right) {
     return sh_seh_raise_test() + sh_seh_unwind_import_test();
 }
 fn CatchRoot(int value) {
