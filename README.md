@@ -7,8 +7,11 @@ The repository contains the PowerShell/.NET Stage 0 native x64 bootstrap compile
 Before any AI-assisted source generation, bug investigation, compiler repair, test modification, or Engine change, read [AI_START_HERE.md](AI_START_HERE.md). It defines the mandatory source-of-truth preflight and session-update process.
 
 - [Master development plan and milestone map](Docs/AI-DEVELOPMENT-PLAN.md)
+- [NC.3B.4C.2–4G Windows x64 SEH implementation and qualification roadmap](Docs/NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md)
 - [Latest AI session state and next action](Docs/AI-SESSION-STATE.md)
 - [Known issue and blocker register](Docs/AI-ISSUE-REGISTER.md)
+- [NC.3B.4C.2A native personality HandlerRVA implementation and acceptance](Docs/NC.3B.4C.2A-Native-Personality-HandlerRVA.md)
+- [NC.3B.4C.2 through 4G SEH implementation roadmap](Docs/NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md)
 - [E.3.6.5–E.3.6.11 AMD64 reverse-engineering implementation blueprint](Docs/H4.0-E.3.6.5-to-E.3.6.11-Implementation-Blueprint.md)
 - [E.3.6.5 current-release source eligibility boundary](Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.md)
 - [E.3.6.5 machine-readable source eligibility decision](Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json)
@@ -227,3 +230,15 @@ The NC.3B branch reran the complete NC.3A contract suite on the exact candidate 
 ### NC.3B final candidate cross-gate
 
 On exact candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1, Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013) passed NC.3A 62/62, R2.6 170/170, R2.7 158/158, frozen Stage 7A 23/23, NC.3B.1 stack-probe 4/4, and 124-input exact-head evidence binding. Artifact 15851541082, 12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1. The NC.3B CPUID decision remains NO-GO due to RBX preservation, unwind and wire-ABI blockers.
+
+
+## NC.3B.4 — Windows x64 structured exception handling
+
+The 4A–4G architecture, implementation sequence, Windows qualification requirements and current status are recorded in [NC.3B.4C.2–4G Windows SEH roadmap](Docs/NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md). C1 (#172), C2A (#183) and C2B.1 ([PR #187](https://github.com/Sharnou/Sharnou-Compiler/pull/187)) have passed exact-head Windows qualification; PRs remain OPEN / DRAFT / UNMERGED. C2B.1 proved a 23/23 test pass and the final DLL's single actual `KERNEL32.dll!RaiseException` import, but did not load or execute the DLL or invoke the OS dispatcher. The next executable milestone is [C2B.2 issue #185](https://github.com/Sharnou/Sharnou-Compiler/issues/185); [C2C issue #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) then proves debugger-observed HandlerRVA entry. Each successor is separately gated; no merge/default-branch promotion is implied.
+
+
+## Native Windows x64 SEH implementation status
+
+C1 (native personality ABI), C2A (personality-leaf HandlerRVA admission), and C2B.1 (compiler-owned RaiseException import/callsite emission) have separately passed exact-head Windows qualification on their respective commits. C2B.2 now has an implementation candidate on branch `nc/nc-3b-4c-2b2-windows-raiseexception-debug-r2`, based directly on the exact C2B.1-qualified head `4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a`. This candidate is NOT YET WINDOWS-QUALIFIED. Its exact-head Windows push and pull-request workflows must both pass on the identical final SHA before C2C can begin.
+
+C2B.2 is limited to loading and invoking the generated owner in an isolated child, proving the loaded RaiseException IAT resolution, capturing and forwarding first-/last-chance exception events, and validating child-local evidence. It does not claim EHANDLER entry, catch transfer, cleanup or production exception-object lifecycle. C2C #173 separately owns the HandlerRVA/INT3 entry proof. C3–C4 and 4D–4G remain strictly sequential. CPUID/XGETBV remains NO-GO / NOT EXECUTED.

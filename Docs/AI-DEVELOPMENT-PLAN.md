@@ -1,6 +1,6 @@
 # Sharnou Compiler and Engine - Accepted Development Plan
 
-**Last maintained:** 2026-12-03 Africa/Cairo
+**Last maintained:** 2026-12-05 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
 **Default branch observed:** `Sharnou-Compiler`  
 **Current focus:** E.3.6.4-EXPORTED-1 through EXPORTED-5 are qualified on exact-head Windows evidence, bounded to synthetic DLL/export/span probes. R2.6 170/170; R2.7.1-R2.7.10 158/158; Stage 7A 23/23; encoding 143/143; exact binding 124 files. DLL profile 26/26; host/span/guard page 33/33; internal String ABI 11/11; EXE compatibility PASS. A 7,168-byte Sharnou PE32+ DLL with 13 exports was built, loaded and invoked. Decoder A/B, normative corpus and DPRB remain open; overall Reverse Engineering is INCOMPLETE.
@@ -1359,3 +1359,105 @@ REA remains mandatory before copying/adapting/redistributing any external source
 ### NC.3B exact candidate cross-gate rerun
 
 Exact current candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1 passed Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013): NC.3A contract 62/62; R2.6 170/170; R2.7.1–R2.7.10 158/158; frozen Stage 7A 23/23; NC.3B.1 stack probe 4/4; exact-head evidence binding 124/124. Artifact 15851541082 (12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1). The branch's latest code/native readiness status is **NC.3B NO_GO_FOR_CPUID_EXECUTION**; the remaining blockers are RBX preservation, Windows x64 unwind policy and wire ABI. Stack probing is fixed for the tested 0x36A0 frame. NC.3B.2 RBX ABI proof is the next executable target.
+
+
+## NC.3B.4 — Windows x64 SEH implementation and qualification (2026-12-05)
+
+**Current implementation branch:** `nc/nc-3b-4c-1-native-seh-personality`, C1 exact head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`.  
+**Next-milestone roadmap:** [NC.3B.4C.2–4G implementation roadmap](NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md).
+
+### Qualified and open predecessor chain
+
+- 4A architecture/normative specification: PR #167, OPEN / DRAFT / UNMERGED; document present. This plan does not infer a separate 4A workflow result.
+- 4B.1 encoder: PR #168, OPEN / DRAFT / UNMERGED; same-head rerun 46/46.
+- 4B.2 handler-data serializer: PR #169, OPEN / DRAFT / UNMERGED; same-head rerun 74/74.
+- 4B.3 independent raw-PE verifier: PR #170, OPEN / DRAFT / UNMERGED; same-head rerun 32/32 and 22 mutation rejections.
+- 4B.4 Windows RtlVirtualUnwind: PR #171, OPEN / DRAFT / UNMERGED; same-head rerun 42/42.
+- 4C.1 native personality ABI: PR #172, OPEN / DRAFT / UNMERGED; exact-head Windows run [47464161081](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47464161081) SUCCESS, 41/41, source/workflow head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`; artifact 15908777508, SHA-256 `fc67c60febbf3316a0de961e5e6992867e87043009e927e2a92dc3ff2ad26cd8`.
+
+C1 proves direct callback ABI, register placement, stack alignment, 32-byte shadow-space coverage and PE export ownership. It explicitly does not invoke Windows exception dispatch, raise an exception, select a catch, transfer control or execute cleanup.
+
+### Next milestones
+
+| Milestone | Target | Status / tracking |
+|---|---|---|
+| 4C.2A | Manifest-bound C1 personality-leaf HandlerRVA admission, final PE check and independent B3 verification | WINDOWS CI PASS — push #47472800441 and PR #47472804870; 21/21 C2A + 57/57 B3 on both |
+| 4C.2B | Same-frame generated RaiseException and raw KERNEL32.dll import/IAT proof | BLOCKED ON 4C.2A - [#182](https://github.com/Sharnou/Sharnou-Compiler/issues/182) |
+| 4C.2C | Debugger-observed real Windows frame dispatch into the generated EHANDLER | BLOCKED ON 4C.2A AND 4C.2B - [#173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
+| 4C.2 complete | C2A, C2B and C2C independently Windows-qualified | BLOCKED UNTIL 4C.2C PASS |
+| 4C.3 | Validated catch target and documented OS-mediated unwind transfer; inspect actual final PE imports | BLOCKED ON C2 — [#174](https://github.com/Sharnou/Sharnou-Compiler/issues/174) |
+| 4C.4 | UHANDLER cleanup across exited frames, ordered exactly once | BLOCKED ON C3 — [#175](https://github.com/Sharnou/Sharnou-Compiler/issues/175) |
+| 4D | Versioned exception envelope, reference ownership, catch lifetime, rethrow and terminal release | BLOCKED ON C4 — [#176](https://github.com/Sharnou/Sharnou-Compiler/issues/176) |
+| 4E | Typed catch matching, nested lexical scopes and deterministic filters | BLOCKED ON 4D — [#177](https://github.com/Sharnou/Sharnou-Compiler/issues/177) |
+| 4F | Same-process cross-module propagation under one exact runtime ABI, with module leases | BLOCKED ON 4E — [#178](https://github.com/Sharnou/Sharnou-Compiler/issues/178) |
+| 4G | Security mutation, bounded stress/fuzz and full exact-head regression closure | BLOCKED ON 4F and frozen-baseline presence — [#179](https://github.com/Sharnou/Sharnou-Compiler/issues/179) |
+
+Each milestone requires its own child branch from the exact qualified predecessor, PR and exact-head Windows x64 evidence. Keep PRs OPEN / DRAFT / UNMERGED until reviewed. No branch in this chain authorizes default-branch promotion, release, compiler-baseline replacement, CPUID or XGETBV.
+
+### Critical engineering decisions and gates
+
+- C2 uses an isolated child plus documented debugger events: the original application exception continues to Windows with DBG_EXCEPTION_NOT_HANDLED; only the exact test-only breakpoint at the generated personality RVA is consumed with DBG_CONTINUE. The event transcript must prove the OS entered the handler. A direct callback call, VEH or unhandled-filter substitute is not acceptable.
+- C3 must select a catch target and transfer by a documented Windows unwind API. Microsoft Learn lists RtlUnwind and RtlUnwindEx with Kernel32.dll/Kernel32.lib requirements, but source declarations do not establish the final link. Inspect and hash the actual generated PE import directory; reject an undocumented/direct NTDLL import or any discrepancy.
+- C4 separately proves EH/UH phase handling and the exactly-once cleanup order; ordinary return cleanup remains distinct.
+- 4D defines object lifetime and rethrow. 4E defines type identity/search order. 4F adds module identity and unload leases. 4G alone integrates adversarial, stress and frozen regression closure.
+- The M1-M6 83-case suite must be present and byte-verified before 4G can claim frozen-baseline parity. If it is absent, 4G remains blocked for that condition; do not synthesize or adapt it.
+- Preserve the 4A v1 exclusions: no MSVC C++ EH interoperability, ARM64, kernel mode, VEH replacement, CHAININFO, dynamic function tables, hardware-fault translation, nested/collided Windows dispositions, cross-thread or cross-process exception transport.
+
+
+
+### C2 feasibility audit and dependency correction (2026-12-05)
+
+Static source review found that `Stage0/NC3B3BUnwindEncoder.ps1` and `Stage0/NC3B3CPeExceptionIntegrate.ps1` resolve HandlerRVA callback symbols only through ordinary `ledger.functions`. C1 deliberately emits `SharnouSehPersonality` as a native leaf in `ledger.leaf_ranges`. The existing encoder/integrator tests map ordinary functions as handlers, and the C1 41/41 suite directly calls the personality through a delegate without passing a handler map. The native leaf HandlerRVA path is therefore not qualified.
+
+The original C2 has been split into three mandatory, independently qualified subgates:
+- **C2A [#181]:** admit only the manifest-bound exact C1 personality leaf as a HandlerRVA target; synchronize the unwind encoder and final PE integrator; independently verify raw PE bytes; test an exact 32-byte zero-scope `SHAR_EH_DATA_V1` record and reject arbitrary leaves.
+- **C2B [#182]:** generate a Sharnou function that calls imported `KERNEL32.dll!RaiseException` while its own EHANDLER frame is active; prove the raw final PE import directory, IAT and call site. Host-side P/Invoke is not a substitute.
+- **C2C [#173]:** observe the Windows dispatcher entering the personality using the isolated debugger trace. Pass the original application exception to Windows with `DBG_EXCEPTION_NOT_HANDLED`; consume only the exact test INT3 at the personality entry with `DBG_CONTINUE`.
+
+C3 is blocked until C2A, C2B and C2C all pass exact-head Windows qualification. The source-level issue is not a C1 test failure: C1 remains 41/41 on its recorded head, but does not test a handler map or actual RaiseException. This audit was static only; no compiler source was changed and no new Windows test was run.
+
+
+### NC.3B.4C.2A exact-head acceptance (2026-12-05)
+
+Implementation PR [#183](https://github.com/Sharnou/Sharnou-Compiler/pull/183) remains OPEN / DRAFT / UNMERGED. Exact C2A source/workflow head `3f3112b69435d232c84e55b25928dd5063d5de3b`, based on C1-qualified head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`.
+
+Both full Windows x64 exact-head workflows passed:
+- Push [47472800441](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47472800441): SUCCESS.
+- Pull request [47472804870](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47472804870): SUCCESS.
+- Each full 31-step workflow succeeded; no required skips or failures.
+- C2A fixture: 21 PASS / 0 FAIL. Independent B3 verifier: 57 PASS / 0 FAIL; 22 C2A-specific adversarial leaf/manifest mutations rejected, in addition to the 22 inherited B3 mutation rejections.
+- Inherited C1, B1/B2/B3/B4.4, NC.3B.3F, NC.3A, R2.6 and R2.7 gates passed on the same candidate.
+
+Push evidence artifact 15911549372 SHA-256 `37a0353a35fcc9c7997b88f1ca5ccae996bb9cf9214bfc0dcdc1909173d4f2de`; PR evidence artifact 15912950734 SHA-256 `4d63ee42aac154387cef1db0e5cf916685c4777e11ade93b3c22b4eac9261b58`. Final PE SHA-256 `dac6ac3329bb9c79412bfc17b35750bfc8cdf389412393a9b5405ff4b2557f64`; HandlerRVA 0x111A; exact six-byte personality leaf; 32-byte zero-scope HandlerData SHA-256 `4983029d78c8253d877acebf443e498f4afb52d78e9fdeb224cb58f8e1328508`. The leaf remains outside .pdata; its .xdata is read-only/non-executable and dispatch remains disabled.
+
+**Next target: C2B [issue #182]**, based on exact C2A head `3f3112b69435d232c84e55b25928dd5063d5de3b`. Prove the actual final PE import and same-frame call to `KERNEL32.dll!RaiseException`; no host-side P/Invoke. C2C [#173] remains blocked until C2B passes.
+
+### NC.3B.4C.2B.1 — Windows x64 RaiseException emitter qualification PASS (2026-12-05)
+
+Implementation PR [#187](https://github.com/Sharnou/Sharnou-Compiler/pull/187) is OPEN / DRAFT / UNMERGED. The exact source/workflow head is `4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a`, based on the C2A-qualified head `3f3112b69435d232c84e55b25928dd5063d5de3b`.
+
+Both full native Windows Server 2025 AMD64 workflows passed on the same candidate:
+- Push [47479818851](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47479818851) — SUCCESS.
+- Pull request [47479825887](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47479825887) — SUCCESS.
+- All required workflow steps succeeded; no failures or skips.
+- C2B.1 emitter/PE fixture: 23 PASS / 0 FAIL on both runs.
+- Exact generated PE: 4,608-byte DynamicLibrary, SHA-256 `04b0b40b0c4512a7725a7498f8fbadfbd199dba4b994f26ecf46aaabd4cd8ab2`. Final raw import inventory contains exactly `KERNEL32.dll!RaiseException`; the default no-import DLL profile remains intact.
+- Callsite: RVA `0x10D7`, bytes `FF 15 A3 1F 00 00`, target IAT RVA `0x3080`; owner EHANDLER HandlerRVA `0x1100`. Frame-local envelope/vector, 32-byte shadow space, stack alignment and zero-scope HandlerData were checked from final bytes.
+- Push artifact [15915726370](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47479818851/artifacts/15915726370), SHA-256 `534638e4eb909da077736d369a4fee8cdaa28a1c7081412313cca0129007acd5`; PR artifact [15915249047](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47479825887/artifacts/15915249047), SHA-256 `d8caf7ff5e94460ee0f2082d4b741bdab9cddd0113e446f0718f274a15bd66e1`. Both artifact bundles were inspected; the PE and report agree byte-for-byte.
+
+C2B.1 does not execute/load the DLL or call RaiseException. It does not observe first-chance exception delivery, OS dispatcher invocation, personality entry, catch transfer, cleanup or object lifetime. Those remain disabled. **Next executable milestone: C2B.2 issue #185**, starting from exact head `4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a`. C2B.2 loads and executes in an isolated child, verifies the loader-resolved IAT and captures the original first-chance event while forwarding it with `DBG_EXCEPTION_NOT_HANDLED`; it must not claim HandlerRVA entry. C2C #173 then independently proves OS frame-based personality entry. C3-C4 and 4D-4G remain blocked until prior gates pass.
+
+
+## NC.3B.4C.2B.2 — implementation candidate and exact-head qualification gate (2026-12-05)
+
+**Qualified parent:** C2B.1 exact Windows-qualified head `4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a`.  
+**Implementation branch:** `nc/nc-3b-4c-2b2-windows-raiseexception-debug-r2`.  
+**Tracking:** [#185](https://github.com/Sharnou/Sharnou-Compiler/issues/185), aggregate [#182](https://github.com/Sharnou/Sharnou-Compiler/issues/182).
+
+The candidate adds a Windows PowerShell/.NET debug-event harness, isolated child processes, a loader-only control, exact C2B.1 DLL/hash admission, actual export invocation, loaded-image and IAT target verification, ReadProcessMemory validation of the child-local SENV envelope, and evidence that the original first- and last-chance events were forwarded with DBG_EXCEPTION_NOT_HANDLED. The evidence includes source/workflow SHA, child/parent process IDs, DLL base/SizeOfImage, owner export address, IAT RVA/slot/target, exception code/flags/parameters, envelope data, continuation decisions, child exit and disabled-boundary assertions.
+
+This candidate is **NOT YET WINDOWS-QUALIFIED**. Do not assign a PASS based on generated source or workflow definition. The assistant did not execute native Windows tests. Required acceptance remains two independent Windows Server 2025 AMD64 runs (push and pull_request) on the same exact final candidate SHA, all predecessor suites passing with no skipped required gates, plus inspection and SHA-256 binding of both evidence artifacts.
+
+The candidate leaves handler_entry_observed=false, dispatcher/native dispatch disabled, catch transfer disabled, cleanup disabled and CPUID/XGETBV unexecuted. It does not claim that the OS entered the Sharnou EHANDLER. Only after C2B.2 exact-head qualification may C2C #173 be implemented from that qualified head; C2C must independently prove the loaded-image-base + HandlerRVA test-only INT3 entry. C3 #174 remains blocked until C2C passes, followed by C4 #175, 4D #176, 4E #177, 4F #178 and 4G #179 in sequence. The frozen M1-M6 83-case regression archive remains mandatory for 4G acceptance.
+
+No compiler backend, PE linker, runtime or Engine implementation source was changed in C2B.2 candidate generation. No predecessor PR was merged, no release/default-branch promotion occurred, and CPUID/XGETBV remains NO-GO.
