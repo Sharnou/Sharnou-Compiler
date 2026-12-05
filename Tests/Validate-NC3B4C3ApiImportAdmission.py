@@ -381,6 +381,11 @@ def main() -> int:
     for owner_key in ("exception_record_definition_header", "context_definition_header", "unwind_history_table_definition_header"):
         if report[owner_key] not in ("um/winnt.h", "Winternl.h"):
             fail(f"{owner_key} does not identify a captured SDK header")
+    if not report["declaration_signatures_consistent"]:
+        fail("SDK declaration occurrences do not normalize to one consistent signature")
+    for key in ("rtlunwindex_declaration_occurrence_count", "rtlunwind_declaration_occurrence_count"):
+        if not 1 <= report[key] <= 16:
+            fail(f"{key} is outside the admitted 1..16 SDK declaration occurrence bound")
     declaration = report["rtlunwindex_declaration"]
     expected_types = (
         "PVOID TargetFrame", "PVOID TargetIp", "PEXCEPTION_RECORD ExceptionRecord",
