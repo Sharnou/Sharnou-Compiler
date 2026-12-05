@@ -196,6 +196,7 @@ function Read-SharEhScopeMap {
         if([string]::IsNullOrWhiteSpace($symbol) -or $ownedBySymbol.ContainsKey($symbol)) { Stop-SharEhData "empty or duplicate owned code symbol '$symbol'" }
         $ownedBySymbol.Add($symbol,$fn)
     }
+    if($null -eq $map.functions -or $map.functions -isnot [System.Array]) { Stop-SharEhData 'scope-map functions must be a JSON array' }
     $entries=@($map.functions)
     if($entries.Count -ne $HandlerEntries.Count -or $entries.Count -lt 1 -or $entries.Count -gt 4096) {
         Stop-SharEhData 'scope-map function count must exactly equal the EH/UH handler-map function count'
@@ -208,6 +209,7 @@ function Read-SharEhScopeMap {
         if([string]::IsNullOrWhiteSpace($ownerSymbol) -or $result.ContainsKey($ownerSymbol)) { Stop-SharEhData "empty or duplicate scope-map function '$ownerSymbol'" }
         if(-not $HandlerEntries.ContainsKey($ownerSymbol)) { Stop-SharEhData "scope-map function '$ownerSymbol' has no EH/UH handler record" }
         if(-not $ownedBySymbol.ContainsKey($ownerSymbol)) { Stop-SharEhData "scope-map owner '$ownerSymbol' is not an owned function" }
+        if($null -eq $entry.scopes -or $entry.scopes -isnot [System.Array]) { Stop-SharEhData "scope-map scopes for '$ownerSymbol' must be a JSON array" }
         $scopes=@($entry.scopes)
         if($scopes.Count -gt 4096) { Stop-SharEhData "scope count exceeds 4096 for '$ownerSymbol'" }
         $serialized=ConvertTo-SHAR-EH-DATA-V1 -OwnerFunction $ownedBySymbol[$ownerSymbol] -Scopes $scopes -OwnedCodeBySymbol $ownedBySymbol -TextRva $TextRva -TextSize $TextSize
