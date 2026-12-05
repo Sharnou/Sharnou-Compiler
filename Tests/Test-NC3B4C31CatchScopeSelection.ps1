@@ -1081,8 +1081,8 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                     $dispatcherContextBefore=Read-RemoteBytes $Native $process $dispatcher.ContextRecord 1232
                     $dispatcherContextHashBefore=Get-BytesSha256 $dispatcherContextBefore
                     if($script:LandingContractTestEnabled){
-                        $ownerRspAtRaise=Read-U64 $dispatcherContextBefore 0x98
-                        $ownerRbpAtRaise=Read-U64 $dispatcherContextBefore 0xA0
+                        $ownerRspAtRaise=Read-U64 $callbackContextBefore 0x98
+                        $ownerRbpAtRaise=Read-U64 $callbackContextBefore 0xA0
                         $liveEstablisher=[UInt64]$dispatcher.EstablisherFrame
                         $liveRbpDerived=if($ownerRbpAtRaise -ge [UInt64]240){$ownerRbpAtRaise-[UInt64]240}else{[UInt64]0}
                         if(($liveEstablisher -band [UInt64]15) -ne 0 -or
