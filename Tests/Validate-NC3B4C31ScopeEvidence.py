@@ -80,7 +80,7 @@ def parse_pe(b:bytes)->dict[str,Any]:
         if len(rows)!=1: raise ValueError(f"must have exactly one {name}")
         return rows[0]
     text,idata,pdata,xdata=(one(x) for x in (".text",".idata",".pdata",".xdata"))
-    if text["flags"]&0xA0000000!=0x60000000: raise ValueError(".text permissions invalid")
+    if text["flags"]&0xE0000000!=0x60000000: raise ValueError(".text permissions invalid")
     if idata["flags"]!=0xC0000040 or (idata["vsize"],idata["raw_size"])!=(0x200,0x200): raise ValueError(".idata permissions/size invalid")
     for s in (pdata,xdata):
         if not s["flags"]&0x40000000 or s["flags"]&0xA0000000: raise ValueError(f"{s['name']} must be read-only/non-executable")
