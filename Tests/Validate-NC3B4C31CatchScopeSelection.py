@@ -406,9 +406,9 @@ def check_callsite(data: bytes, sections: list[dict[str, Any]], text: dict[str, 
 
 
 def main() -> int:
-    Draft202012Validator.check_schema(load_json(SCHEMA))
+    jsonschema.Draft202012Validator.check_schema(load_json(SCHEMA))
     report = load_json(EVIDENCE)
-    errors = sorted(Draft202012Validator(load_json(SCHEMA)).iter_errors(report),
+    errors = sorted(jsonschema.Draft202012Validator(load_json(SCHEMA)).iter_errors(report),
                     key=lambda error: list(error.absolute_path))
     if errors:
         fail("closed evidence schema: " + "; ".join(
