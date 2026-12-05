@@ -579,10 +579,13 @@ function Read-C2CImageMetadata {
     if($pe -lt 0x40 -or ($pe+24) -gt $bytes.Length -or $bytes[$pe] -ne 0x50 -or $bytes[$pe+1] -ne 0x45){throw "C2C $ExpectedRole PE header is invalid."}
     if((Read-U16 $bytes ($pe+4)) -ne 0x8664){throw "C2C $ExpectedRole PE machine is not AMD64."}
     $optional=$pe+24
-    if((Read-U16 $bytes $optional) -ne 0x20B){throw "C2C $ExpectedRole image is not PE32+."}
-    $imageSize=Read-U32 $bytes ($optional+56)
     $optionalSize=[int](Read-U16 $bytes ($pe+20))
+    if($optionalSize -lt 0xF0 -or ([UInt64]$optional+[UInt64]$optionalSize) -gt [UInt64]$bytes.Length -or
+       (Read-U16 $bytes $optional) -ne 0x20B){throw "C2C $ExpectedRole image is not a complete PE32+ optional header."}
+    $imageSize=Read-U32 $bytes ($optional+56)
+    if($imageSize -eq 0){throw "C2C $ExpectedRole SizeOfImage is zero."}
     $sectionCount=[int](Read-U16 $bytes ($pe+6))
+    if($sectionCount -lt 1 -or $sectionCount -gt 96){throw "C2C $ExpectedRole section count is outside the bounded PE range."}
     $sectionTable=$optional+$optionalSize
     if([UInt64]$sectionTable+([UInt64]$sectionCount*40) -gt [UInt64]$bytes.Length){throw "C2C $ExpectedRole PE section table exceeds file."}
     $sections=@()
@@ -595,6 +598,14 @@ function Read-C2CImageMetadata {
             characteristics=(Read-U32 $bytes ($h+36))
         }
     }
+    foreach($section in $sections){
+        if($section.virtual_size -eq 0 -or ([UInt64]$section.rva+[UInt64]$section.virtual_size) -gt [UInt64]$imageSize){
+            throw "C2C $ExpectedRole section $($section.name) exceeds SizeOfImage or has zero virtual size."
+        }
+        if(([UInt64]$section.raw_pointer+[UInt64]$section.raw_size) -gt [UInt64]$bytes.Length){
+            throw "C2C $ExpectedRole section $($section.name) raw range exceeds the file."
+        }
+    }
     foreach($name in @('.text','.idata','.pdata','.xdata')){
         if(@($sections|Where-Object {$_.name -ceq $name}).Count -ne 1){throw "C2C $ExpectedRole image must have exactly one $name section."}
     }
@@ -602,6 +613,9 @@ function Read-C2CImageMetadata {
     $idata=@($sections|Where-Object {$_.name -ceq '.idata'})[0]
     $pdata=@($sections|Where-Object {$_.name -ceq '.pdata'})[0]
     $xdata=@($sections|Where-Object {$_.name -ceq '.xdata'})[0]
+    if(($text.characteristics -band 0x20000000) -eq 0 -or ($text.characteristics -band 0x40000000) -eq 0 -or
+       ($text.characteristics -band 0x80000000) -ne 0){throw "C2C $ExpectedRole .text must be readable/executable and non-writable."}
+    if(($pdata.characteristics -band 0x40000000) -eq 0 -or ($pdata.characteristics -band 0xA0000000) -ne 0){throw "C2C $ExpectedRole .pdata must be read-only and non-executable."}
     if(($xdata.characteristics -band 0x40000000) -eq 0 -or ($xdata.characteristics -band 0xA0000000) -ne 0){throw "C2C $ExpectedRole .xdata must be read-only and non-executable."}
     $importRva=Read-U32 $bytes ($optional+120);$importSize=Read-U32 $bytes ($optional+124)
     $iatRva=Read-U32 $bytes ($optional+208);$iatSize=Read-U32 $bytes ($optional+212)
@@ -650,14 +664,27 @@ function Read-C2CImageMetadata {
     if(([BitConverter]::ToString($leafBytes)).Replace('-','').ToLowerInvariant() -cne 'b801000000c3'){throw "C2C $ExpectedRole raw leaf bytes are not MOV EAX,1; RET."}
     $leafHash=Get-Sha256Bytes $leafBytes
     if($handlerRva -lt $text.rva -or ([UInt64]$handlerRva+6) -gt ([UInt64]$text.rva+[UInt64]$text.virtual_size)){throw "C2C $ExpectedRole HandlerRVA is not inside .text."}
-    $ownerRva=[UInt32]([UInt64]$text.rva+[UInt64]$owner[0].code_start_offset)
-    $ownerEndRva=[UInt32]([UInt64]$text.rva+[UInt64]$owner[0].code_end_offset)
+    $ownerCodeStart=[UInt64]$owner[0].code_start_offset
+    $ownerCodeEnd=[UInt64]$owner[0].code_end_offset
+    if($ownerCodeEnd -le $ownerCodeStart -or $ownerCodeEnd -gt [UInt64]$text.virtual_size){
+        throw "C2C $ExpectedRole owner code offsets are outside the .text virtual range."
+    }
+    $ownerRva=[UInt32]([UInt64]$text.rva+$ownerCodeStart)
+    $ownerEndRva=[UInt32]([UInt64]$text.rva+$ownerCodeEnd)
     $exceptionRva=Read-U32 $bytes ($optional+136);$exceptionSize=Read-U32 $bytes ($optional+140)
     if($exceptionRva -ne $pdata.rva -or $exceptionSize -lt 12 -or ($exceptionSize%12) -ne 0){throw "C2C $ExpectedRole Exception Directory is not backed by .pdata."}
     $pdataOffset=Convert-RvaToOffset $exceptionRva $exceptionSize $sections $bytes.Length
-    $ownerRecordCount=0;$leafCovered=$false;$ownerUnwindRva=[UInt32]0
+    $ownerRecordCount=0;$leafCovered=$false;$ownerUnwindRva=[UInt32]0;$previousRuntimeEnd=[UInt32]0
     for($i=0;$i -lt [int]($exceptionSize/12);$i++){
         $row=$pdataOffset+($i*12);$begin=Read-U32 $bytes $row;$end=Read-U32 $bytes ($row+4);$unwindRva=Read-U32 $bytes ($row+8)
+        if($begin -ge $end -or ($i -gt 0 -and $begin -lt $previousRuntimeEnd)){
+            throw "C2C $ExpectedRole .pdata RUNTIME_FUNCTION entries are empty, unsorted or overlapping."
+        }
+        if(($unwindRva -band 3) -ne 0 -or $unwindRva -lt $xdata.rva -or
+           ([UInt64]$unwindRva+4) -gt ([UInt64]$xdata.rva+[UInt64]$xdata.virtual_size)){
+            throw "C2C $ExpectedRole .pdata UnwindInfoAddress is unaligned or outside .xdata."
+        }
+        $previousRuntimeEnd=$end
         if($begin -eq $ownerRva -and $end -eq $ownerEndRva){$ownerRecordCount++;$ownerUnwindRva=$unwindRva}
         if($handlerRva -lt $end -and $begin -lt ($handlerRva+6)){$leafCovered=$true}
     }
@@ -665,6 +692,7 @@ function Read-C2CImageMetadata {
     if($ownerUnwindRva -lt $xdata.rva -or [UInt64]$ownerUnwindRva -ge ([UInt64]$xdata.rva+[UInt64]$xdata.virtual_size)){throw "C2C $ExpectedRole UNWIND_INFO RVA is not inside .xdata."}
     $unwindOffset=Convert-RvaToOffset $ownerUnwindRva 4 $sections $bytes.Length
     $codeCount=[int]$bytes[$unwindOffset+2];$handlerOffset=4+2*($codeCount+($codeCount%2))
+    $unwindVersion=[int]($bytes[$unwindOffset] -band 0x07)
     $handlerFlags=[int]($bytes[$unwindOffset] -shr 3)
     $peHandlerRva=Read-U32 $bytes ($unwindOffset+$handlerOffset)
     $handlerDataRva=[UInt32]([UInt64]$ownerUnwindRva+[UInt64]$handlerOffset+4)
@@ -673,7 +701,7 @@ function Read-C2CImageMetadata {
     $handlerDataHash=Get-Sha256Bytes $handlerData
     $handlerDataSize=Read-U32 $bytes ($handlerDataOffset+8)
     $scopeCount=Read-U32 $bytes ($handlerDataOffset+12)
-    if(($handlerFlags -band 1) -eq 0 -or $peHandlerRva -ne $handlerRva -or
+    if($unwindVersion -ne 1 -or $handlerFlags -ne 1 -or $peHandlerRva -ne $handlerRva -or
        $handlerDataSize -ne 32 -or $scopeCount -ne 0 -or
        (Read-U32 $bytes $handlerDataOffset) -ne 0x48454853 -or
        (Read-U16 $bytes ($handlerDataOffset+4)) -ne 1 -or
