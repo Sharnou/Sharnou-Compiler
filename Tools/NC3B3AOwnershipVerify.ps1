@@ -109,6 +109,7 @@ $ledger=Get-Content -LiteralPath $LedgerPath -Raw | ConvertFrom-Json
 # compiler-emitted C3.1 test manifest is present and independently bound to this
 # ledger's source SHA and the same linked .text bytes.
 $selectionObserver=$false
+$nativeManifest=$null
 $nativeManifestPath=[IO.Path]::GetFullPath($ImagePath+'.native-seh-personality.json')
 if(Test-Path -LiteralPath $nativeManifestPath -PathType Leaf){
     $nativeManifestBytes=[IO.File]::ReadAllBytes($nativeManifestPath)
@@ -124,7 +125,7 @@ if(Test-Path -LiteralPath $nativeManifestPath -PathType Leaf){
     if($selectionObserver){
         Assert-True ([string]$nativeManifest.direct_callback_test_profile -ceq 'ENABLED_BY_TEST_ONLY') 'C3.1 observer leaf is not in the explicit test-only profile'
         Assert-True ([string]$ledger.image_kind -ceq 'DynamicLibrary' -and [string]$nativeManifest.image_kind -ceq 'DynamicLibrary') 'C3.1 observer personality is restricted to DynamicLibrary'
-        Assert-True ([UInt32]$nativeManifest.text_rva -eq [UInt32]0x1000 -and [int]$nativeManifest.text_size_bytes -eq [int]$ledger.text_size_bytes -and
+        Assert-True ([int]$nativeManifest.text_size_bytes -eq [int]$ledger.text_size_bytes -and
             [string]$nativeManifest.text_sha256 -ceq [string]$ledger.text_sha256) 'C3.1 observer manifest does not bind the exact ownership-ledger .text identity'
     }
 }
@@ -139,6 +140,10 @@ foreach($flag in @('ranges_sorted_nonoverlapping','all_error_edges_function_loca
 }
 $peText=Get-TextFromPe -Image $image
 $text=[byte[]]$peText.Bytes
+if($null -ne $nativeManifest){
+    Assert-True ([UInt32]$nativeManifest.text_rva -eq [UInt32]$peText.Header.VirtualAddress) 'native personality manifest .text RVA differs from the actual PE section'
+    Assert-True ([int]$nativeManifest.text_size_bytes -eq $text.Length -and [string]$nativeManifest.text_sha256 -ceq (Get-Sha256Bytes -Bytes $text)) 'native personality manifest .text bytes differ from the actual PE section'
+}
 Assert-True ([int]$ledger.text_size_bytes -eq $text.Length) '.text size does not match ledger'
 Assert-True ([string]$ledger.text_sha256 -ceq (Get-Sha256Bytes -Bytes $text)) '.text SHA-256 does not match the linked image'
 $functions=@($ledger.functions)
