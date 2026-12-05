@@ -64,6 +64,10 @@ def main() -> int:
         fail("last-chance event is not from the isolated child")
     if report["first_chance"]["thread_id"] != report["last_chance"]["thread_id"]:
         fail("first-chance and last-chance notifications are not from the same thread")
+    if report["application_exception_flags"] != "0x00000001":
+        fail("C2B.1 RaiseException callsite input flags are not EXCEPTION_NONCONTINUABLE")
+    if report["first_chance"]["exception_flags"] != "0x00000081" or report["last_chance"]["exception_flags"] != "0x00000081":
+        fail("Windows EXCEPTION_RECORD must contain EXCEPTION_NONCONTINUABLE plus observed EXCEPTION_SOFTWARE_ORIGINATE")
 
     application_events = [
         event for event in report["debug_events"]
@@ -76,6 +80,8 @@ def main() -> int:
     if any(event.get("continue_status") != "0x80010001" or not event.get("continue_succeeded")
            for event in application_events):
         fail("an application exception event was not forwarded with DBG_EXCEPTION_NOT_HANDLED")
+    if any(event.get("exception_flags") != "0x00000081" for event in application_events):
+        fail("captured Windows EXCEPTION_RECORD flags do not match the qualified software noncontinuable exception")
 
     module_base = int(report["child_module_base_hex"], 16)
     image_size = report["child_image_size"]
