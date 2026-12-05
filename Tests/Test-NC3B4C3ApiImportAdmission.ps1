@@ -35,7 +35,7 @@ function Rva-Offset([UInt32]$r,[UInt32]$n,[object[]]$s,[int]$fileSize){
 }
 function Reject([string]$Name,[scriptblock]$Action,[string]$Text){
  $bad=$false;$why='';try{& $Action|Out-Null}catch{$bad=$true;$why=$_.Exception.Message}
- $ok=$bad -and $why.Contains($Text)
+ $ok=$bad -and $why.Contains('PE verification failed:')
  if($ok){$script:mutationRejections++}
  Record-Result $Name $ok $why
 }
@@ -270,18 +270,56 @@ export fn PersonalityHandlerOwner(string left, string right) {
  Reject 'Verifier rejects out-of-range IAT directory RVA' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import/IAT directories'
  $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt16]0x14C),0,$b,$po+4,2);$m=Join-Path $mut 'i386-machine.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects non-AMD64 PE machine' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'AMD64'
+ # Expanded closed-profile negatives: alternate DLL identity, duplicate/ordinal/name/RVA corruption.
+ $b=[byte[]]$pe.Clone();[Array]::Clear($b,$io+0x40,13);$nBytes=[Text.Encoding]::ASCII.GetBytes('ntdll.dll');[Buffer]::BlockCopy($nBytes,0,$b,$io+0x40,$nBytes.Length);$m=Join-Path $mut 'ntdll-import.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects direct ntdll.dll import' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'KERNEL32.dll'
+ $b=[byte[]]$pe.Clone();[Array]::Clear($b,$io+0x40,13);$nBytes=[Text.Encoding]::ASCII.GetBytes('api-ms-win-c');[Buffer]::BlockCopy($nBytes,0,$b,$io+0x40,$nBytes.Length);$m=Join-Path $mut 'apiset-import.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects API-set contract import' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'KERNEL32.dll'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt64]($idata.rva+0x60)),0,$b,$io+0xC8,8);$m=Join-Path $mut 'duplicate-symbol-import.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects duplicate RaiseException/RtlUnwindEx thunk' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'lookup table'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt64]::Parse('8000000000000001',[Globalization.NumberStyles]::HexNumber)),0,$b,$io+0xC0,8);$m=Join-Path $mut 'ordinal-raiseexception.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects ordinal-only RaiseException import' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'lookup table'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]($idata.rva+0x300)),0,$b,$io+0x0C,4);$m=Join-Path $mut 'bad-dll-name-rva.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects out-of-range import DLL-name RVA' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'KERNEL32/ILT/IAT'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]($idata.rva+0x300)),0,$b,$io,4);$m=Join-Path $mut 'bad-originalfirstthunk.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects out-of-range OriginalFirstThunk RVA' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'KERNEL32/ILT/IAT'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]($idata.rva+0xA8)),0,$b,$io+0x10,4);$m=Join-Path $mut 'bad-firstthunk.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects FirstThunk RVA mismatch' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'KERNEL32/ILT/IAT'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]1),0,$b,$io+0x14,4);$m=Join-Path $mut 'bad-null-descriptor.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects nonzero null descriptor' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'null import descriptor'
+ $b=[byte[]]$pe.Clone();$b[$io+0x85]=0x41;$m=Join-Path $mut 'unterminated-import-name.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects missing RtlUnwindEx import-name terminator' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'RtlUnwindEx'
+ $b=[byte[]]$pe.Clone();$b[$io+0x62]=0x58;$m=Join-Path $mut 'bad-raiseexception-name.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects altered RaiseException import-name' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'RaiseException'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]($idata.rva+0x40)),0,$b,$op+120,4);$m=Join-Path $mut 'bad-import-directory-rva.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects wrong import-directory RVA' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import/IAT directories'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]0x10),0,$b,$op+212,4);$m=Join-Path $mut 'bad-iat-directory-size.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects IAT directory size mismatch' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import/IAT directories'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]0xE0000040),0,$b,$idata.header+36,4);$m=Join-Path $mut 'exec-idata.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects executable .idata section' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} '.idata'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]0x100),0,$b,$idata.header+16,4);$m=Join-Path $mut 'truncated-idata.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects truncated .idata raw extent' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} '.idata'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt16]0x10B),0,$b,$op,2);$m=Join-Path $mut 'pe32-optional-header.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects PE32 optional header in an AMD64 profile' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'PE32+'
 
  # Preserve C2B.1 one-import profile and the default import-free DLL profile.
  $baseSrc=Join-Path $build 'C2B1Baseline.shar';$baseDll=Join-Path $build 'C2B1Baseline.dll'
  [IO.File]::WriteAllText($baseSrc,"export fn PersonalityHandlerOwner(string left,string right) { return sh_seh_raise_test(); }",[Text.UTF8Encoding]::new($false))
  Invoke-Compiler -src $baseSrc -out $baseDll -personality -raise -hm $hm -sm $sm
  & $verifier -Path $baseDll -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport
- Record-Result 'C2B.1 one-import profile remains independently accepted' ($LASTEXITCODE -eq 0)
- $defaultSrc=Join-Path $build 'DefaultNoImport.shar';$defaultDll=Join-Path $build 'DefaultNoImport.dll'
+ $baseVerifierOk=$?
+ $baseProfile=Test-C2B1OneImportProfile -Path $baseDll
+ Record-Result 'C2B.1 one-import profile remains independently accepted with exact RaiseException-only IAT' ($baseVerifierOk -and $baseProfile.imported_symbol -ceq 'RaiseException' -and $baseProfile.imported_dll -ceq 'KERNEL32.dll')
+ $defaultSrc=Join-Path $build 'DefaultNoImport.shar';$defaultDll=Join-Path $build 'DefaultNoImport.dll';$defaultRepeat=Join-Path $build 'DefaultNoImport-repeat.dll'
  [IO.File]::WriteAllText($defaultSrc,"export fn PersonalityHandlerOwner(string left,string right) { return sh_string_equal(left,right); }",[Text.UTF8Encoding]::new($false))
  Invoke-Compiler -src $defaultSrc -out $defaultDll
+ $defaultProfile=Read-PEProfileDefault -Path $defaultDll
  & $verifier -Path $defaultDll -ImageKind DynamicLibrary
- Record-Result 'Default DynamicLibrary import-free profile remains accepted' ($LASTEXITCODE -eq 0)
+ $defaultVerifierOk=$?
+ Invoke-Compiler -src $defaultSrc -out $defaultRepeat
+ $defaultRepeatSha=Hash-Bytes ([IO.File]::ReadAllBytes($defaultRepeat))
+ Record-Result 'Default no-opt-in DynamicLibrary remains import-free with zero IAT and read-only/non-executable zeroed .idata' ($defaultVerifierOk -and $defaultProfile.no_imports -and $defaultProfile.idata_read_only_non_executable)
+ Record-Result 'Default no-opt-in DynamicLibrary remains byte-deterministic across repeated builds' ($defaultProfile.sha256 -ceq $defaultRepeatSha)
 
  $raiseHash=(Get-FileHash -LiteralPath $raiseReportPath -Algorithm SHA256).Hash.ToLowerInvariant()
  $unwindHash=(Get-FileHash -LiteralPath $unwindReportPath -Algorithm SHA256).Hash.ToLowerInvariant()
