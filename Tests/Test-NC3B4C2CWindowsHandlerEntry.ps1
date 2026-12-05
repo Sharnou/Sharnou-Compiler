@@ -1139,7 +1139,7 @@ Record-Result 'Recursive child verifies its distinct loaded owner export, path, 
 Record-Result 'Recursive multi-frame search order is original first chance, inner entry/return, outer entry/return, then last chance' (
     (Test-C2CExceptionPair -Run $multi -ExpectedEntries 2) -and
     @($multi.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_entry_observed') -and $_.handler_entry_observed -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 2 -and
-    @($multi.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_continue_search_verified') -and $_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded -and $_.thread_context.rax -eq 1}).Count -eq 2
+    @($multi.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_continue_search_verified') -and $_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded -and $_.context_snapshot.rax -eq 1}).Count -eq 2
 )
 Record-Result 'Recursive fixture carries exactly one compiler-ledger EHANDLER-owner self-call edge' ($recursiveImage.OwnerSelfCallCount -eq 1)
 Record-Result 'Raw recursive PE independently validates EHANDLER, zero-scope SHAR_EH_DATA, HandlerRVA and exact C1 leaf' (
