@@ -298,7 +298,7 @@ jobs:
           $c1=Get-Content $c1Report -Raw|ConvertFrom-Json
           if($c1.source_commit -cne $actual -or $c1.workflow_commit -cne $actual){throw 'C1 report does not bind exact source/workflow head.'}
           if($c1.failed -ne 0 -or $c1.result -cne 'PASS_WINDOWS_NATIVE_SEH_PERSONALITY_ABI' -or -not $c1.direct_callback_invoked -or $c1.dispatcher_invoked -or $c1.raise_exception_called -or $c1.native_dispatch_enabled){throw 'C1 native callback evidence is not a pass or crossed the C2 dispatch boundary.'}
-          if($c1.personality_direct_calls -lt 6 -or $c1.abi_probe_cases -lt 3 -or $c1.stack_probe_calls -lt 12){throw 'C1 report does not meet direct callback/ABI/stack probe minimums.'}
+          if($c1.personality_direct_calls -lt 6 -or $c1.abi_probe_cases -lt 3 -or $c1.stack_probe_calls -lt 12 -or $c1.stack_probe_shadow_bytes -ne 32 -or $c1.stack_probe_shadow_slots -ne 4){throw 'C1 report does not meet direct callback, ABI-register or full shadow-space probe minimums.'}
           "C1 assertions: $($c1.passed) PASS / $($c1.failed) FAIL; personality calls=$($c1.personality_direct_calls); ABI cases=$($c1.abi_probe_cases); stack probes=$($c1.stack_probe_calls)" >> $env:GITHUB_STEP_SUMMARY
           "C1 evidence SHA-256: $((Get-FileHash $c1Report -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
 
