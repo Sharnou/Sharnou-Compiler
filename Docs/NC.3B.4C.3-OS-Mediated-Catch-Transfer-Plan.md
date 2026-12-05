@@ -1,8 +1,8 @@
 # NC.3B.4C.3 — OS-mediated catch-target selection and unwind transfer
 
-**Status:** C3.0 API/import admission is the first executable subgate; no C3 transfer code is qualified.  
+**Status:** C3.0 API/import admission candidate is implemented in the C3 branch; exact-head Windows qualification is pending. No API invocation, catch transfer, cleanup or production dispatch is authorized.  
 **Exact qualified parent:** C2C `2035d416bc5997175ad9a6f126fd1832d0db5dd9`.  
-**Branch:** `nc/nc-3b-4c-3-os-mediated-catch-unwind` (created directly from the C2C exact-head-qualified commit).  
+**Branch:** `nc/nc-3b-4c-3-os-mediated-catch-unwind` (created directly from the C2C exact-head-qualified commit; contains the C3.0 test, schema, independent validator and Windows workflow).  
 **Aggregate tracking:** [Issue #174](https://github.com/Sharnou/Sharnou-Compiler/issues/174).  
 **Subgates:** [C3.0 API/import admission #190](https://github.com/Sharnou/Sharnou-Compiler/issues/190), [C3.1 scope selection #191](https://github.com/Sharnou/Sharnou-Compiler/issues/191), [C3.2 OS transfer #192](https://github.com/Sharnou/Sharnou-Compiler/issues/192), [C3.3 Windows qualification #193](https://github.com/Sharnou/Sharnou-Compiler/issues/193).
 
@@ -48,6 +48,12 @@ The Microsoft Learn requirements table lists `winnt.h`, `Kernel32.lib`, and `Ker
 **Important:** these pages establish a documented candidate API surface, not the binary's actual import. The actual final PE import directory, exact named thunk and live loader-resolved IAT target are the acceptance authority. The `NTSYSAPI` token or an apparent source declaration must not be used to infer the DLL to import. Do not import `ntdll.dll` directly. Do not silently accept an API-set contract, ordinal, forwarder name, alternate DLL or second import implementation unless a new reviewed decision explicitly authorizes it.
 
 `RtlUnwindEx` is the preferred candidate because its documented `ContextRecord` parameter can be supplied from the callback's documented `PCONTEXT` argument without inventing or retaining a private dispatcher-context layout. C3.0 must still compare the exact Windows SDK declaration and `RtlUnwind` alternative. The choice is not frozen until the exact SDK/header and PE/runtime evidence pass.
+
+## 2A. C3.0 implementation candidate
+
+The candidate is specified in [NC.3B.4C.3.0 — Windows SDK and RtlUnwindEx import admission](NC.3B.4C.3.0-RtlUnwindEx-SDK-and-Import-Admission.md). It adds the opt-in compiler test intrinsic `sh_seh_unwind_import_test()`, a two-thunk test-only `KERNEL32.dll` import profile, exact raw PE / callsite inspection, a Windows `LoadLibraryW` + `GetProcAddress` IAT comparison, C2B.1/default-profile preservation checks, an adversarial import-mutation corpus, and a closed JSON evidence contract.
+
+The new exact-head workflow is `.github/workflows/nc3b4c3-0-rtlunwindex-import.yml`; it is based on the C2C Windows workflow, targets PR base `nc/nc-3b-4c-2c-windows-handler-entry-int3`, and pushes from this C3 branch. Its C3.0 stage does not execute `RtlUnwindEx`. C3.0 remains NOT QUALIFIED until the final push and pull-request workflows pass on the identical source SHA and both evidence artifacts are inspected and hash-bound.
 
 ## 3. Sequential implementation gates
 
