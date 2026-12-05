@@ -687,3 +687,290 @@ function Read-C2CImageMetadata {
         CallsiteTargetRva=[UInt32]$callTarget;OwnerSelfCallCount=$selfCallCount
     }
 }
+
+function Invoke-C2CDebuggedChild {
+    param([Type]$Native,[string]$ScriptPath,[object]$Image,[int]$ExpectedHandlerEntries,[switch]$NoRaiseChild)
+    $markerPath=Join-Path $buildRoot ([Guid]::NewGuid().ToString('N')+'.c2c-child.json')
+    $powershell=Join-Path $PSHOME 'pwsh.exe'
+    if(-not(Test-Path -LiteralPath $powershell -PathType Leaf)){throw 'Provisioned pwsh.exe is unavailable.'}
+    $childArgs=@('-NoLogo','-NoProfile','-NonInteractive','-File',$ScriptPath,'-ChildMode','-DllPath',$Image.Path,'-MarkerPath',$markerPath,'-IatRva',[string]$Image.IatRva)
+    if($NoRaiseChild){$childArgs += '-NoRaise'}
+    $command=(Quote-WindowsArgument $powershell)+' '+(($childArgs|ForEach-Object{Quote-WindowsArgument ([string]$_)}) -join ' ')
+    if($command.Length -ge 32767){throw 'C2C child command line exceeds the Windows 32,767-character limit.'}
+    $applicationNamePointer=[Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$powershell)
+    $commandLinePointer=[Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$command)
+    $workingDirectoryPointer=[Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$repoRoot)
+    $startup=[Runtime.InteropServices.Marshal]::AllocHGlobal(104)
+    $processInfo=[Runtime.InteropServices.Marshal]::AllocHGlobal(24)
+    $debugEvent=[Runtime.InteropServices.Marshal]::AllocHGlobal(176)
+    $processHandle=[IntPtr]::Zero;$threadHandle=[IntPtr]::Zero
+    $memory=[IntPtr]::Zero;$bytesReadPointer=[IntPtr]::Zero
+    $events=[Collections.Generic.List[object]]::new()
+    $moduleLoadBases=[Collections.Generic.List[string]]::new()
+    $moduleLoadPaths=[Collections.Generic.List[string]]::new()
+    $firstChanceEvent=$null;$lastChanceEvent=$null
+    $applicationExceptionCount=0;$handlerEntryCount=0;$singleStepCount=0
+    $handlerPatchInstalled=$false;$handlerPatchArmed=$false;$handlerStepPending=$false
+    $targetModuleMatched=$false;$handlerAddress=[UInt64]0;$nativeWorkerThreadId=[UInt32]0
+    $initialBreakpointConsumed=$false;$exitSeen=$false;$exitCode=[UInt32]::MaxValue
+    $processId=[UInt32]0;$initialThreadId=[UInt32]0;$exceptionThreadId=[UInt32]0
+    try{
+        for($i=0;$i -lt 104;$i++){[Runtime.InteropServices.Marshal]::WriteByte($startup,$i,0)}
+        for($i=0;$i -lt 24;$i++){[Runtime.InteropServices.Marshal]::WriteByte($processInfo,$i,0)}
+        [Runtime.InteropServices.Marshal]::WriteInt32($startup,0,104)
+        $created=[bool]$Native.GetMethod('CreateProcessW').Invoke($null,[object[]]@(
+            $applicationNamePointer,$commandLinePointer,[IntPtr]::Zero,[IntPtr]::Zero,$false,
+            $debugOnlyThisProcess,[IntPtr]::Zero,$workingDirectoryPointer,$startup,$processInfo))
+        if(-not $created){throw 'CreateProcessW(DEBUG_ONLY_THIS_PROCESS) failed for C2C child.'}
+        $processHandle=[IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($processInfo,0)
+        $threadHandle=[IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($processInfo,8)
+        $processId=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($processInfo,16)
+        $initialThreadId=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($processInfo,20)
+        if($processHandle -eq [IntPtr]::Zero -or $threadHandle -eq [IntPtr]::Zero -or $processId -eq 0 -or $initialThreadId -eq 0){
+            throw 'CreateProcessW returned incomplete C2C PROCESS_INFORMATION.'
+        }
+        $deadline=[DateTime]::UtcNow.AddSeconds(90)
+        while(-not $exitSeen){
+            if([DateTime]::UtcNow -gt $deadline){throw 'Timed out waiting for C2C isolated child event/exit sequence.'}
+            for($i=0;$i -lt 176;$i++){[Runtime.InteropServices.Marshal]::WriteByte($debugEvent,$i,0)}
+            $received=[bool]$Native.GetMethod('WaitForDebugEvent').Invoke($null,[object[]]@($debugEvent,[UInt32]1000))
+            if(-not $received){continue}
+            $eventCode=Read-U32FromBuffer $debugEvent 0
+            $eventPid=Read-U32FromBuffer $debugEvent 4
+            $eventTid=Read-U32FromBuffer $debugEvent 8
+            if($eventPid -ne $processId){throw 'C2C DEBUG_EVENT process ID differs from isolated child PID.'}
+            $continueStatus=$dbgContinue
+            $eventRecord=[ordered]@{
+                event_code=$eventCode;process_id=$eventPid;thread_id=$eventTid
+                continue_status=('0x{0:X8}' -f $continueStatus);continue_succeeded=$false
+            }
+            $ownedHandles=[Collections.Generic.List[IntPtr]]::new()
+            if($eventCode -eq 3){
+                foreach($offset in @(16,24,32)){$ownedHandles.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,$offset))}
+            }
+            elseif($eventCode -eq 2){$ownedHandles.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16))}
+            elseif($eventCode -eq $loadDllDebugEvent){$ownedHandles.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16))}
+
+            if($eventCode -eq $loadDllDebugEvent){
+                $moduleBase=[UInt64][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,24)
+                $fileHandle=[IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16)
+                $loadedPath=Get-ImagePathFromDebugHandle -Native $Native -FileHandle $fileHandle
+                $moduleLoadBases.Add(('0x{0:X16}' -f $moduleBase))
+                $moduleLoadPaths.Add($loadedPath)
+                $eventRecord.module_base_hex=('0x{0:X16}' -f $moduleBase)
+                $eventRecord.loaded_image_path=$loadedPath
+                if([String]::Equals($loadedPath,(Normalize-WindowsImagePath $Image.Path),[StringComparison]::OrdinalIgnoreCase)){
+                    if($targetModuleMatched){throw 'C2C target DLL produced duplicate LOAD_DLL_DEBUG_EVENT notifications.'}
+                    $targetModuleMatched=$true
+                    if($moduleBase -eq 0 -or ([UInt64]$moduleBase+[UInt64]$Image.ImageSize) -le $moduleBase){
+                        throw 'C2C loaded image base/SizeOfImage is zero or overflows 64-bit address arithmetic.'
+                    }
+                    $handlerAddress=[UInt64]$moduleBase+[UInt64]$Image.HandlerRva
+                    if($handlerAddress -lt $moduleBase -or $handlerAddress -ge ($moduleBase+[UInt64]$Image.ImageSize)){
+                        throw 'LoadedImageBase + independently parsed HandlerRVA is outside the target image.'
+                    }
+                    $remoteLeaf=Read-RemoteBytes -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerAddress) -Length 6
+                    $remoteLeafHex=([BitConverter]::ToString($remoteLeaf)).Replace('-','').ToLowerInvariant()
+                    if($remoteLeafHex -cne $Image.HandlerLeafBytesHex -or $remoteLeaf[0] -ne 0xB8){
+                        throw 'Loaded memory at HandlerRVA differs from the exact raw PE MOV EAX,1; RET leaf.'
+                    }
+                    Set-RemoteCodeByte -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerAddress) -Value ([byte]0xCC)
+                    $handlerPatchInstalled=$true;$handlerPatchArmed=$true
+                    $eventRecord.handler_breakpoint_installed=true
+                    $eventRecord.handler_address_hex=('0x{0:X16}' -f $handlerAddress)
+                    $eventRecord.original_leaf_bytes_hex=$remoteLeafHex
+                    $eventRecord.runtime_patch_byte_hex='CC'
+                    $eventRecord.on_disk_image_modified=$false
+                }
+            }
+            elseif($eventCode -eq $exceptionDebugEvent){
+                $exceptionCode=Read-U32FromBuffer $debugEvent 16
+                $exceptionFlags=Read-U32FromBuffer $debugEvent 20
+                $exceptionAddress=Read-U64FromBuffer $debugEvent 32
+                $parameterCount=Read-U32FromBuffer $debugEvent 40
+                $firstChance=[Runtime.InteropServices.Marshal]::ReadInt32($debugEvent,168) -ne 0
+                $eventRecord.exception_code=('0x{0:X8}' -f $exceptionCode)
+                $eventRecord.exception_flags=('0x{0:X8}' -f $exceptionFlags)
+                $eventRecord.exception_address_hex=('0x{0:X16}' -f $exceptionAddress)
+                $eventRecord.first_chance=$firstChance
+                $eventRecord.parameter_count=$parameterCount
+
+                if($exceptionCode -eq $applicationException){
+                    $applicationExceptionCount++;$exceptionThreadId=$eventTid
+                    if($firstChance -and $null -eq $firstChanceEvent){
+                        $arg0=Read-U64FromBuffer $debugEvent 48
+                        $arg1=Read-U64FromBuffer $debugEvent 56
+                        $arg2=Read-U64FromBuffer $debugEvent 64
+                        $memory=[Runtime.InteropServices.Marshal]::AllocHGlobal(24)
+                        $bytesReadPointer=[Runtime.InteropServices.Marshal]::AllocHGlobal(8)
+                        [Runtime.InteropServices.Marshal]::WriteInt64($bytesReadPointer,0)
+                        $readOk=[bool]$Native.GetMethod('ReadProcessMemory').Invoke($null,[object[]]@(
+                            $processHandle,[IntPtr][Int64]$arg1,$memory,[UIntPtr]24,$bytesReadPointer))
+                        $readCount=[UInt64][Runtime.InteropServices.Marshal]::ReadInt64($bytesReadPointer)
+                        if(-not $readOk -or $readCount -ne 24){throw 'C2C ReadProcessMemory failed to inspect the original SENV envelope.'}
+                        $magic=Read-U32FromBuffer $memory 0
+                        $versionHeader=Read-U32FromBuffer $memory 4
+                        $totalSize=Read-U32FromBuffer $memory 8
+                        $envelopeFlags=Read-U32FromBuffer $memory 12
+                        $envelopeCookie=Read-U64FromBuffer $memory 16
+                        $marker=$null
+                        if(Test-Path -LiteralPath $markerPath -PathType Leaf){$marker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json}
+                        if($null -eq $marker){throw 'C2C native child worker marker was absent at first-chance exception.'}
+                        $nativeWorkerThreadId=[UInt32]$marker.worker_thread_id
+                        if($exceptionFlags -ne $expectedWindowsExceptionFlags -or $parameterCount -ne 3 -or
+                            $arg0 -ne $abiTag -or $arg1 -eq 0 -or ($arg1%8) -ne 0 -or $arg2 -ne $generationCookie -or
+                            $magic -ne 0x564E4553 -or $versionHeader -ne 0x00180001 -or $totalSize -ne 24 -or
+                            $envelopeFlags -ne 0 -or $envelopeCookie -ne $generationCookie){
+                            throw 'C2C first-chance EXCEPTION_RECORD/SENV fields differ from the qualified C2B contract.'
+                        }
+                        if($eventTid -ne $nativeWorkerThreadId){throw 'Original RaiseException did not originate on the recorded native worker thread.'}
+                        if(-not $targetModuleMatched -or -not $handlerPatchInstalled){throw 'C2C HandlerRVA INT3 was not installed before owner RaiseException.'}
+                        $firstChanceEvent=[pscustomobject]@{
+                            process_id=$eventPid;thread_id=$eventTid;exception_code=('0x{0:X8}' -f $exceptionCode)
+                            exception_flags=('0x{0:X8}' -f $exceptionFlags);parameter_count=$parameterCount
+                            exception_address_hex=('0x{0:X16}' -f $exceptionAddress)
+                            abi_tag_hex=('0x{0:X16}' -f $arg0);envelope_pointer_hex=('0x{0:X16}' -f $arg1)
+                            generation_cookie_hex=('0x{0:X16}' -f $arg2);envelope_magic_hex=('0x{0:X8}' -f $magic)
+                            envelope_version_header_hex=('0x{0:X8}' -f $versionHeader)
+                            envelope_size=$totalSize;envelope_flags=$envelopeFlags
+                            envelope_cookie_hex=('0x{0:X16}' -f $envelopeCookie)
+                            envelope_read_from_child_process=$true
+                        }
+                        $continueStatus=$dbgExceptionNotHandled
+                        $eventRecord.application_exception_forwarded=true
+                        $eventRecord.continue_status='0x80010001'
+                    }
+                    elseif(-not $firstChance -and $null -eq $lastChanceEvent){
+                        $lastChanceEvent=[pscustomobject]@{
+                            process_id=$eventPid;thread_id=$eventTid;exception_code=('0x{0:X8}' -f $exceptionCode)
+                            exception_flags=('0x{0:X8}' -f $exceptionFlags);parameter_count=$parameterCount
+                            exception_address_hex=('0x{0:X16}' -f $exceptionAddress)
+                            forwarded_to_windows_as='DBG_EXCEPTION_NOT_HANDLED'
+                        }
+                        $continueStatus=$dbgExceptionNotHandled
+                        $eventRecord.application_exception_forwarded=true
+                        $eventRecord.continue_status='0x80010001'
+                    }
+                    else{throw 'C2C application exception was duplicated or delivered out of first-/last-chance order.'}
+                }
+                elseif($exceptionCode -eq $exceptionBreakpoint -and $firstChance -and
+                    -not $initialBreakpointConsumed -and $eventTid -eq $initialThreadId){
+                    $initialBreakpointConsumed=$true
+                    $continueStatus=$dbgContinue
+                    $eventRecord.initial_system_breakpoint_consumed=$true
+                    $eventRecord.continue_status='0x00010002'
+                }
+                elseif($exceptionCode -eq $exceptionBreakpoint -and $firstChance -and
+                    $targetModuleMatched -and $handlerPatchArmed -and $eventTid -eq $nativeWorkerThreadId -and
+                    $exceptionAddress -eq $handlerAddress){
+                    if($handlerEntryCount -ge $ExpectedHandlerEntries){throw 'C2C observed more HandlerRVA INT3 entries than the exact expected frame count.'}
+                    $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+1) -NewRip $handlerAddress -TrapMode EnableTrap
+                    if(($context.eflags -band [UInt32]0x100) -ne 0){throw 'Handler breakpoint arrived with Trap Flag already set.'}
+                    Set-RemoteCodeByte -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerAddress) -Value ([byte]0xB8)
+                    $handlerPatchArmed=$false;$handlerEntryCount++;$handlerStepPending=$true
+                    $continueStatus=$dbgContinue
+                    $eventRecord.handler_entry_observed=$true
+                    $eventRecord.handler_entry_index=$handlerEntryCount
+                    $eventRecord.handler_entry_address_hex=('0x{0:X16}' -f $handlerAddress)
+                    $eventRecord.context_snapshot=$context
+                    $eventRecord.continue_status='0x00010002'
+                }
+                elseif($exceptionCode -eq $singleStepException -and $firstChance -and
+                    $handlerStepPending -and $eventTid -eq $nativeWorkerThreadId){
+                    $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+5) -NewRip ([UInt64]::MaxValue) -TrapMode DisableTrap
+                    if(($context.eflags -band [UInt32]0x100) -eq 0){throw 'Single-step event did not retain the debugger-set Trap Flag.'}
+                    if(($context.rax -band [UInt64]0xFFFFFFFF) -ne 1){throw 'Personality leaf did not return EAX=1 / ExceptionContinueSearch.'}
+                    $handlerStepPending=$false;$singleStepCount++
+                    $rearmed=$false
+                    if($handlerEntryCount -lt $ExpectedHandlerEntries){
+                        Set-RemoteCodeByte -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerAddress) -Value ([byte]0xCC)
+                        $handlerPatchArmed=$true;$rearmed=$true
+                    }
+                    $continueStatus=$dbgContinue
+                    $eventRecord.handler_continue_search_verified=$true
+                    $eventRecord.single_step_index=$singleStepCount
+                    $eventRecord.handler_entry_address_hex=('0x{0:X16}' -f $handlerAddress)
+                    $eventRecord.context_snapshot=$context
+                    $eventRecord.breakpoint_rearmed=$rearmed
+                    $eventRecord.continue_status='0x00010002'
+                }
+                else{
+                    $continueStatus=$dbgExceptionNotHandled
+                    $eventRecord.unrelated_exception_forwarded=$true
+                    $eventRecord.continue_status='0x80010001'
+                }
+            }
+            elseif($eventCode -eq $exitProcessDebugEvent){
+                $exitCode=Read-U32FromBuffer $debugEvent 16
+                $eventRecord.exit_code=('0x{0:X8}' -f $exitCode);$exitSeen=$true
+            }
+            $continued=[bool]$Native.GetMethod('ContinueDebugEvent').Invoke($null,[object[]]@($eventPid,$eventTid,$continueStatus))
+            $eventRecord.continue_succeeded=$continued
+            $events.Add([pscustomobject]$eventRecord)
+            foreach($handle in $ownedHandles){if($handle -ne [IntPtr]::Zero){$null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($handle))}}
+            if(-not $continued){throw 'ContinueDebugEvent failed for a captured C2C event.'}
+        }
+        $marker=$null
+        if(Test-Path -LiteralPath $markerPath -PathType Leaf){$marker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json}
+        return [pscustomobject]@{
+            process_id=$processId;initial_thread_id=$initialThreadId;exception_thread_id=$exceptionThreadId
+            exit_code=('0x{0:X8}' -f $exitCode);exit_seen=$exitSeen
+            marker=$marker;module_load_bases=@($moduleLoadBases.ToArray());module_load_paths=@($moduleLoadPaths.ToArray())
+            target_module_matched=$targetModuleMatched;handler_address_hex=('0x{0:X16}' -f $handlerAddress)
+            handler_patch_installed=$handlerPatchInstalled;handler_patch_armed=$handlerPatchArmed
+            native_worker_thread_id=$nativeWorkerThreadId
+            handler_entry_count=$handlerEntryCount;single_step_count=$singleStepCount
+            application_exception_count=$applicationExceptionCount
+            first_chance=$firstChanceEvent;last_chance=$lastChanceEvent
+            initial_system_breakpoint_consumed=$initialBreakpointConsumed
+            debug_events=@($events.ToArray())
+        }
+    }
+    finally{
+        if($null -ne $memory -and $memory -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($memory)}
+        if($null -ne $bytesReadPointer -and $bytesReadPointer -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($bytesReadPointer)}
+        if($processHandle -ne [IntPtr]::Zero){
+            if(-not $exitSeen){$null=$Native.GetMethod('TerminateProcess').Invoke($null,[object[]]@(
+                $processHandle,[UInt32]::Parse('C2C20001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)))}
+            $null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($processHandle))
+        }
+        if($threadHandle -ne [IntPtr]::Zero){$null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($threadHandle))}
+        foreach($ptr in @($startup,$processInfo,$debugEvent,$applicationNamePointer,$commandLinePointer,$workingDirectoryPointer)){
+            if($ptr -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($ptr)}
+        }
+        if(Test-Path -LiteralPath $markerPath -PathType Leaf){Remove-Item -LiteralPath $markerPath -Force}
+    }
+}
+
+function New-C2CRecursiveImage {
+    $compiler=Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
+    $verifier=Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1'
+    $root=Join-Path $buildRoot 'RecursiveFixture'
+    New-Item -ItemType Directory -Path $root -Force|Out-Null
+    $sourcePath=Join-Path $root 'C2CRecursivePersonalityOwner.shar'
+    $dllPath=Join-Path $root 'C2CRecursivePersonalityOwner.dll'
+    $handlerMapPath=Join-Path $root 'handler-map.json'
+    $scopeMapPath=Join-Path $root 'scope-map.json'
+    $source=@'
+export fn PersonalityHandlerOwner(string left, string right) {
+    if (sh_string_equal(left, right)) {
+        let equal_path = sh_string_length(left);
+    } else {
+        let recursive_path = PersonalityHandlerOwner(right, right);
+    }
+    return sh_seh_raise_test();
+}
+'@
+    [IO.File]::WriteAllText($sourcePath,$source,[Text.UTF8Encoding]::new($false))
+    $handlerMap=[pscustomobject]@{schema_version=1;handlers=@([pscustomobject]@{function_symbol='PersonalityHandlerOwner';handler_kind='EHANDLER';handler_symbol='SharnouSehPersonality'})}
+    $scopeMap=[pscustomobject]@{schema_version=1;functions=@([pscustomobject]@{function_symbol='PersonalityHandlerOwner';scopes=@()})}
+    [IO.File]::WriteAllText($handlerMapPath,($handlerMap|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText($scopeMapPath,($scopeMap|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+    & $compiler -Source $sourcePath -Output $dllPath -OutputKind DynamicLibrary -EnableNativeSehPersonality -EnableNativeSehRaiseExceptionTest -UnwindHandlerMapPath $handlerMapPath -UnwindScopeMapPath $scopeMapPath
+    if(-not $? -or -not(Test-Path -LiteralPath $dllPath -PathType Leaf)){throw 'C2C recursive multi-frame compiler fixture failed.'}
+    & $verifier -Path $dllPath -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport
+    if(-not $?){throw 'Independent Sharnou PE verifier rejected C2C recursive fixture.'}
+    return Read-C2CImageMetadata -DllPath $dllPath -ExpectedRole 'recursive'
+}
+
+if($ChildMode){$childExit=Invoke-ChildMode;exit [int]$childExit}
