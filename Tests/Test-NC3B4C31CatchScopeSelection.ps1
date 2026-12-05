@@ -1353,6 +1353,10 @@ if($script:LandingContractTestEnabled){
     $runtimeFunctionEntryRva=[UInt32]$image.function_entry_rva
     $catchBeginRva=[UInt32]::Parse(([string]$contract.selected_catch_begin_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
     $targetIp=$liveBase+[UInt64]$landingRva
+    if($liveFrame -lt [UInt64]240 -or $liveFrame -lt [UInt64]32){throw 'C3.2.2-A target-frame EstablisherFrame underflows the owner fixed-frame/shadow-space derivation.'}
+    $fixedAllocationLow=$liveFrame-[UInt64]240
+    $landingShadowBegin=$liveFrame-[UInt64]32
+    if(($fixedAllocationLow -band [UInt64]15) -ne 0 -or ($landingShadowBegin -band [UInt64]15) -ne 0){throw 'C3.2.2-A target-frame fixed allocation/shadow area is not 16-byte aligned.'}
     if($contract.source_commit -cne $sourceHead -or $contract.final_pe_sha256 -cne $image.sha256 -or
        $contract.result -cne 'PASS_C322A_STATIC_LANDING_CONTRACT' -or
        $debugResult.dispatcher.FunctionEntry -ne ($liveBase+[UInt64]$runtimeFunctionEntryRva) -or
@@ -1374,8 +1378,12 @@ if($script:LandingContractTestEnabled){
         establisher_frame_hex=('0x{0:X16}' -f $liveFrame)
         context_record_source='CALLBACK_ARGUMENT_R8'
         target_frame_establisher_frame_hex=('0x{0:X16}' -f $liveFrame)
+        target_frame_fixed_allocation_low_hex=('0x{0:X16}' -f $fixedAllocationLow)
         landing_stack_base_source='TARGET_FRAME_ESTABLISHER_FRAME'
+        expected_landing_rsp_equals_establisher_frame=$true
         expected_landing_rsp_mod16=0
+        landing_shadow_space_begin_hex=('0x{0:X16}' -f $landingShadowBegin)
+        landing_shadow_space_end_hex=('0x{0:X16}' -f $liveFrame)
         establisher_frame_mod16=0
         target_frame_source='LIVE_DISPATCHER_CONTEXT_ESTABLISHER_FRAME'
         target_ip_rva=('0x{0:X8}' -f $landingRva)
