@@ -25,6 +25,13 @@
     "frame_register",
     "frame_register_offset_bytes",
     "runtime_function_index",
+    "landing_rsp_equals_establisher_frame",
+    "landing_stack_base_source",
+    "owner_establisher_frame_relation",
+    "owner_stack_allocation_bytes_hex",
+    "owner_stack_allocation_offset",
+    "owner_frame_register_assignment_bytes_hex",
+    "owner_frame_register_assignment_offset",
     "runtime_function_begin_rva",
     "runtime_function_end_rva",
     "unwind_info_rva",
@@ -264,6 +271,29 @@
     },
     "result": {
       "const": "PASS_C322A_STATIC_LANDING_CONTRACT"
+    },
+    "owner_frame_register_assignment_offset": {
+      "type": "integer",
+      "const": 48
+    },
+    "owner_frame_register_assignment_bytes_hex": {
+      "const": "488dac24f0000000"
+    },
+    "owner_stack_allocation_offset": {
+      "type": "integer",
+      "const": 41
+    },
+    "owner_stack_allocation_bytes_hex": {
+      "const": "4881ec60110000"
+    },
+    "owner_establisher_frame_relation": {
+      "const": "RBP_MINUS_240"
+    },
+    "landing_stack_base_source": {
+      "const": "TARGET_FRAME_ESTABLISHER_FRAME"
+    },
+    "landing_rsp_equals_establisher_frame": {
+      "const": true
     }
   }
 }
