@@ -143,8 +143,15 @@ function Get-C2BPeLayout([byte[]]$Bytes,[object]$Ledger,[object]$Native){
 }
 function Invoke-CompilerReject([string]$Name,[string]$Source,[string[]]$Arguments,[string]$ExpectedDiagnostic){
  $src=Join-Path $build ('reject-'+[Guid]::NewGuid().ToString('N')+'.sharnou');$out=Join-Path $build ('reject-'+[Guid]::NewGuid().ToString('N')+'.dll')
- [IO.File]::WriteAllText($src,$Source,[Text.UTF8Encoding]::new($false));$rejected=$false;$diagnostic='';$compilerArgs=@('-Source',$src,'-Output',$out)+@($Arguments)
- try{& $compiler @compilerArgs; if($LASTEXITCODE -ne 0){$rejected=$true;$diagnostic='Compiler process returned nonzero exit code.'}}catch{$rejected=$true;$diagnostic=$_.Exception.Message}
+ [IO.File]::WriteAllText($src,$Source,[Text.UTF8Encoding]::new($false));$rejected=$false;$diagnostic='';$compilerParameters=@{Source=$src;Output=$out}
+ for($argumentIndex=0;$argumentIndex -lt $Arguments.Count;$argumentIndex++){
+  $token=[string]$Arguments[$argumentIndex]
+  if(-not $token.StartsWith('-') -or $token.Length -lt 2){throw "Invalid compiler argument token in negative test: $token"}
+  $parameterName=$token.Substring(1)
+  if(($argumentIndex+1) -lt $Arguments.Count -and -not ([string]$Arguments[$argumentIndex+1]).StartsWith('-')){$compilerParameters[$parameterName]=$Arguments[$argumentIndex+1];$argumentIndex++}
+  else{$compilerParameters[$parameterName]=$true}
+ }
+ try{& $compiler @compilerParameters}catch{$rejected=$true;$diagnostic=$_.Exception.Message}
  $outputs=@($out,($out+'.native-seh-personality.json'),($out+'.nc3b3a.json'),($out+'.unwindinfo.bin'),($out+'.unwindinfo.json'),($out+'.unwind-linkmap.json'))
  $clean=$true;foreach($candidate in $outputs){if(Test-Path -LiteralPath $candidate){$clean=$false}}
  $diagnosticMatches=(-not [string]::IsNullOrWhiteSpace($ExpectedDiagnostic)) -and $diagnostic.Contains($ExpectedDiagnostic)
