@@ -2986,6 +2986,7 @@ if ($script:NativeSehLandingContractTestEnabled) {
         branch_around_bytes_hex=([BitConverter]::ToString([byte[]]$landingImageBytes[$branchFileOffset..($branchFileOffset+4)])).Replace('-','').ToLowerInvariant()
         landing_offset=[int]$landingRecord.landing_offset
         landing_rva=('0x{0:X8}' -f ([UInt32](0x1000+[int]$landingRecord.landing_offset)))
+        target_ip_rva=('0x{0:X8}' -f ([UInt32](0x1000+[int]$landingRecord.landing_offset)))
         landing_block_size_bytes=24
         landing_block_bytes_hex=([BitConverter]::ToString([byte[]]$landingImageBytes[$landingFileOffset..($landingFileOffset+23)])).Replace('-','').ToLowerInvariant()
         landing_call_offset=[int]$landingRecord.landing_call_offset
