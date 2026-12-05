@@ -293,3 +293,34 @@ export fn PersonalityHandlerOwner(string left, string right) {
   $name=[Text.Encoding]::ASCII.GetString($pristinePe,$h,8).Trim([char[]]@(0))
   if($name -ceq '.text'){$pristineText=[pscustomobject]@{raw_pointer=(Read-U32 $pristinePe ($h+20))}}
  }
+ if($null -eq $pristineText){throw 'Pristine C2A mutation fixture has no .text section.'}
+ $mutatedOffset=[int]$pristineText.raw_pointer+$leafStart
+ if($mutatedOffset -lt 0 -or $mutatedOffset -ge $pristinePe.Length){throw 'Personality leaf mutation offset is outside the pristine PE.'}
+ $pristinePe[$mutatedOffset]=$pristinePe[$mutatedOffset] -bxor 0x01
+ [IO.File]::WriteAllBytes($integratorTextMutation,$pristinePe)
+ Invoke-Reject 'Final PE integrator independently rejects altered raw personality bytes' {
+  & $integrator -ImagePath $integratorTextMutation -LedgerPath $pristineLedgerPath -UnwindBinaryPath $pristineSidecarPath -UnwindManifestPath $pristineUnwindManifestPath -LinkMapOutputPath (Join-Path $temp 'integrator-mutated-text-linkmap.json') -ExpectedHeadSha $head -NativePersonalityManifestPath $pristineNativeManifestPath
+ } 'linked PE .text bytes do not match ownership ledger'
+
+ $report=[pscustomobject]@{
+  schema_version=1;milestone='NC.3B.4C.2A';source_commit=$head;workflow_commit=$head
+  platform=$env:RUNNER_OS;architecture=$env:PROCESSOR_ARCHITECTURE
+  passed=$script:passed;failed=$script:failed;total=($script:passed+$script:failed)
+  assertions=@($script:assertions.ToArray())
+  owner_function='PersonalityHandlerOwner';owner_runtime_function_count=$exceptionSize/12
+  personality_symbol='SharnouSehPersonality';personality_rva=$personalityRva;personality_size_bytes=6
+  handler_flags=$rawFlags;handler_data_size_bytes=$handlerDataSize;handler_scope_count=$scopeCount
+  handler_data_sha256=$handlerDataHash;native_personality_sha256=$nativeEntry[0].sha256
+  final_pe_sha256=(Get-Sha256 -Bytes $pe)
+  native_dispatch_enabled=$false;dispatcher_invocation_enabled=$false;filters_enabled=$false;catch_transfer_enabled=$false;cleanup_execution_enabled=$false
+  cpuid_executed=$false;xgetbv_executed=$false
+  result=if($script:failed -eq 0){'PASS_C2A_NATIVE_PERSONALITY_HANDLER_LEAF'}else{'FAIL_C2A_NATIVE_PERSONALITY_HANDLER_LEAF'}
+ }
+ $reportPath=Join-Path $build 'nc3b4c2a-handler-leaf-evidence.json'
+ [IO.File]::WriteAllText($reportPath,($report|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
+ Write-Host ("C2A native personality EHANDLER leaf: {0} PASS / {1} FAIL" -f $script:passed,$script:failed)
+ Write-Host "Evidence: $reportPath"
+ if($script:failed -ne 0){throw 'C2A native personality HandlerRVA qualification failed.'}
+} finally {
+ if(-not [string]::IsNullOrWhiteSpace([string]$temp) -and (Test-Path -LiteralPath $temp -PathType Container)){Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue}
+}
