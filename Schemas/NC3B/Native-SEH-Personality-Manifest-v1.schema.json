@@ -203,5 +203,87 @@
     "xgetbv_executed": {
       "const": false
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "catch_scope_selection_test_enabled": {
+            "const": true
+          }
+        },
+        "required": [
+          "catch_scope_selection_test_enabled"
+        ]
+      },
+      "then": {
+        "properties": {
+          "exports": {
+            "items": {
+              "if": {
+                "properties": {
+                  "symbol": {
+                    "const": "SharnouSehPersonality"
+                  }
+                },
+                "required": [
+                  "symbol"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "size_bytes": {
+                    "const": 7
+                  },
+                  "bytes_hex": {
+                    "const": "b801000000ccc3"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "catch_scope_selection_test_enabled": {
+            "const": false
+          }
+        },
+        "required": [
+          "catch_scope_selection_test_enabled"
+        ]
+      },
+      "then": {
+        "properties": {
+          "exports": {
+            "items": {
+              "if": {
+                "properties": {
+                  "symbol": {
+                    "const": "SharnouSehPersonality"
+                  }
+                },
+                "required": [
+                  "symbol"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "size_bytes": {
+                    "const": 6
+                  },
+                  "bytes_hex": {
+                    "const": "b801000000c3"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
