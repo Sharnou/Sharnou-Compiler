@@ -520,7 +520,7 @@ jobs:
           foreach($flag in @('rtl_unwind_ex_invocation_enabled','rtl_unwind_ex_executed','dispatcher_invocation_enabled','native_dispatch_enabled','context_modified','control_transfer_performed','catch_landing_executed','cleanup_executed','exception_object_lifecycle_enabled','cpuid_executed','xgetbv_executed')){
             if([bool]$e.$flag){throw "B.3 crossed a disabled safety boundary: $flag"}
           }
-          if(-not $e.c1_observer_personality_leaf_unchanged -or $e.c1_observer_personality_leaf_added_to_pdata -or $e.borrowed_windows_records_modified -or $e.observer_dereferenced_pointer_values){throw 'B.3 altered the C1 leaf or violated read-only borrowed-pointer observation.'}
+          if(-not $e.c3_1_observer_personality_leaf_unchanged -or $e.c3_1_observer_personality_leaf_added_to_pdata -or $e.borrowed_windows_records_modified -or $e.observer_dereferenced_pointer_values){throw 'B.3 altered the C3.1 observer leaf or violated read-only borrowed-pointer observation.'}
           "B.3 assertions: $($e.passed)/$($e.test_count); callback RVA=0x$('{0:X8}' -f [UInt32]$e.callback_rva); helper RVA=0x$('{0:X8}' -f [UInt32]$e.helper_rva)" >> $env:GITHUB_STEP_SUMMARY
           "B.3 callback CALL: RVA=0x$('{0:X8}' -f [UInt32]$e.callback_helper_call_rva); bytes=$($e.callback_helper_call_bytes_hex); shadow=32; pre-CALL RSP mod 16=$($e.helper_call_pre_call_rsp_mod16)" >> $env:GITHUB_STEP_SUMMARY
           "B.3 final PE SHA-256: $($e.generated_pe_sha256)" >> $env:GITHUB_STEP_SUMMARY
