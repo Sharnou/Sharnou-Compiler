@@ -2222,10 +2222,12 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
 
         $landingRelativeBegin = [UInt64]$landingOffset - [UInt64]$context.CodeStartOffset
         $landingRelativeEnd = [UInt64]$landingEndOffset - [UInt64]$context.CodeStartOffset
-        foreach ($cleanupScope in @($scopeOwnerRows[0].scopes | Where-Object { [string]$_.kind -ceq 'CLEANUP' })) {
-            $cleanupBegin = [UInt64]$cleanupScope.protected_begin_offset
-            $cleanupEnd = [UInt64]$cleanupScope.protected_end_offset
-            if ($landingRelativeBegin -lt $cleanupEnd -and $landingRelativeEnd -gt $cleanupBegin) { throw 'C3.2.2-A landing overlaps CLEANUP metadata; cleanup execution remains disabled.' }
+        foreach ($protectedScope in @($scopeOwnerRows[0].scopes)) {
+            $protectedBegin = [UInt64]$protectedScope.protected_begin_offset
+            $protectedEnd = [UInt64]$protectedScope.protected_end_offset
+            if ($landingRelativeBegin -lt $protectedEnd -and $landingRelativeEnd -gt $protectedBegin) {
+                throw ("C3.2.2-A landing overlaps protected {0} metadata; dispatch/cleanup re-entry is forbidden." -f [string]$protectedScope.kind)
+            }
         }
         $script:NativeSehLandingContracts.Add([pscustomobject][ordered]@{
             owner_symbol=[string]$context.Name
