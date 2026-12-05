@@ -15,6 +15,7 @@ $parentReportPath = Join-Path $buildRoot 'c2b2-windows-raiseexception-evidence.j
 $sourceHead = (git -C $repoRoot rev-parse HEAD).Trim()
 $applicationException = [UInt32]::Parse('E0530001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $noncontinuable = [UInt32]1
+$expectedWindowsExceptionFlags = [UInt32]0x81
 $abiTag = [UInt64]::Parse('534841524E4F5531',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $generationCookie = [UInt64]::Parse('C2B1000000000001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $dbgContinue = [UInt32]0x00010002
@@ -433,7 +434,7 @@ function Invoke-DebuggedChild {
                             envelope_read_from_child_process=$true
                             child_pointers_valid_until_process_exit=$true
                         }
-                        if (-not $firstChance -or $exceptionFlags -ne $noncontinuable -or $parameterCount -ne 3 -or
+                        if (-not $firstChance -or $exceptionFlags -ne $expectedWindowsExceptionFlags -or $parameterCount -ne 3 -or
                             $arg0 -ne $abiTag -or $arg1 -eq 0 -or ($arg1 % 8) -ne 0 -or
                             $arg2 -ne $generationCookie -or $magic -ne 0x564E4553 -or $versionAndHeader -ne 0x00180001 -or
                             $totalSize -ne 24 -or $envelopeFlags -ne 0 -or $envelopeCookie -ne $generationCookie) {
@@ -580,12 +581,12 @@ if ($null -ne $marker) {
 }
 $first = $raised.first_chance
 $last = $raised.last_chance
-$firstValid = $null -ne $first -and $first.exception_code -ceq '0xE0530001' -and $first.exception_flags -ceq '0x00000001' -and
+$firstValid = $null -ne $first -and $first.exception_code -ceq '0xE0530001' -and $first.exception_flags -ceq '0x00000081' -and
     $first.parameter_count -eq 3 -and $first.abi_tag_hex -ceq '0x534841524E4F5531' -and
     $first.generation_cookie_hex -ceq '0xC2B1000000000001' -and $first.envelope_cookie_hex -ceq '0xC2B1000000000001' -and
     $first.envelope_magic_hex -ceq '0x564E4553' -and $first.envelope_version_header_hex -ceq '0x00180001' -and
     $first.envelope_size -eq 24 -and $first.envelope_flags -eq 0 -and $first.envelope_read_from_child_process
-$lastValid = $null -ne $last -and $last.exception_code -ceq '0xE0530001' -and $last.exception_flags -ceq '0x00000001' -and
+$lastValid = $null -ne $last -and $last.exception_code -ceq '0xE0530001' -and $last.exception_flags -ceq '0x00000081' -and
     $last.parameter_count -eq 3 -and $last.forwarded_to_windows_as -ceq 'DBG_EXCEPTION_NOT_HANDLED'
 $applicationDebugEvents = @($raised.debug_events | Where-Object { $_.exception_code -ceq '0xE0530001' })
 $debugForwarded = @($applicationDebugEvents | Where-Object { $_.continue_status -ceq '0x80010001' -and $_.continue_succeeded }).Count
