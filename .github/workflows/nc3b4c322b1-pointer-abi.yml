@@ -73,10 +73,10 @@ jobs:
           foreach($required in @($path,$pe)){if(-not(Test-Path -LiteralPath $required -PathType Leaf)){throw "Required B.1 output missing: $required"}}
           $e=Get-Content -LiteralPath $path -Raw|ConvertFrom-Json
           if($e.source_head_sha -cne $env:SHARNOU_EXACT_HEAD_SHA){throw 'Pointer ABI evidence source SHA mismatch.'}
-          if($e.result -cne 'PASS_POINTER_ABI_FIXTURE' -or $e.test_count -ne 4 -or $e.passed -ne 4 -or $e.failed -ne 0){throw 'Pointer ABI evidence does not report the exact positive gate totals.'}
+          if($e.result -cne 'PASS_POINTER_ABI_FIXTURE' -or $e.test_count -ne 13 -or $e.passed -ne 13 -or $e.failed -ne 0 -or $e.positive_test_count -ne 4 -or $e.negative_test_count -ne 9){throw 'Pointer ABI evidence does not report the exact complete test totals.'}
           foreach($flag in @('rtl_unwind_ex_invocation_enabled','rtl_unwind_ex_executed','context_modified','control_transfer_performed','catch_landing_executed','cleanup_executed','exception_object_lifecycle_enabled','cpuid_executed','xgetbv_executed')){if([bool]$e.$flag){throw "Forbidden safety flag enabled: $flag"}}
           "B.1 PE SHA-256: $($e.generated_pe_sha256)" >> $env:GITHUB_STEP_SUMMARY
-          "B.1 pointer fixture: 13/13 expected assertions" >> $env:GITHUB_STEP_SUMMARY
+          "B.1 pointer fixture: $($e.passed)/$($e.test_count); positive=$($e.positive_test_count); negative=$($e.negative_test_count)" >> $env:GITHUB_STEP_SUMMARY
       - name: Upload B.1 evidence and actual generated PE
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
