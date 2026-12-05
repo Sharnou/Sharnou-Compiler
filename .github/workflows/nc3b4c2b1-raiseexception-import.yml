@@ -38,8 +38,6 @@ on:
       - 'Tests/Test-NC3B4C1NativePersonality.ps1'
       - 'Tests/Test-NC3B4C2AHandlerLeaf.ps1'
       - 'Tests/Validate-NC3B4C1PersonalitySchemas.py'
-      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
-      - 'Tools/SharnouPEVerify.ps1'
       - 'Tests/Test-NC3B4C2B1RaiseExceptionEmitter.ps1'
       - 'Tests/Validate-NC3B4C2B1Evidence.py'
       - 'Schemas/NC3B/NC3B4C2B1-RaiseException-Emitter-Evidence-v1.schema.json'
