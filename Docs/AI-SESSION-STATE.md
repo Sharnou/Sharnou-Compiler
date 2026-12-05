@@ -2866,3 +2866,6 @@ No source was copied into Sharnou. The files are not a compiler/runtime dependen
 - Changed paths on the roadmap branch: `Docs/NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md`, `Docs/NC.3B.4C.1-Native-Windows-x64-SEH-Personality-ABI.md`, `Docs/AI-DEVELOPMENT-PLAN.md`, `Docs/AI-ISSUE-REGISTER.md`, and `README.md`, plus this session-state file. The branch is docs/governance only and is stacked on the C1 exact candidate.
 - No compiler, PE linker/verifier, runtime, test, fixture, workflow or game source was changed in this session. No native build or test was executed by the assistant. Evidence is repository/static review plus inspected Windows CI run 47464161081; all C2-G implementations/tests are NOT STARTED or blocked on predecessor gates.
 - PR #172 and PRs #167–#171 remain OPEN / DRAFT / UNMERGED. No merge, release, default-branch promotion, CPUID or XGETBV is authorized. The M1-M6 83-case suite must be present/hash-pinned before 4G can claim frozen-regression parity.
+
+
+**Documentation roadmap PR:** [#180](https://github.com/Sharnou/Sharnou-Compiler/pull/180), OPEN / DRAFT / UNMERGED; branch `nc/nc-3b-4c-2-through-4g-roadmap`, stacked on C1 head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`. Initial PR head `21b0716837827ca8215a8c40551c4e074e158afd`; subsequent session-state commit updates this same PR head.
