@@ -535,6 +535,7 @@ function Invoke-ThreadContextUpdate {
         # their bytes as UInt64 so a valid sign-extended -1 register value is preserved.
         $rip=Read-U64FromBuffer $context 248
         $rax=Read-U64FromBuffer $context 120
+        $rsp=Read-U64FromBuffer $context 152
         $eflags=Read-U32FromBuffer $context 68
         if($ExpectedRip -ne 0 -and $rip -ne $ExpectedRip){
             throw ('x64 CONTEXT RIP mismatch: received 0x{0:X16}; expected 0x{1:X16}.' -f $rip,$ExpectedRip)
@@ -557,7 +558,7 @@ function Invoke-ThreadContextUpdate {
             if(-not $setSucceeded){throw 'SetThreadContext failed while resuming the verified C2C personality entry.'}
         }
         return [pscustomobject]@{
-            rip=$rip;rax=$rax;eflags=$eflags;updated_eflags=$updatedEflags
+            rip=$rip;rax=$rax;rsp=$rsp;eflags=$eflags;updated_eflags=$updatedEflags
             trap_flag_requested=($TrapMode -eq 'EnableTrap')
             set_context_succeeded=$setSucceeded
             context_flags='0x00100003';context_size=1232;context_alignment=16
@@ -816,6 +817,13 @@ function Invoke-C2CDebuggedChild {
             $eventRecord=[ordered]@{
                 event_code=$eventCode;process_id=$eventPid;thread_id=$eventTid
                 continue_status=('0x{0:X8}' -f $continueStatus);continue_succeeded=$false
+                application_exception_forwarded=$false
+                unrelated_exception_forwarded=$false
+                initial_system_breakpoint_consumed=$false
+                handler_entry_observed=$false
+                handler_instruction_step_verified=$false
+                handler_continue_search_verified=$false
+                on_disk_image_modified=$false
             }
             $ownedHandles=[Collections.Generic.List[IntPtr]]::new()
             if($eventCode -eq 3){
@@ -952,40 +960,80 @@ function Invoke-C2CDebuggedChild {
                        ($context.updated_eflags -band [UInt32]0x100) -eq 0){
                         throw 'C2C failed to set the requested x64 Trap Flag in the suspended native worker context.'
                     }
+                    $handlerEntryRsp=[UInt64]$context.rsp
+                    if(($handlerEntryRsp -band [UInt64]0xF) -ne 8){throw 'Windows x64 personality entry RSP is not 8 mod 16.'}
+                    $returnBytes=Read-RemoteBytes -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerEntryRsp) -Length 8
+                    $handlerReturnAddress=[UInt64][BitConverter]::ToUInt64($returnBytes,0)
+                    if($handlerReturnAddress -eq 0 -or
+                       ($handlerReturnAddress -ge $targetModuleBase -and $handlerReturnAddress -lt ($targetModuleBase+[UInt64]$Image.ImageSize))){
+                        throw 'C2C personality return address is null or unexpectedly points back into the target image.'
+                    }
                     Set-RemoteCodeByte -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerAddress) -Value ([byte]0xB8)
-                    $handlerPatchArmed=$false;$handlerEntryCount++;$handlerStepPending=$true
+                    $handlerPatchArmed=$false;$handlerEntryCount++;$handlerStepPending=$true;$handlerReturnPending=$false
                     $continueStatus=$dbgContinue
                     $eventRecord.handler_entry_observed=$true
                     $eventRecord.handler_entry_index=$handlerEntryCount
                     $eventRecord.handler_entry_address_hex=('0x{0:X16}' -f $handlerAddress)
+                    $eventRecord.handler_entry_rsp_hex=('0x{0:X16}' -f $handlerEntryRsp)
+                    $eventRecord.handler_return_address_hex=('0x{0:X16}' -f $handlerReturnAddress)
                     $eventRecord.context_snapshot=$context
                     $eventRecord.continue_status='0x00010002'
                 }
                 elseif($exceptionCode -eq $singleStepException -and $firstChance -and
                     $handlerStepPending -and $eventTid -eq $nativeWorkerThreadId){
-                    Write-Host ('C2C_HANDLER_SINGLE_STEP: TID={0}; ExceptionAddress=0x{1:X16}; HandlerAddress=0x{2:X16}' -f $eventTid,$exceptionAddress,$handlerAddress)
+                    # Step 1: prove MOV EAX,1 retired, then re-arm TF so the following RET
+                    # is also observed. The processor clears TF before each #DB callback.
+                    Write-Host ('C2C_HANDLER_INSTRUCTION_STEP: TID={0}; ExceptionAddress=0x{1:X16}; HandlerAddress=0x{2:X16}' -f $eventTid,$exceptionAddress,$handlerAddress)
                     try {
-                        $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+5) -NewRip ([UInt64]0) -TrapMode DisableTrap
+                        $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+5) -NewRip ([UInt64]0) -TrapMode EnableTrap
                     }
                     catch {
-                        Write-Host ('C2C_SINGLE_STEP_CONTEXT_ERROR: '+$_.Exception.ToString())
-                        Write-Host ('C2C_SINGLE_STEP_CONTEXT_STACK: '+$_.ScriptStackTrace)
-                        Write-Host ('C2C_SINGLE_STEP_CONTEXT_POSITION: '+$_.InvocationInfo.PositionMessage)
+                        Write-Host ('C2C_INSTRUCTION_STEP_CONTEXT_ERROR: '+$_.Exception.ToString())
+                        Write-Host ('C2C_INSTRUCTION_STEP_CONTEXT_STACK: '+$_.ScriptStackTrace)
+                        Write-Host ('C2C_INSTRUCTION_STEP_CONTEXT_POSITION: '+$_.InvocationInfo.PositionMessage)
                         throw
                     }
-                    # Intel SDM specifies that the processor clears EFLAGS.TF before
-                    # invoking the #DB handler. The EXCEPTION_SINGLE_STEP code proves
-                    # that the one resumed instruction retired under TF; the captured
-                    # event context is therefore expected to have TF clear.
-                    if(($context.eflags -band [UInt32]0x100) -ne 0){
-                        throw 'Single-step event context unexpectedly retained EFLAGS.TF after processor #DB delivery.'
+                    if(($context.eflags -band [UInt32]0x100) -ne 0){throw 'MOV single-step context unexpectedly retained EFLAGS.TF after processor #DB delivery.'}
+                    if(-not $context.trap_flag_requested -or -not $context.set_context_succeeded -or
+                       ($context.updated_eflags -band [UInt32]0x100) -eq 0){throw 'C2C failed to re-arm TF to observe the personality RET instruction.'}
+                    if(($context.rax -band [UInt64]::Parse('FFFFFFFF',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)) -ne 1){
+                        throw 'Personality MOV EAX,1 instruction did not retire with EAX=1.'
                     }
+                    if($context.rsp -ne $handlerEntryRsp){throw 'MOV EAX,1 unexpectedly changed the personality entry RSP.'}
+                    $handlerStepPending=$false;$handlerReturnPending=$true;$instructionStepCount++
+                    $continueStatus=$dbgContinue
+                    $eventRecord.handler_instruction_step_verified=$true
+                    $eventRecord.instruction_step_index=$instructionStepCount
+                    $eventRecord.handler_entry_address_hex=('0x{0:X16}' -f $handlerAddress)
+                    $eventRecord.handler_entry_rsp_hex=('0x{0:X16}' -f $handlerEntryRsp)
+                    $eventRecord.handler_return_address_hex=('0x{0:X16}' -f $handlerReturnAddress)
+                    $eventRecord.context_snapshot=$context
+                    $eventRecord.continue_status='0x00010002'
+                }
+                elseif($exceptionCode -eq $singleStepException -and $firstChance -and
+                    $handlerReturnPending -and $eventTid -eq $nativeWorkerThreadId){
+                    # Step 2: this #DB can occur only after RET has executed. Its RIP and
+                    # RSP must equal the saved return address and entry RSP + sizeof(ULONG_PTR).
+                    Write-Host ('C2C_HANDLER_RETURN_STEP: TID={0}; ExceptionAddress=0x{1:X16}; ReturnAddress=0x{2:X16}' -f $eventTid,$exceptionAddress,$handlerReturnAddress)
+                    try {
+                        $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip $handlerReturnAddress -NewRip ([UInt64]0) -TrapMode DisableTrap
+                    }
+                    catch {
+                        Write-Host ('C2C_RETURN_STEP_CONTEXT_ERROR: '+$_.Exception.ToString())
+                        Write-Host ('C2C_RETURN_STEP_CONTEXT_STACK: '+$_.ScriptStackTrace)
+                        Write-Host ('C2C_RETURN_STEP_CONTEXT_POSITION: '+$_.InvocationInfo.PositionMessage)
+                        throw
+                    }
+                    if(($context.eflags -band [UInt32]0x100) -ne 0){throw 'RET single-step context unexpectedly retained EFLAGS.TF after processor #DB delivery.'}
                     if($context.trap_flag_requested -or -not $context.set_context_succeeded -or
-                       ($context.updated_eflags -band [UInt32]0x100) -ne 0){
-                        throw 'C2C did not leave Trap Flag cleared when preparing to resume after the single-step event.'
+                       ($context.updated_eflags -band [UInt32]0x100) -ne 0){throw 'C2C failed to leave TF clear after personality RET.'}
+                    if(($context.rax -band [UInt64]::Parse('FFFFFFFF',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)) -ne 1){
+                        throw 'Personality did not preserve EAX=ExceptionContinueSearch through RET.'
                     }
-                    if(($context.rax -band [UInt64]::Parse('FFFFFFFF',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)) -ne 1){throw 'Personality leaf did not return EAX=1 / ExceptionContinueSearch.'}
-                    $handlerStepPending=$false;$singleStepCount++
+                    if($context.rip -ne $handlerReturnAddress -or $context.rsp -ne ($handlerEntryRsp+[UInt64]8)){
+                        throw 'Personality RET did not return to the saved Windows dispatcher continuation address / RSP+8.'
+                    }
+                    $handlerReturnPending=$false;$singleStepCount++;$handlerReturnCount++
                     $rearmed=$false
                     if($handlerEntryCount -lt $ExpectedHandlerEntries){
                         Set-RemoteCodeByte -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerAddress) -Value ([byte]0xCC)
@@ -994,7 +1042,10 @@ function Invoke-C2CDebuggedChild {
                     $continueStatus=$dbgContinue
                     $eventRecord.handler_continue_search_verified=$true
                     $eventRecord.single_step_index=$singleStepCount
+                    $eventRecord.handler_return_index=$handlerReturnCount
                     $eventRecord.handler_entry_address_hex=('0x{0:X16}' -f $handlerAddress)
+                    $eventRecord.handler_entry_rsp_hex=('0x{0:X16}' -f $handlerEntryRsp)
+                    $eventRecord.handler_return_address_hex=('0x{0:X16}' -f $handlerReturnAddress)
                     $eventRecord.context_snapshot=$context
                     $eventRecord.breakpoint_rearmed=$rearmed
                     $eventRecord.continue_status='0x00010002'
@@ -1024,7 +1075,8 @@ function Invoke-C2CDebuggedChild {
             target_module_matched=$targetModuleMatched;target_module_base_hex=('0x{0:X16}' -f $targetModuleBase);handler_address_hex=('0x{0:X16}' -f $handlerAddress)
             handler_patch_installed=$handlerPatchInstalled;handler_patch_armed=$handlerPatchArmed
             native_worker_thread_id=$nativeWorkerThreadId
-            handler_entry_count=$handlerEntryCount;single_step_count=$singleStepCount
+            handler_entry_count=$handlerEntryCount;instruction_step_count=$instructionStepCount
+            single_step_count=$singleStepCount;handler_return_count=$handlerReturnCount
             application_exception_count=$applicationExceptionCount
             first_chance=$firstChanceEvent;last_chance=$lastChanceEvent
             initial_system_breakpoint_consumed=$initialBreakpointConsumed
@@ -1112,7 +1164,9 @@ function Test-C2CExceptionPair {
        $Run.first_chance.envelope_cookie_hex -cne '0xC2B1000000000001' -or -not $Run.first_chance.envelope_read_from_child_process){return $false}
     if($Run.last_chance.forwarded_to_windows_as -cne 'DBG_EXCEPTION_NOT_HANDLED'){return $false}
     if($Run.first_chance.thread_id -ne $Run.last_chance.thread_id -or $Run.first_chance.thread_id -ne $Run.native_worker_thread_id){return $false}
-    if($Run.application_exception_count -ne 2 -or $Run.handler_entry_count -ne $ExpectedEntries -or $Run.single_step_count -ne $ExpectedEntries){return $false}
+    if($Run.application_exception_count -ne 2 -or $Run.handler_entry_count -ne $ExpectedEntries -or
+       $Run.instruction_step_count -ne $ExpectedEntries -or $Run.single_step_count -ne (2*$ExpectedEntries) -or
+       $Run.handler_return_count -ne $ExpectedEntries){return $false}
     if($Run.exit_code -cne '0xE0530001' -or -not $Run.exit_seen){return $false}
     if(-not $Run.initial_system_breakpoint_consumed -or -not $Run.handler_patch_installed -or $Run.handler_patch_armed -or -not $Run.target_module_matched){return $false}
     $events=@($Run.debug_events)
@@ -1202,15 +1256,16 @@ $singleMarkerValid=$null -ne $single.marker -and [UInt32]$single.marker.pid -eq 
     $singleOwnerAddress -ge $singleModuleBase -and $singleOwnerAddress -lt ($singleModuleBase+[UInt64]$baseImageMetadata.ImageSize) -and
     $single.marker.iat_target_hex -ceq $single.marker.kernel32_raiseexception_hex
 $singleExceptionValid=Test-C2CExceptionPair -Run $single -ExpectedEntries 1
-Record-Result 'One actual generated EHANDLER owner frame produces exactly one HandlerRVA entry and one EAX=1 single-step' (
+Record-Result 'One actual generated EHANDLER owner frame produces one exact HandlerRVA entry, retires MOV EAX,1, and executes RET back to Windows' (
     $singleExceptionValid -and $singleAddressValid -and $single.handler_entry_count -eq 1 -and
-    $single.single_step_count -eq 1 -and $singleMarkerValid -and $single.native_worker_thread_id -eq $single.exception_thread_id
+    $single.single_step_count -eq 2 -and $single.instruction_step_count -eq 1 -and $single.handler_return_count -eq 1 -and $singleMarkerValid -and $single.native_worker_thread_id -eq $single.exception_thread_id
 )
 Record-Result 'Single-frame child verifies loaded owner export, path, PID, native worker and RaiseException IAT identity' $singleMarkerValid
-Record-Result 'Single-frame dispatch consumes exactly one verified HandlerRVA INT3 and forwards the original exception both times' (
+Record-Result 'Single-frame dispatch consumes one exact HandlerRVA INT3, observes MOV and RET, and forwards the original exception both times' (
     @($single.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_entry_observed') -and $_.handler_entry_observed -eq $true -and $_.exception_address_hex -ceq $single.handler_address_hex -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 1 -and
     @($single.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'exception_code') -and $_.exception_code -ceq '0xE0530001' -and $_.continue_status -ceq '0x80010001' -and $_.continue_succeeded}).Count -eq 2 -and
-    @($single.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_continue_search_verified') -and $_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 1
+    @($single.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_instruction_step_verified') -and $_.handler_instruction_step_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 1 -and
+     @($single.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_continue_search_verified') -and $_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded -and $_.context_snapshot.rsp -gt 0}).Count -eq 1
 )
 
 try {
@@ -1234,15 +1289,16 @@ $multiMarkerValid=$null -ne $multi.marker -and [UInt32]$multi.marker.pid -eq $mu
     $multiOwnerAddress -ge $multiModuleBase -and $multiOwnerAddress -lt ($multiModuleBase+[UInt64]$recursiveImage.ImageSize) -and
     $multi.marker.iat_target_hex -ceq $multi.marker.kernel32_raiseexception_hex
 $multiExceptionValid=Test-C2CExceptionPair -Run $multi -ExpectedEntries 2
-Record-Result 'Two simultaneously active recursive EHANDLER frames produce exactly two HandlerRVA entries and two ExceptionContinueSearch results' (
+Record-Result 'Two simultaneously active recursive EHANDLER frames each execute the exact personality leaf and return to Windows dispatcher search' (
     $multiExceptionValid -and $multiAddressValid -and $multi.handler_entry_count -eq 2 -and
-    $multi.single_step_count -eq 2 -and $multiMarkerValid -and $multi.native_worker_thread_id -eq $multi.exception_thread_id
+    $multi.single_step_count -eq 4 -and $multi.instruction_step_count -eq 2 -and $multi.handler_return_count -eq 2 -and $multiMarkerValid -and $multi.native_worker_thread_id -eq $multi.exception_thread_id
 )
 Record-Result 'Recursive child verifies its distinct loaded owner export, path, PID, native worker and RaiseException IAT identity' $multiMarkerValid
-Record-Result 'Recursive multi-frame search order is original first chance, inner entry/return, outer entry/return, then last chance' (
+Record-Result 'Recursive search order is original first chance, inner entry/MOV/RET, outer entry/MOV/RET, then last chance' (
     (Test-C2CExceptionPair -Run $multi -ExpectedEntries 2) -and
     @($multi.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_entry_observed') -and $_.handler_entry_observed -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 2 -and
-    @($multi.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_continue_search_verified') -and $_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded -and $_.context_snapshot.rax -eq 1}).Count -eq 2
+    @($multi.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_instruction_step_verified') -and $_.handler_instruction_step_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded -and $_.context_snapshot.rax -eq 1}).Count -eq 2 -and
+     @($multi.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_continue_search_verified') -and $_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded -and $_.context_snapshot.rax -eq 1}).Count -eq 2
 )
 Record-Result 'Recursive fixture carries exactly one compiler-ledger EHANDLER-owner self-call edge' ($recursiveImage.OwnerSelfCallCount -eq 1)
 Record-Result 'Raw recursive PE independently validates EHANDLER, zero-scope SHAR_EH_DATA, HandlerRVA and exact C1 leaf' (
