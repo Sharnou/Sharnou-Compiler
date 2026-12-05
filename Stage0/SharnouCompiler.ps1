@@ -624,21 +624,37 @@ function Add-BuiltinOccurrenceFromExpression {
     param([object] $Node, [string] $BuiltinName, [System.Collections.Generic.List[object]] $Matches)
     if ($null -eq $Node) { return }
     if ($Node.Kind -eq 'Call') {
-        if ([string]$Node.Builtin -ceq $BuiltinName) { $Matches.Add($Node) }
-        foreach ($argument in $Node.Arguments) { Add-BuiltinOccurrenceFromExpression -Node $argument -BuiltinName $BuiltinName -Matches $Matches }
+        $builtinProperty = $Node.PSObject.Properties['Builtin']
+        if ($null -ne $builtinProperty -and [string]$builtinProperty.Value -ceq $BuiltinName) { $Matches.Add($Node) }
+        $argumentProperty = $Node.PSObject.Properties['Arguments']
+        if ($null -ne $argumentProperty) {
+            foreach ($argument in @($argumentProperty.Value)) { Add-BuiltinOccurrenceFromExpression -Node $argument -BuiltinName $BuiltinName -Matches $Matches }
+        }
     } elseif ($Node.Kind -eq 'Unary') {
-        Add-BuiltinOccurrenceFromExpression -Node $Node.Operand -BuiltinName $BuiltinName -Matches $Matches
+        $operandProperty = $Node.PSObject.Properties['Operand']
+        if ($null -ne $operandProperty) { Add-BuiltinOccurrenceFromExpression -Node $operandProperty.Value -BuiltinName $BuiltinName -Matches $Matches }
     } elseif ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison') {
-        Add-BuiltinOccurrenceFromExpression -Node $Node.Left -BuiltinName $BuiltinName -Matches $Matches
-        Add-BuiltinOccurrenceFromExpression -Node $Node.Right -BuiltinName $BuiltinName -Matches $Matches
+        $leftProperty = $Node.PSObject.Properties['Left']
+        $rightProperty = $Node.PSObject.Properties['Right']
+        if ($null -ne $leftProperty) { Add-BuiltinOccurrenceFromExpression -Node $leftProperty.Value -BuiltinName $BuiltinName -Matches $Matches }
+        if ($null -ne $rightProperty) { Add-BuiltinOccurrenceFromExpression -Node $rightProperty.Value -BuiltinName $BuiltinName -Matches $Matches }
     }
 }
 function Add-BuiltinOccurrenceFromStatements {
     param([object[]] $Statements, [string] $BuiltinName, [System.Collections.Generic.List[object]] $Matches)
     foreach ($statement in $Statements) {
-        if ($null -ne $statement.Expression) { Add-BuiltinOccurrenceFromExpression -Node $statement.Expression -BuiltinName $BuiltinName -Matches $Matches }
-        if ($null -ne $statement.Statements -and $statement.Statements.Count -gt 0) { Add-BuiltinOccurrenceFromStatements -Statements $statement.Statements -BuiltinName $BuiltinName -Matches $Matches }
-        if ($null -ne $statement.ElseStatements -and $statement.ElseStatements.Count -gt 0) { Add-BuiltinOccurrenceFromStatements -Statements $statement.ElseStatements -BuiltinName $BuiltinName -Matches $Matches }
+        $expressionProperty = $statement.PSObject.Properties['Expression']
+        $nestedProperty = $statement.PSObject.Properties['Statements']
+        $elseProperty = $statement.PSObject.Properties['ElseStatements']
+        if ($null -ne $expressionProperty -and $null -ne $expressionProperty.Value) {
+            Add-BuiltinOccurrenceFromExpression -Node $expressionProperty.Value -BuiltinName $BuiltinName -Matches $Matches
+        }
+        if ($null -ne $nestedProperty -and $null -ne $nestedProperty.Value -and @($nestedProperty.Value).Count -gt 0) {
+            Add-BuiltinOccurrenceFromStatements -Statements @($nestedProperty.Value) -BuiltinName $BuiltinName -Matches $Matches
+        }
+        if ($null -ne $elseProperty -and $null -ne $elseProperty.Value -and @($elseProperty.Value).Count -gt 0) {
+            Add-BuiltinOccurrenceFromStatements -Statements @($elseProperty.Value) -BuiltinName $BuiltinName -Matches $Matches
+        }
     }
 }
 function Align-Up {
