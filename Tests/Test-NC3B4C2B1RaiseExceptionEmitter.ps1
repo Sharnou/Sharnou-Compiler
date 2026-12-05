@@ -59,13 +59,13 @@ function Invoke-Reject([string]$Name,[scriptblock]$Action,[string]$ExpectedFailu
 function Write-JsonNoBom([string]$Path,[object]$Value){
  [IO.File]::WriteAllText($Path,($Value|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
 }
-function Invoke-Compiler([string]$SourceFile,[string]$OutputFile,[switch]$EnableRaise,[switch]$EnablePersonality,[string]$HandlerPath='',$stringScopePath=''){
- $compilerArgs=@($SourceFile,$OutputFile,'-OutputKind','DynamicLibrary')
- if($EnablePersonality){$compilerArgs+= '-EnableNativeSehPersonality'}
- if($EnableRaise){$compilerArgs+= '-EnableNativeSehRaiseExceptionTest'}
- if($HandlerPath){$compilerArgs+=@('-UnwindHandlerMapPath',$HandlerPath)}
- if($stringScopePath){$compilerArgs+=@('-UnwindScopeMapPath',$stringScopePath)}
- & $compiler @compilerArgs
+function Invoke-Compiler([string]$SourceFile,[string]$OutputFile,[ValidateSet('Executable','DynamicLibrary')][string]$OutputKind='DynamicLibrary',[switch]$EnableRaise,[switch]$EnablePersonality,[string]$HandlerPath='',[string]$stringScopePath=''){
+ $compilerParameters=@{Source=$SourceFile;Output=$OutputFile;OutputKind=$OutputKind}
+ if($EnablePersonality){$compilerParameters['EnableNativeSehPersonality']=$true}
+ if($EnableRaise){$compilerParameters['EnableNativeSehRaiseExceptionTest']=$true}
+ if($HandlerPath){$compilerParameters['UnwindHandlerMapPath']=$HandlerPath}
+ if($stringScopePath){$compilerParameters['UnwindScopeMapPath']=$stringScopePath}
+ & $compiler @compilerParameters
  if(-not $?){throw "Sharnou compiler rejected fixture $SourceFile"}
 }
 try{
@@ -314,8 +314,8 @@ export fn PersonalityHandlerOwner(string left, string right) {
   Invoke-Compiler -SourceFile $sourcePath -OutputFile (Join-Path $temp 'missing-personality.dll') -EnableRaise -HandlerPath $handlerMapPath -stringScopePath $scopeMapPath
  } 'requires -EnableNativeSehPersonality'
  Invoke-Reject 'C2B.1 opt-in rejects an Executable output kind' {
-  & $compiler $sourcePath (Join-Path $temp 'wrong-kind.exe') -OutputKind Executable -EnableNativeSehPersonality -EnableNativeSehRaiseExceptionTest -UnwindHandlerMapPath $handlerMapPath -UnwindScopeMapPath $scopeMapPath
- } 'supported only with -OutputKind DynamicLibrary'
+  Invoke-Compiler -SourceFile $sourcePath -OutputFile (Join-Path $temp 'wrong-kind.exe') -OutputKind Executable -EnablePersonality -EnableRaise -HandlerPath $handlerMapPath -stringScopePath $scopeMapPath
+ } 'restricted to -OutputKind DynamicLibrary'
  Invoke-Reject 'C2B.1 opt-in rejects a missing handler map' {
   Invoke-Compiler -SourceFile $sourcePath -OutputFile (Join-Path $temp 'missing-handler-map.dll') -EnableRaise -EnablePersonality -stringScopePath $scopeMapPath
  } 'requires an existing -UnwindHandlerMapPath'
