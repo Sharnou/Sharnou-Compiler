@@ -493,7 +493,7 @@ function Invoke-DebuggedChild {
         if ($null -ne $memory -and $memory -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal($memory) }
         if ($null -ne $bytesReadPointer -and $bytesReadPointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal($bytesReadPointer) }
         if ($processHandle -ne [IntPtr]::Zero) {
-            if (-not $exitSeen) { $null = $Native.GetMethod('TerminateProcess').Invoke($null,[object[]]@($processHandle,[UInt32]0xC2B20001)) }
+            if (-not $exitSeen) { $null = $Native.GetMethod('TerminateProcess').Invoke($null,[object[]]@($processHandle,[UInt32]::Parse('C2B20001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture))) }
             $null = $Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($processHandle))
         }
         if ($threadHandle -ne [IntPtr]::Zero) { $null = $Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($threadHandle)) }
