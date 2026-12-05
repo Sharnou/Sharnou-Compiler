@@ -937,7 +937,16 @@ function Invoke-C2CDebuggedChild {
                     $targetModuleMatched -and $handlerPatchArmed -and $eventTid -eq $nativeWorkerThreadId -and
                     $exceptionAddress -eq $handlerAddress){
                     if($handlerEntryCount -ge $ExpectedHandlerEntries){throw 'C2C observed more HandlerRVA INT3 entries than the exact expected frame count.'}
-                    $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+1) -NewRip $handlerAddress -TrapMode EnableTrap
+                    Write-Host ('C2C_HANDLER_BREAKPOINT: TID={0}; ExceptionAddress=0x{1:X16}; HandlerAddress=0x{2:X16}' -f $eventTid,$exceptionAddress,$handlerAddress)
+                    try {
+                        $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+1) -NewRip $handlerAddress -TrapMode EnableTrap
+                    }
+                    catch {
+                        Write-Host ('C2C_HANDLER_CONTEXT_ERROR: '+$_.Exception.ToString())
+                        Write-Host ('C2C_HANDLER_CONTEXT_STACK: '+$_.ScriptStackTrace)
+                        Write-Host ('C2C_HANDLER_CONTEXT_POSITION: '+$_.InvocationInfo.PositionMessage)
+                        throw
+                    }
                     if(($context.eflags -band [UInt32]0x100) -ne 0){throw 'Handler breakpoint arrived with Trap Flag already set.'}
                     if(-not $context.trap_flag_requested -or -not $context.set_context_succeeded -or
                        ($context.updated_eflags -band [UInt32]0x100) -eq 0){
@@ -954,7 +963,16 @@ function Invoke-C2CDebuggedChild {
                 }
                 elseif($exceptionCode -eq $singleStepException -and $firstChance -and
                     $handlerStepPending -and $eventTid -eq $nativeWorkerThreadId){
-                    $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+5) -NewRip ([UInt64]0) -TrapMode DisableTrap
+                    Write-Host ('C2C_HANDLER_SINGLE_STEP: TID={0}; ExceptionAddress=0x{1:X16}; HandlerAddress=0x{2:X16}' -f $eventTid,$exceptionAddress,$handlerAddress)
+                    try {
+                        $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+5) -NewRip ([UInt64]0) -TrapMode DisableTrap
+                    }
+                    catch {
+                        Write-Host ('C2C_SINGLE_STEP_CONTEXT_ERROR: '+$_.Exception.ToString())
+                        Write-Host ('C2C_SINGLE_STEP_CONTEXT_STACK: '+$_.ScriptStackTrace)
+                        Write-Host ('C2C_SINGLE_STEP_CONTEXT_POSITION: '+$_.InvocationInfo.PositionMessage)
+                        throw
+                    }
                     # Intel SDM specifies that the processor clears EFLAGS.TF before
                     # invoking the #DB handler. The EXCEPTION_SINGLE_STEP code proves
                     # that the one resumed instruction retired under TF; the captured
@@ -1163,7 +1181,16 @@ Record-Result 'No-raise control does not mutate the on-disk DLL and leaves the p
     [Diagnostics.Process]::GetCurrentProcess().Id -eq $parentProcessId
 )
 
-$single=Invoke-C2CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $baseImageMetadata -ExpectedHandlerEntries 1
+try {
+    Write-Host 'C2C_SINGLE_FRAME_START'
+    $single=Invoke-C2CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $baseImageMetadata -ExpectedHandlerEntries 1
+}
+catch {
+    Write-Host ('C2C_SINGLE_FRAME_ERROR: '+$_.Exception.ToString())
+    Write-Host ('C2C_SINGLE_FRAME_STACK: '+$_.ScriptStackTrace)
+    Write-Host ('C2C_SINGLE_FRAME_POSITION: '+$_.InvocationInfo.PositionMessage)
+    throw
+}
 $singleBase=[UInt64]::Parse($single.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
 $singleExpectedAddress=$singleBase+[UInt64]$baseImageMetadata.HandlerRva
 $singleAddressValid=$singleExpectedAddress -eq [UInt64]::Parse($single.handler_address_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
@@ -1186,7 +1213,16 @@ Record-Result 'Single-frame dispatch consumes exactly one verified HandlerRVA IN
     @($single.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_continue_search_verified') -and $_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 1
 )
 
-$multi=Invoke-C2CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $recursiveImage -ExpectedHandlerEntries 2
+try {
+    Write-Host 'C2C_MULTI_FRAME_START'
+    $multi=Invoke-C2CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $recursiveImage -ExpectedHandlerEntries 2
+}
+catch {
+    Write-Host ('C2C_MULTI_FRAME_ERROR: '+$_.Exception.ToString())
+    Write-Host ('C2C_MULTI_FRAME_STACK: '+$_.ScriptStackTrace)
+    Write-Host ('C2C_MULTI_FRAME_POSITION: '+$_.InvocationInfo.PositionMessage)
+    throw
+}
 $multiBase=[UInt64]::Parse($multi.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
 $multiExpectedAddress=$multiBase+[UInt64]$recursiveImage.HandlerRva
 $multiAddressValid=$multiExpectedAddress -eq [UInt64]::Parse($multi.handler_address_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
