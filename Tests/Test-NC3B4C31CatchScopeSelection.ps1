@@ -1083,11 +1083,12 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                     if($script:LandingContractTestEnabled){
                         $ownerRspAtRaise=Read-U64 $dispatcherContextBefore 0x98
                         $ownerRbpAtRaise=Read-U64 $dispatcherContextBefore 0xA0
-                        if(($dispatcher.EstablisherFrame -band [UInt64]15) -ne 0 -or
-                           $ownerRspAtRaise -ne [UInt64]$dispatcher.EstablisherFrame -or
-                           $ownerRbpAtRaise -lt [UInt64]240 -or
-                           ($ownerRbpAtRaise-[UInt64]240) -ne [UInt64]$dispatcher.EstablisherFrame){
-                            throw 'C3.2.2-A live target-frame proof failed: CONTEXT.Rsp must equal EstablisherFrame and CONTEXT.Rbp minus the UNWIND_INFO frame offset must identify the same frame.'
+                        $liveEstablisher=[UInt64]$dispatcher.EstablisherFrame
+                        $liveRbpDerived=if($ownerRbpAtRaise -ge [UInt64]240){$ownerRbpAtRaise-[UInt64]240}else{[UInt64]0}
+                        if(($liveEstablisher -band [UInt64]15) -ne 0 -or
+                           $ownerRspAtRaise -ne $liveEstablisher -or
+                           $liveRbpDerived -ne $liveEstablisher){
+                            throw ("C3.2.2-A live frame values do not satisfy the candidate contract: CONTEXT.Rsp=0x{0:X16}; CONTEXT.Rbp=0x{1:X16}; EstablisherFrame=0x{2:X16}; RbpMinus240=0x{3:X16}; RspDelta={4}; RbpDelta={5}." -f $ownerRspAtRaise,$ownerRbpAtRaise,$liveEstablisher,$liveRbpDerived,([Int64]$ownerRspAtRaise-[Int64]$liveEstablisher),([Int64]$liveRbpDerived-[Int64]$liveEstablisher))
                         }
                         $record.owner_rsp_at_raise_hex=('0x{0:X16}' -f $ownerRspAtRaise)
                         $record.owner_rbp_at_raise_hex=('0x{0:X16}' -f $ownerRbpAtRaise)
