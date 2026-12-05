@@ -230,3 +230,92 @@ function Read-SharEhScopeMap {
         source_size_bytes=$raw.Length
     }
 }
+
+function Read-SHAR-EH-DATA-V1 {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][byte[]]$Bytes,
+        [Parameter(Mandatory=$true)][int]$Offset,
+        [Parameter(Mandatory=$true)][int]$AvailableLength,
+        [Parameter(Mandatory=$true)][UInt32]$ExpectedFunctionBeginRva,
+        [Parameter(Mandatory=$true)][UInt32]$ExpectedFunctionEndRva,
+        [Parameter(Mandatory=$true)][UInt32]$TextRva,
+        [Parameter(Mandatory=$true)][UInt64]$TextSize
+    )
+    if(-not [BitConverter]::IsLittleEndian){Stop-SharEhData 'parser host is not little-endian'}
+    if($Offset -lt 0 -or $AvailableLength -lt 32 -or ($Offset+$AvailableLength) -gt $Bytes.Length){Stop-SharEhData 'HandlerData extent is outside the containing record'}
+    $magic=[UInt32][BitConverter]::ToUInt32($Bytes,$Offset)
+    $version=[UInt16][BitConverter]::ToUInt16($Bytes,$Offset+4)
+    $headerSize=[UInt16][BitConverter]::ToUInt16($Bytes,$Offset+6)
+    $totalSize=[UInt32][BitConverter]::ToUInt32($Bytes,$Offset+8)
+    $scopeCount=[UInt32][BitConverter]::ToUInt32($Bytes,$Offset+12)
+    $entrySize=[UInt16][BitConverter]::ToUInt16($Bytes,$Offset+16)
+    $flags=[UInt16][BitConverter]::ToUInt16($Bytes,$Offset+18)
+    $functionBegin=[UInt32][BitConverter]::ToUInt32($Bytes,$Offset+20)
+    $functionEnd=[UInt32][BitConverter]::ToUInt32($Bytes,$Offset+24)
+    $reserved=[UInt32][BitConverter]::ToUInt32($Bytes,$Offset+28)
+    if($magic -ne [UInt32]0x48454853 -or $version -ne 1 -or $headerSize -ne 32 -or $entrySize -ne 32 -or $flags -ne 0 -or $reserved -ne 0){
+        Stop-SharEhData 'HandlerData header magic/version/size/flags/reserved field is invalid'
+    }
+    if($scopeCount -gt 4096 -or $totalSize -ne (32+([UInt64]$scopeCount*32)) -or $totalSize -gt 1048576 -or $totalSize -gt $AvailableLength){
+        Stop-SharEhData 'HandlerData total size/scope count exceeds bounds or disagrees with the fixed-width layout'
+    }
+    if($functionBegin -ne $ExpectedFunctionBeginRva -or $functionEnd -ne $ExpectedFunctionEndRva -or $functionBegin -ge $functionEnd){
+        Stop-SharEhData 'HandlerData owning FunctionBeginRva/FunctionEndRva do not match the RUNTIME_FUNCTION'
+    }
+    $textEnd=[UInt64]$TextRva+$TextSize
+    $normalised=[Collections.Generic.List[object]]::new()
+    $siblings=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    for($i=0;$i -lt [int]$scopeCount;$i++){
+        $p=$Offset+32+($i*32)
+        $protectedBegin=[UInt32][BitConverter]::ToUInt32($Bytes,$p)
+        $protectedEnd=[UInt32][BitConverter]::ToUInt32($Bytes,$p+4)
+        $handlerBegin=[UInt32][BitConverter]::ToUInt32($Bytes,$p+8)
+        $handlerEnd=[UInt32][BitConverter]::ToUInt32($Bytes,$p+12)
+        $filterRva=[UInt32][BitConverter]::ToUInt32($Bytes,$p+16)
+        $parent=[UInt32][BitConverter]::ToUInt32($Bytes,$p+20)
+        $kind=[UInt16][BitConverter]::ToUInt16($Bytes,$p+24)
+        $scopeFlags=[UInt16][BitConverter]::ToUInt16($Bytes,$p+26)
+        $depth=[UInt16][BitConverter]::ToUInt16($Bytes,$p+28)
+        $order=[UInt16][BitConverter]::ToUInt16($Bytes,$p+30)
+        if($protectedBegin -lt $functionBegin -or $protectedBegin -ge $protectedEnd -or $protectedEnd -gt $functionEnd){
+            Stop-SharEhData "scope $i protected region is not a nonempty half-open interval inside its owner"
+        }
+        if($handlerBegin -lt $TextRva -or $handlerBegin -ge $handlerEnd -or [UInt64]$handlerEnd -gt $textEnd){
+            Stop-SharEhData "scope $i handler interval is not inside the executable .text range"
+        }
+        if($filterRva -ne 0 -and ($filterRva -lt $TextRva -or [UInt64]$filterRva -ge $textEnd)){
+            Stop-SharEhData "scope $i filter RVA is outside the executable .text range"
+        }
+        if($kind -notin @(1,2) -or $scopeFlags -ne 0){Stop-SharEhData "scope $i has unsupported Kind or Flags"}
+        if($kind -eq 2 -and $filterRva -ne 0){Stop-SharEhData "cleanup scope $i must have FilterRva zero"}
+        if($parent -eq [UInt32]4294967295){
+            if($depth -ne 0){Stop-SharEhData "root scope $i must have lexical depth zero"}
+        }else{
+            if([UInt64]$parent -ge [UInt64]$i){Stop-SharEhData "scope $i parent index must precede the child"}
+            $parentScope=$normalised[[int]$parent]
+            if([UInt64]$parentScope.protected_begin_rva -gt [UInt64]$protectedBegin -or
+               [UInt64]$parentScope.protected_end_rva -lt [UInt64]$protectedEnd -or
+               ([UInt64]$parentScope.protected_begin_rva -eq [UInt64]$protectedBegin -and [UInt64]$parentScope.protected_end_rva -eq [UInt64]$protectedEnd)){
+                Stop-SharEhData "parent scope $parent does not strictly contain scope $i"
+            }
+            if([UInt64]$depth -ne ([UInt64]$parentScope.lexical_depth+1)){Stop-SharEhData "scope $i lexical depth does not equal parent depth plus one"}
+        }
+        $siblingKey="$parent|$order"
+        if(-not $siblings.Add($siblingKey)){Stop-SharEhData "duplicate sibling order $order under parent $parent"}
+        $normalised.Add([pscustomobject]@{
+            protected_begin_rva=$protectedBegin;protected_end_rva=$protectedEnd
+            handler_begin_rva=$handlerBegin;handler_end_rva=$handlerEnd;filter_rva=$filterRva
+            parent_scope_index=$parent;kind=$kind;flags=$scopeFlags;lexical_depth=$depth;order=$order
+        })
+    }
+    $slice=[byte[]]::new([int]$totalSize)
+    [Buffer]::BlockCopy($Bytes,$Offset,$slice,0,[int]$totalSize)
+    return [pscustomobject]@{
+        bytes=$slice;total_size_bytes=[int]$totalSize;scope_count=[int]$scopeCount
+        sha256=(Get-SharEhDataSha256 -Bytes $slice)
+        hex=([BitConverter]::ToString($slice)).Replace('-','').ToLowerInvariant()
+        function_begin_rva=$functionBegin;function_end_rva=$functionEnd
+        scopes=@($normalised.ToArray())
+    }
+}
