@@ -1,0 +1,59 @@
+# NC.3B.4C.1 — Native Windows x64 SEH Personality ABI
+
+**Status:** implementation candidate; exact-head Windows qualification required  
+**Qualified parent:** NC.3B.4B.4, `0458c4d8ae2fa0df10815b0062b45519cd368e59`  
+**Base branch:** `nc/nc-3b-4b-4-windows-rtlvirtualunwind-qualification`  
+**Target:** genuine leaf `PEXCEPTION_ROUTINE` export and directly invoked Windows-x64 ABI probe.
+
+## Objective
+
+Generate and qualify the first Sharnou-native Windows x64 SEH personality entry point with this callback ABI:
+
+```c
+EXCEPTION_DISPOSITION SharnouSehPersonality(
+    PEXCEPTION_RECORD ExceptionRecord,   // RCX
+    ULONG64 EstablisherFrame,             // RDX
+    PCONTEXT ContextRecord,               // R8
+    PDISPATCHER_CONTEXT DispatcherContext // R9
+);
+```
+
+Return is a 32-bit `EXCEPTION_DISPOSITION` in EAX. The only implemented disposition is `ExceptionContinueSearch = 1`. This is deliberately fail-closed: no catch is claimed and no callback pointer, dispatcher state, or borrowed Windows structure is dereferenced or retained.
+
+## Opt-in compiler profile
+
+`Stage0/SharnouCompiler.ps1 -EnableNativeSehPersonality` is permitted only for `-OutputKind DynamicLibrary`. It appends three compiler-owned, fixed machine-code leaf exports:
+- `SharnouSehPersonality`: `mov eax,1; ret`, the only admitted personality result.
+- `SharnouSehAbiProbe`: returns XOR of the low 32-bit values in the four Windows x64 argument registers, proving RCX/RDX/R8/R9 placement and EAX return.
+- `SharnouSehStackProbe`: verifies entry RSP alignment (RSP mod 16 = 8) and exercises all 32 bytes of caller-provided shadow space by writing and reading known values.
+
+Each leaf performs no calls, does not adjust RSP, and does not clobber nonvolatile registers. These leaves have no `.pdata` record because they make no stack changes and save no nonvolatile registers. They are listed in the ownership ledger's leaf ranges and checked against exact byte sequences by the independent NC.3B.3A ownership verifier.
+
+The compiler writes a closed native-personality manifest. The fixture's ordinary Sharnou language export remains a normal owned nonleaf with its existing unwind metadata. A separately compiled no-opt-in DLL proves its entry offset, code-range digest, and Flags-0 UNWIND_INFO bytes remain identical. The default compiler profile does not emit the native personality manifest or exports.
+
+## Native ABI qualification
+
+The Windows AMD64 test:
+1. Independently parses the PE export table, .text RVA and raw bytes.
+2. Loads the generated DLL with `LoadLibraryW` and resolves exports using `GetProcAddress`.
+3. Directly invokes the personality export through a Win64 unmanaged delegate and confirms EAX returns `ExceptionContinueSearch`.
+4. Calls the ABI probe with varied 64-bit sentinels to prove all four argument-register slots and return width.
+5. Calls the stack probe repeatedly to prove 16-byte entry alignment and accessible 32-byte caller shadow space.
+6. Verifies the normal function's ownership/unwind metadata, PE section permissions, code digests, and clean unload.
+7. Rejects the option on executable output, a source symbol collision, and any attempt to bypass the ordinary owned DLL export baseline.
+
+The C1 test is a direct function-pointer ABI test. It does not invoke Windows exception dispatch.
+
+## Hard boundaries
+
+- No call to `RaiseException`, `RtlDispatchException`, vectored exception APIs, or any undocumented dispatcher entry point.
+- No generated filter, catch transfer, termination handler, cleanup execution, exception-object lifetime, rethrow, nested exception support, or collided unwind.
+- The personality routine always returns ContinueSearch; it does not read `EXCEPTION_RECORD`, `CONTEXT`, or private `DISPATCHER_CONTEXT` layouts.
+- `dispatcher_invocation_enabled=false` and `native_dispatch_enabled=false` are mandatory.
+- No CPUID or XGETBV emission/execution, default-branch promotion, merge, or release.
+
+## Exit evidence
+
+Exact-head Windows AMD64 push and pull-request runs must independently pass with zero failed or skipped tests. Evidence must bind source and workflow SHA to the exact candidate and prove direct callback invocations, argument-register probe results, RSP/shadow-space behavior, exact native leaf bytes, no dispatcher invocation, no RaiseException call, and preserved NC.3B.4B.4 / NC.3B.3F regressions.
+
+Only after C1 exact-head qualification and review can NC.3B.4C.2 begin real Windows exception-dispatch invocation.
