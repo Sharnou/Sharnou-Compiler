@@ -539,7 +539,7 @@ function Invoke-ThreadContextUpdate {
         }
         if($NewRip -ne [UInt64]::MaxValue){[Runtime.InteropServices.Marshal]::WriteInt64($context,248,[Int64]$NewRip)}
         if($TrapMode -eq 'EnableTrap'){[Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]($eflags -bor 0x100))}
-        elseif($TrapMode -eq 'DisableTrap'){[Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]($eflags -band [UInt32]0xFFFFFEFF))}
+        elseif($TrapMode -eq 'DisableTrap'){[Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]($eflags -band [UInt32]::Parse('FFFFFEFF',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)))}
         if($TrapMode -ne 'NoChange' -or $NewRip -ne [UInt64]::MaxValue){
             $set=[bool]$Native.GetMethod('SetThreadContext').Invoke($null,[object[]]@($thread,$context))
             if(-not $set){throw 'SetThreadContext failed while resuming the verified C2C personality entry.'}
