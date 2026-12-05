@@ -116,7 +116,7 @@ jobs:
           $actual=(git rev-parse HEAD).Trim()
           if($actual -cne $env:EXPECTED_SOURCE_SHA){throw "Exact-head mismatch: $actual"}
           if($actual -notmatch '^[a-fA-F0-9]{40}$'){throw 'Invalid source SHA.'}
-          if($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -cne 'nc/nc-3b-4c-2a-personality-leaf-handler'){throw "Unexpected base ref: $env:EXPECTED_BASE_REF"}
+          if($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -cne 'nc/nc-3b-4c-2b1-raiseexception-import'){throw "Unexpected base ref: $env:EXPECTED_BASE_REF"}
           "SHARNOU_EXACT_HEAD_SHA=$actual" >> $env:GITHUB_ENV
           "Exact candidate head: $actual" >> $env:GITHUB_STEP_SUMMARY
 
