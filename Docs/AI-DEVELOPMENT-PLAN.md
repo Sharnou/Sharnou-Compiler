@@ -1431,3 +1431,18 @@ Both full Windows x64 exact-head workflows passed:
 Push evidence artifact 15911549372 SHA-256 `37a0353a35fcc9c7997b88f1ca5ccae996bb9cf9214bfc0dcdc1909173d4f2de`; PR evidence artifact 15912950734 SHA-256 `4d63ee42aac154387cef1db0e5cf916685c4777e11ade93b3c22b4eac9261b58`. Final PE SHA-256 `dac6ac3329bb9c79412bfc17b35750bfc8cdf389412393a9b5405ff4b2557f64`; HandlerRVA 0x111A; exact six-byte personality leaf; 32-byte zero-scope HandlerData SHA-256 `4983029d78c8253d877acebf443e498f4afb52d78e9fdeb224cb58f8e1328508`. The leaf remains outside .pdata; its .xdata is read-only/non-executable and dispatch remains disabled.
 
 **Next target: C2B [issue #182]**, based on exact C2A head `3f3112b69435d232c84e55b25928dd5063d5de3b`. Prove the actual final PE import and same-frame call to `KERNEL32.dll!RaiseException`; no host-side P/Invoke. C2C [#173] remains blocked until C2B passes.
+
+### NC.3B.4C.2B.1 — Windows x64 RaiseException emitter qualification PASS (2026-12-05)
+
+Implementation PR [#187](https://github.com/Sharnou/Sharnou-Compiler/pull/187) is OPEN / DRAFT / UNMERGED. The exact source/workflow head is `4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a`, based on the C2A-qualified head `3f3112b69435d232c84e55b25928dd5063d5de3b`.
+
+Both full native Windows Server 2025 AMD64 workflows passed on the same candidate:
+- Push [47479818851](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47479818851) — SUCCESS.
+- Pull request [47479825887](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47479825887) — SUCCESS.
+- All required workflow steps succeeded; no failures or skips.
+- C2B.1 emitter/PE fixture: 23 PASS / 0 FAIL on both runs.
+- Exact generated PE: 4,608-byte DynamicLibrary, SHA-256 `04b0b40b0c4512a7725a7498f8fbadfbd199dba4b994f26ecf46aaabd4cd8ab2`. Final raw import inventory contains exactly `KERNEL32.dll!RaiseException`; the default no-import DLL profile remains intact.
+- Callsite: RVA `0x10D7`, bytes `FF 15 A3 1F 00 00`, target IAT RVA `0x3080`; owner EHANDLER HandlerRVA `0x1100`. Frame-local envelope/vector, 32-byte shadow space, stack alignment and zero-scope HandlerData were checked from final bytes.
+- Push artifact [15915726370](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47479818851/artifacts/15915726370), SHA-256 `534638e4eb909da077736d369a4fee8cdaa28a1c7081412313cca0129007acd5`; PR artifact [15915249047](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47479825887/artifacts/15915249047), SHA-256 `d8caf7ff5e94460ee0f2082d4b741bdab9cddd0113e446f0718f274a15bd66e1`. Both artifact bundles were inspected; the PE and report agree byte-for-byte.
+
+C2B.1 does not execute/load the DLL or call RaiseException. It does not observe first-chance exception delivery, OS dispatcher invocation, personality entry, catch transfer, cleanup or object lifetime. Those remain disabled. **Next executable milestone: C2B.2 issue #185**, starting from exact head `4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a`. C2B.2 loads and executes in an isolated child, verifies the loader-resolved IAT and captures the original first-chance event while forwarding it with `DBG_EXCEPTION_NOT_HANDLED`; it must not claim HandlerRVA entry. C2C #173 then independently proves OS frame-based personality entry. C3-C4 and 4D-4G remain blocked until prior gates pass.
