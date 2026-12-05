@@ -3020,9 +3020,13 @@ if ($script:NativeSehLandingContractTestEnabled) {
         owner_frame_register_assignment_bytes_hex=$frameAssignmentBytesHex
         owner_stack_allocation_offset=$stackAllocationOffset
         owner_stack_allocation_bytes_hex=$stackAllocationBytesHex
-        owner_establisher_frame_relation='RBP_MINUS_240'
+        owner_establisher_frame_relation='RBP'
+        owner_fixed_allocation_base_relation='RBP_MINUS_240'
+        owner_fixed_allocation_base_delta_from_establisher_frame=-240
         landing_stack_base_source='TARGET_FRAME_ESTABLISHER_FRAME'
         landing_rsp_equals_establisher_frame=$true
+        landing_shadow_space_bytes=32
+        landing_shadow_space_within_fixed_allocation=$true
         runtime_function_index=[int]$landingLinkedRows[0].runtime_function_index
         runtime_function_begin_rva=('0x{0:X8}' -f [UInt32]$landingLinkedRows[0].begin_rva)
         runtime_function_end_rva=('0x{0:X8}' -f [UInt32]$landingLinkedRows[0].end_rva)
