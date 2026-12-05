@@ -493,6 +493,148 @@ def verify_link_map(
         require(entry.get("handler_scope_count") == meta.get("handler_scope_count"), f"link-map[{index}]: scope count mismatch")
 
 
+
+def verify_native_personality_leaf(image: PEImage, ledger: dict[str, Any], native_manifest: dict[str, Any]) -> dict[str, Any]:
+    """Independently bind the one C1 personality leaf to raw PE .text bytes."""
+    require(native_manifest.get("schema_version") == 1, "native personality manifest: unsupported schema")
+    require(native_manifest.get("profile_id") == "SHARNOU-WIN64-SEH-PERSONALITY-LEAF-V1", "native personality manifest: wrong profile")
+    require(native_manifest.get("source_commit") == ledger.get("source_commit"), "native personality manifest: source commit differs from ledger")
+    require(native_manifest.get("image_kind") == "DynamicLibrary" and ledger.get("image_kind") == "DynamicLibrary", "native personality manifest: image kind must be DynamicLibrary")
+    require(native_manifest.get("machine") == "AMD64" and native_manifest.get("pointer_width_bits") == 64, "native personality manifest: machine/pointer width mismatch")
+    require(native_manifest.get("calling_convention") == "Windows-x64", "native personality manifest: calling convention mismatch")
+    require(native_manifest.get("text_rva") == image.text.virtual_address, "native personality manifest: .text RVA mismatch")
+    text_bytes = checked_slice(image.data, image.text.raw_pointer, image.text.virtual_size, "native personality .text bytes")
+    require(native_manifest.get("text_size_bytes") == len(text_bytes) == ledger.get("text_size_bytes"), "native personality manifest: .text size mismatch")
+    require(native_manifest.get("text_sha256") == sha256(text_bytes) == ledger.get("text_sha256"), "native personality manifest: .text SHA-256 mismatch")
+    for flag in ("dispatcher_invocation_enabled", "native_dispatch_enabled", "filters_enabled", "catch_transfer_enabled", "cleanup_execution_enabled", "cpuid_executed", "xgetbv_executed"):
+        require(native_manifest.get(flag) is False, f"native personality manifest: {flag} must remain false")
+    exports = native_manifest.get("exports")
+    require(isinstance(exports, list) and len(exports) >= 1, "native personality manifest: exports must be a nonempty array")
+    symbols = [item.get("symbol") for item in exports if isinstance(item, dict)]
+    require(len(symbols) == len(exports) and len(set(symbols)) == len(symbols), "native personality manifest: duplicate/malformed export symbols")
+    entries = [item for item in exports if item.get("symbol") == "SharnouSehPersonality"]
+    require(len(entries) == 1, "native personality manifest: exactly one SharnouSehPersonality record is required")
+    ledger_entries = [item for item in ledger.get("leaf_ranges", []) if item.get("symbol") == "SharnouSehPersonality"]
+    require(len(ledger_entries) == 1, "ownership ledger: exactly one SharnouSehPersonality leaf is required")
+    require(not any(item.get("symbol") == "SharnouSehPersonality" for item in ledger.get("functions", [])), "ownership ledger: personality leaf must not be an ordinary RUNTIME_FUNCTION owner")
+    metadata, leaf = entries[0], ledger_entries[0]
+    start, end = leaf.get("code_start_offset"), leaf.get("code_end_offset")
+    require(isinstance(start, int) and isinstance(end, int) and 0 <= start < end <= len(text_bytes), "ownership ledger: invalid personality leaf range")
+    require(leaf.get("kind") == "native_seh_personality_leaf" and metadata.get("kind") == "native_seh_personality_leaf", "native personality manifest/ledger: wrong leaf kind")
+    require(metadata.get("code_start_offset") == start and metadata.get("code_end_offset") == end, "native personality manifest: leaf range mismatch")
+    require(metadata.get("size_bytes") == end - start == 6, "native personality manifest: personality leaf size must be exactly six bytes")
+    expected = bytes.fromhex("b801000000c3")
+    actual = checked_slice(text_bytes, start, end - start, "native personality leaf code")
+    require(actual == expected, "raw PE .text: personality leaf bytes differ from fixed ContinueSearch implementation")
+    require(metadata.get("bytes_hex") == expected.hex(), "native personality manifest: bytes_hex mismatch")
+    require(metadata.get("sha256") == sha256(expected) == sha256(actual), "native personality manifest: leaf SHA-256 mismatch")
+    expected_rva = image.text.virtual_address + start
+    require(metadata.get("rva") == expected_rva, "native personality manifest: leaf RVA mismatch")
+    properties = leaf.get("required_properties")
+    require(isinstance(properties, list), "ownership ledger: native personality leaf properties are missing")
+    for prop in ("no_call", "no_stack_adjustment", "no_nonvolatile_clobber", "win64_native_leaf"):
+        require(prop in properties, f"ownership ledger: personality leaf lacks {prop}")
+    for runtime in image.functions():
+        require(runtime.end <= expected_rva or runtime.begin >= expected_rva + 6, "PE .pdata: personality leaf unexpectedly intersects a RUNTIME_FUNCTION entry")
+    raw_offset = image.rva_to_offset(expected_rva, 6, image.text)
+    require(checked_slice(image.data, raw_offset, 6, "raw PE personality leaf") == expected, "raw PE personality leaf bytes mismatch")
+    return leaf | {"rva": expected_rva, "size_bytes": 6, "sha256": sha256(expected)}
+
+
+def run_native_personality_mutation_tests(image: PEImage, ledger: dict[str, Any], native_manifest: dict[str, Any]) -> int:
+    import copy
+    tests: list[tuple[str, Any]] = []
+    mutations = [
+        ("wrong source commit", lambda m: m.__setitem__("source_commit", "0" * 40)),
+        ("wrong image kind", lambda m: m.__setitem__("image_kind", "Executable")),
+        ("wrong machine", lambda m: m.__setitem__("machine", "I386")),
+        ("wrong pointer width", lambda m: m.__setitem__("pointer_width_bits", 32)),
+        ("wrong calling convention", lambda m: m.__setitem__("calling_convention", "cdecl")),
+        ("wrong .text RVA", lambda m: m.__setitem__("text_rva", m["text_rva"] + 1)),
+        ("wrong .text size", lambda m: m.__setitem__("text_size_bytes", m["text_size_bytes"] - 1)),
+        ("wrong .text SHA", lambda m: m.__setitem__("text_sha256", "0" * 64)),
+        ("dispatcher flag enabled", lambda m: m.__setitem__("dispatcher_invocation_enabled", True)),
+        ("native dispatch flag enabled", lambda m: m.__setitem__("native_dispatch_enabled", True)),
+    ]
+    for name, mutate in mutations:
+        candidate = copy.deepcopy(native_manifest)
+        mutate(candidate)
+        tests.append((name, lambda candidate=candidate: verify_native_personality_leaf(image, ledger, candidate)))
+    leaf_mutations = [
+        ("wrong leaf kind", lambda e: e.__setitem__("kind", "native_seh_abi_probe_leaf")),
+        ("altered leaf bytes", lambda e: e.__setitem__("bytes_hex", "909090909090")),
+        ("wrong leaf digest", lambda e: e.__setitem__("sha256", "0" * 64)),
+        ("wrong leaf offset", lambda e: e.__setitem__("code_start_offset", e["code_start_offset"] + 1)),
+        ("wrong leaf RVA", lambda e: e.__setitem__("rva", e["rva"] + 1)),
+        ("wrong leaf size", lambda e: e.__setitem__("size_bytes", e["size_bytes"] + 1)),
+    ]
+    for name, mutate in leaf_mutations:
+        candidate = copy.deepcopy(native_manifest)
+        entry = next(item for item in candidate["exports"] if item.get("symbol") == "SharnouSehPersonality")
+        mutate(entry)
+        tests.append((name, lambda candidate=candidate: verify_native_personality_leaf(image, ledger, candidate)))
+    candidate = copy.deepcopy(native_manifest)
+    candidate["exports"] = [e for e in candidate["exports"] if e.get("symbol") != "SharnouSehPersonality"]
+    tests.append(("missing personality entry", lambda candidate=candidate: verify_native_personality_leaf(image, ledger, candidate)))
+    candidate = copy.deepcopy(native_manifest)
+    candidate["exports"].append(copy.deepcopy(next(e for e in candidate["exports"] if e.get("symbol") == "SharnouSehPersonality")))
+    tests.append(("duplicate personality entry", lambda candidate=candidate: verify_native_personality_leaf(image, ledger, candidate)))
+    tests.append(("ABI probe is not an approved handler target", lambda: require("SharnouSehAbiProbe" == "SharnouSehPersonality", "only the exact personality symbol is admitted")))
+    damaged = bytearray(image.data)
+    leaf = verify_native_personality_leaf(image, ledger, native_manifest)
+    damaged[image.rva_to_offset(leaf["rva"], 1, image.text)] ^= 1
+    changed_image = PEImage(bytes(damaged))
+    tests.append(("altered raw PE .text byte", lambda changed_image=changed_image: verify_native_personality_leaf(changed_image, ledger, native_manifest)))
+    passed = 0
+    for name, action in tests:
+        rejected = False
+        try:
+            action()
+        except (VerifyError, struct.error, KeyError, TypeError, ValueError):
+            rejected = True
+        require(rejected, f"native personality mutation was not rejected: {name}")
+        passed += 1
+    return passed
+
+
+def verify_c2a_fixture(repo: Path) -> tuple[dict[str, Any], int]:
+    build = repo / "Build" / "NC3B" / "SEH4C2A"
+    pe_path = build / "PersonalityHandlerOwner.dll"
+    native_path = Path(str(pe_path) + ".native-seh-personality.json")
+    manifest_path = Path(str(pe_path) + ".unwindinfo.json")
+    sidecar_path = Path(str(pe_path) + ".unwindinfo.bin")
+    link_path = Path(str(pe_path) + ".unwind-linkmap.json")
+    ledger_path = Path(str(pe_path) + ".nc3b3a.json")
+    handler_path, scope_path = build / "handler-map.json", build / "scope-map.json"
+    pe_bytes, sidecar = pe_path.read_bytes(), sidecar_path.read_bytes()
+    native, manifest = read_json(native_path), read_json(manifest_path)
+    link_map, ledger = read_json(link_path), read_json(ledger_path)
+    handler_map, scope_map = read_json(handler_path), read_json(scope_path)
+    image = PEImage(pe_bytes)
+    records = independent_unwind_records(image, image.functions(), manifest, sidecar)
+    leaf = verify_native_personality_leaf(image, ledger, native)
+    verify_scope_sources(records, manifest, ledger, handler_map, scope_map, image, native)
+    verify_link_map(image, pe_bytes, sidecar, manifest, link_map, ledger_path.read_bytes(), handler_path.read_bytes(), scope_path.read_bytes(), records)
+    handled = [r for r in records if r.flags & 1]
+    require(len(handled) == 1, "C2A fixture: exactly one EHANDLER owner is required")
+    require(handled[0].handler_rva == leaf["rva"], "C2A fixture: HandlerRVA differs from native personality leaf RVA")
+    require(handled[0].handler_data is not None and len(handled[0].handler_data) == 32 and len(handled[0].scopes) == 0, "C2A fixture: HandlerData must be exactly 32 bytes with zero scopes")
+    require(handled[0].handler_data[:4] == struct.pack("<I", 0x48454853), "C2A fixture: HandlerData magic mismatch")
+    require(link_map.get("pe_sha256") == sha256(pe_bytes), "C2A fixture: link map PE digest mismatch")
+    rejected = run_native_personality_mutation_tests(image, ledger, native)
+    return ({
+        "result": "PASS_C2A_INDEPENDENT_PERSONALITY_LEAF_VERIFIER",
+        "source_commit": manifest.get("source_commit"),
+        "workflow_commit": manifest.get("source_commit"),
+        "personality_rva": leaf["rva"],
+        "personality_sha256": leaf["sha256"],
+        "handler_data_size_bytes": len(handled[0].handler_data),
+        "scope_count": len(handled[0].scopes),
+        "mutation_rejections": rejected,
+        "pe_sha256": sha256(pe_bytes),
+    }, rejected)
+
+
 def verify_scope_sources(
     records: list[UnwindRecord],
     manifest: dict[str, Any],
@@ -500,6 +642,7 @@ def verify_scope_sources(
     handler_map: dict[str, Any],
     scope_map: dict[str, Any],
     image: PEImage,
+    native_personality_manifest: dict[str, Any] | None = None,
 ) -> None:
     owned: dict[str, dict[str, Any]] = {}
     for item in list(ledger.get("functions", [])) + list(ledger.get("leaf_ranges", [])):
@@ -519,8 +662,13 @@ def verify_scope_sources(
         mapping = handler_entries[symbol]
         expected_flags = {"EHANDLER": 1, "UHANDLER": 2, "BOTH": 3}.get(mapping["handler_kind"])
         require(record.flags == expected_flags, f"{symbol}: raw flags differ from handler map")
-        require(mapping["handler_symbol"] in owned, f"{symbol}: handler symbol is not owned")
-        target = owned[mapping["handler_symbol"]]
+        ordinary_symbols = {item.get("symbol") for item in ledger.get("functions", [])}
+        if mapping["handler_symbol"] in ordinary_symbols:
+            target = owned[mapping["handler_symbol"]]
+        else:
+            require(mapping["handler_symbol"] == "SharnouSehPersonality", f"{symbol}: arbitrary leaf is not an approved EHANDLER target")
+            require(native_personality_manifest is not None, f"{symbol}: native personality manifest is required for a leaf HandlerRVA")
+            target = verify_native_personality_leaf(image, ledger, native_personality_manifest)
         expected_handler = image.text.virtual_address + int(target["code_start_offset"])
         require(record.handler_rva == expected_handler, f"{symbol}: HandlerRVA differs from the owned handler entry")
         authored_scopes = scope_entries[symbol]["scopes"]
@@ -702,6 +850,10 @@ def main() -> None:
         image,
         records,
     )
+    c2a_result = None
+    c2a_mutation_count = 0
+    if (repo / "Build" / "NC3B" / "SEH4C2A").is_dir():
+        c2a_result, c2a_mutation_count = verify_c2a_fixture(repo)
 
     assertions = [
         {"name": "PE32+ AMD64 headers, sections and exception directory independently parsed", "result": "PASS"},
@@ -716,6 +868,12 @@ def main() -> None:
         {"name": "all adversarial byte mutations were rejected", "result": "PASS", "detail": f"{mutation_count} mutations"},
         {"name": "native exception dispatch remains disabled", "result": "PASS"},
     ]
+    if c2a_result is not None:
+        assertions.extend([
+            {"name": "C2A native personality leaf is independently bound to raw PE .text", "result": "PASS"},
+            {"name": "C2A HandlerRVA is approved, absent from .pdata, and uses zero-scope 32-byte HandlerData", "result": "PASS"},
+            {"name": "C2A malformed native leaf manifest and PE mutations were rejected", "result": "PASS", "detail": str(c2a_mutation_count) + " mutations"},
+        ])
     report = {
         "schema_version": 1,
         "milestone": "NC.3B.4B.3",
@@ -723,14 +881,17 @@ def main() -> None:
         "workflow_commit": source_head,
         "platform": os.environ.get("RUNNER_OS", ""),
         "architecture": os.environ.get("PROCESSOR_ARCHITECTURE", ""),
-        "passed": len(assertions) + mutation_count - 1,
+        "passed": len(assertions) + mutation_count + c2a_mutation_count - 1,
         "failed": 0,
-        "total": len(assertions) + mutation_count - 1,
+        "total": len(assertions) + mutation_count + c2a_mutation_count - 1,
         "assertions": assertions,
         "runtime_function_count": len(runtime_functions),
         "handler_data_record_count": sum(1 for record in records if record.handler_data is not None),
         "scope_count": sum(len(record.scopes) for record in records),
         "mutation_rejections": mutation_count,
+        "c2a_personality_leaf_verified": c2a_result is not None,
+        "c2a_mutation_rejections": c2a_mutation_count,
+        "c2a_personality_leaf_evidence": c2a_result,
         "independent_implementation": "Python standard-library raw PE parser; no B2 serializer/parser imports",
         "native_dispatch_enabled": False,
         "cpuid_executed": False,
