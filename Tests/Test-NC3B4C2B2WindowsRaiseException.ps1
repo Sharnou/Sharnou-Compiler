@@ -57,6 +57,22 @@ function New-NativeMethods {
         [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr],[IntPtr]),$cc,[Runtime.InteropServices.CharSet]::Ansi)
     $methods += $builder.DefinePInvokeMethod('GetModuleHandleW','kernel32.dll','GetModuleHandleW',$attributes,
         [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr]),$cc,[Runtime.InteropServices.CharSet]::Unicode)
+    $methods += $builder.DefinePInvokeMethod('VirtualAlloc','kernel32.dll','VirtualAlloc',$attributes,
+        [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr],[UIntPtr],[UInt32],[UInt32]),$cc,[Runtime.InteropServices.CharSet]::None)
+    $methods += $builder.DefinePInvokeMethod('VirtualProtect','kernel32.dll','VirtualProtect',$attributes,
+        [Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr],[UIntPtr],[UInt32],[IntPtr]),$cc,[Runtime.InteropServices.CharSet]::None)
+    $methods += $builder.DefinePInvokeMethod('VirtualFree','kernel32.dll','VirtualFree',$attributes,
+        [Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr],[UIntPtr],[UInt32]),$cc,[Runtime.InteropServices.CharSet]::None)
+    $methods += $builder.DefinePInvokeMethod('FlushInstructionCache','kernel32.dll','FlushInstructionCache',$attributes,
+        [Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr],[IntPtr],[UIntPtr]),$cc,[Runtime.InteropServices.CharSet]::None)
+    $methods += $builder.DefinePInvokeMethod('GetCurrentProcess','kernel32.dll','GetCurrentProcess',$attributes,
+        [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@(),$cc,[Runtime.InteropServices.CharSet]::None)
+    $methods += $builder.DefinePInvokeMethod('CreateThread','kernel32.dll','CreateThread',$attributes,
+        [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr],[UIntPtr],[IntPtr],[IntPtr],[UInt32],[IntPtr]),$cc,[Runtime.InteropServices.CharSet]::None)
+    $methods += $builder.DefinePInvokeMethod('ResumeThread','kernel32.dll','ResumeThread',$attributes,
+        [Reflection.CallingConventions]::Standard,[UInt32],[Type[]]@([IntPtr]),$cc,[Runtime.InteropServices.CharSet]::None)
+    $methods += $builder.DefinePInvokeMethod('WaitForSingleObject','kernel32.dll','WaitForSingleObject',$attributes,
+        [Reflection.CallingConventions]::Standard,[UInt32],[Type[]]@([IntPtr],[UInt32]),$cc,[Runtime.InteropServices.CharSet]::None)
     foreach ($method in $methods) {
         $method.SetImplementationFlags($method.GetMethodImplementationFlags() -bor $preserve)
     }
@@ -72,22 +88,6 @@ function Invoke-NativeGetProcAddress {
     finally {
         [Runtime.InteropServices.Marshal]::FreeHGlobal($symbolPointer)
     }
-}
-
-function New-OwnerDelegateType {
-    param([Reflection.Emit.ModuleBuilder]$Module)
-    $attrs = [Reflection.TypeAttributes]::Public -bor [Reflection.TypeAttributes]::Class -bor [Reflection.TypeAttributes]::Sealed
-    $builder = $Module.DefineType('SharnouC2B2OwnerDelegate',$attrs,[MulticastDelegate])
-    $ctorAttrs = [Reflection.MethodAttributes]::Public -bor [Reflection.MethodAttributes]::HideBySig -bor [Reflection.MethodAttributes]::RTSpecialName
-    $ctor = $builder.DefineConstructor($ctorAttrs,[Reflection.CallingConventions]::Standard,[Type[]]@([object],[IntPtr]))
-    $ctor.SetImplementationFlags([Reflection.MethodImplAttributes]::Runtime -bor [Reflection.MethodImplAttributes]::Managed)
-    $invokeAttrs = [Reflection.MethodAttributes]::Public -bor [Reflection.MethodAttributes]::HideBySig -bor [Reflection.MethodAttributes]::Virtual
-    $invoke = $builder.DefineMethod('Invoke',$invokeAttrs,[int],[Type[]]@([IntPtr],[UInt32],[IntPtr],[UInt32]))
-    $invoke.SetImplementationFlags([Reflection.MethodImplAttributes]::Runtime -bor [Reflection.MethodImplAttributes]::Managed)
-    $unmanagedCtor = [Runtime.InteropServices.UnmanagedFunctionPointerAttribute].GetConstructor([Type[]]@([Runtime.InteropServices.CallingConvention]))
-    $attribute = [Reflection.Emit.CustomAttributeBuilder]::new($unmanagedCtor,[object[]]@([Runtime.InteropServices.CallingConvention]::Winapi))
-    $builder.SetCustomAttribute($attribute)
-    return $builder.CreateType()
 }
 
 function New-AsciiBuffer {
@@ -136,6 +136,10 @@ function Invoke-ChildMode {
         module_base_hex = ('0x{0:X16}' -f [UInt64]$module.ToInt64())
         owner_export_hex = ('0x{0:X16}' -f [UInt64]$owner.ToInt64())
         owner_call_requested = (-not $NoRaise)
+        owner_call_mechanism = if($NoRaise){'NOT_INVOKED'}else{'CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE'}
+        worker_thread_id = [UInt32]0
+        native_thread_thunk_bytes = 0
+        native_thread_thunk_sha256 = ''
         iat_rva = ('0x{0:X8}' -f $IatRva)
         iat_address_hex = ('0x{0:X16}' -f [UInt64]$iatAddress.ToInt64())
         iat_target_hex = ('0x{0:X16}' -f [UInt64]$iatTarget.ToInt64())
@@ -143,22 +147,93 @@ function Invoke-ChildMode {
         raise_invocation_requested = (-not $NoRaise)
         pointer_lifetime = 'CHILD_ADDRESS_SPACE_ONLY_INVALID_AFTER_PROCESS_EXIT'
     }
-    [IO.File]::WriteAllText($MarkerPath,($marker | ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
-    if ($NoRaise) { return 0 }
+    if ($NoRaise) {
+        [IO.File]::WriteAllText($MarkerPath,($marker | ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
+        return 0
+    }
 
-    $assemblyName = [Reflection.AssemblyName]::new('SharnouC2B2OwnerDelegateAssembly')
-    $assembly = [Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly($assemblyName,[Reflection.Emit.AssemblyBuilderAccess]::Run)
-    $delegateModule = $assembly.DefineDynamicModule('SharnouC2B2OwnerDelegateModule')
-    $delegateType = New-OwnerDelegateType -Module $delegateModule
-    $ownerCall = [Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($owner,$delegateType)
     $left = New-AsciiBuffer -Value 'c2b2-left'
     $right = New-AsciiBuffer -Value 'c2b2-right'
+    $callSpec = [IntPtr]::Zero
+    $thunk = [IntPtr]::Zero
+    $threadIdPointer = [IntPtr]::Zero
+    $oldProtectionPointer = [IntPtr]::Zero
+    $workerThreadHandle = [IntPtr]::Zero
     try {
-        $null = $ownerCall.DynamicInvoke([object[]]@($left.Pointer,$left.Length,$right.Pointer,$right.Length))
+        # Native x64 ThreadProc ABI adapter:
+        # RCX=CallSpec*, then RCX/RDX/R8/R9 are populated from the spec and the owner export is called.
+        # The adapter is deliberately test-only and is never written to the compiler or target DLL.
+        [byte[]]$thunkBytes = @(
+            0x4C,0x8B,0xD1,
+            0x49,0x8B,0x0A,
+            0x41,0x8B,0x52,0x08,
+            0x4D,0x8B,0x42,0x10,
+            0x45,0x8B,0x4A,0x18,
+            0x49,0x8B,0x42,0x20,
+            0x48,0x83,0xEC,0x28,
+            0xFF,0xD0,
+            0x48,0x83,0xC4,0x28,
+            0xC3
+        )
+        if ($thunkBytes.Length -ne 33) { throw 'Native C2B.2 x64 ABI thunk length is not the approved 33 bytes.' }
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try {
+            $thunkHash = [BitConverter]::ToString($sha.ComputeHash($thunkBytes)).Replace('-','').ToLowerInvariant()
+        }
+        finally {
+            $sha.Dispose()
+        }
+
+        $thunk = [IntPtr]$native.GetMethod('VirtualAlloc').Invoke($null,[object[]]@(
+            [IntPtr]::Zero,[UIntPtr]$thunkBytes.Length,[UInt32]0x3000,[UInt32]0x04))
+        if ($thunk -eq [IntPtr]::Zero) { throw 'VirtualAlloc(RW) failed for the fixed native ABI thunk.' }
+        [Runtime.InteropServices.Marshal]::Copy($thunkBytes,0,$thunk,$thunkBytes.Length)
+        $oldProtectionPointer = [Runtime.InteropServices.Marshal]::AllocHGlobal(4)
+        [Runtime.InteropServices.Marshal]::WriteInt32($oldProtectionPointer,0)
+        $protected = [bool]$native.GetMethod('VirtualProtect').Invoke($null,[object[]]@(
+            $thunk,[UIntPtr]$thunkBytes.Length,[UInt32]0x20,$oldProtectionPointer))
+        if (-not $protected) { throw 'VirtualProtect(RX) failed for the fixed native ABI thunk.' }
+        $currentProcess = [IntPtr]$native.GetMethod('GetCurrentProcess').Invoke($null,[object[]]@())
+        $flushed = [bool]$native.GetMethod('FlushInstructionCache').Invoke($null,[object[]]@(
+            $currentProcess,$thunk,[UIntPtr]$thunkBytes.Length))
+        if (-not $flushed) { throw 'FlushInstructionCache failed for the native ABI thunk.' }
+
+        $callSpec = [Runtime.InteropServices.Marshal]::AllocHGlobal(40)
+        for ($i=0; $i -lt 40; $i++) { [Runtime.InteropServices.Marshal]::WriteByte($callSpec,$i,0) }
+        [Runtime.InteropServices.Marshal]::WriteIntPtr($callSpec,0,$left.Pointer)
+        [Runtime.InteropServices.Marshal]::WriteInt32($callSpec,8,[int]$left.Length)
+        [Runtime.InteropServices.Marshal]::WriteIntPtr($callSpec,16,$right.Pointer)
+        [Runtime.InteropServices.Marshal]::WriteInt32($callSpec,24,[int]$right.Length)
+        [Runtime.InteropServices.Marshal]::WriteIntPtr($callSpec,32,$owner)
+        $threadIdPointer = [Runtime.InteropServices.Marshal]::AllocHGlobal(4)
+        [Runtime.InteropServices.Marshal]::WriteInt32($threadIdPointer,0)
+
+        # Create the worker suspended so its PID/TID and the exact thunk identity are durable before execution.
+        $workerThreadHandle = [IntPtr]$native.GetMethod('CreateThread').Invoke($null,[object[]]@(
+            [IntPtr]::Zero,[UIntPtr]::Zero,$thunk,$callSpec,[UInt32]0x4,$threadIdPointer))
+        if ($workerThreadHandle -eq [IntPtr]::Zero) { throw 'CreateThread(CREATE_SUSPENDED) failed for the native owner-call thread.' }
+        $workerThreadId = [UInt32][Runtime.InteropServices.Marshal]::ReadInt32($threadIdPointer)
+        if ($workerThreadId -eq 0) { throw 'CreateThread returned an invalid native worker thread ID.' }
+
+        $marker.worker_thread_id = $workerThreadId
+        $marker.native_thread_thunk_bytes = $thunkBytes.Length
+        $marker.native_thread_thunk_sha256 = $thunkHash
+        [IO.File]::WriteAllText($MarkerPath,($marker | ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
+
+        $priorSuspendCount = [UInt32]$native.GetMethod('ResumeThread').Invoke($null,[object[]]@($workerThreadHandle))
+        if ($priorSuspendCount -ne 1) { throw 'ResumeThread did not resume exactly one suspended C2B.2 worker thread.' }
+        $waitResult = [UInt32]$native.GetMethod('WaitForSingleObject').Invoke($null,[object[]]@(
+            $workerThreadHandle,[UInt32]::MaxValue))
+        if ($waitResult -ne 0) { throw 'The native C2B.2 owner thread returned or failed to signal after RaiseException.' }
     }
     finally {
-        [Runtime.InteropServices.Marshal]::FreeHGlobal($left.Pointer)
-        [Runtime.InteropServices.Marshal]::FreeHGlobal($right.Pointer)
+        if ($workerThreadHandle -ne [IntPtr]::Zero) { $null = $native.GetMethod('CloseHandle').Invoke($null,[object[]]@($workerThreadHandle)) }
+        foreach ($ptr in @($callSpec,$threadIdPointer,$oldProtectionPointer,$left.Pointer,$right.Pointer)) {
+            if ($ptr -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal($ptr) }
+        }
+        if ($thunk -ne [IntPtr]::Zero) {
+            $null = $native.GetMethod('VirtualFree').Invoke($null,[object[]]@($thunk,[UIntPtr]::Zero,[UInt32]0x8000))
+        }
     }
     throw 'The noncontinuable Sharnou RaiseException unexpectedly returned to the child.'
 }
@@ -606,6 +681,56 @@ $debugForwarded = @($applicationDebugEvents | Where-Object { $_.continue_status 
 $orderedFirstLast = $applicationDebugEvents.Count -eq 2 -and $applicationDebugEvents[0].first_chance -eq $true -and $applicationDebugEvents[1].first_chance -eq $false
 Record-Result 'Child process loaded the exact generated DLL and Windows resolved the actual IAT to Kernel32 RaiseException' ($markerIatValid -and $markerLoadValid -and $marker.dll_path -ceq [IO.Path]::GetFullPath($image.Path) -and [UInt32]$marker.pid -eq $raised.process_id)
 Record-Result 'PersonalityHandlerOwner export address belongs to the loaded image and the child requested its native invocation' ($markerOwnerValid -and [bool]$marker.owner_call_requested)
+Record-Result 'Raised exception executes on the dedicated native worker thread, not a managed delegate invocation' ($marker.owner_call_mechanism -ceq 'CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE' -and [UInt32]$marker.worker_thread_id -eq $raised.exception_thread_id -and $marker.native_thread_thunk_bytes -eq 33 -and $marker.native_thread_thunk_sha256 -match '^[a-f0-9]{64}
+Record-Result 'The original first-chance application exception has exact code, flags, three arguments and Sharnou ABI tag' $firstValid
+Record-Result 'Argument[1] is a readable child-local SENV v1 envelope; argument[2] matches its generation cookie' ($firstValid -and [UInt64]::Parse($first.envelope_pointer_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -gt 0)
+Record-Result 'Debugger forwarded first-chance and last-chance notifications with DBG_EXCEPTION_NOT_HANDLED in order' ($debugForwarded -eq 2 -and $orderedFirstLast -and $null -ne $first -and $first.process_id -eq $raised.process_id)
+Record-Result 'Windows delivered the later last-chance event after the original exception was forwarded' $lastValid
+Record-Result 'The expected noncontinuable child terminates and the parent debugger remains alive' ($raised.exit_seen -and $raised.exit_code -ne '0x00000000' -and $raised.application_exception_count -eq 2 -and $raised.first_chance.thread_id -eq $raised.exception_thread_id -and $raised.last_chance.thread_id -eq $raised.exception_thread_id)
+Record-Result 'Loader breakpoint was filtered separately and only the initial thread system breakpoint was consumed' ($raised.initial_system_breakpoint_consumed -and $control.initial_system_breakpoint_consumed)
+Record-Result 'Parent debugger process remains alive after the child receives its unhandled exception and exits' ([Diagnostics.Process]::GetCurrentProcess().Id -eq $parentProcessId)
+Record-Result 'Every captured debug event received a successful continuation decision' (@($raised.debug_events | Where-Object { -not $_.continue_succeeded }).Count -eq 0 -and @($control.debug_events | Where-Object { -not $_.continue_succeeded }).Count -eq 0)
+Record-Result 'C2B.2 retains the no-handler-entry boundary for the subsequent C2C gate' ($null -ne $raised.first_chance -and $null -ne $raised.last_chance -and $image.HandlerRva -gt 0)
+
+$report = [pscustomobject][ordered]@{
+    schema_version=1; milestone='NC.3B.4C.2B.2'; source_commit=$sourceHead; workflow_commit=$sourceHead
+    platform='Windows'; architecture='AMD64'
+    passed=$script:passed; failed=$script:failed; total=($script:passed+$script:failed); assertions=@($script:assertions.ToArray())
+    c2b1_parent_commit='4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a'
+    c2b1_final_pe_sha256=$image.Sha256; c2b1_handler_rva=('0x{0:X8}' -f $image.HandlerRva)
+    imported_dll=$image.ImportDll; imported_symbol=$image.ImportSymbol; iat_rva=('0x{0:X8}' -f $image.IatRva)
+    application_exception_code='0xE0530001'; application_exception_flags='0x00000001'; parameter_count=3
+    abi_tag_hex='0x534841524E4F5531'; generation_cookie_hex='0xC2B1000000000001'
+    no_raise_control_exit_code=$control.exit_code; no_raise_control_application_exceptions=$control.application_exception_count
+    parent_process_id=$parentProcessId
+    child_process_id=$raised.process_id; child_marker_process_id=if($null -ne $marker){[UInt32]$marker.pid}else{[UInt32]0}; exception_thread_id=$raised.exception_thread_id
+    native_worker_thread_id=if($null -ne $marker){[UInt32]$marker.worker_thread_id}else{[UInt32]0}
+    owner_call_mechanism=if($null -ne $marker){[string]$marker.owner_call_mechanism}else{''}
+    native_thread_thunk_bytes=if($null -ne $marker){[int]$marker.native_thread_thunk_bytes}else{0}
+    native_thread_thunk_sha256=if($null -ne $marker){[string]$marker.native_thread_thunk_sha256}else{''}
+    first_chance_observed=($null -ne $first); first_chance=$first
+    last_chance_observed=($null -ne $last); last_chance=$last
+    child_exit_seen=$raised.exit_seen; child_exit_code=$raised.exit_code
+    actual_iat_resolution_verified=$markerIatValid; loaded_module_identity_verified=$markerLoadValid
+    child_module_base_hex=if($null -ne $marker){$marker.module_base_hex}else{''}
+    child_image_size=$image.ImageSize
+    child_owner_export_hex=if($null -ne $marker){$marker.owner_export_hex}else{''}
+    owner_export_within_loaded_image=$markerOwnerValid
+    owner_call_requested=if($null -ne $marker){[bool]$marker.owner_call_requested}else{$false}
+    child_iat_address_hex=if($null -ne $marker){$marker.iat_address_hex}else{''}
+    child_iat_target_hex=if($null -ne $marker){$marker.iat_target_hex}else{''}
+    child_kernel32_raiseexception_hex=if($null -ne $marker){$marker.kernel32_raiseexception_hex}else{''}
+    child_address_values_invalidated_after_exit=$true
+    debug_events=@($raised.debug_events.ToArray())
+    handler_entry_observed=$false; dispatcher_invocation_enabled=$false; native_dispatch_enabled=$false
+    catch_transfer_enabled=$false; cleanup_execution_enabled=$false; cpuid_executed=$false; xgetbv_executed=$false
+    result=if($script:failed -eq 0){'PASS_C2B2_WINDOWS_RAISEEXCEPTION_OBSERVED'}else{'FAIL_C2B2_WINDOWS_RAISEEXCEPTION_OBSERVED'}
+}
+[IO.File]::WriteAllText($parentReportPath,($report | ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+Write-Host ("C2B.2 Windows RaiseException dispatch: {0} PASS / {1} FAIL" -f $script:passed,$script:failed)
+Write-Host "Evidence: $parentReportPath"
+if ($script:failed -ne 0) { throw 'C2B.2 Windows RaiseException debug observation failed.' }
+)
 Record-Result 'The original first-chance application exception has exact code, flags, three arguments and Sharnou ABI tag' $firstValid
 Record-Result 'Argument[1] is a readable child-local SENV v1 envelope; argument[2] matches its generation cookie' ($firstValid -and [UInt64]::Parse($first.envelope_pointer_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -gt 0)
 Record-Result 'Debugger forwarded first-chance and last-chance notifications with DBG_EXCEPTION_NOT_HANDLED in order' ($debugForwarded -eq 2 -and $orderedFirstLast -and $null -ne $first -and $first.process_id -eq $raised.process_id)
