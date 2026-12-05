@@ -118,19 +118,37 @@ try {
  Record-Result 'C2B.2 and C2C predecessor evidence are independently bound to this exact C3 candidate head' ($c2b2.source_commit -ceq $head -and $c2c.source_commit -ceq $head -and $c2c.implementation_parent_commit -ceq $c2b2Parent)
  $os=Get-CimInstance Win32_OperatingSystem
  Record-Result 'Windows Server 2025 AMD64 host' ($os.Caption -match 'Windows Server 2025' -and $env:PROCESSOR_ARCHITECTURE -ceq 'AMD64') $os.Caption
- $pf=[Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
- $sdkRoot=Join-Path $pf 'Windows Kits\10\Include'
- $header=Join-Path $sdkRoot ($sdkVersion+'\um\winnt.h')
- if(-not(Test-Path -LiteralPath $header -PathType Leaf)){throw "Expected Windows SDK $sdkVersion winnt.h missing: $header"}
- $headerBytes=[IO.File]::ReadAllBytes($header);$headerSha=Hash-Bytes $headerBytes;$headerText=[Text.Encoding]::ASCII.GetString($headerBytes)
+ $sdkVersion=[string]$env:WindowsSDKVersion
+ if([string]::IsNullOrWhiteSpace($sdkVersion)){throw 'WindowsSDKVersion is not provided by the runner SDK environment.'}
+ $sdkVersion=$sdkVersion.Trim().TrimEnd('\')
+ if($sdkVersion -cne $expectedSdkVersion){throw "Unsupported Windows SDK $sdkVersion; expected $expectedSdkVersion."}
+ $sdkRoot=[string]$env:WindowsSdkDir
+ if([string]::IsNullOrWhiteSpace($sdkRoot)){
+  $pf=[Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+  $sdkRoot=Join-Path $pf 'Windows Kits\10'
+ }
+ $sdkRoot=[IO.Path]::GetFullPath($sdkRoot)
+ $sdkIncludeRoot=Join-Path $sdkRoot ('Include\'+$sdkVersion)
+ $header=Join-Path $sdkIncludeRoot 'um\winnt.h'
+ $winternlCandidates=@((Join-Path $sdkIncludeRoot 'um\winternl.h'),(Join-Path $sdkIncludeRoot 'shared\winternl.h'))
+ $winternlPath=@($winternlCandidates|Where-Object {Test-Path -LiteralPath $_ -PathType Leaf}|Select-Object -First 1)
+ if(-not(Test-Path -LiteralPath $header -PathType Leaf) -or $winternlPath.Count -ne 1){throw "Required SDK winnt.h/Winternl.h is missing under $sdkIncludeRoot."}
+ $headerBytes=[IO.File]::ReadAllBytes($header);$headerSha=Hash-Bytes $headerBytes;$headerText=[IO.File]::ReadAllText($header)
+ $winternlBytes=[IO.File]::ReadAllBytes($winternlPath[0]);$winternlSha=Hash-Bytes $winternlBytes;$winternlText=[IO.File]::ReadAllText($winternlPath[0])
  $ex=Parse-SdkDeclaration $headerText 'RtlUnwindEx';$ru=Parse-SdkDeclaration $headerText 'RtlUnwind'
  $types=@('PVOID TargetFrame','PVOID TargetIp','PEXCEPTION_RECORD ExceptionRecord','PVOID ReturnValue','PCONTEXT ContextRecord','PUNWIND_HISTORY_TABLE HistoryTable')
  $allTypes=$true;foreach($t in $types){if(-not $ex.args.Contains($t)){$allTypes=$false}}
  $exCount=($ex.args -split ',').Count;$ruCount=($ru.args -split ',').Count
  $rtlHash=Hash-Bytes ([Text.Encoding]::UTF8.GetBytes($ex.text));$ruHash=Hash-Bytes ([Text.Encoding]::UTF8.GetBytes($ru.text))
+ $exceptionRecordOwner=if($headerText.Contains('EXCEPTION_RECORD')){'um/winnt.h'}elseif($winternlText.Contains('EXCEPTION_RECORD')){'Winternl.h'}else{throw 'SDK EXCEPTION_RECORD declaration is missing.'}
+ $contextOwner=if($headerText.Contains('_CONTEXT')){'um/winnt.h'}elseif($winternlText.Contains('_CONTEXT')){'Winternl.h'}else{throw 'SDK CONTEXT declaration is missing.'}
+ $historyTableOwner=if($headerText.Contains('UNWIND_HISTORY_TABLE')){'um/winnt.h'}elseif($winternlText.Contains('UNWIND_HISTORY_TABLE')){'Winternl.h'}else{throw 'SDK UNWIND_HISTORY_TABLE definition is missing.'}
+ if($headerText -notmatch '(?i)\bNTSYSAPI\s+VOID\s+NTAPI\s+RtlUnwindEx\b' -or $headerText -notmatch '(?i)\bNTSYSAPI\s+VOID\s+NTAPI\s+RtlUnwind\b'){throw 'SDK declarations do not preserve the expected NTAPI calling convention.'}
  Record-Result 'Exact Windows SDK header version and SHA-256 captured' ($sdkVersion -ceq '10.0.26100.0' -and $headerSha.Length -eq 64) $header
  Record-Result 'winnt.h RtlUnwindEx signature has six correctly typed, ordered parameters' ($allTypes -and $exCount -eq 6)
  Record-Result 'winnt.h RtlUnwind alternative has four parameters and was explicitly compared' ($ruCount -eq 4 -and $ru.args.Contains('TargetFrame') -and $ru.args.Contains('TargetIp') -and $ru.args.Contains('ExceptionRecord') -and $ru.args.Contains('ReturnValue'))
+ Record-Result 'SDK-owned EXCEPTION_RECORD, CONTEXT and UNWIND_HISTORY_TABLE declarations are present' ($exceptionRecordOwner -and $contextOwner -and $historyTableOwner)
+ Record-Result 'RtlUnwindEx pointer contract is checked under the native 64-bit Windows ABI' ([IntPtr]::Size -eq 8 -and [Environment]::Is64BitProcess)
 
  $src=Join-Path $build 'CatchTransferImportOwner.shar';$dll=Join-Path $build 'CatchTransferImportOwner.dll'
  $hm=Join-Path $build 'handler-map.json';$sm=Join-Path $build 'scope-map.json'
@@ -270,6 +288,8 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $report=[pscustomobject][ordered]@{
   schema_version=1;milestone='NC.3B.4C.3.0';source_commit=$head;workflow_commit=$head;qualified_parent_c2c=$parent
   platform='Windows Server 2025';architecture='AMD64';windows_sdk_version=$sdkVersion;winnt_header_path=$header;winnt_header_sha256=$headerSha
+  sdk_include_root=$sdkIncludeRoot;winternl_header_path=$winternlPath[0];winternl_header_sha256=$winternlSha
+  exception_record_definition_header=$exceptionRecordOwner;context_definition_header=$contextOwner;unwind_history_table_definition_header=$historyTableOwner;pointer_width_bits=64
   rtlunwindex_declaration=$ex.text;rtlunwindex_declaration_sha256=$rtlHash;rtlunwind_declaration=$ru.text;rtlunwind_declaration_sha256=$ruHash
   api_selection='RtlUnwindEx';api_documented_import_dll='KERNEL32.dll';api_documented_import_symbol='RtlUnwindEx'
   final_pe_sha256=$peSha;image_size=$imageSize;import_directory_rva=('0x{0:X8}' -f $imp);import_directory_size=$impSize
