@@ -2154,10 +2154,6 @@ if ($script:NativeSehNonleafCallbackTestEnabled) {
             throw 'B.2 callback parameters must be Pointer ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext in that exact order.'
         }
     }
-    if ($null -eq $callbackFunction.ReturnExpression -or [string]$callbackFunction.ReturnExpression.Type -cne 'Integer' -or
-        $callbackFunction.ReturnExpression.Kind -cne 'Integer' -or [Int64]$callbackFunction.ReturnExpression.Value -ne 1) {
-        throw 'B.2 callback must return the 32-bit EXCEPTION_CONTINUE_SEARCH value 1.'
-    }
 }
 if ($script:OutputKind -eq 'Executable' -and ($exportedFunctions.Count -gt 0 -or $script:NativeSehPersonalityEnabled)) {
     Throw-SourceError -Line 1 -Column 1 -Message 'Dynamic-library exports and the native SEH personality profile require -OutputKind DynamicLibrary.'
@@ -2187,6 +2183,13 @@ $script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:_
 $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope
 $script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
+if ($script:NativeSehNonleafCallbackTestEnabled) {
+    $callbackFunction = $script:Functions['SharnouSehPersonalityNonleaf']
+    if ($null -eq $callbackFunction.ReturnExpression -or [string]$callbackFunction.ReturnExpression.Type -cne 'Integer' -or
+        $callbackFunction.ReturnExpression.Kind -cne 'Integer' -or [Int64]$callbackFunction.ReturnExpression.Value -ne 1) {
+        throw 'B.2 callback must return the 32-bit EXCEPTION_CONTINUE_SEARCH value 1.'
+    }
+}
 if ($script:NativeSehRaiseExceptionTestEnabled) {
     $raiseOccurrenceCount = 0
     foreach ($functionObject in $script:Functions.Values) {
