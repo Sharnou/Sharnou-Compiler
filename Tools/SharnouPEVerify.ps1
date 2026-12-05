@@ -279,7 +279,7 @@ if (-not $hasUnwindSections) {
         if($handlerFlags -ne 0){
             $handlerRva=[UInt64](Read-U32 -Bytes $bytes -Offset ($fullOffset+$handlerRvaOffsetInRecord))
             if($handlerRva -eq 0){Fail-PE "UNWIND_INFO[$runtimeIndex] has zero HandlerRVA."}
-            $handlerSections=@($sections.ToArray()|Where-Object { (($_.Flags -band 0x20000000)-ne 0) -and $handlerRva -ge $_.Rva -and $handlerRva -lt ($_.Rva+$_.VirtualSize) })
+            $handlerSections=@($sections.ToArray()|Where-Object { (($_.Flags -band 0x20000000)-ne 0) -and (($_.Flags -band 0x40000000)-ne 0) -and (($_.Flags -band 0x80000000)-eq 0) -and $handlerRva -ge $_.Rva -and $handlerRva -lt ($_.Rva+$_.VirtualSize) })
             if($handlerSections.Count -ne 1){Fail-PE "UNWIND_INFO[$runtimeIndex] HandlerRVA is not in exactly one executable section of this image."}
             $null=Convert-RvaToOffset -Rva $handlerRva -Size 1 -Sections $sections.ToArray() -FileSize $bytes.Length
         }
