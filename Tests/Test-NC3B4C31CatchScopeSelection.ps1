@@ -1561,7 +1561,8 @@ $report=[pscustomobject][ordered]@{
     xgetbv_executed=$false
     result=if($script:failed -eq 0 -and $mutationRejected -ge 20){'PASS_C31_CATCH_SCOPE_SELECTION'}else{'FAIL_C31_CATCH_SCOPE_SELECTION'}
 }
-$reportPath=Join-Path $buildRoot 'c3-1-catch-scope-selection-evidence.json'
+$reportName=if($script:LandingContractTestEnabled){'c3-1-catch-scope-selection-c322a-evidence.json'}else{'c3-1-catch-scope-selection-evidence.json'}
+$reportPath=Join-Path $buildRoot $reportName
 Save-Json $reportPath $report
 Write-Host ("C3.1 catch-scope selection: {0} PASS / {1} FAIL; malformed profiles rejected={2}" -f $script:passed,$script:failed,$mutationRejected)
 Write-Host "Evidence: $reportPath"
