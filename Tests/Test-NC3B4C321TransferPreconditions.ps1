@@ -18,7 +18,7 @@ $c31Head='5a7bf45c601f0f3895942fa6adc0bb8d671fb774'
 $c30Head='db0732c287f7739007eaa447ae27bef44b52fe9'
 $c2cHead='2035d416bc5997175ad9a6f126fd1832d0db5dd9'
 $sentinel='0x534841524E4F5531'
-$prefixExpected='48b9222222221111111148ba444444443333333349b8666666665555555549b931554f4e524148534883ec3048b88888888877777777488944242031c04889442428'
+$prefixExpected='48b9666666665555555548ba222222221111111149b888888888777777774883ec304c894424204989c84889d148ba444444443333333349b931554f4e5241485331c04889442428'
 function Hash-File([string]$Path){return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
 function Read-Hex64([string]$Value){if($Value -notmatch '^0x[0-9A-Fa-f]{16}$'){throw "Invalid 64-bit hex: $Value"};return [UInt64]::Parse($Value.Substring(2),[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)}
 function Assert-C321([hashtable]$v){
@@ -95,15 +95,16 @@ export fn PersonalityHandlerOwner(string left, string right) {
  if([int]$side.argument_count -ne 6 -or [int]$side.caller_shadow_space_bytes -ne 32 -or [int]$side.stack_argument_bytes -ne 16 -or
     [int]$side.callsite_stack_allocation_bytes -ne 48 -or $side.context_record_argument_source -cne 'CALLBACK_ARGUMENT_R8' -or $side.return_value_sentinel_hex -cne $sentinel){throw 'Six-argument x64 ABI sidecar mismatch'}
  if($side.callsite_bytes_hex -notmatch '^ff15[0-9a-f]{8}$' -or
+    (@($side.abi_probe_incoming_register_markers)-join '|') -cne 'RCX=0x5555555566666666|RDX=0x1111111122222222|R8=0x7777777788888888' -or
     (@($side.abi_probe_register_markers)-join '|') -cne 'RCX=0x1111111122222222|RDX=0x3333333344444444|R8=0x5555555566666666|R9=0x534841524E4F5531' -or
-    (@($side.abi_probe_stack_markers)-join '|') -cne '[RSP+0x20]=0x7777777788888888|[RSP+0x28]=0x0000000000000000'){throw 'Compiler sidecar markers do not prove all six argument positions'}
+    (@($side.abi_probe_stack_markers)-join '|') -cne '[RSP+0x20]=0x7777777788888888|[RSP+0x28]=0x0000000000000000'){throw 'Compiler sidecar does not prove incoming callback argument preservation and all six API arguments'}
 
  # Verify actual emitted machine bytes. .text uses file offset 0x400 in the compiler's PE layout;
  # the independent Python verifier separately parses section tables and RVA/file mappings.
  $peBytes=[IO.File]::ReadAllBytes($dll)
  $callOffset=0x400+[int]$side.callsite_code_offset
  if($callOffset -lt 66 -or ($callOffset+12) -gt $peBytes.Length){throw 'Callsite byte range outside PE'}
- $prefix=([BitConverter]::ToString([byte[]]$peBytes[($callOffset-66)..($callOffset-1)])).Replace('-','').ToLowerInvariant()
+ $prefix=([BitConverter]::ToString([byte[]]$peBytes[($callOffset-82)..($callOffset-1)])).Replace('-','').ToLowerInvariant()
  $callBytes=([BitConverter]::ToString([byte[]]$peBytes[$callOffset..($callOffset+5)])).Replace('-','').ToLowerInvariant()
  $suffix=([BitConverter]::ToString([byte[]]$peBytes[($callOffset+6)..($callOffset+11)])).Replace('-','').ToLowerInvariant()
  if($prefix -cne $prefixExpected -or $callBytes -cne [string]$side.callsite_bytes_hex -or $suffix -cne '4883c43031c0'){throw 'Raw PE x64 callsite/register/stack staging does not match expected bytes'}
@@ -264,7 +265,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
   iat_target_hex=$liveIat.iat_target_hex;kernel32_export_hex=$liveIat.kernel32_export_hex;live_iat_resolution_verified=$true
   callsite_rva=('0x{0:X8}' -f [UInt32]$side.callsite_rva);callsite_bytes_hex=$callBytes;callsite_prefix_hex=$prefix;callsite_suffix_hex=$suffix
   callsite_target_rva=('0x{0:X8}' -f [UInt32]$callTarget);callsite_stack_allocation_bytes=48;caller_shadow_space_bytes=32;stack_argument_bytes=16;argument_count=6
-  register_markers=@($side.abi_probe_register_markers);stack_markers=@($side.abi_probe_stack_markers)
+  incoming_register_markers=@($side.abi_probe_incoming_register_markers);register_markers=@($side.abi_probe_register_markers);stack_markers=@($side.abi_probe_stack_markers)
   abi_probe_only=$true;owner_export_invoked=$false;api_invocation_enabled=$false;api_executed=$false
  }
  $argsEvidence=[pscustomobject][ordered]@{
