@@ -437,6 +437,26 @@ function Invoke-DebuggedChild {
                             $arg0 -ne $abiTag -or $arg1 -eq 0 -or ($arg1 % 8) -ne 0 -or
                             $arg2 -ne $generationCookie -or $magic -ne 0x564E4553 -or $versionAndHeader -ne 0x00180001 -or
                             $totalSize -ne 24 -or $envelopeFlags -ne 0 -or $envelopeCookie -ne $generationCookie) {
+                            $contractDebug = [pscustomobject][ordered]@{
+                                first_chance = $firstChance
+                                exception_code = ('0x{0:X8}' -f $exceptionCode)
+                                exception_flags = ('0x{0:X8}' -f $exceptionFlags)
+                                parameter_count = $parameterCount
+                                abi_tag = ('0x{0:X16}' -f $arg0)
+                                expected_abi_tag = ('0x{0:X16}' -f $abiTag)
+                                envelope_pointer = ('0x{0:X16}' -f $arg1)
+                                pointer_aligned = (($arg1 % 8) -eq 0)
+                                generation_cookie = ('0x{0:X16}' -f $arg2)
+                                expected_generation_cookie = ('0x{0:X16}' -f $generationCookie)
+                                envelope_magic = ('0x{0:X8}' -f $magic)
+                                envelope_version_header = ('0x{0:X8}' -f $versionAndHeader)
+                                envelope_size = $totalSize
+                                envelope_flags = $envelopeFlags
+                                envelope_cookie = ('0x{0:X16}' -f $envelopeCookie)
+                                initial_thread_id = $initialThreadId
+                                event_thread_id = $eventTid
+                            }
+                            Write-Host ('C2B.2 raw first-chance contract diagnostic: ' + ($contractDebug | ConvertTo-Json -Compress))
                             throw 'First-chance EXCEPTION_RECORD or child-local SENV envelope violated the C2B.1 contract.'
                         }
                         if (-not (Test-Path -LiteralPath $markerPath -PathType Leaf)) { throw 'Child loader/IAT marker was not flushed before RaiseException.' }
