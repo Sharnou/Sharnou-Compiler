@@ -1491,3 +1491,24 @@ C3.0 did **not** invoke `RtlUnwindEx`, select a catch, mutate `CONTEXT`, transfe
 **Next executable target: C3.1 (#191)**, authorized on the implementation branch `nc/nc-3b-4c-3-1-catch-scope-selection`, whose base is the exact qualified C3.0 head above. C3.1 may implement only deterministic, side-effect-free `SHAR_EH_DATA_V1` catch-scope selection/validation for the current personality frame using the callback's actual `EstablisherFrame`. It must not invoke `RtlUnwindEx`, mutate `CONTEXT`, execute catch code, transfer control, run cleanup, own an exception object, or execute CPUID/XGETBV. No local match returns `ExceptionContinueSearch`; Windows, not a Sharnou stack scan, searches outer frames.
 
 C3.2 (#192) remains blocked until C3.1 independently passes same-final-SHA Windows push/PR qualification with no required skips and inspected/hash-bound artifacts. C3.3 (#193), C4 and 4D–4G remain sequentially gated. C3.0 PR #190 remains OPEN / DRAFT / UNMERGED; no merge/default-branch promotion/release occurred.
+
+
+## NC.3B.4C.3.2.2-B implementation sequence — 2026-12-05
+
+Parent aggregate: [issue #202](https://github.com/Sharnou/Sharnou-Compiler/issues/202), [draft PR #203](https://github.com/Sharnou/Sharnou-Compiler/pull/203). B.1 workstream: [issue #204](https://github.com/Sharnou/Sharnou-Compiler/issues/204). Implementation branch: `nc/nc-3b-4c-3-2-2b-nonleaf-callback-helper-abi`.
+
+### B.1 — distinct 64-bit pointer parameter ABI
+
+Implement a true `Pointer` type independent of 32-bit Integer and the two-register String aggregate. Pointer occupies one GP argument slot, homes and reloads as qword, and is subject to strict no-implicit-conversion rules. B.1 includes a bounded opaque pointer producer/equality operation, an opt-in high-half assertion intrinsic for the test build, four positive runtime/codegen checks, nine negative compiler cases, and regression reruns for String ABI and Stage 7A. The current candidate implementation is in `Stage0/SharnouCompiler.ps1`; test/docs/workflow paths are tracked by #204.
+
+B.1 is not aggregate B acceptance. A preliminary Windows Server 2025 push run passed at an earlier candidate SHA; the final branch head still requires same-SHA push and PR qualification plus artifact inspection. The full B implementation must then complete:
+
+- **B.2 callback:** compiler-owned separate nonleaf PEXCEPTION_ROUTINE with exact four 64-bit callback arguments, without changing the frozen C1 personality leaf/default image.
+- **B.3 callback/helper ABI:** preserve all four callback register values across a compiler-owned helper call.
+- **B.4 staged call ABI:** construct the exact six RtlUnwindEx arguments in RCX/RDX/R8/R9 and [RSP+0x20]/[RSP+0x28], prove 48-byte caller area and alignment, and retain a final indirect IAT callsite that is unreachable and not executed.
+- **B.5 unwind ownership:** exact ownership-ledger and .pdata/.xdata/UNWIND_INFO coverage for callback and helper.
+- **B.6 independent verifier:** separately implemented raw-PE/instruction/unwind/call-target verifier with adversarial mutations; no shared emitter logic.
+- **B.7 OS observation:** Windows Server 2025 AMD64 disposable child/observer proves actual dispatcher entry, callback-helper preservation, six staged values and untouched borrowed records.
+- **B.8 final evidence:** same-final-SHA Windows push and PR qualification, all mandatory predecessor checks zero skipped/failed, both evidence archives downloaded, inspected and SHA-256 verified.
+
+C3.2.2-C remains blocked until every B gate is accepted. `RtlUnwindEx` invocation stays DISABLED / NOT RUN; no CONTEXT modification, OS-mediated control transfer, catch landing execution, cleanup/UHANDLER, exception-object lifecycle, CPUID or XGETBV is authorized by B.1.

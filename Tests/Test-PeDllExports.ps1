@@ -4,6 +4,14 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$sourceHeadSha = (git -C $repoRoot rev-parse HEAD).Trim().ToLowerInvariant()
+if ($LASTEXITCODE -ne 0 -or $sourceHeadSha -notmatch '^[0-9a-f]{40}$') { throw 'Could not resolve the exact checked-out source commit.' }
+foreach ($expectedHead in @($env:SHARNOU_EXACT_HEAD_SHA, $env:EXPECTED_SOURCE_SHA)) {
+    if (-not [string]::IsNullOrWhiteSpace($expectedHead) -and $sourceHeadSha -cne $expectedHead.Trim().ToLowerInvariant()) {
+        throw 'The evidence test checkout does not match the required exact source SHA.'
+    }
+}
+$sourceBranch = if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_HEAD_REF)) { $env:GITHUB_HEAD_REF } elseif (-not [string]::IsNullOrWhiteSpace($env:GITHUB_REF_NAME)) { $env:GITHUB_REF_NAME } else { (git -C $repoRoot branch --show-current).Trim() }
 $compiler = Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
 $verifier = Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1'
 $build = Join-Path $repoRoot 'Build\PeDllExports'
@@ -310,12 +318,15 @@ export fn Sharnou_RE_WriteNullProbe(string input, string output) {
     if ($actualTotal -ne $expectedTotal) { throw "Test accounting mismatch; expected $expectedTotal, observed $actualTotal." }
     if ($script:failed -ne 0) { throw 'One or more DLL profile qualification tests failed.' }
 
+$headAtEvidence = (git -C $repoRoot rev-parse HEAD).Trim().ToLowerInvariant()
+if ($LASTEXITCODE -ne 0 -or $headAtEvidence -cne $sourceHeadSha) { throw 'The source checkout changed during evidence generation.' }
     $evidence = [pscustomobject][ordered]@{
         schema_id = 'SHARNOU.PE_DLL_EXPORT_PROFILE_EVIDENCE'
         schema_version = '1.0.0'
         repository = 'Sharnou/Sharnou-Compiler'
-        branch = 'audit/h4-e36-2-decoder-contract'
-        source_head_sha = [string]$env:GITHUB_SHA
+        branch = $sourceBranch
+        source_head_sha = $sourceHeadSha
+        workflow_event_sha = [string]$env:GITHUB_SHA
         workflow_run_id = [string]$env:GITHUB_RUN_ID
         workflow_run_attempt = [string]$env:GITHUB_RUN_ATTEMPT
         runner_os = [string]$env:RUNNER_OS

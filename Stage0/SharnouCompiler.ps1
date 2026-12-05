@@ -13,6 +13,7 @@ param(
     [switch] $EnableNativeSehCatchScopeSelectionTest,
     [switch] $EnableNativeSehTransferPreconditionsTest,
     [switch] $EnableNativeSehLandingContractTest,
+    [switch] $EnableNativeSehNonleafCallbackTest,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -26,6 +27,8 @@ $script:NativeSehCatchTransferImportTestEnabled = [bool]$EnableNativeSehCatchTra
 $script:NativeSehCatchScopeSelectionTestEnabled = [bool]$EnableNativeSehCatchScopeSelectionTest
 $script:NativeSehTransferPreconditionsTestEnabled = [bool]$EnableNativeSehTransferPreconditionsTest
 $script:NativeSehLandingContractTestEnabled = [bool]$EnableNativeSehLandingContractTest
+$script:NativeSehNonleafCallbackTestEnabled = [bool]$EnableNativeSehNonleafCallbackTest
+$script:NativeSehHandlerSymbol = if ($script:NativeSehNonleafCallbackTestEnabled) { 'SharnouSehPersonalityNonleaf' } else { 'SharnouSehPersonality' }
 $script:NativeSehRaiseScopeMap = $null
 $script:NativeSehLandingContracts = [System.Collections.Generic.List[object]]::new()
 $script:NativeSehRaiseExceptionOwnerSymbol = ''
@@ -49,7 +52,11 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
     $raiseScopeFunctions = @($raiseScopeMap.functions)
     if ([int]$raiseHandlerMap.schema_version -ne 1 -or $raiseHandlers.Count -ne 1) { throw 'C2B.1 requires exactly one schema-v1 EHANDLER owner record.' }
     if ([int]$raiseScopeMap.schema_version -ne 1 -or $raiseScopeFunctions.Count -ne 1) { throw 'C2B.1 requires exactly one schema-v1 scope-map function record.' }
-    if ([string]$raiseHandlers[0].handler_kind -cne 'EHANDLER' -or [string]$raiseHandlers[0].handler_symbol -cne 'SharnouSehPersonality') { throw 'C2B.1 EHANDLER must target the approved SharnouSehPersonality leaf.' }
+    if ([string]$raiseHandlers[0].handler_kind -cne 'EHANDLER') { throw 'C2B.1 EHANDLER must target the approved SharnouSehPersonality leaf.' }
+    if ([string]$raiseHandlers[0].handler_symbol -cne $script:NativeSehHandlerSymbol) {
+        if ($script:NativeSehNonleafCallbackTestEnabled) { throw 'B.2 EHANDLER map must target SharnouSehPersonalityNonleaf.' }
+        throw 'C2B.1 EHANDLER must target the approved SharnouSehPersonality leaf.'
+    }
     $script:NativeSehRaiseExceptionOwnerSymbol = [string]$raiseHandlers[0].function_symbol
     $raiseScopeCount = @($raiseScopeFunctions[0].scopes).Count
     if ([string]::IsNullOrWhiteSpace($script:NativeSehRaiseExceptionOwnerSymbol) -or
@@ -76,6 +83,12 @@ if ($script:NativeSehCatchScopeSelectionTestEnabled) {
     if (-not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled) {
         throw '-EnableNativeSehCatchScopeSelectionTest requires the native personality, RaiseException test import, and C3.0 two-import profile.'
     }
+}
+if ($script:NativeSehNonleafCallbackTestEnabled) {
+    if ($OutputKind -ne 'DynamicLibrary' -or -not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehCatchScopeSelectionTestEnabled -or -not $script:NativeSehLandingContractTestEnabled) {
+        throw '-EnableNativeSehNonleafCallbackTest requires the DynamicLibrary C3.2.2-A landing-contract profile and all qualified C3.0/C3.1 prerequisites.'
+    }
+    if ($script:NativeSehTransferPreconditionsTestEnabled) { throw 'The B.2 nonleaf callback profile cannot be combined with the C3.2.1 static probe profile.' }
 }
 if ($script:NativeSehLandingContractTestEnabled) {
     if ($OutputKind -ne 'DynamicLibrary' -or -not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehCatchScopeSelectionTestEnabled) {
@@ -472,7 +485,7 @@ function Collect-FunctionHeaders {
         if ($null -ne $fnToken) {
             if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $fnToken.Line -Column $fnToken.Column -Message 'Expected a function name after fn.' }
             $nameToken = $tokens[$i]; $name = [string]$nameToken.Text; $i++
-            if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while') -contains $name) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Reserved keyword cannot be used as a function name.' }
+            if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'pointer') -contains $name) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Reserved keyword cannot be used as a function name.' }
             if ($i -ge $tokens.Length -or $tokens[$i].Text -cne '(') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected '(' after function name." }; $i++
             $params = [System.Collections.Generic.List[object]]::new(); $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
             if ($i -lt $tokens.Length -and $tokens[$i].Text -cne ')') {
@@ -482,10 +495,12 @@ function Collect-FunctionHeaders {
                         $parameterType = 'Integer'; $i++
                     } elseif ($i -lt $tokens.Length -and $tokens[$i].Kind -eq 'Identifier' -and $tokens[$i].Text -ceq 'string') {
                         $parameterType = 'String'; $i++
+                    } elseif ($i -lt $tokens.Length -and $tokens[$i].Kind -eq 'Identifier' -and $tokens[$i].Text -ceq 'pointer') {
+                        $parameterType = 'Pointer'; $i++
                     }
-                    if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; $cur = $tokens[[Math]::Min($i, $tokens.Length - 1)]; Throw-SourceError -Line $cur.Line -Column $cur.Column -Message 'Expected a parameter name after the optional int/string type.' }
+                    if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; $cur = $tokens[[Math]::Min($i, $tokens.Length - 1)]; Throw-SourceError -Line $cur.Line -Column $cur.Column -Message 'Expected a parameter name after the optional int/string/pointer type.' }
                     $paramToken = $tokens[$i]
-                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'int', 'string') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword/type cannot be used as a parameter name.' }
+                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'int', 'string', 'pointer') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword/type cannot be used as a parameter name.' }
                     if (-not $seen.Add([string]$paramToken.Text)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message ("Duplicate parameter '{0}'." -f $paramToken.Text) }
                     $params.Add([pscustomobject]@{ Text=[string]$paramToken.Text; Type=$parameterType; Line=[int]$paramToken.Line; Column=[int]$paramToken.Column }); $i++
                     if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ',') { $i++; continue }; break
@@ -494,7 +509,7 @@ function Collect-FunctionHeaders {
             if ($i -ge $tokens.Length -or $tokens[$i].Text -cne ')') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected ')' after function parameters." }; $i++
             $abiRegisterCount = 0
             foreach ($parameter in $params) { if ($parameter.Type -eq 'String') { $abiRegisterCount += 2 } else { $abiRegisterCount++ } }
-            if ($abiRegisterCount -gt 4) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Sharnou functions support at most four Windows x64 integer argument-register slots; string parameters consume two slots (pointer and byte length).' }
+            if ($abiRegisterCount -gt 4) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Sharnou functions support at most four Windows x64 integer argument-register slots; string parameters consume two slots (pointer and byte length), while integer and pointer parameters each consume one slot.' }
             if ($i -ge $tokens.Length -or $tokens[$i].Text -cne '{') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected '{' to start the function body." }
             $bodyOpen = $i; $i++; $braceDepth = 1
             while ($i -lt $tokens.Length -and $braceDepth -gt 0) {
@@ -560,12 +575,14 @@ function Parse-Statement {
         return (New-Statement -Kind 'While' -Expression $condition -Statements @($body.Statements) -Line $token.Line -Column $token.Column)
     }
     if ($token.Text -ceq 'print') {
-        Move-NextToken | Out-Null; $null = Expect-Text -Text '(' -Description "'(' after print"; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ')' -Description "')' after print expression"; $null = Expect-Text -Text ';' -Description "';' after print statement"
+        Move-NextToken | Out-Null; $null = Expect-Text -Text '(' -Description "'(' after print"; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression
+        if ($expression.Type -notin @('Integer','String')) { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'print accepts only Integer or String expressions; pointer values require an explicit pointer operation.' }
+        $null = Expect-Text -Text ')' -Description "')' after print expression"; $null = Expect-Text -Text ';' -Description "';' after print statement"
         return (New-Statement -Kind 'Print' -Expression $expression -Line $token.Line -Column $token.Column)
     }
     if ($token.Text -ceq 'let') {
         Move-NextToken | Out-Null; $nameToken = Get-CurrentToken
-        if ($nameToken.Kind -ne 'Identifier' -or @('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while') -contains $nameToken.Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected a variable name after 'let'." }
+        if ($nameToken.Kind -ne 'Identifier' -or @('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'pointer') -contains $nameToken.Text) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected a variable name after 'let'." }
         Move-NextToken | Out-Null; $name = [string]$nameToken.Text
         $null = Expect-Text -Text '=' -Description "'=' in variable declaration"
         $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ';' -Description "';' after variable declaration"
@@ -580,7 +597,7 @@ function Parse-Statement {
         $null = Expect-Text -Text ';' -Description "';' after return statement"
         return (New-Statement -Kind 'Return' -Expression $expression -Line $token.Line -Column $token.Column)
     }
-    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword cannot be used as a variable name.' }
+    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'pointer') -contains $token.Text) { Throw-SourceError -Line $token.Line -Column $token.Column -Message 'Reserved keyword cannot be used as a variable name.' }
     $nameToken = Move-NextToken; $name = [string]$nameToken.Text
     if (-not (Test-CurrentText '=')) { $next = Get-CurrentToken; Throw-SourceError -Line $next.Line -Column $next.Column -Message ("Expected '=' after variable name '{0}'; only assignment, declarations, and print statements are supported." -f $name) }
     $symbol = Find-Variable -Name $name
@@ -608,10 +625,12 @@ function Parse-FunctionDeclaration {
                 $parameterType = 'Integer'; Move-NextToken | Out-Null
             } elseif ($typeToken.Kind -eq 'Identifier' -and $typeToken.Text -ceq 'string') {
                 $parameterType = 'String'; Move-NextToken | Out-Null
+            } elseif ($typeToken.Kind -eq 'Identifier' -and $typeToken.Text -ceq 'pointer') {
+                $parameterType = 'Pointer'; Move-NextToken | Out-Null
             }
             $paramToken = Get-CurrentToken
-            if ($paramToken.Kind -ne 'Identifier' -or @('int','string','print','let','fn','return','import','if','else','while') -contains $paramToken.Text) {
-                Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a non-reserved parameter name after the optional int/string type.'
+            if ($paramToken.Kind -ne 'Identifier' -or @('int','string','pointer','print','let','fn','return','import','if','else','while') -contains $paramToken.Text) {
+                Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a non-reserved parameter name after the optional int/string/pointer type.'
             }
             $paramSpecs.Add([pscustomobject]@{Text=[string]$paramToken.Text;Type=$parameterType;Line=[int]$paramToken.Line;Column=[int]$paramToken.Column})
             Move-NextToken | Out-Null
@@ -648,6 +667,7 @@ function Parse-FunctionDeclaration {
     }
     $null = Expect-Text -Text '}' -Description "'}' after function body"
     if ($null -eq $returnExpression) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' must end with 'return integerExpression;'." -f $name) }
+    if ($returnExpression.Type -ne 'Integer') { Throw-SourceError -Line $returnExpression.Line -Column $returnExpression.Column -Message 'Function return values are Integer-only in the current language ABI; pointer returns are not implicitly converted.' }
     $func.Context = $context; $func.BodyStatements = $context.Statements.ToArray(); $func.ReturnExpression = $returnExpression
     $script:Scopes = $oldScopes; $script:ActiveContext = $oldContext; $script:CurrentFunction = $oldFunction; $script:BlockDepth = $oldBlockDepth
 }
@@ -899,6 +919,9 @@ function Emit-BuiltinArguments {
             $slot = Get-TempSlotPosition -Depth $script:TempDepth
             Emit-StoreRaxFrame -SlotPosition $slot
             Emit-StoreEdxFrame -SlotPosition ($slot + 8)
+        } elseif ($argument.Type -eq 'Pointer') {
+            Emit-PointerExpression -Node $argument
+            Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
         } else {
             Emit-IntegerExpression -Node $argument
             Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
@@ -911,6 +934,10 @@ function Emit-BuiltinCall {
     $baseDepth = [int]$script:TempDepth
     $argSlots = [System.Collections.Generic.List[int]]::new()
     switch ($Node.Builtin) {
+        'StringData' {
+            Emit-StringExpression -Node $Node.Arguments[0]
+            return
+        }
         'SehRaiseExceptionTest' {
             if (-not $script:NativeSehRaiseExceptionTestEnabled) { throw 'sh_seh_raise_test requires -EnableNativeSehRaiseExceptionTest.' }
             if ($Node.Arguments.Count -ne 0) { throw 'sh_seh_raise_test accepts no source arguments.' }
@@ -1055,6 +1082,23 @@ function Emit-BuiltinCall {
     Emit-BuiltinArguments -Node $Node -BaseDepth $baseDepth
     for ($i = 0; $i -lt $Node.Arguments.Count; $i++) { $argSlots.Add((Get-TempSlotPosition -Depth ($baseDepth + $i))) }
     switch ($Node.Builtin) {
+        'PointerEqual' {
+            $leftSlot = $argSlots[0]
+            $rightSlot = $argSlots[1]
+            Emit-LoadRaxFrame -SlotPosition $leftSlot
+            Emit-LoadRcxFrame -SlotPosition $rightSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xC8,0x0F,0x94,0xC0,0x0F,0xB6,0xC0)) # CMP RAX,RCX; SETE AL; MOVZX EAX,AL
+            $script:TempDepth = $baseDepth
+            return
+        }
+        'AbiPointerHigh32' {
+            if (-not $script:EnableInternalAbiTestIntrinsics) { throw 'Internal pointer-width ABI test intrinsic used without its explicit compiler test switch.' }
+            $pointerSlot = $argSlots[0]
+            Emit-LoadRaxFrame -SlotPosition $pointerSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE8,0x20,0x85,0xC0,0x0F,0x95,0xC0,0x0F,0xB6,0xC0)) # SHR RAX,32; TEST EAX,EAX; SETNE AL; MOVZX EAX,AL
+            $script:TempDepth = $baseDepth
+            return
+        }
         'AbiTestRbxClobber' {
             if (-not $script:EnableInternalAbiTestIntrinsics) { throw 'Internal ABI qualification intrinsic used without its explicit compiler test switch.' }
             # Function-wide clobber analysis has pushed RBX in the formal prologue.
@@ -1625,6 +1669,9 @@ function Emit-IntegerExpression {
                     Emit-StringExpression -Node $argument
                     Emit-StoreRaxFrame -SlotPosition $tempSlot
                     Emit-StoreEdxFrame -SlotPosition ($tempSlot + 8)
+                } elseif ($argument.Type -eq 'Pointer') {
+                    Emit-PointerExpression -Node $argument
+                    Emit-StoreRaxFrame -SlotPosition $tempSlot
                 } else {
                     Emit-IntegerExpression -Node $argument
                     Emit-StoreEaxFrame -SlotPosition $tempSlot
@@ -1643,6 +1690,11 @@ function Emit-IntegerExpression {
                     Emit-LoadEaxFrame -SlotPosition ($tempSlot + 8)
                     Emit-MoveEaxToWin64ArgumentRegister -RegisterIndex ($registerIndex + 1)
                     $registerIndex += 2
+                } elseif ($parameterType -eq 'Pointer') {
+                    if ($registerIndex -gt 3) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Pointer argument does not fit the four Windows x64 integer argument registers.' }
+                    Emit-LoadRaxFrame -SlotPosition $tempSlot
+                    Emit-MoveRaxToWin64ArgumentRegister -RegisterIndex $registerIndex
+                    $registerIndex++
                 } else {
                     if ($registerIndex -gt 3) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer argument does not fit the four Windows x64 integer argument registers.' }
                     Emit-LoadEaxFrame -SlotPosition $tempSlot
@@ -1668,6 +1720,22 @@ function Emit-StringExpression {
         default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal code-generation error: unsupported string expression node.' }
     }
 }
+function Emit-PointerExpression {
+    param([object] $Node)
+    switch ($Node.Kind) {
+        'Variable' {
+            if ($Node.Type -ne 'Pointer') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: pointer expression expected.' }
+            Emit-LoadRaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16))
+            return
+        }
+        'Call' {
+            if ($Node.Type -ne 'Pointer' -or $Node.Builtin -cne 'StringData') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Only approved pointer-producing intrinsics may create pointer expressions in this language subset.' }
+            Emit-BuiltinCall -Node $Node
+            return
+        }
+        default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal code-generation error: unsupported pointer expression node.' }
+    }
+}
 function Emit-WriteCall {
     Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaR9Frame -SlotPosition 0x70
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0xC7, 0x44, 0x24, 0x20, 0, 0, 0, 0)); Emit-CallIat -TargetRva ([UInt32]0x3078)
@@ -1689,13 +1757,17 @@ function Emit-Statement {
     param([object] $Statement)
     switch ($Statement.Kind) {
         'Let' {
-            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
-            else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
+            elseif ($Statement.Type -eq 'Pointer') { Emit-PointerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            else { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             return
         }
         'Assign' {
-            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
-            else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
+            elseif ($Statement.Type -eq 'Pointer') { Emit-PointerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            else { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             return
         }
         'Print' { if ($Statement.Expression.Type -eq 'Integer') { Emit-PrintInteger -Node $Statement.Expression } else { Emit-PrintString -Node $Statement.Expression }; return }
@@ -1904,6 +1976,15 @@ function Emit-Prologue {
                     default { throw 'String byte length exceeds Windows x64 argument registers.' }
                 }
                 $registerIndex += 2
+            } elseif ([string]$Function.Parameters[$i].Type -eq 'Pointer') {
+                switch ($registerIndex) {
+                    0 { Emit-StoreRcx64Frame -SlotPosition $slotPosition }
+                    1 { Emit-StoreRdx64Frame -SlotPosition $slotPosition }
+                    2 { Emit-StoreR8Frame -SlotPosition $slotPosition }
+                    3 { Emit-StoreR9Frame -SlotPosition $slotPosition }
+                    default { throw 'Pointer parameter exceeds Windows x64 argument registers.' }
+                }
+                $registerIndex++
             } else {
                 switch ($registerIndex) {
                     0 { Emit-StoreEcxFrame -SlotPosition $slotPosition }
@@ -2006,6 +2087,8 @@ $script:EnableInternalAbiTestIntrinsics = [bool]$EnableInternalAbiTestIntrinsics
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $builtinDefinitions = @(
+    [pscustomobject]@{ Name = 'sh_string_data'; Builtin = 'StringData'; ParameterTypes = @('String'); ReturnType = 'Pointer' },
+    [pscustomobject]@{ Name = 'sh_pointer_equal'; Builtin = 'PointerEqual'; ParameterTypes = @('Pointer', 'Pointer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_equal'; Builtin = 'StringEqual'; ParameterTypes = @('String', 'String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_log'; Builtin = 'Log'; ParameterTypes = @('String'); ReturnType = 'Integer' },
@@ -2023,6 +2106,12 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' }
 )
 if ($EnableInternalAbiTestIntrinsics) {
+    $builtinDefinitions += [pscustomobject]@{
+        Name = 'sh_abi_pointer_high32_nonzero'
+        Builtin = 'AbiPointerHigh32'
+        ParameterTypes = @('Pointer')
+        ReturnType = 'Integer'
+    }
     $builtinDefinitions += [pscustomobject]@{
         Name = 'sh_abi_test_rbx_clobber'
         Builtin = 'AbiTestRbxClobber'
@@ -2054,6 +2143,22 @@ $script:SourceDisplay = $sourceFullPath
 $rootModule = Load-Module -Path $sourceFullPath -IsRoot $true
 foreach ($module in $script:Modules) { $script:SourceDisplay = $module.Path; Collect-FunctionHeaders -Module $module }
 $exportedFunctions = @($script:Functions.Values | Where-Object { $_.Exported })
+if ($script:NativeSehNonleafCallbackTestEnabled) {
+    $callbackSymbol = 'SharnouSehPersonalityNonleaf'
+    if (-not $script:Functions.ContainsKey($callbackSymbol)) { throw 'B.2 requires a declared SharnouSehPersonalityNonleaf callback function.' }
+    $callbackFunction = $script:Functions[$callbackSymbol]
+    if (-not [bool]$callbackFunction.Exported) { throw 'B.2 nonleaf callback must be an explicit DLL export.' }
+    $expectedCallbackParameters=@('ExceptionRecord','EstablisherFrame','ContextRecord','DispatcherContext')
+    if (@($callbackFunction.Parameters).Count -ne 4) {
+        throw 'B.2 nonleaf callback must declare exactly four Pointer parameters in the Windows x64 callback slot order.'
+    }
+    for($parameterIndex=0;$parameterIndex -lt 4;$parameterIndex++){
+        if([string]$callbackFunction.Parameters[$parameterIndex].Type -cne 'Pointer' -or
+           [string]$callbackFunction.Parameters[$parameterIndex].Text -cne $expectedCallbackParameters[$parameterIndex]){
+            throw 'B.2 callback parameters must be Pointer ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext in that exact order.'
+        }
+    }
+}
 if ($script:OutputKind -eq 'Executable' -and ($exportedFunctions.Count -gt 0 -or $script:NativeSehPersonalityEnabled)) {
     Throw-SourceError -Line 1 -Column 1 -Message 'Dynamic-library exports and the native SEH personality profile require -OutputKind DynamicLibrary.'
 }
@@ -2068,7 +2173,17 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
     foreach ($exported in $exportedFunctions) {
         $script:SourceDisplay = $exported.ModulePath
         if ($exported.Name -notmatch '^[A-Za-z_][A-Za-z0-9_]{0,127}$') { Throw-SourceError -Line 1 -Column 1 -Message ("Export name '{0}' is not a valid ASCII identifier." -f $exported.Name) }
-        if ($exported.Parameters.Count -ne 2 -or $exported.Parameters[0].Type -ne 'String' -or $exported.Parameters[1].Type -ne 'String') { Throw-SourceError -Line 1 -Column 1 -Message ("Export '{0}' must use exactly two String parameters for the four-slot Win64 pointer/length ABI." -f $exported.Name) }
+        if ($script:NativeSehNonleafCallbackTestEnabled -and $exported.Name -ceq 'SharnouSehPersonalityNonleaf') {
+            $expectedNames=@('ExceptionRecord','EstablisherFrame','ContextRecord','DispatcherContext')
+            if($exported.Parameters.Count -ne 4){Throw-SourceError -Line 1 -Column 1 -Message 'B.2 nonleaf callback export requires four Pointer parameters.'}
+            for($i=0;$i -lt 4;$i++){
+                if([string]$exported.Parameters[$i].Type -cne 'Pointer' -or [string]$exported.Parameters[$i].Text -cne $expectedNames[$i]){
+                    Throw-SourceError -Line 1 -Column 1 -Message 'B.2 callback export signature must be four ordered Pointer parameters: ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext.'
+                }
+            }
+        } elseif ($exported.Parameters.Count -ne 2 -or $exported.Parameters[0].Type -ne 'String' -or $exported.Parameters[1].Type -ne 'String') {
+            Throw-SourceError -Line 1 -Column 1 -Message ("Export '{0}' must use exactly two String parameters for the four-slot Win64 pointer/length ABI." -f $exported.Name)
+        }
     }
 }
 if ($script:NativeSehRaiseExceptionTestEnabled) {
@@ -2082,6 +2197,13 @@ $script:MainContext = [pscustomobject]@{ Name = '__entry'; FunctionId = 'entry:_
 $script:Scopes = [System.Collections.Generic.List[object]]::new(); Push-Scope
 $script:ActiveContext = $script:MainContext; $script:CurrentFunction = $null; $script:BlockDepth = 0
 foreach ($module in $script:Modules) { Parse-Module -Module $module }
+if ($script:NativeSehNonleafCallbackTestEnabled) {
+    $callbackFunction = $script:Functions['SharnouSehPersonalityNonleaf']
+    if ($null -eq $callbackFunction.ReturnExpression -or [string]$callbackFunction.ReturnExpression.Type -cne 'Integer' -or
+        $callbackFunction.ReturnExpression.Kind -cne 'Integer' -or [Int64]$callbackFunction.ReturnExpression.Value -ne 1) {
+        throw 'B.2 callback must return the 32-bit EXCEPTION_CONTINUE_SEARCH value 1.'
+    }
+}
 if ($script:NativeSehRaiseExceptionTestEnabled) {
     $raiseOccurrenceCount = 0
     foreach ($functionObject in $script:Functions.Values) {
@@ -2797,7 +2919,7 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
     if ($targetRva -ne ([UInt64]([long]$idataRva + $expectedRaiseIatOffset))) { throw 'C2B.1 final PE callsite does not resolve to the exact RaiseException IAT slot for this opt-in profile.' }
     $linkFinal = Get-Content -LiteralPath ($outputFullPath + '.unwind-linkmap.json') -Raw | ConvertFrom-Json
     $linkedOwner = @($linkFinal.functions | Where-Object { $_.function_id -ceq $callRecord.owner_function_id })
-    if ($linkedOwner.Count -ne 1 -or [string]$linkedOwner[0].handler_symbol -cne 'SharnouSehPersonality' -or [UInt32]$linkedOwner[0].handler_rva -eq 0) { throw 'C2B.1 linked owner lost its C2A EHANDLER personality mapping.' }
+    if ($linkedOwner.Count -ne 1 -or [string]$linkedOwner[0].handler_symbol -cne $script:NativeSehHandlerSymbol -or [UInt32]$linkedOwner[0].handler_rva -eq 0) { throw 'C2B.1 linked owner lost its C2A EHANDLER personality mapping.' }
     $raiseIatDirectorySize = if ($script:NativeSehCatchTransferImportTestEnabled) { [UInt32]0x18 } else { [UInt32]0x10 }
     $callsiteReport = [pscustomobject][ordered]@{
         schema_version = 1
@@ -2957,7 +3079,7 @@ if ($script:NativeSehLandingContractTestEnabled) {
     if ($landingOwnerRows.Count -ne 1 -or $landingCatchRows.Count -ne 1) { throw 'C3.2.2-A owner/catch ledger resolution is not unique.' }
     $landingLinkMap = Get-Content -LiteralPath ($outputFullPath + '.unwind-linkmap.json') -Raw | ConvertFrom-Json
     $landingLinkedRows = @($landingLinkMap.functions | Where-Object { $_.function_id -ceq $landingRecord.owner_function_id })
-    if ($landingLinkedRows.Count -ne 1 -or [int]$landingLinkedRows[0].handler_flags -ne 1 -or [string]$landingLinkedRows[0].handler_symbol -cne 'SharnouSehPersonality') { throw 'C3.2.2-A target frame must be one EHANDLER-only owner runtime function.' }
+    if ($landingLinkedRows.Count -ne 1 -or [int]$landingLinkedRows[0].handler_flags -ne 1 -or [string]$landingLinkedRows[0].handler_symbol -cne $script:NativeSehHandlerSymbol) { throw 'C3.2.2-A target frame must be one EHANDLER-only owner runtime function.' }
     $ownerRow = $landingOwnerRows[0]; $catchRow = $landingCatchRows[0]
     if ([int]$ownerRow.prologue_end_offset -le [int]$ownerRow.code_start_offset -or [int]$landingRecord.landing_offset -lt [int]$ownerRow.prologue_end_offset -or
         [int]$landingRecord.landing_end_offset -ne [int]$ownerRow.normal_epilogue_start_offset -or [int]$landingRecord.landing_end_offset -gt [int]$ownerRow.code_end_offset) {
