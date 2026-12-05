@@ -18,6 +18,7 @@
     "text_size_bytes",
     "text_sha256",
     "direct_callback_test_profile",
+    "catch_scope_selection_test_enabled",
     "dispatcher_invocation_enabled",
     "native_dispatch_enabled",
     "filters_enabled",
@@ -177,6 +178,9 @@
     },
     "direct_callback_test_profile": {
       "const": "ENABLED_BY_TEST_ONLY"
+    },
+    "catch_scope_selection_test_enabled": {
+      "type": "boolean"
     },
     "dispatcher_invocation_enabled": {
       "const": false
