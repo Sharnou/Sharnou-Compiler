@@ -254,7 +254,12 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $raiseReportPath=$dll+'.native-seh-raiseexception-callsite.json'
  $unwindReportPath=$dll+'.native-seh-rtlunwindex-callsite.json'
  $manifestPath=$dll+'.native-seh-personality.json'
- foreach($f in @($raiseReportPath,$unwindReportPath,$manifestPath,$dll+'.nc3b3a.json',$dll+'.unwindinfo.json',$dll+'.unwindinfo.bin',$dll+'.unwind-linkmap.json')){if(-not(Test-Path -LiteralPath $f -PathType Leaf)){throw "C3.0 sidecar missing: $f"}}
+ $ownershipLedgerPath=[string]($dll + '.nc3b3a.json')
+ $unwindInfoJsonPath=[string]($dll + '.unwindinfo.json')
+ $unwindInfoBinPath=[string]($dll + '.unwindinfo.bin')
+ $unwindLinkMapPath=[string]($dll + '.unwind-linkmap.json')
+ $expectedSidecars=@($raiseReportPath,$unwindReportPath,$manifestPath,$ownershipLedgerPath,$unwindInfoJsonPath,$unwindInfoBinPath,$unwindLinkMapPath)
+ foreach($sidecarPath in $expectedSidecars){if(-not(Test-Path -LiteralPath $sidecarPath -PathType Leaf)){throw "C3.0 sidecar missing: $sidecarPath (DLL=$dll; build=$build)"}}
  $raiseReport=Get-Content $raiseReportPath -Raw|ConvertFrom-Json;$unwindReport=Get-Content $unwindReportPath -Raw|ConvertFrom-Json;$manifest=Get-Content $manifestPath -Raw|ConvertFrom-Json
  if($raiseReport.source_commit -cne $head -or $raiseReport.workflow_commit -cne $head -or $raiseReport.final_pe_sha256 -cne $peSha -or $raiseReport.iat_rva -ne ($idata.rva+$raiseSlot) -or $raiseReport.owner_symbol -cne 'PersonalityHandlerOwner'){throw 'C2 RaiseException callsite sidecar is not bound to the exact C3 PE/owner/first slot'}
  if($unwindReport.source_commit -cne $head -or $unwindReport.workflow_commit -cne $head -or $unwindReport.final_pe_sha256 -cne $peSha -or $unwindReport.imported_dll -cne 'KERNEL32.dll' -or $unwindReport.imported_symbol -cne 'RtlUnwindEx' -or $unwindReport.iat_rva -ne ($idata.rva+$unwindSlot) -or $unwindReport.owner_symbol -cne $raiseReport.owner_symbol -or $unwindReport.api_invocation_enabled -or $unwindReport.api_executed){throw 'RtlUnwindEx callsite sidecar is invalid or implies API execution'}
@@ -583,7 +588,12 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $raiseReportPath=$dll+'.native-seh-raiseexception-callsite.json'
  $unwindReportPath=$dll+'.native-seh-rtlunwindex-callsite.json'
  $manifestPath=$dll+'.native-seh-personality.json'
- foreach($f in @($raiseReportPath,$unwindReportPath,$manifestPath,$dll+'.nc3b3a.json',$dll+'.unwindinfo.json',$dll+'.unwindinfo.bin',$dll+'.unwind-linkmap.json')){if(-not(Test-Path -LiteralPath $f -PathType Leaf)){throw "C3.0 sidecar missing: $f"}}
+ $ownershipLedgerPath=[string]($dll + '.nc3b3a.json')
+ $unwindInfoJsonPath=[string]($dll + '.unwindinfo.json')
+ $unwindInfoBinPath=[string]($dll + '.unwindinfo.bin')
+ $unwindLinkMapPath=[string]($dll + '.unwind-linkmap.json')
+ $expectedSidecars=@($raiseReportPath,$unwindReportPath,$manifestPath,$ownershipLedgerPath,$unwindInfoJsonPath,$unwindInfoBinPath,$unwindLinkMapPath)
+ foreach($sidecarPath in $expectedSidecars){if(-not(Test-Path -LiteralPath $sidecarPath -PathType Leaf)){throw "C3.0 sidecar missing: $sidecarPath (DLL=$dll; build=$build)"}}
  $raiseReport=Get-Content $raiseReportPath -Raw|ConvertFrom-Json;$unwindReport=Get-Content $unwindReportPath -Raw|ConvertFrom-Json;$manifest=Get-Content $manifestPath -Raw|ConvertFrom-Json
  if($raiseReport.source_commit -cne $head -or $raiseReport.workflow_commit -cne $head -or $raiseReport.final_pe_sha256 -cne $peSha -or $raiseReport.iat_rva -ne ($idata.rva+$raiseSlot) -or $raiseReport.owner_symbol -cne 'PersonalityHandlerOwner'){throw 'C2 RaiseException callsite sidecar is not bound to the exact C3 PE/owner/first slot'}
  if($unwindReport.source_commit -cne $head -or $unwindReport.workflow_commit -cne $head -or $unwindReport.final_pe_sha256 -cne $peSha -or $unwindReport.imported_dll -cne 'KERNEL32.dll' -or $unwindReport.imported_symbol -cne 'RtlUnwindEx' -or $unwindReport.iat_rva -ne ($idata.rva+$unwindSlot) -or $unwindReport.owner_symbol -cne $raiseReport.owner_symbol -or $unwindReport.api_invocation_enabled -or $unwindReport.api_executed){throw 'RtlUnwindEx callsite sidecar is invalid or implies API execution'}
