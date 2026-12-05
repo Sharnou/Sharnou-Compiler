@@ -52,6 +52,19 @@ Normative references:
 
 The marker DLL's values are static disjoint sentinels used only to prove emitted instruction/slot mapping. They are not live runtime pointers and must never be executed.
 
+
+## ABI register-shuffle proof
+
+The static marker image models the actual Win64 `PEXCEPTION_ROUTINE` inbound register values and proves the argument shuffle in raw machine code, not by trusting a descriptive sidecar:
+
+- Inbound `RCX` is the callback's `ExceptionRecord` pointer.
+- Inbound `RDX` is `EstablisherFrame`, the source for `TargetFrame`.
+- Inbound `R8` is the callback's `ContextRecord`, which must be saved to `[RSP+0x20]` before R8 is overwritten.
+- The staging code copies inbound R8 to argument 5, copies inbound RCX to outgoing R8 (argument 3), and copies inbound RDX to outgoing RCX (argument 1).
+- Only then does it load the target-IP marker into outgoing RDX, the fixed ReturnValue sentinel into R9, and NULL into `[RSP+0x28]`.
+
+The independent verifier checks the emitted bytes for `mov [rsp+20h],r8`, `mov r8,rcx`, and `mov rcx,rdx` and checks the surrounding incoming/outgoing markers. This demonstrates preservation of callback-supplied arguments before the API argument shuffle. The marker image is loaded only for IAT inspection; its owner export/callsite is never executed.
+
 ## Hard stop
 
 C3.2.1 does **not** invoke \`RtlUnwindEx\` or another unwind API; mutate \`CONTEXT\`; set RIP/RSP; call \`SetThreadContext\`; transfer to catch code; run UHANDLER cleanup; allocate/manage/rethrow exception objects; enable production dispatch; or execute CPUID/XGETBV. The C3.1 callback still returns \`ExceptionContinueSearch\`.
