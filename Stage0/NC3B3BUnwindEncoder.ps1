@@ -152,8 +152,14 @@ function Get-ApprovedNativePersonalityLeaf {
     $leafEntries=@($Ledger.leaf_ranges | Where-Object { [string]$_.symbol -ceq 'SharnouSehPersonality' })
     if($leafEntries.Count -ne 1){Stop-Unwind 'ownership ledger must contain exactly one SharnouSehPersonality leaf range'}
     $m=$manifestLeaf[0];$leaf=$leafEntries[0]
-    $expectedHex='b801000000c3'
-    $expectedBytes=[byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)
+    $selectionObserver=[bool]$nativeManifest.catch_scope_selection_test_enabled
+    if($selectionObserver){
+        $expectedHex='b801000000ccc3'
+        $expectedBytes=[byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xCC,0xC3)
+    }else{
+        $expectedHex='b801000000c3'
+        $expectedBytes=[byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)
+    }
     $start=[Int64]$leaf.code_start_offset;$end=[Int64]$leaf.code_end_offset
     if([string]$leaf.kind -cne 'native_seh_personality_leaf' -or $start -lt 0 -or $end -le $start -or $end -gt $Text.Length) { Stop-Unwind 'ownership ledger personality leaf kind/range is invalid' }
     if([Int64]$m.code_start_offset -ne $start -or [Int64]$m.code_end_offset -ne $end -or [int]$m.size_bytes -ne ($end-$start) -or [UInt32]$m.rva -ne ([UInt64]$TextRva+[UInt64]$start)) { Stop-Unwind 'native personality manifest range/RVA differs from the ownership leaf' }

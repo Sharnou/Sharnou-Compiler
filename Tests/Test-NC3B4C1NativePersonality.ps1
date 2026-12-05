@@ -126,7 +126,7 @@ export fn SharnouSehFixture(string left, string right) {
  $nativeLedger=Get-Content ($dllPath+'.nc3b3a.json') -Raw|ConvertFrom-Json
  $nativeLeaves=Get-Content ($dllPath+'.native-seh-personality.json') -Raw|ConvertFrom-Json
  Record-Result 'Default compiler baseline remains manifest v1 Flags-0 and has no native personality metadata' ($baseManifest.schema_version -eq 1 -and $baseManifest.encoder_profile -ceq 'AMD64_UNWIND_INFO_V1_FLAGS_ZERO' -and -not(Test-Path ($baselinePath+'.native-seh-personality.json')))
- Record-Result 'Opt-in profile emits native personality v1 manifest and keeps dispatch disabled' ($nativeLeaves.schema_version -eq 1 -and $nativeLeaves.profile_id -ceq 'SHARNOU-WIN64-SEH-PERSONALITY-LEAF-V1' -and -not [bool]$nativeLeaves.native_dispatch_enabled -and -not [bool]$nativeLeaves.dispatcher_invocation_enabled)
+ Record-Result 'Opt-in profile emits native personality v1 manifest and keeps dispatch disabled' ($nativeLeaves.schema_version -eq 1 -and $nativeLeaves.profile_id -ceq 'SHARNOU-WIN64-SEH-PERSONALITY-LEAF-V1' -and -not [bool]$nativeLeaves.catch_scope_selection_test_enabled -and -not [bool]$nativeLeaves.native_dispatch_enabled -and -not [bool]$nativeLeaves.dispatcher_invocation_enabled)
  $baseFunction=@($baseLedger.functions|Where-Object {$_.symbol -ceq 'SharnouSehFixture'})[0]
  $nativeFunction=@($nativeLedger.functions|Where-Object {$_.symbol -ceq 'SharnouSehFixture'})[0]
  Record-Result 'Ordinary function entry offset and code-range SHA remain unchanged from the no-opt-in build' ($baseFunction.code_start_offset -eq $nativeFunction.code_start_offset -and $baseFunction.range_sha256 -ceq $nativeFunction.range_sha256)
