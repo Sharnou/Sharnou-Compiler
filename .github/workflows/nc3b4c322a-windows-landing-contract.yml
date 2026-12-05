@@ -78,6 +78,7 @@ on:
       - 'Tests/Validate-NC3B4C322A-LandingContract.py'
       - 'Schemas/NC3B/NC3B4C322A-LandingContract-Evidence-v1.schema.json'
       - 'Schemas/NC3B/NC3B4C322A-LiveFrame-Evidence-v1.schema.json'
+      - 'Docs/NC.3B.4C.3.2.2-A-Owner-Local-Landing-Contract.md'
       - '.github/workflows/nc3b4c322a-windows-landing-contract.yml'
       - 'Docs/NC.3B.4C.3.1-Windows-Catch-Scope-Selection.md'
       - '.github/workflows/nc3b4c3-1-windows-catch-scope-selection.yml'
@@ -151,6 +152,7 @@ on:
       - 'Tests/Validate-NC3B4C322A-LandingContract.py'
       - 'Schemas/NC3B/NC3B4C322A-LandingContract-Evidence-v1.schema.json'
       - 'Schemas/NC3B/NC3B4C322A-LiveFrame-Evidence-v1.schema.json'
+      - 'Docs/NC.3B.4C.3.2.2-A-Owner-Local-Landing-Contract.md'
       - '.github/workflows/nc3b4c322a-windows-landing-contract.yml'
       - 'Docs/NC.3B.4C.3.1-Windows-Catch-Scope-Selection.md'
       - '.github/workflows/nc3b4c3-1-windows-catch-scope-selection.yml'
@@ -645,6 +647,7 @@ jobs:
             Tests/Validate-NC3B4C322A-LandingContract.py
             Schemas/NC3B/NC3B4C322A-LandingContract-Evidence-v1.schema.json
             Schemas/NC3B/NC3B4C322A-LiveFrame-Evidence-v1.schema.json
+            Docs/NC.3B.4C.3.2.2-A-Owner-Local-Landing-Contract.md
             .github/workflows/nc3b4c322a-windows-landing-contract.yml
             Schemas/NC3B/NC3B4C31-CatchScopeSelection-Evidence-v1.schema.json
             Docs/NC.3B.4C.3.1-Windows-Catch-Scope-Selection.md
