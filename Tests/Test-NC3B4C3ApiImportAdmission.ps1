@@ -46,27 +46,11 @@ function Invoke-Compiler([string]$src,[string]$out,[switch]$personality,[switch]
  if($hm){$p.UnwindHandlerMapPath=$hm};if($sm){$p.UnwindScopeMapPath=$sm}
  & $compiler @p;if(-not $?){throw "Compiler failed: $src"}
 }
-function New-NativeApi {
- $an=[Reflection.AssemblyName]::new('SharnouC3NativeApi');$ab=[Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly($an,[Reflection.Emit.AssemblyBuilderAccess]::Run)
- $mb=$ab.DefineDynamicModule('SharnouC3NativeApiModule')
- $tb=$mb.DefineType('SharnouC3NativeApiType',[Reflection.TypeAttributes]::Public -bor [Reflection.TypeAttributes]::Abstract -bor [Reflection.TypeAttributes]::Sealed)
- $attrs=[Reflection.MethodAttributes]::Public -bor [Reflection.MethodAttributes]::Static -bor [Reflection.MethodAttributes]::PinvokeImpl
- $cc=[Runtime.InteropServices.CallingConvention]::Winapi;$ms=@()
- $ms += $tb.DefinePInvokeMethod('LoadLibraryW','kernel32.dll','LoadLibraryW',$attrs,[Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr]),$cc,[Runtime.InteropServices.CharSet]::Unicode)
- $ms += $tb.DefinePInvokeMethod('GetModuleHandleW','kernel32.dll','GetModuleHandleW',$attrs,[Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr]),$cc,[Runtime.InteropServices.CharSet]::Unicode)
- $ms += $tb.DefinePInvokeMethod('GetProcAddress','kernel32.dll','GetProcAddress',$attrs,[Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr],[IntPtr]),$cc,[Runtime.InteropServices.CharSet]::Ansi)
- $ms += $tb.DefinePInvokeMethod('FreeLibrary','kernel32.dll','FreeLibrary',$attrs,[Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr]),$cc,[Runtime.InteropServices.CharSet]::None)
- foreach($m in $ms){$m.SetImplementationFlags($m.GetMethodImplementationFlags() -bor [Reflection.MethodImplAttributes]::PreserveSig)}
- return $tb.CreateType()
-}
-function Proc-Address([Type]$Native,[IntPtr]$Module,[string]$Name){
- $p=[Runtime.InteropServices.Marshal]::StringToHGlobalAnsi($Name);try{return [IntPtr]$Native.GetMethod('GetProcAddress').Invoke($null,[object[]]@($Module,$p))}finally{[Runtime.InteropServices.Marshal]::FreeHGlobal($p)}
-}
-function Parse-SdkDeclaration([string]$text,[string]$api){
- $pattern='(?s)NTSYSAPI\s+VOID\s+(?:NTAPI\s+)?'+[Regex]::Escape($api)+'\s*\((?<args>.*?)\)\s*;'
- $m=[Regex]::Match($text,$pattern);if(-not $m.Success){throw "Required winnt.h declaration not found: $api"}
- $args=($m.Groups['args'].Value -replace '\s+',' ').Trim()
- return [pscustomobject]@{text=($m.Value -replace '\s+',' ').Trim();args=$args}
+function Test-NativeLibraryApi {
+ if($PSVersionTable.PSVersion.Major -lt 7){throw 'C3.0 uses the .NET NativeLibrary API exposed by PowerShell 7 or later.'}
+ $required=[Runtime.InteropServices.NativeLibrary]
+ if($null -eq $required){throw 'System.Runtime.InteropServices.NativeLibrary is unavailable.'}
+ return $true
 }
 function Read-PEProfileDefault {
  param([string]$Path)
@@ -223,26 +207,32 @@ export fn PersonalityHandlerOwner(string left, string right) {
  Record-Result 'RtlUnwindEx callsite is FF 15 disp32 and targets the second exact IAT slot' ($callHex.Substring(0,4) -ceq 'ff15' -and $callTarget -eq ($idata.rva+$unwindSlot) -and $callHex -ceq $unwindReport.callsite_bytes_hex)
  Record-Result 'RtlUnwindEx six-argument ABI staging is complete: register args, shadow space and stack args' ($prefix -ceq '31c031c931d24531c04531c94883ec3048894424204889442428' -and $after -ceq '4883c43031c0' -and $unwindReport.argument_count -eq 6)
 
- # Resolve, but never call, both imports through the Windows loader.
- $native=New-NativeApi;$dllPtr=[Runtime.InteropServices.Marshal]::StringToHGlobalUni([IO.Path]::GetFullPath($dll));$kernelPtr=[Runtime.InteropServices.Marshal]::StringToHGlobalUni('kernel32.dll')
- $module=[IntPtr]::Zero;$raiseExport=[IntPtr]::Zero;$unwindExport=[IntPtr]::Zero;$loadedRaise=[IntPtr]::Zero;$loadedUnwind=[IntPtr]::Zero;$base=[UInt64]0;$loadedRaiseSlot=[UInt64]0;$loadedUnwindSlot=[UInt64]0
+ # Resolve, but never call, either imported API through the actual Windows loader.
+ $null=Test-NativeLibraryApi
+ $module=[IntPtr]::Zero;$kernel=[IntPtr]::Zero
+ $raiseExport=[IntPtr]::Zero;$unwindExport=[IntPtr]::Zero
+ $loadedRaise=[IntPtr]::Zero;$loadedUnwind=[IntPtr]::Zero
+ $base=[UInt64]0;$loadedRaiseSlot=[UInt64]0;$loadedUnwindSlot=[UInt64]0
+ $moduleFreed=$false;$kernelFreed=$false
  try{
-  $module=[IntPtr]$native.GetMethod('LoadLibraryW').Invoke($null,[object[]]@($dllPtr));$kernel=[IntPtr]$native.GetMethod('GetModuleHandleW').Invoke($null,[object[]]@($kernelPtr))
-  if($module -eq [IntPtr]::Zero -or $kernel -eq [IntPtr]::Zero){throw 'Windows loader could not load the test image or Kernel32'}
+  $module=[Runtime.InteropServices.NativeLibrary]::Load([IO.Path]::GetFullPath($dll))
+  $kernel=[Runtime.InteropServices.NativeLibrary]::Load('kernel32.dll')
+  if($module -eq [IntPtr]::Zero -or $kernel -eq [IntPtr]::Zero){throw 'Windows NativeLibrary.Load failed for the test DLL or Kernel32.'}
   $base=[UInt64]$module.ToInt64()
-  $raiseExport=Proc-Address $native $kernel 'RaiseException';$unwindExport=Proc-Address $native $kernel 'RtlUnwindEx'
+  $raiseExport=[Runtime.InteropServices.NativeLibrary]::GetExport($kernel,'RaiseException')
+  $unwindExport=[Runtime.InteropServices.NativeLibrary]::GetExport($kernel,'RtlUnwindEx')
   $raiseSlotRva=[UInt64]$idata.rva+[UInt64]$raiseSlot
   $unwindSlotRva=[UInt64]$idata.rva+[UInt64]$unwindSlot
-  if($base -gt ([UInt64]::MaxValue-$raiseSlotRva) -or $base -gt ([UInt64]::MaxValue-$unwindSlotRva)){throw 'Loaded IAT slot arithmetic overflowed 64-bit address space'}
+  if($base -gt ([UInt64]::MaxValue-$raiseSlotRva) -or $base -gt ([UInt64]::MaxValue-$unwindSlotRva)){throw 'Loaded IAT slot arithmetic overflowed 64-bit address space.'}
   $loadedRaiseSlot=$base+$raiseSlotRva
   $loadedUnwindSlot=$base+$unwindSlotRva
   $loadedRaise=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,[int]$raiseSlotRva))
   $loadedUnwind=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,[int]$unwindSlotRva))
-  Record-Result 'Live loaded IAT RaiseException slot equals Kernel32 GetProcAddress result' ($raiseExport -ne [IntPtr]::Zero -and $loadedRaise -eq $raiseExport)
-  Record-Result 'Live loaded IAT RtlUnwindEx slot equals Kernel32 GetProcAddress result' ($unwindExport -ne [IntPtr]::Zero -and $loadedUnwind -eq $unwindExport)
+  Record-Result 'Live loaded IAT RaiseException slot equals Kernel32 GetExport result' ($raiseExport -ne [IntPtr]::Zero -and $loadedRaise -eq $raiseExport)
+  Record-Result 'Live loaded IAT RtlUnwindEx slot equals Kernel32 GetExport result' ($unwindExport -ne [IntPtr]::Zero -and $loadedUnwind -eq $unwindExport)
  }finally{
-  if($module -ne [IntPtr]::Zero){$null=$native.GetMethod('FreeLibrary').Invoke($null,[object[]]@($module))}
-  [Runtime.InteropServices.Marshal]::FreeHGlobal($dllPtr);[Runtime.InteropServices.Marshal]::FreeHGlobal($kernelPtr)
+  if($module -ne [IntPtr]::Zero){[Runtime.InteropServices.NativeLibrary]::Free($module);$moduleFreed=$true}
+  if($kernel -ne [IntPtr]::Zero){[Runtime.InteropServices.NativeLibrary]::Free($kernel);$kernelFreed=$true}
  }
 
  # Mutations: wrong DLL/API, extra thunk, corrupt IAT, unassigned byte and directory mismatch.
@@ -336,7 +326,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
   loaded_module_base_hex=('0x{0:X16}' -f $base)
   raiseexception_iat_slot_address_hex=('0x{0:X16}' -f $loadedRaiseSlot)
   rtlunwindex_iat_slot_address_hex=('0x{0:X16}' -f $loadedUnwindSlot)
-  loaded_address_values_invalidated_after_freelibrary=$true
+  loaded_address_values_invalidated_after_freelibrary=($moduleFreed -and $kernelFreed)
   raiseexception_iat_target_hex=('0x{0:X16}' -f [UInt64]$loadedRaise.ToInt64())
   rtlunwindex_iat_target_hex=('0x{0:X16}' -f [UInt64]$loadedUnwind.ToInt64())
   kernel32_raiseexception_export_hex=('0x{0:X16}' -f [UInt64]$raiseExport.ToInt64())
