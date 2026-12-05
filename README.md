@@ -9,6 +9,8 @@ Before any AI-assisted source generation, bug investigation, compiler repair, te
 - [Master development plan and milestone map](Docs/AI-DEVELOPMENT-PLAN.md)
 - [Latest AI session state and next action](Docs/AI-SESSION-STATE.md)
 - [Known issue and blocker register](Docs/AI-ISSUE-REGISTER.md)
+- [NC.3B.4C.2A native personality HandlerRVA implementation and acceptance](Docs/NC.3B.4C.2A-Native-Personality-HandlerRVA.md)
+- [NC.3B.4C.2 through 4G SEH implementation roadmap](Docs/NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md)
 - [E.3.6.5–E.3.6.11 AMD64 reverse-engineering implementation blueprint](Docs/H4.0-E.3.6.5-to-E.3.6.11-Implementation-Blueprint.md)
 - [E.3.6.5 current-release source eligibility boundary](Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.md)
 - [E.3.6.5 machine-readable source eligibility decision](Docs/H4.0-E.3.6.5-Current-Release-Source-Boundary.json)
