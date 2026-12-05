@@ -207,9 +207,9 @@ public static class SharnouSehC1Host {
     Record-Result "Direct PEXCEPTION_ROUTINE ABI invocation $($i+1) returns EXCEPTION_CONTINUE_SEARCH" ($disposition -eq 1) "actual=$disposition expected=1"
    }
    $abiCases=@(
-    @{a=[UInt64]0x1122334455667788;b=[UInt64]0x8877665544332211;c=[UInt64]0xAABBCCDDEEFF0011;d=[UInt64]0xFFEEDDCCBBAA9988},
+    @{a=[Convert]::ToUInt64('1122334455667788',16);b=[Convert]::ToUInt64('8877665544332211',16);c=[Convert]::ToUInt64('AABBCCDDEEFF0011',16);d=[Convert]::ToUInt64('FFEEDDCCBBAA9988',16)},
     @{a=[UInt64]0x0000000010203040;b=[UInt64]0x00000000DEADBEEF;c=[UInt64]0x00000000C001D00D;d=[UInt64]0x0000000076543210},
-    @{a=[UInt64]0xFFFFFFFF00000001;b=[UInt64]0x00000000FFFFFFFF;c=[UInt64]0xABCDEF0100000002;d=[UInt64]0x0000000000000004}
+    @{a=[Convert]::ToUInt64('FFFFFFFF00000001',16);b=[UInt64]0x00000000FFFFFFFF;c=[Convert]::ToUInt64('ABCDEF0100000002',16);d=[UInt64]0x0000000000000004}
    )
    foreach($case in $abiCases){
     $expected=[UInt32](([UInt32]$case.a) -bxor ([UInt32]$case.b) -bxor ([UInt32]$case.c) -bxor ([UInt32]$case.d))
