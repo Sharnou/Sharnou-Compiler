@@ -111,6 +111,7 @@ function Invoke-ChildMode {
         dll_path = [IO.Path]::GetFullPath($DllPath)
         module_base_hex = ('0x{0:X16}' -f [UInt64]$module.ToInt64())
         owner_export_hex = ('0x{0:X16}' -f [UInt64]$owner.ToInt64())
+        owner_call_requested = (-not $NoRaise)
         iat_rva = ('0x{0:X8}' -f $IatRva)
         iat_address_hex = ('0x{0:X16}' -f [UInt64]$iatAddress.ToInt64())
         iat_target_hex = ('0x{0:X16}' -f [UInt64]$iatTarget.ToInt64())
@@ -214,11 +215,15 @@ function Read-C2B1Image {
     if ($sha -cne $report.final_pe_sha256) { throw 'The C2B.1 PE hash does not match its evidence.' }
     if ($bytes.Length -lt 512 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw 'C2B.1 output is not a valid MZ image.' }
     $pe = [int](Read-U32 $bytes 0x3C)
-    if (($pe + 24) -gt $bytes.Length -or $bytes[$pe] -ne 0x50 -or $bytes[$pe+1] -ne 0x45) { throw 'C2B.1 PE signature is invalid.' }
+    if ($pe -lt 0x40 -or ($pe + 24) -gt $bytes.Length -or $bytes[$pe] -ne 0x50 -or $bytes[$pe+1] -ne 0x45) { throw 'C2B.1 PE signature is invalid.' }
     $sectionCount = [int](Read-U16 $bytes ($pe+6))
     $optional = $pe + 24
     $optionalSize = [int](Read-U16 $bytes ($pe+20))
-    if ((Read-U16 $bytes $optional) -ne 0x20B) { throw 'C2B.1 image is not PE32+.' }
+    if ($optionalSize -lt 0xF0 -or ($optional + $optionalSize) -gt $bytes.Length -or (Read-U16 $bytes $optional) -ne 0x20B) {
+        throw 'C2B.1 image is not a complete PE32+ optional header.'
+    }
+    $imageSize = Read-U32 $bytes ($optional+56)
+    if ($imageSize -eq 0) { throw 'C2B.1 PE SizeOfImage is zero.' }
     $sectionTable = $optional + $optionalSize
     $sections = @()
     for ($i=0; $i -lt $sectionCount; $i++) {
@@ -276,6 +281,7 @@ function Read-C2B1Image {
         ImportDll = 'KERNEL32.dll'
         ImportSymbol = 'RaiseException'
         HandlerRva = [UInt32]$report.handler_rva
+        ImageSize = [UInt32]$imageSize
     }
 }
 
@@ -491,8 +497,12 @@ $raised = Invoke-DebuggedChild -Native $native -ScriptPath $scriptPath -ImagePat
 $marker = $raised.marker
 $markerIatValid = $null -ne $marker -and $marker.iat_target_hex -ceq $marker.kernel32_raiseexception_hex
 $markerLoadValid = $false
+$markerOwnerValid = $false
 if ($null -ne $marker) {
     $markerLoadValid = @($raised.module_load_bases | Where-Object { $_ -ceq $marker.module_base_hex }).Count -gt 0
+    $moduleBase = [UInt64]::Parse($marker.module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
+    $ownerAddress = [UInt64]::Parse($marker.owner_export_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
+    $markerOwnerValid = ($ownerAddress -ge $moduleBase) -and ($ownerAddress -lt ($moduleBase + [UInt64]$image.ImageSize))
 }
 $first = $raised.first_chance
 $last = $raised.last_chance
@@ -507,6 +517,7 @@ $applicationDebugEvents = @($raised.debug_events | Where-Object { $_.exception_c
 $debugForwarded = @($applicationDebugEvents | Where-Object { $_.continue_status -ceq '0x80010001' -and $_.continue_succeeded }).Count
 $orderedFirstLast = $applicationDebugEvents.Count -eq 2 -and $applicationDebugEvents[0].first_chance -eq $true -and $applicationDebugEvents[1].first_chance -eq $false
 Record-Result 'Child process loaded the exact generated DLL and Windows resolved the actual IAT to Kernel32 RaiseException' ($markerIatValid -and $markerLoadValid -and $marker.dll_path -ceq [IO.Path]::GetFullPath($image.Path) -and [UInt32]$marker.pid -eq $raised.process_id)
+Record-Result 'PersonalityHandlerOwner export address belongs to the loaded image and the child requested its native invocation' ($markerOwnerValid -and [bool]$marker.owner_call_requested)
 Record-Result 'The original first-chance application exception has exact code, flags, three arguments and Sharnou ABI tag' $firstValid
 Record-Result 'Argument[1] is a readable child-local SENV v1 envelope; argument[2] matches its generation cookie' ($firstValid -and [UInt64]::Parse($first.envelope_pointer_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -gt 0)
 Record-Result 'Debugger forwarded first-chance and last-chance notifications with DBG_EXCEPTION_NOT_HANDLED in order' ($debugForwarded -eq 2 -and $orderedFirstLast -and $null -ne $first -and $first.process_id -eq $raised.process_id)
@@ -532,6 +543,10 @@ $report = [pscustomobject][ordered]@{
     child_exit_seen=$raised.exit_seen; child_exit_code=$raised.exit_code
     actual_iat_resolution_verified=$markerIatValid; loaded_module_identity_verified=$markerLoadValid
     child_module_base_hex=if($null -ne $marker){$marker.module_base_hex}else{''}
+    child_image_size=$image.ImageSize
+    child_owner_export_hex=if($null -ne $marker){$marker.owner_export_hex}else{''}
+    owner_export_within_loaded_image=$markerOwnerValid
+    owner_call_requested=if($null -ne $marker){[bool]$marker.owner_call_requested}else{$false}
     child_iat_address_hex=if($null -ne $marker){$marker.iat_address_hex}else{''}
     child_iat_target_hex=if($null -ne $marker){$marker.iat_target_hex}else{''}
     child_kernel32_raiseexception_hex=if($null -ne $marker){$marker.kernel32_raiseexception_hex}else{''}
