@@ -844,7 +844,7 @@ function Emit-BuiltinCall {
             $argumentArraySlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
             $tempBegin = 0x80 + ([int]$script:ActiveContext.SlotCount * 16)
             $tempEnd = $tempBegin + ([int]$script:ActiveContext.TempSlots * 16)
-            if (($baseDepth + 4) -gt [int]$script:ActiveContext.TempSlots -or ($argumentArraySlot + 24) -gt $tempEnd) { throw 'C2B requires four contiguous allocator-owned 16-byte temporary slots for its 32-byte envelope and 24-byte argument array.' }
+            if ($envelopeSlot -ne ($tempBegin + ($baseDepth * 16)) -or $argumentArraySlot -ne ($envelopeSlot + 32) -or ($baseDepth + 4) -gt [int]$script:ActiveContext.TempSlots -or ($argumentArraySlot + 24) -gt $tempEnd) { throw 'C2B envelope/argument-array extent is not four contiguous allocator-owned 16-byte temporary slots after all formal/local slots.' }
             $cookie = [UInt64]1128411697
             # Bounded child-local envelope: magic DWORD, size WORD=32, version WORD=1,
             # generation cookie QWORD, then two zeroed reserved QWORDs.
