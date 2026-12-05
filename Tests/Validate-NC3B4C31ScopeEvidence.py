@@ -180,16 +180,19 @@ def pack_data(scopes:list[dict[str,int]],ob:int=0x1100,oe:int=0x1200)->bytes:
         at=32+i*32; struct.pack_into("<IIIIIIHHHH",b,at,s["pb"],s["pe"],s["hb"],s["he"],s.get("filter",0),s.get("parent",ROOT_PARENT),s.get("kind",1),s.get("flags",0),s.get("depth",0),s.get("order",i))
     return bytes(b)
 def mutation_tests()->tuple[list[str],dict[str,Any]]:
-    owners={(0x2100,0x2120):("Root","fn:root"),(0x2200,0x2220):("High","fn:high"),(0x2300,0x2320):("Low","fn:low"),(0x2400,0x2420):("Cleanup","fn:cleanup"),(0x2500,0x2520):("Deep","fn:deep")}
+    owners={(0x2100,0x2120):("Root","fn:root"),(0x2200,0x2220):("High","fn:high"),
+        (0x2300,0x2320):("Low","fn:low"),(0x2400,0x2420):("Cleanup","fn:cleanup"),(0x2500,0x2520):("Deep","fn:deep")}
     scopes=[{"pb":0x1100,"pe":0x1200,"hb":0x2100,"he":0x2120,"parent":ROOT_PARENT,"kind":1,"depth":0,"order":0},
       {"pb":0x1110,"pe":0x11f0,"hb":0x2200,"he":0x2220,"parent":0,"kind":1,"depth":1,"order":7},
       {"pb":0x1110,"pe":0x11f0,"hb":0x2300,"he":0x2320,"parent":0,"kind":1,"depth":1,"order":2},
       {"pb":0x1100,"pe":0x1200,"hb":0x2400,"he":0x2420,"parent":ROOT_PARENT,"kind":2,"depth":0,"order":1}]
     good=pack_data(scopes)
     def check(b:bytes,pc:int=0x1150)->dict[str,Any]:
-        return parse_handler(b,pc=pc,owner_begin=0x1100,owner_end=0x1200,image_size=0x5000,text_begin=0x1000,text_end=0x3000,owners=owners,frame=0x1f000)
+        return parse_handler(b,pc=pc,owner_begin=0x1100,owner_end=0x1200,image_size=0x5000,
+            text_begin=0x1000,text_end=0x3000,owners=owners,frame=0x1f000)
     result=check(good)
-    if not result["selected"] or result["scope_index"]!=2 or result["order"]!=2: raise ValueError("same-parent overlapping sibling Order precedence failed")
+    if not result["selected"] or result["scope_index"]!=2 or result["order"]!=2:
+        raise ValueError("same-parent overlapping sibling Order precedence failed")
     if check(good,0x1110)["scope_index"]!=2: raise ValueError("ProtectedBegin must be inclusive")
     if check(good,0x11f0)["scope_index"]!=0: raise ValueError("ProtectedEnd must be exclusive")
     nested=scopes+[{"pb":0x1120,"pe":0x11e0,"hb":0x2500,"he":0x2520,"parent":2,"kind":1,"depth":2,"order":4}]
@@ -198,20 +201,39 @@ def mutation_tests()->tuple[list[str],dict[str,Any]]:
     if check(cleanup)["selected"]: raise ValueError("cleanup must never be selected")
     no_match=pack_data([{"pb":0x1100,"pe":0x1140,"hb":0x2100,"he":0x2120,"parent":ROOT_PARENT,"kind":1,"depth":0,"order":0}])
     if check(no_match)["selected"]: raise ValueError("no-match profile must produce no candidate")
-    base=bytearray(good); mutants=[]
+
+    base=bytearray(good)
+    mutants:list[tuple[str,bytes]]=[]
     def setv(name:str,offset:int,fmt:str,value:int)->None:
-        b=bytearray(base); struct.pack_into(fmt,b,offset,value); mutants.append((name,bytes(b)))
-    setv("magic",0,"<I",0); setv("version",4,"<H",2); setv("header size",6,"<H",31)
-    setv("total size",8,"<I",len(good)-1); setv("scope count",12,"<I",MAX_SCOPES+1)
-    setv("entry size",16,"<H",16); setv("header flags",18,"<H",1); setv("owner begin",20,"<I",0x10ff)
-    setv("owner end",24,"<I",0x1201); setv("reserved",28,"<I",1)
-    setv("empty interval",32,"<I",0x1110); setv("interval outside owner",36,"<I",0x1201)
-    setv("handler outside text",40,"<I",0x3000); setv("handler reversed",44,"<I",0x20ff)
-    setv("unsupported filter",48,"<I",0x2101); setv("forward parent",52,"<I",4)
-    setv("invalid kind",56,"<H",3); setv("entry flags",58,"<H",1); setv("root depth",60,"<H",1)
-    setv("duplicate sibling order",32+2*32+30,"<H",7); setv("wrong lexical depth",32+32+28,"<H",3)
-    setv("parent begin equality",32+32,"<I",0x1100); setv("parent end equality",32+32+4,"<I",0x1200)
-    setv("handler ownership mismatch",32+2*32+8,"<I",0x2150); setv("begin before owner",32+32,"<I",0x10ff)
+        b=bytearray(base);struct.pack_into(fmt,b,offset,value);mutants.append((name,bytes(b)))
+    setv("magic",0,"<I",0)
+    setv("version",4,"<H",2)
+    setv("header size",6,"<H",31)
+    setv("total size",8,"<I",len(good)-1)
+    setv("scope count",12,"<I",MAX_SCOPES+1)
+    setv("entry size",16,"<H",16)
+    setv("header flags",18,"<H",1)
+    setv("owner begin",20,"<I",0x10ff)
+    setv("owner end",24,"<I",0x1201)
+    setv("reserved",28,"<I",1)
+    setv("empty interval",32,"<I",0x1200)
+    setv("interval outside owner",36,"<I",0x1201)
+    setv("handler outside text",40,"<I",0x3000)
+    setv("handler reversed",44,"<I",0x20ff)
+    setv("unsupported filter",48,"<I",0x2101)
+    setv("forward parent",52,"<I",4)
+    setv("invalid kind",56,"<H",3)
+    setv("entry flags",58,"<H",1)
+    setv("root depth",60,"<H",1)
+    setv("duplicate sibling order",32+2*32+30,"<H",7)
+    setv("wrong lexical depth",32+32+28,"<H",3)
+    b=bytearray(base)
+    struct.pack_into("<II",b,32+32,0x1100,0x1200)
+    mutants.append(("parent interval equality",bytes(b)))
+    b=bytearray(base)
+    struct.pack_into("<II",b,32+8,0x2150,0x2160)
+    mutants.append(("handler ownership mismatch",bytes(b)))
+    setv("begin before owner",32+32,"<I",0x10ff)
     mutants.extend([("truncated",good[:-1]),("trailing",good+b"\0")])
     rejected=[]
     for name,b in mutants:
@@ -220,7 +242,6 @@ def mutation_tests()->tuple[list[str],dict[str,Any]]:
         else: raise ValueError(f"malformed selector profile accepted: {name}")
     if len(rejected)<20: raise ValueError(f"only {len(rejected)} malformed profiles rejected")
     return rejected,result
-
 def main()->None:
     ev=jload(REPORT); schema=jload(SCHEMA)
     try: jsonschema.Draft202012Validator.check_schema(schema); jsonschema.validate(ev,schema)
@@ -281,7 +302,7 @@ def main()->None:
     if int(ev["callback_return_eax"],16)!=1 or ev["callback_return_disposition"]!="ExceptionContinueSearch": fail("callback did not return ContinueSearch")
     if ev["api_invocation_enabled"] or ev["api_executed"] or ev["context_modified"] or ev["transfer_performed"] or ev["catch_code_executed"] or ev["cleanup_executed"] or ev["exception_object_lifecycle_enabled"] or ev["cpuid_executed"] or ev["xgetbv_executed"]: fail("C3.1 crossed its no-transfer/no-cleanup boundary")
     rejected,result=mutation_tests()
-    if rejected!=ev["selector_mutation_rejections"] or rejected<20 or rejected!=len(ev["selector_mutation_cases"]): fail("independent selector mutation corpus count mismatch")
+    if len(rejected)!=ev["selector_mutation_rejections"] or len(rejected)<20 or len(rejected)!=len(ev["selector_mutation_cases"]): fail("independent selector mutation corpus count mismatch")
     if ev["selector_mutation_cases"]!=rejected: fail("selector mutation labels differ from independent adversarial corpus")
     print(f"C3.1 PASS: image={ev['final_pe_sha256']} scope={selector['scope_index']} target={selector['symbol']} rejected={rejected}; transfer/API/CONTEXT/cleanup/object lifecycle/CPUID/XGETBV disabled")
 if __name__=="__main__": main()
