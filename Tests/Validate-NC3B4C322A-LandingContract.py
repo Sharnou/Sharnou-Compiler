@@ -477,8 +477,7 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
             contract.get("landing_stack_base_source") == "TARGET_FRAME_ESTABLISHER_FRAME" and
             int(contract.get("landing_shadow_space_bytes", 0)) == 32 and
             contract.get("landing_shadow_space_within_fixed_allocation") is True and
-            32 <= unwind["frame_offset_bytes"] and
-            (live_frame - 32) >= (live_frame - unwind["frame_offset_bytes"]),
+            32 <= unwind["frame_offset_bytes"],
             "landing shadow-space reservation is not contained within the fixed allocation below the target-frame EstablisherFrame")
     require(live_frame % 16 == 0 and int(live.get("establisher_frame_mod16", -1)) == 0,
             "live target frame allocation base is not 16-byte aligned")
