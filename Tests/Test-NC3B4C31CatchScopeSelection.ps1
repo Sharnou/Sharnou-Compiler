@@ -1210,8 +1210,15 @@ Record-C31 'Personality returns ExceptionContinueSearch and Windows continues no
 $liveHandlerData=ConvertFrom-C3SharEhDataV1 -Bytes $image.handler_data_bytes -ExpectedFunctionBeginRva $image.owner_begin_rva -ExpectedFunctionEndRva $image.owner_end_rva -TextRva $image.text.rva -TextSize $image.text.virtual_size
 $childScope=$liveHandlerData.scopes[1]
 $beginDecision=Select-C3CatchScope -HandlerData $liveHandlerData -ControlPcRva $childScope.protected_begin_rva -EstablisherFrame $debugResult.dispatcher.EstablisherFrame
-$exclusiveBoundary=[UInt32]$childScope.protected_end_rva
-$endDecision=Select-C3CatchScope -HandlerData $liveHandlerData -ControlPcRva $exclusiveBoundary -EstablisherFrame $debugResult.dispatcher.EstablisherFrame
+# The live fixture's inner interval reaches the owner end. For an in-owner
+# half-open boundary probe, shorten both sibling records by one byte so the
+# exact exclusive-end PC remains inside the enclosing root protected interval.
+$boundaryBytes=[byte[]]$image.handler_data_bytes.Clone()
+$exclusiveBoundary=[UInt32]($childScope.protected_end_rva-1)
+[Buffer]::BlockCopy([BitConverter]::GetBytes($exclusiveBoundary),0,$boundaryBytes,32+32+4,4)
+[Buffer]::BlockCopy([BitConverter]::GetBytes($exclusiveBoundary),0,$boundaryBytes,32+64+4,4)
+$boundaryMap=ConvertFrom-C3SharEhDataV1 -Bytes $boundaryBytes -ExpectedFunctionBeginRva $image.owner_begin_rva -ExpectedFunctionEndRva $image.owner_end_rva -TextRva $image.text.rva -TextSize $image.text.virtual_size
+$endDecision=Select-C3CatchScope -HandlerData $boundaryMap -ControlPcRva $exclusiveBoundary -EstablisherFrame $debugResult.dispatcher.EstablisherFrame
 Record-C31 'Protected interval begin is inclusive' ($beginDecision.decision -ceq 'CANDIDATE_SELECTED' -and $beginDecision.selected_scope_index -eq 2)
 Record-C31 'Protected interval end is exclusive and falls back to the enclosing root catch' ($endDecision.decision -ceq 'CANDIDATE_SELECTED' -and $endDecision.selected_scope_index -eq 0)
 $cleanupOnlyBytes=[byte[]]$image.handler_data_bytes.Clone()
