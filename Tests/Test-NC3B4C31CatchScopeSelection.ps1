@@ -1341,11 +1341,14 @@ if($script:LandingContractTestEnabled){
     $landingRva=[UInt32]::Parse(([string]$contract.landing_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
     $ownerBeginRva=[UInt32]::Parse(([string]$contract.runtime_function_begin_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
     $ownerEndRva=[UInt32]::Parse(([string]$contract.runtime_function_end_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
+    # DISPATCHER_CONTEXT.FunctionEntry is a pointer to the PRUNTIME_FUNCTION row in .pdata,
+    # not the function's BeginAddress. C3.1 Read-FinalImage records this row RVA.
+    $runtimeFunctionEntryRva=[UInt32]$image.function_entry_rva
     $catchBeginRva=[UInt32]::Parse(([string]$contract.selected_catch_begin_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
     $targetIp=$liveBase+[UInt64]$landingRva
     if($contract.source_commit -cne $sourceHead -or $contract.final_pe_sha256 -cne $image.sha256 -or
        $contract.result -cne 'PASS_C322A_STATIC_LANDING_CONTRACT' -or
-       $debugResult.dispatcher.FunctionEntry -ne ($liveBase+[UInt64]$ownerBeginRva) -or
+       $debugResult.dispatcher.FunctionEntry -ne ($liveBase+[UInt64]$runtimeFunctionEntryRva) -or
        $liveFrame -ne $debugResult.dispatcher.EstablisherFrame -or
        $liveRsp -ne $liveFrame -or
        $liveRbp -lt [UInt64]240 -or ($liveRbp-[UInt64]240) -ne $liveFrame -or
@@ -1360,6 +1363,7 @@ if($script:LandingContractTestEnabled){
         process_id=[UInt32]$debugResult.process_id;thread_id=[UInt32]$debugResult.worker_thread_id
         image_base_hex=('0x{0:X16}' -f $liveBase)
         dispatcher_function_entry_hex=('0x{0:X16}' -f [UInt64]$debugResult.dispatcher.FunctionEntry)
+        dispatcher_function_entry_rva=('0x{0:X8}' -f $runtimeFunctionEntryRva)
         owner_runtime_function_begin_rva=('0x{0:X8}' -f $ownerBeginRva)
         owner_runtime_function_end_rva=('0x{0:X8}' -f $ownerEndRva)
         establisher_frame_hex=('0x{0:X16}' -f $liveFrame)
