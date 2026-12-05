@@ -1,6 +1,6 @@
 # NC.3B.4C.3 — OS-mediated catch-target selection and unwind transfer
 
-**Status:** C3.0 API/import admission candidate is implemented in the C3 branch; exact-head Windows qualification is pending. No API invocation, catch transfer, cleanup or production dispatch is authorized.  
+**Status:** C3.0 API/import admission candidate is implemented; latest SDK declaration-variant correction is under exact-head Windows requalification. No API invocation, catch selection, catch transfer, cleanup or production dispatch is authorized.  
 **Exact qualified parent:** C2C `2035d416bc5997175ad9a6f126fd1832d0db5dd9`.  
 **Branch:** `nc/nc-3b-4c-3-os-mediated-catch-unwind` (created directly from the C2C exact-head-qualified commit; contains the C3.0 test, schema, independent validator and Windows workflow).  
 **Aggregate tracking:** [Issue #174](https://github.com/Sharnou/Sharnou-Compiler/issues/174).  
@@ -59,9 +59,9 @@ The new exact-head workflow is `.github/workflows/nc3b4c3-windows-api-import-adm
 
 ### C3.0 — SDK declaration and PE import admission (#190)
 
-Inspect the exact Windows SDK installed on the Windows Server 2025 AMD64 runner. Record SDK version, header include path, `winnt.h` SHA-256, exact declarations and related parameter types. Extend the test-only DynamicLibrary emitter for a compiler-owned `RtlUnwindEx` import and callsite. Build the final image on Windows; independently parse Import Directory, descriptor, ILT, IAT, hint/name entries, null terminators, section bounds and permissions. Load the image, resolve `Kernel32!RtlUnwindEx` using the Windows loader and prove that the relocated IAT slot equals that export address. Reject all extra, malformed, ordinal, duplicate, wrong-DLL and direct-NTDLL imports. This stage does **not** call `RtlUnwindEx`.
+Inspect the exact Windows SDK installed on the Windows Server 2025 AMD64 runner. Record SDK version, header include path, `winnt.h` SHA-256, every repeated declaration occurrence, the exact canonical declaration and only the two permitted sixth-parameter pointer spellings. Independently validate the normalized canonical signature hash. Extend the test-only DynamicLibrary emitter for a compiler-owned `RtlUnwindEx` import and callsite. Build the final image on Windows; independently parse Import Directory, descriptor, ILT, IAT, hint/name entries, null terminators, section bounds and permissions. Load the image, resolve `Kernel32!RtlUnwindEx` using the Windows loader and prove that the relocated IAT slot equals that export address. Reject all extra, malformed, ordinal, duplicate, wrong-DLL and direct-NTDLL imports. This stage does **not** call `RtlUnwindEx`.
 
-The C3 test DLL keeps the already-qualified `KERNEL32.dll!RaiseException` transport and the actual EHANDLER/HandlerRVA registration. Its import profile is a distinct, closed two-symbol test profile; C2B.1's one-symbol verifier and baseline remain unchanged.
+The C3 test DLL keeps the already-qualified `KERNEL32.dll!RaiseException` transport and the actual EHANDLER/HandlerRVA registration. Its import profile is a distinct, closed two-symbol test profile; C2B.1's one-symbol verifier and baseline remain unchanged. The installed `winnt.h` contains repeated `RtlUnwindEx` declarations; C3.0's corrected parser captures each occurrence and permits only the documented `PUNWIND_HISTORY_TABLE HistoryTable` signature or the ABI-equivalent `PVOID HistoryTable` pointer spelling for the sixth argument. It requires the typed documented form to be present, pins the other five arguments exactly, records variant counts and validates the canonical typed signature hash independently. No other parameter/type variance is admitted.
 
 ### C3.1 — deterministic active-frame catch selection (#191)
 
