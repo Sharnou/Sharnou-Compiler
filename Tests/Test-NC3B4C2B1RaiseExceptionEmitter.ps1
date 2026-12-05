@@ -194,7 +194,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  # machine code for every argument register, frame-local envelope/vector and shadow area.
  $expectedPrefix=[Collections.Generic.List[byte]]::new()
  $envelopePosition=[int]$callsite.envelope_frame_offset
- $argumentsPosition=[int]$callsite.arguments_frame_offset
+ $argumentsPosition=[int]$callsite.argument_vector_frame_offset
  $generationCookie=[UInt64]::Parse('C2B1000000000001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
  $abiTag=[UInt64]::Parse('534841524E4F5531',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
  foreach($store in @(
