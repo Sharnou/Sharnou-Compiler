@@ -212,6 +212,32 @@ export fn PersonalityHandlerOwner(string envelope, string spare) {
  Record-Result 'Default DynamicLibrary remains import-free without the opt-in C2B profile' ((Read-U32 $compat ($co+120)) -eq 0 -and (Read-U32 $compat ($co+124)) -eq 0 -and (Read-U32 $compat ($co+208)) -eq 0 -and (Read-U32 $compat ($co+212)) -eq 0)
  Remove-Item -LiteralPath $compatDll -Force -ErrorAction SilentlyContinue
 
+ # Compare the default EXE output byte-for-byte against the exact C2A parent compiler.
+ # This proves the new DLL-only opt-in profile did not alter the established EXE import set.
+ $baseSha='3f3112b69435d232c84e55b25928dd5063d5de3b'
+ $baselineCompiler=Join-Path $repoRoot 'Stage0\SharnouCompiler.C2B1Baseline.ps1'
+ $paritySource=Join-Path $repoRoot 'Examples\ControlFlow\IfElse.sharnou'
+ $parityExe=Join-Path $build 'DefaultExeParity.exe'
+ if(-not(Test-Path -LiteralPath $paritySource -PathType Leaf)){throw 'C2B.1 default EXE parity fixture is missing.'}
+ $baselineText=(& git -C $repoRoot show "${baseSha}:Stage0/SharnouCompiler.ps1") -join [Environment]::NewLine
+ if($LASTEXITCODE -ne 0 -or [string]::IsNullOrEmpty($baselineText)){throw 'Unable to retrieve exact C2A baseline compiler source for EXE parity comparison.'}
+ [IO.File]::WriteAllText($baselineCompiler,$baselineText,[Text.UTF8Encoding]::new($false))
+ try{
+  if(Test-Path $parityExe){Remove-Item $parityExe -Force}
+  & $baselineCompiler -Source $paritySource -Output $parityExe
+  if(-not $? -or -not(Test-Path $parityExe)){throw 'C2A baseline compiler failed to build the EXE import-parity fixture.'}
+  $baselineExeHash=(Get-FileHash -LiteralPath $parityExe -Algorithm SHA256).Hash.ToLowerInvariant()
+  Remove-Item $parityExe -Force
+  & $compiler -Source $paritySource -Output $parityExe
+  if(-not $? -or -not(Test-Path $parityExe)){throw 'C2B.1 compiler failed to build the default EXE import-parity fixture.'}
+  $candidateExeHash=(Get-FileHash -LiteralPath $parityExe -Algorithm SHA256).Hash.ToLowerInvariant()
+  & $verifier -Path $parityExe
+  if(-not $?){throw 'Default EXE output failed PE verification after C2B.1.'}
+  Record-Result 'Default EXE final bytes and import inventory are byte-identical to the exact C2A parent compiler' ($candidateExeHash -ceq $baselineExeHash) ("baseline=$baselineExeHash candidate=$candidateExeHash")
+ }finally{
+  if(Test-Path $baselineCompiler){Remove-Item $baselineCompiler -Force}
+  foreach($p in @($parityExe,($parityExe+'.nc3b3a.json'),($parityExe+'.unwindinfo.bin'),($parityExe+'.unwindinfo.json'),($parityExe+'.unwind-linkmap.json'),($parityExe+'.native-seh-personality.json'))){if(Test-Path $p){Remove-Item $p -Force -ErrorAction SilentlyContinue}}
+ }
  # Compiler admission and signature negatives; every rejected compile must leave no output image.
  Invoke-CompilerReject 'Reject C2B intrinsic when opt-in profile is disabled' "export fn Invalid(string left, string right) { return sh_seh_raise_test(); }" @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality')
  Invoke-CompilerReject 'Reject C2B switch without C1 personality enablement' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehRaiseExceptionTest')
