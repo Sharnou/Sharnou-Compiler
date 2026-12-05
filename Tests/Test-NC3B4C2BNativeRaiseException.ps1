@@ -261,7 +261,7 @@ export fn PersonalityHandlerOwner(string envelope, string spare) {
     if($err -eq 121 -or $err -eq 258){continue}
     throw "WaitForDebugEvent failed: Win32=$err"
    }
-   $eventsSeen++;$status=[UInt32]0x80010001
+   $eventsSeen++;$status=[UInt32]0x00010002
    $item=[ordered]@{event_code=[UInt32]$ev.Code;process_id=[UInt32]$ev.ProcessId;thread_id=[UInt32]$ev.ThreadId;continue_status='DBG_EXCEPTION_NOT_HANDLED'}
    if($ev.Code -eq 1){
     $record=$ev.Exception.Record;$code=[UInt32]$record.Code
