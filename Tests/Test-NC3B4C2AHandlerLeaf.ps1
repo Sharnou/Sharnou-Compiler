@@ -59,9 +59,9 @@ try{
  New-Item -ItemType Directory -Path $build -Force|Out-Null
  if(-not(Test-Path -LiteralPath $compiler -PathType Leaf) -or -not(Test-Path -LiteralPath $encoder -PathType Leaf)){throw 'Required Sharnou compiler/encoder source is missing.'}
  $source=@'
-export fn PersonalityHandlerOwner(int value) {
-    let adjusted = value + 7;
-    return adjusted;
+export fn PersonalityHandlerOwner(string left, string right) {
+    let equal = sh_string_equal(left, right);
+    return equal + 1;
 }
 '@
  [IO.File]::WriteAllText($sourcePath,$source,[Text.UTF8Encoding]::new($false))
