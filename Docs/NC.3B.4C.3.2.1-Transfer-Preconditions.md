@@ -57,3 +57,8 @@ The marker DLL's values are static disjoint sentinels used only to prove emitted
 C3.2.1 does **not** invoke \`RtlUnwindEx\` or another unwind API; mutate \`CONTEXT\`; set RIP/RSP; call \`SetThreadContext\`; transfer to catch code; run UHANDLER cleanup; allocate/manage/rethrow exception objects; enable production dispatch; or execute CPUID/XGETBV. The C3.1 callback still returns \`ExceptionContinueSearch\`.
 
 C3.2.2 is blocked until C3.2.1 independently passes Windows Server 2025 AMD64 push and pull_request qualification on the same final source SHA, both artifacts are downloaded/inspected/SHA-256-verified, and explicit acceptance is recorded. C3.3 remains blocked until the entire C3.2 sequence passes.
+
+
+## CI ancestry verification
+
+The Windows qualification workflow checks the accepted C3.1 SHA as an ancestor of the candidate. Its checkout uses `fetch-depth: 0`; a depth-one checkout cannot resolve the predecessor object and must fail rather than silently skip the ancestry check.
