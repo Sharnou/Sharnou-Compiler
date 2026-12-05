@@ -734,6 +734,20 @@ function Add-BuiltinOccurrenceFromExpression {
         if ($null -ne $rightProperty) { Add-BuiltinOccurrenceFromExpression -Node $rightProperty.Value -BuiltinName $BuiltinName -Matches $Matches }
     }
 }
+function Get-ExpressionCallCount {
+    param([object] $Node)
+    if ($null -eq $Node) { return 0 }
+    $count = if ($Node.Kind -eq 'Call') { 1 } else { 0 }
+    if ($Node.Kind -eq 'Call') {
+        foreach ($argument in @($Node.Arguments)) { $count += Get-ExpressionCallCount -Node $argument }
+    } elseif ($Node.Kind -eq 'Unary') {
+        $count += Get-ExpressionCallCount -Node $Node.Operand
+    } elseif ($Node.Kind -eq 'Binary' -or $Node.Kind -eq 'Comparison') {
+        $count += Get-ExpressionCallCount -Node $Node.Left
+        $count += Get-ExpressionCallCount -Node $Node.Right
+    }
+    return [int]$count
+}
 function Add-BuiltinOccurrenceFromStatements {
     param([object[]] $Statements, [string] $BuiltinName, [System.Collections.Generic.List[object]] $Matches)
     foreach ($statement in $Statements) {
@@ -2233,6 +2247,8 @@ if ($script:NativeSehNonleafCallbackTestEnabled) {
         $helperSymbol = [string]$script:NativeSehCallbackHelperSymbol
         if (-not $script:Functions.ContainsKey($helperSymbol)) { throw 'B.3 requires one declared SharnouSehCallbackHelper function.' }
         $helperFunction = $script:Functions[$helperSymbol]
+        if (@($callbackFunction.BodyStatements).Count -ne 0) { throw 'B.3 callback must contain only the direct helper-forwarding return; callback-side statement execution is forbidden.' }
+        if (@($helperFunction.BodyStatements).Count -ne 0) { throw 'B.3 helper must be a read-only observer expression with no statement-side memory access or mutation.' }
         if ([bool]$helperFunction.Exported) { throw 'B.3 callback helper must remain an internal non-exported function.' }
         if (@($helperFunction.Parameters).Count -ne 4 -or @($helperFunction.Parameters | Where-Object { [string]$_.Type -cne 'Pointer' }).Count -ne 0) {
             throw 'B.3 callback helper must declare exactly four Pointer parameters.'
@@ -2256,6 +2272,11 @@ if ($script:NativeSehNonleafCallbackTestEnabled) {
         $pointerComparisons = [System.Collections.Generic.List[object]]::new()
         Add-BuiltinOccurrenceFromExpression -Node $helperFunction.ReturnExpression -BuiltinName 'PointerEqual' -Matches $pointerComparisons
         if ($pointerComparisons.Count -ne 4) { throw 'B.3 helper must compare all four opaque pointers exactly once.' }
+        $stringDataOccurrences = [System.Collections.Generic.List[object]]::new()
+        Add-BuiltinOccurrenceFromExpression -Node $helperFunction.ReturnExpression -BuiltinName 'StringData' -Matches $stringDataOccurrences
+        if ($stringDataOccurrences.Count -ne 4 -or (Get-ExpressionCallCount -Node $helperFunction.ReturnExpression) -ne 9) {
+            throw 'B.3 helper observer is restricted to exactly four read-only pointer comparisons, four constant-address loads, and one nonvolatile-register probe.'
+        }
         $helperParameterNames = @('HelperExceptionRecord','HelperEstablisherFrame','HelperContextRecord','HelperDispatcherContext')
         $sentinelNames = @('B3_SENTINEL_EXCEPTION','B3_SENTINEL_ESTABLISHER','B3_SENTINEL_CONTEXT','B3_SENTINEL_DISPATCHER')
         for ($pointerIndex=0; $pointerIndex -lt 4; $pointerIndex++) {
