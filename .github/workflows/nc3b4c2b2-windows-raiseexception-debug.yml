@@ -73,7 +73,10 @@ on:
       - '.github/workflows/nc3b4b2-shar-eh-data-serializer.yml'
       - 'Tests/Test-NC3B4C2AHandlerLeaf.ps1'
       - 'Tests/Test-NC3B4C2B1RaiseExceptionEmission.ps1'
+      - 'Tests/Test-NC3B4C2B2WindowsRaiseException.ps1'
       - '.github/workflows/nc3b4c2a-personality-leaf-handler.yml'
+      - '.github/workflows/nc3b4c2b1-raiseexception-emission.yml'
+      - '.github/workflows/nc3b4c2b2-windows-raiseexception-debug.yml'
       - '.github/workflows/nc3b4c2b1-raiseexception-emission.yml'
   workflow_dispatch:
 permissions:
