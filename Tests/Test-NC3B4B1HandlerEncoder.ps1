@@ -152,7 +152,7 @@ fn Outer(int value) {
   $badMapPath=Join-Path $build ('bad-'+[Guid]::NewGuid().ToString('N')+'.json')
   $badOutput=Join-Path $build ('bad-'+[Guid]::NewGuid().ToString('N')+'.dll')
   $entries=@([pscustomobject]@{function_symbol=$bad.function;handler_kind=$bad.kind;handler_symbol=$bad.target})
-  if(($bad.PSObject.Properties.Name -contains 'duplicate') -and [bool]$bad.duplicate){$entries+= [pscustomobject]@{function_symbol=$bad.function;handler_kind='UHANDLER';handler_symbol=$bad.target}}
+  if($bad.ContainsKey('duplicate') -and [bool]$bad['duplicate']){$entries+= [pscustomobject]@{function_symbol=$bad.function;handler_kind='UHANDLER';handler_symbol=$bad.target}}
   [IO.File]::WriteAllText($badMapPath,([pscustomobject]@{schema_version=1;handlers=$entries}|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
   $rejected=$false
   try{& $compiler -Source $sourcePath -Output $badOutput -OutputKind DynamicLibrary -UnwindHandlerMapPath $badMapPath 2>$null}catch{$rejected=$true}
