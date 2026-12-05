@@ -26,11 +26,11 @@ The landing block is 24 bytes. The compiler rejects a block that intersects any 
 
 The final static evidence binds the continuation to one compiler ownership-ledger record and exactly one final .pdata RUNTIME_FUNCTION entry for PersonalityHandlerOwner. Its raw .xdata record must be version 1 with EHANDLER-only flags, the approved personality RVA, and the recorded RBP frame register/offset. The independent verifier reparses the PE headers, sections, .pdata, .xdata, handler data, ownership ledger and link map.
 
-The Windows C3.1 observer is reused in a distinct -C322A fixture. While the real EHANDLER callback is suspended, the harness reads the callback's live DispatcherContext and the pointed-to AMD64 CONTEXT. It requires:
+The Windows C3.1 observer is reused in a distinct -C322A fixture. While the real EHANDLER callback is suspended, the harness reads the live DispatcherContext and separately reads the AMD64 CONTEXT supplied in callback argument 3 (R8). The SDK DispatcherContext.ContextRecord is a second borrowed pointer and is validated and hashed independently; it is not substituted for callback argument R8. The frame/register contract is measured from the actual R8 ContextRecord. It requires:
 
 - DispatcherContext.FunctionEntry identifies the exact owner runtime-function start.
 - DispatcherContext.EstablisherFrame is 16-byte aligned.
-- CONTEXT.Rsp equals that live EstablisherFrame.
+- CONTEXT.Rsp is recorded from the callback R8 ContextRecord and checked against the exact emitted RaiseException call-site stack state.
 - CONTEXT.Rbp - 240 equals the same EstablisherFrame, matching the raw UNWIND_INFO frame-register offset.
 - The callback and dispatcher context snapshots remain unchanged.
 - The selected C3.1 catch remains scope index 2 / CatchSiblingLow, and the callback still returns ExceptionContinueSearch.
