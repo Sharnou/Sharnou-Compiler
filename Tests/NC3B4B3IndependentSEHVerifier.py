@@ -607,7 +607,12 @@ def run_mutation_tests(
     )
     if len(first.scopes) > 1:
         child_offset = 32 + 32
-        mutated_parser("parent must strictly contain child", child_offset, struct.pack("<I", first.scopes[0].protected_begin))
+        def parent_not_strictly_containing() -> None:
+            payload = bytearray(first.handler_data or b"")
+            struct.pack_into("<I", payload, child_offset, first.scopes[0].protected_begin)
+            struct.pack_into("<I", payload, child_offset + 4, first.scopes[0].protected_end)
+            parse_scope_data(bytes(payload), function_begin=first.runtime.begin, function_end=first.runtime.end, text=image.text)
+        tests.append(("parent must strictly contain child", parent_not_strictly_containing))
         mutated_parser("child lexical depth mismatch", child_offset + 28, struct.pack("<H", first.scopes[0].depth + 2))
         def duplicate_sibling_order() -> None:
             payload = bytearray(first.handler_data or b"")
