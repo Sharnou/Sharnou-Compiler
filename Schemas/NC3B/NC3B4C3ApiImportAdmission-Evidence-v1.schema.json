@@ -73,7 +73,10 @@
     "default_dynamic_library_repeat_sha256",
     "rtlunwindex_declaration_occurrence_count",
     "rtlunwind_declaration_occurrence_count",
-    "declaration_signatures_consistent"
+    "rtlunwindex_typed_history_occurrence_count",
+    "rtlunwindex_opaque_history_occurrence_count",
+    "rtlunwindex_signature_variant_count",
+    "declaration_abi_consistent"
   ],
   "properties": {
     "schema_version": {
@@ -351,7 +354,22 @@
       "minimum": 1,
       "maximum": 16
     },
-    "declaration_signatures_consistent": {
+    "rtlunwindex_typed_history_occurrence_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "rtlunwindex_opaque_history_occurrence_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16
+    },
+    "rtlunwindex_signature_variant_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+    },
+    "declaration_abi_consistent": {
       "const": true
     }
   }
