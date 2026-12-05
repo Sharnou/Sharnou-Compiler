@@ -2992,8 +2992,8 @@ if ($script:NativeSehLandingContractTestEnabled) {
     }
     $frameAssignmentOffset = [int]$frameSetOperations[0].instruction_start
     $stackAllocationOffset = [int]$stackAllocationOperations[0].instruction_start
-    $frameAssignmentFileOffset = 0x400 + $frameAssignmentOffset
-    $stackAllocationFileOffset = 0x400 + $stackAllocationOffset
+    $frameAssignmentFileOffset = 0x400 + [int]$ownerRow.code_start_offset + $frameAssignmentOffset
+    $stackAllocationFileOffset = 0x400 + [int]$ownerRow.code_start_offset + $stackAllocationOffset
     if ($frameAssignmentOffset -lt 0 -or ($frameAssignmentFileOffset + 8) -gt $landingImageBytes.Length -or
         $stackAllocationOffset -lt 0 -or ($stackAllocationFileOffset + 7) -gt $landingImageBytes.Length) {
         throw 'C3.2.2-A prologue frame/stack instruction bytes escape the final raw PE.'
