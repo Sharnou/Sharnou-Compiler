@@ -142,7 +142,9 @@ export fn PersonalityHandlerOwner(string left, string right) {
  & $integrator -ImagePath $pristineDllPath -LedgerPath $pristineLedgerPath -UnwindBinaryPath $pristineSidecarPath -UnwindManifestPath $pristineUnwindManifestPath -LinkMapOutputPath $pristineLinkMapPath -ExpectedHeadSha $head -NativePersonalityManifestPath $pristineNativeManifestPath
  if(-not $? -or -not(Test-Path -LiteralPath $pristineLinkMapPath -PathType Leaf)){throw 'Standalone C2A PE integration failed for the pristine image.'}
  $manualLink=Get-Content -LiteralPath $pristineLinkMapPath -Raw|ConvertFrom-Json
- Record-Result 'Final PE integrator accepts a pristine image and exact manifest-bound personality leaf' ($manualLink.pe_sha256 -match '^[a-f0-9]{64} $native=Get-Content -LiteralPath $nativeManifestPath -Raw|ConvertFrom-Json
+  Record-Result 'Final PE integrator accepts a pristine image and exact manifest-bound personality leaf' ($manualLink.pe_sha256 -match '^[a-f0-9]{64}$' -and $manualLink.native_dispatch_enabled -eq $false -and $manualLink.exception_directory.record_count -ge 1)
+  & $peVerifier -Path $pristineDllPath -ImageKind DynamicLibrary
+  if(-not $?){throw 'Independent Sharnou PE verification rejected the separately integrated C2A image.'}
  $ledger=Get-Content -LiteralPath $ledgerPath -Raw|ConvertFrom-Json
  $unwind=Get-Content -LiteralPath $unwindManifestPath -Raw|ConvertFrom-Json
  $link=Get-Content -LiteralPath $linkMapPath -Raw|ConvertFrom-Json
