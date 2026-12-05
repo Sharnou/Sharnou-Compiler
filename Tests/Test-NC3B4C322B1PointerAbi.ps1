@@ -173,51 +173,10 @@ print(legacy_string_equal("keep"));
 
     $head=(git -C $root rev-parse HEAD).Trim().ToLowerInvariant()
     if($head -notmatch '^[a-f0-9]{40}$'){throw 'Git HEAD is not a valid 40-character source SHA.'}
-    $report=[pscustomobject][ordered]@{
-        schema_id='SHARNOU.NC3B.C322B1.POINTER_ABI_EVIDENCE'
-        schema_version='1.0.0'
-        milestone='NC.3B.4C.3.2.2-B.1'
-        repository='Sharnou/Sharnou-Compiler'
-        source_head_sha=$head
-        workflow_event=[string]$env:GITHUB_EVENT_NAME
-        workflow_run_id=[string]$env:GITHUB_RUN_ID
-        workflow_run_attempt=[string]$env:GITHUB_RUN_ATTEMPT
-        runner_os=[string]$env:RUNNER_OS
-        runner_arch=[string]$env:PROCESSOR_ARCHITECTURE
-        result='PASS_POINTER_ABI_FIXTURE'
-        test_count=4
-        passed=4
-        failed=0
-        runtime_exit_code=[int]$runtimeExit
-        runtime_output=@($actual -split ([string][char]10))
-        pointer_argument_slots=@('RCX','RDX','R8','R9')
-        pointer_register_width_bits=64
-        string_argument_abi='unchanged: 64-bit data pointer plus 32-bit byte length in two consecutive GP slots'
-        integer_argument_abi='unchanged: 32-bit integer in one GP slot'
-        high_32_bits_nonzero_verified=$true
-        raw_text_instruction_encoding_counts=$encodingReport
-        compiler_path='Stage0/SharnouCompiler.ps1'
-        compiler_sha256=(Get-Sha256 -Path $compiler)
-        verifier_path='Tools/SharnouPEVerify.ps1'
-        verifier_sha256=(Get-Sha256 -Path $verifier)
-        test_path='Tests/Test-NC3B4C322B1PointerAbi.ps1'
-        test_sha256=(Get-Sha256 -Path $PSCommandPath)
-        source_fixture_sha256=(Get-Sha256 -Path $sourcePath)
-        generated_pe_path='Build/NC3B/PointerAbi/PointerAbi.exe'
-        generated_pe_bytes=[int64](Get-Item -LiteralPath $outputPath).Length
-        generated_pe_sha256=(Get-Sha256 -Path $outputPath)
-        rtl_unwind_ex_invocation_enabled=$false
-        rtl_unwind_ex_executed=$false
-        context_modified=$false
-        control_transfer_performed=$false
-        catch_landing_executed=$false
-        cleanup_executed=$false
-        exception_object_lifecycle_enabled=$false
-        cpuid_executed=$false
-        xgetbv_executed=$false
-    }
-    [IO.File]::WriteAllText($evidencePath,(($report|ConvertTo-Json -Depth 12)+[Environment]::NewLine),$utf8)
-    Write-Host ('Pointer ABI evidence: PASS; final PE bytes='+$report.generated_pe_bytes+'; SHA-256='+$report.generated_pe_sha256)
+    $script:pointerEvidenceHead=$head
+    $script:pointerEvidenceRuntimeExit=[int]$runtimeExit
+    $script:pointerEvidenceRuntimeOutput=$actual
+    $script:pointerEvidenceEncoding=$encodingReport
 }catch{
     Record-Result -Name 'Pointer ABI positive qualification' -Passed $false -Detail $_.Exception.Message
 }
@@ -239,4 +198,53 @@ $actualTotal=$script:passed+$script:failed
 Write-Host ('NC.3B.4C.3.2.2-B.1 pointer ABI tests: '+$script:passed+' passed, '+$script:failed+' failed, '+$actualTotal+' total.')
 if($actualTotal -ne $expectedTotal){throw ('Pointer ABI test accounting mismatch: expected '+$expectedTotal+' records; observed '+$actualTotal+'.')}
 if($script:failed -ne 0){throw 'One or more pointer ABI tests failed.'}
-if(-not(Test-Path -LiteralPath $evidencePath -PathType Leaf)){throw 'Pointer ABI evidence file was not created.'}
+foreach($required in @('pointerEvidenceHead','pointerEvidenceRuntimeExit','pointerEvidenceRuntimeOutput','pointerEvidenceEncoding')){
+    if(-not(Get-Variable -Name $required -Scope Script -ErrorAction SilentlyContinue)){throw "Pointer ABI evidence input is missing: $required"}
+}
+$report=[pscustomobject][ordered]@{
+    schema_id='SHARNOU.NC3B.C322B1.POINTER_ABI_EVIDENCE'
+    schema_version='1.0.0'
+    milestone='NC.3B.4C.3.2.2-B.1'
+    repository='Sharnou/Sharnou-Compiler'
+    source_head_sha=$script:pointerEvidenceHead
+    workflow_event=[string]$env:GITHUB_EVENT_NAME
+    workflow_run_id=[string]$env:GITHUB_RUN_ID
+    workflow_run_attempt=[string]$env:GITHUB_RUN_ATTEMPT
+    runner_os=[string]$env:RUNNER_OS
+    runner_arch=[string]$env:PROCESSOR_ARCHITECTURE
+    result='PASS_POINTER_ABI_FIXTURE'
+    test_count=$actualTotal
+    passed=$script:passed
+    failed=$script:failed
+    positive_test_count=4
+    negative_test_count=9
+    runtime_exit_code=$script:pointerEvidenceRuntimeExit
+    runtime_output=@($script:pointerEvidenceRuntimeOutput -split ([string][char]10))
+    pointer_argument_slots=@('RCX','RDX','R8','R9')
+    pointer_register_width_bits=64
+    string_argument_abi='unchanged: 64-bit data pointer plus 32-bit byte length in two consecutive GP slots'
+    integer_argument_abi='unchanged: 32-bit integer in one GP slot'
+    high_32_bits_nonzero_verified=$true
+    raw_text_instruction_encoding_counts=$script:pointerEvidenceEncoding
+    compiler_path='Stage0/SharnouCompiler.ps1'
+    compiler_sha256=(Get-Sha256 -Path $compiler)
+    verifier_path='Tools/SharnouPEVerify.ps1'
+    verifier_sha256=(Get-Sha256 -Path $verifier)
+    test_path='Tests/Test-NC3B4C322B1PointerAbi.ps1'
+    test_sha256=(Get-Sha256 -Path $PSCommandPath)
+    source_fixture_sha256=(Get-Sha256 -Path $sourcePath)
+    generated_pe_path='Build/NC3B/PointerAbi/PointerAbi.exe'
+    generated_pe_bytes=[int64](Get-Item -LiteralPath $outputPath).Length
+    generated_pe_sha256=(Get-Sha256 -Path $outputPath)
+    rtl_unwind_ex_invocation_enabled=$false
+    rtl_unwind_ex_executed=$false
+    context_modified=$false
+    control_transfer_performed=$false
+    catch_landing_executed=$false
+    cleanup_executed=$false
+    exception_object_lifecycle_enabled=$false
+    cpuid_executed=$false
+    xgetbv_executed=$false
+}
+[IO.File]::WriteAllText($evidencePath,(($report|ConvertTo-Json -Depth 12)+[Environment]::NewLine),$utf8)
+Write-Host ('Pointer ABI evidence: PASS; tests='+$report.passed+'/'+$report.test_count+'; final PE bytes='+$report.generated_pe_bytes+'; SHA-256='+$report.generated_pe_sha256)
