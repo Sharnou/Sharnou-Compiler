@@ -2826,8 +2826,6 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
             callsite_stack_allocation_bytes=$callsiteStackAllocationBytes
             stack_alignment_requirement_bytes=16
             alignment_padding_bytes=0
-            owner_code_start_offset=[int]$ownerFinal[0].code_start_offset
-            owner_code_end_offset=[int]$ownerFinal[0].code_end_offset
             owner_prologue_sha256=[string]$ownerFinal[0].prologue_sha256
             owner_pushed_nonvolatile_bytes=$ownerPushedNonvolatileBytes
             owner_sub_allocation_bytes=$ownerSubAllocationBytes
