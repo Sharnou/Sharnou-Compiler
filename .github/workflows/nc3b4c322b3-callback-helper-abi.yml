@@ -474,6 +474,18 @@ jobs:
           "B.2 static callback assertions: $($e.passed)/$($e.test_count)" >> $env:GITHUB_STEP_SUMMARY
           "B.2 callback RVA: 0x$('{0:X8}' -f [UInt32]$e.callback_rva)" >> $env:GITHUB_STEP_SUMMARY
           "B.2 PE SHA-256: $($e.generated_pe_sha256)" >> $env:GITHUB_STEP_SUMMARY
+      - name: Parse B.3 compiler and PowerShell qualification harness
+        id: b3_powershell_syntax
+        shell: pwsh
+        run: |
+          $files=@('.\\Stage0\\SharnouCompiler.ps1','.\\Tests\\Test-NC3B4C322B3CallbackHelperAbi.ps1')
+          foreach($file in $files){
+            if(-not(Test-Path -LiteralPath $file -PathType Leaf)){throw "B.3 syntax input missing: $file"}
+            $tokens=$null;$errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $file).Path,[ref]$tokens,[ref]$errors)|Out-Null
+            if($errors.Count -gt 0){$details=($errors|ForEach-Object {$_.Message}) -join '; ';throw "PowerShell parse errors in $file : $details"}
+          }
+
       - name: Qualify B.3 callback-to-helper four-pointer Win64 ABI
         id: b3_callback_helper_abi
         shell: pwsh
@@ -495,7 +507,125 @@ jobs:
           if($e.source_head_sha -cne $actual -or $e.workflow_event_sha -cne $env:GITHUB_SHA -or $e.workflow_run_id -cne $env:GITHUB_RUN_ID){throw 'B.3 evidence source/event/run provenance mismatch.'}
           if($e.disposition -cne 'PASS_B3_CALLBACK_HELPER_ABI' -or [int]$e.test_count -lt 30 -or [int]$e.passed -ne [int]$e.test_count -or [int]$e.failed -ne 0){throw 'B.3 positive/negative qualification evidence is incomplete.'}
           if((Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash.ToLowerInvariant() -cne [string]$e.generated_pe_sha256){throw 'B.3 actual DLL does not match its evidence SHA-256.'}
-          if($e.argument_type -cne 'Pointer' -or $e.argument_registers.Count -ne 4 -or $e.argument_names.Count -ne 4 -or -not $e.arguments_homed_as_qwords){throw 'B.3 does not prove the exact four-qword pointer ABI.'}
+          if($e.argument_type -cne 'Pointer' -or ($e.argument_registers -join ',') -cne 'RCX,RDX,R8,R9' -or ($e.argument_names -join ',') -cne 'ExceptionRecord,EstablisherFrame,ContextRecord,DispatcherContext' -or -not $e.arguments_homed_as_qwords){throw 'B.3 does not prove the exact four-qword pointer ABI.'}
+          $expectedBranch=if(-not [string]::IsNullOrWhiteSpace($env:GITHUB_HEAD_REF)){$env:GITHUB_HEAD_REF}else{$env:GITHUB_REF_NAME}
+          if($e.source_branch -cne $expectedBranch){throw 'B.3 evidence source branch differs from the triggering branch.'}
+          if($e.callback_helper_call_bytes_hex -notmatch '^e8[a-f0-9]{8}
+          if($e.runtime_direct_probe_executed -ne $true -or $e.runtime_direct_probe_is_not_windows_dispatcher_proof -ne $true -or $e.runtime_correct_order_return -ne 1){throw 'B.3 runtime observer-only direct ABI probe is missing or has an invalid disposition.'}
+          if(@($e.runtime_sentinel_pointer_hex | Select-Object -Unique).Count -ne 4 -or $e.runtime_swapped_12_return -ne 0 -or $e.runtime_swapped_23_return -ne 0 -or $e.runtime_wrong_first_return -ne 0 -or $e.runtime_wrong_last_return -ne 0){throw 'B.3 runtime pointer identity/order evidence is incomplete.'}
+          if($e.helper_call_shadow_space_bytes -ne 32 -or $e.helper_call_stack_allocation_bytes -ne 32 -or $e.helper_call_pre_call_rsp_mod16 -ne 0 -or $e.callback_body_rsp_mod16 -ne 0 -or $e.helper_body_rsp_mod16 -ne 0 -or $e.helper_call_stack_argument_bytes -ne 0){throw 'B.3 shadow-space or pre-CALL/body stack-alignment evidence is invalid.'}
+          $expectedNonvolatile=@('RBX','RSI','RDI','R12','R13','R14','R15')
+          if($e.helper_nonvolatile_registers_saved.Count -ne 8 -or $e.helper_nonvolatile_registers_saved[0] -cne 'RBP'){throw 'B.3 helper did not save RBP and all seven nonvolatile GPRs.'}
+          for($i=0;$i -lt 7;$i++){if($e.helper_nonvolatile_registers_saved[$i+1] -cne $expectedNonvolatile[$i]){throw 'B.3 helper nonvolatile save order is invalid.'}}
+          foreach($flag in @('rtl_unwind_ex_invocation_enabled','rtl_unwind_ex_executed','dispatcher_invocation_enabled','native_dispatch_enabled','context_modified','control_transfer_performed','catch_landing_executed','cleanup_executed','exception_object_lifecycle_enabled','cpuid_executed','xgetbv_executed')){
+            if([bool]$e.$flag){throw "B.3 crossed a disabled safety boundary: $flag"}
+          }
+          if(-not $e.c1_observer_personality_leaf_unchanged -or $e.c1_observer_personality_leaf_added_to_pdata -or $e.borrowed_windows_records_modified -or $e.observer_dereferenced_pointer_values){throw 'B.3 altered the C1 leaf or violated read-only borrowed-pointer observation.'}
+          "B.3 assertions: $($e.passed)/$($e.test_count); callback RVA=0x$('{0:X8}' -f [UInt32]$e.callback_rva); helper RVA=0x$('{0:X8}' -f [UInt32]$e.helper_rva)" >> $env:GITHUB_STEP_SUMMARY
+          "B.3 callback CALL: RVA=0x$('{0:X8}' -f [UInt32]$e.callback_helper_call_rva); bytes=$($e.callback_helper_call_bytes_hex); shadow=32; pre-CALL RSP mod 16=$($e.helper_call_pre_call_rsp_mod16)" >> $env:GITHUB_STEP_SUMMARY
+          "B.3 final PE SHA-256: $($e.generated_pe_sha256)" >> $env:GITHUB_STEP_SUMMARY
+          "B.3 evidence SHA-256: $((Get-FileHash -LiteralPath $report -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload exact-head B.2, A, C3.1, C3.0 and predecessor evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nc3b4c322b3-callback-helper-abi-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            Build/NC3B/SEH4B2/
+            Build/NC3B/SEH4B3/
+            Build/NC3B/FunctionOwnership/
+            Build/NC3B/UnwindEncoder/
+            Build/NC3B/PEExceptionIntegration/
+            Build/NC3B/IndependentPEUnwind/
+            Build/NC3B/WindowsOSUnwind/
+            Build/NC3B/IntegrationAcceptance/
+            Build/PeDllExports/
+            Build/PeDllHostInvocation/
+            Build/StringPointerLengthAbi/
+            Build/Stage7A/
+            Build/NC3B/SEH4B1/
+            Build/NC3B/SEH4C1/
+            Build/NC3B/SEH4C2A/
+            Build/NC3B/SEH4C2B1/
+            Build/NC3B/SEH4C2B2/
+            Build/NC3B/SEH4C2C/
+            Build/NC3B/SEH4C31/
+            Build/NC3B/SEH4C322B/
+            Build/NC3B/SEH4C323B/
+            Build/NC3B/PointerAbi/
+            Tests/Test-NC3B4C322B2NonleafCallback.ps1
+            Tests/Test-NC3B4C322B3CallbackHelperAbi.ps1
+            Tests/Test-NC3B4C322B1PointerAbi.ps1
+            Tests/Test-PeDllExports.ps1
+            Tests/Test-PeDllHostInvocation.ps1
+            Tests/Test-StringPointerLengthAbi.ps1
+            Docs/NC.3B.4C.3.2.2-B.1-Pointer-Parameter-ABI.md
+            Docs/NC.3B.4C.3.2.2-B-Nonleaf-Callback-Helper-ABI.md
+            Tests/NC3B4C31CatchScopeSelector.psm1
+            Tests/Test-NC3B4C31CatchScopeSelection.ps1
+            Tests/Validate-NC3B4C31CatchScopeSelection.py
+            Tests/Validate-NC3B4C31PowerShellSyntax.ps1
+            Schemas/NC3B/NC3B4C31-CatchScopeSelection-Evidence-v1.schema.json
+            Docs/NC.3B.4C.3.1-Windows-Catch-Scope-Selection.md
+            .github/workflows/nc3b4c3-1-windows-catch-scope-selection.yml
+            Build/NC3B/SEH4C3/
+            Stage0/NC3B4C1NativePersonality.ps1
+            Tests/Test-NC3B4C1NativePersonality.ps1
+            Tests/Test-NC3B4C2AHandlerLeaf.ps1
+            Tests/Test-NC3B4C2B1RaiseExceptionEmitter.ps1
+            Tests/Test-NC3B4C2B2WindowsRaiseException.ps1
+            Tests/Validate-NC3B4C2CPowerShellSyntax.ps1
+            Tests/Test-NC3B4C2CWindowsHandlerEntry.ps1
+            Tests/Validate-NC3B4C2CEvidence.py
+            Schemas/NC3B/NC3B4C2C-Windows-HandlerEntry-Evidence-v1.schema.json
+            Docs/NC.3B.4C.2C-Windows-HandlerEntry-Qualification.md
+            .github/workflows/nc3b4c2c-windows-handler-entry.yml
+            Tests/Test-NC3B4C3ApiImportAdmission.ps1
+            Tests/Validate-NC3B4C3ApiImportAdmission.py
+            Tests/Validate-NC3B4C3PowerShellSyntax.ps1
+            Schemas/NC3B/NC3B4C3ApiImportAdmission-Evidence-v1.schema.json
+            Docs/NC.3B.4C.3-OS-Mediated-Catch-Transfer-Plan.md
+            Docs/NC.3B.4C.3.0-RtlUnwindEx-SDK-and-Import-Admission.md
+            .github/workflows/nc3b4c3-windows-api-import-admission.yml
+            Tests/Validate-NC3B4C2B2Evidence.py
+            Schemas/NC3B/NC3B4C2B2-Windows-RaiseException-Evidence-v1.schema.json
+            Docs/NC.3B.4C.2B.2-Windows-RaiseException-Debugger-Qualification.md
+            .github/workflows/nc3b4c2b2-windows-raiseexception-debug.yml
+            Tests/Validate-NC3B4C1PersonalitySchemas.py
+            Tests/Validate-NC3B4C2B1Evidence.py
+            Schemas/NC3B/NC3B4C2B1-RaiseException-Emitter-Evidence-v1.schema.json
+            Docs/NC.3B.4C.2B.1-RaiseException-Import-Emitter.md
+            Stage0/NC3B3CPeExceptionIntegrate.ps1
+            Tools/SharnouPEVerify.ps1
+            Tools/NC3B3AOwnershipVerify.ps1
+            .github/workflows/nc3b4c322b2-nonleaf-callback.yml
+            .github/workflows/nc3b4c322b3-callback-helper-abi.yml
+            Stage0/SharnouCompiler.ps1
+            Docs/NC.3B.4C.1-Native-Windows-x64-SEH-Personality-ABI.md
+            Schemas/NC3B/Sharnou-SEH-Personality-ABI-v1.schema.json
+            Schemas/NC3B/Sharnou-SEH-Personality-ABI-v1.json
+            Schemas/NC3B/Native-SEH-Personality-Manifest-v1.schema.json
+            Schemas/NC3B/Native-SEH-Personality-Evidence-v1.schema.json
+            Docs/NC.3B.4B.1-EHANDLER-UHANDLER-Encoder-Integration.md
+            Docs/NC.3B.4B.2-SHAR-EH-DATA-V1-Serialization.md
+            Docs/NC.3B.4B.3-Independent-Raw-PE-SEH-Data-Verifier.md
+            Tests/NC3B4B3IndependentSEHVerifier.py
+            Tests/Test-NC3B4B4RtlVirtualUnwind.ps1
+            Docs/NC.3B.4B.4-Windows-RtlVirtualUnwind-HandlerData-Qualification.md
+            Tests/Validate-NC3B4B2Schemas.py
+            Stage0/NC3B4B2HandlerData.ps1
+            Schemas/NC3B/SHAR-EH-Scope-Map-v1.schema.json
+            Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v3.schema.json
+            Schemas/NC3B/PE-Runtime-Function-Link-Map-v3.schema.json
+            Schemas/NC3B/UNWIND-Handler-Map-v1.schema.json
+            Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v1.schema.json
+            Schemas/NC3B/PE-Runtime-Function-Link-Map-v1.schema.json
+            Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v2.schema.json
+            Schemas/NC3B/PE-Runtime-Function-Link-Map-v2.schema.json
+          if-no-files-found: warn
+          retention-days: 30
+){throw 'B.3 generated callback/helper call is not a decoded direct E8 rel32 call.'}
           if($e.runtime_direct_probe_executed -ne $true -or $e.runtime_direct_probe_is_not_windows_dispatcher_proof -ne $true -or $e.runtime_correct_order_return -ne 1){throw 'B.3 runtime observer-only direct ABI probe is missing or has an invalid disposition.'}
           if(@($e.runtime_sentinel_pointer_hex | Select-Object -Unique).Count -ne 4 -or $e.runtime_swapped_12_return -ne 0 -or $e.runtime_swapped_23_return -ne 0 -or $e.runtime_wrong_first_return -ne 0 -or $e.runtime_wrong_last_return -ne 0){throw 'B.3 runtime pointer identity/order evidence is incomplete.'}
           if($e.helper_call_shadow_space_bytes -ne 32 -or $e.helper_call_stack_allocation_bytes -ne 32 -or $e.helper_call_pre_call_rsp_mod16 -ne 0 -or $e.callback_body_rsp_mod16 -ne 0 -or $e.helper_body_rsp_mod16 -ne 0 -or $e.helper_call_stack_argument_bytes -ne 0){throw 'B.3 shadow-space or pre-CALL/body stack-alignment evidence is invalid.'}
