@@ -69,7 +69,7 @@ function Test-ScopeRecord {
     if ([int]$Scope.kind -notin @(1,2)) { return $false }
     if ([int]$Scope.flags -ne 0) { return $false }
     if ([int]$Scope.kind -eq 2 -and [UInt64]$Scope.filter_rva -ne 0) { return $false }
-    if ([UInt64]$Scope.parent_scope_index -eq 0xFFFFFFFF) {
+    if ([UInt64]$Scope.parent_scope_index -eq [UInt64]4294967295) {
         return ([int]$Scope.lexical_depth -eq 0)
     }
     $parentIndex = [int]$Scope.parent_scope_index
@@ -122,6 +122,7 @@ Require-Equal 'ehdata.max.scopes' $abi.handler_data_v1.maximum_scope_count 4096
 Require-Equal 'ehdata.count.formula' $abi.handler_data_v1.total_size_formula '32 + ScopeCount * 32'
 Require-Equal 'ehdata.scope.kind.catch' $abi.handler_data_v1.scope_fields[6].values.CATCH 1
 Require-Equal 'ehdata.scope.kind.cleanup' $abi.handler_data_v1.scope_fields[6].values.CLEANUP 2
+Require-Equal 'ehdata.parent-sentinel' $abi.handler_data_v1.parent_none_u32 ([UInt64]4294967295)
 Require-Equal 'filter.rva.offset' $abi.handler_data_v1.scope_fields[4].offset 16
 Require-Equal 'parent.index.offset' $abi.handler_data_v1.scope_fields[5].offset 20
 Require-Equal 'exception.transport' $abi.exception_transport_v1.mechanism 'RaiseException'
