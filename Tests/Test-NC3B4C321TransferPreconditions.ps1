@@ -60,7 +60,13 @@ try{
  $c31sha=Hash-File $c31ReportPath;$c30sha=Hash-File $c30ReportPath
  if($c31.source_commit -cne $head -or $c31.workflow_commit -cne $head -or $c31.failed -ne 0 -or $c31.result -cne 'PASS_C31_CATCH_SCOPE_SELECTION'){throw 'C3.1 inherited exact-head gate failed'}
  if($c30.source_commit -cne $head -or $c30.workflow_commit -cne $head -or $c30.failed -ne 0 -or $c30.result -cne 'PASS_C3_API_IMPORT_ADMISSION'){throw 'C3.0 inherited exact-head gate failed'}
- if($c31.qualified_c3_0_parent_commit -cne $c30Head -or $c30.qualified_parent_c2c -cne $c2cHead){throw 'C3.0/C3.1 accepted ancestry does not match'}
+ $actualC31Parent=[string]$c31.qualified_c3_0_parent_commit
+ $actualC30Parent=[string]$c30.qualified_parent_c2c
+ if(-not [string]::Equals($actualC31Parent,$c30Head,[StringComparison]::Ordinal) -or
+    -not [string]::Equals($actualC30Parent,$c2cHead,[StringComparison]::Ordinal)){
+     throw ("C3.0/C3.1 ancestry mismatch: C3.1->C3.0 actual='{0}' expected='{1}' ({2}/{3}); C3.0->C2C actual='{4}' expected='{5}' ({6}/{7})." -f
+        $actualC31Parent,$c30Head,$actualC31Parent.Length,$c30Head.Length,$actualC30Parent,$c2cHead,$actualC30Parent.Length,$c2cHead.Length)
+ }
  if($c31.windows_sdk_version -cne '10.0.26100.0' -or $c30.windows_sdk_version -cne '10.0.26100.0' -or
     $live.source_commit -cne $head -or $live.workflow_commit -cne $head -or $live.milestone -cne 'NC.3B.4C.3.2.1'){throw 'SDK/source/callback evidence binding invalid'}
  if($live.callback_return_disposition -cne 'ExceptionContinueSearch' -or $live.context_argument_source -cne 'CALLBACK_ARGUMENT_R8' -or
