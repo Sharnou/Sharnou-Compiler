@@ -7,12 +7,23 @@ param(
     [ValidateSet('Executable', 'DynamicLibrary')]
     [string] $OutputKind = 'Executable',
     [switch] $EnableInternalAbiTestIntrinsics,
+    [switch] $EnableNativeSehPersonality,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+$script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
+$script:NativeSehLeafDefinitions = @()
+if ($script:NativeSehPersonalityEnabled) {
+    if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehPersonality is supported only with -OutputKind DynamicLibrary.' }
+    $nativeSehModule = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B4C1NativePersonality.ps1'))
+    if (-not (Test-Path -LiteralPath $nativeSehModule -PathType Leaf)) { throw "NC.3B.4C.1 native personality module is missing: $nativeSehModule" }
+    . $nativeSehModule
+    $script:NativeSehLeafDefinitions = @(Get-NC3B4C1NativeLeafExports)
+}
 
 function Set-Bytes {
     param([byte[]] $Buffer, [int] $Offset, [byte[]] $Bytes)
@@ -1792,9 +1803,17 @@ $script:SourceDisplay = $sourceFullPath
 $rootModule = Load-Module -Path $sourceFullPath -IsRoot $true
 foreach ($module in $script:Modules) { $script:SourceDisplay = $module.Path; Collect-FunctionHeaders -Module $module }
 $exportedFunctions = @($script:Functions.Values | Where-Object { $_.Exported })
-if ($script:OutputKind -eq 'Executable' -and $exportedFunctions.Count -gt 0) { Throw-SourceError -Line 1 -Column 1 -Message 'export fn declarations require -OutputKind DynamicLibrary.' }
+if ($script:OutputKind -eq 'Executable' -and ($exportedFunctions.Count -gt 0 -or $script:NativeSehPersonalityEnabled)) {
+    Throw-SourceError -Line 1 -Column 1 -Message 'Dynamic-library exports and the native SEH personality profile require -OutputKind DynamicLibrary.'
+}
 if ($script:OutputKind -eq 'DynamicLibrary') {
-    if ($exportedFunctions.Count -eq 0) { throw 'DynamicLibrary output requires at least one explicit export fn declaration.' }
+    if ($exportedFunctions.Count -eq 0) { throw 'DynamicLibrary output requires at least one explicit export fn declaration; the SEH leaf profile does not replace the owned language-function baseline.' }
+    if ($script:NativeSehPersonalityEnabled) {
+        $reservedNativeNames=@('SharnouSehPersonality','SharnouSehAbiProbe','SharnouSehStackProbe')
+        foreach ($reservedName in $reservedNativeNames) {
+            if ($script:Functions.ContainsKey($reservedName)) { throw "Function symbol '$reservedName' is reserved for the NC.3B.4C.1 native SEH leaf profile." }
+        }
+    }
     foreach ($exported in $exportedFunctions) {
         $script:SourceDisplay = $exported.ModulePath
         if ($exported.Name -notmatch '^[A-Za-z_][A-Za-z0-9_]{0,127}$') { Throw-SourceError -Line 1 -Column 1 -Message ("Export name '{0}' is not a valid ASCII identifier." -f $exported.Name) }
@@ -1887,6 +1906,26 @@ $workerStart = $script:Code.Count
 Mark-CodeLabel -Label '__sharnou_worker'
 Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0,0xC3)) # return DWORD 0
 $script:LeafCodeRanges.Add([pscustomobject]@{ symbol='__sharnou_worker'; kind='leaf_callback'; code_start_offset=$workerStart; code_end_offset=$script:Code.Count; required_properties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber') })
+if ($script:NativeSehPersonalityEnabled) {
+    foreach ($leafDefinition in $script:NativeSehLeafDefinitions) {
+        $leafStart = $script:Code.Count
+        Mark-CodeLabel -Label ([string]$leafDefinition.label)
+        Emit-Bytes -Bytes ([byte[]]$leafDefinition.bytes)
+        $leafEnd = $script:Code.Count
+        if (($leafEnd - $leafStart) -ne [int]$leafDefinition.expected_size_bytes) {
+            throw "NC.3B.4C.1 leaf '$($leafDefinition.symbol)' emitted an unexpected byte count."
+        }
+        $script:LeafCodeRanges.Add([pscustomobject]@{
+            symbol=[string]$leafDefinition.symbol
+            kind=[string]$leafDefinition.kind
+            code_start_offset=$leafStart
+            code_end_offset=$leafEnd
+            required_properties=@('no_call','no_stack_adjustment','no_nonvolatile_clobber','win64_native_leaf')
+        })
+        $leafDefinition | Add-Member -NotePropertyName code_start_offset -NotePropertyValue ([int]$leafStart)
+        $leafDefinition | Add-Member -NotePropertyName code_end_offset -NotePropertyValue ([int]$leafEnd)
+    }
+}
 $codeBytes = $script:Code.ToArray()
 if ($codeBytes.Length -le 0) { throw 'Generated .text section is empty.' }
 if ($script:OutputKind -eq 'DynamicLibrary' -and @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' }).Count -gt 0) {
@@ -1909,7 +1948,13 @@ $relocRva = [UInt32]([long]$idataRva + [long]$idataVirtualSpan)
 $edataRva = [UInt32]([long]$relocRva + [long]$relocVirtualSpan)
 $edataBytes = [byte[]]@(); $edataVirtualSpan = [UInt32]0; $exportDirectorySize = [UInt32]0
 if ($script:OutputKind -eq 'DynamicLibrary') {
-    $exportNames = [string[]]@($exportedFunctions | ForEach-Object { [string]$_.Name })
+    $exportTargets=[Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+    foreach ($exported in $exportedFunctions) { $exportTargets.Add([string]$exported.Name,[string]$exported.Label) }
+    foreach ($leafDefinition in $script:NativeSehLeafDefinitions) {
+        if ($exportTargets.ContainsKey([string]$leafDefinition.symbol)) { throw "Duplicate DLL export symbol '$($leafDefinition.symbol)'." }
+        $exportTargets.Add([string]$leafDefinition.symbol,[string]$leafDefinition.label)
+    }
+    $exportNames = [string[]]@($exportTargets.Keys)
     [Array]::Sort($exportNames, [StringComparer]::Ordinal)
     $exportCount = $exportNames.Length
     if ($exportCount -le 0 -or $exportCount -gt 4096) { throw "Unsupported DLL export count: $exportCount." }
@@ -1930,9 +1975,10 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
     Set-U32 -Buffer $edataBytes -Offset 36 -Value ([UInt32]([long]$edataRva + [long]$ordinalsOffset))
     Set-AsciiZ -Buffer $edataBytes -Offset $moduleNameOffset -Value $moduleName
     for ($exportIndex = 0; $exportIndex -lt $exportCount; $exportIndex++) {
-        $exportName = $exportNames[$exportIndex]; $function = $script:Functions[$exportName]
-        if (-not $script:CodeLabels.ContainsKey([string]$function.Label)) { throw "Missing export target label '$exportName'." }
-        $functionRva = [UInt32]([long]$textRva + [long]$script:CodeLabels[[string]$function.Label])
+        $exportName = $exportNames[$exportIndex]
+        $targetLabel=[string]$exportTargets[$exportName]
+        if (-not $script:CodeLabels.ContainsKey($targetLabel)) { throw "Missing export target label '$exportName' -> '$targetLabel'." }
+        $functionRva = [UInt32]([long]$textRva + [long]$script:CodeLabels[$targetLabel])
         Set-U32 -Buffer $edataBytes -Offset ($functionsOffset + (4 * $exportIndex)) -Value $functionRva
         Set-U32 -Buffer $edataBytes -Offset ($namesOffset + (4 * $exportIndex)) -Value ([UInt32]([long]$edataRva + [long]$nameOffsets[$exportName]))
         Set-U16 -Buffer $edataBytes -Offset ($ordinalsOffset + (2 * $exportIndex)) -Value ([UInt16]$exportIndex)
@@ -2230,6 +2276,55 @@ $ledger = [pscustomobject][ordered]@{
 $ledgerJson = $ledger | ConvertTo-Json -Depth 16
 [System.IO.File]::WriteAllText($ownershipLedgerPath, $ledgerJson, [System.Text.UTF8Encoding]::new($false))
 
+$nativeSehManifestPath=$outputFullPath+'.native-seh-personality.json'
+if ($script:NativeSehPersonalityEnabled) {
+    $nativeLeafRecords=[Collections.Generic.List[object]]::new()
+    foreach ($leafDefinition in $script:NativeSehLeafDefinitions) {
+        $leafBytes=[byte[]]$leafDefinition.bytes
+        $leafSha=[Security.Cryptography.SHA256]::Create()
+        try { $leafDigest=([BitConverter]::ToString($leafSha.ComputeHash($leafBytes))).Replace('-','').ToLowerInvariant() }
+        finally { $leafSha.Dispose() }
+        $nativeLeafRecords.Add([pscustomobject][ordered]@{
+            symbol=[string]$leafDefinition.symbol
+            kind=[string]$leafDefinition.kind
+            label=[string]$leafDefinition.label
+            code_start_offset=[int]$leafDefinition.code_start_offset
+            code_end_offset=[int]$leafDefinition.code_end_offset
+            rva=[UInt32]([UInt64]0x1000+[UInt64]$leafDefinition.code_start_offset)
+            size_bytes=$leafBytes.Length
+            bytes_hex=([BitConverter]::ToString($leafBytes)).Replace('-','').ToLowerInvariant()
+            sha256=$leafDigest
+            argument_registers=@($leafDefinition.argument_registers)
+            return_contract=[string]$leafDefinition.return_contract
+        })
+    }
+    $nativeSehManifest=[pscustomobject][ordered]@{
+        schema_version=1
+        profile_id='SHARNOU-WIN64-SEH-PERSONALITY-LEAF-V1'
+        source_commit=$sourceCommit.ToLowerInvariant()
+        image_kind='DynamicLibrary'
+        machine='AMD64'
+        pointer_width_bits=64
+        calling_convention='Windows-x64'
+        exports=$nativeLeafRecords.ToArray()
+        ordinary_language_export_count=$exportedFunctions.Count
+        text_rva=[UInt32]0x1000
+        text_size_bytes=[int]$codeBytes.Length
+        text_sha256=$textDigest
+        direct_callback_test_profile='ENABLED_BY_TEST_ONLY'
+        dispatcher_invocation_enabled=$false
+        native_dispatch_enabled=$false
+        filters_enabled=$false
+        catch_transfer_enabled=$false
+        cleanup_execution_enabled=$false
+        cpuid_executed=$false
+        xgetbv_executed=$false
+    }
+    [IO.File]::WriteAllText($nativeSehManifestPath,($nativeSehManifest|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+} elseif (Test-Path -LiteralPath $nativeSehManifestPath) {
+    Remove-Item -LiteralPath $nativeSehManifestPath -Force
+}
+
 # NC.3B.3B creates relocation-independent UNWIND_INFO sidecars only. It does not
 # modify the linked PE image or emit .pdata/.xdata/Exception Directory entries.
 $ownershipVerifierPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\NC3B3AOwnershipVerify.ps1'))
@@ -2253,7 +2348,7 @@ try {
     & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit
     if (-not (Test-Path -LiteralPath $unwindLinkMapPath -PathType Leaf)) { throw 'NC.3B.3C integration did not produce its required function link map.' }
 } catch {
-    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'))) {
+    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath)) {
         if (Test-Path -LiteralPath $failedOutput) { Remove-Item -LiteralPath $failedOutput -Force -ErrorAction SilentlyContinue }
     }
     throw ("Linked image rejected because NC.3B.3B metadata encoding failed: {0}" -f $_.Exception.Message)
