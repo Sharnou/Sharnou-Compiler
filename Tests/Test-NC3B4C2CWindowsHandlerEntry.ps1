@@ -1075,10 +1075,14 @@ $recursiveImage=New-C2CRecursiveImage
 
 $control=Invoke-C2CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $baseImageMetadata -ExpectedHandlerEntries 0 -NoRaiseChild
 $controlDiskHash=(Get-FileHash -LiteralPath $baseImageMetadata.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+$controlModuleBase=[UInt64]::Parse($control.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
+$controlOwnerAddress=if($null -ne $control.marker){[UInt64]::Parse($control.marker.owner_export_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)}else{[UInt64]0}
 $controlMarkerValid=$null -ne $control.marker -and
     $control.marker.dll_path -ceq [IO.Path]::GetFullPath($baseImageMetadata.Path) -and
-    [UInt64]::Parse($control.marker.module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -eq
-      [UInt64]::Parse($control.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
+    [UInt32]$control.marker.pid -eq $control.process_id -and
+    [UInt64]::Parse($control.marker.module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -eq $controlModuleBase -and
+    $controlOwnerAddress -ge $controlModuleBase -and $controlOwnerAddress -lt ($controlModuleBase+[UInt64]$baseImageMetadata.ImageSize) -and
+    $control.marker.iat_target_hex -ceq $control.marker.kernel32_raiseexception_hex
 Record-Result 'No-raise control loads the exact DLL, installs the child-memory HandlerRVA INT3, exits zero and observes zero handler entries' (
     $control.exit_seen -and $control.exit_code -eq '0x00000000' -and
     $control.target_module_matched -and $control.handler_patch_installed -and
@@ -1086,6 +1090,7 @@ Record-Result 'No-raise control loads the exact DLL, installs the child-memory H
     $control.application_exception_count -eq 0 -and $null -eq $control.first_chance -and
     $null -eq $control.last_chance -and $controlMarkerValid
 )
+Record-Result 'No-raise control verifies loaded owner export, path, IAT target and child process identity' $controlMarkerValid
 Record-Result 'No-raise control does not mutate the on-disk DLL and leaves the parent debugger alive' (
     $controlDiskHash -ceq $baseImageMetadata.Sha256 -and
     [Diagnostics.Process]::GetCurrentProcess().Id -eq $parentProcessId
@@ -1095,13 +1100,19 @@ $single=Invoke-C2CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Imag
 $singleBase=[UInt64]::Parse($single.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
 $singleExpectedAddress=$singleBase+[UInt64]$baseImageMetadata.HandlerRva
 $singleAddressValid=$singleExpectedAddress -eq [UInt64]::Parse($single.handler_address_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
-$singleMarkerValid=$null -ne $single.marker -and [UInt32]$single.marker.worker_thread_id -eq $single.native_worker_thread_id -and
+$singleModuleBase=[UInt64]::Parse($single.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
+$singleOwnerAddress=if($null -ne $single.marker){[UInt64]::Parse($single.marker.owner_export_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)}else{[UInt64]0}
+$singleMarkerValid=$null -ne $single.marker -and [UInt32]$single.marker.pid -eq $single.process_id -and
+    $single.marker.dll_path -ceq [IO.Path]::GetFullPath($baseImageMetadata.Path) -and
+    [UInt32]$single.marker.worker_thread_id -eq $single.native_worker_thread_id -and
+    $singleOwnerAddress -ge $singleModuleBase -and $singleOwnerAddress -lt ($singleModuleBase+[UInt64]$baseImageMetadata.ImageSize) -and
     $single.marker.iat_target_hex -ceq $single.marker.kernel32_raiseexception_hex
 $singleExceptionValid=Test-C2CExceptionPair -Run $single -ExpectedEntries 1
 Record-Result 'One actual generated EHANDLER owner frame produces exactly one HandlerRVA entry and one EAX=1 single-step' (
     $singleExceptionValid -and $singleAddressValid -and $single.handler_entry_count -eq 1 -and
     $single.single_step_count -eq 1 -and $singleMarkerValid -and $single.native_worker_thread_id -eq $single.exception_thread_id
 )
+Record-Result 'Single-frame child verifies loaded owner export, path, PID, native worker and RaiseException IAT identity' $singleMarkerValid
 Record-Result 'Single-frame dispatch consumes exactly one verified HandlerRVA INT3 and forwards the original exception both times' (
     @($single.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_entry_observed') -and $_.handler_entry_observed -eq $true -and $_.exception_address_hex -ceq $single.handler_address_hex -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 1 -and
     @($single.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'exception_code') -and $_.exception_code -ceq '0xE0530001' -and $_.continue_status -ceq '0x80010001' -and $_.continue_succeeded}).Count -eq 2 -and
@@ -1112,13 +1123,19 @@ $multi=Invoke-C2CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image
 $multiBase=[UInt64]::Parse($multi.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
 $multiExpectedAddress=$multiBase+[UInt64]$recursiveImage.HandlerRva
 $multiAddressValid=$multiExpectedAddress -eq [UInt64]::Parse($multi.handler_address_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
-$multiMarkerValid=$null -ne $multi.marker -and [UInt32]$multi.marker.worker_thread_id -eq $multi.native_worker_thread_id -and
+$multiModuleBase=[UInt64]::Parse($multi.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
+$multiOwnerAddress=if($null -ne $multi.marker){[UInt64]::Parse($multi.marker.owner_export_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)}else{[UInt64]0}
+$multiMarkerValid=$null -ne $multi.marker -and [UInt32]$multi.marker.pid -eq $multi.process_id -and
+    $multi.marker.dll_path -ceq [IO.Path]::GetFullPath($recursiveImage.Path) -and
+    [UInt32]$multi.marker.worker_thread_id -eq $multi.native_worker_thread_id -and
+    $multiOwnerAddress -ge $multiModuleBase -and $multiOwnerAddress -lt ($multiModuleBase+[UInt64]$recursiveImage.ImageSize) -and
     $multi.marker.iat_target_hex -ceq $multi.marker.kernel32_raiseexception_hex
 $multiExceptionValid=Test-C2CExceptionPair -Run $multi -ExpectedEntries 2
 Record-Result 'Two simultaneously active recursive EHANDLER frames produce exactly two HandlerRVA entries and two ExceptionContinueSearch results' (
     $multiExceptionValid -and $multiAddressValid -and $multi.handler_entry_count -eq 2 -and
     $multi.single_step_count -eq 2 -and $multiMarkerValid -and $multi.native_worker_thread_id -eq $multi.exception_thread_id
 )
+Record-Result 'Recursive child verifies its distinct loaded owner export, path, PID, native worker and RaiseException IAT identity' $multiMarkerValid
 Record-Result 'Recursive multi-frame search order is original first chance, inner entry/return, outer entry/return, then last chance' (
     (Test-C2CExceptionPair -Run $multi -ExpectedEntries 2) -and
     @($multi.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_entry_observed') -and $_.handler_entry_observed -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 2 -and
@@ -1158,7 +1175,15 @@ $report=[pscustomobject][ordered]@{
     passed=$script:passed;failed=$script:failed;total=($script:passed+$script:failed);assertions=@($script:assertions.ToArray())
     implementation_parent_commit='e124473d9d7402dd977ce30bf5192c56f3125cbd'
     c2b2_report_result=$c2b2.result;c2b2_report_head=$c2b2.source_commit
+    c2b2_final_pe_sha256=$c2b2.c2b1_final_pe_sha256
     c2b1_base_pe_sha256=$baseImageMetadata.Sha256;c2c_recursive_pe_sha256=$recursiveImage.Sha256
+    base_handler_data_size_bytes=$baseImageMetadata.HandlerDataSize;base_handler_scope_count=$baseImageMetadata.HandlerScopeCount
+    recursive_handler_data_size_bytes=$recursiveImage.HandlerDataSize;recursive_handler_scope_count=$recursiveImage.HandlerScopeCount
+    recursive_owner_self_call_count=$recursiveImage.OwnerSelfCallCount
+    parent_process_id=$parentProcessId
+    control_child_process_id=$control.process_id;single_child_process_id=$single.process_id;multi_child_process_id=$multi.process_id
+    single_exception_thread_id=$single.exception_thread_id;multi_exception_thread_id=$multi.exception_thread_id
+    single_native_worker_thread_id=$single.native_worker_thread_id;multi_native_worker_thread_id=$multi.native_worker_thread_id
     imported_dll='KERNEL32.dll';imported_symbol='RaiseException'
     base_iat_rva=('0x{0:X8}' -f $baseImageMetadata.IatRva);recursive_iat_rva=('0x{0:X8}' -f $recursiveImage.IatRva)
     base_handler_rva=('0x{0:X8}' -f $baseImageMetadata.HandlerRva);recursive_handler_rva=('0x{0:X8}' -f $recursiveImage.HandlerRva)
@@ -1175,6 +1200,9 @@ $report=[pscustomobject][ordered]@{
     no_raise_target_module_base_hex=$control.target_module_base_hex
     single_target_module_base_hex=$single.target_module_base_hex
     multi_target_module_base_hex=$multi.target_module_base_hex
+    no_raise_module_identity_verified=$controlMarkerValid
+    single_module_identity_verified=$singleMarkerValid
+    multi_module_identity_verified=$multiMarkerValid
     single_handler_address_hex=$single.handler_address_hex;multi_handler_address_hex=$multi.handler_address_hex
     single_first_chance=$single.first_chance;single_last_chance=$single.last_chance
     multi_first_chance=$multi.first_chance;multi_last_chance=$multi.last_chance
