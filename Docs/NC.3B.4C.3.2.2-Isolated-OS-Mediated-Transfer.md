@@ -148,3 +148,21 @@ These milestones are generated as a dependency plan, not authorized for implemen
 - C3.2.2: GENERATED / AUTHORIZED TO IMPLEMENT / NOT STARTED / NOT QUALIFIED.
 - C3.2.3 and C3.2.4: GENERATED PLANNING ONLY / NOT AUTHORIZED.
 - Production exception dispatch, cleanup, exception-object lifecycle, CPUID and XGETBV: DISABLED / OUT OF SCOPE.
+
+## 12. Mandatory implementation audit amendment — continuation and callback ABI gates
+
+This amendment supersedes any interpretation of the earlier landing-point and 48-byte call-area text that would permit an API call before the following proofs exist.
+
+### 12.1 TargetIp must be a proven continuation for TargetFrame
+
+The C3.2.1 evidence establishes that the selected HandlerBeginRva is a uniquely owned executable function entry. It does not, by itself, establish that this entry is a valid continuation for the selected TargetFrame or that its post-unwind stack state matches the destination's entry contract. Microsoft's API documentation defines TargetIp as the continuation address of the unwind and TargetFrame as the target call frame.
+
+Before invocation, the C3.2.2 implementation must prove the exact continuation instruction, its target-frame relationship, instruction-boundary identity, expected RSP and register state, return/termination contract, and absence of cleanup/UHANDLER entry. Same-image membership, executable permission, and an ordinary ownership/.pdata match are necessary but not sufficient. The selected C3.1 handler entry remains a candidate until this proof is independently accepted.
+
+### 12.2 The C3.2.1 48-byte reservation is not a callback-entry template
+
+C3.2.1's 48-byte (0x30) call area was proven from a compiler-owned function body with RSP mod 16 = 0. Do not transplant that sequence into a raw PEXCEPTION_ROUTINE callback entry. A direct callback implementation must independently establish legal stack alignment and reserve the shadow/stack argument area plus any required padding; alternatively, tail-transfer to a compiler-owned nonleaf helper with legal prologue/epilogue and verified .pdata/.xdata. In either design, independently verify the final raw callsite alignment and the six actual argument locations.
+
+### 12.3 Current implementation status
+
+The accepted C3.2.1 personality remains return-only (or the C3.1 observer trap), and its RtlUnwindEx path remains a non-executed marker/import probe. C3.2.2 must introduce a distinct opt-in runtime invocation path without changing the C3.1/default personality behavior. Until sections 12.1 and 12.2 are closed, no RtlUnwindEx invocation is permitted, even in the disposable child.
