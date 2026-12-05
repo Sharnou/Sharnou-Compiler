@@ -521,10 +521,21 @@ function Read-FinalImage([string]$DllPath) {
     if($raiseCall.final_pe_sha256 -cne $peHash -or $unwindCall.final_pe_sha256 -cne $peHash -or $link.pe_sha256 -cne $peHash){
         throw 'C3.1 PE hash differs from one or more callsite/link sidecars.'
     }
-    if($nativeManifest.source_commit -cne $sourceHead -or -not [bool]$nativeManifest.catch_scope_selection_test_enabled -or
-       $nativeManifest.api_invocation_enabled -eq $true -or $nativeManifest.native_dispatch_enabled -or
-       $nativeManifest.catch_transfer_enabled -or $nativeManifest.cleanup_execution_enabled -or
-       $nativeManifest.cpuid_executed -or $nativeManifest.xgetbv_executed){throw 'C3.1 native personality manifest does not identify the explicit observer-only test profile.'}
+    if([int]$nativeManifest.schema_version -ne 1 -or
+       $nativeManifest.profile_id -cne 'SHARNOU-WIN64-SEH-PERSONALITY-LEAF-V1' -or
+       $nativeManifest.source_commit -cne $sourceHead -or
+       $nativeManifest.image_kind -cne 'DynamicLibrary' -or
+       -not [bool]$nativeManifest.catch_scope_selection_test_enabled -or
+       $nativeManifest.direct_callback_test_profile -cne 'ENABLED_BY_TEST_ONLY' -or
+       $nativeManifest.dispatcher_invocation_enabled -ne $false -or
+       $nativeManifest.native_dispatch_enabled -ne $false -or
+       $nativeManifest.filters_enabled -ne $false -or
+       $nativeManifest.catch_transfer_enabled -ne $false -or
+       $nativeManifest.cleanup_execution_enabled -ne $false -or
+       $nativeManifest.cpuid_executed -ne $false -or
+       $nativeManifest.xgetbv_executed -ne $false){
+        throw 'C3.1 native personality manifest does not identify the explicit observer-only test profile or enable a disabled behavior.'
+    }
     $manifestPersonality=@($nativeManifest.exports|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'})
     if($manifestPersonality.Count -ne 1 -or $manifestPersonality[0].bytes_hex -cne 'b801000000ccc3' -or $manifestPersonality[0].size_bytes -ne 7){
         throw 'C3.1 native personality manifest does not bind the exact MOV EAX,1; INT3; RET observer leaf.'
