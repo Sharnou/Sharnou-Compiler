@@ -2605,6 +2605,7 @@ if ($script:NativeSehPersonalityEnabled) {
         text_size_bytes=[int]$codeBytes.Length
         text_sha256=$textDigest
         direct_callback_test_profile='ENABLED_BY_TEST_ONLY'
+        catch_scope_selection_test_enabled=$script:NativeSehCatchScopeSelectionTestEnabled
         dispatcher_invocation_enabled=$false
         native_dispatch_enabled=$false
         filters_enabled=$false
