@@ -20,6 +20,10 @@ DLL = BUILD / "CatchTransferImportOwner.dll"
 RAISE_REPORT = Path(str(DLL) + ".native-seh-raiseexception-callsite.json")
 UNWIND_REPORT = Path(str(DLL) + ".native-seh-rtlunwindex-callsite.json")
 PARENT_C2C = "2035d416bc5997175ad9a6f126fd1832d0db5dd9"
+C2C_REPORT = ROOT / "Build" / "NC3B" / "SEH4C2C" / "c2c-windows-handler-entry-evidence.json"
+C2B1_DLL = BUILD / "C2B1Baseline.dll"
+DEFAULT_DLL = BUILD / "DefaultNoImport.dll"
+DEFAULT_REPEAT_DLL = BUILD / "DefaultNoImport-repeat.dll"
 EXPECTED_IMPORTS = ["RaiseException", "RtlUnwindEx"]
 EXPECTED_PREFIX = bytes.fromhex("31c031c931d24531c04531c94883ec3048894424204889442428")
 EXPECTED_POST_CALL = bytes.fromhex("4883c43031c0")
@@ -255,6 +259,77 @@ def verify_callsite(pe: bytes, sections: list[dict[str, int]], text: dict[str, i
             fail("RaiseException sidecar import identity is invalid")
 
 
+
+def parse_legacy_profile(path: Path, profile: str) -> None:
+    data = path.read_bytes()
+    if len(data) < 512 or data[:2] != b"MZ":
+        fail(f"{profile} preservation PE is not an MZ image")
+    peoff = u32(data, 0x3C)
+    if peoff < 0x40 or peoff + 24 > len(data) or data[peoff:peoff + 4] != b"PE\x00\x00":
+        fail(f"{profile} preservation PE signature is invalid")
+    if u16(data, peoff + 4) != 0x8664:
+        fail(f"{profile} preservation PE is not AMD64")
+    section_count = u16(data, peoff + 6)
+    optional_size = u16(data, peoff + 20)
+    optional = peoff + 24
+    if optional_size < 0xF0 or optional + optional_size > len(data) or u16(data, optional) != 0x20B:
+        fail(f"{profile} preservation PE is not PE32+")
+    table = optional + optional_size
+    if table + section_count * 40 > len(data):
+        fail(f"{profile} preservation section table exceeds file bounds")
+    sections: dict[str, dict[str, int]] = {}
+    for index in range(section_count):
+        offset = table + index * 40
+        name = data[offset:offset + 8].split(b"\x00", 1)[0].decode("ascii", errors="strict")
+        sections[name] = {
+            "rva": u32(data, offset + 12),
+            "raw_size": u32(data, offset + 16),
+            "raw_pointer": u32(data, offset + 20),
+            "characteristics": u32(data, offset + 36),
+        }
+    idata = sections.get(".idata")
+    if idata is None:
+        fail(f"{profile} preservation PE has no .idata section")
+    start = idata["raw_pointer"]
+    end = start + idata["raw_size"]
+    if start < 0 or end > len(data) or end - start != 0x200:
+        fail(f"{profile} preservation .idata raw extent is not the exact 0x200-byte section")
+    raw_idata = data[start:end]
+    import_rva, import_size = struct.unpack_from("<II", data, optional + 120)
+    iat_rva, iat_size = struct.unpack_from("<II", data, optional + 208)
+    if profile == "default":
+        if (import_rva, import_size, iat_rva, iat_size) != (0, 0, 0, 0):
+            fail("default no-opt-in DLL leaked import or IAT data directories")
+        if any(raw_idata):
+            fail("default no-opt-in DLL .idata is not fully zero-filled")
+        if idata["characteristics"] != 0x40000040:
+            fail("default no-opt-in DLL .idata is not read-only/non-executable")
+        return
+
+    if (import_rva, import_size, iat_rva, iat_size) != (
+        idata["rva"], 0x28, idata["rva"] + 0x80, 0x10
+    ):
+        fail("C2B.1 single-import data directories no longer match the frozen profile")
+    descriptor = start
+    oft, timestamp, forwarder, name_rva, first_thunk = struct.unpack_from("<IIIII", data, descriptor)
+    if (oft, timestamp, forwarder, name_rva, first_thunk) != (
+        idata["rva"] + 0xA0, 0, 0, idata["rva"] + 0x40, idata["rva"] + 0x80
+    ):
+        fail("C2B.1 descriptor no longer matches its one-import contract")
+    if data[descriptor + 20:descriptor + 40] != bytes(20):
+        fail("C2B.1 null descriptor is not fully zero")
+    ilt = (u64(data, start + 0xA0), u64(data, start + 0xA8))
+    iat = (u64(data, start + 0x80), u64(data, start + 0x88))
+    expected = (idata["rva"] + 0x60, 0)
+    if ilt != expected or iat != expected:
+        fail("C2B.1 ILT/IAT changed from exactly one RaiseException thunk")
+    dll = c_string(data, start + 0x40, 13, "C2B.1 DLL name")
+    symbol = c_string(data, start + 0x62, 15, "C2B.1 RaiseException import")
+    if dll != "KERNEL32.dll" or symbol != "RaiseException" or u16(data, start + 0x60) != 0:
+        fail("C2B.1 one-import profile is no longer exactly KERNEL32.dll!RaiseException")
+    if idata["characteristics"] != 0xC0000040:
+        fail("C2B.1 .idata is not read/write/non-executable")
+
 def main() -> int:
     report = load_json(EVIDENCE)
     schema = load_json(SCHEMA)
@@ -282,8 +357,8 @@ def main() -> int:
         fail("C3.0 does not name the exact C2C-qualified parent")
     if report["total"] != report["passed"] + report["failed"] or report["passed"] != report["total"]:
         fail("assertion accounting is inconsistent")
-    if report["mutation_rejections"] < 12:
-        fail("C3.0 did not reject the minimum adversarial import mutation corpus")
+    if report["mutation_rejections"] < 20:
+        fail("C3.0 did not reject the required 20-case adversarial import mutation corpus")
 
     for path, expected_hash, label in (
         (DLL, report["final_pe_sha256"], "final PE"),
@@ -294,10 +369,18 @@ def main() -> int:
             fail(f"{label} SHA-256 differs from the C3.0 evidence record")
 
     header_path = Path(report["winnt_header_path"])
+    winternl_path = Path(report["winternl_header_path"])
     if sha256(header_path) != report["winnt_header_sha256"]:
         fail("installed Windows SDK winnt.h bytes no longer match the captured SHA-256")
-    if report["windows_sdk_version"] != "10.0.26100.0":
-        fail("SDK version is not the pinned Windows Server 2025 SDK")
+    if sha256(winternl_path) != report["winternl_header_sha256"]:
+        fail("installed Windows SDK Winternl.h bytes no longer match the captured SHA-256")
+    if report["windows_sdk_version"] != "10.0.26100.0" or report["pointer_width_bits"] != 64:
+        fail("SDK version or native pointer width differs from the pinned Windows x64 contract")
+    if not str(report["sdk_include_root"]).endswith(report["windows_sdk_version"]):
+        fail("SDK include root does not terminate at the reported SDK version")
+    for owner_key in ("exception_record_definition_header", "context_definition_header", "unwind_history_table_definition_header"):
+        if report[owner_key] not in ("um/winnt.h", "Winternl.h"):
+            fail(f"{owner_key} does not identify a captured SDK header")
     declaration = report["rtlunwindex_declaration"]
     expected_types = (
         "PVOID TargetFrame", "PVOID TargetIp", "PEXCEPTION_RECORD ExceptionRecord",
@@ -307,6 +390,32 @@ def main() -> int:
         fail("reported RtlUnwindEx declaration does not contain the six exact SDK parameter types")
     if "RtlUnwind" not in report["rtlunwind_declaration"]:
         fail("the four-argument RtlUnwind alternative was not captured for comparison")
+    rtw = report["rtlunwind_declaration"]
+    try:
+        rtw_args = rtw[rtw.index("(") + 1:rtw.rindex(")")].split(",")
+        rtl_ex_args = declaration[declaration.index("(") + 1:declaration.rindex(")")].split(",")
+    except ValueError:
+        fail("SDK unwind declarations are malformed")
+    if len(rtw_args) != 4 or len(rtl_ex_args) != 6:
+        fail("SDK RtlUnwind / RtlUnwindEx parameter-count comparison is incorrect")
+
+    c2c_report = load_json(C2C_REPORT)
+    if sha256(C2C_REPORT) != report["c2c_report_sha256"]:
+        fail("C2C predecessor report SHA-256 differs from the C3.0 evidence")
+    if (c2c_report.get("source_commit") != actual_head or c2c_report.get("workflow_commit") != actual_head or
+            c2c_report.get("result") != "PASS_C2C_WINDOWS_HANDLER_ENTRY" or c2c_report.get("failed") != 0):
+        fail("C2C predecessor evidence is not independently bound to this exact source/workflow head")
+
+    if sha256(C2B1_DLL) != report["c2b1_single_import_pe_sha256"]:
+        fail("C2B.1 one-import preservation PE hash differs from the report")
+    parse_legacy_profile(C2B1_DLL, "c2b1")
+    if sha256(DEFAULT_DLL) != report["default_dynamic_library_sha256"]:
+        fail("default no-import DLL hash differs from the report")
+    if sha256(DEFAULT_REPEAT_DLL) != report["default_dynamic_library_repeat_sha256"]:
+        fail("repeated default no-import DLL hash differs from the report")
+    if report["default_dynamic_library_sha256"] != report["default_dynamic_library_repeat_sha256"]:
+        fail("default no-opt-in DLL is not byte-deterministic across repeated builds")
+    parse_legacy_profile(DEFAULT_DLL, "default")
 
     pe_bytes = DLL.read_bytes()
     pe = parse_pe_and_imports(pe_bytes)
