@@ -45,13 +45,13 @@ function Parse-SdkDeclaration([string]$HeaderText,[string]$Symbol,[int]$Expected
  if($ExpectedParameterCount -lt 1 -or $ExpectedParameterCount -gt 16){throw 'SDK declaration expected parameter count is outside the bounded range.'}
  $escaped=[regex]::Escape($Symbol)
  $pattern='(?is)\bNTSYSAPI\s+VOID\s+NTAPI\s+'+$escaped+'\s*\((?<parameters>.*?)\)\s*;'
- $matches=[regex]::Matches($HeaderText,$pattern)
- if($matches.Count -lt 1 -or $matches.Count -gt 16){throw "Expected 1..16 SDK NTSYSAPI VOID NTAPI $Symbol declarations; found $($matches.Count)."}
+ $declarationMatches=[regex]::Matches($HeaderText,$pattern)
+ if($declarationMatches.Count -lt 1 -or $declarationMatches.Count -gt 16){throw "Expected 1..16 SDK NTSYSAPI VOID NTAPI $Symbol declarations; found $($declarationMatches.Count)."}
  $signatures=[Collections.Generic.List[string]]::new()
  $typedHistoryCount=0;$opaqueHistoryCount=0
  $expectedRtlUnwindExPrefix=@('PVOID TargetFrame','PVOID TargetIp','PEXCEPTION_RECORD ExceptionRecord','PVOID ReturnValue','PCONTEXT ContextRecord')
  $expectedRtlUnwind=@('PVOID TargetFrame','PVOID TargetIp','PEXCEPTION_RECORD ExceptionRecord','PVOID ReturnValue')
- foreach($match in $matches){
+ foreach($match in $declarationMatches){
   $raw=$match.Groups['parameters'].Value
   $raw=[regex]::Replace($raw,'(?s)/\*.*?\*/|//[^\r\n]*',' ')
   $raw=[regex]::Replace($raw,'(?i)\b_(?:In|Out|Inout|In_opt|Out_opt|Inout_opt|Ret_maybenull|Must_inspect_result|When_)[A-Za-z0-9_]*\b',' ')
@@ -75,9 +75,9 @@ function Parse-SdkDeclaration([string]$HeaderText,[string]$Symbol,[int]$Expected
  }
  $distinct=@($signatures|Select-Object -Unique)
  if($Symbol -ceq 'RtlUnwindEx'){
-  if($typedHistoryCount -lt 1 -or ($typedHistoryCount+$opaqueHistoryCount) -ne $matches.Count -or $distinct.Count -gt 2){
+  if($typedHistoryCount -lt 1 -or ($typedHistoryCount+$opaqueHistoryCount) -ne $declarationMatches.Count -or $distinct.Count -gt 2){
    Write-Host ('C3.0 SDK RtlUnwindEx declaration diagnostic: occurrences={0}; typed={1}; opaque={2}; variants={3}; signatures={4}' -f
-    $matches.Count,$typedHistoryCount,$opaqueHistoryCount,$distinct.Count,($distinct -join ' || '))
+    $declarationMatches.Count,$typedHistoryCount,$opaqueHistoryCount,$distinct.Count,($distinct -join ' || '))
    throw 'SDK RtlUnwindEx declarations do not contain a typed HistoryTable prototype plus only the approved pointer-alias variant.'
   }
   $canonical=($expectedRtlUnwindExPrefix + @('PUNWIND_HISTORY_TABLE HistoryTable')) -join ', '
@@ -85,7 +85,7 @@ function Parse-SdkDeclaration([string]$HeaderText,[string]$Symbol,[int]$Expected
   if($distinct.Count -ne 1){throw "SDK $Symbol declarations are inconsistent after SAL/comment normalization: $($distinct -join ' || ')"}
   $canonical=$distinct[0]
  }
- return [pscustomobject]@{args=$canonical;text=($Symbol+'('+ $canonical +')');declaration_count=$matches.Count;distinct_signature_count=$distinct.Count;typed_history_count=$typedHistoryCount;opaque_history_count=$opaqueHistoryCount;abi_consistent=$true}
+ return [pscustomobject]@{args=$canonical;text=($Symbol+'('+ $canonical +')');declaration_count=$declarationMatches.Count;distinct_signature_count=$distinct.Count;typed_history_count=$typedHistoryCount;opaque_history_count=$opaqueHistoryCount;abi_consistent=$true}
 }
 function Invoke-Compiler([string]$src,[string]$out,[switch]$personality,[switch]$raise,[switch]$c3,[string]$hm='',[string]$sm=''){
  $p=@{Source=$src;Output=$out;OutputKind='DynamicLibrary'}
