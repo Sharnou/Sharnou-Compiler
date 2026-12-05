@@ -104,6 +104,30 @@ if(-not (Test-Path -LiteralPath $ImagePath -PathType Leaf)) { Stop-Verify "image
 if(-not (Test-Path -LiteralPath $LedgerPath -PathType Leaf)) { Stop-Verify "ownership ledger not found: $LedgerPath" }
 $image=[IO.File]::ReadAllBytes([IO.Path]::GetFullPath($ImagePath))
 $ledger=Get-Content -LiteralPath $LedgerPath -Raw | ConvertFrom-Json
+# The default ABI admits only the six-byte MOV EAX,1; RET personality leaf.
+# The seven-byte MOV EAX,1; INT3; RET observer is allowed only when the exact,
+# compiler-emitted C3.1 test manifest is present and independently bound to this
+# ledger's source SHA and the same linked .text bytes.
+$selectionObserver=$false
+$nativeManifestPath=[IO.Path]::GetFullPath($ImagePath+'.native-seh-personality.json')
+if(Test-Path -LiteralPath $nativeManifestPath -PathType Leaf){
+    $nativeManifestBytes=[IO.File]::ReadAllBytes($nativeManifestPath)
+    Assert-True ($nativeManifestBytes.Length -ge 1 -and $nativeManifestBytes.Length -le 65536) 'native personality manifest size is outside the 1..65536-byte bound'
+    try{$nativeManifest=[Text.Encoding]::UTF8.GetString($nativeManifestBytes)|ConvertFrom-Json -ErrorAction Stop}
+    catch{Stop-Verify ('native personality manifest JSON is invalid: '+$_.Exception.Message)}
+    Assert-True ([int]$nativeManifest.schema_version -eq 1 -and [string]$nativeManifest.profile_id -ceq 'SHARNOU-WIN64-SEH-PERSONALITY-LEAF-V1') 'native personality manifest profile is unsupported'
+    Assert-True ([string]$nativeManifest.source_commit -ceq [string]$ledger.source_commit) 'native personality manifest source commit differs from ownership ledger'
+    $selectionObserver=[bool]$nativeManifest.catch_scope_selection_test_enabled
+    foreach($flag in @('dispatcher_invocation_enabled','native_dispatch_enabled','filters_enabled','catch_transfer_enabled','cleanup_execution_enabled','cpuid_executed','xgetbv_executed')){
+        Assert-True (-not [bool]$nativeManifest.$flag) "native personality manifest prematurely enables $flag"
+    }
+    if($selectionObserver){
+        Assert-True ([string]$nativeManifest.direct_callback_test_profile -ceq 'ENABLED_BY_TEST_ONLY') 'C3.1 observer leaf is not in the explicit test-only profile'
+        Assert-True ([string]$ledger.image_kind -ceq 'DynamicLibrary' -and [string]$nativeManifest.image_kind -ceq 'DynamicLibrary') 'C3.1 observer personality is restricted to DynamicLibrary'
+        Assert-True ([UInt32]$nativeManifest.text_rva -eq [UInt32]0x1000 -and [int]$nativeManifest.text_size_bytes -eq [int]$ledger.text_size_bytes -and
+            [string]$nativeManifest.text_sha256 -ceq [string]$ledger.text_sha256) 'C3.1 observer manifest does not bind the exact ownership-ledger .text identity'
+    }
+}
 Assert-True ([int]$ledger.schema_version -eq 1) 'unsupported ownership ledger schema version'
 Assert-True (@('Executable','DynamicLibrary') -contains [string]$ledger.image_kind) 'invalid image kind'
 Assert-True ([string]$ledger.source_commit -match '^[a-f0-9]{40}$') 'source_commit is not a full lowercase SHA-1'
@@ -244,7 +268,13 @@ foreach($leaf in @($ledger.leaf_ranges)) {
     switch([string]$leaf.symbol) {
         '__dllmain' { Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $start -Length $len) -Expected ([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)) -Message 'DllMain leaf is not the exact TRUE-return stub' }
         '__sharnou_worker' { Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $start -Length $len) -Expected ([byte[]]@(0x31,0xC0,0xC3)) -Message 'worker callback is not the exact zero-return leaf' }
-        'SharnouSehPersonality' { Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $start -Length $len) -Expected ([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)) -Message 'SEH personality must be the exact ContinueSearch leaf stub' }
+        'SharnouSehPersonality' {
+            if($selectionObserver){
+                Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $start -Length $len) -Expected ([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xCC,0xC3)) -Message 'C3.1 test personality must be the exact compiler-emitted MOV EAX,1; INT3; RET observation leaf'
+            }else{
+                Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $start -Length $len) -Expected ([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)) -Message 'SEH personality must be the exact ContinueSearch leaf stub'
+            }
+        }
         'SharnouSehAbiProbe' { Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $start -Length $len) -Expected ([byte[]]@(0x89,0xC8,0x31,0xD0,0x44,0x31,0xC0,0x44,0x31,0xC8,0xC3)) -Message 'SEH ABI probe must use RCX/RDX/R8/R9 low-DWORD slots and return EAX' }
         'SharnouSehStackProbe' { Assert-Bytes -Actual (Get-ByteSlice -Bytes $text -Start $start -Length $len) -Expected ([byte[]]@(0x48,0x89,0xE0,0x83,0xE0,0x0F,0x83,0xF8,0x08,0x0F,0x94,0xC0,0x0F,0xB6,0xC0,0x49,0xBA,0x88,0x77,0x66,0x55,0x44,0x33,0x22,0x11,0x4C,0x89,0x54,0x24,0x08,0x49,0xBA,0x11,0x22,0x33,0x44,0x55,0x66,0x77,0x88,0x4C,0x89,0x54,0x24,0x10,0x49,0xBA,0x11,0x00,0xFF,0xEE,0xDD,0xCC,0xBB,0xAA,0x4C,0x89,0x54,0x24,0x18,0x49,0xBA,0x88,0x99,0xAA,0xBB,0xCC,0xDD,0xEE,0xFF,0x4C,0x89,0x54,0x24,0x20,0x4C,0x8B,0x5C,0x24,0x08,0x4C,0x33,0x5C,0x24,0x10,0x4C,0x33,0x5C,0x24,0x18,0x4C,0x33,0x5C,0x24,0x20,0x49,0xBA,0x00,0xCC,0x00,0x44,0x00,0x44,0x00,0xCC,0x4D,0x39,0xD3,0x0F,0x94,0xC1,0x0F,0xB6,0xC9,0x23,0xC1,0xC3)) -Message 'SEH stack probe must validate 16-byte caller alignment and write/read all 32 bytes of caller shadow space' }        default { Stop-Verify "unrecognized leaf range '$($leaf.symbol)'" }
     }
