@@ -2181,6 +2181,22 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
             $deepestLandingScopes = @($deepestLandingScopes | Sort-Object -Property order,scope_index)
         }
         $selectedLandingScope = $deepestLandingScopes[0]
+        $ownerScopeArray = @($scopeOwnerRows[0].scopes)
+        $selectedScopeIndices = [System.Collections.Generic.List[int]]::new()
+        for ($scopeOrdinal = 0; $scopeOrdinal -lt $ownerScopeArray.Count; $scopeOrdinal++) {
+            $candidateScope = $ownerScopeArray[$scopeOrdinal]
+            if ([string]$candidateScope.kind -ceq [string]$selectedLandingScope.kind -and
+                [string]$candidateScope.handler_symbol -ceq [string]$selectedLandingScope.handler_symbol -and
+                [UInt64]$candidateScope.protected_begin_offset -eq [UInt64]$selectedLandingScope.protected_begin_offset -and
+                [UInt64]$candidateScope.protected_end_offset -eq [UInt64]$selectedLandingScope.protected_end_offset -and
+                [UInt64]$candidateScope.parent_scope_index -eq [UInt64]$selectedLandingScope.parent_scope_index -and
+                [UInt64]$candidateScope.lexical_depth -eq [UInt64]$selectedLandingScope.lexical_depth -and
+                [UInt64]$candidateScope.order -eq [UInt64]$selectedLandingScope.order) {
+                $selectedScopeIndices.Add($scopeOrdinal)
+            }
+        }
+        if ($selectedScopeIndices.Count -ne 1) { throw 'C3.2.2-A selected scope does not map to exactly one serialized scope-table index.' }
+        $selectedLandingScopeIndex = $selectedScopeIndices[0]
         $landingCatchSymbol = [string]$selectedLandingScope.handler_symbol
         if ([string]::IsNullOrWhiteSpace($landingCatchSymbol) -or -not $script:Functions.ContainsKey($landingCatchSymbol)) { throw 'C3.2.2-A selected catch scope does not resolve to a declared Sharnou function.' }
         $landingCatchFunction = $script:Functions[$landingCatchSymbol]
@@ -2219,7 +2235,7 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
             landing_end_offset=$landingEndOffset
             normal_epilogue_offset=$normalEpilogueOffset
             landing_call_offset=$landingCallOffset
-            selected_scope_index=[int]$selectedLandingScope.scope_index
+            selected_scope_index=[int]$selectedLandingScopeIndex
             selected_catch_symbol=$landingCatchSymbol
             selected_catch_function_id=[string]$landingCatchFunction.Context.FunctionId
             catch_argument_value=[UInt32]0x322A0001
