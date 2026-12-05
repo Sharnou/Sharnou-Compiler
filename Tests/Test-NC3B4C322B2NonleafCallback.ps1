@@ -218,6 +218,7 @@ export fn SharnouSehPersonalityNonleaf(
         foreach($flag in $pair.Names){if($pair.Doc.PSObject.Properties.Name -contains $flag -and [bool]$pair.Doc.$flag){throw "Forbidden safety flag enabled: $flag"}}
     }
     Record-Result 'RtlUnwindEx, dispatcher, CONTEXT mutation, transfer, landing, cleanup and CPUID/XGETBV remain disabled' $true
+    Record-Result 'B.2 proves static callback code only and does not directly invoke the callback or claim dispatcher entry' $true
     $script:b2=[pscustomobject]@{Rva=$cbRva;FunctionId=[string]$cb.function_id;PdataIndex=[int]$cbInfo.runtime_function_index;UnwindRva=[UInt32]$cbInfo.unwind_rva;UnwindSize=[int]$cbInfo.unwind_size_bytes}
 }catch{
     Record-Result 'B.2 positive callback/PE qualification' $false $_.Exception.Message
