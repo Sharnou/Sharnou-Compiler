@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/native-seh-personality-evidence-v1.schema.json",
+  "title": "NC.3B.4C.1 Windows Native SEH Personality ABI Evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "milestone",
+    "source_commit",
+    "workflow_commit",
+    "platform",
+    "architecture",
+    "passed",
+    "failed",
+    "total",
+    "assertions",
+    "dll_sha256",
+    "baseline_dll_sha256",
+    "manifest_sha256",
+    "personality_direct_calls",
+    "abi_probe_cases",
+    "stack_probe_calls",
+    "callback_return_disposition",
+    "direct_callback_invoked",
+    "dispatcher_invoked",
+    "raise_exception_called",
+    "native_dispatch_enabled",
+    "cpuid_executed",
+    "xgetbv_executed",
+    "result"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "milestone": {
+      "const": "NC.3B.4C.1"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "workflow_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "platform": {
+      "const": "Windows"
+    },
+    "architecture": {
+      "const": "AMD64"
+    },
+    "passed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "failed": {
+      "const": 0
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 25
+    },
+    "assertions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "result",
+          "detail"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "PASS",
+              "FAIL"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "dll_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "baseline_dll_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "personality_direct_calls": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "abi_probe_cases": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "stack_probe_calls": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "callback_return_disposition": {
+      "const": 1
+    },
+    "direct_callback_invoked": {
+      "const": true
+    },
+    "dispatcher_invoked": {
+      "const": false
+    },
+    "raise_exception_called": {
+      "const": false
+    },
+    "native_dispatch_enabled": {
+      "const": false
+    },
+    "cpuid_executed": {
+      "const": false
+    },
+    "xgetbv_executed": {
+      "const": false
+    },
+    "result": {
+      "const": "PASS_WINDOWS_NATIVE_SEH_PERSONALITY_ABI"
+    }
+  }
+}
