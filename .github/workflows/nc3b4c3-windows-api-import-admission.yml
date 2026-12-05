@@ -482,7 +482,7 @@ jobs:
           if(-not(Test-Path $report)){throw 'C3.0 API/import admission report is missing.'}
           $c3=Get-Content $report -Raw|ConvertFrom-Json
           if($c3.source_commit -cne $actual -or $c3.workflow_commit -cne $actual -or $c3.qualified_parent_c2c -cne '2035d416bc5997175ad9a6f126fd1832d0db5dd9'){throw 'C3.0 evidence is not bound to the exact head and qualified C2C parent.'}
-          if($c3.failed -ne 0 -or $c3.passed -ne $c3.total -or $c3.result -cne 'PASS_C3_API_IMPORT_ADMISSION' -or $c3.mutation_rejections -lt 12){throw 'C3.0 SDK/import evidence is incomplete or lacks adversarial rejection coverage.'}
+          if($c3.failed -ne 0 -or $c3.passed -ne $c3.total -or $c3.result -cne 'PASS_C3_API_IMPORT_ADMISSION' -or $c3.mutation_rejections -lt 20){throw 'C3.0 SDK/import evidence is incomplete or lacks adversarial rejection coverage.'}
           if($c3.api_invocation_enabled -or $c3.api_executed -or $c3.catch_scope_selection_enabled -or $c3.catch_transfer_enabled -or $c3.cleanup_execution_enabled -or $c3.exception_object_lifecycle_enabled -or $c3.cpuid_executed -or $c3.xgetbv_executed){throw 'C3.0 crossed the API execution, catch-transfer, cleanup, object-lifecycle or CPUID boundary.'}
           "C3.0 assertions: $($c3.passed) PASS / $($c3.failed) FAIL; rejected mutations=$($c3.mutation_rejections); API selected=$($c3.api_selection); API executed=$($c3.api_executed)" >> $env:GITHUB_STEP_SUMMARY
           "C3.0 final PE SHA-256: $($c3.final_pe_sha256)" >> $env:GITHUB_STEP_SUMMARY
