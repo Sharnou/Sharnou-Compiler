@@ -1565,3 +1565,20 @@ Offline validator/tests/workflow added. Local preflight 15/15 passed on Python 3
 - Artifact 15851541082, 12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1.
 - The NC.3A contract tests are now part of the NC.3B branch workflow. This does not execute CPUID or XGETBV.
 - CPUID remains NO_GO: RBX preservation, unwind policy and four-register buffer ABI remain open. Stack probe fixed for tested 0x36A0 frame. Next NC.3B.2 RBX caller-sentinel proof.
+
+
+## 2026-12-05 — NC.3B.4 Windows x64 SEH continuation
+
+**Source baseline:** C1 exact candidate `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`; branch `nc/nc-3b-4c-1-native-seh-personality`.  
+**Roadmap:** `Docs/NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md`.
+
+- PRs #167–#172 remain OPEN / DRAFT / UNMERGED. C1 exact-head Windows run [47464161081](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47464161081) passed 41/41. Evidence artifact 15908777508, SHA-256 `fc67c60febbf3316a0de961e5e6992867e87043009e927e2a92dc3ff2ad26cd8`.
+- Same-head inherited evidence: B1 46/46; B2 74/74; B3 32/32 plus 22 mutation rejections; B4.4 42/42; NC.3B.3F aggregate acceptance passed.
+- C1 remains direct function-pointer ABI proof. It has not invoked the OS dispatcher: RaiseException not called; native_dispatch_enabled=false.
+- New milestone issues: C2 #173; C3 #174; C4 #175; 4D #176; 4E #177; 4F #178; 4G #179. They are sequential work items, not evidence of implementation completion.
+- C2's preferred trace is a test-only INT3 at the generated personality entry observed through a parent Windows debugger. Pass the original RaiseException first-chance event to the OS using DBG_EXCEPTION_NOT_HANDLED; consume only the exact personality breakpoint with DBG_CONTINUE; capture last-chance termination and child exit. Do not call the personality directly or substitute VEH.
+- C3 API selection must be proven against the final PE Import Directory. Microsoft Learn lists RtlUnwind and RtlUnwindEx as Kernel32.dll/Kernel32.lib requirements; actual generated import table and runtime resolution remain authoritative.
+- Every stage remains a separate exact-head Windows x64 gate. No compiler baseline promotion, merge, release, CPUID or XGETBV is authorized.
+- The M1-M6 83-case bundle must be present and hash-pinned before G can claim frozen regression parity; if absent, G remains blocked for that gate.
+- All non-SEH blockers and the CPUID NO_GO decision are preserved; this register entry does not adjudicate unrelated E.3.6.5–E.3.6.11 source/corpus issues.
+
