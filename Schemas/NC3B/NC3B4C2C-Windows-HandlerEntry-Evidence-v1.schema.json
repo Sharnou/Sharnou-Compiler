@@ -239,7 +239,7 @@
       "const": "b801000000c3"
     },
     "personality_leaf_sha256": {
-      "const": "c2c_placeholder_replace"
+      "const": "2db31f4e09597946e56e859813bfdad7046d457c32332c3a882654d1e3ffdf67"
     },
     "handler_data_sha256": {
       "type": "string",
@@ -323,13 +323,13 @@
       "$ref": "#/$defs/exceptionEvent"
     },
     "single_last_chance": {
-      "$ref": "#/$defs/exceptionEvent"
+      "$ref": "#/$defs/lastChanceEvent"
     },
     "multi_first_chance": {
       "$ref": "#/$defs/exceptionEvent"
     },
     "multi_last_chance": {
-      "$ref": "#/$defs/exceptionEvent"
+      "$ref": "#/$defs/lastChanceEvent"
     },
     "control_debug_events": {
       "$ref": "#/$defs/debugEvents"
@@ -570,6 +570,45 @@
               }
             }
           }
+        }
+      }
+    },
+    "lastChanceEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "process_id",
+        "thread_id",
+        "exception_code",
+        "exception_flags",
+        "parameter_count",
+        "exception_address_hex",
+        "forwarded_to_windows_as"
+      ],
+      "properties": {
+        "process_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "thread_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "exception_code": {
+          "const": "0xE0530001"
+        },
+        "exception_flags": {
+          "const": "0x00000081"
+        },
+        "parameter_count": {
+          "const": 3
+        },
+        "exception_address_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-F]{16}$"
+        },
+        "forwarded_to_windows_as": {
+          "const": "DBG_EXCEPTION_NOT_HANDLED"
         }
       }
     }
