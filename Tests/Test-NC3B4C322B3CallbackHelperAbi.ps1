@@ -600,14 +600,24 @@ if((Test-Path -LiteralPath $baseSource -PathType Leaf) -and (Test-Path -LiteralP
     $stringSwap=$positiveSource.Replace('return SharnouSehCallbackHelper(ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext);','return SharnouSehCallbackHelper(ExceptionRecord, EstablisherFrame, "B3_SENTINEL_CONTEXT", DispatcherContext);')
     $cases.Add([pscustomobject]@{Name='reject String substitution for an opaque pointer';Source=$stringSwap;Expected="Argument 3 of 'SharnouSehCallbackHelper' must be Pointer, not String."})
 
-    $pointerAsInteger=$positiveSource.Replace('pointer HelperContextRecord','int HelperContextRecord')
+    $pointerAsInteger=$positiveSource.Replace('pointer HelperContextRecord','int HelperContextRecord').Replace('sh_pointer_equal(HelperContextRecord, sh_string_data("B3_SENTINEL_CONTEXT"))','sh_pointer_equal(HelperEstablisherFrame, sh_string_data("B3_SENTINEL_CONTEXT"))')
     $cases.Add([pscustomobject]@{Name='reject Pointer argument passed to an Integer helper slot';Source=$pointerAsInteger;Expected="Argument 3 of 'SharnouSehCallbackHelper' must be Integer, not Pointer."})
 
     $wrongOrder=$positiveSource.Replace('return SharnouSehCallbackHelper(ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext);','return SharnouSehCallbackHelper(ExceptionRecord, ContextRecord, EstablisherFrame, DispatcherContext);')
     $cases.Add([pscustomobject]@{Name='reject ContextRecord/EstablisherFrame argument permutation';Source=$wrongOrder;Expected='B.3 callback helper arguments must be the original ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext Pointer values in exact order.'})
 
-    $badReturn=$positiveSource.Replace('return sh_pointer_equal(HelperExceptionRecord, sh_string_data("B3_SENTINEL_EXCEPTION"))','return sh_string_data("B3_SENTINEL_EXCEPTION")')
-    $cases.Add([pscustomobject]@{Name='reject Pointer helper return type';Source=$badReturn;Expected='Function return values are Integer-only'})
+    $badHelper=@'
+fn SharnouSehCallbackHelper(
+    pointer HelperExceptionRecord,
+    pointer HelperEstablisherFrame,
+    pointer HelperContextRecord,
+    pointer HelperDispatcherContext
+) {
+    return "B3_BAD_RETURN";
+}
+'@
+    $badReturn=$positiveSource.Replace($helper,$badHelper)
+    $cases.Add([pscustomobject]@{Name='reject String helper return type';Source=$badReturn;Expected='Function return values are Integer-only'})
 
     $badProfilePath=Join-Path $build ('negative-profile-'+[Guid]::NewGuid().ToString('N')+'.shar')
     $badProfileOut=[IO.Path]::ChangeExtension($badProfilePath,'.dll')
