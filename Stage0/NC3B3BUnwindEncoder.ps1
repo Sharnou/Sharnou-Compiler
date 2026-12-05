@@ -6,6 +6,7 @@ param(
     [string] $ManifestOutputPath = '',
     [string] $ExpectedHeadSha = '',
     [string] $HandlerMapPath = '',
+    [string] $ScopeMapPath = '',
     [switch] $LibraryOnly
 )
 
@@ -16,6 +17,10 @@ function Stop-Unwind {
     param([string] $Message)
     throw "NC.3B.3B UNWIND_INFO encoder: $Message"
 }
+
+$handlerDataSerializerPath=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B4B2HandlerData.ps1'))
+if(-not (Test-Path -LiteralPath $handlerDataSerializerPath -PathType Leaf)){Stop-Unwind 'NC.3B.4B.2 HandlerData serializer module is missing'}
+. $handlerDataSerializerPath
 
 function Get-UnwindSha256 {
     param([byte[]] $Bytes)
@@ -554,6 +559,12 @@ if (-not [string]::IsNullOrWhiteSpace($HandlerMapPath)) {
         $handlerEntries.Add($functionSymbol, [pscustomobject]@{flags=[int]$flags;handler_symbol=$handlerSymbol;handler_rva=[UInt32]$rva64})
     }
 }
+$scopeMapData=$null
+if(-not [string]::IsNullOrWhiteSpace($ScopeMapPath)){
+    if($handlerEntries.Count -eq 0){Stop-Unwind 'ScopeMapPath requires a nonempty EH/UH HandlerMapPath'}
+    $ownedCodeFunctions=@($functions)+@($ledger.leaf_ranges)
+    $scopeMapData=Read-SharEhScopeMap -Path $ScopeMapPath -HandlerEntries $handlerEntries -OwnedFunctions $ownedCodeFunctions -TextRva ([UInt32]$peText.text_rva) -TextSize ([UInt64]$text.Length)
+}
 
 $binary = [Collections.Generic.List[byte]]::new()
 $manifestRecords = [Collections.Generic.List[object]]::new()
@@ -566,8 +577,18 @@ foreach ($fn in ($functions | Sort-Object code_start_offset)) {
         $handlerSymbol=[string]$config.handler_symbol;$handlerRva=[UInt32]$config.handler_rva
     }
     $encoded = Encode-UnwindInfoRecord -SizeOfProlog $prologueSize -FrameRegister ([int]$fn.frame_register) -FrameOffset ([int]$fn.frame_offset) -Operations $operationRecords -HandlerFlags $handlerFlags -HandlerRva $handlerRva -HandlerSymbol $handlerSymbol
+    $handlerDataInfo=$null
+    $recordBytes=[Collections.Generic.List[byte]]::new()
+    $recordBytes.AddRange([byte[]]$encoded.bytes)
+    if($null -ne $scopeMapData -and $handlerFlags -ne 0){
+        if(-not $scopeMapData.entries.ContainsKey([string]$fn.symbol)){Stop-Unwind "missing SHAR_EH_DATA_V1 entry for '$($fn.symbol)'"} 
+        $handlerDataInfo=$scopeMapData.entries[[string]$fn.symbol]
+        $recordBytes.AddRange([byte[]]$handlerDataInfo.bytes)
+    }
+    $recordArray=[byte[]]$recordBytes.ToArray()
+    $recordDigest=Get-UnwindSha256 -Bytes $recordArray
     $offset = $binary.Count
-    $binary.AddRange([byte[]]$encoded.bytes)
+    $binary.AddRange($recordArray)
     $recordEntry = [pscustomobject][ordered]@{
         function_id = [string]$fn.function_id
         symbol = [string]$fn.symbol
@@ -578,9 +599,9 @@ foreach ($fn in ($functions | Sort-Object code_start_offset)) {
         frame_offset = [int]$encoded.frame_offset
         count_of_codes = [int]$encoded.count_of_codes
         sidecar_offset = $offset
-        record_size_bytes = [int]$encoded.bytes.Length
-        unwind_info_hex = ([BitConverter]::ToString($encoded.bytes)).Replace('-', '').ToLowerInvariant()
-        unwind_info_sha256 = [string]$encoded.sha256
+        record_size_bytes = [int]$recordArray.Length
+        unwind_info_hex = ([BitConverter]::ToString($recordArray)).Replace('-', '').ToLowerInvariant()
+        unwind_info_sha256 = [string]$recordDigest
         operation_records = @($encoded.operations)
         slots_hex = [string]$encoded.slots_hex
     }
@@ -589,6 +610,13 @@ foreach ($fn in ($functions | Sort-Object code_start_offset)) {
         $recordEntry | Add-Member -NotePropertyName handler_symbol -NotePropertyValue $encoded.handler_symbol
         $recordEntry | Add-Member -NotePropertyName handler_rva -NotePropertyValue $encoded.handler_rva
         $recordEntry | Add-Member -NotePropertyName handler_rva_offset -NotePropertyValue $encoded.handler_rva_offset
+    }
+    if($null -ne $scopeMapData){
+        $recordEntry | Add-Member -NotePropertyName handler_data_offset -NotePropertyValue $(if($null -eq $handlerDataInfo){$null}else{[int]$encoded.handler_rva_offset+4})
+        $recordEntry | Add-Member -NotePropertyName handler_data_size_bytes -NotePropertyValue $(if($null -eq $handlerDataInfo){$null}else{[int]$handlerDataInfo.total_size_bytes})
+        $recordEntry | Add-Member -NotePropertyName handler_data_sha256 -NotePropertyValue $(if($null -eq $handlerDataInfo){$null}else{[string]$handlerDataInfo.sha256})
+        $recordEntry | Add-Member -NotePropertyName handler_data_hex -NotePropertyValue $(if($null -eq $handlerDataInfo){$null}else{[string]$handlerDataInfo.hex})
+        $recordEntry | Add-Member -NotePropertyName handler_scope_count -NotePropertyValue $(if($null -eq $handlerDataInfo){$null}else{[int]$handlerDataInfo.scope_count})
     }
     $manifestRecords.Add($recordEntry)
 }
@@ -619,6 +647,14 @@ if($handlerEntries.Count -gt 0){
     $mapHasher=[Security.Cryptography.SHA256]::Create()
     try{$mapDigest=([BitConverter]::ToString($mapHasher.ComputeHash($handlerMapBytes))).Replace('-','').ToLowerInvariant()}finally{$mapHasher.Dispose()}
     $manifest | Add-Member -NotePropertyName handler_map_sha256 -NotePropertyValue $mapDigest
+}
+if($null -ne $scopeMapData){
+    $manifest.schema_version=3
+    $manifest.encoder_profile='AMD64_UNWIND_INFO_V1_HANDLER_DATA_V1'
+    $manifest.handler_data_profile='SHAR_EH_DATA_V1'
+    $manifest | Add-Member -NotePropertyName scope_map_sha256 -NotePropertyValue ([string]$scopeMapData.source_sha256)
+    $manifest | Add-Member -NotePropertyName scope_map_size_bytes -NotePropertyValue ([int]$scopeMapData.source_size_bytes)
+    $manifest | Add-Member -NotePropertyName native_dispatch_enabled -NotePropertyValue $false
 }
 $binaryPath = [IO.Path]::GetFullPath($BinaryOutputPath)
 $manifestPath = [IO.Path]::GetFullPath($ManifestOutputPath)
