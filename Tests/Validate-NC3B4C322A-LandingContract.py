@@ -376,10 +376,12 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
     frame_bytes = pe_bytes[frame_off:frame_off+8]
     require(frame_bytes.hex() == contract["owner_frame_register_assignment_bytes_hex"] == "488dac24f0000000",
             "raw prologue does not establish RBP = RSP + 240")
-    require(contract["owner_establisher_frame_relation"] == "RBP_MINUS_240" and
+    require(contract["owner_establisher_frame_relation"] == "RBP" and
+            contract["owner_fixed_allocation_base_relation"] == "RBP_MINUS_240" and
+            int(contract["owner_fixed_allocation_base_delta_from_establisher_frame"]) == -240 and
             contract["owner_frame_register_assignment_offset"] < contract["owner_prologue_end_offset"] and
             contract["owner_stack_allocation_offset"] < contract["owner_prologue_end_offset"],
-            "owner EstablisherFrame derivation escapes the fixed prologue")
+            "owner EstablisherFrame must be the RBP frame-register value; RBP-240 is only the low fixed-allocation address")
     require(unwind["prolog_size"] == contract["owner_prologue_end_offset"] - contract["owner_code_start_offset"],
             "UNWIND_INFO prologue length differs from final code ownership record")
     require(unwind["stack_delta"] == contract["owner_total_stack_delta_bytes"] and unwind["stack_delta"] % 16 == 8,
@@ -539,6 +541,8 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
     contract_case("live TargetFrame pointer substitution", lambda c,p,l,m,v: v.__setitem__("target_frame_source", "RECONSTRUCTED_FROM_RSP"))
     contract_case("ContextRecord pointer provenance substitution", lambda c,p,l,m,v: v.__setitem__("context_record_source", "DISPATCHER_CONTEXT_FIELD"))
     contract_case("target-frame EstablisherFrame evidence substitution", lambda c,p,l,m,v: v.__setitem__("target_frame_establisher_frame_hex", "0x0000000000000000"))
+    contract_case("wrong EstablisherFrame register relation", lambda c,p,l,m,v: c.__setitem__("owner_establisher_frame_relation", "RBP_MINUS_240"))
+    contract_case("wrong fixed-allocation low relation", lambda c,p,l,m,v: c.__setitem__("owner_fixed_allocation_base_relation", "RBP"))
     contract_case("fixed allocation lower bound substitution", lambda c,p,l,m,v: v.__setitem__("target_frame_fixed_allocation_low_hex", "0x0000000000000000"))
     contract_case("landing shadow-space begin substitution", lambda c,p,l,m,v: v.__setitem__("landing_shadow_space_begin_hex", "0x0000000000000000"))
     contract_case("landing RSP no longer target frame", lambda c,p,l,m,v: v.__setitem__("expected_landing_rsp_equals_establisher_frame", False))
