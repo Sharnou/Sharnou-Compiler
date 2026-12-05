@@ -175,7 +175,9 @@ function Get-SdkDispatcherLayout([string]$HeaderPath) {
     foreach($definition in $definitions){
         $body=[string]$definition.Groups['body'].Value
         $declarations=@($body.Split(';')|ForEach-Object {$_.Trim()}|Where-Object {$_})
-        if($declarations.Count -ne 11){throw "SDK DISPATCHER_CONTEXT has $($declarations.Count) fields instead of the 11-field AMD64 contract."}
+        if($declarations.Count -ne 11){
+            throw ("SDK DISPATCHER_CONTEXT has {0} fields instead of the 11-field AMD64 contract: {1}" -f $declarations.Count,($declarations -join ' | '))
+        }
         $fields=[Collections.Generic.List[object]]::new()
         $offsets=[ordered]@{}
         $cursor=[UInt64]0
