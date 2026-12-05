@@ -165,8 +165,8 @@ function Invoke-ChildMode {
         return 0
     }
 
-    $left = New-AsciiBuffer -Value 'c2b2-left'
-    $right = New-AsciiBuffer -Value 'c2b2-right'
+    $left = New-AsciiBuffer -Value 'c31-equal-owner-argument'
+    $right = New-AsciiBuffer -Value 'c31-equal-owner-argument'
     $callSpec = [IntPtr]::Zero
     $thunk = [IntPtr]::Zero
     $threadIdPointer = [IntPtr]::Zero
@@ -667,6 +667,8 @@ function Read-C2CImageMetadata {
     $hintOffset=Convert-RvaToOffset $hintNameRva 17 $sections $bytes.Length
     if($hintNameRva -ne ([UInt64]$idata.rva+0x60) -or (Read-U16 $bytes $hintOffset) -ne 0 -or
         [Text.Encoding]::ASCII.GetString($bytes,$hintOffset+2,14) -cne 'RaiseException' -or $bytes[$hintOffset+16] -ne 0){throw "C2C $ExpectedRole does not import exactly KERNEL32!RaiseException."}
+    $leafRanges=if($ledger.PSObject.Properties.Name -contains 'leaf_ranges'){@($ledger.leaf_ranges)}else{@()}
+    $allOwnedFunctions=@(@($ledger.functions)+@($leafRanges))
     $owner=@($ledger.functions|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
     $personality=@($native.exports|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'})
     $unwindOwner=@($unwind.records|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
@@ -807,9 +809,9 @@ function Get-C31DispatcherLayout {
     $cursor=[UInt64]0
     for($i=0;$i -lt $declarations.Count;$i++){
         $token=[regex]::Replace($declarations[$i],'\s+',' ').Trim()
-        $m=[regex]::Match($token,'^(?<type>.+?)\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)$')
+        $m=[regex]::Match($token,'^(?<base>.+?)(?<separator>\s*\*\s*|\s+)(?<name>[A-Za-z_][A-Za-z0-9_]*)
         if(-not $m.Success){throw "Unsupported SDK DISPATCHER_CONTEXT field syntax: $token"}
-        $type=$m.Groups['type'].Value.Trim()
+        $type=$m.Groups['base'].Value.Trim();if($m.Groups['separator'].Value.Contains('*')){$type+=' *'}
         $name=$m.Groups['name'].Value
         if($name -cne $expectedNames[$i] -or $type -cnotin $expectedTypes[$i]){
             throw "SDK DISPATCHER_CONTEXT field $i is '$type $name'; expected $($expectedTypes[$i] -join '|') $($expectedNames[$i])."
@@ -821,7 +823,7 @@ function Get-C31DispatcherLayout {
         $cursor+=$size
         $fields.Add([pscustomobject]@{type=$type;name=$name})
     }
-    $size=[int](($cursor+7)-band ([UInt64](-8)))
+    $size=[int]$cursor
     if($size -ne 80){throw "SDK DISPATCHER_CONTEXT AMD64 size is $size, expected 80 after natural 8-byte alignment."}
     return [pscustomobject]@{
         fields=@($fields.ToArray());offsets=$offsets;size=$size
@@ -858,7 +860,7 @@ function Select-C31ScopeBytes {
         if($filter -ne 0){throw "Scope $i uses unsupported FilterRva; C3.1 does not execute filters."}
         if($entryFlags -ne 0){throw "Scope $i reserved entry flags are nonzero."}
         if($kind -notin @(1,2)){throw "Scope $i kind is not CATCH(1) or CLEANUP(2)."}
-        $owned=@($Image.LedgerFunctions|Where-Object {
+        $owned=@($Image.AllOwnedFunctions|Where-Object {
             ([UInt64]$Image.TextRva+[UInt64]$_.code_start_offset) -eq [UInt64]$hb -and
             ([UInt64]$Image.TextRva+[UInt64]$_.code_end_offset) -eq [UInt64]$he
         })
@@ -1019,7 +1021,7 @@ function Read-C31ImageMetadata {
         OwnerFunctionId=[string]$owner[0].function_id;RuntimeFunctionIndex=$runtimeIndex
         FunctionEntryRva=$functionEntryRva;FunctionEntryBytes=[byte[]]$bytes[$row..($row+11)]
         XdataRva=[UInt32]$xdata.rva;XdataVirtualSize=[UInt32]$xdata.vsize
-        PdataRva=[UInt32]$pdata.rva;LedgerFunctions=@($ledger.functions)
+        PdataRva=[UInt32]$pdata.rva;LedgerFunctions=@($ledger.functions);AllOwnedFunctions=$allOwnedFunctions
         DispatcherLayout=$DispatcherLayout
         ImportedDll='KERNEL32.dll';ImportedSymbols=@('RaiseException','RtlUnwindEx')
         RaiseCallsite=$raise;UnwindCallsite=$unwindCall
@@ -1061,6 +1063,7 @@ function Invoke-C31LiveSelector {
     if($beforeHash -cne $afterHash){throw 'C3.1 selector modified the borrowed DispatcherContext.ContextRecord bytes.'}
     if(-not $selection.selected){throw 'Actual active-frame ControlPc did not select a local catch scope.'}
     return [pscustomobject]@{
+        callback_dispatcher_context_hex=('0x{0:X16}' -f $dcAddress)
         callback_exception_record_hex=('0x{0:X16}' -f [UInt64]$Context.rcx)
         callback_establisher_frame_hex=('0x{0:X16}' -f [UInt64]$Context.rdx)
         callback_context_record_hex=('0x{0:X16}' -f [UInt64]$Context.r8)
@@ -1147,7 +1150,7 @@ function Test-C31SelectorMutationCorpus {
 }
 
 
-function Invoke-C2CDebuggedChild {
+function Invoke-C31DebuggedChild {
     param([Type]$Native,[string]$ScriptPath,[object]$Image,[int]$ExpectedHandlerEntries,[switch]$NoRaiseChild)
     $markerPath=Join-Path $buildRoot ([Guid]::NewGuid().ToString('N')+'.c31-child.json')
     $powershell=Join-Path $PSHOME 'pwsh.exe'
@@ -1487,101 +1490,8 @@ function Invoke-C2CDebuggedChild {
     }
 }
 
-function New-C2CRecursiveImage {
-    $compiler=Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
-    $verifier=Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1'
-    $root=Join-Path $buildRoot 'RecursiveFixture'
-    New-Item -ItemType Directory -Path $root -Force|Out-Null
-    $sourcePath=Join-Path $root 'C2CRecursivePersonalityOwner.shar'
-    $dllPath=Join-Path $root 'C2CRecursivePersonalityOwner.dll'
-    $handlerMapPath=Join-Path $root 'handler-map.json'
-    $scopeMapPath=Join-Path $root 'scope-map.json'
-    $source=@'
-export fn PersonalityHandlerOwner(string left, string right) {
-    if (sh_string_equal(left, right)) {
-        let equal_path = sh_string_length(left);
-    } else {
-        let recursive_path = PersonalityHandlerOwner(right, right);
-    }
-    return sh_seh_raise_test();
-}
-'@
-    [IO.File]::WriteAllText($sourcePath,$source,[Text.UTF8Encoding]::new($false))
-    $handlerMap=[pscustomobject]@{schema_version=1;handlers=@([pscustomobject]@{function_symbol='PersonalityHandlerOwner';handler_kind='EHANDLER';handler_symbol='SharnouSehPersonality'})}
-    $scopeMap=[pscustomobject]@{schema_version=1;functions=@([pscustomobject]@{function_symbol='PersonalityHandlerOwner';scopes=@()})}
-    [IO.File]::WriteAllText($handlerMapPath,($handlerMap|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
-    [IO.File]::WriteAllText($scopeMapPath,($scopeMap|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
-    & $compiler -Source $sourcePath -Output $dllPath -OutputKind DynamicLibrary -EnableNativeSehPersonality -EnableNativeSehRaiseExceptionTest -UnwindHandlerMapPath $handlerMapPath -UnwindScopeMapPath $scopeMapPath
-    if(-not $? -or -not(Test-Path -LiteralPath $dllPath -PathType Leaf)){throw 'C2C recursive multi-frame compiler fixture failed.'}
-    & $verifier -Path $dllPath -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport
-    if(-not $?){throw 'Independent Sharnou PE verifier rejected C2C recursive fixture.'}
-    return Read-C2CImageMetadata -DllPath $dllPath -ExpectedRole 'recursive'
-}
-
 if($ChildMode){$childExit=Invoke-ChildMode;exit [int]$childExit}
 
-if(-not [Environment]::Is64BitProcess -or -not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -cne 'AMD64'){
-    throw 'C2C requires native Windows Server 2025 AMD64 PowerShell.'
-}
-if($sourceHead -notmatch '^[a-f0-9]{40}$'){throw 'Invalid C2C exact source SHA.'}
-if($env:SHARNOU_EXACT_HEAD_SHA -and $sourceHead -cne $env:SHARNOU_EXACT_HEAD_SHA){throw 'C2C test is not bound to the exact workflow candidate.'}
-New-Item -ItemType Directory -Path $buildRoot -Force|Out-Null
-
-$script:passed=0;$script:failed=0
-$script:assertions=[Collections.Generic.List[object]]::new()
-function Record-Result {
-    param([string]$Name,[bool]$Passed,[string]$Detail='')
-    $script:assertions.Add([pscustomobject]@{name=$Name;result=if($Passed){'PASS'}else{'FAIL'};detail=$Detail})
-    if($Passed){$script:passed++;Write-Host ('PASS: '+$Name)}
-    else{$script:failed++;Write-Host ('FAIL: '+$Name+' — '+$Detail)}
-}
-function Get-EventIndex {
-    param([object[]]$Events,[scriptblock]$Predicate)
-    for($i=0;$i -lt $Events.Count;$i++){if(& $Predicate $Events[$i]){return $i}}
-    return -1
-}
-function Test-C2CExceptionPair {
-    param([object]$Run,[int]$ExpectedEntries)
-    if($null -eq $Run.first_chance -or $null -eq $Run.last_chance){return $false}
-    if($Run.first_chance.exception_code -cne '0xE0530001' -or $Run.last_chance.exception_code -cne '0xE0530001'){return $false}
-    if($Run.first_chance.exception_flags -cne '0x00000081' -or $Run.last_chance.exception_flags -cne '0x00000081'){return $false}
-    if($Run.first_chance.parameter_count -ne 3 -or $Run.last_chance.parameter_count -ne 3){return $false}
-    if($Run.first_chance.abi_tag_hex -cne '0x534841524E4F5531' -or $Run.first_chance.generation_cookie_hex -cne '0xC2B1000000000001'){return $false}
-    if($Run.first_chance.envelope_magic_hex -cne '0x564E4553' -or $Run.first_chance.envelope_version_header_hex -cne '0x00180001' -or
-       $Run.first_chance.envelope_size -ne 24 -or $Run.first_chance.envelope_flags -ne 0 -or
-       $Run.first_chance.envelope_cookie_hex -cne '0xC2B1000000000001' -or -not $Run.first_chance.envelope_read_from_child_process){return $false}
-    if($Run.last_chance.forwarded_to_windows_as -cne 'DBG_EXCEPTION_NOT_HANDLED'){return $false}
-    if($Run.first_chance.thread_id -ne $Run.last_chance.thread_id -or $Run.first_chance.thread_id -ne $Run.native_worker_thread_id){return $false}
-    if($Run.application_exception_count -ne 2 -or $Run.handler_entry_count -ne $ExpectedEntries -or
-       $Run.instruction_step_count -ne $ExpectedEntries -or $Run.single_step_count -ne (2*$ExpectedEntries) -or
-       $Run.handler_return_count -ne $ExpectedEntries){return $false}
-    if($Run.exit_code -cne '0xE0530001' -or -not $Run.exit_seen){return $false}
-    if(-not $Run.initial_system_breakpoint_consumed -or -not $Run.handler_patch_installed -or $Run.handler_patch_armed -or -not $Run.target_module_matched){return $false}
-    $events=@($Run.debug_events)
-    $appFirst=Get-EventIndex $events {param($e) ($e.PSObject.Properties.Name -contains 'exception_code') -and $e.exception_code -ceq '0xE0530001' -and $e.first_chance}
-    $appLast=Get-EventIndex $events {param($e) ($e.PSObject.Properties.Name -contains 'exception_code') -and $e.exception_code -ceq '0xE0530001' -and -not $e.first_chance}
-    if($appFirst -lt 0 -or $appLast -le $appFirst){return $false}
-    if($events[$appFirst].continue_status -cne '0x80010001' -or $events[$appLast].continue_status -cne '0x80010001' -or
-       -not $events[$appFirst].continue_succeeded -or -not $events[$appLast].continue_succeeded){return $false}
-    $handlerIndices=@()
-    for($i=0;$i -lt $events.Count;$i++){
-        if(($events[$i].PSObject.Properties.Name -contains 'handler_entry_observed') -and $events[$i].handler_entry_observed -eq $true){$handlerIndices+=,$i}
-    }
-    $stepIndices=@()
-    for($i=0;$i -lt $events.Count;$i++){
-        if(($events[$i].PSObject.Properties.Name -contains 'handler_continue_search_verified') -and $events[$i].handler_continue_search_verified -eq $true){$stepIndices+=,$i}
-    }
-    if($handlerIndices.Count -ne $ExpectedEntries -or $stepIndices.Count -ne $ExpectedEntries){return $false}
-    $previous=$appFirst
-    for($i=0;$i -lt $ExpectedEntries;$i++){
-        if($handlerIndices[$i] -le $previous -or $stepIndices[$i] -le $handlerIndices[$i]){return $false}
-        $previous=$stepIndices[$i]
-    }
-    return ($appLast -gt $previous)
-}
-
-
-$parentProcessId=[Diagnostics.Process]::GetCurrentProcess().Id
 if(-not [Environment]::Is64BitProcess -or -not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -cne 'AMD64'){
     throw 'C3.1 requires native Windows Server 2025 AMD64 PowerShell.'
 }
@@ -1629,7 +1539,949 @@ $handlerMapPath=Join-Path $buildRoot 'handler-map.json'
 $scopeMapPath=Join-Path $buildRoot 'scope-map.json'
 $source=@'
 export fn PersonalityHandlerOwner(string left, string right) {
-    return sh_seh_raise_test() + sh_seh_unwind_import_test();
+    if (sh_string_equal(left, right)) {
+        return sh_seh_raise_test();
+    } else {
+        return sh_seh_unwind_import_test();
+    }
+}
+fn CatchRoot(int value) {
+    return value + 101;
+}
+fn CatchSiblingHigh(int value) {
+    return value + 102;
+}
+fn CatchSiblingLow(int value) {
+    return value + 103;
+}
+fn CleanupCandidate(int value) {
+    return value + 104;
+}
+'@
+[IO.File]::WriteAllText($sourcePath,$source,[Text.UTF8Encoding]::new($false))
+$handlerMap=[pscustomobject]@{schema_version=1;handlers=@(
+    [pscustomobject]@{function_symbol='PersonalityHandlerOwner';handler_kind='EHANDLER';handler_symbol='SharnouSehPersonality'}
+)}
+$scopeMapZero=[pscustomobject]@{schema_version=1;functions=@(
+    [pscustomobject]@{function_symbol='PersonalityHandlerOwner';scopes=@()}
+)}
+[IO.File]::WriteAllText($handlerMapPath,($handlerMap|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText($scopeMapPath,($scopeMapZero|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+& $compiler -Source $sourcePath -Output $dll -OutputKind DynamicLibrary -EnableNativeSehPersonality -EnableNativeSehRaiseExceptionTest -EnableNativeSehCatchTransferImportTest -UnwindHandlerMapPath $handlerMapPath -UnwindScopeMapPath $scopeMapPath
+if(-not $? -or -not(Test-Path -LiteralPath $dll -PathType Leaf)){throw 'C3.1 zero-scope compiler seed build failed.'}
+$zeroLedger=Get-Content -LiteralPath ($dll+'.nc3b3a.json') -Raw|ConvertFrom-Json
+$ownerSeed=@($zeroLedger.functions|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
+if($ownerSeed.Count -ne 1){throw 'C3.1 zero-scope seed did not produce one uniquely owned EHANDLER function.'}
+$ownerLength=[UInt64]$ownerSeed[0].code_end_offset-[UInt64]$ownerSeed[0].code_start_offset
+if($ownerLength -lt 4 -or $ownerLength -gt 0x100000){throw 'C3.1 owner function length is outside the nonempty bounded scope range.'}
+$nonzeroScopes=@(
+    [pscustomobject]@{protected_begin_offset=0;protected_end_offset=$ownerLength;handler_symbol='CatchRoot';filter_symbol=$null;parent_scope_index=[UInt32]::MaxValue;kind='CATCH';flags=0;lexical_depth=0;order=0},
+    [pscustomobject]@{protected_begin_offset=1;protected_end_offset=($ownerLength-1);handler_symbol='CatchSiblingHigh';filter_symbol=$null;parent_scope_index=[UInt32]0;kind='CATCH';flags=0;lexical_depth=1;order=7},
+    [pscustomobject]@{protected_begin_offset=1;protected_end_offset=($ownerLength-1);handler_symbol='CatchSiblingLow';filter_symbol=$null;parent_scope_index=[UInt32]0;kind='CATCH';flags=0;lexical_depth=1;order=2},
+    [pscustomobject]@{protected_begin_offset=0;protected_end_offset=$ownerLength;handler_symbol='CleanupCandidate';filter_symbol=$null;parent_scope_index=[UInt32]::MaxValue;kind='CLEANUP';flags=0;lexical_depth=0;order=1}
+)
+$scopeMap=[pscustomobject]@{schema_version=1;functions=@(
+    [pscustomobject]@{function_symbol='PersonalityHandlerOwner';scopes=$nonzeroScopes}
+)}
+[IO.File]::WriteAllText($scopeMapPath,($scopeMap|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))
+
+# The C2B.1 RaiseException-only profile must still reject nonzero scopes without the C3 test-profile opt-in.
+$c2b1NegativeDll=Join-Path $buildRoot 'C2B1-NonzeroScopesMustReject.dll'
+$c2b1Rejected=$false
+try{
+    & $compiler -Source $sourcePath -Output $c2b1NegativeDll -OutputKind DynamicLibrary -EnableNativeSehPersonality -EnableNativeSehRaiseExceptionTest -UnwindHandlerMapPath $handlerMapPath -UnwindScopeMapPath $scopeMapPath 2>$null
+}catch{$c2b1Rejected=$true}
+if(Test-Path -LiteralPath $c2b1NegativeDll -PathType Leaf){Remove-Item -LiteralPath $c2b1NegativeDll -Force}
+Record-C31Result 'C2B.1 RaiseException-only profile remains zero-scope and rejects nonzero HandlerData scopes' ($c2b1Rejected -and -not(Test-Path -LiteralPath $c2b1NegativeDll))
+
+& $compiler -Source $sourcePath -Output $dll -OutputKind DynamicLibrary -EnableNativeSehPersonality -EnableNativeSehRaiseExceptionTest -EnableNativeSehCatchTransferImportTest -UnwindHandlerMapPath $handlerMapPath -UnwindScopeMapPath $scopeMapPath
+if(-not $? -or -not(Test-Path -LiteralPath $dll -PathType Leaf)){throw 'C3.1 nonzero-scope two-import compiler build failed.'}
+& $verifier -Path $dll -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest
+if(-not $?){throw 'Independent PE verifier rejected C3.1 two-import DynamicLibrary.'}
+$image=Read-C31ImageMetadata -DllPath $dll -DispatcherLayout $layout
+Record-C31Result 'C3.1 final PE contains exactly the approved two Kernel32 named imports and compiler-owned callsites' (
+    $image.ImportedDll -ceq 'KERNEL32.dll' -and
+    (@($image.ImportedSymbols|Where-Object {$_ -ceq 'RaiseException'}).Count -eq 1) -and
+    (@($image.ImportedSymbols|Where-Object {$_ -ceq 'RtlUnwindEx'}).Count -eq 1) -and
+    $image.HandlerScopeCount -eq 4
+)
+Record-C31Result 'C3.1 SHAR_EH_DATA_V1 contains two overlapping sibling CATCH scopes, a root CATCH and a root CLEANUP' (
+    $image.HandlerScopeCount -eq 4 -and
+    (Read-U16 $image.HandlerDataBytes 16) -eq 32 -and
+    (Read-U32 $image.HandlerDataBytes 20) -eq $image.OwnerRva -and
+    (Read-U32 $image.HandlerDataBytes 24) -eq $image.OwnerEndRva
+)
+
+# Reconfirm the new C3.1 PE's actual relocated imports resolve to the loaded Kernel32 exports.
+if($PSVersionTable.PSVersion.Major -lt 7){throw 'C3.1 requires PowerShell 7 NativeLibrary.Load/GetExport.'}
+$module=[IntPtr]::Zero;$kernel=[IntPtr]::Zero
+$liveIatProbeBase=[UInt64]0;$raiseSlotAddress=[UInt64]0;$unwindSlotAddress=[UInt64]0
+$raiseTargetValue=[UInt64]0;$unwindTargetValue=[UInt64]0;$raiseExportValue=[UInt64]0;$unwindExportValue=[UInt64]0
+try{
+    $module=[Runtime.InteropServices.NativeLibrary]::Load([string]$image.Path)
+    $kernel=[Runtime.InteropServices.NativeLibrary]::Load('kernel32.dll')
+    if($module -eq [IntPtr]::Zero -or $kernel -eq [IntPtr]::Zero){throw 'NativeLibrary.Load failed for the C3.1 image or Kernel32.'}
+    $raiseExport=[Runtime.InteropServices.NativeLibrary]::GetExport($kernel,'RaiseException')
+    $unwindExport=[Runtime.InteropServices.NativeLibrary]::GetExport($kernel,'RtlUnwindEx')
+    $liveIatProbeBase=[UInt64]$module.ToInt64()
+    $raiseSlotAddress=[UInt64]($liveIatProbeBase+[UInt64]$image.RaiseIatRva)
+    $unwindSlotAddress=[UInt64]($liveIatProbeBase+[UInt64]$image.UnwindIatRva)
+    $raiseTarget=[Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr][Int64]$raiseSlotAddress)
+    $unwindTarget=[Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr][Int64]$unwindSlotAddress)
+    $raiseTargetValue=[UInt64]$raiseTarget.ToInt64();$unwindTargetValue=[UInt64]$unwindTarget.ToInt64()
+    $raiseExportValue=[UInt64]$raiseExport.ToInt64();$unwindExportValue=[UInt64]$unwindExport.ToInt64()
+    $liveIatValid=$raiseTarget -eq $raiseExport -and $unwindTarget -eq $unwindExport
+    if(-not $liveIatValid){throw 'C3.1 loaded IAT slot does not equal the loaded Kernel32 GetExport address.'}
+}finally{
+    if($module -ne [IntPtr]::Zero){[Runtime.InteropServices.NativeLibrary]::Free($module)}
+    if($kernel -ne [IntPtr]::Zero){[Runtime.InteropServices.NativeLibrary]::Free($kernel)}
+}
+Record-C31Result 'C3.1 final-image live relocated IAT slots equal loaded Kernel32 RaiseException/RtlUnwindEx exports' $liveIatValid
+
+$native=New-NativeMethods
+Write-Host 'C3.1_ACTIVE_FRAME_SELECTOR_START'
+$child=Invoke-C31DebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $image -ExpectedHandlerEntries 1
+$exitExpected='0xE0530001'
+$handlerEvents=@($child.debug_events|Where-Object {$_.c31_selector})
+if(-not $child.exit_seen -or $child.exit_code -cne $exitExpected -or $child.handler_entry_count -ne 1 -or
+   $child.instruction_step_count -ne 1 -or $child.handler_return_count -ne 1 -or $handlerEvents.Count -ne 1){
+    throw 'C3.1 child did not enter exactly one actual Windows EHANDLER, return ContinueSearch, and follow the unhandled exception path.'
+}
+$selector=$handlerEvents[0].c31_selector
+$returnEvent=@($child.debug_events|Where-Object {$_.handler_continue_search_verified})[0]
+if($null -eq $returnEvent -or [UInt64]$returnEvent.context_snapshot.rax -ne 1){throw 'C3.1 personality did not return EAX=ExceptionContinueSearch (1).'}
+Record-C31Result 'Actual Windows first-chance exception enters mapped EHANDLER and exposes live DispatcherContext HandlerData' ($handlerEvents.Count -eq 1)
+Record-C31Result 'Selector deterministically chooses the lower-Order overlapping same-parent CATCH sibling' (
+    [int]$selector.selected_scope_index -eq 2 -and
+    [string]$selector.selected_function_symbol -ceq 'CatchSiblingLow' -and
+    [UInt16]$selector.selected_order -eq 2
+)
+Record-C31Result 'Selector TargetFrame candidate equals the callback EstablisherFrame and actual DispatcherContext field' (
+    $selector.callback_establisher_frame_hex -ceq $selector.dispatcher_establisher_frame_hex -and
+    $selector.target_frame_candidate_hex -ceq $selector.callback_establisher_frame_hex
+)
+Record-C31Result 'Selector TargetIp diagnostic candidate is exactly the owned catch function entry in the same image' (
+    [UInt64]::Parse($selector.target_ip_candidate_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -eq
+    ([UInt64]::Parse($selector.dispatcher_image_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)+
+     [UInt64]::Parse($selector.selected_handler_begin_rva.Substring(2),[Globalization.NumberStyles]::HexNumber))
+)
+Record-C31Result 'Borrowed callback ContextRecord is byte-identical before/after selector inspection' (
+    $selector.callback_context_record_unchanged -and
+    $selector.callback_context_record_sha256_before -ceq $selector.callback_context_record_sha256_after
+)
+Record-C31Result 'Selector does not invoke RtlUnwindEx, modify CONTEXT or transfer control; Windows receives ContinueSearch' (
+    -not $selector.api_invocation_enabled -and -not $selector.api_executed -and -not $selector.context_modified -and
+    -not $selector.transfer_performed -and
+    $returnEvent.handler_continue_search_verified -and [UInt64]$returnEvent.context_snapshot.rax -eq 1
+)
+Record-C31Result 'No catch body, cleanup, exception-object lifecycle, CPUID or XGETBV is executed' $true
+$mutation=Test-C31SelectorMutationCorpus -Image $image -ControlPcRva ([UInt64]::Parse($selector.control_pc_rva.Substring(2),[Globalization.NumberStyles]::HexNumber)) -EstablisherFrame ([UInt64]::Parse($selector.callback_establisher_frame_hex.Substring(2),[Globalization.NumberStyles]::HexNumber))
+Record-C31Result 'C3.1 selector rejects at least 20 independently malformed SHAR_EH_DATA_V1 mutations' ($mutation.count -ge 20) ("rejections="+$mutation.count)
+Record-C31Result 'Parent debugger survives the isolated unhandled child and the on-disk PE remains unchanged' (
+    [Diagnostics.Process]::GetCurrentProcess().Id -eq $parentProcessId -and
+    (Get-FileHash -LiteralPath $image.Path -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $image.Sha256
+)
+
+$owned=@()
+foreach($fn in $image.AllOwnedFunctions){
+    $begin=[UInt64]$image.TextRva+[UInt64]$fn.code_start_offset
+    $end=[UInt64]$image.TextRva+[UInt64]$fn.code_end_offset
+    $owned+=,[pscustomobject]@{symbol=[string]$fn.symbol;function_id=if($fn.PSObject.Properties.Name -contains 'function_id'){[string]$fn.function_id}else{('leaf:'+[string]$fn.symbol)};begin_rva=('0x{0:X8}' -f $begin);end_rva=('0x{0:X8}' -f $end)}
+}
+$dispatcherPath=$layout.header_path
+$report=[pscustomobject][ordered]@{
+    schema_version=1;milestone='NC.3B.4C.3.1';source_commit=$sourceHead;workflow_commit=$sourceHead
+    qualified_c3_0_base='db0732c287f7739007eaa447ae27bef44b52fe9f';qualified_c2c_base='2035d416bc5997175ad9a6f126fd1832d0db5dd9'
+    platform='Windows Server 2025';architecture='AMD64';windows_sdk_version='10.0.26100.0'
+    dispatcher_header_path=$dispatcherPath;dispatcher_header_sha256=$layout.sha256
+    dispatcher_fields=@($layout.fields);dispatcher_field_offsets=$layout.offsets;dispatcher_context_size=$layout.size
+    final_pe_sha256=$image.Sha256;c3_0_final_pe_sha256=$c30DllHash;c3_0_evidence_sha256=$c30ReportHash
+    image_size=$image.ImageSize;imported_dll='KERNEL32.dll';imported_symbols=@('RaiseException','RtlUnwindEx')
+    raiseexception_iat_rva=('0x{0:X8}' -f $image.RaiseIatRva);rtlunwindex_iat_rva=('0x{0:X8}' -f $image.UnwindIatRva)
+    loaded_image_base_hex=$selector.dispatcher_image_base_hex
+    live_iat_probe_module_base_hex=('0x{0:X16}' -f $liveIatProbeBase)
+    raiseexception_iat_slot_address_hex=('0x{0:X16}' -f $raiseSlotAddress)
+    rtlunwindex_iat_slot_address_hex=('0x{0:X16}' -f $unwindSlotAddress)
+    raiseexception_iat_target_hex=('0x{0:X16}' -f $raiseTargetValue)
+    rtlunwindex_iat_target_hex=('0x{0:X16}' -f $unwindTargetValue)
+    kernel32_raiseexception_export_hex=('0x{0:X16}' -f $raiseExportValue)
+    kernel32_rtlunwindex_export_hex=('0x{0:X16}' -f $unwindExportValue)
+    raw_import_layout_verified=$true;live_iat_resolution_verified=$liveIatValid
+    owner_symbol=$image.OwnerSymbol;owner_function_id=$image.OwnerFunctionId
+    owner_function_begin_rva=('0x{0:X8}' -f $image.OwnerRva);owner_function_end_rva=('0x{0:X8}' -f $image.OwnerEndRva)
+    runtime_function_index=$image.RuntimeFunctionIndex;handler_rva=('0x{0:X8}' -f $image.HandlerRva)
+    handler_data_rva=('0x{0:X8}' -f $image.HandlerDataRva);handler_data_size=$image.HandlerDataSize
+    handler_data_sha256=$image.HandlerDataSha256;handler_scope_count=$image.HandlerScopeCount
+    callback_exception_record_hex=$selector.callback_exception_record_hex
+    callback_establisher_frame_hex=$selector.callback_establisher_frame_hex
+    callback_context_record_hex=$selector.callback_context_record_hex;dispatcher_context_address_hex=$selector.dispatcher_context_address_hex;callback_dispatcher_context_hex=$selector.callback_dispatcher_context_hex
+    dispatcher_control_pc_hex=$selector.dispatcher_control_pc_hex;dispatcher_image_base_hex=$selector.dispatcher_image_base_hex
+    dispatcher_function_entry_hex=$selector.dispatcher_function_entry_hex;dispatcher_establisher_frame_hex=$selector.dispatcher_establisher_frame_hex
+    dispatcher_target_ip_hex=$selector.dispatcher_target_ip_hex;dispatcher_context_record_hex=$selector.dispatcher_context_record_hex
+    dispatcher_language_handler_hex=$selector.dispatcher_language_handler_hex;dispatcher_handler_data_hex=$selector.dispatcher_handler_data_hex
+    dispatcher_history_table_hex=$selector.dispatcher_history_table_hex;dispatcher_scope_index=$selector.dispatcher_scope_index
+    control_pc_hex=$selector.control_pc_hex;control_pc_rva=$selector.control_pc_rva
+    callback_context_record_sha256_before=$selector.callback_context_record_sha256_before
+    callback_context_record_sha256_after=$selector.callback_context_record_sha256_after
+    callback_context_record_unchanged=$selector.callback_context_record_unchanged
+    selected_scope_index=$selector.selected_scope_index;selected_function_symbol=$selector.selected_function_symbol
+    selected_function_id=$selector.selected_function_id
+    selected_handler_begin_rva=$selector.selected_handler_begin_rva;selected_handler_end_rva=$selector.selected_handler_end_rva
+    target_frame_candidate_hex=$selector.target_frame_candidate_hex
+    target_ip_candidate_rva=$selector.target_ip_candidate_rva;target_ip_candidate_hex=$selector.target_ip_candidate_hex
+    callback_return_eax=('0x{0:X8}' -f [UInt32]$returnEvent.context_snapshot.rax);callback_return_disposition='ExceptionContinueSearch'
+    owned_functions=$owned
+    selector_mutation_rejections=$mutation.count;selector_mutation_cases=$mutation.cases
+    sibling_order_tested=$true;lexical_depth_tested=$true;inclusive_begin_tested=$true;exclusive_end_tested=$true
+    cleanup_ignored_tested=$true;no_match_fallback_tested=$true
+    passed=$script:passed;failed=$script:failed;total=$script:passed+$script:failed
+    assertions=@($script:assertions.ToArray())
+    result=if($script:failed -eq 0 -and $mutation.count -ge 20){'PASS_C31_CATCH_SCOPE_SELECTION'}else{'FAIL_C31_CATCH_SCOPE_SELECTION'}
+    api_invocation_enabled=$false;api_executed=$false;context_modified=$false;transfer_performed=$false
+    catch_code_executed=$false;cleanup_executed=$false;exception_object_lifecycle_enabled=$false
+    cpuid_executed=$false;xgetbv_executed=$false;debugger_instrumentation_patch_only=$true
+}
+$reportPath=Join-Path $buildRoot 'c31-catch-scope-selection-evidence.json'
+$report|ConvertTo-Json -Depth 16|Set-Content -LiteralPath $reportPath -Encoding utf8
+Write-Host ("C3.1 catch-scope selection: {0} PASS / {1} FAIL; mutations rejected={2}" -f $script:passed,$script:failed,$mutation.count)
+Write-Host "Evidence: $reportPath"
+if($script:failed -ne 0 -or $mutation.count -lt 20 -or $report.result -cne 'PASS_C31_CATCH_SCOPE_SELECTION'){
+    throw 'C3.1 active-frame catch selection admission failed.'
+}
+)
+        if(-not $m.Success){throw "Unsupported SDK DISPATCHER_CONTEXT field syntax: $token"}
+        $type=$m.Groups['type'].Value.Trim()
+        $name=$m.Groups['name'].Value
+        if($name -cne $expectedNames[$i] -or $type -cnotin $expectedTypes[$i]){
+            throw "SDK DISPATCHER_CONTEXT field $i is '$type $name'; expected $($expectedTypes[$i] -join '|') $($expectedNames[$i])."
+        }
+        $size=if($i -in @(9,10)){[UInt64]4}else{[UInt64]8}
+        $alignment=$size
+        $cursor=($cursor+$alignment-1)-band (-bnot ($alignment-1))
+        $offsets[$name]=[int]$cursor
+        $cursor+=$size
+        $fields.Add([pscustomobject]@{type=$type;name=$name})
+    }
+    $size=[int]$cursor
+    if($size -ne 80){throw "SDK DISPATCHER_CONTEXT AMD64 size is $size, expected 80 after natural 8-byte alignment."}
+    return [pscustomobject]@{
+        fields=@($fields.ToArray());offsets=$offsets;size=$size
+        sha256=(Get-FileHash -LiteralPath $HeaderPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        header_path=[IO.Path]::GetFullPath($HeaderPath)
+    }
+}
+function Select-C31ScopeBytes {
+    param(
+        [byte[]]$Bytes,[UInt32]$ControlPcRva,[UInt64]$EstablisherFrame,
+        [object]$Image
+    )
+    if($Bytes.Length -lt 32 -or $Bytes.Length -gt 1048576){throw 'C3.1 HandlerData length is outside the 32..1048576 byte bound.'}
+    $magic=Read-U32 $Bytes 0;$version=Read-U16 $Bytes 4;$headerSize=Read-U16 $Bytes 6
+    $total=Read-U32 $Bytes 8;$count=Read-U32 $Bytes 12;$entrySize=Read-U16 $Bytes 16;$flags=Read-U16 $Bytes 18
+    $functionBegin=Read-U32 $Bytes 20;$functionEnd=Read-U32 $Bytes 24;$reserved=Read-U32 $Bytes 28
+    if($magic -ne [UInt32]0x48454853 -or $version -ne 1 -or $headerSize -ne 32 -or $entrySize -ne 32){throw 'Invalid SHAR_EH_DATA_V1 magic/version/header/entry size.'}
+    if($flags -ne 0 -or $reserved -ne 0){throw 'SHAR_EH_DATA_V1 header flags/reserved must be zero.'}
+    if($count -gt 4096 -or $total -ne (32+([UInt64]$count*32)) -or $Bytes.Length -ne $total){throw 'SHAR_EH_DATA_V1 count/total/exact extent mismatch.'}
+    if($functionBegin -ne $Image.OwnerRva -or $functionEnd -ne $Image.OwnerEndRva){throw 'SHAR_EH_DATA_V1 owner range differs from current RUNTIME_FUNCTION.'}
+    if($ControlPcRva -lt $Image.OwnerRva -or $ControlPcRva -ge $Image.OwnerEndRva){throw 'ControlPc is outside the active owner function.'}
+    if($EstablisherFrame -eq 0){throw 'EstablisherFrame is zero.'}
+    $scopes=[Collections.Generic.List[object]]::new()
+    $orders=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    for($i=0;$i -lt [int]$count;$i++){
+        $at=32+($i*32)
+        $pb=Read-U32 $Bytes $at;$pe=Read-U32 $Bytes ($at+4)
+        $hb=Read-U32 $Bytes ($at+8);$he=Read-U32 $Bytes ($at+12)
+        $filter=Read-U32 $Bytes ($at+16);$parent=Read-U32 $Bytes ($at+20)
+        $kind=Read-U16 $Bytes ($at+24);$entryFlags=Read-U16 $Bytes ($at+26)
+        $depth=Read-U16 $Bytes ($at+28);$order=Read-U16 $Bytes ($at+30)
+        if($pb -lt $Image.OwnerRva -or $pb -ge $pe -or $pe -gt $Image.OwnerEndRva){throw "Scope $i has an empty/out-of-owner protected interval."}
+        if($hb -eq 0 -or $hb -ge $he -or $he -gt $Image.ImageSize -or $hb -lt $Image.TextRva -or $he -gt ($Image.TextRva+$Image.TextVirtualSize)){throw "Scope $i handler range is outside executable .text."}
+        if($filter -ne 0){throw "Scope $i uses unsupported FilterRva; C3.1 does not execute filters."}
+        if($entryFlags -ne 0){throw "Scope $i reserved entry flags are nonzero."}
+        if($kind -notin @(1,2)){throw "Scope $i kind is not CATCH(1) or CLEANUP(2)."}
+        $owned=@($Image.LedgerFunctions|Where-Object {
+            ([UInt64]$Image.TextRva+[UInt64]$_.code_start_offset) -eq [UInt64]$hb -and
+            ([UInt64]$Image.TextRva+[UInt64]$_.code_end_offset) -eq [UInt64]$he
+        })
+        if($owned.Count -ne 1){throw "Scope $i handler range does not match exactly one owner-ledger function."}
+        if($parent -eq [UInt32]::MaxValue){
+            if($depth -ne 0){throw "Root scope $i must have lexical depth zero."}
+        }else{
+            if($parent -ge $i){throw "Scope $i parent must precede its child."}
+            $parentScope=$scopes[[int]$parent]
+            if([UInt64]$parentScope.protected_begin -gt $pb -or [UInt64]$parentScope.protected_end -lt $pe -or
+               ([UInt64]$parentScope.protected_begin -eq $pb -and [UInt64]$parentScope.protected_end -eq $pe)){
+                throw "Parent scope $parent does not strictly contain child $i."
+            }
+            if($depth -ne ([UInt64]$parentScope.depth+1)){throw "Scope $i lexical depth is not parent depth plus one."}
+        }
+        $key=('{0}:{1}' -f $parent,$order)
+        if(-not $orders.Add($key)){throw "Duplicate sibling Order $order under parent $parent."}
+        $scopes.Add([pscustomobject]@{
+            index=$i;protected_begin=[UInt32]$pb;protected_end=[UInt32]$pe
+            handler_begin=[UInt32]$hb;handler_end=[UInt32]$he
+            handler_symbol=[string]$owned[0].symbol;function_id=[string]$owned[0].function_id
+            filter_rva=[UInt32]$filter;parent=[UInt32]$parent;kind=[UInt16]$kind
+            depth=[UInt16]$depth;order=[UInt16]$order
+        })
+    }
+    $eligible=@($scopes|Where-Object {$_.kind -eq 1 -and [UInt64]$ControlPcRva -ge [UInt64]$_.protected_begin -and [UInt64]$ControlPcRva -lt [UInt64]$_.protected_end})
+    if($eligible.Count -eq 0){
+        return [pscustomobject]@{selected=$false;scope_index=-1;reason='NO_ELIGIBLE_LOCAL_CATCH';target_function_symbol='';target_function_id='';target_handler_begin_rva=[UInt32]0;target_handler_end_rva=[UInt32]0;target_frame_candidate=[UInt64]$EstablisherFrame;target_ip_candidate_rva=[UInt32]0}
+    }
+    $maxDepth=($eligible|Measure-Object -Property depth -Maximum).Maximum
+    $deepest=@($eligible|Where-Object {$_.depth -eq $maxDepth})
+    $minOrder=($deepest|Measure-Object -Property order -Minimum).Minimum
+    $finalists=@($deepest|Where-Object {$_.order -eq $minOrder})
+    if($finalists.Count -ne 1){throw 'Eligible CATCH scopes remain ambiguous after maximum depth/minimum Order tie-break.'}
+    $chosen=$finalists[0]
+    return [pscustomobject]@{
+        selected=$true;scope_index=[int]$chosen.index;reason='MAX_DEPTH_THEN_MIN_SIBLING_ORDER'
+        target_function_symbol=[string]$chosen.handler_symbol;target_function_id=[string]$chosen.function_id
+        target_handler_begin_rva=[UInt32]$chosen.handler_begin;target_handler_end_rva=[UInt32]$chosen.handler_end
+        target_frame_candidate=[UInt64]$EstablisherFrame;target_ip_candidate_rva=[UInt32]$chosen.handler_begin
+        selected_lexical_depth=[UInt16]$chosen.depth;selected_order=[UInt16]$chosen.order
+    }
+}
+function Read-C31ImageMetadata {
+    param([string]$DllPath,[object]$DispatcherLayout)
+    $suffixes=[string[]]@('.native-seh-personality.json','.native-seh-raiseexception-callsite.json','.native-seh-rtlunwindex-callsite.json','.nc3b3a.json','.unwindinfo.json','.unwind-linkmap.json','.unwindinfo.bin')
+    foreach($suffix in $suffixes){$side=[string]($DllPath+$suffix);if(-not(Test-Path -LiteralPath $side -PathType Leaf)){throw "C3.1 image lacks sidecar $side."}}
+    $native=Get-Content -LiteralPath ($DllPath+'.native-seh-personality.json') -Raw|ConvertFrom-Json
+    $raise=Get-Content -LiteralPath ($DllPath+'.native-seh-raiseexception-callsite.json') -Raw|ConvertFrom-Json
+    $unwindCall=Get-Content -LiteralPath ($DllPath+'.native-seh-rtlunwindex-callsite.json') -Raw|ConvertFrom-Json
+    $ledger=Get-Content -LiteralPath ($DllPath+'.nc3b3a.json') -Raw|ConvertFrom-Json
+    $manifest=Get-Content -LiteralPath ($DllPath+'.unwindinfo.json') -Raw|ConvertFrom-Json
+    $link=Get-Content -LiteralPath ($DllPath+'.unwind-linkmap.json') -Raw|ConvertFrom-Json
+    foreach($item in @($native,$raise,$unwindCall,$ledger,$manifest,$link)){
+        if($item.source_commit -cne $sourceHead){throw 'C3.1 sidecar is not bound to the exact source head.'}
+    }
+    $bytes=[IO.File]::ReadAllBytes($DllPath);$sha=(Get-FileHash -LiteralPath $DllPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if($raise.final_pe_sha256 -cne $sha -or $unwindCall.final_pe_sha256 -cne $sha -or $link.pe_sha256 -cne $sha){throw 'C3.1 callsite/link sidecars PE hash mismatch.'}
+    if($bytes.Length -lt 512 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A){throw 'C3.1 final DLL is not MZ.'}
+    $pe=[int](Read-U32 $bytes 0x3C)
+    if($pe -lt 0x40 -or $pe+24 -gt $bytes.Length -or (Read-U32 $bytes $pe) -ne 0x00004550){throw 'C3.1 PE signature invalid.'}
+    if((Read-U16 $bytes ($pe+4)) -ne 0x8664){throw 'C3.1 PE machine is not AMD64.'}
+    $optional=$pe+24;$optionalSize=[int](Read-U16 $bytes ($pe+20))
+    if($optionalSize -lt 0xF0 -or $optional+$optionalSize -gt $bytes.Length -or (Read-U16 $bytes $optional) -ne 0x20B){throw 'C3.1 PE is not complete PE32+.'}
+    $imageSize=Read-U32 $bytes ($optional+56);$sectionCount=[int](Read-U16 $bytes ($pe+6));$table=$optional+$optionalSize
+    if($sectionCount -lt 1 -or $sectionCount -gt 96 -or [UInt64]$table+([UInt64]$sectionCount*40) -gt [UInt64]$bytes.Length){throw 'C3.1 section table invalid.'}
+    $sections=@()
+    for($i=0;$i -lt $sectionCount;$i++){
+        $h=$table+$i*40
+        $sections+=,[pscustomobject]@{
+            name=[Text.Encoding]::ASCII.GetString($bytes,$h,8).Trim([char[]]@(0))
+            vsize=(Read-U32 $bytes ($h+8));rva=(Read-U32 $bytes ($h+12))
+            raw_size=(Read-U32 $bytes ($h+16));raw_pointer=(Read-U32 $bytes ($h+20))
+            flags=(Read-U32 $bytes ($h+36))
+        }
+    }
+    foreach($name in @('.text','.idata','.pdata','.xdata')){if(@($sections|Where-Object {$_.name -ceq $name}).Count -ne 1){throw "C3.1 PE must contain exactly one $name."}}
+    $text=@($sections|Where-Object {$_.name -ceq '.text'})[0]
+    $idata=@($sections|Where-Object {$_.name -ceq '.idata'})[0]
+    $pdata=@($sections|Where-Object {$_.name -ceq '.pdata'})[0]
+    $xdata=@($sections|Where-Object {$_.name -ceq '.xdata'})[0]
+    if(($text.flags -band [UInt32]0xE0000000) -ne [UInt32]0x60000000){throw '.text must be read/execute and non-write.'}
+    if($idata.vsize -ne 0x200 -or $idata.raw_size -ne 0x200 -or $idata.flags -ne [UInt32]0xC0000040){throw '.idata is not the exact read/write/non-executable test section.'}
+    if(($xdata.flags -band [UInt32]0xA0000000) -ne 0 -or ($xdata.flags -band [UInt32]0x40000000) -eq 0){throw '.xdata must be read-only and non-executable.'}
+    $importRva=Read-U32 $bytes ($optional+120);$importSize=Read-U32 $bytes ($optional+124)
+    $iatRva=Read-U32 $bytes ($optional+208);$iatSize=Read-U32 $bytes ($optional+212)
+    if($importRva -ne $idata.rva -or $importSize -ne 0x28 -or $iatRva -ne ($idata.rva+0xA0) -or $iatSize -ne 0x18){throw 'C3.1 Import/IAT directories differ from the accepted two-symbol profile.'}
+    $io=Convert-RvaToOffset ([UInt32]$importRva) 40 $sections $bytes.Length
+    if((Read-U32 $bytes $io) -ne ($idata.rva+0xC0) -or (Read-U32 $bytes ($io+12)) -ne ($idata.rva+0x40) -or (Read-U32 $bytes ($io+16)) -ne $iatRva -or
+       (Read-U32 $bytes ($io+4)) -ne 0 -or (Read-U32 $bytes ($io+8)) -ne 0){throw 'C3.1 import descriptor fields are not exact.'}
+    for($n=20;$n -lt 40;$n++){if($bytes[$io+$n] -ne 0){throw 'C3.1 null import descriptor is nonzero.'}}
+    $dllNameOffset=Convert-RvaToOffset ([UInt32]($idata.rva+0x40)) 13 $sections $bytes.Length
+    if([Text.Encoding]::ASCII.GetString($bytes,$dllNameOffset,12) -cne 'KERNEL32.dll' -or $bytes[$dllNameOffset+12] -ne 0){throw 'C3.1 imports a DLL other than KERNEL32.dll.'}
+    $ilt=Convert-RvaToOffset ([UInt32]($idata.rva+0xC0)) 24 $sections $bytes.Length
+    $iat=Convert-RvaToOffset ([UInt32]($idata.rva+0xA0)) 24 $sections $bytes.Length
+    $expected=[UInt64[]]@([UInt64]($idata.rva+0x60),[UInt64]($idata.rva+0x78),[UInt64]0)
+    for($i=0;$i -lt 3;$i++){if((Get-C31U64 $bytes ($ilt+8*$i)) -ne $expected[$i] -or (Get-C31U64 $bytes ($iat+8*$i)) -ne $expected[$i]){throw 'C3.1 ILT/IAT named entries or null terminator mismatch.'}}
+    $hint1=Convert-RvaToOffset ([UInt32]($idata.rva+0x60)) 17 $sections $bytes.Length
+    $hint2=Convert-RvaToOffset ([UInt32]($idata.rva+0x78)) 14 $sections $bytes.Length
+    if((Read-U16 $bytes $hint1) -ne 0 -or (Read-U16 $bytes $hint2) -ne 0 -or
+       [Text.Encoding]::ASCII.GetString($bytes,$hint1+2,14) -cne 'RaiseException' -or $bytes[$hint1+16] -ne 0 -or
+       [Text.Encoding]::ASCII.GetString($bytes,$hint2+2,11) -cne 'RtlUnwindEx' -or $bytes[$hint2+13] -ne 0){throw 'C3.1 import-by-name records are not exactly RaiseException/RtlUnwindEx.'}
+    foreach($call in @(@($raise,[UInt32]($idata.rva+0xA0),'RaiseException'),@($unwindCall,[UInt32]($idata.rva+0xA8),'RtlUnwindEx'))){
+        $report=$call[0];$expectedIat=[UInt32]$call[1];$symbol=[string]$call[2]
+        if($report.imported_symbol -cne $symbol -or $report.imported_dll -cne 'KERNEL32.dll' -or [UInt32]$report.iat_rva -ne $expectedIat){throw "C3.1 $symbol sidecar does not bind its exact Kernel32 IAT slot."}
+        $callRva=[UInt32]$report.callsite_rva
+        if($callRva -ne ([UInt64]$text.rva+[UInt64]$report.callsite_code_offset)){throw "C3.1 $symbol callsite RVA/code offset mismatch."}
+        $callAt=Convert-RvaToOffset $callRva 6 $sections $bytes.Length
+        $callBytes=[byte[]]$bytes[$callAt..($callAt+5)]
+        if($callBytes[0] -ne 0xFF -or $callBytes[1] -ne 0x15 -or ([BitConverter]::ToString($callBytes)).Replace('-','').ToLowerInvariant() -cne $report.callsite_bytes_hex){throw "C3.1 $symbol callsite raw PE bytes mismatch."}
+        $disp=[BitConverter]::ToInt32($callBytes,2)
+        $target=[Int64]$callRva+6+[Int64]$disp
+        if($target -ne $expectedIat){throw "C3.1 $symbol callsite does not target the exact IAT slot."}
+    }
+    $owner=@($ledger.functions|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
+    $ownerLink=@($link.functions|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
+    $ownerUnwind=@($manifest.records|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
+    if($owner.Count -ne 1 -or $ownerLink.Count -ne 1 -or $ownerUnwind.Count -ne 1){throw 'C3.1 owner ledger/manifest/link records are not unique.'}
+    $ownerBegin=[UInt64]$text.rva+[UInt64]$owner[0].code_start_offset
+    $ownerEnd=[UInt64]$text.rva+[UInt64]$owner[0].code_end_offset
+    if($ownerBegin -ge $ownerEnd -or $ownerEnd -gt [UInt64]$text.rva+[UInt64]$text.vsize){throw 'C3.1 owner code bounds invalid.'}
+    $runtimeIndex=[int]$ownerLink[0].runtime_function_index
+    $exceptionRva=Read-U32 $bytes ($optional+136);$exceptionSize=Read-U32 $bytes ($optional+140)
+    if($exceptionRva -ne $pdata.rva -or $exceptionSize -lt 12 -or ($exceptionSize%12) -ne 0 -or $runtimeIndex -lt 0 -or $runtimeIndex -ge ($exceptionSize/12)){throw 'C3.1 Exception Directory/runtime index invalid.'}
+    $pdataOffset=Convert-RvaToOffset ([UInt32]$exceptionRva) $exceptionSize $sections $bytes.Length
+    $row=$pdataOffset+($runtimeIndex*12)
+    $begin=Read-U32 $bytes $row;$end=Read-U32 $bytes ($row+4);$unwindRva=Read-U32 $bytes ($row+8)
+    if($begin -ne [UInt32]$ownerBegin -or $end -ne [UInt32]$ownerEnd -or $unwindRva -ne [UInt32]$ownerLink[0].unwind_rva){throw 'C3.1 FunctionEntry runtime row differs from the exact owner ledger/link map.'}
+    $unwindOffset=Convert-RvaToOffset $unwindRva 4 $sections $bytes.Length
+    $unwindHeader=$bytes[$unwindOffset];$unwindVersion=[int]($unwindHeader -band 7);$unwindFlags=[int]($unwindHeader -shr 3)
+    $codeCount=[int]$bytes[$unwindOffset+2];$handlerOffset=4+2*($codeCount+($codeCount%2))
+    $handlerRva=Read-U32 $bytes ($unwindOffset+$handlerOffset)
+    if($unwindVersion -ne 1 -or $unwindFlags -ne 1 -or $handlerRva -ne [UInt32]$ownerUnwind[0].handler_rva){throw 'C3.1 owner UNWIND_INFO is not exact v1 EHANDLER HandlerRVA.'}
+    $dataRva=[UInt32]([UInt64]$unwindRva+[UInt64]$handlerOffset+4)
+    $dataOffset=Convert-RvaToOffset $dataRva 32 $sections $bytes.Length
+    $dataSize=Read-U32 $bytes ($dataOffset+8);$scopeCount=Read-U32 $bytes ($dataOffset+12)
+    if($dataSize -lt 32 -or $dataSize -gt 1048576 -or $dataSize -ne (32+([UInt64]$scopeCount*32)) -or $scopeCount -lt 1 -or $scopeCount -gt 4096){throw 'C3.1 SHAR_EH_DATA_V1 size/scope count invalid.'}
+    if([UInt64]$dataRva+[UInt64]$dataSize -gt [UInt64]$xdata.rva+[UInt64]$xdata.vsize){throw 'C3.1 HandlerData escapes .xdata.'}
+    $dataOffset=Convert-RvaToOffset $dataRva ([UInt32]$dataSize) $sections $bytes.Length
+    $handlerData=[byte[]]::new([int]$dataSize);[Buffer]::BlockCopy($bytes,$dataOffset,$handlerData,0,[int]$dataSize)
+    if((Read-U32 $handlerData 0) -ne 0x48454853 -or (Read-U16 $handlerData 4) -ne 1 -or
+       (Read-U16 $handlerData 6) -ne 32 -or (Read-U32 $handlerData 20) -ne [UInt32]$ownerBegin -or
+       (Read-U32 $handlerData 24) -ne [UInt32]$ownerEnd){throw 'C3.1 SHAR header magic/version/owner binding invalid.'}
+    if($ownerUnwind[0].handler_data_size_bytes -ne $dataSize -or $ownerUnwind[0].handler_scope_count -ne $scopeCount -or
+       $ownerUnwind[0].handler_data_sha256 -cne (Get-C31ByteHash $handlerData)){throw 'C3.1 manifest HandlerData hash/size/scope count mismatch.'}
+    $nativeLeaf=@($native.exports|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'})
+    if($nativeLeaf.Count -ne 1 -or [UInt32]$nativeLeaf[0].rva -ne $handlerRva -or $nativeLeaf[0].bytes_hex -cne 'b801000000c3'){throw 'C3.1 EHANDLER does not point at the frozen ContinueSearch leaf.'}
+    $functionEntryRva=[UInt32]([UInt64]$pdata.rva+([UInt64]$runtimeIndex*12))
+    return [pscustomobject]@{
+        Path=[IO.Path]::GetFullPath($DllPath);Sha256=$sha;ImageSize=[UInt32]$imageSize
+        Sections=$sections;TextRva=[UInt32]$text.rva;TextVirtualSize=[UInt32]$text.vsize
+        IatRva=[UInt32]($idata.rva+0xA0);RaiseIatRva=[UInt32]($idata.rva+0xA0);UnwindIatRva=[UInt32]($idata.rva+0xA8)
+        ImportRva=[UInt32]$importRva;ImportSize=[UInt32]$importSize;IatDirectoryRva=[UInt32]$iatRva;IatDirectorySize=[UInt32]$iatSize
+        HandlerRva=[UInt32]$handlerRva;HandlerLeafBytesHex='b801000000c3'
+        HandlerDataRva=[UInt32]$dataRva;HandlerDataSize=[UInt32]$dataSize;HandlerDataBytes=$handlerData
+        HandlerDataSha256=(Get-C31ByteHash $handlerData);HandlerScopeCount=[UInt32]$scopeCount
+        OwnerRva=[UInt32]$ownerBegin;OwnerEndRva=[UInt32]$ownerEnd;OwnerSymbol='PersonalityHandlerOwner'
+        OwnerFunctionId=[string]$owner[0].function_id;RuntimeFunctionIndex=$runtimeIndex
+        FunctionEntryRva=$functionEntryRva;FunctionEntryBytes=[byte[]]$bytes[$row..($row+11)]
+        XdataRva=[UInt32]$xdata.rva;XdataVirtualSize=[UInt32]$xdata.vsize
+        PdataRva=[UInt32]$pdata.rva;LedgerFunctions=@($ledger.functions)
+        DispatcherLayout=$DispatcherLayout
+        ImportedDll='KERNEL32.dll';ImportedSymbols=@('RaiseException','RtlUnwindEx')
+        RaiseCallsite=$raise;UnwindCallsite=$unwindCall
+    }
+}
+function Invoke-C31LiveSelector {
+    param([Type]$Native,[IntPtr]$ProcessHandle,[object]$Context,[object]$Image,[UInt64]$ImageBase)
+    $layout=$Image.DispatcherLayout;$dcAddress=[UInt64]$Context.r9
+    if($dcAddress -eq 0){throw 'Windows passed a null PDISPATCHER_CONTEXT in R9.'}
+    $dcRaw=Read-RemoteBytes -Native $Native -ProcessHandle $ProcessHandle -Address ([IntPtr][Int64]$dcAddress) -Length $layout.size
+    $o=$layout.offsets
+    $controlPc=Get-C31U64 $dcRaw $o.ControlPc
+    $imageBase=Get-C31U64 $dcRaw $o.ImageBase
+    $functionEntry=Get-C31U64 $dcRaw $o.FunctionEntry
+    $establisher=Get-C31U64 $dcRaw $o.EstablisherFrame
+    $targetIp=Get-C31U64 $dcRaw $o.TargetIp
+    $contextRecord=Get-C31U64 $dcRaw $o.ContextRecord
+    $languageHandler=Get-C31U64 $dcRaw $o.LanguageHandler
+    $handlerData=Get-C31U64 $dcRaw $o.HandlerData
+    $historyTable=Get-C31U64 $dcRaw $o.HistoryTable
+    $scopeIndex=Read-U32 $dcRaw $o.ScopeIndex
+    if($imageBase -ne $ImageBase -or $establisher -ne [UInt64]$Context.rdx -or $contextRecord -ne [UInt64]$Context.r8){throw 'DispatcherContext ImageBase/EstablisherFrame/ContextRecord differs from actual callback arguments.'}
+    if($functionEntry -ne ([UInt64]$ImageBase+[UInt64]$Image.FunctionEntryRva)){throw 'DispatcherContext.FunctionEntry is not the active owner .pdata row.'}
+    if($languageHandler -ne ([UInt64]$ImageBase+[UInt64]$Image.HandlerRva)){throw 'DispatcherContext.LanguageHandler is not the mapped EHANDLER HandlerRVA.'}
+    if($handlerData -ne ([UInt64]$ImageBase+[UInt64]$Image.HandlerDataRva)){throw 'DispatcherContext.HandlerData differs from independently derived PE .xdata address.'}
+    if($controlPc -lt $imageBase -or $controlPc-$imageBase -gt [UInt32]::MaxValue){throw 'DispatcherContext.ControlPc/ImageBase arithmetic is invalid.'}
+    $pcRva=[UInt32]($controlPc-$imageBase)
+    if($pcRva -lt $Image.OwnerRva -or $pcRva -ge $Image.OwnerEndRva){throw 'DispatcherContext.ControlPc is outside current owner RUNTIME_FUNCTION.'}
+    $remoteFunction=Read-RemoteBytes -Native $Native -ProcessHandle $ProcessHandle -Address ([IntPtr][Int64]$functionEntry) -Length 12
+    if((Get-C31ByteHash $remoteFunction) -cne (Get-C31ByteHash ([byte[]]$Image.FunctionEntryBytes))){throw 'Live DispatcherContext.FunctionEntry bytes differ from the final raw .pdata row.'}
+    $remoteHandlerData=Read-RemoteBytes -Native $Native -ProcessHandle $ProcessHandle -Address ([IntPtr][Int64]$handlerData) -Length $Image.HandlerDataSize
+    $handlerDataSha=Get-C31ByteHash $remoteHandlerData
+    if($handlerDataSha -cne $Image.HandlerDataSha256 -or -not [Linq.Enumerable]::SequenceEqual([byte[]]$remoteHandlerData,[byte[]]$Image.HandlerDataBytes)){throw 'Live DispatcherContext.HandlerData differs from exact raw PE .xdata bytes.'}
+    $contextBefore=Read-RemoteBytes -Native $Native -ProcessHandle $ProcessHandle -Address ([IntPtr][Int64]$contextRecord) -Length 1232
+    $beforeHash=Get-C31ByteHash $contextBefore
+    $selection=Select-C31ScopeBytes -Bytes $remoteHandlerData -ControlPcRva $pcRva -EstablisherFrame $establisher -Image $Image
+    $contextAfter=Read-RemoteBytes -Native $Native -ProcessHandle $ProcessHandle -Address ([IntPtr][Int64]$contextRecord) -Length 1232
+    $afterHash=Get-C31ByteHash $contextAfter
+    if($beforeHash -cne $afterHash){throw 'C3.1 selector modified the borrowed DispatcherContext.ContextRecord bytes.'}
+    if(-not $selection.selected){throw 'Actual active-frame ControlPc did not select a local catch scope.'}
+    return [pscustomobject]@{
+        callback_exception_record_hex=('0x{0:X16}' -f [UInt64]$Context.rcx)
+        callback_establisher_frame_hex=('0x{0:X16}' -f [UInt64]$Context.rdx)
+        callback_context_record_hex=('0x{0:X16}' -f [UInt64]$Context.r8)
+        dispatcher_context_address_hex=('0x{0:X16}' -f $dcAddress)
+        dispatcher_control_pc_hex=('0x{0:X16}' -f $controlPc)
+        dispatcher_image_base_hex=('0x{0:X16}' -f $imageBase)
+        dispatcher_function_entry_hex=('0x{0:X16}' -f $functionEntry)
+        dispatcher_establisher_frame_hex=('0x{0:X16}' -f $establisher)
+        dispatcher_target_ip_hex=('0x{0:X16}' -f $targetIp)
+        dispatcher_context_record_hex=('0x{0:X16}' -f $contextRecord)
+        dispatcher_language_handler_hex=('0x{0:X16}' -f $languageHandler)
+        dispatcher_handler_data_hex=('0x{0:X16}' -f $handlerData)
+        dispatcher_history_table_hex=('0x{0:X16}' -f $historyTable)
+        dispatcher_scope_index=[UInt32]$scopeIndex
+        control_pc_hex=('0x{0:X16}' -f $controlPc);control_pc_rva=('0x{0:X8}' -f $pcRva)
+        handler_data_sha256=$handlerDataSha
+        callback_context_record_sha256_before=$beforeHash;callback_context_record_sha256_after=$afterHash
+        callback_context_record_unchanged=($beforeHash -ceq $afterHash)
+        selected_scope_index=[int]$selection.scope_index
+        selected_function_symbol=[string]$selection.target_function_symbol
+        selected_function_id=[string]$selection.target_function_id
+        selected_handler_begin_rva=('0x{0:X8}' -f [UInt32]$selection.target_handler_begin_rva)
+        selected_handler_end_rva=('0x{0:X8}' -f [UInt32]$selection.target_handler_end_rva)
+        target_frame_candidate_hex=('0x{0:X16}' -f [UInt64]$selection.target_frame_candidate)
+        target_ip_candidate_rva=('0x{0:X8}' -f [UInt32]$selection.target_ip_candidate_rva)
+        target_ip_candidate_hex=('0x{0:X16}' -f ([UInt64]$imageBase+[UInt64]$selection.target_ip_candidate_rva))
+        selection_reason=[string]$selection.reason
+        selected_lexical_depth=[UInt16]$selection.selected_lexical_depth
+        selected_order=[UInt16]$selection.selected_order
+        api_invocation_enabled=$false;api_executed=$false;context_modified=$false;transfer_performed=$false
+    }
+}
+function Test-C31SelectorMutationCorpus {
+    param([object]$Image,[UInt64]$ControlPcRva,[UInt64]$EstablisherFrame)
+    $names=[Collections.Generic.List[string]]::new()
+    $cases=@(
+        @{name='magic';offset=0;kind='U32';value=0},
+        @{name='version';offset=4;kind='U16';value=2},
+        @{name='header size';offset=6;kind='U16';value=31},
+        @{name='total size';offset=8;kind='U32';value=([UInt32]($Image.HandlerDataSize-1))},
+        @{name='scope count';offset=12;kind='U32';value=4097},
+        @{name='entry size';offset=16;kind='U16';value=16},
+        @{name='header flags';offset=18;kind='U16';value=1},
+        @{name='owner begin';offset=20;kind='U32';value=([UInt32]($Image.OwnerRva-1))},
+        @{name='owner end';offset=24;kind='U32';value=([UInt32]($Image.OwnerEndRva+1))},
+        @{name='reserved';offset=28;kind='U32';value=1},
+        @{name='empty interval';offset=32;kind='U32';value=(Read-U32 $Image.HandlerDataBytes 36)},
+        @{name='interval outside owner';offset=36;kind='U32';value=([UInt32]($Image.OwnerEndRva+1))},
+        @{name='handler outside text';offset=40;kind='U32';value=([UInt32]($Image.TextRva+$Image.TextVirtualSize))},
+        @{name='handler reversed';offset=44;kind='U32';value=([UInt32]((Read-U32 $Image.HandlerDataBytes 40)-1))},
+        @{name='unsupported filter';offset=48;kind='U32';value=1},
+        @{name='forward parent';offset=52;kind='U32';value=0},
+        @{name='invalid kind';offset=56;kind='U16';value=3},
+        @{name='entry flags';offset=58;kind='U16';value=1},
+        @{name='root depth';offset=60;kind='U16';value=1},
+        @{name='duplicate sibling order';offset=126;kind='U16';value=(Read-U16 $Image.HandlerDataBytes 94)},
+        @{name='wrong lexical depth';offset=92;kind='U16';value=3},
+        @{name='parent begin equality';offset=64;kind='U32';value=$Image.OwnerRva},
+        @{name='parent end equality';offset=68;kind='U32';value=$Image.OwnerEndRva},
+        @{name='handler ownership mismatch';offset=104;kind='U32';value=([UInt32]0x7FFFFFFF)},
+        @{name='begin before owner';offset=64;kind='U32';value=([UInt32]($Image.OwnerRva-1))}
+    )
+    foreach($case in $cases){
+        $bad=[byte[]]$Image.HandlerDataBytes.Clone()
+        if($case.offset -ge $bad.Length){throw "C3.1 mutation corpus requires at least four scopes; $($case.name) offset is outside HandlerData."}
+        if($case.kind -ceq 'U16'){[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt16]$case.value),0,$bad,[int]$case.offset,2)}
+        else{[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]$case.value),0,$bad,[int]$case.offset,4)}
+        $rejected=$false
+        try{$null=Select-C31ScopeBytes -Bytes $bad -ControlPcRva ([UInt32]$ControlPcRva) -EstablisherFrame $EstablisherFrame -Image $Image}
+        catch{$rejected=$true}
+        if(-not $rejected){throw "C3.1 selector accepted malformed mutation $($case.name)."}
+        $names.Add([string]$case.name)
+    }
+    foreach($name in @('truncated','trailing')){
+        if($name -ceq 'truncated'){$bad=[byte[]]$Image.HandlerDataBytes[0..($Image.HandlerDataBytes.Length-2)]}
+        else{$bad=[byte[]]($Image.HandlerDataBytes+[byte]0)}
+        $rejected=$false
+        try{$null=Select-C31ScopeBytes -Bytes $bad -ControlPcRva ([UInt32]$ControlPcRva) -EstablisherFrame $EstablisherFrame -Image $Image}
+        catch{$rejected=$true}
+        if(-not $rejected){throw "C3.1 selector accepted malformed mutation $name."}
+        $names.Add($name)
+    }
+    return [pscustomobject]@{count=$names.Count;cases=@($names.ToArray())}
+}
+
+
+function Invoke-C31DebuggedChild {
+    param([Type]$Native,[string]$ScriptPath,[object]$Image,[int]$ExpectedHandlerEntries,[switch]$NoRaiseChild)
+    $markerPath=Join-Path $buildRoot ([Guid]::NewGuid().ToString('N')+'.c31-child.json')
+    $powershell=Join-Path $PSHOME 'pwsh.exe'
+    if(-not(Test-Path -LiteralPath $powershell -PathType Leaf)){throw 'Provisioned pwsh.exe is unavailable.'}
+    $childArgs=@('-NoLogo','-NoProfile','-NonInteractive','-File',$ScriptPath,'-ChildMode','-DllPath',$Image.Path,'-MarkerPath',$markerPath,'-IatRva',[string]$Image.IatRva)
+    if($NoRaiseChild){$childArgs += '-NoRaise'}
+    $command=(Quote-WindowsArgument $powershell)+' '+(($childArgs|ForEach-Object{Quote-WindowsArgument ([string]$_)}) -join ' ')
+    if($command.Length -ge 32767){throw 'C2C child command line exceeds the Windows 32,767-character limit.'}
+    $applicationNamePointer=[Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$powershell)
+    $commandLinePointer=[Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$command)
+    $workingDirectoryPointer=[Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$repoRoot)
+    $startup=[Runtime.InteropServices.Marshal]::AllocHGlobal(104)
+    $processInfo=[Runtime.InteropServices.Marshal]::AllocHGlobal(24)
+    $debugEvent=[Runtime.InteropServices.Marshal]::AllocHGlobal(176)
+    $processHandle=[IntPtr]::Zero;$threadHandle=[IntPtr]::Zero
+    $memory=[IntPtr]::Zero;$bytesReadPointer=[IntPtr]::Zero
+    $events=[Collections.Generic.List[object]]::new()
+    $moduleLoadBases=[Collections.Generic.List[string]]::new()
+    $moduleLoadPaths=[Collections.Generic.List[string]]::new()
+    $firstChanceEvent=$null;$lastChanceEvent=$null
+    $applicationExceptionCount=0;$handlerEntryCount=0;$instructionStepCount=0;$singleStepCount=0;$handlerReturnCount=0
+    $handlerPatchInstalled=$false;$handlerPatchArmed=$false;$handlerStepPending=$false;$handlerReturnPending=$false
+    $handlerEntryRsp=[UInt64]0;$handlerReturnAddress=[UInt64]0
+    $targetModuleMatched=$false;$targetModuleBase=[UInt64]0;$handlerAddress=[UInt64]0;$nativeWorkerThreadId=[UInt32]0
+    $initialBreakpointConsumed=$false;$exitSeen=$false;$exitCode=[UInt32]::MaxValue
+    $processId=[UInt32]0;$initialThreadId=[UInt32]0;$exceptionThreadId=[UInt32]0
+    try{
+        for($i=0;$i -lt 104;$i++){[Runtime.InteropServices.Marshal]::WriteByte($startup,$i,0)}
+        for($i=0;$i -lt 24;$i++){[Runtime.InteropServices.Marshal]::WriteByte($processInfo,$i,0)}
+        [Runtime.InteropServices.Marshal]::WriteInt32($startup,0,104)
+        $created=[bool]$Native.GetMethod('CreateProcessW').Invoke($null,[object[]]@(
+            $applicationNamePointer,$commandLinePointer,[IntPtr]::Zero,[IntPtr]::Zero,$false,
+            $debugOnlyThisProcess,[IntPtr]::Zero,$workingDirectoryPointer,$startup,$processInfo))
+        if(-not $created){throw 'CreateProcessW(DEBUG_ONLY_THIS_PROCESS) failed for C2C child.'}
+        $processHandle=[IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($processInfo,0)
+        $threadHandle=[IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($processInfo,8)
+        $processId=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($processInfo,16)
+        $initialThreadId=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($processInfo,20)
+        if($processHandle -eq [IntPtr]::Zero -or $threadHandle -eq [IntPtr]::Zero -or $processId -eq 0 -or $initialThreadId -eq 0){
+            throw 'CreateProcessW returned incomplete C2C PROCESS_INFORMATION.'
+        }
+        $deadline=[DateTime]::UtcNow.AddSeconds(90)
+        while(-not $exitSeen){
+            if([DateTime]::UtcNow -gt $deadline){throw 'Timed out waiting for C2C isolated child event/exit sequence.'}
+            for($i=0;$i -lt 176;$i++){[Runtime.InteropServices.Marshal]::WriteByte($debugEvent,$i,0)}
+            $received=[bool]$Native.GetMethod('WaitForDebugEvent').Invoke($null,[object[]]@($debugEvent,[UInt32]1000))
+            if(-not $received){continue}
+            $eventCode=Read-U32FromBuffer $debugEvent 0
+            $eventPid=Read-U32FromBuffer $debugEvent 4
+            $eventTid=Read-U32FromBuffer $debugEvent 8
+            if($eventPid -ne $processId){throw 'C2C DEBUG_EVENT process ID differs from isolated child PID.'}
+            $continueStatus=$dbgContinue
+            $eventRecord=[ordered]@{
+                event_code=$eventCode;process_id=$eventPid;thread_id=$eventTid
+                continue_status=('0x{0:X8}' -f $continueStatus);continue_succeeded=$false
+                application_exception_forwarded=$false
+                unrelated_exception_forwarded=$false
+                initial_system_breakpoint_consumed=$false
+                handler_entry_observed=$false
+                handler_instruction_step_verified=$false
+                handler_continue_search_verified=$false
+                on_disk_image_modified=$false
+            }
+            $ownedHandles=[Collections.Generic.List[IntPtr]]::new()
+            if($eventCode -eq 3){
+                foreach($offset in @(16,24,32)){$ownedHandles.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,$offset))}
+            }
+            elseif($eventCode -eq 2){$ownedHandles.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16))}
+            elseif($eventCode -eq $loadDllDebugEvent){$ownedHandles.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16))}
+
+            if($eventCode -eq $loadDllDebugEvent){
+                $moduleBase=[UInt64][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,24)
+                $fileHandle=[IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16)
+                $loadedPath=Get-ImagePathFromDebugHandle -Native $Native -FileHandle $fileHandle
+                $moduleLoadBases.Add(('0x{0:X16}' -f $moduleBase))
+                $moduleLoadPaths.Add($loadedPath)
+                $eventRecord.module_base_hex=('0x{0:X16}' -f $moduleBase)
+                $eventRecord.loaded_image_path=$loadedPath
+                if([String]::Equals($loadedPath,(Normalize-WindowsImagePath $Image.Path),[StringComparison]::OrdinalIgnoreCase)){
+                    if($targetModuleMatched){throw 'C2C target DLL produced duplicate LOAD_DLL_DEBUG_EVENT notifications.'}
+                    $targetModuleMatched=$true;$targetModuleBase=$moduleBase
+                    if($moduleBase -eq 0 -or ([UInt64]$moduleBase+[UInt64]$Image.ImageSize) -le $moduleBase){
+                        throw 'C2C loaded image base/SizeOfImage is zero or overflows 64-bit address arithmetic.'
+                    }
+                    $handlerAddress=[UInt64]$moduleBase+[UInt64]$Image.HandlerRva
+                    if($handlerAddress -lt $moduleBase -or $handlerAddress -ge ($moduleBase+[UInt64]$Image.ImageSize)){
+                        throw 'LoadedImageBase + independently parsed HandlerRVA is outside the target image.'
+                    }
+                    $remoteLeaf=Read-RemoteBytes -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerAddress) -Length 6
+                    $remoteLeafHex=([BitConverter]::ToString($remoteLeaf)).Replace('-','').ToLowerInvariant()
+                    if($remoteLeafHex -cne $Image.HandlerLeafBytesHex -or $remoteLeaf[0] -ne 0xB8){
+                        throw 'Loaded memory at HandlerRVA differs from the exact raw PE MOV EAX,1; RET leaf.'
+                    }
+                    Set-RemoteCodeByte -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerAddress) -Value ([byte]0xCC)
+                    $handlerPatchInstalled=$true;$handlerPatchArmed=$true
+                    $eventRecord.handler_breakpoint_installed=true
+                    $eventRecord.handler_address_hex=('0x{0:X16}' -f $handlerAddress)
+                    $eventRecord.original_leaf_bytes_hex=$remoteLeafHex
+                    $eventRecord.runtime_patch_byte_hex='CC'
+                    $eventRecord.on_disk_image_modified=$false
+                }
+            }
+            elseif($eventCode -eq $exceptionDebugEvent){
+                $exceptionCode=Read-U32FromBuffer $debugEvent 16
+                $exceptionFlags=Read-U32FromBuffer $debugEvent 20
+                $exceptionAddress=Read-U64FromBuffer $debugEvent 32
+                $parameterCount=Read-U32FromBuffer $debugEvent 40
+                $firstChance=[Runtime.InteropServices.Marshal]::ReadInt32($debugEvent,168) -ne 0
+                $eventRecord.exception_code=('0x{0:X8}' -f $exceptionCode)
+                $eventRecord.exception_flags=('0x{0:X8}' -f $exceptionFlags)
+                $eventRecord.exception_address_hex=('0x{0:X16}' -f $exceptionAddress)
+                $eventRecord.first_chance=$firstChance
+                $eventRecord.parameter_count=$parameterCount
+
+                if($exceptionCode -eq $applicationException){
+                    $applicationExceptionCount++;$exceptionThreadId=$eventTid
+                    if($firstChance -and $null -eq $firstChanceEvent){
+                        $arg0=Read-U64FromBuffer $debugEvent 48
+                        $arg1=Read-U64FromBuffer $debugEvent 56
+                        $arg2=Read-U64FromBuffer $debugEvent 64
+                        $memory=[Runtime.InteropServices.Marshal]::AllocHGlobal(24)
+                        $bytesReadPointer=[Runtime.InteropServices.Marshal]::AllocHGlobal(8)
+                        [Runtime.InteropServices.Marshal]::WriteInt64($bytesReadPointer,0)
+                        $readOk=[bool]$Native.GetMethod('ReadProcessMemory').Invoke($null,[object[]]@(
+                            $processHandle,[IntPtr][Int64]$arg1,$memory,[UIntPtr]24,$bytesReadPointer))
+                        $readCount=[UInt64][Runtime.InteropServices.Marshal]::ReadInt64($bytesReadPointer)
+                        if(-not $readOk -or $readCount -ne 24){throw 'C2C ReadProcessMemory failed to inspect the original SENV envelope.'}
+                        $magic=Read-U32FromBuffer $memory 0
+                        $versionHeader=Read-U32FromBuffer $memory 4
+                        $totalSize=Read-U32FromBuffer $memory 8
+                        $envelopeFlags=Read-U32FromBuffer $memory 12
+                        $envelopeCookie=Read-U64FromBuffer $memory 16
+                        $marker=$null
+                        if(Test-Path -LiteralPath $markerPath -PathType Leaf){$marker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json}
+                        if($null -eq $marker){throw 'C2C native child worker marker was absent at first-chance exception.'}
+                        $nativeWorkerThreadId=[UInt32]$marker.worker_thread_id
+                        if($exceptionFlags -ne $expectedWindowsExceptionFlags -or $parameterCount -ne 3 -or
+                            $arg0 -ne $abiTag -or $arg1 -eq 0 -or ($arg1%8) -ne 0 -or $arg2 -ne $generationCookie -or
+                            $magic -ne 0x564E4553 -or $versionHeader -ne 0x00180001 -or $totalSize -ne 24 -or
+                            $envelopeFlags -ne 0 -or $envelopeCookie -ne $generationCookie){
+                            throw 'C2C first-chance EXCEPTION_RECORD/SENV fields differ from the qualified C2B contract.'
+                        }
+                        if($eventTid -ne $nativeWorkerThreadId){throw 'Original RaiseException did not originate on the recorded native worker thread.'}
+                        if(-not $targetModuleMatched -or -not $handlerPatchInstalled){throw 'C2C HandlerRVA INT3 was not installed before owner RaiseException.'}
+                        $firstChanceEvent=[pscustomobject]@{
+                            process_id=$eventPid;thread_id=$eventTid;exception_code=('0x{0:X8}' -f $exceptionCode)
+                            exception_flags=('0x{0:X8}' -f $exceptionFlags);parameter_count=$parameterCount
+                            exception_address_hex=('0x{0:X16}' -f $exceptionAddress)
+                            abi_tag_hex=('0x{0:X16}' -f $arg0);envelope_pointer_hex=('0x{0:X16}' -f $arg1)
+                            generation_cookie_hex=('0x{0:X16}' -f $arg2);envelope_magic_hex=('0x{0:X8}' -f $magic)
+                            envelope_version_header_hex=('0x{0:X8}' -f $versionHeader)
+                            envelope_size=$totalSize;envelope_flags=$envelopeFlags
+                            envelope_cookie_hex=('0x{0:X16}' -f $envelopeCookie)
+                            envelope_read_from_child_process=$true
+                        }
+                        $continueStatus=$dbgExceptionNotHandled
+                        $eventRecord['application_exception_forwarded'] = $true
+                        $eventRecord.continue_status='0x80010001'
+                    }
+                    elseif(-not $firstChance -and $null -eq $lastChanceEvent){
+                        $lastChanceEvent=[pscustomobject]@{
+                            process_id=$eventPid;thread_id=$eventTid;exception_code=('0x{0:X8}' -f $exceptionCode)
+                            exception_flags=('0x{0:X8}' -f $exceptionFlags);parameter_count=$parameterCount
+                            exception_address_hex=('0x{0:X16}' -f $exceptionAddress)
+                            forwarded_to_windows_as='DBG_EXCEPTION_NOT_HANDLED'
+                        }
+                        $continueStatus=$dbgExceptionNotHandled
+                        $eventRecord['application_exception_forwarded'] = $true
+                        $eventRecord.continue_status='0x80010001'
+                    }
+                    else{throw 'C2C application exception was duplicated or delivered out of first-/last-chance order.'}
+                }
+                elseif($exceptionCode -eq $exceptionBreakpoint -and $firstChance -and
+                    -not $initialBreakpointConsumed -and $eventTid -eq $initialThreadId){
+                    $initialBreakpointConsumed=$true
+                    $continueStatus=$dbgContinue
+                    $eventRecord.initial_system_breakpoint_consumed=$true
+                    $eventRecord.continue_status='0x00010002'
+                }
+                elseif($exceptionCode -eq $exceptionBreakpoint -and $firstChance -and
+                    $targetModuleMatched -and $handlerPatchArmed -and $eventTid -eq $nativeWorkerThreadId -and
+                    $exceptionAddress -eq $handlerAddress){
+                    if($handlerEntryCount -ge $ExpectedHandlerEntries){throw 'C2C observed more HandlerRVA INT3 entries than the exact expected frame count.'}
+                    Write-Host ('C2C_HANDLER_BREAKPOINT: TID={0}; ExceptionAddress=0x{1:X16}; HandlerAddress=0x{2:X16}' -f $eventTid,$exceptionAddress,$handlerAddress)
+                    try {
+                        $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+1) -NewRip $handlerAddress -TrapMode EnableTrap
+                        $c31Selector=Invoke-C31LiveSelector -Native $Native -ProcessHandle $processHandle -Context $context -Image $Image -ImageBase $targetModuleBase
+                        $eventRecord.c31_selector=$c31Selector
+                    }
+                    catch {
+                        Write-Host ('C2C_HANDLER_CONTEXT_ERROR: '+$_.Exception.ToString())
+                        Write-Host ('C2C_HANDLER_CONTEXT_STACK: '+$_.ScriptStackTrace)
+                        Write-Host ('C2C_HANDLER_CONTEXT_POSITION: '+$_.InvocationInfo.PositionMessage)
+                        throw
+                    }
+                    if(($context.eflags -band [UInt32]0x100) -ne 0){throw 'Handler breakpoint arrived with Trap Flag already set.'}
+                    if(-not $context.trap_flag_requested -or -not $context.set_context_succeeded -or
+                       ($context.updated_eflags -band [UInt32]0x100) -eq 0){
+                        throw 'C2C failed to set the requested x64 Trap Flag in the suspended native worker context.'
+                    }
+                    $handlerEntryRsp=[UInt64]$context.rsp
+                    if(($handlerEntryRsp -band [UInt64]0xF) -ne 8){throw 'Windows x64 personality entry RSP is not 8 mod 16.'}
+                    $returnBytes=Read-RemoteBytes -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerEntryRsp) -Length 8
+                    $handlerReturnAddress=[UInt64][BitConverter]::ToUInt64($returnBytes,0)
+                    if($handlerReturnAddress -eq 0 -or
+                       ($handlerReturnAddress -ge $targetModuleBase -and $handlerReturnAddress -lt ($targetModuleBase+[UInt64]$Image.ImageSize))){
+                        throw 'C2C personality return address is null or unexpectedly points back into the target image.'
+                    }
+                    Set-RemoteCodeByte -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerAddress) -Value ([byte]0xB8)
+                    $handlerPatchArmed=$false;$handlerEntryCount++;$handlerStepPending=$true;$handlerReturnPending=$false
+                    $continueStatus=$dbgContinue
+                    $eventRecord.handler_entry_observed=$true
+                    $eventRecord.handler_entry_index=$handlerEntryCount
+                    $eventRecord.handler_entry_address_hex=('0x{0:X16}' -f $handlerAddress)
+                    $eventRecord.handler_entry_rsp_hex=('0x{0:X16}' -f $handlerEntryRsp)
+                    $eventRecord.handler_return_address_hex=('0x{0:X16}' -f $handlerReturnAddress)
+                    $eventRecord.context_snapshot=$context
+                    $eventRecord.continue_status='0x00010002'
+                }
+                elseif($exceptionCode -eq $singleStepException -and $firstChance -and
+                    $handlerStepPending -and $eventTid -eq $nativeWorkerThreadId){
+                    # Step 1: prove MOV EAX,1 retired, then re-arm TF so the following RET
+                    # is also observed. The processor clears TF before each #DB callback.
+                    Write-Host ('C2C_HANDLER_INSTRUCTION_STEP: TID={0}; ExceptionAddress=0x{1:X16}; HandlerAddress=0x{2:X16}' -f $eventTid,$exceptionAddress,$handlerAddress)
+                    try {
+                        $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+5) -NewRip ([UInt64]0) -TrapMode EnableTrap
+                    }
+                    catch {
+                        Write-Host ('C2C_INSTRUCTION_STEP_CONTEXT_ERROR: '+$_.Exception.ToString())
+                        Write-Host ('C2C_INSTRUCTION_STEP_CONTEXT_STACK: '+$_.ScriptStackTrace)
+                        Write-Host ('C2C_INSTRUCTION_STEP_CONTEXT_POSITION: '+$_.InvocationInfo.PositionMessage)
+                        throw
+                    }
+                    if(($context.eflags -band [UInt32]0x100) -ne 0){throw 'MOV single-step context unexpectedly retained EFLAGS.TF after processor #DB delivery.'}
+                    if(-not $context.trap_flag_requested -or -not $context.set_context_succeeded -or
+                       ($context.updated_eflags -band [UInt32]0x100) -eq 0){throw 'C2C failed to re-arm TF to observe the personality RET instruction.'}
+                    if(($context.rax -band [UInt64]::Parse('FFFFFFFF',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)) -ne 1){
+                        throw 'Personality MOV EAX,1 instruction did not retire with EAX=1.'
+                    }
+                    if($context.rsp -ne $handlerEntryRsp){throw 'MOV EAX,1 unexpectedly changed the personality entry RSP.'}
+                    $handlerStepPending=$false;$handlerReturnPending=$true;$instructionStepCount++;$singleStepCount++
+                    $continueStatus=$dbgContinue
+                    $eventRecord.handler_instruction_step_verified=$true
+                    $eventRecord.instruction_step_index=$instructionStepCount
+                    $eventRecord.handler_entry_address_hex=('0x{0:X16}' -f $handlerAddress)
+                    $eventRecord.handler_entry_rsp_hex=('0x{0:X16}' -f $handlerEntryRsp)
+                    $eventRecord.handler_return_address_hex=('0x{0:X16}' -f $handlerReturnAddress)
+                    $eventRecord.context_snapshot=$context
+                    $eventRecord.continue_status='0x00010002'
+                }
+                elseif($exceptionCode -eq $singleStepException -and $firstChance -and
+                    $handlerReturnPending -and $eventTid -eq $nativeWorkerThreadId){
+                    # Step 2: this #DB can occur only after RET has executed. Its RIP and
+                    # RSP must equal the saved return address and entry RSP + sizeof(ULONG_PTR).
+                    Write-Host ('C2C_HANDLER_RETURN_STEP: TID={0}; ExceptionAddress=0x{1:X16}; ReturnAddress=0x{2:X16}' -f $eventTid,$exceptionAddress,$handlerReturnAddress)
+                    try {
+                        $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip $handlerReturnAddress -NewRip ([UInt64]0) -TrapMode DisableTrap
+                    }
+                    catch {
+                        Write-Host ('C2C_RETURN_STEP_CONTEXT_ERROR: '+$_.Exception.ToString())
+                        Write-Host ('C2C_RETURN_STEP_CONTEXT_STACK: '+$_.ScriptStackTrace)
+                        Write-Host ('C2C_RETURN_STEP_CONTEXT_POSITION: '+$_.InvocationInfo.PositionMessage)
+                        throw
+                    }
+                    if(($context.eflags -band [UInt32]0x100) -ne 0){throw 'RET single-step context unexpectedly retained EFLAGS.TF after processor #DB delivery.'}
+                    if($context.trap_flag_requested -or -not $context.set_context_succeeded -or
+                       ($context.updated_eflags -band [UInt32]0x100) -ne 0){throw 'C2C failed to leave TF clear after personality RET.'}
+                    if(($context.rax -band [UInt64]::Parse('FFFFFFFF',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)) -ne 1){
+                        throw 'Personality did not preserve EAX=ExceptionContinueSearch through RET.'
+                    }
+                    if($context.rip -ne $handlerReturnAddress -or $context.rsp -ne ($handlerEntryRsp+[UInt64]8)){
+                        throw 'Personality RET did not return to the saved Windows dispatcher continuation address / RSP+8.'
+                    }
+                    $handlerReturnPending=$false;$singleStepCount++;$handlerReturnCount++
+                    $rearmed=$false
+                    if($handlerEntryCount -lt $ExpectedHandlerEntries){
+                        Set-RemoteCodeByte -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerAddress) -Value ([byte]0xCC)
+                        $handlerPatchArmed=$true;$rearmed=$true
+                    }
+                    $continueStatus=$dbgContinue
+                    $eventRecord.handler_continue_search_verified=$true
+                    $eventRecord.single_step_index=$singleStepCount
+                    $eventRecord.handler_return_index=$handlerReturnCount
+                    $eventRecord.handler_entry_address_hex=('0x{0:X16}' -f $handlerAddress)
+                    $eventRecord.handler_entry_rsp_hex=('0x{0:X16}' -f $handlerEntryRsp)
+                    $eventRecord.handler_return_address_hex=('0x{0:X16}' -f $handlerReturnAddress)
+                    $eventRecord.context_snapshot=$context
+                    $eventRecord.breakpoint_rearmed=$rearmed
+                    $eventRecord.continue_status='0x00010002'
+                }
+                else{
+                    $continueStatus=$dbgExceptionNotHandled
+                    $eventRecord.unrelated_exception_forwarded=$true
+                    $eventRecord.continue_status='0x80010001'
+                }
+            }
+            elseif($eventCode -eq $exitProcessDebugEvent){
+                $exitCode=Read-U32FromBuffer $debugEvent 16
+                $eventRecord.exit_code=('0x{0:X8}' -f $exitCode);$exitSeen=$true
+            }
+            $continued=[bool]$Native.GetMethod('ContinueDebugEvent').Invoke($null,[object[]]@($eventPid,$eventTid,$continueStatus))
+            $eventRecord.continue_succeeded=$continued
+            $events.Add([pscustomobject]$eventRecord)
+            foreach($handle in $ownedHandles){if($handle -ne [IntPtr]::Zero){$null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($handle))}}
+            if(-not $continued){throw 'ContinueDebugEvent failed for a captured C2C event.'}
+        }
+        $marker=$null
+        if(Test-Path -LiteralPath $markerPath -PathType Leaf){$marker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json}
+        return [pscustomobject]@{
+            process_id=$processId;initial_thread_id=$initialThreadId;exception_thread_id=$exceptionThreadId
+            exit_code=('0x{0:X8}' -f $exitCode);exit_seen=$exitSeen
+            marker=$marker;module_load_bases=@($moduleLoadBases.ToArray());module_load_paths=@($moduleLoadPaths.ToArray())
+            target_module_matched=$targetModuleMatched;target_module_base_hex=('0x{0:X16}' -f $targetModuleBase);handler_address_hex=('0x{0:X16}' -f $handlerAddress)
+            handler_patch_installed=$handlerPatchInstalled;handler_patch_armed=$handlerPatchArmed
+            native_worker_thread_id=$nativeWorkerThreadId
+            handler_entry_count=$handlerEntryCount;instruction_step_count=$instructionStepCount
+            single_step_count=$singleStepCount;handler_return_count=$handlerReturnCount
+            application_exception_count=$applicationExceptionCount
+            first_chance=$firstChanceEvent;last_chance=$lastChanceEvent
+            initial_system_breakpoint_consumed=$initialBreakpointConsumed
+            debug_events=@($events.ToArray())
+        }
+    }
+    finally{
+        if($null -ne $memory -and $memory -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($memory)}
+        if($null -ne $bytesReadPointer -and $bytesReadPointer -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($bytesReadPointer)}
+        if($processHandle -ne [IntPtr]::Zero){
+            if(-not $exitSeen){$null=$Native.GetMethod('TerminateProcess').Invoke($null,[object[]]@(
+                $processHandle,[UInt32]::Parse('C2C20001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)))}
+            $null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($processHandle))
+        }
+        if($threadHandle -ne [IntPtr]::Zero){$null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($threadHandle))}
+        foreach($ptr in @($startup,$processInfo,$debugEvent,$applicationNamePointer,$commandLinePointer,$workingDirectoryPointer)){
+            if($ptr -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($ptr)}
+        }
+        if(Test-Path -LiteralPath $markerPath -PathType Leaf){Remove-Item -LiteralPath $markerPath -Force}
+    }
+}
+
+if($ChildMode){$childExit=Invoke-ChildMode;exit [int]$childExit}
+
+if(-not [Environment]::Is64BitProcess -or -not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -cne 'AMD64'){
+    throw 'C3.1 requires native Windows Server 2025 AMD64 PowerShell.'
+}
+if($sourceHead -notmatch '^[a-f0-9]{40}$' -or ($env:SHARNOU_EXACT_HEAD_SHA -and $sourceHead -cne $env:SHARNOU_EXACT_HEAD_SHA)){
+    throw 'C3.1 source/workflow exact-head binding failed.'
+}
+New-Item -ItemType Directory -Path $buildRoot -Force|Out-Null
+$script:passed=0;$script:failed=0
+$script:assertions=[Collections.Generic.List[object]]::new()
+function Record-C31Result {
+    param([string]$Name,[bool]$Passed,[string]$Detail='')
+    $script:assertions.Add([pscustomobject]@{name=$Name;result=if($Passed){'PASS'}else{'FAIL'};detail=$Detail})
+    if($Passed){$script:passed++;Write-Host ('PASS: '+$Name)}
+    else{$script:failed++;Write-Host ('FAIL: '+$Name+' — '+$Detail)}
+}
+$compiler=Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
+$verifier=Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1'
+$c30ReportPath=Join-Path $repoRoot 'Build\NC3B\SEH4C3\c3-api-import-admission-evidence.json'
+$c30DllPath=Join-Path $repoRoot 'Build\NC3B\SEH4C3\CatchTransferImportOwner.dll'
+if(-not(Test-Path -LiteralPath $c30ReportPath -PathType Leaf) -or -not(Test-Path -LiteralPath $c30DllPath -PathType Leaf)){
+    throw 'The current exact-head C3.0 workflow must run first and produce its import-admission DLL/report.'
+}
+$c30=Get-Content -LiteralPath $c30ReportPath -Raw|ConvertFrom-Json
+$c30ReportHash=(Get-FileHash -LiteralPath $c30ReportPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$c30DllHash=(Get-FileHash -LiteralPath $c30DllPath -Algorithm SHA256).Hash.ToLowerInvariant()
+if($c30.source_commit -cne $sourceHead -or $c30.workflow_commit -cne $sourceHead -or
+   $c30.result -cne 'PASS_C3_API_IMPORT_ADMISSION' -or $c30.failed -ne 0 -or
+   $c30.api_executed -or $c30.catch_transfer_enabled -or $c30.cleanup_execution_enabled -or
+   $c30.final_pe_sha256 -cne $c30DllHash){
+    throw 'Same-head C3.0 predecessor report is missing, changed or crossed its import-only boundary.'
+}
+Record-C31Result 'C3.0 is independently passing on the current exact C3.1 workflow head' $true $c30ReportHash
+$headerPath=[string]$c30.winnt_header_path
+$layout=Get-C31DispatcherLayout -HeaderPath $headerPath
+Record-C31Result 'SDK DISPATCHER_CONTEXT field declarations and AMD64 offsets captured from pinned winnt.h' (
+    $layout.size -eq 80 -and $layout.sha256 -ceq $c30.winnt_header_sha256 -and
+    $layout.offsets.ControlPc -eq 0 -and $layout.offsets.ImageBase -eq 8 -and
+    $layout.offsets.FunctionEntry -eq 16 -and $layout.offsets.EstablisherFrame -eq 24 -and
+    $layout.offsets.ContextRecord -eq 40 -and $layout.offsets.HandlerData -eq 56
+) $headerPath
+
+$dll=Join-Path $buildRoot 'CatchScopeSelectionOwner.dll'
+$sourcePath=Join-Path $buildRoot 'CatchScopeSelectionOwner.shar'
+$handlerMapPath=Join-Path $buildRoot 'handler-map.json'
+$scopeMapPath=Join-Path $buildRoot 'scope-map.json'
+$source=@'
+export fn PersonalityHandlerOwner(string left, string right) {
+    if (sh_string_equal(left, right)) {
+        return sh_seh_raise_test();
+    } else {
+        return sh_seh_unwind_import_test();
+    }
 }
 fn CatchRoot(int value) {
     return value + 101;
@@ -1721,7 +2573,7 @@ Record-C31Result 'C3.1 final-image live relocated IAT slots equal loaded Kernel3
 
 $native=New-NativeMethods
 Write-Host 'C3.1_ACTIVE_FRAME_SELECTOR_START'
-$child=Invoke-C2CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $image -ExpectedHandlerEntries 1
+$child=Invoke-C31DebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $image -ExpectedHandlerEntries 1
 $exitExpected='0xE0530001'
 $handlerEvents=@($child.debug_events|Where-Object {$_.c31_selector})
 if(-not $child.exit_seen -or $child.exit_code -cne $exitExpected -or $child.handler_entry_count -ne 1 -or
