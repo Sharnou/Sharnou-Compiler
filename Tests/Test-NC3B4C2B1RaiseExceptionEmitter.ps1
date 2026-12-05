@@ -85,7 +85,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
 
  # The supported profile emits one inline intrinsic in the same exported frame
  # that owns the C2A EHANDLER record. It is compiled, not executed by this gate.
- Invoke-Compiler -Input $sourcePath -Output $dllPath -EnableRaise -EnablePersonality -HandlerPath $handlerMapPath -stringScopePath $scopeMapPath
+ Invoke-Compiler -SourceFile $sourcePath -OutputFile $dllPath -EnableRaise -EnablePersonality -HandlerPath $handlerMapPath -stringScopePath $scopeMapPath
  $callsitePath=$dllPath+'.native-seh-raiseexception-callsite.json'
  $nativePath=$dllPath+'.native-seh-personality.json'
  $ledgerPath=$dllPath+'.nc3b3a.json'
@@ -214,7 +214,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
 '@
  $defaultSourcePath=Join-Path $build 'RaiseExceptionDefault.shar'
  [IO.File]::WriteAllText($defaultSourcePath,$defaultSource,[Text.UTF8Encoding]::new($false))
- Invoke-Compiler -Input $defaultSourcePath -Output $defaultDllPath
+ Invoke-Compiler -SourceFile $defaultSourcePath -OutputFile $defaultDllPath
  & $verifier -Path $defaultDllPath -ImageKind DynamicLibrary
  if(-not $?){throw 'Default no-import DLL was rejected by the strict verifier.'}
  $defaultBytes=[IO.File]::ReadAllBytes($defaultDllPath)
@@ -232,25 +232,25 @@ export fn PersonalityHandlerOwner(string left, string right) {
 
  # Fail closed: only explicit profile, mapped EHANDLER owner, and one intrinsic call.
  Invoke-Reject 'C2B.1 opt-in rejects a missing personality flag' {
-  Invoke-Compiler -Input $sourcePath -Output (Join-Path $temp 'missing-personality.dll') -EnableRaise -HandlerPath $handlerMapPath -stringScopePath $scopeMapPath
+  Invoke-Compiler -SourceFile $sourcePath -OutputFile (Join-Path $temp 'missing-personality.dll') -EnableRaise -HandlerPath $handlerMapPath -stringScopePath $scopeMapPath
  } 'requires -EnableNativeSehPersonality'
  Invoke-Reject 'C2B.1 opt-in rejects an Executable output kind' {
   & $compiler -Source $sourcePath -Output (Join-Path $temp 'wrong-kind.exe') -OutputKind Executable -EnableNativeSehPersonality -EnableNativeSehRaiseExceptionTest -UnwindHandlerMapPath $handlerMapPath -UnwindScopeMapPath $scopeMapPath
  } 'supported only with -OutputKind DynamicLibrary'
  Invoke-Reject 'C2B.1 opt-in rejects a missing handler map' {
-  Invoke-Compiler -Input $sourcePath -Output (Join-Path $temp 'missing-handler-map.dll') -EnableRaise -EnablePersonality -stringScopePath $scopeMapPath
+  Invoke-Compiler -SourceFile $sourcePath -OutputFile (Join-Path $temp 'missing-handler-map.dll') -EnableRaise -EnablePersonality -stringScopePath $scopeMapPath
  } 'requires an existing -UnwindHandlerMapPath'
  Invoke-Reject 'C2B.1 opt-in rejects a missing scope map' {
-  Invoke-Compiler -Input $sourcePath -Output (Join-Path $temp 'missing-scope-map.dll') -EnableRaise -EnablePersonality -HandlerPath $handlerMapPath
+  Invoke-Compiler -SourceFile $sourcePath -OutputFile (Join-Path $temp 'missing-scope-map.dll') -EnableRaise -EnablePersonality -HandlerPath $handlerMapPath
  } 'requires an existing -UnwindScopeMapPath'
  Invoke-Reject 'Ordinary no-import DLL cannot call the hidden test intrinsic' {
-  Invoke-Compiler -Input $sourcePath -Output (Join-Path $temp 'hidden-intrinsic.dll')
+  Invoke-Compiler -SourceFile $sourcePath -OutputFile (Join-Path $temp 'hidden-intrinsic.dll')
  } "Unknown function 'sh_seh_raise_test'"
  $badMap=$handlerMap|ConvertTo-Json -Depth 8|ConvertFrom-Json
  $badMap.handlers[0].handler_symbol='SharnouSehAbiProbe'
  $badHandlerPath=Join-Path $temp 'wrong-handler-map.json';Write-JsonNoBom $badHandlerPath $badMap
  Invoke-Reject 'C2B.1 rejects an EHANDLER map that targets a non-personality export' {
-  Invoke-Compiler -Input $sourcePath -Output (Join-Path $temp 'wrong-handler-target.dll') -EnableRaise -EnablePersonality -HandlerPath $badHandlerPath -stringScopePath $scopeMapPath
+  Invoke-Compiler -SourceFile $sourcePath -OutputFile (Join-Path $temp 'wrong-handler-target.dll') -EnableRaise -EnablePersonality -HandlerPath $badHandlerPath -stringScopePath $scopeMapPath
  } 'must target the approved SharnouSehPersonality leaf'
  $twoCallSource=@'
 export fn PersonalityHandlerOwner(string left, string right) {
@@ -259,7 +259,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
 '@
  $twoCallPath=Join-Path $temp 'two-calls.shar';[IO.File]::WriteAllText($twoCallPath,$twoCallSource,[Text.UTF8Encoding]::new($false))
  Invoke-Reject 'C2B.1 rejects multiple RaiseException intrinsic callsites' {
-  Invoke-Compiler -Input $twoCallPath -Output (Join-Path $temp 'two-calls.dll') -EnableRaise -EnablePersonality -HandlerPath $handlerMapPath -stringScopePath $scopeMapPath
+  Invoke-Compiler -SourceFile $twoCallPath -OutputFile (Join-Path $temp 'two-calls.dll') -EnableRaise -EnablePersonality -HandlerPath $handlerMapPath -stringScopePath $scopeMapPath
  } 'exactly one sh_seh_raise_test() call'
  $outsideSource=@'
 export fn PersonalityHandlerOwner(string left, string right) {
@@ -271,7 +271,7 @@ export fn OtherOwner(string left, string right) {
 '@
  $outsidePath=Join-Path $temp 'outside-owner.shar';[IO.File]::WriteAllText($outsidePath,$outsideSource,[Text.UTF8Encoding]::new($false))
  Invoke-Reject 'C2B.1 rejects a RaiseException call outside the mapped owner frame' {
-  Invoke-Compiler -Input $outsidePath -Output (Join-Path $temp 'outside-owner.dll') -EnableRaise -EnablePersonality -HandlerPath $handlerMapPath -stringScopePath $scopeMapPath
+  Invoke-Compiler -SourceFile $outsidePath -OutputFile (Join-Path $temp 'outside-owner.dll') -EnableRaise -EnablePersonality -HandlerPath $handlerMapPath -stringScopePath $scopeMapPath
  } 'permitted only inside the mapped EHANDLER owner'
 
  $report=[pscustomobject][ordered]@{
