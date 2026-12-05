@@ -48,6 +48,9 @@ function Parse-SdkDeclaration([string]$HeaderText,[string]$Symbol,[int]$Expected
  $matches=[regex]::Matches($HeaderText,$pattern)
  if($matches.Count -lt 1 -or $matches.Count -gt 16){throw "Expected 1..16 SDK NTSYSAPI VOID NTAPI $Symbol declarations; found $($matches.Count)."}
  $signatures=[Collections.Generic.List[string]]::new()
+ $typedHistoryCount=0;$opaqueHistoryCount=0
+ $expectedRtlUnwindExPrefix=@('PVOID TargetFrame','PVOID TargetIp','PEXCEPTION_RECORD ExceptionRecord','PVOID ReturnValue','PCONTEXT ContextRecord')
+ $expectedRtlUnwind=@('PVOID TargetFrame','PVOID TargetIp','PEXCEPTION_RECORD ExceptionRecord','PVOID ReturnValue')
  foreach($match in $matches){
   $raw=$match.Groups['parameters'].Value
   $raw=[regex]::Replace($raw,'(?s)/\*.*?\*/|//[^\r\n]*',' ')
@@ -60,12 +63,27 @@ function Parse-SdkDeclaration([string]$HeaderText,[string]$Symbol,[int]$Expected
     throw "SDK declaration for $Symbol contains an unrecognized parameter declaration: $part"
    }
   }
+  if($Symbol -ceq 'RtlUnwindEx'){
+   for($i=0;$i -lt 5;$i++){if($parts[$i] -cne $expectedRtlUnwindExPrefix[$i]){throw "SDK RtlUnwindEx fixed parameter $i differs from the Windows x64 declaration contract."}}
+   if($parts[5] -ceq 'PUNWIND_HISTORY_TABLE HistoryTable'){$typedHistoryCount++}
+   elseif($parts[5] -ceq 'PVOID HistoryTable'){$opaqueHistoryCount++}
+   else{throw "SDK RtlUnwindEx HistoryTable parameter has an unsupported declaration: $($parts[5])"}
+  }elseif($Symbol -ceq 'RtlUnwind'){
+   if(($parts -join ', ') -cne ($expectedRtlUnwind -join ', ')){throw 'SDK RtlUnwind four-parameter fallback signature differs from the expected ABI.'}
+  }else{throw "SDK parser has no approved signature profile for $Symbol."}
   $signatures.Add(($parts -join ', '))
  }
  $distinct=@($signatures|Select-Object -Unique)
- if($distinct.Count -ne 1){throw "SDK $Symbol declarations are inconsistent after SAL/comment normalization: $($distinct -join ' || ')"}
- $canonical=$distinct[0]
- return [pscustomobject]@{args=$canonical;text=($Symbol+'('+ $canonical +')');declaration_count=$matches.Count;distinct_signature_count=$distinct.Count}
+ if($Symbol -ceq 'RtlUnwindEx'){
+  if($typedHistoryCount -lt 1 -or ($typedHistoryCount+$opaqueHistoryCount) -ne $matches.Count -or $distinct.Count -gt 2){
+   throw 'SDK RtlUnwindEx declarations do not contain a typed HistoryTable prototype plus only the approved pointer-alias variant.'
+  }
+  $canonical=($expectedRtlUnwindExPrefix + @('PUNWIND_HISTORY_TABLE HistoryTable')) -join ', '
+ }else{
+  if($distinct.Count -ne 1){throw "SDK $Symbol declarations are inconsistent after SAL/comment normalization: $($distinct -join ' || ')"}
+  $canonical=$distinct[0]
+ }
+ return [pscustomobject]@{args=$canonical;text=($Symbol+'('+ $canonical +')');declaration_count=$matches.Count;distinct_signature_count=$distinct.Count;typed_history_count=$typedHistoryCount;opaque_history_count=$opaqueHistoryCount;abi_consistent=$true}
 }
 function Invoke-Compiler([string]$src,[string]$out,[switch]$personality,[switch]$raise,[switch]$c3,[string]$hm='',[string]$sm=''){
  $p=@{Source=$src;Output=$out;OutputKind='DynamicLibrary'}
@@ -168,8 +186,9 @@ try {
  $historyTableOwner=if($headerText.Contains('UNWIND_HISTORY_TABLE')){'um/winnt.h'}elseif($winternlText.Contains('UNWIND_HISTORY_TABLE')){'Winternl.h'}else{throw 'SDK UNWIND_HISTORY_TABLE definition is missing.'}
  if($headerText -notmatch '(?i)\bNTSYSAPI\s+VOID\s+NTAPI\s+RtlUnwindEx\b' -or $headerText -notmatch '(?i)\bNTSYSAPI\s+VOID\s+NTAPI\s+RtlUnwind\b'){throw 'SDK declarations do not preserve the expected NTAPI calling convention.'}
  Record-Result 'Exact Windows SDK header version and SHA-256 captured' ($sdkVersion -ceq '10.0.26100.0' -and $headerSha.Length -eq 64) $header
- Record-Result 'All SDK RtlUnwindEx declarations normalize to one exact six-parameter signature' ($allTypes -and $exCount -eq 6 -and $ex.declaration_count -ge 1 -and $ex.distinct_signature_count -eq 1) ('declarations=' + $ex.declaration_count)
-  Record-Result 'All SDK RtlUnwind declarations normalize to the exact four-parameter fallback signature' ($rtlUnwindTypesMatch -and $ruCount -eq 4 -and $ru.declaration_count -ge 1 -and $ru.distinct_signature_count -eq 1) ('declarations=' + $ru.declaration_count)
+ Record-Result 'SDK RtlUnwindEx occurrences preserve the exact six-parameter x64 ABI with typed HistoryTable prototype' ($allTypes -and $exCount -eq 6 -and $historyAliasProfile -and $ex.abi_consistent) ('declarations=' + $ex.declaration_count + '; typed=' + $ex.typed_history_count + '; pointer-alias=' + $ex.opaque_history_count)
+  Record-Result 'SDK RtlUnwindEx HistoryTable declaration variants are limited to the SDK typed pointer and ABI-equivalent PVOID pointer' ($historyAliasProfile -and $ex.distinct_signature_count -ge 1 -and $ex.distinct_signature_count -le 2)
+  Record-Result 'All SDK RtlUnwind declarations normalize to the exact four-parameter fallback signature' ($rtlUnwindTypesMatch -and $ruCount -eq 4 -and $ru.declaration_count -ge 1 -and $ru.distinct_signature_count -eq 1 -and $ru.abi_consistent) ('declarations=' + $ru.declaration_count)
  Record-Result 'winnt.h RtlUnwind alternative has four parameters and was explicitly compared' ($ruCount -eq 4 -and $ru.args.Contains('TargetFrame') -and $ru.args.Contains('TargetIp') -and $ru.args.Contains('ExceptionRecord') -and $ru.args.Contains('ReturnValue'))
  Record-Result 'SDK-owned EXCEPTION_RECORD, CONTEXT and UNWIND_HISTORY_TABLE declarations are present' ($exceptionRecordOwner -and $contextOwner -and $historyTableOwner)
  Record-Result 'RtlUnwindEx pointer contract is checked under the native 64-bit Windows ABI' ([IntPtr]::Size -eq 8 -and [Environment]::Is64BitProcess)
@@ -358,7 +377,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
   platform='Windows Server 2025';architecture='AMD64';windows_sdk_version=$sdkVersion;winnt_header_path=$header;winnt_header_sha256=$headerSha
   sdk_include_root=$sdkIncludeRoot;winternl_header_path=$winternlPath[0];winternl_header_sha256=$winternlSha
   exception_record_definition_header=$exceptionRecordOwner;context_definition_header=$contextOwner;unwind_history_table_definition_header=$historyTableOwner;pointer_width_bits=64
-  rtlunwindex_declaration=$ex.text;rtlunwindex_declaration_sha256=$rtlHash;rtlunwindex_declaration_occurrence_count=$ex.declaration_count;rtlunwind_declaration=$ru.text;rtlunwind_declaration_sha256=$ruHash;rtlunwind_declaration_occurrence_count=$ru.declaration_count;declaration_signatures_consistent=($ex.distinct_signature_count -eq 1 -and $ru.distinct_signature_count -eq 1)
+  rtlunwindex_declaration=$ex.text;rtlunwindex_declaration_sha256=$rtlHash;rtlunwindex_declaration_occurrence_count=$ex.declaration_count;rtlunwindex_typed_history_occurrence_count=$ex.typed_history_count;rtlunwindex_opaque_history_occurrence_count=$ex.opaque_history_count;rtlunwindex_signature_variant_count=$ex.distinct_signature_count;rtlunwind_declaration=$ru.text;rtlunwind_declaration_sha256=$ruHash;rtlunwind_declaration_occurrence_count=$ru.declaration_count;declaration_abi_consistent=($ex.abi_consistent -and $ru.abi_consistent)
   api_selection='RtlUnwindEx';api_documented_import_dll='KERNEL32.dll';api_documented_import_symbol='RtlUnwindEx'
   final_pe_sha256=$peSha;image_size=$imageSize;import_directory_rva=('0x{0:X8}' -f $imp);import_directory_size=$impSize
   imported_dll='KERNEL32.dll';imported_symbols=@('RaiseException','RtlUnwindEx');iat_directory_rva=('0x{0:X8}' -f $iatRva);iat_directory_size=$iatSize
