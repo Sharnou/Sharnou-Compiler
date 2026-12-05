@@ -128,10 +128,8 @@ def validate_common_run(
     if any(not event["continue_succeeded"] for event in events):
         fail(f"{run_name} contains an unsuccessful ContinueDebugEvent result")
     initial_breaks = [event for event in events if event.get("initial_system_breakpoint_consumed") is True]
-    if len(initial_breaks) != 1 or initial_breaks[0]["thread_id"] != report.get(
-        "control_child_process_id" if run_name == "control" else run_name + "_child_process_id"
-    ) and run_name == "control":
-        fail(f"{run_name} did not consume exactly one initial system breakpoint")
+    if len(initial_breaks) != 1 or initial_breaks[0].get("exception_code") != BREAKPOINT:
+        fail(f"{run_name} did not consume exactly one initial system breakpoint event")
 
     app_first = [
         (index, event) for index, event in enumerate(events)
