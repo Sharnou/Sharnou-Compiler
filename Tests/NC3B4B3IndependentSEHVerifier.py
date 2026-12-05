@@ -541,7 +541,15 @@ def verify_native_personality_leaf(image: PEImage, ledger: dict[str, Any], nativ
     return leaf | {"rva": expected_rva, "size_bytes": 6, "sha256": sha256(expected)}
 
 
-def run_native_personality_mutation_tests(image: PEImage, ledger: dict[str, Any], native_manifest: dict[str, Any]) -> int:
+def run_native_personality_mutation_tests(
+    image: PEImage,
+    ledger: dict[str, Any],
+    native_manifest: dict[str, Any],
+    records: list[UnwindRecord],
+    unwind_manifest: dict[str, Any],
+    handler_map: dict[str, Any],
+    scope_map: dict[str, Any],
+) -> int:
     import copy
     tests: list[tuple[str, Any]] = []
     mutations = [
@@ -579,7 +587,16 @@ def run_native_personality_mutation_tests(image: PEImage, ledger: dict[str, Any]
     candidate = copy.deepcopy(native_manifest)
     candidate["exports"].append(copy.deepcopy(next(e for e in candidate["exports"] if e.get("symbol") == "SharnouSehPersonality")))
     tests.append(("duplicate personality entry", lambda candidate=candidate: verify_native_personality_leaf(image, ledger, candidate)))
-    tests.append(("ABI probe is not an approved handler target", lambda: require("SharnouSehAbiProbe" == "SharnouSehPersonality", "only the exact personality symbol is admitted")))
+    for name, target_symbol, pass_native_manifest in (
+        ("ABI probe cannot be used as HandlerRVA", "SharnouSehAbiProbe", native_manifest),
+        ("stack probe cannot be used as HandlerRVA", "SharnouSehStackProbe", native_manifest),
+        ("personality leaf is rejected without its manifest", "SharnouSehPersonality", None),
+    ):
+        bad_map = copy.deepcopy(handler_map)
+        bad_map["handlers"][0]["handler_symbol"] = target_symbol
+        def verify_bad_mapping(bad_map=bad_map, pass_native_manifest=pass_native_manifest) -> None:
+            verify_scope_sources(records, unwind_manifest, ledger, bad_map, scope_map, image, pass_native_manifest)
+        tests.append((name, verify_bad_mapping))
     damaged = bytearray(image.data)
     leaf = verify_native_personality_leaf(image, ledger, native_manifest)
     damaged[image.rva_to_offset(leaf["rva"], 1, image.text)] ^= 1
@@ -621,7 +638,7 @@ def verify_c2a_fixture(repo: Path) -> tuple[dict[str, Any], int]:
     require(handled[0].handler_data is not None and len(handled[0].handler_data) == 32 and len(handled[0].scopes) == 0, "C2A fixture: HandlerData must be exactly 32 bytes with zero scopes")
     require(handled[0].handler_data[:4] == struct.pack("<I", 0x48454853), "C2A fixture: HandlerData magic mismatch")
     require(link_map.get("pe_sha256") == sha256(pe_bytes), "C2A fixture: link map PE digest mismatch")
-    rejected = run_native_personality_mutation_tests(image, ledger, native)
+    rejected = run_native_personality_mutation_tests(image, ledger, native, records, manifest, handler_map, scope_map)
     return ({
         "result": "PASS_C2A_INDEPENDENT_PERSONALITY_LEAF_VERIFIER",
         "source_commit": manifest.get("source_commit"),
