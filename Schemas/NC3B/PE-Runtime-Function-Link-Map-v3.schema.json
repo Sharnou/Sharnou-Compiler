@@ -18,8 +18,6 @@
     "unwind_payload_sha256",
     "handler_data_profile",
     "native_dispatch_enabled",
-    "handler_data_profile",
-    "native_dispatch_enabled",
     "scope_map_sha256",
     "scope_map_size_bytes"
   ],
