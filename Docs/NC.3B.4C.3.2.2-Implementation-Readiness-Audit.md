@@ -82,3 +82,20 @@ Production dispatch, cleanup, exception-object lifecycle, CPUID and XGETBV stay 
 - Actual `RtlUnwindEx` invocation: NOT IMPLEMENTED / NOT RUN.
 - Production dispatch, cleanup, exception-object lifecycle, CPUID, XGETBV: DISABLED / OUT OF SCOPE.
 - Default branch: MUST REMAIN UNCHANGED.
+## 9. C3.2.2 internal execution gates (not separate authorized successors)
+
+These work packages are strictly serial gates inside the already-authorized C3.2.2 scope. They do not create permission to implement a successor milestone.
+
+### C3.2.2-A — Target-frame continuation and landing ABI
+Freeze the continuation contract; add an independent verifier for instruction boundary, frame ownership, expected RSP/register state, return/termination behavior and absence of cleanup. No API invocation.
+
+### C3.2.2-B — Native callback-to-helper ABI
+Implement the distinct opt-in handler path and compiler-owned helper/trampoline. Prove preservation of the callback's live arguments, correct stack alignment, shadow/stack slots, import target, and legal unwind metadata from raw emitted bytes. No general dispatch.
+
+### C3.2.2-C — One isolated OS-mediated transfer
+Run one controlled RtlUnwindEx invocation in a disposable child, landing exactly once at the verified continuation sentinel. Parent supervision must classify success, crash, timeout, unexpected return, missing landing and duplicate landing. No cleanup or exception-object behavior.
+
+### C3.2.2-D — Independent verification and exact-head qualification
+Independently reparse the final PE, imports/IAT/callsite, landing contract and evidence. Preserve all C3.2.1 gates. Qualify push and pull-request on the same exact head, then download and hash-check both artifacts.
+
+**Only after A–D are accepted is C3.2.2 complete.** C3.2.3 and C3.2.4 remain planning-only until then.
