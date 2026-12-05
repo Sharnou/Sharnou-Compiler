@@ -466,9 +466,19 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
             "live DispatcherContext.FunctionEntry is not the exact target owner .pdata RUNTIME_FUNCTION row")
     require(hexint(live.get("target_frame_establisher_frame_hex"), "recorded target-frame EstablisherFrame") == live_frame,
             "TargetFrame evidence does not preserve the exact live DispatcherContext.EstablisherFrame")
+    fixed_low = hexint(live.get("target_frame_fixed_allocation_low_hex"), "fixed allocation low address")
+    shadow_begin = hexint(live.get("landing_shadow_space_begin_hex"), "landing shadow-space begin")
+    shadow_end = hexint(live.get("landing_shadow_space_end_hex"), "landing shadow-space end")
     require(live.get("landing_stack_base_source") == "TARGET_FRAME_ESTABLISHER_FRAME" and
+            live.get("expected_landing_rsp_equals_establisher_frame") is True and
             int(live.get("expected_landing_rsp_mod16", -1)) == 0,
             "landing post-unwind stack anchor/alignment contract is invalid")
+    require(live_frame >= unwind["frame_offset_bytes"] and
+            fixed_low == live_frame - unwind["frame_offset_bytes"] and
+            shadow_begin == live_frame - 32 and shadow_end == live_frame and
+            fixed_low <= shadow_begin < shadow_end <= live_frame and
+            shadow_begin % 16 == 0,
+            "landing shadow-space interval is not aligned and wholly inside the target frame's fixed allocation")
     require(contract.get("owner_establisher_frame_relation") == "RBP" and
             contract.get("owner_fixed_allocation_base_relation") == "RBP_MINUS_240" and
             int(contract.get("owner_fixed_allocation_base_delta_from_establisher_frame", 0)) == -240,
@@ -529,6 +539,9 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
     contract_case("live TargetFrame pointer substitution", lambda c,p,l,m,v: v.__setitem__("target_frame_source", "RECONSTRUCTED_FROM_RSP"))
     contract_case("ContextRecord pointer provenance substitution", lambda c,p,l,m,v: v.__setitem__("context_record_source", "DISPATCHER_CONTEXT_FIELD"))
     contract_case("target-frame EstablisherFrame evidence substitution", lambda c,p,l,m,v: v.__setitem__("target_frame_establisher_frame_hex", "0x0000000000000000"))
+    contract_case("fixed allocation lower bound substitution", lambda c,p,l,m,v: v.__setitem__("target_frame_fixed_allocation_low_hex", "0x0000000000000000"))
+    contract_case("landing shadow-space begin substitution", lambda c,p,l,m,v: v.__setitem__("landing_shadow_space_begin_hex", "0x0000000000000000"))
+    contract_case("landing RSP no longer target frame", lambda c,p,l,m,v: v.__setitem__("expected_landing_rsp_equals_establisher_frame", False))
     contract_case("live frame misalignment", lambda c,p,l,m,v: v.__setitem__("establisher_frame_mod16", 8))
     contract_case("live .pdata FunctionEntry row substitution", lambda c,p,l,m,v: v.__setitem__("dispatcher_function_entry_rva", "0x00001000"))
     contract_case("live absolute FunctionEntry pointer substitution", lambda c,p,l,m,v: v.__setitem__("dispatcher_function_entry_hex", "0x0000000140001000"))
