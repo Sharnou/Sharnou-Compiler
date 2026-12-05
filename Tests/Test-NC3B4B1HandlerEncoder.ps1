@@ -53,14 +53,14 @@ try{
   $expectedOffset=4+(2*($count+($count%2)))
   Record-Result "CountOfCodes=$count has correct even-slot RVA offset and DWORD size" ($encoded.handler_rva_offset -eq $expectedOffset -and $encoded.bytes.Length -eq ($expectedOffset+4) -and ($encoded.bytes.Length%4)-eq 0)
  }
- Invoke-Reject 'Reject CHAININFO mask 4' {Encode-UnwindInfoRecord -SizeOfProlog 1 -FrameRegister 5 -FrameOffset 15 -Operations @() -HandlerFlags 4}
- Invoke-Reject 'Reject CHAININFO+EHANDLER mask 5' {Encode-UnwindInfoRecord -SizeOfProlog 1 -FrameRegister 5 -FrameOffset 15 -Operations @() -HandlerFlags 5}
- Invoke-Reject 'Reject CHAININFO+UHANDLER mask 6' {Encode-UnwindInfoRecord -SizeOfProlog 1 -FrameRegister 5 -FrameOffset 15 -Operations @() -HandlerFlags 6}
- Invoke-Reject 'Reject CHAININFO+EHANDLER+UHANDLER mask 7' {Encode-UnwindInfoRecord -SizeOfProlog 1 -FrameRegister 5 -FrameOffset 15 -Operations @() -HandlerFlags 7}
- Invoke-Reject 'Reject unrecognized flag mask 8' {Encode-UnwindInfoRecord -SizeOfProlog 1 -FrameRegister 5 -FrameOffset 15 -Operations @() -HandlerFlags 8}
- Invoke-Reject 'Reject zero HandlerRVA when flags are set' {Encode-UnwindInfoRecord -SizeOfProlog 1 -FrameRegister 5 -FrameOffset 15 -Operations @() -HandlerFlags 1 -HandlerSymbol 'SyntheticHandler'}
- Invoke-Reject 'Reject HandlerRVA when flags are zero' {Encode-UnwindInfoRecord -SizeOfProlog 1 -FrameRegister 5 -FrameOffset 15 -Operations @() -HandlerRva 0x1000}
- Invoke-Reject 'Reject handler flags without a target symbol' {Encode-UnwindInfoRecord -SizeOfProlog 1 -FrameRegister 5 -FrameOffset 15 -Operations @() -HandlerFlags 2 -HandlerRva 0x1000}
+ Invoke-Reject 'Reject CHAININFO mask 4' {Encode-UnwindInfoRecord -SizeOfProlog 20 -FrameRegister 5 -FrameOffset 15 -Operations $baseOps -HandlerFlags 4}
+ Invoke-Reject 'Reject CHAININFO+EHANDLER mask 5' {Encode-UnwindInfoRecord -SizeOfProlog 20 -FrameRegister 5 -FrameOffset 15 -Operations $baseOps -HandlerFlags 5}
+ Invoke-Reject 'Reject CHAININFO+UHANDLER mask 6' {Encode-UnwindInfoRecord -SizeOfProlog 20 -FrameRegister 5 -FrameOffset 15 -Operations $baseOps -HandlerFlags 6}
+ Invoke-Reject 'Reject CHAININFO+EHANDLER+UHANDLER mask 7' {Encode-UnwindInfoRecord -SizeOfProlog 20 -FrameRegister 5 -FrameOffset 15 -Operations $baseOps -HandlerFlags 7}
+ Invoke-Reject 'Reject unrecognized flag mask 8' {Encode-UnwindInfoRecord -SizeOfProlog 20 -FrameRegister 5 -FrameOffset 15 -Operations $baseOps -HandlerFlags 8}
+ Invoke-Reject 'Reject zero HandlerRVA when flags are set' {Encode-UnwindInfoRecord -SizeOfProlog 20 -FrameRegister 5 -FrameOffset 15 -Operations $baseOps -HandlerFlags 1 -HandlerSymbol 'SyntheticHandler'}
+ Invoke-Reject 'Reject HandlerRVA when flags are zero' {Encode-UnwindInfoRecord -SizeOfProlog 20 -FrameRegister 5 -FrameOffset 15 -Operations $baseOps -HandlerRva 0x1000}
+ Invoke-Reject 'Reject handler flags without a target symbol' {Encode-UnwindInfoRecord -SizeOfProlog 20 -FrameRegister 5 -FrameOffset 15 -Operations $baseOps -HandlerFlags 2 -HandlerRva 0x1000}
 
  $sourcePath=Join-Path $build 'SEHHandlerProbe.sharnou';$mapPath=Join-Path $build 'handler-map.json'
  $dllPath=Join-Path $build 'SEHHandlerProbe.dll';$baselinePath=Join-Path $build 'SEHHandlerBaseline.dll'
