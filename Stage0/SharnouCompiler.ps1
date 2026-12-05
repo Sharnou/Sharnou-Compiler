@@ -2630,7 +2630,8 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
     $disp = [BitConverter]::ToInt32($finalBytes,$callFileOffset + 2)
     $callRva = [UInt64](0x1000 + [int]$callRecord.code_offset)
     $targetRva = [UInt64]([long]$callRva + 6 + [long]$disp)
-    if ($targetRva -ne ([UInt64]([long]$idataRva + 0x80))) { throw 'C2B.1 final PE callsite does not resolve to the single RaiseException IAT slot.' }
+    $expectedRaiseIatOffset = if ($script:NativeSehCatchTransferImportTestEnabled) { 0xA0 } else { 0x80 }
+    if ($targetRva -ne ([UInt64]([long]$idataRva + $expectedRaiseIatOffset))) { throw 'C2B.1 final PE callsite does not resolve to the exact RaiseException IAT slot for this opt-in profile.' }
     $linkFinal = Get-Content -LiteralPath ($outputFullPath + '.unwind-linkmap.json') -Raw | ConvertFrom-Json
     $linkedOwner = @($linkFinal.functions | Where-Object { $_.function_id -ceq $callRecord.owner_function_id })
     if ($linkedOwner.Count -ne 1 -or [string]$linkedOwner[0].handler_symbol -cne 'SharnouSehPersonality' -or [UInt32]$linkedOwner[0].handler_rva -eq 0) { throw 'C2B.1 linked owner lost its C2A EHANDLER personality mapping.' }
@@ -2653,7 +2654,7 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         iat_rva = [UInt32]$targetRva
         import_directory_rva = [UInt32]$idataRva
         import_directory_size = [UInt32]0x28
-        iat_directory_size = [UInt32]0x10
+        iat_directory_size = [UInt32](if ($script:NativeSehCatchTransferImportTestEnabled) { 0x18 } else { 0x10 })
         imported_dll = 'KERNEL32.dll'
         imported_symbol = 'RaiseException'
         calling_convention = 'Windows-x64'
@@ -2683,11 +2684,78 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         xgetbv_executed = $false
     }
     [IO.File]::WriteAllText($outputFullPath + '.native-seh-raiseexception-callsite.json',($callsiteReport|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
+    if ($script:NativeSehCatchTransferImportTestEnabled) {
+        if ($script:NativeSehUnwindCallSites.Count -ne 1) { throw 'C3.0 finalization requires exactly one source-bound RtlUnwindEx callsite record.' }
+        $unwindCallRecord = $script:NativeSehUnwindCallSites[0]
+        if ([string]$unwindCallRecord.owner_function_id -cne [string]$callRecord.owner_function_id -or [string]$unwindCallRecord.owner_symbol -cne [string]$callRecord.owner_symbol) {
+            throw 'C3.0 RaiseException and RtlUnwindEx import callsites must share the same mapped EHANDLER owner.'
+        }
+        $unwindCallOffset = [int]$unwindCallRecord.code_offset
+        if ($unwindCallOffset -lt [int]$ownerFinal[0].code_start_offset -or ($unwindCallOffset + 6) -gt [int]$ownerFinal[0].code_end_offset) {
+            throw 'C3.0 RtlUnwindEx import callsite is not wholly contained in the mapped EHANDLER owner range.'
+        }
+        $unwindCallFileOffset = 0x400 + $unwindCallOffset
+        if ($unwindCallFileOffset -lt 0 -or ($unwindCallFileOffset + 6) -gt $finalBytes.Length -or
+            $finalBytes[$unwindCallFileOffset] -ne 0xFF -or $finalBytes[$unwindCallFileOffset + 1] -ne 0x15) {
+            throw 'C3.0 final PE RtlUnwindEx callsite is not the required six-byte FF 15 disp32 indirect IAT call.'
+        }
+        $unwindDisp = [BitConverter]::ToInt32($finalBytes,$unwindCallFileOffset + 2)
+        $unwindCallRva = [UInt64](0x1000 + $unwindCallOffset)
+        $unwindTargetRva = [UInt64]([long]$unwindCallRva + 6 + [long]$unwindDisp)
+        if ($unwindTargetRva -ne ([UInt64]([long]$idataRva + 0xA8))) {
+            throw 'C3.0 RtlUnwindEx final PE callsite does not resolve to the second Kernel32 IAT slot.'
+        }
+        $unwindCallsiteReport = [pscustomobject][ordered]@{
+            schema_version=1
+            milestone='NC.3B.4C.3.0'
+            source_commit=$sourceCommit.ToLowerInvariant()
+            workflow_commit=$sourceCommit.ToLowerInvariant()
+            final_pe_sha256=$sha256.ToLowerInvariant()
+            machine='AMD64'
+            image_kind='DynamicLibrary'
+            owner_symbol=[string]$unwindCallRecord.owner_symbol
+            owner_function_id=[string]$unwindCallRecord.owner_function_id
+            owner_code_start_offset=[int]$ownerFinal[0].code_start_offset
+            owner_code_end_offset=[int]$ownerFinal[0].code_end_offset
+            callsite_code_offset=$unwindCallOffset
+            callsite_rva=[UInt32]$unwindCallRva
+            callsite_bytes_hex=([BitConverter]::ToString([byte[]]$finalBytes[$unwindCallFileOffset..($unwindCallFileOffset+5)])).Replace('-','').ToLowerInvariant()
+            call_instruction='FF 15 disp32 ; call qword ptr [rip+disp32]'
+            imported_dll='KERNEL32.dll'
+            imported_symbol='RtlUnwindEx'
+            iat_rva=[UInt32]$unwindTargetRva
+            import_directory_rva=[UInt32]$idataRva
+            import_directory_size=[UInt32]0x28
+            iat_directory_rva=[UInt32]([long]$idataRva+0xA0)
+            iat_directory_size=[UInt32]0x18
+            ilt_rva=[UInt32]([long]$idataRva+0xC0)
+            ilt_entries=2
+            imported_symbols=@('RaiseException','RtlUnwindEx')
+            calling_convention='Windows-x64'
+            argument_count=6
+            first_four_argument_registers=@('RCX','RDX','R8','R9')
+            fifth_argument_stack_offset=0x20
+            sixth_argument_stack_offset=0x28
+            caller_shadow_space_bytes=32
+            stack_argument_bytes=16
+            callsite_stack_allocation_bytes=48
+            owner_handler_symbol=[string]$linkedOwner[0].handler_symbol
+            owner_handler_rva=[UInt32]$linkedOwner[0].handler_rva
+            api_invocation_enabled=$false
+            api_executed=$false
+            catch_transfer_enabled=$false
+            cleanup_execution_enabled=$false
+            cpuid_executed=$false
+            xgetbv_executed=$false
+        }
+        [IO.File]::WriteAllText($outputFullPath + '.native-seh-rtlunwindex-callsite.json',($unwindCallsiteReport|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
+    }
 }
 $outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
 Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
-if ($script:OutputKind -eq 'DynamicLibrary' -and $script:NativeSehRaiseExceptionTestEnabled) { Write-Host 'Sections: .text, .rdata, .idata (opt-in writable IAT), .reloc, .edata, .pdata, .xdata; one KERNEL32.dll!RaiseException import.' }
+if ($script:OutputKind -eq 'DynamicLibrary' -and $script:NativeSehCatchTransferImportTestEnabled) { Write-Host 'Sections: .text, .rdata, .idata (C3.0 opt-in writable IAT), .reloc, .edata, .pdata, .xdata; KERNEL32.dll!RaiseException + KERNEL32.dll!RtlUnwindEx imports; API not executed.' }
+elseif ($script:OutputKind -eq 'DynamicLibrary' -and $script:NativeSehRaiseExceptionTestEnabled) { Write-Host 'Sections: .text, .rdata, .idata (opt-in writable IAT), .reloc, .edata, .pdata, .xdata; one KERNEL32.dll!RaiseException import.' }
 elseif ($script:OutputKind -eq 'DynamicLibrary') { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata, .pdata, .xdata; explicit exports; no OS imports.' }
 else { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .pdata, .xdata; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll' }
 Write-Host "SHA-256: $sha256"
