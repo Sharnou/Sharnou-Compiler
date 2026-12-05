@@ -210,6 +210,7 @@ function Read-C2B1Image {
         throw 'The C2B.1 workflow must run first and produce its exact-head DLL and evidence.'
     }
     $report = Get-Content -LiteralPath $evidence -Raw | ConvertFrom-Json
+    $reportPeSha256 = [string]$report.final_pe_sha256
     if ($report.source_commit -cne $sourceHead -or $report.workflow_commit -cne $sourceHead -or
         $report.result -cne 'PASS_C2B1_RAISEEXCEPTION_IMPORT_EMITTER' -or $report.failed -ne 0 -or
         $report.passed -lt 1 -or $report.total -ne ($report.passed + $report.failed) -or
@@ -218,7 +219,9 @@ function Read-C2B1Image {
         $report.exception_parameter_count -ne 3 -or $report.abi_tag_hex -cne '534841524E4F5531' -or
         $report.generation_cookie_hex -cne 'C2B1000000000001' -or
         $report.imported_dll -cne 'KERNEL32.dll' -or $report.imported_symbol -cne 'RaiseException' -or
-        $report.handler_rva -lt 1 -or $report.final_pe_sha256 -notmatch '^[a-f0-9]{64}
+        $report.handler_rva -lt 1 -or $reportPeSha256.Length -ne 64 -or $reportPeSha256 -match '[^a-f0-9]' -or
+        $report.handler_entry_observed -or $report.dispatcher_invocation_enabled -or $report.native_dispatch_enabled -or
+        $report.catch_transfer_enabled -or $report.cleanup_execution_enabled -or $report.cpuid_executed -or $report.xgetbv_executed) {
         throw 'C2B.1 evidence is not a passing report bound to this exact source/workflow head.'
     }
     $bytes = [IO.File]::ReadAllBytes($dll)
