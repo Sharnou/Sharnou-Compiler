@@ -958,15 +958,20 @@ function Emit-BuiltinCall {
             # C3.2.1 emits distinct markers only in a static DLL that is load-tested
             # but whose exported owner function is never invoked.
             if ($script:NativeSehTransferPreconditionsTestEnabled) {
-                Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9,0x22,0x22,0x22,0x22,0x11,0x11,0x11,0x11)) # RCX TargetFrame
-                Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA,0x44,0x44,0x44,0x44,0x33,0x33,0x33,0x33)) # RDX TargetIp
-                Emit-Bytes -Bytes ([byte[]]@(0x49,0xB8,0x66,0x66,0x66,0x66,0x55,0x55,0x55,0x55)) # R8 ExceptionRecord
-                Emit-Bytes -Bytes ([byte[]]@(0x49,0xB9,0x31,0x55,0x4F,0x4E,0x52,0x41,0x48,0x53)) # R9 ReturnValue sentinel
-                Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x30)) # shadow space + two stack args
-                Emit-Bytes -Bytes ([byte[]]@(0x48,0xB8,0x88,0x88,0x88,0x88,0x77,0x77,0x77,0x77)) # ContextRecord marker
-                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x20)) # [RSP+20h] argument 5
+                # Model the callback's real inbound Win64 register arguments, then perform
+                # the required argument shuffle before the *non-executed* indirect call:
+                # inbound RCX=ExceptionRecord, RDX=EstablisherFrame, R8=ContextRecord.
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9,0x66,0x66,0x66,0x66,0x55,0x55,0x55,0x55)) # inbound RCX ExceptionRecord marker
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA,0x22,0x22,0x22,0x22,0x11,0x11,0x11,0x11)) # inbound RDX EstablisherFrame marker
+                Emit-Bytes -Bytes ([byte[]]@(0x49,0xB8,0x88,0x88,0x88,0x88,0x77,0x77,0x77,0x77)) # inbound R8 ContextRecord marker
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x30)) # 32-byte shadow + 16-byte stack argument area
+                Emit-Bytes -Bytes ([byte[]]@(0x4C,0x89,0x44,0x24,0x20)) # preserve inbound R8 as API argument 5 at [RSP+20h]
+                Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC8)) # API argument 3: R8 = inbound RCX ExceptionRecord
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xD1)) # API argument 1: RCX = inbound RDX EstablisherFrame
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA,0x44,0x44,0x44,0x44,0x33,0x33,0x33,0x33)) # API argument 2: RDX TargetIp marker
+                Emit-Bytes -Bytes ([byte[]]@(0x49,0xB9,0x31,0x55,0x4F,0x4E,0x52,0x41,0x48,0x53)) # API argument 4: R9 ReturnValue sentinel
                 Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
-                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x28)) # [RSP+28h] NULL HistoryTable
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x28)) # [RSP+28h] argument 6 NULL HistoryTable
             } else {
                 Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
                 Emit-Bytes -Bytes ([byte[]]@(0x31,0xC9))
@@ -998,6 +1003,7 @@ function Emit-BuiltinCall {
                 abi_probe_only = [bool]$script:NativeSehTransferPreconditionsTestEnabled
                 context_record_argument_source = 'CALLBACK_ARGUMENT_R8'
                 return_value_sentinel_hex = if ($script:NativeSehTransferPreconditionsTestEnabled) { '0x534841524E4F5531' } else { '' }
+                abi_probe_incoming_register_markers = if ($script:NativeSehTransferPreconditionsTestEnabled) { @('RCX=0x5555555566666666','RDX=0x1111111122222222','R8=0x7777777788888888') } else { @() }
                 abi_probe_register_markers = if ($script:NativeSehTransferPreconditionsTestEnabled) { @('RCX=0x1111111122222222','RDX=0x3333333344444444','R8=0x5555555566666666','R9=0x534841524E4F5531') } else { @() }
                 abi_probe_stack_markers = if ($script:NativeSehTransferPreconditionsTestEnabled) { @('[RSP+0x20]=0x7777777788888888','[RSP+0x28]=0x0000000000000000') } else { @() }
             })
@@ -2808,6 +2814,7 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
             abi_probe_only=[bool]$unwindCallRecord.abi_probe_only
             context_record_argument_source=[string]$unwindCallRecord.context_record_argument_source
             return_value_sentinel_hex=[string]$unwindCallRecord.return_value_sentinel_hex
+            abi_probe_incoming_register_markers=@($unwindCallRecord.abi_probe_incoming_register_markers)
             abi_probe_register_markers=@($unwindCallRecord.abi_probe_register_markers)
             abi_probe_stack_markers=@($unwindCallRecord.abi_probe_stack_markers)
             catch_transfer_enabled=$false
