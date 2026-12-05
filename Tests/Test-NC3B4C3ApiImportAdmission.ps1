@@ -180,7 +180,12 @@ try {
  $winternlBytes=[IO.File]::ReadAllBytes($winternlPath[0]);$winternlSha=Hash-Bytes $winternlBytes;$winternlText=[IO.File]::ReadAllText($winternlPath[0])
  $ex=Parse-SdkDeclaration $headerText 'RtlUnwindEx' 6;$ru=Parse-SdkDeclaration $headerText 'RtlUnwind' 4
  $types=@('PVOID TargetFrame','PVOID TargetIp','PEXCEPTION_RECORD ExceptionRecord','PVOID ReturnValue','PCONTEXT ContextRecord','PUNWIND_HISTORY_TABLE HistoryTable')
- $allTypes=$true;foreach($t in $types){if(-not $ex.args.Contains($t)){$allTypes=$false}}
+ $rtlUnwindTypes=@('PVOID TargetFrame','PVOID TargetIp','PEXCEPTION_RECORD ExceptionRecord','PVOID ReturnValue')
+ $allTypes=($ex.args -ceq ($types -join ', '))
+ $rtlUnwindTypesMatch=($ru.args -ceq ($rtlUnwindTypes -join ', '))
+ $historyAliasProfile=($ex.typed_history_count -ge 1 -and
+  ($ex.typed_history_count+$ex.opaque_history_count) -eq $ex.declaration_count -and
+  $ex.distinct_signature_count -ge 1 -and $ex.distinct_signature_count -le 2)
  $exCount=($ex.args -split ',').Count;$ruCount=($ru.args -split ',').Count
  $rtlHash=Hash-Bytes ([Text.Encoding]::UTF8.GetBytes($ex.text));$ruHash=Hash-Bytes ([Text.Encoding]::UTF8.GetBytes($ru.text))
  $exceptionRecordOwner=if($headerText.Contains('EXCEPTION_RECORD')){'um/winnt.h'}elseif($winternlText.Contains('EXCEPTION_RECORD')){'Winternl.h'}else{throw 'SDK EXCEPTION_RECORD declaration is missing.'}
@@ -503,9 +508,14 @@ try {
  if(-not(Test-Path -LiteralPath $header -PathType Leaf) -or $winternlPath.Count -ne 1){throw "Required SDK winnt.h/Winternl.h is missing under $sdkIncludeRoot."}
  $headerBytes=[IO.File]::ReadAllBytes($header);$headerSha=Hash-Bytes $headerBytes;$headerText=[IO.File]::ReadAllText($header)
  $winternlBytes=[IO.File]::ReadAllBytes($winternlPath[0]);$winternlSha=Hash-Bytes $winternlBytes;$winternlText=[IO.File]::ReadAllText($winternlPath[0])
- $ex=Parse-SdkDeclaration $headerText 'RtlUnwindEx';$ru=Parse-SdkDeclaration $headerText 'RtlUnwind'
+ $ex=Parse-SdkDeclaration $headerText 'RtlUnwindEx' 6;$ru=Parse-SdkDeclaration $headerText 'RtlUnwind' 4
  $types=@('PVOID TargetFrame','PVOID TargetIp','PEXCEPTION_RECORD ExceptionRecord','PVOID ReturnValue','PCONTEXT ContextRecord','PUNWIND_HISTORY_TABLE HistoryTable')
- $allTypes=$true;foreach($t in $types){if(-not $ex.args.Contains($t)){$allTypes=$false}}
+ $rtlUnwindTypes=@('PVOID TargetFrame','PVOID TargetIp','PEXCEPTION_RECORD ExceptionRecord','PVOID ReturnValue')
+ $allTypes=($ex.args -ceq ($types -join ', '))
+ $rtlUnwindTypesMatch=($ru.args -ceq ($rtlUnwindTypes -join ', '))
+ $historyAliasProfile=($ex.typed_history_count -ge 1 -and
+  ($ex.typed_history_count+$ex.opaque_history_count) -eq $ex.declaration_count -and
+  $ex.distinct_signature_count -ge 1 -and $ex.distinct_signature_count -le 2)
  $exCount=($ex.args -split ',').Count;$ruCount=($ru.args -split ',').Count
  $rtlHash=Hash-Bytes ([Text.Encoding]::UTF8.GetBytes($ex.text));$ruHash=Hash-Bytes ([Text.Encoding]::UTF8.GetBytes($ru.text))
  $exceptionRecordOwner=if($headerText.Contains('EXCEPTION_RECORD')){'um/winnt.h'}elseif($winternlText.Contains('EXCEPTION_RECORD')){'Winternl.h'}else{throw 'SDK EXCEPTION_RECORD declaration is missing.'}
@@ -513,7 +523,8 @@ try {
  $historyTableOwner=if($headerText.Contains('UNWIND_HISTORY_TABLE')){'um/winnt.h'}elseif($winternlText.Contains('UNWIND_HISTORY_TABLE')){'Winternl.h'}else{throw 'SDK UNWIND_HISTORY_TABLE definition is missing.'}
  if($headerText -notmatch '(?i)\bNTSYSAPI\s+VOID\s+NTAPI\s+RtlUnwindEx\b' -or $headerText -notmatch '(?i)\bNTSYSAPI\s+VOID\s+NTAPI\s+RtlUnwind\b'){throw 'SDK declarations do not preserve the expected NTAPI calling convention.'}
  Record-Result 'Exact Windows SDK header version and SHA-256 captured' ($sdkVersion -ceq '10.0.26100.0' -and $headerSha.Length -eq 64) $header
- Record-Result 'winnt.h RtlUnwindEx signature has six correctly typed, ordered parameters' ($allTypes -and $exCount -eq 6)
+ Record-Result 'winnt.h RtlUnwindEx signature has the exact six ordered parameters and approved HistoryTable declaration variants' ($allTypes -and $exCount -eq 6 -and $historyAliasProfile -and $ex.abi_consistent)
+ Record-Result 'winnt.h RtlUnwind HistoryTable fallback has the exact four ordered parameters' ($rtlUnwindTypesMatch -and $ruCount -eq 4 -and $ru.abi_consistent)
  Record-Result 'winnt.h RtlUnwind alternative has four parameters and was explicitly compared' ($ruCount -eq 4 -and $ru.args.Contains('TargetFrame') -and $ru.args.Contains('TargetIp') -and $ru.args.Contains('ExceptionRecord') -and $ru.args.Contains('ReturnValue'))
  Record-Result 'SDK-owned EXCEPTION_RECORD, CONTEXT and UNWIND_HISTORY_TABLE declarations are present' ($exceptionRecordOwner -and $contextOwner -and $historyTableOwner)
  Record-Result 'RtlUnwindEx pointer contract is checked under the native 64-bit Windows ABI' ([IntPtr]::Size -eq 8 -and [Environment]::Is64BitProcess)
