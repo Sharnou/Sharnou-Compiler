@@ -520,7 +520,10 @@ if (-not [string]::IsNullOrWhiteSpace($HandlerMapPath)) {
     if (-not (Test-Path -LiteralPath $HandlerMapPath -PathType Leaf)) { Stop-Unwind "handler map not found: $HandlerMapPath" }
     $handlerMapPathFull = [IO.Path]::GetFullPath($HandlerMapPath)
     $handlerMapBytes = [IO.File]::ReadAllBytes($handlerMapPathFull)
+    if ($handlerMapBytes.Length -gt 1048576) { Stop-Unwind 'handler map exceeds the 1 MiB profile limit' }
     $handlerMap = Get-Content -LiteralPath $handlerMapPathFull -Raw | ConvertFrom-Json
+    $rootNames = @($handlerMap.PSObject.Properties.Name | Sort-Object)
+    if (($rootNames -join '|') -cne 'handlers|schema_version') { Stop-Unwind 'handler-map root must contain only schema_version and handlers' }
     if ([int]$handlerMap.schema_version -ne 1) { Stop-Unwind 'unsupported handler-map schema version' }
     $functionBySymbol = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
     foreach ($candidate in $functions) {
@@ -529,8 +532,10 @@ if (-not [string]::IsNullOrWhiteSpace($HandlerMapPath)) {
         $functionBySymbol.Add($candidateSymbol, $candidate)
     }
     $mapEntries = @($handlerMap.handlers)
-    if ($mapEntries.Count -lt 1) { Stop-Unwind 'handler map must contain at least one entry' }
+    if ($mapEntries.Count -lt 1 -or $mapEntries.Count -gt 4096) { Stop-Unwind 'handler map must contain 1..4096 entries' }
     foreach ($mapping in $mapEntries) {
+        $entryNames = @($mapping.PSObject.Properties.Name | Sort-Object)
+        if (($entryNames -join '|') -cne 'function_symbol|handler_kind|handler_symbol') { Stop-Unwind 'each handler-map entry must contain only function_symbol, handler_kind and handler_symbol' }
         $functionSymbol = [string](Get-UnwindProperty -Object $mapping -Name 'function_symbol')
         $handlerSymbol = [string](Get-UnwindProperty -Object $mapping -Name 'handler_symbol')
         $kind = [string](Get-UnwindProperty -Object $mapping -Name 'handler_kind')
