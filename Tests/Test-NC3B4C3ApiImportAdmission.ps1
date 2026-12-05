@@ -153,6 +153,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $callOffset=[int]$unwindReport.callsite_code_offset
  if($callOffset -lt 26 -or ($callOffset+12) -gt [int]$text.virtual_size -or $callOffset -lt [int]$unwindReport.owner_code_start_offset -or ($callOffset+6) -gt [int]$unwindReport.owner_code_end_offset){throw 'RtlUnwindEx callsite or ABI prefix escapes the mapped owner/.text range'}
  $callRva=[UInt32]($text.rva+[UInt32]$callOffset)
+ if([int]$text.raw_pointer -ne 0x400){throw 'C3.0 compiler PE .text raw pointer differs from the source callsite finalizer contract.'}
  $callFile=Rva-Offset $callRva 32 $sections $pe.Length
  if(($callFile-26) -lt [int]$text.raw_pointer -or ($callFile+12) -gt ([int]$text.raw_pointer+[int]$text.raw_size)){throw 'RtlUnwindEx ABI prefix/callsite/post-call bytes escape raw .text bounds'}
  $callHex=([BitConverter]::ToString([byte[]]$pe[$callFile..($callFile+5)])).Replace('-','').ToLowerInvariant()
@@ -165,11 +166,14 @@ export fn PersonalityHandlerOwner(string left, string right) {
 
  # Resolve, but never call, both imports through the Windows loader.
  $native=New-NativeApi;$dllPtr=[Runtime.InteropServices.Marshal]::StringToHGlobalUni([IO.Path]::GetFullPath($dll));$kernelPtr=[Runtime.InteropServices.Marshal]::StringToHGlobalUni('kernel32.dll')
- $module=[IntPtr]::Zero;$raiseExport=[IntPtr]::Zero;$unwindExport=[IntPtr]::Zero;$loadedRaise=[IntPtr]::Zero;$loadedUnwind=[IntPtr]::Zero;$base=[UInt64]0
+ $module=[IntPtr]::Zero;$raiseExport=[IntPtr]::Zero;$unwindExport=[IntPtr]::Zero;$loadedRaise=[IntPtr]::Zero;$loadedUnwind=[IntPtr]::Zero;$base=[UInt64]0;$loadedRaiseSlot=[UInt64]0;$loadedUnwindSlot=[UInt64]0
  try{
   $module=[IntPtr]$native.GetMethod('LoadLibraryW').Invoke($null,[object[]]@($dllPtr));$kernel=[IntPtr]$native.GetMethod('GetModuleHandleW').Invoke($null,[object[]]@($kernelPtr))
   if($module -eq [IntPtr]::Zero -or $kernel -eq [IntPtr]::Zero){throw 'Windows loader could not load the test image or Kernel32'}
   $raiseExport=Proc-Address $native $kernel 'RaiseException';$unwindExport=Proc-Address $native $kernel 'RtlUnwindEx'
+  $loadedRaiseSlot=$base+[UInt64]$idata.rva+[UInt64]$raiseSlot
+  $loadedUnwindSlot=$base+[UInt64]$idata.rva+[UInt64]$unwindSlot
+  if($loadedRaiseSlot -gt [UInt64]::MaxValue -or $loadedUnwindSlot -gt [UInt64]::MaxValue){throw 'Loaded IAT slot arithmetic overflowed 64-bit address space'}
   $loadedRaise=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,[int]([UInt64]$idata.rva+[UInt64]$raiseSlot)))
   $loadedUnwind=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,[int]([UInt64]$idata.rva+[UInt64]$unwindSlot)))
   $base=[UInt64]$module.ToInt64()
@@ -229,6 +233,9 @@ export fn PersonalityHandlerOwner(string left, string right) {
   imported_dll='KERNEL32.dll';imported_symbols=@('RaiseException','RtlUnwindEx');iat_directory_rva=('0x{0:X8}' -f $iatRva);iat_directory_size=$iatSize
   raiseexception_iat_rva=('0x{0:X8}' -f ($idata.rva+$raiseSlot));rtlunwindex_iat_rva=('0x{0:X8}' -f ($idata.rva+$unwindSlot))
   loaded_module_base_hex=('0x{0:X16}' -f $base)
+  raiseexception_iat_slot_address_hex=('0x{0:X16}' -f $loadedRaiseSlot)
+  rtlunwindex_iat_slot_address_hex=('0x{0:X16}' -f $loadedUnwindSlot)
+  loaded_address_values_invalidated_after_freelibrary=$true
   raiseexception_iat_target_hex=('0x{0:X16}' -f [UInt64]$loadedRaise.ToInt64())
   rtlunwindex_iat_target_hex=('0x{0:X16}' -f [UInt64]$loadedUnwind.ToInt64())
   kernel32_raiseexception_export_hex=('0x{0:X16}' -f [UInt64]$raiseExport.ToInt64())
