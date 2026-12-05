@@ -5,6 +5,7 @@ $ErrorActionPreference='Stop'
 $repoRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $compiler=Join-Path $repoRoot 'Stage0\SharnouCompiler.ps1'
 $encoder=Join-Path $repoRoot 'Stage0\NC3B3BUnwindEncoder.ps1'
+$integrator=Join-Path $repoRoot 'Stage0\NC3B3CPeExceptionIntegrate.ps1'
 $peVerifier=Join-Path $repoRoot 'Tools\SharnouPEVerify.ps1'
 $build=Join-Path $repoRoot 'Build\NC3B\SEH4C2A'
 $sourcePath=Join-Path $build 'PersonalityHandlerOwner.shar'
@@ -182,13 +183,23 @@ fn PersonalityHandlerOwner(int value) {
  Invoke-Reject 'Encoder rejects the personality leaf when its manifest is absent' {
   & $encoder -ImagePath $dllPath -LedgerPath $ledgerPath -BinaryOutputPath (Join-Path $temp 'missing-manifest.bin') -ManifestOutputPath (Join-Path $temp 'missing-manifest.unwind.json') -ExpectedHeadSha $head -HandlerMapPath $handlerMapPath -ScopeMapPath $scopeMapPath -NativePersonalityManifestPath (Join-Path $temp 'absent.json')
  }
+ $badNative=$goodNative|ConvertTo-Json -Depth 20|ConvertFrom-Json
+ $badNative.source_commit=('0'*40)
+ $badHeadManifestPath=Join-Path $temp 'integrator-wrong-head.json'
+ [IO.File]::WriteAllText($badHeadManifestPath,($badNative|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
  Invoke-Reject 'Final PE integrator independently rejects a stale personality source binding' {
-  & (Join-Path $repoRoot 'Stage0\\NC3B3CPeExceptionIntegrate.ps1') -ImagePath $dllPath -LedgerPath $ledgerPath -UnwindBinaryPath $sidecarPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath (Join-Path $temp 'integrator-stale-head.json') -ExpectedHeadSha $head -NativePersonalityManifestPath $badManifestPath
+  & $integrator -ImagePath $dllPath -LedgerPath $ledgerPath -UnwindBinaryPath $sidecarPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath (Join-Path $temp 'integrator-stale-head.json') -ExpectedHeadSha $head -NativePersonalityManifestPath $badHeadManifestPath
+ }
+ $badUnwind=$unwind|ConvertTo-Json -Depth 20|ConvertFrom-Json
+ $badUnwind.records[0].handler_symbol='SharnouSehAbiProbe'
+ $badUnwindPath=Join-Path $temp 'integrator-arbitrary-leaf.json'
+ [IO.File]::WriteAllText($badUnwindPath,($badUnwind|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+ Invoke-Reject 'Final PE integrator independently rejects an arbitrary native leaf as HandlerRVA' {
+  & $integrator -ImagePath $dllPath -LedgerPath $ledgerPath -UnwindBinaryPath $sidecarPath -UnwindManifestPath $badUnwindPath -LinkMapOutputPath (Join-Path $temp 'integrator-arbitrary-leaf-linkmap.json') -ExpectedHeadSha $head -NativePersonalityManifestPath $nativeManifestPath
  }
  Invoke-Reject 'Final PE integrator independently rejects a missing native personality manifest' {
-  & (Join-Path $repoRoot 'Stage0\\NC3B3CPeExceptionIntegrate.ps1') -ImagePath $dllPath -LedgerPath $ledgerPath -UnwindBinaryPath $sidecarPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath (Join-Path $temp 'integrator-missing-manifest.json') -ExpectedHeadSha $head -NativePersonalityManifestPath (Join-Path $temp 'absent.json')
+  & $integrator -ImagePath $dllPath -LedgerPath $ledgerPath -UnwindBinaryPath $sidecarPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath (Join-Path $temp 'integrator-missing-manifest.json') -ExpectedHeadSha $head -NativePersonalityManifestPath (Join-Path $temp 'absent.json')
  }
- $script:passed=$script:passed
  $report=[pscustomobject]@{
   schema_version=1;milestone='NC.3B.4C.2A';source_commit=$head;workflow_commit=$head
   platform=$env:RUNNER_OS;architecture=$env:PROCESSOR_ARCHITECTURE
