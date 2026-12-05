@@ -401,26 +401,33 @@ try{
         [byte[]]@(0x48,0x8B,0x85,0xB0,0xFF,0xFF,0xFF),
         [byte[]]@(0x48,0x8B,0x85,0xC0,0xFF,0xFF,0xFF)
     )
-    $lastHome=-1
-    foreach($pattern in $homeLoads){
-        $positions=Get-PatternOffsets $pe.Bytes $callbackStart $callbackLength $pattern
-        $beforeCall=@($positions|Where-Object {$_ -lt $callFileOffset})
-        if($beforeCall.Count -ne 1 -or $beforeCall[0] -le $lastHome){throw 'Callback does not reload its four original qword homes exactly once in declaration order.'}
-        $lastHome=[int]$beforeCall[0]
-    }
     $movePatterns=@(
         [byte[]]@(0x48,0x89,0xC1),
         [byte[]]@(0x48,0x89,0xC2),
         [byte[]]@(0x49,0x89,0xC0),
         [byte[]]@(0x49,0x89,0xC1)
     )
-    $lastMove=-1
-    foreach($pattern in $movePatterns){
-        $positions=Get-PatternOffsets $pe.Bytes $callbackStart $callbackLength $pattern
-        $beforeCall=@($positions|Where-Object {$_ -lt $callFileOffset})
-        if($beforeCall.Count -ne 1 -or $beforeCall[0] -le $lastMove -or $beforeCall[0] -le $lastHome){throw 'Callback does not marshal the four qword values to RCX/RDX/R8/R9 exactly once in order.'}
-        $lastMove=[int]$beforeCall[0]
+    $homePositions=[Collections.Generic.List[int]]::new()
+    $movePositions=[Collections.Generic.List[int]]::new()
+    for($i=0;$i -lt 4;$i++){
+        $homeMatches=Get-PatternOffsets $pe.Bytes $callbackStart $callbackLength $homeLoads[$i]
+        $homeBeforeCall=@($homeMatches|Where-Object {$_ -lt $callFileOffset})
+        $moveMatches=Get-PatternOffsets $pe.Bytes $callbackStart $callbackLength $movePatterns[$i]
+        $moveBeforeCall=@($moveMatches|Where-Object {$_ -lt $callFileOffset})
+        if($homeBeforeCall.Count -ne 1 -or $moveBeforeCall.Count -ne 1){throw 'Callback must use exactly one qword home reload and one matching register transfer for each argument.'}
+        $homePositions.Add([int]$homeBeforeCall[0])
+        $movePositions.Add([int]$moveBeforeCall[0])
     }
+    for($i=0;$i -lt 4;$i++){
+        if($movePositions[$i] -le $homePositions[$i]){throw 'A callback argument register transfer does not follow its corresponding full-width home reload.'}
+        if($i -gt 0 -and ($homePositions[$i] -le $homePositions[$i-1] -or $movePositions[$i] -le $movePositions[$i-1])){
+            throw 'Callback home reloads or register transfers are not in declaration order.'
+        }
+        if($i -lt 3 -and $movePositions[$i] -ge $homePositions[$i+1]){
+            throw 'Callback argument register transfer is not paired with its corresponding home reload.'
+        }
+    }
+    if($movePositions[3] -ge $callFileOffset){throw 'The fourth argument register transfer does not precede CALL.'}
     Record-Result 'Raw callback instructions reload saved pointers and marshal exact RCX/RDX/R8/R9 order' $true
 
     if($callFileOffset -lt 4 -or $callFileOffset+9 -gt $pe.Bytes.Length -or
