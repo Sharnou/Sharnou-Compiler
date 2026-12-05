@@ -120,7 +120,8 @@ def parse_runtime_functions(pe: dict[str, Any], data: bytes) -> list[dict[str, i
         require(begin < end and unwind != 0, f"malformed RUNTIME_FUNCTION row {i}")
         if rows:
             require(rows[-1]["begin"] < begin, "RUNTIME_FUNCTION rows are not strictly ordered")
-        rows.append({"index": i, "begin": begin, "end": end, "unwind": unwind, "raw": off})
+        rows.append({"index": i, "begin": begin, "end": end, "unwind": unwind, "raw": off,
+                     "row_rva": rva + i * 12})
     return rows
 
 def parse_unwind_and_handler(pe: dict[str, Any], data: bytes, unwind_rva: int) -> dict[str, Any]:
@@ -420,10 +421,12 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
     live_rsp = hexint(live.get("context_record_rsp_hex"), "live CONTEXT.Rsp")
     live_rbp = hexint(live.get("context_record_rbp_hex"), "live CONTEXT.Rbp")
     active_entry = hexint(live.get("dispatcher_function_entry_hex"), "live DispatcherContext.FunctionEntry")
+    active_entry_rva = hexint(live.get("dispatcher_function_entry_rva"), "live DispatcherContext.FunctionEntry row RVA")
     target_absolute = hexint(live.get("target_ip_absolute_hex"), "live TargetIp")
     require(live_base <= 0xFFFFFFFFFFFFFFFF and live_base + landing_rva <= 0xFFFFFFFFFFFFFFFF,
             "live image-base plus TargetIp RVA overflows the AMD64 address width")
-    require(active_entry == live_base + owner_begin, "live DispatcherContext.FunctionEntry is not the target owner .pdata record")
+    require(active_entry_rva == owner["row_rva"] and active_entry == live_base + owner["row_rva"],
+            "live DispatcherContext.FunctionEntry is not the exact target owner .pdata RUNTIME_FUNCTION row")
     require(live_frame == live_rsp and
             int(live.get("context_record_rsp_to_establisher_delta_bytes", -1)) == 0,
             "live CONTEXT.Rsp does not equal the active target-frame EstablisherFrame")
@@ -481,6 +484,8 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
     contract_case("live frame pointer offset mismatch", lambda c,p,l,m,v: v.__setitem__("context_record_rbp_to_establisher_delta_bytes", 232))
     contract_case("live target-frame RSP mismatch", lambda c,p,l,m,v: v.__setitem__("context_record_rsp_to_establisher_delta_bytes", 8))
     contract_case("live frame misalignment", lambda c,p,l,m,v: v.__setitem__("establisher_frame_mod16", 8))
+    contract_case("live .pdata FunctionEntry row substitution", lambda c,p,l,m,v: v.__setitem__("dispatcher_function_entry_rva", "0x00001000"))
+    contract_case("live absolute FunctionEntry pointer substitution", lambda c,p,l,m,v: v.__setitem__("dispatcher_function_entry_hex", "0x0000000140001000"))
     contract_case("live absolute TargetIp mismatch", lambda c,p,l,m,v: v.__setitem__("target_ip_absolute_hex", "0x0000000140001000"))
     contract_case("duplicate callback observation", lambda c,p,l,m,v: v.__setitem__("callback_observation_count", 2))
 
