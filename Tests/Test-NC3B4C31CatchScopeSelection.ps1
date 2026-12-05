@@ -1428,7 +1428,6 @@ $report=[pscustomobject][ordered]@{
     dispatcher_function_entry_hex=('0x{0:X16}' -f $debugResult.dispatcher.FunctionEntry)
     dispatcher_establisher_frame_hex=('0x{0:X16}' -f $debugResult.dispatcher.EstablisherFrame)
     dispatcher_target_ip_hex=('0x{0:X16}' -f $debugResult.dispatcher.TargetIp)
-    dispatcher_context_record_hex=('0x{0:X16}' -f $debugResult.dispatcher.ContextRecord)
     dispatcher_language_handler_hex=('0x{0:X16}' -f $debugResult.dispatcher.LanguageHandler)
     dispatcher_handler_data_hex=('0x{0:X16}' -f $debugResult.dispatcher.HandlerData)
     dispatcher_history_table_hex=('0x{0:X16}' -f $debugResult.dispatcher.HistoryTable)
