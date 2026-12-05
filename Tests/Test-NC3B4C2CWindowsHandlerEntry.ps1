@@ -436,13 +436,16 @@ function Normalize-WindowsImagePath {
 
 function Get-ImagePathFromDebugHandle {
     param([Type]$Native,[IntPtr]$FileHandle)
-    if($FileHandle -eq [IntPtr]::Zero){throw 'LOAD_DLL_DEBUG_INFO has a null file handle.'}
+    # The Windows debugger contract permits a null LOAD_DLL_DEBUG_INFO file handle.
+    # Such an event cannot identify our target; the first-chance gate later fails closed
+    # unless the exact expected DLL path was independently matched.
+    if($FileHandle -eq [IntPtr]::Zero){return ''}
     $buffer=[Runtime.InteropServices.Marshal]::AllocHGlobal(65536)
     try{
         for($i=0;$i -lt 65536;$i+=2){[Runtime.InteropServices.Marshal]::WriteInt16($buffer,$i,0)}
         $count=[UInt32]$Native.GetMethod('GetFinalPathNameByHandleW').Invoke($null,[object[]]@(
             $FileHandle,$buffer,[UInt32]32768,[UInt32]0))
-        if($count -eq 0 -or $count -ge 32768){throw 'GetFinalPathNameByHandleW failed or exceeded its bounded path buffer.'}
+        if($count -eq 0 -or $count -ge 32768){return ''}
         $value=[Runtime.InteropServices.Marshal]::PtrToStringUni($buffer,[int]$count)
         return Normalize-WindowsImagePath -Path $value
     }
