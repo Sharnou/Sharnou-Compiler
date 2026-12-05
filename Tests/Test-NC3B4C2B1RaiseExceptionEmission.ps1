@@ -181,7 +181,7 @@ export fn PersonalityHandlerOwner(string envelope, string spare) {
  Record-Result 'One ordinary .pdata owner retains the C2A HandlerRVA and exact zero-scope 32-byte HandlerData' ($layout.handler_rva -eq $layout.personality_rva -and $layout.handler_data_size -eq 32 -and $layout.scope_count -eq 0)
  Record-Result 'Personality remains an independently manifest-bound leaf outside .pdata' ($layout.personality_rva -ne 0)
  Record-Result 'Exactly one same-owner RIP-relative FF 15 call targets the sole RaiseException IAT entry' ($layout.call_bytes.StartsWith('FF 15 '))
- Record-Result 'Win64 argument setup uses RCX/RDX/R8D/R9 and the exact 32-byte outgoing shadow area' ($layout.call_offset -ge $layout.owner_begin -and $layout.call_offset -lt $layout.owner_end)
+ Record-Result 'Win64 argument setup uses RCX/RDX/R8D/R9 and the exact 32-byte outgoing shadow area' ($layout.call_rva -ge $layout.owner_begin -and $layout.call_rva -lt $layout.owner_end)
  Record-Result '32-byte bounded versioned envelope and 24-byte ULONG_PTR array are emitted in separate compiler temporary slots' ($layout.envelope_displacement -lt 0 -and $layout.array_displacement -eq ($layout.envelope_displacement+32))
  Record-Result 'Raw owner bytes carry exact envelope magic/version/size, cookie, tag, pointer and zeroed reserved words' ($layout.frame_payload_verified)
  Record-Result 'Generated call-site instruction bytes and final DLL hash are available for evidence binding' ($layout.call_bytes -match '^FF 15 [0-9A-F]{2}( [0-9A-F]{2}){3}$' -and $dllHash -match '^[a-f0-9]{64}') $dllHash
