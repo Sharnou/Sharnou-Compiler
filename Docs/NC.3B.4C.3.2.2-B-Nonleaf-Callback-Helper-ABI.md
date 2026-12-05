@@ -1,9 +1,15 @@
 # NC.3B.4C.3.2.2-B — Native callback-to-helper ABI
 
-**Status:** implementation NOT STARTED; exact-head Windows qualification NOT RUN  
+**Status:** B.1 pointer ABI implementation candidate present; full B implementation incomplete; exact-head final qualification pending  
 **A prerequisite:** C3.2.2-A qualified candidate `b832901842269240d193aaad69817c164109a597`. Its implementation PR #201 remains open/draft/unmerged.  
 **Branch:** `nc/nc-3b-4c-3-2-2b-nonleaf-callback-helper-abi`  
 **Scope:** B only. The repository's frozen C3.2.2 readiness audit and A contract are normative for this milestone. This specification supersedes the earlier draft interpretation that described a generic helper returning ContinueSearch.
+
+## B.1 implementation progress
+
+The distinct Pointer parameter type is implemented as a candidate in `Stage0/SharnouCompiler.ps1`. The source type `pointer` maps to a 64-bit `Pointer` distinct from 32-bit `Integer` and the existing two-slot `String` type. Pointer parameters home full qwords, pointer locals retain qwords, and calls marshal one full-width value into one GP argument slot. The bounded pointer producer/equality intrinsics and an explicit test-only high-half probe are described in [B.1 Pointer Parameter ABI](NC.3B.4C.3.2.2-B.1-Pointer-Parameter-ABI.md).
+
+The initial B.1 fixture is `Tests/Test-NC3B4C322B1PointerAbi.ps1`; the qualification workflow is `.github/workflows/nc3b4c322b1-pointer-abi.yml`. Existing String ABI (11/11) and Stage 7A Integer/control-flow (23/23) regressions are run by the same workflow. B.1 is a submilestone only: it does not satisfy or waive any callback/helper, independent raw-PE verifier, unwind, observer-dispatch or aggregate B acceptance requirement. Treat B.1 as accepted only after the complete 13-case report and both Windows runs on the same final SHA are inspected and hash-bound.
 
 ## 1. Objective and architecture
 
