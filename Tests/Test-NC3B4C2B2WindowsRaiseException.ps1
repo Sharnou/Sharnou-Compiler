@@ -322,7 +322,8 @@ function Invoke-DebuggedChild {
         $processHandle = [IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($processInfo,0)
         $threadHandle = [IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($processInfo,8)
         $processId = [UInt32][Runtime.InteropServices.Marshal]::ReadInt32($processInfo,16)
-        if ($processHandle -eq [IntPtr]::Zero -or $threadHandle -eq [IntPtr]::Zero -or $processId -eq 0) { throw 'CreateProcessW returned incomplete PROCESS_INFORMATION.' }
+        $initialThreadId = [UInt32][Runtime.InteropServices.Marshal]::ReadInt32($processInfo,20)
+        if ($processHandle -eq [IntPtr]::Zero -or $threadHandle -eq [IntPtr]::Zero -or $processId -eq 0 -or $initialThreadId -eq 0) { throw 'CreateProcessW returned incomplete PROCESS_INFORMATION.' }
         $deadline = [DateTime]::UtcNow.AddSeconds(60)
         while (-not $exitSeen) {
             if ([DateTime]::UtcNow -gt $deadline) { throw 'Timed out waiting for the isolated child debug-event/exit sequence.' }
@@ -408,7 +409,7 @@ function Invoke-DebuggedChild {
                         throw 'Unexpected duplicate or out-of-order Sharnou application exception debug event.'
                     }
                 }
-                elseif ($exceptionCode -eq $exceptionBreakpoint -and $firstChance -and -not $initialBreakpointConsumed) {
+                elseif ($exceptionCode -eq $exceptionBreakpoint -and $firstChance -and -not $initialBreakpointConsumed -and $eventTid -eq $initialThreadId) {
                     $initialBreakpointConsumed = $true
                     $continueStatus = $dbgContinue
                     $eventRecord.continue_status = '0x00010002'
@@ -435,7 +436,7 @@ function Invoke-DebuggedChild {
         $marker = $null
         if (Test-Path -LiteralPath $markerPath -PathType Leaf) { $marker = Get-Content -LiteralPath $markerPath -Raw | ConvertFrom-Json }
         return [pscustomobject]@{
-            process_id=$processId; exception_thread_id=$exceptionThreadId
+            process_id=$processId; initial_thread_id=$initialThreadId; exception_thread_id=$exceptionThreadId
             exit_code=('0x{0:X8}' -f $exitCode); exit_seen=$exitSeen
             marker=$marker; module_load_bases=@($moduleLoadBases.ToArray())
             application_exception_count=$applicationExceptionCount
@@ -525,7 +526,7 @@ Record-Result 'Argument[1] is a readable child-local SENV v1 envelope; argument[
 Record-Result 'Debugger forwarded first-chance and last-chance notifications with DBG_EXCEPTION_NOT_HANDLED in order' ($debugForwarded -eq 2 -and $orderedFirstLast -and $null -ne $first -and $first.process_id -eq $raised.process_id)
 Record-Result 'Windows delivered the later last-chance event after the original exception was forwarded' $lastValid
 Record-Result 'The expected noncontinuable child terminates and the parent debugger remains alive' ($raised.exit_seen -and $raised.exit_code -ne '0x00000000' -and $raised.application_exception_count -eq 2 -and $raised.first_chance.thread_id -eq $raised.exception_thread_id -and $raised.last_chance.thread_id -eq $raised.exception_thread_id)
-Record-Result 'Loader breakpoint was filtered separately and only the exact initial system breakpoint was consumed' ($raised.initial_system_breakpoint_consumed -and $control.initial_system_breakpoint_consumed)
+Record-Result 'Loader breakpoint was filtered separately and only the initial thread system breakpoint was consumed' ($raised.initial_system_breakpoint_consumed -and $control.initial_system_breakpoint_consumed)
 Record-Result 'Parent debugger process remains alive after the child receives its unhandled exception and exits' ([Diagnostics.Process]::GetCurrentProcess().Id -eq $parentProcessId)
 Record-Result 'Every captured debug event received a successful continuation decision' (@($raised.debug_events | Where-Object { -not $_.continue_succeeded }).Count -eq 0 -and @($control.debug_events | Where-Object { -not $_.continue_succeeded }).Count -eq 0)
 Record-Result 'C2B.2 retains the no-handler-entry boundary for the subsequent C2C gate' ($null -ne $raised.first_chance -and $null -ne $raised.last_chance -and $image.HandlerRva -gt 0)
