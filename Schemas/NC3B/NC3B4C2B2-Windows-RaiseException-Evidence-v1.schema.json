@@ -10,7 +10,7 @@
     "c2b1_handler_rva", "imported_dll", "imported_symbol", "iat_rva", "application_exception_code",
     "application_exception_flags", "parameter_count", "abi_tag_hex", "generation_cookie_hex",
     "no_raise_control_exit_code", "no_raise_control_application_exceptions", "parent_process_id", "child_process_id",
-    "child_marker_process_id", "exception_thread_id", "first_chance_observed", "first_chance",
+    "child_marker_process_id", "exception_thread_id", "native_worker_thread_id", "owner_call_mechanism", "native_thread_thunk_bytes", "native_thread_thunk_sha256", "first_chance_observed", "first_chance",
     "last_chance_observed", "last_chance", "child_exit_seen", "child_exit_code",
     "actual_iat_resolution_verified", "loaded_module_identity_verified", "child_module_base_hex",
     "child_image_size", "child_owner_export_hex", "owner_export_within_loaded_image", "owner_call_requested",
