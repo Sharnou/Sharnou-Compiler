@@ -617,6 +617,8 @@ foreach ($fn in ($functions | Sort-Object code_start_offset)) {
         $recordEntry | Add-Member -NotePropertyName handler_data_sha256 -NotePropertyValue $(if($null -eq $handlerDataInfo){$null}else{[string]$handlerDataInfo.sha256})
         $recordEntry | Add-Member -NotePropertyName handler_data_hex -NotePropertyValue $(if($null -eq $handlerDataInfo){$null}else{[string]$handlerDataInfo.hex})
         $recordEntry | Add-Member -NotePropertyName handler_scope_count -NotePropertyValue $(if($null -eq $handlerDataInfo){$null}else{[int]$handlerDataInfo.scope_count})
+        $recordEntry | Add-Member -NotePropertyName function_begin_rva -NotePropertyValue ([UInt32]([UInt64]$peText.text_rva+[UInt64]$fn.code_start_offset))
+        $recordEntry | Add-Member -NotePropertyName function_end_rva -NotePropertyValue ([UInt32]([UInt64]$peText.text_rva+[UInt64]$fn.code_end_offset))
     }
     $manifestRecords.Add($recordEntry)
 }
@@ -653,6 +655,7 @@ if($null -ne $scopeMapData){
     $manifest.encoder_profile='AMD64_UNWIND_INFO_V1_HANDLER_DATA_V1'
     $manifest.handler_data_profile='SHAR_EH_DATA_V1'
     $manifest | Add-Member -NotePropertyName scope_map_sha256 -NotePropertyValue ([string]$scopeMapData.source_sha256)
+    $manifest | Add-Member -NotePropertyName text_rva -NotePropertyValue ([UInt32]$peText.text_rva)
     $manifest | Add-Member -NotePropertyName scope_map_size_bytes -NotePropertyValue ([int]$scopeMapData.source_size_bytes)
     $manifest | Add-Member -NotePropertyName native_dispatch_enabled -NotePropertyValue $false
 }
