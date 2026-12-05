@@ -10,6 +10,7 @@ param(
     [switch] $EnableNativeSehPersonality,
     [switch] $EnableNativeSehRaiseExceptionTest,
     [switch] $EnableNativeSehCatchTransferImportTest,
+    [switch] $EnableNativeSehCatchScopeSelectionTest,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -20,6 +21,7 @@ $ErrorActionPreference = 'Stop'
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
 $script:NativeSehRaiseExceptionTestEnabled = [bool]$EnableNativeSehRaiseExceptionTest
 $script:NativeSehCatchTransferImportTestEnabled = [bool]$EnableNativeSehCatchTransferImportTest
+$script:NativeSehCatchScopeSelectionTestEnabled = [bool]$EnableNativeSehCatchScopeSelectionTest
 $script:NativeSehRaiseExceptionOwnerSymbol = ''
 $script:NativeSehRaiseExceptionCode = [UInt32]::Parse('E0530001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $script:NativeSehRaiseCallSites = [System.Collections.Generic.List[object]]::new()
@@ -47,10 +49,25 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         [string]$raiseScopeFunctions[0].function_symbol -cne $script:NativeSehRaiseExceptionOwnerSymbol) {
         throw 'The RaiseException scope-map function must match the exact mapped EHANDLER owner.'
     }
-    if ($script:NativeSehCatchTransferImportTestEnabled) {
-        if ($raiseScopeCount -gt 4096) { throw 'C3 catch-transfer test profile exceeds the SHAR_EH_DATA_V1 4096-scope limit.' }
+    if ($script:NativeSehCatchScopeSelectionTestEnabled) {
+        if (-not $script:NativeSehCatchTransferImportTestEnabled) { throw 'C3.1 requires the C3.0 two-import test profile.' }
+        if ($raiseScopeCount -lt 1 -or $raiseScopeCount -gt 4096) { throw 'C3.1 requires 1..4096 scope entries.' }
+        foreach ($scope in @($raiseScopeFunctions[0].scopes)) {
+            if ([string]$scope.kind -cne 'CATCH' -or $null -ne $scope.filter_symbol -or [UInt64]$scope.flags -ne 0) {
+                throw 'C3.1 admits catch-all CATCH records only; filters, CLEANUP and nonzero flags are forbidden.'
+            }
+        }
+    } elseif ($script:NativeSehCatchTransferImportTestEnabled) {
+        if ($raiseScopeCount -gt 4096) { throw 'C3.0 test profile exceeds the SHAR_EH_DATA_V1 4096-scope limit.' }
+        if ($raiseScopeCount -ne 0) { throw 'C3.0 API-import admission baseline requires a zero-scope EHANDLER owner; nonzero scopes require the C3.1 opt-in.' }
     } elseif ($raiseScopeCount -ne 0) {
         throw 'C2B.1 RaiseException-only profile requires one matching zero-scope EHANDLER owner; nonzero scopes require the separately gated C3 import-test profile.'
+    }
+}
+if ($script:NativeSehCatchScopeSelectionTestEnabled) {
+    if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehCatchScopeSelectionTest is restricted to -OutputKind DynamicLibrary.' }
+    if (-not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled) {
+        throw '-EnableNativeSehCatchScopeSelectionTest requires the native personality, RaiseException test import, and C3.0 two-import profile.'
     }
 }
 if ($script:NativeSehCatchTransferImportTestEnabled) {
@@ -69,6 +86,16 @@ if ($script:NativeSehPersonalityEnabled) {
     if (-not (Test-Path -LiteralPath $nativeSehModule -PathType Leaf)) { throw "NC.3B.4C.1 native personality module is missing: $nativeSehModule" }
     . $nativeSehModule
     $script:NativeSehLeafDefinitions = @(Get-NC3B4C1NativeLeafExports)
+    if ($script:NativeSehCatchScopeSelectionTestEnabled) {
+        # C3.1-only, read-only observation trap: MOV EAX,1; INT3; RET.
+        # The debugger consumes the intentional breakpoint and resumes at RET.
+        # The callback never calls RtlUnwindEx, writes HandlerData, or changes CONTEXT.
+        $personalityLeaves = @($script:NativeSehLeafDefinitions | Where-Object { [string]$_.symbol -ceq 'SharnouSehPersonality' })
+        if ($personalityLeaves.Count -ne 1) { throw 'C3.1 requires exactly one native personality leaf.' }
+        $personalityLeaves[0].bytes = [byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xCC,0xC3)
+        $personalityLeaves[0].expected_size_bytes = 7
+        $personalityLeaves[0] | Add-Member -NotePropertyName c3_1_debug_trap -NotePropertyValue $true -Force
+    }
 }
 
 function Set-Bytes {
