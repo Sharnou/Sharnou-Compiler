@@ -59,14 +59,14 @@ function Invoke-Reject([string]$Name,[scriptblock]$Action,[string]$ExpectedFailu
 function Write-JsonNoBom([string]$Path,[object]$Value){
  [IO.File]::WriteAllText($Path,($Value|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
 }
-function Invoke-Compiler([string]$Input,[string]$Output,[switch]$EnableRaise,[switch]$EnablePersonality,[string]$HandlerPath='',$stringScopePath=''){
- $args=@('-Source',$Input,'-Output',$Output,'-OutputKind','DynamicLibrary')
- if($EnablePersonality){$args+= '-EnableNativeSehPersonality'}
- if($EnableRaise){$args+= '-EnableNativeSehRaiseExceptionTest'}
- if($HandlerPath){$args+=@('-UnwindHandlerMapPath',$HandlerPath)}
- if($stringScopePath){$args+=@('-UnwindScopeMapPath',$stringScopePath)}
- & $compiler @args
- if(-not $?){throw "Sharnou compiler rejected fixture $Input"}
+function Invoke-Compiler([string]$SourceFile,[string]$OutputFile,[switch]$EnableRaise,[switch]$EnablePersonality,[string]$HandlerPath='',$stringScopePath=''){
+ $compilerArgs=@('-Source',$SourceFile,'-Output',$OutputFile,'-OutputKind','DynamicLibrary')
+ if($EnablePersonality){$compilerArgs+= '-EnableNativeSehPersonality'}
+ if($EnableRaise){$compilerArgs+= '-EnableNativeSehRaiseExceptionTest'}
+ if($HandlerPath){$compilerArgs+=@('-UnwindHandlerMapPath',$HandlerPath)}
+ if($stringScopePath){$compilerArgs+=@('-UnwindScopeMapPath',$stringScopePath)}
+ & $compiler @compilerArgs
+ if(-not $?){throw "Sharnou compiler rejected fixture $SourceFile"}
 }
 try{
  New-Item -ItemType Directory -Path $build -Force|Out-Null
