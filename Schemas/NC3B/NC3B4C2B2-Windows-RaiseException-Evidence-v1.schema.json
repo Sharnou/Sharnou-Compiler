@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/NC3B4C2B2-Windows-RaiseException-Evidence-v1.schema.json",
+  "title": "NC.3B.4C.2B.2 Windows RaiseException Debugger Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "milestone", "source_commit", "workflow_commit", "platform", "architecture",
+    "passed", "failed", "total", "assertions", "c2b1_parent_commit", "c2b1_final_pe_sha256",
+    "c2b1_handler_rva", "imported_dll", "imported_symbol", "iat_rva", "application_exception_code",
+    "application_exception_flags", "parameter_count", "abi_tag_hex", "generation_cookie_hex",
+    "no_raise_control_exit_code", "no_raise_control_application_exceptions", "child_process_id",
+    "child_marker_process_id", "exception_thread_id", "first_chance_observed", "first_chance",
+    "last_chance_observed", "last_chance", "child_exit_seen", "child_exit_code",
+    "actual_iat_resolution_verified", "loaded_module_identity_verified", "child_module_base_hex",
+    "child_iat_address_hex", "child_iat_target_hex", "child_kernel32_raiseexception_hex",
+    "child_address_values_invalidated_after_exit", "debug_events", "handler_entry_observed",
+    "dispatcher_invocation_enabled", "native_dispatch_enabled", "catch_transfer_enabled",
+    "cleanup_execution_enabled", "cpuid_executed", "xgetbv_executed", "result"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "milestone": { "const": "NC.3B.4C.2B.2" },
+    "source_commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "workflow_commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "platform": { "const": "Windows" },
+    "architecture": { "const": "AMD64" },
+    "passed": { "type": "integer", "minimum": 1 },
+    "failed": { "const": 0 },
+    "total": { "type": "integer", "minimum": 1 },
+    "assertions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "result", "detail"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "result": { "const": "PASS" },
+          "detail": { "type": "string" }
+        }
+      }
+    },
+    "c2b1_parent_commit": { "const": "4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a" },
+    "c2b1_final_pe_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "c2b1_handler_rva": { "type": "string", "pattern": "^0x[0-9A-F]{8}$" },
+    "imported_dll": { "const": "KERNEL32.dll" },
+    "imported_symbol": { "const": "RaiseException" },
+    "iat_rva": { "type": "string", "pattern": "^0x[0-9A-F]{8}$" },
+    "application_exception_code": { "const": "0xE0530001" },
+    "application_exception_flags": { "const": "0x00000001" },
+    "parameter_count": { "const": 3 },
+    "abi_tag_hex": { "const": "0x534841524E4F5531" },
+    "generation_cookie_hex": { "const": "0xC2B1000000000001" },
+    "no_raise_control_exit_code": { "const": "0x00000000" },
+    "no_raise_control_application_exceptions": { "const": 0 },
+    "child_process_id": { "type": "integer", "minimum": 1 },
+    "child_marker_process_id": { "type": "integer", "minimum": 1 },
+    "exception_thread_id": { "type": "integer", "minimum": 1 },
+    "first_chance_observed": { "const": true },
+    "first_chance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "process_id", "thread_id", "exception_code", "exception_flags", "parameter_count",
+        "exception_address_hex", "abi_tag_hex", "envelope_pointer_hex", "generation_cookie_hex",
+        "envelope_magic_hex", "envelope_version_header_hex", "envelope_size", "envelope_flags",
+        "envelope_cookie_hex", "envelope_read_from_child_process", "child_pointers_valid_until_process_exit"
+      ],
+      "properties": {
+        "process_id": { "type": "integer", "minimum": 1 },
+        "thread_id": { "type": "integer", "minimum": 1 },
+        "exception_code": { "const": "0xE0530001" },
+        "exception_flags": { "const": "0x00000001" },
+        "parameter_count": { "const": 3 },
+        "exception_address_hex": { "type": "string", "pattern": "^0x[0-9A-F]{16}$" },
+        "abi_tag_hex": { "const": "0x534841524E4F5531" },
+        "envelope_pointer_hex": { "type": "string", "pattern": "^0x[0-9A-F]{16}$" },
+        "generation_cookie_hex": { "const": "0xC2B1000000000001" },
+        "envelope_magic_hex": { "const": "0x564E4553" },
+        "envelope_version_header_hex": { "const": "0x00180001" },
+        "envelope_size": { "const": 24 },
+        "envelope_flags": { "const": 0 },
+        "envelope_cookie_hex": { "const": "0xC2B1000000000001" },
+        "envelope_read_from_child_process": { "const": true },
+        "child_pointers_valid_until_process_exit": { "const": true }
+      }
+    },
+    "last_chance_observed": { "const": true },
+    "last_chance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "process_id", "thread_id", "exception_code", "exception_flags", "parameter_count",
+        "exception_address_hex", "forwarded_to_windows_as"
+      ],
+      "properties": {
+        "process_id": { "type": "integer", "minimum": 1 },
+        "thread_id": { "type": "integer", "minimum": 1 },
+        "exception_code": { "const": "0xE0530001" },
+        "exception_flags": { "const": "0x00000001" },
+        "parameter_count": { "const": 3 },
+        "exception_address_hex": { "type": "string", "pattern": "^0x[0-9A-F]{16}$" },
+        "forwarded_to_windows_as": { "const": "DBG_EXCEPTION_NOT_HANDLED" }
+      }
+    },
+    "child_exit_seen": { "const": true },
+    "child_exit_code": { "type": "string", "pattern": "^0x[0-9A-F]{8}$" },
+    "actual_iat_resolution_verified": { "const": true },
+    "loaded_module_identity_verified": { "const": true },
+    "child_module_base_hex": { "type": "string", "pattern": "^0x[0-9A-F]{16}$" },
+    "child_iat_address_hex": { "type": "string", "pattern": "^0x[0-9A-F]{16}$" },
+    "child_iat_target_hex": { "type": "string", "pattern": "^0x[0-9A-F]{16}$" },
+    "child_kernel32_raiseexception_hex": { "type": "string", "pattern": "^0x[0-9A-F]{16}$" },
+    "child_address_values_invalidated_after_exit": { "const": true },
+    "debug_events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["event_code", "process_id", "thread_id", "continue_status", "continue_succeeded"],
+        "properties": {
+          "event_code": { "type": "integer", "minimum": 1, "maximum": 9 },
+          "process_id": { "type": "integer", "minimum": 1 },
+          "thread_id": { "type": "integer", "minimum": 1 },
+          "continue_status": { "type": "string", "pattern": "^0x[0-9A-F]{8}$" },
+          "continue_succeeded": { "const": true }
+        }
+      }
+    },
+    "handler_entry_observed": { "const": false },
+    "dispatcher_invocation_enabled": { "const": false },
+    "native_dispatch_enabled": { "const": false },
+    "catch_transfer_enabled": { "const": false },
+    "cleanup_execution_enabled": { "const": false },
+    "cpuid_executed": { "const": false },
+    "xgetbv_executed": { "const": false },
+    "result": { "const": "PASS_C2B2_WINDOWS_RAISEEXCEPTION_OBSERVED" }
+  }
+}
