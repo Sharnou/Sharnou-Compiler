@@ -9,6 +9,9 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
+$handlerDataModule=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Stage0\NC3B4B2HandlerData.ps1'))
+if(-not (Test-Path -LiteralPath $handlerDataModule -PathType Leaf)){throw 'NC.3B.4B.2 HandlerData parser module is missing'}
+. $handlerDataModule
 
 function Stop-NC3B3C { param([string]$Message) throw "NC.3B.3C PE exception integration: $Message" }
 function Get-NC3B3CSha256 {
@@ -106,9 +109,10 @@ $sectionAlignment=[UInt64](Read-NC3B3CU32 -Bytes $image -Offset ($optional+32))
 $fileAlignment=[UInt64](Read-NC3B3CU32 -Bytes $image -Offset ($optional+36))
 if($sectionAlignment -ne 0x1000 -or $fileAlignment -ne 0x200) { Stop-NC3B3C 'unexpected section/file alignment' }
 if(($text.RawPointer+$text.VirtualSize) -gt $image.Length -or $text.VirtualSize -gt $text.RawSize) { Stop-NC3B3C '.text section is out of image bounds' }
-if([int]$ledger.schema_version -ne 1 -or ([int]$manifest.schema_version -notin @(1,2))) { Stop-NC3B3C 'unsupported ledger or encoder manifest schema version' }
+if([int]$ledger.schema_version -ne 1 -or ([int]$manifest.schema_version -notin @(1,2,3))) { Stop-NC3B3C 'unsupported ledger or encoder manifest schema version' }
 if([int]$manifest.schema_version -eq 1 -and [string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_FLAGS_ZERO') { Stop-NC3B3C 'invalid Flags-0 manifest profile' }
 if([int]$manifest.schema_version -eq 2 -and ([string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_HANDLER_EXTENSION' -or [string]$manifest.handler_data_profile -cne 'PENDING_NC3B4B2' -or [bool]$manifest.native_dispatch_enabled -or [string]$manifest.handler_map_sha256 -notmatch '^[a-f0-9]{64}$')) { Stop-NC3B3C 'invalid handler manifest profile or premature dispatch enablement' }
+if([int]$manifest.schema_version -eq 3 -and ([string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_HANDLER_DATA_V1' -or [string]$manifest.handler_data_profile -cne 'SHAR_EH_DATA_V1' -or [bool]$manifest.native_dispatch_enabled -or [string]$manifest.handler_map_sha256 -notmatch '^[a-f0-9]{64}$' -or [string]$manifest.scope_map_sha256 -notmatch '^[a-f0-9]{64}$' -or [int]$manifest.scope_map_size_bytes -lt 1 -or [int]$manifest.scope_map_size_bytes -gt 1048576)) { Stop-NC3B3C 'invalid SHAR_EH_DATA_V1 manifest profile or premature dispatch enablement' }
 if([string]$ledger.image_kind -cne $imageKind -or [string]$manifest.image_kind -cne $imageKind) { Stop-NC3B3C 'ledger/manifest/image kind mismatch' }
 $ledgerHead=[string]$ledger.source_commit
 if($ledgerHead -notmatch '^[a-f0-9]{40}$' -or [string]$manifest.source_commit -cne $ledgerHead) { Stop-NC3B3C 'ownership ledger and unwind manifest source commit mismatch' }
@@ -159,12 +163,12 @@ foreach($record in $records) {
     if(($raw[0] -band 0x07) -ne 1 -or $handlerFlags -gt 3) { Stop-NC3B3C "unsupported UNWIND_INFO version/flags for '$id'; CHAININFO is not enabled" }
     $paddedCodeSlots=[int]$raw[2]+([int]$raw[2]%2)
     $handlerRvaOffset=4+(2*$paddedCodeSlots)
-    $expectedLength=4+(2*$paddedCodeSlots)+$(if($handlerFlags -ne 0){4}else{0})
-    if([int]$raw[1] -lt 1 -or [int]$raw[2] -lt 1 -or $raw.Length -ne $expectedLength) { Stop-NC3B3C "malformed UNWIND_INFO header/record size for '$id'" }
+    $baseRecordLength=4+(2*$paddedCodeSlots)+$(if($handlerFlags -ne 0){4}else{0})
+    if([int]$raw[1] -lt 1 -or [int]$raw[2] -lt 1 -or $raw.Length -lt $baseRecordLength) { Stop-NC3B3C "malformed UNWIND_INFO header/record size for '$id'" }
     if(($raw[3] -band 0x0F) -ne 5 -or ($raw[3] -shr 4) -ne 15) { Stop-NC3B3C "unsupported frame-register header for '$id'" }
-    $handlerRva=$null;$handlerSymbol=$null
+    $handlerRva=$null;$handlerSymbol=$null;$handlerDataInfo=$null
     if($handlerFlags -ne 0) {
-        if([int]$manifest.schema_version -ne 2 -or [int]$record.handler_flags -ne $handlerFlags) { Stop-NC3B3C "handler flags are not bound by v2 manifest for '$id'" }
+        if([int]$manifest.schema_version -notin @(2,3) -or [int]$record.handler_flags -ne $handlerFlags) { Stop-NC3B3C "handler flags are not bound by a supported v2/v3 manifest for '$id'" }
         $handlerRva=[UInt32][BitConverter]::ToUInt32($raw,$handlerRvaOffset)
         $handlerSymbol=[string]$record.handler_symbol
         if($handlerRva -eq 0 -or [string]::IsNullOrWhiteSpace($handlerSymbol) -or [UInt32]$record.handler_rva -ne $handlerRva -or [int]$record.handler_rva_offset -ne $handlerRvaOffset) { Stop-NC3B3C "HandlerRVA, target symbol or extension offset mismatch for '$id'" }
@@ -172,8 +176,25 @@ foreach($record in $records) {
         if($handlerTarget.Count -ne 1) { Stop-NC3B3C "handler target '$handlerSymbol' does not uniquely resolve to an owned function" }
         $expectedHandlerRva=[UInt64]$text.Rva+[UInt64]$handlerTarget[0].code_start_offset
         if($expectedHandlerRva -gt [UInt32]::MaxValue -or $handlerRva -ne [UInt32]$expectedHandlerRva -or $handlerRva -lt $text.Rva -or $handlerRva -ge ($text.Rva+$text.VirtualSize)) { Stop-NC3B3C "handler target '$handlerSymbol' is not the exact same-image executable function entry" }
-    } elseif([int]$manifest.schema_version -eq 2) {
-        if([int]$record.handler_flags -ne 0 -or $null -ne $record.handler_symbol -or $null -ne $record.handler_rva -or $null -ne $record.handler_rva_offset) { Stop-NC3B3C "Flags-0 record has handler metadata for '$id'" }
+        if([int]$manifest.schema_version -eq 3){
+            $handlerDataOffset=$handlerRvaOffset+4
+            $handlerDataInfo=Read-SHAR-EH-DATA-V1 -Bytes $raw -Offset $handlerDataOffset -AvailableLength ($raw.Length-$handlerDataOffset) -ExpectedFunctionBeginRva ([UInt32]([UInt64]$text.Rva+$start)) -ExpectedFunctionEndRva ([UInt32]([UInt64]$text.Rva+$end)) -TextRva ([UInt32]$text.Rva) -TextSize ([UInt64]$text.VirtualSize)
+            $expectedLength=$handlerDataOffset+$handlerDataInfo.total_size_bytes
+            if($raw.Length -ne $expectedLength){Stop-NC3B3C "HandlerData extent does not exactly consume UNWIND_INFO record for '$id'"}
+            if([int]$record.handler_data_offset -ne $handlerDataOffset -or [int]$record.handler_data_size_bytes -ne $handlerDataInfo.total_size_bytes -or [string]$record.handler_data_sha256 -cne $handlerDataInfo.sha256 -or [string]$record.handler_data_hex -cne $handlerDataInfo.hex -or [int]$record.handler_scope_count -ne $handlerDataInfo.scope_count){
+                Stop-NC3B3C "SHAR_EH_DATA_V1 manifest fields do not match raw bytes for '$id'"
+            }
+        }else{
+            $expectedLength=$baseRecordLength
+            if($raw.Length -ne $expectedLength){Stop-NC3B3C "v2 HandlerRVA record has unexpected trailing data for '$id'"}
+        }
+    }else{
+        $expectedLength=$baseRecordLength
+        if($raw.Length -ne $expectedLength){Stop-NC3B3C "Flags-0 record has unexpected trailing data for '$id'"}
+        if([int]$manifest.schema_version -in @(2,3)){
+            if([int]$record.handler_flags -ne 0 -or $null -ne $record.handler_symbol -or $null -ne $record.handler_rva -or $null -ne $record.handler_rva_offset){Stop-NC3B3C "Flags-0 record has handler metadata for '$id'"}
+            if([int]$manifest.schema_version -eq 3 -and ($null -ne $record.handler_data_offset -or $null -ne $record.handler_data_size_bytes -or $null -ne $record.handler_data_sha256 -or $null -ne $record.handler_data_hex -or $null -ne $record.handler_scope_count)){Stop-NC3B3C "Flags-0 record has SHAR_EH_DATA_V1 metadata for '$id'"}
+        }
     }
     $runtimeRecords.Add([pscustomobject]@{
         function_id=$id; symbol=[string]$record.symbol
@@ -184,6 +205,10 @@ foreach($record in $records) {
         unwind_info_sha256=[string]$record.unwind_info_sha256
         handler_flags=$handlerFlags;handler_symbol=$handlerSymbol;handler_rva=$handlerRva
         handler_rva_offset=$(if($handlerFlags -eq 0){$null}else{$handlerRvaOffset})
+        handler_data_offset=$(if($null -eq $handlerDataInfo){$null}else{$handlerRvaOffset+4})
+        handler_data_size_bytes=$(if($null -eq $handlerDataInfo){$null}else{$handlerDataInfo.total_size_bytes})
+        handler_data_sha256=$(if($null -eq $handlerDataInfo){$null}else{$handlerDataInfo.sha256})
+        handler_scope_count=$(if($null -eq $handlerDataInfo){$null}else{$handlerDataInfo.scope_count})
     })
     $previousEnd=$end
     $first=$false
@@ -230,11 +255,17 @@ for($i=0;$i -lt $runtimeRecords.Count;$i++) {
         unwind_rva=[UInt32]$unwindRva; unwind_sidecar_offset=$record.unwind_sidecar_offset
         unwind_size_bytes=$record.unwind_size_bytes; unwind_sha256=$record.unwind_info_sha256
     }
-    if([int]$manifest.schema_version -eq 2){
+    if([int]$manifest.schema_version -in @(2,3)){
         $functionMapEntry | Add-Member -NotePropertyName handler_flags -NotePropertyValue ([int]$record.handler_flags)
         $functionMapEntry | Add-Member -NotePropertyName handler_symbol -NotePropertyValue $record.handler_symbol
         $functionMapEntry | Add-Member -NotePropertyName handler_rva -NotePropertyValue $record.handler_rva
         $functionMapEntry | Add-Member -NotePropertyName handler_rva_offset -NotePropertyValue $record.handler_rva_offset
+    }
+    if([int]$manifest.schema_version -eq 3){
+        $functionMapEntry | Add-Member -NotePropertyName handler_data_offset -NotePropertyValue $record.handler_data_offset
+        $functionMapEntry | Add-Member -NotePropertyName handler_data_size_bytes -NotePropertyValue $record.handler_data_size_bytes
+        $functionMapEntry | Add-Member -NotePropertyName handler_data_sha256 -NotePropertyValue $record.handler_data_sha256
+        $functionMapEntry | Add-Member -NotePropertyName handler_scope_count -NotePropertyValue $record.handler_scope_count
     }
     $functionMap.Add($functionMapEntry)
 
@@ -300,6 +331,12 @@ $linkMap=[pscustomobject][ordered]@{
 if([int]$manifest.schema_version -eq 2){
     $linkMap | Add-Member -NotePropertyName handler_data_profile -NotePropertyValue 'PENDING_NC3B4B2'
     $linkMap | Add-Member -NotePropertyName native_dispatch_enabled -NotePropertyValue $false
+}
+if([int]$manifest.schema_version -eq 3){
+    $linkMap | Add-Member -NotePropertyName handler_data_profile -NotePropertyValue 'SHAR_EH_DATA_V1'
+    $linkMap | Add-Member -NotePropertyName native_dispatch_enabled -NotePropertyValue $false
+    $linkMap | Add-Member -NotePropertyName scope_map_sha256 -NotePropertyValue ([string]$manifest.scope_map_sha256)
+    $linkMap | Add-Member -NotePropertyName scope_map_size_bytes -NotePropertyValue ([int]$manifest.scope_map_size_bytes)
 }
 $linkMapJson=$linkMap|ConvertTo-Json -Depth 16
 $tempImage=$imagePathFull+'.nc3b3c.tmp'
