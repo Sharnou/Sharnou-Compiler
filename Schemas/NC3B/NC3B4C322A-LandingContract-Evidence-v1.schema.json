@@ -68,7 +68,11 @@
     "exception_object_lifecycle_enabled",
     "cpuid_executed",
     "xgetbv_executed",
-    "result"
+    "result",
+    "owner_fixed_allocation_base_relation",
+    "owner_fixed_allocation_base_delta_from_establisher_frame",
+    "landing_shadow_space_bytes",
+    "landing_shadow_space_within_fixed_allocation"
   ],
   "properties": {
     "schema_version": {
@@ -287,12 +291,24 @@
       "const": "4881ec60110000"
     },
     "owner_establisher_frame_relation": {
-      "const": "RBP_MINUS_240"
+      "const": "RBP"
     },
     "landing_stack_base_source": {
       "const": "TARGET_FRAME_ESTABLISHER_FRAME"
     },
     "landing_rsp_equals_establisher_frame": {
+      "const": true
+    },
+    "owner_fixed_allocation_base_relation": {
+      "const": "RBP_MINUS_240"
+    },
+    "owner_fixed_allocation_base_delta_from_establisher_frame": {
+      "const": -240
+    },
+    "landing_shadow_space_bytes": {
+      "const": 32
+    },
+    "landing_shadow_space_within_fixed_allocation": {
       "const": true
     }
   }
