@@ -53,8 +53,8 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         if (-not $script:NativeSehCatchTransferImportTestEnabled) { throw 'C3.1 requires the C3.0 two-import test profile.' }
         if ($raiseScopeCount -lt 1 -or $raiseScopeCount -gt 4096) { throw 'C3.1 requires 1..4096 scope entries.' }
         foreach ($scope in @($raiseScopeFunctions[0].scopes)) {
-            if ([string]$scope.kind -cne 'CATCH' -or $null -ne $scope.filter_symbol -or [UInt64]$scope.flags -ne 0) {
-                throw 'C3.1 admits catch-all CATCH records only; filters, CLEANUP and nonzero flags are forbidden.'
+            if ([string]$scope.kind -cnotin @('CATCH','CLEANUP') -or $null -ne $scope.filter_symbol -or [UInt64]$scope.flags -ne 0) {
+                throw 'C3.1 admits only filter-free CATCH/CLEANUP metadata with zero reserved flags; cleanup execution remains disabled.'
             }
         }
     } elseif ($script:NativeSehCatchTransferImportTestEnabled) {
@@ -94,7 +94,6 @@ if ($script:NativeSehPersonalityEnabled) {
         if ($personalityLeaves.Count -ne 1) { throw 'C3.1 requires exactly one native personality leaf.' }
         $personalityLeaves[0].bytes = [byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xCC,0xC3)
         $personalityLeaves[0].expected_size_bytes = 7
-        $personalityLeaves[0] | Add-Member -NotePropertyName c3_1_debug_trap -NotePropertyValue $true -Force
     }
 }
 
