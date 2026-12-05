@@ -206,8 +206,8 @@ print(legacy_string_equal("keep"));
         generated_pe_path='Build/NC3B/PointerAbi/PointerAbi.exe'
         generated_pe_bytes=[int64](Get-Item -LiteralPath $outputPath).Length
         generated_pe_sha256=(Get-Sha256 -Path $outputPath)
-        rtlunwindex_invocation_enabled=$false
-        rtlunwindex_executed=$false
+        rtl_unwind_ex_invocation_enabled=$false
+        rtl_unwind_ex_executed=$false
         context_modified=$false
         control_transfer_performed=$false
         catch_landing_executed=$false
