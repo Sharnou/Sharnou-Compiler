@@ -51,7 +51,7 @@ The Microsoft Learn requirements table lists `winnt.h`, `Kernel32.lib`, and `Ker
 
 ## 2A. C3.0 implementation candidate
 
-The candidate is specified in [NC.3B.4C.3.0 — Windows SDK and RtlUnwindEx import admission](NC.3B.4C.3.0-RtlUnwindEx-SDK-and-Import-Admission.md). It adds the opt-in compiler test intrinsic `sh_seh_unwind_import_test()`, a two-thunk test-only `KERNEL32.dll` import profile, exact raw PE / callsite inspection, a Windows `LoadLibraryW` + `GetProcAddress` IAT comparison, C2B.1/default-profile preservation checks, an adversarial import-mutation corpus, and a closed JSON evidence contract.
+The candidate is specified in [NC.3B.4C.3.0 — Windows SDK and RtlUnwindEx import admission](NC.3B.4C.3.0-RtlUnwindEx-SDK-and-Import-Admission.md). It adds the opt-in compiler test intrinsic `sh_seh_unwind_import_test()`, a two-thunk test-only `KERNEL32.dll` import profile, exact raw PE / callsite inspection, a Windows-loader-backed `NativeLibrary.Load` + `NativeLibrary.GetExport` IAT comparison, C2B.1/default-profile preservation checks, an adversarial import-mutation corpus, and a closed JSON evidence contract.
 
 The new exact-head workflow is `.github/workflows/nc3b4c3-windows-api-import-admission.yml`; it is based on the C2C Windows workflow, targets PR base `nc/nc-3b-4c-2c-windows-handler-entry-int3`, and pushes from this C3 branch. Its C3.0 stage does not execute `RtlUnwindEx`. C3.0 remains NOT QUALIFIED until the final push and pull-request workflows pass on the identical source SHA and both evidence artifacts are inspected and hash-bound.
 
