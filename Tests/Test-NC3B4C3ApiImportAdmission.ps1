@@ -76,6 +76,8 @@ function Parse-SdkDeclaration([string]$HeaderText,[string]$Symbol,[int]$Expected
  $distinct=@($signatures|Select-Object -Unique)
  if($Symbol -ceq 'RtlUnwindEx'){
   if($typedHistoryCount -lt 1 -or ($typedHistoryCount+$opaqueHistoryCount) -ne $matches.Count -or $distinct.Count -gt 2){
+   Write-Host ('C3.0 SDK RtlUnwindEx declaration diagnostic: occurrences={0}; typed={1}; opaque={2}; variants={3}; signatures={4}' -f
+    $matches.Count,$typedHistoryCount,$opaqueHistoryCount,$distinct.Count,($distinct -join ' || '))
    throw 'SDK RtlUnwindEx declarations do not contain a typed HistoryTable prototype plus only the approved pointer-alias variant.'
   }
   $canonical=($expectedRtlUnwindExPrefix + @('PUNWIND_HISTORY_TABLE HistoryTable')) -join ', '
