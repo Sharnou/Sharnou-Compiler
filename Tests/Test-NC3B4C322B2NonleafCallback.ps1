@@ -270,7 +270,7 @@ export fn SharnouSehPersonalityNonleaf(
         [pscustomobject]@{Name='R8';Bytes=([byte[]]@(0x4C,0x89,0x85)+[byte[]]([BitConverter]::GetBytes([Int32]-80)))},
         [pscustomobject]@{Name='R9';Bytes=([byte[]]@(0x4C,0x89,0x8D)+[byte[]]([BitConverter]::GetBytes([Int32]-64)))}
     )
-    foreach($home in $homes){if(-not(Find-Bytes $pe.Bytes $textStart $textLength $home.Bytes)){throw ('Missing qword incoming argument home for '+$home.Name)};Record-Result ('Callback homes incoming '+$home.Name+' as a qword') $true}
+    foreach($homeRecord in $homes){if(-not(Find-Bytes $pe.Bytes $textStart $textLength $homeRecord.Bytes)){throw ('Missing qword incoming argument home for '+$homeRecord.Name)};Record-Result ('Callback homes incoming '+$homeRecord.Name+' as a qword') $true}
     if(-not(Find-Bytes $pe.Bytes $textStart $textLength ([byte[]]@(0xB8,0x01,0x00,0x00,0x00)))){throw 'Callback does not return ExceptionContinueSearch (EAX=1).'}
     Record-Result 'Callback returns 32-bit ExceptionContinueSearch value 1' $true
 
