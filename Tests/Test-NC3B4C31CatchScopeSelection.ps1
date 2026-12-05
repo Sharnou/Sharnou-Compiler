@@ -725,12 +725,22 @@ fn CleanupMetadataOnly(int value) {
     $raiseRelative=[Int64]$seedRaise.callsite_code_offset-[Int64]$ownerStart
     if($raiseRelative -lt 0 -or [UInt64]$raiseRelative -ge $ownerLength){throw 'C3.1 RaiseException callsite is outside the owner function.'}
     if($ownerLength -lt 4){throw 'C3.1 owner function is too short for a valid strict nested scope range.'}
+    # In the A profile, the landing is inserted exactly at the seed's ordinary
+    # epilogue boundary. End all language CATCH protected ranges before that
+    # continuation, while keeping the RaiseException callsite inside them.
+    $ownerProtectedEnd=[UInt64]$ownerLength
+    if($script:LandingContractTestEnabled){
+        $epilogueAbsolute=[UInt64]$owners[0].normal_epilogue_start_offset
+        if($epilogueAbsolute -lt $ownerStart -or $epilogueAbsolute -ge $ownerEnd){throw 'C3.2.2-A seed ledger has no valid normal-epilogue insertion boundary.'}
+        $ownerProtectedEnd=$epilogueAbsolute-$ownerStart
+        if($ownerProtectedEnd -le [UInt64]$raiseRelative -or $ownerProtectedEnd -ge $ownerLength){throw 'C3.2.2-A landing insertion boundary does not follow the protected RaiseException callsite and precede the owner epilogue.'}
+    }
     $childBegin=[UInt64][Math]::Max(1,[Math]::Max(1,$raiseRelative-8))
-    $childEnd=[UInt64]$ownerLength
+    $childEnd=$ownerProtectedEnd
     if($childBegin -ge $childEnd){throw 'C3.1 cannot create a valid nested catch protected range around RaiseException.'}
     $scopes=@(
         [pscustomobject]@{
-            protected_begin_offset=0;protected_end_offset=[UInt64]$ownerLength
+            protected_begin_offset=0;protected_end_offset=[UInt64]$ownerProtectedEnd
             handler_symbol='CatchRoot';filter_symbol=$null
             parent_scope_index=[UInt32]::MaxValue;kind='CATCH';flags=0;lexical_depth=0;order=0
         },
