@@ -1,0 +1,82 @@
+# NC.3B.4C.3 — OS-mediated catch-target selection and unwind transfer
+
+**Status:** C3.0 API/import admission is the first executable subgate; no C3 transfer code is qualified.  
+**Exact qualified parent:** C2C `2035d416bc5997175ad9a6f126fd1832d0db5dd9`.  
+**Branch:** `nc/nc-3b-4c-3-os-mediated-catch-unwind` (created directly from the C2C exact-head-qualified commit).  
+**Aggregate tracking:** [Issue #174](https://github.com/Sharnou/Sharnou-Compiler/issues/174).  
+**Subgates:** [C3.0 API/import admission #190](https://github.com/Sharnou/Sharnou-Compiler/issues/190), [C3.1 scope selection #191](https://github.com/Sharnou/Sharnou-Compiler/issues/191), [C3.2 OS transfer #192](https://github.com/Sharnou/Sharnou-Compiler/issues/192), [C3.3 Windows qualification #193](https://github.com/Sharnou/Sharnou-Compiler/issues/193).
+
+## 1. Qualified foundation
+
+C2A, C2B.1, C2B.2 and C2C have independently passed exact-head Windows Server 2025 AMD64 qualification. C2C's identical-head push and pull-request runs each passed 36/36 steps with zero failures/skips, 15 PASS / 0 FAIL evidence and independently schema-validated artifacts. C2C proves the OS enters the actual Sharnou EHANDLER at `LoadedImageBase + independently parsed HandlerRVA`, executes the leaf's `MOV EAX,1` and `RET`, and returns to the saved Windows dispatcher continuation. The original `RaiseException` events are forwarded as `DBG_EXCEPTION_NOT_HANDLED`.
+
+C3 begins only after that entry proof. It adds the next behavior: select a valid catch in the active frame and ask Windows to perform the nonlocal unwind/transfer. It must not emulate that behavior with manual `CONTEXT.Rip` rewriting, manual RSP adjustment, `longjmp`, a custom stack walker or skipped frames.
+
+## 2. Normative API authority and import-table rule
+
+### Candidate: `RtlUnwindEx`
+
+Microsoft Learn documents `RtlUnwindEx` as initiating an unwind of procedure call frames. Its published signature is:
+
+```c
+NTSYSAPI VOID RtlUnwindEx(
+    PVOID TargetFrame,
+    PVOID TargetIp,
+    PEXCEPTION_RECORD ExceptionRecord,
+    PVOID ReturnValue,
+    PCONTEXT ContextRecord,
+    PUNWIND_HISTORY_TABLE HistoryTable
+);
+```
+
+The documented parameters mean:
+
+- `TargetFrame`: target call frame; NULL means exit unwind.
+- `TargetIp`: continuation address after unwind; ignored for NULL TargetFrame.
+- `ExceptionRecord`: exception record describing the reason for the unwind.
+- `ReturnValue`: value installed in the integer function return register before continuation.
+- `ContextRecord`: CONTEXT that stores machine context during the unwind operation.
+- `HistoryTable`: optional processor-specific unwind history table.
+
+The Microsoft Learn requirements table lists `winnt.h`, `Kernel32.lib`, and `Kernel32.dll`. The corresponding `RtlUnwind` reference lists the same library/DLL but exposes a smaller four-parameter interface. References:
+
+- [Microsoft Learn — RtlUnwindEx](https://learn.microsoft.com/en-us/windows/win32/api/winnt/nf-winnt-rtlunwindex)
+- [Microsoft Learn — RtlUnwind](https://learn.microsoft.com/en-us/windows/win32/api/winnt/nf-winnt-rtlunwind)
+- [Microsoft Learn — x64 exception handling](https://learn.microsoft.com/en-us/cpp/build/exception-handling-x64)
+- [Microsoft Learn — API-set loader operation](https://learn.microsoft.com/en-us/windows/win32/apiindex/api-set-loader-operation)
+
+**Important:** these pages establish a documented candidate API surface, not the binary's actual import. The actual final PE import directory, exact named thunk and live loader-resolved IAT target are the acceptance authority. The `NTSYSAPI` token or an apparent source declaration must not be used to infer the DLL to import. Do not import `ntdll.dll` directly. Do not silently accept an API-set contract, ordinal, forwarder name, alternate DLL or second import implementation unless a new reviewed decision explicitly authorizes it.
+
+`RtlUnwindEx` is the preferred candidate because its documented `ContextRecord` parameter can be supplied from the callback's documented `PCONTEXT` argument without inventing or retaining a private dispatcher-context layout. C3.0 must still compare the exact Windows SDK declaration and `RtlUnwind` alternative. The choice is not frozen until the exact SDK/header and PE/runtime evidence pass.
+
+## 3. Sequential implementation gates
+
+### C3.0 — SDK declaration and PE import admission (#190)
+
+Inspect the exact Windows SDK installed on the Windows Server 2025 AMD64 runner. Record SDK version, header include path, `winnt.h` SHA-256, exact declarations and related parameter types. Extend the test-only DynamicLibrary emitter for a compiler-owned `RtlUnwindEx` import and callsite. Build the final image on Windows; independently parse Import Directory, descriptor, ILT, IAT, hint/name entries, null terminators, section bounds and permissions. Load the image, resolve `Kernel32!RtlUnwindEx` using the Windows loader and prove that the relocated IAT slot equals that export address. Reject all extra, malformed, ordinal, duplicate, wrong-DLL and direct-NTDLL imports. This stage does **not** call `RtlUnwindEx`.
+
+The C3 test DLL keeps the already-qualified `KERNEL32.dll!RaiseException` transport and the actual EHANDLER/HandlerRVA registration. Its import profile is a distinct, closed two-symbol test profile; C2B.1's one-symbol verifier and baseline remain unchanged.
+
+### C3.1 — deterministic active-frame catch selection (#191)
+
+Parse and validate only the current owner's `SHAR_EH_DATA_V1` map. Apply half-open protected ranges, lexical parent/depth and deterministic sibling ordering. For a catch in the current function, use the actual `EstablisherFrame` supplied to the current EHANDLER callback as the candidate `TargetFrame`. Do not invent an outer frame from stack scanning. If the current frame has no eligible catch, return `ExceptionContinueSearch`; Windows then calls the outer frame personality naturally.
+
+### C3.2 — actual OS-mediated transfer (#192)
+
+After C3.0 and C3.1 pass, invoke the admitted API from the personality path with a validated active-frame target, catch-entry RVA, borrowed `ExceptionRecord` and `ContextRecord`, and a fixed C3 test return sentinel. A test catch-entry stub records the transferred control address, stack pointer, return sentinel and nonvolatile state. The API is non-returning on a valid transfer; if it returns unexpectedly, fail closed. Do not modify the saved dispatcher context to imitate a transfer.
+
+### C3.3 — end-to-end Windows qualification (#193)
+
+Test a no-target unhandled case, same-frame catch, inner-no-match / outer-catch nested frame search, exact target frame/IP, register/stack ABI, child termination and parent survival. Include malformed-target and import-mutation negatives. Require push and pull-request Windows Server 2025 AMD64 workflows on the same exact head; all predecessor steps pass with no skips; both closed evidence artifacts are downloaded, schema-validated, independently inspected and SHA-256-bound.
+
+## 4. C3 transfer contract
+
+The selected catch must be in the same loaded image, in an executable/read-only code section, inside the compiler-owned target function range, and associated with the exact function/scope record that selected it. All RVA + image-base arithmetic is checked with 64-bit intermediates before narrowing. `TargetFrame` must be the current callback's actual active `EstablisherFrame`; `TargetIp` must be the exact validated catch entry. ExceptionRecord and ContextRecord are borrowed callback inputs: use synchronously, never persist them or dereference them after the callback lifetime. The history table remains NULL unless the exact SDK/runtime evidence establishes a requirement.
+
+C3 uses only a fixed integer test sentinel for `ReturnValue`; it does not allocate or own production exception objects. The catch-entry fixture records the sentinel and returns normally to the harness. The selected target is the current active frame in the personality that selects it; outer fallback comes from native Windows search, not manual frame enumeration.
+
+## 5. Explicit boundaries
+
+C3 does not enable UHANDLER records or execute cleanup. C4 owns cleanup exactly-once ordering. 4D owns exception-object allocation, reference counting, catch lifetime, rethrow and release. 4E owns typed catches and nested scope semantics. 4F owns cross-module propagation. 4G owns security/adversarial/stress acceptance and integration of the frozen 83-case baseline.
+
+No C3 stage may enable CPUID/XGETBV, merge a PR, promote the default branch, or release a compiler/runtime. Every subgate independently passes exact-head Windows push and PR qualification before its successor is accepted.
