@@ -302,6 +302,7 @@ def check_sdk_layout(header_path: Path, report: dict[str, Any]) -> None:
     signatures: set[str] = set()
     offsets: dict[str, int] = {}
     fields_out = None
+    candidate_count = 0
     diagnostics: list[str] = []
     for definition in definitions:
         declarations = [item.strip() for item in definition.group("body").split(";") if item.strip()]
@@ -358,6 +359,7 @@ def check_sdk_layout(header_path: Path, report: dict[str, Any]) -> None:
         require((cursor + 7) & ~7 == 80,
                 f"AMD64 SDK DISPATCHER_CONTEXT computed size is {cursor}, expected 80")
         signatures.add(";".join(signature))
+        candidate_count += 1
         if fields_out is None:
             fields_out = fields
             offsets = candidate_offsets
@@ -366,10 +368,8 @@ def check_sdk_layout(header_path: Path, report: dict[str, Any]) -> None:
             "SDK header contains no exact 11-field AMD64 DISPATCHER_CONTEXT: " + " || ".join(diagnostics))
     require(len(signatures) == 1, "AMD64 SDK DISPATCHER_CONTEXT declaration variants disagree")
     normalized = next(iter(signatures))
-    require(len([d for d in definitions
-                 if len([item for item in d.group("body").split(";") if item.strip()]) == 11]) >=
-            report["dispatcher_context_declaration_count"],
-            "SDK AMD64 declaration count is inconsistent with the evidence")
+    require(candidate_count == report["dispatcher_context_declaration_count"],
+            "SDK AMD64 declaration count differs from evidence")
     require(normalized == report["dispatcher_context_signature"],
             "normalized SDK DispatcherContext signature differs from evidence")
     require(sha256_bytes(normalized.encode("utf-8")) == report["dispatcher_context_signature_sha256"],
