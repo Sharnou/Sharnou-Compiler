@@ -33,12 +33,15 @@ The parent receives events only for that new child process. It uses `WaitForDebu
 
 The test reads the public Windows SDK x64 `DEBUG_EVENT`, `EXCEPTION_DEBUG_INFO`, and `EXCEPTION_RECORD64` layout. The 64-bit `DEBUG_EVENT` buffer is 176 bytes; its aligned union begins at offset 16; the 152-byte `EXCEPTION_RECORD64` is followed by `dwFirstChance` at offset 168. The code reads only the documented fields: event code/process/thread IDs; exception code, flags, address, parameter count and ULONG_PTR information; first/last-chance indicator; DLL image base; and child exit code. No undocumented dispatcher-context or runtime-private layout is read.
 
+The compiler-emitted `RaiseException` callsite supplies `dwExceptionFlags=0x00000001` (`EXCEPTION_NONCONTINUABLE`). In the Windows Server 2025 debugger event, the observed `EXCEPTION_RECORD.ExceptionFlags` is `0x00000081`: bit `0x1` remains the noncontinuable flag, while Windows also sets `EXCEPTION_SOFTWARE_ORIGINATE` (`0x80`), which Microsoft documents as reserved for system use. The test deliberately distinguishes the API input flags from the flags observed after Windows has formed the exception record; it does not incorrectly require the debugger record to equal the raw API argument.
+
 The expected application event is checked while the child is stopped:
 
 | Field | Required value |
 |---|---|
 | Exception code | `0xE0530001` |
-| Exception flags | `EXCEPTION_NONCONTINUABLE` (`0x1`) |
+| RaiseException API input flags | `EXCEPTION_NONCONTINUABLE` (`0x1`) |
+| Observed Windows EXCEPTION_RECORD flags | `0x81` (`EXCEPTION_NONCONTINUABLE` plus system-reserved `EXCEPTION_SOFTWARE_ORIGINATE`) |
 | Parameter count | `3` |
 | Parameter 0 | Sharnou ABI tag `0x534841524E4F5531` |
 | Parameter 1 | Nonzero, ULONG_PTR-aligned pointer to the child-local SENV envelope |
@@ -75,6 +78,7 @@ No catch selection, OS-mediated unwind transfer, catch transfer, UHANDLER cleanu
 ## Windows API references
 
 - `CreateProcessW` with `DEBUG_ONLY_THIS_PROCESS`: Microsoft Learn, Process Creation Flags.
-- `DEBUG_EVENT`, `EXCEPTION_DEBUG_INFO`, `EXCEPTION_RECORD`, `CREATE_PROCESS_DEBUG_INFO`, and `LOAD_DLL_DEBUG_INFO`: Microsoft Learn SDK structure definitions.
+- `DEBUG_EVENT`, `EXCEPTION_DEBUG_INFO`, `EXCEPTION_RECORD`, `CREATE_PROCESS_DEBUG_INFO`, and `LOAD_DLL_DEBUG_INFO`: Microsoft Learn SDK structure definitions. In particular, the `EXCEPTION_RECORD.ExceptionFlags` member may contain both `EXCEPTION_NONCONTINUABLE` and the system-reserved `EXCEPTION_SOFTWARE_ORIGINATE` bit.
+  - [Microsoft Learn: EXCEPTION_RECORD](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-exception_record).
 - `WaitForDebugEvent`, `ContinueDebugEvent`, and `ReadProcessMemory`: documented Windows debugging APIs.
 - Debugger first-chance/last-chance ordering and `DBG_EXCEPTION_NOT_HANDLED` forwarding: Microsoft Learn, Debugger Exception Handling and Exception Dispatching.
