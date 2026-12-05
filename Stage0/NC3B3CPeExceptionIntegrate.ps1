@@ -6,7 +6,8 @@ param(
     [Parameter(Mandatory=$true)][string]$UnwindManifestPath,
     [Parameter(Mandatory=$true)][string]$LinkMapOutputPath,
     [string]$ExpectedHeadSha='',
-    [string]$NativePersonalityManifestPath=''
+    [string]$NativePersonalityManifestPath='',
+    [switch]$AllowNativeSehRaiseExceptionTestImport
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -389,7 +390,8 @@ try {
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($tempMap))|Out-Null
     [IO.File]::WriteAllBytes($tempImage,$finalImage)
     if(-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { Stop-NC3B3C 'existing PE verifier is missing' }
-    if($imageKind -ceq 'DynamicLibrary') { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary }
+    if($imageKind -ceq 'DynamicLibrary' -and $AllowNativeSehRaiseExceptionTestImport) { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport }
+    elseif($imageKind -ceq 'DynamicLibrary') { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary }
     else { & $verifierPath -Path $tempImage -ImageKind Executable }
     [IO.File]::WriteAllText($tempMap,$linkMapJson,[Text.UTF8Encoding]::new($false))
     Move-Item -LiteralPath $tempImage -Destination $imagePathFull -Force
