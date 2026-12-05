@@ -33,6 +33,9 @@
     "raiseexception_iat_rva",
     "rtlunwindex_iat_rva",
     "loaded_module_base_hex",
+    "raiseexception_iat_slot_address_hex",
+    "rtlunwindex_iat_slot_address_hex",
+    "loaded_address_values_invalidated_after_freelibrary",
     "raiseexception_iat_target_hex",
     "rtlunwindex_iat_target_hex",
     "kernel32_raiseexception_export_hex",
@@ -51,6 +54,7 @@
     "xgetbv_executed",
     "default_dynamic_library_no_import_verified",
     "c2b1_single_import_profile_preserved",
+    "mutation_rejections",
     "passed",
     "failed",
     "total",
@@ -258,6 +262,21 @@
     },
     "result": {
       "const": "PASS_C3_API_IMPORT_ADMISSION"
+    },
+    "raiseexception_iat_slot_address_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "rtlunwindex_iat_slot_address_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "loaded_address_values_invalidated_after_freelibrary": {
+      "const": true
+    },
+    "mutation_rejections": {
+      "type": "integer",
+      "minimum": 12
     }
   }
 }
