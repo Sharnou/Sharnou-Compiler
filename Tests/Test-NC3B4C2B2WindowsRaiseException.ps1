@@ -455,9 +455,18 @@ function Invoke-DebuggedChild {
             $eventTid = [UInt32][Runtime.InteropServices.Marshal]::ReadInt32($debugEvent,8)
             $continueStatus = $dbgContinue
             $eventRecord = [ordered]@{ event_code=$eventCode; process_id=$eventPid; thread_id=$eventTid; continue_status=('0x{0:X8}' -f $continueStatus); continue_succeeded=$false }
-            $eventFileHandle = [IntPtr]::Zero
-            if ($eventCode -eq 3) { $eventFileHandle = [IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16) }
-            elseif ($eventCode -eq $loadDllDebugEvent) { $eventFileHandle = [IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16) }
+            $eventOwnedHandles = [Collections.Generic.List[IntPtr]]::new()
+            if ($eventCode -eq 3) {
+                $eventOwnedHandles.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16))
+                $eventOwnedHandles.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,24))
+                $eventOwnedHandles.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,32))
+            }
+            elseif ($eventCode -eq 2) {
+                $eventOwnedHandles.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16))
+            }
+            elseif ($eventCode -eq $loadDllDebugEvent) {
+                $eventOwnedHandles.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16))
+            }
             if ($eventPid -ne $processId) { throw 'DEBUG_EVENT process id did not match the isolated child.' }
 
             if ($eventCode -eq $loadDllDebugEvent) {
@@ -583,7 +592,9 @@ function Invoke-DebuggedChild {
             $continued = [bool]$Native.GetMethod('ContinueDebugEvent').Invoke($null,[object[]]@($eventPid,$eventTid,$continueStatus))
             $eventRecord.continue_succeeded = $continued
             $events.Add([pscustomobject]$eventRecord)
-            if ($eventFileHandle -ne [IntPtr]::Zero) { $null = $Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($eventFileHandle)) }
+            foreach ($eventOwnedHandle in $eventOwnedHandles) {
+                if ($eventOwnedHandle -ne [IntPtr]::Zero) { $null = $Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($eventOwnedHandle)) }
+            }
             if (-not $continued) { throw 'ContinueDebugEvent failed for a captured event.' }
         }
         $marker = $null
