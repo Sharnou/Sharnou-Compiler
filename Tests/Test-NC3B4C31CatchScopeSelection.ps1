@@ -1009,11 +1009,28 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                         if($field.size -eq 8){$dispatcher[$field.name]=Read-U64 $dispatcherBytes $field.offset}
                         else{$dispatcher[$field.name]=Read-U32 $dispatcherBytes $field.offset}
                     }
-                    if($dispatcher.ImageBase -ne $targetBase -or
-                       $dispatcher.EstablisherFrame -ne $context.rdx -or
-                       $dispatcher.ContextRecord -ne $context.r8 -or
-                       $dispatcher.LanguageHandler -ne ($targetBase+[UInt64]$Image.handler_rva)){
-                        throw 'C3.1 live DispatcherContext ImageBase/EstablisherFrame/ContextRecord/LanguageHandler differs from the actual callback ABI.'
+                    $expectedLanguageHandler=[UInt64]$targetBase+[UInt64]$Image.handler_rva
+                    $dispatcherAbiChecks=[ordered]@{
+                        image_base_match=($dispatcher.ImageBase -eq $targetBase)
+                        establisher_frame_match=($dispatcher.EstablisherFrame -eq $context.rdx)
+                        context_record_match=($dispatcher.ContextRecord -eq $context.r8)
+                        language_handler_match=($dispatcher.LanguageHandler -eq $expectedLanguageHandler)
+                    }
+                    if(-not $dispatcherAbiChecks.image_base_match -or
+                       -not $dispatcherAbiChecks.establisher_frame_match -or
+                       -not $dispatcherAbiChecks.context_record_match -or
+                       -not $dispatcherAbiChecks.language_handler_match){
+                        throw ('C3.1 live DispatcherContext/handler ABI mismatch: '+
+                            'ImageBase actual=0x{0:X16} expected=0x{1:X16}; '+
+                            'EstablisherFrame actual=0x{2:X16} RDX=0x{3:X16}; '+
+                            'ContextRecord actual=0x{4:X16} R8=0x{5:X16}; '+
+                            'LanguageHandler actual=0x{6:X16} expected=0x{7:X16}; '+
+                            'callback RCX=0x{8:X16}, RIP=0x{9:X16}, RSP=0x{10:X16}, R9=0x{11:X16}') -f
+                            [UInt64]$dispatcher.ImageBase,[UInt64]$targetBase,
+                            [UInt64]$dispatcher.EstablisherFrame,[UInt64]$context.rdx,
+                            [UInt64]$dispatcher.ContextRecord,[UInt64]$context.r8,
+                            [UInt64]$dispatcher.LanguageHandler,[UInt64]$expectedLanguageHandler,
+                            [UInt64]$context.rcx,[UInt64]$context.rip,[UInt64]$context.rsp,[UInt64]$context.r9)
                     }
                     $expectedFunctionEntry=$targetBase+[UInt64]$Image.function_entry_rva
                     if($dispatcher.FunctionEntry -ne $expectedFunctionEntry){throw 'C3.1 DispatcherContext.FunctionEntry does not equal the active owner RUNTIME_FUNCTION record address.'}
