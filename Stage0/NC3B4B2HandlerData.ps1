@@ -316,6 +316,7 @@ function Read-SHAR-EH-DATA-V1 {
         sha256=(Get-SharEhDataSha256 -Bytes $slice)
         hex=([BitConverter]::ToString($slice)).Replace('-','').ToLowerInvariant()
         function_begin_rva=$functionBegin;function_end_rva=$functionEnd
+        handler_data_bytes=$slice
         scopes=@($normalised.ToArray())
     }
 }
