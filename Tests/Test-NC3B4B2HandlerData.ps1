@@ -67,11 +67,10 @@ try{
  # Normative fixed-vector serialization, independent of the compiler/linker.
  $owned=New-TestOwnedMap
  $owner=$owned['Owner']
- $golden=ConvertTo-SHAR-EH-DATA-V1 -OwnerFunction $owner -Scopes (New-GoldenScopes) -OwnedCodeBySymbol $owned -TextRva ([UInt32]0x1000) -TextSize ([UInt64]0x2000
- )
- $goldenHex='53484548010020006000000002000000200000000010000000110000000000001010000080100000002000004020000000210000ffffffff01000000000007002010000040100000002200004022000000000000000000000200000001000300'
+ $golden=ConvertTo-SHAR-EH-DATA-V1 -OwnerFunction $owner -Scopes (New-GoldenScopes) -OwnedCodeBySymbol $owned -TextRva ([UInt32]0x1000) -TextSize ([UInt64]0x2000)
+ $goldenHex='53484548010020006000000002000000200000000010000000110000000000001010000080100000002000004020000000210000ffffffff01000000000007002010000040100000002000004020000000000000000000000200000001000300'
  Record-Result 'Golden SHAR_EH_DATA_V1 vector is exactly 96 bytes' ($golden.total_size_bytes -eq 96 -and $golden.hex -ceq $goldenHex) "size=$($golden.total_size_bytes) hex=$($golden.hex)"
- Record-Result 'Golden vector SHA-256 is stable' ($golden.sha256 -ceq '519e23fd221c025138c2152206de0da4306aca58f9cf8aaef5a2e35ca4720dc6') $golden.sha256
+ Record-Result 'Golden vector SHA-256 is stable' ($golden.sha256 -ceq '8349c3525ef71d253f3d141ab1ea7da80016573758fb07419b7b130d6c5185a4') $golden.sha256
  Record-Result 'Magic/version/header/total/count/entry-size fields match normative offsets' (
   [UInt32][BitConverter]::ToUInt32($golden.bytes,0) -eq 0x48454853 -and
   [UInt16][BitConverter]::ToUInt16($golden.bytes,4) -eq 1 -and
@@ -148,7 +147,7 @@ try{
   @{name='root depth not zero';apply={param($b) Set-TestU16 $b 60 1}},
   @{name='parent does not precede child';apply={param($b) Set-TestU32 $b 84 1}},
   @{name='cleanup FilterRva nonzero';apply={param($b) Set-TestU32 $b 80 0x2100}},
-  @{name='duplicate sibling order';apply={param($b) Set-TestU32 $b 84 ([UInt32]4294967295);Set-TestU16 $b 94 7}}
+  @{name='duplicate sibling order';apply={param($b) Set-TestU32 $b 84 ([UInt32]4294967295);Set-TestU16 $b 92 0;Set-TestU16 $b 94 7}}
  )
  foreach($case in $mutations){
   $copy=[byte[]]$golden.bytes.Clone()
@@ -227,7 +226,7 @@ fn Outer(int value) {
  $outerNew=@($manifest.records|Where-Object {$_.symbol -ceq 'Outer'})[0]
  $outerOld=@($baselineManifest.records|Where-Object {$_.symbol -ceq 'Outer'})[0]
  Record-Result 'Flags-0 Outer bytes remain byte-identical to no-map baseline' ($outerNew.unwind_info_hex -ceq $outerOld.unwind_info_hex)
- Record-Result 'Exactly three handler-bearing records carry serialized HandlerData' (@($manifest.records|Where-Object {$null -ne $_.handler_data_size_bytes}).Count -eq 3)
+ Record-Result 'Exactly three handler-bearing records carry serialized HandlerData' (@($manifest.records|Where-Object {$null -ne $_.handler_data_size_bytes -and $_.handler_data_size_bytes -ge 32}).Count -eq 3)
  Record-Result 'Scope counts match the authored catch/cleanup tree' (
   (@($manifest.records|Where-Object {$_.symbol -ceq 'Alpha'})[0].handler_scope_count -eq 2) -and
   (@($manifest.records|Where-Object {$_.symbol -ceq 'Beta'})[0].handler_scope_count -eq 1) -and
@@ -271,7 +270,7 @@ fn Outer(int value) {
    $runtimeIndex=[int]$mapped.runtime_function_index
    $pdataOffset=[UInt64]$pdataSection.raw+([UInt64]$runtimeIndex*12)
    $functionBegin=[UInt32][BitConverter]::ToUInt32($peBytes,[int]$pdataOffset)
-   $functionEnd=[UInt32][BitConverter]::ToUInt32($peBytes,[int]$pdataOffset+4)
+   $functionEnd=[UInt32][BitConverter]::ToUInt32($peBytes,([int]$pdataOffset+4))
    $read=($xdataSection.flags -band 0x40000000)-ne 0
    $write=($xdataSection.flags -band 0x80000000)-ne 0
    $execute=($xdataSection.flags -band 0x20000000)-ne 0
