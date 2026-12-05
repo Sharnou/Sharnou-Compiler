@@ -19,6 +19,7 @@ $ErrorActionPreference = 'Stop'
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
 $script:NativeSehRaiseExceptionTestEnabled = [bool]$EnableNativeSehRaiseExceptionTest
 $script:NativeSehRaiseExceptionOwnerSymbol = ''
+$script:NativeSehRaiseExceptionCode = [UInt32]::Parse('E0530001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $script:NativeSehRaiseCallSites = [System.Collections.Generic.List[object]]::new()
 if ($script:NativeSehRaiseExceptionTestEnabled) {
     if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehRaiseExceptionTest is restricted to -OutputKind DynamicLibrary.' }
@@ -884,7 +885,7 @@ function Emit-BuiltinCall {
                 arguments_frame_offset = $argumentsPosition
                 envelope_size_bytes = 24
                 argument_count = 3
-                exception_code = [UInt32]0xE0530001
+                exception_code = [UInt32]$script:NativeSehRaiseExceptionCode
                 exception_flags = [UInt32]1
                 abi_tag_hex = '534841524E4F5531'
                 generation_cookie_hex = 'C2B1000000000001'
