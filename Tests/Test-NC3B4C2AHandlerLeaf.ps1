@@ -17,6 +17,7 @@ $unwindManifestPath=$dllPath+'.unwindinfo.json'
 $sidecarPath=$dllPath+'.unwindinfo.bin'
 $linkMapPath=$dllPath+'.unwind-linkmap.json'
 $head=(git -C $repoRoot rev-parse HEAD).Trim()
+$temp=$null
 if($env:SHARNOU_EXACT_HEAD_SHA -and $head -cne $env:SHARNOU_EXACT_HEAD_SHA){throw 'C2A test is not bound to the exact workflow head.'}
 if($head -notmatch '^[a-f0-9]{40}$'){throw 'Invalid exact source commit.'}
 if(-not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess -or $env:PROCESSOR_ARCHITECTURE -cne 'AMD64'){throw 'C2A requires native 64-bit AMD64 Windows PowerShell.'}
@@ -82,7 +83,7 @@ fn PersonalityHandlerOwner(int value) {
  $record=@($unwind.records|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
  $linkEntry=@($link.functions|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
  Record-Result 'C2A native personality manifest is exact-head AMD64 DynamicLibrary v1' ($native.schema_version -eq 1 -and $native.profile_id -ceq 'SHARNOU-WIN64-SEH-PERSONALITY-LEAF-V1' -and $native.source_commit -ceq $head -and $native.image_kind -ceq 'DynamicLibrary' -and $native.machine -ceq 'AMD64' -and $native.pointer_width_bits -eq 64 -and $native.calling_convention -ceq 'Windows-x64' -and $native.text_sha256 -ceq $ledger.text_sha256 -and $native.text_size_bytes -eq $ledger.text_size_bytes)
- Record-Result 'C1 personality is uniquely owned as a true native leaf, not a function' ($owner.Count -eq 1 -and $leaf.Count -eq 1 -and $nativeEntry.Count -eq 1 -and $leaf[0].kind -ceq 'native_seh_personality_leaf' -and -not @($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'}).Count)
+ Record-Result 'C1 personality is uniquely owned as a true native leaf, not a function' ($owner.Count -eq 1 -and $leaf.Count -eq 1 -and $nativeEntry.Count -eq 1 -and $leaf[0].kind -ceq 'native_seh_personality_leaf' -and @($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'}).Count -eq 0)
  if($nativeEntry.Count -ne 1 -or $leaf.Count -ne 1 -or $record.Count -ne 1 -or $linkEntry.Count -ne 1){throw 'C2A source/manifest/HandlerData records are not unique.'}
  $leafStart=[int]$leaf[0].code_start_offset;$leafEnd=[int]$leaf[0].code_end_offset
  $expectedLeafHex='b801000000c3'
@@ -163,7 +164,9 @@ fn PersonalityHandlerOwner(int value) {
   & $encoder -ImagePath $dllPath -LedgerPath $ledgerPath -BinaryOutputPath (Join-Path $temp 'wrong-head.bin') -ManifestOutputPath (Join-Path $temp 'wrong-head.unwind.json') -ExpectedHeadSha $head -HandlerMapPath $handlerMapPath -ScopeMapPath $scopeMapPath -NativePersonalityManifestPath $badManifestPath
  }
  $badNative=$goodNative|ConvertTo-Json -Depth 20|ConvertFrom-Json
- $badNative.exports[0].bytes_hex='909090909090'
+ $personalityExport=@($badNative.exports|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'})
+ if($personalityExport.Count -ne 1){throw 'Mutation fixture did not find the exact personality export.'}
+ $personalityExport[0].bytes_hex='909090909090'
  $badManifestPath=Join-Path $temp 'wrong-bytes.json'
  [IO.File]::WriteAllText($badManifestPath,($badNative|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
  Invoke-Reject 'Encoder rejects a personality manifest with altered native bytes' {
@@ -200,5 +203,5 @@ fn PersonalityHandlerOwner(int value) {
  Write-Host "Evidence: $reportPath"
  if($script:failed -ne 0){throw 'C2A native personality HandlerRVA qualification failed.'}
 } finally {
- if(Test-Path -LiteralPath $temp -PathType Container){Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue}
+ if(-not [string]::IsNullOrWhiteSpace([string]$temp) -and (Test-Path -LiteralPath $temp -PathType Container)){Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue}
 }
