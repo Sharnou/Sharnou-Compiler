@@ -106,7 +106,9 @@ $sectionAlignment=[UInt64](Read-NC3B3CU32 -Bytes $image -Offset ($optional+32))
 $fileAlignment=[UInt64](Read-NC3B3CU32 -Bytes $image -Offset ($optional+36))
 if($sectionAlignment -ne 0x1000 -or $fileAlignment -ne 0x200) { Stop-NC3B3C 'unexpected section/file alignment' }
 if(($text.RawPointer+$text.VirtualSize) -gt $image.Length -or $text.VirtualSize -gt $text.RawSize) { Stop-NC3B3C '.text section is out of image bounds' }
-if([int]$ledger.schema_version -ne 1 -or [int]$manifest.schema_version -ne 1) { Stop-NC3B3C 'unsupported ledger or encoder manifest schema version' }
+if([int]$ledger.schema_version -ne 1 -or ([int]$manifest.schema_version -notin @(1,2))) { Stop-NC3B3C 'unsupported ledger or encoder manifest schema version' }
+if([int]$manifest.schema_version -eq 1 -and [string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_FLAGS_ZERO') { Stop-NC3B3C 'invalid Flags-0 manifest profile' }
+if([int]$manifest.schema_version -eq 2 -and ([string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_HANDLER_EXTENSION' -or [string]$manifest.handler_data_profile -cne 'PENDING_NC3B4B2' -or [bool]$manifest.native_dispatch_enabled -or [string]$manifest.handler_map_sha256 -notmatch '^[a-f0-9]{64}$')) { Stop-NC3B3C 'invalid handler manifest profile or premature dispatch enablement' }
 if([string]$ledger.image_kind -cne $imageKind -or [string]$manifest.image_kind -cne $imageKind) { Stop-NC3B3C 'ledger/manifest/image kind mismatch' }
 $ledgerHead=[string]$ledger.source_commit
 if($ledgerHead -notmatch '^[a-f0-9]{40}$' -or [string]$manifest.source_commit -cne $ledgerHead) { Stop-NC3B3C 'ownership ledger and unwind manifest source commit mismatch' }
@@ -153,9 +155,26 @@ foreach($record in $records) {
     [Buffer]::BlockCopy($binary,[int]$recordOffset,$raw,0,$raw.Length)
     if((Get-NC3B3CSha256 -Bytes $raw) -cne [string]$record.unwind_info_sha256) { Stop-NC3B3C "UNWIND_INFO digest mismatch for '$id'" }
     if([string]$record.unwind_info_hex -cne (([BitConverter]::ToString($raw)).Replace('-','').ToLowerInvariant())) { Stop-NC3B3C "UNWIND_INFO bytes and manifest hex mismatch for '$id'" }
-    if(($raw[0] -band 0x07) -ne 1 -or ($raw[0] -shr 3) -ne 0) { Stop-NC3B3C "unsupported UNWIND_INFO version/flags for '$id'" }
-    if([int]$raw[1] -lt 1 -or [int]$raw[2] -lt 1 -or $raw.Length -ne (4+(2*([int]$raw[2]+([int]$raw[2]%2))))) { Stop-NC3B3C "malformed UNWIND_INFO header/record size for '$id'" }
+    $handlerFlags=[int]($raw[0] -shr 3)
+    if(($raw[0] -band 0x07) -ne 1 -or $handlerFlags -gt 3) { Stop-NC3B3C "unsupported UNWIND_INFO version/flags for '$id'; CHAININFO is not enabled" }
+    $paddedCodeSlots=[int]$raw[2]+([int]$raw[2]%2)
+    $handlerRvaOffset=4+(2*$paddedCodeSlots)
+    $expectedLength=4+(2*$paddedCodeSlots)+$(if($handlerFlags -ne 0){4}else{0})
+    if([int]$raw[1] -lt 1 -or [int]$raw[2] -lt 1 -or $raw.Length -ne $expectedLength) { Stop-NC3B3C "malformed UNWIND_INFO header/record size for '$id'" }
     if(($raw[3] -band 0x0F) -ne 5 -or ($raw[3] -shr 4) -ne 15) { Stop-NC3B3C "unsupported frame-register header for '$id'" }
+    $handlerRva=$null;$handlerSymbol=$null
+    if($handlerFlags -ne 0) {
+        if([int]$manifest.schema_version -ne 2 -or [int]$record.handler_flags -ne $handlerFlags) { Stop-NC3B3C "handler flags are not bound by v2 manifest for '$id'" }
+        $handlerRva=[UInt32][BitConverter]::ToUInt32($raw,$handlerRvaOffset)
+        $handlerSymbol=[string]$record.handler_symbol
+        if($handlerRva -eq 0 -or [string]::IsNullOrWhiteSpace($handlerSymbol) -or [UInt32]$record.handler_rva -ne $handlerRva -or [int]$record.handler_rva_offset -ne $handlerRvaOffset) { Stop-NC3B3C "HandlerRVA, target symbol or extension offset mismatch for '$id'" }
+        $handlerTarget=@($functionLedger | Where-Object { [string]$_.symbol -ceq $handlerSymbol })
+        if($handlerTarget.Count -ne 1) { Stop-NC3B3C "handler target '$handlerSymbol' does not uniquely resolve to an owned function" }
+        $expectedHandlerRva=[UInt64]$text.Rva+[UInt64]$handlerTarget[0].code_start_offset
+        if($expectedHandlerRva -gt [UInt32]::MaxValue -or $handlerRva -ne [UInt32]$expectedHandlerRva -or $handlerRva -lt $text.Rva -or $handlerRva -ge ($text.Rva+$text.VirtualSize)) { Stop-NC3B3C "handler target '$handlerSymbol' is not the exact same-image executable function entry" }
+    } elseif([int]$manifest.schema_version -eq 2) {
+        if([int]$record.handler_flags -ne 0 -or $null -ne $record.handler_symbol -or $null -ne $record.handler_rva -or $null -ne $record.handler_rva_offset) { Stop-NC3B3C "Flags-0 record has handler metadata for '$id'" }
+    }
     $runtimeRecords.Add([pscustomobject]@{
         function_id=$id; symbol=[string]$record.symbol
         begin_rva=[UInt32]([UInt64]$text.Rva+$start)
@@ -163,6 +182,8 @@ foreach($record in $records) {
         unwind_sidecar_offset=[int]$recordOffset
         unwind_size_bytes=[int]$recordSize
         unwind_info_sha256=[string]$record.unwind_info_sha256
+        handler_flags=$handlerFlags;handler_symbol=$handlerSymbol;handler_rva=$handlerRva
+        handler_rva_offset=$(if($handlerFlags -eq 0){$null}else{$handlerRvaOffset})
     })
     $previousEnd=$end
     $first=$false
@@ -203,12 +224,20 @@ for($i=0;$i -lt $runtimeRecords.Count;$i++) {
     [Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]$record.begin_rva),0,$pdataBytes,$offset,4)
     [Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]$record.end_rva),0,$pdataBytes,$offset+4,4)
     [Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]$unwindRva),0,$pdataBytes,$offset+8,4)
-    $functionMap.Add([pscustomobject][ordered]@{
+    $functionMapEntry=[pscustomobject][ordered]@{
         function_id=$record.function_id; symbol=$record.symbol; kind='nonleaf'; runtime_function_index=$i
         begin_rva=[UInt32]$record.begin_rva; end_rva=[UInt32]$record.end_rva
         unwind_rva=[UInt32]$unwindRva; unwind_sidecar_offset=$record.unwind_sidecar_offset
         unwind_size_bytes=$record.unwind_size_bytes; unwind_sha256=$record.unwind_info_sha256
-    })
+    }
+    if([int]$manifest.schema_version -eq 2){
+        $functionMapEntry | Add-Member -NotePropertyName handler_flags -NotePropertyValue ([int]$record.handler_flags)
+        $functionMapEntry | Add-Member -NotePropertyName handler_symbol -NotePropertyValue $record.handler_symbol
+        $functionMapEntry | Add-Member -NotePropertyName handler_rva -NotePropertyValue $record.handler_rva
+        $functionMapEntry | Add-Member -NotePropertyName handler_rva_offset -NotePropertyValue $record.handler_rva_offset
+    }
+    $functionMap.Add($functionMapEntry)
+
 }
 $finalImage=[byte[]]::new([int]$totalRawSize)
 [Buffer]::BlockCopy($image,0,$finalImage,0,$image.Length)
@@ -253,7 +282,7 @@ $peDigest=Get-NC3B3CSha256 -Bytes $finalImage
 $pdataDigest=Get-NC3B3CSha256 -Bytes $pdataBytes
 $xdataDigest=Get-NC3B3CSha256 -Bytes $binary
 $linkMap=[pscustomobject][ordered]@{
-    schema_version=1
+    schema_version=[int]$manifest.schema_version
     machine='AMD64'
     image_kind=$imageKind
     source_commit=$ledgerHead
@@ -267,6 +296,10 @@ $linkMap=[pscustomobject][ordered]@{
     runtime_function_table_sha256=$pdataDigest
     unwind_payload_sha256=$xdataDigest
     functions=$functionMap.ToArray()
+}
+if([int]$manifest.schema_version -eq 2){
+    $linkMap | Add-Member -NotePropertyName handler_data_profile -NotePropertyValue 'PENDING_NC3B4B2'
+    $linkMap | Add-Member -NotePropertyName native_dispatch_enabled -NotePropertyValue $false
 }
 $linkMapJson=$linkMap|ConvertTo-Json -Depth 16
 $tempImage=$imagePathFull+'.nc3b3c.tmp'

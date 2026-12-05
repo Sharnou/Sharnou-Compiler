@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/unwind-handler-map-v1.schema.json",
+  "title": "Sharnou AMD64 UNWIND_INFO Handler Map v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "handlers"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "handlers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "function_symbol",
+          "handler_kind",
+          "handler_symbol"
+        ],
+        "properties": {
+          "function_symbol": {
+            "type": "string",
+            "minLength": 1
+          },
+          "handler_kind": {
+            "enum": [
+              "EHANDLER",
+              "UHANDLER",
+              "BOTH"
+            ]
+          },
+          "handler_symbol": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

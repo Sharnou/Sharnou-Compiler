@@ -33,15 +33,21 @@ function Decode-OneRecord {
     $record=Get-Bytes -Bytes $Bytes -Start $Offset -Length $Length
     $version=[int]($record[0] -band 0x07)
     $flags=[int]($record[0] -shr 3)
-    if($version -ne 1 -or $flags -ne 0) { Stop-Verify "record at $Offset has unsupported version/flags ($version/$flags)" }
+    if($version -ne 1 -or $flags -gt 3) { Stop-Verify "record at $Offset has unsupported version/flags ($version/$flags); CHAININFO is not enabled" }
     $prolog=[int]$record[1]
     $count=[int]$record[2]
     $frameRegister=[int]($record[3] -band 0x0F)
     $frameOffset=[int]($record[3] -shr 4)
     if($prolog -lt 1 -or $frameRegister -ne 5 -or $frameOffset -ne 15) { Stop-Verify "record at $Offset has invalid prologue or frame-register header" }
     $paddedCount=$count + ($count % 2)
-    $requiredLength=4 + (2 * $paddedCount)
-    if($Length -ne $requiredLength) { Stop-Verify "record at $Offset length does not equal aligned CountOfCodes extent" }
+    $handlerRvaOffset=4+(2*$paddedCount)
+    $requiredLength=4+(2*$paddedCount)+$(if($flags -ne 0){4}else{0})
+    if($Length -ne $requiredLength) { Stop-Verify "record at $Offset length does not equal padded unwind-code plus HandlerRVA extent" }
+    $handlerRva=$null
+    if($flags -ne 0){
+        $handlerRva=[UInt32][BitConverter]::ToUInt32($record,$handlerRvaOffset)
+        if($handlerRva -eq 0){Stop-Verify "record at $Offset has a zero HandlerRVA"}
+    }
     $ops=[Collections.Generic.List[object]]::new()
     $slots=[Collections.Generic.List[string]]::new()
     $slotIndex=0
@@ -136,6 +142,8 @@ function Decode-OneRecord {
         count_of_codes=$count
         frame_register=$frameRegister
         frame_offset=$frameOffset
+        handler_rva_offset=if($flags -eq 0){$null}else{$handlerRvaOffset}
+        handler_rva=$handlerRva
         operations=$ops.ToArray()
         slots_hex=$slots -join ' '
         record=$record
@@ -146,7 +154,14 @@ if(-not (Test-Path -LiteralPath $BinaryPath -PathType Leaf)) { Stop-Verify "bina
 if(-not (Test-Path -LiteralPath $ManifestPath -PathType Leaf)) { Stop-Verify "manifest not found: $ManifestPath" }
 $binary=[IO.File]::ReadAllBytes([IO.Path]::GetFullPath($BinaryPath))
 $manifest=Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
-if([int]$manifest.schema_version -ne 1 -or [string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_FLAGS_ZERO') { Stop-Verify 'unsupported manifest schema/profile' }
+$manifestVersion=[int]$manifest.schema_version
+if($manifestVersion -eq 1){
+    if([string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_FLAGS_ZERO'){Stop-Verify 'unsupported v1 manifest profile'}
+}elseif($manifestVersion -eq 2){
+    if([string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_HANDLER_EXTENSION' -or [string]$manifest.handler_data_profile -cne 'PENDING_NC3B4B2' -or [bool]$manifest.native_dispatch_enabled -or [string]$manifest.handler_map_sha256 -notmatch '^[a-f0-9]{64}$'){
+        Stop-Verify 'invalid handler manifest profile or premature dispatch enablement'
+    }
+}else{Stop-Verify "unsupported manifest schema version $manifestVersion"}
 if([string]$manifest.source_commit -notmatch '^[a-f0-9]{40}$' -or [string]$manifest.text_sha256 -notmatch '^[a-f0-9]{64}$') { Stop-Verify 'manifest source/text digest is malformed' }
 if([string]$manifest.binary_sha256 -cne (Get-Hash -Bytes $binary)) { Stop-Verify 'binary sidecar digest does not match manifest' }
 if([int]$manifest.binary_size_bytes -ne $binary.Length) { Stop-Verify 'binary sidecar size does not match manifest' }
@@ -165,6 +180,15 @@ foreach($item in $records) {
     $previousCodeStart=[int]$item.code_start_offset
     $length=[int]$item.record_size_bytes
     $decoded=Decode-OneRecord -Bytes $binary -Offset $cursor -Length $length
+    if($manifestVersion -eq 1 -and $decoded.flags -ne 0){Stop-Verify 'v1 manifest cannot describe nonzero handler flags'}
+    if($manifestVersion -eq 2){
+        if([int]$item.handler_flags -ne $decoded.flags){Stop-Verify "handler flags mismatch for $($item.function_id)"}
+        if($decoded.flags -eq 0){
+            if($null -ne $item.handler_symbol -or $null -ne $item.handler_rva -or $null -ne $item.handler_rva_offset){Stop-Verify "Flags-0 handler metadata mismatch for $($item.function_id)"}
+        }elseif([string]::IsNullOrWhiteSpace([string]$item.handler_symbol) -or [UInt32]$item.handler_rva -ne [UInt32]$decoded.handler_rva -or [int]$item.handler_rva_offset -ne [int]$decoded.handler_rva_offset){
+            Stop-Verify "handler symbol/RVA/offset mismatch for $($item.function_id)"
+        }
+    }
     $slice=[byte[]]$decoded.record
     if([string]$item.unwind_info_sha256 -cne (Get-Hash -Bytes $slice)) { Stop-Verify "record digest mismatch for $($item.function_id)" }
     $hex=([BitConverter]::ToString($slice)).Replace('-','').ToLowerInvariant()

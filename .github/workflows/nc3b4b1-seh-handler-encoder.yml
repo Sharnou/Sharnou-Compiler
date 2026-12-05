@@ -1,0 +1,220 @@
+name: NC.3B.4B.1 Windows EHANDLER-UHANDLER Encoder Qualification
+on:
+  pull_request:
+    branches: [nc/nc-3b-4a-windows-seh-architecture]
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Schemas/NC3B/UNWIND-Handler-Map-v1.schema.json'
+      - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v2.schema.json'
+      - 'Schemas/NC3B/PE-Runtime-Function-Link-Map-v2.schema.json'
+      - 'Tests/Test-NC3B4B1HandlerEncoder.ps1'
+      - 'Docs/NC.3B.4B.1-EHANDLER-UHANDLER-Encoder-Integration.md'
+      - '.github/workflows/nc3b4b1-seh-handler-encoder.yml'
+  push:
+    branches: [nc/nc-3b-4b-1-eh-uh-encoder-integration]
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Schemas/NC3B/UNWIND-Handler-Map-v1.schema.json'
+      - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v2.schema.json'
+      - 'Schemas/NC3B/PE-Runtime-Function-Link-Map-v2.schema.json'
+      - 'Tests/Test-NC3B4B1HandlerEncoder.ps1'
+      - 'Docs/NC.3B.4B.1-EHANDLER-UHANDLER-Encoder-Integration.md'
+      - '.github/workflows/nc3b4b1-seh-handler-encoder.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nc3b4b1-seh-handler-encoder-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows-exact-head:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.EXPECTED_SOURCE_SHA }}
+          fetch-depth: 1
+      - name: Bind exact source and approved base
+        id: exact_head
+        shell: pwsh
+        run: |
+          $actual=(git rev-parse HEAD).Trim()
+          if($actual -cne $env:EXPECTED_SOURCE_SHA){throw "Exact-head mismatch: $actual"}
+          if($actual -notmatch '^[a-fA-F0-9]{40}$'){throw 'Invalid source SHA.'}
+          if($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -cne 'nc/nc-3b-4a-windows-seh-architecture'){throw "Unexpected base ref: $env:EXPECTED_BASE_REF"}
+          "SHARNOU_EXACT_HEAD_SHA=$actual" >> $env:GITHUB_ENV
+          "Exact candidate head: $actual" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Qualify EH/UH encoder, sidecar and linked PE
+        id: eh_uh_encoder
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4B1HandlerEncoder.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate NC.3B.3A ownership fixtures and evidence
+        id: ownership
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3A-FunctionOwnership.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate NC.3B.1 stack-probe fixtures and evidence
+        id: stack_probe
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StackProbe.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate NC.3B.2 RBX ABI fixtures and evidence
+        id: rbx
+        shell: pwsh
+        run: |
+          & .\Tests\Test-RbxAbiPreservation.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate DLL export fixtures and evidence
+        id: dll_exports
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllExports.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate native DLL host fixtures and evidence
+        id: dll_host
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllHostInvocation.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate Win64 string ABI fixtures and evidence
+        id: string_abi
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StringPointerLengthAbi.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate Stage 7A control-flow fixtures and evidence
+        id: stage7a
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Stage7A.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.3B unwind encoder regression
+        id: encoder
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3BUnwindEncoder.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.3C PE exception-directory integration
+        id: pe_integration
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3C-PeExceptionDirectory.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.3D independent PE verifier
+        id: independent_pe
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3DIndependentPEUnwindVerify.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.3E Windows OS unwind qualification
+        id: windows_os
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3EWindowsOSUnwind.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.4A SEH architecture contract
+        id: seh_architecture
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4A-SEHArchitectureContract.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Preserve frozen NC.3A regression suite
+        id: nc3a
+        shell: pwsh
+        run: |
+          python .\Tests\NC_3A\run_tests.py --report .\Build\NC3B\SEH4B1\nc3a-regression.json
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+
+      - name: Preserve frozen R2.6 regression suite
+        id: r26
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.6.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+
+      - name: Preserve frozen R2.7 regression suite
+        id: r27
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.7.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+
+      - name: Run exact-head NC.3B.3F aggregate acceptance
+        id: unwind_acceptance
+        shell: pwsh
+        env:
+          NC3B3F_STEP_RESULTS: >-
+            {"encoder":"${{ steps.encoder.outcome }}","pe_integration":"${{ steps.pe_integration.outcome }}","ownership":"${{ steps.ownership.outcome }}","nc3a":"${{ steps.nc3a.outcome }}","r26":"${{ steps.r26.outcome }}","r27":"${{ steps.r27.outcome }}","stage7a":"${{ steps.stage7a.outcome }}","stack_probe":"${{ steps.stack_probe.outcome }}","rbx":"${{ steps.rbx.outcome }}","dll_exports":"${{ steps.dll_exports.outcome }}","dll_host":"${{ steps.dll_host.outcome }}","string_abi":"${{ steps.string_abi.outcome }}","independent_pe":"${{ steps.independent_pe.outcome }}","windows_os":"${{ steps.windows_os.outcome }}"}
+        run: |
+          & .\Tests\Test-NC3B3FUnwindIntegrationAcceptance.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Verify exact-head B1 evidence binding
+        if: always()
+        shell: pwsh
+        run: |
+          $actual=(git rev-parse HEAD).Trim()
+          if($actual -cne $env:EXPECTED_SOURCE_SHA){throw 'Checkout changed during qualification.'}
+          $report='.\Build\NC3B\SEH4B1\nc3b4b1-evidence.json'
+          if(-not(Test-Path $report)){throw 'NC.3B.4B.1 evidence report is missing.'}
+          $e=Get-Content $report -Raw|ConvertFrom-Json
+          if($e.source_commit -cne $actual -or $e.workflow_commit -cne $actual){throw 'Evidence does not bind exact source/workflow head.'}
+          if($e.failed -ne 0 -or $e.result -cne 'PASS_EH_UH_ENCODER_INTEGRATION'){throw 'EH/UH evidence is not a pass decision.'}
+          "B1 assertions: $($e.passed) PASS / $($e.failed) FAIL" >> $env:GITHUB_STEP_SUMMARY
+          "B1 evidence SHA-256: $((Get-FileHash $report -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload exact-head B1 and predecessor evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nc3b4b1-eh-uh-encoder-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            Build/NC3B/SEH4B1/
+            Build/NC3B/FunctionOwnership/
+            Build/NC3B/UnwindEncoder/
+            Build/NC3B/PEExceptionIntegration/
+            Build/NC3B/IndependentPEUnwind/
+            Build/NC3B/WindowsOSUnwind/
+            Build/NC3B/IntegrationAcceptance/
+            Build/PeDllExports/
+            Build/PeDllHostInvocation/
+            Build/StringPointerLengthAbi/
+            Build/Stage7A/
+            Docs/NC.3B.4B.1-EHANDLER-UHANDLER-Encoder-Integration.md
+            Schemas/NC3B/UNWIND-Handler-Map-v1.schema.json
+            Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v2.schema.json
+            Schemas/NC3B/PE-Runtime-Function-Link-Map-v2.schema.json
+          if-no-files-found: warn
+          retention-days: 30
