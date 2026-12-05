@@ -454,9 +454,14 @@ function Read-FinalImage([string]$DllPath) {
     $idata=@($sections|Where-Object {$_.name -ceq '.idata'})[0]
     $pdata=@($sections|Where-Object {$_.name -ceq '.pdata'})[0]
     $xdata=@($sections|Where-Object {$_.name -ceq '.xdata'})[0]
-    if(($text.characteristics -band [UInt32]0xE0000000) -ne [UInt32]0x60000000){throw '.text is not read/execute/non-write.'}
-    if(($xdata.characteristics -band [UInt32]0xA0000000) -ne 0 -or ($xdata.characteristics -band [UInt32]0x40000000) -eq 0){throw '.xdata is not read-only/non-executable.'}
-    if($idata.virtual_size -ne 0x200 -or $idata.raw_size -ne 0x200 -or $idata.characteristics -ne [UInt32]0xC0000040){throw '.idata is not the exact read/write/non-executable C3.0 import test section.'}
+    # Parse high-bit PE characteristic masks from hex text. PowerShell first
+    # treats bare 0xE0000000/0xA0000000/0xC0000040 as signed Int32 values.
+    $sectionPermissionMask=[UInt32]::Parse('E0000000',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+    $nonReadOnlyExecuteMask=[UInt32]::Parse('A0000000',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+    $idataExpectedCharacteristics=[UInt32]::Parse('C0000040',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+    if(($text.characteristics -band $sectionPermissionMask) -ne [UInt32]0x60000000){throw '.text is not read/execute/non-write.'}
+    if(($xdata.characteristics -band $nonReadOnlyExecuteMask) -ne 0 -or ($xdata.characteristics -band [UInt32]0x40000000) -eq 0){throw '.xdata is not read-only/non-executable.'}
+    if($idata.virtual_size -ne 0x200 -or $idata.raw_size -ne 0x200 -or $idata.characteristics -ne $idataExpectedCharacteristics){throw '.idata is not the exact read/write/non-executable C3.0 import test section.'}
 
     $importRva=Read-U32 $bytes ($optional+120);$importSize=Read-U32 $bytes ($optional+124)
     $iatRva=Read-U32 $bytes ($optional+208);$iatSize=Read-U32 $bytes ($optional+212)
