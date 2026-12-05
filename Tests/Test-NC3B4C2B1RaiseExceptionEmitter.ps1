@@ -325,7 +325,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  } 'requires an existing -UnwindScopeMapPath'
  Invoke-Reject 'Ordinary no-import DLL cannot call the hidden test intrinsic' {
   Invoke-Compiler -SourceFile $sourcePath -OutputFile (Join-Path $temp 'hidden-intrinsic.dll')
- } "Unknown function 'sh_seh_raise_test'"
+ } "Undefined function or standard-library intrinsic 'sh_seh_raise_test'."
  $badMap=$handlerMap|ConvertTo-Json -Depth 8|ConvertFrom-Json
  $badMap.handlers[0].handler_symbol='SharnouSehAbiProbe'
  $badHandlerPath=Join-Path $temp 'wrong-handler-map.json';Write-JsonNoBom $badHandlerPath $badMap
