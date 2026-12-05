@@ -310,9 +310,14 @@ def check_sdk_layout(header_path: Path, report: dict[str, Any]) -> None:
         signature = []
         for index, declaration in enumerate(declarations):
             token = " ".join(declaration.split())
-            match = re.fullmatch(r"(.+?)\s+([A-Za-z_][A-Za-z0-9_]*)", token)
+            # winnt.h spells the history-table field as a pointer-to-struct,
+            # sometimes without whitespace between '*' and the identifier.
+            match = re.fullmatch(r"(?P<type>.+?)(?P<separator>\s*\*\s*|\s+)(?P<name>[A-Za-z_][A-Za-z0-9_]*)", token)
             require(match is not None, f"unsupported SDK field declaration: {token}")
-            field_type, name = match.group(1).strip(), match.group(2)
+            field_type = match.group("type").strip()
+            if "*" in match.group("separator") or field_type.endswith("*"):
+                field_type = field_type.rstrip("*").rstrip() + " *"
+            name = match.group("name")
             require(name == FIELD_NAMES[index], f"SDK DISPATCHER_CONTEXT field order mismatch at {index}: {name}")
             require(field_type in FIELD_TYPES[index], f"SDK DISPATCHER_CONTEXT type mismatch for {name}: {field_type}")
             size = 4 if index >= 9 else 8
