@@ -16,7 +16,7 @@ if($env:SHARNOU_EXACT_HEAD_SHA -and $head -cne $env:SHARNOU_EXACT_HEAD_SHA){thro
 if(-not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess -or $env:PROCESSOR_ARCHITECTURE -cne 'AMD64'){throw 'C3.0 requires native Windows AMD64.'}
 New-Item -ItemType Directory -Path $build -Force|Out-Null
 New-Item -ItemType Directory -Path $mut -Force|Out-Null
-$script:passed=0;$script:failed=0;$script:assertions=[Collections.Generic.List[object]]::new()
+$script:passed=0;$script:failed=0;$script:mutationRejections=0;$script:assertions=[Collections.Generic.List[object]]::new()
 function Record-Result([string]$Name,[bool]$Ok,[string]$Detail=''){
  $script:assertions.Add([pscustomobject]@{name=$Name;result=if($Ok){'PASS'}else{'FAIL'};detail=$Detail})
  if($Ok){$script:passed++;Write-Host "PASS: $Name"}else{$script:failed++;Write-Host "FAIL: $Name — $Detail"}
@@ -33,7 +33,9 @@ function Rva-Offset([UInt32]$r,[UInt32]$n,[object[]]$s,[int]$fileSize){
 }
 function Reject([string]$Name,[scriptblock]$Action,[string]$Text){
  $bad=$false;$why='';try{& $Action|Out-Null}catch{$bad=$true;$why=$_.Exception.Message}
- Record-Result $Name ($bad -and $why.Contains($Text)) $why
+ $ok=$bad -and $why.Contains($Text)
+ if($ok){$script:mutationRejections++}
+ Record-Result $Name $ok $why
 }
 function Save-Json([string]$p,[object]$o){[IO.File]::WriteAllText($p,($o|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))}
 function Invoke-Compiler([string]$src,[string]$out,[switch]$personality,[switch]$raise,[switch]$c3,[string]$hm='',[string]$sm=''){
@@ -65,6 +67,14 @@ function Parse-SdkDeclaration([string]$text,[string]$api){
  return [pscustomobject]@{text=($m.Value -replace '\s+',' ').Trim();args=$args}
 }
 try {
+ $c2b2Path=Join-Path $root 'Build\NC3B\SEH4C2B2\c2b2-windows-raiseexception-evidence.json'
+ $c2cPath=Join-Path $root 'Build\NC3B\SEH4C2C\c2c-windows-handler-entry-evidence.json'
+ foreach($requiredEvidence in @($c2b2Path,$c2cPath)){if(-not(Test-Path -LiteralPath $requiredEvidence -PathType Leaf)){throw "C3.0 predecessor evidence is missing: $requiredEvidence"}}
+ $c2b2=Get-Content $c2b2Path -Raw|ConvertFrom-Json
+ $c2c=Get-Content $c2cPath -Raw|ConvertFrom-Json
+ if($c2b2.source_commit -cne $head -or $c2b2.workflow_commit -cne $head -or $c2b2.result -cne 'PASS_C2B2_WINDOWS_RAISEEXCEPTION_OBSERVED' -or $c2b2.failed -ne 0){throw 'C2B.2 is not a passing same-head predecessor.'}
+ if($c2c.source_commit -cne $head -or $c2c.workflow_commit -cne $head -or $c2c.result -cne 'PASS_C2C_WINDOWS_HANDLER_ENTRY' -or $c2c.failed -ne 0 -or $c2c.implementation_parent_commit -cne $parent){throw 'C2C is not a passing exact-parent predecessor on the current head.'}
+ Record-Result 'C2B.2 and C2C predecessor evidence are independently bound to this exact C3 candidate head' ($c2b2.source_commit -ceq $head -and $c2c.source_commit -ceq $head -and $c2c.implementation_parent_commit -ceq $parent)
  $os=Get-CimInstance Win32_OperatingSystem
  Record-Result 'Windows Server 2025 AMD64 host' ($os.Caption -match 'Windows Server 2025' -and $env:PROCESSOR_ARCHITECTURE -ceq 'AMD64') $os.Caption
  $pf=[Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
@@ -95,9 +105,10 @@ export fn PersonalityHandlerOwner(string left, string right) {
 
  $pe=[IO.File]::ReadAllBytes($dll);$peSha=Hash-Bytes $pe
  if($pe.Length -lt 512 -or $pe[0] -ne 0x4D -or $pe[1] -ne 0x5A){throw 'C3.0 output is not an MZ image'}
- $po=[int](Read-U32 $pe 0x3C);if($pe[$po] -ne 0x50 -or $pe[$po+1] -ne 0x45){throw 'Invalid PE signature'}
+ $po=[int](Read-U32 $pe 0x3C);if($po -lt 0x40 -or ($po+24) -gt $pe.Length -or $pe[$po] -ne 0x50 -or $pe[$po+1] -ne 0x45){throw 'Invalid PE signature or e_lfanew bounds'}
+ if((Read-U16 $pe ($po+4)) -ne 0x8664){throw 'C3.0 final PE machine is not AMD64 (IMAGE_FILE_MACHINE_AMD64)'}
  $n=[int](Read-U16 $pe ($po+6));$op=$po+24;$ops=[int](Read-U16 $pe ($po+20))
- if((Read-U16 $pe $op) -ne 0x20B){throw 'C3.0 output must be PE32+'}
+ if($ops -lt 0xF0 -or ($op+$ops) -gt $pe.Length -or (Read-U16 $pe $op) -ne 0x20B){throw 'C3.0 output must have a complete PE32+ optional header'}
  $imageSize=Read-U32 $pe ($op+56);$st=$op+$ops
  if([UInt64]$st+([UInt64]$n*40) -gt [UInt64]$pe.Length){throw 'PE section table out of bounds'}
  $sections=@()
@@ -112,6 +123,9 @@ export fn PersonalityHandlerOwner(string left, string right) {
  if($imp -ne $idata.rva -or $impSize -ne 0x28 -or $iatRva -ne ($idata.rva+$raiseSlot) -or $iatSize -ne 0x18){throw 'Import/IAT data directories do not match the two-thunk test profile'}
  if($idata.virtual_size -ne 0x200 -or $idata.raw_size -ne 0x200 -or [UInt32]$idata.characteristics -ne [UInt32]3221225536){throw '.idata size or read/write/non-executable flags are invalid'}
  $io=[int]$idata.raw_pointer
+ $null=Rva-Offset ([UInt32]$idata.rva) 0x200 $sections $pe.Length
+ $null=Rva-Offset ([UInt32]$imp) 0x28 $sections $pe.Length
+ $null=Rva-Offset ([UInt32]$iatRva) 0x18 $sections $pe.Length
  $ilt=Read-U32 $pe $io;$dllRva=Read-U32 $pe ($io+12);$iat=Read-U32 $pe ($io+16)
  if($ilt -ne ($idata.rva+$expectedImportRvaOffset) -or $dllRva -ne ($idata.rva+0x40) -or $iat -ne ($idata.rva+$raiseSlot) -or (Read-U32 $pe ($io+4)) -ne 0 -or (Read-U32 $pe ($io+8)) -ne 0){throw 'Import descriptor identity is invalid'}
  for($i=20;$i -lt 40;$i++){if($pe[$io+$i] -ne 0){throw 'Null descriptor is not zero'}}
@@ -133,11 +147,14 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $manifestPath=$dll+'.native-seh-personality.json'
  foreach($f in @($raiseReportPath,$unwindReportPath,$manifestPath,$dll+'.nc3b3a.json',$dll+'.unwindinfo.json',$dll+'.unwindinfo.bin',$dll+'.unwind-linkmap.json')){if(-not(Test-Path -LiteralPath $f -PathType Leaf)){throw "C3.0 sidecar missing: $f"}}
  $raiseReport=Get-Content $raiseReportPath -Raw|ConvertFrom-Json;$unwindReport=Get-Content $unwindReportPath -Raw|ConvertFrom-Json;$manifest=Get-Content $manifestPath -Raw|ConvertFrom-Json
- if($raiseReport.source_commit -cne $head -or $raiseReport.workflow_commit -cne $head -or $raiseReport.final_pe_sha256 -cne $peSha -or $raiseReport.iat_rva -ne ($idata.rva+$raiseSlot)){throw 'C2 RaiseException callsite sidecar is not bound to the exact C3 PE/first slot'}
- if($unwindReport.source_commit -cne $head -or $unwindReport.workflow_commit -cne $head -or $unwindReport.final_pe_sha256 -cne $peSha -or $unwindReport.imported_symbol -cne 'RtlUnwindEx' -or $unwindReport.iat_rva -ne ($idata.rva+$unwindSlot) -or $unwindReport.api_invocation_enabled -or $unwindReport.api_executed){throw 'RtlUnwindEx callsite sidecar is invalid or implies API execution'}
+ if($raiseReport.source_commit -cne $head -or $raiseReport.workflow_commit -cne $head -or $raiseReport.final_pe_sha256 -cne $peSha -or $raiseReport.iat_rva -ne ($idata.rva+$raiseSlot) -or $raiseReport.owner_symbol -cne 'PersonalityHandlerOwner'){throw 'C2 RaiseException callsite sidecar is not bound to the exact C3 PE/owner/first slot'}
+ if($unwindReport.source_commit -cne $head -or $unwindReport.workflow_commit -cne $head -or $unwindReport.final_pe_sha256 -cne $peSha -or $unwindReport.imported_dll -cne 'KERNEL32.dll' -or $unwindReport.imported_symbol -cne 'RtlUnwindEx' -or $unwindReport.iat_rva -ne ($idata.rva+$unwindSlot) -or $unwindReport.owner_symbol -cne $raiseReport.owner_symbol -or $unwindReport.api_invocation_enabled -or $unwindReport.api_executed){throw 'RtlUnwindEx callsite sidecar is invalid or implies API execution'}
  if($manifest.catch_transfer_enabled -or $manifest.cleanup_execution_enabled -or $manifest.native_dispatch_enabled){throw 'C3.0 personality manifest crossed a prohibited dispatch boundary'}
- $callRva=[UInt32]($text.rva+[UInt32]$unwindReport.callsite_code_offset)
+ $callOffset=[int]$unwindReport.callsite_code_offset
+ if($callOffset -lt 26 -or ($callOffset+12) -gt [int]$text.virtual_size -or $callOffset -lt [int]$unwindReport.owner_code_start_offset -or ($callOffset+6) -gt [int]$unwindReport.owner_code_end_offset){throw 'RtlUnwindEx callsite or ABI prefix escapes the mapped owner/.text range'}
+ $callRva=[UInt32]($text.rva+[UInt32]$callOffset)
  $callFile=Rva-Offset $callRva 32 $sections $pe.Length
+ if(($callFile-26) -lt [int]$text.raw_pointer -or ($callFile+12) -gt ([int]$text.raw_pointer+[int]$text.raw_size)){throw 'RtlUnwindEx ABI prefix/callsite/post-call bytes escape raw .text bounds'}
  $callHex=([BitConverter]::ToString([byte[]]$pe[$callFile..($callFile+5)])).Replace('-','').ToLowerInvariant()
  $disp=[BitConverter]::ToInt32($pe,$callFile+2);$callTarget=[UInt64]([long]$callRva+6+[long]$disp)
  $prefix=([BitConverter]::ToString([byte[]]$pe[($callFile-26)..($callFile-1)])).Replace('-','').ToLowerInvariant()
@@ -178,6 +195,16 @@ export fn PersonalityHandlerOwner(string left, string right) {
  Reject 'Verifier rejects IAT/ILT mismatch' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import address table must mirror'
  $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]($idata.rva+0xB0)),0,$b,$op+208,4);$m=Join-Path $mut 'iat-directory-mismatch.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects a mismatched IAT data-directory RVA' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'IAT directories'
+ $b=[byte[]]$pe.Clone();$b[$io+0x78]=0x7F;$m=Join-Path $mut 'nonzero-unwind-hint.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects a nonzero RtlUnwindEx import hint' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'hint must be zero'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt64]0x8000000000000001),0,$b,$io+0xC8,8);$m=Join-Path $mut 'ordinal-unwind-import.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects ordinal-only RtlUnwindEx import' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'lookup table'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]($idata.rva+0x30)),0,$b,$op+124,4);$m=Join-Path $mut 'short-import-directory.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects wrong Import Directory extent' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import/IAT directories'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]($idata.rva+0x1000)),0,$b,$op+208,4);$m=Join-Path $mut 'out-of-range-iat-directory.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects out-of-range IAT directory RVA' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import/IAT directories'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt16]0x14C),0,$b,$po+4,2);$m=Join-Path $mut 'i386-machine.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects non-AMD64 PE machine' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'AMD64'
 
  # Preserve C2B.1 one-import profile and the default import-free DLL profile.
  $baseSrc=Join-Path $build 'C2B1Baseline.shar';$baseDll=Join-Path $build 'C2B1Baseline.dll'
@@ -211,6 +238,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
   api_invocation_enabled=$false;api_executed=$false;catch_scope_selection_enabled=$false;catch_transfer_enabled=$false
   cleanup_execution_enabled=$false;exception_object_lifecycle_enabled=$false;cpuid_executed=$false;xgetbv_executed=$false
   default_dynamic_library_no_import_verified=$true;c2b1_single_import_profile_preserved=$true
+  mutation_rejections=$script:mutationRejections
   passed=$script:passed;failed=$script:failed;total=$script:passed+$script:failed;assertions=@($script:assertions.ToArray())
   result=if($script:failed -eq 0){'PASS_C3_API_IMPORT_ADMISSION'}else{'FAIL_C3_API_IMPORT_ADMISSION'}
  }
