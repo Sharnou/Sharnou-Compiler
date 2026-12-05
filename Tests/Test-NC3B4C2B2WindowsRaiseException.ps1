@@ -480,6 +480,7 @@ function Record-Result {
     else { $script:failed++; Write-Host ('FAIL: ' + $Name + ' — ' + $Detail) }
 }
 
+$parentProcessId = [Diagnostics.Process]::GetCurrentProcess().Id
 $native = New-NativeMethods
 $scriptPath = $PSCommandPath
 $image = Read-C2B1Image
@@ -524,6 +525,7 @@ Record-Result 'Debugger forwarded first-chance and last-chance notifications wit
 Record-Result 'Windows delivered the later last-chance event after the original exception was forwarded' $lastValid
 Record-Result 'The expected noncontinuable child terminates and the parent debugger remains alive' ($raised.exit_seen -and $raised.exit_code -ne '0x00000000' -and $raised.application_exception_count -eq 2 -and $raised.first_chance.thread_id -eq $raised.exception_thread_id -and $raised.last_chance.thread_id -eq $raised.exception_thread_id)
 Record-Result 'Loader breakpoint was filtered separately and only the exact initial system breakpoint was consumed' ($raised.initial_system_breakpoint_consumed -and $control.initial_system_breakpoint_consumed)
+Record-Result 'Parent debugger process remains alive after the child receives its unhandled exception and exits' ([Diagnostics.Process]::GetCurrentProcess().Id -eq $parentProcessId)
 Record-Result 'Every captured debug event received a successful continuation decision' (@($raised.debug_events | Where-Object { -not $_.continue_succeeded }).Count -eq 0 -and @($control.debug_events | Where-Object { -not $_.continue_succeeded }).Count -eq 0)
 Record-Result 'C2B.2 retains the no-handler-entry boundary for the subsequent C2C gate' ($null -ne $raised.first_chance -and $null -ne $raised.last_chance -and $image.HandlerRva -gt 0)
 
@@ -537,6 +539,7 @@ $report = [pscustomobject][ordered]@{
     application_exception_code='0xE0530001'; application_exception_flags='0x00000001'; parameter_count=3
     abi_tag_hex='0x534841524E4F5531'; generation_cookie_hex='0xC2B1000000000001'
     no_raise_control_exit_code=$control.exit_code; no_raise_control_application_exceptions=$control.application_exception_count
+    parent_process_id=$parentProcessId
     child_process_id=$raised.process_id; child_marker_process_id=if($null -ne $marker){[UInt32]$marker.pid}else{[UInt32]0}; exception_thread_id=$raised.exception_thread_id
     first_chance_observed=($null -ne $first); first_chance=$first
     last_chance_observed=($null -ne $last); last_chance=$last
