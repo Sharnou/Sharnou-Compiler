@@ -51,8 +51,8 @@ try{
  $head=(git -C $root rev-parse HEAD).Trim()
  if($head -notmatch '^[a-f0-9]{40}$'){throw 'Invalid source SHA'}
  if($env:SHARNOU_EXACT_HEAD_SHA -and $env:SHARNOU_EXACT_HEAD_SHA -cne $head){throw 'Exact-head workflow SHA mismatch'}
- git -C $root merge-base --is-ancestor $c31Head $head
- if($LASTEXITCODE -ne 0){throw 'Qualified C3.1 commit is not an ancestor'}
+ $directParent=(git -C $root rev-parse HEAD^).Trim()
+ if($directParent -cne $c31Head){throw "C3.2.1 must be a direct child of accepted C3.1; actual parent=$directParent"}
  foreach($p in @($compiler,$peVerifier,$c31ReportPath,$c30ReportPath,$callbackPath)){if(-not(Test-Path -LiteralPath $p -PathType Leaf)){throw "Missing inherited prerequisite/evidence: $p"}}
  $c31=Get-Content $c31ReportPath -Raw|ConvertFrom-Json
  $c30=Get-Content $c30ReportPath -Raw|ConvertFrom-Json
