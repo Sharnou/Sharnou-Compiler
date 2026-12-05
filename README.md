@@ -227,3 +227,8 @@ The NC.3B branch reran the complete NC.3A contract suite on the exact candidate 
 ### NC.3B final candidate cross-gate
 
 On exact candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1, Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013) passed NC.3A 62/62, R2.6 170/170, R2.7 158/158, frozen Stage 7A 23/23, NC.3B.1 stack-probe 4/4, and 124-input exact-head evidence binding. Artifact 15851541082, 12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1. The NC.3B CPUID decision remains NO-GO due to RBX preservation, unwind and wire-ABI blockers.
+
+
+## NC.3B.4 — Windows x64 structured exception handling
+
+The 4A–4G architecture, implementation sequence, Windows qualification requirements and current status are recorded in [NC.3B.4C.2–4G Windows SEH roadmap](Docs/NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md). The current C1 personality ABI implementation is tracked by [PR #172](https://github.com/Sharnou/Sharnou-Compiler/pull/172); C1 passed exact-head Windows CI 41/41 but does not prove OS dispatcher invocation. The next executable milestone is [C2 issue #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173). Each successor is separately gated; no merge/default-branch promotion is implied.
