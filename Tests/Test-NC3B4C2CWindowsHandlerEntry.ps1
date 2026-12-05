@@ -531,9 +531,11 @@ function Invoke-ThreadContextUpdate {
         [Runtime.InteropServices.Marshal]::WriteInt32($context,48,0x00100003)
         $ok=[bool]$Native.GetMethod('GetThreadContext').Invoke($null,[object[]]@($thread,$context))
         if(-not $ok){throw 'GetThreadContext failed for the debugger-suspended child thread.'}
-        $rip=[UInt64][Runtime.InteropServices.Marshal]::ReadInt64($context,248)
-        $rax=[UInt64][Runtime.InteropServices.Marshal]::ReadInt64($context,120)
-        $eflags=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($context,68)
+        # RIP/RAX are unsigned 64-bit architectural register bit patterns. Read
+        # their bytes as UInt64 so a valid sign-extended -1 register value is preserved.
+        $rip=Read-U64FromBuffer $context 248
+        $rax=Read-U64FromBuffer $context 120
+        $eflags=Read-U32FromBuffer $context 68
         if($ExpectedRip -ne 0 -and $rip -ne $ExpectedRip){
             throw ('x64 CONTEXT RIP mismatch: received 0x{0:X16}; expected 0x{1:X16}.' -f $rip,$ExpectedRip)
         }
