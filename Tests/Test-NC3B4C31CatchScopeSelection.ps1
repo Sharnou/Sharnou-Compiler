@@ -799,8 +799,6 @@ function Test-C31MutationCorpus([object]$Image,[UInt32]$ControlPcRva,[UInt64]$Es
         if(-not $rejected){throw "C3.1 malformed-data corpus accepted mutation: $Name"}
     }
     $original=[byte[]]$Image.handler_data_bytes
-    $u16={param([UInt16]$v)[BitConverter]::GetBytes($v)}
-    $u32={param([UInt32]$v)[BitConverter]::GetBytes($v)}
     $rootBegin=Read-U32 $original 32
     $rootEnd=Read-U32 $original 36
     $cases=@(
@@ -838,8 +836,12 @@ function Test-C31MutationCorpus([object]$Image,[UInt32]$ControlPcRva,[UInt64]$Es
     foreach($case in $cases){
         $bad=[byte[]]$original.Clone()
         foreach($write in $case.writes){
-            $value=if($write.kind -eq 'U16'){& $u16 ([UInt16]$write.value)}else{& $u32 ([UInt32]$write.value)}
-            [Buffer]::BlockCopy($value,0,$bad,[int]$write.offset,$value.Length)
+            if($write.kind -eq 'U16'){
+                [byte[]]$value=[BitConverter]::GetBytes([UInt16]$write.value)
+            }else{
+                [byte[]]$value=[BitConverter]::GetBytes([UInt32]$write.value)
+            }
+            [Buffer]::BlockCopy([byte[]]$value,0,$bad,[int]$write.offset,$value.Length)
         }
         if($case.owner){Invoke-Rejection $case.name $bad -OwnerCheck}
         else{Invoke-Rejection $case.name $bad}
