@@ -168,8 +168,8 @@ try{
   $pwsh=[IO.Path]::Combine($PSHOME,'pwsh.exe')
   if(-not(Test-Path -LiteralPath $pwsh -PathType Leaf)){throw "C2B.2 child host is missing: $pwsh"}
   $iatHex=[string]$b1.import_directory.iat_rva
-  $args=@('-NoLogo','-NoProfile','-NonInteractive','-File',$childPath,$dllPath,$iatHex,$childReport,$unexpectedReturn)
-  $quoted=@($args|ForEach-Object {'"'+($_ -replace '"','\"')+'"'})
+  $childArguments=@('-NoLogo','-NoProfile','-NonInteractive','-File',$childPath,$dllPath,$iatHex,$childReport,$unexpectedReturn)
+  $quoted=@($childArguments|ForEach-Object {'"'+($_ -replace '"','\"')+'"'})
   $commandLine=[Text.StringBuilder]::new('"'+$pwsh+'" '+($quoted -join ' '))
   $create=$native.GetMethod('CreateProcessW')
   $processInfo=[object[]]@([string]$pwsh,$commandLine,[IntPtr]::Zero,[IntPtr]::Zero,$false,[UInt32]0x08000002,[IntPtr]::Zero,[string]$build,$startupMemory,$processInfoMemory)
@@ -192,11 +192,11 @@ try{
     }
     $eventCount++
     $code=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($eventMemory,0)
-    $pid=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($eventMemory,4)
+    $eventPid=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($eventMemory,4)
     $tid=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($eventMemory,8)
     $continueStatus=[UInt32]0x00010002
-    $event=[ordered]@{event_code=$code;process_id=$pid;thread_id=$tid;continue_status='DBG_CONTINUE'}
-    if($pid -ne $processId){throw "C2B.2 received a debug event for unexpected PID $pid (expected $processId)."}
+    $event=[ordered]@{event_code=$code;process_id=$eventPid;thread_id=$tid;continue_status='DBG_CONTINUE'}
+    if($eventPid -ne $processId){throw "C2B.2 received a debug event for unexpected PID $eventPid (expected $processId)."}
     if($code -eq 1){
      $exceptionCode=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($eventMemory,16)
      $flags=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($eventMemory,20)
@@ -224,7 +224,7 @@ try{
        if($magic -ne [UInt32]0x32424853 -or $size -ne 32 -or $version -ne 1 -or $remoteCookie -ne $cookie -or $reserved0 -ne 0 -or $reserved1 -ne 0){throw 'C2B.2 remote stack envelope bytes do not match SHB2 size/version/cookie/reserved-word contract.'}
        if(-not(Test-Path -LiteralPath $childReport -PathType Leaf)){throw 'C2B.2 child pre-invocation loader/IAT report was not committed before RaiseException.'}
        $pre=Get-Content -LiteralPath $childReport -Raw|ConvertFrom-Json
-       if($pre.process_id -ne $PID -and $pre.process_id -eq 0){throw 'C2B.2 child pre-invocation report has an invalid process identifier.'}
+       if($pre.process_id -ne $processId){throw 'C2B.2 child pre-invocation report PID does not match the debugged process.'}
        if($pre.source_commit -cne $head -or -not $pre.export_resolved){throw 'C2B.2 child report does not bind the exact source head or exported owner lookup.'}
        $moduleBase=[UInt64]::Parse(([string]$pre.module_base).Substring(2),[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
        $iatRva=[UInt64]::Parse(([string]$pre.iat_rva).Substring(2),[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
@@ -273,7 +273,7 @@ try{
  Record-Result 'One corresponding last-chance event reached the debugger after OS search continued' ($script:secondChance -eq 1)
  Record-Result 'Last-chance event retained the originating thread and exact exception argument contract' (@($script:events|Where-Object {$_.exception_code -eq '0xE0530001' -and $_.first_chance -eq 0}).Count -eq 1)
  Record-Result 'Debugger forwarded last-chance exception as unhandled and observed the child process exit' ($exitSeen -and $script:childExit -eq [UInt32]0xE0530001)
- Record-Result 'C2B.2 has not claimed personality entry, dispatcher completion, catch transfer or cleanup' ($true)
+ Record-Result 'C2B.2 evidence boundary remains before personality entry, dispatch completion, catch transfer and cleanup' ($script:firstChance -eq 1 -and $script:secondChance -eq 1)
  if(Test-Path -LiteralPath $unexpectedReturn){Record-Result 'Native RaiseException call did not return normally' $false (Get-Content $unexpectedReturn -Raw)}
  else{Record-Result 'Native RaiseException call did not return normally' ($script:firstChance -eq 1)}
  $transcript=[pscustomobject][ordered]@{
