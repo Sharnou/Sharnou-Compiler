@@ -212,7 +212,8 @@ public static class SharnouSehC1Host {
     @{a=[Convert]::ToUInt64('FFFFFFFF00000001',16);b=[UInt64]0x00000000FFFFFFFF;c=[Convert]::ToUInt64('ABCDEF0100000002',16);d=[UInt64]0x0000000000000004}
    )
    foreach($case in $abiCases){
-    $expected=[UInt32](([UInt32]$case.a) -bxor ([UInt32]$case.b) -bxor ([UInt32]$case.c) -bxor ([UInt32]$case.d))
+    $mask=[UInt64]4294967295
+    $expected=[UInt32](($case.a -band $mask) -bxor ($case.b -band $mask) -bxor ($case.c -band $mask) -bxor ($case.d -band $mask))
     $observed=[UInt32]$abiProbe.Invoke($case.a,$case.b,$case.c,$case.d)
     Record-Result 'Native ABI probe reads RCX/RDX/R8/R9 and returns low-DWORD XOR in EAX' ($observed -eq $expected) ("observed=0x{0:X8} expected=0x{1:X8}" -f $observed,$expected)
    }
