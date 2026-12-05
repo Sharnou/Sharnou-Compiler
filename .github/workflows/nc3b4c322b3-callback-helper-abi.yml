@@ -9,7 +9,7 @@ permissions:
   contents: read
 concurrency:
   group: nc3b4c322b3-callback-helper-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   windows-exact-head:
     runs-on: windows-2025
