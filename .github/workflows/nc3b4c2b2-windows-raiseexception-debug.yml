@@ -44,6 +44,7 @@ on:
       - 'Docs/NC.3B.4C.2B.1-RaiseException-Import-Emitter.md'
       - '.github/workflows/nc3b4c2b1-raiseexception-import.yml'
       - 'Tests/Test-NC3B4C2B2WindowsRaiseException.ps1'
+      - 'Tests/Validate-NC3B4C2B2PowerShellSyntax.ps1'
       - 'Tests/Validate-NC3B4C2B2Evidence.py'
       - 'Schemas/NC3B/NC3B4C2B2-Windows-RaiseException-Evidence-v1.schema.json'
       - 'Docs/NC.3B.4C.2B.2-Windows-RaiseException-Debugger-Qualification.md'
@@ -89,6 +90,7 @@ on:
       - 'Docs/NC.3B.4C.2B.1-RaiseException-Import-Emitter.md'
       - '.github/workflows/nc3b4c2b1-raiseexception-import.yml'
       - 'Tests/Test-NC3B4C2B2WindowsRaiseException.ps1'
+      - 'Tests/Validate-NC3B4C2B2PowerShellSyntax.ps1'
       - 'Tests/Validate-NC3B4C2B2Evidence.py'
       - 'Schemas/NC3B/NC3B4C2B2-Windows-RaiseException-Evidence-v1.schema.json'
       - 'Docs/NC.3B.4C.2B.2-Windows-RaiseException-Debugger-Qualification.md'
@@ -151,6 +153,12 @@ jobs:
           & .\Tests\Test-NC3B4C2B1RaiseExceptionEmitter.ps1
           if(-not $?) { exit 1 }
 
+      - name: Parse the C2B.2 PowerShell harness before execution
+        id: c2b2_powershell_syntax
+        shell: pwsh
+        run: |
+          & .\Tests\Validate-NC3B4C2B2PowerShellSyntax.ps1
+          if(-not $?) { exit 1 }
       - name: Execute the actual C2B.1 owner export under the Windows debugger
         id: c2b2_windows_raiseexception
         shell: pwsh
