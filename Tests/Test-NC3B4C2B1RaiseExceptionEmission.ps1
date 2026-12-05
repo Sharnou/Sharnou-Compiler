@@ -141,13 +141,16 @@ function Get-C2BPeLayout([byte[]]$Bytes,[object]$Ledger,[object]$Native){
   handler_data_size=[UInt32]$handlerDataSize;scope_count=[UInt32]$scopeCount;frame_allocation_bytes=[int]$owner[0].sub_allocation_bytes;frame_payload_verified=$true
  }
 }
-function Invoke-CompilerReject([string]$Name,[string]$Source,[string[]]$Arguments){
+function Invoke-CompilerReject([string]$Name,[string]$Source,[string[]]$Arguments,[string]$ExpectedDiagnostic){
  $src=Join-Path $build ('reject-'+[Guid]::NewGuid().ToString('N')+'.sharnou');$out=Join-Path $build ('reject-'+[Guid]::NewGuid().ToString('N')+'.dll')
- [IO.File]::WriteAllText($src,$Source,[Text.UTF8Encoding]::new($false));$rejected=$false;$diagnostic=''
- try{& $compiler -Source $src -Output $out @Arguments;$compiled=$true}catch{$rejected=$true;$diagnostic=$_.Exception.Message}
- $clean=(-not(Test-Path -LiteralPath $out)) -and (-not(Test-Path -LiteralPath ($out+'.native-seh-personality.json')))
- Record-Result $Name ($rejected -and $clean) $diagnostic
- foreach($p in @($src,$out,($out+'.native-seh-personality.json'),($out+'.nc3b3a.json'),($out+'.unwindinfo.bin'),($out+'.unwindinfo.json'),($out+'.unwind-linkmap.json'))){if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Force}}
+ [IO.File]::WriteAllText($src,$Source,[Text.UTF8Encoding]::new($false));$rejected=$false;$diagnostic='';$compilerArgs=@('-Source',$src,'-Output',$out)+@($Arguments)
+ try{& $compiler @compilerArgs; if($LASTEXITCODE -ne 0){$rejected=$true;$diagnostic='Compiler process returned nonzero exit code.'}}catch{$rejected=$true;$diagnostic=$_.Exception.Message}
+ $outputs=@($out,($out+'.native-seh-personality.json'),($out+'.nc3b3a.json'),($out+'.unwindinfo.bin'),($out+'.unwindinfo.json'),($out+'.unwind-linkmap.json'))
+ $clean=$true;foreach($candidate in $outputs){if(Test-Path -LiteralPath $candidate){$clean=$false}}
+ $diagnosticMatches=(-not [string]::IsNullOrWhiteSpace($ExpectedDiagnostic)) -and $diagnostic.Contains($ExpectedDiagnostic)
+ $valid=$rejected -and $clean -and $diagnosticMatches -and ($diagnostic -notmatch 'positional parameter cannot be found|ParameterBindingException')
+ Record-Result $Name $valid $diagnostic
+ foreach($p in @($src)+$outputs){if(Test-Path -LiteralPath $p){Remove-Item -LiteralPath $p -Force}}
 }
 function Invoke-VerifierReject([string]$Name,[byte[]]$Original,[int]$Offset,[byte[]]$Replacement){
  $copy=[byte[]]::new($Original.Length);[Buffer]::BlockCopy($Original,0,$copy,0,$Original.Length);[Buffer]::BlockCopy($Replacement,0,$copy,$Offset,$Replacement.Length)
@@ -239,20 +242,20 @@ export fn PersonalityHandlerOwner(string envelope, string spare) {
   foreach($p in @($parityExe,($parityExe+'.nc3b3a.json'),($parityExe+'.unwindinfo.bin'),($parityExe+'.unwindinfo.json'),($parityExe+'.unwind-linkmap.json'),($parityExe+'.native-seh-personality.json'))){if(Test-Path $p){Remove-Item $p -Force -ErrorAction SilentlyContinue}}
  }
  # Compiler admission and signature negatives; every rejected compile must leave no output image.
- Invoke-CompilerReject 'Reject C2B intrinsic when opt-in profile is disabled' "export fn Invalid(string left, string right) { return sh_seh_raise_test(); }" @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality')
- Invoke-CompilerReject 'Reject C2B switch without C1 personality enablement' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehRaiseExceptionTest')
- Invoke-CompilerReject 'Reject C2B profile for executable output' $source @('-OutputKind','Executable','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest')
- Invoke-CompilerReject 'Reject C2B profile without the EHANDLER owner map' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindScopeMapPath',$scopeMapPath)
+ Invoke-CompilerReject 'Reject C2B intrinsic when opt-in profile is disabled' "export fn Invalid(string left, string right) { return sh_seh_raise_test(); }" @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality') "Undefined function or standard-library intrinsic 'sh_seh_raise_test'."
+ Invoke-CompilerReject 'Reject C2B switch without C1 personality enablement' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehRaiseExceptionTest') '-EnableNativeSehRaiseExceptionTest requires -EnableNativeSehPersonality.'
+ Invoke-CompilerReject 'Reject C2B profile for executable output' $source @('-OutputKind','Executable','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest') '-EnableNativeSehRaiseExceptionTest is supported only with -OutputKind DynamicLibrary.'
+ Invoke-CompilerReject 'Reject C2B profile without the EHANDLER owner map' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindScopeMapPath',$scopeMapPath) 'C2B requires an existing EHANDLER map before code generation.'
  $wrongScope=Join-Path $build 'wrong-scope-map.json'
  $nonzeroScope=[pscustomobject]@{schema_version=1;functions=@([pscustomobject]@{function_symbol='PersonalityHandlerOwner';scopes=@(1)})}
  [IO.File]::WriteAllText($wrongScope,($nonzeroScope|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
  $wrongMap=Join-Path $build 'wrong-handler-map.json'
  $wrong=[pscustomobject]@{schema_version=1;handlers=@([pscustomobject]@{function_symbol='PersonalityHandlerOwner';handler_kind='EHANDLER';handler_symbol='NotTheC1Personality'})}
  [IO.File]::WriteAllText($wrongMap,($wrong|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
- Invoke-CompilerReject 'Reject a non-C1 EHANDLER symbol for the C2B owner' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$wrongMap,'-UnwindScopeMapPath',$scopeMapPath)
- Invoke-CompilerReject 'Reject a nonzero-scope C2B diagnostic owner' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$handlerMapPath,'-UnwindScopeMapPath',$wrongScope)
- Invoke-CompilerReject 'Reject arguments to the zero-argument C2B intrinsic' "export fn Invalid(string left, string right) { return sh_seh_raise_test(1); }" @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$handlerMapPath,'-UnwindScopeMapPath',$scopeMapPath)
- Invoke-CompilerReject 'Reject more than one inline RaiseException call in a single test DLL' "export fn Invalid(string left, string right) { return sh_seh_raise_test() + sh_seh_raise_test(); }" @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$handlerMapPath,'-UnwindScopeMapPath',$scopeMapPath)
+ Invoke-CompilerReject 'Reject a non-C1 EHANDLER symbol for the C2B owner' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$wrongMap,'-UnwindScopeMapPath',$scopeMapPath) 'C2B requires exactly one EHANDLER map entry targeting the C1 SharnouSehPersonality before code generation.'
+ Invoke-CompilerReject 'Reject a nonzero-scope C2B diagnostic owner' $source @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$handlerMapPath,'-UnwindScopeMapPath',$wrongScope) 'C2B requires exactly one explicit zero-scope owner entry before code generation.'
+ Invoke-CompilerReject 'Reject arguments to the zero-argument C2B intrinsic' "export fn Invalid(string left, string right) { return sh_seh_raise_test(1); }" @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$handlerMapPath,'-UnwindScopeMapPath',$scopeMapPath) "Function 'sh_seh_raise_test' expects 0 argument(s), but received 1."
+ Invoke-CompilerReject 'Reject more than one inline RaiseException call in a single test DLL' "export fn Invalid(string left, string right) { return sh_seh_raise_test() + sh_seh_raise_test(); }" @('-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-UnwindHandlerMapPath',$handlerMapPath,'-UnwindScopeMapPath',$scopeMapPath) 'C2B permits exactly one Sharnou-generated RaiseException call per test DLL.'
 
  $evidence=[pscustomobject][ordered]@{
   schema_version=1;milestone='NC.3B.4C.2B.1';source_commit=$head;workflow_commit=$head;platform='Windows';architecture='AMD64';image_kind='DynamicLibrary'
@@ -260,7 +263,7 @@ export fn PersonalityHandlerOwner(string envelope, string spare) {
   import_directory=[pscustomobject]@{rva=('0x{0:X8}' -f $layout.import_rva);size_bytes=$layout.import_size;descriptor_count=1;terminating_null_descriptor=$true;dll='KERNEL32.dll';symbol='RaiseException';hint=0;ilt_rva=('0x{0:X8}' -f ([UInt64]$layout.idata.rva+0xA0));iat_rva=('0x{0:X8}' -f $layout.iat_rva);iat_size_bytes=$layout.iat_size}
   owner=[pscustomobject]@{symbol='PersonalityHandlerOwner';begin_rva=('0x{0:X8}' -f $layout.owner_begin);end_rva=('0x{0:X8}' -f $layout.owner_end);handler_rva=('0x{0:X8}' -f $layout.handler_rva);handler_data_size_bytes=$layout.handler_data_size;scope_count=$layout.scope_count;frame_allocation_bytes=$layout.frame_allocation_bytes}
   call_site=[pscustomobject]@{rva=('0x{0:X8}' -f $layout.call_rva);offset=$layout.call_offset;bytes=$layout.call_bytes;instruction='FF 15 disp32';iat_rva=('0x{0:X8}' -f $layout.iat_rva);exception_code='0xE0530001';flags=1;argument_count=3;registers=@('RCX','RDX','R8D','R9');shadow_space_bytes=32;array_frame_displacement=$layout.array_displacement}
-  frame_envelope=[pscustomobject]@{magic='0x32424853';version=1;size_bytes=32;generation_cookie=[UInt64]1128411697;frame_displacement=$layout.envelope_displacement;argument_array_bytes=24;tag='0x534841524E4F5531';argument_array_displacement=$layout.array_displacement;allocator_owned=true;separate_nonoverlapping_slots=true}
+  frame_envelope=[pscustomobject]@{magic='0x32424853';version=1;size_bytes=32;generation_cookie=[UInt64]1128411697;frame_displacement=$layout.envelope_displacement;argument_array_bytes=24;tag='0x534841524E4F5531';argument_array_displacement=$layout.array_displacement;allocator_owned=$true;separate_nonoverlapping_slots=$true}
   capabilities=[pscustomobject]@{windows_loader_executed=$false;raise_exception_executed=$false;personality_entry_observed=$false;dispatcher_invocation_enabled=$false;native_dispatch_enabled=$false;catch_transfer_enabled=$false;cleanup_execution_enabled=$false;cpuid_executed=$false;xgetbv_executed=$false}
   passed=$script:passed;failed=$script:failed;total=($script:passed+$script:failed);assertions=$script:assertions.ToArray()
   result=$(if($script:failed -eq 0){'PASS_WINDOWS_C2B1_RAISEEXCEPTION_IMPORT_AND_CALLSITE'}else{'FAIL'})
