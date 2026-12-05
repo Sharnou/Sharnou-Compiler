@@ -858,7 +858,7 @@ function Emit-BuiltinCall {
             Emit-LeaRaxFrame -SlotPosition $envelopeSlot
             Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1)) # R9 = pointer to ULONG_PTR[3]
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)) # 32-byte Windows x64 home area
-            Emit-CallIat -TargetRva ([UInt32]0x3070) # sole C2B KERNEL32.dll!RaiseException IAT slot
+            Emit-CallIat -TargetRva ([UInt32]0x3080) # sole C2B KERNEL32.dll!RaiseException IAT slot
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
             Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0)) # unreachable unless a debugger deliberately handles the event
             $script:SehRaiseExceptionCallCount++
@@ -1985,7 +1985,7 @@ if ($codeBytes.Length -le 0) { throw 'Generated .text section is empty.' }
 if ($script:OutputKind -eq 'DynamicLibrary') {
     $dllIatFixups = @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' })
     if ($script:SehRaiseExceptionTestEnabled) {
-        if ($dllIatFixups.Count -ne 1 -or [int]$dllIatFixups[0].TargetOffset -ne 0x70) { throw 'C2B DLL profile must contain exactly one IAT call to the reserved RaiseException slot at .idata+0x70.' }
+        if ($dllIatFixups.Count -ne 1 -or [int]$dllIatFixups[0].TargetOffset -ne 0x80) { throw 'C2B DLL profile must contain exactly one IAT call to the reserved RaiseException slot at .idata+0x70.' }
     } elseif ($dllIatFixups.Count -gt 0) {
         throw 'DynamicLibrary output cannot contain OS-import call fixups in EXPORTED-1; console, file, window, thread, and graphics runtime calls are not allowed.'
     }
@@ -2135,13 +2135,13 @@ if ($script:OutputKind -eq 'DynamicLibrary' -and $script:SehRaiseExceptionTestEn
     Set-AsciiZ -Buffer $idata -Offset 0x40 -Value 'KERNEL32.dll'
     Set-U16 -Buffer $idata -Offset 0x60 -Value 0
     Set-AsciiZ -Buffer $idata -Offset 0x62 -Value 'RaiseException'
-    Set-U32 -Buffer $idata -Offset 0x00 -Value ([UInt32]([long]$idataRva + 0x80))
+    Set-U32 -Buffer $idata -Offset 0x00 -Value ([UInt32]([long]$idataRva + 0xA0))
     Set-U32 -Buffer $idata -Offset 0x04 -Value 0
     Set-U32 -Buffer $idata -Offset 0x08 -Value 0
     Set-U32 -Buffer $idata -Offset 0x0C -Value ([UInt32]([long]$idataRva + 0x40))
-    Set-U32 -Buffer $idata -Offset 0x10 -Value ([UInt32]([long]$idataRva + 0x70))
+    Set-U32 -Buffer $idata -Offset 0x10 -Value ([UInt32]([long]$idataRva + 0x80))
+    Set-U64 -Buffer $idata -Offset 0xA0 -Value ([UInt64]([long]$idataRva + 0x60))
     Set-U64 -Buffer $idata -Offset 0x80 -Value ([UInt64]([long]$idataRva + 0x60))
-    Set-U64 -Buffer $idata -Offset 0x70 -Value ([UInt64]([long]$idataRva + 0x60))
 } elseif ($script:OutputKind -eq 'Executable') {
 $importSets = @(
     [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x500; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
@@ -2238,7 +2238,7 @@ if ($script:OutputKind -eq 'Executable') {
 } elseif ($script:SehRaiseExceptionTestEnabled) {
     Set-U32 -Buffer $image -Offset ($opt + 120) -Value $idataRva
     Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
-    Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70))
+    Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x80))
     Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x10
 }
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
