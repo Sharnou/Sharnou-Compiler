@@ -12,6 +12,7 @@ param(
     [switch] $EnableNativeSehCatchTransferImportTest,
     [switch] $EnableNativeSehCatchScopeSelectionTest,
     [switch] $EnableNativeSehTransferPreconditionsTest,
+    [switch] $EnableNativeSehLandingContractTest,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -24,6 +25,9 @@ $script:NativeSehRaiseExceptionTestEnabled = [bool]$EnableNativeSehRaiseExceptio
 $script:NativeSehCatchTransferImportTestEnabled = [bool]$EnableNativeSehCatchTransferImportTest
 $script:NativeSehCatchScopeSelectionTestEnabled = [bool]$EnableNativeSehCatchScopeSelectionTest
 $script:NativeSehTransferPreconditionsTestEnabled = [bool]$EnableNativeSehTransferPreconditionsTest
+$script:NativeSehLandingContractTestEnabled = [bool]$EnableNativeSehLandingContractTest
+$script:NativeSehRaiseScopeMap = $null
+$script:NativeSehLandingContracts = [System.Collections.Generic.List[object]]::new()
 $script:NativeSehRaiseExceptionOwnerSymbol = ''
 $script:NativeSehRaiseExceptionCode = [UInt32]::Parse('E0530001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $script:NativeSehRaiseCallSites = [System.Collections.Generic.List[object]]::new()
@@ -39,6 +43,7 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
     try {
         $raiseHandlerMap = [Text.Encoding]::UTF8.GetString($handlerMapBytes) | ConvertFrom-Json -ErrorAction Stop
         $raiseScopeMap = [Text.Encoding]::UTF8.GetString($scopeMapBytes) | ConvertFrom-Json -ErrorAction Stop
+        $script:NativeSehRaiseScopeMap = $raiseScopeMap
     } catch { throw ("C2B.1 handler/scope map JSON is invalid: {0}" -f $_.Exception.Message) }
     $raiseHandlers = @($raiseHandlerMap.handlers)
     $raiseScopeFunctions = @($raiseScopeMap.functions)
@@ -71,6 +76,12 @@ if ($script:NativeSehCatchScopeSelectionTestEnabled) {
     if (-not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled) {
         throw '-EnableNativeSehCatchScopeSelectionTest requires the native personality, RaiseException test import, and C3.0 two-import profile.'
     }
+}
+if ($script:NativeSehLandingContractTestEnabled) {
+    if ($OutputKind -ne 'DynamicLibrary' -or -not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehCatchScopeSelectionTestEnabled) {
+        throw '-EnableNativeSehLandingContractTest requires the C3.1 DynamicLibrary personality, RaiseException, two-import and catch-scope-selection test profiles.'
+    }
+    if ($script:NativeSehTransferPreconditionsTestEnabled) { throw 'C3.2.2-A must not combine with the C3.2.1 static ABI-probe profile.' }
 }
 if ($script:NativeSehTransferPreconditionsTestEnabled) {
     if (-not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled) { throw '-EnableNativeSehTransferPreconditionsTest requires the native personality and C3.0 two-import test profile.' }
@@ -1986,7 +1997,7 @@ $sourceItem = Get-Item -LiteralPath $Source -ErrorAction Stop
 if ($sourceItem.PSIsContainer) { throw "Source path is not a file: $Source" }
 $sourceFullPath = $sourceItem.FullName; $outputFullPath = [System.IO.Path]::GetFullPath($Output)
 if ([string]::Equals($sourceFullPath, $outputFullPath, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'The output path must not overwrite the source file.' }
-foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'), ($outputFullPath + '.native-seh-raiseexception-callsite.json'))) {
+foreach ($stalePath in @($outputFullPath, ($outputFullPath + '.nc3b3a.json'), ($outputFullPath + '.unwindinfo.bin'), ($outputFullPath + '.unwindinfo.json'), ($outputFullPath + '.unwind-linkmap.json'), ($outputFullPath + '.native-seh-raiseexception-callsite.json'), ($outputFullPath + '.native-seh-landing-contract.json'))) {
     if (Test-Path -LiteralPath $stalePath) { Remove-Item -LiteralPath $stalePath -Force }
 }
 
@@ -2150,7 +2161,74 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     foreach ($statement in $functionObject.BodyStatements) { Emit-Statement -Statement $statement }
     $script:ActiveContext = $context; $script:TempDepth = 0
     Emit-IntegerExpression -Node $functionObject.ReturnExpression
-    $context.NormalEpilogueStartOffset = $script:Code.Count
+    if ($script:NativeSehLandingContractTestEnabled -and [string]$functionObject.Name -ceq $script:NativeSehRaiseExceptionOwnerSymbol) {
+        if ($script:NativeSehLandingContracts.Count -ne 0 -or $script:NativeSehRaiseCallSites.Count -ne 1 -or $script:NativeSehUnwindCallSites.Count -ne 1) { throw 'C3.2.2-A requires exactly one owner and one RaiseException/RtlUnwindEx source marker.' }
+        if (($context.TotalStackDeltaBytes % 16) -ne 8 -or $context.FrameSize -le 0) { throw 'C3.2.2-A owner prologue does not establish the required Windows x64 body alignment.' }
+        $scopeOwnerRows = @($script:NativeSehRaiseScopeMap.functions | Where-Object { [string]$_.function_symbol -ceq [string]$script:NativeSehRaiseExceptionOwnerSymbol })
+        if ($scopeOwnerRows.Count -ne 1) { throw 'C3.2.2-A scope map does not contain exactly one target-frame owner.' }
+        $raiseRelativeOffset = [Int64]$script:NativeSehRaiseCallSites[0].code_offset - [Int64]$context.CodeStartOffset
+        if ($raiseRelativeOffset -lt 0) { throw 'C3.2.2-A RaiseException callsite is outside the owner function.' }
+        $eligibleLandingScopes = @($scopeOwnerRows[0].scopes | Where-Object {
+            [string]$_.kind -ceq 'CATCH' -and $null -eq $_.filter_symbol -and [UInt64]$_.flags -eq 0 -and
+            [UInt64]$_.protected_begin_offset -le [UInt64]$raiseRelativeOffset -and [UInt64]$raiseRelativeOffset -lt [UInt64]$_.protected_end_offset
+        })
+        if ($eligibleLandingScopes.Count -eq 0) { throw 'C3.2.2-A has no filter-free CATCH scope protecting the real RaiseException callsite.' }
+        $maxLandingDepth = [UInt64](($eligibleLandingScopes | Measure-Object -Property lexical_depth -Maximum).Maximum)
+        $deepestLandingScopes = @($eligibleLandingScopes | Where-Object { [UInt64]$_.lexical_depth -eq $maxLandingDepth })
+        if ($deepestLandingScopes.Count -gt 1) {
+            $landingParents = @($deepestLandingScopes | ForEach-Object { [UInt64]$_.parent_scope_index } | Sort-Object -Unique)
+            if ($landingParents.Count -ne 1) { throw 'C3.2.2-A deepest catch candidates have ambiguous lexical parents.' }
+            $deepestLandingScopes = @($deepestLandingScopes | Sort-Object -Property order,scope_index)
+        }
+        $selectedLandingScope = $deepestLandingScopes[0]
+        $landingCatchSymbol = [string]$selectedLandingScope.handler_symbol
+        if ([string]::IsNullOrWhiteSpace($landingCatchSymbol) -or -not $script:Functions.ContainsKey($landingCatchSymbol)) { throw 'C3.2.2-A selected catch scope does not resolve to a declared Sharnou function.' }
+        $landingCatchFunction = $script:Functions[$landingCatchSymbol]
+        if ($landingCatchFunction.Parameters.Count -ne 1 -or [string]$landingCatchFunction.Parameters[0].Type -cne 'Integer') { throw 'C3.2.2-A selected catch function must have exactly one integer parameter in this controlled fixture.' }
+
+        $landingLabel = New-UniqueLabel -Prefix 'c322a_owner_local_landing'
+        $normalEpilogueLabel = New-UniqueLabel -Prefix 'c322a_normal_epilogue'
+        $branchAroundOffset = [int]$script:Code.Count
+        Emit-Jump -Label $normalEpilogueLabel
+        Mark-CodeLabel -Label $landingLabel
+        $landingOffset = [int]$script:Code.Count
+        Emit-Bytes -Bytes ([byte[]]@(0xCC)) # transfer sentinel; not reached by ordinary control flow
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x20)) # fixed-frame body RSP is aligned; reserve Win64 shadow space
+        Emit-Bytes -Bytes ([byte[]]@(0xB9)); Emit-I32 -Value ([Int32]0x322A0001)
+        $landingCallOffset = [int]$script:Code.Count
+        Emit-CallFunction -Name $landingCatchSymbol
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x20))
+        Emit-Jump -Label $normalEpilogueLabel
+        Mark-CodeLabel -Label $normalEpilogueLabel
+        $normalEpilogueOffset = [int]$script:Code.Count
+        $landingEndOffset = $normalEpilogueOffset
+        if (($landingEndOffset - $landingOffset) -ne 24 -or $landingCallOffset -ne ($landingOffset + 10)) { throw 'C3.2.2-A emitted landing block differs from its fixed 24-byte instruction template.' }
+
+        $landingRelativeBegin = [UInt64]$landingOffset - [UInt64]$context.CodeStartOffset
+        $landingRelativeEnd = [UInt64]$landingEndOffset - [UInt64]$context.CodeStartOffset
+        foreach ($cleanupScope in @($scopeOwnerRows[0].scopes | Where-Object { [string]$_.kind -ceq 'CLEANUP' })) {
+            $cleanupBegin = [UInt64]$cleanupScope.protected_begin_offset
+            $cleanupEnd = [UInt64]$cleanupScope.protected_end_offset
+            if ($landingRelativeBegin -lt $cleanupEnd -and $landingRelativeEnd -gt $cleanupBegin) { throw 'C3.2.2-A landing overlaps CLEANUP metadata; cleanup execution remains disabled.' }
+        }
+        $script:NativeSehLandingContracts.Add([pscustomobject][ordered]@{
+            owner_symbol=[string]$context.Name
+            owner_function_id=[string]$context.FunctionId
+            branch_around_offset=$branchAroundOffset
+            landing_offset=$landingOffset
+            landing_end_offset=$landingEndOffset
+            normal_epilogue_offset=$normalEpilogueOffset
+            landing_call_offset=$landingCallOffset
+            selected_scope_index=[int]$selectedLandingScope.scope_index
+            selected_catch_symbol=$landingCatchSymbol
+            selected_catch_function_id=[string]$landingCatchFunction.Context.FunctionId
+            catch_argument_value=[UInt32]0x322A0001
+            call_stack_allocation_bytes=32
+        })
+        $context.NormalEpilogueStartOffset = $normalEpilogueOffset
+    } else {
+        $context.NormalEpilogueStartOffset = $script:Code.Count
+    }
     $normalEpilogue = Emit-Epilogue
     $context.NormalEpilogueEndOffset = $normalEpilogue.EndOffset
     $context.FailureLabelOffset = $script:Code.Count
@@ -2679,7 +2757,7 @@ try {
     }
     if (-not (Test-Path -LiteralPath $unwindLinkMapPath -PathType Leaf)) { throw 'NC.3B.3C integration did not produce its required function link map.' }
 } catch {
-    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath)) {
+    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath, ($outputFullPath + '.native-seh-landing-contract.json'))) {
         if (Test-Path -LiteralPath $failedOutput) { Remove-Item -LiteralPath $failedOutput -Force -ErrorAction SilentlyContinue }
     }
     throw ("Linked image rejected because NC.3B.3B metadata encoding failed: {0}" -f $_.Exception.Message)
@@ -2851,6 +2929,85 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         [IO.File]::WriteAllText($outputFullPath + '.native-seh-rtlunwindex-callsite.json',($unwindCallsiteReport|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
     }
 }
+if ($script:NativeSehLandingContractTestEnabled) {
+    if ($script:NativeSehLandingContracts.Count -ne 1) { throw 'C3.2.2-A finalization requires exactly one owner-local landing contract.' }
+    $landingRecord = $script:NativeSehLandingContracts[0]
+    $landingLedger = Get-Content -LiteralPath $ownershipLedgerPath -Raw | ConvertFrom-Json
+    $landingOwnerRows = @($landingLedger.functions | Where-Object { $_.function_id -ceq $landingRecord.owner_function_id -and $_.symbol -ceq $landingRecord.owner_symbol })
+    $landingCatchRows = @($landingLedger.functions | Where-Object { $_.function_id -ceq $landingRecord.selected_catch_function_id -and $_.symbol -ceq $landingRecord.selected_catch_symbol })
+    if ($landingOwnerRows.Count -ne 1 -or $landingCatchRows.Count -ne 1) { throw 'C3.2.2-A owner/catch ledger resolution is not unique.' }
+    $landingLinkMap = Get-Content -LiteralPath ($outputFullPath + '.unwind-linkmap.json') -Raw | ConvertFrom-Json
+    $landingLinkedRows = @($landingLinkMap.functions | Where-Object { $_.function_id -ceq $landingRecord.owner_function_id })
+    if ($landingLinkedRows.Count -ne 1 -or [int]$landingLinkedRows[0].handler_flags -ne 1 -or [string]$landingLinkedRows[0].handler_symbol -cne 'SharnouSehPersonality') { throw 'C3.2.2-A target frame must be one EHANDLER-only owner runtime function.' }
+    $ownerRow = $landingOwnerRows[0]; $catchRow = $landingCatchRows[0]
+    if ([int]$ownerRow.prologue_end_offset -le [int]$ownerRow.code_start_offset -or [int]$landingRecord.landing_offset -lt [int]$ownerRow.prologue_end_offset -or
+        [int]$landingRecord.landing_end_offset -ne [int]$ownerRow.normal_epilogue_start_offset -or [int]$landingRecord.landing_end_offset -gt [int]$ownerRow.code_end_offset) {
+        throw 'C3.2.2-A landing is not strictly between owner prologue and ordinary epilogue.'
+    }
+    $landingImageBytes = [IO.File]::ReadAllBytes($outputFullPath)
+    $branchFileOffset = 0x400 + [int]$landingRecord.branch_around_offset
+    $landingFileOffset = 0x400 + [int]$landingRecord.landing_offset
+    if ($branchFileOffset -lt 0 -or ($branchFileOffset + 5) -gt $landingImageBytes.Length -or $landingFileOffset -lt 0 -or ($landingFileOffset + 24) -gt $landingImageBytes.Length) { throw 'C3.2.2-A branch/landing is outside raw PE bounds.' }
+    if ($landingImageBytes[$branchFileOffset] -ne 0xE9 -or $landingImageBytes[$landingFileOffset] -ne 0xCC) { throw 'C3.2.2-A branch-around or landing sentinel byte is invalid.' }
+    $branchDisplacement = [BitConverter]::ToInt32($landingImageBytes,$branchFileOffset+1)
+    if ([Int64]$landingRecord.branch_around_offset + 5 + [Int64]$branchDisplacement -ne [Int64]$landingRecord.normal_epilogue_offset) { throw 'C3.2.2-A ordinary flow does not branch around the landing block.' }
+    $fixedHead = [byte[]]@(0x48,0x83,0xEC,0x20,0xB9)
+    for ($i=0; $i -lt $fixedHead.Length; $i++) { if ($landingImageBytes[$landingFileOffset+1+$i] -ne $fixedHead[$i]) { throw 'C3.2.2-A landing setup bytes are invalid.' } }
+    if ([BitConverter]::ToUInt32($landingImageBytes,$landingFileOffset+6) -ne [UInt32]$landingRecord.catch_argument_value -or $landingImageBytes[$landingFileOffset+10] -ne 0xE8 -or
+        $landingImageBytes[$landingFileOffset+15] -ne 0x48 -or $landingImageBytes[$landingFileOffset+16] -ne 0x83 -or $landingImageBytes[$landingFileOffset+17] -ne 0xC4 -or
+        $landingImageBytes[$landingFileOffset+18] -ne 0x20 -or $landingImageBytes[$landingFileOffset+19] -ne 0xE9) { throw 'C3.2.2-A landing call/join bytes are invalid.' }
+    $catchCallDisplacement = [BitConverter]::ToInt32($landingImageBytes,$landingFileOffset+11)
+    if ([Int64]$landingRecord.landing_call_offset + 5 + [Int64]$catchCallDisplacement -ne [Int64]$catchRow.code_start_offset) { throw 'C3.2.2-A call is not to the exact selected catch function entry.' }
+    $landingExitDisplacement = [BitConverter]::ToInt32($landingImageBytes,$landingFileOffset+20)
+    $landingExitTarget = [Int64]$landingRecord.landing_offset + 24 + [Int64]$landingExitDisplacement
+    if ($landingExitTarget -ne [Int64]$landingRecord.normal_epilogue_offset) { throw 'C3.2.2-A landing does not rejoin the normal owner epilogue.' }
+    $bodyRspMod16 = [int]((8 - ([int]$ownerRow.total_stack_delta_bytes % 16) + 16) % 16)
+    if ($bodyRspMod16 -ne 0 -or ([int]$landingRecord.call_stack_allocation_bytes % 16) -ne 0) { throw 'C3.2.2-A owner body/call stack alignment invariant failed.' }
+    $landingSha = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $landingReport = [pscustomobject][ordered]@{
+        schema_version=1; milestone='NC.3B.4C.3.2.2-A'
+        source_commit=$sourceCommit.ToLowerInvariant(); final_pe_sha256=$landingSha
+        machine='AMD64'; image_kind='DynamicLibrary'; text_rva='0x00001000'; text_raw_pointer=1024
+        owner_symbol=[string]$landingRecord.owner_symbol; owner_function_id=[string]$landingRecord.owner_function_id
+        owner_code_start_offset=[int]$ownerRow.code_start_offset; owner_code_end_offset=[int]$ownerRow.code_end_offset
+        owner_begin_rva=('0x{0:X8}' -f ([UInt32](0x1000+[int]$ownerRow.code_start_offset)))
+        owner_end_rva=('0x{0:X8}' -f ([UInt32](0x1000+[int]$ownerRow.code_end_offset)))
+        owner_prologue_end_offset=[int]$ownerRow.prologue_end_offset; owner_normal_epilogue_start_offset=[int]$ownerRow.normal_epilogue_start_offset
+        owner_total_stack_delta_bytes=[int]$ownerRow.total_stack_delta_bytes
+        frame_register=5; frame_register_offset_bytes=240
+        runtime_function_index=[int]$landingLinkedRows[0].runtime_function_index
+        runtime_function_begin_rva=('0x{0:X8}' -f [UInt32]$landingLinkedRows[0].begin_rva)
+        runtime_function_end_rva=('0x{0:X8}' -f [UInt32]$landingLinkedRows[0].end_rva)
+        unwind_info_rva=('0x{0:X8}' -f [UInt32]$landingLinkedRows[0].unwind_rva)
+        unwind_flags=[int]$landingLinkedRows[0].handler_flags
+        language_handler_symbol=[string]$landingLinkedRows[0].handler_symbol
+        language_handler_rva=('0x{0:X8}' -f [UInt32]$landingLinkedRows[0].handler_rva)
+        branch_around_offset=[int]$landingRecord.branch_around_offset
+        branch_around_bytes_hex=([BitConverter]::ToString([byte[]]$landingImageBytes[$branchFileOffset..($branchFileOffset+4)])).Replace('-','').ToLowerInvariant()
+        landing_offset=[int]$landingRecord.landing_offset
+        landing_rva=('0x{0:X8}' -f ([UInt32](0x1000+[int]$landingRecord.landing_offset)))
+        landing_block_size_bytes=24
+        landing_block_bytes_hex=([BitConverter]::ToString([byte[]]$landingImageBytes[$landingFileOffset..($landingFileOffset+23)])).Replace('-','').ToLowerInvariant()
+        landing_call_offset=[int]$landingRecord.landing_call_offset
+        landing_call_rva=('0x{0:X8}' -f ([UInt32](0x1000+[int]$landingRecord.landing_call_offset)))
+        selected_scope_index=[int]$landingRecord.selected_scope_index
+        selected_catch_symbol=[string]$landingRecord.selected_catch_symbol
+        selected_catch_function_id=[string]$landingRecord.selected_catch_function_id
+        selected_catch_begin_rva=('0x{0:X8}' -f ([UInt32](0x1000+[int]$catchRow.code_start_offset)))
+        selected_catch_end_rva=('0x{0:X8}' -f ([UInt32](0x1000+[int]$catchRow.code_end_offset)))
+        normal_epilogue_offset=[int]$landingRecord.normal_epilogue_offset
+        branch_around_target_offset=[int]$landingRecord.normal_epilogue_offset
+        landing_exit_target_offset=$landingExitTarget
+        expected_body_rsp_mod16=$bodyRspMod16; call_stack_allocation_bytes=[int]$landingRecord.call_stack_allocation_bytes
+        callsite_pre_call_rsp_mod16=0; cleanup_overlap_rejected=$true
+        api_invocation_enabled=$false; api_executed=$false; context_modified=$false; transfer_performed=$false
+        catch_code_executed=$false; cleanup_executed=$false; exception_object_lifecycle_enabled=$false
+        cpuid_executed=$false; xgetbv_executed=$false
+        result='PASS_C322A_STATIC_LANDING_CONTRACT'
+    }
+    [IO.File]::WriteAllText($outputFullPath + '.native-seh-landing-contract.json',($landingReport|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))
+}
+
 $outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
 Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
