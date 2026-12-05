@@ -52,7 +52,11 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
     $raiseScopeFunctions = @($raiseScopeMap.functions)
     if ([int]$raiseHandlerMap.schema_version -ne 1 -or $raiseHandlers.Count -ne 1) { throw 'C2B.1 requires exactly one schema-v1 EHANDLER owner record.' }
     if ([int]$raiseScopeMap.schema_version -ne 1 -or $raiseScopeFunctions.Count -ne 1) { throw 'C2B.1 requires exactly one schema-v1 scope-map function record.' }
-    if ([string]$raiseHandlers[0].handler_kind -cne 'EHANDLER' -or [string]$raiseHandlers[0].handler_symbol -cne $script:NativeSehHandlerSymbol) { throw ('The mapped EHANDLER must target the profile-approved handler symbol: ' + $script:NativeSehHandlerSymbol) }
+    if ([string]$raiseHandlers[0].handler_kind -cne 'EHANDLER') { throw 'C2B.1 EHANDLER must target the approved SharnouSehPersonality leaf.' }
+    if ([string]$raiseHandlers[0].handler_symbol -cne $script:NativeSehHandlerSymbol) {
+        if ($script:NativeSehNonleafCallbackTestEnabled) { throw 'B.2 EHANDLER map must target SharnouSehPersonalityNonleaf.' }
+        throw 'C2B.1 EHANDLER must target the approved SharnouSehPersonality leaf.'
+    }
     $script:NativeSehRaiseExceptionOwnerSymbol = [string]$raiseHandlers[0].function_symbol
     $raiseScopeCount = @($raiseScopeFunctions[0].scopes).Count
     if ([string]::IsNullOrWhiteSpace($script:NativeSehRaiseExceptionOwnerSymbol) -or
