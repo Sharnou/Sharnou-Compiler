@@ -1,0 +1,12 @@
+name: B3 Workflow Trigger Sanity
+on:
+  push:
+    branches: [nc/nc-3b-4c-3-2-2b3-callback-helper-abi]
+jobs:
+  sanity:
+    runs-on: windows-2025
+    steps:
+      - name: Verify Windows runner workflow dispatch
+        shell: pwsh
+        run: |
+          Write-Host 'B3 workflow trigger and runner are operational.'
