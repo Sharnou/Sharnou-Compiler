@@ -2982,6 +2982,28 @@ if ($script:NativeSehLandingContractTestEnabled) {
     if ($landingExitTarget -ne [Int64]$landingRecord.normal_epilogue_offset) { throw 'C3.2.2-A landing does not rejoin the normal owner epilogue.' }
     $bodyRspMod16 = [int]((8 - ([int]$ownerRow.total_stack_delta_bytes % 16) + 16) % 16)
     if ($bodyRspMod16 -ne 0 -or ([int]$landingRecord.call_stack_allocation_bytes % 16) -ne 0) { throw 'C3.2.2-A owner body/call stack alignment invariant failed.' }
+    $frameSetOperations = @($ownerRow.prologue_operations | Where-Object { [string]$_.kind -ceq 'set_frame_pointer' })
+    $stackAllocationOperations = @($ownerRow.prologue_operations | Where-Object { [string]$_.kind -ceq 'alloc_stack' })
+    $framePushOperations = @($ownerRow.prologue_operations | Where-Object { [string]$_.kind -ceq 'push_nonvol' -and [string]$_.register -ceq 'RBP' })
+    if ($frameSetOperations.Count -ne 1 -or $stackAllocationOperations.Count -ne 1 -or $framePushOperations.Count -ne 1 -or
+        [UInt64]$frameSetOperations[0].immediate -ne 240 -or [UInt64]$stackAllocationOperations[0].immediate -ne 4448 -or
+        [string]$frameSetOperations[0].register -cne 'RBP' -or [Int64]$framePushOperations[0].instruction_start -ne 0) {
+        throw 'C3.2.2-A owner prologue ledger does not establish the frozen RBP/240 fixed-allocation frame contract.'
+    }
+    $frameAssignmentOffset = [int]$frameSetOperations[0].instruction_start
+    $stackAllocationOffset = [int]$stackAllocationOperations[0].instruction_start
+    $frameAssignmentFileOffset = 0x400 + $frameAssignmentOffset
+    $stackAllocationFileOffset = 0x400 + $stackAllocationOffset
+    if ($frameAssignmentOffset -lt 0 -or ($frameAssignmentFileOffset + 8) -gt $landingImageBytes.Length -or
+        $stackAllocationOffset -lt 0 -or ($stackAllocationFileOffset + 7) -gt $landingImageBytes.Length) {
+        throw 'C3.2.2-A prologue frame/stack instruction bytes escape the final raw PE.'
+    }
+    $frameAssignmentBytesHex = ([BitConverter]::ToString([byte[]]$landingImageBytes[$frameAssignmentFileOffset..($frameAssignmentFileOffset+7)])).Replace('-','').ToLowerInvariant()
+    $stackAllocationBytesHex = ([BitConverter]::ToString([byte[]]$landingImageBytes[$stackAllocationFileOffset..($stackAllocationFileOffset+6)])).Replace('-','').ToLowerInvariant()
+    if ($frameAssignmentBytesHex -cne '488d ac24f0000000'.Replace(' ','') -or $stackAllocationBytesHex -cne '4881ec60110000' -or
+        $landingImageBytes[0x400] -ne 0x55) {
+        throw 'C3.2.2-A raw owner prologue does not push RBP, allocate 4448 bytes, and establish RBP=RSP+240.'
+    }
     $landingSha = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
     $landingReport = [pscustomobject][ordered]@{
         schema_version=1; milestone='NC.3B.4C.3.2.2-A'
@@ -2994,6 +3016,13 @@ if ($script:NativeSehLandingContractTestEnabled) {
         owner_prologue_end_offset=[int]$ownerRow.prologue_end_offset; owner_normal_epilogue_start_offset=[int]$ownerRow.normal_epilogue_start_offset
         owner_total_stack_delta_bytes=[int]$ownerRow.total_stack_delta_bytes
         frame_register=5; frame_register_offset_bytes=240
+        owner_frame_register_assignment_offset=$frameAssignmentOffset
+        owner_frame_register_assignment_bytes_hex=$frameAssignmentBytesHex
+        owner_stack_allocation_offset=$stackAllocationOffset
+        owner_stack_allocation_bytes_hex=$stackAllocationBytesHex
+        owner_establisher_frame_relation='RBP_MINUS_240'
+        landing_stack_base_source='TARGET_FRAME_ESTABLISHER_FRAME'
+        landing_rsp_equals_establisher_frame=$true
         runtime_function_index=[int]$landingLinkedRows[0].runtime_function_index
         runtime_function_begin_rva=('0x{0:X8}' -f [UInt32]$landingLinkedRows[0].begin_rva)
         runtime_function_end_rva=('0x{0:X8}' -f [UInt32]$landingLinkedRows[0].end_rva)
