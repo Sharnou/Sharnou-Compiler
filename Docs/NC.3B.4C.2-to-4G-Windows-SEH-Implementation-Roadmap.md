@@ -1,8 +1,8 @@
 # NC.3B.4C.2 through NC.3B.4G — Windows x64 SEH implementation and qualification roadmap
 
-**Status:** C1, C2A AND C2B.1 ARE EXACT-HEAD WINDOWS-CI-QUALIFIED; C2B.2 IMPLEMENTATION CANDIDATE IS OPEN, NOT YET WINDOWS-QUALIFIED; C2C IS BLOCKED  
+**Status:** C1, C2A, C2B.1 AND C2B.2 ARE EXACT-HEAD WINDOWS-CI-QUALIFIED; C2C IMPLEMENTATION CANDIDATE GENERATED; C2C WINDOWS QUALIFICATION PENDING  
 **Repository:** Sharnou/Sharnou-Compiler  
-**Qualified implementation parent:** C2B.1 exact candidate `4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a` (C2B.1 is chained from qualified C2A)  
+**Current qualified parent:** C2B.2 exact candidate `e124473d9d7402dd977ce30bf5192c56f3125cbd` (the C2C implementation branch starts directly from this qualified head)  
 **C1 PR:** [#172](https://github.com/Sharnou/Sharnou-Compiler/pull/172), OPEN / DRAFT / UNMERGED  
 **Normative architecture:** [NC.3B.4A](NC.3B.4A-Windows-SEH-Architecture-and-Normative-Specification.md)
 
@@ -102,43 +102,47 @@ The Sharnou compiler now has a strictly opt-in test-only lowering bound to exact
 ### 2.2.2 C2B.2 — Load/resolve/execute the generated raise and observe the original exception
 
 **Tracking:** [Issue #185](https://github.com/Sharnou/Sharnou-Compiler).  
-**Parent:** exact C2B.1 head `4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a`.  
-**Status:** IMPLEMENTATION CANDIDATE GENERATED ON `nc/nc-3b-4c-2b2-windows-raiseexception-debug-r2`; WINDOWS PUSH/PR QUALIFICATION PENDING; C2C BLOCKED.
+**Qualified exact source/workflow head:** `e124473d9d7402dd977ce30bf5192c56f3125cbd`.  
+**Implementation PR:** [#188](https://github.com/Sharnou/Sharnou-Compiler/pull/188), OPEN / DRAFT / UNMERGED.  
+**Status:** COMPLETE — EXACT-HEAD WINDOWS-QUALIFIED.
 
-**Status:** IMPLEMENTATION CANDIDATE GENERATED ON `nc/nc-3b-4c-2b2-windows-raiseexception-debug-r2`; WINDOWS PUSH/PR QUALIFICATION PENDING; C2C BLOCKED.
+Both independent Windows Server 2025 AMD64 workflows passed on the same exact head:
 
-### Candidate implementation record — 2026-12-05
+- Push [47484592346](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47484592346): 34/34 successful steps; zero failed and zero skipped steps; C2B.2 assertions 15 PASS / 0 FAIL.
+- Pull request [47484596248](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47484596248): 34/34 successful steps; zero failed and zero skipped steps; C2B.2 assertions 15 PASS / 0 FAIL.
 
-The first implementation candidate adds:
+The exact-head evidence archives were downloaded and independently hash-checked:
 
-- `Tests/Test-NC3B4C2B2WindowsRaiseException.ps1`: exact C2B.1 raw-PE/image admission; loader-only no-raise child control; isolated native child execution of the exact exported owner; Windows debugger event capture/forwarding; child-local envelope read with `ReadProcessMemory`; loader-resolved IAT comparison; child and parent process evidence.
-- `Schemas/NC3B/NC3B4C2B2-Windows-RaiseException-Evidence-v1.schema.json` and `Tests/Validate-NC3B4C2B2Evidence.py`: closed evidence fields, exact-head checks, first-/last-chance ordering and continuation, module/IAT/owner-export address bounds, parent survival, child termination and disabled-boundary checks.
-- `.github/workflows/nc3b4c2b2-windows-raiseexception-debug.yml`: Windows Server 2025 AMD64 exact-head workflow chained to C2B.1 and retaining the predecessor Windows suites.
-- `Docs/NC.3B.4C.2B.2-Windows-RaiseException-Debugger-Qualification.md`: test protocol and acceptance boundary.
+- Push artifact ID `15917611970`, ZIP SHA-256 `b4c62b0718815c5ade422f0437a06edc9dc9354318b23e3ce27be6e544632041`; embedded evidence SHA-256 `605236b7ab6fc8adfe5f2b8c2a59b1c0455605cb96e88e25cef37e6a99a7a626`.
+- PR artifact ID `15918146218`, ZIP SHA-256 `961072c17be1ecec3ac0d86ac12f5f92a64483f8ca2ed6b4b32d8b8ffc04851b`; embedded evidence SHA-256 `8834e402524e8338aae67c78395f500cd5ef11b0bc369a6b0134bce3c9efea10`.
 
-**Qualification status:** source candidate only. No Windows push or pull-request run has yet qualified this candidate; no native test was executed by the assistant in the generating session. Do not report C2B.2 PASS, do not mark C2B complete, and do not authorize C2C until both full exact-head workflows complete successfully on the same final commit with no required skips. The Windows workflow is the execution authority.
+Both embedded reports are schema-valid and bind source/workflow SHA to `e124473d9d7402dd977ce30bf5192c56f3125cbd`. The tests prove the actual loaded C2B.1 owner export and RaiseException IAT, native-worker first-/last-chance `0xE0530001` notifications, child-local SENV envelope, forwarding of both original exception events with `DBG_EXCEPTION_NOT_HANDLED`, child exit and parent survival.
 
-The implementation checks the child marker's PID against the debugger process ID; validates that the exported `PersonalityHandlerOwner` address belongs to the loaded image's `SizeOfImage`; proves the loaded IAT slot equals the Windows `RaiseException` export; verifies the exception's three arguments and reads the 24-byte SENV envelope from the paused child; forwards both first- and last-chance notifications as `DBG_EXCEPTION_NOT_HANDLED`; and records the nonzero child exit while the parent harness remains alive. It deliberately does not instrument or claim EHANDLER entry.
-
-### Required implementation
-
-- Use the C2B.1-generated DLL unchanged and verify its SHA-256 before loading it.
-- In an isolated child process, load the DLL through the Windows loader; independently prove the loaded module identity/base and that its actual RaiseException IAT slot is resolved to the Windows export. The parent must not substitute a P/Invoke call.
-- Invoke the exported Sharnou EHANDLER owner inside the child so the generated owner frame remains live at the raise site. The test fixture may use a parent debugger, but the Sharnou function itself must make the RaiseException call.
-- Capture the original first-chance exception debug event and prove the controlled contract: code `0xE0530001`, flags `EXCEPTION_NONCONTINUABLE`, three ULONG_PTR arguments, ABI tag, child-local envelope pointer and generation cookie. Validate the pointer only within the child address space.
-- Forward the original first-chance application exception to the OS with `DBG_EXCEPTION_NOT_HANDLED`; then record and forward the matching last-chance notification, child termination/exit, and parent process survival. Avoid making the test process itself the unhandled-exception target.
-- Filter loader breakpoints, unrelated debugger exceptions and test instrumentation using event code, thread identity and exact addresses. Do not claim the personality entry was observed.
-- Keep `handler_entry_observed=false`, `dispatcher_invocation_enabled=false`, `native_dispatch_enabled=false`, `catch_transfer_enabled=false` and `cleanup_execution_enabled=false` in the C2B.2 evidence.
-
-### Acceptance
-
-Both push and PR Windows AMD64 workflows must pass at the exact final head. Preserve the C2B.1 raw PE hash, final import table, callsite bytes and predecessor regressions. The C2B.2 report must bind the child image hash, loaded module base, resolved IAT address, exported owner invocation, original first-chance event payload, every debugger continuation result and child/parent exit status. C2B.2 proves exception generation and debugger observation only; it does not prove OS invocation of the personality.
+**Scope limit:** C2B.2 proves RaiseException execution and original exception observation. It does not prove EHANDLER entry. `handler_entry_observed=false`, dispatcher/native dispatch disabled, catch transfer disabled, cleanup disabled, and CPUID/XGETBV unexecuted. The evidence and acceptance record are preserved in issue #185 and PR #188.
 
 ## 3. NC.3B.4C.2C — Prove Windows frame-based dispatch enters the Sharnou EHANDLER
 
 **Tracking:** [Issue #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173)  
-**Prerequisites:** independently qualified C2A (#181), C2B.1 (#184) and C2B.2 (#185), each on exact source heads chained from C1.  
+**Prerequisites:** C2A (#181), C2B.1 (#184) and C2B.2 (#185) have each passed independent exact-head Windows qualification. Immediate C2B.2 implementation parent is `e124473d9d7402dd977ce30bf5192c56f3125cbd`.  
 **Purpose:** prove that a real software exception causes Windows to invoke the generated image's EHANDLER personality. Catch transfer is explicitly out of scope.
+
+### Current implementation candidate — 2026-12-05
+
+**Branch:** `nc/nc-3b-4c-2c-windows-handler-entry-int3`.  
+**Immediate parent:** exact C2B.2 qualified SHA `e124473d9d7402dd977ce30bf5192c56f3125cbd`.  
+**Implementation PR:** not yet opened at this roadmap update.  
+**Qualification:** NOT YET WINDOWS-QUALIFIED. The C2C harness, parser gate, closed evidence schema, Python exact-head validator, Windows workflow and this protocol document are being generated. No C2C Windows native test result is claimed.
+
+The current candidate provides:
+
+- Independent PE32+ AMD64 admission for .text/.idata/.pdata/.xdata, the single RaiseException import, the owner RUNTIME_FUNCTION, UNWIND_INFO version/flags, EHANDLER HandlerRVA and zero-scope 32-byte SHAR_EH_DATA, cross-checked against the native manifest, ledger, unwind manifest and PE link map.
+- A C2B.1 base-image case and a separately compiled recursive owner fixture whose compiler-ledger call graph proves one owner-to-owner self-call edge.
+- A parent debugger that identifies the exact loaded DLL path/base, computes `LoadedImageBase + HandlerRVA`, validates six loaded bytes against the raw PE, and writes INT3 to child memory only. It restores the original MOV byte, single-steps the handler leaf, verifies EAX=1 / `ExceptionContinueSearch`, and re-arms the breakpoint only for the remaining recursive frame.
+- Three child scenarios: no-raise control (0 entries), single owner frame (1 entry), and two simultaneously active recursive owner frames (2 entries).
+- A closed JSON evidence schema, Python exact-head/predecessor validator, PowerShell parser gate, Windows Server 2025 AMD64 exact-head push/PR workflow, and this qualification protocol.
+
+The candidate is deliberately not a catch-transfer implementation. It records test-fixture dispatcher/native entry enabled, while production dispatch, catch transfer, UHANDLER cleanup, CPUID and XGETBV remain disabled. Only a same-final-SHA Windows push/PR pass with zero skipped required steps and hash-inspected evidence can move C2C to QUALIFIED and authorize C3.
+
 
 ### Implementation
 
@@ -396,9 +400,9 @@ The NC.3B.4 C1-G chain is complete only when all of the following are true:
 | 4C.1 | WINDOWS CI PASS 41/41; open/draft PR | [PR #172](https://github.com/Sharnou/Sharnou-Compiler/pull/172) |
 | 4C.2A | WINDOWS CI PASS — 21/21 C2A assertions and 57/57 independent B3 verification on both exact-head runs; candidate [PR #183](https://github.com/Sharnou/Sharnou-Compiler/pull/183) remains OPEN / DRAFT / UNMERGED | [Issue #181](https://github.com/Sharnou/Sharnou-Compiler/issues/181) |
 | 4C.2B.1 | WINDOWS CI PASS — 23/23 emitter tests on both exact-head Windows runs; final DLL hash `04b0b40b0c4512a7725a7498f8fbadfbd199dba4b994f26ecf46aaabd4cd8ab2`; [PR #187](https://github.com/Sharnou/Sharnou-Compiler/pull/187) OPEN / DRAFT / UNMERGED | [Issue #184](https://github.com/Sharnou/Sharnou-Compiler/issues/184) |
-| 4C.2B.2 | IMPLEMENTATION CANDIDATE GENERATED; exact-head Windows push/PR qualification PENDING; requires first + last chance, actual IAT and child/parent evidence; no HandlerRVA entry claim | [Issue #185](https://github.com/Sharnou/Sharnou-Compiler/issues/185) |
-| 4C.2B complete | BLOCKED UNTIL 4C.2B.2 WINDOWS CI PASS | C2B.1 and C2B.2 must both qualify |
-| 4C.2C | BLOCKED ON 4C.2A, 4C.2B.1 AND 4C.2B.2 — debugger-observed Windows handler entry | [Issue #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
+| 4C.2B.2 | COMPLETE — exact-head Windows push/PR both SUCCESS on `e124473d9d7402dd977ce30bf5192c56f3125cbd`; 15/15 assertions each, zero failures/skips; PR #188 OPEN / DRAFT / UNMERGED | [Issue #185](https://github.com/Sharnou/Sharnou-Compiler/issues/185) |
+| 4C.2B complete | COMPLETE — C2B.1 and C2B.2 independently exact-head Windows-qualified | [Issue #182](https://github.com/Sharnou/Sharnou-Compiler/issues/182) |
+| 4C.2C | IMPLEMENTATION CANDIDATE GENERATED on `nc/nc-3b-4c-2c-windows-handler-entry-int3`; based on qualified C2B.2 SHA `e124473d9d7402dd977ce30bf5192c56f3125cbd`; exact-head Windows push/PR qualification PENDING | [Issue #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
 | 4C.2 complete | BLOCKED UNTIL 4C.2C WINDOWS CI PASS | C2A, C2B.1, C2B.2 and C2C must each qualify |
 | 4C.3 | BLOCKED ON C2 | [Issue #174](https://github.com/Sharnou/Sharnou-Compiler/issues/174) |
 | 4C.4 | BLOCKED ON C3 | [Issue #175](https://github.com/Sharnou/Sharnou-Compiler/issues/175) |
@@ -407,9 +411,10 @@ The NC.3B.4 C1-G chain is complete only when all of the following are true:
 | 4F | BLOCKED ON 4E | [Issue #178](https://github.com/Sharnou/Sharnou-Compiler/issues/178) |
 | 4G | BLOCKED ON 4F and frozen-regression availability | [Issue #179](https://github.com/Sharnou/Sharnou-Compiler/issues/179) |
 
-**Current executable candidate: NC.3B.4C.2B.2 (#185).** Its implementation branch starts from exact C2B.1-qualified head `4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a`. The candidate is not yet Windows-qualified. Require independent exact-head push and PR Windows Server 2025 AMD64 SUCCESS runs on the same final commit, no required skips, closed-schema evidence and raw artifact inspection. Do not claim HandlerRVA entry. After C2B.2 qualification, C2C #173 is the next eligible executable milestone; C3 remains blocked until C2A, C2B.1, C2B.2 and C2C all pass.
+**Current executable candidate: NC.3B.4C.2C (#173).** The implementation branch `nc/nc-3b-4c-2c-windows-handler-entry-int3` starts directly from C2B.2 qualified SHA `e124473d9d7402dd977ce30bf5192c56f3125cbd`. The candidate is not yet Windows-qualified. Require independent exact-head push and PR Windows Server 2025 AMD64 SUCCESS runs on the same final commit, zero required skips, schema-valid evidence and raw artifact inspection. Only after C2C passes may C3 #174 begin; catch transfer and cleanup remain outside C2C.
 
 - [C2B.2 test protocol and qualification boundary](NC.3B.4C.2B.2-Windows-RaiseException-Debugger-Qualification.md)
+- [C2C Windows HandlerRVA entry protocol and qualification boundary](NC.3B.4C.2C-Windows-HandlerEntry-Qualification.md)
 
 ## 12. Microsoft platform references
 
