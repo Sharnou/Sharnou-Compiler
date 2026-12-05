@@ -1001,7 +1001,7 @@ function Invoke-C2CDebuggedChild {
                         throw 'Personality MOV EAX,1 instruction did not retire with EAX=1.'
                     }
                     if($context.rsp -ne $handlerEntryRsp){throw 'MOV EAX,1 unexpectedly changed the personality entry RSP.'}
-                    $handlerStepPending=$false;$handlerReturnPending=$true;$instructionStepCount++
+                    $handlerStepPending=$false;$handlerReturnPending=$true;$instructionStepCount++;$singleStepCount++
                     $continueStatus=$dbgContinue
                     $eventRecord.handler_instruction_step_verified=$true
                     $eventRecord.instruction_step_index=$instructionStepCount
