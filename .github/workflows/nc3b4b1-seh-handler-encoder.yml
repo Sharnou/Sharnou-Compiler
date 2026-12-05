@@ -62,20 +62,7 @@ jobs:
         run: |
           & .\Tests\Test-NC3B4B1HandlerEncoder.ps1
           if(-not $?) { exit 1 }
-      - name: Preserve encoder, PE integration and independent verifier gates
-        shell: pwsh
-        run: |
-          & .\Tests\Test-NC3B3BUnwindEncoder.ps1
-          if(-not $?) { exit 1 }
-          & .\Tests\Test-NC3B3C-PeExceptionDirectory.ps1
-          if(-not $?) { exit 1 }
-          & .\Tests\Test-NC3B3DIndependentPEUnwindVerify.ps1
-          if(-not $?) { exit 1 }
-          & .\Tests\Test-NC3B3EWindowsOSUnwind.ps1
-          if(-not $?) { exit 1 }
-          & .\Tests\Test-NC3B3FUnwindIntegrationAcceptance.ps1
-          if(-not $?) { exit 1 }
-      - name: Preserve ownership, stack-probe, ABI and DLL gates
+      - name: Prepare prerequisite ownership, stack-probe, ABI and DLL PE fixtures
         shell: pwsh
         run: |
           & .\Tests\Test-NC3B3A-FunctionOwnership.ps1
@@ -89,6 +76,19 @@ jobs:
           & .\Tests\Test-PeDllHostInvocation.ps1
           if(-not $?) { exit 1 }
           & .\Tests\Test-StringPointerLengthAbi.ps1
+          if(-not $?) { exit 1 }
+      - name: Preserve unwind encoder, PE integration and OS-unwind gates
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3BUnwindEncoder.ps1
+          if(-not $?) { exit 1 }
+          & .\Tests\Test-NC3B3C-PeExceptionDirectory.ps1
+          if(-not $?) { exit 1 }
+          & .\Tests\Test-NC3B3DIndependentPEUnwindVerify.ps1
+          if(-not $?) { exit 1 }
+          & .\Tests\Test-NC3B3EWindowsOSUnwind.ps1
+          if(-not $?) { exit 1 }
+          & .\Tests\Test-NC3B3FUnwindIntegrationAcceptance.ps1
           if(-not $?) { exit 1 }
       - name: Preserve NC.3B.4A architecture contract
         shell: pwsh
