@@ -414,6 +414,85 @@ def independent_unwind_records(
     return records
 
 
+def verify_link_map(
+    image: PEImage,
+    pe_bytes: bytes,
+    sidecar: bytes,
+    manifest: dict[str, Any],
+    link_map: dict[str, Any],
+    ledger_bytes: bytes,
+    handler_map_bytes: bytes,
+    scope_map_bytes: bytes,
+    records: list[UnwindRecord],
+) -> None:
+    require(link_map.get("schema_version") == 3, "PE link-map: expected schema version 3")
+    require(link_map.get("machine") == "AMD64", "PE link-map: machine mismatch")
+    require(link_map.get("handler_data_profile") == "SHAR_EH_DATA_V1", "PE link-map: wrong HandlerData profile")
+    require(link_map.get("native_dispatch_enabled") is False, "PE link-map: native dispatch must remain disabled")
+    require(link_map.get("pe_sha256") == sha256(pe_bytes), "PE link-map: final PE SHA-256 mismatch")
+    require(link_map.get("source_commit") == manifest.get("source_commit"), "PE link-map: source commit differs from manifest")
+    require(manifest.get("scope_map_sha256") == sha256(scope_map_bytes), "manifest: scope-map source SHA-256 mismatch")
+    require(manifest.get("scope_map_size_bytes") == len(scope_map_bytes), "manifest: scope-map source size mismatch")
+    require(manifest.get("handler_map_sha256") == sha256(handler_map_bytes), "manifest: handler-map source SHA-256 mismatch")
+    require(manifest.get("source_ledger_sha256") == sha256(ledger_bytes), "manifest: ownership-ledger SHA-256 mismatch")
+    require(link_map.get("scope_map_sha256") == sha256(scope_map_bytes), "PE link-map: scope-map digest mismatch")
+    require(link_map.get("scope_map_size_bytes") == len(scope_map_bytes), "PE link-map: scope-map size mismatch")
+
+    text_bytes = image.rva_to_offset(image.text.virtual_address, image.text.virtual_size, image.text)
+    actual_text = checked_slice(image.data, text_bytes, image.text.virtual_size, ".text")
+    pdata_offset = image.rva_to_offset(image.exception_rva, image.exception_size, image.pdata)
+    pdata_bytes = checked_slice(image.data, pdata_offset, image.exception_size, ".pdata runtime-function table")
+    xdata_bytes = checked_slice(image.data, image.xdata.raw_pointer, image.xdata.virtual_size, ".xdata")
+    require(manifest.get("text_rva") == image.text.virtual_address, "manifest: .text RVA mismatch")
+    require(manifest.get("text_size_bytes") == image.text.virtual_size, "manifest: .text virtual size mismatch")
+    require(manifest.get("text_sha256") == sha256(actual_text), "manifest: .text SHA-256 mismatch")
+    require(link_map.get("runtime_function_table_sha256") == sha256(pdata_bytes), "PE link-map: .pdata runtime-function digest mismatch")
+    require(link_map.get("unwind_payload_sha256") == sha256(xdata_bytes), "PE link-map: .xdata payload digest mismatch")
+    require(manifest.get("binary_sha256") == sha256(sidecar), "manifest: sidecar SHA-256 mismatch")
+    require(manifest.get("binary_size_bytes") == len(sidecar), "manifest: sidecar byte size mismatch")
+
+    def section_tuple(section: Section) -> dict[str, int]:
+        return {
+            "rva": section.virtual_address,
+            "virtual_size": section.virtual_size,
+            "raw_pointer": section.raw_pointer,
+            "raw_size": section.raw_size,
+            "characteristics": section.characteristics,
+        }
+
+    require(link_map.get("text_section") == section_tuple(image.text), "PE link-map: .text section metadata mismatch")
+    expected_pdata = section_tuple(image.pdata) | {"sha256": sha256(pdata_bytes)}
+    expected_xdata = section_tuple(image.xdata) | {"sha256": sha256(xdata_bytes)}
+    require(link_map.get("pdata_section") == expected_pdata, "PE link-map: .pdata section metadata mismatch")
+    require(link_map.get("xdata_section") == expected_xdata, "PE link-map: .xdata section metadata mismatch")
+    require(
+        link_map.get("exception_directory")
+        == {"rva": image.exception_rva, "size": image.exception_size, "record_count": len(records)},
+        "PE link-map: exception-directory metadata mismatch",
+    )
+
+    entries = link_map.get("functions")
+    require(isinstance(entries, list) and len(entries) == len(records), "PE link-map: function count mismatch")
+    for index, (entry, record, meta) in enumerate(zip(entries, records, manifest["records"])):
+        require(entry.get("runtime_function_index") == index, f"link-map[{index}]: runtime-function index mismatch")
+        require(entry.get("function_id") == meta.get("function_id"), f"link-map[{index}]: function ID mismatch")
+        require(entry.get("symbol") == meta.get("symbol"), f"link-map[{index}]: symbol mismatch")
+        require(entry.get("begin_rva") == record.runtime.begin, f"link-map[{index}]: BeginAddress mismatch")
+        require(entry.get("end_rva") == record.runtime.end, f"link-map[{index}]: EndAddress mismatch")
+        require(entry.get("unwind_rva") == record.runtime.unwind, f"link-map[{index}]: UnwindData mismatch")
+        require(entry.get("unwind_sidecar_offset") == meta.get("sidecar_offset"), f"link-map[{index}]: sidecar offset mismatch")
+        require(entry.get("unwind_size_bytes") == record.length, f"link-map[{index}]: record size mismatch")
+        require(entry.get("unwind_sha256") == sha256(sidecar[meta["sidecar_offset"] : meta["sidecar_offset"] + record.length]), f"link-map[{index}]: record digest mismatch")
+        require(entry.get("handler_flags") == record.flags, f"link-map[{index}]: EH/UH flags mismatch")
+        require(entry.get("handler_symbol") == meta.get("handler_symbol"), f"link-map[{index}]: handler symbol mismatch")
+        require(entry.get("handler_rva") == record.handler_rva, f"link-map[{index}]: HandlerRVA mismatch")
+        require(entry.get("handler_rva_offset") == record.handler_rva_offset, f"link-map[{index}]: HandlerRVA offset mismatch")
+        require(entry.get("handler_data_offset") == meta.get("handler_data_offset"), f"link-map[{index}]: HandlerData offset mismatch")
+        require(entry.get("handler_data_size_bytes") == meta.get("handler_data_size_bytes"), f"link-map[{index}]: HandlerData size mismatch")
+        require(entry.get("handler_data_sha256") == meta.get("handler_data_sha256"), f"link-map[{index}]: HandlerData digest mismatch")
+        require(entry.get("handler_scope_count") == meta.get("handler_scope_count"), f"link-map[{index}]: scope count mismatch")
+
+
 def verify_scope_sources(
     records: list[UnwindRecord],
     manifest: dict[str, Any],
@@ -515,12 +594,29 @@ def run_mutation_tests(
     mutated_parser("wrong owner FunctionBeginRva", 20, struct.pack("<I", first.runtime.begin + 1))
     mutated_parser("nonzero Reserved", 28, struct.pack("<I", 1))
     mutated_parser("protected Begin before owner", 32, struct.pack("<I", first.runtime.begin - 1))
-    mutated_parser("empty Handler range", 40, struct.pack("<I", first.scopes[0].handler_begin))
+    mutated_parser("empty Handler range", 44, struct.pack("<I", first.scopes[0].handler_begin))
     mutated_parser("unknown scope Kind", 56, struct.pack("<H", 99))
     mutated_parser("nonzero scope Flags", 58, struct.pack("<H", 1))
     mutated_parser("root depth mismatch", 60, struct.pack("<H", 1))
     mutated_parser("invalid child parent index", 84, struct.pack("<I", 1))
-    mutated_parser("cleanup FilterRva nonzero", 80, struct.pack("<I", first.scopes[0].handler_begin))
+    cleanup_index = next(i for i, item in enumerate(first.scopes) if item.kind == 2)
+    mutated_parser(
+        "cleanup FilterRva nonzero",
+        32 + cleanup_index * 32 + 16,
+        struct.pack("<I", first.scopes[cleanup_index].handler_begin),
+    )
+    if len(first.scopes) > 1:
+        child_offset = 32 + 32
+        mutated_parser("parent must strictly contain child", child_offset, struct.pack("<I", first.scopes[0].protected_begin))
+        mutated_parser("child lexical depth mismatch", child_offset + 28, struct.pack("<H", first.scopes[0].depth + 2))
+        def duplicate_sibling_order() -> None:
+            payload = bytearray(first.handler_data or b"")
+            struct.pack_into("<I", payload, child_offset + 20, 0xFFFFFFFF)
+            struct.pack_into("<H", payload, child_offset + 28, 0)
+            struct.pack_into("<H", payload, child_offset + 30, first.scopes[0].order)
+            parse_scope_data(bytes(payload), function_begin=first.runtime.begin, function_end=first.runtime.end, text=image.text)
+        tests.append(("duplicate sibling Order", duplicate_sibling_order))
+    mutated_parser("FilterRva outside .text", 32 + 16, struct.pack("<I", 0x7FFFFFF0))
 
     passed = 0
     for name, action in tests:
@@ -587,6 +683,10 @@ def main() -> None:
     runtime_functions = image.functions()
     records = independent_unwind_records(image, runtime_functions, manifest, sidecar)
     verify_scope_sources(records, manifest, ledger, handler_map, scope_map, image)
+    verify_link_map(
+        image, pe_bytes, sidecar, manifest, link_map,
+        ledger_path.read_bytes(), handler_path.read_bytes(), scope_path.read_bytes(), records
+    )
     mutation_count = run_mutation_tests(
         pe_bytes,
         sidecar,
