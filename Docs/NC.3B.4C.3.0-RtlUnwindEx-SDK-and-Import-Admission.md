@@ -41,7 +41,7 @@ The sidecar `.native-seh-rtlunwindex-callsite.json` binds the exact source/workf
 
 `Tests/Test-NC3B4C3ApiImportAdmission.ps1` runs only on native Windows Server 2025 AMD64. It:
 1. captures the runner-selected SDK version and SHA-256 hashes of the actual `um/winnt.h` and `Winternl.h` files; requires SDK `10.0.26100.0`;
-2. extracts and checks the six-parameter `RtlUnwindEx` and four-parameter `RtlUnwind` declarations and records the owning SDK headers for `EXCEPTION_RECORD`, `CONTEXT` and `UNWIND_HISTORY_TABLE`;
+2. extracts every matching SDK `RtlUnwindEx` and `RtlUnwind` declaration, validates each occurrence, permits only the exact `PUNWIND_HISTORY_TABLE` / `PVOID` sixth-parameter spelling variants, requires a typed `PUNWIND_HISTORY_TABLE` declaration, and records occurrence/variant counts plus the owning SDK headers for `EXCEPTION_RECORD`, `CONTEXT` and `UNWIND_HISTORY_TABLE`;
 3. builds the real compiler-owned EHANDLER DLL and independently parses PE32+, section extents, Import Directory, descriptor, ILT, IAT, import-by-name records, exact callsite bytes and RIP-relative IAT target;
 4. invokes the independent Sharnou PE verifier with its closed C3.0 profile;
 5. loads the test DLL and `kernel32.dll` through .NET `NativeLibrary.Load`, obtains `Kernel32!RaiseException` and `Kernel32!RtlUnwindEx` through `NativeLibrary.GetExport` (the Windows loader's module/export resolution), and verifies that both live relocated IAT slots contain those exact export addresses; it releases both module references after the pointer comparisons;
@@ -49,7 +49,7 @@ The sidecar `.native-seh-rtlunwindex-callsite.json` binds the exact source/workf
 7. rebuilds the frozen C2B.1 one-import profile and a default no-import DLL, independently checks their actual PE bytes, and proves the default profile remains byte-deterministic;
 8. requires at least 20 malformed-import mutations to be rejected by the independent verifier.
 
-The evidence report is `Build/NC3B/SEH4C3/c3-api-import-admission-evidence.json`. The closed JSON Schema and independent Python validator recheck exact-head/predecessor binding, SDK header hashes, final PE hash, raw PE imports/callsites, C2C report hash, C2B.1/default PE profile hashes, and live IAT/export identity.
+The evidence report is `Build/NC3B/SEH4C3/c3-api-import-admission-evidence.json`. The closed JSON Schema and independent Python validator recheck exact-head/predecessor binding, SDK header hashes, exact canonical API signatures and their SHA-256 values, typed/opaque HistoryTable occurrence counts, final PE hash, raw PE imports/callsites, C2C report hash, C2B.1/default PE profile hashes, and live IAT/export identity.
 
 ## Qualification gate
 
@@ -73,3 +73,9 @@ C3.0 does not:
 - enable production dispatch, CPUID, or XGETBV.
 
 The two-symbol C3.0 profile is test-only. C2B.1's one-symbol RaiseException profile and the default import-free DynamicLibrary profile must remain independently accepted and unchanged. C3.1 scope selection, C3.2 actual OS-mediated transfer and C3.3 end-to-end qualification remain blocked until this gate passes.
+
+## SDK declaration multiplicity correction — 2026-12-05
+
+The first runtime SDK parser correctly found four `NTSYSAPI VOID NTAPI RtlUnwindEx` declarations in the installed `winnt.h`, so an exactly-one-textual-match rule was too strict. A second candidate then established that the occurrences normalize to two variants: the public typed `PUNWIND_HISTORY_TABLE HistoryTable` form and a `PVOID HistoryTable` spelling. The corrected parser no longer treats repeated architecture-guarded declarations as duplicates that may be ignored. It validates every match, requires the first five parameters in the exact order and types, admits only those two sixth-argument pointer forms, requires at least one typed history-table declaration, and records occurrence counts. The evidence's canonical `RtlUnwindEx` signature and signature hash use the documented typed form. `RtlUnwind` remains a separately checked exact four-parameter alternative. The independent Python validator recomputes both declaration hashes and checks the closed counts/variant rule.
+
+This refinement does not invoke `RtlUnwindEx`, does not decide the later catch target, and does not enable control transfer. C3.0 remains NOT YET WINDOWS-QUALIFIED until the corrected final head passes both exact-head Windows workflows and both artifacts are inspected.
