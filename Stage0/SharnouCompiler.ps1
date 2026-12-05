@@ -1985,7 +1985,7 @@ if ($codeBytes.Length -le 0) { throw 'Generated .text section is empty.' }
 if ($script:OutputKind -eq 'DynamicLibrary') {
     $dllIatFixups = @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' })
     if ($script:SehRaiseExceptionTestEnabled) {
-        if ($dllIatFixups.Count -ne 1 -or [int]$dllIatFixups[0].TargetOffset -ne 0x80) { throw 'C2B DLL profile must contain exactly one IAT call to the reserved RaiseException slot at .idata+0x70.' }
+        if ($dllIatFixups.Count -ne 1 -or [int]$dllIatFixups[0].TargetOffset -ne 0x80) { throw 'C2B DLL profile must contain exactly one IAT call to the reserved RaiseException slot at .idata+0x80.' }
     } elseif ($dllIatFixups.Count -gt 0) {
         throw 'DynamicLibrary output cannot contain OS-import call fixups in EXPORTED-1; console, file, window, thread, and graphics runtime calls are not allowed.'
     }
@@ -2125,7 +2125,7 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 # stay stable within .idata. Lookup tables use the disjoint 0x500-0x610 range;
 # no lookup table may overlap any IAT slot or import-by-name string. Emit-CallIat rebases target RVAs after section placement.
 $idata = [byte[]]::new($idataLength)
-# DLL images have no OS imports in EXPORTED-1. The historical EXE import map is unchanged.
+# Default DLL images remain import-free; C2B is an explicit one-import diagnostic profile. The EXE import map is unchanged.
 $descriptorBase = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0x700 }
 $importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { if ($script:SehRaiseExceptionTestEnabled) { 0x28 } else { 0 } } else { 0xB4 }
 if ($importDirectorySize -gt 0 -and ($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
