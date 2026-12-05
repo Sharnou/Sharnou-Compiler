@@ -23,6 +23,8 @@ $script:SehRaiseExceptionOwnerSymbol = ''
 $script:SehRaiseExceptionOwnerFunctionId = ''
 if ($script:SehRaiseExceptionTestEnabled -and -not $script:NativeSehPersonalityEnabled) { throw '-EnableNativeSehRaiseExceptionTest requires -EnableNativeSehPersonality.' }
 if ($script:SehRaiseExceptionTestEnabled -and $OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehRaiseExceptionTest is supported only with -OutputKind DynamicLibrary.' }
+if ($script:SehRaiseExceptionTestEnabled -and ([string]::IsNullOrWhiteSpace($UnwindHandlerMapPath) -or -not (Test-Path -LiteralPath $UnwindHandlerMapPath -PathType Leaf))) { throw 'C2B requires an existing EHANDLER map before code generation.' }
+if ($script:SehRaiseExceptionTestEnabled -and ([string]::IsNullOrWhiteSpace($UnwindScopeMapPath) -or -not (Test-Path -LiteralPath $UnwindScopeMapPath -PathType Leaf))) { throw 'C2B requires an existing zero-scope map before code generation.' }
 $script:NativeSehLeafDefinitions = @()
 if ($script:NativeSehPersonalityEnabled) {
     if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehPersonality is supported only with -OutputKind DynamicLibrary.' }
@@ -1850,6 +1852,17 @@ $script:FunctionIndex = 0
 $script:SourceDisplay = $sourceFullPath
 $rootModule = Load-Module -Path $sourceFullPath -IsRoot $true
 foreach ($module in $script:Modules) { $script:SourceDisplay = $module.Path; Collect-FunctionHeaders -Module $module }
+if ($script:SehRaiseExceptionTestEnabled) {
+    $preflightHandlerMap = Get-Content -LiteralPath $UnwindHandlerMapPath -Raw | ConvertFrom-Json
+    $preflightHandlers = @($preflightHandlerMap.handlers)
+    if ($preflightHandlers.Count -ne 1 -or [string]$preflightHandlers[0].handler_kind -cne 'EHANDLER' -or [string]$preflightHandlers[0].handler_symbol -cne 'SharnouSehPersonality') { throw 'C2B requires exactly one EHANDLER map entry targeting the C1 SharnouSehPersonality before code generation.' }
+    $preflightOwnerSymbol = [string]$preflightHandlers[0].function_symbol
+    $preflightOwners = @($script:Functions.Values | Where-Object { [string]$_.Name -ceq $preflightOwnerSymbol -and [bool]$_.Exported })
+    if ($preflightOwners.Count -ne 1) { throw 'C2B EHANDLER owner must resolve to exactly one exported Sharnou function before code generation.' }
+    $preflightScopeMap = Get-Content -LiteralPath $UnwindScopeMapPath -Raw | ConvertFrom-Json
+    $preflightScopeOwners = @($preflightScopeMap.functions | Where-Object { [string]$_.function_symbol -ceq $preflightOwnerSymbol })
+    if (@($preflightScopeMap.functions).Count -ne 1 -or $preflightScopeOwners.Count -ne 1 -or @($preflightScopeOwners[0].scopes).Count -ne 0) { throw 'C2B requires exactly one explicit zero-scope owner entry before code generation.' }
+}
 $exportedFunctions = @($script:Functions.Values | Where-Object { $_.Exported })
 if ($script:OutputKind -eq 'Executable' -and ($exportedFunctions.Count -gt 0 -or $script:NativeSehPersonalityEnabled)) {
     Throw-SourceError -Line 1 -Column 1 -Message 'Dynamic-library exports and the native SEH personality profile require -OutputKind DynamicLibrary.'
@@ -1942,7 +1955,7 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
 }
 
 if ($script:SehRaiseExceptionTestEnabled) {
-    if ($script:SehRaiseExceptionCallCount -ne 1) { throw 'C2B test profile requires exactly one sh_seh_raise_exception call.' }
+    if ($script:SehRaiseExceptionCallCount -ne 1) { throw 'C2B test profile requires exactly one sh_seh_raise_test() call.' }
     if ([string]::IsNullOrWhiteSpace($UnwindHandlerMapPath) -or -not (Test-Path -LiteralPath $UnwindHandlerMapPath -PathType Leaf)) { throw 'C2B requires the exact EHANDLER map for the function containing RaiseException.' }
     if ([string]::IsNullOrWhiteSpace($UnwindScopeMapPath) -or -not (Test-Path -LiteralPath $UnwindScopeMapPath -PathType Leaf)) { throw 'C2B requires an explicit zero-scope map for its non-catching diagnostic owner.' }
     $c2bHandlerMap = Get-Content -LiteralPath $UnwindHandlerMapPath -Raw | ConvertFrom-Json
@@ -1991,7 +2004,7 @@ if ($codeBytes.Length -le 0) { throw 'Generated .text section is empty.' }
 if ($script:OutputKind -eq 'DynamicLibrary') {
     $dllIatFixups = @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' })
     if ($script:SehRaiseExceptionTestEnabled) {
-        if ($dllIatFixups.Count -ne 1 -or [int]$dllIatFixups[0].TargetOffset -ne 0x80) { throw 'C2B DLL profile must contain exactly one IAT call to the reserved RaiseException slot at .idata+0x70.' }
+        if ($dllIatFixups.Count -ne 1 -or [int]$dllIatFixups[0].TargetOffset -ne 0x80) { throw 'C2B DLL profile must contain exactly one IAT call to the reserved RaiseException slot at .idata+0x80.' }
     } elseif ($dllIatFixups.Count -gt 0) {
         throw 'DynamicLibrary output cannot contain OS-import call fixups in EXPORTED-1; console, file, window, thread, and graphics runtime calls are not allowed.'
     }
@@ -2131,7 +2144,7 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 # stay stable within .idata. Lookup tables use the disjoint 0x500-0x610 range;
 # no lookup table may overlap any IAT slot or import-by-name string. Emit-CallIat rebases target RVAs after section placement.
 $idata = [byte[]]::new($idataLength)
-# DLL images have no OS imports in EXPORTED-1. The historical EXE import map is unchanged.
+# Default DLL images remain import-free in EXPORTED-1; the C2B diagnostic import is explicit. The historical EXE import map is unchanged.
 $descriptorBase = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0x700 }
 $importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { if ($script:SehRaiseExceptionTestEnabled) { 0x28 } else { 0 } } else { 0xB4 }
 if ($importDirectorySize -gt 0 -and ($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
