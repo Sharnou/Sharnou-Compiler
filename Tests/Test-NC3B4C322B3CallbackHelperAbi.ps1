@@ -420,17 +420,16 @@ try{
         $homePositions.Add([int]$homeBeforeCall[0])
         $movePositions.Add([int]$moveBeforeCall[0])
     }
-    for($i=0;$i -lt 4;$i++){
-        if($movePositions[$i] -le $homePositions[$i]){throw 'A callback argument register transfer does not follow its corresponding full-width home reload.'}
-        if($i -gt 0 -and ($homePositions[$i] -le $homePositions[$i-1] -or $movePositions[$i] -le $movePositions[$i-1])){
-            throw 'Callback home reloads or register transfers are not in declaration order.'
-        }
-        if($i -lt 3 -and $movePositions[$i] -ge $homePositions[$i+1]){
-            throw 'Callback argument register transfer is not paired with its corresponding home reload.'
+    for($i=1;$i -lt 4;$i++){
+        if($homePositions[$i] -le $homePositions[$i-1] -or $movePositions[$i] -le $movePositions[$i-1]){
+            throw 'Callback must evaluate and marshal all four pointer arguments in declaration order.'
         }
     }
+    if($homePositions[3] -ge $movePositions[0]){
+        throw 'Callback must capture all four original qword pointer arguments before overwriting the Win64 argument registers.'
+    }
     if($movePositions[3] -ge $callFileOffset){throw 'The fourth argument register transfer does not precede CALL.'}
-    Record-Result 'Raw callback instructions reload saved pointers and marshal exact RCX/RDX/R8/R9 order' $true
+    Record-Result 'Raw callback instructions capture qword pointer values and marshal exact RCX/RDX/R8/R9 order' $true
 
     if($callFileOffset -lt 4 -or $callFileOffset+9 -gt $pe.Bytes.Length -or
        -not(Find-Bytes $pe.Bytes ($callFileOffset-4) 4 ([byte[]]@(0x48,0x83,0xEC,0x20)) ) -or
