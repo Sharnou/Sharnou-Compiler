@@ -946,6 +946,19 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                         if($null -eq $marker -or [UInt32]$marker.pid -ne $processId -or [UInt32]$marker.worker_thread_id -ne $eventTid){
                             throw 'C3.1 native owner worker marker does not bind the actual exception process/thread.'
                         }
+                        $markerBase=[UInt64]::Parse(([string]$marker.module_base_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
+                        $ownerExport=[UInt64]::Parse(([string]$marker.owner_export_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
+                        if($marker.dll_path -cne [IO.Path]::GetFullPath($Image.path) -or $markerBase -ne $targetBase -or
+                           $ownerExport -lt $targetBase -or $ownerExport -ge ($targetBase+[UInt64]$Image.image_size)){
+                            throw 'C3.1 child marker DLL path, module base or owner export is not bound to the exact loaded target image.'
+                        }
+                        if($marker.owner_call_mechanism -cne 'CREATE_THREAD_NATIVE_X64_ABI_TAIL_CALL' -or
+                           $marker.argument_abi -cne 'RCX=PTR;RDX=LEN;R8=PTR;R9=LEN' -or
+                           [int]$marker.threadproc_thunk_bytes -ne 24 -or
+                           [string]$marker.threadproc_thunk_sha256 -notmatch '^[a-f0-9]{64}$' -or
+                           [int]$marker.left_argument_bytes -lt 1 -or [int]$marker.right_argument_bytes -lt 1){
+                            throw 'C3.1 child marker does not prove the required four-slot native Win64 owner-call adapter.'
+                        }
                         if($marker.raiseexception_iat_target_hex -cne $marker.kernel32_raiseexception_export_hex){
                             throw 'C3.1 child loaded-image RaiseException IAT differs from the Kernel32 export.'
                         }
