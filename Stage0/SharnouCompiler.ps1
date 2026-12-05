@@ -1953,7 +1953,6 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         Add-BuiltinOccurrenceFromStatements -Statements $functionObject.BodyStatements -BuiltinName 'SehRaiseExceptionTest' -Matches $matches
         Add-BuiltinOccurrenceFromExpression -Node $functionObject.ReturnExpression -BuiltinName 'SehRaiseExceptionTest' -Matches $matches
         if ($matches.Count -gt 0 -and [string]$functionObject.Name -cne $script:NativeSehRaiseExceptionOwnerSymbol) { throw 'C2B.1 RaiseException intrinsic is permitted only inside the mapped EHANDLER owner function.' }
-        if ($matches.Count -gt 1) { throw 'C2B.1 permits exactly one RaiseException intrinsic call in the complete DLL.' }
         $raiseOccurrenceCount += $matches.Count
     }
     if ($raiseOccurrenceCount -ne 1) { throw 'C2B.1 requires exactly one sh_seh_raise_test() call in its EHANDLER owner function.' }
