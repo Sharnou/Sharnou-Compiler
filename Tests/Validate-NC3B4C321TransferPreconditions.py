@@ -195,8 +195,18 @@ def main()->None:
         getproc=kernel.GetProcAddress;getproc.argtypes=[ctypes.c_void_p,ctypes.c_char_p];getproc.restype=ctypes.c_void_p
         export=getproc(ctypes.c_void_p(kernel._handle),b"RtlUnwindEx")
         if not export or slot!=export: fail("independent Windows loader IAT pointer differs from Kernel32 export")
-        if u64(abi["iat_module_base_hex"],"module base")!=base or u64(abi["iat_slot_address_hex"],"IAT slot")!=slot_addr: fail("PowerShell and Python live IAT address evidence differs")
-        if u64(abi["iat_target_hex"],"IAT target")!=slot or u64(abi["kernel32_export_hex"],"Kernel32 export")!=export: fail("live IAT target evidence differs")
+        # PowerShell and Python are separate processes with independent ASLR
+        # placements. Absolute module/slot/export addresses must therefore NOT be
+        # compared across processes. Recompute the PowerShell-side arithmetic and
+        # export equality internally, then independently prove this process's own
+        # relocated slot equals this process's Kernel32 export.
+        ps_base=u64(abi["iat_module_base_hex"],"PowerShell module base")
+        ps_slot=u64(abi["iat_slot_address_hex"],"PowerShell IAT slot")
+        ps_target=u64(abi["iat_target_hex"],"PowerShell IAT target")
+        ps_export=u64(abi["kernel32_export_hex"],"PowerShell Kernel32 export")
+        if ps_base+iat>0xffffffffffffffff or ps_base+iat!=ps_slot: fail("PowerShell live IAT slot is not module-base plus raw IAT RVA")
+        if not ps_target or ps_target!=ps_export: fail("PowerShell live IAT target does not equal its Kernel32 export")
+        if base+iat>0xffffffffffffffff or slot_addr!=base+iat or slot!=export: fail("independent Python-process live IAT does not equal its Kernel32 export")
     finally:
         del image;del kernel
 
