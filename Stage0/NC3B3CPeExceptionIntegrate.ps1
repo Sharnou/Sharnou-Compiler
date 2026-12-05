@@ -268,7 +268,6 @@ for($i=0;$i -lt $runtimeRecords.Count;$i++) {
     }
     if([int]$manifest.schema_version -eq 3){
         $functionMapEntry | Add-Member -NotePropertyName handler_data_offset -NotePropertyValue $record.handler_data_offset
-        $functionMapEntry | Add-Member -NotePropertyName handler_data_offset -NotePropertyValue $record.handler_data_offset
         $functionMapEntry | Add-Member -NotePropertyName handler_data_size_bytes -NotePropertyValue $record.handler_data_size_bytes
         $functionMapEntry | Add-Member -NotePropertyName handler_data_sha256 -NotePropertyValue $record.handler_data_sha256
         $functionMapEntry | Add-Member -NotePropertyName handler_scope_count -NotePropertyValue $record.handler_scope_count
