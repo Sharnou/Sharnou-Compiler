@@ -13,17 +13,17 @@ $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $buildRoot = Join-Path $repoRoot 'Build\NC3B\SEH4C2B2'
 $parentReportPath = Join-Path $buildRoot 'c2b2-windows-raiseexception-evidence.json'
 $sourceHead = (git -C $repoRoot rev-parse HEAD).Trim()
-$applicationException = [UInt32]0xE0530001
+$applicationException = [UInt32]::Parse('E0530001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $noncontinuable = [UInt32]1
 $abiTag = [UInt64]::Parse('534841524E4F5531',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $generationCookie = [UInt64]::Parse('C2B1000000000001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $dbgContinue = [UInt32]0x00010002
-$dbgExceptionNotHandled = [UInt32]0x80010001
+$dbgExceptionNotHandled = [UInt32]::Parse('80010001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $debugOnlyThisProcess = [UInt32]0x00000002
 $exceptionDebugEvent = 1
 $exitProcessDebugEvent = 5
 $loadDllDebugEvent = 6
-$exceptionBreakpoint = [UInt32]0x80000003
+$exceptionBreakpoint = [UInt32]::Parse('80000003',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 
 function New-NativeMethods {
     $assemblyName = [Reflection.AssemblyName]::new('SharnouC2B2NativeMethods')
@@ -163,6 +163,13 @@ function Quote-WindowsArgument {
     if ($backslashes -gt 0) { $null = $builder.Append([string]([char]92) * (2 * $backslashes)) }
     $null = $builder.Append('"')
     return $builder.ToString()
+}
+
+function Read-U32FromBuffer {
+    param([IntPtr]$Buffer,[int]$Offset)
+    $bytes = [byte[]]::new(4)
+    [Runtime.InteropServices.Marshal]::Copy([IntPtr]::Add($Buffer,$Offset),$bytes,0,4)
+    return [BitConverter]::ToUInt32($bytes,0)
 }
 
 function Read-U64FromBuffer {
@@ -346,7 +353,7 @@ function Invoke-DebuggedChild {
                 $eventRecord.module_base_hex = ('0x{0:X16}' -f $base)
             }
             elseif ($eventCode -eq $exceptionDebugEvent) {
-                $exceptionCode = [UInt32][Runtime.InteropServices.Marshal]::ReadInt32($debugEvent,16)
+                $exceptionCode = Read-U32FromBuffer $debugEvent 16
                 $exceptionFlags = [UInt32][Runtime.InteropServices.Marshal]::ReadInt32($debugEvent,20)
                 $exceptionAddress = [UInt64][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,32)
                 $parameterCount = [UInt32][Runtime.InteropServices.Marshal]::ReadInt32($debugEvent,40)
@@ -422,7 +429,7 @@ function Invoke-DebuggedChild {
                 }
             }
             elseif ($eventCode -eq $exitProcessDebugEvent) {
-                $exitCode = [UInt32][Runtime.InteropServices.Marshal]::ReadInt32($debugEvent,16)
+                $exitCode = Read-U32FromBuffer $debugEvent 16
                 $eventRecord.exit_code = ('0x{0:X8}' -f $exitCode)
                 $exitSeen = $true
             }
