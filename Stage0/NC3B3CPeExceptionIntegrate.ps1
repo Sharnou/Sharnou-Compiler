@@ -211,7 +211,6 @@ foreach($record in $records) {
         handler_flags=$handlerFlags;handler_symbol=$handlerSymbol;handler_rva=$handlerRva
         handler_rva_offset=$(if($handlerFlags -eq 0){$null}else{$handlerRvaOffset})
         handler_data_offset=$(if($null -eq $handlerDataInfo){$null}else{$handlerRvaOffset+4})
-        handler_data_offset=$(if($null -eq $handlerDataInfo){$null}else{$handlerRvaOffset+4})
         handler_data_size_bytes=$(if($null -eq $handlerDataInfo){$null}else{$handlerDataInfo.total_size_bytes})
         handler_data_sha256=$(if($null -eq $handlerDataInfo){$null}else{$handlerDataInfo.sha256})
         handler_scope_count=$(if($null -eq $handlerDataInfo){$null}else{$handlerDataInfo.scope_count})
