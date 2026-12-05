@@ -1359,3 +1359,44 @@ REA remains mandatory before copying/adapting/redistributing any external source
 ### NC.3B exact candidate cross-gate rerun
 
 Exact current candidate head 2e303b5f27ca2da9a527b2a68dd23fbf015bebc1 passed Windows run [47354563013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47354563013): NC.3A contract 62/62; R2.6 170/170; R2.7.1–R2.7.10 158/158; frozen Stage 7A 23/23; NC.3B.1 stack probe 4/4; exact-head evidence binding 124/124. Artifact 15851541082 (12,205 bytes; SHA-256 08bca1aad403d38e7a4060ffb524642a85821ec512c2632ce5323966f26b9fd1). The branch's latest code/native readiness status is **NC.3B NO_GO_FOR_CPUID_EXECUTION**; the remaining blockers are RBX preservation, Windows x64 unwind policy and wire ABI. Stack probing is fixed for the tested 0x36A0 frame. NC.3B.2 RBX ABI proof is the next executable target.
+
+
+## NC.3B.4 — Windows x64 SEH implementation and qualification (2026-12-05)
+
+**Current implementation branch:** `nc/nc-3b-4c-1-native-seh-personality`, C1 exact head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`.  
+**Next-milestone roadmap:** [NC.3B.4C.2–4G implementation roadmap](NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md).
+
+### Qualified and open predecessor chain
+
+- 4A architecture/normative specification: PR #167, OPEN / DRAFT / UNMERGED; document present. This plan does not infer a separate 4A workflow result.
+- 4B.1 encoder: PR #168, OPEN / DRAFT / UNMERGED; same-head rerun 46/46.
+- 4B.2 handler-data serializer: PR #169, OPEN / DRAFT / UNMERGED; same-head rerun 74/74.
+- 4B.3 independent raw-PE verifier: PR #170, OPEN / DRAFT / UNMERGED; same-head rerun 32/32 and 22 mutation rejections.
+- 4B.4 Windows RtlVirtualUnwind: PR #171, OPEN / DRAFT / UNMERGED; same-head rerun 42/42.
+- 4C.1 native personality ABI: PR #172, OPEN / DRAFT / UNMERGED; exact-head Windows run [47464161081](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47464161081) SUCCESS, 41/41, source/workflow head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`; artifact 15908777508, SHA-256 `fc67c60febbf3316a0de961e5e6992867e87043009e927e2a92dc3ff2ad26cd8`.
+
+C1 proves direct callback ABI, register placement, stack alignment, 32-byte shadow-space coverage and PE export ownership. It explicitly does not invoke Windows exception dispatch, raise an exception, select a catch, transfer control or execute cleanup.
+
+### Next milestones
+
+| Milestone | Target | Status / tracking |
+|---|---|---|
+| 4C.2 | Real RaiseException -> Windows EHANDLER invocation, observed by isolated debugger trace; no catch transfer | NOT STARTED — [#173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
+| 4C.3 | Validated catch target and documented OS-mediated unwind transfer; inspect actual final PE imports | BLOCKED ON C2 — [#174](https://github.com/Sharnou/Sharnou-Compiler/issues/174) |
+| 4C.4 | UHANDLER cleanup across exited frames, ordered exactly once | BLOCKED ON C3 — [#175](https://github.com/Sharnou/Sharnou-Compiler/issues/175) |
+| 4D | Versioned exception envelope, reference ownership, catch lifetime, rethrow and terminal release | BLOCKED ON C4 — [#176](https://github.com/Sharnou/Sharnou-Compiler/issues/176) |
+| 4E | Typed catch matching, nested lexical scopes and deterministic filters | BLOCKED ON 4D — [#177](https://github.com/Sharnou/Sharnou-Compiler/issues/177) |
+| 4F | Same-process cross-module propagation under one exact runtime ABI, with module leases | BLOCKED ON 4E — [#178](https://github.com/Sharnou/Sharnou-Compiler/issues/178) |
+| 4G | Security mutation, bounded stress/fuzz and full exact-head regression closure | BLOCKED ON 4F and frozen-baseline presence — [#179](https://github.com/Sharnou/Sharnou-Compiler/issues/179) |
+
+Each milestone requires its own child branch from the exact qualified predecessor, PR and exact-head Windows x64 evidence. Keep PRs OPEN / DRAFT / UNMERGED until reviewed. No branch in this chain authorizes default-branch promotion, release, compiler-baseline replacement, CPUID or XGETBV.
+
+### Critical engineering decisions and gates
+
+- C2 uses an isolated child plus documented debugger events: the original application exception continues to Windows with DBG_EXCEPTION_NOT_HANDLED; only the exact test-only breakpoint at the generated personality RVA is consumed with DBG_CONTINUE. The event transcript must prove the OS entered the handler. A direct callback call, VEH or unhandled-filter substitute is not acceptable.
+- C3 must select a catch target and transfer by a documented Windows unwind API. Microsoft Learn lists RtlUnwind and RtlUnwindEx with Kernel32.dll/Kernel32.lib requirements, but source declarations do not establish the final link. Inspect and hash the actual generated PE import directory; reject an undocumented/direct NTDLL import or any discrepancy.
+- C4 separately proves EH/UH phase handling and the exactly-once cleanup order; ordinary return cleanup remains distinct.
+- 4D defines object lifetime and rethrow. 4E defines type identity/search order. 4F adds module identity and unload leases. 4G alone integrates adversarial, stress and frozen regression closure.
+- The M1-M6 83-case suite must be present and byte-verified before 4G can claim frozen-baseline parity. If it is absent, 4G remains blocked for that condition; do not synthesize or adapt it.
+- Preserve the 4A v1 exclusions: no MSVC C++ EH interoperability, ARM64, kernel mode, VEH replacement, CHAININFO, dynamic function tables, hardware-fault translation, nested/collided Windows dispositions, cross-thread or cross-process exception transport.
+
