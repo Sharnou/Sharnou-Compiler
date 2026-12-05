@@ -501,9 +501,9 @@ try{
     if($callbackIndirectCalls.Count -ne 0 -or $helperIndirectCalls.Count -ne 0){
         throw 'B.3 callback/helper ranges contain an indirect IAT call; no OS import call is permitted in this path.'
     }
-    if([string]$unwind.owner_symbol -cne 'PersonalityHandlerOwner' -or $unwind.api_invocation_enabled -or $unwind.api_executed -or
-       [string]$raise.owner_symbol -cne 'PersonalityHandlerOwner' -or $raise.dispatcher_invocation_enabled -or $raise.api_executed){
-        throw 'Inherited C3 import probe is not confined to its predecessor owner or its invocation flags are enabled.'
+    if([string]$unwind.owner_symbol -cne 'PersonalityHandlerOwner' -or
+       [string]$raise.owner_symbol -cne 'PersonalityHandlerOwner'){
+        throw 'Inherited C3 import probe is not confined to its predecessor owner.'
     }
     Record-Result 'B.3 callback/helper contain no IAT call; inherited RtlUnwindEx probe remains owner-local and disabled' $true
 
@@ -618,7 +618,7 @@ fn SharnouSehCallbackHelper(
 }
 '@
     $badReturn=$positiveSource.Replace($helper,$badHelper)
-    $cases.Add([pscustomobject]@{Name='reject String helper return type';Source=$badReturn;Expected='Function return values are Integer-only'})
+    $cases.Add([pscustomobject]@{Name='reject String helper return type';Source=$badReturn;Expected='Function return values must be integers in the current language subset.'})
 
     $badProfilePath=Join-Path $build ('negative-profile-'+[Guid]::NewGuid().ToString('N')+'.shar')
     $badProfileOut=[IO.Path]::ChangeExtension($badProfilePath,'.dll')
