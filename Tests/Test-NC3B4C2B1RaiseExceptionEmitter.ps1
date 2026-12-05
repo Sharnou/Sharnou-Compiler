@@ -97,6 +97,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  }
  & $verifier -Path $dllPath -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport
  if(-not $?){throw 'Independent Sharnou PE verifier rejected the C2B.1 one-import DLL profile.'}
+ $expectedExceptionCode=[UInt32]::Parse('E0530001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
  $pe=[IO.File]::ReadAllBytes($dllPath)
  $peOffset=[int](Read-U32 $pe 0x3C)
  if($pe[0] -ne 0x4D -or $pe[1] -ne 0x5A -or $pe[$peOffset] -ne 0x50 -or $pe[$peOffset+1] -ne 0x45){throw 'C2B.1 compiler output is not a valid raw PE image.'}
