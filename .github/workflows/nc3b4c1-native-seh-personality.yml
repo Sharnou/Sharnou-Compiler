@@ -323,13 +323,13 @@ jobs:
             Build/NC3B/SEH4B1/
             Build/NC3B/SEH4C1/
             Stage0/NC3B4C1NativePersonality.ps1
-Tests/Test-NC3B4C1NativePersonality.ps1
-Tests/Validate-NC3B4C1PersonalitySchemas.py
+            Tests/Test-NC3B4C1NativePersonality.ps1
+            Tests/Validate-NC3B4C1PersonalitySchemas.py
             Docs/NC.3B.4C.1-Native-Windows-x64-SEH-Personality-ABI.md
             Schemas/NC3B/Sharnou-SEH-Personality-ABI-v1.schema.json
-Schemas/NC3B/Sharnou-SEH-Personality-ABI-v1.json
+            Schemas/NC3B/Sharnou-SEH-Personality-ABI-v1.json
             Schemas/NC3B/Native-SEH-Personality-Manifest-v1.schema.json
-Schemas/NC3B/Native-SEH-Personality-Evidence-v1.schema.json
+            Schemas/NC3B/Native-SEH-Personality-Evidence-v1.schema.json
             Docs/NC.3B.4B.1-EHANDLER-UHANDLER-Encoder-Integration.md
             Docs/NC.3B.4B.2-SHAR-EH-DATA-V1-Serialization.md
             Docs/NC.3B.4B.3-Independent-Raw-PE-SEH-Data-Verifier.md
