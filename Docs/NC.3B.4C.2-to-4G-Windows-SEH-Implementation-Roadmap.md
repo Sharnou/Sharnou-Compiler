@@ -402,16 +402,19 @@ The NC.3B.4 C1-G chain is complete only when all of the following are true:
 | 4C.2B.1 | WINDOWS CI PASS — 23/23 emitter tests on both exact-head Windows runs; final DLL hash `04b0b40b0c4512a7725a7498f8fbadfbd199dba4b994f26ecf46aaabd4cd8ab2`; [PR #187](https://github.com/Sharnou/Sharnou-Compiler/pull/187) OPEN / DRAFT / UNMERGED | [Issue #184](https://github.com/Sharnou/Sharnou-Compiler/issues/184) |
 | 4C.2B.2 | COMPLETE — exact-head Windows push/PR both SUCCESS on `e124473d9d7402dd977ce30bf5192c56f3125cbd`; 15/15 assertions each, zero failures/skips; PR #188 OPEN / DRAFT / UNMERGED | [Issue #185](https://github.com/Sharnou/Sharnou-Compiler/issues/185) |
 | 4C.2B complete | COMPLETE — C2B.1 and C2B.2 independently exact-head Windows-qualified | [Issue #182](https://github.com/Sharnou/Sharnou-Compiler/issues/182) |
-| 4C.2C | IMPLEMENTATION CANDIDATE GENERATED on `nc/nc-3b-4c-2c-windows-handler-entry-int3`; based on qualified C2B.2 SHA `e124473d9d7402dd977ce30bf5192c56f3125cbd`; exact-head Windows push/PR qualification PENDING | [Issue #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
-| 4C.2 complete | BLOCKED UNTIL 4C.2C WINDOWS CI PASS | C2A, C2B.1, C2B.2 and C2C must each qualify |
-| 4C.3 | BLOCKED ON C2 | [Issue #174](https://github.com/Sharnou/Sharnou-Compiler/issues/174) |
+| 4C.2C | COMPLETE — exact-head Windows push/PR PASS on `2035d416bc5997175ad9a6f126fd1832d0db5dd9`; 36/36 steps each, HandlerRVA entry + MOV/RET dispatcher return proved for single and recursive frames; [PR #189](https://github.com/Sharnou/Sharnou-Compiler/pull/189) remains OPEN / DRAFT / UNMERGED | [Issue #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
+| 4C.2 complete | COMPLETE — C2A, C2B.1, C2B.2 and C2C independently exact-head Windows-qualified | [Issue #182](https://github.com/Sharnou/Sharnou-Compiler/issues/182) |
+| 4C.3.0 | IMPLEMENTED CANDIDATE; exact-head Windows qualification PENDING after SDK declaration-variant correction; API/import and live IAT must pass before C3.1 | [Issue #190](https://github.com/Sharnou/Sharnou-Compiler/issues/190) |
+| 4C.3.1 | BLOCKED ON C3.0; deterministic current-frame catch selection only, no transfer | [Issue #191](https://github.com/Sharnou/Sharnou-Compiler/issues/191) |
+| 4C.3.2 | BLOCKED ON C3.0 + C3.1; actual OS-mediated transfer only after both qualify | [Issue #192](https://github.com/Sharnou/Sharnou-Compiler/issues/192) |
+| 4C.3.3 | BLOCKED ON C3.2; end-to-end Windows qualification | [Issue #193](https://github.com/Sharnou/Sharnou-Compiler/issues/193) |
 | 4C.4 | BLOCKED ON C3 | [Issue #175](https://github.com/Sharnou/Sharnou-Compiler/issues/175) |
 | 4D | BLOCKED ON C4 | [Issue #176](https://github.com/Sharnou/Sharnou-Compiler/issues/176) |
 | 4E | BLOCKED ON 4D | [Issue #177](https://github.com/Sharnou/Sharnou-Compiler/issues/177) |
 | 4F | BLOCKED ON 4E | [Issue #178](https://github.com/Sharnou/Sharnou-Compiler/issues/178) |
 | 4G | BLOCKED ON 4F and frozen-regression availability | [Issue #179](https://github.com/Sharnou/Sharnou-Compiler/issues/179) |
 
-**Current executable candidate: NC.3B.4C.2C (#173).** The implementation branch `nc/nc-3b-4c-2c-windows-handler-entry-int3` starts directly from C2B.2 qualified SHA `e124473d9d7402dd977ce30bf5192c56f3125cbd`. The candidate is not yet Windows-qualified. Require independent exact-head push and PR Windows Server 2025 AMD64 SUCCESS runs on the same final commit, zero required skips, schema-valid evidence and raw artifact inspection. Only after C2C passes may C3 #174 begin; catch transfer and cleanup remain outside C2C.
+**Next executable target: NC.3B.4C.3.0 — Windows API and PE Import Admission (#190).** C2C is complete/qualified on `2035d416bc5997175ad9a6f126fd1832d0db5dd9`; push [47517434501](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47517434501) and pull_request [47517439013](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47517439013) passed 36/36 steps each with zero failures/skips. C3.0 must finish the corrected SDK declaration parser, prove the actual `KERNEL32.dll!RtlUnwindEx` import plus live loader-resolved IAT, preserve the C2B.1 one-import and default no-import profiles, reject at least 20 mutations, pass the closed schema/independent raw-PE validator, and pass exact-head push/PR on the same final SHA with zero skips. Then inspect and hash both artifact archives before authorizing C3.1 #191. Catch selection is a separate C3.1 gate; OS-mediated transfer is forbidden until C3.0 and C3.1 are both qualified.
 
 - [C2B.2 test protocol and qualification boundary](NC.3B.4C.2B.2-Windows-RaiseException-Debugger-Qualification.md)
 - [C2C Windows HandlerRVA entry protocol and qualification boundary](NC.3B.4C.2C-Windows-HandlerEntry-Qualification.md)
@@ -426,3 +429,6 @@ The NC.3B.4 C1-G chain is complete only when all of the following are true:
 - [WaitForDebugEvent](https://learn.microsoft.com/en-us/windows/win32/api/debugapi/nf-debugapi-waitfordebugevent) and [ContinueDebugEvent](https://learn.microsoft.com/en-us/windows/win32/api/debugapi/nf-debugapi-continuedebugevent) — documented event observation and continuation status.
 
 The exact Windows SDK contract and final generated PE import table take precedence over inferred declarations. A documentation page is not proof that the compiler emitted or resolved the intended import.
+
+
+- [C3.0 SDK and `RtlUnwindEx` PE import admission protocol](NC.3B.4C.3.0-RtlUnwindEx-SDK-and-Import-Admission.md)
