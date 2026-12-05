@@ -356,7 +356,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  Reject 'Verifier rejects wrong import-directory RVA' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import/IAT directories'
  $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]0x10),0,$b,$op+212,4);$m=Join-Path $mut 'bad-iat-directory-size.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects IAT directory size mismatch' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import/IAT directories'
- $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]0xE0000040),0,$b,$idata.header+36,4);$m=Join-Path $mut 'exec-idata.dll';[IO.File]::WriteAllBytes($m,$b)
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]::Parse('E0000040',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)),0,$b,$idata.header+36,4);$m=Join-Path $mut 'exec-idata.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects executable .idata section' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} '.idata'
  $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]0x100),0,$b,$idata.header+16,4);$m=Join-Path $mut 'truncated-idata.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects truncated .idata raw extent' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} '.idata'
@@ -690,7 +690,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  Reject 'Verifier rejects wrong import-directory RVA' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import/IAT directories'
  $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]0x10),0,$b,$op+212,4);$m=Join-Path $mut 'bad-iat-directory-size.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects IAT directory size mismatch' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import/IAT directories'
- $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]0xE0000040),0,$b,$idata.header+36,4);$m=Join-Path $mut 'exec-idata.dll';[IO.File]::WriteAllBytes($m,$b)
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]::Parse('E0000040',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)),0,$b,$idata.header+36,4);$m=Join-Path $mut 'exec-idata.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects executable .idata section' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} '.idata'
  $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]0x100),0,$b,$idata.header+16,4);$m=Join-Path $mut 'truncated-idata.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects truncated .idata raw extent' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} '.idata'
