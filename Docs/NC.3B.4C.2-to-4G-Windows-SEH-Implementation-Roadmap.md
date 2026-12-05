@@ -1,6 +1,6 @@
 # NC.3B.4C.2 through NC.3B.4G — Windows x64 SEH implementation and qualification roadmap
 
-**Status:** C1 IS WINDOWS-CI-QUALIFIED; C2A IS THE NEXT IMPLEMENTATION GATE; C2B/C ARE BLOCKED  
+**Status:** C1 AND C2A ARE EXACT-HEAD WINDOWS-CI-QUALIFIED; C2B IS THE NEXT EXECUTABLE GATE; C2C IS BLOCKED  
 **Repository:** Sharnou/Sharnou-Compiler  
 **Roadmap base:** NC.3B.4C.1 exact candidate `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`  
 **C1 PR:** [#172](https://github.com/Sharnou/Sharnou-Compiler/pull/172), OPEN / DRAFT / UNMERGED  
@@ -51,7 +51,7 @@ The complete evidence is in PR #172 and artifact 15908777508. These counts quali
 
 **Tracking:** [Issue #181](https://github.com/Sharnou/Sharnou-Compiler/issues/181)  
 **Parent:** exact qualified C1 head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`.  
-**Status:** NOT STARTED; blocks C2B and C2C.
+**Status:** WINDOWS CI PASS on both exact-head push and PR runs; implementation PR #183 remains OPEN / DRAFT / UNMERGED. C2A unblocks C2B.
 
 ### Audit finding
 
@@ -79,7 +79,7 @@ C2A does not call RaiseException or prove OS dispatch. No catch, cleanup, except
 
 **Tracking:** [Issue #182](https://github.com/Sharnou/Sharnou-Compiler/issues/182)  
 **Parent:** exact C2A-qualified source head.  
-**Status:** BLOCKED ON C2A; blocks C2C.
+**Status:** NEXT EXECUTABLE GATE from exact C2A-qualified head `3f3112b69435d232c84e55b25928dd5063d5de3b`; blocks C2C until C2B qualifies.
 
 ### Required implementation
 
@@ -356,7 +356,7 @@ The NC.3B.4 C1-G chain is complete only when all of the following are true:
 | 4B.3 | Windows CI qualified in C1 same-head workflow, 32 PASS / 22 mutations rejected | [PR #170](https://github.com/Sharnou/Sharnou-Compiler/pull/170) |
 | 4B.4 | Windows CI qualified in C1 same-head workflow, 42 PASS | [PR #171](https://github.com/Sharnou/Sharnou-Compiler/pull/171) |
 | 4C.1 | WINDOWS CI PASS 41/41; open/draft PR | [PR #172](https://github.com/Sharnou/Sharnou-Compiler/pull/172) |
-| 4C.2A | IMPLEMENTATION CANDIDATE — [PR #183](https://github.com/Sharnou/Sharnou-Compiler/pull/183); exact-head Windows push/PR qualification in progress | [Issue #181](https://github.com/Sharnou/Sharnou-Compiler/issues/181) |
+| 4C.2A | WINDOWS CI PASS — 21/21 C2A assertions and 57/57 independent B3 verification on both exact-head runs; candidate [PR #183](https://github.com/Sharnou/Sharnou-Compiler/pull/183) remains OPEN / DRAFT / UNMERGED | [Issue #181](https://github.com/Sharnou/Sharnou-Compiler/issues/181) |
 | 4C.2B | BLOCKED ON 4C.2A - same-frame RaiseException call and actual PE import | [Issue #182](https://github.com/Sharnou/Sharnou-Compiler/issues/182) |
 | 4C.2C | BLOCKED ON 4C.2A AND 4C.2B - debugger-observed Windows handler entry | [Issue #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
 | 4C.2 complete | BLOCKED UNTIL 4C.2C WINDOWS CI PASS | C2A, C2B and C2C must each qualify |
@@ -367,7 +367,7 @@ The NC.3B.4 C1-G chain is complete only when all of the following are true:
 | 4F | BLOCKED ON 4E | [Issue #178](https://github.com/Sharnou/Sharnou-Compiler/issues/178) |
 | 4G | BLOCKED ON 4F and frozen-regression availability | [Issue #179](https://github.com/Sharnou/Sharnou-Compiler/issues/179) |
 
-**Current executable gate: finish NC.3B.4C.2A qualification on PR #183.** Candidate head `f0d8f3ab4b158a5dc0f212cf27f106960e8c0037` has passed the C2A fixture and independent B3 verification steps on both exact-head workflows; inherited Windows regressions are still running. Do not start C2B until both full push and PR runs pass with all required predecessor gates and no skips. Then begin C2B from the exact qualified C2A head; C2C proves real OS dispatcher entry; C3 remains blocked until all three C2 subgates pass.
+**Next executable engineering target: NC.3B.4C.2B.** Start from the exact C2A-qualified head `3f3112b69435d232c84e55b25928dd5063d5de3b`. Implement the Sharnou-generated same-frame `KERNEL32.dll!RaiseException` call and independently prove the raw final PE Import Directory/IAT and call-site ABI. Preserve the no-import default DLL profile. C2C #173 remains blocked until C2B passes exact-head Windows qualification; C3 remains blocked until all C2A/B/C gates pass.
 
 ## 12. Microsoft platform references
 
