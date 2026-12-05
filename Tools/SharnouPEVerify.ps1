@@ -199,7 +199,11 @@ if (($rdata.Flags -band 0x40000000) -eq 0 -or ($rdata.Flags -band 0xA0000000) -n
 if ($ImageKind -eq 'Executable') {
     if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472) { Fail-PE '.idata must be readable and writable.' }
 } else {
-    if (($idata.Flags -band 0x40000000) -eq 0 -or ($idata.Flags -band 0xA0000000) -ne 0) { Fail-PE 'DLL .idata must be read-only and non-executable.' }
+    if ($AllowNativeSehRaiseExceptionTestImport) {
+        if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472 -or ($idata.Flags -band 0x20000000) -ne 0) { Fail-PE 'C2B DLL .idata must be readable/writable and non-executable for loader IAT binding.' }
+    } else {
+        if (($idata.Flags -band 0x40000000) -eq 0 -or ($idata.Flags -band 0xA0000000) -ne 0) { Fail-PE 'DLL .idata must be read-only and non-executable.' }
+    }
     if (($edata.Flags -band 0x40000000) -eq 0 -or ($edata.Flags -band 0xA0000000) -ne 0) { Fail-PE '.edata must be read-only and non-executable.' }
 }
 if ($hasUnwindSections) {
