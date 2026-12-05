@@ -201,7 +201,7 @@ def parse_unwind_and_handler(pe: dict[str, Any], data: bytes, unwind_rva: int) -
 def parse_handler_data(pe: dict[str, Any], data: bytes, handler_data_rva: int,
                        owner_begin: int, owner_end: int) -> list[dict[str, int]]:
     off = rva_offset(pe, data, handler_data_rva, 32)
-    magic, version, header_size, total_size, count, entry_size, flags, begin, end, reserved = struct.unpack_from("<IHHIHHIIII", data, off)
+    magic, version, header_size, total_size, count, entry_size, flags, begin, end, reserved = struct.unpack_from("<IHHIIHHIII", data, off)
     require(magic == 0x48454853 and version == 1 and header_size == 32 and entry_size == 32,
             "SHAR_EH_DATA_V1 magic/version/header/entry size is invalid")
     require(flags == 0 and reserved == 0 and count <= 4096, "SHAR_EH_DATA_V1 flags/reserved/count invalid")
@@ -511,7 +511,7 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
                    if x["begin"] == hexint(c["runtime_function_begin_rva"], "begin"))
         ui = parse_unwind_and_handler(pinfo, pe0, row["unwind"])
         hd = rva_offset(pinfo, pe0, ui["handler_data_rva"], 32)
-        _,_,_,_,count,_,_,_,_,_ = struct.unpack_from("<IHHIHHIIII", pe0, hd)
+        _,_,_,_,count,_,_,_,_,_ = struct.unpack_from("<IHHIIHHIII", pe0, hd)
         cleanup = None
         for i in range(count):
             at = hd+32+i*32
