@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-05 Africa/Cairo
 **Repository:** `Sharnou/Sharnou-Compiler`  
-**Branch:** `nc/nc-3b-4c-2-through-4g-roadmap` (docs-only branch stacked on C1 exact head)  
+**Branch:** `nc/nc-3b-4c-2-through-4g-roadmap` (docs-only branch stacked on C1 exact head; implementation candidate #183 is separately based on C1)  
 **Purpose:** Latest durable status for every future AI-assisted compiler/Engine generation, debugging, testing, and repair session.
 
 > This file is the live status snapshot, not a claim that the AI can monitor the repository in the background. Update it at the end of every completed AI work session.
@@ -11,14 +11,14 @@
 
 - **Accepted project direction:** self-contained Sharnou compiler, PE32+ linker, runtime/standard library, Engine, IDE, and Honour War for Windows x64.
 - **User-reported completed history:** Milestones 1-6 passed on the user's Windows PC.
-- **Current development focus:** Windows x64 SEH chain NC.3B.4. C1 native personality ABI passed exact-head Windows CI 41/41 at `3e7d0217ab40f48404d91a00fcd04c31c10c0e01` (run 47464161081); PR #172 remains OPEN/DRAFT/UNMERGED. Static review found that both the B1 unwind encoder and final PE integrator reject C1's personality leaf as a HandlerRVA target because it is recorded in `ledger.leaf_ranges`, not `ledger.functions`. C2 is split into C2A #181 (fix and independently verify leaf target admission), C2B #182 (same-frame RaiseException call and actual PE import proof), and C2C #173 (debugger-observed Windows dispatch). C3-C4 and 4D-4G remain sequentially gated. The NC.3B CPUID decision remains NO_GO_FOR_CPUID_EXECUTION; no CPUID/XGETBV was executed. E.3.6.5-E.3.6.11 source/corpus blockers remain unchanged.
+- **Current development focus:** NC.3B.4 C1 and C2A are exact-head Windows-CI-qualified. C1 head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01` passed 41/41 (run 47464161081). C2A head `3f3112b69435d232c84e55b25928dd5063d5de3b` passed both push run 47472800441 and PR run 47472804870; each completed all 31 steps. C2A fixture 21/21; independent B3 verifier 57/57 with 22 C2A-specific mutation rejections. Implementation PR #183 remains OPEN/DRAFT/UNMERGED. Next is C2B #182 (same-frame generated RaiseException + actual final PE import/IAT); C2C #173 then proves debugger-observed Windows dispatcher entry. C3-C4 and 4D-4G remain sequentially gated. CPUID/XGETBV remains NO_GO_FOR_CPUID_EXECUTION / NOT EXECUTED; E.3.6.5-E.3.6.11 source/corpus blockers remain unchanged.
 - **Persistent AI status tracker:** [GitHub issue #8](https://github.com/Sharnou/Sharnou-Compiler/issues/8); update its body and this file after every completed AI generation/repair session.
 - **Actionable blockers:** [Issue #1 - Windows x64 ABI and R25-R4 provenance](https://github.com/Sharnou/Sharnou-Compiler/issues/1); [Issue #9 - frozen 83-case baseline](https://github.com/Sharnou/Sharnou-Compiler/issues/9); [Issue #10 - user-local Milestone 7A acceptance](https://github.com/Sharnou/Sharnou-Compiler/issues/10); [Issue #14 - autonomous SharnouDevAgent](https://github.com/Sharnou/Sharnou-Compiler/issues/14); [Issue #133 - E.3.6.5 normative-source eligibility](https://github.com/Sharnou/Sharnou-Compiler/issues/133).
 - **Milestone 7A repository implementation:** present on the `Sharnou-Compiler` branch; implementation commit `943d24d857b89b9b30a426c8fb4025c05413d6a8`.
 - **Plan-map documentation commits:** `c403b4b725200000ba89944798a4bcca618c9885` (AI preflight), `5a5b2c89d0c0c0a4d85bb4111ecb145a83be7cb9` (master plan), `aeb086429bc98e5094bf4d881c02b9100e4cb893` (issue register), and `e47dd7d5634ed5ccc9302d2d59241790f6de3bdc` (README links). The current state file was subsequently updated to include GitHub issue numbers.
 - **Milestone 7A Windows CI:** default run [46366900353](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46366900353) passed 23/23 on exact HEAD `66f44eaa354df93e373b02d81ccced002b3ec56a` (job `141674577333`); 8 positive runtime, 12 negative diagnostic, 3 instruction-presence checks. User-local acceptance remains NOT REPORTED.
 - **Frozen 83-case repository baseline:** PR #6 head `9dfe1bc09685a6f7deb9d29b5192b1aae0686039` passes 83/83 in run [44700641397](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641397), and Stage 7A 23/23 in run [44700641419](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/44700641419) on the same head. PR #6 is OPEN / UNMERGED and 15 ahead / 73 behind at audit start; the baseline is absent from default. The manifest's original-manifest verification flag is unsupported until the original `SHA256SUMS.txt` is independently checked.
-- **Next action:** start NC.3B.4C.2A from the exact qualified C1 head; repair manifest-bound native personality leaf targeting in the encoder, final PE integrator and independent B3 verifier. Require exact-head Windows qualification before C2B. See `Docs/NC.3B.4C.2-to-4G-Windows-SEH-Implementation-Roadmap.md` and issues #181, #182 and #173.
+- **Next action:** implement NC.3B.4C.2B from exact C2A-qualified head `3f3112b69435d232c84e55b25928dd5063d5de3b`; emit a test-only same-frame call to `KERNEL32.dll!RaiseException`, then parse the final PE Import Directory/IAT and prove the native call-site ABI. Preserve the default no-import DLL. C2C #173 remains blocked until B passes exact-head Windows qualification. See the roadmap and issues #182/#173.
 
 ## Verified project history (as reported by the user)
 
@@ -2881,3 +2881,16 @@ No source was copied into Sharnou. The files are not a compiler/runtime dependen
 - Classification: REPOSITORY PRESENT / STATIC REVIEWED. No compiler source/test/workflow code was changed, no native build or Windows test was run in this session, and no C2 milestone is accepted.
 - Next: implement C2A only from exact C1 parent, then qualify it on Windows before starting C2B. C3 remains blocked until C2A, C2B and C2C are independently qualified.
 - CPUID/XGETBV remains NO_GO_FOR_CPUID_EXECUTION / NOT EXECUTED. Unrelated E.3.6.5-E.3.6.11 source and corpus blockers remain unchanged.
+
+
+## Latest session - NC.3B.4C.2A exact-head acceptance (2026-12-05)
+
+- Exact C2A source/workflow head: `3f3112b69435d232c84e55b25928dd5063d5de3b`, branch `nc/nc-3b-4c-2a-personality-leaf-handler`, PR #183 OPEN / DRAFT / UNMERGED.
+- Windows push run [47472800441](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47472800441) and PR run [47472804870](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47472804870) both SUCCESS. Each completed all 31 workflow steps; no failed or skipped required steps.
+- C2A test report: 21 PASS / 0 FAIL. The generated PE has one ordinary EHANDLER owner record, HandlerRVA 0x111A resolving to the exact six-byte C1 personality leaf `B8 01 00 00 00 C3`, no personality .pdata record, exact 32-byte zero-scope SHAR_EH_DATA_V1 and read-only/non-executable .xdata.
+- Independent B3 verifier: 57 PASS / 0 FAIL; 22 C2A-specific manifest/leaf mutation rejections plus 22 inherited B3 mutation rejections.
+- Final positive DLL SHA-256: `dac6ac3329bb9c79412bfc17b35750bfc8cdf389412393a9b5405ff4b2557f64`. HandlerData SHA-256: `4983029d78c8253d877acebf443e498f4afb52d78e9fdeb224cb58f8e1328508`.
+- Push artifact 15911549372 SHA-256 `37a0353a35fcc9c7997b88f1ca5ccae996bb9cf9214bfc0dcdc1909173d4f2de`; PR artifact 15912950734 SHA-256 `4d63ee42aac154387cef1db0e5cf916685c4777e11ade93b3c22b4eac9261b58`.
+- Inherited C1/B1-B4.4/NC.3B.3F, NC.3A, R2.6 and R2.7 regressions passed on the same exact source head. PR #183 remains unmerged; acceptance does not enable dispatcher/catch/cleanup.
+- Next executable milestone C2B issue #182 starts from exact qualified head `3f3112b69435d232c84e55b25928dd5063d5de3b`. C2C #173 depends on C2B; C3-C4/4D-4G remain sequentially gated.
+- CPUID/XGETBV remains NO_GO / NOT EXECUTED; unrelated E.3.6.5-E.3.6.11 blockers remain unchanged.
