@@ -28,7 +28,9 @@
     "native_dispatch_enabled",
     "cpuid_executed",
     "xgetbv_executed",
-    "result"
+    "result",
+    "stack_probe_shadow_bytes",
+    "stack_probe_shadow_slots"
   ],
   "properties": {
     "schema_version": {
@@ -135,6 +137,12 @@
     },
     "result": {
       "const": "PASS_WINDOWS_NATIVE_SEH_PERSONALITY_ABI"
+    },
+    "stack_probe_shadow_bytes": {
+      "const": 32
+    },
+    "stack_probe_shadow_slots": {
+      "const": 4
     }
   }
 }
