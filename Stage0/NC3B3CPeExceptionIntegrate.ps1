@@ -5,7 +5,8 @@ param(
     [Parameter(Mandatory=$true)][string]$UnwindBinaryPath,
     [Parameter(Mandatory=$true)][string]$UnwindManifestPath,
     [Parameter(Mandatory=$true)][string]$LinkMapOutputPath,
-    [string]$ExpectedHeadSha=''
+    [string]$ExpectedHeadSha='',
+    [string]$NativePersonalityManifestPath=''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -31,6 +32,35 @@ function Align-NC3B3C {
 }
 function Read-NC3B3CU16 { param([byte[]]$Bytes,[int]$Offset) if($Offset -lt 0 -or ($Offset+2) -gt $Bytes.Length){Stop-NC3B3C "U16 read outside file at $Offset"}; return [UInt16][BitConverter]::ToUInt16($Bytes,$Offset) }
 function Read-NC3B3CU32 { param([byte[]]$Bytes,[int]$Offset) if($Offset -lt 0 -or ($Offset+4) -gt $Bytes.Length){Stop-NC3B3C "U32 read outside file at $Offset"}; return [UInt32][BitConverter]::ToUInt32($Bytes,$Offset) }
+
+function Get-NC3B3CApprovedNativePersonalityLeaf {
+    param([string]$ManifestPath,[object]$Ledger,[byte[]]$TextRaw,[UInt32]$TextRva)
+    if([string]::IsNullOrWhiteSpace($ManifestPath) -or -not(Test-Path -LiteralPath $ManifestPath -PathType Leaf)){Stop-NC3B3C 'SharnouSehPersonality requires its native personality manifest; leaf fallback is disabled'}
+    $nativeBytes=[IO.File]::ReadAllBytes([IO.Path]::GetFullPath($ManifestPath))
+    if($nativeBytes.Length -lt 1 -or $nativeBytes.Length -gt 65536){Stop-NC3B3C 'native personality manifest size is outside the 1..65536-byte limit'}
+    try{$nativeManifest=[Text.Encoding]::UTF8.GetString($nativeBytes)|ConvertFrom-Json}catch{Stop-NC3B3C ('native personality manifest is invalid JSON: '+$_.Exception.Message)}
+    if([int]$nativeManifest.schema_version -ne 1 -or [string]$nativeManifest.profile_id -cne 'SHARNOU-WIN64-SEH-PERSONALITY-LEAF-V1'){Stop-NC3B3C 'unsupported native personality manifest profile'}
+    if([string]$nativeManifest.source_commit -cne [string]$Ledger.source_commit -or [string]$nativeManifest.image_kind -cne 'DynamicLibrary' -or [string]$Ledger.image_kind -cne 'DynamicLibrary'){Stop-NC3B3C 'native personality manifest source/image binding mismatch'}
+    if([string]$nativeManifest.machine -cne 'AMD64' -or [int]$nativeManifest.pointer_width_bits -ne 64 -or [string]$nativeManifest.calling_convention -cne 'Windows-x64'){Stop-NC3B3C 'native personality manifest machine or ABI mismatch'}
+    if([UInt32]$nativeManifest.text_rva -ne $TextRva -or [int]$nativeManifest.text_size_bytes -ne $TextRaw.Length -or [string]$nativeManifest.text_sha256 -cne (Get-NC3B3CSha256 -Bytes $TextRaw)){Stop-NC3B3C 'native personality manifest does not bind the final linked .text bytes/RVA'}
+    foreach($flag in @('dispatcher_invocation_enabled','native_dispatch_enabled','filters_enabled','catch_transfer_enabled','cleanup_execution_enabled','cpuid_executed','xgetbv_executed')){if([bool]$nativeManifest.$flag){Stop-NC3B3C "native personality manifest prematurely enables $flag"}}
+    $exports=@($nativeManifest.exports);$dups=@($exports|Group-Object {[string]$_.symbol}|Where-Object Count -ne 1)
+    if($dups.Count -gt 0){Stop-NC3B3C 'native personality manifest contains duplicate export symbols'}
+    $manifestLeaf=@($exports|Where-Object {[string]$_.symbol -ceq 'SharnouSehPersonality'})
+    if($manifestLeaf.Count -ne 1){Stop-NC3B3C 'native personality manifest must contain exactly one SharnouSehPersonality entry'}
+    $ledgerLeaf=@($Ledger.leaf_ranges|Where-Object {[string]$_.symbol -ceq 'SharnouSehPersonality'})
+    if($ledgerLeaf.Count -ne 1){Stop-NC3B3C 'ownership ledger must contain exactly one SharnouSehPersonality leaf range'}
+    $m=$manifestLeaf[0];$leaf=$ledgerLeaf[0];$start=[Int64]$leaf.code_start_offset;$end=[Int64]$leaf.code_end_offset
+    $expected=[byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3);$expectedHex='b801000000c3'
+    if([string]$leaf.kind -cne 'native_seh_personality_leaf' -or $start -lt 0 -or $end -le $start -or $end -gt $TextRaw.Length){Stop-NC3B3C 'ownership ledger personality leaf kind/range is invalid'}
+    if([Int64]$m.code_start_offset -ne $start -or [Int64]$m.code_end_offset -ne $end -or [int]$m.size_bytes -ne ($end-$start) -or [UInt32]$m.rva -ne ([UInt64]$TextRva+[UInt64]$start)){Stop-NC3B3C 'native personality manifest range/RVA differs from the ownership leaf'}
+    if([string]$m.kind -cne 'native_seh_personality_leaf' -or [string]$m.bytes_hex -cne $expectedHex -or [string]$m.sha256 -cne (Get-NC3B3CSha256 -Bytes $expected)){Stop-NC3B3C 'native personality manifest does not describe the fixed ContinueSearch leaf'}
+    $properties=@($leaf.required_properties);foreach($required in @('no_call','no_stack_adjustment','no_nonvolatile_clobber','win64_native_leaf')){if($properties -cnotcontains $required){Stop-NC3B3C "personality leaf is missing required ownership property '$required'"}}
+    foreach($ownedFunction in @($Ledger.functions)){$functionStart=[Int64]$ownedFunction.code_start_offset;$functionEnd=[Int64]$ownedFunction.code_end_offset;if($functionStart -lt $end -and $start -lt $functionEnd){Stop-NC3B3C 'personality leaf overlaps an ordinary .pdata-owned function range'}}
+    $actual=[byte[]]::new([int]($end-$start));[Buffer]::BlockCopy($TextRaw,[int]$start,$actual,0,$actual.Length)
+    if(([BitConverter]::ToString($actual)).Replace('-','').ToLowerInvariant() -cne $expectedHex -or (Get-NC3B3CSha256 -Bytes $actual) -cne [string]$m.sha256){Stop-NC3B3C 'native personality manifest does not match final raw .text bytes'}
+    return [pscustomobject]@{symbol='SharnouSehPersonality';kind='native_seh_personality_leaf';code_start_offset=[int]$start;code_end_offset=[int]$end;rva=[UInt32]$m.rva}
+}
 function Write-NC3B3CU16 { param([byte[]]$Bytes,[int]$Offset,[UInt16]$Value) if($Offset -lt 0 -or ($Offset+2) -gt $Bytes.Length){Stop-NC3B3C "U16 write outside image at $Offset"}; [Buffer]::BlockCopy([BitConverter]::GetBytes($Value),0,$Bytes,$Offset,2) }
 function Write-NC3B3CU32 { param([byte[]]$Bytes,[int]$Offset,[UInt32]$Value) if($Offset -lt 0 -or ($Offset+4) -gt $Bytes.Length){Stop-NC3B3C "U32 write outside image at $Offset"}; [Buffer]::BlockCopy([BitConverter]::GetBytes($Value),0,$Bytes,$Offset,4) }
 function Get-NC3B3CSectionName { param([byte[]]$Bytes,[int]$Offset) if($Offset -lt 0 -or ($Offset+8) -gt $Bytes.Length){Stop-NC3B3C 'section header exceeds PE file'}; return [Text.Encoding]::ASCII.GetString($Bytes,$Offset,8).Trim([char[]]@(0)) }
@@ -173,9 +203,16 @@ foreach($record in $records) {
         $handlerSymbol=[string]$record.handler_symbol
         if($handlerRva -eq 0 -or [string]::IsNullOrWhiteSpace($handlerSymbol) -or [UInt32]$record.handler_rva -ne $handlerRva -or [int]$record.handler_rva_offset -ne $handlerRvaOffset) { Stop-NC3B3C "HandlerRVA, target symbol or extension offset mismatch for '$id'" }
         $handlerTarget=@($functionLedger | Where-Object { [string]$_.symbol -ceq $handlerSymbol })
-        if($handlerTarget.Count -ne 1) { Stop-NC3B3C "handler target '$handlerSymbol' does not uniquely resolve to an owned function" }
-        $expectedHandlerRva=[UInt64]$text.Rva+[UInt64]$handlerTarget[0].code_start_offset
-        if($expectedHandlerRva -gt [UInt32]::MaxValue -or $handlerRva -ne [UInt32]$expectedHandlerRva -or $handlerRva -lt $text.Rva -or $handlerRva -ge ($text.Rva+$text.VirtualSize)) { Stop-NC3B3C "handler target '$handlerSymbol' is not the exact same-image executable function entry" }
+        if($handlerTarget.Count -eq 1) {
+            $handlerTargetEntry=$handlerTarget[0]
+        } elseif($handlerSymbol -ceq 'SharnouSehPersonality') {
+            $handlerTargetEntry=Get-NC3B3CApprovedNativePersonalityLeaf -ManifestPath $NativePersonalityManifestPath -Ledger $ledger -TextRaw $textRaw -TextRva ([UInt32]$text.Rva)
+        } else {
+            Stop-NC3B3C "handler target '$handlerSymbol' is not an approved same-image function or native personality leaf"
+        }
+        $expectedHandlerRva=[UInt64]$text.Rva+[UInt64]$handlerTargetEntry.code_start_offset
+        if($expectedHandlerRva -gt [UInt32]::MaxValue -or $handlerRva -ne [UInt32]$expectedHandlerRva -or $handlerRva -lt $text.Rva -or $handlerRva -ge ($text.Rva+$text.VirtualSize)) { Stop-NC3B3C "handler target '$handlerSymbol' is not the exact same-image executable function/approved leaf entry" }
+        if($handlerSymbol -ceq 'SharnouSehPersonality' -and ($handlerTargetEntry.rva -ne $handlerRva -or @($functionLedger | Where-Object { [string]$_.symbol -ceq 'SharnouSehPersonality' }).Count -ne 0)) { Stop-NC3B3C 'personality HandlerRVA must resolve only to its approved leaf and must not have a .pdata owner entry' }
         if([int]$manifest.schema_version -eq 3){
             $handlerDataOffset=$handlerRvaOffset+4
             $handlerDataInfo=Read-SHAR-EH-DATA-V1 -Bytes $raw -Offset $handlerDataOffset -AvailableLength ($raw.Length-$handlerDataOffset) -ExpectedFunctionBeginRva ([UInt32]([UInt64]$text.Rva+$start)) -ExpectedFunctionEndRva ([UInt32]([UInt64]$text.Rva+$end)) -TextRva ([UInt32]$text.Rva) -TextSize ([UInt64]$text.VirtualSize)
