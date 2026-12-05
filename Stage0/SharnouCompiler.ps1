@@ -42,7 +42,16 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
     if ([int]$raiseScopeMap.schema_version -ne 1 -or $raiseScopeFunctions.Count -ne 1) { throw 'C2B.1 requires exactly one schema-v1 scope-map function record.' }
     if ([string]$raiseHandlers[0].handler_kind -cne 'EHANDLER' -or [string]$raiseHandlers[0].handler_symbol -cne 'SharnouSehPersonality') { throw 'C2B.1 EHANDLER must target the approved SharnouSehPersonality leaf.' }
     $script:NativeSehRaiseExceptionOwnerSymbol = [string]$raiseHandlers[0].function_symbol
-    if ([string]::IsNullOrWhiteSpace($script:NativeSehRaiseExceptionOwnerSymbol) -or [string]$raiseScopeFunctions[0].function_symbol -cne $script:NativeSehRaiseExceptionOwnerSymbol -or @($raiseScopeFunctions[0].scopes).Count -ne 0) { throw 'C2B.1 requires one matching zero-scope EHANDLER owner.' }
+    $raiseScopeCount = @($raiseScopeFunctions[0].scopes).Count
+    if ([string]::IsNullOrWhiteSpace($script:NativeSehRaiseExceptionOwnerSymbol) -or
+        [string]$raiseScopeFunctions[0].function_symbol -cne $script:NativeSehRaiseExceptionOwnerSymbol) {
+        throw 'The RaiseException scope-map function must match the exact mapped EHANDLER owner.'
+    }
+    if ($script:NativeSehCatchTransferImportTestEnabled) {
+        if ($raiseScopeCount -gt 4096) { throw 'C3 catch-transfer test profile exceeds the SHAR_EH_DATA_V1 4096-scope limit.' }
+    } elseif ($raiseScopeCount -ne 0) {
+        throw 'C2B.1 RaiseException-only profile requires one matching zero-scope EHANDLER owner; nonzero scopes require the separately gated C3 import-test profile.'
+    }
 }
 if ($script:NativeSehCatchTransferImportTestEnabled) {
     if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehCatchTransferImportTest is restricted to -OutputKind DynamicLibrary.' }
