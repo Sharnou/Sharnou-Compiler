@@ -7,6 +7,7 @@ $paths=@(
     'Stage0\SharnouCompiler.ps1',
     'Stage0\NC3B3BUnwindEncoder.ps1',
     'Stage0\NC3B3CPeExceptionIntegrate.ps1',
+    'Tools\NC3B3AOwnershipVerify.ps1',
     'Tests\NC3B4C31CatchScopeSelector.psm1',
     'Tests\Test-NC3B4C31CatchScopeSelection.ps1'
 )
