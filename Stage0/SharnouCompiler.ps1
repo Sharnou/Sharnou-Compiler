@@ -13,6 +13,7 @@ param(
     [switch] $EnableNativeSehCatchScopeSelectionTest,
     [switch] $EnableNativeSehTransferPreconditionsTest,
     [switch] $EnableNativeSehLandingContractTest,
+    [switch] $EnableNativeSehNonleafCallbackTest,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -26,6 +27,8 @@ $script:NativeSehCatchTransferImportTestEnabled = [bool]$EnableNativeSehCatchTra
 $script:NativeSehCatchScopeSelectionTestEnabled = [bool]$EnableNativeSehCatchScopeSelectionTest
 $script:NativeSehTransferPreconditionsTestEnabled = [bool]$EnableNativeSehTransferPreconditionsTest
 $script:NativeSehLandingContractTestEnabled = [bool]$EnableNativeSehLandingContractTest
+$script:NativeSehNonleafCallbackTestEnabled = [bool]$EnableNativeSehNonleafCallbackTest
+$script:NativeSehHandlerSymbol = 'SharnouSehPersonality'
 $script:NativeSehRaiseScopeMap = $null
 $script:NativeSehLandingContracts = [System.Collections.Generic.List[object]]::new()
 $script:NativeSehRaiseExceptionOwnerSymbol = ''
@@ -49,7 +52,7 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
     $raiseScopeFunctions = @($raiseScopeMap.functions)
     if ([int]$raiseHandlerMap.schema_version -ne 1 -or $raiseHandlers.Count -ne 1) { throw 'C2B.1 requires exactly one schema-v1 EHANDLER owner record.' }
     if ([int]$raiseScopeMap.schema_version -ne 1 -or $raiseScopeFunctions.Count -ne 1) { throw 'C2B.1 requires exactly one schema-v1 scope-map function record.' }
-    if ([string]$raiseHandlers[0].handler_kind -cne 'EHANDLER' -or [string]$raiseHandlers[0].handler_symbol -cne 'SharnouSehPersonality') { throw 'C2B.1 EHANDLER must target the approved SharnouSehPersonality leaf.' }
+    if ([string]$raiseHandlers[0].handler_kind -cne 'EHANDLER' -or [string]$raiseHandlers[0].handler_symbol -cne $script:NativeSehHandlerSymbol) { throw ('The mapped EHANDLER must target the profile-approved handler symbol: ' + $script:NativeSehHandlerSymbol) }
     $script:NativeSehRaiseExceptionOwnerSymbol = [string]$raiseHandlers[0].function_symbol
     $raiseScopeCount = @($raiseScopeFunctions[0].scopes).Count
     if ([string]::IsNullOrWhiteSpace($script:NativeSehRaiseExceptionOwnerSymbol) -or
@@ -77,6 +80,13 @@ if ($script:NativeSehCatchScopeSelectionTestEnabled) {
         throw '-EnableNativeSehCatchScopeSelectionTest requires the native personality, RaiseException test import, and C3.0 two-import profile.'
     }
 }
+if ($script:NativeSehNonleafCallbackTestEnabled) {
+    if ($OutputKind -ne 'DynamicLibrary' -or -not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehCatchScopeSelectionTestEnabled -or -not $script:NativeSehLandingContractTestEnabled) {
+        throw '-EnableNativeSehNonleafCallbackTest requires the DynamicLibrary C3.2.2-A landing-contract profile and all qualified C3.0/C3.1 prerequisites.'
+    }
+    if ($script:NativeSehTransferPreconditionsTestEnabled) { throw 'The B.2 nonleaf callback profile cannot be combined with the C3.2.1 static probe profile.' }
+    $script:NativeSehHandlerSymbol = 'SharnouSehPersonalityNonleaf'
+}
 if ($script:NativeSehLandingContractTestEnabled) {
     if ($OutputKind -ne 'DynamicLibrary' -or -not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehCatchScopeSelectionTestEnabled) {
         throw '-EnableNativeSehLandingContractTest requires the C3.1 DynamicLibrary personality, RaiseException, two-import and catch-scope-selection test profiles.'
@@ -103,7 +113,7 @@ if ($script:NativeSehPersonalityEnabled) {
     if (-not (Test-Path -LiteralPath $nativeSehModule -PathType Leaf)) { throw "NC.3B.4C.1 native personality module is missing: $nativeSehModule" }
     . $nativeSehModule
     $script:NativeSehLeafDefinitions = @(Get-NC3B4C1NativeLeafExports)
-    if ($script:NativeSehCatchScopeSelectionTestEnabled) {
+    if ($script:NativeSehCatchScopeSelectionTestEnabled -and -not $script:NativeSehNonleafCallbackTestEnabled) {
         # C3.1-only, read-only observation trap: MOV EAX,1; INT3; RET.
         # The debugger consumes the intentional breakpoint and resumes at RET.
         # The callback never calls RtlUnwindEx, writes HandlerData, or changes CONTEXT.
@@ -2130,6 +2140,20 @@ $script:SourceDisplay = $sourceFullPath
 $rootModule = Load-Module -Path $sourceFullPath -IsRoot $true
 foreach ($module in $script:Modules) { $script:SourceDisplay = $module.Path; Collect-FunctionHeaders -Module $module }
 $exportedFunctions = @($script:Functions.Values | Where-Object { $_.Exported })
+if ($script:NativeSehNonleafCallbackTestEnabled) {
+    $callbackSymbol = 'SharnouSehPersonalityNonleaf'
+    if (-not $script:Functions.ContainsKey($callbackSymbol)) { throw 'B.2 requires a declared SharnouSehPersonalityNonleaf callback function.' }
+    $callbackFunction = $script:Functions[$callbackSymbol]
+    if (-not [bool]$callbackFunction.Exported) { throw 'B.2 nonleaf callback must be an explicit DLL export.' }
+    if (@($callbackFunction.Parameters).Count -ne 4 -or
+        @($callbackFunction.Parameters | Where-Object { [string]$_.Type -cne 'Pointer' }).Count -ne 0) {
+        throw 'B.2 nonleaf callback must declare exactly four Pointer parameters in the Windows x64 callback slot order.'
+    }
+    if ($null -eq $callbackFunction.ReturnExpression -or [string]$callbackFunction.ReturnExpression.Type -cne 'Integer' -or
+        $callbackFunction.ReturnExpression.Kind -cne 'Integer' -or [Int64]$callbackFunction.ReturnExpression.Value -ne 1) {
+        throw 'B.2 callback must return the 32-bit EXCEPTION_CONTINUE_SEARCH value 1.'
+    }
+}
 if ($script:OutputKind -eq 'Executable' -and ($exportedFunctions.Count -gt 0 -or $script:NativeSehPersonalityEnabled)) {
     Throw-SourceError -Line 1 -Column 1 -Message 'Dynamic-library exports and the native SEH personality profile require -OutputKind DynamicLibrary.'
 }
@@ -2873,7 +2897,7 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
     if ($targetRva -ne ([UInt64]([long]$idataRva + $expectedRaiseIatOffset))) { throw 'C2B.1 final PE callsite does not resolve to the exact RaiseException IAT slot for this opt-in profile.' }
     $linkFinal = Get-Content -LiteralPath ($outputFullPath + '.unwind-linkmap.json') -Raw | ConvertFrom-Json
     $linkedOwner = @($linkFinal.functions | Where-Object { $_.function_id -ceq $callRecord.owner_function_id })
-    if ($linkedOwner.Count -ne 1 -or [string]$linkedOwner[0].handler_symbol -cne 'SharnouSehPersonality' -or [UInt32]$linkedOwner[0].handler_rva -eq 0) { throw 'C2B.1 linked owner lost its C2A EHANDLER personality mapping.' }
+    if ($linkedOwner.Count -ne 1 -or [string]$linkedOwner[0].handler_symbol -cne $script:NativeSehHandlerSymbol -or [UInt32]$linkedOwner[0].handler_rva -eq 0) { throw 'C2B.1 linked owner lost its C2A EHANDLER personality mapping.' }
     $raiseIatDirectorySize = if ($script:NativeSehCatchTransferImportTestEnabled) { [UInt32]0x18 } else { [UInt32]0x10 }
     $callsiteReport = [pscustomobject][ordered]@{
         schema_version = 1
@@ -3033,7 +3057,7 @@ if ($script:NativeSehLandingContractTestEnabled) {
     if ($landingOwnerRows.Count -ne 1 -or $landingCatchRows.Count -ne 1) { throw 'C3.2.2-A owner/catch ledger resolution is not unique.' }
     $landingLinkMap = Get-Content -LiteralPath ($outputFullPath + '.unwind-linkmap.json') -Raw | ConvertFrom-Json
     $landingLinkedRows = @($landingLinkMap.functions | Where-Object { $_.function_id -ceq $landingRecord.owner_function_id })
-    if ($landingLinkedRows.Count -ne 1 -or [int]$landingLinkedRows[0].handler_flags -ne 1 -or [string]$landingLinkedRows[0].handler_symbol -cne 'SharnouSehPersonality') { throw 'C3.2.2-A target frame must be one EHANDLER-only owner runtime function.' }
+    if ($landingLinkedRows.Count -ne 1 -or [int]$landingLinkedRows[0].handler_flags -ne 1 -or [string]$landingLinkedRows[0].handler_symbol -cne $script:NativeSehHandlerSymbol) { throw 'C3.2.2-A target frame must be one EHANDLER-only owner runtime function.' }
     $ownerRow = $landingOwnerRows[0]; $catchRow = $landingCatchRows[0]
     if ([int]$ownerRow.prologue_end_offset -le [int]$ownerRow.code_start_offset -or [int]$landingRecord.landing_offset -lt [int]$ownerRow.prologue_end_offset -or
         [int]$landingRecord.landing_end_offset -ne [int]$ownerRow.normal_epilogue_start_offset -or [int]$landingRecord.landing_end_offset -gt [int]$ownerRow.code_end_offset) {
