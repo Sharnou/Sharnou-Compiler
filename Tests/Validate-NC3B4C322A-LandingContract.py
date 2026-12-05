@@ -487,25 +487,25 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
         v["landing_contract_sha256"] = sha(raw)
         return (bytes(buf), l, m, c, v, raw, c31_case)
 
-    pe, led, link, con, live, raw = patch_and_refresh(
+    pe, led, link, con, live, raw, c31_case = patch_and_refresh(
         lambda b,c,l,m,v: b.__setitem__(rva_offset(parse_pe(pe0), pe0, hexint(c["landing_rva"], "landing RVA"), 1), 0x90))
-    cases.append(("landing sentinel byte replaced", (pe, led, link, con, live, raw)))
-    pe, led, link, con, live, raw = patch_and_refresh(
+    cases.append(("landing sentinel byte replaced", (pe, led, link, con, live, raw, c31_case)))
+    pe, led, link, con, live, raw, c31_case = patch_and_refresh(
         lambda b,c,l,m,v: b.__setitem__(rva_offset(parse_pe(pe0), pe0, hexint(c["landing_rva"], "landing RVA") + 4, 1), 0x18))
-    cases.append(("landing shadow-space size changed", (pe, led, link, con, live, raw)))
-    pe, led, link, con, live, raw = patch_and_refresh(
+    cases.append(("landing shadow-space size changed", (pe, led, link, con, live, raw, c31_case)))
+    pe, led, link, con, live, raw, c31_case = patch_and_refresh(
         lambda b,c,l,m,v: b.__setitem__(rva_offset(parse_pe(pe0), pe0, hexint(c["landing_rva"], "landing RVA") + 10, 1), 0x90))
-    cases.append(("landing call opcode replaced", (pe, led, link, con, live, raw)))
-    pe, led, link, con, live, raw = patch_and_refresh(
+    cases.append(("landing call opcode replaced", (pe, led, link, con, live, raw, c31_case)))
+    pe, led, link, con, live, raw, c31_case = patch_and_refresh(
         lambda b,c,l,m,v: b.__setitem__(rva_offset(parse_pe(pe0), pe0, hexint(c["landing_rva"], "landing RVA") + 19, 1), 0x90))
-    cases.append(("landing epilogue join opcode replaced", (pe, led, link, con, live, raw)))
+    cases.append(("landing epilogue join opcode replaced", (pe, led, link, con, live, raw, c31_case)))
     def branch_disp_mutator(buf: bytearray, c: dict[str, Any], l: Any, m: Any, v: Any) -> None:
         pinfo = parse_pe(pe0)
         text_section = section(pinfo, ".text")
         at = rva_offset(pinfo, pe0, text_section["rva"] + int(c["branch_around_offset"]), 5)
         buf[at+1] ^= 0x01
-    pe, led, link, con, live, raw = patch_and_refresh(branch_disp_mutator)
-    cases.append(("branch-around displacement corrupted", (pe, led, link, con, live, raw)))
+    pe, led, link, con, live, raw, c31_case = patch_and_refresh(branch_disp_mutator)
+    cases.append(("branch-around displacement corrupted", (pe, led, link, con, live, raw, c31_case)))
 
     def flags_mutator(flag_value: int):
         def inner(buf: bytearray, c: dict[str, Any], l: Any, m: Any, v: Any) -> None:
@@ -514,21 +514,21 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
             buf[off] = (buf[off] & 7) | (flag_value << 3)
         return inner
     for flag_value, label in ((3, "UNW_FLAG_UHANDLER admitted"), (5, "UNW_FLAG_CHAININFO admitted")):
-        pe, led, link, con, live, raw = patch_and_refresh(flags_mutator(flag_value))
-        cases.append((label, (pe, led, link, con, live, raw)))
+        pe, led, link, con, live, raw, c31_case = patch_and_refresh(flags_mutator(flag_value))
+        cases.append((label, (pe, led, link, con, live, raw, c31_case)))
 
     def frame_offset_mutator(buf: bytearray, c: dict[str, Any], l: Any, m: Any, v: Any) -> None:
         off = rva_offset(parse_pe(pe0), pe0, hexint(c["unwind_info_rva"], "unwind RVA"), 4)
         buf[off+3] = (buf[off+3] & 0x0F) | (14 << 4)
-    pe, led, link, con, live, raw = patch_and_refresh(frame_offset_mutator)
-    cases.append(("UNWIND_INFO frame offset changed", (pe, led, link, con, live, raw)))
+    pe, led, link, con, live, raw, c31_case = patch_and_refresh(frame_offset_mutator)
+    cases.append(("UNWIND_INFO frame offset changed", (pe, led, link, con, live, raw, c31_case)))
 
     def write_text_mutator(buf: bytearray, c: dict[str, Any], l: Any, m: Any, v: Any) -> None:
         pinfo = parse_pe(pe0)
         t = section(pinfo, ".text")
         struct.pack_into("<I", buf, t["header_offset"]+36, t["characteristics"] | 0x80000000)
-    pe, led, link, con, live, raw = patch_and_refresh(write_text_mutator)
-    cases.append(("writable executable landing section", (pe, led, link, con, live, raw)))
+    pe, led, link, con, live, raw, c31_case = patch_and_refresh(write_text_mutator)
+    cases.append(("writable executable landing section", (pe, led, link, con, live, raw, c31_case)))
 
     def cleanup_overlap_mutator(buf: bytearray, c: dict[str, Any], l: Any, m: Any, v: Any) -> None:
         pinfo = parse_pe(pe0)
@@ -546,8 +546,8 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
                 break
         require(cleanup is not None, "negative cleanup-overlap fixture could not find metadata row")
         struct.pack_into("<I", buf, cleanup+4, hexint(c["landing_rva"], "landing RVA") + 1)
-    pe, led, link, con, live, raw = patch_and_refresh(cleanup_overlap_mutator)
-    cases.append(("landing overlaps cleanup metadata", (pe, led, link, con, live, raw)))
+    pe, led, link, con, live, raw, c31_case = patch_and_refresh(cleanup_overlap_mutator)
+    cases.append(("landing overlaps cleanup metadata", (pe, led, link, con, live, raw, c31_case)))
 
     def duplicate_owner_row_mutator(buf: bytearray, c: dict[str, Any], l: Any, m: Any, v: Any) -> None:
         pinfo = parse_pe(pe0)
@@ -559,8 +559,8 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
         owner = next(x for x in parse_runtime_functions(pinfo, pe0) if x["begin"] == hexint(c["runtime_function_begin_rva"], "begin"))
         buf[start+old_size:start+old_size+12] = pe0[owner["raw"]:owner["raw"]+12]
         struct.pack_into("<I", buf, ddir+4, old_size+12)
-    pe, led, link, con, live, raw = patch_and_refresh(duplicate_owner_row_mutator)
-    cases.append(("duplicate .pdata owner row", (pe, led, link, con, live, raw)))
+    pe, led, link, con, live, raw, c31_case = patch_and_refresh(duplicate_owner_row_mutator)
+    cases.append(("duplicate .pdata owner row", (pe, led, link, con, live, raw, c31_case)))
 
     rejected = 0
     for name, case in cases:
