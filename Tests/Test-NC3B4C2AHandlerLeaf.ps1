@@ -59,7 +59,7 @@ try{
  New-Item -ItemType Directory -Path $build -Force|Out-Null
  if(-not(Test-Path -LiteralPath $compiler -PathType Leaf) -or -not(Test-Path -LiteralPath $encoder -PathType Leaf)){throw 'Required Sharnou compiler/encoder source is missing.'}
  $source=@'
-fn PersonalityHandlerOwner(int value) {
+export fn PersonalityHandlerOwner(int value) {
     let adjusted = value + 7;
     return adjusted;
 }
