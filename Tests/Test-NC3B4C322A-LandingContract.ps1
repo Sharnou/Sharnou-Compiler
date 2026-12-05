@@ -41,7 +41,7 @@ if($live.result -cne 'PASS_C322A_LIVE_FRAME_BINDING' -or -not $live.callback_con
 # block must be rejected before a candidate DLL is published.
 $scopeMap=Get-Content -LiteralPath $mapPath -Raw|ConvertFrom-Json
 $ownerCodeStart=[UInt64]$contract.owner_code_start_offset
-$landingRelativeBegin=[UInt64]$contract.landing_offset-$ownerCodeStart
+$landingRelativeBegin=[UInt64]([UInt64]$contract.landing_offset-$ownerCodeStart)
 $landingRelativeEnd=$landingRelativeBegin+[UInt64]$contract.landing_block_size_bytes
 $cleanupRows=@($scopeMap.functions|Where-Object {$_.function_symbol -ceq 'PersonalityHandlerOwner'}|ForEach-Object {$_.scopes}|Where-Object {$_.kind -ceq 'CLEANUP'})
 if($cleanupRows.Count -ne 1){throw 'C3.2.2-A negative fixture requires exactly one metadata-only CLEANUP interval.'}
