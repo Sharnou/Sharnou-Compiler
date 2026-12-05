@@ -74,10 +74,16 @@ def main() -> int:
         fail("an application exception event was not forwarded with DBG_EXCEPTION_NOT_HANDLED")
 
     module_base = int(report["child_module_base_hex"], 16)
+    image_size = report["child_image_size"]
+    owner_export = int(report["child_owner_export_hex"], 16)
     iat_rva = int(report["iat_rva"], 16)
     iat_address = int(report["child_iat_address_hex"], 16)
     iat_target = int(report["child_iat_target_hex"], 16)
     kernel32_target = int(report["child_kernel32_raiseexception_hex"], 16)
+    if not (module_base <= owner_export < module_base + image_size):
+        fail("PersonalityHandlerOwner export does not belong to the loaded DLL image")
+    if not report["owner_export_within_loaded_image"] or not report["owner_call_requested"]:
+        fail("child did not record the expected exported owner invocation request")
     if module_base + iat_rva != iat_address or iat_target != kernel32_target:
         fail("loaded module base, IAT RVA, child IAT slot and Kernel32 export do not agree")
     envelope_pointer = int(report["first_chance"]["envelope_pointer_hex"], 16)
