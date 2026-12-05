@@ -38,7 +38,11 @@
     "exception_object_lifecycle_enabled",
     "cpuid_executed",
     "xgetbv_executed",
-    "result"
+    "result",
+    "target_frame_fixed_allocation_low_hex",
+    "expected_landing_rsp_equals_establisher_frame",
+    "landing_shadow_space_begin_hex",
+    "landing_shadow_space_end_hex"
   ],
   "properties": {
     "schema_version": {
@@ -156,6 +160,21 @@
     },
     "expected_landing_rsp_mod16": {
       "const": 0
+    },
+    "target_frame_fixed_allocation_low_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "expected_landing_rsp_equals_establisher_frame": {
+      "const": true
+    },
+    "landing_shadow_space_begin_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "landing_shadow_space_end_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
     }
   }
 }
