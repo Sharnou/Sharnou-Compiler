@@ -578,6 +578,22 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
     pe, led, link, con, live, raw, c31_case = patch_and_refresh(frame_offset_mutator)
     cases.append(("UNWIND_INFO frame offset changed", (pe, led, link, con, live, raw, c31_case)))
 
+    def raw_frame_assignment_mutator(buf: bytearray, c: dict[str, Any], l: Any, m: Any, v: Any) -> None:
+        pinfo = parse_pe(pe0)
+        owner_begin_rva = hexint(c["runtime_function_begin_rva"], "owner begin RVA")
+        off = rva_offset(pinfo, pe0, owner_begin_rva + int(c["owner_frame_register_assignment_offset"]), 8)
+        buf[off+4] ^= 0x01
+    pe, led, link, con, live, raw, c31_case = patch_and_refresh(raw_frame_assignment_mutator)
+    cases.append(("raw LEA RBP frame offset changed", (pe, led, link, con, live, raw, c31_case)))
+
+    def raw_stack_allocation_mutator(buf: bytearray, c: dict[str, Any], l: Any, m: Any, v: Any) -> None:
+        pinfo = parse_pe(pe0)
+        owner_begin_rva = hexint(c["runtime_function_begin_rva"], "owner begin RVA")
+        off = rva_offset(pinfo, pe0, owner_begin_rva + int(c["owner_stack_allocation_offset"]), 7)
+        buf[off+3] ^= 0x08
+    pe, led, link, con, live, raw, c31_case = patch_and_refresh(raw_stack_allocation_mutator)
+    cases.append(("raw SUB RSP allocation changed", (pe, led, link, con, live, raw, c31_case)))
+
     def write_text_mutator(buf: bytearray, c: dict[str, Any], l: Any, m: Any, v: Any) -> None:
         pinfo = parse_pe(pe0)
         t = section(pinfo, ".text")
