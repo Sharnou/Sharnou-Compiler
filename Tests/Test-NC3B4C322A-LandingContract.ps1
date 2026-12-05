@@ -52,10 +52,14 @@ $mutatedMap=Join-Path $build 'scope-map-C322A-cleanup-overlap.json'
 $rejectedDll=Join-Path $build 'C322A-Cleanup-Overlap-Rejected.dll'
 if(Test-Path -LiteralPath $rejectedDll){Remove-Item -LiteralPath $rejectedDll -Force}
 $cleanupRejected=$false
+$cleanupRejectReason=''
 try{
     & $compiler -Source $sourcePath -Output $rejectedDll -OutputKind DynamicLibrary -EnableNativeSehPersonality -EnableNativeSehRaiseExceptionTest -EnableNativeSehCatchTransferImportTest -EnableNativeSehCatchScopeSelectionTest -EnableNativeSehLandingContractTest -UnwindHandlerMapPath $handlerMapPath -UnwindScopeMapPath $mutatedMap
-}catch{$cleanupRejected=$true}
+}catch{
+    $cleanupRejectReason=$_.Exception.Message
+    $cleanupRejected=$cleanupRejectReason -like '*landing overlaps protected CLEANUP metadata*'
+}
 if(Test-Path -LiteralPath $rejectedDll){Remove-Item -LiteralPath $rejectedDll -Force;throw 'C3.2.2-A compiler published an image with a landing/CLEANUP overlap.'}
-if(-not $cleanupRejected){throw 'C3.2.2-A compiler did not reject the landing/CLEANUP overlap mutation.'}
+if(-not $cleanupRejected){throw ("C3.2.2-A did not reject at the intended CLEANUP-overlap invariant: {0}" -f $cleanupRejectReason)}
 Remove-Item -LiteralPath $mutatedMap -Force
 Write-Host 'C3.2.2-A source/build harness: PASS; owner-local continuation emitted; live C3.1 frame bound; cleanup-overlap mutation rejected; RtlUnwindEx invocation remains disabled.'
