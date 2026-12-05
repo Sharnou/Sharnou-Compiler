@@ -1378,6 +1378,7 @@ if($script:LandingContractTestEnabled){
         owner_runtime_function_begin_rva=('0x{0:X8}' -f $ownerBeginRva)
         owner_runtime_function_end_rva=('0x{0:X8}' -f $ownerEndRva)
         establisher_frame_hex=('0x{0:X16}' -f $liveFrame)
+        context_record_source='CALLBACK_ARGUMENT_R8'
         context_record_rsp_hex=('0x{0:X16}' -f $liveRsp)
         context_record_rsp_to_establisher_delta_bytes=0
         context_record_rbp_hex=('0x{0:X16}' -f $liveRbp)
