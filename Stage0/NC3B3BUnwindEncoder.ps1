@@ -5,6 +5,7 @@ param(
     [string] $BinaryOutputPath = '',
     [string] $ManifestOutputPath = '',
     [string] $ExpectedHeadSha = '',
+    [string] $HandlerMapPath = '',
     [switch] $LibraryOnly
 )
 
@@ -126,11 +127,19 @@ function Encode-UnwindInfoRecord {
         [Parameter(Mandatory = $true)][int] $SizeOfProlog,
         [Parameter(Mandatory = $true)][int] $FrameRegister,
         [Parameter(Mandatory = $true)][int] $FrameOffset,
-        [Parameter(Mandatory = $true)][object[]] $Operations
+        [Parameter(Mandatory = $true)][object[]] $Operations,
+        [ValidateSet(0,1,2,3)][int] $HandlerFlags = 0,
+        [UInt32] $HandlerRva = 0,
+        [string] $HandlerSymbol = ''
     )
 
     if ($SizeOfProlog -lt 1 -or $SizeOfProlog -gt 255) { Stop-Unwind "SizeOfProlog must be 1..255; got $SizeOfProlog" }
     if ($FrameRegister -ne 5 -or $FrameOffset -ne 15) { Stop-Unwind 'v1 compiler profile requires RBP frame register 5 and scaled frame offset 15' }
+    if ($HandlerFlags -eq 0) {
+        if ($HandlerRva -ne 0 -or -not [string]::IsNullOrEmpty($HandlerSymbol)) { Stop-Unwind 'Flags-0 records must not carry handler metadata' }
+    } elseif ($HandlerRva -eq 0 -or [string]::IsNullOrWhiteSpace($HandlerSymbol)) {
+        Stop-Unwind 'EH/UH records require a nonzero image-relative HandlerRVA and resolved symbol'
+    }
 
     $ordered = @($Operations | Sort-Object @{ Expression = { [int]$_.code_offset }; Descending = $true })
     $seenOffsets = [Collections.Generic.HashSet[int]]::new()
@@ -246,11 +255,16 @@ function Encode-UnwindInfoRecord {
     $countOfCodes = $slots.Count
     if (($slots.Count % 2) -ne 0) { $slots.Add([UInt16]0) }
     $record = [Collections.Generic.List[byte]]::new()
-    $record.Add([byte]1) # Version 1, Flags 0
+    $record.Add([byte](1 -bor ($HandlerFlags -shl 3))) # Version 1; EHANDLER/UHANDLER flags only
     $record.Add([byte]$SizeOfProlog)
     $record.Add([byte]$countOfCodes)
     $record.Add([byte]($FrameRegister -bor ($FrameOffset -shl 4)))
     foreach ($slot in $slots) { $record.AddRange([BitConverter]::GetBytes([UInt16]$slot)) }
+    $handlerRvaOffset = $null
+    if ($HandlerFlags -ne 0) {
+        $handlerRvaOffset = $record.Count
+        $record.AddRange([BitConverter]::GetBytes([UInt32]$HandlerRva))
+    }
     if (($record.Count % 4) -ne 0) { Stop-Unwind 'internal encoder error: UNWIND_INFO record is not DWORD aligned' }
 
     return [pscustomobject][ordered]@{
@@ -259,6 +273,10 @@ function Encode-UnwindInfoRecord {
         count_of_codes = $countOfCodes
         frame_register = $FrameRegister
         frame_offset = $FrameOffset
+        handler_flags = $HandlerFlags
+        handler_symbol = if ($HandlerFlags -eq 0) { $null } else { $HandlerSymbol }
+        handler_rva = if ($HandlerFlags -eq 0) { $null } else { [UInt32]$HandlerRva }
+        handler_rva_offset = $handlerRvaOffset
         operations = @($decoded.ToArray())
         slots_hex = (@($slots | ForEach-Object { '{0:X4}' -f $_ }) -join ' ')
         sha256 = Get-UnwindSha256 -Bytes $record.ToArray()
@@ -496,15 +514,56 @@ for ($i = 0; $i -lt $combinedRanges.Count; $i++) {
     }
 }
 
+$handlerEntries = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+$handlerMapBytes = $null
+if (-not [string]::IsNullOrWhiteSpace($HandlerMapPath)) {
+    if (-not (Test-Path -LiteralPath $HandlerMapPath -PathType Leaf)) { Stop-Unwind "handler map not found: $HandlerMapPath" }
+    $handlerMapPathFull = [IO.Path]::GetFullPath($HandlerMapPath)
+    $handlerMapBytes = [IO.File]::ReadAllBytes($handlerMapPathFull)
+    $handlerMap = Get-Content -LiteralPath $handlerMapPathFull -Raw | ConvertFrom-Json
+    if ([int]$handlerMap.schema_version -ne 1) { Stop-Unwind 'unsupported handler-map schema version' }
+    $functionBySymbol = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    foreach ($candidate in $functions) {
+        $candidateSymbol = [string]$candidate.symbol
+        if ([string]::IsNullOrWhiteSpace($candidateSymbol) -or $functionBySymbol.ContainsKey($candidateSymbol)) { Stop-Unwind "empty or duplicate owned symbol '$candidateSymbol'" }
+        $functionBySymbol.Add($candidateSymbol, $candidate)
+    }
+    $mapEntries = @($handlerMap.handlers)
+    if ($mapEntries.Count -lt 1) { Stop-Unwind 'handler map must contain at least one entry' }
+    foreach ($mapping in $mapEntries) {
+        $functionSymbol = [string](Get-UnwindProperty -Object $mapping -Name 'function_symbol')
+        $handlerSymbol = [string](Get-UnwindProperty -Object $mapping -Name 'handler_symbol')
+        $kind = [string](Get-UnwindProperty -Object $mapping -Name 'handler_kind')
+        if ([string]::IsNullOrWhiteSpace($functionSymbol) -or [string]::IsNullOrWhiteSpace($handlerSymbol)) { Stop-Unwind 'handler map symbols must be nonempty' }
+        if (@('EHANDLER','UHANDLER','BOTH') -cnotcontains $kind) { Stop-Unwind "unsupported handler kind '$kind'; CHAININFO is not admitted" }
+        if ($handlerEntries.ContainsKey($functionSymbol)) { Stop-Unwind "duplicate handler map entry for '$functionSymbol'" }
+        if (-not $functionBySymbol.ContainsKey($functionSymbol)) { Stop-Unwind "unknown mapped unwind function '$functionSymbol'" }
+        if (-not $functionBySymbol.ContainsKey($handlerSymbol)) { Stop-Unwind "handler target '$handlerSymbol' is not an owned same-image function" }
+        $target = $functionBySymbol[$handlerSymbol]
+        $targetStart = [UInt64]$target.code_start_offset
+        $targetEnd = [UInt64]$target.code_end_offset
+        if ($targetStart -ge $targetEnd -or $targetEnd -gt [UInt64]$text.Length) { Stop-Unwind "handler target '$handlerSymbol' is outside .text" }
+        $rva64 = [UInt64]$peText.text_rva + $targetStart
+        if ($rva64 -eq 0 -or $rva64 -gt [UInt32]::MaxValue) { Stop-Unwind "handler target '$handlerSymbol' has invalid image-relative RVA" }
+        $flags = switch ($kind) { 'EHANDLER' {1} 'UHANDLER' {2} 'BOTH' {3} }
+        $handlerEntries.Add($functionSymbol, [pscustomobject]@{flags=[int]$flags;handler_symbol=$handlerSymbol;handler_rva=[UInt32]$rva64})
+    }
+}
+
 $binary = [Collections.Generic.List[byte]]::new()
 $manifestRecords = [Collections.Generic.List[object]]::new()
 foreach ($fn in ($functions | Sort-Object code_start_offset)) {
     $prologueSize = [int]$fn.prologue_end_offset - [int]$fn.code_start_offset
     $operationRecords = New-LedgerUnwindOperations -Function $fn
-    $encoded = Encode-UnwindInfoRecord -SizeOfProlog $prologueSize -FrameRegister ([int]$fn.frame_register) -FrameOffset ([int]$fn.frame_offset) -Operations $operationRecords
+    $handlerFlags=0;$handlerSymbol='';$handlerRva=[UInt32]0
+    if($handlerEntries.ContainsKey([string]$fn.symbol)){
+        $config=$handlerEntries[[string]$fn.symbol];$handlerFlags=[int]$config.flags
+        $handlerSymbol=[string]$config.handler_symbol;$handlerRva=[UInt32]$config.handler_rva
+    }
+    $encoded = Encode-UnwindInfoRecord -SizeOfProlog $prologueSize -FrameRegister ([int]$fn.frame_register) -FrameOffset ([int]$fn.frame_offset) -Operations $operationRecords -HandlerFlags $handlerFlags -HandlerRva $handlerRva -HandlerSymbol $handlerSymbol
     $offset = $binary.Count
     $binary.AddRange([byte[]]$encoded.bytes)
-    $manifestRecords.Add([pscustomobject][ordered]@{
+    $recordEntry = [pscustomobject][ordered]@{
         function_id = [string]$fn.function_id
         symbol = [string]$fn.symbol
         code_start_offset = [int]$fn.code_start_offset
@@ -519,7 +578,14 @@ foreach ($fn in ($functions | Sort-Object code_start_offset)) {
         unwind_info_sha256 = [string]$encoded.sha256
         operation_records = @($encoded.operations)
         slots_hex = [string]$encoded.slots_hex
-    })
+    }
+    if($handlerEntries.Count -gt 0){
+        $recordEntry | Add-Member -NotePropertyName handler_flags -NotePropertyValue ([int]$encoded.handler_flags)
+        $recordEntry | Add-Member -NotePropertyName handler_symbol -NotePropertyValue $encoded.handler_symbol
+        $recordEntry | Add-Member -NotePropertyName handler_rva -NotePropertyValue $encoded.handler_rva
+        $recordEntry | Add-Member -NotePropertyName handler_rva_offset -NotePropertyValue $encoded.handler_rva_offset
+    }
+    $manifestRecords.Add($recordEntry)
 }
 $ledgerBytes = [IO.File]::ReadAllBytes([IO.Path]::GetFullPath($LedgerPath))
 $manifest = [pscustomobject][ordered]@{
@@ -539,6 +605,15 @@ $manifest = [pscustomobject][ordered]@{
     pe_exception_directory_emitted = $false
     pe_pdata_emitted = $false
     pe_xdata_emitted = $false
+}
+if($handlerEntries.Count -gt 0){
+    $manifest.schema_version=2
+    $manifest.encoder_profile='AMD64_UNWIND_INFO_V1_HANDLER_EXTENSION'
+    $manifest | Add-Member -NotePropertyName handler_data_profile -NotePropertyValue 'PENDING_NC3B4B2'
+    $manifest | Add-Member -NotePropertyName native_dispatch_enabled -NotePropertyValue $false
+    $mapHasher=[Security.Cryptography.SHA256]::Create()
+    try{$mapDigest=([BitConverter]::ToString($mapHasher.ComputeHash($handlerMapBytes))).Replace('-','').ToLowerInvariant()}finally{$mapHasher.Dispose()}
+    $manifest | Add-Member -NotePropertyName handler_map_sha256 -NotePropertyValue $mapDigest
 }
 $binaryPath = [IO.Path]::GetFullPath($BinaryOutputPath)
 $manifestPath = [IO.Path]::GetFullPath($ManifestOutputPath)
