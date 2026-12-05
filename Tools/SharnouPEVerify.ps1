@@ -8,6 +8,9 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$handlerDataModule=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Stage0\NC3B4B2HandlerData.ps1'))
+if(-not (Test-Path -LiteralPath $handlerDataModule -PathType Leaf)){throw 'NC.3B.4B.2 HandlerData parser module is missing'}
+. $handlerDataModule
 
 function Fail-PE {
     param([string] $Message)
@@ -244,9 +247,10 @@ if (-not $hasUnwindSections) {
         $countOfCodes = [int]$header[2]
         $paddedCodeSlots = $countOfCodes + ($countOfCodes % 2)
         $handlerRvaOffsetInRecord = 4 + (2 * $paddedCodeSlots)
-        $recordLength = $handlerRvaOffsetInRecord + $(if($handlerFlags -ne 0){4}else{0})
-        if (($unwind - $xdata.Rva + $recordLength) -gt $xdata.VirtualSize) { Fail-PE "UNWIND_INFO[$runtimeIndex] extends beyond .xdata." }
-        $fullOffset = Convert-RvaToOffset -Rva $unwind -Size $recordLength -Sections $sections.ToArray() -FileSize $bytes.Length
+        $baseRecordLength = $handlerRvaOffsetInRecord + $(if($handlerFlags -ne 0){4}else{0})
+        if (($unwind - $xdata.Rva + $baseRecordLength) -gt $xdata.VirtualSize) { Fail-PE "UNWIND_INFO[$runtimeIndex] extends beyond .xdata." }
+        $fullOffset = Convert-RvaToOffset -Rva $unwind -Size $baseRecordLength -Sections $sections.ToArray() -FileSize $bytes.Length
+        $recordLength=$baseRecordLength
         $lastCodeOffset = 256
         $slot = 0
         while ($slot -lt $countOfCodes) {
@@ -282,6 +286,22 @@ if (-not $hasUnwindSections) {
             $handlerSections=@($sections.ToArray()|Where-Object { (($_.Flags -band 0x20000000)-ne 0) -and (($_.Flags -band 0x40000000)-ne 0) -and (($_.Flags -band 0x80000000)-eq 0) -and $handlerRva -ge $_.Rva -and $handlerRva -lt ($_.Rva+$_.VirtualSize) })
             if($handlerSections.Count -ne 1){Fail-PE "UNWIND_INFO[$runtimeIndex] HandlerRVA is not in exactly one executable section of this image."}
             $null=Convert-RvaToOffset -Rva $handlerRva -Size 1 -Sections $sections.ToArray() -FileSize $bytes.Length
+            $handlerDataOffsetInRecord=$handlerRvaOffsetInRecord+4
+            $handlerDataAbsoluteOffset=$fullOffset+$handlerDataOffsetInRecord
+            if(($handlerDataAbsoluteOffset+4) -le ($xdataOffset+$xdata.VirtualSize) -and
+               (Read-U32 -Bytes $bytes -Offset $handlerDataAbsoluteOffset) -eq [UInt32]0x48454853){
+                $availableData=[UInt64]($xdataOffset+$xdata.VirtualSize-$handlerDataAbsoluteOffset)
+                if($availableData -gt [Int32]::MaxValue){Fail-PE 'HandlerData available extent exceeds supported file offsets.'}
+                $xdataRead=($xdata.Flags -band 0x40000000)-ne 0
+                $xdataWrite=($xdata.Flags -band 0x80000000)-ne 0
+                $xdataExecute=($xdata.Flags -band 0x20000000)-ne 0
+                if(-not $xdataRead -or $xdataWrite -or $xdataExecute){Fail-PE '.xdata containing SHAR_EH_DATA_V1 must be readable, non-writable, non-executable initialized data.'}
+                try{
+                    $parsedHandlerData=Read-SHAR-EH-DATA-V1 -Bytes $bytes -Offset $handlerDataAbsoluteOffset -AvailableLength ([int]$availableData) -ExpectedFunctionBeginRva ([UInt32]$begin) -ExpectedFunctionEndRva ([UInt32]$end) -TextRva ([UInt32]$text.Rva) -TextSize ([UInt64]$text.VirtualSize)
+                }catch{Fail-PE "UNWIND_INFO[$runtimeIndex] contains malformed SHAR_EH_DATA_V1: $($_.Exception.Message)"}
+                $recordLength=$handlerDataOffsetInRecord+$parsedHandlerData.total_size_bytes
+                if(($unwind-$xdata.Rva+$recordLength) -gt $xdata.VirtualSize){Fail-PE "UNWIND_INFO[$runtimeIndex] SHAR_EH_DATA_V1 extends beyond .xdata."}
+            }
         }
         $xdataRanges.Add([pscustomobject]@{Start=$unwind;End=($unwind+$recordLength)})
         $previousBegin = $begin
