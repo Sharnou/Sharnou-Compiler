@@ -175,7 +175,6 @@ function Invoke-ChildMode {
         # 24-byte leaf tail-call: preserve RSP and all nonvolatile registers;
         # jump directly to the loaded owner so Windows unwinds through its real .pdata entry.
         if ($thunkBytes.Length -ne 24) { throw 'Native C2B.2 x64 leaf tail-call thunk length is not the approved 24 bytes.' }
-        if ($thunkBytes.Length -ne 33) { throw 'Native C2B.2 x64 ABI thunk length is not the approved 33 bytes.' }
         $sha = [Security.Cryptography.SHA256]::Create()
         try {
             $thunkHash = [BitConverter]::ToString($sha.ComputeHash($thunkBytes)).Replace('-','').ToLowerInvariant()
