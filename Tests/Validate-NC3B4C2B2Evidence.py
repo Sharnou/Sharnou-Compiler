@@ -64,6 +64,16 @@ def main() -> int:
         fail("last-chance event is not from the isolated child")
     if report["first_chance"]["thread_id"] != report["last_chance"]["thread_id"]:
         fail("first-chance and last-chance notifications are not from the same thread")
+    if report["native_worker_thread_id"] != report["exception_thread_id"]:
+        fail("application exception did not originate on the recorded native owner worker thread")
+    if report["first_chance"]["thread_id"] != report["native_worker_thread_id"]:
+        fail("first-chance event is not from the native worker thread")
+    if report["last_chance"]["thread_id"] != report["native_worker_thread_id"]:
+        fail("last-chance event is not from the native worker thread")
+    if report["owner_call_mechanism"] != "CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE":
+        fail("owner export was not invoked through the isolated native x64 ABI trampoline")
+    if report["native_thread_thunk_bytes"] != 33 or len(report["native_thread_thunk_sha256"]) != 64:
+        fail("native x64 ABI thunk evidence is incomplete")
     if report["application_exception_flags"] != "0x00000001":
         fail("C2B.1 RaiseException callsite input flags are not EXCEPTION_NONCONTINUABLE")
     if report["first_chance"]["exception_flags"] != "0x00000081" or report["last_chance"]["exception_flags"] != "0x00000081":
