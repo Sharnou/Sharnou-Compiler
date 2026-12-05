@@ -178,6 +178,10 @@ def validate_common_run(
             context = entry_event.get("context_snapshot", {})
             if context.get("context_flags") != "0x00100003" or context.get("context_size") != 1232 or context.get("context_alignment") != 16:
                 fail(f"{run_name} handler-entry AMD64 CONTEXT metadata is invalid")
+            if context.get("trap_flag_requested") is not True or context.get("set_context_succeeded") is not True:
+                fail(f"{run_name} debugger did not successfully request TF before handler execution")
+            if (context.get("updated_eflags", 0) & 0x100) == 0 or (context.get("eflags", 0) & 0x100) != 0:
+                fail(f"{run_name} handler-entry CONTEXT does not prove the debugger-set TF transition")
             prior_index = entry_index
             step_index, step_event = step_events[order - 1]
             if step_index <= entry_index or step_event.get("continue_status") != DBG_CONTINUE:
@@ -189,8 +193,15 @@ def validate_common_run(
             step_context = step_event.get("context_snapshot", {})
             if step_context.get("rax") != 1 or step_context.get("rip") != expected_address + 5:
                 fail(f"{run_name} personality leaf did not return EAX=1 at its RET instruction")
-            if (step_context.get("eflags", 0) & 0x100) == 0:
-                fail(f"{run_name} single-step event did not retain TF from the exact handler breakpoint")
+            # Intel SDM: the processor clears EFLAGS.TF before invoking the #DB handler.
+            # EXCEPTION_SINGLE_STEP plus RIP/EAX prove the instruction retired; the captured
+            # event context must therefore show TF clear, not set.
+            if (step_context.get("eflags", 0) & 0x100) != 0:
+                fail(f"{run_name} single-step context unexpectedly retained TF after #DB delivery")
+            if step_context.get("trap_flag_requested") is not False or step_context.get("set_context_succeeded") is not True:
+                fail(f"{run_name} debugger did not successfully clear TF before continuing the single-step event")
+            if (step_context.get("updated_eflags", 0) & 0x100) != 0:
+                fail(f"{run_name} debugger's updated CONTEXT still has TF set")
             if step_event.get("continue_status") != DBG_CONTINUE or step_event.get("continue_succeeded") is not True:
                 fail(f"{run_name} did not consume the exact C2C single-step event")
             prior_index = step_index
