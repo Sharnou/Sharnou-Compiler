@@ -838,24 +838,30 @@ function Emit-BuiltinCall {
         'SehRaiseExceptionTest' {
             if (-not $script:SehRaiseExceptionTestEnabled) { throw 'RaiseException test intrinsic used without its explicit C2B compiler profile.' }
             if ($script:SehRaiseExceptionCallCount -ne 0) { throw 'C2B permits exactly one Sharnou-generated RaiseException call per test DLL.' }
-            if ($null -eq $script:ActiveContext -or [string]::IsNullOrWhiteSpace([string]$script:ActiveContext.Name) -or [string]$script:ActiveContext.Name -ceq '__entry') { throw 'C2B RaiseException must be emitted inside an owned language function frame.' }
-            if ($argSlots.Count -ne 2) { throw 'C2B RaiseException requires exactly an envelope pointer and generation cookie.' }
-            $envelopeSlot = [int]$argSlots[0]
-            $cookieSlot = [int]$argSlots[1]
-            # Build ULONG_PTR[3] in the two already-reserved 16-byte argument temporaries.
-            # The array remains in the active Sharnou frame while RaiseException dispatches.
-            Emit-LoadRaxFrame -SlotPosition $envelopeSlot
-            Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC3)) # R11 = process-local envelope pointer
-            Emit-StoreImm64Frame -SlotPosition $envelopeSlot -Value ([UInt64]0x534841524E4F5531)
-            Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x89, 0x9D)) # MOV [RBP+disp32],R11
-            Emit-I32 -Value (Get-FrameDisp -SlotPosition ($envelopeSlot + 8))
-            Emit-LoadEaxFrame -SlotPosition $cookieSlot # 32-bit load zero-extends to RAX
-            Emit-StoreRaxFrame -SlotPosition ($envelopeSlot + 16)
+            if ($null -eq $script:ActiveContext -or [string]::IsNullOrWhiteSpace([string]$script:ActiveContext.Name) -or $script:ActiveContext.Name -ceq '__entry') { throw 'C2B RaiseException must be emitted inside an owned language function frame.' }
+            if ($Node.Arguments.Count -ne 0 -or $argSlots.Count -ne 0) { throw 'C2B sh_seh_raise_test is a zero-argument, compiler-owned frame-envelope intrinsic.' }
+            $envelopeSlot = Get-TempSlotPosition -Depth $baseDepth
+            $argumentArraySlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
+            $tempBegin = 0x80 + ([int]$script:ActiveContext.SlotCount * 16)
+            $tempEnd = $tempBegin + ([int]$script:ActiveContext.TempSlots * 16)
+            if (($baseDepth + 4) -gt [int]$script:ActiveContext.TempSlots -or ($argumentArraySlot + 24) -gt $tempEnd) { throw 'C2B requires four contiguous allocator-owned 16-byte temporary slots for its 32-byte envelope and 24-byte argument array.' }
+            $cookie = [UInt64]1128411697
+            # Bounded child-local envelope: magic DWORD, size WORD=32, version WORD=1,
+            # generation cookie QWORD, then two zeroed reserved QWORDs.
+            Emit-StoreImm64Frame -SlotPosition $envelopeSlot -Value ([UInt64]0x0001002032424853)
+            Emit-StoreImm64Frame -SlotPosition ($envelopeSlot + 8) -Value $cookie
+            Emit-StoreZero64Frame -SlotPosition ($envelopeSlot + 16)
+            Emit-StoreZero64Frame -SlotPosition ($envelopeSlot + 24)
+            # Exact ULONG_PTR[3] array in two further adjacent compiler-allocated slots.
+            Emit-StoreImm64Frame -SlotPosition $argumentArraySlot -Value ([UInt64]0x534841524E4F5531)
+            Emit-LeaRaxFrame -SlotPosition $envelopeSlot
+            Emit-StoreRaxFrame -SlotPosition ($argumentArraySlot + 8)
+            Emit-StoreImm64Frame -SlotPosition ($argumentArraySlot + 16) -Value $cookie
             # RaiseException(DWORD 0xE0530001, EXCEPTION_NONCONTINUABLE, 3, args).
             Emit-Bytes -Bytes ([byte[]]@(0xB9, 0x01, 0x00, 0x53, 0xE0)) # RCX = exception code
             Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x01, 0x00, 0x00, 0x00)) # RDX = flags 1
             Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB8, 0x03, 0x00, 0x00, 0x00)) # R8D = 3 arguments
-            Emit-LeaRaxFrame -SlotPosition $envelopeSlot
+            Emit-LeaRaxFrame -SlotPosition $argumentArraySlot
             Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1)) # R9 = pointer to ULONG_PTR[3]
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)) # 32-byte Windows x64 home area
             Emit-CallIat -TargetRva ([UInt32]0x3080) # sole C2B KERNEL32.dll!RaiseException IAT slot
@@ -1835,7 +1841,7 @@ if ($EnableInternalAbiTestIntrinsics) {
     }
 }
 if ($script:SehRaiseExceptionTestEnabled) {
-    $builtinDefinitions += [pscustomobject]@{ Name = 'sh_seh_raise_exception'; Builtin = 'SehRaiseExceptionTest'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' }
+    $builtinDefinitions += [pscustomobject]@{ Name = 'sh_seh_raise_test'; Builtin = 'SehRaiseExceptionTest'; ParameterTypes = @(); ReturnType = 'Integer' }
 }
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 $script:Modules = [System.Collections.Generic.List[object]]::new()
