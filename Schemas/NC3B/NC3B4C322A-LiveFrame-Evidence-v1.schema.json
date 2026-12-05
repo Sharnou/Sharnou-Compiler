@@ -23,6 +23,7 @@
     "context_record_rbp_hex",
     "context_record_rbp_to_establisher_delta_bytes",
     "establisher_frame_mod16",
+    "context_record_source",
     "target_frame_source",
     "target_ip_rva",
     "target_ip_absolute_hex",
@@ -157,6 +158,9 @@
     "dispatcher_function_entry_rva": {
       "type": "string",
       "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "context_record_source": {
+      "const": "CALLBACK_ARGUMENT_R8"
     }
   }
 }
