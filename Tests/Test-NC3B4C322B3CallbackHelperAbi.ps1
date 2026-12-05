@@ -496,8 +496,9 @@ try{
 
     $callbackCode=@($pe.Bytes[$callbackStart..($callbackStart+$callbackLength-1)])
     $helperCode=@($pe.Bytes[$helperStart..($helperStart+$helperLength-1)])
-    if((Get-PatternOffsets $pe.Bytes $callbackStart $callbackLength ([byte[]]@(0xFF,0x15))).Count -ne 0 -or
-       (Get-PatternOffsets $pe.Bytes $helperStart $helperLength ([byte[]]@(0xFF,0x15))).Count -ne 0){
+    $callbackIndirectCalls=@(Get-PatternOffsets $pe.Bytes $callbackStart $callbackLength ([byte[]]@(0xFF,0x15)))
+    $helperIndirectCalls=@(Get-PatternOffsets $pe.Bytes $helperStart $helperLength ([byte[]]@(0xFF,0x15)))
+    if($callbackIndirectCalls.Count -ne 0 -or $helperIndirectCalls.Count -ne 0){
         throw 'B.3 callback/helper ranges contain an indirect IAT call; no OS import call is permitted in this path.'
     }
     if([string]$unwind.owner_symbol -cne 'PersonalityHandlerOwner' -or $unwind.api_invocation_enabled -or $unwind.api_executed -or
