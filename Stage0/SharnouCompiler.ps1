@@ -3269,6 +3269,7 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         [IO.File]::WriteAllText($outputFullPath + '.native-seh-rtlunwindex-callsite.json',($unwindCallsiteReport|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
     }
 }
+try {
 if ($script:NativeSehRtlUnwindExStagingTestEnabled) {
     if ($script:NativeSehB4UnwindCallSites.Count -ne 1 -or $script:NativeSehLandingContracts.Count -ne 1) {
         throw 'B.4 finalization requires exactly one quarantined helper RtlUnwindEx callsite and one C3.2.2-A landing contract.'
@@ -3441,6 +3442,12 @@ if ($script:NativeSehRtlUnwindExStagingTestEnabled) {
         throw 'B.4 helper body/pre-CALL RSP alignment derivation failed.'
     }
     [IO.File]::WriteAllText($outputFullPath + '.native-seh-b4-rtlunwindex-staging.json',($b4Report|ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
+}
+} catch {
+    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath, ($outputFullPath + '.native-seh-b4-rtlunwindex-staging.json'))) {
+        if (Test-Path -LiteralPath $failedOutput) { Remove-Item -LiteralPath $failedOutput -Force -ErrorAction SilentlyContinue }
+    }
+    throw ("B.4 RtlUnwindEx staging finalization failed closed: {0}" -f $_.Exception.Message)
 }
 try {
 if ($script:NativeSehLandingContractTestEnabled) {
