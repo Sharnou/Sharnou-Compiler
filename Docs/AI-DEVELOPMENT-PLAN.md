@@ -1381,7 +1381,10 @@ C1 proves direct callback ABI, register placement, stack alignment, 32-byte shad
 
 | Milestone | Target | Status / tracking |
 |---|---|---|
-| 4C.2 | Real RaiseException -> Windows EHANDLER invocation, observed by isolated debugger trace; no catch transfer | NOT STARTED — [#173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
+| 4C.2A | Manifest-bound C1 personality-leaf HandlerRVA admission, final PE check and independent B3 verification | NOT STARTED - [#181](https://github.com/Sharnou/Sharnou-Compiler/issues/181) |
+| 4C.2B | Same-frame generated RaiseException and raw KERNEL32.dll import/IAT proof | BLOCKED ON 4C.2A - [#182](https://github.com/Sharnou/Sharnou-Compiler/issues/182) |
+| 4C.2C | Debugger-observed real Windows frame dispatch into the generated EHANDLER | BLOCKED ON 4C.2A AND 4C.2B - [#173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
+| 4C.2 complete | C2A, C2B and C2C independently Windows-qualified | BLOCKED UNTIL 4C.2C PASS |
 | 4C.3 | Validated catch target and documented OS-mediated unwind transfer; inspect actual final PE imports | BLOCKED ON C2 — [#174](https://github.com/Sharnou/Sharnou-Compiler/issues/174) |
 | 4C.4 | UHANDLER cleanup across exited frames, ordered exactly once | BLOCKED ON C3 — [#175](https://github.com/Sharnou/Sharnou-Compiler/issues/175) |
 | 4D | Versioned exception envelope, reference ownership, catch lifetime, rethrow and terminal release | BLOCKED ON C4 — [#176](https://github.com/Sharnou/Sharnou-Compiler/issues/176) |
@@ -1400,3 +1403,15 @@ Each milestone requires its own child branch from the exact qualified predecesso
 - The M1-M6 83-case suite must be present and byte-verified before 4G can claim frozen-baseline parity. If it is absent, 4G remains blocked for that condition; do not synthesize or adapt it.
 - Preserve the 4A v1 exclusions: no MSVC C++ EH interoperability, ARM64, kernel mode, VEH replacement, CHAININFO, dynamic function tables, hardware-fault translation, nested/collided Windows dispositions, cross-thread or cross-process exception transport.
 
+
+
+### C2 feasibility audit and dependency correction (2026-12-05)
+
+Static source review found that `Stage0/NC3B3BUnwindEncoder.ps1` and `Stage0/NC3B3CPeExceptionIntegrate.ps1` resolve HandlerRVA callback symbols only through ordinary `ledger.functions`. C1 deliberately emits `SharnouSehPersonality` as a native leaf in `ledger.leaf_ranges`. The existing encoder/integrator tests map ordinary functions as handlers, and the C1 41/41 suite directly calls the personality through a delegate without passing a handler map. The native leaf HandlerRVA path is therefore not qualified.
+
+The original C2 has been split into three mandatory, independently qualified subgates:
+- **C2A [#181]:** admit only the manifest-bound exact C1 personality leaf as a HandlerRVA target; synchronize the unwind encoder and final PE integrator; independently verify raw PE bytes; test an exact 32-byte zero-scope `SHAR_EH_DATA_V1` record and reject arbitrary leaves.
+- **C2B [#182]:** generate a Sharnou function that calls imported `KERNEL32.dll!RaiseException` while its own EHANDLER frame is active; prove the raw final PE import directory, IAT and call site. Host-side P/Invoke is not a substitute.
+- **C2C [#173]:** observe the Windows dispatcher entering the personality using the isolated debugger trace. Pass the original application exception to Windows with `DBG_EXCEPTION_NOT_HANDLED`; consume only the exact test INT3 at the personality entry with `DBG_CONTINUE`.
+
+C3 is blocked until C2A, C2B and C2C all pass exact-head Windows qualification. The source-level issue is not a C1 test failure: C1 remains 41/41 on its recorded head, but does not test a handler map or actual RaiseException. This audit was static only; no compiler source was changed and no new Windows test was run.
