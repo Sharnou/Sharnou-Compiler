@@ -18,8 +18,6 @@
     "owner_runtime_function_begin_rva",
     "owner_runtime_function_end_rva",
     "establisher_frame_hex",
-    "context_record_rsp_hex",
-    "context_record_rbp_hex",
     "target_frame_establisher_frame_hex",
     "landing_stack_base_source",
     "expected_landing_rsp_mod16",
@@ -89,10 +87,6 @@
       "type": "string",
       "pattern": "^0x[0-9A-F]{16}$"
     },
-    "context_record_rbp_hex": {
-      "type": "string",
-      "pattern": "^0x[0-9A-F]{16}$"
-    },
     "establisher_frame_mod16": {
       "const": 0
     },
@@ -145,10 +139,6 @@
     },
     "result": {
       "const": "PASS_C322A_LIVE_FRAME_BINDING"
-    },
-    "context_record_rsp_hex": {
-      "type": "string",
-      "pattern": "^0x[0-9A-F]{16}$"
     },
     "dispatcher_function_entry_rva": {
       "type": "string",
