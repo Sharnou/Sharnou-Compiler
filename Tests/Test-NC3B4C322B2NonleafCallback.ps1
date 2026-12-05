@@ -11,7 +11,6 @@ if(-not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitPro
 $compiler=Join-Path $root 'Stage0\SharnouCompiler.ps1'
 $peVerifier=Join-Path $root 'Tools\SharnouPEVerify.ps1'
 $ownershipVerifier=Join-Path $root 'Tools\NC3B3AOwnershipVerify.ps1'
-$unwindVerifier=Join-Path $root 'Tools\NC3B3DIndependentPEUnwindVerify.ps1'
 $aTest=Join-Path $PSScriptRoot 'Test-NC3B4C322A-LandingContract.ps1'
 $baseBuild=Join-Path $root 'Build\NC3B\SEH4C31'
 $build=Join-Path $root 'Build\NC3B\SEH4C322B'
@@ -23,7 +22,6 @@ $handlerMapPath=Join-Path $build 'handler-map-C322B.json'
 $scopeMapPath=Join-Path $build 'scope-map-C322B.json'
 $dll=Join-Path $build 'SharnouSehNonleafCallback.dll'
 $reportPath=Join-Path $build 'b2-nonleaf-callback-evidence.json'
-$unwindReport=Join-Path $build 'b2-independent-unwind-report.json'
 $utf8=[Text.UTF8Encoding]::new($false)
 $nl=[string][char]10
 $script:passed=0;$script:failed=0
@@ -77,6 +75,65 @@ function Read-Pe([string]$Path){
     if($text.Count -ne 1){throw 'PE must contain exactly one .text section.'}
     return [pscustomobject]@{Bytes=$bytes;OptionalOffset=$opt;Sections=$sections.ToArray();Text=$text[0]}
 }
+function Read-RuntimeFunctionAndUnwind([object]$Pe,[object]$LinkRow,[int]$ExpectedFlags,[UInt32]$ExpectedHandlerRva=0){
+    $pdata=@($Pe.Sections|Where-Object {$_.Name -ceq '.pdata'})
+    $xdata=@($Pe.Sections|Where-Object {$_.Name -ceq '.xdata'})
+    if($pdata.Count -ne 1 -or $xdata.Count -ne 1){throw 'B.2 image must contain exactly one .pdata and one .xdata section.'}
+    if(([UInt32]$pdata[0].RawSize % 12) -ne 0){throw 'B.2 .pdata raw size is not a sequence of 12-byte RUNTIME_FUNCTION records.'}
+    $pdataOffset=[int]$pdata[0].RawPointer
+    $rowMatches=[Collections.Generic.List[object]]::new()
+    $rowCount=[int]([UInt32]$pdata[0].RawSize/12)
+    for($i=0;$i -lt $rowCount;$i++){
+        $offset=$pdataOffset+($i*12)
+        $begin=[UInt32][BitConverter]::ToUInt32($Pe.Bytes,$offset)
+        $end=[UInt32][BitConverter]::ToUInt32($Pe.Bytes,$offset+4)
+        $unwindRva=[UInt32][BitConverter]::ToUInt32($Pe.Bytes,$offset+8)
+        if($begin -eq [UInt32]$LinkRow.begin_rva -and $end -eq [UInt32]$LinkRow.end_rva -and $unwindRva -eq [UInt32]$LinkRow.unwind_rva){
+            $rowMatches.Add([pscustomobject]@{Index=$i;BeginRva=$begin;EndRva=$end;UnwindRva=$unwindRva;RawOffset=$offset})
+        }
+    }
+    if($rowMatches.Count -ne 1){throw ('B.2 raw .pdata must contain exactly one record for '+[string]$LinkRow.symbol+'.')}
+    $row=$rowMatches[0]
+    $headerOffset=Convert-Rva ([UInt32]$row.UnwindRva) 4 $Pe.Sections $Pe.Bytes.Length
+    $header0=[byte]$Pe.Bytes[$headerOffset]
+    $version=[int]($header0 -band 0x07)
+    $flags=[int]($header0 -shr 3)
+    $prologueSize=[int]$Pe.Bytes[$headerOffset+1]
+    $codeCount=[int]$Pe.Bytes[$headerOffset+2]
+    $frameByte=[byte]$Pe.Bytes[$headerOffset+3]
+    $frameRegister=[int]($frameByte -band 0x0F)
+    $frameOffset=[int]($frameByte -shr 4)
+    $slotCount=$codeCount+($codeCount%2)
+    $coreLength=4+(2*$slotCount)
+    $recordLength=$coreLength
+    if(($flags -band 0x01) -ne 0){$recordLength+=4}
+    $infoOffset=Convert-Rva ([UInt32]$row.UnwindRva) ([UInt64]$recordLength) $Pe.Sections $Pe.Bytes.Length
+    if($version -ne 1 -or $flags -ne $ExpectedFlags){throw ('B.2 UNWIND_INFO version/flags mismatch for '+[string]$LinkRow.symbol+': version='+$version+' flags='+$flags+'.')}
+    if($prologueSize -lt 1 -or $codeCount -lt 1){throw ('B.2 UNWIND_INFO prologue/code count is invalid for '+[string]$LinkRow.symbol+'.')}
+    if($frameRegister -ne 5 -or $frameOffset -ne 15){throw ('B.2 UNWIND_INFO frame register/offset is invalid for '+[string]$LinkRow.symbol+'.')}
+    $handlerRva=[UInt32]0
+    if(($flags -band 0x01) -ne 0){
+        if($recordLength -lt ($coreLength+4)){throw 'B.2 EHANDLER record is truncated before its handler RVA.'}
+        $handlerRva=[UInt32][BitConverter]::ToUInt32($Pe.Bytes,$infoOffset+$coreLength)
+        if($ExpectedHandlerRva -eq 0 -or $handlerRva -ne $ExpectedHandlerRva){throw ('B.2 EHANDLER RVA does not target the expected callback for '+[string]$LinkRow.symbol+'.')}
+    } elseif($ExpectedHandlerRva -ne 0){throw 'B.2 expected an EHANDLER RVA but UNWIND_INFO flags do not contain EHANDLER.'}
+    return [pscustomobject]@{
+        Symbol=[string]$LinkRow.symbol
+        PdataIndex=[int]$row.Index
+        BeginRva=[UInt32]$row.BeginRva
+        EndRva=[UInt32]$row.EndRva
+        UnwindRva=[UInt32]$row.UnwindRva
+        Version=$version
+        Flags=$flags
+        PrologueSize=$prologueSize
+        UnwindCodeCount=$codeCount
+        FrameRegister=$frameRegister
+        FrameOffset=$frameOffset
+        HandlerRva=$handlerRva
+        RecordLength=$recordLength
+        RawUnwindOffset=$infoOffset
+    }
+}
 function Read-Exports($Pe){
     $rva=[UInt32][BitConverter]::ToUInt32($Pe.Bytes,$Pe.OptionalOffset+112)
     $size=[UInt32][BitConverter]::ToUInt32($Pe.Bytes,$Pe.OptionalOffset+116)
@@ -126,9 +183,9 @@ function Invoke-Negative([string]$Name,[string]$Source,[string]$MappedHandler='S
 }
 
 try{
-    foreach($path in @($compiler,$peVerifier,$ownershipVerifier,$unwindVerifier,$aTest)){if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required B.2 input missing: $path"}}
+    foreach($path in @($compiler,$peVerifier,$ownershipVerifier,$aTest)){if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required B.2 input missing: $path"}}
     New-Item -ItemType Directory -Path $build -Force|Out-Null
-    foreach($path in @($dll,$reportPath,$unwindReport)){if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}}
+    foreach($path in @($dll,$reportPath)){if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}}
     $aLivePath=Join-Path $baseBuild 'c3-2-2-a-live-frame-evidence.json'
     $aC31Path=Join-Path $baseBuild 'c3-1-catch-scope-selection-c322a-evidence.json'
     $aDll=Join-Path $baseBuild 'CatchScopeOwner-C322A.dll'
@@ -172,9 +229,6 @@ export fn SharnouSehPersonalityNonleaf(
     Record-Result 'Sharnou PE verifier accepts generated C3 import-profile DLL' $true
     & $ownershipVerifier -ImagePath $dll -LedgerPath ($dll+'.nc3b3a.json') -ExpectedHeadSha $head
     Record-Result 'Independent function ownership ledger verification' $true
-    & $unwindVerifier -ImagePath $dll -LedgerPath ($dll+'.nc3b3a.json') -LinkMapPath ($dll+'.unwind-linkmap.json') -ExpectedHeadSha $head -ReportPath $unwindReport
-    Record-Result 'Independent raw-PE .pdata/.xdata verifier' $true
-
     $ledger=Get-Content -LiteralPath ($dll+'.nc3b3a.json') -Raw|ConvertFrom-Json
     $link=Get-Content -LiteralPath ($dll+'.unwind-linkmap.json') -Raw|ConvertFrom-Json
     $native=Get-Content -LiteralPath ($dll+'.native-seh-personality.json') -Raw|ConvertFrom-Json
@@ -197,6 +251,11 @@ export fn SharnouSehPersonalityNonleaf(
     Record-Result 'Callback owns exactly one nonleaf unwind record; owner EHANDLER targets exact callback RVA' $true
 
     $pe=Read-Pe $dll
+    $callbackUnwind=Read-RuntimeFunctionAndUnwind -Pe $pe -LinkRow $cbInfo -ExpectedFlags 0
+    $ownerUnwind=Read-RuntimeFunctionAndUnwind -Pe $pe -LinkRow $ownerInfo -ExpectedFlags 1 -ExpectedHandlerRva $cbRva
+    if($callbackUnwind.BeginRva -ne $cbRva -or $callbackUnwind.EndRva -ne [UInt32](0x1000+[int]$cb.code_end_offset)){throw 'Raw callback RUNTIME_FUNCTION range differs from its source-owned code range.'}
+    if($ownerUnwind.HandlerRva -ne $cbRva){throw 'Raw owner EHANDLER record does not resolve the callback RVA.'}
+    Record-Result 'Independent raw .pdata/.xdata parsing proves ordinary callback UNWIND_INFO and owner EHANDLER target' $true
     $exports=Read-Exports $pe
     if(-not $exports.ContainsKey('SharnouSehPersonalityNonleaf') -or [UInt32]$exports['SharnouSehPersonalityNonleaf'] -ne $cbRva){throw 'Actual PE export table does not resolve the new callback to its function entry.'}
     Record-Result 'Raw PE export table resolves the callback to compiler-owned function entry' $true
@@ -327,7 +386,6 @@ $evidence=[pscustomobject][ordered]@{
     compiler_sha256=(Get-Sha256 $compiler)
     pe_verifier_sha256=(Get-Sha256 $peVerifier)
     ownership_verifier_sha256=(Get-Sha256 $ownershipVerifier)
-    independent_unwind_verifier_sha256=(Get-Sha256 $unwindVerifier)
     test_sha256=(Get-Sha256 $PSCommandPath)
     source_fixture_sha256=(Get-Sha256 $sourcePath)
     handler_map_sha256=(Get-Sha256 $handlerMapPath)
@@ -338,7 +396,6 @@ $evidence=[pscustomobject][ordered]@{
     landing_contract_sha256=(Get-Sha256 ($dll+'.native-seh-landing-contract.json'))
     raise_callsite_sha256=(Get-Sha256 ($dll+'.native-seh-raiseexception-callsite.json'))
     unwind_callsite_sha256=(Get-Sha256 ($dll+'.native-seh-rtlunwindex-callsite.json'))
-    independent_unwind_report_sha256=(Get-Sha256 $unwindReport)
     generated_pe_bytes=[int64](Get-Item -LiteralPath $dll).Length
     generated_pe_sha256=(Get-Sha256 $dll)
 }
