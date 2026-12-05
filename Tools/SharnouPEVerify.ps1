@@ -442,7 +442,6 @@ foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'Cre
         $null = $foundImports.Add($unwindName)
     } elseif ($AllowNativeSehRaiseExceptionTestImport) {
         # C2B.1 is a closed, opt-in test image profile. It admits exactly one
-        # KERNEL32!RaiseException import and keeps the production DLL default inert. It admits exactly one
         # KERNEL32!RaiseException import and keeps the production DLL default inert.
         if ($importRva -ne $idata.Rva -or $importSize -ne 0x28 -or $iatRva -ne ($idata.Rva + 0x80) -or $iatSize -ne 0x10) {
             Fail-PE 'C2B.1 import/IAT directories do not match the exact one-import profile.'
