@@ -356,7 +356,7 @@ The NC.3B.4 C1-G chain is complete only when all of the following are true:
 | 4B.3 | Windows CI qualified in C1 same-head workflow, 32 PASS / 22 mutations rejected | [PR #170](https://github.com/Sharnou/Sharnou-Compiler/pull/170) |
 | 4B.4 | Windows CI qualified in C1 same-head workflow, 42 PASS | [PR #171](https://github.com/Sharnou/Sharnou-Compiler/pull/171) |
 | 4C.1 | WINDOWS CI PASS 41/41; open/draft PR | [PR #172](https://github.com/Sharnou/Sharnou-Compiler/pull/172) |
-| 4C.2A | NOT STARTED - personality leaf target path is not yet supported/qualified | [Issue #181](https://github.com/Sharnou/Sharnou-Compiler/issues/181) |
+| 4C.2A | IMPLEMENTATION CANDIDATE — [PR #183](https://github.com/Sharnou/Sharnou-Compiler/pull/183); exact-head Windows push/PR qualification in progress | [Issue #181](https://github.com/Sharnou/Sharnou-Compiler/issues/181) |
 | 4C.2B | BLOCKED ON 4C.2A - same-frame RaiseException call and actual PE import | [Issue #182](https://github.com/Sharnou/Sharnou-Compiler/issues/182) |
 | 4C.2C | BLOCKED ON 4C.2A AND 4C.2B - debugger-observed Windows handler entry | [Issue #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
 | 4C.2 complete | BLOCKED UNTIL 4C.2C WINDOWS CI PASS | C2A, C2B and C2C must each qualify |
@@ -367,7 +367,7 @@ The NC.3B.4 C1-G chain is complete only when all of the following are true:
 | 4F | BLOCKED ON 4E | [Issue #178](https://github.com/Sharnou/Sharnou-Compiler/issues/178) |
 | 4G | BLOCKED ON 4F and frozen-regression availability | [Issue #179](https://github.com/Sharnou/Sharnou-Compiler/issues/179) |
 
-**Next executable engineering target: NC.3B.4C.2A.** Start from exact C1 head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01` and repair manifest-bound native personality leaf targeting in the unwind encoder, final PE integrator and independent B3 verifier. Do not begin C2B until C2A passes exact-head Windows qualification. C2C then proves the real OS dispatcher entry; C3 remains blocked until all three C2 subgates pass.
+**Current executable gate: finish NC.3B.4C.2A qualification on PR #183.** Candidate head `f0d8f3ab4b158a5dc0f212cf27f106960e8c0037` has passed the C2A fixture and independent B3 verification steps on both exact-head workflows; inherited Windows regressions are still running. Do not start C2B until both full push and PR runs pass with all required predecessor gates and no skips. Then begin C2B from the exact qualified C2A head; C2C proves real OS dispatcher entry; C3 remains blocked until all three C2 subgates pass.
 
 ## 12. Microsoft platform references
 
