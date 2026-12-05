@@ -765,8 +765,18 @@ fn CleanupMetadataOnly(int value) {
     if(Test-Path -LiteralPath $legacyDll -PathType Leaf){Remove-Item -LiteralPath $legacyDll -Force}
     if(-not $legacyRejected){throw 'C2B.1 one-import compiler profile unexpectedly admitted nonzero C3.1 scopes.'}
 
-    $finalCompileArgs=@('-Source',$sourcePath,'-Output',$final,'-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-EnableNativeSehCatchTransferImportTest','-EnableNativeSehCatchScopeSelectionTest','-UnwindHandlerMapPath',$handlerMapPath,'-UnwindScopeMapPath',$scopeMapPath)
-    if($script:LandingContractTestEnabled){$finalCompileArgs+= '-EnableNativeSehLandingContractTest'}
+    $finalCompileArgs=@{
+        Source=$sourcePath
+        Output=$final
+        OutputKind='DynamicLibrary'
+        EnableNativeSehPersonality=$true
+        EnableNativeSehRaiseExceptionTest=$true
+        EnableNativeSehCatchTransferImportTest=$true
+        EnableNativeSehCatchScopeSelectionTest=$true
+        UnwindHandlerMapPath=$handlerMapPath
+        UnwindScopeMapPath=$scopeMapPath
+    }
+    if($script:LandingContractTestEnabled){$finalCompileArgs.EnableNativeSehLandingContractTest=$true}
     & $compiler @finalCompileArgs
     if(-not $? -or -not(Test-Path -LiteralPath $final -PathType Leaf)){throw 'C3.1/C3.2.2-A final scope-selection compiler build failed.'}
     & $peVerifier -Path $final -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest
