@@ -1,0 +1,481 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/NC3B4C322B4-RtlUnwindEx-Qualification-v1.schema.json",
+  "title": "Sharnou B.4 RtlUnwindEx staged-call qualification evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "schema_version",
+    "milestone",
+    "repository",
+    "source_head_sha",
+    "workflow_event",
+    "workflow_event_sha",
+    "workflow_run_id",
+    "workflow_run_attempt",
+    "source_branch",
+    "runner_os",
+    "runner_arch",
+    "disposition",
+    "test_count",
+    "passed",
+    "failed",
+    "assertions",
+    "predecessor_b3_source_sha",
+    "predecessor_b3_generated_pe_sha256",
+    "generated_pe_sha256",
+    "generated_pe_bytes",
+    "staging_sidecar_sha256",
+    "staging_callsite_rva",
+    "staging_callsite_bytes_hex",
+    "staging_iat_rva",
+    "staging_target_ip_rva",
+    "staging_owner_symbol",
+    "staging_quarantine_start_offset",
+    "staging_quarantine_end_offset",
+    "staging_quarantine_resume_offset",
+    "imported_dll",
+    "imported_symbol",
+    "argument_count",
+    "argument_sources",
+    "call_area_allocation_bytes",
+    "caller_shadow_space_bytes",
+    "stack_argument_bytes",
+    "stack_argument_offsets",
+    "helper_body_rsp_mod16",
+    "pre_call_rsp_mod16",
+    "call_area_restored",
+    "quarantine_proven",
+    "quarantine_proof",
+    "runtime_direct_callback_probe_executed",
+    "runtime_probe_did_not_invoke_rtlunwindex",
+    "runtime_correct_order_return",
+    "runtime_swapped_pointer_return",
+    "api_invocation_enabled",
+    "api_executed",
+    "rtl_unwind_ex_invocation_enabled",
+    "rtl_unwind_ex_executed",
+    "dispatcher_invocation_enabled",
+    "context_modified",
+    "control_transfer_performed",
+    "catch_landing_executed",
+    "cleanup_executed",
+    "exception_object_lifecycle_enabled",
+    "cpuid_executed",
+    "xgetbv_executed",
+    "compiler_sha256",
+    "pe_verifier_sha256",
+    "ownership_verifier_sha256",
+    "test_sha256",
+    "source_fixture_sha256",
+    "handler_map_sha256",
+    "scope_map_sha256",
+    "ownership_ledger_sha256",
+    "unwind_link_map_sha256",
+    "native_manifest_sha256",
+    "landing_contract_sha256",
+    "raise_callsite_sha256",
+    "legacy_unwind_callsite_sha256"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "SHARNOU.NC3B.NC3B4C322B4.RTLUNWINDEx_STAGING_QUALIFICATION"
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "milestone": {
+      "const": "NC.3B.4C.3.2.2-B.4"
+    },
+    "repository": {
+      "const": "Sharnou/Sharnou-Compiler"
+    },
+    "source_head_sha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "workflow_event": {
+      "type": "string"
+    },
+    "workflow_event_sha": {
+      "type": "string"
+    },
+    "workflow_run_id": {
+      "type": "string"
+    },
+    "workflow_run_attempt": {
+      "type": "string"
+    },
+    "source_branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runner_os": {
+      "type": "string"
+    },
+    "runner_arch": {
+      "const": "AMD64"
+    },
+    "disposition": {
+      "const": "PASS_B4_RTLUNWINDEx_STAGING_QUARANTINED"
+    },
+    "test_count": {
+      "type": "integer",
+      "minimum": 18
+    },
+    "passed": {
+      "type": "integer",
+      "minimum": 18
+    },
+    "failed": {
+      "const": 0
+    },
+    "assertions": {
+      "type": "array",
+      "minItems": 18,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "result",
+          "detail"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result": {
+            "enum": [
+              "PASS",
+              "FAIL"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "predecessor_b3_source_sha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "predecessor_b3_generated_pe_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "generated_pe_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "generated_pe_bytes": {
+      "type": "integer",
+      "minimum": 512
+    },
+    "staging_sidecar_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "staging_callsite_rva": {
+      "type": "integer",
+      "minimum": 4096
+    },
+    "staging_callsite_bytes_hex": {
+      "type": "string",
+      "pattern": "^ff15[0-9a-f]{8}$"
+    },
+    "staging_iat_rva": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "staging_target_ip_rva": {
+      "type": "integer",
+      "minimum": 4096
+    },
+    "staging_owner_symbol": {
+      "const": "SharnouSehCallbackHelper"
+    },
+    "staging_quarantine_start_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "staging_quarantine_end_offset": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "staging_quarantine_resume_offset": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "imported_dll": {
+      "const": "KERNEL32.dll"
+    },
+    "imported_symbol": {
+      "const": "RtlUnwindEx"
+    },
+    "argument_count": {
+      "const": 6
+    },
+    "argument_sources": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position",
+            "location",
+            "source"
+          ],
+          "properties": {
+            "position": {
+              "const": 1
+            },
+            "location": {
+              "const": "RCX"
+            },
+            "source": {
+              "const": "ORIGINAL_CALLBACK_ARGUMENT_2_ESTABLISHERFRAME"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position",
+            "location",
+            "source"
+          ],
+          "properties": {
+            "position": {
+              "const": 2
+            },
+            "location": {
+              "const": "RDX"
+            },
+            "source": {
+              "const": "RIP_RELATIVE_C3_2_2_A_OWNER_LOCAL_LANDING_LABEL"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position",
+            "location",
+            "source"
+          ],
+          "properties": {
+            "position": {
+              "const": 3
+            },
+            "location": {
+              "const": "R8"
+            },
+            "source": {
+              "const": "ORIGINAL_CALLBACK_ARGUMENT_1_EXCEPTIONRECORD"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position",
+            "location",
+            "source"
+          ],
+          "properties": {
+            "position": {
+              "const": 4
+            },
+            "location": {
+              "const": "R9"
+            },
+            "source": {
+              "const": "FIXED_64_BIT_TEST_RETURNVALUE"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position",
+            "location",
+            "source"
+          ],
+          "properties": {
+            "position": {
+              "const": 5
+            },
+            "location": {
+              "const": "[RSP+0x20]"
+            },
+            "source": {
+              "const": "ORIGINAL_CALLBACK_ARGUMENT_3_CONTEXTRECORD"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position",
+            "location",
+            "source"
+          ],
+          "properties": {
+            "position": {
+              "const": 6
+            },
+            "location": {
+              "const": "[RSP+0x28]"
+            },
+            "source": {
+              "const": "NULL_HISTORYTABLE"
+            }
+          }
+        }
+      ],
+      "items": false
+    },
+    "call_area_allocation_bytes": {
+      "const": 48
+    },
+    "caller_shadow_space_bytes": {
+      "const": 32
+    },
+    "stack_argument_bytes": {
+      "const": 16
+    },
+    "stack_argument_offsets": {
+      "const": [
+        32,
+        40
+      ]
+    },
+    "helper_body_rsp_mod16": {
+      "const": 0
+    },
+    "pre_call_rsp_mod16": {
+      "const": 0
+    },
+    "call_area_restored": {
+      "const": true
+    },
+    "quarantine_proven": {
+      "const": true
+    },
+    "quarantine_proof": {
+      "const": "UNCONDITIONAL_E9_SKIP_NO_INBOUND_COMPILER_EDGE_NO_FALLTHROUGH"
+    },
+    "runtime_direct_callback_probe_executed": {
+      "const": true
+    },
+    "runtime_probe_did_not_invoke_rtlunwindex": {
+      "const": true
+    },
+    "runtime_correct_order_return": {
+      "const": 1
+    },
+    "runtime_swapped_pointer_return": {
+      "const": 0
+    },
+    "api_invocation_enabled": {
+      "const": false
+    },
+    "api_executed": {
+      "const": false
+    },
+    "rtl_unwind_ex_invocation_enabled": {
+      "const": false
+    },
+    "rtl_unwind_ex_executed": {
+      "const": false
+    },
+    "dispatcher_invocation_enabled": {
+      "const": false
+    },
+    "context_modified": {
+      "const": false
+    },
+    "control_transfer_performed": {
+      "const": false
+    },
+    "catch_landing_executed": {
+      "const": false
+    },
+    "cleanup_executed": {
+      "const": false
+    },
+    "exception_object_lifecycle_enabled": {
+      "const": false
+    },
+    "cpuid_executed": {
+      "const": false
+    },
+    "xgetbv_executed": {
+      "const": false
+    },
+    "compiler_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "pe_verifier_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "ownership_verifier_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "test_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "source_fixture_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "handler_map_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "scope_map_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "ownership_ledger_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "unwind_link_map_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "native_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "landing_contract_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "raise_callsite_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "legacy_unwind_callsite_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}
