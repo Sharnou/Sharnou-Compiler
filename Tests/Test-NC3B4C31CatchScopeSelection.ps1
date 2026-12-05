@@ -1020,17 +1020,8 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                        -not $dispatcherAbiChecks.establisher_frame_match -or
                        -not $dispatcherAbiChecks.context_record_match -or
                        -not $dispatcherAbiChecks.language_handler_match){
-                        throw ('C3.1 live DispatcherContext/handler ABI mismatch: '+
-                            'ImageBase actual=0x{0:X16} expected=0x{1:X16}; '+
-                            'EstablisherFrame actual=0x{2:X16} RDX=0x{3:X16}; '+
-                            'ContextRecord actual=0x{4:X16} R8=0x{5:X16}; '+
-                            'LanguageHandler actual=0x{6:X16} expected=0x{7:X16}; '+
-                            'callback RCX=0x{8:X16}, RIP=0x{9:X16}, RSP=0x{10:X16}, R9=0x{11:X16}') -f
-                            [UInt64]$dispatcher.ImageBase,[UInt64]$targetBase,
-                            [UInt64]$dispatcher.EstablisherFrame,[UInt64]$context.rdx,
-                            [UInt64]$dispatcher.ContextRecord,[UInt64]$context.r8,
-                            [UInt64]$dispatcher.LanguageHandler,[UInt64]$expectedLanguageHandler,
-                            [UInt64]$context.rcx,[UInt64]$context.rip,[UInt64]$context.rsp,[UInt64]$context.r9)
+                        $abiDiagnostic = 'ImageBase actual=0x{0:X16} expected=0x{1:X16}; EstablisherFrame actual=0x{2:X16} RDX=0x{3:X16}; ContextRecord actual=0x{4:X16} R8=0x{5:X16}; LanguageHandler actual=0x{6:X16} expected=0x{7:X16}; callback RCX=0x{8:X16}, RIP=0x{9:X16}, RSP=0x{10:X16}, R9=0x{11:X16}' -f [UInt64]$dispatcher.ImageBase,[UInt64]$targetBase,[UInt64]$dispatcher.EstablisherFrame,[UInt64]$context.rdx,[UInt64]$dispatcher.ContextRecord,[UInt64]$context.r8,[UInt64]$dispatcher.LanguageHandler,[UInt64]$expectedLanguageHandler,[UInt64]$context.rcx,[UInt64]$context.rip,[UInt64]$context.rsp,[UInt64]$context.r9
+                        throw ('C3.1 live DispatcherContext/handler ABI mismatch: '+$abiDiagnostic)
                     }
                     $expectedFunctionEntry=$targetBase+[UInt64]$Image.function_entry_rva
                     if($dispatcher.FunctionEntry -ne $expectedFunctionEntry){throw 'C3.1 DispatcherContext.FunctionEntry does not equal the active owner RUNTIME_FUNCTION record address.'}
