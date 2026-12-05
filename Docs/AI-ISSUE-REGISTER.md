@@ -1604,3 +1604,15 @@ A source inspection found a hard predecessor gap that invalidates the original o
 C3 remains blocked on the complete C2A -> C2B -> C2C chain. C4 and 4D-4G remain sequentially blocked. Implementation branches must chain from each exact qualified predecessor; the documentation-only #180 branch is not an implementation base.
 
 The C2A/B/C issue contracts and roadmap were updated in documentation PR #180. PR #172 C1 remains OPEN / DRAFT / UNMERGED with its existing 41/41 Windows CI PASS. No C1 evidence was reclassified, no source implementation was changed, no workflow was run, and CPUID/XGETBV remains NO_GO / NOT EXECUTED.
+
+
+## 2026-12-05 — NC.3B.4C.2A implementation candidate
+
+- **Issue:** [#181](https://github.com/Sharnou/Sharnou-Compiler/issues/181)
+- **Implementation PR:** [#183](https://github.com/Sharnou/Sharnou-Compiler/pull/183), OPEN / DRAFT / UNMERGED.
+- **Base:** exact C1 qualified source head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`.
+- **Candidate head:** `f0d8f3ab4b158a5dc0f212cf27f106960e8c0037`.
+- **Source changes:** manifest-bound personality-leaf admission in the B1 encoder; independent final raw PE validation in the NC.3B.3C integrator; compiler wiring; C2A positive/negative PowerShell fixture; independent B3 raw-PE validation and mutation coverage; C2A exact-head Windows workflow.
+- **CI:** push [47471910709](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47471910709) and PR [47471914691](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47471914691). At this document update, both current-head jobs had passed the new C2A fixture and independent-verifier steps; inherited Windows regressions/final exact-head report checks were still running. C2A remains PENDING / NOT ACCEPTED.
+- **Do not start C2B:** it requires both full C2A exact-head runs to pass, including C1 and B1-B4.4/NC.3B.3F inherited gates with no required skips.
+- C2B #182 and C2C #173 remain blocked; C3-C4 and 4D-4G remain sequentially gated. CPUID/XGETBV remains NO_GO / NOT EXECUTED.
