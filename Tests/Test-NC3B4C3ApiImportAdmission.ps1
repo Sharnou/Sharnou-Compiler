@@ -323,7 +323,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  Reject 'Verifier rejects a mismatched IAT data-directory RVA' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'IAT directories'
  $b=[byte[]]$pe.Clone();$b[$io+0x78]=0x7F;$m=Join-Path $mut 'nonzero-unwind-hint.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects a nonzero RtlUnwindEx import hint' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'hint must be zero'
- $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt64]0x8000000000000001),0,$b,$io+0xC8,8);$m=Join-Path $mut 'ordinal-unwind-import.dll';[IO.File]::WriteAllBytes($m,$b)
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt64]::Parse('8000000000000001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)),0,$b,$io+0xC8,8);$m=Join-Path $mut 'ordinal-unwind-import.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects ordinal-only RtlUnwindEx import' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'lookup table'
  $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]($idata.rva+0x30)),0,$b,$op+124,4);$m=Join-Path $mut 'short-import-directory.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects wrong Import Directory extent' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import/IAT directories'
@@ -657,7 +657,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  Reject 'Verifier rejects a mismatched IAT data-directory RVA' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'IAT directories'
  $b=[byte[]]$pe.Clone();$b[$io+0x78]=0x7F;$m=Join-Path $mut 'nonzero-unwind-hint.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects a nonzero RtlUnwindEx import hint' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'hint must be zero'
- $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt64]0x8000000000000001),0,$b,$io+0xC8,8);$m=Join-Path $mut 'ordinal-unwind-import.dll';[IO.File]::WriteAllBytes($m,$b)
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt64]::Parse('8000000000000001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)),0,$b,$io+0xC8,8);$m=Join-Path $mut 'ordinal-unwind-import.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects ordinal-only RtlUnwindEx import' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'lookup table'
  $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]($idata.rva+0x30)),0,$b,$op+124,4);$m=Join-Path $mut 'short-import-directory.dll';[IO.File]::WriteAllBytes($m,$b)
  Reject 'Verifier rejects wrong Import Directory extent' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import/IAT directories'
