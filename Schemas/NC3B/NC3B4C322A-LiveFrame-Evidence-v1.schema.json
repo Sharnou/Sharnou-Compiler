@@ -19,9 +19,10 @@
     "owner_runtime_function_end_rva",
     "establisher_frame_hex",
     "context_record_rsp_hex",
-    "context_record_rsp_to_establisher_delta_bytes",
     "context_record_rbp_hex",
-    "context_record_rbp_to_establisher_delta_bytes",
+    "target_frame_establisher_frame_hex",
+    "landing_stack_base_source",
+    "expected_landing_rsp_mod16",
     "establisher_frame_mod16",
     "context_record_source",
     "target_frame_source",
@@ -92,9 +93,6 @@
       "type": "string",
       "pattern": "^0x[0-9A-F]{16}$"
     },
-    "context_record_rbp_to_establisher_delta_bytes": {
-      "const": 240
-    },
     "establisher_frame_mod16": {
       "const": 0
     },
@@ -152,15 +150,22 @@
       "type": "string",
       "pattern": "^0x[0-9A-F]{16}$"
     },
-    "context_record_rsp_to_establisher_delta_bytes": {
-      "const": 0
-    },
     "dispatcher_function_entry_rva": {
       "type": "string",
       "pattern": "^0x[0-9A-F]{8}$"
     },
     "context_record_source": {
       "const": "CALLBACK_ARGUMENT_R8"
+    },
+    "target_frame_establisher_frame_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "landing_stack_base_source": {
+      "const": "TARGET_FRAME_ESTABLISHER_FRAME"
+    },
+    "expected_landing_rsp_mod16": {
+      "const": 0
     }
   }
 }
