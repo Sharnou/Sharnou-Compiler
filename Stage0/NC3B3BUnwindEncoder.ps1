@@ -657,7 +657,7 @@ if($null -ne $scopeMapData){
     $manifest | Add-Member -NotePropertyName scope_map_sha256 -NotePropertyValue ([string]$scopeMapData.source_sha256)
     $manifest | Add-Member -NotePropertyName text_rva -NotePropertyValue ([UInt32]$peText.text_rva)
     $manifest | Add-Member -NotePropertyName scope_map_size_bytes -NotePropertyValue ([int]$scopeMapData.source_size_bytes)
-    $manifest | Add-Member -NotePropertyName native_dispatch_enabled -NotePropertyValue $false
+    $manifest.native_dispatch_enabled=$false
 }
 $binaryPath = [IO.Path]::GetFullPath($BinaryOutputPath)
 $manifestPath = [IO.Path]::GetFullPath($ManifestOutputPath)
