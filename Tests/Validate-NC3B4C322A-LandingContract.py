@@ -425,6 +425,8 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
     require(int(live.get("process_id", 0)) > 0 and int(live.get("thread_id", 0)) > 0, "live callback process/thread identity is missing")
     require(live.get("target_frame_source") == "LIVE_DISPATCHER_CONTEXT_ESTABLISHER_FRAME",
             "TargetFrame is not bound to live DispatcherContext.EstablisherFrame")
+    require(live.get("context_record_source") == "CALLBACK_ARGUMENT_R8",
+            "ContextRecord is not bound to the actual callback third argument in R8")
     live_base = hexint(live.get("image_base_hex"), "live image base")
     live_frame = hexint(live.get("establisher_frame_hex"), "live EstablisherFrame")
     live_rsp = hexint(live.get("context_record_rsp_hex"), "live CONTEXT.Rsp")
@@ -490,6 +492,7 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
     contract_case("forbidden API invocation flag", lambda c,p,l,m,v: c.__setitem__("api_executed", True))
     contract_case("cleanup enabled", lambda c,p,l,m,v: c.__setitem__("cleanup_executed", True))
     contract_case("live TargetFrame pointer substitution", lambda c,p,l,m,v: v.__setitem__("target_frame_source", "RECONSTRUCTED_FROM_RSP"))
+    contract_case("ContextRecord pointer provenance substitution", lambda c,p,l,m,v: v.__setitem__("context_record_source", "DISPATCHER_CONTEXT_FIELD"))
     contract_case("live frame pointer offset mismatch", lambda c,p,l,m,v: v.__setitem__("context_record_rbp_to_establisher_delta_bytes", 232))
     contract_case("live target-frame RSP mismatch", lambda c,p,l,m,v: v.__setitem__("context_record_rsp_to_establisher_delta_bytes", 8))
     contract_case("live frame misalignment", lambda c,p,l,m,v: v.__setitem__("establisher_frame_mod16", 8))
