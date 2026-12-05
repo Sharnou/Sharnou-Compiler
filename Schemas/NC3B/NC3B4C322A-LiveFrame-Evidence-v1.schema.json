@@ -17,6 +17,8 @@
     "owner_runtime_function_begin_rva",
     "owner_runtime_function_end_rva",
     "establisher_frame_hex",
+    "context_record_rsp_hex",
+    "context_record_rsp_to_establisher_delta_bytes",
     "context_record_rbp_hex",
     "context_record_rbp_to_establisher_delta_bytes",
     "establisher_frame_mod16",
@@ -143,6 +145,13 @@
     },
     "result": {
       "const": "PASS_C322A_LIVE_FRAME_BINDING"
+    },
+    "context_record_rsp_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "context_record_rsp_to_establisher_delta_bytes": {
+      "const": 0
     }
   }
 }
