@@ -190,7 +190,9 @@ function Read-Exports([object]$Pe){
     return $result
 }
 function Get-StringRva([object]$Pe,[string]$Value){
-    $pattern=[byte[]]([Text.Encoding]::ASCII.GetBytes($Value)+[byte[]]@(0))
+    $valueBytes=[Text.Encoding]::ASCII.GetBytes($Value)
+    $pattern=[byte[]]::new($valueBytes.Length+1)
+    [Array]::Copy($valueBytes,0,$pattern,0,$valueBytes.Length)
     $matches=Get-PatternOffsets -Image $Pe.Bytes -Start ([int]$Pe.Data.RawPointer) -Length ([int]$Pe.Data.RawSize) -Pattern $pattern
     if($matches.Count -ne 1){throw ('Sentinel string must occur exactly once in .rdata: '+$Value)}
     return [UInt32]([UInt64]$Pe.Data.Rva+[UInt64]($matches[0]-[int]$Pe.Data.RawPointer))
@@ -576,7 +578,7 @@ try{
 
 # Negative source corpus: the compiler must reject each malformed helper profile,
 # and every rejection is bound to a compiler diagnostic plus absence of a DLL.
-if(Test-Path -LiteralPath $baseSource -PathType Leaf -and Test-Path -LiteralPath $baseHandlerMap -PathType Leaf){
+if((Test-Path -LiteralPath $baseSource -PathType Leaf) -and (Test-Path -LiteralPath $baseHandlerMap -PathType Leaf)){
     $negativeBase=[IO.File]::ReadAllText($baseSource)
     $positiveSource=$negativeBase+$nl+$helper+$nl+$callback+$nl
     $cases=[Collections.Generic.List[object]]::new()
