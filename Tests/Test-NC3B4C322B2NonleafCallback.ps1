@@ -65,6 +65,7 @@ function Read-Pe([string]$Path){
         if($h+40 -gt $bytes.Length){throw 'PE section table truncated.'}
         $sections.Add([pscustomobject]@{
             Name=[Text.Encoding]::ASCII.GetString($bytes,$h,8).Trim([char[]]@(0))
+            VirtualSize=[UInt32][BitConverter]::ToUInt32($bytes,$h+8)
             Rva=[UInt32][BitConverter]::ToUInt32($bytes,$h+12)
             RawSize=[UInt32][BitConverter]::ToUInt32($bytes,$h+16)
             RawPointer=[UInt32][BitConverter]::ToUInt32($bytes,$h+20)
@@ -79,10 +80,10 @@ function Read-RuntimeFunctionAndUnwind([object]$Pe,[object]$LinkRow,[int]$Expect
     $pdata=@($Pe.Sections|Where-Object {$_.Name -ceq '.pdata'})
     $xdata=@($Pe.Sections|Where-Object {$_.Name -ceq '.xdata'})
     if($pdata.Count -ne 1 -or $xdata.Count -ne 1){throw 'B.2 image must contain exactly one .pdata and one .xdata section.'}
-    if(([UInt32]$pdata[0].RawSize % 12) -ne 0){throw 'B.2 .pdata raw size is not a sequence of 12-byte RUNTIME_FUNCTION records.'}
+    if([UInt32]$pdata[0].VirtualSize -eq 0 -or [UInt32]$pdata[0].VirtualSize -gt [UInt32]$pdata[0].RawSize -or ([UInt32]$pdata[0].VirtualSize % 12) -ne 0){throw 'B.2 .pdata virtual size is not an exact file-backed sequence of 12-byte RUNTIME_FUNCTION records.'}
     $pdataOffset=[int]$pdata[0].RawPointer
     $rowMatches=[Collections.Generic.List[object]]::new()
-    $rowCount=[int]([UInt32]$pdata[0].RawSize/12)
+    $rowCount=[int]([UInt32]$pdata[0].VirtualSize/12)
     for($i=0;$i -lt $rowCount;$i++){
         $offset=$pdataOffset+($i*12)
         $begin=[UInt32][BitConverter]::ToUInt32($Pe.Bytes,$offset)
@@ -299,7 +300,7 @@ export fn SharnouSehPersonalityNonleaf(
     }
     Record-Result 'RtlUnwindEx, dispatcher, CONTEXT mutation, transfer, landing, cleanup and CPUID/XGETBV remain disabled' $true
     Record-Result 'B.2 proves static callback code only and does not directly invoke the callback or claim dispatcher entry' $true
-    $script:b2=[pscustomobject]@{Rva=$cbRva;FunctionId=[string]$cb.function_id;PdataIndex=[int]$cbInfo.runtime_function_index;UnwindRva=[UInt32]$cbInfo.unwind_rva;UnwindSize=[int]$cbInfo.unwind_size_bytes}
+    $script:b2=[pscustomobject]@{Rva=$cbRva;FunctionId=[string]$cb.function_id;PdataIndex=[int]$cbInfo.runtime_function_index;UnwindRva=[UInt32]$cbInfo.unwind_rva;UnwindSize=[int]$cbInfo.unwind_size_bytes;UnwindFlags=[int]$callbackUnwind.Flags;OwnerUnwindFlags=[int]$ownerUnwind.Flags;OwnerHandlerRva=[UInt32]$ownerUnwind.HandlerRva}
 }catch{
     Record-Result 'B.2 positive callback/PE qualification' $false $_.Exception.Message
 }
@@ -367,6 +368,9 @@ $evidence=[pscustomobject][ordered]@{
     callback_pdata_index=$script:b2.PdataIndex
     callback_unwind_rva=$script:b2.UnwindRva
     callback_unwind_size_bytes=$script:b2.UnwindSize
+    callback_unwind_flags=$script:b2.UnwindFlags
+    owner_unwind_flags=$script:b2.OwnerUnwindFlags
+    owner_unwind_handler_rva=$script:b2.OwnerHandlerRva
     callback_parameter_types=@('Pointer','Pointer','Pointer','Pointer')
     callback_argument_registers=@('RCX','RDX','R8','R9')
     callback_returns_exception_continue_search=$true
