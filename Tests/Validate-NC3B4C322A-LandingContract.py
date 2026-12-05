@@ -475,16 +475,17 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
     contract_case("duplicate callback observation", lambda c,p,l,m,v: v.__setitem__("callback_observation_count", 2))
 
     def patch_and_refresh(mutator: Any) -> Any:
-        p, l, m, c, v = copy.deepcopy((pe0, ledger0, link0, con0, live0))
+        p, l, m, c, v, c31_case = copy.deepcopy((pe0, ledger0, link0, con0, live0, c31))
         buf = bytearray(p)
         mutator(buf, c, l, m, v)
         digest = sha(bytes(buf))
         c["final_pe_sha256"] = digest
         v["final_pe_sha256"] = digest
+        c31_case["final_pe_sha256"] = digest
         import json as _json
         raw = (_json.dumps(c, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         v["landing_contract_sha256"] = sha(raw)
-        return (bytes(buf), l, m, c, v, raw)
+        return (bytes(buf), l, m, c, v, raw, c31_case)
 
     pe, led, link, con, live, raw = patch_and_refresh(
         lambda b,c,l,m,v: b.__setitem__(rva_offset(parse_pe(pe0), pe0, hexint(c["landing_rva"], "landing RVA"), 1), 0x90))
@@ -566,10 +567,14 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
         if len(case) == 5:
             p, l, m, c, v = case
             raw = raw0
-        else:
+            c31_case = c31
+        elif len(case) == 6:
             p, l, m, c, v, raw = case
+            c31_case = c31
+        else:
+            p, l, m, c, v, raw, c31_case = case
         try:
-            verify_bundle(p, l, m, c, v, raw, schema, c31, live_schema)
+            verify_bundle(p, l, m, c, v, raw, schema, c31_case, live_schema)
         except (Reject, jsonschema.ValidationError, KeyError, TypeError, ValueError):
             rejected += 1
         else:
