@@ -342,16 +342,21 @@ export fn PersonalityHandlerOwner(string left, string right) {
   kernel32_raiseexception_export_hex=('0x{0:X16}' -f [UInt64]$raiseExport.ToInt64())
   kernel32_rtlunwindex_export_hex=('0x{0:X16}' -f [UInt64]$unwindExport.ToInt64())
   raise_callsite_report_sha256=$raiseHash;rtlunwindex_callsite_report_sha256=$unwindHash
+  c2c_report_sha256=(Hash-Bytes ([IO.File]::ReadAllBytes($c2cPath)))
+  c2b1_single_import_pe_sha256=$baseProfile.sha256
+  default_dynamic_library_sha256=$defaultProfile.sha256
+  default_dynamic_library_repeat_sha256=$defaultRepeatSha
   raw_import_layout_verified=$true;live_iat_resolution_verified=($loadedRaise -eq $raiseExport -and $loadedUnwind -eq $unwindExport)
   api_invocation_enabled=$false;api_executed=$false;catch_scope_selection_enabled=$false;catch_transfer_enabled=$false
   cleanup_execution_enabled=$false;exception_object_lifecycle_enabled=$false;cpuid_executed=$false;xgetbv_executed=$false
-  default_dynamic_library_no_import_verified=$true;c2b1_single_import_profile_preserved=$true
+  default_dynamic_library_no_import_verified=($defaultProfile.no_imports -and $defaultProfile.idata_read_only_non_executable)
+  c2b1_single_import_profile_preserved=($baseProfile.imported_symbol -ceq 'RaiseException' -and $baseProfile.imported_dll -ceq 'KERNEL32.dll')
   mutation_rejections=$script:mutationRejections
   passed=$script:passed;failed=$script:failed;total=$script:passed+$script:failed;assertions=@($script:assertions.ToArray())
-  result=if($script:failed -eq 0){'PASS_C3_API_IMPORT_ADMISSION'}else{'FAIL_C3_API_IMPORT_ADMISSION'}
+  result=if($script:failed -eq 0 -and $script:mutationRejections -ge 20){'PASS_C3_API_IMPORT_ADMISSION'}else{'FAIL_C3_API_IMPORT_ADMISSION'}
  }
  $reportPath=Join-Path $build 'c3-api-import-admission-evidence.json';Save-Json $reportPath $report
  Write-Host ("C3.0 API/import admission: {0} PASS / {1} FAIL" -f $script:passed,$script:failed)
  Write-Host "Evidence: $reportPath"
- if($script:failed -ne 0){throw 'C3.0 API/import admission failed.'}
+ if($script:failed -ne 0 -or $script:mutationRejections -lt 20){throw 'C3.0 API/import admission failed or the required rejection corpus is incomplete.'}
 } finally {}
