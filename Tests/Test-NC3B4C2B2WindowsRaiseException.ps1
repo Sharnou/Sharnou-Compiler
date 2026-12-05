@@ -471,6 +471,19 @@ function Invoke-DebuggedChild {
                         }
                     }
                     else {
+                        $duplicateDebug = [pscustomobject][ordered]@{
+                            process_id = $eventPid
+                            thread_id = $eventTid
+                            exception_code = ('0x{0:X8}' -f $exceptionCode)
+                            exception_flags = ('0x{0:X8}' -f $exceptionFlags)
+                            exception_address_hex = ('0x{0:X16}' -f $exceptionAddress)
+                            parameter_count = $parameterCount
+                            first_chance = $firstChance
+                            application_exception_count = $applicationExceptionCount
+                            first_chance_already_recorded = ($null -ne $firstChanceEvent)
+                            last_chance_already_recorded = ($null -ne $lastChanceEvent)
+                        }
+                        Write-Host ('C2B.2 unexpected duplicate application event: ' + ($duplicateDebug | ConvertTo-Json -Compress))
                         throw 'Unexpected duplicate or out-of-order Sharnou application exception debug event.'
                     }
                 }
