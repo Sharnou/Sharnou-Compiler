@@ -984,7 +984,7 @@ function Invoke-C2CDebuggedChild {
                        ($context.updated_eflags -band [UInt32]0x100) -ne 0){
                         throw 'C2C did not leave Trap Flag cleared when preparing to resume after the single-step event.'
                     }
-                    if(($context.rax -band [UInt64]0xFFFFFFFF) -ne 1){throw 'Personality leaf did not return EAX=1 / ExceptionContinueSearch.'}
+                    if(($context.rax -band [UInt64]::Parse('FFFFFFFF',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)) -ne 1){throw 'Personality leaf did not return EAX=1 / ExceptionContinueSearch.'}
                     $handlerStepPending=$false;$singleStepCount++
                     $rearmed=$false
                     if($handlerEntryCount -lt $ExpectedHandlerEntries){
