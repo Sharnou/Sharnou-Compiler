@@ -148,7 +148,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $importNameNull=$pe[$hintNameOffset+16] -eq 0
  $idataWritable=($idata.characteristics -band 0x80000000) -ne 0
  $idataExecutable=($idata.characteristics -band 0x20000000) -ne 0
- $idataExactFlags=([UInt32]$idata.characteristics -eq [UInt32]0xC0000040)
+ $idataExactFlags=([UInt32]$idata.characteristics -eq [UInt32]3221225536)
  $expectedDirs=($importRva -eq $idata.rva -and $importSize -eq 0x28 -and $iatRva -eq ($idata.rva+0x80) -and $iatSize -eq 0x10)
  $expectedDescriptor=($lookupRva -eq ($idata.rva+0xA0) -and $descriptorDll -eq ($idata.rva+0x40) -and $firstThunk -eq ($idata.rva+0x80) -and $descriptorTimestamp -eq 0 -and $descriptorForwarder -eq 0 -and $nullDescriptorZero)
  $expectedThunk=($iltFirst -eq ($idata.rva+0x60) -and $iltNull -eq 0 -and $iatFirst -eq ($idata.rva+0x60) -and $iatNull -eq 0 -and $hint -eq 0 -and $importName -ceq 'RaiseException' -and $importNameNull)
