@@ -21,6 +21,7 @@ on:
       - 'Tests/Test-NC3B4B1HandlerEncoder.ps1'
       - 'Docs/NC.3B.4B.1-EHANDLER-UHANDLER-Encoder-Integration.md'
       - '.github/workflows/nc3b4b1-seh-handler-encoder.yml'
+      - '.github/workflows/nc3b4b2-shar-eh-data-serializer.yml'
   push:
     branches: [nc/nc-3b-4b-2-shar-eh-data-serializer]
     paths:
@@ -42,6 +43,7 @@ on:
       - 'Tests/Test-NC3B4B1HandlerEncoder.ps1'
       - 'Docs/NC.3B.4B.1-EHANDLER-UHANDLER-Encoder-Integration.md'
       - '.github/workflows/nc3b4b1-seh-handler-encoder.yml'
+      - '.github/workflows/nc3b4b2-shar-eh-data-serializer.yml'
   workflow_dispatch:
 permissions:
   contents: read
