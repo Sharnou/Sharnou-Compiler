@@ -38,7 +38,7 @@ function New-NativeMethods {
     $methods = @()
     $methods += $builder.DefinePInvokeMethod('CreateProcessW','kernel32.dll','CreateProcessW',$attributes,
         [Reflection.CallingConventions]::Standard,[bool],
-        [Type[]]@([string],[Text.StringBuilder],[IntPtr],[IntPtr],[bool],[UInt32],[IntPtr],[string],[IntPtr],[IntPtr]),
+        [Type[]]@([IntPtr],[IntPtr],[IntPtr],[IntPtr],[bool],[UInt32],[IntPtr],[IntPtr],[IntPtr],[IntPtr]),
         $cc,[Runtime.InteropServices.CharSet]::Unicode)
     $methods += $builder.DefinePInvokeMethod('WaitForDebugEvent','kernel32.dll','WaitForDebugEvent',$attributes,
         [Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr],[UInt32]),$cc,[Runtime.InteropServices.CharSet]::None)
@@ -51,15 +51,26 @@ function New-NativeMethods {
     $methods += $builder.DefinePInvokeMethod('ReadProcessMemory','kernel32.dll','ReadProcessMemory',$attributes,
         [Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr],[IntPtr],[IntPtr],[UIntPtr],[IntPtr]),$cc,[Runtime.InteropServices.CharSet]::None)
     $methods += $builder.DefinePInvokeMethod('LoadLibraryW','kernel32.dll','LoadLibraryW',$attributes,
-        [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([string]),$cc,[Runtime.InteropServices.CharSet]::Unicode)
+        [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr]),$cc,[Runtime.InteropServices.CharSet]::Unicode)
     $methods += $builder.DefinePInvokeMethod('GetProcAddress','kernel32.dll','GetProcAddress',$attributes,
-        [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr],[string]),$cc,[Runtime.InteropServices.CharSet]::Ansi)
+        [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr],[IntPtr]),$cc,[Runtime.InteropServices.CharSet]::Ansi)
     $methods += $builder.DefinePInvokeMethod('GetModuleHandleW','kernel32.dll','GetModuleHandleW',$attributes,
         [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([string]),$cc,[Runtime.InteropServices.CharSet]::Unicode)
     foreach ($method in $methods) {
         $method.SetImplementationFlags($method.GetMethodImplementationFlags() -bor $preserve)
     }
     return $builder.CreateType()
+}
+
+function Invoke-NativeGetProcAddress {
+    param([Type]$Native,[IntPtr]$Module,[string]$Symbol)
+    $symbolPointer = [Runtime.InteropServices.Marshal]::StringToHGlobalAnsi($Symbol)
+    try {
+        return [IntPtr]$Native.GetMethod('GetProcAddress').Invoke($null,[object[]]@($Module,$symbolPointer))
+    }
+    finally {
+        [Runtime.InteropServices.Marshal]::FreeHGlobal($symbolPointer)
+    }
 }
 
 function New-OwnerDelegateType {
@@ -94,12 +105,24 @@ function Invoke-ChildMode {
         throw 'C2B.2 child requires native Windows AMD64 PowerShell.'
     }
     $native = New-NativeMethods
-    $kernel32 = [IntPtr]$native.GetMethod('GetModuleHandleW').Invoke($null,[object[]]@('kernel32.dll'))
+    $kernel32NamePointer = [Runtime.InteropServices.Marshal]::StringToHGlobalUni('kernel32.dll')
+    try {
+        $kernel32 = [IntPtr]$native.GetMethod('GetModuleHandleW').Invoke($null,[object[]]@($kernel32NamePointer))
+    }
+    finally {
+        [Runtime.InteropServices.Marshal]::FreeHGlobal($kernel32NamePointer)
+    }
     if ($kernel32 -eq [IntPtr]::Zero) { throw 'GetModuleHandleW(kernel32.dll) failed.' }
-    $module = [IntPtr]$native.GetMethod('LoadLibraryW').Invoke($null,[object[]]@($DllPath))
+    $dllPathPointer = [Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$DllPath)
+    try {
+        $module = [IntPtr]$native.GetMethod('LoadLibraryW').Invoke($null,[object[]]@($dllPathPointer))
+    }
+    finally {
+        [Runtime.InteropServices.Marshal]::FreeHGlobal($dllPathPointer)
+    }
     if ($module -eq [IntPtr]::Zero) { throw 'LoadLibraryW failed for the exact C2B.1 DLL.' }
-    $owner = [IntPtr]$native.GetMethod('GetProcAddress').Invoke($null,[object[]]@($module,'PersonalityHandlerOwner'))
-    $raise = [IntPtr]$native.GetMethod('GetProcAddress').Invoke($null,[object[]]@($kernel32,'RaiseException'))
+    $owner = Invoke-NativeGetProcAddress -Native $native -Module $module -Symbol 'PersonalityHandlerOwner'
+    $raise = Invoke-NativeGetProcAddress -Native $native -Module $kernel32 -Symbol 'RaiseException'
     $iatAddress = [IntPtr]([Int64]$module.ToInt64() + [Int64]$IatRva)
     $iatTarget = [IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr($iatAddress)
     if ($owner -eq [IntPtr]::Zero -or $raise -eq [IntPtr]::Zero -or $iatTarget -eq [IntPtr]::Zero -or $iatTarget -ne $raise) {
@@ -311,7 +334,10 @@ function Invoke-DebuggedChild {
     $childArgs = @('-NoLogo','-NoProfile','-NonInteractive','-File',$ScriptPath,'-ChildMode','-DllPath',$ImagePath,'-MarkerPath',$markerPath,'-IatRva',[string]$VerifiedIatRva)
     if ($NoRaiseChild) { $childArgs += '-NoRaise' }
     $command = (Quote-WindowsArgument $powershell) + ' ' + (($childArgs | ForEach-Object { Quote-WindowsArgument ([string]$_) }) -join ' ')
-    $commandLine = [Text.StringBuilder]::new($command,32767)
+    if ($command.Length -ge 32767) { throw 'CreateProcessW command line exceeds the Windows 32,767-character limit.' }
+    $applicationNamePointer = [Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$powershell)
+    $commandLinePointer = [Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$command)
+    $workingDirectoryPointer = [Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$repoRoot)
     $startup = [Runtime.InteropServices.Marshal]::AllocHGlobal(104)
     $processInfo = [Runtime.InteropServices.Marshal]::AllocHGlobal(24)
     $debugEvent = [Runtime.InteropServices.Marshal]::AllocHGlobal(176)
@@ -334,7 +360,8 @@ function Invoke-DebuggedChild {
         for ($i=0; $i -lt 24; $i++) { [Runtime.InteropServices.Marshal]::WriteByte($processInfo,$i,0) }
         [Runtime.InteropServices.Marshal]::WriteInt32($startup,0,104)
         $created = [bool]$Native.GetMethod('CreateProcessW').Invoke($null,[object[]]@(
-            $powershell,$commandLine,[IntPtr]::Zero,[IntPtr]::Zero,$false,$debugOnlyThisProcess,[IntPtr]::Zero,$repoRoot,$startup,$processInfo))
+            $applicationNamePointer,$commandLinePointer,[IntPtr]::Zero,[IntPtr]::Zero,$false,
+            $debugOnlyThisProcess,[IntPtr]::Zero,$workingDirectoryPointer,$startup,$processInfo))
         if (-not $created) { throw 'CreateProcessW(DEBUG_ONLY_THIS_PROCESS) failed.' }
         $processHandle = [IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($processInfo,0)
         $threadHandle = [IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($processInfo,8)
@@ -470,7 +497,7 @@ function Invoke-DebuggedChild {
             $null = $Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($processHandle))
         }
         if ($threadHandle -ne [IntPtr]::Zero) { $null = $Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($threadHandle)) }
-        foreach ($ptr in @($startup,$processInfo,$debugEvent)) {
+        foreach ($ptr in @($startup,$processInfo,$debugEvent,$applicationNamePointer,$commandLinePointer,$workingDirectoryPointer)) {
             if ($ptr -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::FreeHGlobal($ptr) }
         }
         if (Test-Path -LiteralPath $markerPath -PathType Leaf) { Remove-Item -LiteralPath $markerPath -Force }
