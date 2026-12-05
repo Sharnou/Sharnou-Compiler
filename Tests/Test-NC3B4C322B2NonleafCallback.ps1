@@ -133,11 +133,13 @@ try{
     $aC31Path=Join-Path $baseBuild 'c3-1-catch-scope-selection-c322a-evidence.json'
     $aDll=Join-Path $baseBuild 'CatchScopeOwner-C322A.dll'
     $aContract=$aDll+'.native-seh-landing-contract.json'
-    foreach($path in @($baseSource,$baseHandlerMap,$baseScopeMap,$aLivePath,$aC31Path,$aDll,$aContract)){if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required exact-head C3.2.2-A predecessor output missing: $path"}}
+    $aNativeManifestPath=$aDll+'.native-seh-personality.json'
+    foreach($path in @($baseSource,$baseHandlerMap,$baseScopeMap,$aLivePath,$aC31Path,$aDll,$aContract,$aNativeManifestPath)){if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required exact-head C3.2.2-A predecessor output missing: $path"}}
     $aLive=Get-Content -LiteralPath $aLivePath -Raw|ConvertFrom-Json
     $aC31=Get-Content -LiteralPath $aC31Path -Raw|ConvertFrom-Json
     $aContractDoc=Get-Content -LiteralPath $aContract -Raw|ConvertFrom-Json
-    if([string]$aLive.source_commit -cne $head -or [string]$aC31.source_commit -cne $head -or [string]$aContractDoc.source_commit -cne $head){throw 'C3.2.2-A predecessor evidence does not bind the exact B.2 source head.'}
+    $aNative=Get-Content -LiteralPath $aNativeManifestPath -Raw|ConvertFrom-Json
+    if([string]$aLive.source_commit -cne $head -or [string]$aC31.source_commit -cne $head -or [string]$aContractDoc.source_commit -cne $head -or [string]$aNative.source_commit -cne $head){throw 'C3.2.2-A predecessor evidence does not bind the exact B.2 source head.'}
     if($aLive.result -cne 'PASS_C322A_LIVE_FRAME_BINDING' -or -not $aLive.callback_context_unmodified -or -not $aLive.dispatcher_context_unmodified -or $aLive.callback_observation_count -ne 1){throw 'C3.2.2-A live callback frame binding is not accepted.'}
     if($aC31.result -cne 'PASS_C31_CATCH_SCOPE_SELECTION' -or $aC31.selected_scope_index -ne 2 -or $aC31.selected_function_symbol -cne 'CatchSiblingLow'){throw 'C3.1 catch-scope predecessor result is not the accepted exact selection.'}
     if($aContractDoc.api_invocation_enabled -or $aContractDoc.api_executed -or $aContractDoc.context_modified -or $aContractDoc.transfer_performed -or $aContractDoc.cleanup_executed -or $aContractDoc.exception_object_lifecycle_enabled -or $aContractDoc.cpuid_executed -or $aContractDoc.xgetbv_executed){throw 'C3.2.2-A predecessor safety boundary was crossed.'}
@@ -213,11 +215,20 @@ export fn SharnouSehPersonalityNonleaf(
     Record-Result 'Callback returns 32-bit ExceptionContinueSearch value 1' $true
 
     $c1=@($native.exports|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'})
-    if($c1.Count -ne 1 -or [int]$c1[0].size_bytes -ne 6 -or [string]$c1[0].bytes_hex -cne 'b801000000c3'){throw 'Frozen C1 native leaf manifest changed.'}
-    $c1Off=Convert-Rva ([UInt32]$c1[0].rva) 6 $pe.Sections $pe.Bytes.Length
-    $c1Hex=([BitConverter]::ToString([byte[]]$pe.Bytes[$c1Off..($c1Off+5)])).Replace('-','').ToLowerInvariant()
-    if($c1Hex -cne 'b801000000c3' -or @($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'}).Count -ne 0){throw 'C1 leaf bytes or no-.pdata invariant changed.'}
-    Record-Result 'Frozen C1 leaf bytes unchanged and no .pdata row' $true
+    $aC1=@($aNative.exports|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'})
+    if($c1.Count -ne 1 -or $aC1.Count -ne 1 -or
+       [int]$c1[0].size_bytes -le 0 -or
+       [int]$c1[0].size_bytes -ne [int]$aC1[0].size_bytes -or
+       [string]$c1[0].bytes_hex -cne [string]$aC1[0].bytes_hex){
+        throw 'B.2 changed the inherited C3.1 observer personality leaf bytes from the exact A predecessor.'
+    }
+    $c1Length=[int]$c1[0].size_bytes
+    $c1Off=Convert-Rva ([UInt32]$c1[0].rva) $c1Length $pe.Sections $pe.Bytes.Length
+    $c1Hex=([BitConverter]::ToString([byte[]]$pe.Bytes[$c1Off..($c1Off+$c1Length-1)])).Replace('-','').ToLowerInvariant()
+    if($c1Hex -cne [string]$aC1[0].bytes_hex -or @($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'}).Count -ne 0){
+        throw 'B.2 raw PE changed the inherited C3.1 observer leaf or incorrectly added it to .pdata.'
+    }
+    Record-Result 'Inherited C3.1 observer personality leaf is byte-identical to A and remains a leaf without .pdata' $true
 
     foreach($pair in @(
         [pscustomobject]@{Doc=$native;Names=@('dispatcher_invocation_enabled','native_dispatch_enabled','catch_transfer_enabled','cleanup_execution_enabled','cpuid_executed','xgetbv_executed')},
@@ -300,8 +311,8 @@ $evidence=[pscustomobject][ordered]@{
     callback_parameter_types=@('Pointer','Pointer','Pointer','Pointer')
     callback_argument_registers=@('RCX','RDX','R8','R9')
     callback_returns_exception_continue_search=$true
-    c1_personality_leaf_bytes='b801000000c3'
-    c1_leaf_unchanged=$true
+    c3_1_observer_personality_leaf_bytes=[string]$c1[0].bytes_hex
+    c3_1_observer_leaf_unchanged_from_a=$true
     dispatcher_invocation_enabled=$false
     direct_callback_invocation_performed=$false
     rtl_unwind_ex_invocation_enabled=$false
