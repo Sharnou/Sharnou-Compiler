@@ -3,11 +3,13 @@ param(
     [Parameter(Mandatory = $true, Position = 0)]
     [string] $Path,
     [ValidateSet('Executable', 'DynamicLibrary')]
-    [string] $ImageKind = 'Executable'
+    [string] $ImageKind = 'Executable',
+    [switch] $AllowNativeSehRaiseExceptionTestImport
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+if ($AllowNativeSehRaiseExceptionTestImport -and $ImageKind -ne 'DynamicLibrary') { throw 'The C2B RaiseException import allowance is valid only for DynamicLibrary verification.' }
 $handlerDataModule=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Stage0\NC3B4B2HandlerData.ps1'))
 if(-not (Test-Path -LiteralPath $handlerDataModule -PathType Leaf)){throw 'NC.3B.4B.2 HandlerData parser module is missing'}
 . $handlerDataModule
@@ -365,15 +367,56 @@ foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'Cre
     if (-not $foundImports.Contains($api)) { Fail-PE "Missing required imported API '$api'." }
 }
 } else {
-    if ($importRva -ne 0 -or $importSize -ne 0 -or $iatRva -ne 0 -or $iatSize -ne 0) {
-        Fail-PE 'EXPORTED-1 DLL profile must not carry import or IAT directories.'
+    if ($AllowNativeSehRaiseExceptionTestImport) {
+        # C2B is the only admitted DLL import profile: one KERNEL32.dll!RaiseException import.
+        if ($importRva -ne [UInt64]$idata.Rva -or $importSize -ne 0x28 -or $iatRva -ne ([UInt64]$idata.Rva + 0x80) -or $iatSize -ne 0x10) {
+            Fail-PE 'C2B import/IAT directories do not match the single-import layout.'
+        }
+        $idataRead = ($idata.Flags -band 0x40000000) -ne 0
+        $idataWrite = ($idata.Flags -band 0x80000000) -ne 0
+        $idataExecute = ($idata.Flags -band 0x20000000) -ne 0
+        if (-not $idataRead -or -not $idataWrite -or $idataExecute) { Fail-PE 'C2B .idata must be readable, writable for loader IAT binding, and non-executable.' }
+        $importOffset = Convert-RvaToOffset -Rva $importRva -Size $importSize -Sections $sections.ToArray() -FileSize $bytes.Length
+        $descriptor = $importOffset
+        $expectedOft = [UInt64]$idata.Rva + 0xA0
+        $expectedName = [UInt64]$idata.Rva + 0x40
+        $expectedFirstThunk = [UInt64]$idata.Rva + 0x80
+        if ((Read-U32 -Bytes $bytes -Offset $descriptor) -ne $expectedOft -or
+            (Read-U32 -Bytes $bytes -Offset ($descriptor + 4)) -ne 0 -or
+            (Read-U32 -Bytes $bytes -Offset ($descriptor + 8)) -ne 0 -or
+            (Read-U32 -Bytes $bytes -Offset ($descriptor + 12)) -ne $expectedName -or
+            (Read-U32 -Bytes $bytes -Offset ($descriptor + 16)) -ne $expectedFirstThunk) {
+            Fail-PE 'C2B import descriptor is not the unique canonical KERNEL32.dll descriptor.'
+        }
+        $nullDescriptor = $descriptor + 20
+        for ($field = 0; $field -lt 5; $field++) { if ((Read-U32 -Bytes $bytes -Offset ($nullDescriptor + ($field * 4))) -ne 0) { Fail-PE 'C2B import descriptor array does not end with one fully zeroed descriptor.' } }
+        if ((Read-AsciiZAtRva -Rva $expectedName -Sections $sections.ToArray() -Bytes $bytes) -cne 'KERNEL32.dll') { Fail-PE 'C2B import DLL name must be exactly KERNEL32.dll.' }
+        $hintNameRva = [UInt64]$idata.Rva + 0x60
+        $lookupOffset = Convert-RvaToOffset -Rva $expectedOft -Size 16 -Sections $sections.ToArray() -FileSize $bytes.Length
+        $iatOffset = Convert-RvaToOffset -Rva $expectedFirstThunk -Size 16 -Sections $sections.ToArray() -FileSize $bytes.Length
+        if ((Read-U64 -Bytes $bytes -Offset $lookupOffset) -ne $hintNameRva -or (Read-U64 -Bytes $bytes -Offset ($lookupOffset + 8)) -ne 0) { Fail-PE 'C2B ILT must contain exactly one name thunk and one null terminator.' }
+        if ((Read-U64 -Bytes $bytes -Offset $iatOffset) -ne $hintNameRva -or (Read-U64 -Bytes $bytes -Offset ($iatOffset + 8)) -ne 0) { Fail-PE 'C2B raw IAT must contain exactly one name thunk and one null terminator before loader binding.' }
+        $hintOffset = Convert-RvaToOffset -Rva $hintNameRva -Size 17 -Sections $sections.ToArray() -FileSize $bytes.Length
+        if ((Read-U16 -Bytes $bytes -Offset $hintOffset) -ne 0 -or (Read-AsciiZAtRva -Rva ($hintNameRva + 2) -Sections $sections.ToArray() -Bytes $bytes) -cne 'RaiseException') { Fail-PE 'C2B import-by-name record must be hint 0 and exact RaiseException.' }
+        $allowedIdata = [bool[]]::new([int]$idata.RawSize)
+        foreach ($range in @(@(0,0x28),@(0x40,13),@(0x60,17),@(0x80,16),@(0xA0,16))) {
+            for ($j = [int]$range[0]; $j -lt ([int]$range[0] + [int]$range[1]); $j++) {
+                if ($j -ge $allowedIdata.Length) { Fail-PE 'C2B .idata canonical range exceeds section raw size.' }
+                $allowedIdata[$j] = $true
+            }
+        }
+        for ($j = 0; $j -lt $allowedIdata.Length; $j++) { if (-not $allowedIdata[$j] -and $bytes[[int]$idata.RawPointer + $j] -ne 0) { Fail-PE 'C2B .idata contains an unapproved nonzero import payload or hidden thunk.' } }
+    } else {
+        if ($importRva -ne 0 -or $importSize -ne 0 -or $iatRva -ne 0 -or $iatSize -ne 0) {
+            Fail-PE 'EXPORTED-1 DLL profile must not carry import or IAT directories.'
+        }
+        $idataOffset = [int]$idata.RawPointer
+        for ($i = 0; $i -lt [int]$idata.RawSize; $i++) {
+            if ($bytes[$idataOffset + $i] -ne 0) { Fail-PE 'No-import DLL .idata section must be all zero bytes.' }
+        }
     }
     if ($relocSize -lt 12 -or $relocRva -lt $reloc.Rva -or ($relocRva + $relocSize) -gt ($reloc.Rva + $reloc.VirtualSize)) {
         Fail-PE 'DLL base-relocation directory is missing or outside .reloc.'
-    }
-    $idataOffset = [int]$idata.RawPointer
-    for ($i = 0; $i -lt [int]$idata.RawSize; $i++) {
-        if ($bytes[$idataOffset + $i] -ne 0) { Fail-PE 'No-import DLL .idata section must be all zero bytes.' }
     }
     $exportRva = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 112))
     $exportSize = [UInt64](Read-U32 -Bytes $bytes -Offset ($opt + 116))
@@ -447,7 +490,8 @@ $anchor = Read-U64 -Bytes $bytes -Offset $anchorOffset
 if ($anchor -ne ($imageBase + $entryRva)) { Fail-PE 'Relocation anchor does not equal ImageBase + entry-point RVA.' }
 
 if ($ImageKind -eq 'DynamicLibrary') {
-    Write-Host ("PE verifier: PASS - AMD64 PE32+ DLL, {0} sections, {1} named exports, {2} runtime functions, no OS imports." -f $sectionCount, $numberOfNames, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green
+    if ($AllowNativeSehRaiseExceptionTestImport) { Write-Host ("PE verifier: PASS - AMD64 PE32+ DLL, {0} sections, {1} named exports, {2} runtime functions, exact one-import C2B RaiseException profile." -f $sectionCount, $numberOfNames, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green }
+    else { Write-Host ("PE verifier: PASS - AMD64 PE32+ DLL, {0} sections, {1} named exports, {2} runtime functions, no OS imports." -f $sectionCount, $numberOfNames, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green }
 } else {
     Write-Host ("PE verifier: PASS - AMD64 PE32+, {0} sections, {1} DLLs, {2} APIs, {3} runtime functions." -f $sectionCount, $foundDlls.Count, $foundImports.Count, $(if($hasUnwindSections){[int]($exceptionSize/12)}else{0})) -ForegroundColor Green
 }
