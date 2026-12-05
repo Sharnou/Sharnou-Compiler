@@ -25,6 +25,7 @@ $exceptionDebugEvent = 1
 $exitProcessDebugEvent = 5
 $loadDllDebugEvent = 6
 $exceptionBreakpoint = [UInt32]::Parse('80000003',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+$singleStepException = [UInt32]::Parse('80000004',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 
 function New-NativeMethods {
     $assemblyName = [Reflection.AssemblyName]::new('SharnouC2CNativeMethods')
@@ -413,3 +414,276 @@ function Read-C2B1Image {
     }
 }
 
+
+function Get-Sha256Bytes {
+    param([byte[]]$Bytes)
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($Bytes)).Replace('-','').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+}
+
+function Normalize-WindowsImagePath {
+    param([string]$Path)
+    $value=[string]$Path
+    if($value.StartsWith('\\?\UNC\',[StringComparison]::OrdinalIgnoreCase)){
+        $value='\\'+$value.Substring(8)
+    }
+    elseif($value.StartsWith('\\?\',[StringComparison]::OrdinalIgnoreCase)){
+        $value=$value.Substring(4)
+    }
+    return [IO.Path]::GetFullPath($value).TrimEnd('\')
+}
+
+function Get-ImagePathFromDebugHandle {
+    param([Type]$Native,[IntPtr]$FileHandle)
+    if($FileHandle -eq [IntPtr]::Zero){throw 'LOAD_DLL_DEBUG_INFO has a null file handle.'}
+    $buffer=[Runtime.InteropServices.Marshal]::AllocHGlobal(65536)
+    try{
+        for($i=0;$i -lt 65536;$i+=2){[Runtime.InteropServices.Marshal]::WriteInt16($buffer,$i,0)}
+        $count=[UInt32]$Native.GetMethod('GetFinalPathNameByHandleW').Invoke($null,[object[]]@(
+            $FileHandle,$buffer,[UInt32]32768,[UInt32]0))
+        if($count -eq 0 -or $count -ge 32768){throw 'GetFinalPathNameByHandleW failed or exceeded its bounded path buffer.'}
+        $value=[Runtime.InteropServices.Marshal]::PtrToStringUni($buffer,[int]$count)
+        return Normalize-WindowsImagePath -Path $value
+    }
+    finally{[Runtime.InteropServices.Marshal]::FreeHGlobal($buffer)}
+}
+
+function Set-RemoteCodeByte {
+    param([Type]$Native,[IntPtr]$ProcessHandle,[IntPtr]$Address,[byte]$Value)
+    $oldProtection=[Runtime.InteropServices.Marshal]::AllocHGlobal(4)
+    $written=[Runtime.InteropServices.Marshal]::AllocHGlobal(8)
+    $localByte=[Runtime.InteropServices.Marshal]::AllocHGlobal(1)
+    $protectionChanged=$false
+    try{
+        [Runtime.InteropServices.Marshal]::WriteInt32($oldProtection,0)
+        [Runtime.InteropServices.Marshal]::WriteInt64($written,0)
+        [Runtime.InteropServices.Marshal]::WriteByte($localByte,0,$Value)
+        $changed=[bool]$Native.GetMethod('VirtualProtectEx').Invoke($null,[object[]]@(
+            $ProcessHandle,$Address,[UIntPtr]1,[UInt32]0x40,$oldProtection))
+        if(-not $changed){throw 'VirtualProtectEx(PAGE_EXECUTE_READWRITE) failed for the exact handler byte.'}
+        $protectionChanged=$true
+        $writeOk=[bool]$Native.GetMethod('WriteProcessMemory').Invoke($null,[object[]]@(
+            $ProcessHandle,$Address,$localByte,[UIntPtr]1,$written))
+        $writeCount=[UInt64][Runtime.InteropServices.Marshal]::ReadInt64($written)
+        if(-not $writeOk -or $writeCount -ne 1){throw 'WriteProcessMemory did not update exactly one handler byte.'}
+    }
+    finally{
+        if($protectionChanged){
+            $restore=[Runtime.InteropServices.Marshal]::AllocHGlobal(4)
+            try{
+                [Runtime.InteropServices.Marshal]::WriteInt32($restore,0,0)
+                $originalProtection=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($oldProtection)
+                $restoreOk=[bool]$Native.GetMethod('VirtualProtectEx').Invoke($null,[object[]]@(
+                    $ProcessHandle,$Address,[UIntPtr]1,$originalProtection,$restore))
+                if(-not $restoreOk){throw 'VirtualProtectEx failed to restore original HandlerRVA page protection.'}
+            }
+            finally{[Runtime.InteropServices.Marshal]::FreeHGlobal($restore)}
+        }
+        [Runtime.InteropServices.Marshal]::FreeHGlobal($oldProtection)
+        [Runtime.InteropServices.Marshal]::FreeHGlobal($written)
+        [Runtime.InteropServices.Marshal]::FreeHGlobal($localByte)
+    }
+    $flushed=[bool]$Native.GetMethod('FlushInstructionCache').Invoke($null,[object[]]@(
+        $ProcessHandle,$Address,[UIntPtr]1))
+    if(-not $flushed){throw 'FlushInstructionCache failed after patching the test-only HandlerRVA byte.'}
+}
+
+function Read-RemoteBytes {
+    param([Type]$Native,[IntPtr]$ProcessHandle,[IntPtr]$Address,[int]$Length)
+    if($Length -lt 1 -or $Length -gt 64){throw 'Remote memory read length is outside the 1..64 byte bound.'}
+    $local=[Runtime.InteropServices.Marshal]::AllocHGlobal($Length)
+    $read=[Runtime.InteropServices.Marshal]::AllocHGlobal(8)
+    try{
+        [Runtime.InteropServices.Marshal]::WriteInt64($read,0)
+        $ok=[bool]$Native.GetMethod('ReadProcessMemory').Invoke($null,[object[]]@(
+            $ProcessHandle,$Address,$local,[UIntPtr]$Length,$read))
+        $count=[UInt64][Runtime.InteropServices.Marshal]::ReadInt64($read)
+        if(-not $ok -or $count -ne [UInt64]$Length){throw 'ReadProcessMemory did not return the full requested child code range.'}
+        $bytes=[byte[]]::new($Length)
+        [Runtime.InteropServices.Marshal]::Copy($local,$bytes,0,$Length)
+        return $bytes
+    }
+    finally{
+        [Runtime.InteropServices.Marshal]::FreeHGlobal($local)
+        [Runtime.InteropServices.Marshal]::FreeHGlobal($read)
+    }
+}
+
+function Invoke-ThreadContextUpdate {
+    param(
+        [Type]$Native,[UInt32]$ThreadId,[UInt64]$ExpectedRip,
+        [UInt64]$NewRip,[ValidateSet('EnableTrap','DisableTrap','NoChange')][string]$TrapMode
+    )
+    $thread=[IntPtr]::Zero;$raw=[IntPtr]::Zero
+    try{
+        $thread=[IntPtr]$Native.GetMethod('OpenThread').Invoke($null,[object[]]@(
+            [UInt32]0x18,$false,$ThreadId))
+        if($thread -eq [IntPtr]::Zero){throw 'OpenThread(THREAD_GET_CONTEXT|THREAD_SET_CONTEXT) failed for the debug-event thread.'}
+        $raw=[Runtime.InteropServices.Marshal]::AllocHGlobal(1248)
+        $misalignment=[int]($raw.ToInt64() -band 15)
+        $context=if($misalignment -eq 0){$raw}else{[IntPtr]::Add($raw,16-$misalignment)}
+        for($i=0;$i -lt 1232;$i++){[Runtime.InteropServices.Marshal]::WriteByte($context,$i,0)}
+        # Windows SDK x64 CONTEXT offsets: ContextFlags 48, EFlags 68, RAX 120, RIP 248; size 1232; alignment 16.
+        [Runtime.InteropServices.Marshal]::WriteInt32($context,48,0x00100003)
+        $ok=[bool]$Native.GetMethod('GetThreadContext').Invoke($null,[object[]]@($thread,$context))
+        if(-not $ok){throw 'GetThreadContext failed for the debugger-suspended child thread.'}
+        $rip=[UInt64][Runtime.InteropServices.Marshal]::ReadInt64($context,248)
+        $rax=[UInt64][Runtime.InteropServices.Marshal]::ReadInt64($context,120)
+        $eflags=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($context,68)
+        if($ExpectedRip -ne 0 -and $rip -ne $ExpectedRip){
+            throw ('x64 CONTEXT RIP mismatch: received 0x{0:X16}; expected 0x{1:X16}.' -f $rip,$ExpectedRip)
+        }
+        if($NewRip -ne [UInt64]::MaxValue){[Runtime.InteropServices.Marshal]::WriteInt64($context,248,[Int64]$NewRip)}
+        if($TrapMode -eq 'EnableTrap'){[Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]($eflags -bor 0x100))}
+        elseif($TrapMode -eq 'DisableTrap'){[Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]($eflags -band [UInt32]0xFFFFFEFF))}
+        if($TrapMode -ne 'NoChange' -or $NewRip -ne [UInt64]::MaxValue){
+            $set=[bool]$Native.GetMethod('SetThreadContext').Invoke($null,[object[]]@($thread,$context))
+            if(-not $set){throw 'SetThreadContext failed while resuming the verified C2C personality entry.'}
+        }
+        return [pscustomobject]@{rip=$rip;rax=$rax;eflags=$eflags;context_flags='0x00100003';context_size=1232;context_alignment=16}
+    }
+    finally{
+        if($thread -ne [IntPtr]::Zero){$null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($thread))}
+        if($raw -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($raw)}
+    }
+}
+
+function Read-C2CImageMetadata {
+    param([string]$DllPath,[string]$ExpectedRole)
+    $sidecars=@(
+        $DllPath+'.native-seh-personality.json',
+        $DllPath+'.native-seh-raiseexception-callsite.json',
+        $DllPath+'.nc3b3a.json',
+        $DllPath+'.unwindinfo.json',
+        $DllPath+'.unwind-linkmap.json',
+        $DllPath+'.unwindinfo.bin'
+    )
+    foreach($sidecar in $sidecars){if(-not(Test-Path -LiteralPath $sidecar -PathType Leaf)){throw "C2C $ExpectedRole image is missing sidecar $sidecar"}}
+    $native=Get-Content -LiteralPath ($DllPath+'.native-seh-personality.json') -Raw|ConvertFrom-Json
+    $callsite=Get-Content -LiteralPath ($DllPath+'.native-seh-raiseexception-callsite.json') -Raw|ConvertFrom-Json
+    $ledger=Get-Content -LiteralPath ($DllPath+'.nc3b3a.json') -Raw|ConvertFrom-Json
+    $unwind=Get-Content -LiteralPath ($DllPath+'.unwindinfo.json') -Raw|ConvertFrom-Json
+    $link=Get-Content -LiteralPath ($DllPath+'.unwind-linkmap.json') -Raw|ConvertFrom-Json
+    foreach($item in @($native,$callsite,$ledger,$unwind,$link)){
+        if($item.source_commit -cne $sourceHead){throw "C2C $ExpectedRole sidecar is not bound to exact candidate source head."}
+    }
+    $bytes=[IO.File]::ReadAllBytes($DllPath)
+    $sha=(Get-FileHash -LiteralPath $DllPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if($callsite.final_pe_sha256 -cne $sha){throw "C2C $ExpectedRole callsite manifest PE hash mismatch."}
+    if($bytes.Length -lt 512 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A){throw "C2C $ExpectedRole output is not an MZ image."}
+    $pe=[int](Read-U32 $bytes 0x3C)
+    if($pe -lt 0x40 -or ($pe+24) -gt $bytes.Length -or $bytes[$pe] -ne 0x50 -or $bytes[$pe+1] -ne 0x45){throw "C2C $ExpectedRole PE header is invalid."}
+    if((Read-U16 $bytes ($pe+4)) -ne 0x8664){throw "C2C $ExpectedRole PE machine is not AMD64."}
+    $optional=$pe+24
+    if((Read-U16 $bytes $optional) -ne 0x20B){throw "C2C $ExpectedRole image is not PE32+."}
+    $imageSize=Read-U32 $bytes ($optional+56)
+    $optionalSize=[int](Read-U16 $bytes ($pe+20))
+    $sectionCount=[int](Read-U16 $bytes ($pe+6))
+    $sectionTable=$optional+$optionalSize
+    if([UInt64]$sectionTable+([UInt64]$sectionCount*40) -gt [UInt64]$bytes.Length){throw "C2C $ExpectedRole PE section table exceeds file."}
+    $sections=@()
+    for($i=0;$i -lt $sectionCount;$i++){
+        $h=$sectionTable+($i*40)
+        $sections+=,[pscustomobject]@{
+            name=[Text.Encoding]::ASCII.GetString($bytes,$h,8).Trim([char[]]@(0))
+            virtual_size=(Read-U32 $bytes ($h+8));rva=(Read-U32 $bytes ($h+12))
+            raw_size=(Read-U32 $bytes ($h+16));raw_pointer=(Read-U32 $bytes ($h+20))
+            characteristics=(Read-U32 $bytes ($h+36))
+        }
+    }
+    foreach($name in @('.text','.idata','.pdata','.xdata')){
+        if(@($sections|Where-Object {$_.name -ceq $name}).Count -ne 1){throw "C2C $ExpectedRole image must have exactly one $name section."}
+    }
+    $text=@($sections|Where-Object {$_.name -ceq '.text'})[0]
+    $idata=@($sections|Where-Object {$_.name -ceq '.idata'})[0]
+    $pdata=@($sections|Where-Object {$_.name -ceq '.pdata'})[0]
+    $xdata=@($sections|Where-Object {$_.name -ceq '.xdata'})[0]
+    if(($xdata.characteristics -band 0x40000000) -eq 0 -or ($xdata.characteristics -band 0xA0000000) -ne 0){throw "C2C $ExpectedRole .xdata must be read-only and non-executable."}
+    $importRva=Read-U32 $bytes ($optional+120);$importSize=Read-U32 $bytes ($optional+124)
+    $iatRva=Read-U32 $bytes ($optional+208);$iatSize=Read-U32 $bytes ($optional+212)
+    $expectedIdataFlags=[UInt32]::Parse('C0000040',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+    if($importRva -ne $idata.rva -or $importSize -ne 40 -or $iatRva -ne ([UInt64]$idata.rva+0x80) -or $iatSize -ne 16 -or
+        $idata.virtual_size -ne 0x200 -or $idata.raw_size -ne 0x200 -or $idata.characteristics -ne $expectedIdataFlags){
+        throw "C2C $ExpectedRole PE does not have the exact single-import C2B profile."
+    }
+    $importOffset=Convert-RvaToOffset $importRva 40 $sections $bytes.Length
+    $lookupRva=Read-U32 $bytes $importOffset;$nameRva=Read-U32 $bytes ($importOffset+12);$firstThunk=Read-U32 $bytes ($importOffset+16)
+    if($lookupRva -ne ([UInt64]$idata.rva+0xA0) -or $nameRva -ne ([UInt64]$idata.rva+0x40) -or $firstThunk -ne $iatRva -or
+        (Read-U32 $bytes ($importOffset+4)) -ne 0 -or (Read-U32 $bytes ($importOffset+8)) -ne 0){throw "C2C $ExpectedRole import descriptor is not exact."}
+    for($i=20;$i -lt 40;$i++){if($bytes[$importOffset+$i] -ne 0){throw "C2C $ExpectedRole import descriptor terminator is not null."}}
+    $nameOffset=Convert-RvaToOffset $nameRva 13 $sections $bytes.Length
+    if([Text.Encoding]::ASCII.GetString($bytes,$nameOffset,12) -cne 'KERNEL32.dll' -or $bytes[$nameOffset+12] -ne 0){throw "C2C $ExpectedRole import is not exactly KERNEL32.dll."}
+    $iltOffset=Convert-RvaToOffset $lookupRva 16 $sections $bytes.Length
+    $iatOffset=Convert-RvaToOffset $firstThunk 16 $sections $bytes.Length
+    $hintNameRva=[UInt32](Read-U32 $bytes $iltOffset)
+    if((Read-U32 $bytes ($iltOffset+4)) -ne 0 -or (Read-U32 $bytes ($iltOffset+8)) -ne 0 -or (Read-U32 $bytes ($iltOffset+12)) -ne 0 -or
+        (Read-U32 $bytes $iatOffset) -ne $hintNameRva -or (Read-U32 $bytes ($iatOffset+4)) -ne 0 -or
+        (Read-U32 $bytes ($iatOffset+8)) -ne 0 -or (Read-U32 $bytes ($iatOffset+12)) -ne 0){throw "C2C $ExpectedRole ILT/IAT is not exactly one named import plus null thunk."}
+    $hintOffset=Convert-RvaToOffset $hintNameRva 17 $sections $bytes.Length
+    if($hintNameRva -ne ([UInt64]$idata.rva+0x60) -or (Read-U16 $bytes $hintOffset) -ne 0 -or
+        [Text.Encoding]::ASCII.GetString($bytes,$hintOffset+2,14) -cne 'RaiseException' -or $bytes[$hintOffset+16] -ne 0){throw "C2C $ExpectedRole does not import exactly KERNEL32!RaiseException."}
+    $owner=@($ledger.functions|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
+    $personality=@($native.exports|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'})
+    if($owner.Count -ne 1 -or $personality.Count -ne 1){throw "C2C $ExpectedRole owner/personality manifest is not unique."}
+    $handlerRva=[UInt32]$personality[0].rva
+    if([UInt32]$callsite.handler_rva -ne $handlerRva -or $callsite.handler_symbol -cne 'SharnouSehPersonality'){throw "C2C $ExpectedRole HandlerRVA disagrees with native personality manifest."}
+    if($personality[0].bytes_hex -cne 'b801000000c3' -or [int]$personality[0].size_bytes -ne 6){throw "C2C $ExpectedRole C1 personality leaf manifest changed."}
+    $leafFileOffset=Convert-RvaToOffset $handlerRva 6 $sections $bytes.Length
+    $leafBytes=[byte[]]$bytes[$leafFileOffset..($leafFileOffset+5)]
+    if(([BitConverter]::ToString($leafBytes)).Replace('-','').ToLowerInvariant() -cne 'b801000000c3'){throw "C2C $ExpectedRole raw leaf bytes are not MOV EAX,1; RET."}
+    $leafHash=Get-Sha256Bytes $leafBytes
+    $ownerRva=[UInt32]([UInt64]$text.rva+[UInt64]$owner[0].code_start_offset)
+    $ownerEndRva=[UInt32]([UInt64]$text.rva+[UInt64]$owner[0].code_end_offset)
+    $exceptionRva=Read-U32 $bytes ($optional+136);$exceptionSize=Read-U32 $bytes ($optional+140)
+    if($exceptionRva -ne $pdata.rva -or $exceptionSize -lt 12 -or ($exceptionSize%12) -ne 0){throw "C2C $ExpectedRole Exception Directory is not backed by .pdata."}
+    $pdataOffset=Convert-RvaToOffset $exceptionRva $exceptionSize $sections $bytes.Length
+    $ownerRecordCount=0;$leafCovered=$false;$ownerUnwindRva=[UInt32]0
+    for($i=0;$i -lt [int]($exceptionSize/12);$i++){
+        $row=$pdataOffset+($i*12);$begin=Read-U32 $bytes $row;$end=Read-U32 $bytes ($row+4);$unwindRva=Read-U32 $bytes ($row+8)
+        if($begin -eq $ownerRva -and $end -eq $ownerEndRva){$ownerRecordCount++;$ownerUnwindRva=$unwindRva}
+        if($handlerRva -lt $end -and $begin -lt ($handlerRva+6)){$leafCovered=$true}
+    }
+    if($ownerRecordCount -ne 1 -or $leafCovered){throw "C2C $ExpectedRole .pdata owner record is missing/duplicated or the personality leaf was incorrectly registered as a RUNTIME_FUNCTION."}
+    $unwindOffset=Convert-RvaToOffset $ownerUnwindRva 4 $sections $bytes.Length
+    $codeCount=[int]$bytes[$unwindOffset+2];$handlerOffset=4+2*($codeCount+($codeCount%2))
+    $handlerFlags=[int]($bytes[$unwindOffset] -shr 3)
+    $peHandlerRva=Read-U32 $bytes ($unwindOffset+$handlerOffset)
+    $handlerDataRva=[UInt32]([UInt64]$ownerUnwindRva+[UInt64]$handlerOffset+4)
+    $handlerDataOffset=Convert-RvaToOffset $handlerDataRva 32 $sections $bytes.Length
+    $handlerData=[byte[]]$bytes[$handlerDataOffset..($handlerDataOffset+31)]
+    $handlerDataHash=Get-Sha256Bytes $handlerData
+    $handlerDataSize=Read-U32 $bytes ($handlerDataOffset+8)
+    $scopeCount=Read-U32 $bytes ($handlerDataOffset+12)
+    if(($handlerFlags -band 1) -eq 0 -or $peHandlerRva -ne $handlerRva -or
+       $handlerDataSize -ne 32 -or $scopeCount -ne 0 -or
+       (Read-U32 $bytes $handlerDataOffset) -ne 0x48454853 -or
+       (Read-U16 $bytes ($handlerDataOffset+4)) -ne 1 -or
+       (Read-U16 $bytes ($handlerDataOffset+6)) -ne 32){throw "C2C $ExpectedRole raw EHANDLER HandlerRVA/SHAR_EH_DATA is invalid."}
+    $callsiteRva=[UInt32]([UInt64]$text.rva+[UInt64]$callsite.callsite_code_offset)
+    $callsiteOffset=Convert-RvaToOffset $callsiteRva 6 $sections $bytes.Length
+    if($bytes[$callsiteOffset] -ne 0xFF -or $bytes[$callsiteOffset+1] -ne 0x15){throw "C2C $ExpectedRole compiled RaiseException callsite is not FF 15 disp32."}
+    $disp=[BitConverter]::ToInt32($bytes,$callsiteOffset+2)
+    $callTarget=[Int64]$callsiteRva+6+[Int64]$disp
+    if($callTarget -ne $iatRva -or $callsiteRva -lt $ownerRva -or ([UInt64]$callsiteRva+6) -gt $ownerEndRva){throw "C2C $ExpectedRole RaiseException callsite is outside owner or misses imported IAT."}
+    $selfCallCount=0
+    $ownerFileOffset=Convert-RvaToOffset $ownerRva ([UInt32]($ownerEndRva-$ownerRva)) $sections $bytes.Length
+    $ownerLength=[int]($ownerEndRva-$ownerRva)
+    for($i=0;$i -le ($ownerLength-5);$i++){
+        if($bytes[$ownerFileOffset+$i] -eq 0xE8){
+            $relative=[BitConverter]::ToInt32($bytes,$ownerFileOffset+$i+1)
+            $instructionRva=[UInt64]$ownerRva+[UInt64]$i
+            $target=[Int64]$instructionRva+5+[Int64]$relative
+            if($target -eq [Int64]$ownerRva){$selfCallCount++}
+        }
+    }
+    if($ExpectedRole -eq 'recursive' -and $selfCallCount -ne 1){throw "C2C recursive fixture must contain exactly one raw E8 self-call; observed $selfCallCount."}
+    return [pscustomobject]@{
+        Path=[IO.Path]::GetFullPath($DllPath);Sha256=$sha;IatRva=[UInt32]$iatRva;HandlerRva=$handlerRva
+        ImageSize=[UInt32]$imageSize;HandlerLeafBytesHex='b801000000c3';HandlerLeafSha256=$leafHash
+        HandlerDataSha256=$handlerDataHash;HandlerDataSize=[UInt32]$handlerDataSize;HandlerScopeCount=[UInt32]$scopeCount
+        OwnerRva=$ownerRva;OwnerEndRva=$ownerEndRva;ExceptionRva=$exceptionRva;ExceptionSize=$exceptionSize
+        ImportDll='KERNEL32.dll';ImportSymbol='RaiseException';CallsiteRva=$callsiteRva
+        CallsiteTargetRva=[UInt32]$callTarget;OwnerSelfCallCount=$selfCallCount
+    }
+}
