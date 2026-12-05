@@ -238,10 +238,13 @@ if (-not $hasUnwindSections) {
         if (($unwind % 4) -ne 0 -or $unwind -lt $xdata.Rva -or ($unwind + 4) -gt ($xdata.Rva + $xdata.VirtualSize)) { Fail-PE "RUNTIME_FUNCTION[$runtimeIndex] UnwindData does not point to aligned .xdata." }
         $unwindOffset = Convert-RvaToOffset -Rva $unwind -Size 4 -Sections $sections.ToArray() -FileSize $bytes.Length
         $header = [byte[]]@($bytes[$unwindOffset], $bytes[$unwindOffset + 1], $bytes[$unwindOffset + 2], $bytes[$unwindOffset + 3])
-        if (($header[0] -band 0x07) -ne 1 -or ($header[0] -shr 3) -ne 0) { Fail-PE "UNWIND_INFO[$runtimeIndex] has unsupported Version/Flags." }
+        $handlerFlags = [int]($header[0] -shr 3)
+        if (($header[0] -band 0x07) -ne 1 -or $handlerFlags -gt 3) { Fail-PE "UNWIND_INFO[$runtimeIndex] has unsupported Version/Flags; CHAININFO is not enabled." }
         if ($header[1] -lt 1 -or $header[2] -lt 1 -or ($header[3] -band 0x0F) -ne 5 -or ($header[3] -shr 4) -ne 15) { Fail-PE "UNWIND_INFO[$runtimeIndex] has unsupported prologue/frame header." }
         $countOfCodes = [int]$header[2]
-        $recordLength = 4 + (2 * ($countOfCodes + ($countOfCodes % 2)))
+        $paddedCodeSlots = $countOfCodes + ($countOfCodes % 2)
+        $handlerRvaOffsetInRecord = 4 + (2 * $paddedCodeSlots)
+        $recordLength = $handlerRvaOffsetInRecord + $(if($handlerFlags -ne 0){4}else{0})
         if (($unwind - $xdata.Rva + $recordLength) -gt $xdata.VirtualSize) { Fail-PE "UNWIND_INFO[$runtimeIndex] extends beyond .xdata." }
         $fullOffset = Convert-RvaToOffset -Rva $unwind -Size $recordLength -Sections $sections.ToArray() -FileSize $bytes.Length
         $lastCodeOffset = 256
@@ -272,6 +275,13 @@ if (-not $hasUnwindSections) {
         }
         if (($countOfCodes % 2) -ne 0 -and (Read-U16 -Bytes $bytes -Offset ($fullOffset + 4 + (2 * $countOfCodes))) -ne 0) {
             Fail-PE "UNWIND_INFO[$runtimeIndex] alignment padding is nonzero."
+        }
+        if($handlerFlags -ne 0){
+            $handlerRva=[UInt64](Read-U32 -Bytes $bytes -Offset ($fullOffset+$handlerRvaOffsetInRecord))
+            if($handlerRva -eq 0){Fail-PE "UNWIND_INFO[$runtimeIndex] has zero HandlerRVA."}
+            $handlerSections=@($sections.ToArray()|Where-Object { (($_.Flags -band 0x20000000)-ne 0) -and $handlerRva -ge $_.Rva -and $handlerRva -lt ($_.Rva+$_.VirtualSize) })
+            if($handlerSections.Count -ne 1){Fail-PE "UNWIND_INFO[$runtimeIndex] HandlerRVA is not in exactly one executable section of this image."}
+            $null=Convert-RvaToOffset -Rva $handlerRva -Size 1 -Sections $sections.ToArray() -FileSize $bytes.Length
         }
         $xdataRanges.Add([pscustomobject]@{Start=$unwind;End=($unwind+$recordLength)})
         $previousBegin = $begin
