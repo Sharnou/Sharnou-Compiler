@@ -228,10 +228,14 @@ foreach($item in $records) {
     if($manifestVersion -eq 3){
         if([int]$item.handler_flags -ne $decoded.flags){Stop-Verify "handler flags mismatch for $($item.function_id)"}
         if($decoded.flags -eq 0){
-            if($null -ne $item.handler_data_offset -or $null -ne $item.handler_data_size_bytes -or $null -ne $item.handler_data_sha256 -or $null -ne $item.handler_data_hex -or $null -ne $item.handler_scope_count){
-                Stop-Verify "Flags-0 record carries SHAR_EH_DATA_V1 metadata for $($item.function_id)"
+            if($null -ne $item.handler_symbol -or $null -ne $item.handler_rva -or $null -ne $item.handler_rva_offset -or
+               $null -ne $item.handler_data_offset -or $null -ne $item.handler_data_size_bytes -or $null -ne $item.handler_data_sha256 -or $null -ne $item.handler_data_hex -or $null -ne $item.handler_scope_count){
+                Stop-Verify "Flags-0 record carries handler or SHAR_EH_DATA_V1 metadata for $($item.function_id)"
             }
         }else{
+            if([string]::IsNullOrWhiteSpace([string]$item.handler_symbol) -or [UInt32]$item.handler_rva -ne [UInt32]$decoded.handler_rva -or [int]$item.handler_rva_offset -ne [int]$decoded.handler_rva_offset){
+                Stop-Verify "handler symbol/RVA/offset mismatch for $($item.function_id)"
+            }
             if([int]$item.handler_data_offset -ne $decoded.handler_data_offset -or [int]$item.handler_data_size_bytes -ne $decoded.handler_data_size_bytes -or [string]$item.handler_data_sha256 -cne $decoded.handler_data_sha256 -or [int]$item.handler_scope_count -ne $decoded.handler_scope_count){
                 Stop-Verify "HandlerData manifest size/digest/offset/scope-count mismatch for $($item.function_id)"
             }
