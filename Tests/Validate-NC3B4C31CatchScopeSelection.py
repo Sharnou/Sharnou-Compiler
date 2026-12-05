@@ -293,7 +293,7 @@ def check_sdk_layout(header_path: Path, report: dict[str, Any]) -> None:
     text = raw.decode("utf-8", errors="replace")
     clean = re.sub(r"/\*.*?\*/|//[^\r\n]*", " ", text, flags=re.S)
     pattern = re.compile(
-        r"typedef\s+struct\s+_DISPATCHER_CONTEXT\s*\{(?P<body>.*?)\}\s*DISPATCHER_CONTEXT\s*,\s*\*PDISPATCHER_CONTEXT\s*;",
+        r"\bstruct\s+_DISPATCHER_CONTEXT\s*\{(?P<body>.*?)\}",
         re.I | re.S,
     )
     definitions = list(pattern.finditer(clean))
