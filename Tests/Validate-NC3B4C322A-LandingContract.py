@@ -120,6 +120,7 @@ def parse_runtime_functions(pe: dict[str, Any], data: bytes) -> list[dict[str, i
         require(begin < end and unwind != 0, f"malformed RUNTIME_FUNCTION row {i}")
         if rows:
             require(rows[-1]["begin"] < begin, "RUNTIME_FUNCTION rows are not strictly ordered")
+            require(rows[-1]["end"] <= begin, "RUNTIME_FUNCTION ranges overlap")
         rows.append({"index": i, "begin": begin, "end": end, "unwind": unwind, "raw": off,
                      "row_rva": rva + i * 12})
     return rows
@@ -280,8 +281,9 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
     xdata = section(pe, ".xdata")
     EXEC = 0x20000000
     WRITE = 0x80000000
-    require(text["characteristics"] & EXEC and not text["characteristics"] & WRITE,
-            ".text must be executable and non-writable")
+    READ = 0x40000000
+    require(text["characteristics"] & EXEC and text["characteristics"] & READ and not text["characteristics"] & WRITE,
+            ".text must be readable/executable and non-writable")
     require(not xdata["characteristics"] & WRITE, ".xdata must not be writable")
     require(int(contract["text_rva"], 16) == text["rva"] and text["raw"] == int(contract["text_raw_pointer"]),
             "evidence .text mapping differs from actual PE section table")
@@ -292,6 +294,8 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
     matching = [r for r in rows if r["begin"] == owner_begin and r["end"] == owner_end]
     require(len(matching) == 1, "owner does not identify exactly one final .pdata RUNTIME_FUNCTION row")
     owner = matching[0]
+    require(pdata["rva"] + owner["index"] * 12 == owner["row_rva"], ".pdata row RVA arithmetic mismatch")
+    require(xdata["rva"] <= owner_unwind < xdata["rva"] + xdata["raw_size"], "owner UNWIND_INFO is not in the final .xdata section")
     require(owner["index"] == contract["runtime_function_index"] and owner["unwind"] == owner_unwind,
             "runtime function index/unwind RVA does not match raw .pdata")
     require(owner_begin == hexint(contract["owner_begin_rva"], "owner begin RVA") and
@@ -338,7 +342,12 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
             int(link.get("handler_rva", -1)) == hexint(contract["language_handler_rva"], "language handler RVA"),
             "link-map EHANDLER identity/flags mismatch")
     unwind = parse_unwind_and_handler(pe, pe_bytes, owner_unwind)
-    require(unwind["flags"] == 1 and unwind["handler_rva"] == hexint(contract["language_handler_rva"], "handler RVA"),
+    handler_rva = hexint(contract["language_handler_rva"], "handler RVA")
+    require(text["rva"] <= handler_rva < text["rva"] + text["raw_size"], "language handler RVA is not in the final executable .text section")
+    handler_raw = rva_offset(pe, pe_bytes, handler_rva, 6)
+    require(pe_bytes[handler_raw:handler_raw+6] == bytes.fromhex("b801000000ccc3")[:6],
+            "C3.1 observer personality bytes differ from the frozen MOV EAX,1 / INT3 / RET sequence")
+    require(unwind["flags"] == 1 and unwind["handler_rva"] == handler_rva,
             "raw UNWIND_INFO EHANDLER does not match the approved personality")
     require(unwind["frame_reg"] == contract["frame_register"] and
             unwind["frame_offset_bytes"] == contract["frame_register_offset_bytes"],
