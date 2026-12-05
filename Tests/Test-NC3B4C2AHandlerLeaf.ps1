@@ -124,7 +124,7 @@ fn PersonalityHandlerOwner(int value) {
   $row=$pdataOffset+($i*12)
   $begin=Read-U32 $pe $row;$end=Read-U32 $pe ($row+4);$unwindRva=Read-U32 $pe ($row+8)
   if($begin -eq $ownerRva -and $end -eq $ownerEndRva){$foundOwner=$true;$ownerUnwindRva=$unwindRva}
-  if($personalityRva -ge $begin -and $personalityRva -lt $end){$leafCovered=$true}
+  if($personalityRva -lt ([UInt64]$end+0) -and ([UInt64]$begin -lt ([UInt64]$personalityRva+6))){$leafCovered=$true}
  }
  if(-not $foundOwner -or $leafCovered){throw 'C2A .pdata must contain the owner only and must not invent a personality RUNTIME_FUNCTION.'}
  $unwindOffset=Convert-RvaToOffset -Rva $ownerUnwindRva -Length 4 -Sections $sections -FileLength $pe.Length
@@ -181,6 +181,12 @@ fn PersonalityHandlerOwner(int value) {
  }
  Invoke-Reject 'Encoder rejects the personality leaf when its manifest is absent' {
   & $encoder -ImagePath $dllPath -LedgerPath $ledgerPath -BinaryOutputPath (Join-Path $temp 'missing-manifest.bin') -ManifestOutputPath (Join-Path $temp 'missing-manifest.unwind.json') -ExpectedHeadSha $head -HandlerMapPath $handlerMapPath -ScopeMapPath $scopeMapPath -NativePersonalityManifestPath (Join-Path $temp 'absent.json')
+ }
+ Invoke-Reject 'Final PE integrator independently rejects a stale personality source binding' {
+  & (Join-Path $repoRoot 'Stage0\\NC3B3CPeExceptionIntegrate.ps1') -ImagePath $dllPath -LedgerPath $ledgerPath -UnwindBinaryPath $sidecarPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath (Join-Path $temp 'integrator-stale-head.json') -ExpectedHeadSha $head -NativePersonalityManifestPath $badManifestPath
+ }
+ Invoke-Reject 'Final PE integrator independently rejects a missing native personality manifest' {
+  & (Join-Path $repoRoot 'Stage0\\NC3B3CPeExceptionIntegrate.ps1') -ImagePath $dllPath -LedgerPath $ledgerPath -UnwindBinaryPath $sidecarPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath (Join-Path $temp 'integrator-missing-manifest.json') -ExpectedHeadSha $head -NativePersonalityManifestPath (Join-Path $temp 'absent.json')
  }
  $script:passed=$script:passed
  $report=[pscustomobject]@{
