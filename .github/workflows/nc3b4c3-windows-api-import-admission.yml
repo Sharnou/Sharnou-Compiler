@@ -55,6 +55,7 @@ on:
       - 'Tests/Validate-NC3B4C3PowerShellSyntax.ps1'
       - 'Schemas/NC3B/NC3B4C3ApiImportAdmission-Evidence-v1.schema.json'
       - 'Docs/NC.3B.4C.3-OS-Mediated-Catch-Transfer-Plan.md'
+      - 'Docs/NC.3B.4C.3.0-RtlUnwindEx-SDK-and-Import-Admission.md'
       - '.github/workflows/nc3b4c3-windows-api-import-admission.yml'
       - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
       - 'Tests/Validate-NC3B4C2B2PowerShellSyntax.ps1'
@@ -114,6 +115,7 @@ on:
       - 'Tests/Validate-NC3B4C3PowerShellSyntax.ps1'
       - 'Schemas/NC3B/NC3B4C3ApiImportAdmission-Evidence-v1.schema.json'
       - 'Docs/NC.3B.4C.3-OS-Mediated-Catch-Transfer-Plan.md'
+      - 'Docs/NC.3B.4C.3.0-RtlUnwindEx-SDK-and-Import-Admission.md'
       - '.github/workflows/nc3b4c3-windows-api-import-admission.yml'
       - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
       - 'Tests/Validate-NC3B4C2B2PowerShellSyntax.ps1'
@@ -530,6 +532,7 @@ jobs:
             Tests/Validate-NC3B4C3PowerShellSyntax.ps1
             Schemas/NC3B/NC3B4C3ApiImportAdmission-Evidence-v1.schema.json
             Docs/NC.3B.4C.3-OS-Mediated-Catch-Transfer-Plan.md
+            Docs/NC.3B.4C.3.0-RtlUnwindEx-SDK-and-Import-Admission.md
             .github/workflows/nc3b4c3-windows-api-import-admission.yml
             Tests/Validate-NC3B4C2B2Evidence.py
             Schemas/NC3B/NC3B4C2B2-Windows-RaiseException-Evidence-v1.schema.json
