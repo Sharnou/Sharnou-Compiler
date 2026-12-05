@@ -1,0 +1,338 @@
+[CmdletBinding()]
+param()
+Set-StrictMode -Version Latest
+$ErrorActionPreference='Stop'
+$root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$head=(git -C $root rev-parse HEAD).Trim().ToLowerInvariant()
+if($head -notmatch '^[a-f0-9]{40}$'){throw 'Invalid B.2 source SHA.'}
+if($env:SHARNOU_EXACT_HEAD_SHA -and $env:SHARNOU_EXACT_HEAD_SHA.ToLowerInvariant() -cne $head){throw 'B.2 exact-head mismatch.'}
+if(-not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess -or $env:PROCESSOR_ARCHITECTURE -cne 'AMD64'){throw 'B.2 requires native AMD64 Windows PowerShell.'}
+
+$compiler=Join-Path $root 'Stage0\SharnouCompiler.ps1'
+$peVerifier=Join-Path $root 'Tools\SharnouPEVerify.ps1'
+$ownershipVerifier=Join-Path $root 'Tools\NC3B3AOwnershipVerify.ps1'
+$unwindVerifier=Join-Path $root 'Tools\NC3B3DIndependentPEUnwindVerify.ps1'
+$aTest=Join-Path $PSScriptRoot 'Test-NC3B4C322A-LandingContract.ps1'
+$baseBuild=Join-Path $root 'Build\NC3B\SEH4C31'
+$build=Join-Path $root 'Build\NC3B\SEH4C322B'
+$baseSource=Join-Path $baseBuild 'CatchScopeOwner-C322A.shar'
+$baseHandlerMap=Join-Path $baseBuild 'handler-map-C322A.json'
+$baseScopeMap=Join-Path $baseBuild 'scope-map-C322A.json'
+$sourcePath=Join-Path $build 'CatchScopeOwner-C322B.shar'
+$handlerMapPath=Join-Path $build 'handler-map-C322B.json'
+$scopeMapPath=Join-Path $build 'scope-map-C322B.json'
+$dll=Join-Path $build 'SharnouSehNonleafCallback.dll'
+$reportPath=Join-Path $build 'b2-nonleaf-callback-evidence.json'
+$unwindReport=Join-Path $build 'b2-independent-unwind-report.json'
+$utf8=[Text.UTF8Encoding]::new($false)
+$nl=[string][char]10
+$script:passed=0;$script:failed=0
+$script:assertions=[Collections.Generic.List[object]]::new()
+function Record-Result([string]$Name,[bool]$Success,[string]$Detail=''){
+    $script:assertions.Add([pscustomobject]@{name=$Name;result=if($Success){'PASS'}else{'FAIL'};detail=$Detail})
+    if($Success){$script:passed++;Write-Host ('PASS: '+$Name)}else{$script:failed++;Write-Host ('FAIL: '+$Name+' — '+$Detail)}
+}
+function Get-Sha256([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()}
+function Find-Bytes([byte[]]$Image,[int]$Start,[int]$Length,[byte[]]$Pattern){
+    if($Start -lt 0 -or $Length -lt $Pattern.Length -or ($Start+$Length)-gt $Image.Length){return $false}
+    for($i=$Start;$i -le ($Start+$Length-$Pattern.Length);$i++){
+        $match=$true
+        for($j=0;$j -lt $Pattern.Length;$j++){if($Image[$i+$j] -ne $Pattern[$j]){$match=$false;break}}
+        if($match){return $true}
+    }
+    return $false
+}
+function Convert-Rva([UInt64]$Rva,[UInt64]$Length,[object[]]$Sections,[int]$FileLength){
+    foreach($section in $Sections){
+        if($Rva -ge [UInt64]$section.Rva -and ($Rva+$Length) -le ([UInt64]$section.Rva+[UInt64]$section.RawSize)){
+            $offset=[UInt64]$section.RawPointer+($Rva-[UInt64]$section.Rva)
+            if(($offset+$Length)-gt [UInt64]$FileLength){throw 'RVA conversion escaped PE bounds.'}
+            return [int]$offset
+        }
+    }
+    throw ('RVA 0x{0:X8} is not backed by PE bytes.' -f $Rva)
+}
+function Read-Pe([string]$Path){
+    $bytes=[IO.File]::ReadAllBytes($Path)
+    if($bytes.Length -lt 0x200 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A){throw 'B.2 image is not MZ.'}
+    $pe=[int][BitConverter]::ToUInt32($bytes,0x3C)
+    if($bytes[$pe] -ne 0x50 -or $bytes[$pe+1] -ne 0x45 -or [BitConverter]::ToUInt16($bytes,$pe+4) -ne 0x8664){throw 'B.2 image is not AMD64 PE.'}
+    $opt=$pe+24
+    if([BitConverter]::ToUInt16($bytes,$opt) -ne 0x20B){throw 'B.2 image is not PE32+.'}
+    $count=[int][BitConverter]::ToUInt16($bytes,$pe+6)
+    $table=$opt+[int][BitConverter]::ToUInt16($bytes,$pe+20)
+    $sections=[Collections.Generic.List[object]]::new()
+    for($i=0;$i -lt $count;$i++){
+        $h=$table+40*$i
+        if($h+40 -gt $bytes.Length){throw 'PE section table truncated.'}
+        $sections.Add([pscustomobject]@{
+            Name=[Text.Encoding]::ASCII.GetString($bytes,$h,8).Trim([char[]]@(0))
+            Rva=[UInt32][BitConverter]::ToUInt32($bytes,$h+12)
+            RawSize=[UInt32][BitConverter]::ToUInt32($bytes,$h+16)
+            RawPointer=[UInt32][BitConverter]::ToUInt32($bytes,$h+20)
+            Characteristics=[UInt32][BitConverter]::ToUInt32($bytes,$h+36)
+        })
+    }
+    $text=@($sections|Where-Object {$_.Name -ceq '.text'})
+    if($text.Count -ne 1){throw 'PE must contain exactly one .text section.'}
+    return [pscustomobject]@{Bytes=$bytes;OptionalOffset=$opt;Sections=$sections.ToArray();Text=$text[0]}
+}
+function Read-Exports($Pe){
+    $rva=[UInt32][BitConverter]::ToUInt32($Pe.Bytes,$Pe.OptionalOffset+112)
+    $size=[UInt32][BitConverter]::ToUInt32($Pe.Bytes,$Pe.OptionalOffset+116)
+    if($rva -eq 0 -or $size -lt 40){throw 'PE export directory missing.'}
+    $off=Convert-Rva $rva 40 $Pe.Sections $Pe.Bytes.Length
+    $fc=[int][BitConverter]::ToUInt32($Pe.Bytes,$off+20)
+    $nc=[int][BitConverter]::ToUInt32($Pe.Bytes,$off+24)
+    if($fc -lt 1 -or $fc -gt 4096 -or $nc -lt 1 -or $nc -gt 4096){throw 'PE export count outside bounds.'}
+    $fo=Convert-Rva ([UInt32][BitConverter]::ToUInt32($Pe.Bytes,$off+28)) ([UInt64](4*$fc)) $Pe.Sections $Pe.Bytes.Length
+    $no=Convert-Rva ([UInt32][BitConverter]::ToUInt32($Pe.Bytes,$off+32)) ([UInt64](4*$nc)) $Pe.Sections $Pe.Bytes.Length
+    $oo=Convert-Rva ([UInt32][BitConverter]::ToUInt32($Pe.Bytes,$off+36)) ([UInt64](2*$nc)) $Pe.Sections $Pe.Bytes.Length
+    $edata=@($Pe.Sections|Where-Object {$_.Name -ceq '.edata'})
+    if($edata.Count -ne 1){throw 'PE export section missing.'}
+    $limit=[int]($edata[0].RawPointer+$edata[0].RawSize)
+    $exports=[Collections.Generic.Dictionary[string,UInt32]]::new([StringComparer]::Ordinal)
+    for($i=0;$i -lt $nc;$i++){
+        $nameRva=[UInt32][BitConverter]::ToUInt32($Pe.Bytes,$no+4*$i)
+        $nameOff=Convert-Rva $nameRva 1 $Pe.Sections $Pe.Bytes.Length
+        $end=$nameOff
+        while($end -lt $limit -and $Pe.Bytes[$end] -ne 0){$end++}
+        if($end -ge $limit){throw 'Export name is not terminated.'}
+        $name=[Text.Encoding]::ASCII.GetString($Pe.Bytes,$nameOff,$end-$nameOff)
+        $ordinal=[UInt16][BitConverter]::ToUInt16($Pe.Bytes,$oo+2*$i)
+        if($ordinal -ge $fc){throw 'Export ordinal exceeds EAT.'}
+        $target=[UInt32][BitConverter]::ToUInt32($Pe.Bytes,$fo+4*$ordinal)
+        if($exports.ContainsKey($name)){throw 'Duplicate export name.'}
+        $exports.Add($name,$target)
+    }
+    return $exports
+}
+function Invoke-Negative([string]$Name,[string]$Source,[string]$MappedHandler='SharnouSehPersonalityNonleaf',[switch]$NoLanding){
+    $src=Join-Path $build ('negative-'+[Guid]::NewGuid().ToString('N')+'.shar')
+    $out=Join-Path $build ('negative-'+[Guid]::NewGuid().ToString('N')+'.dll')
+    $mapPath=Join-Path $build ('negative-'+[Guid]::NewGuid().ToString('N')+'.json')
+    $map=Get-Content -LiteralPath $handlerMapPath -Raw|ConvertFrom-Json
+    $map.handlers[0].handler_symbol=$MappedHandler
+    [IO.File]::WriteAllText($mapPath,($map|ConvertTo-Json -Depth 8),$utf8)
+    [IO.File]::WriteAllText($src,$Source+$nl,$utf8)
+    $args=@('-Source',$src,'-Output',$out,'-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-EnableNativeSehCatchTransferImportTest','-EnableNativeSehCatchScopeSelectionTest','-EnableNativeSehLandingContractTest','-EnableNativeSehNonleafCallbackTest','-UnwindHandlerMapPath',$mapPath,'-UnwindScopeMapPath',$scopeMapPath)
+    if($NoLanding){$args=@($args|Where-Object {$_ -cne '-EnableNativeSehLandingContractTest'})}
+    $rejected=$false;$reason=''
+    try{& $compiler @args}catch{$rejected=$true;$reason=[string]$_.Exception.Message}
+    $noOutput=-not(Test-Path -LiteralPath $out)
+    if($rejected -and $noOutput){Record-Result $Name $true $reason}
+    else{Record-Result $Name $false 'Invalid callback profile was accepted or emitted a DLL.'}
+    foreach($path in @($src,$out,$mapPath)){if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}}
+}
+
+try{
+    foreach($path in @($compiler,$peVerifier,$ownershipVerifier,$unwindVerifier,$aTest)){if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required B.2 input missing: $path"}}
+    New-Item -ItemType Directory -Path $build -Force|Out-Null
+    foreach($path in @($dll,$reportPath,$unwindReport)){if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}}
+    & $aTest
+    if(-not $?){throw 'The accepted C3.2.2-A predecessor did not pass on this exact source head.'}
+    foreach($path in @($baseSource,$baseHandlerMap,$baseScopeMap)){if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required A fixture output missing: $path"}}
+    Record-Result 'C3.2.2-A predecessor harness passes before B.2 handler replacement' $true
+
+    $callback=@'
+export fn SharnouSehPersonalityNonleaf(
+    pointer ExceptionRecord,
+    pointer EstablisherFrame,
+    pointer ContextRecord,
+    pointer DispatcherContext
+) {
+    return 1;
+}
+'@
+    $source=[IO.File]::ReadAllText($baseSource)
+    if($source -match '(?m)^\s*export\s+fn\s+SharnouSehPersonalityNonleaf\b'){throw 'A fixture already contains the B.2 callback unexpectedly.'}
+    [IO.File]::WriteAllText($sourcePath,($source+$nl+$callback+$nl),$utf8)
+    $map=Get-Content -LiteralPath $baseHandlerMap -Raw|ConvertFrom-Json
+    if([int]$map.schema_version -ne 1 -or @($map.handlers).Count -ne 1 -or [string]$map.handlers[0].function_symbol -cne 'PersonalityHandlerOwner' -or [string]$map.handlers[0].handler_kind -cne 'EHANDLER'){throw 'A handler map is not the expected single-owner EHANDLER map.'}
+    $map.handlers[0].handler_symbol='SharnouSehPersonalityNonleaf'
+    [IO.File]::WriteAllText($handlerMapPath,($map|ConvertTo-Json -Depth 12),$utf8)
+    Copy-Item -LiteralPath $baseScopeMap -Destination $scopeMapPath -Force
+    & $compiler -Source $sourcePath -Output $dll -OutputKind DynamicLibrary -EnableNativeSehPersonality -EnableNativeSehRaiseExceptionTest -EnableNativeSehCatchTransferImportTest -EnableNativeSehCatchScopeSelectionTest -EnableNativeSehLandingContractTest -EnableNativeSehNonleafCallbackTest -UnwindHandlerMapPath $handlerMapPath -UnwindScopeMapPath $scopeMapPath
+    if(-not(Test-Path -LiteralPath $dll -PathType Leaf)){throw 'Compiler did not emit the B.2 nonleaf callback image.'}
+    Record-Result 'Compiler emits B.2 callback DynamicLibrary' $true
+
+    & $peVerifier -Path $dll -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest
+    Record-Result 'Sharnou PE verifier accepts generated C3 import-profile DLL' $true
+    & $ownershipVerifier -ImagePath $dll -LedgerPath ($dll+'.nc3b3a.json') -ExpectedHeadSha $head
+    Record-Result 'Independent function ownership ledger verification' $true
+    & $unwindVerifier -ImagePath $dll -LedgerPath ($dll+'.nc3b3a.json') -LinkMapPath ($dll+'.unwind-linkmap.json') -ExpectedHeadSha $head -ReportPath $unwindReport
+    Record-Result 'Independent raw-PE .pdata/.xdata verifier' $true
+
+    $ledger=Get-Content -LiteralPath ($dll+'.nc3b3a.json') -Raw|ConvertFrom-Json
+    $link=Get-Content -LiteralPath ($dll+'.unwind-linkmap.json') -Raw|ConvertFrom-Json
+    $native=Get-Content -LiteralPath ($dll+'.native-seh-personality.json') -Raw|ConvertFrom-Json
+    $landing=Get-Content -LiteralPath ($dll+'.native-seh-landing-contract.json') -Raw|ConvertFrom-Json
+    $raise=Get-Content -LiteralPath ($dll+'.native-seh-raiseexception-callsite.json') -Raw|ConvertFrom-Json
+    $unwind=Get-Content -LiteralPath ($dll+'.native-seh-rtlunwindex-callsite.json') -Raw|ConvertFrom-Json
+    foreach($record in @($ledger,$link,$native,$landing,$raise,$unwind)){if([string]$record.source_commit -cne $head){throw 'B.2 output sidecar did not bind the exact source head.'}}
+    Record-Result 'All compiler/PE/landing/import sidecars bind exact source SHA' $true
+
+    $cbLedger=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
+    $cbLink=@($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
+    $owner=@($link.functions|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
+    if($cbLedger.Count -ne 1 -or $cbLink.Count -ne 1 -or $owner.Count -ne 1){throw 'Callback/owner ownership records are absent or duplicated.'}
+    $cb=$cbLedger[0];$cbInfo=$cbLink[0];$ownerInfo=$owner[0]
+    if([string]$cb.kind -cne 'exported_function' -or [string]$cb.function_id -cne [string]$cbInfo.function_id){throw 'Callback is not one compiler-owned exported function.'}
+    if([string]$cbInfo.kind -cne 'nonleaf' -or [UInt32]$cbInfo.begin_rva -eq 0 -or [UInt32]$cbInfo.unwind_rva -eq 0 -or [int]$cbInfo.unwind_size_bytes -lt 8 -or [int]$cbInfo.handler_flags -ne 0){throw 'Callback is not represented as a normal nonleaf .pdata/.xdata function.'}
+    $cbRva=[UInt32](0x1000+[int]$cb.code_start_offset)
+    if([UInt32]$cbInfo.begin_rva -ne $cbRva -or [UInt32]$cbInfo.end_rva -ne [UInt32](0x1000+[int]$cb.code_end_offset)){throw 'Callback code range differs between ownership and PE link map.'}
+    if([int]$ownerInfo.handler_flags -ne 1 -or [string]$ownerInfo.handler_symbol -cne 'SharnouSehPersonalityNonleaf' -or [UInt32]$ownerInfo.handler_rva -ne $cbRva){throw 'The EHANDLER owner does not resolve to the nonleaf callback RVA.'}
+    Record-Result 'Callback owns exactly one nonleaf unwind record; owner EHANDLER targets exact callback RVA' $true
+
+    $pe=Read-Pe $dll
+    $exports=Read-Exports $pe
+    if(-not $exports.ContainsKey('SharnouSehPersonalityNonleaf') -or [UInt32]$exports['SharnouSehPersonalityNonleaf'] -ne $cbRva){throw 'Actual PE export table does not resolve the new callback to its function entry.'}
+    Record-Result 'Raw PE export table resolves the callback to compiler-owned function entry' $true
+
+    $textStart=[int]$pe.Text.RawPointer+[int]$cb.code_start_offset
+    $textLength=[int]$cb.code_end_offset-[int]$cb.code_start_offset
+    if($textLength -le 0 -or ($textStart+$textLength)-gt ($pe.Text.RawPointer+$pe.Text.RawSize)){throw 'Callback raw .text range is invalid.'}
+    $homes=@(
+        [pscustomobject]@{Name='RCX';Bytes=([byte[]]@(0x48,0x89,0x8D)+[byte[]]([BitConverter]::GetBytes([Int32]-112)))},
+        [pscustomobject]@{Name='RDX';Bytes=([byte[]]@(0x48,0x89,0x95)+[byte[]]([BitConverter]::GetBytes([Int32]-96)))},
+        [pscustomobject]@{Name='R8';Bytes=([byte[]]@(0x4C,0x89,0x85)+[byte[]]([BitConverter]::GetBytes([Int32]-80)))},
+        [pscustomobject]@{Name='R9';Bytes=([byte[]]@(0x4C,0x89,0x8D)+[byte[]]([BitConverter]::GetBytes([Int32]-64)))}
+    )
+    foreach($home in $homes){if(-not(Find-Bytes $pe.Bytes $textStart $textLength $home.Bytes)){throw ('Missing qword incoming argument home for '+$home.Name)};Record-Result ('Callback homes incoming '+$home.Name+' as a qword') $true}
+    if(-not(Find-Bytes $pe.Bytes $textStart $textLength ([byte[]]@(0xB8,0x01,0x00,0x00,0x00)))){throw 'Callback does not return ExceptionContinueSearch (EAX=1).'}
+    Record-Result 'Callback returns 32-bit ExceptionContinueSearch value 1' $true
+
+    $c1=@($native.exports|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'})
+    if($c1.Count -ne 1 -or [int]$c1[0].size_bytes -ne 6 -or [string]$c1[0].bytes_hex -cne 'b801000000c3'){throw 'Frozen C1 native leaf manifest changed.'}
+    $c1Off=Convert-Rva ([UInt32]$c1[0].rva) 6 $pe.Sections $pe.Bytes.Length
+    $c1Hex=([BitConverter]::ToString([byte[]]$pe.Bytes[$c1Off..($c1Off+5)])).Replace('-','').ToLowerInvariant()
+    if($c1Hex -cne 'b801000000c3' -or @($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'}).Count -ne 0){throw 'C1 leaf bytes or no-.pdata invariant changed.'}
+    Record-Result 'Frozen C1 leaf bytes unchanged and no .pdata row' $true
+
+    foreach($pair in @(
+        [pscustomobject]@{Doc=$native;Names=@('dispatcher_invocation_enabled','native_dispatch_enabled','catch_transfer_enabled','cleanup_execution_enabled','cpuid_executed','xgetbv_executed')},
+        [pscustomobject]@{Doc=$landing;Names=@('api_invocation_enabled','api_executed','context_modified','transfer_performed','catch_code_executed','cleanup_executed','exception_object_lifecycle_enabled','cpuid_executed','xgetbv_executed')},
+        [pscustomobject]@{Doc=$raise;Names=@('dispatcher_invocation_enabled','native_dispatch_enabled','catch_transfer_enabled','cleanup_execution_enabled','cpuid_executed','xgetbv_executed')},
+        [pscustomobject]@{Doc=$unwind;Names=@('api_invocation_enabled','api_executed','catch_transfer_enabled','cleanup_execution_enabled','cpuid_executed','xgetbv_executed')}
+    )){
+        foreach($flag in $pair.Names){if($pair.Doc.PSObject.Properties.Name -contains $flag -and [bool]$pair.Doc.$flag){throw "Forbidden safety flag enabled: $flag"}}
+    }
+    Record-Result 'RtlUnwindEx, dispatcher, CONTEXT mutation, transfer, landing, cleanup and CPUID/XGETBV remain disabled' $true
+    $script:b2=[pscustomobject]@{Rva=$cbRva;FunctionId=[string]$cb.function_id;PdataIndex=[int]$cbInfo.runtime_function_index;UnwindRva=[UInt32]$cbInfo.unwind_rva;UnwindSize=[int]$cbInfo.unwind_size_bytes}
+}catch{
+    Record-Result 'B.2 positive callback/PE qualification' $false $_.Exception.Message
+}
+
+$negativeBase=@'
+export fn PersonalityHandlerOwner(string left, string right) {
+    return sh_seh_raise_test() + sh_seh_unwind_import_test();
+}
+fn CatchRoot(int value) { return value + 101; }
+fn CatchSiblingHigh(int value) { return value + 102; }
+fn CatchSiblingLow(int value) { return value + 103; }
+fn CleanupMetadataOnly(int value) { return value + 104; }
+'@
+$cases=@(
+    [pscustomobject]@{Name='reject callback with only three Pointer parameters';Suffix=@'
+export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord) { return 1; }
+'@},
+    [pscustomobject]@{Name='reject Integer callback parameter';Suffix=@'
+export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, int EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }
+'@},
+    [pscustomobject]@{Name='reject wrong callback parameter order';Suffix=@'
+export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer ContextRecord, pointer EstablisherFrame, pointer DispatcherContext) { return 1; }
+'@},
+    [pscustomobject]@{Name='reject non-exported callback';Suffix=@'
+fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }
+'@},
+    [pscustomobject]@{Name='reject wrong callback disposition';Suffix=@'
+export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 0; }
+'@},
+    [pscustomobject]@{Name='reject absent callback declaration';Suffix=''},
+    [pscustomobject]@{Name='reject C1 leaf still mapped as EHANDLER';Suffix=@'
+export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }
+'@;MappedHandler='SharnouSehPersonality'},
+    [pscustomobject]@{Name='reject missing A landing-contract profile';Suffix=@'
+export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }
+'@;NoLanding=$true}
+)
+foreach($case in $cases){
+    $src=Join-Path $build ('negative-'+[Guid]::NewGuid().ToString('N')+'.shar')
+    $out=Join-Path $build ('negative-'+[Guid]::NewGuid().ToString('N')+'.dll')
+    $mapPath=Join-Path $build ('negative-'+[Guid]::NewGuid().ToString('N')+'.json')
+    $negativeMap=Get-Content -LiteralPath $handlerMapPath -Raw|ConvertFrom-Json
+    if($case.PSObject.Properties.Name -contains 'MappedHandler'){$negativeMap.handlers[0].handler_symbol=$case.MappedHandler}
+    [IO.File]::WriteAllText($mapPath,($negativeMap|ConvertTo-Json -Depth 8),$utf8)
+    [IO.File]::WriteAllText($src,($negativeBase+[string]$case.Suffix+$nl),$utf8)
+    $compilerArgs=@('-Source',$src,'-Output',$out,'-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-EnableNativeSehCatchTransferImportTest','-EnableNativeSehCatchScopeSelectionTest','-EnableNativeSehLandingContractTest','-EnableNativeSehNonleafCallbackTest','-UnwindHandlerMapPath',$mapPath,'-UnwindScopeMapPath',$scopeMapPath)
+    if($case.PSObject.Properties.Name -contains 'NoLanding' -and $case.NoLanding){$compilerArgs=@($compilerArgs|Where-Object {$_ -cne '-EnableNativeSehLandingContractTest'})}
+    $rejected=$false;$reason=''
+    try{& $compiler @compilerArgs}catch{$rejected=$true;$reason=[string]$_.Exception.Message}
+    if($rejected -and -not(Test-Path -LiteralPath $out)){Record-Result $case.Name $true $reason}
+    else{if(Test-Path -LiteralPath $out){Remove-Item -LiteralPath $out -Force};Record-Result $case.Name $false 'Invalid B.2 signature/profile accepted or DLL emitted.'}
+    foreach($path in @($src,$out,$mapPath)){if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}}
+}
+
+$expected=16+8
+$total=$script:passed+$script:failed
+Write-Host ('B.2 nonleaf callback qualification: '+$script:passed+' passed, '+$script:failed+' failed, '+$total+' total.')
+if($total -ne $expected -or $script:failed -ne 0){throw ('B.2 expected '+$expected+' passing assertions; actual '+$script:passed+'/'+$total+'.')}
+if(-not(Get-Variable -Name b2 -Scope Script -ErrorAction SilentlyContinue)){throw 'B.2 generated PE evidence was not established.'}
+$evidence=[pscustomobject][ordered]@{
+    schema_id='SHARNOU.NC3B.C322B2.NONLEAF_CALLBACK_EVIDENCE'
+    schema_version='1.0.0'
+    milestone='NC.3B.4C.3.2.2-B.2'
+    repository='Sharnou/Sharnou-Compiler'
+    source_head_sha=$head
+    workflow_event=[string]$env:GITHUB_EVENT_NAME
+    workflow_run_id=[string]$env:GITHUB_RUN_ID
+    workflow_run_attempt=[string]$env:GITHUB_RUN_ATTEMPT
+    runner_os=[string]$env:RUNNER_OS
+    runner_arch=[string]$env:PROCESSOR_ARCHITECTURE
+    disposition='PASS_B2_NONLEAF_CALLBACK_STATIC_PE_ABI'
+    test_count=$total
+    passed=$script:passed
+    failed=$script:failed
+    assertions=@($script:assertions.ToArray())
+    callback_symbol='SharnouSehPersonalityNonleaf'
+    callback_rva=$script:b2.Rva
+    callback_function_id=$script:b2.FunctionId
+    callback_pdata_index=$script:b2.PdataIndex
+    callback_unwind_rva=$script:b2.UnwindRva
+    callback_unwind_size_bytes=$script:b2.UnwindSize
+    callback_parameter_types=@('Pointer','Pointer','Pointer','Pointer')
+    callback_argument_registers=@('RCX','RDX','R8','R9')
+    callback_returns_exception_continue_search=$true
+    c1_personality_leaf_bytes='b801000000c3'
+    c1_leaf_unchanged=$true
+    dispatcher_invocation_enabled=$false
+    direct_callback_invocation_performed=$false
+    rtl_unwind_ex_invocation_enabled=$false
+    rtl_unwind_ex_executed=$false
+    context_modified=$false
+    control_transfer_performed=$false
+    catch_landing_executed=$false
+    cleanup_executed=$false
+    exception_object_lifecycle_enabled=$false
+    cpuid_executed=$false
+    xgetbv_executed=$false
+    compiler_sha256=(Get-Sha256 $compiler)
+    pe_verifier_sha256=(Get-Sha256 $peVerifier)
+    ownership_verifier_sha256=(Get-Sha256 $ownershipVerifier)
+    independent_unwind_verifier_sha256=(Get-Sha256 $unwindVerifier)
+    test_sha256=(Get-Sha256 $PSCommandPath)
+    source_fixture_sha256=(Get-Sha256 $sourcePath)
+    handler_map_sha256=(Get-Sha256 $handlerMapPath)
+    scope_map_sha256=(Get-Sha256 $scopeMapPath)
+    ledger_sha256=(Get-Sha256 ($dll+'.nc3b3a.json'))
+    link_map_sha256=(Get-Sha256 ($dll+'.unwind-linkmap.json'))
+    native_manifest_sha256=(Get-Sha256 ($dll+'.native-seh-personality.json'))
+    landing_contract_sha256=(Get-Sha256 ($dll+'.native-seh-landing-contract.json'))
+    raise_callsite_sha256=(Get-Sha256 ($dll+'.native-seh-raiseexception-callsite.json'))
+    unwind_callsite_sha256=(Get-Sha256 ($dll+'.native-seh-rtlunwindex-callsite.json'))
+    independent_unwind_report_sha256=(Get-Sha256 $unwindReport)
+    generated_pe_bytes=[int64](Get-Item -LiteralPath $dll).Length
+    generated_pe_sha256=(Get-Sha256 $dll)
+}
+[IO.File]::WriteAllText($reportPath,(($evidence|ConvertTo-Json -Depth 32)+[Environment]::NewLine),$utf8)
+Write-Host ('B.2 evidence: PASS; tests='+$total+'; PE SHA-256='+$evidence.generated_pe_sha256)
