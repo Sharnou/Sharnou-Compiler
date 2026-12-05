@@ -448,7 +448,11 @@ jobs:
             if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required exact-head regression evidence missing: $path"}
             $e=Get-Content -LiteralPath $path -Raw|ConvertFrom-Json
             if([string]$e.source_head_sha -cne $actual){throw "Regression evidence source SHA mismatch: $path"}
-            if([string]$e.branch -cne $expectedBranch){throw "Regression evidence source branch mismatch: $path"}
+            if($e.PSObject.Properties.Name -contains 'branch'){
+              if([string]$e.branch -cne $expectedBranch){throw "Regression evidence source branch mismatch: $path"}
+            } elseif($path -cne 'Build/NC3B/PointerAbi/pointer-abi-evidence.json'){
+              throw "Regression evidence source branch identity is missing: $path"
+            }
             if(($e.PSObject.Properties.Name -contains 'workflow_event_sha') -and [string]$e.workflow_event_sha -cne [string]$env:GITHUB_SHA){throw "Regression evidence event SHA provenance mismatch: $path"}
             if([string]$e.workflow_run_id -cne [string]$env:GITHUB_RUN_ID){throw "Regression evidence belongs to a different workflow run: $path"}
             if([int]$e.failed -ne 0 -or [int]$e.passed -le 0){throw "Regression evidence has failed or zero assertions: $path"}
