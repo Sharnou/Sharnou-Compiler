@@ -1616,3 +1616,16 @@ The C2A/B/C issue contracts and roadmap were updated in documentation PR #180. P
 - **CI:** push [47471910709](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47471910709) and PR [47471914691](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47471914691). At this document update, both current-head jobs had passed the new C2A fixture and independent-verifier steps; inherited Windows regressions/final exact-head report checks were still running. C2A remains PENDING / NOT ACCEPTED.
 - **Do not start C2B:** it requires both full C2A exact-head runs to pass, including C1 and B1-B4.4/NC.3B.3F inherited gates with no required skips.
 - C2B #182 and C2C #173 remain blocked; C3-C4 and 4D-4G remain sequentially gated. CPUID/XGETBV remains NO_GO / NOT EXECUTED.
+
+
+## 2026-12-05 — NC.3B.4C.2A exact-head Windows qualification PASS
+
+- **Implementation PR:** [#183](https://github.com/Sharnou/Sharnou-Compiler/pull/183), OPEN / DRAFT / UNMERGED.
+- **Qualified exact head:** `3f3112b69435d232c84e55b25928dd5063d5de3b`, based on C1 exact head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`.
+- **Push:** [47472800441](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47472800441), SUCCESS. **PR:** [47472804870](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47472804870), SUCCESS. Both completed all 31 workflow steps without failure or skipped required gates.
+- C2A fixture 21/21; independent B3 verifier 57/57, with 22 C2A-specific malformed-manifest/leaf mutation rejections and 22 inherited B3 mutation rejections.
+- Full inherited C1, B1/B2/B3/B4.4, NC.3B.3F, NC.3A, R2.6 and R2.7 suites passed at the exact candidate head.
+- Push evidence artifact 15911549372 SHA-256 `37a0353a35fcc9c7997b88f1ca5ccae996bb9cf9214bfc0dcdc1909173d4f2de`; PR artifact 15912950734 SHA-256 `4d63ee42aac154387cef1db0e5cf916685c4777e11ade93b3c22b4eac9261b58`.
+- Final PE SHA-256 `dac6ac3329bb9c79412bfc17b35750bfc8cdf389412393a9b5405ff4b2557f64`; HandlerRVA 0x111A; personality bytes `B8 01 00 00 00 C3`; one ordinary EHANDLER owner; no fabricated personality .pdata record; 32-byte zero-scope HandlerData in read-only/non-executable .xdata.
+- C2A establishes only manifest-bound HandlerRVA admission. It does not establish dispatcher invocation, catch/transfer or cleanup. Native dispatch remains disabled.
+- **Next executable:** C2B #182, from exact qualified C2A head `3f3112b69435d232c84e55b25928dd5063d5de3b`; prove a generated same-frame RaiseException call and actual KERNEL32 import/IAT. C2C #173 waits on C2B. C3-C4/4D-4G remain sequentially gated.
