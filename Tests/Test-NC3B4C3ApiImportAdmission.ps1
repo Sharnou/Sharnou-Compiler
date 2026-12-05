@@ -102,16 +102,28 @@ try {
  Record-Result 'C2B.2 and C2C predecessor evidence are independently bound to this exact C3 candidate head' ($c2b2.source_commit -ceq $head -and $c2c.source_commit -ceq $head -and $c2c.implementation_parent_commit -ceq $c2b2Parent)
  $os=Get-CimInstance Win32_OperatingSystem
  Record-Result 'Windows Server 2025 AMD64 host' ($os.Caption -match 'Windows Server 2025' -and $env:PROCESSOR_ARCHITECTURE -ceq 'AMD64') $os.Caption
- $sdkVersion=[string]$env:WindowsSDKVersion
- if([string]::IsNullOrWhiteSpace($sdkVersion)){throw 'WindowsSDKVersion is not provided by the runner SDK environment.'}
- $sdkVersion=$sdkVersion.Trim().TrimEnd('\')
- if($sdkVersion -cne $expectedSdkVersion){throw "Unsupported Windows SDK $sdkVersion; expected $expectedSdkVersion."}
  $sdkRoot=[string]$env:WindowsSdkDir
  if([string]::IsNullOrWhiteSpace($sdkRoot)){
   $pf=[Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+  if([string]::IsNullOrWhiteSpace($pf)){$pf=$env:ProgramFiles}
+  if([string]::IsNullOrWhiteSpace($pf)){throw 'Cannot locate Program Files for the installed Windows SDK.'}
   $sdkRoot=Join-Path $pf 'Windows Kits\10'
  }
  $sdkRoot=[IO.Path]::GetFullPath($sdkRoot)
+ $sdkVersion=[string]$env:WindowsSDKVersion
+ if([string]::IsNullOrWhiteSpace($sdkVersion)){
+  # GitHub-hosted Windows runners do not always export WindowsSDKVersion into
+  # a plain pwsh job. In that case, accept only the explicitly pinned SDK
+  # directory if it is physically installed beneath the resolved SDK root.
+  $pinnedInclude=Join-Path $sdkRoot ('Include\'+$expectedSdkVersion)
+  if(-not(Test-Path -LiteralPath $pinnedInclude -PathType Container)){
+   throw "WindowsSDKVersion is not exported and pinned SDK directory is absent: $pinnedInclude"
+  }
+  $sdkVersion=$expectedSdkVersion
+ }else{
+  $sdkVersion=$sdkVersion.Trim().TrimEnd('\')
+ }
+ if($sdkVersion -cne $expectedSdkVersion){throw "Unsupported Windows SDK $sdkVersion; expected $expectedSdkVersion."}
  $sdkIncludeRoot=Join-Path $sdkRoot ('Include\'+$sdkVersion)
  $header=Join-Path $sdkIncludeRoot 'um\winnt.h'
  $winternlCandidates=@((Join-Path $sdkIncludeRoot 'um\winternl.h'),(Join-Path $sdkIncludeRoot 'shared\winternl.h'))
