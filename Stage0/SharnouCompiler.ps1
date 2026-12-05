@@ -2169,7 +2169,17 @@ if ($script:OutputKind -eq 'DynamicLibrary') {
     foreach ($exported in $exportedFunctions) {
         $script:SourceDisplay = $exported.ModulePath
         if ($exported.Name -notmatch '^[A-Za-z_][A-Za-z0-9_]{0,127}$') { Throw-SourceError -Line 1 -Column 1 -Message ("Export name '{0}' is not a valid ASCII identifier." -f $exported.Name) }
-        if ($exported.Parameters.Count -ne 2 -or $exported.Parameters[0].Type -ne 'String' -or $exported.Parameters[1].Type -ne 'String') { Throw-SourceError -Line 1 -Column 1 -Message ("Export '{0}' must use exactly two String parameters for the four-slot Win64 pointer/length ABI." -f $exported.Name) }
+        if ($script:NativeSehNonleafCallbackTestEnabled -and $exported.Name -ceq 'SharnouSehPersonalityNonleaf') {
+            $expectedNames=@('ExceptionRecord','EstablisherFrame','ContextRecord','DispatcherContext')
+            if($exported.Parameters.Count -ne 4){Throw-SourceError -Line 1 -Column 1 -Message 'B.2 nonleaf callback export requires four Pointer parameters.'}
+            for($i=0;$i -lt 4;$i++){
+                if([string]$exported.Parameters[$i].Type -cne 'Pointer' -or [string]$exported.Parameters[$i].Text -cne $expectedNames[$i]){
+                    Throw-SourceError -Line 1 -Column 1 -Message 'B.2 callback export signature must be four ordered Pointer parameters: ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext.'
+                }
+            }
+        } elseif ($exported.Parameters.Count -ne 2 -or $exported.Parameters[0].Type -ne 'String' -or $exported.Parameters[1].Type -ne 'String') {
+            Throw-SourceError -Line 1 -Column 1 -Message ("Export '{0}' must use exactly two String parameters for the four-slot Win64 pointer/length ABI." -f $exported.Name)
+        }
     }
 }
 if ($script:NativeSehRaiseExceptionTestEnabled) {
