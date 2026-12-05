@@ -274,7 +274,7 @@ function Invoke-DebuggedChild {
     $childArgs = @('-NoLogo','-NoProfile','-NonInteractive','-File',$ScriptPath,'-ChildMode','-DllPath',$ImagePath,'-MarkerPath',$markerPath,'-IatRva',[string]$VerifiedIatRva)
     if ($NoRaiseChild) { $childArgs += '-NoRaise' }
     $command = (Quote-WindowsArgument $powershell) + ' ' + (($childArgs | ForEach-Object { Quote-WindowsArgument ([string]$_) }) -join ' ')
-    $commandLine = [Text.StringBuilder]::new($command)
+    $commandLine = [Text.StringBuilder]::new($command,32767)
     $startup = [Runtime.InteropServices.Marshal]::AllocHGlobal(104)
     $processInfo = [Runtime.InteropServices.Marshal]::AllocHGlobal(24)
     $debugEvent = [Runtime.InteropServices.Marshal]::AllocHGlobal(176)
@@ -316,11 +316,11 @@ function Invoke-DebuggedChild {
             $eventRecord = [ordered]@{ event_code=$eventCode; process_id=$eventPid; thread_id=$eventTid; continue_status=('0x{0:X8}' -f $continueStatus); continue_succeeded=$false }
             $eventFileHandle = [IntPtr]::Zero
             if ($eventCode -eq 3) { $eventFileHandle = [IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16) }
-            elseif ($eventCode -eq $loadDllDebugEvent) { $eventFileHandle = [IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,24) }
+            elseif ($eventCode -eq $loadDllDebugEvent) { $eventFileHandle = [IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16) }
             if ($eventPid -ne $processId) { throw 'DEBUG_EVENT process id did not match the isolated child.' }
 
             if ($eventCode -eq $loadDllDebugEvent) {
-                $base = [UInt64][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16)
+                $base = [UInt64][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,24)
                 $moduleLoadBases.Add(('0x{0:X16}' -f $base))
                 $eventRecord.module_base_hex = ('0x{0:X16}' -f $base)
             }
@@ -493,12 +493,12 @@ $lastValid = $null -ne $last -and $last.exception_code -ceq '0xE0530001' -and $l
 $applicationDebugEvents = @($raised.debug_events | Where-Object { $_.exception_code -ceq '0xE0530001' })
 $debugForwarded = @($applicationDebugEvents | Where-Object { $_.continue_status -ceq '0x80010001' -and $_.continue_succeeded }).Count
 $orderedFirstLast = $applicationDebugEvents.Count -eq 2 -and $applicationDebugEvents[0].first_chance -eq $true -and $applicationDebugEvents[1].first_chance -eq $false
-Record-Result 'Child process loaded the exact generated DLL and Windows resolved the actual IAT to Kernel32 RaiseException' ($markerIatValid -and $markerLoadValid -and $marker.dll_path -ceq [IO.Path]::GetFullPath($image.Path))
+Record-Result 'Child process loaded the exact generated DLL and Windows resolved the actual IAT to Kernel32 RaiseException' ($markerIatValid -and $markerLoadValid -and $marker.dll_path -ceq [IO.Path]::GetFullPath($image.Path) -and [UInt32]$marker.pid -eq $raised.process_id)
 Record-Result 'The original first-chance application exception has exact code, flags, three arguments and Sharnou ABI tag' $firstValid
 Record-Result 'Argument[1] is a readable child-local SENV v1 envelope; argument[2] matches its generation cookie' ($firstValid -and [UInt64]::Parse($first.envelope_pointer_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -gt 0)
 Record-Result 'Debugger forwarded first-chance and last-chance notifications with DBG_EXCEPTION_NOT_HANDLED in order' ($debugForwarded -eq 2 -and $orderedFirstLast -and $null -ne $first -and $first.process_id -eq $raised.process_id)
 Record-Result 'Windows delivered the later last-chance event after the original exception was forwarded' $lastValid
-Record-Result 'The expected noncontinuable child terminates and the parent debugger remains alive' ($raised.exit_seen -and $raised.exit_code -ne '0x00000000' -and $raised.application_exception_count -eq 2 -and $raised.first_chance.thread_id -eq $raised.exception_thread_id)
+Record-Result 'The expected noncontinuable child terminates and the parent debugger remains alive' ($raised.exit_seen -and $raised.exit_code -ne '0x00000000' -and $raised.application_exception_count -eq 2 -and $raised.first_chance.thread_id -eq $raised.exception_thread_id -and $raised.last_chance.thread_id -eq $raised.exception_thread_id)
 Record-Result 'Loader breakpoint was filtered separately and only the exact initial system breakpoint was consumed' ($raised.initial_system_breakpoint_consumed -and $control.initial_system_breakpoint_consumed)
 Record-Result 'Every captured debug event received a successful continuation decision' (@($raised.debug_events | Where-Object { -not $_.continue_succeeded }).Count -eq 0 -and @($control.debug_events | Where-Object { -not $_.continue_succeeded }).Count -eq 0)
 Record-Result 'C2B.2 retains the no-handler-entry boundary for the subsequent C2C gate' ($null -ne $raised.first_chance -and $null -ne $raised.last_chance -and $image.HandlerRva -gt 0)
