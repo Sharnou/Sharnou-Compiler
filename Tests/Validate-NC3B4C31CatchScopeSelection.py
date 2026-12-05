@@ -401,8 +401,9 @@ def check_callsite(data: bytes, sections: list[dict[str, Any]], text: dict[str, 
             f"{symbol} RIP-relative call does not resolve to the approved IAT slot")
     require(sidecar.get("call_instruction") == "FF 15 disp32 ; call qword ptr [rip+disp32]",
             f"{symbol} sidecar instruction metadata is invalid")
-    require(sidecar.get("api_invocation_enabled") is False and sidecar.get("api_executed") is False,
-            f"{symbol} sidecar incorrectly enables API invocation")
+    if require_api_disabled:
+        require(sidecar.get("api_invocation_enabled") is False and sidecar.get("api_executed") is False,
+                f"{symbol} sidecar crosses the API import-only boundary")
 
 
 def main() -> int:
@@ -477,7 +478,15 @@ def main() -> int:
             "RtlUnwindEx callsite sidecar import identity differs")
     require(unwind_call.get("api_invocation_enabled") is False and unwind_call.get("api_executed") is False,
             "RtlUnwindEx sidecar crosses the import-only boundary")
-    check_callsite(pe_bytes, pe["sections"], pe["text"], raise_call, idata["rva"] + 0xA0, "RaiseException")
+    # RaiseException is deliberately invoked to generate the test exception;
+    # only RtlUnwindEx remains admitted-but-uninvoked at C3.1.
+    require(raise_call.get("handler_entry_observed") is False and
+            raise_call.get("dispatcher_invocation_enabled") is False and
+            raise_call.get("native_dispatch_enabled") is False and
+            raise_call.get("catch_transfer_enabled") is False and
+            raise_call.get("cleanup_execution_enabled") is False,
+            "RaiseException sidecar crosses the pre-handler/pre-transfer test boundary")
+    check_callsite(pe_bytes, pe["sections"], pe["text"], raise_call, idata["rva"] + 0xA0, "RaiseException", require_api_disabled=False)
     check_callsite(pe_bytes, pe["sections"], pe["text"], unwind_call, idata["rva"] + 0xA8, "RtlUnwindEx")
     require(unwind_call["callsite_code_offset"] > raise_call["callsite_code_offset"],
             "RtlUnwindEx import callsite must remain after the noncontinuable RaiseException callsite")
