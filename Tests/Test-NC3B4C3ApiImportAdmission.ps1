@@ -169,7 +169,7 @@ try {
  if($headerText -notmatch '(?i)\bNTSYSAPI\s+VOID\s+NTAPI\s+RtlUnwindEx\b' -or $headerText -notmatch '(?i)\bNTSYSAPI\s+VOID\s+NTAPI\s+RtlUnwind\b'){throw 'SDK declarations do not preserve the expected NTAPI calling convention.'}
  Record-Result 'Exact Windows SDK header version and SHA-256 captured' ($sdkVersion -ceq '10.0.26100.0' -and $headerSha.Length -eq 64) $header
  Record-Result 'All SDK RtlUnwindEx declarations normalize to one exact six-parameter signature' ($allTypes -and $exCount -eq 6 -and $ex.declaration_count -ge 1 -and $ex.distinct_signature_count -eq 1) ('declarations=' + $ex.declaration_count)
-  Record-Result 'All SDK RtlUnwind declarations normalize to one exact four-parameter signature' ($ruCount -eq 4 -and $ru.declaration_count -ge 1 -and $ru.distinct_signature_count -eq 1) ('declarations=' + $ru.declaration_count)
+  Record-Result 'All SDK RtlUnwind declarations normalize to the exact four-parameter fallback signature' ($rtlUnwindTypesMatch -and $ruCount -eq 4 -and $ru.declaration_count -ge 1 -and $ru.distinct_signature_count -eq 1) ('declarations=' + $ru.declaration_count)
  Record-Result 'winnt.h RtlUnwind alternative has four parameters and was explicitly compared' ($ruCount -eq 4 -and $ru.args.Contains('TargetFrame') -and $ru.args.Contains('TargetIp') -and $ru.args.Contains('ExceptionRecord') -and $ru.args.Contains('ReturnValue'))
  Record-Result 'SDK-owned EXCEPTION_RECORD, CONTEXT and UNWIND_HISTORY_TABLE declarations are present' ($exceptionRecordOwner -and $contextOwner -and $historyTableOwner)
  Record-Result 'RtlUnwindEx pointer contract is checked under the native 64-bit Windows ABI' ([IntPtr]::Size -eq 8 -and [Environment]::Is64BitProcess)
