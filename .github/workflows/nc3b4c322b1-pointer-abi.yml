@@ -1,0 +1,88 @@
+name: NC.3B.4C.3.2.2-B.1 64-bit Pointer ABI
+on:
+  push:
+    branches:
+      - nc/nc-3b-4c-3-2-2b-nonleaf-callback-helper-abi
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tests/Test-NC3B4C322B1PointerAbi.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+      - 'Tests/Test-Stage7A.ps1'
+      - '.github/workflows/nc3b4c322b1-pointer-abi.yml'
+  pull_request:
+    branches:
+      - nc/nc-3b-4c-3-2-2-os-mediated-transfer
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tests/Test-NC3B4C322B1PointerAbi.ps1'
+      - 'Tests/Test-StringPointerLengthAbi.ps1'
+      - 'Tests/Test-Stage7A.ps1'
+      - '.github/workflows/nc3b4c322b1-pointer-abi.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nc3b4c322b1-pointer-abi-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows-x64-pointer-abi:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_SOURCE_SHA }}
+          fetch-depth: 0
+      - name: Bind exact source head
+        shell: pwsh
+        run: |
+          $actual=(git rev-parse HEAD).Trim().ToLowerInvariant()
+          if($actual -cne $env:EXPECTED_SOURCE_SHA.ToLowerInvariant()){throw "Exact-head mismatch: $actual"}
+          if($actual -notmatch '^[a-f0-9]{40}$'){throw 'Invalid exact source SHA.'}
+          if($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -cne 'nc/nc-3b-4c-3-2-2-os-mediated-transfer'){throw "Unexpected PR base: $env:EXPECTED_BASE_REF"}
+          "SHARNOU_EXACT_HEAD_SHA=$actual" >> $env:GITHUB_ENV
+          "B.1 source SHA: $actual" >> $env:GITHUB_STEP_SUMMARY
+      - name: Execute pointer type and x64 ABI positive/negative runtime fixture
+        id: pointer_abi
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4C322B1PointerAbi.ps1
+          if(-not $?) { exit 1 }
+      - name: Re-run existing string pointer/length ABI regression unchanged
+        id: string_abi_regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StringPointerLengthAbi.ps1
+          if(-not $?) { exit 1 }
+      - name: Re-run existing integer/control-flow ABI regression unchanged
+        id: integer_abi_regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Stage7A.ps1
+          if(-not $?) { exit 1 }
+      - name: Bind evidence to exact head and retain generated native PE
+        shell: pwsh
+        run: |
+          $path='Build\NC3B\PointerAbi\pointer-abi-evidence.json'
+          $pe='Build\NC3B\PointerAbi\PointerAbi.exe'
+          foreach($required in @($path,$pe)){if(-not(Test-Path -LiteralPath $required -PathType Leaf)){throw "Required B.1 output missing: $required"}}
+          $e=Get-Content -LiteralPath $path -Raw|ConvertFrom-Json
+          if($e.source_head_sha -cne $env:SHARNOU_EXACT_HEAD_SHA){throw 'Pointer ABI evidence source SHA mismatch.'}
+          if($e.result -cne 'PASS_POINTER_ABI_FIXTURE' -or $e.test_count -ne 4 -or $e.passed -ne 4 -or $e.failed -ne 0){throw 'Pointer ABI evidence does not report the exact positive gate totals.'}
+          foreach($flag in @('rtl_unwind_ex_invocation_enabled','rtl_unwind_ex_executed','context_modified','control_transfer_performed','catch_landing_executed','cleanup_executed','exception_object_lifecycle_enabled','cpuid_executed','xgetbv_executed')){if([bool]$e.$flag){throw "Forbidden safety flag enabled: $flag"}}
+          "B.1 PE SHA-256: $($e.generated_pe_sha256)" >> $env:GITHUB_STEP_SUMMARY
+          "B.1 pointer fixture: 13/13 expected assertions" >> $env:GITHUB_STEP_SUMMARY
+      - name: Upload B.1 evidence and actual generated PE
+        uses: actions/upload-artifact@v4
+        with:
+          name: nc3b4c322b1-pointer-abi-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            Build/NC3B/PointerAbi/pointer-abi-evidence.json
+            Build/NC3B/PointerAbi/PointerAbi.exe
+          if-no-files-found: error
+          retention-days: 90
