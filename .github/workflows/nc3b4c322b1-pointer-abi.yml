@@ -78,7 +78,7 @@ jobs:
           "B.1 PE SHA-256: $($e.generated_pe_sha256)" >> $env:GITHUB_STEP_SUMMARY
           "B.1 pointer fixture: 13/13 expected assertions" >> $env:GITHUB_STEP_SUMMARY
       - name: Upload B.1 evidence and actual generated PE
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: nc3b4c322b1-pointer-abi-${{ github.run_id }}-attempt-${{ github.run_attempt }}
           path: |
