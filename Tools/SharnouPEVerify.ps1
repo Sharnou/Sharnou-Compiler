@@ -396,13 +396,13 @@ foreach ($api in @('GetStdHandle', 'WriteFile', 'ExitProcess', 'wsprintfA', 'Cre
         if ((Read-U64 -Bytes $bytes -Offset ($idataOffset + 0x80)) -ne ($idata.Rva + 0x60) -or
             (Read-U64 -Bytes $bytes -Offset ($idataOffset + 0x88)) -ne 0) { Fail-PE 'C2B.1 import address table must contain exactly one named thunk and a null terminator.' }
         if ((Read-U16 -Bytes $bytes -Offset ($idataOffset + 0x60)) -ne 0) { Fail-PE 'C2B.1 RaiseException import hint must be zero.' }
-        $dllName = [Text.Encoding]::ASCII.GetString($bytes, $idataOffset + 0x40, 13)
-        if ($dllName -cne "KERNEL32.dll" -or $bytes[$idataOffset + 0x4D] -ne 0) { Fail-PE 'C2B.1 import DLL name is not exactly KERNEL32.dll.' }
+        $dllName = [Text.Encoding]::ASCII.GetString($bytes, $idataOffset + 0x40, 12)
+        if ($dllName -cne 'KERNEL32.dll' -or $bytes[$idataOffset + 0x4C] -ne 0) { Fail-PE 'C2B.1 import DLL name is not exactly KERNEL32.dll.' }
         $apiName = [Text.Encoding]::ASCII.GetString($bytes, $idataOffset + 0x62, 14)
         if ($apiName -cne 'RaiseException' -or $bytes[$idataOffset + 0x70] -ne 0) { Fail-PE 'C2B.1 import-by-name record is not exactly RaiseException.' }
         $occupied = @(
             [pscustomobject]@{Start=0x00;End=0x28},
-            [pscustomobject]@{Start=0x40;End=0x4E},
+            [pscustomobject]@{Start=0x40;End=0x4D},
             [pscustomobject]@{Start=0x60;End=0x71},
             [pscustomobject]@{Start=0x80;End=0x90},
             [pscustomobject]@{Start=0xA0;End=0xB0}
