@@ -1286,10 +1286,16 @@ foreach($entryIndex in @(0,1,2)){
     [Buffer]::BlockCopy([BitConverter]::GetBytes([UInt16]2),0,$cleanupOnlyBytes,32+($entryIndex*32)+24,2)
 }
 $cleanupOnly=ConvertFrom-C3SharEhDataV1 -Bytes $cleanupOnlyBytes -ExpectedFunctionBeginRva $image.owner_begin_rva -ExpectedFunctionEndRva $image.owner_end_rva -TextRva $image.text.rva -TextSize $image.text.virtual_size
-$noCatch=Select-C3CatchScope -HandlerData $cleanupOnly -ControlPcRva $debugResult.dispatcher.ControlPc-$debugResult.dispatcher.ImageBase -EstablisherFrame $debugResult.dispatcher.EstablisherFrame
+$controlPcAbsolute=[UInt64]$debugResult.dispatcher.ControlPc
+$imageBaseAbsolute=[UInt64]$debugResult.dispatcher.ImageBase
+if($controlPcAbsolute -lt $imageBaseAbsolute){throw 'C3.1 live ControlPc is below the loaded ImageBase.'}
+$controlPcDelta=$controlPcAbsolute-$imageBaseAbsolute
+if($controlPcDelta -gt [UInt32]::MaxValue){throw 'C3.1 live ControlPc RVA exceeds the PE32 RVA domain.'}
+$debugControlPcRva=[UInt32]$controlPcDelta
+$noCatch=Select-C3CatchScope -HandlerData $cleanupOnly -ControlPcRva $debugControlPcRva -EstablisherFrame $debugResult.dispatcher.EstablisherFrame
 Record-C31 'CLEANUP metadata is ignored by catch selection and no local catch is returned' ($noCatch.decision -ceq 'NO_CANDIDATE')
 
-$mutationResults=Test-C31MutationCorpus -Image $image -ControlPcRva ([UInt32]($debugResult.dispatcher.ControlPc-$debugResult.dispatcher.ImageBase)) -EstablisherFrame $debugResult.dispatcher.EstablisherFrame
+$mutationResults=Test-C31MutationCorpus -Image $image -ControlPcRva $debugControlPcRva -EstablisherFrame $debugResult.dispatcher.EstablisherFrame
 $mutationRejected=@($mutationResults|Where-Object {$_.rejected}).Count
 Record-C31 'At least 20 independent malformed SHAR_EH_DATA_V1 profiles are rejected fail-closed' ($mutationRejected -ge 20) ("rejected=$mutationRejected")
 $finalDiskHash=(Get-FileHash -LiteralPath $image.path -Algorithm SHA256).Hash.ToLowerInvariant()
