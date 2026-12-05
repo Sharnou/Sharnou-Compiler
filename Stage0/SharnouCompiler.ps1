@@ -116,7 +116,7 @@ if ($script:NativeSehPersonalityEnabled) {
     if (-not (Test-Path -LiteralPath $nativeSehModule -PathType Leaf)) { throw "NC.3B.4C.1 native personality module is missing: $nativeSehModule" }
     . $nativeSehModule
     $script:NativeSehLeafDefinitions = @(Get-NC3B4C1NativeLeafExports)
-    if ($script:NativeSehCatchScopeSelectionTestEnabled -and -not $script:NativeSehNonleafCallbackTestEnabled) {
+    if ($script:NativeSehCatchScopeSelectionTestEnabled) {
         # C3.1-only, read-only observation trap: MOV EAX,1; INT3; RET.
         # The debugger consumes the intentional breakpoint and resumes at RET.
         # The callback never calls RtlUnwindEx, writes HandlerData, or changes CONTEXT.
