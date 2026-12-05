@@ -1,0 +1,411 @@
+name: NC.3B.4C.2B.2 Windows RaiseException Loader and Debugger Qualification
+on:
+  pull_request:
+    branches: [nc/nc-3b-4c-2b1-raiseexception-emission]
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B4B2HandlerData.ps1'
+      - 'Schemas/NC3B/SHAR-EH-Scope-Map-v1.schema.json'
+      - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v3.schema.json'
+      - 'Schemas/NC3B/PE-Runtime-Function-Link-Map-v3.schema.json'
+      - 'Tests/Test-NC3B4B2HandlerData.ps1'
+      - 'Tests/NC3B4B3IndependentSEHVerifier.py'
+      - 'Tests/Test-NC3B4B4RtlVirtualUnwind.ps1'
+      - 'Docs/NC.3B.4B.4-Windows-RtlVirtualUnwind-HandlerData-Qualification.md'
+      - '.github/workflows/nc3b4b4-windows-rtlvirtualunwind.yml'
+      - 'Docs/NC.3B.4B.3-Independent-Raw-PE-SEH-Data-Verifier.md'
+      - '.github/workflows/nc3b4b3-independent-seh-data-verifier.yml'
+      - 'Tests/Validate-NC3B4B2Schemas.py'
+      - 'Docs/NC.3B.4B.2-SHAR-EH-DATA-V1-Serialization.md'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Schemas/NC3B/UNWIND-Handler-Map-v1.schema.json'
+      - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v2.schema.json'
+      - 'Schemas/NC3B/PE-Runtime-Function-Link-Map-v2.schema.json'
+      - 'Tests/Test-NC3B4B1HandlerEncoder.ps1'
+      - 'Docs/NC.3B.4B.1-EHANDLER-UHANDLER-Encoder-Integration.md'
+      - '.github/workflows/nc3b4b1-seh-handler-encoder.yml'
+      - '.github/workflows/nc3b4b2-shar-eh-data-serializer.yml'
+      - 'Stage0/NC3B4C1NativePersonality.ps1'
+      - 'Tools/NC3B3AOwnershipVerify.ps1'
+      - 'Docs/NC.3B.4C.1-Native-Windows-x64-SEH-Personality-ABI.md'
+      - 'Schemas/NC3B/Sharnou-SEH-Personality-ABI-v1.schema.json'
+      - 'Schemas/NC3B/Sharnou-SEH-Personality-ABI-v1.json'
+      - 'Schemas/NC3B/Native-SEH-Personality-Manifest-v1.schema.json'
+      - 'Schemas/NC3B/Native-SEH-Personality-Evidence-v1.schema.json'
+      - 'Tests/Test-NC3B4C1NativePersonality.ps1'
+      - 'Tests/Test-NC3B4C2AHandlerLeaf.ps1'
+      - 'Tests/Test-NC3B4C2B1RaiseExceptionEmission.ps1'
+      - 'Tests/Test-NC3B4C2B2WindowsRaiseException.ps1'
+      - '.github/workflows/nc3b4c2b1-raiseexception-emission.yml'
+      - '.github/workflows/nc3b4c2b2-windows-raiseexception-debug.yml'
+      - 'Tests/Validate-NC3B4C1PersonalitySchemas.py'
+      - '.github/workflows/nc3b4c1-native-seh-personality.yml'
+  push:
+    branches: [nc/nc-3b-4c-2b2-windows-raiseexception-debug]
+    paths:
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Stage0/NC3B4B2HandlerData.ps1'
+      - 'Schemas/NC3B/SHAR-EH-Scope-Map-v1.schema.json'
+      - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v3.schema.json'
+      - 'Schemas/NC3B/PE-Runtime-Function-Link-Map-v3.schema.json'
+      - 'Tests/Test-NC3B4B2HandlerData.ps1'
+      - 'Tests/NC3B4B3IndependentSEHVerifier.py'
+      - 'Tests/Test-NC3B4B4RtlVirtualUnwind.ps1'
+      - 'Docs/NC.3B.4B.4-Windows-RtlVirtualUnwind-HandlerData-Qualification.md'
+      - '.github/workflows/nc3b4b4-windows-rtlvirtualunwind.yml'
+      - 'Docs/NC.3B.4B.3-Independent-Raw-PE-SEH-Data-Verifier.md'
+      - '.github/workflows/nc3b4b3-independent-seh-data-verifier.yml'
+      - 'Tests/Validate-NC3B4B2Schemas.py'
+      - 'Docs/NC.3B.4B.2-SHAR-EH-DATA-V1-Serialization.md'
+      - 'Stage0/NC3B3BUnwindEncoder.ps1'
+      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
+      - 'Tools/NC3B3BUnwindInfoVerify.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Schemas/NC3B/UNWIND-Handler-Map-v1.schema.json'
+      - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v2.schema.json'
+      - 'Schemas/NC3B/PE-Runtime-Function-Link-Map-v2.schema.json'
+      - 'Tests/Test-NC3B4B1HandlerEncoder.ps1'
+      - 'Docs/NC.3B.4B.1-EHANDLER-UHANDLER-Encoder-Integration.md'
+      - '.github/workflows/nc3b4b1-seh-handler-encoder.yml'
+      - '.github/workflows/nc3b4b2-shar-eh-data-serializer.yml'
+      - 'Tests/Test-NC3B4C2AHandlerLeaf.ps1'
+      - 'Tests/Test-NC3B4C2B1RaiseExceptionEmission.ps1'
+      - '.github/workflows/nc3b4c2a-personality-leaf-handler.yml'
+      - '.github/workflows/nc3b4c2b1-raiseexception-emission.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nc3b4c2b2-windows-raiseexception-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows-exact-head:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      EXPECTED_BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.EXPECTED_SOURCE_SHA }}
+          fetch-depth: 0
+      - name: Bind exact source and approved base
+        id: exact_head
+        shell: pwsh
+        run: |
+          $actual=(git rev-parse HEAD).Trim()
+          if($actual -cne $env:EXPECTED_SOURCE_SHA){throw "Exact-head mismatch: $actual"}
+          if($actual -notmatch '^[a-fA-F0-9]{40}$'){throw 'Invalid source SHA.'}
+          if($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -cne 'nc/nc-3b-4c-2b1-raiseexception-emission'){throw "Unexpected base ref: $env:EXPECTED_BASE_REF"}
+          "SHARNOU_EXACT_HEAD_SHA=$actual" >> $env:GITHUB_ENV
+          "Exact candidate head: $actual" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Qualify SHAR_EH_DATA_V1 serializer, sidecar and linked PE
+        id: handler_data
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4B2HandlerData.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Qualify the manifest-bound C1 personality leaf as EHANDLER HandlerRVA
+        id: c2a_handler_leaf
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4C2AHandlerLeaf.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Qualify test-only RaiseException import, same-frame ABI call and frame-local envelope
+        id: c2b1_raiseexception_emission
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4C2B1RaiseExceptionEmission.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Load the C2B.1 PE and qualify actual first/second-chance RaiseException debug events
+        id: c2b2_windows_raiseexception
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4C2B2WindowsRaiseException.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Independently verify final PE, .pdata, .xdata and all scope records
+        id: independent_seh_data
+        shell: pwsh
+        run: |
+          python .\Tests\NC3B4B3IndependentSEHVerifier.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+
+      - name: Qualify native Windows RtlVirtualUnwind HandlerRoutine and HandlerData
+        id: rtl_virtual_unwind
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4B4RtlVirtualUnwind.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Qualify native Windows x64 SEH personality callback ABI
+        id: native_personality
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4C1NativePersonality.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Validate closed C1 ABI, native manifest and evidence schemas
+        id: c1_schemas
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check jsonschema==4.26.0
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          python .\Tests\Validate-NC3B4C1PersonalitySchemas.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+
+      - name: Preserve qualified NC.3B.4B.1 EH/UH encoder integration
+        id: eh_uh_encoder
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4B1HandlerEncoder.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Install pinned JSON Schema validator and validate generated profiles
+        id: json_schemas
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check jsonschema==4.26.0
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          python .\Tests\Validate-NC3B4B2Schemas.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+
+
+      - name: Generate NC.3B.3A ownership fixtures and evidence
+        id: ownership
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3A-FunctionOwnership.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate NC.3B.1 stack-probe fixtures and evidence
+        id: stack_probe
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StackProbe.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate NC.3B.2 RBX ABI fixtures and evidence
+        id: rbx
+        shell: pwsh
+        run: |
+          & .\Tests\Test-RbxAbiPreservation.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate DLL export fixtures and evidence
+        id: dll_exports
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllExports.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate native DLL host fixtures and evidence
+        id: dll_host
+        shell: pwsh
+        run: |
+          & .\Tests\Test-PeDllHostInvocation.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate Win64 string ABI fixtures and evidence
+        id: string_abi
+        shell: pwsh
+        run: |
+          & .\Tests\Test-StringPointerLengthAbi.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Generate Stage 7A control-flow fixtures and evidence
+        id: stage7a
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Stage7A.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.3B unwind encoder regression
+        id: encoder
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3BUnwindEncoder.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.3C PE exception-directory integration
+        id: pe_integration
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3C-PeExceptionDirectory.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.3D independent PE verifier
+        id: independent_pe
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3DIndependentPEUnwindVerify.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.3E Windows OS unwind qualification
+        id: windows_os
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B3EWindowsOSUnwind.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Preserve NC.3B.4A SEH architecture contract
+        id: seh_architecture
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4A-SEHArchitectureContract.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Preserve frozen NC.3A regression suite
+        id: nc3a
+        shell: pwsh
+        run: |
+          python .\Tests\NC_3A\run_tests.py --report .\Build\NC3B\SEH4B2\nc3a-regression.json
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+
+      - name: Preserve frozen R2.6 regression suite
+        id: r26
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.6.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+
+      - name: Preserve frozen R2.7 regression suite
+        id: r27
+        shell: pwsh
+        run: |
+          python .\Tests\Test-R2.7.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+
+      - name: Run exact-head NC.3B.3F aggregate acceptance
+        id: unwind_acceptance
+        shell: pwsh
+        env:
+          NC3B3F_STEP_RESULTS: >-
+            {"encoder":"${{ steps.encoder.outcome }}","pe_integration":"${{ steps.pe_integration.outcome }}","ownership":"${{ steps.ownership.outcome }}","nc3a":"${{ steps.nc3a.outcome }}","r26":"${{ steps.r26.outcome }}","r27":"${{ steps.r27.outcome }}","stage7a":"${{ steps.stage7a.outcome }}","stack_probe":"${{ steps.stack_probe.outcome }}","rbx":"${{ steps.rbx.outcome }}","dll_exports":"${{ steps.dll_exports.outcome }}","dll_host":"${{ steps.dll_host.outcome }}","string_abi":"${{ steps.string_abi.outcome }}","independent_pe":"${{ steps.independent_pe.outcome }}","windows_os":"${{ steps.windows_os.outcome }}"}
+        run: |
+          & .\Tests\Test-NC3B3FUnwindIntegrationAcceptance.ps1
+          if(-not $?) { exit 1 }
+
+      - name: Verify exact-head B2, B3 and B4.4 Windows API evidence binding
+        if: always()
+        shell: pwsh
+        run: |
+          $actual=(git rev-parse HEAD).Trim()
+          if($actual -cne $env:EXPECTED_SOURCE_SHA){throw 'Checkout changed during qualification.'}
+          $report='.\Build\NC3B\SEH4B2\nc3b4b2-evidence.json'
+          if(-not(Test-Path $report)){throw 'NC.3B.4B.2 evidence report is missing.'}
+          $e=Get-Content $report -Raw|ConvertFrom-Json
+          if($e.source_commit -cne $actual -or $e.workflow_commit -cne $actual){throw 'B2 evidence does not bind exact source/workflow head.'}
+          if($e.failed -ne 0 -or $e.result -cne 'PASS_SHAR_EH_DATA_V1_SERIALIZER' -or $e.native_dispatch_enabled){throw 'HandlerData evidence is not a pass decision or dispatch was enabled.'}
+          "B2 assertions: $($e.passed) PASS / $($e.failed) FAIL" >> $env:GITHUB_STEP_SUMMARY
+          "B2 evidence SHA-256: $((Get-FileHash $report -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
+          $b3Report='.\Build\NC3B\SEH4B3\nc3b4b3-independent-verifier-evidence.json'
+          if(-not(Test-Path $b3Report)){throw 'NC.3B.4B.3 independent-verifier evidence report is missing.'}
+          $b3=Get-Content $b3Report -Raw|ConvertFrom-Json
+          if($b3.source_commit -cne $actual -or $b3.workflow_commit -cne $actual){throw 'B3 report does not bind exact source/workflow head.'}
+          if($b3.failed -ne 0 -or $b3.result -cne 'PASS_INDEPENDENT_SHAR_EH_VERIFIER' -or $b3.native_dispatch_enabled -or $b3.mutation_rejections -lt 15){throw 'B3 independent verification report is not a pass or lacks mutation rejections.'}
+          "B3 assertions: $($b3.passed) PASS / $($b3.failed) FAIL; mutations rejected: $($b3.mutation_rejections)" >> $env:GITHUB_STEP_SUMMARY
+          "B3 evidence SHA-256: $((Get-FileHash $b3Report -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
+          $b4Report='.\Build\NC3B\SEH4B2\nc3b4b4-rtlvirtualunwind-evidence.json'
+          if(-not(Test-Path $b4Report)){throw 'NC.3B.4B.4 native Windows API evidence report is missing.'}
+          $b4=Get-Content $b4Report -Raw|ConvertFrom-Json
+          if($b4.source_commit -cne $actual -or $b4.workflow_commit -cne $actual){throw 'B4.4 report does not bind exact source/workflow head.'}
+          if($b4.failed -ne 0 -or $b4.result -cne 'PASS_WINDOWS_RTLVIRTUALUNWIND_HANDLERDATA' -or -not $b4.api_execution -or $b4.handler_callback_invoked -or $b4.native_dispatch_enabled){throw 'B4.4 native Windows unwind report is not a valid pass or crossed the dispatch boundary.'}
+          "B4.4 assertions: $($b4.passed) PASS / $($b4.failed) FAIL; native RtlVirtualUnwind executed: $($b4.api_execution)" >> $env:GITHUB_STEP_SUMMARY
+          "B4.4 evidence SHA-256: $((Get-FileHash $b4Report -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
+          $c1Report='.\Build\NC3B\SEH4C1\nc3b4c1-native-seh-personality-evidence.json'
+          if(-not(Test-Path $c1Report)){throw 'NC.3B.4C.1 native personality evidence report is missing.'}
+          $c1=Get-Content $c1Report -Raw|ConvertFrom-Json
+          if($c1.source_commit -cne $actual -or $c1.workflow_commit -cne $actual){throw 'C1 report does not bind exact source/workflow head.'}
+          if($c1.failed -ne 0 -or $c1.result -cne 'PASS_WINDOWS_NATIVE_SEH_PERSONALITY_ABI' -or -not $c1.direct_callback_invoked -or $c1.dispatcher_invoked -or $c1.raise_exception_called -or $c1.native_dispatch_enabled){throw 'C1 native callback evidence is not a pass or crossed the C2 dispatch boundary.'}
+          if($c1.personality_direct_calls -lt 6 -or $c1.abi_probe_cases -lt 3 -or $c1.stack_probe_calls -lt 12 -or $c1.stack_probe_shadow_bytes -ne 32 -or $c1.stack_probe_shadow_slots -ne 4){throw 'C1 report does not meet direct callback, ABI-register or full shadow-space probe minimums.'}
+          "C1 assertions: $($c1.passed) PASS / $($c1.failed) FAIL; personality calls=$($c1.personality_direct_calls); ABI cases=$($c1.abi_probe_cases); stack probes=$($c1.stack_probe_calls)" >> $env:GITHUB_STEP_SUMMARY
+          "C1 evidence SHA-256: $((Get-FileHash $c1Report -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
+          $c2aReport='.\Build\NC3B\SEH4C2A\nc3b4c2a-handler-leaf-evidence.json'
+          if(-not(Test-Path $c2aReport)){throw 'NC.3B.4C.2A evidence report is missing.'}
+          $c2a=Get-Content $c2aReport -Raw|ConvertFrom-Json
+          if($c2a.source_commit -cne $actual -or $c2a.workflow_commit -cne $actual){throw 'C2A evidence does not bind exact source/workflow head.'}
+          if($c2a.failed -ne 0 -or $c2a.result -cne 'PASS_C2A_NATIVE_PERSONALITY_HANDLER_LEAF' -or $c2a.native_dispatch_enabled -or $c2a.dispatcher_invocation_enabled -or $c2a.handler_data_size_bytes -ne 32 -or $c2a.handler_scope_count -ne 0){throw 'C2A personality-leaf qualification is not a pass or crossed the dispatch boundary.'}
+          if(-not $b3.c2a_personality_leaf_verified -or $b3.c2a_mutation_rejections -lt 20 -or $b3.c2a_personality_leaf_evidence.source_commit -cne $actual){throw 'B3 independent C2A leaf validation or its mutation corpus is missing/invalid.'}
+          "C2A assertions: $($c2a.passed) PASS / $($c2a.failed) FAIL; HandlerRVA=0x$('{0:X8}' -f $c2a.personality_rva); HandlerData=$($c2a.handler_data_size_bytes) bytes / $($c2a.handler_scope_count) scopes" >> $env:GITHUB_STEP_SUMMARY
+          $c2b1Report='.\Build\NC3B\SEH4C2B1\nc3b4c2b1-evidence.json'
+          if(-not(Test-Path $c2b1Report)){throw 'C2B.1 evidence report is missing.'}
+          $c2b1=Get-Content $c2b1Report -Raw|ConvertFrom-Json
+          if($c2b1.source_commit -cne $actual -or $c2b1.workflow_commit -cne $actual){throw 'C2B.1 evidence does not bind exact source/workflow head.'}
+          if($c2b1.failed -ne 0 -or $c2b1.result -cne 'PASS_WINDOWS_C2B1_RAISEEXCEPTION_IMPORT_AND_CALLSITE' -or $c2b1.image_kind -cne 'DynamicLibrary' -or $c2b1.import_directory.dll -cne 'KERNEL32.dll' -or $c2b1.import_directory.symbol -cne 'RaiseException' -or $c2b1.import_directory.descriptor_count -ne 1 -or -not $c2b1.import_directory.terminating_null_descriptor -or $c2b1.capabilities.windows_loader_executed -or $c2b1.capabilities.raise_exception_executed -or $c2b1.capabilities.dispatcher_invocation_enabled -or $c2b1.capabilities.native_dispatch_enabled){throw 'C2B.1 evidence is not an emission-only pass or overclaims execution/dispatch.'}
+          if($c2b1.call_site.instruction -cne 'FF 15 disp32' -or $c2b1.call_site.bytes -notmatch '^FF 15 ' -or $c2b1.call_site.iat_rva -cne $c2b1.import_directory.iat_rva -or $c2b1.call_site.shadow_space_bytes -ne 32 -or $c2b1.frame_envelope.size_bytes -ne 32 -or -not $c2b1.frame_envelope.allocator_owned){throw 'C2B.1 raw callsite/frame evidence is inconsistent.'}
+          "C2B.1 assertions: $($c2b1.passed) PASS / $($c2b1.failed) FAIL; exact import=$($c2b1.import_directory.dll)!$($c2b1.import_directory.symbol); call RVA=$($c2b1.call_site.rva)" >> $env:GITHUB_STEP_SUMMARY
+          "C2B.1 evidence SHA-256: $((Get-FileHash $c2b1Report -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
+          $c2b2Report='.\Build\NC3B\SEH4C2B1\nc3b4c2b2-debugger-evidence.json'
+          if(-not(Test-Path $c2b2Report)){throw 'C2B.2 debugger evidence report is missing.'}
+          $c2b2=Get-Content $c2b2Report -Raw|ConvertFrom-Json
+          if($c2b2.source_commit -cne $actual -or $c2b2.workflow_commit -cne $actual){throw 'C2B.2 evidence does not bind the exact workflow head.'}
+          if($c2b2.failed -ne 0 -or $c2b2.result -cne 'PASS_WINDOWS_RAISEEXCEPTION_LOADER_AND_FIRST_SECOND_CHANCE_DEBUGGER' -or $c2b2.loader.loaded_iat_equals_kernel32_RaiseException -ne $true -or $c2b2.exception.first_chance_count -ne 1 -or $c2b2.exception.second_chance_count -ne 1 -or $c2b2.personality_entry_observed -or $c2b2.dispatcher_invocation_enabled -or $c2b2.native_dispatch_enabled -or $c2b2.catch_transfer_enabled -or $c2b2.cleanup_execution_enabled){throw 'C2B.2 report is not a valid first/second-chance pass or crosses the C2C dispatch boundary.'}
+          "C2B.2 assertions: $($c2b2.passed) PASS / $($c2b2.failed) FAIL; first chance=$($c2b2.exception.first_chance_count); second chance=$($c2b2.exception.second_chance_count); child exit=$($c2b2.child.exit_code)" >> $env:GITHUB_STEP_SUMMARY
+          "C2B.2 evidence SHA-256: $((Get-FileHash $c2b2Report -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
+          "C2A evidence SHA-256: $((Get-FileHash $c2aReport -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload exact-head B4.4, B3, B2, B1 and predecessor evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nc3b4c2b2-windows-raiseexception-debug-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            Build/NC3B/SEH4B2/
+            Build/NC3B/SEH4B3/
+            Build/NC3B/FunctionOwnership/
+            Build/NC3B/UnwindEncoder/
+            Build/NC3B/PEExceptionIntegration/
+            Build/NC3B/IndependentPEUnwind/
+            Build/NC3B/WindowsOSUnwind/
+            Build/NC3B/IntegrationAcceptance/
+            Build/PeDllExports/
+            Build/PeDllHostInvocation/
+            Build/StringPointerLengthAbi/
+            Build/Stage7A/
+            Build/NC3B/SEH4B1/
+            Build/NC3B/SEH4C1/
+            Build/NC3B/SEH4C2A/
+            Build/NC3B/SEH4C2B1/
+            Tests/Test-NC3B4C2B2WindowsRaiseException.ps1
+            Stage0/NC3B4C1NativePersonality.ps1
+            Stage0/SharnouCompiler.ps1
+            Stage0/NC3B3CPeExceptionIntegrate.ps1
+            Tools/SharnouPEVerify.ps1
+            Tests/Test-NC3B4C1NativePersonality.ps1
+            Tests/Test-NC3B4C2AHandlerLeaf.ps1
+            Tests/Test-NC3B4C2B1RaiseExceptionEmission.ps1
+            Tests/Validate-NC3B4C1PersonalitySchemas.py
+            Docs/NC.3B.4C.1-Native-Windows-x64-SEH-Personality-ABI.md
+            Schemas/NC3B/Sharnou-SEH-Personality-ABI-v1.schema.json
+            Schemas/NC3B/Sharnou-SEH-Personality-ABI-v1.json
+            Schemas/NC3B/Native-SEH-Personality-Manifest-v1.schema.json
+            Schemas/NC3B/Native-SEH-Personality-Evidence-v1.schema.json
+            Docs/NC.3B.4B.1-EHANDLER-UHANDLER-Encoder-Integration.md
+            Docs/NC.3B.4B.2-SHAR-EH-DATA-V1-Serialization.md
+            Docs/NC.3B.4B.3-Independent-Raw-PE-SEH-Data-Verifier.md
+            Tests/NC3B4B3IndependentSEHVerifier.py
+            Tests/Test-NC3B4B4RtlVirtualUnwind.ps1
+            Docs/NC.3B.4B.4-Windows-RtlVirtualUnwind-HandlerData-Qualification.md
+            Tests/Validate-NC3B4B2Schemas.py
+            Stage0/NC3B4B2HandlerData.ps1
+            Schemas/NC3B/SHAR-EH-Scope-Map-v1.schema.json
+            Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v3.schema.json
+            Schemas/NC3B/PE-Runtime-Function-Link-Map-v3.schema.json
+            Schemas/NC3B/UNWIND-Handler-Map-v1.schema.json
+            Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v1.schema.json
+            Schemas/NC3B/PE-Runtime-Function-Link-Map-v1.schema.json
+            Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v2.schema.json
+            Schemas/NC3B/PE-Runtime-Function-Link-Map-v2.schema.json
+          if-no-files-found: warn
+          retention-days: 30
