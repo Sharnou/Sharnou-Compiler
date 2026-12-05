@@ -181,6 +181,11 @@ foreach($record in $records) {
             $handlerDataInfo=Read-SHAR-EH-DATA-V1 -Bytes $raw -Offset $handlerDataOffset -AvailableLength ($raw.Length-$handlerDataOffset) -ExpectedFunctionBeginRva ([UInt32]([UInt64]$text.Rva+$start)) -ExpectedFunctionEndRva ([UInt32]([UInt64]$text.Rva+$end)) -TextRva ([UInt32]$text.Rva) -TextSize ([UInt64]$text.VirtualSize)
             $expectedLength=$handlerDataOffset+$handlerDataInfo.total_size_bytes
             if($raw.Length -ne $expectedLength){Stop-NC3B3C "HandlerData extent does not exactly consume UNWIND_INFO record for '$id'"}
+            $expectedFunctionBegin=[UInt64]$text.Rva+$start
+            $expectedFunctionEnd=[UInt64]$text.Rva+$end
+            if($expectedFunctionBegin -gt [UInt32]::MaxValue -or $expectedFunctionEnd -gt [UInt32]::MaxValue -or [UInt32]$record.function_begin_rva -ne [UInt32]$expectedFunctionBegin -or [UInt32]$record.function_end_rva -ne [UInt32]$expectedFunctionEnd){
+                Stop-NC3B3C "SHAR_EH_DATA_V1 manifest owner range mismatch for '$id'"
+            }
             if([int]$record.handler_data_offset -ne $handlerDataOffset -or [int]$record.handler_data_size_bytes -ne $handlerDataInfo.total_size_bytes -or [string]$record.handler_data_sha256 -cne $handlerDataInfo.sha256 -or [string]$record.handler_data_hex -cne $handlerDataInfo.hex -or [int]$record.handler_scope_count -ne $handlerDataInfo.scope_count){
                 Stop-NC3B3C "SHAR_EH_DATA_V1 manifest fields do not match raw bytes for '$id'"
             }
@@ -205,6 +210,7 @@ foreach($record in $records) {
         unwind_info_sha256=[string]$record.unwind_info_sha256
         handler_flags=$handlerFlags;handler_symbol=$handlerSymbol;handler_rva=$handlerRva
         handler_rva_offset=$(if($handlerFlags -eq 0){$null}else{$handlerRvaOffset})
+        handler_data_offset=$(if($null -eq $handlerDataInfo){$null}else{$handlerRvaOffset+4})
         handler_data_offset=$(if($null -eq $handlerDataInfo){$null}else{$handlerRvaOffset+4})
         handler_data_size_bytes=$(if($null -eq $handlerDataInfo){$null}else{$handlerDataInfo.total_size_bytes})
         handler_data_sha256=$(if($null -eq $handlerDataInfo){$null}else{$handlerDataInfo.sha256})
@@ -262,6 +268,7 @@ for($i=0;$i -lt $runtimeRecords.Count;$i++) {
         $functionMapEntry | Add-Member -NotePropertyName handler_rva_offset -NotePropertyValue $record.handler_rva_offset
     }
     if([int]$manifest.schema_version -eq 3){
+        $functionMapEntry | Add-Member -NotePropertyName handler_data_offset -NotePropertyValue $record.handler_data_offset
         $functionMapEntry | Add-Member -NotePropertyName handler_data_offset -NotePropertyValue $record.handler_data_offset
         $functionMapEntry | Add-Member -NotePropertyName handler_data_size_bytes -NotePropertyValue $record.handler_data_size_bytes
         $functionMapEntry | Add-Member -NotePropertyName handler_data_sha256 -NotePropertyValue $record.handler_data_sha256
