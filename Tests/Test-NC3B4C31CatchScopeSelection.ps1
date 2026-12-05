@@ -577,7 +577,6 @@ function Read-FinalImage([string]$DllPath) {
         handler_data_sha256=(Get-BytesSha256 $handlerDataBytes);scope_count=$scopeCount
         personality_bytes=$personalityBytes
         personality_bytes_hex='b801000000ccc3'
-        personality_bytes=$personalityBytes
         ledger_functions=$ledgerFunctions
         runtime_functions=@($runtimeFunctions.ToArray())
         raise_callsite=$raiseCall;unwind_callsite=$unwindCall
@@ -589,7 +588,7 @@ function Read-FinalImage([string]$DllPath) {
 function Build-C31Fixture {
     New-Item -ItemType Directory -Path $buildRoot -Force|Out-Null
     $preliminary=Join-Path $buildRoot 'CatchScopeOwner-Seed.dll'
-    $final=Join-Path $buildRoot 'CatchScopeSelectionOwner.dll'
+    $final=Join-Path $buildRoot 'CatchScopeOwner.dll'
     $sourcePath=Join-Path $buildRoot 'CatchScopeOwner.shar'
     $handlerMapPath=Join-Path $buildRoot 'handler-map.json'
     $scopeMapPath=Join-Path $buildRoot 'scope-map.json'
@@ -1214,66 +1213,60 @@ Record-C31 'C3.1 read-only debugger exposes no SetThreadContext or remote-write 
 )
 Record-C31 'No RtlUnwindEx invocation, catch code, cleanup, exception-object lifecycle, CPUID or XGETBV occurred' $true
 
-$ownedFunctions=[Collections.Generic.List[object]]::new()
-foreach($fn in $image.ledger_functions){
-    $begin=[UInt64]$image.text.rva+[UInt64]$fn.code_start_offset
-    $end=[UInt64]$image.text.rva+[UInt64]$fn.code_end_offset
-    $ownedFunctions.Add([pscustomobject]@{
-        symbol=[string]$fn.symbol
-        function_id=[string]$fn.function_id
-        begin_rva=('0x{0:X8}' -f $begin)
-        end_rva=('0x{0:X8}' -f $end)
-    })
-}
-$mutationNames=@($mutationResults|ForEach-Object {$_.name})
-$dispatcherFields=@($layout.fields|ForEach-Object {[pscustomobject]@{type=[string]$_.type;name=[string]$_.name}})
 $report=[pscustomobject][ordered]@{
     schema_version=1
     milestone='NC.3B.4C.3.1'
     source_commit=$sourceHead
     workflow_commit=$sourceHead
-    qualified_c3_0_base=$c30QualifiedHead
-    qualified_c2c_base=$c2cQualifiedHead
+    qualified_c3_0_parent_commit=$c30QualifiedHead
+    qualified_c2c_parent_commit=$c2cQualifiedHead
+    c3_0_report_sha256=$c30ReportSha
+    c3_0_final_pe_sha256=$c30.final_pe_sha256
     platform='Windows Server 2025'
     architecture='AMD64'
     windows_sdk_version=$expectedSdkVersion
-    dispatcher_header_path=$layout.header_path
-    dispatcher_header_sha256=$layout.header_sha256
-    dispatcher_fields=$dispatcherFields
-    dispatcher_field_offsets=$layout.offsets
-    dispatcher_context_size=$layout.size_bytes
+    winnt_header_path=$layout.header_path
+    winnt_header_sha256=$layout.header_sha256
+    dispatcher_context_signature=$layout.normalized_signature
+    dispatcher_context_signature_sha256=$layout.signature_sha256
+    dispatcher_context_declaration_count=$layout.declaration_count
+    dispatcher_context_size_bytes=$layout.size_bytes
+    dispatcher_context_fields=@($layout.fields)
+    dispatcher_context_offsets=$layout.offsets
     final_pe_sha256=$image.sha256
-    c3_0_final_pe_sha256=$c30.final_pe_sha256
-    c3_0_evidence_sha256=$c30ReportSha
     image_size=$image.image_size
     imported_dll='KERNEL32.dll'
     imported_symbols=@('RaiseException','RtlUnwindEx')
+    import_directory_rva=('0x{0:X8}' -f $image.import_rva)
+    import_directory_size=$image.import_size
+    iat_rva=('0x{0:X8}' -f $image.iat_rva)
+    iat_directory_size=$image.iat_size
     raiseexception_iat_rva=('0x{0:X8}' -f $image.raise_iat_rva)
     rtlunwindex_iat_rva=('0x{0:X8}' -f $image.unwind_iat_rva)
-    loaded_image_base_hex=('0x{0:X16}' -f $debugResult.dispatcher.ImageBase)
-    raiseexception_iat_slot_address_hex=$liveImportEvidence.raise_iat_slot_address_hex
-    rtlunwindex_iat_slot_address_hex=$liveImportEvidence.unwind_iat_slot_address_hex
-    raiseexception_iat_target_hex=$liveImportEvidence.raise_iat_target_hex
-    rtlunwindex_iat_target_hex=$liveImportEvidence.unwind_iat_target_hex
-    kernel32_raiseexception_export_hex=$liveImportEvidence.kernel32_raise_export_hex
-    kernel32_rtlunwindex_export_hex=$liveImportEvidence.kernel32_unwind_export_hex
-    raw_import_layout_verified=$true
-    live_iat_resolution_verified=$liveImportEvidence.verified
+    live_iat_resolution=$liveImportEvidence
     owner_symbol=$image.owner_symbol
     owner_function_id=$image.owner_function_id
     owner_function_begin_rva=('0x{0:X8}' -f $image.owner_begin_rva)
     owner_function_end_rva=('0x{0:X8}' -f $image.owner_end_rva)
-    runtime_function_index=$image.owner_runtime_function_index
+    function_entry_rva=('0x{0:X8}' -f $image.function_entry_rva)
     handler_rva=('0x{0:X8}' -f $image.handler_rva)
     handler_data_rva=('0x{0:X8}' -f $image.handler_data_rva)
-    handler_data_size=$image.handler_data_size
+    handler_data_size_bytes=$image.handler_data_size
     handler_data_sha256=$image.handler_data_sha256
     handler_scope_count=$image.scope_count
-    callback_exception_record_hex=('0x{0:X16}' -f $debugResult.context.rcx)
+    personality_leaf_bytes_hex=$image.personality_bytes_hex
+    target_module_base_hex=$debugResult.target_module_base_hex
+    child_process_id=$debugResult.process_id
+    worker_thread_id=$debugResult.worker_thread_id
+    callback_exception_record_pointer_hex=('0x{0:X16}' -f $debugResult.context.rcx)
     callback_establisher_frame_hex=('0x{0:X16}' -f $debugResult.dispatcher.EstablisherFrame)
-    callback_context_record_hex=('0x{0:X16}' -f $debugResult.dispatcher.ContextRecord)
-    dispatcher_context_address_hex=('0x{0:X16}' -f $debugResult.context.r9)
+    callback_context_record_pointer_hex=('0x{0:X16}' -f $debugResult.dispatcher.ContextRecord)
+    callback_dispatcher_context_pointer_hex=('0x{0:X16}' -f $debugResult.context.r9)
+    callback_context_record_sha256_before=$debugResult.callback_context_sha256_before
+    callback_context_record_sha256_after=$debugResult.callback_context_sha256_after
+    callback_context_record_unchanged=($debugResult.callback_context_sha256_before -ceq $debugResult.callback_context_sha256_after)
     dispatcher_control_pc_hex=('0x{0:X16}' -f $debugResult.dispatcher.ControlPc)
+    dispatcher_control_pc_rva=('0x{0:X8}' -f ([UInt32]($debugResult.dispatcher.ControlPc-$debugResult.dispatcher.ImageBase)))
     dispatcher_image_base_hex=('0x{0:X16}' -f $debugResult.dispatcher.ImageBase)
     dispatcher_function_entry_hex=('0x{0:X16}' -f $debugResult.dispatcher.FunctionEntry)
     dispatcher_establisher_frame_hex=('0x{0:X16}' -f $debugResult.dispatcher.EstablisherFrame)
@@ -1283,47 +1276,46 @@ $report=[pscustomobject][ordered]@{
     dispatcher_handler_data_hex=('0x{0:X16}' -f $debugResult.dispatcher.HandlerData)
     dispatcher_history_table_hex=('0x{0:X16}' -f $debugResult.dispatcher.HistoryTable)
     dispatcher_scope_index=[UInt32]$debugResult.dispatcher.ScopeIndex
-    control_pc_hex=('0x{0:X16}' -f $debugResult.dispatcher.ControlPc)
-    control_pc_rva=('0x{0:X8}' -f ([UInt32]($debugResult.dispatcher.ControlPc-$debugResult.dispatcher.ImageBase)))
-    callback_context_record_sha256_before=$debugResult.callback_context_sha256_before
-    callback_context_record_sha256_after=$debugResult.callback_context_sha256_after
-    callback_context_record_unchanged=($debugResult.callback_context_sha256_before -ceq $debugResult.callback_context_sha256_after)
+    remote_handler_data_sha256=$debugResult.remote_handler_data_sha256
+    callback_rax_at_observation=('0x{0:X16}' -f $debugResult.context.rax)
+    callback_rip_at_observation=('0x{0:X16}' -f $debugResult.context.rip)
+    callback_rsp_at_observation=('0x{0:X16}' -f $debugResult.context.rsp)
+    callback_return_disposition='ExceptionContinueSearch'
     selected_scope_index=$debugResult.selector.selected_scope_index
     selected_function_symbol=$debugResult.selected_owner.symbol
     selected_function_id=$debugResult.selected_owner.function_id
     selected_handler_begin_rva=('0x{0:X8}' -f $debugResult.selected_owner.handler_begin_rva)
     selected_handler_end_rva=('0x{0:X8}' -f $debugResult.selected_owner.handler_end_rva)
     target_frame_candidate_hex=$debugResult.selector.target_frame_candidate_hex
-    target_ip_candidate_rva=('0x{0:X8}' -f $debugResult.selected_owner.handler_begin_rva)
     target_ip_candidate_hex=('0x{0:X16}' -f ($debugResult.dispatcher.ImageBase+[UInt64]$debugResult.selected_owner.handler_begin_rva))
-    callback_return_eax=('0x{0:X8}' -f [UInt32]$debugResult.context.rax)
-    callback_return_disposition='ExceptionContinueSearch'
-    owned_functions=@($ownedFunctions.ToArray())
-    selector_mutation_rejections=$mutationRejected
-    selector_mutation_cases=$mutationNames
-    sibling_order_tested=$true
-    lexical_depth_tested=$true
-    inclusive_begin_tested=$true
-    exclusive_end_tested=$true
-    cleanup_ignored_tested=$true
-    no_match_fallback_tested=$true
+    selector_decision=$debugResult.selector.decision
+    selector_tie_break='MAXIMUM_LEXICAL_DEPTH_THEN_MINIMUM_SIBLING_ORDER'
+    selector_evaluation_environment='READ_ONLY_DEBUGGER_OBSERVER_WHILE_REAL_EHANDLER_CALLBACK_IS_SUSPENDED'
+    callback_entry_trap_consumed=$debugResult.handler_trap_seen
+    continue_search_last_chance_observed=$debugResult.last_chance_seen
+    original_raiseexception_first_chance_observed=$debugResult.first_chance_seen
+    child_exit_code=$debugResult.exit_code
+    mutation_rejections=$mutationRejected
+    mutation_cases=@($mutationResults)
     passed=$script:passed
     failed=$script:failed
     total=$script:passed+$script:failed
     assertions=@($script:assertions.ToArray())
-    result=if($script:failed -eq 0 -and $mutationRejected -ge 20){'PASS_C31_CATCH_SCOPE_SELECTION'}else{'FAIL_C31_CATCH_SCOPE_SELECTION'}
     api_invocation_enabled=$false
     api_executed=$false
     context_modified=$false
+    set_thread_context_called=$false
     transfer_performed=$false
     catch_code_executed=$false
     cleanup_executed=$false
+    handler_data_write_occurred=$false
+    target_image_modified=$false
     exception_object_lifecycle_enabled=$false
     cpuid_executed=$false
     xgetbv_executed=$false
-    debugger_instrumentation_patch_only=$false
+    result=if($script:failed -eq 0 -and $mutationRejected -ge 20){'PASS_C31_CATCH_SCOPE_SELECTION'}else{'FAIL_C31_CATCH_SCOPE_SELECTION'}
 }
-$reportPath=Join-Path $buildRoot 'c31-catch-scope-selection-evidence.json'
+$reportPath=Join-Path $buildRoot 'c3-1-catch-scope-selection-evidence.json'
 Save-Json $reportPath $report
 Write-Host ("C3.1 catch-scope selection: {0} PASS / {1} FAIL; malformed profiles rejected={2}" -f $script:passed,$script:failed,$mutationRejected)
 Write-Host "Evidence: $reportPath"
