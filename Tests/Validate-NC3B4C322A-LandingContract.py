@@ -72,6 +72,7 @@ def parse_pe(data: bytes) -> dict[str, Any]:
     opt_size = u16(data, coff + 16)
     opt = coff + 20
     require(machine == 0x8664 and u16(data, opt) == 0x20B, "image is not AMD64 PE32+")
+    require(opt_size >= 112 + 16 * 8, "PE32+ optional header does not contain all 16 data directories")
     require(count > 0 and opt + opt_size <= len(data), "invalid optional header or section count")
     sections = []
     table = opt + opt_size
@@ -353,6 +354,9 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
     idx = int(contract["selected_scope_index"])
     require(idx < len(handler_data), "selected scope index is outside the final SHAR_EH_DATA_V1 table")
     selected = handler_data[idx]
+    control_pc_rva = hexint(c31.get("dispatcher_control_pc_rva"), "C3.1 live dispatcher ControlPc RVA")
+    require(selected["begin"] <= control_pc_rva < selected["end"],
+            "live C3.1 RaiseException ControlPc is outside the selected catch scope interval")
     require(selected["kind"] == 1 and selected["handler_begin"] == catch_begin and selected["handler_end"] == catch_end,
             "selected scope is not the exact compiler-owned CatchSiblingLow catch")
     landing_rva = hexint(contract["landing_rva"], "landing RVA")
@@ -368,9 +372,8 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
     require(owner_begin < landing_rva and landing_rva + 24 <= owner_end, "landing block is outside target frame .pdata range")
     require(landing_rva != catch_begin, "TargetIp incorrectly points at the separately owned catch function entry")
     for scope in handler_data:
-        if scope["kind"] == 2:
-            require(not (landing_rva < scope["end"] and landing_rva + 24 > scope["begin"]),
-                    f"landing block overlaps CLEANUP scope {scope['index']}")
+        require(not (landing_rva < scope["end"] and landing_rva + 24 > scope["begin"]),
+                f"landing block overlaps protected scope {scope['index']} (CATCH/CLEANUP)")
     landing_file = rva_offset(pe, pe_bytes, landing_rva, 24)
     actual_block = pe_bytes[landing_file:landing_file+24]
     require(actual_block.hex() == contract["landing_block_bytes_hex"], "landing block hex differs from raw final PE bytes")
@@ -418,6 +421,8 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
     live_rbp = hexint(live.get("context_record_rbp_hex"), "live CONTEXT.Rbp")
     active_entry = hexint(live.get("dispatcher_function_entry_hex"), "live DispatcherContext.FunctionEntry")
     target_absolute = hexint(live.get("target_ip_absolute_hex"), "live TargetIp")
+    require(live_base <= 0xFFFFFFFFFFFFFFFF and live_base + landing_rva <= 0xFFFFFFFFFFFFFFFF,
+            "live image-base plus TargetIp RVA overflows the AMD64 address width")
     require(active_entry == live_base + owner_begin, "live DispatcherContext.FunctionEntry is not the target owner .pdata record")
     require(live_frame == live_rsp and
             int(live.get("context_record_rsp_to_establisher_delta_bytes", -1)) == 0,
