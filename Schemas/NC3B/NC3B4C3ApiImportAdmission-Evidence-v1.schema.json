@@ -70,7 +70,10 @@
     "c2c_report_sha256",
     "c2b1_single_import_pe_sha256",
     "default_dynamic_library_sha256",
-    "default_dynamic_library_repeat_sha256"
+    "default_dynamic_library_repeat_sha256",
+    "rtlunwindex_declaration_occurrence_count",
+    "rtlunwind_declaration_occurrence_count",
+    "declaration_signatures_consistent"
   ],
   "properties": {
     "schema_version": {
@@ -337,6 +340,19 @@
     "default_dynamic_library_repeat_sha256": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
+    },
+    "rtlunwindex_declaration_occurrence_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "rtlunwind_declaration_occurrence_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "declaration_signatures_consistent": {
+      "const": true
     }
   }
 }
