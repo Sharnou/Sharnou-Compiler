@@ -843,7 +843,7 @@ function Test-C31MutationCorpus([object]$Image,[UInt32]$ControlPcRva,[UInt64]$Es
             }
             [Buffer]::BlockCopy([byte[]]$value,0,$bad,[int]$write.offset,$value.Length)
         }
-        if($case.owner){Invoke-Rejection $case.name $bad -OwnerCheck}
+        if($case.ContainsKey('owner') -and [bool]$case['owner']){Invoke-Rejection $case.name $bad -OwnerCheck}
         else{Invoke-Rejection $case.name $bad}
     }
     $truncated=[byte[]]$original[0..($original.Length-2)]
