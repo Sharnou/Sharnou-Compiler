@@ -19,7 +19,7 @@ SIDECAR=pathlib.Path(str(PE)+".native-seh-rtlunwindex-callsite.json")
 C31_SHA="5a7bf45c601f0f3895942fa6adc0bb8d671fb774"
 C30_SHA="db0732c287f7739007eaa447ae27bef44b52fe9"
 C2C_SHA="2035d416bc5997175ad9a6f126fd1832d0db5dd9"
-PREFIX="48b9222222221111111148ba444444443333333349b8666666665555555549b931554f4e524148534883ec3048b88888888877777777488944242031c04889442428"
+PREFIX="48b9666666665555555548ba222222221111111149b888888888777777774883ec304c894424204989c84889d148ba444444443333333349b931554f4e5241485331c04889442428"
 SUFFIX="4883c43031c0"
 SENTINEL="0x534841524E4F5531"
 
@@ -144,12 +144,18 @@ def main()->None:
     disp=struct.unpack_from("<i",PE.read_bytes(),call_off+2)[0]
     target=call_rva+6+disp
     if target!=iat or target!=int(abi["callsite_target_rva"],16): fail("actual callsite displacement does not target the admitted IAT slot")
-    pre_off=pe["rvaoff"](call_rva-66,66);post_off=pe["rvaoff"](call_rva+6,6)
+    pre_off=pe["rvaoff"](call_rva-82,82);post_off=pe["rvaoff"](call_rva+6,6)
     if PE.read_bytes()[pre_off:pre_off+66].hex()!=PREFIX or abi["callsite_prefix_hex"]!=PREFIX: fail("register/stack argument instruction sequence differs")
     if PE.read_bytes()[post_off:post_off+6].hex()!=SUFFIX or abi["callsite_suffix_hex"]!=SUFFIX: fail("post-call stack restoration sequence differs")
     if (abi["callsite_stack_allocation_bytes"],abi["caller_shadow_space_bytes"],abi["stack_argument_bytes"],abi["argument_count"])!=(48,32,16,6): fail("Windows x64 stack argument area mismatch")
-    if abi["register_markers"]!=["RCX=0x1111111122222222","RDX=0x3333333344444444","R8=0x5555555566666666","R9=0x534841524E4F5531"]: fail("register marker sidecar mismatch")
+    if abi["incoming_register_markers"]!=["RCX=0x5555555566666666","RDX=0x1111111122222222","R8=0x7777777788888888"]: fail("incoming callback register markers do not match the modeled PEXCEPTION_ROUTINE ABI")
+    if abi["register_markers"]!=["RCX=0x1111111122222222","RDX=0x3333333344444444","R8=0x5555555566666666","R9=0x534841524E4F5531"]: fail("outgoing API register marker sidecar mismatch")
     if abi["stack_markers"]!=["[RSP+0x20]=0x7777777788888888","[RSP+0x28]=0x0000000000000000"]: fail("stack marker sidecar mismatch")
+    # Verify the actual byte sequence saves the incoming callback R8 to argument 5,
+    # maps inbound RCX ExceptionRecord to outgoing R8, and inbound RDX EstablisherFrame to RCX.
+    transfer_ops=bytes.fromhex("4c894424204989c84889d1")
+    transfer_offset=pe["rvaoff"](call_rva-53,11)
+    if PE.read_bytes()[transfer_offset:transfer_offset+11]!=transfer_ops: fail("callback argument shuffling into the six-argument API ABI is not proven by machine code")
     if abi["owner_export_invoked"] is not False or abi["api_invocation_enabled"] is not False or abi["api_executed"] is not False: fail("ABI marker export/API invocation not disabled")
 
     # Independently load the DLL and compare the relocated IAT slot to the live Kernel32 export.
