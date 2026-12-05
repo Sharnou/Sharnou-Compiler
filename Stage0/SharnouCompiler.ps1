@@ -28,7 +28,7 @@ $script:NativeSehCatchScopeSelectionTestEnabled = [bool]$EnableNativeSehCatchSco
 $script:NativeSehTransferPreconditionsTestEnabled = [bool]$EnableNativeSehTransferPreconditionsTest
 $script:NativeSehLandingContractTestEnabled = [bool]$EnableNativeSehLandingContractTest
 $script:NativeSehNonleafCallbackTestEnabled = [bool]$EnableNativeSehNonleafCallbackTest
-$script:NativeSehHandlerSymbol = 'SharnouSehPersonality'
+$script:NativeSehHandlerSymbol = if ($script:NativeSehNonleafCallbackTestEnabled) { 'SharnouSehPersonalityNonleaf' } else { 'SharnouSehPersonality' }
 $script:NativeSehRaiseScopeMap = $null
 $script:NativeSehLandingContracts = [System.Collections.Generic.List[object]]::new()
 $script:NativeSehRaiseExceptionOwnerSymbol = ''
@@ -85,7 +85,6 @@ if ($script:NativeSehNonleafCallbackTestEnabled) {
         throw '-EnableNativeSehNonleafCallbackTest requires the DynamicLibrary C3.2.2-A landing-contract profile and all qualified C3.0/C3.1 prerequisites.'
     }
     if ($script:NativeSehTransferPreconditionsTestEnabled) { throw 'The B.2 nonleaf callback profile cannot be combined with the C3.2.1 static probe profile.' }
-    $script:NativeSehHandlerSymbol = 'SharnouSehPersonalityNonleaf'
 }
 if ($script:NativeSehLandingContractTestEnabled) {
     if ($OutputKind -ne 'DynamicLibrary' -or -not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehCatchScopeSelectionTestEnabled) {
@@ -2145,9 +2144,15 @@ if ($script:NativeSehNonleafCallbackTestEnabled) {
     if (-not $script:Functions.ContainsKey($callbackSymbol)) { throw 'B.2 requires a declared SharnouSehPersonalityNonleaf callback function.' }
     $callbackFunction = $script:Functions[$callbackSymbol]
     if (-not [bool]$callbackFunction.Exported) { throw 'B.2 nonleaf callback must be an explicit DLL export.' }
-    if (@($callbackFunction.Parameters).Count -ne 4 -or
-        @($callbackFunction.Parameters | Where-Object { [string]$_.Type -cne 'Pointer' }).Count -ne 0) {
+    $expectedCallbackParameters=@('ExceptionRecord','EstablisherFrame','ContextRecord','DispatcherContext')
+    if (@($callbackFunction.Parameters).Count -ne 4) {
         throw 'B.2 nonleaf callback must declare exactly four Pointer parameters in the Windows x64 callback slot order.'
+    }
+    for($parameterIndex=0;$parameterIndex -lt 4;$parameterIndex++){
+        if([string]$callbackFunction.Parameters[$parameterIndex].Type -cne 'Pointer' -or
+           [string]$callbackFunction.Parameters[$parameterIndex].Text -cne $expectedCallbackParameters[$parameterIndex]){
+            throw 'B.2 callback parameters must be Pointer ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext in that exact order.'
+        }
     }
     if ($null -eq $callbackFunction.ReturnExpression -or [string]$callbackFunction.ReturnExpression.Type -cne 'Integer' -or
         $callbackFunction.ReturnExpression.Kind -cne 'Integer' -or [Int64]$callbackFunction.ReturnExpression.Value -ne 1) {
