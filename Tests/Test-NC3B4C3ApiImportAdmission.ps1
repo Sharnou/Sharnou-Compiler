@@ -40,26 +40,32 @@ function Reject([string]$Name,[scriptblock]$Action,[string]$Text){
  Record-Result $Name $ok $why
 }
 function Save-Json([string]$p,[object]$o){[IO.File]::WriteAllText($p,($o|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))}
-function Parse-SdkDeclaration([string]$HeaderText,[string]$Symbol){
+function Parse-SdkDeclaration([string]$HeaderText,[string]$Symbol,[int]$ExpectedParameterCount){
  if([string]::IsNullOrWhiteSpace($HeaderText) -or [string]::IsNullOrWhiteSpace($Symbol)){throw 'SDK declaration parser received an empty input.'}
+ if($ExpectedParameterCount -lt 1 -or $ExpectedParameterCount -gt 16){throw 'SDK declaration expected parameter count is outside the bounded range.'}
  $escaped=[regex]::Escape($Symbol)
  $pattern='(?is)\bNTSYSAPI\s+VOID\s+NTAPI\s+'+$escaped+'\s*\((?<parameters>.*?)\)\s*;'
  $matches=[regex]::Matches($HeaderText,$pattern)
- if($matches.Count -ne 1){throw "Expected exactly one SDK NTSYSAPI VOID NTAPI $Symbol declaration; found $($matches.Count)."}
- $raw=$matches[0].Groups['parameters'].Value
- $raw=[regex]::Replace($raw,'(?m)/\*.*?\*/|//[^\r\n]*',' ')
- $raw=[regex]::Replace($raw,'(?i)\b_(?:In|Out|Inout|In_opt|Out_opt|Inout_opt|Ret_maybenull|Must_inspect_result|When_)[A-Za-z0-9_]*\b',' ')
- $raw=[regex]::Replace($raw,'\s+',' ').Trim()
- $parts=@($raw.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_})
- if($parts.Count -eq 1 -and $parts[0] -eq 'VOID'){$parts=@()}
- if($parts.Count -eq 0){throw "SDK declaration for $Symbol has no parameters."}
- foreach($part in $parts){
-  if($part -notmatch '^(?:PVOID|PEXCEPTION_RECORD|PCONTEXT|PUNWIND_HISTORY_TABLE)\s+[A-Za-z_][A-Za-z0-9_]*$'){
-   throw "SDK declaration for $Symbol contains an unrecognized parameter declaration: $part"
+ if($matches.Count -lt 1 -or $matches.Count -gt 16){throw "Expected 1..16 SDK NTSYSAPI VOID NTAPI $Symbol declarations; found $($matches.Count)."}
+ $signatures=[Collections.Generic.List[string]]::new()
+ foreach($match in $matches){
+  $raw=$match.Groups['parameters'].Value
+  $raw=[regex]::Replace($raw,'(?s)/\*.*?\*/|//[^\r\n]*',' ')
+  $raw=[regex]::Replace($raw,'(?i)\b_(?:In|Out|Inout|In_opt|Out_opt|Inout_opt|Ret_maybenull|Must_inspect_result|When_)[A-Za-z0-9_]*\b',' ')
+  $raw=[regex]::Replace($raw,'\s+',' ').Trim()
+  $parts=@($raw.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_})
+  if($parts.Count -ne $ExpectedParameterCount){throw "SDK $Symbol declaration has $($parts.Count) parameters; expected $ExpectedParameterCount."}
+  foreach($part in $parts){
+   if($part -notmatch '^(?:PVOID|PEXCEPTION_RECORD|PCONTEXT|PUNWIND_HISTORY_TABLE)\s+[A-Za-z_][A-Za-z0-9_]*$'){
+    throw "SDK declaration for $Symbol contains an unrecognized parameter declaration: $part"
+   }
   }
+  $signatures.Add(($parts -join ', '))
  }
- $canonical=($parts -join ', ')
- return [pscustomobject]@{args=$canonical;text=($Symbol+'('+$canonical+')')}
+ $distinct=@($signatures|Select-Object -Unique)
+ if($distinct.Count -ne 1){throw "SDK $Symbol declarations are inconsistent after SAL/comment normalization: $($distinct -join ' || ')"}
+ $canonical=$distinct[0]
+ return [pscustomobject]@{args=$canonical;text=($Symbol+'('+ $canonical +')');declaration_count=$matches.Count;distinct_signature_count=$distinct.Count}
 }
 function Invoke-Compiler([string]$src,[string]$out,[switch]$personality,[switch]$raise,[switch]$c3,[string]$hm='',[string]$sm=''){
  $p=@{Source=$src;Output=$out;OutputKind='DynamicLibrary'}
@@ -152,7 +158,7 @@ try {
  if(-not(Test-Path -LiteralPath $header -PathType Leaf) -or $winternlPath.Count -ne 1){throw "Required SDK winnt.h/Winternl.h is missing under $sdkIncludeRoot."}
  $headerBytes=[IO.File]::ReadAllBytes($header);$headerSha=Hash-Bytes $headerBytes;$headerText=[IO.File]::ReadAllText($header)
  $winternlBytes=[IO.File]::ReadAllBytes($winternlPath[0]);$winternlSha=Hash-Bytes $winternlBytes;$winternlText=[IO.File]::ReadAllText($winternlPath[0])
- $ex=Parse-SdkDeclaration $headerText 'RtlUnwindEx';$ru=Parse-SdkDeclaration $headerText 'RtlUnwind'
+ $ex=Parse-SdkDeclaration $headerText 'RtlUnwindEx' 6;$ru=Parse-SdkDeclaration $headerText 'RtlUnwind' 4
  $types=@('PVOID TargetFrame','PVOID TargetIp','PEXCEPTION_RECORD ExceptionRecord','PVOID ReturnValue','PCONTEXT ContextRecord','PUNWIND_HISTORY_TABLE HistoryTable')
  $allTypes=$true;foreach($t in $types){if(-not $ex.args.Contains($t)){$allTypes=$false}}
  $exCount=($ex.args -split ',').Count;$ruCount=($ru.args -split ',').Count
@@ -162,7 +168,8 @@ try {
  $historyTableOwner=if($headerText.Contains('UNWIND_HISTORY_TABLE')){'um/winnt.h'}elseif($winternlText.Contains('UNWIND_HISTORY_TABLE')){'Winternl.h'}else{throw 'SDK UNWIND_HISTORY_TABLE definition is missing.'}
  if($headerText -notmatch '(?i)\bNTSYSAPI\s+VOID\s+NTAPI\s+RtlUnwindEx\b' -or $headerText -notmatch '(?i)\bNTSYSAPI\s+VOID\s+NTAPI\s+RtlUnwind\b'){throw 'SDK declarations do not preserve the expected NTAPI calling convention.'}
  Record-Result 'Exact Windows SDK header version and SHA-256 captured' ($sdkVersion -ceq '10.0.26100.0' -and $headerSha.Length -eq 64) $header
- Record-Result 'winnt.h RtlUnwindEx signature has six correctly typed, ordered parameters' ($allTypes -and $exCount -eq 6)
+ Record-Result 'All SDK RtlUnwindEx declarations normalize to one exact six-parameter signature' ($allTypes -and $exCount -eq 6 -and $ex.declaration_count -ge 1 -and $ex.distinct_signature_count -eq 1) ('declarations=' + $ex.declaration_count)
+  Record-Result 'All SDK RtlUnwind declarations normalize to one exact four-parameter signature' ($ruCount -eq 4 -and $ru.declaration_count -ge 1 -and $ru.distinct_signature_count -eq 1) ('declarations=' + $ru.declaration_count)
  Record-Result 'winnt.h RtlUnwind alternative has four parameters and was explicitly compared' ($ruCount -eq 4 -and $ru.args.Contains('TargetFrame') -and $ru.args.Contains('TargetIp') -and $ru.args.Contains('ExceptionRecord') -and $ru.args.Contains('ReturnValue'))
  Record-Result 'SDK-owned EXCEPTION_RECORD, CONTEXT and UNWIND_HISTORY_TABLE declarations are present' ($exceptionRecordOwner -and $contextOwner -and $historyTableOwner)
  Record-Result 'RtlUnwindEx pointer contract is checked under the native 64-bit Windows ABI' ([IntPtr]::Size -eq 8 -and [Environment]::Is64BitProcess)
@@ -351,7 +358,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
   platform='Windows Server 2025';architecture='AMD64';windows_sdk_version=$sdkVersion;winnt_header_path=$header;winnt_header_sha256=$headerSha
   sdk_include_root=$sdkIncludeRoot;winternl_header_path=$winternlPath[0];winternl_header_sha256=$winternlSha
   exception_record_definition_header=$exceptionRecordOwner;context_definition_header=$contextOwner;unwind_history_table_definition_header=$historyTableOwner;pointer_width_bits=64
-  rtlunwindex_declaration=$ex.text;rtlunwindex_declaration_sha256=$rtlHash;rtlunwind_declaration=$ru.text;rtlunwind_declaration_sha256=$ruHash
+  rtlunwindex_declaration=$ex.text;rtlunwindex_declaration_sha256=$rtlHash;rtlunwindex_declaration_occurrence_count=$ex.declaration_count;rtlunwind_declaration=$ru.text;rtlunwind_declaration_sha256=$ruHash;rtlunwind_declaration_occurrence_count=$ru.declaration_count;declaration_signatures_consistent=($ex.distinct_signature_count -eq 1 -and $ru.distinct_signature_count -eq 1)
   api_selection='RtlUnwindEx';api_documented_import_dll='KERNEL32.dll';api_documented_import_symbol='RtlUnwindEx'
   final_pe_sha256=$peSha;image_size=$imageSize;import_directory_rva=('0x{0:X8}' -f $imp);import_directory_size=$impSize
   imported_dll='KERNEL32.dll';imported_symbols=@('RaiseException','RtlUnwindEx');iat_directory_rva=('0x{0:X8}' -f $iatRva);iat_directory_size=$iatSize
