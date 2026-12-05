@@ -383,7 +383,8 @@ def check_sdk_layout(header_path: Path, report: dict[str, Any]) -> None:
     require(report["dispatcher_context_declaration_count"] >= 1,
             "SDK AMD64 DispatcherContext declaration count is empty")
 def check_callsite(data: bytes, sections: list[dict[str, Any]], text: dict[str, Any],
-                   sidecar: dict[str, Any], expected_iat_rva: int, symbol: str) -> None:
+                   sidecar: dict[str, Any], expected_iat_rva: int, symbol: str,
+                   require_api_disabled: bool = True) -> None:
     offset = sidecar.get("callsite_code_offset")
     require(isinstance(offset, int) and 0 <= offset and offset + 6 <= text["virtual_size"],
             f"{symbol} callsite offset is outside .text")
