@@ -94,6 +94,49 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $pristineLedger=Get-Content -LiteralPath $pristineLedgerPath -Raw|ConvertFrom-Json
  $originalNative=Get-Content -LiteralPath $nativeManifestPath -Raw|ConvertFrom-Json
  if($pristineNative.text_sha256 -cne $pristineLedger.text_sha256 -or $pristineNative.text_sha256 -cne $originalNative.text_sha256 -or $pristineLedger.source_commit -cne $head){throw 'Pristine and handler-enabled DLLs do not share the same exact source/.text identity.'}
+ # Compiler finalization adds a Flags-0 .pdata/.xdata pair even when no HandlerMap is supplied.
+ # Reconstruct the documented five-section linked image by validating and stripping only those
+ # two final sections, then clear the Exception Directory and restore PE section accounting.
+ $pristineBytes=[IO.File]::ReadAllBytes($pristineDllPath)
+ $pristinePeOffset=[int](Read-U32 -Bytes $pristineBytes -Offset 0x3C)
+ $pristineOptional=$pristinePeOffset+24
+ $pristineSectionCount=[int](Read-U16 -Bytes $pristineBytes -Offset ($pristinePeOffset+6))
+ $pristineOptionalSize=[int](Read-U16 -Bytes $pristineBytes -Offset ($pristinePeOffset+20))
+ $pristineSectionTable=$pristineOptional+$pristineOptionalSize
+ if($pristineSectionCount -ne 7){throw "C2A pristine-strip expects compiler's exact 7-section integrated PE; found $pristineSectionCount"}
+ $pristineSections=@()
+ for($i=0;$i -lt $pristineSectionCount;$i++){
+  $h=$pristineSectionTable+($i*40)
+  $pristineSections+=,[pscustomobject]@{
+   header=$h;name=[Text.Encoding]::ASCII.GetString($pristineBytes,$h,8).Trim([char[]]@(0))
+   virtual_size=(Read-U32 -Bytes $pristineBytes -Offset ($h+8))
+   rva=(Read-U32 -Bytes $pristineBytes -Offset ($h+12))
+   raw_size=(Read-U32 -Bytes $pristineBytes -Offset ($h+16))
+   raw_pointer=(Read-U32 -Bytes $pristineBytes -Offset ($h+20))
+  }
+ }
+ $expectedSectionOrder=@('.text','.rdata','.idata','.reloc','.edata','.pdata','.xdata')
+ for($i=0;$i -lt 7;$i++){if($pristineSections[$i].name -cne $expectedSectionOrder[$i]){throw "C2A pristine-strip rejected section order at $i."}}
+ $pristineOriginalSections=@($pristineSections[0..4])
+ $pristineRawEnd=[UInt64]$pristineOriginalSections[4].raw_pointer+[UInt64]$pristineOriginalSections[4].raw_size
+ if($pristineRawEnd -gt [UInt64]$pristineBytes.Length -or $pristineRawEnd -gt [UInt64]$pristineSections[5].raw_pointer){throw 'C2A pristine-strip found overlapping or out-of-file appended .pdata.'}
+ $sectionAlignment=[UInt64](Read-U32 -Bytes $pristineBytes -Offset ($pristineOptional+32))
+ if($sectionAlignment -ne 0x1000){throw 'C2A pristine-strip requires the expected 0x1000 PE section alignment.'}
+ $highestVirtualEnd=[UInt64]0;$initializedRawBytes=[UInt64]0
+ foreach($section in $pristineOriginalSections){
+  $end=[UInt64]$section.rva+[UInt64]$section.virtual_size
+  if($end -gt $highestVirtualEnd){$highestVirtualEnd=$end}
+  if($section.name -cne '.text'){$initializedRawBytes += [UInt64]$section.raw_size}
+ }
+ $restoredSizeOfImage=[UInt64]([Math]::Ceiling([double]$highestVirtualEnd/[double]$sectionAlignment)*[double]$sectionAlignment)
+ $restoredInit=[UInt32]$initializedRawBytes
+ [Buffer]::BlockCopy([BitConverter]::GetBytes([UInt16]5),0,$pristineBytes,$pristinePeOffset+6,2)
+ [Buffer]::BlockCopy([BitConverter]::GetBytes($restoredInit),0,$pristineBytes,$pristineOptional+8,4)
+ [Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]$restoredSizeOfImage),0,$pristineBytes,$pristineOptional+56,4)
+ [Buffer]::BlockCopy([byte[]]::new(8),0,$pristineBytes,$pristineOptional+112+24,8)
+ [Array]::Clear($pristineBytes,$pristineSectionTable+(5*40),80)
+ [Array]::Resize([ref]$pristineBytes,[int]$pristineRawEnd)
+ [IO.File]::WriteAllBytes($pristineDllPath,$pristineBytes)
  & $encoder -ImagePath $pristineDllPath -LedgerPath $pristineLedgerPath -BinaryOutputPath $pristineSidecarPath -ManifestOutputPath $pristineUnwindManifestPath -ExpectedHeadSha $head -HandlerMapPath $handlerMapPath -ScopeMapPath $scopeMapPath -NativePersonalityManifestPath $pristineNativeManifestPath
  if(-not $? -or -not(Test-Path -LiteralPath $pristineSidecarPath -PathType Leaf) -or -not(Test-Path -LiteralPath $pristineUnwindManifestPath -PathType Leaf)){throw 'Standalone C2A unwind encoder did not produce sidecars for the pristine PE.'}
  & $integrator -ImagePath $pristineDllPath -LedgerPath $pristineLedgerPath -UnwindBinaryPath $pristineSidecarPath -UnwindManifestPath $pristineUnwindManifestPath -LinkMapOutputPath $pristineLinkMapPath -ExpectedHeadSha $head -NativePersonalityManifestPath $pristineNativeManifestPath
