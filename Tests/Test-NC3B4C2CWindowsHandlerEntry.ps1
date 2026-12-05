@@ -919,7 +919,7 @@ function Invoke-C2CDebuggedChild {
                             envelope_read_from_child_process=$true
                         }
                         $continueStatus=$dbgExceptionNotHandled
-                        $eventRecord.application_exception_forwarded=true
+                        $eventRecord['application_exception_forwarded'] = $true
                         $eventRecord.continue_status='0x80010001'
                     }
                     elseif(-not $firstChance -and $null -eq $lastChanceEvent){
@@ -930,7 +930,7 @@ function Invoke-C2CDebuggedChild {
                             forwarded_to_windows_as='DBG_EXCEPTION_NOT_HANDLED'
                         }
                         $continueStatus=$dbgExceptionNotHandled
-                        $eventRecord.application_exception_forwarded=true
+                        $eventRecord['application_exception_forwarded'] = $true
                         $eventRecord.continue_status='0x80010001'
                     }
                     else{throw 'C2C application exception was duplicated or delivered out of first-/last-chance order.'}
