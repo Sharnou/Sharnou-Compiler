@@ -315,14 +315,14 @@ fn CatchSiblingLow(int value) { return value + 103; }
 fn CleanupMetadataOnly(int value) { return value + 104; }
 '@
 $cases=@(
-    [pscustomobject]@{Name='reject callback with only three Pointer parameters';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord) { return 1; }'},
-    [pscustomobject]@{Name='reject Integer callback parameter';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, int EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }'},
-    [pscustomobject]@{Name='reject wrong callback parameter order';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer ContextRecord, pointer EstablisherFrame, pointer DispatcherContext) { return 1; }'},
-    [pscustomobject]@{Name='reject non-exported callback';Suffix='fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }'},
-    [pscustomobject]@{Name='reject wrong callback disposition';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 0; }'},
-    [pscustomobject]@{Name='reject absent callback declaration';Suffix=''},
-    [pscustomobject]@{Name='reject C1 leaf still mapped as EHANDLER';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }';MappedHandler='SharnouSehPersonality'},
-    [pscustomobject]@{Name='reject missing A landing-contract profile';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }';NoLanding=$true}
+    [pscustomobject]@{Name='reject callback with only three Pointer parameters';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord) { return 1; }';ExpectedError='B.2 nonleaf callback must declare exactly four Pointer parameters'},
+    [pscustomobject]@{Name='reject Integer callback parameter';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, int EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }';ExpectedError='B.2 callback parameters must be Pointer ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext in that exact order.'},
+    [pscustomobject]@{Name='reject wrong callback parameter order';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer ContextRecord, pointer EstablisherFrame, pointer DispatcherContext) { return 1; }';ExpectedError='B.2 callback parameters must be Pointer ExceptionRecord, EstablisherFrame, ContextRecord, DispatcherContext in that exact order.'},
+    [pscustomobject]@{Name='reject non-exported callback';Suffix='fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }';ExpectedError='B.2 nonleaf callback must be an explicit DLL export.'},
+    [pscustomobject]@{Name='reject wrong callback disposition';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 0; }';ExpectedError='B.2 callback must return the 32-bit EXCEPTION_CONTINUE_SEARCH value 1.'},
+    [pscustomobject]@{Name='reject absent callback declaration';Suffix='';ExpectedError='B.2 requires a declared SharnouSehPersonalityNonleaf callback function.'},
+    [pscustomobject]@{Name='reject C1 leaf still mapped as EHANDLER';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }';MappedHandler='SharnouSehPersonality';ExpectedError='B.2 EHANDLER map must target SharnouSehPersonalityNonleaf.'},
+    [pscustomobject]@{Name='reject missing A landing-contract profile';Suffix='export fn SharnouSehPersonalityNonleaf(pointer ExceptionRecord, pointer EstablisherFrame, pointer ContextRecord, pointer DispatcherContext) { return 1; }';NoLanding=$true;ExpectedError='-EnableNativeSehNonleafCallbackTest requires the DynamicLibrary C3.2.2-A landing-contract profile and all qualified C3.0/C3.1 prerequisites.'}
 )
 foreach($case in $cases){
     $src=Join-Path $build ('negative-'+[Guid]::NewGuid().ToString('N')+'.shar')
@@ -332,12 +332,21 @@ foreach($case in $cases){
     if($case.PSObject.Properties.Name -contains 'MappedHandler'){$negativeMap.handlers[0].handler_symbol=$case.MappedHandler}
     [IO.File]::WriteAllText($mapPath,($negativeMap|ConvertTo-Json -Depth 8),$utf8)
     [IO.File]::WriteAllText($src,($negativeBase+[string]$case.Suffix+$nl),$utf8)
-    $compilerArgs=@('-Source',$src,'-Output',$out,'-OutputKind','DynamicLibrary','-EnableNativeSehPersonality','-EnableNativeSehRaiseExceptionTest','-EnableNativeSehCatchTransferImportTest','-EnableNativeSehCatchScopeSelectionTest','-EnableNativeSehLandingContractTest','-EnableNativeSehNonleafCallbackTest','-UnwindHandlerMapPath',$mapPath,'-UnwindScopeMapPath',$scopeMapPath)
-    if($case.PSObject.Properties.Name -contains 'NoLanding' -and $case.NoLanding){$compilerArgs=@($compilerArgs|Where-Object {$_ -cne '-EnableNativeSehLandingContractTest'})}
     $rejected=$false;$reason=''
-    try{& $compiler @compilerArgs}catch{$rejected=$true;$reason=[string]$_.Exception.Message}
-    if($rejected -and -not(Test-Path -LiteralPath $out)){Record-Result $case.Name $true $reason}
-    else{if(Test-Path -LiteralPath $out){Remove-Item -LiteralPath $out -Force};Record-Result $case.Name $false 'Invalid B.2 signature/profile accepted or DLL emitted.'}
+    try{
+        if($case.PSObject.Properties.Name -contains 'NoLanding' -and $case.NoLanding){
+            & $compiler -Source $src -Output $out -OutputKind DynamicLibrary -EnableNativeSehPersonality -EnableNativeSehRaiseExceptionTest -EnableNativeSehCatchTransferImportTest -EnableNativeSehCatchScopeSelectionTest -EnableNativeSehNonleafCallbackTest -UnwindHandlerMapPath $mapPath -UnwindScopeMapPath $scopeMapPath
+        } else {
+            & $compiler -Source $src -Output $out -OutputKind DynamicLibrary -EnableNativeSehPersonality -EnableNativeSehRaiseExceptionTest -EnableNativeSehCatchTransferImportTest -EnableNativeSehCatchScopeSelectionTest -EnableNativeSehLandingContractTest -EnableNativeSehNonleafCallbackTest -UnwindHandlerMapPath $mapPath -UnwindScopeMapPath $scopeMapPath
+        }
+    }catch{$rejected=$true;$reason=[string]$_.Exception.Message}
+    $noOutput=-not(Test-Path -LiteralPath $out)
+    $expectedErrorMatched=$rejected -and $reason -ceq [string]$case.ExpectedError
+    if($expectedErrorMatched -and $noOutput){Record-Result $case.Name $true $reason}
+    else{
+        if(Test-Path -LiteralPath $out){Remove-Item -LiteralPath $out -Force}
+        Record-Result $case.Name $false ('Expected compiler diagnostic: '+[string]$case.ExpectedError+'; actual: '+$(if($rejected){$reason}else{'no compiler rejection'})+'; output_absent='+$noOutput)
+    }
     foreach($path in @($src,$out,$mapPath)){if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}}
 }
 
