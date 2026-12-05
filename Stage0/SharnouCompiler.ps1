@@ -2282,7 +2282,7 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 $idata = [byte[]]::new($idataLength)
 # DLL images have no OS imports in EXPORTED-1. The historical EXE import map is unchanged.
 $descriptorBase = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0x700 }
-$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary' -and $script:NativeSehRaiseExceptionTestEnabled) { 0x28 } elseif ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0xB4 }
+$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary' -and $script:NativeSehCatchTransferImportTestEnabled) { 0x28 } elseif ($script:OutputKind -eq 'DynamicLibrary' -and $script:NativeSehRaiseExceptionTestEnabled) { 0x28 } elseif ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0xB4 }
 if ($importDirectorySize -gt 0 -and ($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
 $importSets = @()
 if ($script:OutputKind -eq 'Executable') {
@@ -2334,9 +2334,31 @@ foreach ($set in $importSets) {
     }
 }
 }
-if ($script:NativeSehRaiseExceptionTestEnabled) {
-    # Dedicated opt-in DLL profile: one descriptor + null descriptor, one ILT entry,
-    # one writable IAT slot, and one import-by-name record. All unused .idata bytes stay zero.
+if ($script:NativeSehCatchTransferImportTestEnabled) {
+    # C3.0 opt-in DLL profile: one KERNEL32 descriptor, two named thunks,
+    # two IAT slots, one null descriptor and no other nonzero .idata bytes.
+    $dllNameOffset = 0x40
+    $raiseHintNameOffset = 0x60
+    $unwindHintNameOffset = 0x78
+    $iatOffset = 0xA0
+    $lookupOffset = 0xC0
+    Set-AsciiZ -Buffer $idata -Offset $dllNameOffset -Value 'KERNEL32.dll'
+    Set-U16 -Buffer $idata -Offset $raiseHintNameOffset -Value ([UInt16]0)
+    Set-AsciiZ -Buffer $idata -Offset ($raiseHintNameOffset + 2) -Value 'RaiseException'
+    Set-U16 -Buffer $idata -Offset $unwindHintNameOffset -Value ([UInt16]0)
+    Set-AsciiZ -Buffer $idata -Offset ($unwindHintNameOffset + 2) -Value 'RtlUnwindEx'
+    $raiseHintNameRva = [UInt32]([long]$idataRva + [long]$raiseHintNameOffset)
+    $unwindHintNameRva = [UInt32]([long]$idataRva + [long]$unwindHintNameOffset)
+    Set-U64 -Buffer $idata -Offset $lookupOffset -Value ([UInt64]$raiseHintNameRva)
+    Set-U64 -Buffer $idata -Offset ($lookupOffset + 8) -Value ([UInt64]$unwindHintNameRva)
+    Set-U64 -Buffer $idata -Offset $iatOffset -Value ([UInt64]$raiseHintNameRva)
+    Set-U64 -Buffer $idata -Offset ($iatOffset + 8) -Value ([UInt64]$unwindHintNameRva)
+    Set-U32 -Buffer $idata -Offset 0 -Value ([UInt32]([long]$idataRva + [long]$lookupOffset))
+    Set-U32 -Buffer $idata -Offset 12 -Value ([UInt32]([long]$idataRva + [long]$dllNameOffset))
+    Set-U32 -Buffer $idata -Offset 16 -Value ([UInt32]([long]$idataRva + [long]$iatOffset))
+}
+elseif ($script:NativeSehRaiseExceptionTestEnabled) {
+    # C2B.1 baseline remains byte-for-byte unchanged: one RaiseException import.
     $dllNameOffset = 0x40; $hintNameOffset = 0x60; $iatOffset = 0x80; $lookupOffset = 0xA0
     Set-AsciiZ -Buffer $idata -Offset $dllNameOffset -Value 'KERNEL32.dll'
     Set-U16 -Buffer $idata -Offset $hintNameOffset -Value ([UInt16]0)
@@ -2393,6 +2415,8 @@ if ($script:OutputKind -eq 'Executable' -or $script:NativeSehRaiseExceptionTestE
     Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
     if ($script:OutputKind -eq 'Executable') {
         Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x108
+    } elseif ($script:NativeSehCatchTransferImportTestEnabled) {
+        Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0xA0)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x18
     } else {
         Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x80)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x10
     }
@@ -2423,7 +2447,8 @@ $verifierPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools
 try {
     [System.IO.File]::WriteAllBytes($outputFullPath, $image)
     if (-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { throw "PE verifier is missing: $verifierPath" }
-    if ($script:OutputKind -eq 'DynamicLibrary' -and $script:NativeSehRaiseExceptionTestEnabled) { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport }
+    if ($script:OutputKind -eq 'DynamicLibrary' -and $script:NativeSehCatchTransferImportTestEnabled) { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest }
+    elseif ($script:OutputKind -eq 'DynamicLibrary' -and $script:NativeSehRaiseExceptionTestEnabled) { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport }
     elseif ($script:OutputKind -eq 'DynamicLibrary') { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary }
     else { & $verifierPath -Path $outputFullPath -ImageKind Executable }
 } catch {
@@ -2578,7 +2603,9 @@ try {
     $peExceptionIntegratorPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B3CPeExceptionIntegrate.ps1'))
     $unwindLinkMapPath = $outputFullPath + '.unwind-linkmap.json'
     if (-not (Test-Path -LiteralPath $peExceptionIntegratorPath -PathType Leaf)) { throw "NC.3B.3C PE exception integrator is missing: $peExceptionIntegratorPath" }
-    if ($script:NativeSehRaiseExceptionTestEnabled) {
+    if ($script:NativeSehCatchTransferImportTestEnabled) {
+        & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit -NativePersonalityManifestPath $nativeSehManifestPath -AllowNativeSehCatchTransferImportTest
+    } elseif ($script:NativeSehRaiseExceptionTestEnabled) {
         & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit -NativePersonalityManifestPath $nativeSehManifestPath -AllowNativeSehRaiseExceptionTestImport
     } else {
         & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit -NativePersonalityManifestPath $nativeSehManifestPath
