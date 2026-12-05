@@ -43,16 +43,16 @@ function Save-Json([string]$p,[object]$o){[IO.File]::WriteAllText($p,($o|Convert
 function Parse-SdkDeclaration([string]$HeaderText,[string]$Symbol){
  if([string]::IsNullOrWhiteSpace($HeaderText) -or [string]::IsNullOrWhiteSpace($Symbol)){throw 'SDK declaration parser received an empty input.'}
  $escaped=[regex]::Escape($Symbol)
- $pattern='(?is)\\bNTSYSAPI\\s+VOID\\s+NTAPI\\s+'+$escaped+'\\s*\\((?<parameters>.*?)\\)\\s*;'
+ $pattern='(?is)\bNTSYSAPI\s+VOID\s+NTAPI\s+'+$escaped+'\s*\((?<parameters>.*?)\)\s*;'
  $matches=[regex]::Matches($HeaderText,$pattern)
  if($matches.Count -ne 1){throw "Expected exactly one SDK NTSYSAPI VOID NTAPI $Symbol declaration; found $($matches.Count)."}
  $raw=$matches[0].Groups['parameters'].Value
- $raw=[regex]::Replace($raw,'(?m)/\\*.*?\\*/|//[^\\r\\n]*',' ')
- $raw=[regex]::Replace($raw,'(?i)\\b_(?:In|Out|Inout|In_opt|Out_opt|Inout_opt|Ret_maybenull|Must_inspect_result|When_)[A-Za-z0-9_]*\\b',' ')
- $raw=[regex]::Replace($raw,'\\s+',' ').Trim()
+ $raw=[regex]::Replace($raw,'(?m)/\*.*?\*/|//[^\r\n]*',' ')
+ $raw=[regex]::Replace($raw,'(?i)\b_(?:In|Out|Inout|In_opt|Out_opt|Inout_opt|Ret_maybenull|Must_inspect_result|When_)[A-Za-z0-9_]*\b',' ')
+ $raw=[regex]::Replace($raw,'\s+',' ').Trim()
  $parts=@($raw.Split(',')|ForEach-Object {$_.Trim()}|Where-Object {$_})
  if($parts.Count -eq 1 -and $parts[0] -eq 'VOID'){$parts=@()}
- if($parts.Count -eq 0 -or ($parts|Where-Object {$_ -notmatch '^(?:PVOID|PEXCEPTION_RECORD|PCONTEXT|PUNWIND_HISTORY_TABLE)\\s+[A-Za-z_][A-Za-z0-9_]*function Invoke-Compiler([string]$src,[string]$out,[switch]$personality,[switch]$raise,[switch]$c3,[string]$hm='',[string]$sm=''){
+ if($parts.Count -eq 0 -or ($parts|Where-Object {$_ -notmatch '^(?:PVOID|PEXCEPTION_RECORD|PCONTEXT|PUNWIND_HISTORY_TABLE)\s+[A-Za-z_][A-Za-z0-9_]*function Invoke-Compiler([string]$src,[string]$out,[switch]$personality,[switch]$raise,[switch]$c3,[string]$hm='',[string]$sm=''){
  $p=@{Source=$src;Output=$out;OutputKind='DynamicLibrary'}
  if($personality){$p.EnableNativeSehPersonality=$true};if($raise){$p.EnableNativeSehRaiseExceptionTest=$true};if($c3){$p.EnableNativeSehCatchTransferImportTest=$true}
  if($hm){$p.UnwindHandlerMapPath=$hm};if($sm){$p.UnwindScopeMapPath=$sm}
