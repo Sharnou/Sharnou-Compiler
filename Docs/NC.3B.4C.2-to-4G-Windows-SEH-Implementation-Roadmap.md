@@ -1,12 +1,12 @@
 # NC.3B.4C.2 through NC.3B.4G — Windows x64 SEH implementation and qualification roadmap
 
-**Status:** NEXT-MILESTONE PLAN GENERATED; C1 IS WINDOWS-CI-QUALIFIED; C2 NOT STARTED  
+**Status:** C1 IS WINDOWS-CI-QUALIFIED; C2A IS THE NEXT IMPLEMENTATION GATE; C2B/C ARE BLOCKED  
 **Repository:** Sharnou/Sharnou-Compiler  
 **Roadmap base:** NC.3B.4C.1 exact candidate `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`  
 **C1 PR:** [#172](https://github.com/Sharnou/Sharnou-Compiler/pull/172), OPEN / DRAFT / UNMERGED  
 **Normative architecture:** [NC.3B.4A](NC.3B.4A-Windows-SEH-Architecture-and-Normative-Specification.md)
 
-This document defines the next eight independently gated milestones. It does not implement native dispatch, catch transfer, cleanup, exception-object ownership, or cross-module propagation. Each milestone requires its own feature branch, PR, exact-head Windows qualification and evidence review before its successor is eligible.
+This document records the C1-qualified baseline and the remaining staged, independently gated milestones. It does not implement native dispatch, catch transfer, cleanup, exception-object ownership, or cross-module propagation. Each milestone requires its own feature branch, PR, exact-head Windows qualification and evidence review before its successor is eligible.
 
 ## 1. Current qualified baseline
 
@@ -50,7 +50,7 @@ The complete evidence is in PR #172 and artifact 15908777508. These counts quali
 ## 2.1 NC.3B.4C.2A - Bind the C1 personality leaf as an approved EHANDLER target
 
 **Tracking:** [Issue #181](https://github.com/Sharnou/Sharnou-Compiler/issues/181)  
-**Parent:** exact qualified C1 head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01).  
+**Parent:** exact qualified C1 head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`.  
 **Status:** NOT STARTED; blocks C2B and C2C.
 
 ### Audit finding
@@ -105,7 +105,7 @@ C2B does not qualify handler invocation, catch transfer or cleanup. Those belong
 ### Implementation
 
 - Add a C2C-only opt-in breakpoint instrumentation profile on top of C2A and C2B. Keep the C1 direct ABI test intact and continue testing it as a predecessor.
-- Use the 4A controlled software-exception contract: application code `0xE0530001`, noncontinuable flag, three bounded ULONG_PTR information arguments, ABI tag `0x534841524E4F5531`, test-only envelope pointer and generation cookie. The C2 envelope is diagnostic scaffolding only; it is not the production 4D object.
+- Invoke the C2B-generated RaiseException export while its generated Sharnou EHANDLER owner frame remains active. Use the 4A controlled software-exception contract: application code `0xE0530001`, noncontinuable flag, three bounded ULONG_PTR information arguments, ABI tag `0x534841524E4F5531`, test-only child-local envelope pointer and generation cookie. The C2 envelope is diagnostic scaffolding only; it is not the production 4D object. Parent-side P/Invoke is not an acceptable substitute.
 - The C2 personality still returns only `ExceptionContinueSearch`. It must not select a catch, initiate unwind, run cleanup, or retain pointers to OS-owned structures.
 - Preferred proof mechanism: a test-only breakpoint instruction at the generated personality entry, followed by the exact C1 ContinueSearch return. Launch the child fixture under a parent debugger using documented Windows debug-process/event APIs. Pass the original application exception through with DBG_EXCEPTION_NOT_HANDLED so Windows performs frame search. When the C2 personality-entry breakpoint arrives, verify its exception address equals loaded image base + the independently parsed personality RVA, then consume only that breakpoint with DBG_CONTINUE so the generated personality resumes after INT 3 and returns ContinueSearch. Record the later last-chance/unhandled event and child exit. Filter process-start/loader breakpoints and unrelated events by event code, thread and exact address. Never mark the original RaiseException event handled. This proves the OS entered the generated frame-based handler without manually calling it or substituting VEH.
 - The breakpoint leaf is strictly test-only and must be absent from the production/default personality profile. It must preserve the same register/stack leaf constraints and use exact raw-byte ownership checks.
