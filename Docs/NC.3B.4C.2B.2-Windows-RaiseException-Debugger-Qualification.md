@@ -31,6 +31,8 @@ The parent records its own PID and creates two isolated child PowerShell process
 
 The parent receives events only for that new child process. It uses `WaitForDebugEvent`, `ContinueDebugEvent`, and `ReadProcessMemory`; it does not attach to unrelated processes, launch an external debugger, invoke a VEH, or call RaiseException from the parent.
 
+The raising child does not call the export through a managed .NET delegate. It creates a suspended native worker thread with `CreateThread` and a fixed, test-only 24-byte x64 leaf tail-call adapter. The adapter reads the four argument slots and owner function pointer from a child-local call specification, then tail-jumps directly to the loaded `PersonalityHandlerOwner` export. It preserves `RSP`, does not allocate a frame, and does not modify nonvolatile registers; consequently there is no synthetic adapter frame without `.pdata`/UNWIND_INFO for Windows to traverse. The target owner's real compiler-emitted unwind metadata remains the frame record used by Windows. The small adapter is allocated RW, populated, changed to RX, and instruction-cache-flushed before the worker is resumed. Its exact bytes are SHA-256-pinned in the evidence schema (`f656696842c9f5b88394e1b0c2e49cb7f753e04baf6a7d81fdc4f813fd6b7251`). The worker thread ID must match the first- and last-chance event thread IDs. The adapter exists only in the test child; it is not emitted into the compiler or DLL.
+
 The test reads the public Windows SDK x64 `DEBUG_EVENT`, `EXCEPTION_DEBUG_INFO`, and `EXCEPTION_RECORD64` layout. The 64-bit `DEBUG_EVENT` buffer is 176 bytes; its aligned union begins at offset 16; the 152-byte `EXCEPTION_RECORD64` is followed by `dwFirstChance` at offset 168. The code reads only the documented fields: event code/process/thread IDs; exception code, flags, address, parameter count and ULONG_PTR information; first/last-chance indicator; DLL image base; and child exit code. No undocumented dispatcher-context or runtime-private layout is read.
 
 The compiler-emitted `RaiseException` callsite supplies `dwExceptionFlags=0x00000001` (`EXCEPTION_NONCONTINUABLE`). In the Windows Server 2025 debugger event, the observed `EXCEPTION_RECORD.ExceptionFlags` is `0x00000081`: bit `0x1` remains the noncontinuable flag, while Windows also sets `EXCEPTION_SOFTWARE_ORIGINATE` (`0x80`), which Microsoft documents as reserved for system use. The test deliberately distinguishes the API input flags from the flags observed after Windows has formed the exception record; it does not incorrectly require the debugger record to equal the raw API argument.
@@ -60,7 +62,8 @@ The closed evidence schema records:
 - exact source/workflow head and C2B.1 parent;
 - final PE SHA-256, HandlerRVA, import identity and IAT RVA;
 - no-raise control process result;
-- child PID, application exception thread ID, first-chance and last-chance records;
+- child PID, application exception thread ID, native worker thread ID, first-chance and last-chance records;
+- exact 24-byte native leaf tail-call adapter length and pinned SHA-256;
 - argument values and the envelope bytes read from the child;
 - actual loaded module base/path and `SizeOfImage`; `PersonalityHandlerOwner` export RVA/address and invocation request; resolved IAT target; parent/child process IDs;
 - per-event continuation status and success;
