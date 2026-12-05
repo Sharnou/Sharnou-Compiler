@@ -1,0 +1,635 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/nc3b4c31-catch-scope-selection-evidence-v1.schema.json",
+  "title": "NC.3B.4C.3.1 Windows Catch-Scope Selection Evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "milestone",
+    "source_commit",
+    "workflow_commit",
+    "qualified_c3_0_parent_commit",
+    "qualified_c2c_parent_commit",
+    "c3_0_report_sha256",
+    "c3_0_final_pe_sha256",
+    "platform",
+    "architecture",
+    "windows_sdk_version",
+    "winnt_header_path",
+    "winnt_header_sha256",
+    "dispatcher_context_signature",
+    "dispatcher_context_signature_sha256",
+    "dispatcher_context_declaration_count",
+    "dispatcher_context_size_bytes",
+    "dispatcher_context_fields",
+    "dispatcher_context_offsets",
+    "final_pe_sha256",
+    "image_size",
+    "imported_dll",
+    "imported_symbols",
+    "import_directory_rva",
+    "import_directory_size",
+    "iat_rva",
+    "iat_directory_size",
+    "raiseexception_iat_rva",
+    "rtlunwindex_iat_rva",
+    "live_iat_resolution",
+    "owner_symbol",
+    "owner_function_id",
+    "owner_function_begin_rva",
+    "owner_function_end_rva",
+    "function_entry_rva",
+    "handler_rva",
+    "handler_data_rva",
+    "handler_data_size_bytes",
+    "handler_data_sha256",
+    "handler_scope_count",
+    "personality_leaf_bytes_hex",
+    "target_module_base_hex",
+    "child_process_id",
+    "worker_thread_id",
+    "callback_exception_record_pointer_hex",
+    "callback_establisher_frame_hex",
+    "callback_context_record_pointer_hex",
+    "callback_dispatcher_context_pointer_hex",
+    "callback_context_record_sha256_before",
+    "callback_context_record_sha256_after",
+    "callback_context_record_unchanged",
+    "dispatcher_context_record_sha256_before",
+    "dispatcher_context_record_sha256_after",
+    "dispatcher_context_record_unchanged",
+    "dispatcher_control_pc_hex",
+    "dispatcher_control_pc_rva",
+    "dispatcher_image_base_hex",
+    "dispatcher_function_entry_hex",
+    "dispatcher_establisher_frame_hex",
+    "dispatcher_target_ip_hex",
+    "dispatcher_context_record_hex",
+    "dispatcher_language_handler_hex",
+    "dispatcher_handler_data_hex",
+    "dispatcher_history_table_hex",
+    "dispatcher_scope_index",
+    "remote_handler_data_sha256",
+    "callback_rax_at_observation",
+    "callback_rip_at_observation",
+    "callback_rsp_at_observation",
+    "callback_return_disposition",
+    "selected_scope_index",
+    "selected_function_symbol",
+    "selected_function_id",
+    "selected_handler_begin_rva",
+    "selected_handler_end_rva",
+    "target_frame_candidate_hex",
+    "target_ip_candidate_hex",
+    "selector_decision",
+    "selector_tie_break",
+    "selector_evaluation_environment",
+    "callback_entry_trap_consumed",
+    "continue_search_last_chance_observed",
+    "original_raiseexception_first_chance_observed",
+    "child_exit_code",
+    "mutation_rejections",
+    "mutation_cases",
+    "passed",
+    "failed",
+    "total",
+    "assertions",
+    "api_invocation_enabled",
+    "api_executed",
+    "context_modified",
+    "set_thread_context_called",
+    "transfer_performed",
+    "catch_code_executed",
+    "cleanup_executed",
+    "handler_data_write_occurred",
+    "target_image_modified",
+    "exception_object_lifecycle_enabled",
+    "cpuid_executed",
+    "xgetbv_executed",
+    "result"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "milestone": {
+      "const": "NC.3B.4C.3.1"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "workflow_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "qualified_c3_0_parent_commit": {
+      "const": "db0732c287f7739007eaa447ae27bef44b52fe9f"
+    },
+    "qualified_c2c_parent_commit": {
+      "const": "2035d416bc5997175ad9a6f126fd1832d0db5dd9"
+    },
+    "c3_0_report_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "c3_0_final_pe_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "platform": {
+      "const": "Windows Server 2025"
+    },
+    "architecture": {
+      "const": "AMD64"
+    },
+    "windows_sdk_version": {
+      "const": "10.0.26100.0"
+    },
+    "winnt_header_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "winnt_header_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "dispatcher_context_signature": {
+      "type": "string",
+      "minLength": 80
+    },
+    "dispatcher_context_signature_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "dispatcher_context_declaration_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+    },
+    "dispatcher_context_size_bytes": {
+      "const": 80
+    },
+    "dispatcher_context_fields": {
+      "type": "array",
+      "minItems": 11,
+      "maxItems": 11,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type",
+          "offset",
+          "size"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "ControlPc",
+              "ImageBase",
+              "FunctionEntry",
+              "EstablisherFrame",
+              "TargetIp",
+              "ContextRecord",
+              "LanguageHandler",
+              "HandlerData",
+              "HistoryTable",
+              "ScopeIndex",
+              "Fill0"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 76
+          },
+          "size": {
+            "type": "integer",
+            "enum": [
+              4,
+              8
+            ]
+          }
+        }
+      }
+    },
+    "dispatcher_context_offsets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ControlPc",
+        "ImageBase",
+        "FunctionEntry",
+        "EstablisherFrame",
+        "TargetIp",
+        "ContextRecord",
+        "LanguageHandler",
+        "HandlerData",
+        "HistoryTable",
+        "ScopeIndex",
+        "Fill0"
+      ],
+      "properties": {
+        "ControlPc": {
+          "const": 0
+        },
+        "ImageBase": {
+          "const": 8
+        },
+        "FunctionEntry": {
+          "const": 16
+        },
+        "EstablisherFrame": {
+          "const": 24
+        },
+        "TargetIp": {
+          "const": 32
+        },
+        "ContextRecord": {
+          "const": 40
+        },
+        "LanguageHandler": {
+          "const": 48
+        },
+        "HandlerData": {
+          "const": 56
+        },
+        "HistoryTable": {
+          "const": 64
+        },
+        "ScopeIndex": {
+          "const": 72
+        },
+        "Fill0": {
+          "const": 76
+        }
+      }
+    },
+    "final_pe_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "image_size": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295
+    },
+    "imported_dll": {
+      "const": "KERNEL32.dll"
+    },
+    "imported_symbols": {
+      "const": [
+        "RaiseException",
+        "RtlUnwindEx"
+      ]
+    },
+    "import_directory_rva": {
+      "$ref": "#/$defs/rva"
+    },
+    "import_directory_size": {
+      "const": 40
+    },
+    "iat_rva": {
+      "$ref": "#/$defs/rva"
+    },
+    "iat_directory_size": {
+      "const": 24
+    },
+    "raiseexception_iat_rva": {
+      "$ref": "#/$defs/rva"
+    },
+    "rtlunwindex_iat_rva": {
+      "$ref": "#/$defs/rva"
+    },
+    "live_iat_resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module_base_hex",
+        "raise_iat_slot_address_hex",
+        "unwind_iat_slot_address_hex",
+        "raise_iat_target_hex",
+        "unwind_iat_target_hex",
+        "kernel32_raise_export_hex",
+        "kernel32_unwind_export_hex",
+        "verified"
+      ],
+      "properties": {
+        "module_base_hex": {
+          "$ref": "#/$defs/address"
+        },
+        "raise_iat_slot_address_hex": {
+          "$ref": "#/$defs/address"
+        },
+        "unwind_iat_slot_address_hex": {
+          "$ref": "#/$defs/address"
+        },
+        "raise_iat_target_hex": {
+          "$ref": "#/$defs/address"
+        },
+        "unwind_iat_target_hex": {
+          "$ref": "#/$defs/address"
+        },
+        "kernel32_raise_export_hex": {
+          "$ref": "#/$defs/address"
+        },
+        "kernel32_unwind_export_hex": {
+          "$ref": "#/$defs/address"
+        },
+        "verified": {
+          "const": true
+        }
+      }
+    },
+    "owner_symbol": {
+      "const": "PersonalityHandlerOwner"
+    },
+    "owner_function_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner_function_begin_rva": {
+      "$ref": "#/$defs/rva"
+    },
+    "owner_function_end_rva": {
+      "$ref": "#/$defs/rva"
+    },
+    "function_entry_rva": {
+      "$ref": "#/$defs/rva"
+    },
+    "handler_rva": {
+      "$ref": "#/$defs/rva"
+    },
+    "handler_data_rva": {
+      "$ref": "#/$defs/rva"
+    },
+    "handler_data_size_bytes": {
+      "const": 160
+    },
+    "handler_data_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "handler_scope_count": {
+      "const": 4
+    },
+    "personality_leaf_bytes_hex": {
+      "const": "b801000000ccc3"
+    },
+    "target_module_base_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "child_process_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "worker_thread_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "callback_exception_record_pointer_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "callback_establisher_frame_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "callback_context_record_pointer_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "callback_dispatcher_context_pointer_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "callback_context_record_sha256_before": {
+      "$ref": "#/$defs/sha256"
+    },
+    "callback_context_record_sha256_after": {
+      "$ref": "#/$defs/sha256"
+    },
+    "callback_context_record_unchanged": {
+      "const": true
+    },
+    "dispatcher_control_pc_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "dispatcher_control_pc_rva": {
+      "$ref": "#/$defs/rva"
+    },
+    "dispatcher_image_base_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "dispatcher_function_entry_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "dispatcher_establisher_frame_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "dispatcher_target_ip_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "dispatcher_context_record_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "dispatcher_language_handler_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "dispatcher_handler_data_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "dispatcher_history_table_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "dispatcher_scope_index": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4096
+    },
+    "remote_handler_data_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "callback_rax_at_observation": {
+      "const": "0x0000000000000001"
+    },
+    "callback_rip_at_observation": {
+      "$ref": "#/$defs/address"
+    },
+    "callback_rsp_at_observation": {
+      "$ref": "#/$defs/address"
+    },
+    "callback_return_disposition": {
+      "const": "ExceptionContinueSearch"
+    },
+    "selected_scope_index": {
+      "const": 2
+    },
+    "selected_function_symbol": {
+      "const": "CatchSiblingLow"
+    },
+    "selected_function_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "selected_handler_begin_rva": {
+      "$ref": "#/$defs/rva"
+    },
+    "selected_handler_end_rva": {
+      "$ref": "#/$defs/rva"
+    },
+    "target_frame_candidate_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "target_ip_candidate_hex": {
+      "$ref": "#/$defs/address"
+    },
+    "selector_decision": {
+      "const": "CANDIDATE_SELECTED"
+    },
+    "selector_tie_break": {
+      "const": "MAXIMUM_LEXICAL_DEPTH_THEN_MINIMUM_SIBLING_ORDER"
+    },
+    "selector_evaluation_environment": {
+      "const": "READ_ONLY_DEBUGGER_OBSERVER_WHILE_REAL_EHANDLER_CALLBACK_IS_SUSPENDED"
+    },
+    "callback_entry_trap_consumed": {
+      "const": true
+    },
+    "continue_search_last_chance_observed": {
+      "const": true
+    },
+    "original_raiseexception_first_chance_observed": {
+      "const": true
+    },
+    "child_exit_code": {
+      "const": "0xE0530001"
+    },
+    "mutation_rejections": {
+      "type": "integer",
+      "minimum": 20
+    },
+    "mutation_cases": {
+      "type": "array",
+      "minItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "rejected",
+          "reason"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rejected": {
+            "const": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "passed": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "failed": {
+      "const": 0
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "assertions": {
+      "type": "array",
+      "minItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "result",
+          "detail"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result": {
+            "const": "PASS"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "api_invocation_enabled": {
+      "const": false
+    },
+    "api_executed": {
+      "const": false
+    },
+    "context_modified": {
+      "const": false
+    },
+    "set_thread_context_called": {
+      "const": false
+    },
+    "transfer_performed": {
+      "const": false
+    },
+    "catch_code_executed": {
+      "const": false
+    },
+    "cleanup_executed": {
+      "const": false
+    },
+    "handler_data_write_occurred": {
+      "const": false
+    },
+    "target_image_modified": {
+      "const": false
+    },
+    "exception_object_lifecycle_enabled": {
+      "const": false
+    },
+    "cpuid_executed": {
+      "const": false
+    },
+    "xgetbv_executed": {
+      "const": false
+    },
+    "result": {
+      "const": "PASS_C31_CATCH_SCOPE_SELECTION"
+    },
+    "dispatcher_context_record_sha256_before": {
+      "$ref": "#/$defs/sha256"
+    },
+    "dispatcher_context_record_sha256_after": {
+      "$ref": "#/$defs/sha256"
+    },
+    "dispatcher_context_record_unchanged": {
+      "const": true
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "address": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    }
+  }
+}

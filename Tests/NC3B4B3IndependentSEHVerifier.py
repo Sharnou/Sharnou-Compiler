@@ -522,10 +522,17 @@ def verify_native_personality_leaf(image: PEImage, ledger: dict[str, Any], nativ
     require(isinstance(start, int) and isinstance(end, int) and 0 <= start < end <= len(text_bytes), "ownership ledger: invalid personality leaf range")
     require(leaf.get("kind") == "native_seh_personality_leaf" and metadata.get("kind") == "native_seh_personality_leaf", "native personality manifest/ledger: wrong leaf kind")
     require(metadata.get("code_start_offset") == start and metadata.get("code_end_offset") == end, "native personality manifest: leaf range mismatch")
-    require(metadata.get("size_bytes") == end - start == 6, "native personality manifest: personality leaf size must be exactly six bytes")
-    expected = bytes.fromhex("b801000000c3")
+    observer = native_manifest.get("catch_scope_selection_test_enabled") is True
+    if observer:
+        require(native_manifest.get("direct_callback_test_profile") == "ENABLED_BY_TEST_ONLY",
+                "C3.1 observer personality is not explicitly test-only")
+        expected = bytes.fromhex("b801000000ccc3")
+    else:
+        expected = bytes.fromhex("b801000000c3")
+    require(metadata.get("size_bytes") == end - start == len(expected),
+            "native personality manifest: personality leaf size differs from its explicitly admitted profile")
     actual = checked_slice(text_bytes, start, end - start, "native personality leaf code")
-    require(actual == expected, "raw PE .text: personality leaf bytes differ from fixed ContinueSearch implementation")
+    require(actual == expected, "raw PE .text: personality leaf bytes differ from the manifest-selected fixed implementation")
     require(metadata.get("bytes_hex") == expected.hex(), "native personality manifest: bytes_hex mismatch")
     require(metadata.get("sha256") == sha256(expected) == sha256(actual), "native personality manifest: leaf SHA-256 mismatch")
     expected_rva = image.text.virtual_address + start
@@ -535,10 +542,12 @@ def verify_native_personality_leaf(image: PEImage, ledger: dict[str, Any], nativ
     for prop in ("no_call", "no_stack_adjustment", "no_nonvolatile_clobber", "win64_native_leaf"):
         require(prop in properties, f"ownership ledger: personality leaf lacks {prop}")
     for runtime in image.functions():
-        require(runtime.end <= expected_rva or runtime.begin >= expected_rva + 6, "PE .pdata: personality leaf unexpectedly intersects a RUNTIME_FUNCTION entry")
-    raw_offset = image.rva_to_offset(expected_rva, 6, image.text)
-    require(checked_slice(image.data, raw_offset, 6, "raw PE personality leaf") == expected, "raw PE personality leaf bytes mismatch")
-    return leaf | {"rva": expected_rva, "size_bytes": 6, "sha256": sha256(expected)}
+        require(runtime.end <= expected_rva or runtime.begin >= expected_rva + len(expected),
+                "PE .pdata: personality leaf unexpectedly intersects a RUNTIME_FUNCTION entry")
+    raw_offset = image.rva_to_offset(expected_rva, len(expected), image.text)
+    require(checked_slice(image.data, raw_offset, len(expected), "raw PE personality leaf") == expected,
+            "raw PE personality leaf bytes mismatch")
+    return leaf | {"rva": expected_rva, "size_bytes": len(expected), "sha256": sha256(expected)}
 
 
 def run_native_personality_mutation_tests(

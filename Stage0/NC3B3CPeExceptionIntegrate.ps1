@@ -7,7 +7,8 @@ param(
     [Parameter(Mandatory=$true)][string]$LinkMapOutputPath,
     [string]$ExpectedHeadSha='',
     [string]$NativePersonalityManifestPath='',
-    [switch]$AllowNativeSehRaiseExceptionTestImport
+    [switch]$AllowNativeSehRaiseExceptionTestImport,
+    [switch]$AllowNativeSehCatchTransferImportTest
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -52,7 +53,9 @@ function Get-NC3B3CApprovedNativePersonalityLeaf {
     $ledgerLeaf=@($Ledger.leaf_ranges|Where-Object {[string]$_.symbol -ceq 'SharnouSehPersonality'})
     if($ledgerLeaf.Count -ne 1){Stop-NC3B3C 'ownership ledger must contain exactly one SharnouSehPersonality leaf range'}
     $m=$manifestLeaf[0];$leaf=$ledgerLeaf[0];$start=[Int64]$leaf.code_start_offset;$end=[Int64]$leaf.code_end_offset
-    $expected=[byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3);$expectedHex='b801000000c3'
+    $selectionObserver=[bool]$nativeManifest.catch_scope_selection_test_enabled
+    if($selectionObserver){$expected=[byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xCC,0xC3);$expectedHex='b801000000ccc3'}
+    else{$expected=[byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3);$expectedHex='b801000000c3'}
     if([string]$leaf.kind -cne 'native_seh_personality_leaf' -or $start -lt 0 -or $end -le $start -or $end -gt $TextRaw.Length){Stop-NC3B3C 'ownership ledger personality leaf kind/range is invalid'}
     if([Int64]$m.code_start_offset -ne $start -or [Int64]$m.code_end_offset -ne $end -or [int]$m.size_bytes -ne ($end-$start) -or [UInt32]$m.rva -ne ([UInt64]$TextRva+[UInt64]$start)){Stop-NC3B3C 'native personality manifest range/RVA differs from the ownership leaf'}
     if([string]$m.kind -cne 'native_seh_personality_leaf' -or [string]$m.bytes_hex -cne $expectedHex -or [string]$m.sha256 -cne (Get-NC3B3CSha256 -Bytes $expected)){Stop-NC3B3C 'native personality manifest does not describe the fixed ContinueSearch leaf'}
@@ -390,7 +393,8 @@ try {
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($tempMap))|Out-Null
     [IO.File]::WriteAllBytes($tempImage,$finalImage)
     if(-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { Stop-NC3B3C 'existing PE verifier is missing' }
-    if($imageKind -ceq 'DynamicLibrary' -and $AllowNativeSehRaiseExceptionTestImport) { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport }
+    if($imageKind -ceq 'DynamicLibrary' -and $AllowNativeSehCatchTransferImportTest) { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest }
+    elseif($imageKind -ceq 'DynamicLibrary' -and $AllowNativeSehRaiseExceptionTestImport) { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport }
     elseif($imageKind -ceq 'DynamicLibrary') { & $verifierPath -Path $tempImage -ImageKind DynamicLibrary }
     else { & $verifierPath -Path $tempImage -ImageKind Executable }
     [IO.File]::WriteAllText($tempMap,$linkMapJson,[Text.UTF8Encoding]::new($false))

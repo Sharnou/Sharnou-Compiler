@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/NC3B4C3ApiImportAdmission-Evidence-v1.schema.json",
+  "title": "NC.3B.4C.3.0 Windows SDK and RtlUnwindEx import admission evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "milestone",
+    "source_commit",
+    "workflow_commit",
+    "qualified_parent_c2c",
+    "platform",
+    "architecture",
+    "windows_sdk_version",
+    "winnt_header_path",
+    "winnt_header_sha256",
+    "rtlunwindex_declaration",
+    "rtlunwindex_declaration_sha256",
+    "rtlunwind_declaration",
+    "rtlunwind_declaration_sha256",
+    "api_selection",
+    "api_documented_import_dll",
+    "api_documented_import_symbol",
+    "final_pe_sha256",
+    "image_size",
+    "import_directory_rva",
+    "import_directory_size",
+    "imported_dll",
+    "imported_symbols",
+    "iat_directory_rva",
+    "iat_directory_size",
+    "raiseexception_iat_rva",
+    "rtlunwindex_iat_rva",
+    "loaded_module_base_hex",
+    "raiseexception_iat_slot_address_hex",
+    "rtlunwindex_iat_slot_address_hex",
+    "loaded_address_values_invalidated_after_freelibrary",
+    "raiseexception_iat_target_hex",
+    "rtlunwindex_iat_target_hex",
+    "kernel32_raiseexception_export_hex",
+    "kernel32_rtlunwindex_export_hex",
+    "raise_callsite_report_sha256",
+    "rtlunwindex_callsite_report_sha256",
+    "raw_import_layout_verified",
+    "live_iat_resolution_verified",
+    "api_invocation_enabled",
+    "api_executed",
+    "catch_scope_selection_enabled",
+    "catch_transfer_enabled",
+    "cleanup_execution_enabled",
+    "exception_object_lifecycle_enabled",
+    "cpuid_executed",
+    "xgetbv_executed",
+    "default_dynamic_library_no_import_verified",
+    "c2b1_single_import_profile_preserved",
+    "mutation_rejections",
+    "passed",
+    "failed",
+    "total",
+    "assertions",
+    "result",
+    "sdk_include_root",
+    "winternl_header_path",
+    "winternl_header_sha256",
+    "exception_record_definition_header",
+    "context_definition_header",
+    "unwind_history_table_definition_header",
+    "pointer_width_bits",
+    "c2c_report_sha256",
+    "c2b1_single_import_pe_sha256",
+    "default_dynamic_library_sha256",
+    "default_dynamic_library_repeat_sha256",
+    "rtlunwindex_declaration_occurrence_count",
+    "rtlunwind_declaration_occurrence_count",
+    "rtlunwindex_typed_history_occurrence_count",
+    "rtlunwindex_opaque_history_occurrence_count",
+    "rtlunwindex_signature_variant_count",
+    "declaration_abi_consistent"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "milestone": {
+      "const": "NC.3B.4C.3.0"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "workflow_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "qualified_parent_c2c": {
+      "const": "2035d416bc5997175ad9a6f126fd1832d0db5dd9"
+    },
+    "platform": {
+      "const": "Windows Server 2025"
+    },
+    "architecture": {
+      "const": "AMD64"
+    },
+    "windows_sdk_version": {
+      "const": "10.0.26100.0"
+    },
+    "winnt_header_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "winnt_header_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "rtlunwindex_declaration": {
+      "type": "string",
+      "minLength": 40
+    },
+    "rtlunwindex_declaration_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "rtlunwind_declaration": {
+      "type": "string",
+      "minLength": 30
+    },
+    "rtlunwind_declaration_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "api_selection": {
+      "const": "RtlUnwindEx"
+    },
+    "api_documented_import_dll": {
+      "const": "KERNEL32.dll"
+    },
+    "api_documented_import_symbol": {
+      "const": "RtlUnwindEx"
+    },
+    "final_pe_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "image_size": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "import_directory_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "import_directory_size": {
+      "const": 40
+    },
+    "imported_dll": {
+      "const": "KERNEL32.dll"
+    },
+    "imported_symbols": {
+      "const": [
+        "RaiseException",
+        "RtlUnwindEx"
+      ]
+    },
+    "iat_directory_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "iat_directory_size": {
+      "const": 24
+    },
+    "raiseexception_iat_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "rtlunwindex_iat_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "loaded_module_base_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "raiseexception_iat_target_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "rtlunwindex_iat_target_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "kernel32_raiseexception_export_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "kernel32_rtlunwindex_export_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "raise_callsite_report_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "rtlunwindex_callsite_report_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "raw_import_layout_verified": {
+      "const": true
+    },
+    "live_iat_resolution_verified": {
+      "const": true
+    },
+    "api_invocation_enabled": {
+      "const": false
+    },
+    "api_executed": {
+      "const": false
+    },
+    "catch_scope_selection_enabled": {
+      "const": false
+    },
+    "catch_transfer_enabled": {
+      "const": false
+    },
+    "cleanup_execution_enabled": {
+      "const": false
+    },
+    "exception_object_lifecycle_enabled": {
+      "const": false
+    },
+    "cpuid_executed": {
+      "const": false
+    },
+    "xgetbv_executed": {
+      "const": false
+    },
+    "default_dynamic_library_no_import_verified": {
+      "const": true
+    },
+    "c2b1_single_import_profile_preserved": {
+      "const": true
+    },
+    "passed": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "failed": {
+      "const": 0
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "assertions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "result",
+          "detail"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result": {
+            "const": "PASS"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "result": {
+      "const": "PASS_C3_API_IMPORT_ADMISSION"
+    },
+    "raiseexception_iat_slot_address_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "rtlunwindex_iat_slot_address_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "loaded_address_values_invalidated_after_freelibrary": {
+      "const": true
+    },
+    "mutation_rejections": {
+      "type": "integer",
+      "minimum": 20
+    },
+    "sdk_include_root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "winternl_header_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "winternl_header_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "exception_record_definition_header": {
+      "enum": [
+        "um/winnt.h",
+        "Winternl.h"
+      ]
+    },
+    "context_definition_header": {
+      "enum": [
+        "um/winnt.h",
+        "Winternl.h"
+      ]
+    },
+    "unwind_history_table_definition_header": {
+      "enum": [
+        "um/winnt.h",
+        "Winternl.h"
+      ]
+    },
+    "pointer_width_bits": {
+      "const": 64
+    },
+    "c2c_report_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "c2b1_single_import_pe_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "default_dynamic_library_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "default_dynamic_library_repeat_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "rtlunwindex_declaration_occurrence_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "rtlunwind_declaration_occurrence_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "rtlunwindex_typed_history_occurrence_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+    },
+    "rtlunwindex_opaque_history_occurrence_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16
+    },
+    "rtlunwindex_signature_variant_count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+    },
+    "declaration_abi_consistent": {
+      "const": true
+    }
+  }
+}
