@@ -207,7 +207,10 @@ function Read-C2B1Image {
         $report.result -cne 'PASS_C2B1_RAISEEXCEPTION_IMPORT_EMITTER' -or $report.failed -ne 0 -or
         $report.passed -lt 1 -or $report.total -ne ($report.passed + $report.failed) -or
         $report.imported_dll -cne 'KERNEL32.dll' -or $report.imported_symbol -cne 'RaiseException' -or
-        $report.final_pe_sha256 -notmatch '^[a-f0-9]{64}
+        $report.final_pe_sha256 -notmatch '^[a-f0-9]{64}$' -or
+        $report.handler_entry_observed -or $report.dispatcher_invocation_enabled -or $report.native_dispatch_enabled) {
+        throw 'C2B.1 evidence is not a passing report bound to this exact source/workflow head.'
+    }
     $bytes = [IO.File]::ReadAllBytes($dll)
     $sha = (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($sha -cne $report.final_pe_sha256) { throw 'The C2B.1 PE hash does not match its evidence.' }
