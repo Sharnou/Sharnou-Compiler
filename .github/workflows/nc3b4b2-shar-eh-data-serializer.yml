@@ -82,6 +82,13 @@ jobs:
           & .\Tests\Test-NC3B4B2HandlerData.ps1
           if(-not $?) { exit 1 }
 
+      - name: Preserve qualified NC.3B.4B.1 EH/UH encoder integration
+        id: eh_uh_encoder
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4B1HandlerEncoder.ps1
+          if(-not $?) { exit 1 }
+
       - name: Install pinned JSON Schema validator and validate generated profiles
         id: json_schemas
         shell: pwsh
@@ -91,12 +98,6 @@ jobs:
           python .\Tests\Validate-NC3B4B2Schemas.py
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
 
-      - name: Preserve qualified NC.3B.4B.1 EH/UH encoder integration
-        id: eh_uh_encoder
-        shell: pwsh
-        run: |
-          & .\Tests\Test-NC3B4B1HandlerEncoder.ps1
-          if(-not $?) { exit 1 }
 
       - name: Generate NC.3B.3A ownership fixtures and evidence
         id: ownership
