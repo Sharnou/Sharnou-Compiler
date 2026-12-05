@@ -296,7 +296,7 @@ jobs:
           if(-not $?) { exit 1 }
 
       - name: Verify exact-head B2, B3 and B4.4 Windows API evidence binding
-        if: always()
+        if: success()
         shell: pwsh
         run: |
           $actual=(git rev-parse HEAD).Trim()
