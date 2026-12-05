@@ -3,7 +3,8 @@ param(
     [switch]$ChildMode,
     [string]$DllPath = '',
     [string]$MarkerPath = '',
-    [UInt32]$IatRva = 0
+    [UInt32]$IatRva = 0,
+    [string]$C321EvidencePath = ''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -853,7 +854,7 @@ function Test-C31MutationCorpus([object]$Image,[UInt32]$ControlPcRva,[UInt64]$Es
     Invoke-Rejection 'trailing' $trailing
     return @($results.ToArray())
 }
-function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[object]$Layout) {
+function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[object]$Layout,[string]$C321EvidencePath='') {
     $markerPath=Join-Path $buildRoot ([Guid]::NewGuid().ToString('N')+'.c31-child.json')
     $pwsh=Join-Path $PSHOME 'pwsh.exe'
     if(-not(Test-Path -LiteralPath $pwsh -PathType Leaf)){throw 'Provisioned pwsh.exe is unavailable.'}
@@ -1091,6 +1092,62 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                     $record.selected_handler_end_rva=('0x{0:X8}' -f $selectedOwner.handler_end_rva)
                     $record.target_frame_candidate_hex=$selector.target_frame_candidate_hex
                     $record.target_ip_candidate_hex=('0x{0:X16}' -f ($targetBase+[UInt64]$selectedOwner.handler_begin_rva))
+                    if (-not [string]::IsNullOrWhiteSpace($C321EvidencePath)) {
+                        # Capture only while the actual EHANDLER callback is suspended at its INT3.
+                        # The third PEXCEPTION_ROUTINE argument (R8) is ContextRecord. The
+                        # DISPATCHER_CONTEXT.ContextRecord pointer is independently captured.
+                        if ($context.rcx -eq 0 -or ($context.rcx -band [UInt64]7) -ne 0) { throw 'C3.2.1 ExceptionRecord pointer is null or not 8-byte aligned.' }
+                        $exceptionPrefix = Read-RemoteBytes $Native $process $context.rcx 8
+                        $exceptionCode = Read-U32 $exceptionPrefix 0
+                        $exceptionFlags = Read-U32 $exceptionPrefix 4
+                        if ($exceptionCode -ne $applicationException -or $exceptionFlags -ne $applicationFlags) { throw 'C3.2.1 live ExceptionRecord prefix is not the current Sharnou test exception.' }
+                        if ([UInt64]$targetBase -gt ([UInt64]::MaxValue - [UInt64]$selectedOwner.handler_begin_rva)) { throw 'C3.2.1 ImageBase + HandlerBeginRva overflow.' }
+                        $targetIp = [UInt64]$targetBase + [UInt64]$selectedOwner.handler_begin_rva
+                        $targetFrame = [UInt64]$dispatcher.EstablisherFrame
+                        $targetFrameHex = '0x{0:X16}' -f $targetFrame
+                        if ($targetFrame -eq 0 -or $targetFrame -ne [UInt64]$context.rdx -or $targetFrameHex -cne [string]$selector.target_frame_candidate_hex) { throw 'C3.2.1 TargetFrame is not the exact active EstablisherFrame.' }
+                        $callbackId = '{0}:{1}:{2}' -f $processId,$eventTid,$exceptionAddress.ToString('X16')
+                        $exceptionHex = ([BitConverter]::ToString($exceptionPrefix)).Replace('-','').ToLowerInvariant()
+                        $c321 = [pscustomobject][ordered]@{
+                            schema_version=1; milestone='NC.3B.4C.3.2.1'
+                            source_commit=$sourceHead; workflow_commit=$sourceHead; callback_invocation_id=$callbackId
+                            process_id=$processId; thread_id=$eventTid
+                            exception_record_pointer_hex=('0x{0:X16}' -f [UInt64]$context.rcx)
+                            exception_record_prefix_hex=$exceptionHex
+                            exception_record_prefix_sha256=(Get-BytesSha256 $exceptionPrefix)
+                            exception_code_hex=('0x{0:X8}' -f $exceptionCode)
+                            exception_flags_hex=('0x{0:X8}' -f $exceptionFlags)
+                            callback_establisher_frame_hex=$targetFrameHex
+                            callback_context_r8_pointer_hex=('0x{0:X16}' -f [UInt64]$context.r8)
+                            dispatcher_context_pointer_hex=('0x{0:X16}' -f [UInt64]$context.r9)
+                            dispatcher_context_record_pointer_hex=('0x{0:X16}' -f [UInt64]$dispatcher.ContextRecord)
+                            callback_context_sha256_before=$contextHashBefore
+                            callback_context_sha256_after=$contextHashAfter
+                            dispatcher_context_sha256_before=$dispatcherContextHashBefore
+                            dispatcher_context_sha256_after=$dispatcherContextHashAfter
+                            establisher_frame_hex=$targetFrameHex; target_frame_candidate_hex=$targetFrameHex
+                            target_ip_candidate_hex=('0x{0:X16}' -f $targetIp)
+                            image_base_hex=('0x{0:X16}' -f [UInt64]$targetBase)
+                            image_size=[UInt32]$Image.image_size; final_pe_sha256=[string]$Image.sha256
+                            selected_scope_index=[int]$selector.selected_scope_index
+                            selected_function_symbol=[string]$selectedOwner.symbol
+                            selected_function_id=[string]$selectedOwner.function_id
+                            selected_handler_begin_rva=('0x{0:X8}' -f [UInt32]$selectedOwner.handler_begin_rva)
+                            selected_handler_end_rva=('0x{0:X8}' -f [UInt32]$selectedOwner.handler_end_rva)
+                            target_function_ownership_match_count=[int]$selectedOwner.ownership_match_count
+                            target_runtime_function_match_count=[int]$selectedOwner.runtime_function_match_count
+                            target_section_executable=$true
+                            callback_return_disposition='ExceptionContinueSearch'
+                            context_argument_source='CALLBACK_ARGUMENT_R8'
+                            captured_while_callback_suspended=$true
+                            pointer_dereferences_stopped_before_resume=$true
+                            borrowed_pointers_retained=$false
+                        }
+                        $destination=[IO.Path]::GetFullPath($C321EvidencePath)
+                        $destinationDirectory=[IO.Path]::GetDirectoryName($destination)
+                        if(-not [IO.Directory]::Exists($destinationDirectory)){[IO.Directory]::CreateDirectory($destinationDirectory)|Out-Null}
+                        [IO.File]::WriteAllText($destination,($c321|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))
+                    }
                     # Consuming the compiler-emitted INT3 advances the real callback to RET
                     # without changing any register, stack pointer, CONTEXT or target image byte.
                     $status=$dbgContinue
@@ -1241,7 +1298,7 @@ $forbiddenNames=@('SetThreadContext','WriteProcessMemory','VirtualProtectEx')
 foreach($forbidden in $forbiddenNames){
     if(@($native.GetMethods()|Where-Object {$_.Name -ceq $forbidden}).Count -ne 0){throw "C3.1 debugger unexpectedly exposes forbidden mutation API $forbidden."}
 }
-$debugResult=Invoke-C31Debugger -Native $native -Fixture $fixture -Image $image -Layout $layout
+$debugResult=Invoke-C31Debugger -Native $native -Fixture $fixture -Image $image -Layout $layout -C321EvidencePath $C321EvidencePath
 $expectedExit=('0x{0:X8}' -f $applicationException)
 if(-not $debugResult.exit_seen -or $debugResult.exit_code -cne $expectedExit -or
    -not $debugResult.target_module_matched -or -not $debugResult.initial_system_breakpoint_consumed -or

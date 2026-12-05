@@ -11,6 +11,7 @@ param(
     [switch] $EnableNativeSehRaiseExceptionTest,
     [switch] $EnableNativeSehCatchTransferImportTest,
     [switch] $EnableNativeSehCatchScopeSelectionTest,
+    [switch] $EnableNativeSehTransferPreconditionsTest,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -22,6 +23,7 @@ $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
 $script:NativeSehRaiseExceptionTestEnabled = [bool]$EnableNativeSehRaiseExceptionTest
 $script:NativeSehCatchTransferImportTestEnabled = [bool]$EnableNativeSehCatchTransferImportTest
 $script:NativeSehCatchScopeSelectionTestEnabled = [bool]$EnableNativeSehCatchScopeSelectionTest
+$script:NativeSehTransferPreconditionsTestEnabled = [bool]$EnableNativeSehTransferPreconditionsTest
 $script:NativeSehRaiseExceptionOwnerSymbol = ''
 $script:NativeSehRaiseExceptionCode = [UInt32]::Parse('E0530001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $script:NativeSehRaiseCallSites = [System.Collections.Generic.List[object]]::new()
@@ -69,6 +71,10 @@ if ($script:NativeSehCatchScopeSelectionTestEnabled) {
     if (-not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled) {
         throw '-EnableNativeSehCatchScopeSelectionTest requires the native personality, RaiseException test import, and C3.0 two-import profile.'
     }
+}
+if ($script:NativeSehTransferPreconditionsTestEnabled) {
+    if (-not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled) { throw '-EnableNativeSehTransferPreconditionsTest requires the native personality and C3.0 two-import test profile.' }
+    if ($script:NativeSehCatchScopeSelectionTestEnabled) { throw 'C3.2.1 static ABI probe must be separate from the C3.1 live catch-scope fixture.' }
 }
 if ($script:NativeSehCatchTransferImportTestEnabled) {
     if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehCatchTransferImportTest is restricted to -OutputKind DynamicLibrary.' }
@@ -948,16 +954,34 @@ function Emit-BuiltinCall {
                 throw 'C3.0 RtlUnwindEx import callsite escaped its mapped EHANDLER owner frame.'
             }
             if ($script:NativeSehUnwindCallSites.Count -ne 0) { throw 'C3.0 permits exactly one emitted RtlUnwindEx import callsite.' }
-            # This opt-in intrinsic exists only to emit and inspect the real Kernel32 import/callsite.
-            # No C3.0 test invokes the owner export; the six zero arguments are never executed.
-            Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))       # EAX = 0 (test sentinel only)
-            Emit-Bytes -Bytes ([byte[]]@(0x31,0xC9))       # RCX = TargetFrame (NULL)
-            Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2))       # RDX = TargetIp (NULL)
-            Emit-Bytes -Bytes ([byte[]]@(0x45,0x31,0xC0))  # R8D = ExceptionRecord (NULL)
-            Emit-Bytes -Bytes ([byte[]]@(0x45,0x31,0xC9))  # R9D = ReturnValue (NULL)
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x30)) # 32-byte shadow + 16-byte stack argument area
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x20)) # ContextRecord (stack arg 5) = NULL
-            Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x28)) # HistoryTable (stack arg 6) = NULL
+            # C3.0's original all-zero import probe stays unchanged by default.
+            # C3.2.1 emits distinct markers only in a static DLL that is load-tested
+            # but whose exported owner function is never invoked.
+            if ($script:NativeSehTransferPreconditionsTestEnabled) {
+                # Model the callback's real inbound Win64 register arguments, then perform
+                # the required argument shuffle before the *non-executed* indirect call:
+                # inbound RCX=ExceptionRecord, RDX=EstablisherFrame, R8=ContextRecord.
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xB9,0x66,0x66,0x66,0x66,0x55,0x55,0x55,0x55)) # inbound RCX ExceptionRecord marker
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA,0x22,0x22,0x22,0x22,0x11,0x11,0x11,0x11)) # inbound RDX EstablisherFrame marker
+                Emit-Bytes -Bytes ([byte[]]@(0x49,0xB8,0x88,0x88,0x88,0x88,0x77,0x77,0x77,0x77)) # inbound R8 ContextRecord marker
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x30)) # 32-byte shadow + 16-byte stack argument area
+                Emit-Bytes -Bytes ([byte[]]@(0x4C,0x89,0x44,0x24,0x20)) # preserve inbound R8 as API argument 5 at [RSP+20h]
+                Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC8)) # API argument 3: R8 = inbound RCX ExceptionRecord
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xD1)) # API argument 1: RCX = inbound RDX EstablisherFrame
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0xBA,0x44,0x44,0x44,0x44,0x33,0x33,0x33,0x33)) # API argument 2: RDX TargetIp marker
+                Emit-Bytes -Bytes ([byte[]]@(0x49,0xB9,0x31,0x55,0x4F,0x4E,0x52,0x41,0x48,0x53)) # API argument 4: R9 ReturnValue sentinel
+                Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x28)) # [RSP+28h] argument 6 NULL HistoryTable
+            } else {
+                Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+                Emit-Bytes -Bytes ([byte[]]@(0x31,0xC9))
+                Emit-Bytes -Bytes ([byte[]]@(0x31,0xD2))
+                Emit-Bytes -Bytes ([byte[]]@(0x45,0x31,0xC0))
+                Emit-Bytes -Bytes ([byte[]]@(0x45,0x31,0xC9))
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x30))
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x20))
+                Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0x44,0x24,0x28))
+            }
             $unwindCallOffset = [int]$script:Code.Count
             Emit-CallIat -TargetRva ([UInt32]0x30A8) # C3.0 two-import profile: second KERNEL32 thunk
             Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x30))
@@ -975,6 +999,13 @@ function Emit-BuiltinCall {
                 stack_allocation_bytes = 48
                 call_instruction = 'FF 15 disp32'
                 api_invocation_enabled = $false
+                api_executed = $false
+                abi_probe_only = [bool]$script:NativeSehTransferPreconditionsTestEnabled
+                context_record_argument_source = 'CALLBACK_ARGUMENT_R8'
+                return_value_sentinel_hex = if ($script:NativeSehTransferPreconditionsTestEnabled) { '0x534841524E4F5531' } else { '' }
+                abi_probe_incoming_register_markers = if ($script:NativeSehTransferPreconditionsTestEnabled) { @('RCX=0x5555555566666666','RDX=0x1111111122222222','R8=0x7777777788888888') } else { @() }
+                abi_probe_register_markers = if ($script:NativeSehTransferPreconditionsTestEnabled) { @('RCX=0x1111111122222222','RDX=0x3333333344444444','R8=0x5555555566666666','R9=0x534841524E4F5531') } else { @() }
+                abi_probe_stack_markers = if ($script:NativeSehTransferPreconditionsTestEnabled) { @('[RSP+0x20]=0x7777777788888888','[RSP+0x28]=0x0000000000000000') } else { @() }
             })
             return
         }
@@ -2742,6 +2773,23 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         if ($unwindTargetRva -ne ([UInt64]([long]$idataRva + 0xA8))) {
             throw 'C3.0 RtlUnwindEx final PE callsite does not resolve to the second Kernel32 IAT slot.'
         }
+        # At Win64 function entry RSP is 8 mod 16. The compiler-owned prologue
+        # stack delta is 8 mod 16, so the function body has RSP mod 16 = 0.
+        # Reserving 0x30 (32-byte home space + 16 bytes of stack args) preserves
+        # that alignment; the real indirect call therefore has RSP mod 16 = 0.
+        $ownerPushedNonvolatileBytes = [int]$ownerFinal[0].pushed_nonvolatile_bytes
+        $ownerSubAllocationBytes = [int]$ownerFinal[0].sub_allocation_bytes
+        $ownerTotalStackDeltaBytes = [int]$ownerFinal[0].total_stack_delta_bytes
+        $functionEntryRspMod16 = 8
+        $functionBodyRspMod16 = [int](($functionEntryRspMod16 - ($ownerTotalStackDeltaBytes % 16) + 16) % 16)
+        $callsiteStackAllocationBytes = [int]$unwindCallRecord.stack_allocation_bytes
+        $callsitePreCallRspMod16 = [int](($functionBodyRspMod16 - ($callsiteStackAllocationBytes % 16) + 16) % 16)
+        if (($ownerPushedNonvolatileBytes + $ownerSubAllocationBytes) -ne $ownerTotalStackDeltaBytes -or
+            ($ownerTotalStackDeltaBytes % 16) -ne 8 -or $functionBodyRspMod16 -ne 0 -or
+            $callsiteStackAllocationBytes -ne 48 -or $callsitePreCallRspMod16 -ne 0 -or
+            [int]$unwindCallRecord.shadow_space_bytes -ne 32 -or [int]$unwindCallRecord.stack_argument_bytes -ne 16) {
+            throw 'C3.2.1 ABI probe owner prologue/call-site RSP alignment proof failed.'
+        }
         $unwindCallsiteReport = [pscustomobject][ordered]@{
             schema_version=1
             milestone='NC.3B.4C.3.0'
@@ -2775,11 +2823,26 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
             sixth_argument_stack_offset=0x28
             caller_shadow_space_bytes=32
             stack_argument_bytes=16
-            callsite_stack_allocation_bytes=48
+            callsite_stack_allocation_bytes=$callsiteStackAllocationBytes
+            stack_alignment_requirement_bytes=16
+            alignment_padding_bytes=0
+            owner_prologue_sha256=[string]$ownerFinal[0].prologue_sha256
+            owner_pushed_nonvolatile_bytes=$ownerPushedNonvolatileBytes
+            owner_sub_allocation_bytes=$ownerSubAllocationBytes
+            owner_total_stack_delta_bytes=$ownerTotalStackDeltaBytes
+            function_entry_rsp_mod16=$functionEntryRspMod16
+            function_body_rsp_mod16=$functionBodyRspMod16
+            callsite_pre_call_rsp_mod16=$callsitePreCallRspMod16
             owner_handler_symbol=[string]$linkedOwner[0].handler_symbol
             owner_handler_rva=[UInt32]$linkedOwner[0].handler_rva
             api_invocation_enabled=$false
             api_executed=$false
+            abi_probe_only=[bool]$unwindCallRecord.abi_probe_only
+            context_record_argument_source=[string]$unwindCallRecord.context_record_argument_source
+            return_value_sentinel_hex=[string]$unwindCallRecord.return_value_sentinel_hex
+            abi_probe_incoming_register_markers=@($unwindCallRecord.abi_probe_incoming_register_markers)
+            abi_probe_register_markers=@($unwindCallRecord.abi_probe_register_markers)
+            abi_probe_stack_markers=@($unwindCallRecord.abi_probe_stack_markers)
             catch_transfer_enabled=$false
             cleanup_execution_enabled=$false
             cpuid_executed=$false
