@@ -352,6 +352,34 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
     require(unwind["frame_reg"] == contract["frame_register"] and
             unwind["frame_offset_bytes"] == contract["frame_register_offset_bytes"],
             "raw UNWIND_INFO frame register contract differs from report")
+    prologue_ops = owner_fn.get("prologue_operations")
+    require(isinstance(prologue_ops, list), "ownership ledger prologue operation list is missing")
+    pushes = [x for x in prologue_ops if x.get("kind") == "push_nonvol" and x.get("register") == "RBP"]
+    allocations = [x for x in prologue_ops if x.get("kind") == "alloc_stack"]
+    frame_sets = [x for x in prologue_ops if x.get("kind") == "set_frame_pointer" and x.get("register") == "RBP"]
+    require(len(pushes) == len(allocations) == len(frame_sets) == 1, "owner must have one RBP push, one fixed allocation and one RBP frame assignment")
+    push = pushes[0]; allocation = allocations[0]; frame_set = frame_sets[0]
+    require(int(push.get("instruction_start", -1)) == 0 and int(push.get("instruction_end", -1)) == 1 and
+            int(allocation.get("immediate", -1)) == 4448 and
+            int(allocation.get("instruction_start", -1)) == int(contract["owner_stack_allocation_offset"]) and
+            int(frame_set.get("immediate", -1)) == 240 and
+            int(frame_set.get("instruction_start", -1)) == int(contract["owner_frame_register_assignment_offset"]),
+            "owner prologue operations do not match the frozen 4448-byte/RBP+240 frame layout")
+    owner_text = text["raw"] + int(owner_fn["code_start_offset"])
+    require(pe_bytes[owner_text] == 0x55, "raw owner prologue does not push RBP at function entry")
+    alloc_off = rva_offset(pe, pe_bytes, owner_begin + int(contract["owner_stack_allocation_offset"]), 7)
+    alloc_bytes = pe_bytes[alloc_off:alloc_off+7]
+    require(alloc_bytes.hex() == contract["owner_stack_allocation_bytes_hex"] == "4881ec60110000" and
+            alloc_bytes[:3] == bytes.fromhex("4881ec") and struct.unpack_from("<I", alloc_bytes, 3)[0] == 4448,
+            "raw prologue stack allocation is not SUB RSP, 4448")
+    frame_off = rva_offset(pe, pe_bytes, owner_begin + int(contract["owner_frame_register_assignment_offset"]), 8)
+    frame_bytes = pe_bytes[frame_off:frame_off+8]
+    require(frame_bytes.hex() == contract["owner_frame_register_assignment_bytes_hex"] == "488dac24f0000000",
+            "raw prologue does not establish RBP = RSP + 240")
+    require(contract["owner_establisher_frame_relation"] == "RBP_MINUS_240" and
+            contract["owner_frame_register_assignment_offset"] < contract["owner_prologue_end_offset"] and
+            contract["owner_stack_allocation_offset"] < contract["owner_prologue_end_offset"],
+            "owner EstablisherFrame derivation escapes the fixed prologue")
     require(unwind["prolog_size"] == contract["owner_prologue_end_offset"] - contract["owner_code_start_offset"],
             "UNWIND_INFO prologue length differs from final code ownership record")
     require(unwind["stack_delta"] == contract["owner_total_stack_delta_bytes"] and unwind["stack_delta"] % 16 == 8,
@@ -429,8 +457,6 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
             "ContextRecord is not bound to the actual callback third argument in R8")
     live_base = hexint(live.get("image_base_hex"), "live image base")
     live_frame = hexint(live.get("establisher_frame_hex"), "live EstablisherFrame")
-    live_rsp = hexint(live.get("context_record_rsp_hex"), "live CONTEXT.Rsp")
-    live_rbp = hexint(live.get("context_record_rbp_hex"), "live CONTEXT.Rbp")
     active_entry = hexint(live.get("dispatcher_function_entry_hex"), "live DispatcherContext.FunctionEntry")
     active_entry_rva = hexint(live.get("dispatcher_function_entry_rva"), "live DispatcherContext.FunctionEntry row RVA")
     target_absolute = hexint(live.get("target_ip_absolute_hex"), "live TargetIp")
@@ -438,12 +464,15 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
             "live image-base plus TargetIp RVA overflows the AMD64 address width")
     require(active_entry_rva == owner["row_rva"] and active_entry == live_base + owner["row_rva"],
             "live DispatcherContext.FunctionEntry is not the exact target owner .pdata RUNTIME_FUNCTION row")
-    require(live_frame == live_rsp and
-            int(live.get("context_record_rsp_to_establisher_delta_bytes", -1)) == 0,
-            "live CONTEXT.Rsp does not equal the active target-frame EstablisherFrame")
-    require(live_frame == live_rbp - unwind["frame_offset_bytes"] and
-            int(live.get("context_record_rbp_to_establisher_delta_bytes", -1)) == unwind["frame_offset_bytes"],
-            "live CONTEXT.Rbp minus UNWIND_INFO frame offset does not equal EstablisherFrame")
+    require(hexint(live.get("target_frame_establisher_frame_hex"), "recorded target-frame EstablisherFrame") == live_frame,
+            "TargetFrame evidence does not preserve the exact live DispatcherContext.EstablisherFrame")
+    require(live.get("landing_stack_base_source") == "TARGET_FRAME_ESTABLISHER_FRAME" and
+            int(live.get("expected_landing_rsp_mod16", -1)) == 0,
+            "landing post-unwind stack anchor/alignment contract is invalid")
+    require(contract.get("landing_rsp_equals_establisher_frame") is True and
+            contract.get("landing_stack_base_source") == "TARGET_FRAME_ESTABLISHER_FRAME" and
+            contract.get("owner_establisher_frame_relation") == "RBP_MINUS_240",
+            "static owner prologue does not bind landing RSP to the target-frame fixed allocation base")
     require(live_frame % 16 == 0 and int(live.get("establisher_frame_mod16", -1)) == 0,
             "live target frame allocation base is not 16-byte aligned")
     require(hexint(live.get("target_ip_rva"), "live TargetIp RVA") == landing_rva and
@@ -493,8 +522,7 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
     contract_case("cleanup enabled", lambda c,p,l,m,v: c.__setitem__("cleanup_executed", True))
     contract_case("live TargetFrame pointer substitution", lambda c,p,l,m,v: v.__setitem__("target_frame_source", "RECONSTRUCTED_FROM_RSP"))
     contract_case("ContextRecord pointer provenance substitution", lambda c,p,l,m,v: v.__setitem__("context_record_source", "DISPATCHER_CONTEXT_FIELD"))
-    contract_case("live frame pointer offset mismatch", lambda c,p,l,m,v: v.__setitem__("context_record_rbp_to_establisher_delta_bytes", 232))
-    contract_case("live target-frame RSP mismatch", lambda c,p,l,m,v: v.__setitem__("context_record_rsp_to_establisher_delta_bytes", 8))
+    contract_case("target-frame EstablisherFrame evidence substitution", lambda c,p,l,m,v: v.__setitem__("target_frame_establisher_frame_hex", "0x0000000000000000"))
     contract_case("live frame misalignment", lambda c,p,l,m,v: v.__setitem__("establisher_frame_mod16", 8))
     contract_case("live .pdata FunctionEntry row substitution", lambda c,p,l,m,v: v.__setitem__("dispatcher_function_entry_rva", "0x00001000"))
     contract_case("live absolute FunctionEntry pointer substitution", lambda c,p,l,m,v: v.__setitem__("dispatcher_function_entry_hex", "0x0000000140001000"))
