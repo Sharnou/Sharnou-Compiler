@@ -625,10 +625,23 @@ function Read-C2CImageMetadata {
         [Text.Encoding]::ASCII.GetString($bytes,$hintOffset+2,14) -cne 'RaiseException' -or $bytes[$hintOffset+16] -ne 0){throw "C2C $ExpectedRole does not import exactly KERNEL32!RaiseException."}
     $owner=@($ledger.functions|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
     $personality=@($native.exports|Where-Object {$_.symbol -ceq 'SharnouSehPersonality'})
-    if($owner.Count -ne 1 -or $personality.Count -ne 1){throw "C2C $ExpectedRole owner/personality manifest is not unique."}
+    $unwindOwner=@($unwind.records|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
+    $linkOwner=@($link.functions|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
+    if($owner.Count -ne 1 -or $personality.Count -ne 1 -or $unwindOwner.Count -ne 1 -or $linkOwner.Count -ne 1){
+        throw "C2C $ExpectedRole owner/personality/unwind/link records are not uniquely source-bound."
+    }
+    if($native.text_sha256 -cne $ledger.text_sha256 -or $native.text_size_bytes -ne $ledger.text_size_bytes -or
+       $native.profile_id -cne 'SHARNOU-WIN64-SEH-PERSONALITY-LEAF-V1' -or $native.image_kind -cne 'DynamicLibrary' -or
+       $native.machine -cne 'AMD64' -or $native.pointer_width_bits -ne 64 -or $native.calling_convention -cne 'Windows-x64' -or
+       $link.pe_sha256 -cne $sha -or $link.source_commit -cne $sourceHead){
+        throw "C2C $ExpectedRole native manifest, ledger and PE link map do not bind the same image and ABI."
+    }
     $handlerRva=[UInt32]$personality[0].rva
     if([UInt32]$callsite.handler_rva -ne $handlerRva -or $callsite.handler_symbol -cne 'SharnouSehPersonality'){throw "C2C $ExpectedRole HandlerRVA disagrees with native personality manifest."}
-    if($personality[0].bytes_hex -cne 'b801000000c3' -or [int]$personality[0].size_bytes -ne 6){throw "C2C $ExpectedRole C1 personality leaf manifest changed."}
+    if($personality[0].bytes_hex -cne 'b801000000c3' -or [int]$personality[0].size_bytes -ne 6 -or
+       $personality[0].sha256 -cne (Get-Sha256Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00,0xC3)))){
+        throw "C2C $ExpectedRole C1 personality leaf manifest changed."
+    }
     $leafFileOffset=Convert-RvaToOffset $handlerRva 6 $sections $bytes.Length
     $leafBytes=[byte[]]$bytes[$leafFileOffset..($leafFileOffset+5)]
     if(([BitConverter]::ToString($leafBytes)).Replace('-','').ToLowerInvariant() -cne 'b801000000c3'){throw "C2C $ExpectedRole raw leaf bytes are not MOV EAX,1; RET."}
@@ -659,7 +672,17 @@ function Read-C2CImageMetadata {
        $handlerDataSize -ne 32 -or $scopeCount -ne 0 -or
        (Read-U32 $bytes $handlerDataOffset) -ne 0x48454853 -or
        (Read-U16 $bytes ($handlerDataOffset+4)) -ne 1 -or
-       (Read-U16 $bytes ($handlerDataOffset+6)) -ne 32){throw "C2C $ExpectedRole raw EHANDLER HandlerRVA/SHAR_EH_DATA is invalid."}
+       (Read-U16 $bytes ($handlerDataOffset+6)) -ne 32 -or
+       (Read-U16 $bytes ($handlerDataOffset+16)) -ne 32 -or
+       $unwindOwner[0].handler_flags -ne 1 -or
+       $unwindOwner[0].handler_rva -ne $handlerRva -or
+       $unwindOwner[0].handler_data_size_bytes -ne 32 -or
+       $unwindOwner[0].handler_scope_count -ne 0 -or
+       $unwindOwner[0].handler_data_sha256 -cne $handlerDataHash -or
+       $linkOwner[0].handler_symbol -cne 'SharnouSehPersonality' -or
+       $linkOwner[0].handler_rva -ne $handlerRva){
+        throw "C2C $ExpectedRole raw EHANDLER HandlerRVA/SHAR_EH_DATA is invalid or differs from sidecars."
+    }
     $callsiteRva=[UInt32]([UInt64]$text.rva+[UInt64]$callsite.callsite_code_offset)
     $callsiteOffset=Convert-RvaToOffset $callsiteRva 6 $sections $bytes.Length
     if($bytes[$callsiteOffset] -ne 0xFF -or $bytes[$callsiteOffset+1] -ne 0x15){throw "C2C $ExpectedRole compiled RaiseException callsite is not FF 15 disp32."}
