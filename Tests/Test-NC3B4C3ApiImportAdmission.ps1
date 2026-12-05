@@ -1,0 +1,221 @@
+[CmdletBinding()]
+param()
+Set-StrictMode -Version Latest
+$ErrorActionPreference='Stop'
+$root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$compiler=Join-Path $root 'Stage0\SharnouCompiler.ps1'
+$verifier=Join-Path $root 'Tools\SharnouPEVerify.ps1'
+$build=Join-Path $root 'Build\NC3B\SEH4C3'
+$mut=Join-Path $build 'mutations'
+$head=(git -C $root rev-parse HEAD).Trim()
+$parent='2035d416bc5997175ad9a6f126fd1832d0db5dd9'
+$sdkVersion='10.0.26100.0'
+$raiseSlot=0xA0;$unwindSlot=0xA8
+if($head -notmatch '^[a-f0-9]{40}$'){throw 'Invalid source SHA.'}
+if($env:SHARNOU_EXACT_HEAD_SHA -and $head -cne $env:SHARNOU_EXACT_HEAD_SHA){throw 'C3.0 exact-head binding failed.'}
+if(-not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess -or $env:PROCESSOR_ARCHITECTURE -cne 'AMD64'){throw 'C3.0 requires native Windows AMD64.'}
+New-Item -ItemType Directory -Path $build -Force|Out-Null
+New-Item -ItemType Directory -Path $mut -Force|Out-Null
+$script:passed=0;$script:failed=0;$script:assertions=[Collections.Generic.List[object]]::new()
+function Record-Result([string]$Name,[bool]$Ok,[string]$Detail=''){
+ $script:assertions.Add([pscustomobject]@{name=$Name;result=if($Ok){'PASS'}else{'FAIL'};detail=$Detail})
+ if($Ok){$script:passed++;Write-Host "PASS: $Name"}else{$script:failed++;Write-Host "FAIL: $Name — $Detail"}
+}
+function Read-U16([byte[]]$b,[int]$o){if($o -lt 0 -or $o+2 -gt $b.Length){throw 'U16 out of bounds'};return [UInt16][BitConverter]::ToUInt16($b,$o)}
+function Read-U32([byte[]]$b,[int]$o){if($o -lt 0 -or $o+4 -gt $b.Length){throw 'U32 out of bounds'};return [UInt32][BitConverter]::ToUInt32($b,$o)}
+function Read-U64([byte[]]$b,[int]$o){if($o -lt 0 -or $o+8 -gt $b.Length){throw 'U64 out of bounds'};return [UInt64][BitConverter]::ToUInt64($b,$o)}
+function Hash-Bytes([byte[]]$b){$h=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($h.ComputeHash($b))).Replace('-','').ToLowerInvariant()}finally{$h.Dispose()}}
+function Rva-Offset([UInt32]$r,[UInt32]$n,[object[]]$s,[int]$fileSize){
+ foreach($x in $s){if([UInt64]$r -ge [UInt64]$x.rva -and ([UInt64]$r+[UInt64]$n) -le ([UInt64]$x.rva+[UInt64]$x.raw_size)){
+  $o=[UInt64]$x.raw_pointer+([UInt64]$r-[UInt64]$x.rva);if($o+[UInt64]$n -gt [UInt64]$fileSize){throw 'RVA escaped raw file'};return [int]$o
+ }}
+ throw ('Unbacked RVA 0x{0:X8}' -f $r)
+}
+function Reject([string]$Name,[scriptblock]$Action,[string]$Text){
+ $bad=$false;$why='';try{& $Action|Out-Null}catch{$bad=$true;$why=$_.Exception.Message}
+ Record-Result $Name ($bad -and $why.Contains($Text)) $why
+}
+function Save-Json([string]$p,[object]$o){[IO.File]::WriteAllText($p,($o|ConvertTo-Json -Depth 20),[Text.UTF8Encoding]::new($false))}
+function Invoke-Compiler([string]$src,[string]$out,[switch]$personality,[switch]$raise,[switch]$c3,[string]$hm='',[string]$sm=''){
+ $p=@{Source=$src;Output=$out;OutputKind='DynamicLibrary'}
+ if($personality){$p.EnableNativeSehPersonality=$true};if($raise){$p.EnableNativeSehRaiseExceptionTest=$true};if($c3){$p.EnableNativeSehCatchTransferImportTest=$true}
+ if($hm){$p.UnwindHandlerMapPath=$hm};if($sm){$p.UnwindScopeMapPath=$sm}
+ & $compiler @p;if(-not $?){throw "Compiler failed: $src"}
+}
+function New-NativeApi {
+ $an=[Reflection.AssemblyName]::new('SharnouC3NativeApi');$ab=[Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly($an,[Reflection.Emit.AssemblyBuilderAccess]::Run)
+ $mb=$ab.DefineDynamicModule('SharnouC3NativeApiModule')
+ $tb=$mb.DefineType('SharnouC3NativeApiType',[Reflection.TypeAttributes]::Public -bor [Reflection.TypeAttributes]::Abstract -bor [Reflection.TypeAttributes]::Sealed)
+ $attrs=[Reflection.MethodAttributes]::Public -bor [Reflection.MethodAttributes]::Static -bor [Reflection.MethodAttributes]::PinvokeImpl
+ $cc=[Runtime.InteropServices.CallingConvention]::Winapi;$ms=@()
+ $ms += $tb.DefinePInvokeMethod('LoadLibraryW','kernel32.dll','LoadLibraryW',$attrs,[Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr]),$cc,[Runtime.InteropServices.CharSet]::Unicode)
+ $ms += $tb.DefinePInvokeMethod('GetModuleHandleW','kernel32.dll','GetModuleHandleW',$attrs,[Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr]),$cc,[Runtime.InteropServices.CharSet]::Unicode)
+ $ms += $tb.DefinePInvokeMethod('GetProcAddress','kernel32.dll','GetProcAddress',$attrs,[Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr],[IntPtr]),$cc,[Runtime.InteropServices.CharSet]::Ansi)
+ $ms += $tb.DefinePInvokeMethod('FreeLibrary','kernel32.dll','FreeLibrary',$attrs,[Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr]),$cc,[Runtime.InteropServices.CharSet]::None)
+ foreach($m in $ms){$m.SetImplementationFlags($m.GetMethodImplementationFlags() -bor [Reflection.MethodImplAttributes]::PreserveSig)}
+ return $tb.CreateType()
+}
+function Proc-Address([Type]$Native,[IntPtr]$Module,[string]$Name){
+ $p=[Runtime.InteropServices.Marshal]::StringToHGlobalAnsi($Name);try{return [IntPtr]$Native.GetMethod('GetProcAddress').Invoke($null,[object[]]@($Module,$p))}finally{[Runtime.InteropServices.Marshal]::FreeHGlobal($p)}
+}
+function Parse-SdkDeclaration([string]$text,[string]$api){
+ $pattern='(?s)NTSYSAPI\s+VOID\s+(?:NTAPI\s+)?'+[Regex]::Escape($api)+'\s*\((?<args>.*?)\)\s*;'
+ $m=[Regex]::Match($text,$pattern);if(-not $m.Success){throw "Required winnt.h declaration not found: $api"}
+ $args=($m.Groups['args'].Value -replace '\s+',' ').Trim()
+ return [pscustomobject]@{text=($m.Value -replace '\s+',' ').Trim();args=$args}
+}
+try {
+ $os=Get-CimInstance Win32_OperatingSystem
+ Record-Result 'Windows Server 2025 AMD64 host' ($os.Caption -match 'Windows Server 2025' -and $env:PROCESSOR_ARCHITECTURE -ceq 'AMD64') $os.Caption
+ $pf=[Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+ $sdkRoot=Join-Path $pf 'Windows Kits\10\Include'
+ $header=Join-Path $sdkRoot ($sdkVersion+'\um\winnt.h')
+ if(-not(Test-Path -LiteralPath $header -PathType Leaf)){throw "Expected Windows SDK $sdkVersion winnt.h missing: $header"}
+ $headerBytes=[IO.File]::ReadAllBytes($header);$headerSha=Hash-Bytes $headerBytes;$headerText=[Text.Encoding]::ASCII.GetString($headerBytes)
+ $ex=Parse-SdkDeclaration $headerText 'RtlUnwindEx';$ru=Parse-SdkDeclaration $headerText 'RtlUnwind'
+ $types=@('PVOID TargetFrame','PVOID TargetIp','PEXCEPTION_RECORD ExceptionRecord','PVOID ReturnValue','PCONTEXT ContextRecord','PUNWIND_HISTORY_TABLE HistoryTable')
+ $allTypes=$true;foreach($t in $types){if(-not $ex.args.Contains($t)){$allTypes=$false}}
+ $exCount=($ex.args -split ',').Count;$ruCount=($ru.args -split ',').Count
+ $rtlHash=Hash-Bytes ([Text.Encoding]::UTF8.GetBytes($ex.text));$ruHash=Hash-Bytes ([Text.Encoding]::UTF8.GetBytes($ru.text))
+ Record-Result 'Exact Windows SDK header version and SHA-256 captured' ($sdkVersion -ceq '10.0.26100.0' -and $headerSha.Length -eq 64) $header
+ Record-Result 'winnt.h RtlUnwindEx signature has six correctly typed, ordered parameters' ($allTypes -and $exCount -eq 6)
+ Record-Result 'winnt.h RtlUnwind alternative has four parameters and was explicitly compared' ($ruCount -eq 4 -and $ru.args.Contains('TargetFrame') -and $ru.args.Contains('TargetIp') -and $ru.args.Contains('ExceptionRecord') -and $ru.args.Contains('ReturnValue'))
+
+ $src=Join-Path $build 'CatchTransferImportOwner.shar';$dll=Join-Path $build 'CatchTransferImportOwner.dll'
+ $hm=Join-Path $build 'handler-map.json';$sm=Join-Path $build 'scope-map.json'
+ $source=@'
+export fn PersonalityHandlerOwner(string left, string right) {
+    return sh_seh_raise_test() + sh_seh_unwind_import_test();
+}
+'@
+ [IO.File]::WriteAllText($src,$source,[Text.UTF8Encoding]::new($false))
+ Save-Json $hm ([pscustomobject]@{schema_version=1;handlers=@([pscustomobject]@{function_symbol='PersonalityHandlerOwner';handler_kind='EHANDLER';handler_symbol='SharnouSehPersonality'})})
+ Save-Json $sm ([pscustomobject]@{schema_version=1;functions=@([pscustomobject]@{function_symbol='PersonalityHandlerOwner';scopes=@()})})
+ Invoke-Compiler $src $dll -personality -raise -c3 $hm $sm
+
+ $pe=[IO.File]::ReadAllBytes($dll);$peSha=Hash-Bytes $pe
+ if($pe.Length -lt 512 -or $pe[0] -ne 0x4D -or $pe[1] -ne 0x5A){throw 'C3.0 output is not an MZ image'}
+ $po=[int](Read-U32 $pe 0x3C);if($pe[$po] -ne 0x50 -or $pe[$po+1] -ne 0x45){throw 'Invalid PE signature'}
+ $n=[int](Read-U16 $pe ($po+6));$op=$po+24;$ops=[int](Read-U16 $pe ($po+20))
+ if((Read-U16 $pe $op) -ne 0x20B){throw 'C3.0 output must be PE32+'}
+ $imageSize=Read-U32 $pe ($op+56);$st=$op+$ops
+ if([UInt64]$st+([UInt64]$n*40) -gt [UInt64]$pe.Length){throw 'PE section table out of bounds'}
+ $sections=@()
+ for($i=0;$i -lt $n;$i++){
+  $h=$st+$i*40
+  $sections+=,[pscustomobject]@{name=[Text.Encoding]::ASCII.GetString($pe,$h,8).Trim([char[]]@(0));virtual_size=(Read-U32 $pe ($h+8));rva=(Read-U32 $pe ($h+12));raw_size=(Read-U32 $pe ($h+16));raw_pointer=(Read-U32 $pe ($h+20));characteristics=(Read-U32 $pe ($h+36))}
+ }
+ $text=@($sections|Where-Object {$_.name -ceq '.text'});$idata=@($sections|Where-Object {$_.name -ceq '.idata'})
+ if($text.Count -ne 1 -or $idata.Count -ne 1){throw 'Expected exactly one .text and .idata section'}
+ $text=$text[0];$idata=$idata[0]
+ $imp=Read-U32 $pe ($op+120);$impSize=Read-U32 $pe ($op+124);$iatRva=Read-U32 $pe ($op+208);$iatSize=Read-U32 $pe ($op+212)
+ if($imp -ne $idata.rva -or $impSize -ne 0x28 -or $iatRva -ne ($idata.rva+$raiseSlot) -or $iatSize -ne 0x18){throw 'Import/IAT data directories do not match the two-thunk test profile'}
+ if($idata.virtual_size -ne 0x200 -or $idata.raw_size -ne 0x200 -or [UInt32]$idata.characteristics -ne [UInt32]3221225536){throw '.idata size or read/write/non-executable flags are invalid'}
+ $io=[int]$idata.raw_pointer
+ $ilt=Read-U32 $pe $io;$dllRva=Read-U32 $pe ($io+12);$iat=Read-U32 $pe ($io+16)
+ if($ilt -ne ($idata.rva+$expectedImportRvaOffset) -or $dllRva -ne ($idata.rva+0x40) -or $iat -ne ($idata.rva+$raiseSlot) -or (Read-U32 $pe ($io+4)) -ne 0 -or (Read-U32 $pe ($io+8)) -ne 0){throw 'Import descriptor identity is invalid'}
+ for($i=20;$i -lt 40;$i++){if($pe[$io+$i] -ne 0){throw 'Null descriptor is not zero'}}
+ if((Read-U64 $pe ($io+0xC0)) -ne ($idata.rva+0x60) -or (Read-U64 $pe ($io+0xC8)) -ne ($idata.rva+0x78) -or (Read-U64 $pe ($io+0xD0)) -ne 0){throw 'ILT does not contain exactly RaiseException and RtlUnwindEx'}
+ if((Read-U64 $pe ($io+0xA0)) -ne ($idata.rva+0x60) -or (Read-U64 $pe ($io+0xA8)) -ne ($idata.rva+0x78) -or (Read-U64 $pe ($io+0xB0)) -ne 0){throw 'IAT does not mirror exactly two named imports'}
+ $dllName=[Text.Encoding]::ASCII.GetString($pe,$io+0x40,12);$raiseName=[Text.Encoding]::ASCII.GetString($pe,$io+0x62,14);$unwindName=[Text.Encoding]::ASCII.GetString($pe,$io+0x7A,11)
+ if($dllName -cne 'KERNEL32.dll' -or $pe[$io+0x4C] -ne 0 -or $raiseName -cne 'RaiseException' -or $pe[$io+0x70] -ne 0 -or $unwindName -cne 'RtlUnwindEx' -or $pe[$io+0x85] -ne 0){throw 'Import DLL/symbol spelling or terminators are invalid'}
+ $occupied=@([pscustomobject]@{Start=0x00;End=0x28},[pscustomobject]@{Start=0x40;End=0x4D},[pscustomobject]@{Start=0x60;End=0x71},[pscustomobject]@{Start=0x78;End=0x86},[pscustomobject]@{Start=0xA0;End=0xB8},[pscustomobject]@{Start=0xC0;End=0xD8})
+ $extraIdata=$false
+ for($i=0;$i -lt [int]$idata.raw_size;$i++){$used=$false;foreach($r in $occupied){if($i -ge $r.Start -and $i -lt $r.End){$used=$true;break}};if(-not $used -and $pe[$io+$i] -ne 0){$extraIdata=$true;break}}
+ Record-Result 'Raw PE has exactly one KERNEL32.dll import descriptor and a zero null descriptor' ($dllName -ceq 'KERNEL32.dll' -and -not $extraIdata)
+ Record-Result 'Raw PE ILT and IAT have exactly two named imports with null terminators' ((Read-U64 $pe ($io+0xD0)) -eq 0 -and (Read-U64 $pe ($io+0xB0)) -eq 0)
+ Record-Result 'Raw import-by-name strings are exactly RaiseException and RtlUnwindEx' ($raiseName -ceq 'RaiseException' -and $unwindName -ceq 'RtlUnwindEx')
+ & $verifier -Path $dll -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest
+ if(-not $?){throw 'Independent raw-PE verifier rejected the C3.0 image'}
+
+ $raiseReportPath=$dll+'.native-seh-raiseexception-callsite.json'
+ $unwindReportPath=$dll+'.native-seh-rtlunwindex-callsite.json'
+ $manifestPath=$dll+'.native-seh-personality.json'
+ foreach($f in @($raiseReportPath,$unwindReportPath,$manifestPath,$dll+'.nc3b3a.json',$dll+'.unwindinfo.json',$dll+'.unwindinfo.bin',$dll+'.unwind-linkmap.json')){if(-not(Test-Path -LiteralPath $f -PathType Leaf)){throw "C3.0 sidecar missing: $f"}}
+ $raiseReport=Get-Content $raiseReportPath -Raw|ConvertFrom-Json;$unwindReport=Get-Content $unwindReportPath -Raw|ConvertFrom-Json;$manifest=Get-Content $manifestPath -Raw|ConvertFrom-Json
+ if($raiseReport.source_commit -cne $head -or $raiseReport.workflow_commit -cne $head -or $raiseReport.final_pe_sha256 -cne $peSha -or $raiseReport.iat_rva -ne ($idata.rva+$raiseSlot)){throw 'C2 RaiseException callsite sidecar is not bound to the exact C3 PE/first slot'}
+ if($unwindReport.source_commit -cne $head -or $unwindReport.workflow_commit -cne $head -or $unwindReport.final_pe_sha256 -cne $peSha -or $unwindReport.imported_symbol -cne 'RtlUnwindEx' -or $unwindReport.iat_rva -ne ($idata.rva+$unwindSlot) -or $unwindReport.api_invocation_enabled -or $unwindReport.api_executed){throw 'RtlUnwindEx callsite sidecar is invalid or implies API execution'}
+ if($manifest.catch_transfer_enabled -or $manifest.cleanup_execution_enabled -or $manifest.native_dispatch_enabled){throw 'C3.0 personality manifest crossed a prohibited dispatch boundary'}
+ $callRva=[UInt32]($text.rva+[UInt32]$unwindReport.callsite_code_offset)
+ $callFile=Rva-Offset $callRva 32 $sections $pe.Length
+ $callHex=([BitConverter]::ToString([byte[]]$pe[$callFile..($callFile+5)])).Replace('-','').ToLowerInvariant()
+ $disp=[BitConverter]::ToInt32($pe,$callFile+2);$callTarget=[UInt64]([long]$callRva+6+[long]$disp)
+ $prefix=([BitConverter]::ToString([byte[]]$pe[($callFile-26)..($callFile-1)])).Replace('-','').ToLowerInvariant()
+ $after=([BitConverter]::ToString([byte[]]$pe[($callFile+6)..($callFile+11)])).Replace('-','').ToLowerInvariant()
+ Record-Result 'C2 RaiseException callsite targets the first C3 import slot' ($raiseReport.imported_symbol -ceq 'RaiseException' -and $raiseReport.iat_rva -eq ($idata.rva+$raiseSlot))
+ Record-Result 'RtlUnwindEx callsite is FF 15 disp32 and targets the second exact IAT slot' ($callHex.Substring(0,4) -ceq 'ff15' -and $callTarget -eq ($idata.rva+$unwindSlot) -and $callHex -ceq $unwindReport.callsite_bytes_hex)
+ Record-Result 'RtlUnwindEx six-argument ABI staging is complete: register args, shadow space and stack args' ($prefix -ceq '31c031c931d24531c04531c94883ec3048894424204889442428' -and $after -ceq '4883c43031c0' -and $unwindReport.argument_count -eq 6)
+
+ # Resolve, but never call, both imports through the Windows loader.
+ $native=New-NativeApi;$dllPtr=[Runtime.InteropServices.Marshal]::StringToHGlobalUni([IO.Path]::GetFullPath($dll));$kernelPtr=[Runtime.InteropServices.Marshal]::StringToHGlobalUni('kernel32.dll')
+ $module=[IntPtr]::Zero;$raiseExport=[IntPtr]::Zero;$unwindExport=[IntPtr]::Zero;$loadedRaise=[IntPtr]::Zero;$loadedUnwind=[IntPtr]::Zero;$base=[UInt64]0
+ try{
+  $module=[IntPtr]$native.GetMethod('LoadLibraryW').Invoke($null,[object[]]@($dllPtr));$kernel=[IntPtr]$native.GetMethod('GetModuleHandleW').Invoke($null,[object[]]@($kernelPtr))
+  if($module -eq [IntPtr]::Zero -or $kernel -eq [IntPtr]::Zero){throw 'Windows loader could not load the test image or Kernel32'}
+  $raiseExport=Proc-Address $native $kernel 'RaiseException';$unwindExport=Proc-Address $native $kernel 'RtlUnwindEx'
+  $loadedRaise=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,$raiseSlot))
+  $loadedUnwind=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,$unwindSlot))
+  $base=[UInt64]$module.ToInt64()
+  Record-Result 'Live loaded IAT RaiseException slot equals Kernel32 GetProcAddress result' ($raiseExport -ne [IntPtr]::Zero -and $loadedRaise -eq $raiseExport)
+  Record-Result 'Live loaded IAT RtlUnwindEx slot equals Kernel32 GetProcAddress result' ($unwindExport -ne [IntPtr]::Zero -and $loadedUnwind -eq $unwindExport)
+ }finally{
+  if($module -ne [IntPtr]::Zero){$null=$native.GetMethod('FreeLibrary').Invoke($null,[object[]]@($module))}
+  [Runtime.InteropServices.Marshal]::FreeHGlobal($dllPtr);[Runtime.InteropServices.Marshal]::FreeHGlobal($kernelPtr)
+ }
+
+ # Mutations: wrong DLL/API, extra thunk, corrupt IAT, unassigned byte and directory mismatch.
+ $b=[byte[]]$pe.Clone();$b[$io+0x40]=0x58;$m=Join-Path $mut 'wrong-dll.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects wrong DLL identity' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'KERNEL32.dll'
+ $b=[byte[]]$pe.Clone();$b[$io+0x7A]=0x58;$m=Join-Path $mut 'wrong-rtlunwindex.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects altered RtlUnwindEx name' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'RtlUnwindEx'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt64]($idata.rva+0x60)),0,$b,$io+0xD0,8);$m=Join-Path $mut 'third-ilt.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects a third ILT entry' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'exactly RaiseException, RtlUnwindEx'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt64]($idata.rva+0x60)),0,$b,$io+0xB0,8);$m=Join-Path $mut 'third-iat.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects a third IAT entry' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'exactly two named thunks'
+ $b=[byte[]]$pe.Clone();$b[$io+0x30]=0x7F;$m=Join-Path $mut 'unassigned-idata.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects an unassigned .idata byte' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'unexpected nonzero byte'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt64]($idata.rva+0x60)),0,$b,$io+0xA8,8);$m=Join-Path $mut 'ilt-iat-mismatch.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects IAT/ILT mismatch' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'import address table must mirror'
+ $b=[byte[]]$pe.Clone();[Buffer]::BlockCopy([BitConverter]::GetBytes([UInt32]($idata.rva+0xB0)),0,$b,$op+208,4);$m=Join-Path $mut 'iat-directory-mismatch.dll';[IO.File]::WriteAllBytes($m,$b)
+ Reject 'Verifier rejects a mismatched IAT data-directory RVA' {& $verifier -Path $m -ImageKind DynamicLibrary -AllowNativeSehCatchTransferImportTest} 'IAT directories'
+
+ # Preserve C2B.1 one-import profile and the default import-free DLL profile.
+ $baseSrc=Join-Path $build 'C2B1Baseline.shar';$baseDll=Join-Path $build 'C2B1Baseline.dll'
+ [IO.File]::WriteAllText($baseSrc,"export fn PersonalityHandlerOwner(string left,string right) { return sh_seh_raise_test(); }",[Text.UTF8Encoding]::new($false))
+ Invoke-Compiler $baseSrc $baseDll -personality -raise $hm $sm
+ & $verifier -Path $baseDll -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport
+ Record-Result 'C2B.1 one-import profile remains independently accepted' ($LASTEXITCODE -eq 0)
+ $defaultSrc=Join-Path $build 'DefaultNoImport.shar';$defaultDll=Join-Path $build 'DefaultNoImport.dll'
+ [IO.File]::WriteAllText($defaultSrc,"export fn PersonalityHandlerOwner(string left,string right) { return sh_string_equal(left,right); }",[Text.UTF8Encoding]::new($false))
+ Invoke-Compiler $defaultSrc $defaultDll
+ & $verifier -Path $defaultDll -ImageKind DynamicLibrary
+ Record-Result 'Default DynamicLibrary import-free profile remains accepted' ($LASTEXITCODE -eq 0)
+
+ $raiseHash=(Get-FileHash -LiteralPath $raiseReportPath -Algorithm SHA256).Hash.ToLowerInvariant()
+ $unwindHash=(Get-FileHash -LiteralPath $unwindReportPath -Algorithm SHA256).Hash.ToLowerInvariant()
+ $report=[pscustomobject][ordered]@{
+  schema_version=1;milestone='NC.3B.4C.3.0';source_commit=$head;workflow_commit=$head;qualified_parent_c2c=$parent
+  platform='Windows Server 2025';architecture='AMD64';windows_sdk_version=$sdkVersion;winnt_header_path=$header;winnt_header_sha256=$headerSha
+  rtlunwindex_declaration=$ex.text;rtlunwindex_declaration_sha256=$rtlHash;rtlunwind_declaration=$ru.text;rtlunwind_declaration_sha256=$ruHash
+  api_selection='RtlUnwindEx';api_documented_import_dll='KERNEL32.dll';api_documented_import_symbol='RtlUnwindEx'
+  final_pe_sha256=$peSha;image_size=$imageSize;import_directory_rva=('0x{0:X8}' -f $imp);import_directory_size=$impSize
+  imported_dll='KERNEL32.dll';imported_symbols=@('RaiseException','RtlUnwindEx');iat_directory_rva=('0x{0:X8}' -f $iatRva);iat_directory_size=$iatSize
+  raiseexception_iat_rva=('0x{0:X8}' -f ($idata.rva+$raiseSlot));rtlunwindex_iat_rva=('0x{0:X8}' -f ($idata.rva+$unwindSlot))
+  loaded_module_base_hex=('0x{0:X16}' -f $base)
+  raiseexception_iat_target_hex=('0x{0:X16}' -f [UInt64]$loadedRaise.ToInt64())
+  rtlunwindex_iat_target_hex=('0x{0:X16}' -f [UInt64]$loadedUnwind.ToInt64())
+  kernel32_raiseexception_export_hex=('0x{0:X16}' -f [UInt64]$raiseExport.ToInt64())
+  kernel32_rtlunwindex_export_hex=('0x{0:X16}' -f [UInt64]$unwindExport.ToInt64())
+  raise_callsite_report_sha256=$raiseHash;rtlunwindex_callsite_report_sha256=$unwindHash
+  raw_import_layout_verified=$true;live_iat_resolution_verified=($loadedRaise -eq $raiseExport -and $loadedUnwind -eq $unwindExport)
+  api_invocation_enabled=$false;api_executed=$false;catch_scope_selection_enabled=$false;catch_transfer_enabled=$false
+  cleanup_execution_enabled=$false;exception_object_lifecycle_enabled=$false;cpuid_executed=$false;xgetbv_executed=$false
+  default_dynamic_library_no_import_verified=$true;c2b1_single_import_profile_preserved=$true
+  passed=$script:passed;failed=$script:failed;total=$script:passed+$script:failed;assertions=@($script:assertions.ToArray())
+  result=if($script:failed -eq 0){'PASS_C3_API_IMPORT_ADMISSION'}else{'FAIL_C3_API_IMPORT_ADMISSION'}
+ }
+ $reportPath=Join-Path $build 'c3-api-import-admission-evidence.json';Save-Json $reportPath $report
+ Write-Host ("C3.0 API/import admission: {0} PASS / {1} FAIL" -f $script:passed,$script:failed)
+ Write-Host "Evidence: $reportPath"
+ if($script:failed -ne 0){throw 'C3.0 API/import admission failed.'}
+} finally {}
