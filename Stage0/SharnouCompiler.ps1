@@ -8,6 +8,7 @@ param(
     [string] $OutputKind = 'Executable',
     [switch] $EnableInternalAbiTestIntrinsics,
     [switch] $EnableNativeSehPersonality,
+    [switch] $EnableNativeSehRaiseExceptionTest,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -16,6 +17,14 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
+$script:SehRaiseExceptionTestEnabled = [bool]$EnableNativeSehRaiseExceptionTest
+$script:SehRaiseExceptionCallCount = 0
+$script:SehRaiseExceptionOwnerSymbol = ''
+$script:SehRaiseExceptionOwnerFunctionId = ''
+if ($script:SehRaiseExceptionTestEnabled -and -not $script:NativeSehPersonalityEnabled) { throw '-EnableNativeSehRaiseExceptionTest requires -EnableNativeSehPersonality.' }
+if ($script:SehRaiseExceptionTestEnabled -and $OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehRaiseExceptionTest is supported only with -OutputKind DynamicLibrary.' }
+if ($script:SehRaiseExceptionTestEnabled -and ([string]::IsNullOrWhiteSpace($UnwindHandlerMapPath) -or -not (Test-Path -LiteralPath $UnwindHandlerMapPath -PathType Leaf))) { throw 'C2B requires an existing EHANDLER map before code generation.' }
+if ($script:SehRaiseExceptionTestEnabled -and ([string]::IsNullOrWhiteSpace($UnwindScopeMapPath) -or -not (Test-Path -LiteralPath $UnwindScopeMapPath -PathType Leaf))) { throw 'C2B requires an existing zero-scope map before code generation.' }
 $script:NativeSehLeafDefinitions = @()
 if ($script:NativeSehPersonalityEnabled) {
     if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehPersonality is supported only with -OutputKind DynamicLibrary.' }
@@ -826,6 +835,44 @@ function Emit-BuiltinCall {
             # Deliberately overwrite it; the common epilogue restores the caller value.
             Emit-Bytes -Bytes ([byte[]]@(0x48, 0xBB, 0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11)) # mov rbx,0x1122334455667788
             Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00)) # success status
+            return
+        }
+        'SehRaiseExceptionTest' {
+            if (-not $script:SehRaiseExceptionTestEnabled) { throw 'RaiseException test intrinsic used without its explicit C2B compiler profile.' }
+            if ($script:SehRaiseExceptionCallCount -ne 0) { throw 'C2B permits exactly one Sharnou-generated RaiseException call per test DLL.' }
+            if ($null -eq $script:ActiveContext -or [string]::IsNullOrWhiteSpace([string]$script:ActiveContext.Name) -or $script:ActiveContext.Name -ceq '__entry') { throw 'C2B RaiseException must be emitted inside an owned language function frame.' }
+            if ($Node.Arguments.Count -ne 0 -or $argSlots.Count -ne 0) { throw 'C2B sh_seh_raise_test is a zero-argument, compiler-owned frame-envelope intrinsic.' }
+            $envelopeSlot = Get-TempSlotPosition -Depth $baseDepth
+            $argumentArraySlot = Get-TempSlotPosition -Depth ($baseDepth + 2)
+            $tempBegin = 0x80 + ([int]$script:ActiveContext.SlotCount * 16)
+            $tempEnd = $tempBegin + ([int]$script:ActiveContext.TempSlots * 16)
+            if ($envelopeSlot -ne ($tempBegin + ($baseDepth * 16)) -or $argumentArraySlot -ne ($envelopeSlot + 32) -or ($baseDepth + 4) -gt [int]$script:ActiveContext.TempSlots -or ($argumentArraySlot + 24) -gt $tempEnd) { throw 'C2B envelope/argument-array extent is not four contiguous allocator-owned 16-byte temporary slots after all formal/local slots.' }
+            $cookie = [UInt64]1128411697
+            # Bounded child-local envelope: magic DWORD, size WORD=32, version WORD=1,
+            # generation cookie QWORD, then two zeroed reserved QWORDs.
+            Emit-StoreImm64Frame -SlotPosition $envelopeSlot -Value ([UInt64]0x0001002032424853)
+            Emit-StoreImm64Frame -SlotPosition ($envelopeSlot + 8) -Value $cookie
+            Emit-StoreZero64Frame -SlotPosition ($envelopeSlot + 16)
+            Emit-StoreZero64Frame -SlotPosition ($envelopeSlot + 24)
+            # Exact ULONG_PTR[3] array in two further adjacent compiler-allocated slots.
+            Emit-StoreImm64Frame -SlotPosition $argumentArraySlot -Value ([UInt64]0x534841524E4F5531)
+            Emit-LeaRaxFrame -SlotPosition $envelopeSlot
+            Emit-StoreRaxFrame -SlotPosition ($argumentArraySlot + 8)
+            Emit-StoreImm64Frame -SlotPosition ($argumentArraySlot + 16) -Value $cookie
+            # RaiseException(DWORD 0xE0530001, EXCEPTION_NONCONTINUABLE, 3, args).
+            Emit-Bytes -Bytes ([byte[]]@(0xB9, 0x01, 0x00, 0x53, 0xE0)) # RCX = exception code
+            Emit-Bytes -Bytes ([byte[]]@(0xBA, 0x01, 0x00, 0x00, 0x00)) # RDX = flags 1
+            Emit-Bytes -Bytes ([byte[]]@(0x41, 0xB8, 0x03, 0x00, 0x00, 0x00)) # R8D = 3 arguments
+            Emit-LeaRaxFrame -SlotPosition $argumentArraySlot
+            Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC1)) # R9 = pointer to ULONG_PTR[3]
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xEC, 0x20)) # 32-byte Windows x64 home area
+            Emit-CallIat -TargetRva ([UInt32]0x3080) # sole C2B KERNEL32.dll!RaiseException IAT slot
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x83, 0xC4, 0x20))
+            Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0)) # unreachable unless a debugger deliberately handles the event
+            $script:SehRaiseExceptionCallCount++
+            $script:SehRaiseExceptionOwnerSymbol = [string]$script:ActiveContext.Name
+            $script:SehRaiseExceptionOwnerFunctionId = [string]$script:ActiveContext.FunctionId
+            $script:TempDepth = $baseDepth
             return
         }
         'SpanReadByte' {
@@ -1795,6 +1842,9 @@ if ($EnableInternalAbiTestIntrinsics) {
         ReturnType = 'Integer'
     }
 }
+if ($script:SehRaiseExceptionTestEnabled) {
+    $builtinDefinitions += [pscustomobject]@{ Name = 'sh_seh_raise_test'; Builtin = 'SehRaiseExceptionTest'; ParameterTypes = @(); ReturnType = 'Integer' }
+}
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 $script:Modules = [System.Collections.Generic.List[object]]::new()
 $script:ModuleMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
@@ -1802,6 +1852,17 @@ $script:FunctionIndex = 0
 $script:SourceDisplay = $sourceFullPath
 $rootModule = Load-Module -Path $sourceFullPath -IsRoot $true
 foreach ($module in $script:Modules) { $script:SourceDisplay = $module.Path; Collect-FunctionHeaders -Module $module }
+if ($script:SehRaiseExceptionTestEnabled) {
+    $preflightHandlerMap = Get-Content -LiteralPath $UnwindHandlerMapPath -Raw | ConvertFrom-Json
+    $preflightHandlers = @($preflightHandlerMap.handlers)
+    if ($preflightHandlers.Count -ne 1 -or [string]$preflightHandlers[0].handler_kind -cne 'EHANDLER' -or [string]$preflightHandlers[0].handler_symbol -cne 'SharnouSehPersonality') { throw 'C2B requires exactly one EHANDLER map entry targeting the C1 SharnouSehPersonality before code generation.' }
+    $preflightOwnerSymbol = [string]$preflightHandlers[0].function_symbol
+    $preflightOwners = @($script:Functions.Values | Where-Object { [string]$_.Name -ceq $preflightOwnerSymbol -and [bool]$_.Exported })
+    if ($preflightOwners.Count -ne 1) { throw 'C2B EHANDLER owner must resolve to exactly one exported Sharnou function before code generation.' }
+    $preflightScopeMap = Get-Content -LiteralPath $UnwindScopeMapPath -Raw | ConvertFrom-Json
+    $preflightScopeOwners = @($preflightScopeMap.functions | Where-Object { [string]$_.function_symbol -ceq $preflightOwnerSymbol })
+    if (@($preflightScopeMap.functions).Count -ne 1 -or $preflightScopeOwners.Count -ne 1 -or @($preflightScopeOwners[0].scopes).Count -ne 0) { throw 'C2B requires exactly one explicit zero-scope owner entry before code generation.' }
+}
 $exportedFunctions = @($script:Functions.Values | Where-Object { $_.Exported })
 if ($script:OutputKind -eq 'Executable' -and ($exportedFunctions.Count -gt 0 -or $script:NativeSehPersonalityEnabled)) {
     Throw-SourceError -Line 1 -Column 1 -Message 'Dynamic-library exports and the native SEH personality profile require -OutputKind DynamicLibrary.'
@@ -1893,6 +1954,18 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     $context.CodeEndOffset = $script:Code.Count
 }
 
+if ($script:SehRaiseExceptionTestEnabled) {
+    if ($script:SehRaiseExceptionCallCount -ne 1) { throw 'C2B test profile requires exactly one sh_seh_raise_test() call.' }
+    if ([string]::IsNullOrWhiteSpace($UnwindHandlerMapPath) -or -not (Test-Path -LiteralPath $UnwindHandlerMapPath -PathType Leaf)) { throw 'C2B requires the exact EHANDLER map for the function containing RaiseException.' }
+    if ([string]::IsNullOrWhiteSpace($UnwindScopeMapPath) -or -not (Test-Path -LiteralPath $UnwindScopeMapPath -PathType Leaf)) { throw 'C2B requires an explicit zero-scope map for its non-catching diagnostic owner.' }
+    $c2bHandlerMap = Get-Content -LiteralPath $UnwindHandlerMapPath -Raw | ConvertFrom-Json
+    $c2bOwnerHandlers = @($c2bHandlerMap.handlers | Where-Object { [string]$_.function_symbol -ceq $script:SehRaiseExceptionOwnerSymbol })
+    if ($c2bOwnerHandlers.Count -ne 1 -or [string]$c2bOwnerHandlers[0].handler_kind -cne 'EHANDLER' -or [string]$c2bOwnerHandlers[0].handler_symbol -cne 'SharnouSehPersonality') { throw 'The C2B RaiseException call must be in the unique function frame mapped to the C1 EHANDLER personality.' }
+    $c2bScopeMap = Get-Content -LiteralPath $UnwindScopeMapPath -Raw | ConvertFrom-Json
+    $c2bOwnerScopes = @($c2bScopeMap.functions | Where-Object { [string]$_.function_symbol -ceq $script:SehRaiseExceptionOwnerSymbol })
+    if ($c2bOwnerScopes.Count -ne 1 -or @($c2bOwnerScopes[0].scopes).Count -ne 0) { throw 'C2B requires exactly one explicit zero-scope entry for the RaiseException owner.' }
+}
+
 $script:ActiveContext = $null
 if ($script:OutputKind -eq 'DynamicLibrary') {
     # DllMain returns TRUE without I/O, allocation, locking, OS imports, or mutable global state.
@@ -1928,8 +2001,13 @@ if ($script:NativeSehPersonalityEnabled) {
 }
 $codeBytes = $script:Code.ToArray()
 if ($codeBytes.Length -le 0) { throw 'Generated .text section is empty.' }
-if ($script:OutputKind -eq 'DynamicLibrary' -and @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' }).Count -gt 0) {
-    throw 'DynamicLibrary output cannot contain OS-import call fixups in EXPORTED-1; console, file, window, thread, and graphics runtime calls are not allowed.'
+if ($script:OutputKind -eq 'DynamicLibrary') {
+    $dllIatFixups = @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' })
+    if ($script:SehRaiseExceptionTestEnabled) {
+        if ($dllIatFixups.Count -ne 1 -or [int]$dllIatFixups[0].TargetOffset -ne 0x80) { throw 'C2B DLL profile must contain exactly one IAT call to the reserved RaiseException slot at .idata+0x80.' }
+    } elseif ($dllIatFixups.Count -gt 0) {
+        throw 'DynamicLibrary output cannot contain OS-import call fixups in EXPORTED-1; console, file, window, thread, and graphics runtime calls are not allowed.'
+    }
 }
 if ($codeBytes.Length -gt 0x01000000) { throw "Generated .text section is too large: $($codeBytes.Length) bytes; maximum is 16777216." }
 
@@ -2066,12 +2144,24 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 # stay stable within .idata. Lookup tables use the disjoint 0x500-0x610 range;
 # no lookup table may overlap any IAT slot or import-by-name string. Emit-CallIat rebases target RVAs after section placement.
 $idata = [byte[]]::new($idataLength)
-# DLL images have no OS imports in EXPORTED-1. The historical EXE import map is unchanged.
+# Default DLL images remain import-free in EXPORTED-1; the C2B diagnostic import is explicit. The historical EXE import map is unchanged.
 $descriptorBase = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0x700 }
-$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0xB4 }
+$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { if ($script:SehRaiseExceptionTestEnabled) { 0x28 } else { 0 } } else { 0xB4 }
 if ($importDirectorySize -gt 0 -and ($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
 $importSets = @()
-if ($script:OutputKind -eq 'Executable') {
+if ($script:OutputKind -eq 'DynamicLibrary' -and $script:SehRaiseExceptionTestEnabled) {
+    # Closed C2B test-only import layout: one KERNEL32.dll descriptor and one RaiseException thunk.
+    Set-AsciiZ -Buffer $idata -Offset 0x40 -Value 'KERNEL32.dll'
+    Set-U16 -Buffer $idata -Offset 0x60 -Value 0
+    Set-AsciiZ -Buffer $idata -Offset 0x62 -Value 'RaiseException'
+    Set-U32 -Buffer $idata -Offset 0x00 -Value ([UInt32]([long]$idataRva + 0xA0))
+    Set-U32 -Buffer $idata -Offset 0x04 -Value 0
+    Set-U32 -Buffer $idata -Offset 0x08 -Value 0
+    Set-U32 -Buffer $idata -Offset 0x0C -Value ([UInt32]([long]$idataRva + 0x40))
+    Set-U32 -Buffer $idata -Offset 0x10 -Value ([UInt32]([long]$idataRva + 0x80))
+    Set-U64 -Buffer $idata -Offset 0xA0 -Value ([UInt64]([long]$idataRva + 0x60))
+    Set-U64 -Buffer $idata -Offset 0x80 -Value ([UInt64]([long]$idataRva + 0x60))
+} elseif ($script:OutputKind -eq 'Executable') {
 $importSets = @(
     [pscustomobject]@{ Descriptor = 0x00; Lookup = 0x500; Iat = 0x70; Dll = 'KERNEL32.dll'; Names = @('GetStdHandle', 'WriteFile', 'ExitProcess') },
     [pscustomobject]@{ Descriptor = 0x14; Lookup = 0x520; Iat = 0x90; Dll = 'USER32.dll'; Names = @('wsprintfA') },
@@ -2164,6 +2254,11 @@ Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Of
 if ($script:OutputKind -eq 'Executable') {
     Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
     Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x108
+} elseif ($script:SehRaiseExceptionTestEnabled) {
+    Set-U32 -Buffer $image -Offset ($opt + 120) -Value $idataRva
+    Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
+    Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x80))
+    Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x10
 }
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
 if ($script:OutputKind -eq 'DynamicLibrary') {
@@ -2175,7 +2270,7 @@ Set-Ascii -Buffer $image -Offset $sectionText -Value '.text'; Set-U32 -Buffer $i
 $sectionData = 0x1B0
 Set-Ascii -Buffer $image -Offset $sectionData -Value '.rdata'; Set-U32 -Buffer $image -Offset ($sectionData + 8) -Value $dataBytes.Length; Set-U32 -Buffer $image -Offset ($sectionData + 12) -Value $dataRva; Set-U32 -Buffer $image -Offset ($sectionData + 16) -Value $dataRawSize; Set-U32 -Buffer $image -Offset ($sectionData + 20) -Value $dataRawPointer; Set-U32 -Buffer $image -Offset ($sectionData + 36) -Value 0x40000040
 $sectionImport = 0x1D8
-$idataFlags = if ($script:OutputKind -eq 'DynamicLibrary') { [UInt32]0x40000040 } else { [UInt32]3221225536 }
+$idataFlags = if ($script:OutputKind -eq 'DynamicLibrary') { if ($script:SehRaiseExceptionTestEnabled) { [UInt32]3221225536 } else { [UInt32]0x40000040 } } else { [UInt32]3221225536 }
 Set-Ascii -Buffer $image -Offset $sectionImport -Value '.idata'; Set-U32 -Buffer $image -Offset ($sectionImport + 8) -Value $idata.Length; Set-U32 -Buffer $image -Offset ($sectionImport + 12) -Value $idataRva; Set-U32 -Buffer $image -Offset ($sectionImport + 16) -Value $idata.Length; Set-U32 -Buffer $image -Offset ($sectionImport + 20) -Value $idataRawPointer; Set-U32 -Buffer $image -Offset ($sectionImport + 36) -Value $idataFlags
 $sectionReloc = 0x200
 Set-Ascii -Buffer $image -Offset $sectionReloc -Value '.reloc'; Set-U32 -Buffer $image -Offset ($sectionReloc + 8) -Value 12; Set-U32 -Buffer $image -Offset ($sectionReloc + 12) -Value $relocRva; Set-U32 -Buffer $image -Offset ($sectionReloc + 16) -Value $reloc.Length; Set-U32 -Buffer $image -Offset ($sectionReloc + 20) -Value $relocRawPointer; Set-U32 -Buffer $image -Offset ($sectionReloc + 36) -Value 0x42000040
@@ -2191,8 +2286,10 @@ $verifierPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools
 try {
     [System.IO.File]::WriteAllBytes($outputFullPath, $image)
     if (-not (Test-Path -LiteralPath $verifierPath -PathType Leaf)) { throw "PE verifier is missing: $verifierPath" }
-    if ($script:OutputKind -eq 'DynamicLibrary') { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary }
-    else { & $verifierPath -Path $outputFullPath -ImageKind Executable }
+    if ($script:OutputKind -eq 'DynamicLibrary') {
+        if ($script:SehRaiseExceptionTestEnabled) { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport }
+        else { & $verifierPath -Path $outputFullPath -ImageKind DynamicLibrary }
+    } else { & $verifierPath -Path $outputFullPath -ImageKind Executable }
 } catch {
     if (Test-Path -LiteralPath $outputFullPath) { Remove-Item -LiteralPath $outputFullPath -Force -ErrorAction SilentlyContinue }
     throw ("Linked image failed post-write validation: {0}" -f $_.Exception.Message)
@@ -2345,7 +2442,7 @@ try {
     $peExceptionIntegratorPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'NC3B3CPeExceptionIntegrate.ps1'))
     $unwindLinkMapPath = $outputFullPath + '.unwind-linkmap.json'
     if (-not (Test-Path -LiteralPath $peExceptionIntegratorPath -PathType Leaf)) { throw "NC.3B.3C PE exception integrator is missing: $peExceptionIntegratorPath" }
-    & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit -NativePersonalityManifestPath $nativeSehManifestPath
+    & $peExceptionIntegratorPath -ImagePath $outputFullPath -LedgerPath $ownershipLedgerPath -UnwindBinaryPath $unwindBinaryPath -UnwindManifestPath $unwindManifestPath -LinkMapOutputPath $unwindLinkMapPath -ExpectedHeadSha $sourceCommit -NativePersonalityManifestPath $nativeSehManifestPath -AllowNativeSehRaiseExceptionTestImport:$script:SehRaiseExceptionTestEnabled
     if (-not (Test-Path -LiteralPath $unwindLinkMapPath -PathType Leaf)) { throw 'NC.3B.3C integration did not produce its required function link map.' }
 } catch {
     foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath)) {
@@ -2357,7 +2454,10 @@ $sha256 = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash
 $outputLabel = if ($script:OutputKind -eq "DynamicLibrary") { "DLL" } else { "executable" }
 Write-Host "Created native x64 PE32+ ${outputLabel}: $outputFullPath"
 Write-Host ("Link result: modules={0}, functions={1}, codeBytes={2}, dataBytes={3}" -f $script:Modules.Count, $script:Functions.Count, $codeBytes.Length, $dataBytes.Length)
-if ($script:OutputKind -eq 'DynamicLibrary') { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata, .pdata, .xdata; explicit exports; no OS imports.' }
+if ($script:OutputKind -eq 'DynamicLibrary') {
+    if ($script:SehRaiseExceptionTestEnabled) { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata, .pdata, .xdata; C2B test profile imports only KERNEL32.dll!RaiseException.' }
+    else { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .edata, .pdata, .xdata; explicit exports; no OS imports.' }
+}
 else { Write-Host 'Sections: .text, .rdata, .idata, .reloc, .pdata, .xdata; imports: KERNEL32.dll, USER32.dll, D3D11.dll, and DXGI.dll' }
 Write-Host "SHA-256: $sha256"
 Write-Warning 'Milestone 6 adds a native D3D11/DXGI solid-clear demo and runtime frame timing. Native rendering must be validated on an interactive Windows desktop. Shader/geometry rendering, device-loss recovery, resize handling, and persistent window/event loops remain unsupported.' 
