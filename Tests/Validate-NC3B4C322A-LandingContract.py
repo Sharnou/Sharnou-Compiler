@@ -344,8 +344,8 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
     unwind = parse_unwind_and_handler(pe, pe_bytes, owner_unwind)
     handler_rva = hexint(contract["language_handler_rva"], "handler RVA")
     require(text["rva"] <= handler_rva < text["rva"] + text["raw_size"], "language handler RVA is not in the final executable .text section")
-    handler_raw = rva_offset(pe, pe_bytes, handler_rva, 6)
-    require(pe_bytes[handler_raw:handler_raw+6] == bytes.fromhex("b801000000ccc3")[:6],
+    handler_raw = rva_offset(pe, pe_bytes, handler_rva, 7)
+    require(pe_bytes[handler_raw:handler_raw+7] == bytes.fromhex("b801000000ccc3"),
             "C3.1 observer personality bytes differ from the frozen MOV EAX,1 / INT3 / RET sequence")
     require(unwind["flags"] == 1 and unwind["handler_rva"] == handler_rva,
             "raw UNWIND_INFO EHANDLER does not match the approved personality")
