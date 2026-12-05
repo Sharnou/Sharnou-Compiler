@@ -71,9 +71,9 @@ Only a first-chance breakpoint event on the recorded native worker thread whose 
 4. Restores the original first opcode byte `0xB8`.
 5. Continues only that verified HandlerRVA INT3 with `DBG_CONTINUE`.
 
-The single-step event must then be `EXCEPTION_SINGLE_STEP` (`0x80000004`) on the same worker thread and report the instruction pointer immediately after the `mov eax,1` instruction (HandlerAddress + 5), with EAX equal to 1. The debugger verifies that it successfully requested TF in the handler-entry CONTEXT before resuming the exact INT3. The processor then clears TF before invoking the #DB handler; therefore the captured single-step CONTEXT is expected to show TF clear. The debugger records the successful context update, consumes this exact single-step event with `DBG_CONTINUE`, and leaves TF clear. The RET instruction can then return to the Windows dispatcher, where `ExceptionContinueSearch` continues the frame search.
+C2C uses two distinct first-chance `EXCEPTION_SINGLE_STEP` (`0x80000004`) events per personality entry so that it proves both instructions in the six-byte leaf actually execute. First, the event after `mov eax,1` must report `RIP = HandlerAddress + 5`, `EAX = 1`, and unchanged entry `RSP`. Because the processor clears TF before invoking the #DB handler, the captured EFLAGS.TF must be clear; the debugger then explicitly re-enables TF with `SetThreadContext` and consumes this exact event using `DBG_CONTINUE`. Second, the event after `ret` must report `RIP` equal to the return address read from `[entry RSP]`, `RSP = entry RSP + 8`, and `EAX = 1`. The processor must again have cleared TF; the debugger keeps TF clear and consumes this exact event using `DBG_CONTINUE`. This second event proves that the personality really returned to the saved Windows dispatcher continuation with `ExceptionContinueSearch`, rather than merely stopping at the RET instruction.
 
-For the recursive fixture, the first single-step causes the parent to re-arm INT3 at the same leaf address before the inner owner frame returns. Windows must then enter the outer owner frame's personality at that same relocated HandlerRVA. Exactly two handler-entry breakpoints and two successful ContinueSearch single-steps must occur, in order, before the single original last-chance application exception is delivered. No other breakpoint is consumed by the handler-entry rule.
+For the recursive fixture, the debugger re-arms INT3 only after the inner personality's RET has completed and the worker has reached the saved dispatcher continuation. Windows must then enter the outer owner frame's personality at that same relocated HandlerRVA. Exactly two handler-entry breakpoints, two post-MOV single-steps and two post-RET single-steps must occur, in inner-then-outer order, before the single original last-chance application exception is delivered. No other breakpoint is consumed by the handler-entry rule.
 
 The original last-chance exception is forwarded to Windows with `DBG_EXCEPTION_NOT_HANDLED`. The unhandled, noncontinuable child must terminate with the expected application exception status while the parent debugger remains alive.
 
@@ -95,8 +95,8 @@ The process is stopped while a debug event is outstanding; the test opens only t
 ## Required child scenarios and assertions
 
 - **No-raise control:** loads the exact C2B.1 DLL, proves target module/path/owner/IAT identity, installs the child-memory HandlerRVA breakpoint, then exits normally. It must observe zero application exceptions, zero personality entries and zero single-steps.
-- **Single active frame:** invokes the unmodified compiler owner export. It must observe one exact HandlerRVA entry and one EAX=1 ContinueSearch single-step.
-- **Two recursive active frames:** invokes the compiler owner export through the source-bound recursive fixture. It must observe exactly two entries and two ContinueSearch single-steps, inner then outer, with one original first-chance and one original last-chance application exception.
+- **Single active frame:** invokes the unmodified compiler owner export. It must observe one exact HandlerRVA entry, one post-MOV single-step, and one post-RET single-step with the captured Windows dispatcher continuation RIP and RSP+8.
+- **Two recursive active frames:** invokes the compiler owner export through the source-bound recursive fixture. It must observe exactly two entries, two post-MOV single-steps and two post-RET single-steps, inner then outer, with one original first-chance and one original last-chance application exception.
 
 Every debug event must receive a successful continuation decision. The evidence records process/thread IDs, module bases and paths, HandlerRVA and relocated address, raw and loaded leaf bytes, page-patch disposition, first/last exception records, child-local envelope, CONTEXT values, event ordering, child exit, parent survival, and the exact candidate SHA.
 
@@ -118,3 +118,11 @@ C3 (#174) remains blocked until C2C passes these independent exact-head qualific
 - [WriteProcessMemory](https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-writeprocessmemory)
 - [FlushInstructionCache](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-flushinstructioncache)
 - [EXCEPTION_RECORD](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-exception_record)
+
+## Candidate refinement — strict event evidence and actual RET proof
+
+An earlier exact-head C2C run executed the Windows harness and recorded 15 PASS / 0 FAIL assertions, but the following schema gate rejected null values in `application_exception_forwarded` on unrelated debug events. The candidate now initializes every debug-event boolean explicitly and requires those fields to be real booleans. This is a fail-closed evidence correction; it does not alter the previously observed handler-entry behavior.
+
+The debugger protocol has also been strengthened. A single-step taken immediately after `MOV EAX,1` proves only that RIP reached the RET instruction; it does not prove RET completed. C2C now re-enables TF after the MOV event and consumes a second `EXCEPTION_SINGLE_STEP` after RET. It captures the handler entry RSP and the return address from `[RSP]`, then verifies the RET event has the exact saved return RIP, RSP+8, and EAX=1. The recursive fixture re-arms the HandlerRVA INT3 only after the inner RET has been observed, preserving proof order for the outer frame.
+
+The current candidate remains **NOT YET WINDOWS-QUALIFIED**. Both exact-head Windows Server 2025 AMD64 push and pull-request workflows must pass on the same final SHA, all predecessor suites must pass without skips, and the evidence archives must be inspected and SHA-256-bound before C2C can be accepted.
