@@ -56,6 +56,9 @@
     "callback_context_record_sha256_before",
     "callback_context_record_sha256_after",
     "callback_context_record_unchanged",
+    "dispatcher_context_record_sha256_before",
+    "dispatcher_context_record_sha256_after",
+    "dispatcher_context_record_unchanged",
     "dispatcher_control_pc_hex",
     "dispatcher_control_pc_rva",
     "dispatcher_image_base_hex",
@@ -604,6 +607,15 @@
     },
     "result": {
       "const": "PASS_C31_CATCH_SCOPE_SELECTION"
+    },
+    "dispatcher_context_record_sha256_before": {
+      "$ref": "#/$defs/sha256"
+    },
+    "dispatcher_context_record_sha256_after": {
+      "$ref": "#/$defs/sha256"
+    },
+    "dispatcher_context_record_unchanged": {
+      "const": true
     }
   },
   "$defs": {
