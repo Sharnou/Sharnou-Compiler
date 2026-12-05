@@ -3000,7 +3000,7 @@ if ($script:NativeSehLandingContractTestEnabled) {
     }
     $frameAssignmentBytesHex = ([BitConverter]::ToString([byte[]]$landingImageBytes[$frameAssignmentFileOffset..($frameAssignmentFileOffset+7)])).Replace('-','').ToLowerInvariant()
     $stackAllocationBytesHex = ([BitConverter]::ToString([byte[]]$landingImageBytes[$stackAllocationFileOffset..($stackAllocationFileOffset+6)])).Replace('-','').ToLowerInvariant()
-    if ($frameAssignmentBytesHex -cne '488d ac24f0000000'.Replace(' ','') -or $stackAllocationBytesHex -cne '4881ec60110000' -or
+    if ($frameAssignmentBytesHex -cne '488dac24f0000000' -or $stackAllocationBytesHex -cne '4881ec60110000' -or
         $landingImageBytes[0x400] -ne 0x55) {
         throw 'C3.2.2-A raw owner prologue does not push RBP, allocate 4448 bytes, and establish RBP=RSP+240.'
     }
