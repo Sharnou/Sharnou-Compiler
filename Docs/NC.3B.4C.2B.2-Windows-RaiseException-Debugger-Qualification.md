@@ -20,11 +20,11 @@ The workflow first executes the C2B.1 generator and raw-PE verifier on the curre
 - the single raw PE import descriptor for `KERNEL32.dll!RaiseException`;
 - the exact IAT RVA obtained from the raw import descriptor and IAT data directory.
 
-The test rejects a C2B.1 report whose source or workflow commit differs from the current checkout, whose image hash differs, or whose import identity/layout is not the C2B.1 single-import profile. It does not synthesize a substitute RaiseException call in the host process.
+The test rejects a C2B.1 report whose source or workflow commit differs from the current checkout, whose image hash differs, or whose import identity/layout is not the C2B.1 single-import profile. It independently checks the fixed `.idata` section profile, one descriptor, ILT/IAT mirror, zero-hint `RaiseException` import-by-name record, and the corresponding data-directory RVAs. It does not synthesize a substitute RaiseException call in the host process.
 
 ## Windows execution and debugger protocol
 
-The parent creates two isolated child PowerShell processes with `CreateProcessW` and `DEBUG_ONLY_THIS_PROCESS`:
+The parent records its own PID and creates two isolated child PowerShell processes with `CreateProcessW` and `DEBUG_ONLY_THIS_PROCESS`. The child marker records the `PersonalityHandlerOwner` export address and the harness independently proves that this address lies inside the loaded image's `SizeOfImage` range:
 
 1. A loader-only control loads the exact DLL, resolves `PersonalityHandlerOwner`, compares the live IAT slot against `GetProcAddress(GetModuleHandleW("kernel32.dll"), "RaiseException")`, writes a marker, and exits normally without calling the owner.
 2. The execution child performs the same load and IAT checks, writes its child PID/module/IAT marker, then invokes the actual exported `PersonalityHandlerOwner` using the repository's four-slot ABI (`pointer, length, pointer, length`). Its in-frame compiler intrinsic calls the imported RaiseException thunk.
@@ -46,7 +46,7 @@ The expected application event is checked while the child is stopped:
 
 The parent reads the 24-byte envelope from the paused child using `ReadProcessMemory`. It verifies SENV magic `0x564E4553`, version/header word `0x00180001`, total size 24, flags zero, and the same generation cookie. This confirms that argument[1] refers to readable memory in the child address space; it does not dereference a pointer in the parent.
 
-The debugger forwards the original first-chance application event with `DBG_EXCEPTION_NOT_HANDLED`. It does not consume, replace, re-raise or edit it. The later last-chance notification for the same exception and thread must also be forwarded with `DBG_EXCEPTION_NOT_HANDLED`; the child must then exit nonzero while the parent remains alive. The no-raise control must exit zero and produce no Sharnou application exception.
+The debugger forwards the original first-chance application event with `DBG_EXCEPTION_NOT_HANDLED`. It does not consume, replace, re-raise or edit it. The later last-chance notification for the same exception and thread must also be forwarded with `DBG_EXCEPTION_NOT_HANDLED`; the child must then exit nonzero while the parent remains alive (its PID is recorded and the final evidence is written only after child exit). The no-raise control must exit zero and produce no Sharnou application exception.
 
 The startup loader breakpoint is filtered separately and consumed once with `DBG_CONTINUE`; the application exception is never consumed. Every received event is continued successfully. DLL file handles supplied in process/DLL load events are closed after use. Child-process addresses are recorded only as numeric diagnostics and are explicitly marked invalid after process exit.
 
@@ -59,7 +59,7 @@ The closed evidence schema records:
 - no-raise control process result;
 - child PID, application exception thread ID, first-chance and last-chance records;
 - argument values and the envelope bytes read from the child;
-- actual loaded module base/path and resolved IAT target;
+- actual loaded module base/path and `SizeOfImage`; `PersonalityHandlerOwner` export RVA/address and invocation request; resolved IAT target; parent/child process IDs;
 - per-event continuation status and success;
 - child exit status and pointer-lifetime disposition;
 - explicit disabled boundaries for handler-entry, dispatcher invocation, native dispatch enablement, catch transfer, cleanup, CPUID and XGETBV.
