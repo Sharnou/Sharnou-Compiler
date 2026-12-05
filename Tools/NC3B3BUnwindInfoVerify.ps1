@@ -5,6 +5,9 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$handlerDataModule=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Stage0\NC3B4B2HandlerData.ps1'))
+if(-not (Test-Path -LiteralPath $handlerDataModule -PathType Leaf)){throw 'NC.3B.4B.2 HandlerData parser module is missing'}
+. $handlerDataModule
 
 function Stop-Verify { param([string]$Message) throw "NC.3B.3B independent UNWIND_INFO verifier: $Message" }
 function Get-Hash {
@@ -28,7 +31,7 @@ function Get-RegisterName {
     }
 }
 function Decode-OneRecord {
-    param([byte[]]$Bytes,[int]$Offset,[int]$Length)
+    param([byte[]]$Bytes,[int]$Offset,[int]$Length,[int]$ManifestVersion)
     if($Length -lt 4 -or ($Length % 4) -ne 0) { Stop-Verify "record at $Offset is not a DWORD-sized UNWIND_INFO record" }
     $record=Get-Bytes -Bytes $Bytes -Start $Offset -Length $Length
     $version=[int]($record[0] -band 0x07)
@@ -41,13 +44,21 @@ function Decode-OneRecord {
     if($prolog -lt 1 -or $frameRegister -ne 5 -or $frameOffset -ne 15) { Stop-Verify "record at $Offset has invalid prologue or frame-register header" }
     $paddedCount=$count + ($count % 2)
     $handlerRvaOffset=4+(2*$paddedCount)
-    $requiredLength=4+(2*$paddedCount)+$(if($flags -ne 0){4}else{0})
-    if($Length -ne $requiredLength) { Stop-Verify "record at $Offset length does not equal padded unwind-code plus HandlerRVA extent" }
-    $handlerRva=$null
+    $baseLength=4+(2*$paddedCount)+$(if($flags -ne 0){4}else{0})
+    if($Length -lt $baseLength) { Stop-Verify "record at $Offset is truncated before the HandlerRVA extent" }
+    $handlerRva=$null;$handlerDataInfo=$null
     if($flags -ne 0){
         $handlerRva=[UInt32][BitConverter]::ToUInt32($record,$handlerRvaOffset)
         if($handlerRva -eq 0){Stop-Verify "record at $Offset has a zero HandlerRVA"}
-    }
+        if($ManifestVersion -eq 3){
+            $handlerDataOffset=$handlerRvaOffset+4
+            try{
+                $handlerDataInfo=Read-SHAR-EH-DATA-V1 -Bytes $record -Offset $handlerDataOffset -AvailableLength ($record.Length-$handlerDataOffset) -ExpectedFunctionBeginRva ([UInt32]$script:scopeOwnerBeginRva) -ExpectedFunctionEndRva ([UInt32]$script:scopeOwnerEndRva) -TextRva ([UInt32]$script:scopeTextRva) -TextSize ([UInt64]$script:scopeTextSize)
+            }catch{Stop-Verify "record at $Offset has malformed SHAR_EH_DATA_V1: $($_.Exception.Message)"}
+            $requiredLength=$handlerDataOffset+$handlerDataInfo.total_size_bytes
+        }else{$requiredLength=$baseLength}
+    }else{$requiredLength=$baseLength}
+    if($Length -ne $requiredLength) { Stop-Verify "record at $Offset length does not equal its HandlerData extent" }
     $ops=[Collections.Generic.List[object]]::new()
     $slots=[Collections.Generic.List[string]]::new()
     $slotIndex=0
@@ -144,6 +155,11 @@ function Decode-OneRecord {
         frame_offset=$frameOffset
         handler_rva_offset=if($flags -eq 0){$null}else{$handlerRvaOffset}
         handler_rva=$handlerRva
+        handler_data_offset=if($null -eq $handlerDataInfo){$null}else{$handlerRvaOffset+4}
+        handler_data_size_bytes=if($null -eq $handlerDataInfo){$null}else{$handlerDataInfo.total_size_bytes}
+        handler_data_sha256=if($null -eq $handlerDataInfo){$null}else{$handlerDataInfo.sha256}
+        handler_data_bytes=if($null -eq $handlerDataInfo){$null}else{[byte[]]$handlerDataInfo.bytes}
+        handler_scope_count=if($null -eq $handlerDataInfo){$null}else{$handlerDataInfo.scope_count}
         operations=$ops.ToArray()
         slots_hex=$slots -join ' '
         record=$record
@@ -160,6 +176,10 @@ if($manifestVersion -eq 1){
 }elseif($manifestVersion -eq 2){
     if([string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_HANDLER_EXTENSION' -or [string]$manifest.handler_data_profile -cne 'PENDING_NC3B4B2' -or [bool]$manifest.native_dispatch_enabled -or [string]$manifest.handler_map_sha256 -notmatch '^[a-f0-9]{64}$'){
         Stop-Verify 'invalid handler manifest profile or premature dispatch enablement'
+    }
+}elseif($manifestVersion -eq 3){
+    if([string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_HANDLER_DATA_V1' -or [string]$manifest.handler_data_profile -cne 'SHAR_EH_DATA_V1' -or [bool]$manifest.native_dispatch_enabled -or [string]$manifest.handler_map_sha256 -notmatch '^[a-f0-9]{64}$' -or [string]$manifest.scope_map_sha256 -notmatch '^[a-f0-9]{64}$' -or [int]$manifest.scope_map_size_bytes -lt 1 -or [int]$manifest.scope_map_size_bytes -gt 1048576 -or [UInt32]$manifest.text_rva -eq 0){
+        Stop-Verify 'invalid v3 SHAR_EH_DATA_V1 manifest profile or dispatch enablement'
     }
 }else{Stop-Verify "unsupported manifest schema version $manifestVersion"}
 if([string]$manifest.source_commit -notmatch '^[a-f0-9]{40}$' -or [string]$manifest.text_sha256 -notmatch '^[a-f0-9]{64}$') { Stop-Verify 'manifest source/text digest is malformed' }
@@ -179,7 +199,11 @@ foreach($item in $records) {
     }
     $previousCodeStart=[int]$item.code_start_offset
     $length=[int]$item.record_size_bytes
-    $decoded=Decode-OneRecord -Bytes $binary -Offset $cursor -Length $length
+    $script:scopeOwnerBeginRva=[UInt32]$item.function_begin_rva
+    $script:scopeOwnerEndRva=[UInt32]$item.function_end_rva
+    $script:scopeTextRva=[UInt32]$manifest.text_rva
+    $script:scopeTextSize=[UInt64]$manifest.text_size_bytes
+    $decoded=Decode-OneRecord -Bytes $binary -Offset $cursor -Length $length -ManifestVersion $manifestVersion
     if($manifestVersion -eq 1 -and $decoded.flags -ne 0){Stop-Verify 'v1 manifest cannot describe nonzero handler flags'}
     if($manifestVersion -eq 2){
         if([int]$item.handler_flags -ne $decoded.flags){Stop-Verify "handler flags mismatch for $($item.function_id)"}
@@ -187,6 +211,20 @@ foreach($item in $records) {
             if($null -ne $item.handler_symbol -or $null -ne $item.handler_rva -or $null -ne $item.handler_rva_offset){Stop-Verify "Flags-0 handler metadata mismatch for $($item.function_id)"}
         }elseif([string]::IsNullOrWhiteSpace([string]$item.handler_symbol) -or [UInt32]$item.handler_rva -ne [UInt32]$decoded.handler_rva -or [int]$item.handler_rva_offset -ne [int]$decoded.handler_rva_offset){
             Stop-Verify "handler symbol/RVA/offset mismatch for $($item.function_id)"
+        }
+    }
+    if($manifestVersion -eq 3){
+        if([int]$item.handler_flags -ne $decoded.flags){Stop-Verify "handler flags mismatch for $($item.function_id)"}
+        if($decoded.flags -eq 0){
+            if($null -ne $item.handler_data_offset -or $null -ne $item.handler_data_size_bytes -or $null -ne $item.handler_data_sha256 -or $null -ne $item.handler_data_hex -or $null -ne $item.handler_scope_count){
+                Stop-Verify "Flags-0 record carries SHAR_EH_DATA_V1 metadata for $($item.function_id)"
+            }
+        }else{
+            if([int]$item.handler_data_offset -ne $decoded.handler_data_offset -or [int]$item.handler_data_size_bytes -ne $decoded.handler_data_size_bytes -or [string]$item.handler_data_sha256 -cne $decoded.handler_data_sha256 -or [int]$item.handler_scope_count -ne $decoded.handler_scope_count){
+                Stop-Verify "HandlerData manifest size/digest/offset/scope-count mismatch for $($item.function_id)"
+            }
+            $actualDataHex=([BitConverter]::ToString($decoded.handler_data_bytes)).Replace('-','').ToLowerInvariant()
+            if([string]$item.handler_data_hex -cne $actualDataHex){Stop-Verify "HandlerData hex mismatch for $($item.function_id)"}
         }
     }
     $slice=[byte[]]$decoded.record
