@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/NC3B4C322A-LiveFrame-Evidence-v1.schema.json",
+  "title": "Sharnou C3.2.2-A Live Target-Frame Binding Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "milestone",
+    "source_commit",
+    "final_pe_sha256",
+    "landing_contract_sha256",
+    "process_id",
+    "thread_id",
+    "image_base_hex",
+    "dispatcher_function_entry_hex",
+    "owner_runtime_function_begin_rva",
+    "owner_runtime_function_end_rva",
+    "establisher_frame_hex",
+    "context_record_rbp_hex",
+    "context_record_rbp_to_establisher_delta_bytes",
+    "establisher_frame_mod16",
+    "target_frame_source",
+    "target_ip_rva",
+    "target_ip_absolute_hex",
+    "target_ip_is_owner_local",
+    "target_ip_is_selected_handler_entry",
+    "callback_observation_count",
+    "callback_context_unmodified",
+    "dispatcher_context_unmodified",
+    "api_invocation_enabled",
+    "api_executed",
+    "transfer_performed",
+    "cleanup_executed",
+    "exception_object_lifecycle_enabled",
+    "cpuid_executed",
+    "xgetbv_executed",
+    "result"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "milestone": {
+      "const": "NC.3B.4C.3.2.2-A-LIVE-FRAME"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "final_pe_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "landing_contract_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "process_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "thread_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "image_base_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "dispatcher_function_entry_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "owner_runtime_function_begin_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "owner_runtime_function_end_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "establisher_frame_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "context_record_rbp_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "context_record_rbp_to_establisher_delta_bytes": {
+      "const": 240
+    },
+    "establisher_frame_mod16": {
+      "const": 0
+    },
+    "target_frame_source": {
+      "const": "LIVE_DISPATCHER_CONTEXT_ESTABLISHER_FRAME"
+    },
+    "target_ip_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
+    },
+    "target_ip_absolute_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "target_ip_is_owner_local": {
+      "const": true
+    },
+    "target_ip_is_selected_handler_entry": {
+      "const": false
+    },
+    "callback_observation_count": {
+      "const": 1
+    },
+    "callback_context_unmodified": {
+      "const": true
+    },
+    "dispatcher_context_unmodified": {
+      "const": true
+    },
+    "api_invocation_enabled": {
+      "const": false
+    },
+    "api_executed": {
+      "const": false
+    },
+    "transfer_performed": {
+      "const": false
+    },
+    "cleanup_executed": {
+      "const": false
+    },
+    "exception_object_lifecycle_enabled": {
+      "const": false
+    },
+    "cpuid_executed": {
+      "const": false
+    },
+    "xgetbv_executed": {
+      "const": false
+    },
+    "result": {
+      "const": "PASS_C322A_LIVE_FRAME_BINDING"
+    }
+  }
+}
