@@ -2635,6 +2635,7 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
     $linkFinal = Get-Content -LiteralPath ($outputFullPath + '.unwind-linkmap.json') -Raw | ConvertFrom-Json
     $linkedOwner = @($linkFinal.functions | Where-Object { $_.function_id -ceq $callRecord.owner_function_id })
     if ($linkedOwner.Count -ne 1 -or [string]$linkedOwner[0].handler_symbol -cne 'SharnouSehPersonality' -or [UInt32]$linkedOwner[0].handler_rva -eq 0) { throw 'C2B.1 linked owner lost its C2A EHANDLER personality mapping.' }
+    $raiseIatDirectorySize = if ($script:NativeSehCatchTransferImportTestEnabled) { [UInt32]0x18 } else { [UInt32]0x10 }
     $callsiteReport = [pscustomobject][ordered]@{
         schema_version = 1
         milestone = 'NC.3B.4C.2B.1'
@@ -2654,7 +2655,7 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         iat_rva = [UInt32]$targetRva
         import_directory_rva = [UInt32]$idataRva
         import_directory_size = [UInt32]0x28
-        iat_directory_size = [UInt32](if ($script:NativeSehCatchTransferImportTestEnabled) { 0x18 } else { 0x10 })
+        iat_directory_size = $raiseIatDirectorySize
         imported_dll = 'KERNEL32.dll'
         imported_symbol = 'RaiseException'
         calling_convention = 'Windows-x64'
