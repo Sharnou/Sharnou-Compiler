@@ -1,6 +1,6 @@
 # NC.3B.4C.1 — Native Windows x64 SEH Personality ABI
 
-**Status:** implementation candidate; exact-head Windows qualification required  
+**Status:** WINDOWS CI PASS — 41 PASS / 0 FAIL; PR #172 OPEN / DRAFT / UNMERGED  
 **Qualified parent:** NC.3B.4B.4, `0458c4d8ae2fa0df10815b0062b45519cd368e59`  
 **Base branch:** `nc/nc-3b-4b-4-windows-rtlvirtualunwind-qualification`  
 **Target:** genuine leaf `PEXCEPTION_ROUTINE` export and directly invoked Windows-x64 ABI probe.
@@ -51,6 +51,17 @@ The C1 test is a direct function-pointer ABI test. It does not invoke Windows ex
 - The personality routine always returns ContinueSearch; it does not read `EXCEPTION_RECORD`, `CONTEXT`, or private `DISPATCHER_CONTEXT` layouts.
 - `dispatcher_invocation_enabled=false` and `native_dispatch_enabled=false` are mandatory.
 - No CPUID or XGETBV emission/execution, default-branch promotion, merge, or release.
+
+## Exact-head qualification record
+
+- Candidate/source/workflow SHA: `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`.
+- Windows workflow run [47464161081](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47464161081), job `145496809248`: SUCCESS.
+- Evidence: 41 PASS / 0 FAIL; `PASS_WINDOWS_NATIVE_SEH_PERSONALITY_ABI`.
+- Direct personality ABI calls: 6; ABI register-probe cases: 3; stack-probe calls: 12, with 32 bytes / four qword shadow-space slots verified.
+- Artifact ID `15908777508`; SHA-256 `fc67c60febbf3316a0de961e5e6992867e87043009e927e2a92dc3ff2ad26cd8`.
+- C1 report SHA-256 `655787f05a302648ebe410516c049a65b9f0e5250e0af804b9faad7b6c7855f4`.
+- Inherited same-head suites: B1 46/46; B2 74/74; B3 32/32 with 22 mutation rejections; B4.4 42/42; NC.3B.3F aggregate acceptance passed. No required predecessor step was skipped.
+- This evidence is direct function-pointer ABI qualification only. It does not prove OS dispatcher invocation; `dispatcher_invocation_enabled=false` and `native_dispatch_enabled=false` remain mandatory for C1.
 
 ## Exit evidence
 
