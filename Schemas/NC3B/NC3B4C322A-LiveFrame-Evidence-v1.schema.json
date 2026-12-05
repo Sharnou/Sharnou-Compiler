@@ -14,6 +14,7 @@
     "thread_id",
     "image_base_hex",
     "dispatcher_function_entry_hex",
+    "dispatcher_function_entry_rva",
     "owner_runtime_function_begin_rva",
     "owner_runtime_function_end_rva",
     "establisher_frame_hex",
@@ -152,6 +153,10 @@
     },
     "context_record_rsp_to_establisher_delta_bytes": {
       "const": 0
+    },
+    "dispatcher_function_entry_rva": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{8}$"
     }
   }
 }
