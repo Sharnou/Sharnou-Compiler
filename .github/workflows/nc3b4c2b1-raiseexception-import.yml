@@ -1,7 +1,7 @@
 name: NC.3B.4C.2B.1 Native RaiseException Import Emitter Qualification
 on:
   pull_request:
-    branches: [nc/nc-3b-4c-2b1-raiseexception-import]
+    branches: [nc/nc-3b-4c-2a-personality-leaf-handler]
     paths:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Stage0/NC3B4B2HandlerData.ps1'
@@ -45,7 +45,7 @@ on:
       - '.github/workflows/nc3b4c2b1-raiseexception-import.yml'
       - '.github/workflows/nc3b4c1-native-seh-personality.yml'
   push:
-    branches: [nc/nc-3b-4c-2a-personality-leaf-handler]
+    branches: [nc/nc-3b-4c-2b1-raiseexception-import]
     paths:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Stage0/NC3B4B2HandlerData.ps1'
@@ -73,8 +73,6 @@ on:
       - '.github/workflows/nc3b4b1-seh-handler-encoder.yml'
       - '.github/workflows/nc3b4b2-shar-eh-data-serializer.yml'
       - 'Tests/Test-NC3B4C2AHandlerLeaf.ps1'
-      - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
-      - 'Tools/SharnouPEVerify.ps1'
       - 'Tests/Test-NC3B4C2B1RaiseExceptionEmitter.ps1'
       - 'Tests/Validate-NC3B4C2B1Evidence.py'
       - 'Schemas/NC3B/NC3B4C2B1-RaiseException-Emitter-Evidence-v1.schema.json'
