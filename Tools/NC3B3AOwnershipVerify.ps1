@@ -141,7 +141,7 @@ foreach($flag in @('ranges_sorted_nonoverlapping','all_error_edges_function_loca
 $peText=Get-TextFromPe -Image $image
 $text=[byte[]]$peText.Bytes
 if($null -ne $nativeManifest){
-    Assert-True ([UInt32]$nativeManifest.text_rva -eq [UInt32]$peText.Header.VirtualAddress) 'native personality manifest .text RVA differs from the actual PE section'
+    Assert-True ([UInt32]$nativeManifest.text_rva -eq [UInt32]$peText.Header.RVA) 'native personality manifest .text RVA differs from the actual PE section'
     Assert-True ([int]$nativeManifest.text_size_bytes -eq $text.Length -and [string]$nativeManifest.text_sha256 -ceq (Get-Sha256Bytes -Bytes $text)) 'native personality manifest .text bytes differ from the actual PE section'
 }
 Assert-True ([int]$ledger.text_size_bytes -eq $text.Length) '.text size does not match ledger'
