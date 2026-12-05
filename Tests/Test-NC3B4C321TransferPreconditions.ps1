@@ -11,6 +11,7 @@ $c30ReportPath=Join-Path $root 'Build\NC3B\SEH4C3\c3-api-import-admission-eviden
 $callbackPath=Join-Path $build 'c3-2-1-live-callback-preconditions.json'
 $source=Join-Path $build 'TransferAbiOwner.shar'
 $dll=Join-Path $build 'TransferAbiOwner.dll'
+$ownershipPath=$dll+'.nc3b3a.json'
 $handlerMap=Join-Path $build 'handler-map.json'
 $scopeMap=Join-Path $build 'scope-map.json'
 $reportPath=Join-Path $build 'c3-2-1-transfer-preconditions-evidence.json'
@@ -42,7 +43,9 @@ function Assert-C321([hashtable]$v){
  if($v.dll -cne 'KERNEL32.dll' -or $v.api -cne 'RtlUnwindEx'){throw 'unapproved_api_identity'}
  if(-not $v.live_iat -or -not $v.callsite_to_iat){throw 'import_iat_or_callsite_resolution_failed'}
  if($v.registers -cne 'RCX,RDX,R8,R9' -or $v.stackargs -cne '[RSP+0x20],[RSP+0x28]'){throw 'argument_mapping_invalid'}
- if($v.stack_bytes -ne 48 -or $v.shadow_bytes -ne 32 -or $v.stackarg_bytes -ne 16){throw 'x64_stack_area_invalid'}
+ if($v.stack_bytes -ne 48 -or $v.shadow_bytes -ne 32 -or $v.stackarg_bytes -ne 16 -or $v.alignment_padding_bytes -ne 0){throw 'x64_stack_area_invalid'}
+ if($v.owner_total_stack_delta_bytes -le 0 -or (($v.owner_total_stack_delta_bytes % 16) -ne 8) -or $v.function_entry_rsp_mod16 -ne 8 -or $v.function_body_rsp_mod16 -ne 0){throw 'owner_prologue_stack_alignment_invalid'}
+ if($v.stack_alignment_requirement_bytes -ne 16 -or $v.callsite_pre_call_rsp_mod16 -ne 0 -or (($v.function_body_rsp_mod16 - ($v.stack_bytes % 16) + 16) % 16) -ne 0){throw 'callsite_pre_call_stack_alignment_invalid'}
  foreach($f in @('api_enabled','api_executed','context_modified','transferred','cleanup','object_lifecycle','production','cpuid','xgetbv')){if($v[$f]){throw "disabled_boundary_crossed:$f"}}
  return $true
 }
@@ -95,6 +98,25 @@ export fn PersonalityHandlerOwner(string left, string right) {
  if(-not(Test-Path $sidecarPath)){throw 'RtlUnwindEx compiler callsite sidecar missing'}
  $side=Get-Content $sidecarPath -Raw|ConvertFrom-Json
  $sideSha=Hash-File $sidecarPath
+ $peBytes=[IO.File]::ReadAllBytes($dll)
+ if(-not(Test-Path -LiteralPath $ownershipPath -PathType Leaf)){throw 'ABI marker function ownership ledger missing'}
+ $ownership=Get-Content $ownershipPath -Raw|ConvertFrom-Json
+ $ownerRecords=@($ownership.functions|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
+ if($ownerRecords.Count -ne 1){throw 'ABI marker function ownership ledger is not unique'}
+ $owner=$ownerRecords[0]
+ $ownerStart=[int]$owner.code_start_offset;$ownerEnd=[int]$owner.code_end_offset;$prologueEnd=[int]$owner.prologue_end_offset
+ $ownerPushed=[int]$owner.pushed_nonvolatile_bytes;$ownerSub=[int]$owner.sub_allocation_bytes;$ownerTotal=[int]$owner.total_stack_delta_bytes
+ if($ownerStart -lt 0 -or $prologueEnd -le $ownerStart -or $prologueEnd -gt $ownerEnd -or $ownerEnd -le $ownerStart -or ($ownerPushed+$ownerSub) -ne $ownerTotal -or $ownerTotal -le 0){throw 'ABI owner prologue/stack ledger extent is invalid'}
+ $prologueFileOffset=0x400+$ownerStart;$prologueLength=$prologueEnd-$ownerStart
+ if(($prologueFileOffset+$prologueLength) -gt $peBytes.Length){throw 'ABI owner prologue escapes final PE'}
+ $prologueBytes=[byte[]]$peBytes[$prologueFileOffset..($prologueFileOffset+$prologueLength-1)]
+ $prologueSha=([BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($prologueBytes))).Replace('-','').ToLowerInvariant()
+ if($prologueSha -cne [string]$owner.prologue_sha256){throw 'Raw ABI owner prologue SHA-256 differs from ownership ledger'}
+ $functionEntryRspMod16=8
+ $functionBodyRspMod16=[int](($functionEntryRspMod16-($ownerTotal%16)+16)%16)
+ $callsitePreCallRspMod16=[int](($functionBodyRspMod16-([int]$side.callsite_stack_allocation_bytes%16)+16)%16)
+ if(($ownerTotal%16) -ne 8 -or $functionBodyRspMod16 -ne 0 -or [int]$side.callsite_stack_allocation_bytes -ne 48 -or $callsitePreCallRspMod16 -ne 0){throw 'ABI owner prologue does not establish a 16-byte-aligned RtlUnwindEx call site'}
+ if($side.owner_code_start_offset -ne $ownerStart -or $side.owner_code_end_offset -ne $ownerEnd -or $side.owner_prologue_sha256 -cne $prologueSha -or $side.owner_pushed_nonvolatile_bytes -ne $ownerPushed -or $side.owner_sub_allocation_bytes -ne $ownerSub -or $side.owner_total_stack_delta_bytes -ne $ownerTotal -or $side.function_entry_rsp_mod16 -ne 8 -or $side.function_body_rsp_mod16 -ne 0 -or $side.callsite_pre_call_rsp_mod16 -ne 0 -or $side.stack_alignment_requirement_bytes -ne 16 -or $side.alignment_padding_bytes -ne 0){throw 'Compiler sidecar alignment fields differ from the independently checked owner ledger'}
  if($side.source_commit -cne $head -or $side.workflow_commit -cne $head -or $side.final_pe_sha256 -cne $peSha -or
     -not $side.abi_probe_only -or $side.api_invocation_enabled -or $side.api_executed -or
     $side.imported_dll -cne 'KERNEL32.dll' -or $side.imported_symbol -cne 'RtlUnwindEx'){throw 'C3.2.1 compiler sidecar is not source/PE-bound ABI-probe evidence'}
@@ -109,7 +131,8 @@ export fn PersonalityHandlerOwner(string left, string right) {
  # the independent Python verifier separately parses section tables and RVA/file mappings.
  $peBytes=[IO.File]::ReadAllBytes($dll)
  $callOffset=0x400+[int]$side.callsite_code_offset
- if($callOffset -lt 66 -or ($callOffset+12) -gt $peBytes.Length){throw 'Callsite byte range outside PE'}
+ if($callOffset -lt 72 -or ($callOffset+12) -gt $peBytes.Length){throw 'Callsite byte range outside PE'}
+ if(([int]$side.callsite_code_offset-72) -lt $ownerStart -or ([int]$side.callsite_code_offset+12) -gt $ownerEnd){throw 'Raw ABI call-site proof escapes its uniquely owned function range'}
  $prefix=([BitConverter]::ToString([byte[]]$peBytes[($callOffset-72)..($callOffset-1)])).Replace('-','').ToLowerInvariant()
  $callBytes=([BitConverter]::ToString([byte[]]$peBytes[$callOffset..($callOffset+5)])).Replace('-','').ToLowerInvariant()
  $suffix=([BitConverter]::ToString([byte[]]$peBytes[($callOffset+6)..($callOffset+11)])).Replace('-','').ToLowerInvariant()
@@ -169,7 +192,9 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $valid.return_value=$sentinel;$valid.return_width=64;$valid.history='0x0000000000000000'
  $valid.dll='KERNEL32.dll';$valid.api='RtlUnwindEx';$valid.live_iat=[bool]$liveIat.verified;$valid.callsite_to_iat=($callTarget -eq [Int64]$side.iat_rva)
  $valid.registers='RCX,RDX,R8,R9';$valid.stackargs='[RSP+0x20],[RSP+0x28]'
- $valid.stack_bytes=48;$valid.shadow_bytes=32;$valid.stackarg_bytes=16
+ $valid.stack_bytes=48;$valid.shadow_bytes=32;$valid.stackarg_bytes=16;$valid.alignment_padding_bytes=0
+ $valid.owner_total_stack_delta_bytes=$ownerTotal;$valid.function_entry_rsp_mod16=$functionEntryRspMod16
+ $valid.function_body_rsp_mod16=$functionBodyRspMod16;$valid.callsite_pre_call_rsp_mod16=$callsitePreCallRspMod16;$valid.stack_alignment_requirement_bytes=16
  $valid.api_enabled=$false;$valid.api_executed=$false;$valid.context_modified=$false;$valid.transferred=$false;$valid.cleanup=$false;$valid.object_lifecycle=$false;$valid.production=$false;$valid.cpuid=$false;$valid.xgetbv=$false
  $null=Assert-C321 $valid
 
@@ -208,6 +233,10 @@ export fn PersonalityHandlerOwner(string left, string right) {
   @{n='permuted registers';k='registers';v='RDX,RCX,R8,R9'},
   @{n='permuted stack slots';k='stackargs';v='[RSP+0x28],[RSP+0x20]'},
   @{n='invalid stack allocation';k='stack_bytes';v=32},
+  @{n='owner total stack delta violates entry alignment';k='owner_total_stack_delta_bytes';v=($ownerTotal+8)},
+  @{n='owner body stack is not 16-byte aligned';k='function_body_rsp_mod16';v=8},
+  @{n='RtlUnwindEx pre-call RSP is misaligned';k='callsite_pre_call_rsp_mod16';v=8},
+  @{n='unexpected stack alignment padding';k='alignment_padding_bytes';v=8},
   @{n='RtlUnwindEx invocation enabled';k='api_enabled';v=$true},
   @{n='RtlUnwindEx already executed';k='api_executed';v=$true},
   @{n='CONTEXT modified';k='context_modified';v=$true},
@@ -237,7 +266,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  Record-C321 'Both borrowed CONTEXT values remain unchanged' ($live.callback_context_sha256_before -ceq $live.callback_context_sha256_after -and $live.dispatcher_context_sha256_before -ceq $live.dispatcher_context_sha256_after)
  Record-C321 'Fixed 64-bit ReturnValue sentinel and null HistoryTable are fixed' ($valid.return_value -ceq $sentinel -and $valid.return_width -eq 64 -and $valid.history -ceq '0x0000000000000000')
  Record-C321 'Raw emitted code maps first four x64 ABI args to RCX/RDX/R8/R9' ($prefix -ceq $prefixExpected)
- Record-C321 'Raw emitted code reserves 32-byte shadow space and 16-byte stack args' ($valid.stack_bytes -eq 48 -and $valid.shadow_bytes -eq 32 -and $valid.stackarg_bytes -eq 16)
+ Record-C321 'Compiler-owned prologue leaves function body RSP aligned and the real call site aligned after 48-byte home/argument reservation' ($valid.owner_total_stack_delta_bytes -gt 0 -and ($valid.owner_total_stack_delta_bytes % 16) -eq 8 -and $valid.function_entry_rsp_mod16 -eq 8 -and $valid.function_body_rsp_mod16 -eq 0 -and $valid.callsite_pre_call_rsp_mod16 -eq 0 -and $valid.stack_bytes -eq 48 -and $valid.shadow_bytes -eq 32 -and $valid.stackarg_bytes -eq 16 -and $valid.alignment_padding_bytes -eq 0)
  Record-C321 'Final image sidecar binds exactly the two approved Kernel32 imports' ($side.imported_dll -ceq 'KERNEL32.dll' -and $side.imported_symbol -ceq 'RtlUnwindEx')
  Record-C321 'Final image callsite and compiler sidecar share the same FF15 bytes' ($callBytes -ceq $side.callsite_bytes_hex)
  Record-C321 'Windows loader IAT slot resolves to Kernel32 RtlUnwindEx export' ([bool]$liveIat.verified)
@@ -263,6 +292,11 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $abi=[pscustomobject][ordered]@{
   final_pe_path='Build/NC3B/SEH4C321/TransferAbiOwner.dll';final_pe_sha256=$peSha
   callsite_sidecar_path='Build/NC3B/SEH4C321/TransferAbiOwner.dll.native-seh-rtlunwindex-callsite.json';callsite_sidecar_sha256=$sideSha
+  ownership_ledger_path='Build/NC3B/SEH4C321/TransferAbiOwner.dll.nc3b3a.json';ownership_ledger_sha256=(Hash-File $ownershipPath)
+  owner_code_start_offset=$ownerStart;owner_code_end_offset=$ownerEnd;owner_prologue_sha256=$prologueSha
+  owner_pushed_nonvolatile_bytes=$ownerPushed;owner_sub_allocation_bytes=$ownerSub;owner_total_stack_delta_bytes=$ownerTotal
+  function_entry_rsp_mod16=$functionEntryRspMod16;function_body_rsp_mod16=$functionBodyRspMod16
+  callsite_pre_call_rsp_mod16=$callsitePreCallRspMod16;stack_alignment_requirement_bytes=16;alignment_padding_bytes=0
   imported_dll='KERNEL32.dll';imported_symbol='RtlUnwindEx';imported_symbols=@('RaiseException','RtlUnwindEx')
   import_directory_rva=('0x{0:X8}' -f [UInt32]$side.import_directory_rva);import_directory_size=[UInt32]$side.import_directory_size
   iat_directory_rva=('0x{0:X8}' -f ([UInt32]($side.iat_rva - 8)));iat_directory_size=24

@@ -2773,6 +2773,23 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         if ($unwindTargetRva -ne ([UInt64]([long]$idataRva + 0xA8))) {
             throw 'C3.0 RtlUnwindEx final PE callsite does not resolve to the second Kernel32 IAT slot.'
         }
+        # At Win64 function entry RSP is 8 mod 16. The compiler-owned prologue
+        # stack delta is 8 mod 16, so the function body has RSP mod 16 = 0.
+        # Reserving 0x30 (32-byte home space + 16 bytes of stack args) preserves
+        # that alignment; the real indirect call therefore has RSP mod 16 = 0.
+        $ownerPushedNonvolatileBytes = [int]$ownerFinal[0].pushed_nonvolatile_bytes
+        $ownerSubAllocationBytes = [int]$ownerFinal[0].sub_allocation_bytes
+        $ownerTotalStackDeltaBytes = [int]$ownerFinal[0].total_stack_delta_bytes
+        $functionEntryRspMod16 = 8
+        $functionBodyRspMod16 = [int](($functionEntryRspMod16 - ($ownerTotalStackDeltaBytes % 16) + 16) % 16)
+        $callsiteStackAllocationBytes = [int]$unwindCallRecord.stack_allocation_bytes
+        $callsitePreCallRspMod16 = [int](($functionBodyRspMod16 - ($callsiteStackAllocationBytes % 16) + 16) % 16)
+        if (($ownerPushedNonvolatileBytes + $ownerSubAllocationBytes) -ne $ownerTotalStackDeltaBytes -or
+            ($ownerTotalStackDeltaBytes % 16) -ne 8 -or $functionBodyRspMod16 -ne 0 -or
+            $callsiteStackAllocationBytes -ne 48 -or $callsitePreCallRspMod16 -ne 0 -or
+            [int]$unwindCallRecord.shadow_space_bytes -ne 32 -or [int]$unwindCallRecord.stack_argument_bytes -ne 16) {
+            throw 'C3.2.1 ABI probe owner prologue/call-site RSP alignment proof failed.'
+        }
         $unwindCallsiteReport = [pscustomobject][ordered]@{
             schema_version=1
             milestone='NC.3B.4C.3.0'
@@ -2806,7 +2823,18 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
             sixth_argument_stack_offset=0x28
             caller_shadow_space_bytes=32
             stack_argument_bytes=16
-            callsite_stack_allocation_bytes=48
+            callsite_stack_allocation_bytes=$callsiteStackAllocationBytes
+            stack_alignment_requirement_bytes=16
+            alignment_padding_bytes=0
+            owner_code_start_offset=[int]$ownerFinal[0].code_start_offset
+            owner_code_end_offset=[int]$ownerFinal[0].code_end_offset
+            owner_prologue_sha256=[string]$ownerFinal[0].prologue_sha256
+            owner_pushed_nonvolatile_bytes=$ownerPushedNonvolatileBytes
+            owner_sub_allocation_bytes=$ownerSubAllocationBytes
+            owner_total_stack_delta_bytes=$ownerTotalStackDeltaBytes
+            function_entry_rsp_mod16=$functionEntryRspMod16
+            function_body_rsp_mod16=$functionBodyRspMod16
+            callsite_pre_call_rsp_mod16=$callsitePreCallRspMod16
             owner_handler_symbol=[string]$linkedOwner[0].handler_symbol
             owner_handler_rva=[UInt32]$linkedOwner[0].handler_rva
             api_invocation_enabled=$false

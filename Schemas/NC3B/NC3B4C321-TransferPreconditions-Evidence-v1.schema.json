@@ -285,7 +285,20 @@
         "abi_probe_only",
         "owner_export_invoked",
         "api_invocation_enabled",
-        "api_executed"
+        "api_executed",
+        "ownership_ledger_path",
+        "ownership_ledger_sha256",
+        "owner_code_start_offset",
+        "owner_code_end_offset",
+        "owner_prologue_sha256",
+        "owner_pushed_nonvolatile_bytes",
+        "owner_sub_allocation_bytes",
+        "owner_total_stack_delta_bytes",
+        "function_entry_rsp_mod16",
+        "function_body_rsp_mod16",
+        "callsite_pre_call_rsp_mod16",
+        "stack_alignment_requirement_bytes",
+        "alignment_padding_bytes"
       ],
       "properties": {
         "final_pe_path": {
@@ -381,7 +394,13 @@
         "argument_count": {
           "const": 6
         },
-        "incoming_register_markers": {"const":["RCX=0x5555555566666666","RDX=0x1111111122222222","R8=0x7777777788888888"]},
+        "incoming_register_markers": {
+          "const": [
+            "RCX=0x5555555566666666",
+            "RDX=0x1111111122222222",
+            "R8=0x7777777788888888"
+          ]
+        },
         "register_markers": {
           "const": [
             "RCX=0x1111111122222222",
@@ -407,6 +426,52 @@
         },
         "api_executed": {
           "const": false
+        },
+        "ownership_ledger_path": {
+          "const": "Build/NC3B/SEH4C321/TransferAbiOwner.dll.nc3b3a.json"
+        },
+        "ownership_ledger_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "owner_code_start_offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owner_code_end_offset": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "owner_prologue_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "owner_pushed_nonvolatile_bytes": {
+          "type": "integer",
+          "minimum": 8
+        },
+        "owner_sub_allocation_bytes": {
+          "type": "integer",
+          "minimum": 8
+        },
+        "owner_total_stack_delta_bytes": {
+          "type": "integer",
+          "minimum": 16
+        },
+        "function_entry_rsp_mod16": {
+          "const": 8
+        },
+        "function_body_rsp_mod16": {
+          "const": 0
+        },
+        "callsite_pre_call_rsp_mod16": {
+          "const": 0
+        },
+        "stack_alignment_requirement_bytes": {
+          "const": 16
+        },
+        "alignment_padding_bytes": {
+          "const": 0
         }
       }
     },

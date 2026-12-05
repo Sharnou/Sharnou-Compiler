@@ -16,6 +16,7 @@ C31=ROOT/"Build"/"NC3B"/"SEH4C31"/"c3-1-catch-scope-selection-evidence.json"
 C30=ROOT/"Build"/"NC3B"/"SEH4C3"/"c3-api-import-admission-evidence.json"
 PE=BUILD/"TransferAbiOwner.dll"
 SIDECAR=pathlib.Path(str(PE)+".native-seh-rtlunwindex-callsite.json")
+LEDGER=pathlib.Path(str(PE)+".nc3b3a.json")
 C31_SHA="5a7bf45c601f0f3895942fa6adc0bb8d671fb774"
 C30_SHA="db0732c287f7739007eaa447ae27bef44b52fe9f"
 C2C_SHA="2035d416bc5997175ad9a6f126fd1832d0db5dd9"
@@ -96,7 +97,7 @@ def parse_pe(data:bytes):
 
 def main()->None:
     if os.name!="nt" or os.environ.get("PROCESSOR_ARCHITECTURE")!="AMD64": fail("requires Windows AMD64")
-    for path in (REPORT,SCHEMA,CALLBACK,C31,C30,PE,SIDECAR):
+    for path in (REPORT,SCHEMA,CALLBACK,C31,C30,PE,SIDECAR,LEDGER):
         if not path.is_file(): fail("missing "+str(path.relative_to(ROOT)))
     report=load(REPORT);schema=load(SCHEMA)
     jsonschema.Draft202012Validator.check_schema(schema)
@@ -106,12 +107,14 @@ def main()->None:
     expected=os.environ.get("SHARNOU_EXACT_HEAD_SHA",head)
     if head!=expected or report["source_commit"]!=head or report["workflow_commit"]!=head: fail("source/workflow exact-head SHA mismatch")
     if (report["qualified_c31_commit"],report["qualified_c30_commit"],report["qualified_c2c_commit"])!=(C31_SHA,C30_SHA,C2C_SHA): fail("accepted ancestor SHA mismatch")
-    c31=load(C31);c30=load(C30);live=load(CALLBACK);side=load(SIDECAR)
+    c31=load(C31);c30=load(C30);live=load(CALLBACK);side=load(SIDECAR);ledger=load(LEDGER)
     if c31.get("source_commit")!=head or c31.get("workflow_commit")!=head or c31.get("failed")!=0 or c31.get("result")!="PASS_C31_CATCH_SCOPE_SELECTION": fail("C3.1 inherited exact-head pass missing")
     if c30.get("source_commit")!=head or c30.get("workflow_commit")!=head or c30.get("failed")!=0 or c30.get("result")!="PASS_C3_API_IMPORT_ADMISSION": fail("C3.0 inherited exact-head pass missing")
     if (report["c31_report_sha256"],report["c30_report_sha256"],report["callback_snapshot_sha256"])!=(digest(C31),digest(C30),digest(CALLBACK)): fail("inherited report or callback snapshot hash mismatch")
     if report["abi_probe"]["final_pe_sha256"]!=digest(PE) or side.get("final_pe_sha256")!=digest(PE): fail("ABI probe PE SHA-256 mismatch")
     if report["abi_probe"]["callsite_sidecar_sha256"]!=digest(SIDECAR): fail("callsite sidecar SHA-256 mismatch")
+    abi=report["abi_probe"]
+    if abi["ownership_ledger_sha256"]!=digest(LEDGER): fail("function ownership ledger SHA-256 mismatch")
     if side.get("source_commit")!=head or side.get("workflow_commit")!=head or side.get("abi_probe_only") is not True: fail("callsite sidecar source/ABI profile invalid")
     if side.get("api_invocation_enabled") is not False or side.get("api_executed") is not False: fail("compiler sidecar enabled the unwind API")
     if side.get("abi_probe_incoming_register_markers")!=["RCX=0x5555555566666666","RDX=0x1111111122222222","R8=0x7777777788888888"]: fail("compiler sidecar did not record incoming callback register markers")
@@ -123,8 +126,10 @@ def main()->None:
     if cb["exception_code_hex"]!="0xE0530001" or cb["exception_flags_hex"]!="0x00000081": fail("ExceptionRecord code/flags invalid")
     if cb["establisher_frame_hex"]!=cb["target_frame_hex"]: fail("TargetFrame != callback EstablisherFrame")
     if cb["context_argument_source"]!="CALLBACK_ARGUMENT_R8" or cb["callback_return_disposition"]!="ExceptionContinueSearch": fail("callback contract invalid")
-    imagebase=u64(cb["image_base_hex"],"ImageBase");begin=int(cb["handler_begin_rva"],16)
-    if imagebase+begin>0xffffffffffffffff or imagebase+begin!=u64(cb["target_ip_hex"],"TargetIp"): fail("TargetIp is not checked ImageBase + HandlerBeginRva")
+    imagebase=u64(cb["image_base_hex"],"ImageBase");begin=int(cb["handler_begin_rva"],16);end=int(cb["handler_end_rva"],16);imagesize=int(cb["image_size"])
+    target_ip=u64(cb["target_ip_hex"],"TargetIp")
+    if imagesize<=0 or imagebase+imagesize>0xffffffffffffffff or begin<=0 or end<=begin or end>imagesize or imagebase+begin>0xffffffffffffffff or imagebase+begin!=target_ip or not(imagebase<=target_ip<imagebase+imagesize): fail("TargetIp/handler range is not checked and in-image")
+    if u64(cb["target_frame_hex"],"TargetFrame")==0 or u64(cb["target_frame_hex"],"TargetFrame")!=u64(cb["establisher_frame_hex"],"EstablisherFrame"): fail("TargetFrame differs from active EstablisherFrame")
     if cb["selected_scope_index"]!=2 or cb["selected_function_symbol"]!="CatchSiblingLow" or cb["ownership_match_count"]!=1 or cb["runtime_function_match_count"]!=1 or cb["target_section_executable"] is not True: fail("C3.1 owner/candidate proof does not establish unique executable entry")
     # The two CONTEXT pointers are independently valid; equality is expressly not required.
     r8ctx=u64(cb["context_r8_pointer_hex"],"callback R8 ContextRecord")
@@ -145,17 +150,41 @@ def main()->None:
     disp=struct.unpack_from("<i",PE.read_bytes(),call_off+2)[0]
     target=call_rva+6+disp
     if target!=iat or target!=int(abi["callsite_target_rva"],16): fail("actual callsite displacement does not target the admitted IAT slot")
-    pre_off=pe["rvaoff"](call_rva-72,72);post_off=pe["rvaoff"](call_rva+6,6)
-    if PE.read_bytes()[pre_off:pre_off+66].hex()!=PREFIX or abi["callsite_prefix_hex"]!=PREFIX: fail("register/stack argument instruction sequence differs")
+    prefix_bytes=bytes.fromhex(PREFIX)
+    pre_rva=call_rva-len(prefix_bytes)
+    if pre_rva<0: fail("callsite prefix RVA underflow")
+    pre_off=pe["rvaoff"](pre_rva,len(prefix_bytes));post_off=pe["rvaoff"](call_rva+6,6)
+    if PE.read_bytes()[pre_off:pre_off+len(prefix_bytes)]!=prefix_bytes or abi["callsite_prefix_hex"]!=PREFIX: fail("register/stack argument instruction sequence differs")
     if PE.read_bytes()[post_off:post_off+6].hex()!=SUFFIX or abi["callsite_suffix_hex"]!=SUFFIX: fail("post-call stack restoration sequence differs")
     if (abi["callsite_stack_allocation_bytes"],abi["caller_shadow_space_bytes"],abi["stack_argument_bytes"],abi["argument_count"])!=(48,32,16,6): fail("Windows x64 stack argument area mismatch")
+    if (abi["stack_alignment_requirement_bytes"],abi["alignment_padding_bytes"])!=(16,0): fail("Windows x64 stack alignment/padding mismatch")
+    # Recompute prologue-derived RSP alignment from raw .text and the ownership ledger.
+    owners=[f for f in ledger.get("functions",[]) if f.get("symbol")=="PersonalityHandlerOwner"]
+    if len(owners)!=1: fail("ABI owner function is not unique in function ownership ledger")
+    owner=owners[0]
+    start=int(owner["code_start_offset"]);end=int(owner["code_end_offset"]);pro_end=int(owner["prologue_end_offset"])
+    pushed=int(owner["pushed_nonvolatile_bytes"]);sub=int(owner["sub_allocation_bytes"]);total=int(owner["total_stack_delta_bytes"])
+    if start<0 or pro_end<=start or pro_end>end or end<=start: fail("ABI owner/prologue ranges invalid")
+    if pushed+sub!=total or total<=0 or total%16!=8: fail("ABI owner prologue stack delta does not satisfy Win64 entry alignment")
+    text_sections=[s for s in pe["sections"] if s[0]==".text"]
+    if len(text_sections)!=1: fail("final PE lacks unique .text section")
+    text_rva=text_sections[0][2];pro_len=pro_end-start
+    pro_off=pe["rvaoff"](text_rva+start,pro_len)
+    pro_sha=hashlib.sha256(PE.read_bytes()[pro_off:pro_off+pro_len]).hexdigest()
+    if pro_sha!=owner["prologue_sha256"] or pro_sha!=abi["owner_prologue_sha256"]: fail("raw ABI owner prologue hash differs from ownership evidence")
+    if (start,end,pro_sha,pushed,sub,total)!=(abi["owner_code_start_offset"],abi["owner_code_end_offset"],abi["owner_prologue_sha256"],abi["owner_pushed_nonvolatile_bytes"],abi["owner_sub_allocation_bytes"],abi["owner_total_stack_delta_bytes"]): fail("owner ledger and ABI evidence fields mismatch")
+    call_offset=int(side["callsite_code_offset"])
+    if not (start<=call_offset-72 and call_offset+12<=end): fail("ABI prefix/callsite/suffix escapes owner function")
+    entry_mod=8;body_mod=(entry_mod-(total%16))%16;call_mod=(body_mod-(abi["callsite_stack_allocation_bytes"]%16))%16
+    if (abi["function_entry_rsp_mod16"],abi["function_body_rsp_mod16"],abi["callsite_pre_call_rsp_mod16"])!=(8,body_mod,call_mod) or (body_mod,call_mod)!=(0,0): fail("actual owner body/call-site RSP is not 16-byte aligned")
+    if side.get("function_entry_rsp_mod16")!=entry_mod or side.get("function_body_rsp_mod16")!=body_mod or side.get("callsite_pre_call_rsp_mod16")!=call_mod: fail("compiler sidecar RSP alignment fields mismatch")
     if abi["incoming_register_markers"]!=["RCX=0x5555555566666666","RDX=0x1111111122222222","R8=0x7777777788888888"]: fail("incoming callback register markers do not match the modeled PEXCEPTION_ROUTINE ABI")
     if abi["register_markers"]!=["RCX=0x1111111122222222","RDX=0x3333333344444444","R8=0x5555555566666666","R9=0x534841524E4F5531"]: fail("outgoing API register marker sidecar mismatch")
     if abi["stack_markers"]!=["[RSP+0x20]=0x7777777788888888","[RSP+0x28]=0x0000000000000000"]: fail("stack marker sidecar mismatch")
     # Verify the actual byte sequence saves the incoming callback R8 to argument 5,
     # maps inbound RCX ExceptionRecord to outgoing R8, and inbound RDX EstablisherFrame to RCX.
     transfer_ops=bytes.fromhex("4c894424204989c84889d1")
-    transfer_offset=pe["rvaoff"](call_rva-33,11)
+    transfer_offset=pe["rvaoff"](call_rva-38,len(transfer_ops))
     if PE.read_bytes()[transfer_offset:transfer_offset+11]!=transfer_ops: fail("callback argument shuffling into the six-argument API ABI is not proven by machine code")
     if abi["owner_export_invoked"] is not False or abi["api_invocation_enabled"] is not False or abi["api_executed"] is not False: fail("ABI marker export/API invocation not disabled")
 
@@ -194,6 +223,7 @@ def main()->None:
     print(f"PASS C3.2.1: exact-head {head}")
     print("PASS: closed evidence schema, inherited C3.0/C3.1 proofs and SHA-256 bindings")
     print("PASS: raw AMD64 PE imports, IAT directory, callsite displacement and x64 ABI machine code")
+    print("PASS: raw function prologue SHA-256 and Win64 function-body/call-site RSP alignment")
     print("PASS: Windows live IAT resolves to Kernel32!RtlUnwindEx independently")
     print("PASS: callback frame/target/ExceptionRecord/ContextRecord provenance and borrowed lifetime")
     print(f"PASS: {len(muts)} adversarial rejections; {report['passed']}/{report['total']} assertions")
