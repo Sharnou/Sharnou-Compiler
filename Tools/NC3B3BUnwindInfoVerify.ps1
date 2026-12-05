@@ -33,7 +33,7 @@ function Decode-OneRecord {
     $record=Get-Bytes -Bytes $Bytes -Start $Offset -Length $Length
     $version=[int]($record[0] -band 0x07)
     $flags=[int]($record[0] -shr 3)
-    if($version -ne 1 -or $flags -lt 0 -or $flags -gt 3) { Stop-Verify "record at $Offset has unsupported version/flags ($version/$flags); CHAININFO is not enabled" }
+    if($version -ne 1 -or $flags -gt 3) { Stop-Verify "record at $Offset has unsupported version/flags ($version/$flags); CHAININFO is not enabled" }
     $prolog=[int]$record[1]
     $count=[int]$record[2]
     $frameRegister=[int]($record[3] -band 0x0F)
@@ -42,9 +42,12 @@ function Decode-OneRecord {
     $paddedCount=$count + ($count % 2)
     $handlerRvaOffset=4+(2*$paddedCount)
     $requiredLength=4+(2*$paddedCount)+$(if($flags -ne 0){4}else{0})
-    if($Length -ne $requiredLength) { Stop-Verify "record at $Offset length does not equal padded code and HandlerRVA extent" }
+    if($Length -ne $requiredLength) { Stop-Verify "record at $Offset length does not equal padded unwind-code plus HandlerRVA extent" }
     $handlerRva=$null
-    if($flags -ne 0){$handlerRva=[UInt32][BitConverter]::ToUInt32($record,$handlerRvaOffset);if($handlerRva -eq 0){Stop-Verify 'zero HandlerRVA'}}
+    if($flags -ne 0){
+        $handlerRva=[UInt32][BitConverter]::ToUInt32($record,$handlerRvaOffset)
+        if($handlerRva -eq 0){Stop-Verify "record at $Offset has a zero HandlerRVA"}
+    }
     $ops=[Collections.Generic.List[object]]::new()
     $slots=[Collections.Generic.List[string]]::new()
     $slotIndex=0
@@ -152,8 +155,13 @@ if(-not (Test-Path -LiteralPath $ManifestPath -PathType Leaf)) { Stop-Verify "ma
 $binary=[IO.File]::ReadAllBytes([IO.Path]::GetFullPath($BinaryPath))
 $manifest=Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
 $manifestVersion=[int]$manifest.schema_version
-if($manifestVersion -eq 1){if([string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_FLAGS_ZERO'){Stop-Verify 'unsupported v1 manifest profile'}}
-elseif($manifestVersion -eq 2){if([string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_HANDLER_EXTENSION' -or [string]$manifest.handler_data_profile -cne 'PENDING_NC3B4B2' -or [bool]$manifest.native_dispatch_enabled -or [string]$manifest.handler_map_sha256 -notmatch '^[a-f0-9]{64}
+if($manifestVersion -eq 1){
+    if([string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_FLAGS_ZERO'){Stop-Verify 'unsupported v1 manifest profile'}
+}elseif($manifestVersion -eq 2){
+    if([string]$manifest.encoder_profile -cne 'AMD64_UNWIND_INFO_V1_HANDLER_EXTENSION' -or [string]$manifest.handler_data_profile -cne 'PENDING_NC3B4B2' -or [bool]$manifest.native_dispatch_enabled -or [string]$manifest.handler_map_sha256 -notmatch '^[a-f0-9]{64}$'){
+        Stop-Verify 'invalid handler manifest profile or premature dispatch enablement'
+    }
+}else{Stop-Verify "unsupported manifest schema version $manifestVersion"}
 if([string]$manifest.source_commit -notmatch '^[a-f0-9]{40}$' -or [string]$manifest.text_sha256 -notmatch '^[a-f0-9]{64}$') { Stop-Verify 'manifest source/text digest is malformed' }
 if([string]$manifest.binary_sha256 -cne (Get-Hash -Bytes $binary)) { Stop-Verify 'binary sidecar digest does not match manifest' }
 if([int]$manifest.binary_size_bytes -ne $binary.Length) { Stop-Verify 'binary sidecar size does not match manifest' }
@@ -172,62 +180,15 @@ foreach($item in $records) {
     $previousCodeStart=[int]$item.code_start_offset
     $length=[int]$item.record_size_bytes
     $decoded=Decode-OneRecord -Bytes $binary -Offset $cursor -Length $length
-    if($manifestVersion -eq 1 -and $decoded.flags -ne 0){Stop-Verify 'v1 manifest cannot represent handler flags'}
+    if($manifestVersion -eq 1 -and $decoded.flags -ne 0){Stop-Verify 'v1 manifest cannot describe nonzero handler flags'}
     if($manifestVersion -eq 2){
         if([int]$item.handler_flags -ne $decoded.flags){Stop-Verify "handler flags mismatch for $($item.function_id)"}
         if($decoded.flags -eq 0){
-            if($null -ne $item.handler_symbol -or $null -ne $item.handler_rva -or $null -ne $item.handler_rva_offset){Stop-Verify "Flags-0 record carries handler metadata for $($item.function_id)"}
+            if($null -ne $item.handler_symbol -or $null -ne $item.handler_rva -or $null -ne $item.handler_rva_offset){Stop-Verify "Flags-0 handler metadata mismatch for $($item.function_id)"}
         }elseif([string]::IsNullOrWhiteSpace([string]$item.handler_symbol) -or [UInt32]$item.handler_rva -ne [UInt32]$decoded.handler_rva -or [int]$item.handler_rva_offset -ne [int]$decoded.handler_rva_offset){
             Stop-Verify "handler symbol/RVA/offset mismatch for $($item.function_id)"
         }
     }
-    $slice=[byte[]]$decoded.record
-    if([string]$item.unwind_info_sha256 -cne (Get-Hash -Bytes $slice)) { Stop-Verify "record digest mismatch for $($item.function_id)" }
-    $hex=([BitConverter]::ToString($slice)).Replace('-','').ToLowerInvariant()
-    if([string]$item.unwind_info_hex -cne $hex) { Stop-Verify "record hex mismatch for $($item.function_id)" }
-    if([int]$item.count_of_codes -ne $decoded.count_of_codes -or [int]$item.prologue_size -ne $decoded.size_of_prolog) {
-        Stop-Verify "header/manifest field mismatch for $($item.function_id)"
-    }
-    if([int]$item.frame_register -ne $decoded.frame_register -or [int]$item.frame_offset -ne $decoded.frame_offset) {
-        Stop-Verify "frame-register/offset mismatch for $($item.function_id)"
-    }
-    $expectedOps=@($item.operation_records)
-    if($expectedOps.Count -ne $decoded.operations.Count) { Stop-Verify "decoded operation count mismatch for $($item.function_id)" }
-    for($i=0;$i -lt $expectedOps.Count;$i++) {
-        $a=$expectedOps[$i]; $b=$decoded.operations[$i]
-        if([string]$a.opcode -cne [string]$b.opcode -or [int]$a.code_offset -ne [int]$b.code_offset -or
-            (($null -eq $a.register) -ne ($null -eq $b.register)) -or
-            ($null -ne $a.register -and [int]$a.register -ne [int]$b.register) -or
-            (($null -eq $a.stack_offset) -ne ($null -eq $b.stack_offset)) -or
-            ($null -ne $a.stack_offset -and [UInt64]$a.stack_offset -ne [UInt64]$b.stack_offset) -or
-            [int]$a.operand_slots -ne [int]$b.operand_slots) {
-            Stop-Verify "decoded operation mismatch for $($item.function_id) at index $i"
-        }
-    }
-    $cursor += $length
-}
-if($cursor -ne $binary.Length) { Stop-Verify 'unreferenced or trailing bytes remain in the binary sidecar' }
-Write-Host ("NC.3B.3B independent UNWIND_INFO verifier: PASS; records={0}; bytes={1}; sha256={2}" -f $records.Count,$binary.Length,$manifest.binary_sha256)
-){Stop-Verify 'invalid handler manifest profile or dispatch enablement'}}
-else{Stop-Verify "unsupported manifest schema version $manifestVersion"}
-if([string]$manifest.source_commit -notmatch '^[a-f0-9]{40}$' -or [string]$manifest.text_sha256 -notmatch '^[a-f0-9]{64}$') { Stop-Verify 'manifest source/text digest is malformed' }
-if([string]$manifest.binary_sha256 -cne (Get-Hash -Bytes $binary)) { Stop-Verify 'binary sidecar digest does not match manifest' }
-if([int]$manifest.binary_size_bytes -ne $binary.Length) { Stop-Verify 'binary sidecar size does not match manifest' }
-if(-not [bool]$manifest.records_dword_aligned -or [bool]$manifest.pe_exception_directory_emitted -or [bool]$manifest.pe_pdata_emitted -or [bool]$manifest.pe_xdata_emitted) {
-    Stop-Verify 'manifest claims invalid alignment or premature PE exception-directory integration'
-}
-$records=@($manifest.records)
-if($records.Count -ne [int]$manifest.record_count -or $records.Count -lt 1) { Stop-Verify 'manifest record count mismatch or empty record set' }
-$cursor=0
-$previousCodeStart=-1
-foreach($item in $records) {
-    if([int]$item.sidecar_offset -ne $cursor) { Stop-Verify "record $($item.function_id) sidecar offset is not contiguous" }
-    if([int]$item.code_start_offset -lt $previousCodeStart -or [int]$item.code_end_offset -le [int]$item.code_start_offset) {
-        Stop-Verify "record $($item.function_id) code-range ordering is invalid"
-    }
-    $previousCodeStart=[int]$item.code_start_offset
-    $length=[int]$item.record_size_bytes
-    $decoded=Decode-OneRecord -Bytes $binary -Offset $cursor -Length $length
     $slice=[byte[]]$decoded.record
     if([string]$item.unwind_info_sha256 -cne (Get-Hash -Bytes $slice)) { Stop-Verify "record digest mismatch for $($item.function_id)" }
     $hex=([BitConverter]::ToString($slice)).Replace('-','').ToLowerInvariant()
