@@ -127,6 +127,11 @@ def validate_common_run(
         fail(f"{run_name} debug transcript contains an event from a different process")
     if any(not event["continue_succeeded"] for event in events):
         fail(f"{run_name} contains an unsuccessful ContinueDebugEvent result")
+    initial_breaks = [event for event in events if event.get("initial_system_breakpoint_consumed") is True]
+    if len(initial_breaks) != 1 or initial_breaks[0]["thread_id"] != report.get(
+        "control_child_process_id" if run_name == "control" else run_name + "_child_process_id"
+    ) and run_name == "control":
+        fail(f"{run_name} did not consume exactly one initial system breakpoint")
 
     app_first = [
         (index, event) for index, event in enumerate(events)
@@ -144,6 +149,8 @@ def validate_common_run(
     else:
         if len(app_first) != 1 or len(app_last) != 1:
             fail(f"{run_name} must contain exactly one first- and one last-chance application event")
+        if app_first[0][1]["thread_id"] != worker_tid or app_last[0][1]["thread_id"] != worker_tid:
+            fail(f"{run_name} original application events are not on the native owner worker")
         if app_first[0][1]["continue_status"] != DBG_NOT_HANDLED or app_last[0][1]["continue_status"] != DBG_NOT_HANDLED:
             fail(f"{run_name} did not forward both original exception events as DBG_EXCEPTION_NOT_HANDLED")
         if app_last[0][0] <= app_first[0][0]:
@@ -168,6 +175,8 @@ def validate_common_run(
                 fail(f"{run_name} exact handler INT3 {order} was not consumed with DBG_CONTINUE")
             if entry_event.get("handler_entry_address_hex") != expected_address:
                 fail(f"{run_name} handler entry address record differs from the relocated HandlerRVA")
+            if entry_event.get("thread_id") != worker_tid or entry_event.get("first_chance") is not True:
+                fail(f"{run_name} HandlerRVA INT3 did not belong to the expected native worker first-chance event")
             context = entry_event.get("context_snapshot", {})
             if context.get("context_flags") != "0x00100003" or context.get("context_size") != 1232 or context.get("context_alignment") != 16:
                 fail(f"{run_name} handler-entry AMD64 CONTEXT metadata is invalid")
@@ -177,6 +186,8 @@ def validate_common_run(
                 fail(f"{run_name} ContinueSearch single-step {order} is missing/out of order")
             if step_event.get("exception_code") != SINGLE_STEP:
                 fail(f"{run_name} handler ContinueSearch did not resume through a single-step event")
+            if step_event.get("thread_id") != worker_tid or step_event.get("first_chance") is not True:
+                fail(f"{run_name} single-step event did not belong to the native worker first-chance path")
             step_context = step_event.get("context_snapshot", {})
             if step_context.get("rax") != 1 or step_context.get("rip") != expected_address + 5:
                 fail(f"{run_name} personality leaf did not return EAX=1 at its RET instruction")
