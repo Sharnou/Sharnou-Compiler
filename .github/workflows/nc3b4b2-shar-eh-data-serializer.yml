@@ -254,6 +254,8 @@ jobs:
             Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v3.schema.json
             Schemas/NC3B/PE-Runtime-Function-Link-Map-v3.schema.json
             Schemas/NC3B/UNWIND-Handler-Map-v1.schema.json
+            Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v1.schema.json
+            Schemas/NC3B/PE-Runtime-Function-Link-Map-v1.schema.json
             Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v2.schema.json
             Schemas/NC3B/PE-Runtime-Function-Link-Map-v2.schema.json
           if-no-files-found: warn
