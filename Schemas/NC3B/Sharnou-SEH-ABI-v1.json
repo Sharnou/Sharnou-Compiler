@@ -1,0 +1,332 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_version": 1,
+  "profile_id": "SHARNOU-WIN64-SEH-V1",
+  "status": "NORMATIVE_ARCHITECTURE_CONTRACT_NOT_YET_EMITTED",
+  "target": {
+    "architecture": "AMD64",
+    "pointer_width_bits": 64,
+    "image_format": "PE32+",
+    "endianness": "little",
+    "user_mode_only": true
+  },
+  "existing_unwind_profile": {
+    "unwind_info_version": 1,
+    "baseline_flags": 0,
+    "runtime_function_entry_size_bytes": 12,
+    "runtime_function_alignment_bytes": 4,
+    "runtime_function_rvas": "image-relative-u32",
+    "static_pdata_required": true
+  },
+  "unwind_info": {
+    "header_size_bytes": 4,
+    "unwind_code_slot_size_bytes": 2,
+    "unwind_code_slots_padded_to_even": true,
+    "handler_rva_offset_formula": "4 + (((CountOfCodes + 1) & ~1) * 2)",
+    "handler_rva_size_bytes": 4,
+    "handler_rva_encoding": "image-relative-u32",
+    "language_handler_data_starts_immediately_after_handler_rva": true,
+    "flags": {
+      "eh_handler": 1,
+      "uh_handler": 2,
+      "chain_info": 4,
+      "allowed_masks": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "chain_info_exclusive": true,
+      "unknown_bits_rejected": true
+    }
+  },
+  "language_handler_abi": {
+    "prototype": "EXCEPTION_DISPOSITION Handler(PEXCEPTION_RECORD, ULONG64 EstablisherFrame, PCONTEXT, PDISPATCHER_CONTEXT)",
+    "calling_convention": "Windows-x64",
+    "argument_registers": [
+      "RCX",
+      "RDX",
+      "R8",
+      "R9"
+    ],
+    "parameters": [
+      {
+        "index": 0,
+        "name": "ExceptionRecord",
+        "register": "RCX",
+        "direction": "in",
+        "type": "PEXCEPTION_RECORD"
+      },
+      {
+        "index": 1,
+        "name": "EstablisherFrame",
+        "register": "RDX",
+        "direction": "in",
+        "type": "ULONG64"
+      },
+      {
+        "index": 2,
+        "name": "ContextRecord",
+        "register": "R8",
+        "direction": "inout",
+        "type": "PCONTEXT"
+      },
+      {
+        "index": 3,
+        "name": "DispatcherContext",
+        "register": "R9",
+        "direction": "inout",
+        "type": "PDISPATCHER_CONTEXT"
+      }
+    ],
+    "return_type": "EXCEPTION_DISPOSITION",
+    "return_values": [
+      {
+        "name": "ExceptionContinueExecution",
+        "value": 0
+      },
+      {
+        "name": "ExceptionContinueSearch",
+        "value": 1
+      },
+      {
+        "name": "ExceptionNestedException",
+        "value": 2
+      },
+      {
+        "name": "ExceptionCollidedUnwind",
+        "value": 3
+      }
+    ],
+    "dispatcher_context_lifetime": "borrowed-for-callback-only",
+    "dispatcher_context_layout_policy": "consume-the-Windows-SDK-declared-type; never-invent-or-persist-a-private-layout",
+    "handler_data_policy": "opaque-to-Windows-owned-by-the-Sharnou-personality",
+    "handler_function_policy": "same-image-rva; executable-section; own-valid-runtime-function-record-if-nonleaf",
+    "filter_callback": {
+      "prototype": "SHARNOU_FILTER_RESULT Filter(PEXCEPTION_RECORD, ULONG64 EstablisherFrame, PCONTEXT, ULONG32 ScopeIndex)",
+      "calling_convention": "Windows-x64",
+      "argument_registers": [
+        "RCX",
+        "RDX",
+        "R8",
+        "R9"
+      ],
+      "result_type": "SHARNOU_FILTER_RESULT",
+      "results": [
+        {
+          "name": "SHARNOU_FILTER_REJECT",
+          "value": 0
+        },
+        {
+          "name": "SHARNOU_FILTER_MATCH",
+          "value": 1
+        }
+      ],
+      "invalid_values": "fail-closed"
+    }
+  },
+  "handler_data_v1": {
+    "magic_ascii": "SHEH",
+    "magic_u32_le": 1212500051,
+    "version": 1,
+    "header_size_bytes": 32,
+    "scope_entry_size_bytes": 32,
+    "maximum_total_size_bytes": 1048576,
+    "maximum_scope_count": 4096,
+    "parent_none_u32": 4294967295,
+    "header_fields": [
+      {
+        "name": "Magic",
+        "offset": 0,
+        "size": 4,
+        "encoding": "u32"
+      },
+      {
+        "name": "Version",
+        "offset": 4,
+        "size": 2,
+        "encoding": "u16"
+      },
+      {
+        "name": "HeaderSize",
+        "offset": 6,
+        "size": 2,
+        "encoding": "u16"
+      },
+      {
+        "name": "TotalSize",
+        "offset": 8,
+        "size": 4,
+        "encoding": "u32"
+      },
+      {
+        "name": "ScopeCount",
+        "offset": 12,
+        "size": 4,
+        "encoding": "u32"
+      },
+      {
+        "name": "ScopeEntrySize",
+        "offset": 16,
+        "size": 2,
+        "encoding": "u16"
+      },
+      {
+        "name": "Flags",
+        "offset": 18,
+        "size": 2,
+        "encoding": "u16"
+      },
+      {
+        "name": "FunctionBeginRva",
+        "offset": 20,
+        "size": 4,
+        "encoding": "u32"
+      },
+      {
+        "name": "FunctionEndRva",
+        "offset": 24,
+        "size": 4,
+        "encoding": "u32"
+      },
+      {
+        "name": "Reserved",
+        "offset": 28,
+        "size": 4,
+        "encoding": "u32",
+        "must_equal": 0
+      }
+    ],
+    "scope_fields": [
+      {
+        "name": "ProtectedBeginRva",
+        "offset": 0,
+        "size": 4,
+        "encoding": "u32"
+      },
+      {
+        "name": "ProtectedEndRva",
+        "offset": 4,
+        "size": 4,
+        "encoding": "u32"
+      },
+      {
+        "name": "HandlerBeginRva",
+        "offset": 8,
+        "size": 4,
+        "encoding": "u32"
+      },
+      {
+        "name": "HandlerEndRva",
+        "offset": 12,
+        "size": 4,
+        "encoding": "u32"
+      },
+      {
+        "name": "FilterRva",
+        "offset": 16,
+        "size": 4,
+        "encoding": "u32",
+        "zero_means": "no-filter"
+      },
+      {
+        "name": "ParentScopeIndex",
+        "offset": 20,
+        "size": 4,
+        "encoding": "u32",
+        "none_value": 4294967295
+      },
+      {
+        "name": "Kind",
+        "offset": 24,
+        "size": 2,
+        "encoding": "u16",
+        "values": {
+          "CATCH": 1,
+          "CLEANUP": 2
+        }
+      },
+      {
+        "name": "Flags",
+        "offset": 26,
+        "size": 2,
+        "encoding": "u16",
+        "allowed_mask": 0
+      },
+      {
+        "name": "LexicalDepth",
+        "offset": 28,
+        "size": 2,
+        "encoding": "u16"
+      },
+      {
+        "name": "Order",
+        "offset": 30,
+        "size": 2,
+        "encoding": "u16"
+      }
+    ],
+    "total_size_formula": "32 + ScopeCount * 32",
+    "scope_region_semantics": "half-open-rva-interval-within-owning-function",
+    "scope_table_section_policy": "readable-initialized-nonwritable-nonexecutable",
+    "handler_and_filter_section_policy": "executable-image-section",
+    "catch_filter_rva_zero": "catch-all",
+    "cleanup_filter_rva": "must-be-zero",
+    "parent_indices": "root-uses-0xFFFFFFFF; otherwise parent index is less than child index; parent region strictly contains child region; child depth equals parent depth plus one",
+    "catch_order": "deepest-lexical-scope-first-then-ascending-Order",
+    "cleanup_order": "deepest-lexical-scope-first-then-descending-Order"
+  },
+  "exception_transport_v1": {
+    "mechanism": "RaiseException",
+    "api_module": "Kernel32.dll",
+    "application_defined_exception_code_required": true,
+    "maximum_exception_information_arguments": 15,
+    "exception_object_transport": "a-bounded-runtime-owned-object-token-in-ExceptionInformation; object-lifetime-rules-are-finalized-in-NC.3B.4D",
+    "hardware_exception_translation": "not-in-v1",
+    "exception_code": "0xE0530001",
+    "raise_flags": "EXCEPTION_NONCONTINUABLE",
+    "exception_information": [
+      {
+        "index": 0,
+        "name": "SharnouAbiTag",
+        "type": "ULONG_PTR",
+        "value_hex": "0x534841524E4F5531"
+      },
+      {
+        "index": 1,
+        "name": "ExceptionObjectPointer",
+        "type": "ULONG_PTR",
+        "value": "process-local-pointer-to-runtime-owned-envelope"
+      },
+      {
+        "index": 2,
+        "name": "ObjectGeneration",
+        "type": "ULONG_PTR",
+        "value": "generation-cookie"
+      }
+    ]
+  },
+  "explicitly_unsupported": {
+    "msvc_cpp_abi_compatibility": true,
+    "x86_seh": true,
+    "arm64_seh": true,
+    "kernel_mode": true,
+    "vectored_exception_handlers": true,
+    "dynamic_function_tables": true,
+    "chaininfo": true,
+    "split_runtime_function_ranges": true,
+    "async_cancellation": true,
+    "hardware_exception_translation": true,
+    "cross_process_exceptions": true,
+    "unverified_cross_dll_runtime_versions": true
+  },
+  "acceptance_gates": {
+    "architecture_contract_assertions_minimum": 35,
+    "negative_contract_cases_minimum": 12,
+    "binary_encoder_authorized": false,
+    "native_handler_dispatch_authorized": false,
+    "cpuid_xgetbv_authorized": false,
+    "must_preserve_nc3b3f_exact_head_evidence": true
+  }
+}

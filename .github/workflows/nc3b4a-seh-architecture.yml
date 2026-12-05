@@ -1,0 +1,85 @@
+name: NC.3B.4A Windows SEH Architecture Contract
+
+on:
+  pull_request:
+    branches:
+      - nc/nc-3b-3f-unwind-integration-acceptance
+    paths:
+      - 'Docs/NC.3B.4A-Windows-SEH-Architecture-and-Normative-Specification.md'
+      - 'Schemas/NC3B/Sharnou-SEH-ABI-v1.json'
+      - 'Schemas/NC3B/Sharnou-SEH-Architecture-Report-v1.schema.json'
+      - 'Tests/Test-NC3B4A-SEHArchitectureContract.ps1'
+      - '.github/workflows/nc3b4a-seh-architecture.yml'
+  push:
+    branches:
+      - nc/nc-3b-4a-windows-seh-architecture
+    paths:
+      - 'Docs/NC.3B.4A-Windows-SEH-Architecture-and-Normative-Specification.md'
+      - 'Schemas/NC3B/Sharnou-SEH-ABI-v1.json'
+      - 'Schemas/NC3B/Sharnou-SEH-Architecture-Report-v1.schema.json'
+      - 'Tests/Test-NC3B4A-SEHArchitectureContract.ps1'
+      - '.github/workflows/nc3b4a-seh-architecture.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nc3b4a-seh-architecture-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  seh-architecture-contract:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      SHARNOU_EXACT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact candidate commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.EXPECTED_SOURCE_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Bind contract test to exact candidate head
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -cne $env:EXPECTED_SOURCE_SHA) { throw 'NC.3B.4A checkout SHA differs from event candidate SHA.' }
+          if ($actual -notmatch '^[a-f0-9]{40}$') { throw 'Exact source SHA is not a full commit id.' }
+          "NC.3B.4A source head: $actual" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Validate normative SEH ABI and negative contract matrix
+        shell: pwsh
+        run: |
+          & .\Tests\Test-NC3B4A-SEHArchitectureContract.ps1 -RepoRoot $PWD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Fail closed on architecture report
+        if: always()
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          $reportPath = '.\Build\NC3B\SEHArchitecture\nc3b4a-seh-architecture-contract-evidence.json'
+          if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) { throw 'NC.3B.4A contract evidence report missing.' }
+          $r = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+          if ($r.schema_version -ne 1 -or $r.milestone -cne 'NC.3B.4A' -or $r.profile_id -cne 'SHARNOU-WIN64-SEH-V1') { throw 'NC.3B.4A report schema/profile mismatch.' }
+          if ($r.source_commit -cne $actual -or $r.workflow_commit -cne $actual -or $actual -cne $env:EXPECTED_SOURCE_SHA) { throw 'NC.3B.4A evidence is not bound to the exact event head.' }
+          if ($r.decision -cne 'PASS_ARCHITECTURE_CONTRACT' -or $r.assertion_counts.failed -ne 0 -or $r.assertion_counts.skipped -ne 0 -or $r.assertion_counts.passed -lt 35 -or $r.assertion_counts.negative_cases -lt 12) { throw 'NC.3B.4A architecture contract did not pass its mandatory floors.' }
+          "NC.3B.4A: PASS_ARCHITECTURE_CONTRACT; passed=$($r.assertion_counts.passed); negative=$($r.assertion_counts.negative_cases)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload exact-head architecture specification and evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nc3b4a-seh-architecture-${{ github.run_id }}-attempt-${{ github.run_attempt }}
+          path: |
+            Docs/NC.3B.4A-Windows-SEH-Architecture-and-Normative-Specification.md
+            Schemas/NC3B/Sharnou-SEH-ABI-v1.json
+            Schemas/NC3B/Sharnou-SEH-Architecture-Report-v1.schema.json
+            Tests/Test-NC3B4A-SEHArchitectureContract.ps1
+            Build/NC3B/SEHArchitecture/
+          if-no-files-found: error
+          retention-days: 90
