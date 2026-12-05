@@ -542,6 +542,9 @@
               "rip",
               "rax",
               "eflags",
+              "updated_eflags",
+              "trap_flag_requested",
+              "set_context_succeeded",
               "context_flags",
               "context_size",
               "context_alignment"
@@ -567,6 +570,16 @@
               },
               "context_alignment": {
                 "const": 16
+              },
+              "updated_eflags": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "trap_flag_requested": {
+                "type": "boolean"
+              },
+              "set_context_succeeded": {
+                "type": "boolean"
               }
             }
           }
