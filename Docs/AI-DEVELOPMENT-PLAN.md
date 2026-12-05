@@ -1381,7 +1381,7 @@ C1 proves direct callback ABI, register placement, stack alignment, 32-byte shad
 
 | Milestone | Target | Status / tracking |
 |---|---|---|
-| 4C.2A | Manifest-bound C1 personality-leaf HandlerRVA admission, final PE check and independent B3 verification | IMPLEMENTATION CANDIDATE — [PR #183](https://github.com/Sharnou/Sharnou-Compiler/pull/183); exact-head Windows push/PR qualification pending |
+| 4C.2A | Manifest-bound C1 personality-leaf HandlerRVA admission, final PE check and independent B3 verification | WINDOWS CI PASS — push #47472800441 and PR #47472804870; 21/21 C2A + 57/57 B3 on both |
 | 4C.2B | Same-frame generated RaiseException and raw KERNEL32.dll import/IAT proof | BLOCKED ON 4C.2A - [#182](https://github.com/Sharnou/Sharnou-Compiler/issues/182) |
 | 4C.2C | Debugger-observed real Windows frame dispatch into the generated EHANDLER | BLOCKED ON 4C.2A AND 4C.2B - [#173](https://github.com/Sharnou/Sharnou-Compiler/issues/173) |
 | 4C.2 complete | C2A, C2B and C2C independently Windows-qualified | BLOCKED UNTIL 4C.2C PASS |
@@ -1417,10 +1417,17 @@ The original C2 has been split into three mandatory, independently qualified sub
 C3 is blocked until C2A, C2B and C2C all pass exact-head Windows qualification. The source-level issue is not a C1 test failure: C1 remains 41/41 on its recorded head, but does not test a handler map or actual RaiseException. This audit was static only; no compiler source was changed and no new Windows test was run.
 
 
-### NC.3B.4C.2A implementation-candidate update (2026-12-05)
+### NC.3B.4C.2A exact-head acceptance (2026-12-05)
 
-C2A implementation PR [#183](https://github.com/Sharnou/Sharnou-Compiler/pull/183) is OPEN / DRAFT / UNMERGED, based directly on the exact qualified C1 head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`. Current candidate head: `f0d8f3ab4b158a5dc0f212cf27f106960e8c0037`.
+Implementation PR [#183](https://github.com/Sharnou/Sharnou-Compiler/pull/183) remains OPEN / DRAFT / UNMERGED. Exact C2A source/workflow head `3f3112b69435d232c84e55b25928dd5063d5de3b`, based on C1-qualified head `3e7d0217ab40f48404d91a00fcd04c31c10c0e01`.
 
-The candidate updates the unwind encoder and final PE integrator to admit only the exact manifest-bound C1 personality leaf as HandlerRVA; passes its manifest into both from the compiler; and adds a generated DLL fixture, raw-PE/B3 independent verifier path and a dedicated Windows exact-head workflow. The fixture's DLL export signature was corrected to the compiler's exact two-String export ABI after two early CI attempts identified invalid test-fixture signatures.
+Both full Windows x64 exact-head workflows passed:
+- Push [47472800441](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47472800441): SUCCESS.
+- Pull request [47472804870](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47472804870): SUCCESS.
+- Each full 31-step workflow succeeded; no required skips or failures.
+- C2A fixture: 21 PASS / 0 FAIL. Independent B3 verifier: 57 PASS / 0 FAIL; 22 C2A-specific adversarial leaf/manifest mutations rejected, in addition to the 22 inherited B3 mutation rejections.
+- Inherited C1, B1/B2/B3/B4.4, NC.3B.3F, NC.3A, R2.6 and R2.7 gates passed on the same candidate.
 
-On the current head, the C2A test-fixture and independent B3-verifier steps have passed in both push and pull_request jobs. Full predecessor qualification and final exact-head acceptance steps are still running; therefore C2A is not yet accepted. See runs [47471910709](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47471910709) and [47471914691](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47471914691). Do not begin C2B until both complete successfully with no required skips. The docs-only roadmap PR #180 is not an implementation base.
+Push evidence artifact 15911549372 SHA-256 `37a0353a35fcc9c7997b88f1ca5ccae996bb9cf9214bfc0dcdc1909173d4f2de`; PR evidence artifact 15912950734 SHA-256 `4d63ee42aac154387cef1db0e5cf916685c4777e11ade93b3c22b4eac9261b58`. Final PE SHA-256 `dac6ac3329bb9c79412bfc17b35750bfc8cdf389412393a9b5405ff4b2557f64`; HandlerRVA 0x111A; exact six-byte personality leaf; 32-byte zero-scope HandlerData SHA-256 `4983029d78c8253d877acebf443e498f4afb52d78e9fdeb224cb58f8e1328508`. The leaf remains outside .pdata; its .xdata is read-only/non-executable and dispatch remains disabled.
+
+**Next target: C2B [issue #182]**, based on exact C2A head `3f3112b69435d232c84e55b25928dd5063d5de3b`. Prove the actual final PE import and same-frame call to `KERNEL32.dll!RaiseException`; no host-side P/Invoke. C2C [#173] remains blocked until C2B passes.
