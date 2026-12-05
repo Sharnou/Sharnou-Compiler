@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $buildRoot = Join-Path $repoRoot 'Build\NC3B\SEH4C2C'
-$parentReportPath = Join-Path $buildRoot 'c2b2-windows-raiseexception-evidence.json'
+$parentReportPath = Join-Path $buildRoot 'c2c-windows-handler-entry-evidence.json'
 $sourceHead = (git -C $repoRoot rev-parse HEAD).Trim()
 $applicationException = [UInt32]::Parse('E0530001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $noncontinuable = [UInt32]1
@@ -30,8 +30,8 @@ $singleStepException = [UInt32]::Parse('80000004',[Globalization.NumberStyles]::
 function New-NativeMethods {
     $assemblyName = [Reflection.AssemblyName]::new('SharnouC2CNativeMethods')
     $assembly = [Reflection.Emit.AssemblyBuilder]::DefineDynamicAssembly($assemblyName,[Reflection.Emit.AssemblyBuilderAccess]::Run)
-    $module = $assembly.DefineDynamicModule('SharnouC2B2NativeMethodsModule')
-    $builder = $module.DefineType('SharnouC2B2NativeMethodsType',
+    $module = $assembly.DefineDynamicModule('SharnouC2CNativeMethodsModule')
+    $builder = $module.DefineType('SharnouC2CNativeMethodsType',
         [Reflection.TypeAttributes]::Public -bor [Reflection.TypeAttributes]::Abstract -bor [Reflection.TypeAttributes]::Sealed)
     $attributes = [Reflection.MethodAttributes]::Public -bor [Reflection.MethodAttributes]::Static -bor [Reflection.MethodAttributes]::PinvokeImpl
     $preserve = [Reflection.MethodImplAttributes]::PreserveSig
@@ -1029,6 +1029,7 @@ function Test-C2CExceptionPair {
     if($Run.first_chance.thread_id -ne $Run.last_chance.thread_id -or $Run.first_chance.thread_id -ne $Run.native_worker_thread_id){return $false}
     if($Run.application_exception_count -ne 2 -or $Run.handler_entry_count -ne $ExpectedEntries -or $Run.single_step_count -ne $ExpectedEntries){return $false}
     if($Run.exit_code -cne '0xE0530001' -or -not $Run.exit_seen){return $false}
+    if(-not $Run.initial_system_breakpoint_consumed -or -not $Run.handler_patch_installed -or $Run.handler_patch_armed -or -not $Run.target_module_matched){return $false}
     $events=@($Run.debug_events)
     $appFirst=Get-EventIndex $events {param($e) ($e.PSObject.Properties.Name -contains 'exception_code') -and $e.exception_code -ceq '0xE0530001' -and $e.first_chance}
     $appLast=Get-EventIndex $events {param($e) ($e.PSObject.Properties.Name -contains 'exception_code') -and $e.exception_code -ceq '0xE0530001' -and -not $e.first_chance}
@@ -1036,9 +1037,13 @@ function Test-C2CExceptionPair {
     if($events[$appFirst].continue_status -cne '0x80010001' -or $events[$appLast].continue_status -cne '0x80010001' -or
        -not $events[$appFirst].continue_succeeded -or -not $events[$appLast].continue_succeeded){return $false}
     $handlerIndices=@()
-    for($i=0;$i -lt $events.Count;$i++){if($events[$i].handler_entry_observed -eq $true){$handlerIndices+=,$i}}
+    for($i=0;$i -lt $events.Count;$i++){
+        if(($events[$i].PSObject.Properties.Name -contains 'handler_entry_observed') -and $events[$i].handler_entry_observed -eq $true){$handlerIndices+=,$i}
+    }
     $stepIndices=@()
-    for($i=0;$i -lt $events.Count;$i++){if($events[$i].handler_continue_search_verified -eq $true){$stepIndices+=,$i}}
+    for($i=0;$i -lt $events.Count;$i++){
+        if(($events[$i].PSObject.Properties.Name -contains 'handler_continue_search_verified') -and $events[$i].handler_continue_search_verified -eq $true){$stepIndices+=,$i}
+    }
     if($handlerIndices.Count -ne $ExpectedEntries -or $stepIndices.Count -ne $ExpectedEntries){return $false}
     $previous=$appFirst
     for($i=0;$i -lt $ExpectedEntries;$i++){
@@ -1098,9 +1103,9 @@ Record-Result 'One actual generated EHANDLER owner frame produces exactly one Ha
     $single.single_step_count -eq 1 -and $singleMarkerValid -and $single.native_worker_thread_id -eq $single.exception_thread_id
 )
 Record-Result 'Single-frame dispatch consumes exactly one verified HandlerRVA INT3 and forwards the original exception both times' (
-    @($single.debug_events|Where-Object {$_.handler_entry_observed -eq $true -and $_.exception_address_hex -ceq $single.handler_address_hex -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 1 -and
-    @($single.debug_events|Where-Object {$_.exception_code -ceq '0xE0530001' -and $_.continue_status -ceq '0x80010001' -and $_.continue_succeeded}).Count -eq 2 -and
-    @($single.debug_events|Where-Object {$_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 1
+    @($single.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_entry_observed') -and $_.handler_entry_observed -eq $true -and $_.exception_address_hex -ceq $single.handler_address_hex -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 1 -and
+    @($single.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'exception_code') -and $_.exception_code -ceq '0xE0530001' -and $_.continue_status -ceq '0x80010001' -and $_.continue_succeeded}).Count -eq 2 -and
+    @($single.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_continue_search_verified') -and $_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 1
 )
 
 $multi=Invoke-C2CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $recursiveImage -ExpectedHandlerEntries 2
@@ -1116,8 +1121,8 @@ Record-Result 'Two simultaneously active recursive EHANDLER frames produce exact
 )
 Record-Result 'Recursive multi-frame search order is original first chance, inner entry/return, outer entry/return, then last chance' (
     (Test-C2CExceptionPair -Run $multi -ExpectedEntries 2) -and
-    @($multi.debug_events|Where-Object {$_.handler_entry_observed -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 2 -and
-    @($multi.debug_events|Where-Object {$_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded -and $_.thread_context.rax -eq 1}).Count -eq 2
+    @($multi.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_entry_observed') -and $_.handler_entry_observed -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 2 -and
+    @($multi.debug_events|Where-Object {($_.PSObject.Properties.Name -contains 'handler_continue_search_verified') -and $_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded -and $_.thread_context.rax -eq 1}).Count -eq 2
 )
 Record-Result 'Recursive fixture carries exactly one compiler-ledger EHANDLER-owner self-call edge' ($recursiveImage.OwnerSelfCallCount -eq 1)
 Record-Result 'Raw recursive PE independently validates EHANDLER, zero-scope SHAR_EH_DATA, HandlerRVA and exact C1 leaf' (
@@ -1135,7 +1140,10 @@ Record-Result 'The personality is called only by the Windows frame-based dispatc
     $control.marker.owner_call_requested -eq $false -and
     $single.marker.owner_call_mechanism -ceq 'CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE' -and
     $multi.marker.owner_call_mechanism -ceq 'CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE' -and
-    -not ((Get-Content -LiteralPath $PSCommandPath -Raw).Contains('GetDelegateForFunctionPointer'))
+    -not ((Get-Content -LiteralPath $PSCommandPath -Raw).Contains(('GetDelegateFor'+'FunctionPointer')))
+)
+Record-Result 'Initial system breakpoint was consumed once in no-raise, single-frame and recursive-frame children' (
+    $control.initial_system_breakpoint_consumed -and $single.initial_system_breakpoint_consumed -and $multi.initial_system_breakpoint_consumed
 )
 Record-Result 'Parent debugger survives all three isolated child runs and every debug event has a successful continuation decision' (
     [Diagnostics.Process]::GetCurrentProcess().Id -eq $parentProcessId -and
