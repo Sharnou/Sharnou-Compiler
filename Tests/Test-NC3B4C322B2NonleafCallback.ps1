@@ -129,10 +129,20 @@ try{
     foreach($path in @($compiler,$peVerifier,$ownershipVerifier,$unwindVerifier,$aTest)){if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required B.2 input missing: $path"}}
     New-Item -ItemType Directory -Path $build -Force|Out-Null
     foreach($path in @($dll,$reportPath,$unwindReport)){if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}}
-    & $aTest
-    if(-not $?){throw 'The accepted C3.2.2-A predecessor did not pass on this exact source head.'}
-    foreach($path in @($baseSource,$baseHandlerMap,$baseScopeMap)){if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required A fixture output missing: $path"}}
-    Record-Result 'C3.2.2-A predecessor harness passes before B.2 handler replacement' $true
+    $aLivePath=Join-Path $baseBuild 'c3-2-2-a-live-frame-evidence.json'
+    $aC31Path=Join-Path $baseBuild 'c3-1-catch-scope-selection-c322a-evidence.json'
+    $aDll=Join-Path $baseBuild 'CatchScopeOwner-C322A.dll'
+    $aContract=$aDll+'.native-seh-landing-contract.json'
+    foreach($path in @($baseSource,$baseHandlerMap,$baseScopeMap,$aLivePath,$aC31Path,$aDll,$aContract)){if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required exact-head C3.2.2-A predecessor output missing: $path"}}
+    $aLive=Get-Content -LiteralPath $aLivePath -Raw|ConvertFrom-Json
+    $aC31=Get-Content -LiteralPath $aC31Path -Raw|ConvertFrom-Json
+    $aContractDoc=Get-Content -LiteralPath $aContract -Raw|ConvertFrom-Json
+    if([string]$aLive.source_commit -cne $head -or [string]$aC31.source_commit -cne $head -or [string]$aContractDoc.source_commit -cne $head){throw 'C3.2.2-A predecessor evidence does not bind the exact B.2 source head.'}
+    if($aLive.result -cne 'PASS_C322A_LIVE_FRAME_BINDING' -or -not $aLive.callback_context_unmodified -or -not $aLive.dispatcher_context_unmodified -or $aLive.callback_observation_count -ne 1){throw 'C3.2.2-A live callback frame binding is not accepted.'}
+    if($aC31.result -cne 'PASS_C31_CATCH_SCOPE_SELECTION' -or $aC31.selected_scope_index -ne 2 -or $aC31.selected_function_symbol -cne 'CatchSiblingLow'){throw 'C3.1 catch-scope predecessor result is not the accepted exact selection.'}
+    if($aContractDoc.api_invocation_enabled -or $aContractDoc.api_executed -or $aContractDoc.context_modified -or $aContractDoc.transfer_performed -or $aContractDoc.cleanup_executed -or $aContractDoc.exception_object_lifecycle_enabled -or $aContractDoc.cpuid_executed -or $aContractDoc.xgetbv_executed){throw 'C3.2.2-A predecessor safety boundary was crossed.'}
+    if($aContractDoc.final_pe_sha256 -cne (Get-Sha256 $aDll)){throw 'C3.2.2-A predecessor DLL does not match its landing-contract hash.'}
+    Record-Result 'C3.2.2-A live callback/landing predecessor evidence revalidated at exact B.2 head' $true
 
     $callback=@'
 export fn SharnouSehPersonalityNonleaf(
