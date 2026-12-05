@@ -26,7 +26,7 @@ function ConvertTo-SHAR-EH-DATA-V1 {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory=$true)][object]$OwnerFunction,
-        [Parameter(Mandatory=$true)][object[]]$Scopes,
+        [Parameter(Mandatory=$true)][AllowEmptyCollection()][object[]]$Scopes,
         [Parameter(Mandatory=$true)][Collections.Generic.Dictionary[string,object]]$OwnedCodeBySymbol,
         [Parameter(Mandatory=$true)][UInt32]$TextRva,
         [Parameter(Mandatory=$true)][UInt64]$TextSize
