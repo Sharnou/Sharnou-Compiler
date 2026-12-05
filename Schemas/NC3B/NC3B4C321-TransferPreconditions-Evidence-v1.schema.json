@@ -279,6 +279,7 @@
         "caller_shadow_space_bytes",
         "stack_argument_bytes",
         "argument_count",
+        "incoming_register_markers",
         "register_markers",
         "stack_markers",
         "abi_probe_only",
@@ -359,7 +360,7 @@
           "pattern": "^ff15[0-9a-f]{8}$"
         },
         "callsite_prefix_hex": {
-          "const": "48b9222222221111111148ba444444443333333349b8666666665555555549b931554f4e524148534883ec3048b88888888877777777488944242031c04889442428"
+          "const": "48b9666666665555555548ba222222221111111149b888888888777777774883ec304c894424204989c84889d148ba444444443333333349b931554f4e5241485331c04889442428"
         },
         "callsite_suffix_hex": {
           "const": "4883c43031c0"
@@ -380,6 +381,7 @@
         "argument_count": {
           "const": 6
         },
+        "incoming_register_markers": {"const":["RCX=0x5555555566666666","RDX=0x1111111122222222","R8=0x7777777788888888"]},
         "register_markers": {
           "const": [
             "RCX=0x1111111122222222",
