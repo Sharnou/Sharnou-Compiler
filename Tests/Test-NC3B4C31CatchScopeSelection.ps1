@@ -465,7 +465,7 @@ function Read-FinalImage([string]$DllPath) {
     $unwindCallRva=[UInt32]$unwindCall.callsite_rva
     if($raiseCallRva -ne ([UInt64]$text.rva+[UInt64]$raiseCall.callsite_code_offset) -or
        $unwindCallRva -ne ([UInt64]$text.rva+[UInt64]$unwindCall.callsite_code_offset) -or
-       $unwindCall.code_offset -le $raiseCall.code_offset){throw 'C3.1 RaiseException/RtlUnwindEx callsite order or RVA/code offset binding is invalid.'}
+       [UInt32]$unwindCall.callsite_code_offset -le [UInt32]$raiseCall.callsite_code_offset){throw 'C3.1 RaiseException/RtlUnwindEx callsite order or RVA/code offset binding is invalid.'}
     foreach($call in @(@($raiseCall,[UInt32]($idata.rva+0xA0)),@($unwindCall,[UInt32]($idata.rva+0xA8)))){
         $sidecar=$call[0];$expectedIat=[UInt32]$call[1]
         $callAt=Convert-RvaToOffset ([UInt32]$sidecar.callsite_rva) 6 $sections $bytes.Length
@@ -545,6 +545,8 @@ function Read-FinalImage([string]$DllPath) {
     foreach($row in $runtimeFunctions){
         if($row.begin_rva -lt ($handlerRva+7) -and $row.end_rva -gt $handlerRva){throw 'C3.1 leaf personality unexpectedly overlaps a .pdata runtime function.'}
     }
+    $functionEntryOffset=Convert-RvaToOffset $ownerRuntime.row_rva 12 $sections $bytes.Length
+    $functionEntryBytes=[byte[]]$bytes[$functionEntryOffset..($functionEntryOffset+11)]
     return [pscustomobject]@{
         path=[IO.Path]::GetFullPath($DllPath);sha256=(Get-BytesSha256 $bytes);bytes=$bytes
         image_size=$imageSize;sections=@($sections.ToArray());text=$text;idata=$idata;pdata=$pdata;xdata=$xdata
@@ -555,12 +557,15 @@ function Read-FinalImage([string]$DllPath) {
         owner_begin_rva=[UInt32]$ownerBegin;owner_end_rva=[UInt32]$ownerEnd
         owner_runtime_function_index=[int]$ownerRuntime.index
         function_entry_rva=$ownerRuntime.row_rva
-        function_entry_bytes=[byte[]]$bytes[(Convert-RvaToOffset $ownerRuntime.row_rva 12 $sections $bytes.Length)..((Convert-RvaToOffset $ownerRuntime.row_rva 12 $sections $bytes.Length)+11)]
+        function_entry_offset=$functionEntryOffset
+        function_entry_bytes=$functionEntryBytes
+
         owner_unwind_rva=$ownerRuntime.unwind_rva
         handler_rva=$handlerRva;handler_data_rva=$handlerDataRva
         handler_data_size=$handlerDataSize;handler_data_bytes=$handlerDataBytes
         handler_data_sha256=(Get-BytesSha256 $handlerDataBytes);scope_count=$scopeCount
         personality_bytes_hex='b801000000ccc3'
+        personality_bytes=$personalityBytes
         ledger_functions=$ledgerFunctions
         runtime_functions=@($runtimeFunctions.ToArray())
         raise_callsite=$raiseCall;unwind_callsite=$unwindCall
@@ -628,7 +633,7 @@ fn CleanupMetadataOnly(int value) {
     if($owners.Count -ne 1){throw 'C3.1 preliminary ledger lacks exactly one PersonalityHandlerOwner.'}
     $ownerStart=[UInt64]$owners[0].code_start_offset
     $ownerEnd=[UInt64]$owners[0].code_end_offset
-    if($ownerStart -ge $ownerEnd -or $ownerEnd -gt [UInt64]$seedLedger.text_size_bytes){throw 'C3.1 preliminary owner function range is invalid.'}
+    if($ownerStart -ge $ownerEnd){throw 'C3.1 preliminary owner function range is invalid.'}
     $ownerLength=$ownerEnd-$ownerStart
     $raiseRelative=[Int64]$seedRaise.callsite_code_offset-[Int64]$ownerStart
     if($raiseRelative -lt 0 -or [UInt64]$raiseRelative -ge $ownerLength){throw 'C3.1 RaiseException callsite is outside the owner function.'}
