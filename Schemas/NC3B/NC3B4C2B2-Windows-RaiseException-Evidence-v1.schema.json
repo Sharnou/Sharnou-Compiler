@@ -74,7 +74,7 @@
         "process_id": { "type": "integer", "minimum": 1 },
         "thread_id": { "type": "integer", "minimum": 1 },
         "exception_code": { "const": "0xE0530001" },
-        "exception_flags": { "const": "0x00000001" },
+        "exception_flags": { "const": "0x00000081" },
         "parameter_count": { "const": 3 },
         "exception_address_hex": { "type": "string", "pattern": "^0x[0-9A-F]{16}$" },
         "abi_tag_hex": { "const": "0x534841524E4F5531" },
@@ -101,7 +101,7 @@
         "process_id": { "type": "integer", "minimum": 1 },
         "thread_id": { "type": "integer", "minimum": 1 },
         "exception_code": { "const": "0xE0530001" },
-        "exception_flags": { "const": "0x00000001" },
+        "exception_flags": { "const": "0x00000081" },
         "parameter_count": { "const": 3 },
         "exception_address_hex": { "type": "string", "pattern": "^0x[0-9A-F]{16}$" },
         "forwarded_to_windows_as": { "const": "DBG_EXCEPTION_NOT_HANDLED" }
