@@ -77,6 +77,8 @@ jobs:
           if(-not $?) { exit 1 }
           & .\Tests\Test-StringPointerLengthAbi.ps1
           if(-not $?) { exit 1 }
+          & .\Tests\Test-Stage7A.ps1
+          if(-not $?) { exit 1 }
       - name: Preserve unwind encoder, PE integration and OS-unwind gates
         shell: pwsh
         run: |
@@ -104,8 +106,6 @@ jobs:
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
           python .\Tests\Test-R2.7.py
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          & .\Tests\Test-Stage7A.ps1
-          if(-not $?) { exit 1 }
       - name: Verify exact-head evidence binding
         if: always()
         shell: pwsh
