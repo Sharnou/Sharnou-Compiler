@@ -221,7 +221,7 @@ public static class SharnouSehC1Host {
    foreach($i in 0..11){
     $stackResult=[int]$stackProbe.Invoke([UInt64]$i,[UInt64]($i+1),[UInt64]($i+2),[UInt64]($i+3))
     $stackCalls++
-    Record-Result "Native stack probe verifies RSP alignment and shadow-space read/write (call $($i+1))" ($stackResult -eq 1) "return=$stackResult expected=1"
+    Record-Result "Native stack probe verifies RSP alignment and all 32 shadow-space bytes through four qword stores/loads (call $($i+1))" ($stackResult -eq 1) "return=$stackResult expected=1"
    }
   }finally{
    foreach($p in @($exceptionRecord,$context,$dispatcher,$frame)){if($p -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($p)}}
@@ -250,6 +250,7 @@ fn InternalOnly(int value) { return value; }
   passed=$script:passed;failed=$script:failed;total=($script:passed+$script:failed);assertions=$script:assertions.ToArray()
   dll_sha256=(Get-Sha256 $dllPath);baseline_dll_sha256=(Get-Sha256 $baselinePath);manifest_sha256=(Get-Sha256 $nativeManifestPath)
   personality_direct_calls=$personalityCalls;abi_probe_cases=$abiCases.Count;stack_probe_calls=$stackCalls
+  stack_probe_shadow_bytes=32;stack_probe_shadow_slots=4
   callback_return_disposition=1;direct_callback_invoked=$true;dispatcher_invoked=$false;raise_exception_called=$false
   native_dispatch_enabled=$false;cpuid_executed=$false;xgetbv_executed=$false
   result=if($script:failed -eq 0 -and ($script:passed+$script:failed) -ge 25){'PASS_WINDOWS_NATIVE_SEH_PERSONALITY_ABI'}else{'FAIL_WINDOWS_NATIVE_SEH_PERSONALITY_ABI'}
