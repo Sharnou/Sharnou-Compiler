@@ -8,6 +8,12 @@ on:
       - 'Tests/Test-NC3B4C322B1PointerAbi.ps1'
       - 'Tests/Test-StringPointerLengthAbi.ps1'
       - 'Tests/Test-Stage7A.ps1'
+      - 'README.md'
+      - 'Docs/NC.3B.4C.3.2.2-B.1-Pointer-Parameter-ABI.md'
+      - 'Docs/NC.3B.4C.3.2.2-B-Nonleaf-Callback-Helper-ABI.md'
+      - 'Docs/AI-SESSION-STATE.md'
+      - 'Docs/AI-DEVELOPMENT-PLAN.md'
+      - 'Docs/AI-ISSUE-REGISTER.md'
       - '.github/workflows/nc3b4c322b1-pointer-abi.yml'
   pull_request:
     branches:
@@ -17,6 +23,12 @@ on:
       - 'Tests/Test-NC3B4C322B1PointerAbi.ps1'
       - 'Tests/Test-StringPointerLengthAbi.ps1'
       - 'Tests/Test-Stage7A.ps1'
+      - 'README.md'
+      - 'Docs/NC.3B.4C.3.2.2-B.1-Pointer-Parameter-ABI.md'
+      - 'Docs/NC.3B.4C.3.2.2-B-Nonleaf-Callback-Helper-ABI.md'
+      - 'Docs/AI-SESSION-STATE.md'
+      - 'Docs/AI-DEVELOPMENT-PLAN.md'
+      - 'Docs/AI-ISSUE-REGISTER.md'
       - '.github/workflows/nc3b4c322b1-pointer-abi.yml'
   workflow_dispatch:
 permissions:
