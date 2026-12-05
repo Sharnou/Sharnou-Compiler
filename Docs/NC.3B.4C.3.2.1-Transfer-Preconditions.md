@@ -5,7 +5,7 @@
 ## Parent and source boundary
 
 - C3.1 accepted source/workflow head: \`5a7bf45c601f0f3895942fa6adc0bb8d671fb774\`.
-- C3.0 accepted head: \`db0732c287f7739007eaa447ae27bef44b52fe9\`.
+- C3.0 accepted head: \`db0732c287f7739007eaa447ae27bef44b52fe9f\`.
 - C2C qualified ancestor: \`2035d416bc5997175ad9a6f126fd1832d0db5dd9\`.
 - Implement on \`nc/nc-3b-4c-3-2-os-mediated-catch-transfer\`; do not alter qualified C3.0/C3.1 heads or default branch.
 
