@@ -540,7 +540,8 @@ function Invoke-ThreadContextUpdate {
             throw ('x64 CONTEXT RIP mismatch: received 0x{0:X16}; expected 0x{1:X16}.' -f $rip,$ExpectedRip)
         }
         $updatedEflags=[UInt32]$eflags
-        if($NewRip -ne [UInt64]::MaxValue){[Runtime.InteropServices.Marshal]::WriteInt64($context,248,[Int64]$NewRip)}
+        # Zero is a safe no-write sentinel: user-mode RIP can never be null.
+        if($NewRip -ne [UInt64]0){[Runtime.InteropServices.Marshal]::WriteInt64($context,248,[Int64]$NewRip)}
         if($TrapMode -eq 'EnableTrap'){
             $updatedEflags=[UInt32]($eflags -bor [UInt32]0x100)
             [Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]$updatedEflags)
@@ -551,7 +552,7 @@ function Invoke-ThreadContextUpdate {
             [Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]$updatedEflags)
         }
         $setSucceeded=$false
-        if($TrapMode -ne 'NoChange' -or $NewRip -ne [UInt64]::MaxValue){
+        if($TrapMode -ne 'NoChange' -or $NewRip -ne [UInt64]0){
             $setSucceeded=[bool]$Native.GetMethod('SetThreadContext').Invoke($null,[object[]]@($thread,$context))
             if(-not $setSucceeded){throw 'SetThreadContext failed while resuming the verified C2C personality entry.'}
         }
@@ -953,7 +954,7 @@ function Invoke-C2CDebuggedChild {
                 }
                 elseif($exceptionCode -eq $singleStepException -and $firstChance -and
                     $handlerStepPending -and $eventTid -eq $nativeWorkerThreadId){
-                    $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+5) -NewRip ([UInt64]::MaxValue) -TrapMode DisableTrap
+                    $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+5) -NewRip ([UInt64]0) -TrapMode DisableTrap
                     # Intel SDM specifies that the processor clears EFLAGS.TF before
                     # invoking the #DB handler. The EXCEPTION_SINGLE_STEP code proves
                     # that the one resumed instruction retired under TF; the captured
