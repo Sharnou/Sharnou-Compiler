@@ -1629,3 +1629,17 @@ The C2A/B/C issue contracts and roadmap were updated in documentation PR #180. P
 - Final PE SHA-256 `dac6ac3329bb9c79412bfc17b35750bfc8cdf389412393a9b5405ff4b2557f64`; HandlerRVA 0x111A; personality bytes `B8 01 00 00 00 C3`; one ordinary EHANDLER owner; no fabricated personality .pdata record; 32-byte zero-scope HandlerData in read-only/non-executable .xdata.
 - C2A establishes only manifest-bound HandlerRVA admission. It does not establish dispatcher invocation, catch/transfer or cleanup. Native dispatch remains disabled.
 - **Next executable:** C2B #182, from exact qualified C2A head `3f3112b69435d232c84e55b25928dd5063d5de3b`; prove a generated same-frame RaiseException call and actual KERNEL32 import/IAT. C2C #173 waits on C2B. C3-C4/4D-4G remain sequentially gated.
+
+
+## 2026-12-05 — NC.3B.4C.2B.1 exact-head Windows qualification PASS
+
+- **Issue:** [#184](https://github.com/Sharnou/Sharnou-Compiler/issues/184); aggregate C2B [#182](https://github.com/Sharnou/Sharnou-Compiler/issues/182).
+- **Implementation PR:** [#187](https://github.com/Sharnou/Sharnou-Compiler/pull/187), OPEN / DRAFT / UNMERGED.
+- **Parent:** exact C2A-qualified head `3f3112b69435d232c84e55b25928dd5063d5de3b`.
+- **Qualified candidate:** `4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a`, branch `nc/nc-3b-4c-2b1-raiseexception-import`.
+- **Windows push:** [47479818851](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47479818851), SUCCESS. **Windows PR:** [47479825887](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47479825887), SUCCESS. Both use the identical exact head, all required steps passed, no skip/failure.
+- **C2B.1 assertions:** 23/23 PASS on both workflows. The compiler emitted an opt-in call from the same exported EHANDLER owner frame; independent raw PE parsing proved the single `KERNEL32.dll!RaiseException` import, exact descriptor/ILT/IAT/name data, call bytes, local envelope/vector, shadow space and stack alignment. The default DLL import-free profile and mutation rejects passed.
+- **Final DLL:** 4,608 bytes; SHA-256 `04b0b40b0c4512a7725a7498f8fbadfbd199dba4b994f26ecf46aaabd4cd8ab2`. Callsite RVA 0x10D7, bytes `FF 15 A3 1F 00 00`; IAT RVA 0x3080; HandlerRVA 0x1100.
+- **Evidence artifacts:** push [15915726370](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47479818851/artifacts/15915726370), SHA-256 `534638e4eb909da077736d369a4fee8cdaa28a1c7081412313cca0129007acd5`; PR [15915249047](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47479825887/artifacts/15915249047), SHA-256 `d8caf7ff5e94460ee0f2082d4b741bdab9cddd0113e446f0718f274a15bd66e1`. Extracted final PE and evidence JSON matched across both artifacts.
+- **Do not mark C2B complete:** C2B.1 only emits and verifies the image; it did not load or execute the DLL, call RaiseException, or observe first-chance/dispatcher/handler entry. Next [C2B.2 #185](https://github.com/Sharnou/Sharnou-Compiler/issues/185), then [C2C #173](https://github.com/Sharnou/Sharnou-Compiler/issues/173). C3-C4 and 4D-4G remain sequentially blocked.
+- CPUID/XGETBV remains NO_GO / NOT EXECUTED. Frozen M1-M6 83-case baseline presence and hash pin remain mandatory for 4G acceptance.
