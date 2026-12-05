@@ -114,6 +114,7 @@ def main()->None:
     if report["abi_probe"]["callsite_sidecar_sha256"]!=digest(SIDECAR): fail("callsite sidecar SHA-256 mismatch")
     if side.get("source_commit")!=head or side.get("workflow_commit")!=head or side.get("abi_probe_only") is not True: fail("callsite sidecar source/ABI profile invalid")
     if side.get("api_invocation_enabled") is not False or side.get("api_executed") is not False: fail("compiler sidecar enabled the unwind API")
+    if side.get("abi_probe_incoming_register_markers")!=["RCX=0x5555555566666666","RDX=0x1111111122222222","R8=0x7777777788888888"]: fail("compiler sidecar did not record incoming callback register markers")
     if live.get("source_commit")!=head or live.get("workflow_commit")!=head or live.get("callback_return_disposition")!="ExceptionContinueSearch": fail("live callback snapshot invalid")
     if live.get("context_argument_source")!="CALLBACK_ARGUMENT_R8" or live.get("borrowed_pointers_retained") is not False or live.get("captured_while_callback_suspended") is not True: fail("callback argument source/lifetime invalid")
     if live["callback_context_sha256_before"]!=live["callback_context_sha256_after"] or live["dispatcher_context_sha256_before"]!=live["dispatcher_context_sha256_after"]: fail("borrowed context contents changed")
