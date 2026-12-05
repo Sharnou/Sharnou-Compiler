@@ -91,7 +91,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  [IO.File]::WriteAllText($src,$source,[Text.UTF8Encoding]::new($false))
  Save-Json $hm ([pscustomobject]@{schema_version=1;handlers=@([pscustomobject]@{function_symbol='PersonalityHandlerOwner';handler_kind='EHANDLER';handler_symbol='SharnouSehPersonality'})})
  Save-Json $sm ([pscustomobject]@{schema_version=1;functions=@([pscustomobject]@{function_symbol='PersonalityHandlerOwner';scopes=@()})})
- Invoke-Compiler $src $dll -personality -raise -c3 $hm $sm
+ Invoke-Compiler -src $src -out $dll -personality -raise -c3 -hm $hm -sm $sm
 
  $pe=[IO.File]::ReadAllBytes($dll);$peSha=Hash-Bytes $pe
  if($pe.Length -lt 512 -or $pe[0] -ne 0x4D -or $pe[1] -ne 0x5A){throw 'C3.0 output is not an MZ image'}
@@ -182,12 +182,12 @@ export fn PersonalityHandlerOwner(string left, string right) {
  # Preserve C2B.1 one-import profile and the default import-free DLL profile.
  $baseSrc=Join-Path $build 'C2B1Baseline.shar';$baseDll=Join-Path $build 'C2B1Baseline.dll'
  [IO.File]::WriteAllText($baseSrc,"export fn PersonalityHandlerOwner(string left,string right) { return sh_seh_raise_test(); }",[Text.UTF8Encoding]::new($false))
- Invoke-Compiler $baseSrc $baseDll -personality -raise $hm $sm
+ Invoke-Compiler -src $baseSrc -out $baseDll -personality -raise -hm $hm -sm $sm
  & $verifier -Path $baseDll -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport
  Record-Result 'C2B.1 one-import profile remains independently accepted' ($LASTEXITCODE -eq 0)
  $defaultSrc=Join-Path $build 'DefaultNoImport.shar';$defaultDll=Join-Path $build 'DefaultNoImport.dll'
  [IO.File]::WriteAllText($defaultSrc,"export fn PersonalityHandlerOwner(string left,string right) { return sh_string_equal(left,right); }",[Text.UTF8Encoding]::new($false))
- Invoke-Compiler $defaultSrc $defaultDll
+ Invoke-Compiler -src $defaultSrc -out $defaultDll
  & $verifier -Path $defaultDll -ImageKind DynamicLibrary
  Record-Result 'Default DynamicLibrary import-free profile remains accepted' ($LASTEXITCODE -eq 0)
 
