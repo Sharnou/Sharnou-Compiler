@@ -85,7 +85,11 @@
     "cleanup_execution_enabled",
     "cpuid_executed",
     "xgetbv_executed",
-    "result"
+    "result",
+    "single_frame_instruction_steps",
+    "single_frame_continue_search_returns",
+    "multi_frame_instruction_steps",
+    "multi_frame_continue_search_returns"
   ],
   "properties": {
     "schema_version": {
@@ -378,6 +382,18 @@
     },
     "result": {
       "const": "PASS_C2C_WINDOWS_HANDLER_ENTRY"
+    },
+    "single_frame_instruction_steps": {
+      "const": 1
+    },
+    "single_frame_continue_search_returns": {
+      "const": 1
+    },
+    "multi_frame_instruction_steps": {
+      "const": 2
+    },
+    "multi_frame_continue_search_returns": {
+      "const": 2
     }
   },
   "$defs": {
@@ -463,7 +479,14 @@
           "process_id",
           "thread_id",
           "continue_status",
-          "continue_succeeded"
+          "continue_succeeded",
+          "application_exception_forwarded",
+          "unrelated_exception_forwarded",
+          "initial_system_breakpoint_consumed",
+          "handler_entry_observed",
+          "handler_instruction_step_verified",
+          "handler_continue_search_verified",
+          "on_disk_image_modified"
         ],
         "properties": {
           "event_code": {
@@ -547,7 +570,8 @@
               "set_context_succeeded",
               "context_flags",
               "context_size",
-              "context_alignment"
+              "context_alignment",
+              "rsp"
             ],
             "properties": {
               "rip": {
@@ -580,8 +604,38 @@
               },
               "set_context_succeeded": {
                 "type": "boolean"
+              },
+              "rsp": {
+                "type": "integer",
+                "minimum": 0
               }
             }
+          },
+          "handler_instruction_step_verified": {
+            "type": "boolean"
+          },
+          "handler_entry_rsp_hex": {
+            "type": "string",
+            "pattern": "^0x[0-9A-F]{16}$"
+          },
+          "handler_return_address_hex": {
+            "type": "string",
+            "pattern": "^0x[0-9A-F]{16}$"
+          },
+          "instruction_step_index": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "single_step_index": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "handler_return_index": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "breakpoint_rearmed": {
+            "type": "boolean"
           }
         }
       }
