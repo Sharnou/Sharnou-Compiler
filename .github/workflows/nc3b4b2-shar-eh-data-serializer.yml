@@ -9,6 +9,7 @@ on:
       - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v3.schema.json'
       - 'Schemas/NC3B/PE-Runtime-Function-Link-Map-v3.schema.json'
       - 'Tests/Test-NC3B4B2HandlerData.ps1'
+      - 'Tests/Validate-NC3B4B2Schemas.py'
       - 'Docs/NC.3B.4B.2-SHAR-EH-DATA-V1-Serialization.md'
       - 'Stage0/NC3B3BUnwindEncoder.ps1'
       - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
@@ -29,6 +30,7 @@ on:
       - 'Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v3.schema.json'
       - 'Schemas/NC3B/PE-Runtime-Function-Link-Map-v3.schema.json'
       - 'Tests/Test-NC3B4B2HandlerData.ps1'
+      - 'Tests/Validate-NC3B4B2Schemas.py'
       - 'Docs/NC.3B.4B.2-SHAR-EH-DATA-V1-Serialization.md'
       - 'Stage0/NC3B3BUnwindEncoder.ps1'
       - 'Stage0/NC3B3CPeExceptionIntegrate.ps1'
@@ -77,6 +79,15 @@ jobs:
         run: |
           & .\Tests\Test-NC3B4B2HandlerData.ps1
           if(-not $?) { exit 1 }
+
+      - name: Install pinned JSON Schema validator and validate generated profiles
+        id: json_schemas
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check jsonschema==4.26.0
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          python .\Tests\Validate-NC3B4B2Schemas.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
 
       - name: Preserve qualified NC.3B.4B.1 EH/UH encoder integration
         id: eh_uh_encoder
@@ -234,6 +245,7 @@ jobs:
             Build/NC3B/SEH4B1/
             Docs/NC.3B.4B.1-EHANDLER-UHANDLER-Encoder-Integration.md
             Docs/NC.3B.4B.2-SHAR-EH-DATA-V1-Serialization.md
+            Tests/Validate-NC3B4B2Schemas.py
             Stage0/NC3B4B2HandlerData.ps1
             Schemas/NC3B/SHAR-EH-Scope-Map-v1.schema.json
             Schemas/NC3B/UNWIND-INFO-Encoding-Manifest-v3.schema.json
