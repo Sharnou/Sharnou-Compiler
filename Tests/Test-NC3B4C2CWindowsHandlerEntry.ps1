@@ -646,6 +646,7 @@ function Read-C2CImageMetadata {
     $leafBytes=[byte[]]$bytes[$leafFileOffset..($leafFileOffset+5)]
     if(([BitConverter]::ToString($leafBytes)).Replace('-','').ToLowerInvariant() -cne 'b801000000c3'){throw "C2C $ExpectedRole raw leaf bytes are not MOV EAX,1; RET."}
     $leafHash=Get-Sha256Bytes $leafBytes
+    if($handlerRva -lt $text.rva -or ([UInt64]$handlerRva+6) -gt ([UInt64]$text.rva+[UInt64]$text.virtual_size)){throw "C2C $ExpectedRole HandlerRVA is not inside .text."}
     $ownerRva=[UInt32]([UInt64]$text.rva+[UInt64]$owner[0].code_start_offset)
     $ownerEndRva=[UInt32]([UInt64]$text.rva+[UInt64]$owner[0].code_end_offset)
     $exceptionRva=Read-U32 $bytes ($optional+136);$exceptionSize=Read-U32 $bytes ($optional+140)
@@ -658,6 +659,7 @@ function Read-C2CImageMetadata {
         if($handlerRva -lt $end -and $begin -lt ($handlerRva+6)){$leafCovered=$true}
     }
     if($ownerRecordCount -ne 1 -or $leafCovered){throw "C2C $ExpectedRole .pdata owner record is missing/duplicated or the personality leaf was incorrectly registered as a RUNTIME_FUNCTION."}
+    if($ownerUnwindRva -lt $xdata.rva -or [UInt64]$ownerUnwindRva -ge ([UInt64]$xdata.rva+[UInt64]$xdata.virtual_size)){throw "C2C $ExpectedRole UNWIND_INFO RVA is not inside .xdata."}
     $unwindOffset=Convert-RvaToOffset $ownerUnwindRva 4 $sections $bytes.Length
     $codeCount=[int]$bytes[$unwindOffset+2];$handlerOffset=4+2*($codeCount+($codeCount%2))
     $handlerFlags=[int]($bytes[$unwindOffset] -shr 3)
@@ -1019,6 +1021,11 @@ function Test-C2CExceptionPair {
     if($Run.first_chance.exception_code -cne '0xE0530001' -or $Run.last_chance.exception_code -cne '0xE0530001'){return $false}
     if($Run.first_chance.exception_flags -cne '0x00000081' -or $Run.last_chance.exception_flags -cne '0x00000081'){return $false}
     if($Run.first_chance.parameter_count -ne 3 -or $Run.last_chance.parameter_count -ne 3){return $false}
+    if($Run.first_chance.abi_tag_hex -cne '0x534841524E4F5531' -or $Run.first_chance.generation_cookie_hex -cne '0xC2B1000000000001'){return $false}
+    if($Run.first_chance.envelope_magic_hex -cne '0x564E4553' -or $Run.first_chance.envelope_version_header_hex -cne '0x00180001' -or
+       $Run.first_chance.envelope_size -ne 24 -or $Run.first_chance.envelope_flags -ne 0 -or
+       $Run.first_chance.envelope_cookie_hex -cne '0xC2B1000000000001' -or -not $Run.first_chance.envelope_read_from_child_process){return $false}
+    if($Run.last_chance.forwarded_to_windows_as -cne 'DBG_EXCEPTION_NOT_HANDLED'){return $false}
     if($Run.first_chance.thread_id -ne $Run.last_chance.thread_id -or $Run.first_chance.thread_id -ne $Run.native_worker_thread_id){return $false}
     if($Run.application_exception_count -ne 2 -or $Run.handler_entry_count -ne $ExpectedEntries -or $Run.single_step_count -ne $ExpectedEntries){return $false}
     if($Run.exit_code -cne '0xE0530001' -or -not $Run.exit_seen){return $false}
@@ -1026,6 +1033,8 @@ function Test-C2CExceptionPair {
     $appFirst=Get-EventIndex $events {param($e) ($e.PSObject.Properties.Name -contains 'exception_code') -and $e.exception_code -ceq '0xE0530001' -and $e.first_chance}
     $appLast=Get-EventIndex $events {param($e) ($e.PSObject.Properties.Name -contains 'exception_code') -and $e.exception_code -ceq '0xE0530001' -and -not $e.first_chance}
     if($appFirst -lt 0 -or $appLast -le $appFirst){return $false}
+    if($events[$appFirst].continue_status -cne '0x80010001' -or $events[$appLast].continue_status -cne '0x80010001' -or
+       -not $events[$appFirst].continue_succeeded -or -not $events[$appLast].continue_succeeded){return $false}
     $handlerIndices=@()
     for($i=0;$i -lt $events.Count;$i++){if($events[$i].handler_entry_observed -eq $true){$handlerIndices+=,$i}}
     $stepIndices=@()
@@ -1126,7 +1135,7 @@ Record-Result 'The personality is called only by the Windows frame-based dispatc
     $control.marker.owner_call_requested -eq $false -and
     $single.marker.owner_call_mechanism -ceq 'CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE' -and
     $multi.marker.owner_call_mechanism -ceq 'CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE' -and
-    -not $script:PSCommandPath.Contains('GetDelegateForFunctionPointer')
+    -not ((Get-Content -LiteralPath $PSCommandPath -Raw).Contains('GetDelegateForFunctionPointer'))
 )
 Record-Result 'Parent debugger survives all three isolated child runs and every debug event has a successful continuation decision' (
     [Diagnostics.Process]::GetCurrentProcess().Id -eq $parentProcessId -and
