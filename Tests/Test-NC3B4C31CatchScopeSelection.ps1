@@ -1084,14 +1084,10 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                         # PEXCEPTION_ROUTINE.ContextRecord (callback R8) describes the
                         # original exception point, not the owner's virtual-unwind frame.
                         # Do not compare its RSP/RBP to this owner's EstablisherFrame.
-                        $exceptionContextRsp=Read-U64 $callbackContextBefore 0x98
-                        $exceptionContextRbp=Read-U64 $callbackContextBefore 0xA0
                         $liveEstablisher=[UInt64]$dispatcher.EstablisherFrame
                         if(($liveEstablisher -band [UInt64]15) -ne 0){
                             throw 'C3.2.2-A live DispatcherContext.EstablisherFrame is not 16-byte aligned.'
                         }
-                        $record.exception_context_rsp_hex=('0x{0:X16}' -f $exceptionContextRsp)
-                        $record.exception_context_rbp_hex=('0x{0:X16}' -f $exceptionContextRbp)
                         $record.establisher_frame_aligned_16=$true
                         $record.landing_stack_base_source='TARGET_FRAME_ESTABLISHER_FRAME'
                         $record.expected_landing_rsp_mod16=0
@@ -1348,8 +1344,6 @@ if($script:LandingContractTestEnabled){
     if($liveEvents.Count -ne 1){throw 'C3.2.2-A requires exactly one live C3.1 callback observation for the exact A-profile image.'}
     $liveEvent=$liveEvents[0]
     $liveFrame=[UInt64]::Parse(([string]$liveEvent.callback_establisher_frame_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
-    $exceptionContextRsp=[UInt64]::Parse(([string]$liveEvent.exception_context_rsp_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
-    $exceptionContextRbp=[UInt64]::Parse(([string]$liveEvent.exception_context_rbp_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
     $liveBase=[UInt64]::Parse(([string]$debugResult.target_module_base_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
     $landingRva=[UInt32]::Parse(([string]$contract.landing_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
     $ownerBeginRva=[UInt32]::Parse(([string]$contract.runtime_function_begin_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
@@ -1380,8 +1374,6 @@ if($script:LandingContractTestEnabled){
         owner_runtime_function_end_rva=('0x{0:X8}' -f $ownerEndRva)
         establisher_frame_hex=('0x{0:X16}' -f $liveFrame)
         context_record_source='CALLBACK_ARGUMENT_R8'
-        context_record_rsp_hex=('0x{0:X16}' -f $exceptionContextRsp)
-        context_record_rbp_hex=('0x{0:X16}' -f $exceptionContextRbp)
         target_frame_establisher_frame_hex=('0x{0:X16}' -f $liveFrame)
         landing_stack_base_source='TARGET_FRAME_ESTABLISHER_FRAME'
         expected_landing_rsp_mod16=0
