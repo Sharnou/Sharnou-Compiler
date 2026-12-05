@@ -26,13 +26,13 @@ The landing block is 24 bytes. The compiler rejects a block that intersects any 
 
 The final static evidence binds the continuation to one compiler ownership-ledger record and exactly one final .pdata RUNTIME_FUNCTION entry for PersonalityHandlerOwner. Its raw .xdata record must be version 1 with EHANDLER-only flags, the approved personality RVA, and the recorded RBP frame register/offset. The independent verifier reparses the PE headers, sections, .pdata, .xdata, handler data, ownership ledger and link map.
 
-The Windows C3.1 observer is reused in a distinct -C322A fixture. While the real EHANDLER callback is suspended, the harness reads the live DispatcherContext and separately reads the AMD64 CONTEXT supplied in callback argument 3 (R8). The SDK DispatcherContext.ContextRecord is a second borrowed pointer and is validated and hashed independently; it is not substituted for callback argument R8. The frame/register contract is measured from the actual R8 ContextRecord. It requires:
+The Windows C3.1 observer is reused in a distinct -C322A fixture. While the real EHANDLER callback is suspended, the harness captures the callback's live RDX EstablisherFrame and R9 DispatcherContext fields. It separately confirms that callback R8 is the PEXCEPTION_ROUTINE ContextRecord pointer and hashes that borrowed record without modifying it. DispatcherContext.ContextRecord is a separate pointer; neither context-record register snapshot is equated with the current owner's EstablisherFrame. The PEXCEPTION_ROUTINE ContextRecord describes the original exception point, while the dispatcher fields identify the function frame currently being processed. The live target-frame evidence requires:
 
-- DispatcherContext.FunctionEntry identifies the exact owner runtime-function start.
-- DispatcherContext.EstablisherFrame is 16-byte aligned.
-- CONTEXT.Rsp is recorded from the callback R8 ContextRecord and checked against the exact emitted RaiseException call-site stack state.
-- CONTEXT.Rbp - 240 equals the same EstablisherFrame, matching the raw UNWIND_INFO frame-register offset.
-- The callback and dispatcher context snapshots remain unchanged.
+- DispatcherContext.FunctionEntry equals the address of the exact owner .pdata RUNTIME_FUNCTION row (not the row's BeginAddress).
+- DispatcherContext.EstablisherFrame equals the callback's live RDX argument and is 16-byte aligned.
+- The final owner prologue is independently decoded: `push rbp`, `sub rsp, 0x1160` (4448 bytes), and `lea rbp, [rsp+0xF0]`. The matching UNWIND_INFO uses frame register RBP and offset 240. Thus the fixed-allocation base is `RBP - 240`, which is the `EstablisherFrame` anchor for the owner-local continuation.
+- Entry RSP is 8 mod 16; the push plus fixed allocation leaves the owner body / EstablisherFrame 0 mod 16. The landing reserves 32-byte shadow space before calling the catch function, so the landing call's pre-call RSP remains 0 mod 16.
+- Both borrowed CONTEXT records are hashed before and after inspection and remain unchanged; their register contents are not misused as the owner-frame register state.
 - The selected C3.1 catch remains scope index 2 / CatchSiblingLow, and the callback still returns ExceptionContinueSearch.
 
 This is a live target-frame relationship proof, not evidence that the OS has transferred control to the landing block.
@@ -41,7 +41,7 @@ This is a live target-frame relationship proof, not evidence that the OS has tra
 
 Tests/Validate-NC3B4C322A-LandingContract.py independently validates final raw PE bytes and closed schemas for the static contract and live-frame evidence. It checks actual .pdata membership, the owner-local RVA, unwind flags and frame layout, handler data, exact landing and branch bytes, both relative call targets, protected-scope exclusion, instruction layout, stack alignment, evidence SHA-256 binding, and exact source SHA.
 
-Its mutation corpus rejects altered TargetIp, wrong catch entry, prologue/epilogue destinations, forged ownership, stale hashes, enabled API/cleanup flags, live frame/RSP substitutions, duplicate callback observations, changed landing opcodes, corrupt branch displacement, UHANDLER/CHAININFO flags, altered frame offsets, writable .text, cleanup overlap, and duplicate .pdata entries.
+Its mutation corpus rejects altered TargetIp, wrong catch entry, prologue/epilogue destinations, forged ownership, stale hashes, enabled API/cleanup flags, live TargetFrame/EstablisherFrame substitutions, duplicate callback observations, changed landing opcodes, corrupt branch displacement, UHANDLER/CHAININFO flags, altered frame offsets, writable .text, cleanup overlap, and duplicate .pdata entries.
 
 Tests/Test-NC3B4C322A-LandingContract.ps1 runs the Windows observer fixture and includes a compiler-level negative test: a mutated CLEANUP interval intersecting the landing block must fail before a candidate DLL is published.
 
