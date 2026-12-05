@@ -200,7 +200,7 @@ if ($ImageKind -eq 'Executable') {
     if (($idata.Flags -band [UInt32]3221225472) -ne [UInt32]3221225472) { Fail-PE '.idata must be readable and writable.' }
 } else {
     if ($AllowNativeSehRaiseExceptionTestImport) {
-        if (($idata.Flags -band 0xC0000000) -ne 0xC0000000 -or ($idata.Flags -band 0x20000000) -ne 0) { Fail-PE 'C2B.1 DLL .idata must be readable/writable and non-executable for the loader-owned IAT.' }
+        if ($idata.Flags -ne [UInt32]0xC0000040) { Fail-PE 'C2B.1 DLL .idata must have the exact read/write initialized-data characteristics 0xC0000040.' }
     } else {
         if (($idata.Flags -band 0x40000000) -eq 0 -or ($idata.Flags -band 0xA0000000) -ne 0) { Fail-PE 'DLL .idata must be read-only and non-executable.' }
     }
