@@ -171,45 +171,62 @@ function Get-SdkDispatcherLayout([string]$HeaderPath) {
         @('ULONG','DWORD')
     )
     $signatures=[Collections.Generic.List[string]]::new()
+    $diagnostics=[Collections.Generic.List[string]]::new()
     $canonical=$null
     foreach($definition in $definitions){
         $body=[string]$definition.Groups['body'].Value
         $declarations=@($body.Split(';')|ForEach-Object {$_.Trim()}|Where-Object {$_})
+        # winnt.h contains architecture-conditional dispatcher structures. Only
+        # admit the 11-field AMD64 layout; do not mistake an ARM/ARM64 variant
+        # for the callback ABI used by this native AMD64 runner.
         if($declarations.Count -ne 11){
-            throw ("SDK DISPATCHER_CONTEXT has {0} fields instead of the 11-field AMD64 contract: {1}" -f $declarations.Count,($declarations -join ' | '))
+            $first=if($declarations.Count -gt 0){[regex]::Replace($declarations[0],'\s+',' ').Trim()}else{'<empty>'}
+            $diagnostics.Add(("field_count={0}; first={1}" -f $declarations.Count,$first))
+            continue
+        }
+        $firstToken=[regex]::Replace($declarations[0],'\s+',' ').Trim()
+        $firstMatch=[regex]::Match($firstToken,'^(?<type>.+?)(?<separator>\s*\*\s*|\s+)(?<name>[A-Za-z_][A-Za-z0-9_]*)$')
+        if(-not $firstMatch.Success){$diagnostics.Add(("unparsed_first_field={0}" -f $firstToken));continue}
+        $firstType=$firstMatch.Groups['type'].Value.Trim()
+        if($firstMatch.Groups['separator'].Value.Contains('*')){$firstType+=' *'}
+        if($firstMatch.Groups['name'].Value -cne 'ControlPc' -or $firstType -cnotin $allowedTypes[0]){
+            $diagnostics.Add(("non_AMD64_first_field={0}" -f $firstToken))
+            continue
         }
         $fields=[Collections.Generic.List[object]]::new()
         $offsets=[ordered]@{}
         $cursor=[UInt64]0
         for($i=0;$i -lt 11;$i++){
             $token=[regex]::Replace($declarations[$i],'\s+',' ').Trim()
-            # SDK winnt.h may spell HistoryTable as either the typedef
-            # PUNWIND_HISTORY_TABLE or "struct _UNWIND_HISTORY_TABLE *HistoryTable".
-            # Preserve pointer stars in the normalized declaration.
             $match=[regex]::Match($token,'^(?<type>.+?)(?<separator>\s*\*\s*|\s+)(?<name>[A-Za-z_][A-Za-z0-9_]*)$')
-            if(-not $match.Success){throw "Unsupported SDK DISPATCHER_CONTEXT field declaration: $token"}
+            if(-not $match.Success){throw "Unsupported AMD64 SDK DISPATCHER_CONTEXT field declaration: $token"}
             $type=$match.Groups['type'].Value.Trim()
             if($match.Groups['separator'].Value.Contains('*')){$type+=' *'}
             $name=$match.Groups['name'].Value
-            if($name -cne $names[$i] -or $type -cnotin $allowedTypes[$i]){throw "SDK DISPATCHER_CONTEXT field $i has an unapproved type/name: $token"}
+            if($name -cne $names[$i] -or $type -cnotin $allowedTypes[$i]){
+                throw "AMD64 SDK DISPATCHER_CONTEXT field $i has an unapproved type/name: $token"
+            }
             $width=if($i -in @(9,10)){[UInt64]4}else{[UInt64]8}
             $cursor=($cursor+$width-1)-band (-bnot ($width-1))
             $offsets[$name]=[int]$cursor
             $fields.Add([pscustomobject]@{name=$name;type=$type;offset=[int]$cursor;size=[int]$width})
             $cursor+=$width
         }
-        if($cursor -ne 80){throw "SDK DISPATCHER_CONTEXT size is $cursor, expected 80 bytes."}
+        if($cursor -ne 80){throw "AMD64 SDK DISPATCHER_CONTEXT size is $cursor, expected 80 bytes."}
         $signature=(@($fields|ForEach-Object {"$($_.type) $($_.name)"}) -join ';')
         $signatures.Add($signature)
         if($null -eq $canonical){$canonical=[pscustomobject]@{fields=@($fields.ToArray());offsets=$offsets;signature=$signature}}
     }
-    if(@($signatures|Select-Object -Unique).Count -ne 1){throw 'SDK DISPATCHER_CONTEXT declarations disagree after normalization.'}
+    if($signatures.Count -eq 0){
+        throw ("SDK header contains no exact 11-field AMD64 DISPATCHER_CONTEXT. Declarations found: {0}. Diagnostics: {1}" -f $definitions.Count,($diagnostics -join ' || '))
+    }
+    if(@($signatures|Select-Object -Unique).Count -ne 1){throw 'AMD64 SDK DISPATCHER_CONTEXT declarations disagree after normalization.'}
     return [pscustomobject]@{
         fields=$canonical.fields
         offsets=$canonical.offsets
         normalized_signature=$canonical.signature
         size_bytes=80
-        declaration_count=$definitions.Count
+        declaration_count=$signatures.Count
         signature_sha256=(Get-BytesSha256 ([Text.Encoding]::UTF8.GetBytes($canonical.signature)))
         header_sha256=(Get-FileHash -LiteralPath $HeaderPath -Algorithm SHA256).Hash.ToLowerInvariant()
         header_path=[IO.Path]::GetFullPath($HeaderPath)
