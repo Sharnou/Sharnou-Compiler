@@ -71,7 +71,7 @@ Only a first-chance breakpoint event on the recorded native worker thread whose 
 4. Restores the original first opcode byte `0xB8`.
 5. Continues only that verified HandlerRVA INT3 with `DBG_CONTINUE`.
 
-The single-step event must then report the instruction pointer immediately after the `mov eax,1` instruction (HandlerAddress + 5), with EAX equal to 1 and TF still set in the captured pre-update context. The debugger clears TF and consumes this exact single-step event with `DBG_CONTINUE`. The RET instruction can then return to the Windows dispatcher, where `ExceptionContinueSearch` continues the frame search.
+The single-step event must then be `EXCEPTION_SINGLE_STEP` (`0x80000004`) on the same worker thread and report the instruction pointer immediately after the `mov eax,1` instruction (HandlerAddress + 5), with EAX equal to 1. The debugger verifies that it successfully requested TF in the handler-entry CONTEXT before resuming the exact INT3. The processor then clears TF before invoking the #DB handler; therefore the captured single-step CONTEXT is expected to show TF clear. The debugger records the successful context update, consumes this exact single-step event with `DBG_CONTINUE`, and leaves TF clear. The RET instruction can then return to the Windows dispatcher, where `ExceptionContinueSearch` continues the frame search.
 
 For the recursive fixture, the first single-step causes the parent to re-arm INT3 at the same leaf address before the inner owner frame returns. Windows must then enter the outer owner frame's personality at that same relocated HandlerRVA. Exactly two handler-entry breakpoints and two successful ContinueSearch single-steps must occur, in order, before the single original last-chance application exception is delivered. No other breakpoint is consumed by the handler-entry rule.
 
@@ -90,7 +90,7 @@ The debugger uses the Windows SDK AMD64 `CONTEXT` layout, 16-byte aligned, with 
 | Structure size | 1232 bytes |
 | Alignment | 16 bytes |
 
-The process is stopped while a debug event is outstanding; the test opens only the event thread and calls `GetThreadContext` / `SetThreadContext` before continuing the event. It does not read or write private dispatcher structures, undocumented dispatcher context, or runtime-private state.
+The process is stopped while a debug event is outstanding; the test opens only the event thread and calls `GetThreadContext` / `SetThreadContext` before continuing the event. TF is verified in the debugger-requested context transition, not expected to remain set in the subsequent #DB event context. Intel documents that the processor clears TF before invoking the debug exception handler. The test does not read or write private dispatcher structures, undocumented dispatcher context, or runtime-private state.
 
 ## Required child scenarios and assertions
 
