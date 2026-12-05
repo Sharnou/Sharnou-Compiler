@@ -414,10 +414,14 @@ def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, An
             "TargetFrame is not bound to live DispatcherContext.EstablisherFrame")
     live_base = hexint(live.get("image_base_hex"), "live image base")
     live_frame = hexint(live.get("establisher_frame_hex"), "live EstablisherFrame")
+    live_rsp = hexint(live.get("context_record_rsp_hex"), "live CONTEXT.Rsp")
     live_rbp = hexint(live.get("context_record_rbp_hex"), "live CONTEXT.Rbp")
     active_entry = hexint(live.get("dispatcher_function_entry_hex"), "live DispatcherContext.FunctionEntry")
     target_absolute = hexint(live.get("target_ip_absolute_hex"), "live TargetIp")
     require(active_entry == live_base + owner_begin, "live DispatcherContext.FunctionEntry is not the target owner .pdata record")
+    require(live_frame == live_rsp and
+            int(live.get("context_record_rsp_to_establisher_delta_bytes", -1)) == 0,
+            "live CONTEXT.Rsp does not equal the active target-frame EstablisherFrame")
     require(live_frame == live_rbp - unwind["frame_offset_bytes"] and
             int(live.get("context_record_rbp_to_establisher_delta_bytes", -1)) == unwind["frame_offset_bytes"],
             "live CONTEXT.Rbp minus UNWIND_INFO frame offset does not equal EstablisherFrame")
@@ -470,6 +474,7 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
     contract_case("cleanup enabled", lambda c,p,l,m,v: c.__setitem__("cleanup_executed", True))
     contract_case("live TargetFrame pointer substitution", lambda c,p,l,m,v: v.__setitem__("target_frame_source", "RECONSTRUCTED_FROM_RSP"))
     contract_case("live frame pointer offset mismatch", lambda c,p,l,m,v: v.__setitem__("context_record_rbp_to_establisher_delta_bytes", 232))
+    contract_case("live target-frame RSP mismatch", lambda c,p,l,m,v: v.__setitem__("context_record_rsp_to_establisher_delta_bytes", 8))
     contract_case("live frame misalignment", lambda c,p,l,m,v: v.__setitem__("establisher_frame_mod16", 8))
     contract_case("live absolute TargetIp mismatch", lambda c,p,l,m,v: v.__setitem__("target_ip_absolute_hex", "0x0000000140001000"))
     contract_case("duplicate callback observation", lambda c,p,l,m,v: v.__setitem__("callback_observation_count", 2))
