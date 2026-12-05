@@ -164,6 +164,13 @@ function Quote-WindowsArgument {
     return $builder.ToString()
 }
 
+function Read-U64FromBuffer {
+    param([IntPtr]$Buffer,[int]$Offset)
+    $bytes = [byte[]]::new(8)
+    [Runtime.InteropServices.Marshal]::Copy([IntPtr]::Add($Buffer,$Offset),$bytes,0,8)
+    return [BitConverter]::ToUInt64($bytes,0)
+}
+
 function Read-U16 {
     param([byte[]]$Bytes,[int]$Offset)
     if ($Offset -lt 0 -or ($Offset + 2) -gt $Bytes.Length) { throw 'PE U16 read is out of range.' }
@@ -231,8 +238,7 @@ function Read-C2B1Image {
     $lookupRva = Read-U32 $bytes $descriptor
     $nameRva = Read-U32 $bytes ($descriptor+12)
     $firstThunkRva = Read-U32 $bytes ($descriptor+16)
-    if ($firstThunkRva -ne $iatDirectoryRva -or (Read-U32 $bytes ($descriptor+4)) -ne 0 -or (Read-U32 $bytes ($descriptor+8)) -ne 0 -or
-        $false) {
+    if ($firstThunkRva -ne $iatDirectoryRva -or (Read-U32 $bytes ($descriptor+4)) -ne 0 -or (Read-U32 $bytes ($descriptor+8)) -ne 0) {
         throw 'C2B.1 import descriptor and IAT data directory disagree.'
     }
     for ($i=20; $i -lt 40; $i++) { if ($bytes[$descriptor+$i] -ne 0) { throw 'C2B.1 import descriptor terminator is not zero.' } }
@@ -308,6 +314,9 @@ function Invoke-DebuggedChild {
             $eventTid = [UInt32][Runtime.InteropServices.Marshal]::ReadInt32($debugEvent,8)
             $continueStatus = $dbgContinue
             $eventRecord = [ordered]@{ event_code=$eventCode; process_id=$eventPid; thread_id=$eventTid; continue_status=('0x{0:X8}' -f $continueStatus); continue_succeeded=$false }
+            $eventFileHandle = [IntPtr]::Zero
+            if ($eventCode -eq 3) { $eventFileHandle = [IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,16) }
+            elseif ($eventCode -eq $loadDllDebugEvent) { $eventFileHandle = [IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,24) }
             if ($eventPid -ne $processId) { throw 'DEBUG_EVENT process id did not match the isolated child.' }
 
             if ($eventCode -eq $loadDllDebugEvent) {
@@ -332,9 +341,9 @@ function Invoke-DebuggedChild {
                     $eventRecord.continue_status = '0x80010001'
                     $continueStatus = $dbgExceptionNotHandled
                     if ($firstChance -and $null -eq $firstChanceEvent) {
-                        $arg0 = [UInt64][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,48)
-                        $arg1 = [UInt64][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,56)
-                        $arg2 = [UInt64][Runtime.InteropServices.Marshal]::ReadInt64($debugEvent,64)
+                        $arg0 = Read-U64FromBuffer $debugEvent 48
+                        $arg1 = Read-U64FromBuffer $debugEvent 56
+                        $arg2 = Read-U64FromBuffer $debugEvent 64
                         $memory = [Runtime.InteropServices.Marshal]::AllocHGlobal(24)
                         $bytesReadPointer = [Runtime.InteropServices.Marshal]::AllocHGlobal(8)
                         [Runtime.InteropServices.Marshal]::WriteInt64($bytesReadPointer,0)
@@ -346,7 +355,7 @@ function Invoke-DebuggedChild {
                         $versionAndHeader = [UInt32][Runtime.InteropServices.Marshal]::ReadInt32($memory,4)
                         $totalSize = [UInt32][Runtime.InteropServices.Marshal]::ReadInt32($memory,8)
                         $envelopeFlags = [UInt32][Runtime.InteropServices.Marshal]::ReadInt32($memory,12)
-                        $envelopeCookie = [UInt64][Runtime.InteropServices.Marshal]::ReadInt64($memory,16)
+                        $envelopeCookie = Read-U64FromBuffer $memory 16
                         $firstChanceEvent = [pscustomobject]@{
                             process_id=$eventPid; thread_id=$eventTid; exception_code=('0x{0:X8}' -f $exceptionCode)
                             exception_flags=('0x{0:X8}' -f $exceptionFlags); parameter_count=$parameterCount
@@ -400,6 +409,7 @@ function Invoke-DebuggedChild {
             $continued = [bool]$Native.GetMethod('ContinueDebugEvent').Invoke($null,[object[]]@($eventPid,$eventTid,$continueStatus))
             $eventRecord.continue_succeeded = $continued
             $events.Add([pscustomobject]$eventRecord)
+            if ($eventFileHandle -ne [IntPtr]::Zero) { $null = $Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($eventFileHandle)) }
             if (-not $continued) { throw 'ContinueDebugEvent failed for a captured event.' }
         }
         $marker = $null
@@ -480,11 +490,13 @@ $firstValid = $null -ne $first -and $first.exception_code -ceq '0xE0530001' -and
     $first.envelope_size -eq 24 -and $first.envelope_flags -eq 0 -and $first.envelope_read_from_child_process
 $lastValid = $null -ne $last -and $last.exception_code -ceq '0xE0530001' -and $last.exception_flags -ceq '0x00000001' -and
     $last.parameter_count -eq 3 -and $last.forwarded_to_windows_as -ceq 'DBG_EXCEPTION_NOT_HANDLED'
-$debugForwarded = @($raised.debug_events | Where-Object { $_.exception_code -ceq '0xE0530001' -and $_.continue_status -ceq '0x80010001' -and $_.continue_succeeded }).Count
+$applicationDebugEvents = @($raised.debug_events | Where-Object { $_.exception_code -ceq '0xE0530001' })
+$debugForwarded = @($applicationDebugEvents | Where-Object { $_.continue_status -ceq '0x80010001' -and $_.continue_succeeded }).Count
+$orderedFirstLast = $applicationDebugEvents.Count -eq 2 -and $applicationDebugEvents[0].first_chance -eq $true -and $applicationDebugEvents[1].first_chance -eq $false
 Record-Result 'Child process loaded the exact generated DLL and Windows resolved the actual IAT to Kernel32 RaiseException' ($markerIatValid -and $markerLoadValid -and $marker.dll_path -ceq [IO.Path]::GetFullPath($image.Path))
 Record-Result 'The original first-chance application exception has exact code, flags, three arguments and Sharnou ABI tag' $firstValid
 Record-Result 'Argument[1] is a readable child-local SENV v1 envelope; argument[2] matches its generation cookie' ($firstValid -and [UInt64]::Parse($first.envelope_pointer_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -gt 0)
-Record-Result 'Debugger forwarded the original first-chance exception with DBG_EXCEPTION_NOT_HANDLED' ($debugForwarded -ge 1 -and $null -ne $first -and $first.process_id -eq $raised.process_id)
+Record-Result 'Debugger forwarded first-chance and last-chance notifications with DBG_EXCEPTION_NOT_HANDLED in order' ($debugForwarded -eq 2 -and $orderedFirstLast -and $null -ne $first -and $first.process_id -eq $raised.process_id)
 Record-Result 'Windows delivered the later last-chance event after the original exception was forwarded' $lastValid
 Record-Result 'The expected noncontinuable child terminates and the parent debugger remains alive' ($raised.exit_seen -and $raised.exit_code -ne '0x00000000' -and $raised.application_exception_count -eq 2 -and $raised.first_chance.thread_id -eq $raised.exception_thread_id)
 Record-Result 'Loader breakpoint was filtered separately and only the exact initial system breakpoint was consumed' ($raised.initial_system_breakpoint_consumed -and $control.initial_system_breakpoint_consumed)
