@@ -1,15 +1,21 @@
-# NC.3B.4C.3.2.2-B — Nonleaf callback-to-helper ABI
+# NC.3B.4C.3.2.2-B — Native callback-to-helper ABI
 
-**Status:** SPECIFICATION GENERATED; IMPLEMENTATION NOT STARTED; WINDOWS QUALIFICATION NOT RUN  
-**Accepted prerequisite:** C3.2.2-A qualified exact head `b832901842269240d193aaad69817c164109a597` (PR #201 remains OPEN / DRAFT / UNMERGED).  
-**Implementation branch:** `nc/nc-3b-4c-3-2-2b-nonleaf-callback-helper-abi`  
-**Scope:** B only. This gate proves a distinct nonleaf callback can call one compiler-owned helper under the Windows x64 ABI and unwind metadata rules. It does not authorize an OS-mediated transfer.
+**Status:** implementation NOT STARTED; exact-head Windows qualification NOT RUN  
+**A prerequisite:** C3.2.2-A qualified candidate `b832901842269240d193aaad69817c164109a597`. Its implementation PR #201 remains open/draft/unmerged.  
+**Branch:** `nc/nc-3b-4c-3-2-2b-nonleaf-callback-helper-abi`  
+**Scope:** B only. The repository's frozen C3.2.2 readiness audit and A contract are normative for this milestone. This specification supersedes the earlier draft interpretation that described a generic helper returning ContinueSearch.
 
-## 1. Objective
+## 1. Objective and architecture
 
-Add a separate, opt-in nonleaf personality callback path that forwards the four Windows x64 SEH callback arguments to one Sharnou-owned helper, receives a 32-bit `EXCEPTION_DISPOSITION` in EAX, and returns it unchanged. Keep the existing C1 leaf personality and the C3.2.2-A owner-local landing contract unchanged.
+Implement a distinct, compiler-owned **nonleaf PEXCEPTION_ROUTINE callback** and callback-to-helper path. The callback must be entered by the real Windows exception dispatcher in the existing disposable observer fixture. It must home and preserve all four live callback arguments, then call a compiler-owned helper that constructs and records the six-argument `RtlUnwindEx` call ABI.
 
-The intended logical signatures are:
+**The RtlUnwindEx callsite remains quarantined and non-executed in B.** This milestone proves the real callback/helper ABI and the callsite's final machine-code/stack/import correctness. It does not execute the call.
+
+The existing C1/C2/C3.1 observer personality leaf and default personality must remain byte-for-byte unchanged. Do not bolt a stack-adjusting CALL onto the six-byte C1 leaf. The new callback is a separate normal Sharnou-owned nonleaf function with its own `.pdata` / `.xdata`.
+
+## 2. Callback ABI
+
+Exact Windows x64 callback signature:
 
 ```c
 EXCEPTION_DISPOSITION SharnouSehPersonalityNonleaf(
@@ -18,70 +24,90 @@ EXCEPTION_DISPOSITION SharnouSehPersonalityNonleaf(
     PCONTEXT ContextRecord,               // R8
     PDISPATCHER_CONTEXT DispatcherContext // R9
 );
-
-EXCEPTION_DISPOSITION SharnouSehPersonalityHelper(
-    PEXCEPTION_RECORD ExceptionRecord,   // RCX
-    ULONG64 EstablisherFrame,             // RDX
-    PCONTEXT ContextRecord,               // R8
-    PDISPATCHER_CONTEXT DispatcherContext // R9
-);
 ```
 
-These are compiler-owned test-profile symbols, not a production dispatcher implementation. The helper's only permitted result in this gate is `ExceptionContinueSearch = 1`.
+Requirements:
+- Introduce/use a compiler-supported pointer-width parameter representation that is distinct from signed/unsigned 32-bit Integer and from the existing two-register string ABI. Reject truncation, sign extension, pointer/integer aliasing and unsupported conversions.
+- Home the four incoming 64-bit values without permutation. The helper must receive the original callback values, including the original R8 ContextRecord pointer, not a DispatcherContext.ContextRecord substitution.
+- Callback and helper must use legal Windows x64 prologues/epilogues, 16-byte pre-CALL alignment, the complete 32-byte shadow area, and preserve nonvolatile registers.
+- Every nonleaf function must have exactly one correct ownership-ledger record and one matching `.pdata` / `.xdata` runtime-function record. Independently decode UNWIND_INFO and verify prologue code offsets, frame register, allocation, epilogue and function range.
 
-## 2. ABI contract to implement
+## 3. Helper callsite contract — inspection only
 
-1. Callback entry follows the Microsoft x64 ABI: RSP mod 16 = 8; the return address is at [RSP]; the caller-provided 32-byte home/shadow area is [RSP+8, RSP+0x27].
-2. Before issuing its helper CALL, the callback must reserve at least 0x28 bytes: 32 bytes of helper shadow space plus 8 bytes to restore 16-byte pre-CALL alignment. The callback's RSP immediately before CALL must be 16-byte aligned; the helper observes entry RSP mod 16 = 8.
-3. Preserve the four incoming argument values exactly across the forwarding boundary: RCX, RDX, R8 and R9 at helper entry must equal the callback's corresponding entry values. The callback must not retain or dereference the pointed-to Windows records.
-4. The helper returns a 32-bit disposition in EAX. The callback returns that value unchanged. The only accepted value is 1; any other result is a test failure and must fail closed.
-5. The callback's stack allocation, any nonvolatile-register saves, prologue/epilogue, and unwind codes must be emitted by Sharnou and represented by exactly one correct `.pdata` / `.xdata` RUNTIME_FUNCTION record. The helper must have independently verified ownership and valid unwind metadata if it is nonleaf. No fabricated unwind row for a true leaf.
-6. The implementation must use a real direct relative call or a fully verified indirect call target. The raw final PE verifier must decode the callback instructions, calculate the effective stack intervals and call target, and independently decode its unwind information.
-7. The test-only profile must be opt-in and limited to DynamicLibrary. The no-opt-in image, C1 leaf callback bytes, C3.2.2-A static landing contract and inherited output determinism must remain unchanged.
+The compiler-owned helper stages the following exact six arguments for the quarantined `RtlUnwindEx` call:
 
-The expected minimal callback frame, if no nonvolatile registers are needed, is `sub rsp, 0x28; call helper; add rsp, 0x28; ret`. This is a design baseline, not permission to hard-code bytes without reconciling the compiler's existing code-generation and unwind encoders. Its unwind metadata must correctly describe the actual prologue allocation and code offsets.
+| Location | Value |
+|---|---|
+| RCX | callback argument 2: EstablisherFrame (TargetFrame) |
+| RDX | RIP-relative address of C3.2.2-A owner-local landing label (TargetIp) |
+| R8 | callback argument 1: ExceptionRecord |
+| R9 | fixed 64-bit test ReturnValue |
+| [RSP+0x20] | callback argument 3: original ContextRecord |
+| [RSP+0x28] | NULL HistoryTable |
 
-## 3. Implementation work
+The helper call frame must reserve 32 bytes of shadow space plus 16 bytes of stack arguments (48 bytes total), with pre-CALL RSP mod 16 = 0. This alignment must be derived from the actual callback/helper prologues and decoded final instructions, not inferred from source declarations or a hard-coded Boolean.
 
-- Add a dedicated opt-in switch and closed manifest for the nonleaf callback/helper profile; reject symbol collisions, unsupported output kinds, duplicate helper targets and malformed manifests.
-- Emit callback and helper as distinct owned functions. Keep the C1 leaf callback separate and byte-identical.
-- Extend the compiler ownership ledger and final PE integration so the callback's nonleaf function range, unwind record, helper call target and manifest all bind to the same source SHA and final PE.
-- Generate correct AMD64 UNWIND_INFO for the actual callback prologue. Verify code offsets, allocation size, flags, frame register state, alignment, epilogue and absence of unsupported handler/chain flags.
-- Add a Windows native harness that directly invokes the generated nonleaf callback using a valid Win64 function-pointer signature and a controlled four-argument sentinel fixture. The helper records the four values, returns 1, and the callback's return is checked.
-- Add stack probes at both callback and helper boundaries. Verify entry alignment, exact 0x20-byte shadow-space accessibility, non-overlap with saved state, balanced RSP restoration and preservation of required nonvolatile registers.
-- Independently parse raw PE32+, exports, sections, .pdata, .xdata, ownership ledger, manifest and actual instruction bytes. Do not share validator implementation between emitter and independent verifier.
-- Add adversarial mutations for wrong argument register, corrupted call displacement/target, incorrect stack reservation (0x20, 0x27, 0x30 or unbalanced), misaligned pre-CALL RSP, corrupted unwind allocation/opcode/CodeOffset, missing/duplicate .pdata, helper target outside owned executable code, stale manifest/source SHA, altered C1 bytes, and default-profile drift.
-- Preserve all inherited C3.0/C3.1/C3.2.1/C3.2.2-A evidence and rerun required predecessor suites on the exact candidate head.
+The helper must record/capture all six staged values through a test-only observation path while the observer breakpoint is active. The actual indirect `FF 15 disp32` instruction to the RtlUnwindEx IAT slot must be present, bound to the exact owner and import table, but unreachable/quarantined during B. Evidence must state `api_invocation_enabled=false` and `api_executed=false`.
 
-## 4. Required evidence and qualification
+## 4. Compiler implementation
 
-A closed versioned evidence schema must bind:
-- exact source SHA, workflow SHA, runner OS/build/architecture and SDK identity;
-- final PE SHA-256, section map, export/import inventory and function ownership;
-- callback/helper symbol RVAs and ranges;
-- raw callback/helper bytes and decoded instruction boundaries;
-- callback and helper entry RSP modulo 16, pre-CALL RSP modulo 16, shadow-space interval, allocation interval and stack restoration;
-- all four input values observed by the helper and callback return EAX;
-- callback .pdata/.xdata record and independently decoded UNWIND_INFO;
-- positive and negative test totals, mutation IDs and expected/actual decisions;
-- inherited prerequisite outcomes and artifact inventory.
+- Add a dedicated B-only opt-in profile, restricted to DynamicLibrary, requiring the accepted C3.2.2-A fixture prerequisites. Reject incompatible C3.2.1 static-probe mode and all ambiguous profile combinations.
+- Implement pointer-width parameter typing, argument homing, stack-slot loads/stores and call argument staging using existing Sharnou compiler/backend paths. Do not use a host compiler, assembler, handwritten PE patch, or external linker.
+- Emit a separate nonleaf callback and helper as compiler-owned functions. Preserve the C1 leaf bytes and default/no-opt-in image.
+- Extend the function ownership ledger, code-range/link map, relocation/callsite records and UNWIND_INFO encoder/serializer for the new functions.
+- Emit the helper's exact six-argument RtlUnwindEx callsite as a quarantined probe. The generated control flow must prove the call is not reachable in B; no runtime invocation flag may enable it.
+- Generate a closed versioned B manifest and evidence report binding source SHA, final PE SHA, callback/helper function IDs, RVAs, instruction bytes, stack derivation, unwind records, IAT target, staged argument values, and disabled safety flags.
 
-Both Windows Server 2025 AMD64 push and pull-request workflows must pass on the same exact source SHA with zero failed or skipped required steps. Download both artifacts, inspect every report and final PE, independently rerun the raw-PE verifier, and recompute ZIP and member SHA-256 values before acceptance. A green workflow badge alone is insufficient.
+## 5. Independent verification
 
-## 5. Hard safety boundary
+Build an independent verifier that does not import or reuse the compiler emitter's instruction/UNWIND_INFO construction logic. It must parse the final raw PE32+ image, exports, section permissions, relocations, `.pdata`, `.xdata`, ownership ledger, callsite manifest and evidence.
 
-The following remain **DISABLED / NOT RUN** throughout B:
+It must decode the callback/helper instructions and prove:
+- all four incoming pointer values are preserved at the callback/helper boundary;
+- no pointer is truncated or substituted;
+- exact helper target and call instruction;
+- pre-CALL alignment and all 48 bytes of caller call area;
+- stack arguments at +0x20 and +0x28;
+- balanced stack restoration and nonvolatile preservation;
+- correct UNWIND_INFO coverage and code offsets for every nonleaf;
+- the RtlUnwindEx IAT resolution and quarantined/unreachable callsite;
+- unchanged C1/default-profile bytes and inherited A static/live-frame binding.
+
+Adversarial tests must reject wrong argument registers, 32-bit pointer stores, swapped/substituted ContextRecord, bad stack offsets, missing shadow/argument space, misalignment, stack imbalance, invalid call displacement/IAT slot, duplicate or missing .pdata rows, malformed unwind operations, stale hashes, reachable RtlUnwindEx call, altered C1 bytes, and any enabled transfer/cleanup/exception-object/CPUID/XGETBV flag.
+
+## 6. Windows runtime qualification
+
+On Windows Server 2025 AMD64, execute the actual RaiseException observer fixture in a disposable child. Windows must enter the new nonleaf callback. While the observer breakpoint is active:
+- capture and verify the four live callback arguments;
+- prove helper argument homing and all six RtlUnwindEx argument values;
+- verify callback/helper stack alignment and stack-space boundaries;
+- prove the callback returns ContinueSearch as required by the observer fixture;
+- prove the quarantined RtlUnwindEx call instruction was not executed;
+- prove borrowed EXCEPTION_RECORD, CONTEXT and DISPATCHER_CONTEXT data were not modified.
+
+Parent supervision must classify unexpected child exit, timeout and missing/duplicate callback observation. This is ABI observation only, not transfer qualification.
+
+## 7. Exact-head acceptance
+
+Both Windows Server 2025 AMD64 push and pull-request workflows must pass on the same exact source SHA with zero failed or skipped required steps. The qualification run must preserve and replay all accepted C3.2.1 and C3.2.2-A predecessor checks.
+
+Download both evidence archives. Inspect every report and final PE; independently rerun the raw-PE verifier; recompute archive and relevant member SHA-256 values; confirm source SHA, workflow SHA, final PE SHA and artifact inventory agree. A green badge alone is insufficient.
+
+B remains unaccepted until all implementation, independent verification, Windows callback/helper runtime, same-head push/PR qualification and artifact inspection requirements pass.
+
+## 8. Hard safety boundary
+
+Throughout B, the following remain **DISABLED / NOT RUN**:
 - `RtlUnwindEx` invocation;
-- modification of either borrowed `CONTEXT` record;
+- modification of either borrowed `CONTEXT`;
 - OS-mediated control transfer or catch landing execution;
-- catch selection changes, cleanup/UHANDLER execution or exception-object lifecycle;
-- `RaiseException`, `RtlDispatchException`, VEH or undocumented dispatcher entry points;
+- catch handler execution as a transfer target, cleanup or UHANDLER execution;
+- exception-object lifecycle, rethrow or nested/collided unwind;
+- `RaiseException` is used only for the already-qualified observer fixture and is not expanded into new production dispatch behavior;
 - CPUID and XGETBV.
 
-Direct invocation of the nonleaf callback is an ABI harness only. It is not proof of OS callback dispatch or unwind transfer. Do not enable C3.2.2-C until A and B have each passed independent exact-head qualification and both artifact pairs have been inspected and hash-verified.
+C3.2.2-C remains blocked until B is accepted. No source, workflow or test in B may invoke `RtlUnwindEx` or enable its callsite.
 
-## 6. Exit criteria
+## 9. Successor
 
-B is accepted only when implementation, independent raw-PE verification, adversarial rejection, direct Windows ABI execution, inherited regression replay, same-head push/PR qualification and independent artifact inspection all pass. Otherwise B remains BLOCKED and C stays unauthorized.
-
-**Next successor after B:** C3.2.2-C — OS-mediated transfer integration and child-process supervision. C is a separate authorization gate and must not be implemented or executed as part of B.
+Only after B is independently accepted may C3.2.2-C be separately authorized to implement one isolated OS-mediated transfer in a disposable child. This document does not authorize C.
