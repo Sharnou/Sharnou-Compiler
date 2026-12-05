@@ -297,52 +297,91 @@ def check_sdk_layout(header_path: Path, report: dict[str, Any]) -> None:
         re.I | re.S,
     )
     definitions = list(pattern.finditer(clean))
-    require(1 <= len(definitions) <= 4, f"SDK DISPATCHER_CONTEXT declaration count {len(definitions)} is outside 1..4")
-    require(len(definitions) == report["dispatcher_context_declaration_count"], "SDK DispatcherContext declaration count differs from evidence")
-    signatures = set()
+    require(1 <= len(definitions) <= 4,
+            f"SDK DISPATCHER_CONTEXT declaration count {len(definitions)} is outside 1..4")
+    signatures: set[str] = set()
     offsets: dict[str, int] = {}
     fields_out = None
+    diagnostics: list[str] = []
     for definition in definitions:
         declarations = [item.strip() for item in definition.group("body").split(";") if item.strip()]
-        require(len(declarations) == 11, f"SDK DISPATCHER_CONTEXT has {len(declarations)} fields, expected 11")
+        # The unpreprocessed SDK header may contain architecture-conditional
+        # dispatcher variants. Select the exact AMD64 11-field form rather than
+        # interpreting an ARM/ARM64 form as the active x64 callback contract.
+        if len(declarations) != 11:
+            first = " ".join(declarations[0].split()) if declarations else "<empty>"
+            diagnostics.append(f"field_count={len(declarations)}; first={first}")
+            continue
+        first_token = " ".join(declarations[0].split())
+        first_match = re.fullmatch(
+            r"(?P<type>.+?)(?P<separator>\s*\*\s*|\s+)(?P<name>[A-Za-z_][A-Za-z0-9_]*)",
+            first_token,
+        )
+        if first_match is None:
+            diagnostics.append(f"unparsed_first_field={first_token}")
+            continue
+        first_type = first_match.group("type").strip()
+        if "*" in first_match.group("separator") or first_type.endswith("*"):
+            first_type = first_type.rstrip("*").rstrip() + " *"
+        if first_match.group("name") != "ControlPc" or first_type not in FIELD_TYPES[0]:
+            diagnostics.append(f"non_AMD64_first_field={first_token}")
+            continue
+
         cursor = 0
         fields = []
         signature = []
+        candidate_offsets: dict[str, int] = {}
         for index, declaration in enumerate(declarations):
             token = " ".join(declaration.split())
-            # winnt.h spells the history-table field as a pointer-to-struct,
-            # sometimes without whitespace between '*' and the identifier.
-            match = re.fullmatch(r"(?P<type>.+?)(?P<separator>\s*\*\s*|\s+)(?P<name>[A-Za-z_][A-Za-z0-9_]*)", token)
-            require(match is not None, f"unsupported SDK field declaration: {token}")
+            # winnt.h spells HistoryTable as a pointer-to-struct, sometimes
+            # without whitespace between '*' and the identifier.
+            match = re.fullmatch(
+                r"(?P<type>.+?)(?P<separator>\s*\*\s*|\s+)(?P<name>[A-Za-z_][A-Za-z0-9_]*)",
+                token,
+            )
+            require(match is not None, f"unsupported AMD64 SDK field declaration: {token}")
             field_type = match.group("type").strip()
             if "*" in match.group("separator") or field_type.endswith("*"):
                 field_type = field_type.rstrip("*").rstrip() + " *"
             name = match.group("name")
-            require(name == FIELD_NAMES[index], f"SDK DISPATCHER_CONTEXT field order mismatch at {index}: {name}")
-            require(field_type in FIELD_TYPES[index], f"SDK DISPATCHER_CONTEXT type mismatch for {name}: {field_type}")
+            require(name == FIELD_NAMES[index],
+                    f"AMD64 SDK DISPATCHER_CONTEXT field order mismatch at {index}: {name}")
+            require(field_type in FIELD_TYPES[index],
+                    f"AMD64 SDK DISPATCHER_CONTEXT type mismatch for {name}: {field_type}")
             size = 4 if index >= 9 else 8
             align = size
             cursor = (cursor + align - 1) & ~(align - 1)
             fields.append({"name": name, "type": field_type, "offset": cursor, "size": size})
             signature.append(f"{field_type} {name}")
-            if index == 0:
-                offsets = {}
-            offsets[name] = cursor
+            candidate_offsets[name] = cursor
             cursor += size
-        require((cursor + 7) & ~7 == 80, f"SDK DISPATCHER_CONTEXT computed size is {cursor}, expected 80")
+        require((cursor + 7) & ~7 == 80,
+                f"AMD64 SDK DISPATCHER_CONTEXT computed size is {cursor}, expected 80")
         signatures.add(";".join(signature))
         if fields_out is None:
             fields_out = fields
-    require(len(signatures) == 1, "SDK DISPATCHER_CONTEXT declaration variants disagree")
+            offsets = candidate_offsets
+
+    require(fields_out is not None and len(signatures) >= 1,
+            "SDK header contains no exact 11-field AMD64 DISPATCHER_CONTEXT: " + " || ".join(diagnostics))
+    require(len(signatures) == 1, "AMD64 SDK DISPATCHER_CONTEXT declaration variants disagree")
     normalized = next(iter(signatures))
-    require(normalized == report["dispatcher_context_signature"], "normalized SDK DispatcherContext signature differs from evidence")
+    require(len([d for d in definitions
+                 if len([item for item in d.group("body").split(";") if item.strip()]) == 11]) >=
+            report["dispatcher_context_declaration_count"],
+            "SDK AMD64 declaration count is inconsistent with the evidence")
+    require(normalized == report["dispatcher_context_signature"],
+            "normalized SDK DispatcherContext signature differs from evidence")
     require(sha256_bytes(normalized.encode("utf-8")) == report["dispatcher_context_signature_sha256"],
             "normalized SDK DispatcherContext signature hash is invalid")
-    require(fields_out == report["dispatcher_context_fields"], "SDK DispatcherContext field types/offsets differ from evidence")
-    require(offsets == report["dispatcher_context_offsets"], "SDK DispatcherContext offset map differs from evidence")
-    require((cursor + 7) & ~7 == report["dispatcher_context_size_bytes"], "SDK DispatcherContext size differs from evidence")
-
-
+    require(fields_out == report["dispatcher_context_fields"],
+            "SDK DispatcherContext field types/offsets differ from evidence")
+    require(offsets == report["dispatcher_context_offsets"],
+            "SDK DispatcherContext offset map differs from evidence")
+    require((cursor + 7) & ~7 == report["dispatcher_context_size_bytes"],
+            "SDK DispatcherContext size differs from evidence")
+    require(report["dispatcher_context_declaration_count"] >= 1,
+            "SDK AMD64 DispatcherContext declaration count is empty")
 def check_callsite(data: bytes, sections: list[dict[str, Any]], text: dict[str, Any],
                    sidecar: dict[str, Any], expected_iat_rva: int, symbol: str) -> None:
     offset = sidecar.get("callsite_code_offset")
