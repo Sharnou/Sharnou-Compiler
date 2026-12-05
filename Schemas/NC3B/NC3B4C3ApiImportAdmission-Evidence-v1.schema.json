@@ -59,7 +59,18 @@
     "failed",
     "total",
     "assertions",
-    "result"
+    "result",
+    "sdk_include_root",
+    "winternl_header_path",
+    "winternl_header_sha256",
+    "exception_record_definition_header",
+    "context_definition_header",
+    "unwind_history_table_definition_header",
+    "pointer_width_bits",
+    "c2c_report_sha256",
+    "c2b1_single_import_pe_sha256",
+    "default_dynamic_library_sha256",
+    "default_dynamic_library_repeat_sha256"
   ],
   "properties": {
     "schema_version": {
@@ -276,7 +287,56 @@
     },
     "mutation_rejections": {
       "type": "integer",
-      "minimum": 12
+      "minimum": 20
+    },
+    "sdk_include_root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "winternl_header_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "winternl_header_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "exception_record_definition_header": {
+      "enum": [
+        "um/winnt.h",
+        "Winternl.h"
+      ]
+    },
+    "context_definition_header": {
+      "enum": [
+        "um/winnt.h",
+        "Winternl.h"
+      ]
+    },
+    "unwind_history_table_definition_header": {
+      "enum": [
+        "um/winnt.h",
+        "Winternl.h"
+      ]
+    },
+    "pointer_width_bits": {
+      "const": 64
+    },
+    "c2c_report_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "c2b1_single_import_pe_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "default_dynamic_library_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "default_dynamic_library_repeat_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
   }
 }
