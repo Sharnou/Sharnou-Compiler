@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/sharnou-seh-personality-abi-v1.schema.json",
+  "title": "Sharnou Windows x64 SEH Personality ABI v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_id",
+    "machine",
+    "pointer_width_bits",
+    "calling_convention",
+    "callback_type",
+    "return_type",
+    "parameters",
+    "dispositions",
+    "c1_profile",
+    "strict_boundaries"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "profile_id": {
+      "const": "SHARNOU-WIN64-SEH-PERSONALITY-LEAF-V1"
+    },
+    "machine": {
+      "const": "AMD64"
+    },
+    "pointer_width_bits": {
+      "const": 64
+    },
+    "calling_convention": {
+      "const": "Windows-x64"
+    },
+    "callback_type": {
+      "const": "PEXCEPTION_ROUTINE"
+    },
+    "return_type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "width_bits",
+        "register",
+        "underlying"
+      ],
+      "properties": {
+        "name": {
+          "const": "EXCEPTION_DISPOSITION"
+        },
+        "width_bits": {
+          "const": 32
+        },
+        "register": {
+          "const": "EAX"
+        },
+        "underlying": {
+          "const": "signed 32-bit enum"
+        }
+      }
+    },
+    "parameters": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "position",
+          "name",
+          "type",
+          "width_bits",
+          "register",
+          "direction"
+        ],
+        "properties": {
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "width_bits": {
+            "const": 64
+          },
+          "register": {
+            "enum": [
+              "RCX",
+              "RDX",
+              "R8",
+              "R9"
+            ]
+          },
+          "direction": {
+            "enum": [
+              "input",
+              "input-output"
+            ]
+          }
+        }
+      }
+    },
+    "dispositions": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          }
+        }
+      }
+    },
+    "c1_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personality_export",
+        "abi_probe_export",
+        "stack_probe_export",
+        "return_disposition",
+        "leaf_only",
+        "calls_other_functions",
+        "adjusts_stack",
+        "clobbers_nonvolatile_registers"
+      ],
+      "properties": {
+        "personality_export": {
+          "const": "SharnouSehPersonality"
+        },
+        "abi_probe_export": {
+          "const": "SharnouSehAbiProbe"
+        },
+        "stack_probe_export": {
+          "const": "SharnouSehStackProbe"
+        },
+        "return_disposition": {
+          "const": "ExceptionContinueSearch"
+        },
+        "leaf_only": {
+          "const": true
+        },
+        "calls_other_functions": {
+          "const": false
+        },
+        "adjusts_stack": {
+          "const": false
+        },
+        "clobbers_nonvolatile_registers": {
+          "const": false
+        }
+      }
+    },
+    "strict_boundaries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dispatcher_invoked",
+        "raise_exception_called",
+        "catch_transfer_enabled",
+        "cleanup_execution_enabled",
+        "native_dispatch_enabled",
+        "cpuid_emitted",
+        "xgetbv_emitted"
+      ],
+      "properties": {
+        "dispatcher_invoked": {
+          "const": false
+        },
+        "raise_exception_called": {
+          "const": false
+        },
+        "catch_transfer_enabled": {
+          "const": false
+        },
+        "cleanup_execution_enabled": {
+          "const": false
+        },
+        "native_dispatch_enabled": {
+          "const": false
+        },
+        "cpuid_emitted": {
+          "const": false
+        },
+        "xgetbv_emitted": {
+          "const": false
+        }
+      }
+    }
+  }
+}
