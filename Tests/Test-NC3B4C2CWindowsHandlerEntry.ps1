@@ -706,7 +706,7 @@ function Invoke-C2CDebuggedChild {
     $firstChanceEvent=$null;$lastChanceEvent=$null
     $applicationExceptionCount=0;$handlerEntryCount=0;$singleStepCount=0
     $handlerPatchInstalled=$false;$handlerPatchArmed=$false;$handlerStepPending=$false
-    $targetModuleMatched=$false;$handlerAddress=[UInt64]0;$nativeWorkerThreadId=[UInt32]0
+    $targetModuleMatched=$false;$targetModuleBase=[UInt64]0;$handlerAddress=[UInt64]0;$nativeWorkerThreadId=[UInt32]0
     $initialBreakpointConsumed=$false;$exitSeen=$false;$exitCode=[UInt32]::MaxValue
     $processId=[UInt32]0;$initialThreadId=[UInt32]0;$exceptionThreadId=[UInt32]0
     try{
@@ -756,7 +756,7 @@ function Invoke-C2CDebuggedChild {
                 $eventRecord.loaded_image_path=$loadedPath
                 if([String]::Equals($loadedPath,(Normalize-WindowsImagePath $Image.Path),[StringComparison]::OrdinalIgnoreCase)){
                     if($targetModuleMatched){throw 'C2C target DLL produced duplicate LOAD_DLL_DEBUG_EVENT notifications.'}
-                    $targetModuleMatched=$true
+                    $targetModuleMatched=$true;$targetModuleBase=$moduleBase
                     if($moduleBase -eq 0 -or ([UInt64]$moduleBase+[UInt64]$Image.ImageSize) -le $moduleBase){
                         throw 'C2C loaded image base/SizeOfImage is zero or overflows 64-bit address arithmetic.'
                     }
@@ -911,7 +911,7 @@ function Invoke-C2CDebuggedChild {
             process_id=$processId;initial_thread_id=$initialThreadId;exception_thread_id=$exceptionThreadId
             exit_code=('0x{0:X8}' -f $exitCode);exit_seen=$exitSeen
             marker=$marker;module_load_bases=@($moduleLoadBases.ToArray());module_load_paths=@($moduleLoadPaths.ToArray())
-            target_module_matched=$targetModuleMatched;handler_address_hex=('0x{0:X16}' -f $handlerAddress)
+            target_module_matched=$targetModuleMatched;target_module_base_hex=('0x{0:X16}' -f $targetModuleBase);handler_address_hex=('0x{0:X16}' -f $handlerAddress)
             handler_patch_installed=$handlerPatchInstalled;handler_patch_armed=$handlerPatchArmed
             native_worker_thread_id=$nativeWorkerThreadId
             handler_entry_count=$handlerEntryCount;single_step_count=$singleStepCount
@@ -969,3 +969,183 @@ export fn PersonalityHandlerOwner(string left, string right) {
 }
 
 if($ChildMode){$childExit=Invoke-ChildMode;exit [int]$childExit}
+
+if(-not [Environment]::Is64BitProcess -or -not [Environment]::Is64BitOperatingSystem -or $env:PROCESSOR_ARCHITECTURE -cne 'AMD64'){
+    throw 'C2C requires native Windows Server 2025 AMD64 PowerShell.'
+}
+if($sourceHead -notmatch '^[a-f0-9]{40}$'){throw 'Invalid C2C exact source SHA.'}
+if($env:SHARNOU_EXACT_HEAD_SHA -and $sourceHead -cne $env:SHARNOU_EXACT_HEAD_SHA){throw 'C2C test is not bound to the exact workflow candidate.'}
+New-Item -ItemType Directory -Path $buildRoot -Force|Out-Null
+
+$script:passed=0;$script:failed=0
+$script:assertions=[Collections.Generic.List[object]]::new()
+function Record-Result {
+    param([string]$Name,[bool]$Passed,[string]$Detail='')
+    $script:assertions.Add([pscustomobject]@{name=$Name;result=if($Passed){'PASS'}else{'FAIL'};detail=$Detail})
+    if($Passed){$script:passed++;Write-Host ('PASS: '+$Name)}
+    else{$script:failed++;Write-Host ('FAIL: '+$Name+' — '+$Detail)}
+}
+function Get-EventIndex {
+    param([object[]]$Events,[scriptblock]$Predicate)
+    for($i=0;$i -lt $Events.Count;$i++){if(& $Predicate $Events[$i]){return $i}}
+    return -1
+}
+function Test-C2CExceptionPair {
+    param([object]$Run,[int]$ExpectedEntries)
+    if($null -eq $Run.first_chance -or $null -eq $Run.last_chance){return $false}
+    if($Run.first_chance.exception_code -cne '0xE0530001' -or $Run.last_chance.exception_code -cne '0xE0530001'){return $false}
+    if($Run.first_chance.exception_flags -cne '0x00000081' -or $Run.last_chance.exception_flags -cne '0x00000081'){return $false}
+    if($Run.first_chance.parameter_count -ne 3 -or $Run.last_chance.parameter_count -ne 3){return $false}
+    if($Run.first_chance.thread_id -ne $Run.last_chance.thread_id -or $Run.first_chance.thread_id -ne $Run.native_worker_thread_id){return $false}
+    if($Run.application_exception_count -ne 2 -or $Run.handler_entry_count -ne $ExpectedEntries -or $Run.single_step_count -ne $ExpectedEntries){return $false}
+    if($Run.exit_code -cne '0xE0530001' -or -not $Run.exit_seen){return $false}
+    $events=@($Run.debug_events)
+    $appFirst=Get-EventIndex $events {param($e) ($e.PSObject.Properties.Name -contains 'exception_code') -and $e.exception_code -ceq '0xE0530001' -and $e.first_chance}
+    $appLast=Get-EventIndex $events {param($e) ($e.PSObject.Properties.Name -contains 'exception_code') -and $e.exception_code -ceq '0xE0530001' -and -not $e.first_chance}
+    if($appFirst -lt 0 -or $appLast -le $appFirst){return $false}
+    $handlerIndices=@()
+    for($i=0;$i -lt $events.Count;$i++){if($events[$i].handler_entry_observed -eq $true){$handlerIndices+=,$i}}
+    $stepIndices=@()
+    for($i=0;$i -lt $events.Count;$i++){if($events[$i].handler_continue_search_verified -eq $true){$stepIndices+=,$i}}
+    if($handlerIndices.Count -ne $ExpectedEntries -or $stepIndices.Count -ne $ExpectedEntries){return $false}
+    $previous=$appFirst
+    for($i=0;$i -lt $ExpectedEntries;$i++){
+        if($handlerIndices[$i] -le $previous -or $stepIndices[$i] -le $handlerIndices[$i]){return $false}
+        $previous=$stepIndices[$i]
+    }
+    return ($appLast -gt $previous)
+}
+
+$parentProcessId=[Diagnostics.Process]::GetCurrentProcess().Id
+$native=New-NativeMethods
+$baseImage=Read-C2B1Image
+$baseImageMetadata=Read-C2CImageMetadata -DllPath $baseImage.Path -ExpectedRole 'single-frame'
+if($baseImageMetadata.Sha256 -cne $baseImage.Sha256 -or
+   $baseImageMetadata.HandlerRva -ne $baseImage.HandlerRva -or
+   $baseImageMetadata.IatRva -ne $baseImage.IatRva){
+    throw 'Raw C2C reparse of the C2B1-qualified image disagrees with its exact-head C2B1 evidence.'
+}
+$c2b2EvidencePath=Join-Path $repoRoot 'Build\NC3B\SEH4C2B2\c2b2-windows-raiseexception-evidence.json'
+if(-not(Test-Path -LiteralPath $c2b2EvidencePath -PathType Leaf)){throw 'C2B.2 exact-head Windows evidence is missing.'}
+$c2b2=Get-Content -LiteralPath $c2b2EvidencePath -Raw|ConvertFrom-Json
+if($c2b2.source_commit -cne $sourceHead -or $c2b2.workflow_commit -cne $sourceHead -or
+   $c2b2.result -cne 'PASS_C2B2_WINDOWS_RAISEEXCEPTION_OBSERVED' -or
+   $c2b2.failed -ne 0 -or $c2b2.passed -ne $c2b2.total -or
+   $c2b2.handler_entry_observed -or $c2b2.catch_transfer_enabled -or $c2b2.cleanup_execution_enabled){
+    throw 'C2B.2 exact-head parent evidence is not a clean qualified predecessor report.'
+}
+$recursiveImage=New-C2CRecursiveImage
+
+$control=Invoke-C2CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $baseImageMetadata -ExpectedHandlerEntries 0 -NoRaiseChild
+$controlDiskHash=(Get-FileHash -LiteralPath $baseImageMetadata.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+$controlMarkerValid=$null -ne $control.marker -and
+    $control.marker.dll_path -ceq [IO.Path]::GetFullPath($baseImageMetadata.Path) -and
+    [UInt64]::Parse($control.marker.module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -eq
+      [UInt64]::Parse($control.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
+Record-Result 'No-raise control loads the exact DLL, installs the child-memory HandlerRVA INT3, exits zero and observes zero handler entries' (
+    $control.exit_seen -and $control.exit_code -eq '0x00000000' -and
+    $control.target_module_matched -and $control.handler_patch_installed -and
+    $control.handler_entry_count -eq 0 -and $control.single_step_count -eq 0 -and
+    $control.application_exception_count -eq 0 -and $null -eq $control.first_chance -and
+    $null -eq $control.last_chance -and $controlMarkerValid
+)
+Record-Result 'No-raise control does not mutate the on-disk DLL and leaves the parent debugger alive' (
+    $controlDiskHash -ceq $baseImageMetadata.Sha256 -and
+    [Diagnostics.Process]::GetCurrentProcess().Id -eq $parentProcessId
+)
+
+$single=Invoke-C2CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $baseImageMetadata -ExpectedHandlerEntries 1
+$singleBase=[UInt64]::Parse($single.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
+$singleExpectedAddress=$singleBase+[UInt64]$baseImageMetadata.HandlerRva
+$singleAddressValid=$singleExpectedAddress -eq [UInt64]::Parse($single.handler_address_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
+$singleMarkerValid=$null -ne $single.marker -and [UInt32]$single.marker.worker_thread_id -eq $single.native_worker_thread_id -and
+    $single.marker.iat_target_hex -ceq $single.marker.kernel32_raiseexception_hex
+$singleExceptionValid=Test-C2CExceptionPair -Run $single -ExpectedEntries 1
+Record-Result 'One actual generated EHANDLER owner frame produces exactly one HandlerRVA entry and one EAX=1 single-step' (
+    $singleExceptionValid -and $singleAddressValid -and $single.handler_entry_count -eq 1 -and
+    $single.single_step_count -eq 1 -and $singleMarkerValid -and $single.native_worker_thread_id -eq $single.exception_thread_id
+)
+Record-Result 'Single-frame dispatch consumes exactly one verified HandlerRVA INT3 and forwards the original exception both times' (
+    @($single.debug_events|Where-Object {$_.handler_entry_observed -eq $true -and $_.exception_address_hex -ceq $single.handler_address_hex -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 1 -and
+    @($single.debug_events|Where-Object {$_.exception_code -ceq '0xE0530001' -and $_.continue_status -ceq '0x80010001' -and $_.continue_succeeded}).Count -eq 2 -and
+    @($single.debug_events|Where-Object {$_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 1
+)
+
+$multi=Invoke-C2CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $recursiveImage -ExpectedHandlerEntries 2
+$multiBase=[UInt64]::Parse($multi.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
+$multiExpectedAddress=$multiBase+[UInt64]$recursiveImage.HandlerRva
+$multiAddressValid=$multiExpectedAddress -eq [UInt64]::Parse($multi.handler_address_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
+$multiMarkerValid=$null -ne $multi.marker -and [UInt32]$multi.marker.worker_thread_id -eq $multi.native_worker_thread_id -and
+    $multi.marker.iat_target_hex -ceq $multi.marker.kernel32_raiseexception_hex
+$multiExceptionValid=Test-C2CExceptionPair -Run $multi -ExpectedEntries 2
+Record-Result 'Two simultaneously active recursive EHANDLER frames produce exactly two HandlerRVA entries and two ExceptionContinueSearch results' (
+    $multiExceptionValid -and $multiAddressValid -and $multi.handler_entry_count -eq 2 -and
+    $multi.single_step_count -eq 2 -and $multiMarkerValid -and $multi.native_worker_thread_id -eq $multi.exception_thread_id
+)
+Record-Result 'Recursive multi-frame search order is original first chance, inner entry/return, outer entry/return, then last chance' (
+    (Test-C2CExceptionPair -Run $multi -ExpectedEntries 2) -and
+    @($multi.debug_events|Where-Object {$_.handler_entry_observed -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded}).Count -eq 2 -and
+    @($multi.debug_events|Where-Object {$_.handler_continue_search_verified -eq $true -and $_.continue_status -ceq '0x00010002' -and $_.continue_succeeded -and $_.thread_context.rax -eq 1}).Count -eq 2
+)
+Record-Result 'Recursive fixture carries exactly one compiler-ledger EHANDLER-owner self-call edge' ($recursiveImage.OwnerSelfCallCount -eq 1)
+Record-Result 'Raw recursive PE independently validates EHANDLER, zero-scope SHAR_EH_DATA, HandlerRVA and exact C1 leaf' (
+    $recursiveImage.HandlerDataSize -eq 32 -and $recursiveImage.HandlerScopeCount -eq 0 -and
+    $recursiveImage.HandlerLeafBytesHex -ceq 'b801000000c3' -and
+    $recursiveImage.HandlerLeafSha256 -ceq $baseImageMetadata.HandlerLeafSha256 -and
+    $recursiveImage.HandlerRva -gt 0 -and $recursiveImage.ExceptionSize -gt 0
+)
+Record-Result 'C2C runtime breakpoint is a child-memory-only INT3 and original DLL files remain hash-identical' (
+    $single.handler_patch_installed -and $multi.handler_patch_installed -and
+    (Get-FileHash -LiteralPath $baseImageMetadata.Path -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $baseImageMetadata.Sha256 -and
+    (Get-FileHash -LiteralPath $recursiveImage.Path -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $recursiveImage.Sha256
+)
+Record-Result 'The personality is called only by the Windows frame-based dispatcher, never by a direct function-pointer invocation' (
+    $control.marker.owner_call_requested -eq $false -and
+    $single.marker.owner_call_mechanism -ceq 'CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE' -and
+    $multi.marker.owner_call_mechanism -ceq 'CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE' -and
+    -not $script:PSCommandPath.Contains('GetDelegateForFunctionPointer')
+)
+Record-Result 'Parent debugger survives all three isolated child runs and every debug event has a successful continuation decision' (
+    [Diagnostics.Process]::GetCurrentProcess().Id -eq $parentProcessId -and
+    @($control.debug_events|Where-Object {-not $_.continue_succeeded}).Count -eq 0 -and
+    @($single.debug_events|Where-Object {-not $_.continue_succeeded}).Count -eq 0 -and
+    @($multi.debug_events|Where-Object {-not $_.continue_succeeded}).Count -eq 0
+)
+
+$report=[pscustomobject][ordered]@{
+    schema_version=1;milestone='NC.3B.4C.2C';source_commit=$sourceHead;workflow_commit=$sourceHead
+    platform='Windows';architecture='AMD64'
+    passed=$script:passed;failed=$script:failed;total=($script:passed+$script:failed);assertions=@($script:assertions.ToArray())
+    implementation_parent_commit='e124473d9d7402dd977ce30bf5192c56f3125cbd'
+    c2b2_report_result=$c2b2.result;c2b2_report_head=$c2b2.source_commit
+    c2b1_base_pe_sha256=$baseImageMetadata.Sha256;c2c_recursive_pe_sha256=$recursiveImage.Sha256
+    imported_dll='KERNEL32.dll';imported_symbol='RaiseException'
+    base_iat_rva=('0x{0:X8}' -f $baseImageMetadata.IatRva);recursive_iat_rva=('0x{0:X8}' -f $recursiveImage.IatRva)
+    base_handler_rva=('0x{0:X8}' -f $baseImageMetadata.HandlerRva);recursive_handler_rva=('0x{0:X8}' -f $recursiveImage.HandlerRva)
+    personality_leaf_bytes_hex=$baseImageMetadata.HandlerLeafBytesHex
+    personality_leaf_sha256=$baseImageMetadata.HandlerLeafSha256
+    handler_data_sha256=$baseImageMetadata.HandlerDataSha256
+    handler_breakpoint_byte='0xCC';handler_original_entry_byte='0xB8'
+    debugger_context_architecture='AMD64';debugger_context_size=1232;debugger_context_alignment=16
+    handler_return_value_eax=1;handler_return_semantics='ExceptionContinueSearch'
+    no_raise_handler_entries=$control.handler_entry_count
+    single_frame_handler_entries=$single.handler_entry_count;single_frame_single_steps=$single.single_step_count
+    multi_frame_handler_entries=$multi.handler_entry_count;multi_frame_single_steps=$multi.single_step_count
+    no_raise_child_exit_code=$control.exit_code;single_child_exit_code=$single.exit_code;multi_child_exit_code=$multi.exit_code
+    no_raise_target_module_base_hex=$control.target_module_base_hex
+    single_target_module_base_hex=$single.target_module_base_hex
+    multi_target_module_base_hex=$multi.target_module_base_hex
+    single_handler_address_hex=$single.handler_address_hex;multi_handler_address_hex=$multi.handler_address_hex
+    single_first_chance=$single.first_chance;single_last_chance=$single.last_chance
+    multi_first_chance=$multi.first_chance;multi_last_chance=$multi.last_chance
+    control_debug_events=@($control.debug_events);single_debug_events=@($single.debug_events);multi_debug_events=@($multi.debug_events)
+    on_disk_pe_modified=$false;runtime_child_memory_patch_only=$true;direct_personality_call_used=$false
+    handler_entry_observed=$true;dispatcher_invocation_enabled=$true;native_dispatch_enabled=$true
+    test_fixture_only_dispatch_enabled=$true;production_dispatch_enabled=$false
+    catch_transfer_enabled=$false;cleanup_execution_enabled=$false;cpuid_executed=$false;xgetbv_executed=$false
+    result=if($script:failed -eq 0){'PASS_C2C_WINDOWS_HANDLER_ENTRY'}else{'FAIL_C2C_WINDOWS_HANDLER_ENTRY'}
+}
+[IO.File]::WriteAllText($parentReportPath,($report|ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
+Write-Host ("C2C Windows EHANDLER entry: {0} PASS / {1} FAIL" -f $script:passed,$script:failed)
+Write-Host "Evidence: $parentReportPath"
+if($script:failed -ne 0){throw 'C2C Windows HandlerRVA entry qualification failed.'}
