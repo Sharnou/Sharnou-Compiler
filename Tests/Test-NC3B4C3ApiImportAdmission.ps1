@@ -153,8 +153,8 @@ export fn PersonalityHandlerOwner(string left, string right) {
   $module=[IntPtr]$native.GetMethod('LoadLibraryW').Invoke($null,[object[]]@($dllPtr));$kernel=[IntPtr]$native.GetMethod('GetModuleHandleW').Invoke($null,[object[]]@($kernelPtr))
   if($module -eq [IntPtr]::Zero -or $kernel -eq [IntPtr]::Zero){throw 'Windows loader could not load the test image or Kernel32'}
   $raiseExport=Proc-Address $native $kernel 'RaiseException';$unwindExport=Proc-Address $native $kernel 'RtlUnwindEx'
-  $loadedRaise=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,$raiseSlot))
-  $loadedUnwind=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,$unwindSlot))
+  $loadedRaise=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,[int]([UInt64]$idata.rva+[UInt64]$raiseSlot)))
+  $loadedUnwind=[IntPtr][Runtime.InteropServices.Marshal]::ReadIntPtr([IntPtr]::Add($module,[int]([UInt64]$idata.rva+[UInt64]$unwindSlot)))
   $base=[UInt64]$module.ToInt64()
   Record-Result 'Live loaded IAT RaiseException slot equals Kernel32 GetProcAddress result' ($raiseExport -ne [IntPtr]::Zero -and $loadedRaise -eq $raiseExport)
   Record-Result 'Live loaded IAT RtlUnwindEx slot equals Kernel32 GetProcAddress result' ($unwindExport -ne [IntPtr]::Zero -and $loadedUnwind -eq $unwindExport)
