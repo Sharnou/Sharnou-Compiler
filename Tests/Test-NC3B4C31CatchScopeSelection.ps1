@@ -1081,18 +1081,20 @@ function Invoke-C31Debugger([Type]$Native,[object]$Fixture,[object]$Image,[objec
                     $dispatcherContextBefore=Read-RemoteBytes $Native $process $dispatcher.ContextRecord 1232
                     $dispatcherContextHashBefore=Get-BytesSha256 $dispatcherContextBefore
                     if($script:LandingContractTestEnabled){
-                        $ownerRspAtRaise=Read-U64 $callbackContextBefore 0x98
-                        $ownerRbpAtRaise=Read-U64 $callbackContextBefore 0xA0
+                        # PEXCEPTION_ROUTINE.ContextRecord (callback R8) describes the
+                        # original exception point, not the owner's virtual-unwind frame.
+                        # Do not compare its RSP/RBP to this owner's EstablisherFrame.
+                        $exceptionContextRsp=Read-U64 $callbackContextBefore 0x98
+                        $exceptionContextRbp=Read-U64 $callbackContextBefore 0xA0
                         $liveEstablisher=[UInt64]$dispatcher.EstablisherFrame
-                        $liveRbpDerived=if($ownerRbpAtRaise -ge [UInt64]240){$ownerRbpAtRaise-[UInt64]240}else{[UInt64]0}
-                        if(($liveEstablisher -band [UInt64]15) -ne 0 -or
-                           $ownerRspAtRaise -ne $liveEstablisher -or
-                           $liveRbpDerived -ne $liveEstablisher){
-                            throw ("C3.2.2-A live frame values do not satisfy the candidate contract: CONTEXT.Rsp=0x{0:X16}; CONTEXT.Rbp=0x{1:X16}; EstablisherFrame=0x{2:X16}; RbpMinus240=0x{3:X16}; RspDelta={4}; RbpDelta={5}." -f $ownerRspAtRaise,$ownerRbpAtRaise,$liveEstablisher,$liveRbpDerived,([Int64]$ownerRspAtRaise-[Int64]$liveEstablisher),([Int64]$liveRbpDerived-[Int64]$liveEstablisher))
+                        if(($liveEstablisher -band [UInt64]15) -ne 0){
+                            throw 'C3.2.2-A live DispatcherContext.EstablisherFrame is not 16-byte aligned.'
                         }
-                        $record.owner_rsp_at_raise_hex=('0x{0:X16}' -f $ownerRspAtRaise)
-                        $record.owner_rbp_at_raise_hex=('0x{0:X16}' -f $ownerRbpAtRaise)
+                        $record.exception_context_rsp_hex=('0x{0:X16}' -f $exceptionContextRsp)
+                        $record.exception_context_rbp_hex=('0x{0:X16}' -f $exceptionContextRbp)
                         $record.establisher_frame_aligned_16=$true
+                        $record.landing_stack_base_source='TARGET_FRAME_ESTABLISHER_FRAME'
+                        $record.expected_landing_rsp_mod16=0
                     }
                     $parsed=ConvertFrom-C3SharEhDataV1 -Bytes $remoteHandlerData -ExpectedFunctionBeginRva $Image.owner_begin_rva -ExpectedFunctionEndRva $Image.owner_end_rva -TextRva $Image.text.rva -TextSize $Image.text.virtual_size
                     $selector=Select-C3CatchScope -HandlerData $parsed -ControlPcRva $controlPcRva -EstablisherFrame $dispatcher.EstablisherFrame
@@ -1346,8 +1348,8 @@ if($script:LandingContractTestEnabled){
     if($liveEvents.Count -ne 1){throw 'C3.2.2-A requires exactly one live C3.1 callback observation for the exact A-profile image.'}
     $liveEvent=$liveEvents[0]
     $liveFrame=[UInt64]::Parse(([string]$liveEvent.callback_establisher_frame_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
-    $liveRsp=[UInt64]::Parse(([string]$liveEvent.owner_rsp_at_raise_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
-    $liveRbp=[UInt64]::Parse(([string]$liveEvent.owner_rbp_at_raise_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
+    $exceptionContextRsp=[UInt64]::Parse(([string]$liveEvent.exception_context_rsp_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
+    $exceptionContextRbp=[UInt64]::Parse(([string]$liveEvent.exception_context_rbp_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
     $liveBase=[UInt64]::Parse(([string]$debugResult.target_module_base_hex).Substring(2),[Globalization.NumberStyles]::HexNumber)
     $landingRva=[UInt32]::Parse(([string]$contract.landing_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
     $ownerBeginRva=[UInt32]::Parse(([string]$contract.runtime_function_begin_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
@@ -1361,8 +1363,7 @@ if($script:LandingContractTestEnabled){
        $contract.result -cne 'PASS_C322A_STATIC_LANDING_CONTRACT' -or
        $debugResult.dispatcher.FunctionEntry -ne ($liveBase+[UInt64]$runtimeFunctionEntryRva) -or
        $liveFrame -ne $debugResult.dispatcher.EstablisherFrame -or
-       $liveRsp -ne $liveFrame -or
-       $liveRbp -lt [UInt64]240 -or ($liveRbp-[UInt64]240) -ne $liveFrame -or
+       ($liveFrame -band [UInt64]15) -ne 0 -or
        ($liveFrame -band [UInt64]15) -ne 0 -or $landingRva -lt $ownerBeginRva -or $landingRva -ge $ownerEndRva -or
        $landingRva -eq $catchBeginRva -or $targetIp -lt $liveBase){
         throw 'C3.2.2-A live callback frame does not bind to the exact owner-local landing continuation.'
@@ -1379,10 +1380,11 @@ if($script:LandingContractTestEnabled){
         owner_runtime_function_end_rva=('0x{0:X8}' -f $ownerEndRva)
         establisher_frame_hex=('0x{0:X16}' -f $liveFrame)
         context_record_source='CALLBACK_ARGUMENT_R8'
-        context_record_rsp_hex=('0x{0:X16}' -f $liveRsp)
-        context_record_rsp_to_establisher_delta_bytes=0
-        context_record_rbp_hex=('0x{0:X16}' -f $liveRbp)
-        context_record_rbp_to_establisher_delta_bytes=240
+        context_record_rsp_hex=('0x{0:X16}' -f $exceptionContextRsp)
+        context_record_rbp_hex=('0x{0:X16}' -f $exceptionContextRbp)
+        target_frame_establisher_frame_hex=('0x{0:X16}' -f $liveFrame)
+        landing_stack_base_source='TARGET_FRAME_ESTABLISHER_FRAME'
+        expected_landing_rsp_mod16=0
         establisher_frame_mod16=0
         target_frame_source='LIVE_DISPATCHER_CONTEXT_ESTABLISHER_FRAME'
         target_ip_rva=('0x{0:X8}' -f $landingRva)
