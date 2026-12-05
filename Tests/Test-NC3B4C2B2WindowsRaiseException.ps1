@@ -251,7 +251,7 @@ try{
      $event.exit_code=('0x{0:X8}' -f $script:childExit)
     }
     $script:events.Add([pscustomobject]$event)
-    if(-not [bool]$continueMethod.Invoke($null,[object[]]@($pid,$tid,$continueStatus))){throw "ContinueDebugEvent failed: Win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"}
+    if(-not [bool]$continueMethod.Invoke($null,[object[]]@([UInt32]$eventPid,[UInt32]$tid,[UInt32]$continueStatus))){throw "ContinueDebugEvent failed: Win32=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"}
    }
    if(-not $exitSeen){[void]$native.GetMethod('TerminateProcess').Invoke($null,[object[]]@($processHandle,[UInt32]0xC2B2));throw 'C2B.2 exceeded its bounded 40-second/512-event debugger loop.'}
   }finally{
