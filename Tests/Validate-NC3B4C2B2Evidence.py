@@ -72,7 +72,7 @@ def main() -> int:
         fail("last-chance event is not from the native worker thread")
     if report["owner_call_mechanism"] != "CREATE_THREAD_NATIVE_X64_ABI_TRAMPOLINE":
         fail("owner export was not invoked through the isolated native x64 ABI trampoline")
-    if report["native_thread_thunk_bytes"] != 33 or len(report["native_thread_thunk_sha256"]) != 64:
+    if report["native_thread_thunk_bytes"] != 24 or report["native_thread_thunk_sha256"] != "f656696842c9f5b88394e1b0c2e49cb7f753e04baf6a7d81fdc4f813fd6b7251":
         fail("native x64 ABI thunk evidence is incomplete")
     if report["application_exception_flags"] != "0x00000001":
         fail("C2B.1 RaiseException callsite input flags are not EXCEPTION_NONCONTINUABLE")
