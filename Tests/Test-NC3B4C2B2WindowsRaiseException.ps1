@@ -733,7 +733,7 @@ $report = [pscustomobject][ordered]@{
     child_iat_target_hex=if($null -ne $marker){$marker.iat_target_hex}else{''}
     child_kernel32_raiseexception_hex=if($null -ne $marker){$marker.kernel32_raiseexception_hex}else{''}
     child_address_values_invalidated_after_exit=$true
-    debug_events=@($raised.debug_events.ToArray())
+    debug_events=@($raised.debug_events)
     handler_entry_observed=$false; dispatcher_invocation_enabled=$false; native_dispatch_enabled=$false
     catch_transfer_enabled=$false; cleanup_execution_enabled=$false; cpuid_executed=$false; xgetbv_executed=$false
     result=if($script:failed -eq 0){'PASS_C2B2_WINDOWS_RAISEEXCEPTION_OBSERVED'}else{'FAIL_C2B2_WINDOWS_RAISEEXCEPTION_OBSERVED'}
