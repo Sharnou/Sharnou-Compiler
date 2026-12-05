@@ -554,15 +554,20 @@ function Invoke-ThreadContextUpdate {
 
 function Read-C2CImageMetadata {
     param([string]$DllPath,[string]$ExpectedRole)
-    $sidecars=@(
-        $DllPath+'.native-seh-personality.json',
-        $DllPath+'.native-seh-raiseexception-callsite.json',
-        $DllPath+'.nc3b3a.json',
-        $DllPath+'.unwindinfo.json',
-        $DllPath+'.unwind-linkmap.json',
-        $DllPath+'.unwindinfo.bin'
+    $sidecarSuffixes=[string[]]@(
+        '.native-seh-personality.json',
+        '.native-seh-raiseexception-callsite.json',
+        '.nc3b3a.json',
+        '.unwindinfo.json',
+        '.unwind-linkmap.json',
+        '.unwindinfo.bin'
     )
-    foreach($sidecar in $sidecars){if(-not(Test-Path -LiteralPath $sidecar -PathType Leaf)){throw "C2C $ExpectedRole image is missing sidecar $sidecar"}}
+    foreach($suffix in $sidecarSuffixes){
+        $sidecar=[string]($DllPath+$suffix)
+        if(-not [IO.File]::Exists($sidecar)){
+            throw "C2C $ExpectedRole image is missing required sidecar '$sidecar'."
+        }
+    }
     $native=Get-Content -LiteralPath ($DllPath+'.native-seh-personality.json') -Raw|ConvertFrom-Json
     $callsite=Get-Content -LiteralPath ($DllPath+'.native-seh-raiseexception-callsite.json') -Raw|ConvertFrom-Json
     $ledger=Get-Content -LiteralPath ($DllPath+'.nc3b3a.json') -Raw|ConvertFrom-Json
