@@ -43,7 +43,7 @@ function New-TestOwnedMap {
  $dict.Add('Owner',[pscustomobject]@{symbol='Owner';code_start_offset=[UInt64]0;code_end_offset=[UInt64]0x100})
  $dict.Add('Handler',[pscustomobject]@{symbol='Handler';code_start_offset=[UInt64]0x1000;code_end_offset=[UInt64]0x1040})
  $dict.Add('Filter',[pscustomobject]@{symbol='Filter';code_start_offset=[UInt64]0x1100;code_end_offset=[UInt64]0x1120})
- return $dict
+ return ,$dict
 }
 function New-GoldenScopes {
  @(
