@@ -482,10 +482,12 @@ function Collect-FunctionHeaders {
                         $parameterType = 'Integer'; $i++
                     } elseif ($i -lt $tokens.Length -and $tokens[$i].Kind -eq 'Identifier' -and $tokens[$i].Text -ceq 'string') {
                         $parameterType = 'String'; $i++
+                    } elseif ($i -lt $tokens.Length -and $tokens[$i].Kind -eq 'Identifier' -and $tokens[$i].Text -ceq 'pointer') {
+                        $parameterType = 'Pointer'; $i++
                     }
-                    if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; $cur = $tokens[[Math]::Min($i, $tokens.Length - 1)]; Throw-SourceError -Line $cur.Line -Column $cur.Column -Message 'Expected a parameter name after the optional int/string type.' }
+                    if ($i -ge $tokens.Length -or $tokens[$i].Kind -ne 'Identifier') { $script:SourceDisplay = $Module.Path; $cur = $tokens[[Math]::Min($i, $tokens.Length - 1)]; Throw-SourceError -Line $cur.Line -Column $cur.Column -Message 'Expected a parameter name after the optional int/string/pointer type.' }
                     $paramToken = $tokens[$i]
-                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'int', 'string') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword/type cannot be used as a parameter name.' }
+                    if (@('print', 'let', 'fn', 'return', 'import', 'if', 'else', 'while', 'int', 'string', 'pointer') -contains $paramToken.Text) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Reserved keyword/type cannot be used as a parameter name.' }
                     if (-not $seen.Add([string]$paramToken.Text)) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message ("Duplicate parameter '{0}'." -f $paramToken.Text) }
                     $params.Add([pscustomobject]@{ Text=[string]$paramToken.Text; Type=$parameterType; Line=[int]$paramToken.Line; Column=[int]$paramToken.Column }); $i++
                     if ($i -lt $tokens.Length -and $tokens[$i].Text -ceq ',') { $i++; continue }; break
@@ -494,7 +496,7 @@ function Collect-FunctionHeaders {
             if ($i -ge $tokens.Length -or $tokens[$i].Text -cne ')') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected ')' after function parameters." }; $i++
             $abiRegisterCount = 0
             foreach ($parameter in $params) { if ($parameter.Type -eq 'String') { $abiRegisterCount += 2 } else { $abiRegisterCount++ } }
-            if ($abiRegisterCount -gt 4) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Sharnou functions support at most four Windows x64 integer argument-register slots; string parameters consume two slots (pointer and byte length).' }
+            if ($abiRegisterCount -gt 4) { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message 'Sharnou functions support at most four Windows x64 integer argument-register slots; string parameters consume two slots (pointer and byte length), while integer and pointer parameters each consume one slot.' }
             if ($i -ge $tokens.Length -or $tokens[$i].Text -cne '{') { $script:SourceDisplay = $Module.Path; Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message "Expected '{' to start the function body." }
             $bodyOpen = $i; $i++; $braceDepth = 1
             while ($i -lt $tokens.Length -and $braceDepth -gt 0) {
@@ -560,7 +562,9 @@ function Parse-Statement {
         return (New-Statement -Kind 'While' -Expression $condition -Statements @($body.Statements) -Line $token.Line -Column $token.Column)
     }
     if ($token.Text -ceq 'print') {
-        Move-NextToken | Out-Null; $null = Expect-Text -Text '(' -Description "'(' after print"; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression; $null = Expect-Text -Text ')' -Description "')' after print expression"; $null = Expect-Text -Text ';' -Description "';' after print statement"
+        Move-NextToken | Out-Null; $null = Expect-Text -Text '(' -Description "'(' after print"; $expression = Parse-Expression; Validate-ConstantArithmetic -Node $expression
+        if ($expression.Type -notin @('Integer','String')) { Throw-SourceError -Line $expression.Line -Column $expression.Column -Message 'print accepts only Integer or String expressions; pointer values require an explicit pointer operation.' }
+        $null = Expect-Text -Text ')' -Description "')' after print expression"; $null = Expect-Text -Text ';' -Description "';' after print statement"
         return (New-Statement -Kind 'Print' -Expression $expression -Line $token.Line -Column $token.Column)
     }
     if ($token.Text -ceq 'let') {
@@ -608,10 +612,12 @@ function Parse-FunctionDeclaration {
                 $parameterType = 'Integer'; Move-NextToken | Out-Null
             } elseif ($typeToken.Kind -eq 'Identifier' -and $typeToken.Text -ceq 'string') {
                 $parameterType = 'String'; Move-NextToken | Out-Null
+            } elseif ($typeToken.Kind -eq 'Identifier' -and $typeToken.Text -ceq 'pointer') {
+                $parameterType = 'Pointer'; Move-NextToken | Out-Null
             }
             $paramToken = Get-CurrentToken
-            if ($paramToken.Kind -ne 'Identifier' -or @('int','string','print','let','fn','return','import','if','else','while') -contains $paramToken.Text) {
-                Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a non-reserved parameter name after the optional int/string type.'
+            if ($paramToken.Kind -ne 'Identifier' -or @('int','string','pointer','print','let','fn','return','import','if','else','while') -contains $paramToken.Text) {
+                Throw-SourceError -Line $paramToken.Line -Column $paramToken.Column -Message 'Expected a non-reserved parameter name after the optional int/string/pointer type.'
             }
             $paramSpecs.Add([pscustomobject]@{Text=[string]$paramToken.Text;Type=$parameterType;Line=[int]$paramToken.Line;Column=[int]$paramToken.Column})
             Move-NextToken | Out-Null
@@ -648,6 +654,7 @@ function Parse-FunctionDeclaration {
     }
     $null = Expect-Text -Text '}' -Description "'}' after function body"
     if ($null -eq $returnExpression) { Throw-SourceError -Line $nameToken.Line -Column $nameToken.Column -Message ("Function '{0}' must end with 'return integerExpression;'." -f $name) }
+    if ($returnExpression.Type -ne 'Integer') { Throw-SourceError -Line $returnExpression.Line -Column $returnExpression.Column -Message 'Function return values are Integer-only in the current language ABI; pointer returns are not implicitly converted.' }
     $func.Context = $context; $func.BodyStatements = $context.Statements.ToArray(); $func.ReturnExpression = $returnExpression
     $script:Scopes = $oldScopes; $script:ActiveContext = $oldContext; $script:CurrentFunction = $oldFunction; $script:BlockDepth = $oldBlockDepth
 }
@@ -899,6 +906,9 @@ function Emit-BuiltinArguments {
             $slot = Get-TempSlotPosition -Depth $script:TempDepth
             Emit-StoreRaxFrame -SlotPosition $slot
             Emit-StoreEdxFrame -SlotPosition ($slot + 8)
+        } elseif ($argument.Type -eq 'Pointer') {
+            Emit-PointerExpression -Node $argument
+            Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
         } else {
             Emit-IntegerExpression -Node $argument
             Emit-StoreEaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth)
@@ -911,6 +921,10 @@ function Emit-BuiltinCall {
     $baseDepth = [int]$script:TempDepth
     $argSlots = [System.Collections.Generic.List[int]]::new()
     switch ($Node.Builtin) {
+        'StringData' {
+            Emit-StringExpression -Node $Node.Arguments[0]
+            return
+        }
         'SehRaiseExceptionTest' {
             if (-not $script:NativeSehRaiseExceptionTestEnabled) { throw 'sh_seh_raise_test requires -EnableNativeSehRaiseExceptionTest.' }
             if ($Node.Arguments.Count -ne 0) { throw 'sh_seh_raise_test accepts no source arguments.' }
@@ -1055,6 +1069,23 @@ function Emit-BuiltinCall {
     Emit-BuiltinArguments -Node $Node -BaseDepth $baseDepth
     for ($i = 0; $i -lt $Node.Arguments.Count; $i++) { $argSlots.Add((Get-TempSlotPosition -Depth ($baseDepth + $i))) }
     switch ($Node.Builtin) {
+        'PointerEqual' {
+            $leftSlot = $argSlots[0]
+            $rightSlot = $argSlots[1]
+            Emit-LoadRaxFrame -SlotPosition $leftSlot
+            Emit-LoadRcxFrame -SlotPosition $rightSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0x39,0xC8,0x0F,0x94,0xC0,0x0F,0xB6,0xC0)) # CMP RAX,RCX; SETE AL; MOVZX EAX,AL
+            $script:TempDepth = $baseDepth
+            return
+        }
+        'AbiPointerHigh32' {
+            if (-not $script:EnableInternalAbiTestIntrinsics) { throw 'Internal pointer-width ABI test intrinsic used without its explicit compiler test switch.' }
+            $pointerSlot = $argSlots[0]
+            Emit-LoadRaxFrame -SlotPosition $pointerSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48,0xC1,0xE8,0x20,0x85,0xC0,0x0F,0x95,0xC0,0x0F,0xB6,0xC0)) # SHR RAX,32; TEST EAX,EAX; SETNE AL; MOVZX EAX,AL
+            $script:TempDepth = $baseDepth
+            return
+        }
         'AbiTestRbxClobber' {
             if (-not $script:EnableInternalAbiTestIntrinsics) { throw 'Internal ABI qualification intrinsic used without its explicit compiler test switch.' }
             # Function-wide clobber analysis has pushed RBX in the formal prologue.
@@ -1625,6 +1656,9 @@ function Emit-IntegerExpression {
                     Emit-StringExpression -Node $argument
                     Emit-StoreRaxFrame -SlotPosition $tempSlot
                     Emit-StoreEdxFrame -SlotPosition ($tempSlot + 8)
+                } elseif ($argument.Type -eq 'Pointer') {
+                    Emit-PointerExpression -Node $argument
+                    Emit-StoreRaxFrame -SlotPosition $tempSlot
                 } else {
                     Emit-IntegerExpression -Node $argument
                     Emit-StoreEaxFrame -SlotPosition $tempSlot
@@ -1643,6 +1677,11 @@ function Emit-IntegerExpression {
                     Emit-LoadEaxFrame -SlotPosition ($tempSlot + 8)
                     Emit-MoveEaxToWin64ArgumentRegister -RegisterIndex ($registerIndex + 1)
                     $registerIndex += 2
+                } elseif ($parameterType -eq 'Pointer') {
+                    if ($registerIndex -gt 3) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Pointer argument does not fit the four Windows x64 integer argument registers.' }
+                    Emit-LoadRaxFrame -SlotPosition $tempSlot
+                    Emit-MoveRaxToWin64ArgumentRegister -RegisterIndex $registerIndex
+                    $registerIndex++
                 } else {
                     if ($registerIndex -gt 3) { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Integer argument does not fit the four Windows x64 integer argument registers.' }
                     Emit-LoadEaxFrame -SlotPosition $tempSlot
@@ -1668,6 +1707,22 @@ function Emit-StringExpression {
         default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal code-generation error: unsupported string expression node.' }
     }
 }
+function Emit-PointerExpression {
+    param([object] $Node)
+    switch ($Node.Kind) {
+        'Variable' {
+            if ($Node.Type -ne 'Pointer') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: pointer expression expected.' }
+            Emit-LoadRaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16))
+            return
+        }
+        'Call' {
+            if ($Node.Type -ne 'Pointer' -or $Node.Builtin -cne 'StringData') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Only approved pointer-producing intrinsics may create pointer expressions in this language subset.' }
+            Emit-BuiltinCall -Node $Node
+            return
+        }
+        default { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal code-generation error: unsupported pointer expression node.' }
+    }
+}
 function Emit-WriteCall {
     Emit-LoadRcxFrame -SlotPosition 0x78; Emit-LeaR9Frame -SlotPosition 0x70
     Emit-Bytes -Bytes ([byte[]]@(0x48, 0xC7, 0x44, 0x24, 0x20, 0, 0, 0, 0)); Emit-CallIat -TargetRva ([UInt32]0x3078)
@@ -1689,13 +1744,17 @@ function Emit-Statement {
     param([object] $Statement)
     switch ($Statement.Kind) {
         'Let' {
-            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
-            else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
+            elseif ($Statement.Type -eq 'Pointer') { Emit-PointerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            else { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             return
         }
         'Assign' {
-            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition (0x80 + ([int]$Statement.Slot * 16)) }
-            else { Emit-StringExpression -Node $Statement.Expression; $slot = 0x80 + ([int]$Statement.Slot * 16); Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
+            $slot = 0x80 + ([int]$Statement.Slot * 16)
+            if ($Statement.Type -eq 'Integer') { Emit-IntegerExpression -Node $Statement.Expression; Emit-StoreEaxFrame -SlotPosition $slot }
+            elseif ($Statement.Type -eq 'Pointer') { Emit-PointerExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot }
+            else { Emit-StringExpression -Node $Statement.Expression; Emit-StoreRaxFrame -SlotPosition $slot; Emit-StoreEdxFrame -SlotPosition ($slot + 8) }
             return
         }
         'Print' { if ($Statement.Expression.Type -eq 'Integer') { Emit-PrintInteger -Node $Statement.Expression } else { Emit-PrintString -Node $Statement.Expression }; return }
@@ -1904,6 +1963,15 @@ function Emit-Prologue {
                     default { throw 'String byte length exceeds Windows x64 argument registers.' }
                 }
                 $registerIndex += 2
+            } elseif ([string]$Function.Parameters[$i].Type -eq 'Pointer') {
+                switch ($registerIndex) {
+                    0 { Emit-StoreRcx64Frame -SlotPosition $slotPosition }
+                    1 { Emit-StoreRdx64Frame -SlotPosition $slotPosition }
+                    2 { Emit-StoreR8Frame -SlotPosition $slotPosition }
+                    3 { Emit-StoreR9Frame -SlotPosition $slotPosition }
+                    default { throw 'Pointer parameter exceeds Windows x64 argument registers.' }
+                }
+                $registerIndex++
             } else {
                 switch ($registerIndex) {
                     0 { Emit-StoreEcxFrame -SlotPosition $slotPosition }
@@ -2006,6 +2074,8 @@ $script:EnableInternalAbiTestIntrinsics = [bool]$EnableInternalAbiTestIntrinsics
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $builtinDefinitions = @(
+    [pscustomobject]@{ Name = 'sh_string_data'; Builtin = 'StringData'; ParameterTypes = @('String'); ReturnType = 'Pointer' },
+    [pscustomobject]@{ Name = 'sh_pointer_equal'; Builtin = 'PointerEqual'; ParameterTypes = @('Pointer', 'Pointer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_equal'; Builtin = 'StringEqual'; ParameterTypes = @('String', 'String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_log'; Builtin = 'Log'; ParameterTypes = @('String'); ReturnType = 'Integer' },
@@ -2023,6 +2093,12 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_d3d11_render_demo'; Builtin = 'D3D11RenderDemo'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' }
 )
 if ($EnableInternalAbiTestIntrinsics) {
+    $builtinDefinitions += [pscustomobject]@{
+        Name = 'sh_abi_pointer_high32_nonzero'
+        Builtin = 'AbiPointerHigh32'
+        ParameterTypes = @('Pointer')
+        ReturnType = 'Integer'
+    }
     $builtinDefinitions += [pscustomobject]@{
         Name = 'sh_abi_test_rbx_clobber'
         Builtin = 'AbiTestRbxClobber'
