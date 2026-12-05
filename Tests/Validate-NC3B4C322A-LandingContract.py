@@ -235,13 +235,30 @@ def parse_handler_data(pe: dict[str, Any], data: bytes, handler_data_rva: int,
 
 def verify_bundle(pe_bytes: bytes, ledger: dict[str, Any], linkmap: dict[str, Any],
                   contract: dict[str, Any], live: dict[str, Any],
-                  contract_raw: bytes, schema: dict[str, Any]) -> None:
+                  contract_raw: bytes, schema: dict[str, Any], c31: dict[str, Any],
+                  live_schema: dict[str, Any]) -> None:
     try:
         jsonschema.validate(contract, schema)
     except jsonschema.ValidationError as exc:
         raise Reject(f"closed evidence schema rejected contract: {exc.message}") from exc
+    try:
+        jsonschema.validate(live, live_schema)
+    except jsonschema.ValidationError as exc:
+        raise Reject(f"closed live-frame schema rejected evidence: {exc.message}") from exc
     require(contract_raw and sha(contract_raw) == live.get("landing_contract_sha256"),
             "live-frame evidence is not bound to exact landing-contract bytes")
+    require(c31.get("result") == "PASS_C31_CATCH_SCOPE_SELECTION" and c31.get("failed") == 0,
+            "C3.1 live callback/selector regression is not a complete pass")
+    require(c31.get("source_commit") == contract.get("source_commit") and
+            c31.get("final_pe_sha256") == contract.get("final_pe_sha256"),
+            "C3.1 callback evidence is not bound to the exact C3.2.2-A image and source head")
+    require(c31.get("selected_scope_index") == 2 and c31.get("selected_function_symbol") == "CatchSiblingLow" and
+            c31.get("callback_return_disposition") == "ExceptionContinueSearch" and
+            c31.get("callback_entry_trap_consumed") is True and c31.get("continue_search_last_chance_observed") is True,
+            "C3.1 live callback did not select CatchSiblingLow and continue search as expected")
+    require(c31.get("callback_context_record_unchanged") is True and
+            c31.get("dispatcher_context_record_unchanged") is True,
+            "C3.1 read-only callback modified a borrowed CONTEXT record")
     require(sha(pe_bytes) == contract.get("final_pe_sha256"), "final PE SHA-256 mismatch")
     require(contract.get("source_commit") == live.get("source_commit"), "source commit differs across A evidence")
     require(contract.get("final_pe_sha256") == live.get("final_pe_sha256"), "live evidence PE hash mismatch")
@@ -422,10 +439,12 @@ def load_bundle():
     contract, contract_raw = read_json(CONTRACT_PATH)
     live, _ = read_json(LIVE_PATH)
     schema, _ = read_json(SCHEMA_PATH)
-    return pe_bytes, ledger, linkmap, contract, live, contract_raw, schema
+    live_schema, _ = read_json(ROOT / "Schemas" / "NC3B" / "NC3B4C322A-LiveFrame-Evidence-v1.schema.json")
+    c31, _ = read_json(C31_PATH)
+    return pe_bytes, ledger, linkmap, contract, live, contract_raw, schema, c31, live_schema
 
 def run_negative_tests(bundle: tuple[Any, ...]) -> int:
-    pe0, ledger0, link0, con0, live0, raw0, schema = bundle
+    pe0, ledger0, link0, con0, live0, raw0, schema, c31, live_schema = bundle
     cases: list[tuple[str, Any]] = []
 
     def contract_case(name: str, mutate: Any) -> None:
@@ -446,6 +465,7 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
     contract_case("landing begins in owner epilogue", lambda c,p,l,m,v: (c.__setitem__("landing_offset", c["owner_normal_epilogue_start_offset"]), c.__setitem__("landing_rva", "0x00001000"), c.__setitem__("target_ip_rva", "0x00001000")))
     contract_case("selected catch symbol substitution", lambda c,p,l,m,v: c.__setitem__("selected_catch_symbol", "CatchSiblingHigh"))
     contract_case("owner function identity substitution", lambda c,p,l,m,v: c.__setitem__("owner_function_id", "forged-owner"))
+    contract_case("stale PE SHA-256", lambda c,p,l,m,v: c.__setitem__("final_pe_sha256", "0" * 64))
     contract_case("forbidden API invocation flag", lambda c,p,l,m,v: c.__setitem__("api_executed", True))
     contract_case("cleanup enabled", lambda c,p,l,m,v: c.__setitem__("cleanup_executed", True))
     contract_case("live TargetFrame pointer substitution", lambda c,p,l,m,v: v.__setitem__("target_frame_source", "RECONSTRUCTED_FROM_RSP"))
@@ -478,9 +498,13 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
     pe, led, link, con, live, raw = patch_and_refresh(
         lambda b,c,l,m,v: b.__setitem__(rva_offset(parse_pe(pe0), pe0, hexint(c["landing_rva"], "landing RVA") + 19, 1), 0x90))
     cases.append(("landing epilogue join opcode replaced", (pe, led, link, con, live, raw)))
-    pe, led, link, con, live, raw = patch_and_refresh(
-        lambda b,c,l,m,v: b.__setitem__(rva_offset(parse_pe(pe0), pe0, hexint(c["landing_rva"], "landing RVA") - 1, 1) + 1, 0x00))
-    cases.append(("branch-around opcode displacement corrupted", (pe, led, link, con, live, raw)))
+    def branch_disp_mutator(buf: bytearray, c: dict[str, Any], l: Any, m: Any, v: Any) -> None:
+        pinfo = parse_pe(pe0)
+        text_section = section(pinfo, ".text")
+        at = rva_offset(pinfo, pe0, text_section["rva"] + int(c["branch_around_offset"]), 5)
+        buf[at+1] ^= 0x01
+    pe, led, link, con, live, raw = patch_and_refresh(branch_disp_mutator)
+    cases.append(("branch-around displacement corrupted", (pe, led, link, con, live, raw)))
 
     def flags_mutator(flag_value: int):
         def inner(buf: bytearray, c: dict[str, Any], l: Any, m: Any, v: Any) -> None:
@@ -545,7 +569,7 @@ def run_negative_tests(bundle: tuple[Any, ...]) -> int:
         else:
             p, l, m, c, v, raw = case
         try:
-            verify_bundle(p, l, m, c, v, raw, schema)
+            verify_bundle(p, l, m, c, v, raw, schema, c31, live_schema)
         except (Reject, jsonschema.ValidationError, KeyError, TypeError, ValueError):
             rejected += 1
         else:
