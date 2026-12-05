@@ -9,6 +9,7 @@ param(
     [switch] $EnableInternalAbiTestIntrinsics,
     [switch] $EnableNativeSehPersonality,
     [switch] $EnableNativeSehRaiseExceptionTest,
+    [switch] $EnableNativeSehCatchTransferImportTest,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -18,9 +19,11 @@ $ErrorActionPreference = 'Stop'
 
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
 $script:NativeSehRaiseExceptionTestEnabled = [bool]$EnableNativeSehRaiseExceptionTest
+$script:NativeSehCatchTransferImportTestEnabled = [bool]$EnableNativeSehCatchTransferImportTest
 $script:NativeSehRaiseExceptionOwnerSymbol = ''
 $script:NativeSehRaiseExceptionCode = [UInt32]::Parse('E0530001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $script:NativeSehRaiseCallSites = [System.Collections.Generic.List[object]]::new()
+$script:NativeSehUnwindCallSites = [System.Collections.Generic.List[object]]::new()
 if ($script:NativeSehRaiseExceptionTestEnabled) {
     if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehRaiseExceptionTest is restricted to -OutputKind DynamicLibrary.' }
     if (-not $script:NativeSehPersonalityEnabled) { throw '-EnableNativeSehRaiseExceptionTest requires -EnableNativeSehPersonality.' }
@@ -40,6 +43,15 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
     if ([string]$raiseHandlers[0].handler_kind -cne 'EHANDLER' -or [string]$raiseHandlers[0].handler_symbol -cne 'SharnouSehPersonality') { throw 'C2B.1 EHANDLER must target the approved SharnouSehPersonality leaf.' }
     $script:NativeSehRaiseExceptionOwnerSymbol = [string]$raiseHandlers[0].function_symbol
     if ([string]::IsNullOrWhiteSpace($script:NativeSehRaiseExceptionOwnerSymbol) -or [string]$raiseScopeFunctions[0].function_symbol -cne $script:NativeSehRaiseExceptionOwnerSymbol -or @($raiseScopeFunctions[0].scopes).Count -ne 0) { throw 'C2B.1 requires one matching zero-scope EHANDLER owner.' }
+}
+if ($script:NativeSehCatchTransferImportTestEnabled) {
+    if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehCatchTransferImportTest is restricted to -OutputKind DynamicLibrary.' }
+    if (-not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled) {
+        throw '-EnableNativeSehCatchTransferImportTest requires both -EnableNativeSehPersonality and -EnableNativeSehRaiseExceptionTest.'
+    }
+    if ([string]::IsNullOrWhiteSpace($script:NativeSehRaiseExceptionOwnerSymbol)) {
+        throw 'C3.0 requires the existing exact mapped EHANDLER owner.'
+    }
 }
 $script:NativeSehLeafDefinitions = @()
 if ($script:NativeSehPersonalityEnabled) {
@@ -1910,6 +1922,14 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         ReturnType = 'Integer'
     }
 }
+if ($script:NativeSehCatchTransferImportTestEnabled) {
+    $builtinDefinitions += [pscustomobject]@{
+        Name = 'sh_seh_unwind_import_test'
+        Builtin = 'SehUnwindImportTest'
+        ParameterTypes = @()
+        ReturnType = 'Integer'
+    }
+}
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
 $script:Modules = [System.Collections.Generic.List[object]]::new()
 $script:ModuleMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
@@ -1956,6 +1976,19 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         $raiseOccurrenceCount += $matches.Count
     }
     if ($raiseOccurrenceCount -ne 1) { throw 'C2B.1 requires exactly one sh_seh_raise_test() call in its EHANDLER owner function.' }
+    if ($script:NativeSehCatchTransferImportTestEnabled) {
+        $unwindOccurrenceCount = 0
+        foreach ($functionObject in $script:Functions.Values) {
+            $matches = [System.Collections.Generic.List[object]]::new()
+            Add-BuiltinOccurrenceFromStatements -Statements $functionObject.BodyStatements -BuiltinName 'SehUnwindImportTest' -Matches $matches
+            Add-BuiltinOccurrenceFromExpression -Node $functionObject.ReturnExpression -BuiltinName 'SehUnwindImportTest' -Matches $matches
+            if ($matches.Count -gt 0 -and [string]$functionObject.Name -cne $script:NativeSehRaiseExceptionOwnerSymbol) {
+                throw 'C3.0 RtlUnwindEx import intrinsic is permitted only inside the mapped EHANDLER owner function.'
+            }
+            $unwindOccurrenceCount += $matches.Count
+        }
+        if ($unwindOccurrenceCount -ne 1) { throw 'C3.0 requires exactly one sh_seh_unwind_import_test() call in the EHANDLER owner function.' }
+    }
 }
 
 $script:FunctionContexts = [System.Collections.Generic.List[object]]::new()
