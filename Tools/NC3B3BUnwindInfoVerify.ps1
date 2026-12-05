@@ -199,10 +199,22 @@ foreach($item in $records) {
     }
     $previousCodeStart=[int]$item.code_start_offset
     $length=[int]$item.record_size_bytes
-    $script:scopeOwnerBeginRva=[UInt32]$item.function_begin_rva
-    $script:scopeOwnerEndRva=[UInt32]$item.function_end_rva
-    $script:scopeTextRva=[UInt32]$manifest.text_rva
-    $script:scopeTextSize=[UInt64]$manifest.text_size_bytes
+    if($manifestVersion -eq 3){
+        $expectedOwnerBegin=[UInt64]$manifest.text_rva+[UInt64]$item.code_start_offset
+        $expectedOwnerEnd=[UInt64]$manifest.text_rva+[UInt64]$item.code_end_offset
+        if($expectedOwnerBegin -gt [UInt32]::MaxValue -or $expectedOwnerEnd -gt [UInt32]::MaxValue -or [UInt32]$item.function_begin_rva -ne [UInt32]$expectedOwnerBegin -or [UInt32]$item.function_end_rva -ne [UInt32]$expectedOwnerEnd){
+            Stop-Verify "manifest owning RVA range mismatch for $($item.function_id)"
+        }
+        $script:scopeOwnerBeginRva=[UInt32]$item.function_begin_rva
+        $script:scopeOwnerEndRva=[UInt32]$item.function_end_rva
+        $script:scopeTextRva=[UInt32]$manifest.text_rva
+        $script:scopeTextSize=[UInt64]$manifest.text_size_bytes
+    }else{
+        $script:scopeOwnerBeginRva=[UInt32]0
+        $script:scopeOwnerEndRva=[UInt32]0
+        $script:scopeTextRva=[UInt32]0
+        $script:scopeTextSize=[UInt64]0
+    }
     $decoded=Decode-OneRecord -Bytes $binary -Offset $cursor -Length $length -ManifestVersion $manifestVersion
     if($manifestVersion -eq 1 -and $decoded.flags -ne 0){Stop-Verify 'v1 manifest cannot describe nonzero handler flags'}
     if($manifestVersion -eq 2){
