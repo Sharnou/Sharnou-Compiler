@@ -52,8 +52,12 @@ def main() -> int:
         fail("C2B.1 parent commit is not the independently qualified source head")
     if report["no_raise_control_exit_code"] != "0x00000000" or report["no_raise_control_application_exceptions"] != 0:
         fail("no-raise child control did not load and exit cleanly")
+    if report["parent_process_id"] < 1:
+        fail("parent debugger process identity is missing")
     if report["child_process_id"] != report["child_marker_process_id"]:
         fail("child marker process identity differs from DEBUG_EVENT process identity")
+    if report["child_exit_code"] == "0x00000000":
+        fail("unhandled noncontinuable child unexpectedly exited successfully")
     if report["first_chance"]["process_id"] != report["child_process_id"]:
         fail("first-chance event is not from the isolated child")
     if report["last_chance"]["process_id"] != report["child_process_id"]:
