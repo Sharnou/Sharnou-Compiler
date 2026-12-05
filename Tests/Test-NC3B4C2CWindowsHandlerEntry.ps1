@@ -537,14 +537,28 @@ function Invoke-ThreadContextUpdate {
         if($ExpectedRip -ne 0 -and $rip -ne $ExpectedRip){
             throw ('x64 CONTEXT RIP mismatch: received 0x{0:X16}; expected 0x{1:X16}.' -f $rip,$ExpectedRip)
         }
+        $updatedEflags=[UInt32]$eflags
         if($NewRip -ne [UInt64]::MaxValue){[Runtime.InteropServices.Marshal]::WriteInt64($context,248,[Int64]$NewRip)}
-        if($TrapMode -eq 'EnableTrap'){[Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]($eflags -bor 0x100))}
-        elseif($TrapMode -eq 'DisableTrap'){[Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]($eflags -band [UInt32]::Parse('FFFFFEFF',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)))}
-        if($TrapMode -ne 'NoChange' -or $NewRip -ne [UInt64]::MaxValue){
-            $set=[bool]$Native.GetMethod('SetThreadContext').Invoke($null,[object[]]@($thread,$context))
-            if(-not $set){throw 'SetThreadContext failed while resuming the verified C2C personality entry.'}
+        if($TrapMode -eq 'EnableTrap'){
+            $updatedEflags=[UInt32]($eflags -bor [UInt32]0x100)
+            [Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]$updatedEflags)
         }
-        return [pscustomobject]@{rip=$rip;rax=$rax;eflags=$eflags;context_flags='0x00100003';context_size=1232;context_alignment=16}
+        elseif($TrapMode -eq 'DisableTrap'){
+            $tfClearMask=[UInt32]::Parse('FFFFFEFF',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+            $updatedEflags=[UInt32]($eflags -band $tfClearMask)
+            [Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]$updatedEflags)
+        }
+        $setSucceeded=$false
+        if($TrapMode -ne 'NoChange' -or $NewRip -ne [UInt64]::MaxValue){
+            $setSucceeded=[bool]$Native.GetMethod('SetThreadContext').Invoke($null,[object[]]@($thread,$context))
+            if(-not $setSucceeded){throw 'SetThreadContext failed while resuming the verified C2C personality entry.'}
+        }
+        return [pscustomobject]@{
+            rip=$rip;rax=$rax;eflags=$eflags;updated_eflags=$updatedEflags
+            trap_flag_requested=($TrapMode -eq 'EnableTrap')
+            set_context_succeeded=$setSucceeded
+            context_flags='0x00100003';context_size=1232;context_alignment=16
+        }
     }
     finally{
         if($thread -ne [IntPtr]::Zero){$null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($thread))}
@@ -922,6 +936,10 @@ function Invoke-C2CDebuggedChild {
                     if($handlerEntryCount -ge $ExpectedHandlerEntries){throw 'C2C observed more HandlerRVA INT3 entries than the exact expected frame count.'}
                     $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+1) -NewRip $handlerAddress -TrapMode EnableTrap
                     if(($context.eflags -band [UInt32]0x100) -ne 0){throw 'Handler breakpoint arrived with Trap Flag already set.'}
+                    if(-not $context.trap_flag_requested -or -not $context.set_context_succeeded -or
+                       ($context.updated_eflags -band [UInt32]0x100) -eq 0){
+                        throw 'C2C failed to set the requested x64 Trap Flag in the suspended native worker context.'
+                    }
                     Set-RemoteCodeByte -Native $Native -ProcessHandle $processHandle -Address ([IntPtr][Int64]$handlerAddress) -Value ([byte]0xB8)
                     $handlerPatchArmed=$false;$handlerEntryCount++;$handlerStepPending=$true
                     $continueStatus=$dbgContinue
@@ -934,7 +952,17 @@ function Invoke-C2CDebuggedChild {
                 elseif($exceptionCode -eq $singleStepException -and $firstChance -and
                     $handlerStepPending -and $eventTid -eq $nativeWorkerThreadId){
                     $context=Invoke-ThreadContextUpdate -Native $Native -ThreadId $eventTid -ExpectedRip ($handlerAddress+5) -NewRip ([UInt64]::MaxValue) -TrapMode DisableTrap
-                    if(($context.eflags -band [UInt32]0x100) -eq 0){throw 'Single-step event did not retain the debugger-set Trap Flag.'}
+                    # Intel SDM specifies that the processor clears EFLAGS.TF before
+                    # invoking the #DB handler. The EXCEPTION_SINGLE_STEP code proves
+                    # that the one resumed instruction retired under TF; the captured
+                    # event context is therefore expected to have TF clear.
+                    if(($context.eflags -band [UInt32]0x100) -ne 0){
+                        throw 'Single-step event context unexpectedly retained EFLAGS.TF after processor #DB delivery.'
+                    }
+                    if($context.trap_flag_requested -or -not $context.set_context_succeeded -or
+                       ($context.updated_eflags -band [UInt32]0x100) -ne 0){
+                        throw 'C2C did not leave Trap Flag cleared when preparing to resume after the single-step event.'
+                    }
                     if(($context.rax -band [UInt64]0xFFFFFFFF) -ne 1){throw 'Personality leaf did not return EAX=1 / ExceptionContinueSearch.'}
                     $handlerStepPending=$false;$singleStepCount++
                     $rearmed=$false
