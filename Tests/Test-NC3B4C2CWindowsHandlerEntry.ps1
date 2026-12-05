@@ -666,23 +666,18 @@ function Read-C2CImageMetadata {
     $disp=[BitConverter]::ToInt32($bytes,$callsiteOffset+2)
     $callTarget=[Int64]$callsiteRva+6+[Int64]$disp
     if($callTarget -ne $iatRva -or $callsiteRva -lt $ownerRva -or ([UInt64]$callsiteRva+6) -gt $ownerEndRva){throw "C2C $ExpectedRole RaiseException callsite is outside owner or misses imported IAT."}
-    $selfCallCount=0
-    $ownerFileOffset=Convert-RvaToOffset $ownerRva ([UInt32]($ownerEndRva-$ownerRva)) $sections $bytes.Length
-    $ownerLength=[int]($ownerEndRva-$ownerRva)
-    for($i=0;$i -le ($ownerLength-5);$i++){
-        if($bytes[$ownerFileOffset+$i] -eq 0xE8){
-            $relative=[BitConverter]::ToInt32($bytes,$ownerFileOffset+$i+1)
-            $instructionRva=[UInt64]$ownerRva+[UInt64]$i
-            $target=[Int64]$instructionRva+5+[Int64]$relative
-            if($target -eq [Int64]$ownerRva){$selfCallCount++}
-        }
-    }
-    if($ExpectedRole -eq 'recursive' -and $selfCallCount -ne 1){throw "C2C recursive fixture must contain exactly one raw E8 self-call; observed $selfCallCount."}
+    $ownerId=[string]$owner[0].function_id
+    $selfCallEdges=@($ledger.branch_edges|Where-Object {
+        $_.edge_kind -ceq 'call' -and $_.source_function_id -ceq $ownerId -and $_.target_function_id -ceq $ownerId
+    })
+    $selfCallCount=$selfCallEdges.Count
+    if($ExpectedRole -eq 'recursive' -and $selfCallCount -ne 1){throw "C2C recursive fixture must contain exactly one source/ledger-owned self-call edge; observed $selfCallCount."}
+    if($ExpectedRole -eq 'single-frame' -and $selfCallCount -ne 0){throw "C2C single-frame baseline unexpectedly contains a recursive self-call edge."}
     return [pscustomobject]@{
         Path=[IO.Path]::GetFullPath($DllPath);Sha256=$sha;IatRva=[UInt32]$iatRva;HandlerRva=$handlerRva
         ImageSize=[UInt32]$imageSize;HandlerLeafBytesHex='b801000000c3';HandlerLeafSha256=$leafHash
         HandlerDataSha256=$handlerDataHash;HandlerDataSize=[UInt32]$handlerDataSize;HandlerScopeCount=[UInt32]$scopeCount
-        OwnerRva=$ownerRva;OwnerEndRva=$ownerEndRva;ExceptionRva=$exceptionRva;ExceptionSize=$exceptionSize
+        OwnerRva=$ownerRva;OwnerEndRva=$ownerEndRva;OwnerFunctionId=$ownerId;ExceptionRva=$exceptionRva;ExceptionSize=$exceptionSize
         ImportDll='KERNEL32.dll';ImportSymbol='RaiseException';CallsiteRva=$callsiteRva
         CallsiteTargetRva=[UInt32]$callTarget;OwnerSelfCallCount=$selfCallCount
     }
