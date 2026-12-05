@@ -1357,7 +1357,6 @@ if($script:LandingContractTestEnabled){
        $contract.result -cne 'PASS_C322A_STATIC_LANDING_CONTRACT' -or
        $debugResult.dispatcher.FunctionEntry -ne ($liveBase+[UInt64]$runtimeFunctionEntryRva) -or
        $liveFrame -ne $debugResult.dispatcher.EstablisherFrame -or
-       ($liveFrame -band [UInt64]15) -ne 0 -or
        ($liveFrame -band [UInt64]15) -ne 0 -or $landingRva -lt $ownerBeginRva -or $landingRva -ge $ownerEndRva -or
        $landingRva -eq $catchBeginRva -or $targetIp -lt $liveBase){
         throw 'C3.2.2-A live callback frame does not bind to the exact owner-local landing continuation.'
