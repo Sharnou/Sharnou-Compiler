@@ -104,7 +104,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  $peBytes=[IO.File]::ReadAllBytes($dll)
  $callOffset=0x400+[int]$side.callsite_code_offset
  if($callOffset -lt 66 -or ($callOffset+12) -gt $peBytes.Length){throw 'Callsite byte range outside PE'}
- $prefix=([BitConverter]::ToString([byte[]]$peBytes[($callOffset-82)..($callOffset-1)])).Replace('-','').ToLowerInvariant()
+ $prefix=([BitConverter]::ToString([byte[]]$peBytes[($callOffset-72)..($callOffset-1)])).Replace('-','').ToLowerInvariant()
  $callBytes=([BitConverter]::ToString([byte[]]$peBytes[$callOffset..($callOffset+5)])).Replace('-','').ToLowerInvariant()
  $suffix=([BitConverter]::ToString([byte[]]$peBytes[($callOffset+6)..($callOffset+11)])).Replace('-','').ToLowerInvariant()
  if($prefix -cne $prefixExpected -or $callBytes -cne [string]$side.callsite_bytes_hex -or $suffix -cne '4883c43031c0'){throw 'Raw PE x64 callsite/register/stack staging does not match expected bytes'}
