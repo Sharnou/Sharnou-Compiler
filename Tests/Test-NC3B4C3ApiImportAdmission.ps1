@@ -383,12 +383,7 @@ export fn PersonalityHandlerOwner(string left, string right) {
  Write-Host "Evidence: $reportPath"
  if($script:failed -ne 0 -or $script:mutationRejections -lt 20){throw 'C3.0 API/import admission failed or the required rejection corpus is incomplete.'}
 } finally {}
-}).Count -ne 0){
-  throw "SDK declaration for $Symbol contains an unrecognized parameter declaration: $raw"
- }
- $canonical=($parts -join ', ')
- return [pscustomobject]@{args=$canonical;text=($Symbol+'('+ $canonical +')')}
-}
+
 function Invoke-Compiler([string]$src,[string]$out,[switch]$personality,[switch]$raise,[switch]$c3,[string]$hm='',[string]$sm=''){
  $p=@{Source=$src;Output=$out;OutputKind='DynamicLibrary'}
  if($personality){$p.EnableNativeSehPersonality=$true};if($raise){$p.EnableNativeSehRaiseExceptionTest=$true};if($c3){$p.EnableNativeSehCatchTransferImportTest=$true}
