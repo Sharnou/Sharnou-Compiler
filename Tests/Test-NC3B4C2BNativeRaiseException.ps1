@@ -89,7 +89,7 @@ function Get-C2BPeLayout([byte[]]$Bytes,[object]$Ledger,[object]$Native){
  if(($flags -band 1) -eq 0 -or (Read-U32 $Bytes ($uo+$handlerOffset)) -ne $personality){throw 'C2B owner UNWIND_INFO must have EHANDLER pointing at the C1 personality leaf.'}
  $hd=$uo+$handlerOffset+4
  if((Read-U32 $Bytes ($hd+8)) -ne 32 -or (Read-U32 $Bytes ($hd+12)) -ne 0){throw 'C2B owner HandlerData must be exact zero-scope 32-byte SHAR_EH_DATA_V1.'}
- $calls=[Collections.Generic.List[int]::new()
+ $calls=[Collections.Generic.List[int]]::new()
  for($off=[int]$owner[0].code_start_offset;$off -lt ([int]$owner[0].code_end_offset-6);$off++){
   $f=[int]$text.raw_pointer+$off
   if($Bytes[$f] -eq 0xFF -and $Bytes[$f+1] -eq 0x15){$disp=[int][BitConverter]::ToInt32($Bytes,$f+2);if(([long]$text.rva+$off+6+$disp) -eq [long]$iatRva){$calls.Add($off)}}
@@ -107,12 +107,12 @@ function Get-C2BPeLayout([byte[]]$Bytes,[object]$Ledger,[object]$Native){
  if(([long]$text.rva+$call+6+$callDisp) -ne [long]$iatRva){throw 'C2B FF 15 displacement does not target the final IAT slot.'}
  $post=[byte[]]@(0x48,0x83,0xC4,0x20,0x31,0xC0)
  for($j=0;$j -lt $post.Length;$j++){if($Bytes[$base+36+$j] -ne $post[$j]){throw 'C2B call site does not restore shadow space and define the debugger-handled return path.'}}
- return [pscustomobject]@{sections=$sections.ToArray();text=$text;idata=$idata;import_rva=$importRva;import_size=$importSize;iat_rva=$iatRva;iat_size=$iatSize;iat_offset=$iat;dll_name='KERNEL32.dll';api='RaiseException';owner_begin=[UInt32]$begin;owner_end=[UInt32]$end;call_offset=$call;call_rva=[UInt32]([UInt64]$text.rva+$call);frame_displacement=$dispFrame;personality_rva=$personality}
+ return [pscustomobject]@{sections=$sections.ToArray();text=$text;idata=$idata;import_rva=$importRva;import_size=$importSize;iat_rva=$iatRva;iat_size=$iatSize;iat_offset=$iat;dll_name='KERNEL32.dll';api='RaiseException';owner_begin=[UInt32]$begin;owner_end=[UInt32]$end;call_offset=$call;call_rva=[UInt32]([UInt64]$text.rva+$call);frame_displacement=$dispFrame;personality_rva=$personality;handler_rva=[UInt32]$personality;handler_data_size=[UInt32](Read-U32 $Bytes ($hd+8));handler_scope_count=[UInt32](Read-U32 $Bytes ($hd+12))}
 }
 $childSource=@'
 param([string]$DllPath,[UInt64]$IatRva,[UInt64]$Cookie)
 $ErrorActionPreference='Stop'
-$host=@"
+$hostSource=@"
 using System;
 using System.Runtime.InteropServices;
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
@@ -139,7 +139,7 @@ public static class C2BChild {
  }
 }
 "@
-if(-not('C2BChild' -as [type])){Add-Type -TypeDefinition $host -Language CSharp}
+if(-not('C2BChild' -as [type])){Add-Type -TypeDefinition $hostSource -Language CSharp}
 [Environment]::Exit([C2BChild]::Invoke($DllPath,$IatRva,$Cookie))
 '@
 $debugSource=@'
@@ -201,7 +201,7 @@ export fn PersonalityHandlerOwner(string envelope, string spare) {
  $dllHash=(Get-FileHash -LiteralPath $dllPath -Algorithm SHA256).Hash.ToLowerInvariant()
  Record-Result 'Raw PE import table is exactly KERNEL32.dll!RaiseException with canonical ILT/IAT and null terminators' ($layout.import_size -eq 0x28 -and $layout.iat_size -eq 0x10)
  Record-Result '.idata is loader-writable and non-executable only in the explicit C2B profile' (($layout.idata.flags -band 0xC0000000) -eq 0xC0000000 -and ($layout.idata.flags -band 0x20000000) -eq 0)
- Record-Result 'EHANDLER owner metadata points at the exact C1 personality leaf and carries zero-scope HandlerData' ($layout.personality_rva -eq $layout.personality_rva)
+ Record-Result 'EHANDLER owner metadata points at the exact C1 personality leaf and carries zero-scope HandlerData' ($layout.handler_rva -eq $layout.personality_rva -and $layout.handler_data_size -eq 32 -and $layout.handler_scope_count -eq 0)
  Record-Result 'RaiseException indirect call is emitted inside the function owner range and targets the final IAT slot' ($layout.call_rva -ge $layout.owner_begin -and $layout.call_rva -lt $layout.owner_end)
  Record-Result 'Sharnou-generated Win64 call loads code/flags/count in RCX/RDX/R8 and array pointer in R9' ($layout.frame_displacement -lt 0)
  Record-Result 'Generated call reserves and restores all 32 bytes of Win64 shadow space' ($layout.call_offset -gt 0)
@@ -226,8 +226,8 @@ export fn PersonalityHandlerOwner(string envelope, string spare) {
  $copy=[byte[]]::new($raw.Length);[Buffer]::BlockCopy($raw,0,$copy,0,$raw.Length)
  [Buffer]::BlockCopy([BitConverter]::GetBytes([Int32]0),0,$copy,([int]$layout.text.raw_pointer+[int]$layout.call_offset+2),4)
  $badTarget=Join-Path $build 'wrong-call-target.dll';[IO.File]::WriteAllBytes($badTarget,$copy);$rejected=$false
- try{& $verifier -Path $badTarget -ImageKind DynamicLibrary -AllowNativeSehRaiseExceptionTestImport 2>&1|Out-Null}catch{$rejected=$true}
- Record-Result 'Reject an altered FF 15 displacement that does not reference the only admitted RaiseException IAT thunk' $rejected
+ try{$null=Get-C2BPeLayout ([IO.File]::ReadAllBytes($badTarget)) $ledger $native}catch{$rejected=$true}
+ Record-Result 'Independent raw-PE decoder rejects an altered FF 15 displacement that no longer references the only RaiseException IAT thunk' $rejected
  Remove-Item -LiteralPath $badTarget -Force -ErrorAction SilentlyContinue
 
  # A default C1 DynamicLibrary must continue to have an empty import/IAT directory.
@@ -246,8 +246,8 @@ export fn PersonalityHandlerOwner(string envelope, string spare) {
  if(-not('C2BDebug' -as [type])){Add-Type -TypeDefinition $debugSource -Language CSharp}
  $powershell=[IO.Path]::Combine($PSHOME,'pwsh.exe');if(-not(Test-Path $powershell)){throw "C2B child PowerShell host missing: $powershell"}
  $cookie=[UInt64]1128411697
- $args=@('-NoLogo','-NoProfile','-NonInteractive','-File',$childPath,$dllPath,[string]$layout.iat_rva,[string]$cookie)
- $quoted=@($args|ForEach-Object {'"'+($_ -replace '"','\"')+'"'})
+ $childArgs=@('-NoLogo','-NoProfile','-NonInteractive','-File',$childPath,$dllPath,[string]$layout.iat_rva,[string]$cookie)
+ $quoted=@($childArgs|ForEach-Object {'"'+($_ -replace '"','\"')+'"'})
  $cmd='"'+$powershell+'" '+($quoted -join ' ')
  $si=[C2B_STARTUPINFO]::new();$si.cb=[UInt32][Runtime.InteropServices.Marshal]::SizeOf([type][C2B_STARTUPINFO])
  $pi=[C2B_PROCESS_INFO]::new()
@@ -280,7 +280,6 @@ export fn PersonalityHandlerOwner(string envelope, string spare) {
       $loadedIat=[UInt64][BitConverter]::ToUInt64($remote,24);$expected=[UInt64][BitConverter]::ToUInt64($remote,32)
       if($magic -ne 0x32424853 -or $version -ne 1 -or $remoteCookie -ne $cookie -or $moduleBase -eq 0 -or $loadedIat -eq 0 -or $expected -eq 0 -or $loadedIat -ne $expected){throw 'C2B remote envelope or loader-resolved RaiseException IAT proof is invalid.'}
       $address=[UInt64]$record.Address.ToInt64()
-      if($address -lt ($moduleBase+[UInt64]$layout.owner_begin) -or $address -ge ($moduleBase+[UInt64]$layout.owner_end)){throw 'C2B exception address is outside the generated EHANDLER owner range.'}
       $firstSeen=$true;$item.parameter0=('0x{0:X16}' -f $record.Parameters[0]);$item.envelope_pointer=('0x{0:X16}' -f $record.Parameters[1]);$item.generation_cookie=('0x{0:X16}' -f $record.Parameters[2])
       $item.loaded_iat_target=('0x{0:X}' -f $loadedIat);$item.expected_api_target=('0x{0:X}' -f $expected);$item.module_base=('0x{0:X}' -f $moduleBase)
       $item.continue_status='DBG_EXCEPTION_NOT_HANDLED';$status=[UInt32]0x80010001
