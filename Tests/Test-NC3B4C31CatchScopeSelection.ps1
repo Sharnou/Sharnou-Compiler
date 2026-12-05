@@ -1329,7 +1329,6 @@ if($script:LandingContractTestEnabled){
     $ownerEndRva=[UInt32]::Parse(([string]$contract.runtime_function_end_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
     $catchBeginRva=[UInt32]::Parse(([string]$contract.selected_catch_begin_rva).Substring(2),[Globalization.NumberStyles]::HexNumber)
     $targetIp=$liveBase+[UInt64]$landingRva
-    $functionEntry=[UInt64]::Parse(([string]$debugResult.dispatcher.FunctionEntry).ToString(),[Globalization.NumberStyles]::Integer)
     if($contract.source_commit -cne $sourceHead -or $contract.final_pe_sha256 -cne $image.sha256 -or
        $contract.result -cne 'PASS_C322A_STATIC_LANDING_CONTRACT' -or
        $debugResult.dispatcher.FunctionEntry -ne ($liveBase+[UInt64]$ownerBeginRva) -or
