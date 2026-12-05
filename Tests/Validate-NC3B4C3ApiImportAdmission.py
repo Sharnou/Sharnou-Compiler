@@ -387,22 +387,29 @@ def main() -> int:
         if not 1 <= report[key] <= 16:
             fail(f"{key} is outside the admitted 1..16 SDK declaration occurrence bound")
     declaration = report["rtlunwindex_declaration"]
-    expected_types = (
+    expected_ex_args = (
         "PVOID TargetFrame", "PVOID TargetIp", "PEXCEPTION_RECORD ExceptionRecord",
         "PVOID ReturnValue", "PCONTEXT ContextRecord", "PUNWIND_HISTORY_TABLE HistoryTable",
     )
-    if "RtlUnwindEx" not in declaration or any(item not in declaration for item in expected_types):
-        fail("reported RtlUnwindEx declaration does not contain the six exact SDK parameter types")
-    if "RtlUnwind" not in report["rtlunwind_declaration"]:
-        fail("the four-argument RtlUnwind alternative was not captured for comparison")
-    rtw = report["rtlunwind_declaration"]
+    expected_rtl_args = (
+        "PVOID TargetFrame", "PVOID TargetIp", "PEXCEPTION_RECORD ExceptionRecord", "PVOID ReturnValue",
+    )
     try:
-        rtw_args = rtw[rtw.index("(") + 1:rtw.rindex(")")].split(",")
-        rtl_ex_args = declaration[declaration.index("(") + 1:declaration.rindex(")")].split(",")
+        rtl_ex_args = tuple(item.strip() for item in declaration[declaration.index("(") + 1:declaration.rindex(")")].split(","))
+        rtl_args = tuple(item.strip() for item in report["rtlunwind_declaration"][report["rtlunwind_declaration"].index("(") + 1:report["rtlunwind_declaration"].rindex(")")].split(","))
     except ValueError:
         fail("SDK unwind declarations are malformed")
-    if len(rtw_args) != 4 or len(rtl_ex_args) != 6:
-        fail("SDK RtlUnwind / RtlUnwindEx parameter-count comparison is incorrect")
+    if declaration.split("(", 1)[0] != "RtlUnwindEx" or rtl_ex_args != expected_ex_args:
+        fail("reported RtlUnwindEx declaration differs from the exact six-parameter SDK ABI")
+    if report["rtlunwind_declaration"].split("(", 1)[0] != "RtlUnwind" or rtl_args != expected_rtl_args:
+        fail("reported RtlUnwind declaration differs from the exact four-parameter fallback ABI")
+    for text_key, hash_key in (
+        ("rtlunwindex_declaration", "rtlunwindex_declaration_sha256"),
+        ("rtlunwind_declaration", "rtlunwind_declaration_sha256"),
+    ):
+        calculated = hashlib.sha256(report[text_key].encode("utf-8")).hexdigest()
+        if calculated != report[hash_key]:
+            fail(f"{text_key} normalized signature SHA-256 does not match evidence")
 
     c2c_report = load_json(C2C_REPORT)
     if sha256(C2C_REPORT) != report["c2c_report_sha256"]:
