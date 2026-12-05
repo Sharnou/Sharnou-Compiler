@@ -1582,3 +1582,25 @@ Offline validator/tests/workflow added. Local preflight 15/15 passed on Python 3
 - The M1-M6 83-case bundle must be present and hash-pinned before G can claim frozen regression parity; if absent, G remains blocked for that gate.
 - All non-SEH blockers and the CPUID NO_GO decision are preserved; this register entry does not adjudicate unrelated E.3.6.5–E.3.6.11 source/corpus issues.
 
+
+
+## 2026-12-05 - NC.3B.4C.2 feasibility audit and dependency repair
+
+**Classification:** REPOSITORY PRESENT / STATIC REVIEWED. No compiler source/test/workflow code was changed in this session; no C2 native build or Windows test was run.
+
+A source inspection found a hard predecessor gap that invalidates the original one-step C2 implementation order:
+
+- C1 emits `SharnouSehPersonality` as a compiler-owned native leaf in `ledger.leaf_ranges`, not in `ledger.functions`.
+- `Stage0/NC3B3BUnwindEncoder.ps1` resolves `handler_symbol` only from ordinary `ledger.functions`.
+- `Stage0/NC3B3CPeExceptionIntegrate.ps1` independently resolves the final HandlerRVA target only from `ledger.functions`.
+- Existing B1/B2 tests map ordinary functions to ordinary function handlers; C1's 41/41 direct-callback suite did not exercise a handler map. The actual personality-leaf target path is therefore NOT QUALIFIED.
+- C1's native DLL profile also does not demonstrate a Sharnou-generated EHANDLER owner frame calling `KERNEL32.dll!RaiseException`. A host-side P/Invoke would not meet the required same-frame/import proof.
+
+**Dependency repair:**
+1. [#181 - C2A](https://github.com/Sharnou/Sharnou-Compiler/issues/181): manifest-bound admission of only the exact native personality leaf; synchronized encoder, final PE integrator and independent B3 raw-PE verifier; zero-scope 32-byte HandlerData and mutation tests.
+2. [#182 - C2B](https://github.com/Sharnou/Sharnou-Compiler/issues/182): test-only generated same-frame RaiseException call; actual final KERNEL32 import-directory/IAT proof; child-local 3-argument exception envelope.
+3. [#173 - C2C](https://github.com/Sharnou/Sharnou-Compiler/issues/173): parent-debugger trace proves OS entry at loaded-image-base + independently parsed HandlerRVA. Pass the originating application exception to Windows with DBG_EXCEPTION_NOT_HANDLED; consume only the exact test personality breakpoint with DBG_CONTINUE.
+
+C3 remains blocked on the complete C2A -> C2B -> C2C chain. C4 and 4D-4G remain sequentially blocked. Implementation branches must chain from each exact qualified predecessor; the documentation-only #180 branch is not an implementation base.
+
+The C2A/B/C issue contracts and roadmap were updated in documentation PR #180. PR #172 C1 remains OPEN / DRAFT / UNMERGED with its existing 41/41 Windows CI PASS. No C1 evidence was reclassified, no source implementation was changed, no workflow was run, and CPUID/XGETBV remains NO_GO / NOT EXECUTED.
