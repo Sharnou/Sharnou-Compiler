@@ -514,6 +514,8 @@ jobs:
             Docs/NC.3B.4C.2B.1-RaiseException-Import-Emitter.md
             Stage0/NC3B3CPeExceptionIntegrate.ps1
             Tools/SharnouPEVerify.ps1
+            Tools/NC3B3AOwnershipVerify.ps1
+            .github/workflows/nc3b4c322b2-nonleaf-callback.yml
             Stage0/SharnouCompiler.ps1
             Docs/NC.3B.4C.1-Native-Windows-x64-SEH-Personality-ABI.md
             Schemas/NC3B/Sharnou-SEH-Personality-ABI-v1.schema.json
