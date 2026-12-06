@@ -13,7 +13,7 @@ $nativeWindowsAmd64 = (
     [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::X64
 )
 if ($RequireNativeRuntime -and -not $nativeWindowsAmd64) {
-    throw 'Native Windows runtime tests were required, but this host is not Windows. Use a Windows x64 host or GitHub Actions runner.'
+    throw 'Native Windows runtime tests were required, but this host is not native Windows AMD64. Use a Windows AMD64 host or Windows Server 2025 AMD64 runner.'
 }
 
 try {
