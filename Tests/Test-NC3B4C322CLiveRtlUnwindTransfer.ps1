@@ -828,9 +828,11 @@ function Invoke-C322CDebuggedChild{
                     }elseif(-not $chance){throw 'The original C3.2.2-C application exception reached second chance (transfer did not catch it).'}
                     else{$status=$dbgExceptionNotHandled}
                 }elseif($exCode -eq $exceptionBreakpoint){
-                    if(-not $initialBp){$initialBp=$true;$row.initial_system_breakpoint=$true;$status=$dbgContinue}
-                    elseif(-not $moduleMatched){throw 'C3.2.2-C breakpoint occurred before target DLL load.'}
-                    $siteName=$null
+                    if(-not $initialBp){
+                        $initialBp=$true;$row.initial_system_breakpoint=$true;$status=$dbgContinue
+                    }else{
+                        if(-not $moduleMatched){throw 'C3.2.2-C breakpoint occurred before target DLL load.'}
+                        $siteName=$null
                     foreach($key in $patches.Keys){if(($moduleBase+[UInt64]$patches[$key].rva) -eq $exAddress){$siteName=$key;break}}
                     $landingAddress=$moduleBase+[UInt64]$Image.TargetIpRva
                     $postAddress=$moduleBase+[UInt64]$Image.PostCallRva
@@ -860,6 +862,9 @@ function Invoke-C322CDebuggedChild{
                             if($counts.callback_entry -ne 1 -or ($ctx.rsp -band [UInt64]15) -ne 8){throw 'C3.2.2-C callback entry count/stack alignment mismatch.'}
                             $state=Read-B7BorrowedState $Native $ph $ctx.rcx $ctx.r8 $ctx.r9
                             if($state.exception_code -cne ('0x{0:X8}' -f $applicationException) -or $state.exception_flags -cne '0x00000081' -or
+                               $state.exception_parameter_count -ne 3 -or
+                               $state.exception_information[0] -cne '0x534841524E4F5531' -or
+                               $state.exception_information[2] -cne '0xC2B1000000000001' -or
                                $state.exception_record_pointer -cne ('0x{0:X16}' -f $ctx.rcx) -or
                                $state.dispatcher_establisher_frame -cne ('0x{0:X16}' -f $ctx.rdx) -or
                                $state.context_record_pointer -cne ('0x{0:X16}' -f $ctx.r8) -or
@@ -873,6 +878,8 @@ function Invoke-C322CDebuggedChild{
                                 establisher_frame_hex=('0x{0:X16}' -f $ctx.rdx);exception_flags=$state.exception_flags
                                 rsp=('0x{0:X16}' -f $ctx.rsp);entry_rsp_mod16=[int]($ctx.rsp -band 15);borrowed=$state
                             }
+                            $workerMarker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json
+                            if([UInt32]$workerMarker.worker_thread_id -ne $tid){throw 'C3.2.2-C callback entered on a thread other than the suspended-owner worker.'}
                             $workerTid=$tid
                         }elseif($siteName -eq 'helper_entry'){
                             $counts.helper_entry++
@@ -931,6 +938,7 @@ function Invoke-C322CDebuggedChild{
                         $row.breakpoint_site=$siteName
                         $status=$dbgContinue
                     }else{throw ('Unexpected C3.2.2-C breakpoint at 0x{0:X16}.' -f $exAddress)}
+                    }
                 }elseif($exCode -eq $singleStepException){
                     if(-not $awaitingApiEntry -or $tid -ne $workerTid){throw 'Unexpected single-step exception outside the single RtlUnwindEx call instruction.'}
                     $ctx=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip 0 -NewRip 0 -TrapMode NoChange
