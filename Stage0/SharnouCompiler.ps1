@@ -3438,6 +3438,8 @@ if ($script:NativeSehRtlUnwindExStagingTestEnabled) {
         call_area_restored=$true
         api_invocation_enabled=$false
         api_executed=$false
+        rtl_unwind_ex_invocation_enabled=$false
+        rtl_unwind_ex_executed=$false
         dispatcher_invocation_enabled=$false
         context_modified=$false
         control_transfer_performed=$false
