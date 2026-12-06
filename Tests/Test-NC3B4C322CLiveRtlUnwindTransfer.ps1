@@ -644,6 +644,66 @@ function Convert-C322CRvaToOffset([UInt32]$Rva,[UInt32]$Length,[object[]]$Sectio
     if($offset+[UInt64]$Length -gt [UInt64]$FileLength){throw 'C3.2.2-C RVA conversion escaped PE bounds.'}
     return [int]$offset
 }
+function Read-C322CAsciiZ {
+    param([byte[]]$Bytes,[int]$Offset,[int]$MaximumBytes=260)
+    if($Offset -lt 0 -or $Offset -ge $Bytes.Length){throw 'PE import string offset is outside the file.'}
+    $limit=[Math]::Min($Bytes.Length,$Offset+$MaximumBytes)
+    $end=$Offset
+    while($end -lt $limit -and $Bytes[$end] -ne 0){$end++}
+    if($end -ge $limit){throw 'PE import string is not NUL-terminated within its bound.'}
+    return [Text.Encoding]::ASCII.GetString($Bytes,$Offset,$end-$Offset)
+}
+function Read-C322CImportSlots {
+    param([byte[]]$Bytes,[object[]]$Sections,[UInt32]$DirectoryRva,[UInt32]$DirectorySize)
+    if($DirectoryRva -eq 0 -or $DirectorySize -lt 20 -or ($DirectorySize % 20) -ne 0){
+        throw 'C3.2.2-C PE import directory RVA/size is missing or malformed.'
+    }
+    $descriptors=@();$maximumDescriptors=[Math]::Min(64,[int]($DirectorySize/20));$terminated=$false
+    for($d=0;$d -lt $maximumDescriptors;$d++){
+        $descRva=[UInt32]([UInt64]$DirectoryRva+[UInt64]($d*20))
+        $descOffset=Convert-C322CRvaToOffset $descRva 20 $Sections $Bytes.Length
+        $oft=[UInt32][BitConverter]::ToUInt32($Bytes,$descOffset)
+        $time=[UInt32][BitConverter]::ToUInt32($Bytes,$descOffset+4)
+        $chain=[UInt32][BitConverter]::ToUInt32($Bytes,$descOffset+8)
+        $nameRva=[UInt32][BitConverter]::ToUInt32($Bytes,$descOffset+12)
+        $firstThunk=[UInt32][BitConverter]::ToUInt32($Bytes,$descOffset+16)
+        if($oft -eq 0 -and $time -eq 0 -and $chain -eq 0 -and $nameRva -eq 0 -and $firstThunk -eq 0){$terminated=$true;break}
+        if($nameRva -eq 0 -or $firstThunk -eq 0){throw 'PE import descriptor has a missing DLL name or FirstThunk.'}
+        $nameOffset=Convert-C322CRvaToOffset $nameRva 1 $Sections $Bytes.Length
+        $dllName=Read-C322CAsciiZ -Bytes $Bytes -Offset $nameOffset
+        $lookupRva=if($oft -ne 0){$oft}else{$firstThunk}
+        $symbols=@();$thunkTerminated=$false
+        for($index=0;$index -lt 256;$index++){
+            $thunkRva=[UInt32]([UInt64]$lookupRva+[UInt64]($index*8))
+            $thunkOffset=Convert-C322CRvaToOffset $thunkRva 8 $Sections $Bytes.Length
+            $thunk=[UInt64][BitConverter]::ToUInt64($Bytes,$thunkOffset)
+            if($thunk -eq 0){$thunkTerminated=$true;break}
+            if(($thunk -shr 63) -ne 0){throw 'Ordinal imports are outside the bounded C3.2.2-C Kernel32 API profile.'}
+            $importByNameRva=[UInt32]($thunk -band [UInt64]0x7FFFFFFF)
+            $importByNameOffset=Convert-C322CRvaToOffset $importByNameRva 3 $Sections $Bytes.Length
+            $symbol=Read-C322CAsciiZ -Bytes $Bytes -Offset ($importByNameOffset+2)
+            $slotRva=[UInt32]([UInt64]$firstThunk+[UInt64]($index*8))
+            $symbols+=,[pscustomobject]@{Name=$symbol;IatRva=$slotRva;Hint=[UInt16][BitConverter]::ToUInt16($Bytes,$importByNameOffset)}
+        }
+        if(-not $thunkTerminated){throw 'PE import lookup thunk table exceeded its 256-entry bound.'}
+        $descriptors+=,[pscustomobject]@{Dll=$dllName;OriginalFirstThunk=$oft;FirstThunk=$firstThunk;Symbols=$symbols}
+    }
+    if(-not $terminated){throw 'PE import descriptor table has no bounded null terminator.'}
+    $matches=@($descriptors|Where-Object {$_.Dll -ieq 'KERNEL32.dll'})
+    if($matches.Count -ne 1){throw 'C3.2.2-C expects exactly one KERNEL32.dll import descriptor.'}
+    $kernelSymbols=@($matches[0].Symbols)
+    $raise=@($kernelSymbols|Where-Object {$_.Name -ceq 'RaiseException'})
+    $rtl=@($kernelSymbols|Where-Object {$_.Name -ceq 'RtlUnwindEx'})
+    if($raise.Count -ne 1 -or $rtl.Count -ne 1 -or $kernelSymbols.Count -ne 2){
+        throw 'C3.2.2-C expects exactly one RaiseException and one RtlUnwindEx named import from KERNEL32.dll.'
+    }
+    return [pscustomobject]@{
+        Descriptors=$descriptors;Kernel32Dll=$matches[0].Dll
+        RaiseExceptionIatRva=[UInt32]$raise[0].IatRva;RtlUnwindExIatRva=[UInt32]$rtl[0].IatRva
+        RaiseExceptionHint=[UInt16]$raise[0].Hint;RtlUnwindExHint=[UInt16]$rtl[0].Hint
+        Kernel32SymbolCount=$kernelSymbols.Count
+    }
+}
 function Read-C322CImageMetadata{
     $dll=Join-Path $buildRoot 'SharnouSehRtlUnwindExTransfer.dll'
     $sidePath=$dll+'.native-seh-c322c-actual-transfer.json'
@@ -677,6 +737,13 @@ function Read-C322CImageMetadata{
     $idata=@($sections|Where-Object Name -ceq '.idata')
     if($idata.Count -ne 1){throw 'C3.2.2-C requires exactly one .idata section.'}
     $idata=$idata[0]
+    $importDirectoryRva=[UInt32][BitConverter]::ToUInt32($bytes,$opt+112+8)
+    $importDirectorySize=[UInt32][BitConverter]::ToUInt32($bytes,$opt+112+12)
+    $importSlots=Read-C322CImportSlots -Bytes $bytes -Sections $sections -DirectoryRva $importDirectoryRva -DirectorySize $importDirectorySize
+    if($importSlots.RtlUnwindExIatRva -ne [UInt32]$side.iat_rva -or
+       $side.imported_dll -cne $importSlots.Kernel32Dll -or $side.imported_symbol -cne 'RtlUnwindEx'){
+        throw 'C3.2.2-C RtlUnwindEx sidecar IAT RVA does not match the independently decoded PE import directory.'
+    }
     $callRva=[UInt32]$side.callsite_rva;$callMarkerRva=[UInt32]$side.callsite_marker_rva
     $landingRva=[UInt32]$side.target_ip_rva;$postRva=[UInt32]$side.post_call_trap_rva
     $callbackRva=[UInt32]$side.callback_begin_rva;$helperRva=[UInt32]$side.owner_begin_rva
@@ -706,7 +773,7 @@ function Read-C322CImageMetadata{
     }
     return [pscustomobject]@{
         Path=$dll;Bytes=$bytes;Sha256=$sha;ImageSize=[UInt32][BitConverter]::ToUInt32($bytes,$opt+56)
-        Sections=$sections;Idata=$idata;RaiseIatRva=[UInt32]($idata.Rva+0x80);RtlIatRva=[UInt32]($idata.Rva+0xA8)
+        Sections=$sections;Idata=$idata;ImportSlots=$importSlots;RaiseIatRva=[UInt32]$importSlots.RaiseExceptionIatRva;RtlIatRva=[UInt32]$importSlots.RtlUnwindExIatRva
         CallbackRva=$callbackRva;CallbackByte=[byte]$bytes[$callbackOff]
         CallbackMarkerRva=$callbackMarkerRva;CallbackMarkerByte=[byte]$bytes[$callbackMarkerOff]
         CallbackStackDeltaBytes=[UInt32]$side.callback_prologue_stack_delta_bytes
