@@ -4,6 +4,7 @@ on:
     branches:
       - nc/nc-3b-4c-3-2-2b7-live-windows-observation
       - fix/b7-codespaces-stage7a-runtime-gating
+      - nc/c3-2-2-c-rtlunwindex-bounded-transfer
   pull_request:
     branches: [nc/nc-3b-4c-3-2-2b7-live-windows-observation]
   workflow_dispatch:
@@ -844,6 +845,32 @@ jobs:
           "B.7 final PE SHA-256: $peHash" >> $env:GITHUB_STEP_SUMMARY
           "B.7 independent validator SHA-256: $((Get-FileHash -LiteralPath $validation -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
 
+      - name: Parse C3.2.2-C transfer-profile PowerShell test harness
+        id: c322c_powershell_syntax
+        if: success()
+        shell: pwsh
+        run: |
+          $tokens=$null;$errors=$null
+          $path=(Resolve-Path '.\\Tests\\Test-NC3B4C322CActualTransfer.ps1').Path
+          [System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$errors) | Out-Null
+          if($errors.Count -ne 0){$errors | Format-List * | Out-String | Write-Host;throw 'C3.2.2-C PowerShell syntax validation failed.'}
+          "C3.2.2-C test harness PowerShell syntax: PASS" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Build and independently qualify the C3.2.2-C actual-transfer PE profile
+        id: c322c_static_profile
+        if: success()
+        shell: pwsh
+        env:
+          SHARNOU_ENFORCE_B5_ANCESTRY: '1'
+        run: |
+          & .\\Tests\\Test-NC3B4C322CActualTransfer.ps1
+          if(-not $?) { exit 1 }
+          $report='.\\Build\\NC3B\\SEH4C322C\\c322c-actual-transfer-build-evidence.json'
+          if(-not(Test-Path -LiteralPath $report -PathType Leaf)){throw 'C3.2.2-C static profile evidence is missing.'}
+          $e=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json
+          if($e.source_head_sha -cne $env:EXPECTED_SOURCE_SHA -or $e.result -cne 'PASS_C322C_STATIC_PROFILE' -or $e.failed -ne 0 -or $e.runtime_transfer_observed){throw 'C3.2.2-C static profile evidence is not a same-head pass.'}
+          "C3.2.2-C static profile: $($e.passed)/$($e.total); PE SHA-256: $($e.pe_sha256)" >> $env:GITHUB_STEP_SUMMARY
+
       - name: Upload exact-head B.2, A, C3.1, C3.0 and predecessor evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -873,6 +900,8 @@ jobs:
             Build/NC3B/SEH4C323B/
             Build/NC3B/SEH4C323B4/
             Build/NC3B/SEH4C323B7/
+            Build/NC3B/SEH4C322C/
+            Tests/Test-NC3B4C322CActualTransfer.ps1
             Tests/Test-NC3B4C323B7LiveWindowsNonleafObserver.ps1
             Tests/Validate-NC3B4C323B7Evidence.py
             Schemas/NC3B/NC3B4C323B7-LiveWindowsNonleafObservation-v1.schema.json
