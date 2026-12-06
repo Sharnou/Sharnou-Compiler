@@ -1382,29 +1382,29 @@ $evidence=[pscustomobject][ordered]@{
     runner_os=[string]$env:RUNNER_OS;runner_arch=[string]$env:PROCESSOR_ARCHITECTURE
     final_pe_sha256=if($null -ne $image){$image.Sha256}else{''}
     final_pe_bytes=if($null -ne $image){[Int64](Get-Item -LiteralPath $image.Path).Length}else{0}
-    runtime_api_invocation_enabled=$true;runtime_api_executed=($hasRun -and $runCounts.callsite -eq 1 -and $runCounts.landing -eq 1)
-    runtime_transfer_observed=($hasRun -and $runCounts.landing -eq 1)
+    runtime_api_invocation_enabled=$true;runtime_api_executed=($null -ne $runCounts.callsite -and $runCounts.callsite -eq 1 -and $null -ne $runCounts.landing -and $runCounts.landing -eq 1)
+    runtime_transfer_observed=($null -ne $runCounts.landing -and $runCounts.landing -eq 1)
     api_callsite_count=if($null -ne $runCounts.callsite){$runCounts.callsite}else{0}
     api_invocation_count=if($null -ne $runCounts.callsite){$runCounts.callsite}else{0}
     api_entry_directly_observed=$false;api_target_address=$runApiTarget
     landing_count=if($null -ne $runCounts.landing){$runCounts.landing}else{0}
     post_call_normal_return_count=if($hasRun){$runCounts.post_call_return}else{0}
     callback=$runCallback;helper=$runHelper;live_six_argument_binding=$runCallsite;landing=$runLanding
-    child_exit_code=if($hasRun){$run.exit_code}else{''};worker_thread_exit_code=if($hasRun){$run.worker_thread_exit_code_hex}else{''}
+    child_exit_code=if($hasRun){$run.exit_code}elseif($null -ne $debugFailure -and $debugFailure.process_exit_seen){$debugFailure.process_exit_code}else{''};worker_thread_exit_code=if($hasRun){$run.worker_thread_exit_code_hex}else{''}
     child_supervised=if($hasRun){$run.process_supervised_by_parent}elseif($null -ne $debugFailure){$debugFailure.parent_supervisor_owned_process}else{$false}
     child_memory_breakpoints_only=if($hasRun){$run.child_memory_breakpoints_only}elseif($null -ne $debugFailure){$debugFailure.target_image_remote_breakpoint_mutation_only}else{$false}
     on_disk_pe_modified=if($null -ne $image){($diskHashBefore -cne $diskHashAfter)}else{$null}
     debugger_failure_diagnostics=$debugFailure
-    borrowed_exception_record_modified_by_test_code=if($hasRun){$false}else{$null}
-    borrowed_context_record_modified_by_test_code=if($hasRun){$false}else{$null}
-    borrowed_dispatcher_context_modified_by_test_code=if($hasRun){$false}else{$null}
-    context_test_code_mutation=if($hasRun){$false}else{$null}
-    debugger_thread_context_modified_by_test_code=if($hasRun){$run.debugger_thread_context_modified_by_test_code}else{$null}
-    set_thread_context_used_by_test_code=if($hasRun){$run.set_thread_context_used_by_test_code}else{$null}
-    cleanup_executed=if($hasRun){$image.Sidecar.cleanup_executed}else{$null}
-    exception_object_lifecycle_enabled=if($hasRun){$image.Sidecar.exception_object_lifecycle_enabled}else{$null}
-    production_dispatch_enabled=if($hasRun){$image.Sidecar.production_dispatch_enabled}else{$null}
-    cpuid_executed=if($hasRun){$image.Sidecar.cpuid_executed}else{$null};xgetbv_executed=if($hasRun){$image.Sidecar.xgetbv_executed}else{$null}
+    borrowed_exception_record_modified_by_test_code=if($hasRun -or $null -ne $runCallback){$false}else{$null}
+    borrowed_context_record_modified_by_test_code=if($hasRun -or $null -ne $runCallback){$false}else{$null}
+    borrowed_dispatcher_context_modified_by_test_code=if($hasRun -or $null -ne $runCallback){$false}else{$null}
+    context_test_code_mutation=if($hasRun -or $null -ne $runCallback){$false}else{$null}
+    debugger_thread_context_modified_by_test_code=if($hasRun){$run.debugger_thread_context_modified_by_test_code}elseif($null -ne $debugFailure){$false}else{$null}
+    set_thread_context_used_by_test_code=if($hasRun){$run.set_thread_context_used_by_test_code}elseif($null -ne $debugFailure){$false}else{$null}
+    cleanup_executed=if($null -ne $image){$image.Sidecar.cleanup_executed}else{$null}
+    exception_object_lifecycle_enabled=if($null -ne $image){$image.Sidecar.exception_object_lifecycle_enabled}else{$null}
+    production_dispatch_enabled=if($null -ne $image){$image.Sidecar.production_dispatch_enabled}else{$null}
+    cpuid_executed=if($null -ne $image){$image.Sidecar.cpuid_executed}else{$null};xgetbv_executed=if($null -ne $image){$image.Sidecar.xgetbv_executed}else{$null}
     passed=$script:passed;failed=$script:failed;total=($script:passed+$script:failed)
     assertions=@($script:assertions.ToArray());failure_detail=$failure;final_pe_sha256_after=$diskHashAfter
     negative_profiles=@($script:negativeProfiles.ToArray())
