@@ -984,7 +984,10 @@ function Invoke-C322CDebuggedChild{
         }
     }catch{
         $failureKind=if($failureKind){$failureKind}else{'DEBUGGER_PROTOCOL_FAILURE'}
-        throw ('C3.2.2-C_'+$failureKind+': '+$_.Exception.Message)
+        $detail=$_.Exception.Message
+        $trace=[string]$_.ScriptStackTrace
+        if(-not [string]::IsNullOrWhiteSpace($trace)){$detail += ' | stack: '+$trace}
+        throw ('C3.2.2-C_'+$failureKind+': '+$detail)
     }finally{
         if($ph -ne [IntPtr]::Zero){
             if(-not $exitSeen){$null=$Native.GetMethod('TerminateProcess').Invoke($null,[object[]]@($ph,[UInt32]::Parse('C322C001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)))}
@@ -1015,7 +1018,19 @@ try{
         $image.Bytes[(Convert-C322CRvaToOffset $image.CallsiteRva 7 $image.Sections $image.Bytes.Length)] -eq 0xFF -and
         $image.Bytes[(Convert-C322CRvaToOffset $image.TargetIpRva 1 $image.Sections $image.Bytes.Length)] -eq 0xCC
     )
-    $run=Invoke-C322CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $image
+    $runOutput=@(Invoke-C322CDebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $image)
+    $runCandidates=@($runOutput|Where-Object {
+        $null -ne $_ -and
+        $null -ne $_.PSObject.Properties['counts'] -and
+        $null -ne $_.PSObject.Properties['callback'] -and
+        $null -ne $_.PSObject.Properties['callsite'] -and
+        $null -ne $_.PSObject.Properties['landing']
+    })
+    if($runCandidates.Count -ne 1){
+        $types=(@($runOutput|ForEach-Object {if($null -eq $_){'<null>'}else{$_.GetType().FullName}}) -join ',')
+        throw ('C3.2.2-C debugger result contract expected exactly one structured result; found '+$runCandidates.Count+'; pipeline types=['+$types+'].')
+    }
+    $run=$runCandidates[0]
     Record-C322C 'Windows exception dispatcher entered the target EHANDLER callback and helper' (
         $run.counts.callback_entry -eq 1 -and $run.counts.helper_entry -eq 1
     )
@@ -1051,6 +1066,13 @@ try{
     if($script:failed -eq 0){Record-C322C 'C3.2.2-C bounded OS-mediated transfer runtime' $false $failure}
 }
 $diskHashAfter=if($null -ne $image){(Get-FileHash -LiteralPath $image.Path -Algorithm SHA256).Hash.ToLowerInvariant()}else{''}
+$hasRun=($null -ne $run)
+$runCallback=if($hasRun){$run.PSObject.Properties['callback'].Value}else{$null}
+$runHelper=if($hasRun){$run.PSObject.Properties['helper'].Value}else{$null}
+$runCallsite=if($hasRun){$run.PSObject.Properties['callsite'].Value}else{$null}
+$runApiEntry=if($hasRun){$run.PSObject.Properties['api_entry'].Value}else{$null}
+$runLanding=if($hasRun){$run.PSObject.Properties['landing'].Value}else{$null}
+$runCounts=if($hasRun){$run.PSObject.Properties['counts'].Value}else{@{}}
 $evidence=[pscustomobject][ordered]@{
     schema_id='SHARNOU.NC3B.NC3B4C322C.LIVE_RTLUNWIND_TRANSFER';schema_version='1.0.0';milestone='NC.3B.4C.3.2.2-C'
     repository='Sharnou/Sharnou-Compiler';source_commit=$sourceHead;workflow_event=[string]$env:GITHUB_EVENT_NAME
@@ -1058,21 +1080,26 @@ $evidence=[pscustomobject][ordered]@{
     runner_os=[string]$env:RUNNER_OS;runner_arch=[string]$env:PROCESSOR_ARCHITECTURE
     final_pe_sha256=if($null -ne $image){$image.Sha256}else{''}
     final_pe_bytes=if($null -ne $image){[Int64](Get-Item -LiteralPath $image.Path).Length}else{0}
-    runtime_api_invocation_enabled=$true;runtime_api_executed=($null -ne $run);runtime_transfer_observed=($null -ne $run -and $run.counts.landing -eq 1)
-    api_callsite_count=if($null -ne $run){$run.counts.callsite}else{0}
-    api_entry_count=if($null -ne $run){$run.counts.api_single_step}else{0}
-    landing_count=if($null -ne $run){$run.counts.landing}else{0}
-    post_call_normal_return_count=if($null -ne $run){$run.counts.post_call_return}else{0}
-    callback=$run.callback;helper=$run.helper;live_six_argument_binding=$run.callsite;api_entry=$run.api_entry;landing=$run.landing
-    child_exit_code=if($null -ne $run){$run.exit_code}else{''};worker_thread_exit_code=if($null -ne $run){$run.worker_thread_exit_code_hex}else{''}
-    child_supervised=$true;child_memory_breakpoints_only=$true;on_disk_pe_modified=$false
-    borrowed_exception_record_modified_by_test_code=$false;borrowed_context_record_modified_by_test_code=$false
-    borrowed_dispatcher_context_modified_by_test_code=$false;context_test_code_mutation=$false
-    cleanup_executed=$false;exception_object_lifecycle_enabled=$false;production_dispatch_enabled=$false
-    cpuid_executed=$false;xgetbv_executed=$false
+    runtime_api_invocation_enabled=$true;runtime_api_executed=($hasRun -and $runCounts.callsite -eq 1);runtime_transfer_observed=($hasRun -and $runCounts.landing -eq 1)
+    api_callsite_count=if($hasRun){$runCounts.callsite}else{0}
+    api_entry_count=if($hasRun){$runCounts.api_single_step}else{0}
+    landing_count=if($hasRun){$runCounts.landing}else{0}
+    post_call_normal_return_count=if($hasRun){$runCounts.post_call_return}else{0}
+    callback=$runCallback;helper=$runHelper;live_six_argument_binding=$runCallsite;api_entry=$runApiEntry;landing=$runLanding
+    child_exit_code=if($hasRun){$run.exit_code}else{''};worker_thread_exit_code=if($hasRun){$run.worker_thread_exit_code_hex}else{''}
+    child_supervised=($hasRun -and $run.process_supervised_by_parent);child_memory_breakpoints_only=($hasRun -and $run.child_memory_breakpoints_only)
+    on_disk_pe_modified=if($hasRun){$run.on_disk_image_modified}else{$null}
+    borrowed_exception_record_modified_by_test_code=if($hasRun){$false}else{$null}
+    borrowed_context_record_modified_by_test_code=if($hasRun){$false}else{$null}
+    borrowed_dispatcher_context_modified_by_test_code=if($hasRun){$false}else{$null}
+    context_test_code_mutation=if($hasRun){$false}else{$null}
+    cleanup_executed=if($hasRun){$image.Sidecar.cleanup_executed}else{$null}
+    exception_object_lifecycle_enabled=if($hasRun){$image.Sidecar.exception_object_lifecycle_enabled}else{$null}
+    production_dispatch_enabled=if($hasRun){$image.Sidecar.production_dispatch_enabled}else{$null}
+    cpuid_executed=if($hasRun){$image.Sidecar.cpuid_executed}else{$null};xgetbv_executed=if($hasRun){$image.Sidecar.xgetbv_executed}else{$null}
     passed=$script:passed;failed=$script:failed;total=($script:passed+$script:failed)
     assertions=@($script:assertions.ToArray());failure_detail=$failure;final_pe_sha256_after=$diskHashAfter
-    result=if($script:failed -eq 0 -and $null -ne $run){'PASS_C322C_LIVE_RTLUNWIND_TRANSFER'}else{'FAIL_C322C_LIVE_RTLUNWIND_TRANSFER'}
+    result=if($script:failed -eq 0 -and $hasRun){'PASS_C322C_LIVE_RTLUNWIND_TRANSFER'}else{'FAIL_C322C_LIVE_RTLUNWIND_TRANSFER'}
 }
 [IO.File]::WriteAllText((Join-Path $buildRoot 'c322c-live-windows-transfer-evidence.json'),($evidence|ConvertTo-Json -Depth 32),[Text.UTF8Encoding]::new($false))
 Write-Host ('C3.2.2-C actual transfer: '+$script:passed+' PASS / '+$script:failed+' FAIL')
