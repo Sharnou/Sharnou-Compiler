@@ -1,0 +1,892 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/NC3B4C322C-Live-RtlUnwindTransfer-Evidence-v1.schema.json",
+  "title": "Sharnou C3.2.2-C Live RtlUnwindEx Transfer Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "schema_version",
+    "milestone",
+    "repository",
+    "source_commit",
+    "workflow_event",
+    "workflow_run_id",
+    "workflow_run_attempt",
+    "runner_os",
+    "runner_arch",
+    "final_pe_sha256",
+    "final_pe_bytes",
+    "runtime_api_invocation_enabled",
+    "runtime_api_executed",
+    "runtime_transfer_observed",
+    "api_call_attempted",
+    "api_call_count",
+    "api_call_returned_normally",
+    "api_callsite_count",
+    "api_invocation_count",
+    "api_entry_directly_observed",
+    "api_target_address",
+    "landing_count",
+    "post_call_normal_return_count",
+    "callback",
+    "helper",
+    "live_six_argument_binding",
+    "landing",
+    "child_exit_code",
+    "worker_thread_exit_code",
+    "worker_thread_completed",
+    "child_host_completed",
+    "child_host_exit_code",
+    "child_supervised",
+    "child_memory_breakpoints_only",
+    "on_disk_pe_modified",
+    "debugger_failure_diagnostics",
+    "borrowed_exception_record_modified_by_test_code",
+    "borrowed_context_record_modified_by_test_code",
+    "borrowed_dispatcher_context_modified_by_test_code",
+    "context_test_code_mutation",
+    "debugger_thread_context_modified_by_test_code",
+    "set_thread_context_used_by_test_code",
+    "cleanup_executed",
+    "exception_object_lifecycle_enabled",
+    "production_dispatch_enabled",
+    "cpuid_executed",
+    "xgetbv_executed",
+    "passed",
+    "failed",
+    "total",
+    "assertions",
+    "failure_detail",
+    "final_pe_sha256_after",
+    "negative_profiles",
+    "negative_profile_total",
+    "negative_profile_passed",
+    "negative_profile_failed",
+    "negative_profile_api_call_count_total",
+    "result"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "SHARNOU.NC3B.NC3B4C322C.LIVE_RTLUNWIND_TRANSFER"
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "milestone": {
+      "const": "NC.3B.4C.3.2.2-C"
+    },
+    "repository": {
+      "const": "Sharnou/Sharnou-Compiler"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "workflow_event": {
+      "enum": [
+        "push",
+        "pull_request"
+      ]
+    },
+    "workflow_run_id": {
+      "type": "string"
+    },
+    "workflow_run_attempt": {
+      "type": "string"
+    },
+    "runner_os": {
+      "const": "Windows"
+    },
+    "runner_arch": {
+      "const": "AMD64"
+    },
+    "final_pe_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "final_pe_bytes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "runtime_api_invocation_enabled": {
+      "const": true
+    },
+    "runtime_api_executed": {
+      "type": "boolean"
+    },
+    "runtime_transfer_observed": {
+      "type": "boolean"
+    },
+    "api_call_attempted": {
+      "type": "boolean"
+    },
+    "api_call_count": {
+      "type": "integer"
+    },
+    "api_call_returned_normally": {
+      "type": "boolean"
+    },
+    "api_callsite_count": {
+      "type": "integer"
+    },
+    "api_invocation_count": {
+      "type": "integer"
+    },
+    "api_entry_directly_observed": {
+      "const": false
+    },
+    "api_target_address": {
+      "type": "string",
+      "pattern": "^0x[0-9A-Fa-f]{16}$"
+    },
+    "landing_count": {
+      "type": "integer"
+    },
+    "post_call_normal_return_count": {
+      "type": "integer"
+    },
+    "callback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exception_record",
+        "establisher_frame",
+        "context_record",
+        "dispatcher_context",
+        "establisher_frame_hex",
+        "exception_flags",
+        "body_rsp",
+        "rsp",
+        "entry_rsp_mod16",
+        "prologue_stack_delta_bytes",
+        "borrowed",
+        "marker_rip"
+      ],
+      "properties": {
+        "exception_record": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "establisher_frame": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "context_record": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "dispatcher_context": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "establisher_frame_hex": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "exception_flags": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{8}$"
+        },
+        "body_rsp": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "rsp": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "entry_rsp_mod16": {
+          "type": "integer"
+        },
+        "prologue_stack_delta_bytes": {
+          "type": "integer"
+        },
+        "borrowed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "exception_record_pointer",
+            "context_record_pointer",
+            "dispatcher_context_pointer",
+            "exception_record_bytes",
+            "context_record_bytes",
+            "dispatcher_context_bytes",
+            "exception_record_sha256",
+            "context_record_sha256",
+            "dispatcher_context_sha256",
+            "exception_code",
+            "exception_flags",
+            "exception_record_chain",
+            "exception_address",
+            "exception_parameter_count",
+            "exception_information",
+            "context_rip",
+            "context_rsp",
+            "dispatcher_control_pc",
+            "dispatcher_image_base",
+            "dispatcher_function_entry",
+            "dispatcher_establisher_frame",
+            "dispatcher_target_ip",
+            "dispatcher_context_record",
+            "dispatcher_context_context_record_bytes",
+            "dispatcher_context_context_record_sha256",
+            "dispatcher_context_context_record_rip",
+            "dispatcher_context_context_record_rsp",
+            "dispatcher_language_handler",
+            "dispatcher_handler_data",
+            "dispatcher_history_table",
+            "dispatcher_scope_index"
+          ],
+          "properties": {
+            "exception_record_pointer": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "context_record_pointer": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_context_pointer": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "exception_record_bytes": {
+              "type": "integer"
+            },
+            "context_record_bytes": {
+              "type": "integer"
+            },
+            "dispatcher_context_bytes": {
+              "type": "integer"
+            },
+            "exception_record_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "context_record_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "dispatcher_context_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "exception_code": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{8}$"
+            },
+            "exception_flags": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{8}$"
+            },
+            "exception_record_chain": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "exception_address": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "exception_parameter_count": {
+              "type": "integer"
+            },
+            "exception_information": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^0x[0-9A-Fa-f]{16}$"
+              }
+            },
+            "context_rip": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "context_rsp": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_control_pc": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_image_base": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_function_entry": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_establisher_frame": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_target_ip": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_context_record": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_context_context_record_bytes": {
+              "type": "integer"
+            },
+            "dispatcher_context_context_record_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "dispatcher_context_context_record_rip": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_context_context_record_rsp": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_language_handler": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_handler_data": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_history_table": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_scope_index": {
+              "type": "integer"
+            }
+          }
+        },
+        "marker_rip": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        }
+      }
+    },
+    "helper": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arguments",
+        "body_rsp",
+        "entry_rsp",
+        "entry_rsp_mod16",
+        "prologue_stack_delta_bytes",
+        "borrowed",
+        "marker_rip"
+      ],
+      "properties": {
+        "arguments": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "pattern": "^0x[0-9A-Fa-f]{16}$"
+          }
+        },
+        "body_rsp": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "entry_rsp": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "entry_rsp_mod16": {
+          "type": "integer"
+        },
+        "prologue_stack_delta_bytes": {
+          "type": "integer"
+        },
+        "borrowed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "exception_record_pointer",
+            "context_record_pointer",
+            "dispatcher_context_pointer",
+            "exception_record_bytes",
+            "context_record_bytes",
+            "dispatcher_context_bytes",
+            "exception_record_sha256",
+            "context_record_sha256",
+            "dispatcher_context_sha256",
+            "exception_code",
+            "exception_flags",
+            "exception_record_chain",
+            "exception_address",
+            "exception_parameter_count",
+            "exception_information",
+            "context_rip",
+            "context_rsp",
+            "dispatcher_control_pc",
+            "dispatcher_image_base",
+            "dispatcher_function_entry",
+            "dispatcher_establisher_frame",
+            "dispatcher_target_ip",
+            "dispatcher_context_record",
+            "dispatcher_context_context_record_bytes",
+            "dispatcher_context_context_record_sha256",
+            "dispatcher_context_context_record_rip",
+            "dispatcher_context_context_record_rsp",
+            "dispatcher_language_handler",
+            "dispatcher_handler_data",
+            "dispatcher_history_table",
+            "dispatcher_scope_index"
+          ],
+          "properties": {
+            "exception_record_pointer": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "context_record_pointer": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_context_pointer": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "exception_record_bytes": {
+              "type": "integer"
+            },
+            "context_record_bytes": {
+              "type": "integer"
+            },
+            "dispatcher_context_bytes": {
+              "type": "integer"
+            },
+            "exception_record_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "context_record_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "dispatcher_context_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "exception_code": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{8}$"
+            },
+            "exception_flags": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{8}$"
+            },
+            "exception_record_chain": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "exception_address": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "exception_parameter_count": {
+              "type": "integer"
+            },
+            "exception_information": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^0x[0-9A-Fa-f]{16}$"
+              }
+            },
+            "context_rip": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "context_rsp": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_control_pc": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_image_base": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_function_entry": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_establisher_frame": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_target_ip": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_context_record": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_context_context_record_bytes": {
+              "type": "integer"
+            },
+            "dispatcher_context_context_record_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "dispatcher_context_context_record_rip": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_context_context_record_rsp": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_language_handler": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_handler_data": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_history_table": {
+              "type": "string",
+              "pattern": "^0x[0-9A-Fa-f]{16}$"
+            },
+            "dispatcher_scope_index": {
+              "type": "integer"
+            }
+          }
+        },
+        "marker_rip": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        }
+      }
+    },
+    "live_six_argument_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rcx",
+        "rdx",
+        "r8",
+        "r9",
+        "rsp",
+        "rsp_mod16",
+        "rsp_20",
+        "rsp_28",
+        "six_argument_count",
+        "call_area_bytes",
+        "shadow_space_bytes",
+        "stack_argument_bytes",
+        "borrowed_state_unchanged_before_call",
+        "marker_rip",
+        "call_instruction_rva",
+        "imported_api",
+        "api_target_address",
+        "iat_target_address",
+        "iat_matches_export"
+      ],
+      "properties": {
+        "rcx": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "rdx": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "r8": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "r9": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "rsp": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "rsp_mod16": {
+          "type": "integer"
+        },
+        "rsp_20": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "rsp_28": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "six_argument_count": {
+          "type": "integer"
+        },
+        "call_area_bytes": {
+          "type": "integer"
+        },
+        "shadow_space_bytes": {
+          "type": "integer"
+        },
+        "stack_argument_bytes": {
+          "type": "integer"
+        },
+        "borrowed_state_unchanged_before_call": {
+          "type": "boolean"
+        },
+        "marker_rip": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "call_instruction_rva": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{8}$"
+        },
+        "imported_api": {
+          "const": "KERNEL32.dll!RtlUnwindEx"
+        },
+        "api_target_address": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "iat_target_address": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "iat_matches_export": {
+          "type": "boolean"
+        }
+      }
+    },
+    "landing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "breakpoint_address",
+        "rip",
+        "rax",
+        "rsp",
+        "target_frame_establisher_frame",
+        "expected_rsp",
+        "rsp_delta_from_establisher_frame_bytes",
+        "rsp_mod16",
+        "callback_observation_count",
+        "callsite_observation_count",
+        "landing_observation_count",
+        "thread_id",
+        "worker_thread_id",
+        "module_base"
+      ],
+      "properties": {
+        "breakpoint_address": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "rip": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "rax": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "rsp": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "target_frame_establisher_frame": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "expected_rsp": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        },
+        "rsp_delta_from_establisher_frame_bytes": {
+          "type": "integer"
+        },
+        "rsp_mod16": {
+          "type": "integer"
+        },
+        "callback_observation_count": {
+          "type": "integer"
+        },
+        "callsite_observation_count": {
+          "type": "integer"
+        },
+        "landing_observation_count": {
+          "type": "integer"
+        },
+        "thread_id": {
+          "type": "integer"
+        },
+        "worker_thread_id": {
+          "type": "integer"
+        },
+        "module_base": {
+          "type": "string",
+          "pattern": "^0x[0-9A-Fa-f]{16}$"
+        }
+      }
+    },
+    "child_exit_code": {
+      "const": "0x00000000"
+    },
+    "worker_thread_exit_code": {
+      "type": "string",
+      "pattern": "^0x[0-9A-Fa-f]{8}$"
+    },
+    "worker_thread_completed": {
+      "const": true
+    },
+    "child_host_completed": {
+      "const": true
+    },
+    "child_host_exit_code": {
+      "const": "0x00000000"
+    },
+    "child_supervised": {
+      "const": true
+    },
+    "child_memory_breakpoints_only": {
+      "const": true
+    },
+    "on_disk_pe_modified": {
+      "const": false
+    },
+    "debugger_failure_diagnostics": {
+      "type": "null"
+    },
+    "borrowed_exception_record_modified_by_test_code": {
+      "const": false
+    },
+    "borrowed_context_record_modified_by_test_code": {
+      "const": false
+    },
+    "borrowed_dispatcher_context_modified_by_test_code": {
+      "const": false
+    },
+    "context_test_code_mutation": {
+      "const": false
+    },
+    "debugger_thread_context_modified_by_test_code": {
+      "const": false
+    },
+    "set_thread_context_used_by_test_code": {
+      "const": false
+    },
+    "cleanup_executed": {
+      "const": false
+    },
+    "exception_object_lifecycle_enabled": {
+      "const": false
+    },
+    "production_dispatch_enabled": {
+      "const": false
+    },
+    "cpuid_executed": {
+      "const": false
+    },
+    "xgetbv_executed": {
+      "const": false
+    },
+    "passed": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "failed": {
+      "const": 0
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "assertions": {
+      "type": "array",
+      "minItems": 60,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "result",
+          "detail"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "result": {
+            "const": "PASS"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "failure_detail": {
+      "const": ""
+    },
+    "final_pe_sha256_after": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "negative_profiles": {
+      "type": "array",
+      "minItems": 25,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "rejected_before_child",
+          "api_call_attempted",
+          "api_call_count",
+          "child_launch_count"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "rejected_before_child": {
+            "const": true
+          },
+          "api_call_attempted": {
+            "const": false
+          },
+          "api_call_count": {
+            "const": 0
+          },
+          "child_launch_count": {
+            "const": 0
+          }
+        }
+      }
+    },
+    "negative_profile_total": {
+      "type": "integer",
+      "minimum": 25
+    },
+    "negative_profile_passed": {
+      "type": "integer",
+      "minimum": 25
+    },
+    "negative_profile_failed": {
+      "const": 0
+    },
+    "negative_profile_api_call_count_total": {
+      "const": 0
+    },
+    "result": {
+      "const": "PASS_C322C_LIVE_RTLUNWIND_TRANSFER"
+    }
+  }
+}

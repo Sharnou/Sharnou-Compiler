@@ -72,7 +72,10 @@
     "owner_fixed_allocation_base_relation",
     "owner_fixed_allocation_base_delta_from_establisher_frame",
     "landing_shadow_space_bytes",
-    "landing_shadow_space_within_fixed_allocation"
+    "landing_shadow_space_within_fixed_allocation",
+    "landing_rsp_from_establisher_frame_bytes",
+    "landing_shadow_space_begin_delta_from_establisher_frame",
+    "landing_shadow_space_end_delta_from_establisher_frame"
   ],
   "properties": {
     "schema_version": {
@@ -294,10 +297,10 @@
       "const": "RBP"
     },
     "landing_stack_base_source": {
-      "const": "TARGET_FRAME_ESTABLISHER_FRAME"
+      "const": "TARGET_FRAME_ESTABLISHER_FRAME_MINUS_32"
     },
     "landing_rsp_equals_establisher_frame": {
-      "const": true
+      "const": false
     },
     "owner_fixed_allocation_base_relation": {
       "const": "RBP_MINUS_240"
@@ -310,6 +313,15 @@
     },
     "landing_shadow_space_within_fixed_allocation": {
       "const": true
+    },
+    "landing_rsp_from_establisher_frame_bytes": {
+      "const": -32
+    },
+    "landing_shadow_space_begin_delta_from_establisher_frame": {
+      "const": -64
+    },
+    "landing_shadow_space_end_delta_from_establisher_frame": {
+      "const": -32
     }
   }
 }
