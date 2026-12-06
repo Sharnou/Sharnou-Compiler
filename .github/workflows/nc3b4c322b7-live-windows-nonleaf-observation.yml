@@ -812,9 +812,11 @@ jobs:
           $managedClrEvents=@($e.debug_events|Where-Object {$_.exception_code -ceq '0xE0434352'})
           if($managedClrEvents.Count -ne $e.clr_managed_exception_count){throw 'B.7 CLR managed-exception count differs from captured debug events.'}
           foreach($me in $managedClrEvents){
-            if(-not $me.first_chance -or -not $me.clr_managed_exception_forwarded -or $me.clr_managed_exception_disposition -cne 'FIRST_CHANCE_FORWARDED_TO_CLR' -or $me.continue_status -cne '0x80010001' -or $me.clr_managed_exception_parameter_count -lt 1 -or $me.clr_managed_exception_parameter_count -gt 15 -or $me.clr_managed_exception_arguments.Count -ne $me.clr_managed_exception_parameter_count){throw 'B.7 first-chance CLR exception was not bounded and forwarded for normal CLR handling.'}
-            $hresult=('0x{0:X8}' -f [UInt32][UInt64]::Parse($me.clr_managed_exception_arguments[0].Substring(2),[Globalization.NumberStyles]::HexNumber))
-            if($me.clr_managed_exception_hresult -cne $hresult){throw 'B.7 captured CLR exception HRESULT differs from EXCEPTION_RECORD parameter zero.'}
+            if(-not $me.first_chance -or -not $me.clr_managed_exception_forwarded -or $me.clr_managed_exception_disposition -cne 'FIRST_CHANCE_FORWARDED_TO_CLR' -or $me.continue_status -cne '0x80010001' -or $me.clr_managed_exception_parameter_count -lt 0 -or $me.clr_managed_exception_parameter_count -gt 15 -or $me.clr_managed_exception_arguments.Count -ne $me.clr_managed_exception_parameter_count){throw 'B.7 first-chance CLR exception was not bounded and forwarded for normal CLR handling.'}
+            if($me.clr_managed_exception_parameter_count -gt 0){
+              $hresult=('0x{0:X8}' -f [UInt32]::Parse($me.clr_managed_exception_arguments[0].Substring(2),[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture))
+              if($me.clr_managed_exception_hresult -cne $hresult){throw 'B.7 captured CLR exception HRESULT differs from EXCEPTION_RECORD parameter zero.'}
+            }elseif($null -ne $me.clr_managed_exception_hresult){throw 'B.7 zero-parameter CLR exception incorrectly claims an HRESULT.'}
           }
           if($e.runtime_staged_arguments_materialized -or -not $e.runtime_live_arguments_cross_bound_to_static_staging){throw 'B.7 six-argument static/runtime distinction is incorrect.'}
           if($e.helper_disposition_override_test_only -ne $true -or $e.debugger_override_return_value -cne '0x0000000000000001'){throw 'B.7 test-only ExceptionContinueSearch override is not explicitly recorded.'}

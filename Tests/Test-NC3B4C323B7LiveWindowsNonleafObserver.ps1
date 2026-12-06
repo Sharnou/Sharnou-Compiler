@@ -940,8 +940,8 @@ function Invoke-B7DebuggedChild {
                     # normal Windows exception search; it does not swallow the event.
                     # A genuinely unhandled managed exception returns as a second-chance
                     # event below and is rejected instead of being treated as benign.
-                    if($paramCount -lt 1 -or $paramCount -gt 15){
-                        $failureKind='CLR_EXCEPTION_MALFORMED';throw 'B.7 first-chance CLR exception has an invalid bounded parameter count.'
+                    if($paramCount -gt 15){
+                        $failureKind='CLR_EXCEPTION_MALFORMED';throw 'B.7 first-chance CLR exception has more than 15 exception parameters.'
                     }
                     $managedArgs=@()
                     for($n=0;$n -lt [int]$paramCount;$n++){
@@ -951,10 +951,11 @@ function Invoke-B7DebuggedChild {
                     if($clrManagedExceptions -gt 64){
                         $failureKind='CLR_EXCEPTION_LIMIT';throw 'B.7 first-chance CLR exception count exceeded the bounded observer limit.'
                     }
-                    $hresult=Read-U32FromBuffer $evt 48
+                    $hresult=$null
+                    if($paramCount -gt 0){$hresult=Read-U32FromBuffer $evt 48}
                     $row.clr_managed_exception_forwarded=$true
                     $row.clr_managed_exception_parameter_count=$paramCount
-                    $row.clr_managed_exception_hresult=('0x{0:X8}' -f $hresult)
+                    $row.clr_managed_exception_hresult=if($null -ne $hresult){'0x{0:X8}' -f $hresult}else{$null}
                     $row.clr_managed_exception_arguments=$managedArgs
                     $row.clr_managed_exception_disposition='FIRST_CHANCE_FORWARDED_TO_CLR'
                     $status=$dbgExceptionNotHandled

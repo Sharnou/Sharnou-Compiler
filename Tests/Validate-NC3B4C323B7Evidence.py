@@ -407,14 +407,17 @@ def main() -> int:
         require(event.get("first_chance") is True and
                 event.get("clr_managed_exception_forwarded") is True and
                 event.get("clr_managed_exception_disposition") == "FIRST_CHANCE_FORWARDED_TO_CLR" and
-                1 <= event.get("clr_managed_exception_parameter_count", 0) <= 15 and
+                0 <= event.get("clr_managed_exception_parameter_count", -1) <= 15 and
                 len(args) == event.get("clr_managed_exception_parameter_count") and
-                len(args) >= 1 and
                 event.get("continue_status") == "0x80010001",
                 "a first-chance CLR exception was not bounded and forwarded to CLR exception processing")
-        hresult = hex_u64(args[0], "CLR exception HRESULT parameter") & 0xFFFFFFFF
-        require(event.get("clr_managed_exception_hresult") == f"0x{hresult:08X}",
-                "captured CLR exception HRESULT does not match EXCEPTION_RECORD parameter zero")
+        if args:
+            hresult = hex_u64(args[0], "CLR exception HRESULT parameter") & 0xFFFFFFFF
+            require(event.get("clr_managed_exception_hresult") == f"0x{hresult:08X}",
+                    "captured CLR exception HRESULT does not match EXCEPTION_RECORD parameter zero")
+        else:
+            require(event.get("clr_managed_exception_hresult") is None,
+                    "zero-parameter CLR exception must not invent an HRESULT")
     require(not any(event.get("quarantine_callsite_hit", False) for event in report["debug_events"]),
             "debugger event log records a hit on the quarantined RtlUnwindEx callsite")
 

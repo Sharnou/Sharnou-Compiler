@@ -1453,16 +1453,23 @@
           },
           "clr_managed_exception_parameter_count": {
             "type": "integer",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 15
           },
           "clr_managed_exception_hresult": {
-            "type": "string",
-            "pattern": "^0x[0-9A-F]{8}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^0x[0-9A-F]{8}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "clr_managed_exception_arguments": {
             "type": "array",
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 15,
             "items": {
               "type": "string",
