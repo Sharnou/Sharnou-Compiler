@@ -1381,7 +1381,7 @@ $evidence=[pscustomobject][ordered]@{
     test_child_process_id=if($null -ne $run){$run.process_id}else{0}
     native_worker_thread_id=if($null -ne $run){$run.worker_thread_id}else{0}
     exit_code=if($null -ne $run){$run.exit_code}else{''}
-    helper_disposition_before_override=if($null -ne $run){$run.observations.helper_return.rax_before_override}else{''};debugger_override_return_value='0x00000001';helper_disposition_override_test_only=$true
+    helper_disposition_before_override=if($null -ne $run){$run.observations.helper_return.rax_before_override}else{''};debugger_override_return_value='0x0000000000000001';helper_disposition_override_test_only=$true
     windows_exception_dispatcher_observed=($null -ne $run -and $run.counts.callback_entry -eq 1)
     production_dispatch_enabled=$false;rtl_unwind_ex_invocation_enabled=$false;rtl_unwind_ex_executed=$false
     borrowed_exception_record_modified=$false;borrowed_context_record_modified=$false;borrowed_dispatcher_context_modified=$false

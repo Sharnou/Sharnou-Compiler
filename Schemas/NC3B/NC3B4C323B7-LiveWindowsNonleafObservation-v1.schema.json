@@ -1582,6 +1582,9 @@
           },
           "clr_managed_exception_disposition": {
             "const": "FIRST_CHANCE_FORWARDED_TO_CLR"
+          },
+          "helper_disposition_override": {
+            "const": "test-only RAX=1 / EXCEPTION_CONTINUE_SEARCH"
           }
         },
         "allOf": [
@@ -1611,6 +1614,28 @@
                 },
                 "continue_status": {
                   "const": "0x80010001"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "helper_return_observed": {
+                  "const": true
+                }
+              },
+              "required": [
+                "helper_return_observed"
+              ]
+            },
+            "then": {
+              "required": [
+                "helper_disposition_override"
+              ],
+              "properties": {
+                "helper_disposition_override": {
+                  "const": "test-only RAX=1 / EXCEPTION_CONTINUE_SEARCH"
                 }
               }
             }
