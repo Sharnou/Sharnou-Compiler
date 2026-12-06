@@ -3483,6 +3483,160 @@ if ($script:NativeSehRtlUnwindExStagingTestEnabled -and -not $script:NativeSehC3
     throw ("B.4 RtlUnwindEx staging finalization failed closed: {0}" -f $_.Exception.Message)
 }
 try {
+if ($script:NativeSehC322CActualTransferTestEnabled) {
+    if ($script:NativeSehB4UnwindCallSites.Count -ne 1 -or $script:NativeSehLandingContracts.Count -ne 1) {
+        throw 'C3.2.2-C finalization requires exactly one live helper callsite and one accepted C3.2.2-A landing contract.'
+    }
+    $c322c = $script:NativeSehB4UnwindCallSites[0]
+    if (-not [bool]$c322c.actual_transfer_profile -or [int]$c322c.branch_around_offset -ne -1 -or
+        [int]$c322c.post_call_trap_offset -ne ([int]$c322c.callsite_code_offset + 6)) {
+        throw 'C3.2.2-C source profile must omit the B.4 quarantine branch and install the post-call failure trap.'
+    }
+    $cLedger = Get-Content -LiteralPath $ownershipLedgerPath -Raw | ConvertFrom-Json
+    $cFunctions = @($cLedger.functions)
+    $cHelperRows = @($cFunctions | Where-Object { $_.function_id -ceq $c322c.owner_function_id -and $_.symbol -ceq 'SharnouSehCallbackHelper' })
+    $cCallbackRows = @($cFunctions | Where-Object { $_.symbol -ceq 'SharnouSehPersonalityNonleaf' })
+    $cOwnerRows = @($cFunctions | Where-Object { $_.function_id -ceq $c322c.landing_owner_function_id -and $_.symbol -ceq $c322c.landing_owner_symbol })
+    if ($cHelperRows.Count -ne 1 -or $cCallbackRows.Count -ne 1 -or $cOwnerRows.Count -ne 1 -or
+        [string]$c322c.owner_symbol -cne 'SharnouSehCallbackHelper' -or
+        [string]$c322c.landing_owner_symbol -cne $script:NativeSehRaiseExceptionOwnerSymbol) {
+        throw 'C3.2.2-C requires unique callback/helper/target-owner ownership records.'
+    }
+    $cLink = Get-Content -LiteralPath ($outputFullPath + '.unwind-linkmap.json') -Raw | ConvertFrom-Json
+    $cHelperLink = @($cLink.functions | Where-Object { $_.function_id -ceq $c322c.owner_function_id -and $_.symbol -ceq 'SharnouSehCallbackHelper' })
+    $cCallbackLink = @($cLink.functions | Where-Object { $_.symbol -ceq 'SharnouSehPersonalityNonleaf' })
+    $cOwnerLink = @($cLink.functions | Where-Object { $_.function_id -ceq $c322c.landing_owner_function_id -and $_.symbol -ceq $c322c.landing_owner_symbol })
+    if ($cHelperLink.Count -ne 1 -or $cCallbackLink.Count -ne 1 -or $cOwnerLink.Count -ne 1 -or
+        [int]$cHelperLink[0].handler_flags -ne 0 -or [int]$cCallbackLink[0].handler_flags -ne 0 -or
+        [int]$cOwnerLink[0].handler_flags -ne 1 -or
+        [string]$cOwnerLink[0].handler_symbol -cne $script:NativeSehHandlerSymbol) {
+        throw 'C3.2.2-C frame chain must contain ordinary callback/helper unwind metadata and one EHANDLER-only target owner.'
+    }
+    if ([int]$c322c.callsite_code_offset -lt [int]$cHelperRows[0].code_start_offset -or
+        [int]$c322c.callsite_code_offset + 6 -gt [int]$cHelperRows[0].code_end_offset -or
+        [int]$c322c.post_call_trap_offset -ge [int]$cHelperRows[0].code_end_offset -or
+        [int]$c322c.callsite_code_offset -ge [int]$cHelperRows[0].normal_epilogue_start_offset) {
+        throw 'C3.2.2-C live API call/trap is not inside the callback helper before its ordinary epilogue.'
+    }
+    $cBytes = [IO.File]::ReadAllBytes($outputFullPath)
+    $cCallFile = 0x400 + [int]$c322c.callsite_code_offset
+    $cTrapFile = 0x400 + [int]$c322c.post_call_trap_offset
+    $cTargetIpFile = 0x400 + [int]$c322c.target_ip_lea_offset
+    if ($cCallFile -lt 0 -or $cCallFile + 7 -gt $cBytes.Length -or
+        $cBytes[$cCallFile] -ne 0xFF -or $cBytes[$cCallFile+1] -ne 0x15 -or $cBytes[$cTrapFile] -ne 0xCC) {
+        throw 'C3.2.2-C raw callsite must be FF 15 disp32 followed immediately by the fail-closed normal-return INT3.'
+    }
+    $cCallRva = [UInt64](0x1000 + [int]$c322c.callsite_code_offset)
+    $cCallDisp = [BitConverter]::ToInt32($cBytes,$cCallFile+2)
+    $cIatRva = [UInt64]([long]$cCallRva + 6 + [long]$cCallDisp)
+    if ($cIatRva -ne ([UInt64]([long]$idataRva + 0xA8))) {
+        throw 'C3.2.2-C call does not resolve to the admitted KERNEL32.dll!RtlUnwindEx IAT slot.'
+    }
+    $cTargetFrameFile = 0x400 + [int]$c322c.target_frame_load_offset
+    $cExceptionFile = 0x400 + [int]$c322c.exception_record_load_offset
+    $cContextFile = 0x400 + [int]$c322c.context_load_offset
+    $cAllocFile = 0x400 + [int]$c322c.stack_allocation_offset
+    $cContextStoreFile = 0x400 + [int]$c322c.context_store_offset
+    $cHistoryFile = 0x400 + [int]$c322c.history_store_offset
+    $cReturnFile = 0x400 + [int]$c322c.return_value_load_offset
+    $cExpected = @(
+        @{Offset=$cContextFile;Bytes=([byte[]]@(0x48,0x8B,0x85)+[byte[]]([BitConverter]::GetBytes([Int32]$c322c.context_record_frame_disp)));Name='original CONTEXT pointer load'},
+        @{Offset=$cAllocFile;Bytes=[byte[]]@(0x48,0x83,0xEC,0x30);Name='48-byte call frame'},
+        @{Offset=$cContextStoreFile;Bytes=[byte[]]@(0x48,0x89,0x44,0x24,0x20);Name='fifth argument at RSP+20h'},
+        @{Offset=$cHistoryFile;Bytes=[byte[]]@(0x48,0xC7,0x44,0x24,0x28,0,0,0,0);Name='NULL HistoryTable at RSP+28h'},
+        @{Offset=$cTargetFrameFile;Bytes=([byte[]]@(0x48,0x8B,0x8D)+[byte[]]([BitConverter]::GetBytes([Int32]$c322c.establisher_frame_frame_disp)));Name='TargetFrame from original EstablisherFrame'},
+        @{Offset=$cExceptionFile;Bytes=([byte[]]@(0x4C,0x8B,0x85)+[byte[]]([BitConverter]::GetBytes([Int32]$c322c.exception_record_frame_disp)));Name='ExceptionRecord from original callback arg 1'},
+        @{Offset=$cReturnFile;Bytes=([byte[]]@(0x49,0xB9)+[byte[]]([BitConverter]::GetBytes([UInt64]::Parse('534841524E4F5531',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture))));Name='fixed 64-bit ReturnValue'}
+    )
+    foreach ($cCheck in $cExpected) {
+        for ($i=0; $i -lt $cCheck.Bytes.Length; $i++) {
+            if ($cBytes[$cCheck.Offset+$i] -ne $cCheck.Bytes[$i]) { throw ('C3.2.2-C raw argument staging mismatch: '+$cCheck.Name) }
+        }
+    }
+    if ($cTargetIpFile -lt 0 -or $cTargetIpFile + 7 -gt $cBytes.Length -or
+        $cBytes[$cTargetIpFile] -ne 0x48 -or $cBytes[$cTargetIpFile+1] -ne 0x8D -or $cBytes[$cTargetIpFile+2] -ne 0x15) {
+        throw 'C3.2.2-C TargetIp is not the compiler-generated RIP-relative LEA RDX.'
+    }
+    $cTargetDisp = [BitConverter]::ToInt32($cBytes,$cTargetIpFile+3)
+    $cTargetRva = [Int64](0x1000 + [int]$c322c.target_ip_lea_offset + 7 + [Int64]$cTargetDisp)
+    if ($cTargetRva -ne [Int64](0x1000 + [int]$c322c.landing_offset) -or
+        [int]$c322c.landing_offset -lt [int]$cOwnerRows[0].prologue_end_offset -or
+        [int]$c322c.landing_offset -ge [int]$cOwnerRows[0].normal_epilogue_start_offset) {
+        throw 'C3.2.2-C TargetIp does not point to the A-qualified owner-local landing inside the target frame.'
+    }
+    if ([int]$cHelperRows[0].total_stack_delta_bytes -le 0 -or
+        [int]((8 - ([int]$cHelperRows[0].total_stack_delta_bytes % 16) + 16) % 16) -ne 0) {
+        throw 'C3.2.2-C helper pre-CALL RSP alignment is not 16-byte aligned.'
+    }
+    $cSha = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $cTransferReport = [pscustomobject][ordered]@{
+        schema_id='SHARNOU.NC3B.NC3B4C322C.ACTUAL_TRANSFER_PROFILE'
+        schema_version='1.0.0'
+        milestone='NC.3B.4C.3.2.2-C'
+        repository='Sharnou/Sharnou-Compiler'
+        source_commit=$sourceCommit.ToLowerInvariant()
+        workflow_commit=$sourceCommit.ToLowerInvariant()
+        final_pe_sha256=$cSha
+        final_pe_bytes=[Int64](Get-Item -LiteralPath $outputFullPath).Length
+        machine='AMD64';image_kind='DynamicLibrary';calling_convention='Windows-x64'
+        owner_symbol=[string]$c322c.owner_symbol;owner_function_id=[string]$c322c.owner_function_id
+        owner_begin_rva=[UInt32](0x1000+[int]$cHelperRows[0].code_start_offset)
+        owner_end_rva=[UInt32](0x1000+[int]$cHelperRows[0].code_end_offset)
+        callback_symbol='SharnouSehPersonalityNonleaf'
+        callback_begin_rva=[UInt32](0x1000+[int]$cCallbackRows[0].code_start_offset)
+        target_frame_owner_symbol=[string]$c322c.landing_owner_symbol
+        target_frame_owner_function_id=[string]$c322c.landing_owner_function_id
+        target_frame_owner_begin_rva=[UInt32](0x1000+[int]$cOwnerRows[0].code_start_offset)
+        target_frame_owner_end_rva=[UInt32](0x1000+[int]$cOwnerRows[0].code_end_offset)
+        target_frame_owner_unwind_rva=[UInt32]$cOwnerLink[0].unwind_rva
+        target_frame_owner_language_handler=[string]$cOwnerLink[0].handler_symbol
+        target_frame_owner_handler_flags=[int]$cOwnerLink[0].handler_flags
+        target_ip_rva=[UInt32]$cTargetRva;landing_offset=[int]$c322c.landing_offset
+        landing_symbol=[string]$c322c.landing_label
+        selected_scope_index=[int]$script:NativeSehLandingContracts[0].selected_scope_index
+        selected_catch_symbol=[string]$script:NativeSehLandingContracts[0].selected_catch_symbol
+        selected_catch_function_id=[string]$script:NativeSehLandingContracts[0].selected_catch_function_id
+        callsite_rva=[UInt32]$cCallRva;callsite_code_offset=[int]$c322c.callsite_code_offset
+        callsite_bytes_hex=([BitConverter]::ToString([byte[]]$cBytes[$cCallFile..($cCallFile+5)])).Replace('-','').ToLowerInvariant()
+        iat_rva=[UInt32]$cIatRva;iat_slot_offset=0xA8;imported_dll='KERNEL32.dll';imported_symbol='RtlUnwindEx'
+        post_call_trap_rva=[UInt32](0x1000+[int]$c322c.post_call_trap_offset)
+        post_call_trap_byte='CC';normal_api_return_is_failure=$true
+        target_frame_source='ORIGINAL_CALLBACK_ARGUMENT_2_ESTABLISHERFRAME'
+        target_ip_source='C3.2.2-A_OWNER_LOCAL_LANDING_LABEL'
+        exception_record_source='ORIGINAL_CALLBACK_ARGUMENT_1_EXCEPTIONRECORD'
+        return_value_hex='0x534841524E4F5531'
+        context_record_source='ORIGINAL_CALLBACK_ARGUMENT_3_CONTEXTRECORD'
+        history_table_hex='0x0000000000000000'
+        argument_count=6
+        call_area_allocation_bytes=48;shadow_space_bytes=32;stack_argument_bytes=16
+        stack_argument_offsets=@(0x20,0x28)
+        helper_body_rsp_mod16=[int]((8-([int]$cHelperRows[0].total_stack_delta_bytes%16)+16)%16)
+        pre_call_rsp_mod16=[int]((8-([int]$cHelperRows[0].total_stack_delta_bytes%16)+16)%16)
+        branch_around_emitted=$false;quarantine_proven=$false
+        api_invocation_enabled=$true;api_executed=$false;runtime_transfer_observed=$false
+        context_modified_by_test_code=$false
+        borrowed_exception_record_modified_by_test_code=$false
+        borrowed_dispatcher_context_modified_by_test_code=$false
+        catch_landing_executed=$false;cleanup_executed=$false
+        exception_object_lifecycle_enabled=$false;production_dispatch_enabled=$false
+        cpuid_executed=$false;xgetbv_executed=$false
+        compiler_sha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        ownership_ledger_sha256=(Get-FileHash -LiteralPath $ownershipLedgerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        unwind_link_map_sha256=(Get-FileHash -LiteralPath ($outputFullPath+'.unwind-linkmap.json') -Algorithm SHA256).Hash.ToLowerInvariant()
+        result='PASS_C322C_STATIC_ACTUAL_TRANSFER_PROFILE'
+    }
+    if ([int]$cTransferReport.helper_body_rsp_mod16 -ne 0 -or [int]$cTransferReport.pre_call_rsp_mod16 -ne 0) {
+        throw 'C3.2.2-C helper body/pre-CALL RSP alignment derivation failed.'
+    }
+    [IO.File]::WriteAllText($outputFullPath + '.native-seh-c322c-actual-transfer.json',($cTransferReport|ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
+}
+} catch {
+    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath, ($outputFullPath + '.native-seh-c322c-actual-transfer.json'))) {
+        if (Test-Path -LiteralPath $failedOutput) { Remove-Item -LiteralPath $failedOutput -Force -ErrorAction SilentlyContinue }
+    }
+    throw ("C3.2.2-C actual-transfer profile finalization failed closed: {0}" -f $_.Exception.Message)
+}
+try {
 if ($script:NativeSehLandingContractTestEnabled) {
     if ($script:NativeSehLandingContracts.Count -ne 1) { throw 'C3.2.2-A finalization requires exactly one owner-local landing contract.' }
     $landingRecord = $script:NativeSehLandingContracts[0]
