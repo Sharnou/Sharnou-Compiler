@@ -386,6 +386,17 @@ def main() -> int:
             "unexpected child exception exit status or first-/last-chance count")
     require(all(event["continue_succeeded"] for event in report["debug_events"]),
             "one or more debugger events were not continued successfully")
+    clr_events = [event for event in report["debug_events"]
+                  if event.get("exception_code") == "0x04242420"]
+    require(len(clr_events) == report["clr_debug_notification_count"] >= 1,
+            "CLR debugger notification count does not match the captured event stream")
+    for event in clr_events:
+        require(event.get("first_chance") is True and event.get("clr_notification_handled") is True and
+                event.get("clr_notification_protocol") == "CLRDBG_NOTIFICATION_EXCEPTION_CODE" and
+                event.get("clr_notification_checksum") == "0x31415927" and
+                event.get("clr_notification_arguments", [None])[0] == "0x0000000031415927" and
+                event.get("continue_status") == "0x00010002",
+                "a CLR debugger notification was not checksum-validated and consumed as a debugger protocol event")
     require(not any(event.get("quarantine_callsite_hit", False) for event in report["debug_events"]),
             "debugger event log records a hit on the quarantined RtlUnwindEx callsite")
 
