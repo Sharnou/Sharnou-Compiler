@@ -685,8 +685,8 @@ def mutation_tests(image: bytes, ledger: dict[str, Any], link: dict[str, Any],
     def mutate_alloc(buf: bytearray, l: dict, m: dict) -> None:
         # Helper's second UNWIND_CODE is ALLOC_LARGE at slot index 1; its
         # operand slot follows it. Change 4808/8 (601) to 600.
-        buf[helper_xdata_off + 4 + 2 * 3] = 0x58
-        buf[helper_xdata_off + 4 + 2 * 3 + 1] = 0x02
+        buf[helper_xdata_off + 8] = 0x58
+        buf[helper_xdata_off + 9] = 0x02
     cases.append(("wrong-stack-allocation", "B5_UNWIND_OPERATION_MISMATCH", mutate_alloc))
 
     def mutate_unwind_order(buf: bytearray, l: dict, m: dict) -> None:
@@ -706,7 +706,8 @@ def mutation_tests(image: bytes, ledger: dict[str, Any], link: dict[str, Any],
     cases.append(("linkmap-pdata-range-disagreement", "B5_PDATA_FUNCTION_BOUNDARY_MISMATCH", mutate_link_begin))
 
     def mutate_duplicate_ledger(buf: bytearray, l: dict, m: dict) -> None:
-        l["functions"].append(copy.deepcopy(l["functions"][0]))
+        # Keep the object count fixed but create two records with the same owner ID.
+        l["functions"][1]["function_id"] = l["functions"][0]["function_id"]
     cases.append(("duplicate-ledger-function", "B5_OWNERSHIP_DUPLICATE_ID", mutate_duplicate_ledger))
 
     results = []
