@@ -105,7 +105,7 @@ function Invoke-PositiveCase {
     if (-not (Test-Path -LiteralPath $output -PathType Leaf)) { throw 'Compiler did not produce an executable.' }
     & $verifierPath -Path $output
 
-    # Linux/macOS can build and inspect PE files, but only Windows can execute them natively.
+    # Only native Windows AMD64 can execute the generated AMD64 PE files without emulation.
     if (-not $ExecuteNative) { return }
 
     $lines = @(& $output 2>&1)
