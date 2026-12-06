@@ -11,7 +11,7 @@ on:
 
 jobs:
   windows-stage7a:
-    runs-on: windows-latest
+    runs-on: windows-2025
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,4 +35,4 @@ jobs:
 
       - name: Run native compiler control-flow tests
         shell: powershell
-        run: .\Test.ps1
+        run: .\Test.ps1 -RequireNativeRuntime
