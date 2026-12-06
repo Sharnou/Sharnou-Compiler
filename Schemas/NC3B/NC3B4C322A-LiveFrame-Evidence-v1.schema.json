@@ -42,7 +42,9 @@
     "target_frame_fixed_allocation_low_hex",
     "expected_landing_rsp_equals_establisher_frame",
     "landing_shadow_space_begin_hex",
-    "landing_shadow_space_end_hex"
+    "landing_shadow_space_end_hex",
+    "expected_landing_rsp_from_establisher_frame_bytes",
+    "expected_landing_rsp_hex"
   ],
   "properties": {
     "schema_version": {
@@ -156,7 +158,7 @@
       "pattern": "^0x[0-9A-F]{16}$"
     },
     "landing_stack_base_source": {
-      "const": "TARGET_FRAME_ESTABLISHER_FRAME"
+      "const": "TARGET_FRAME_ESTABLISHER_FRAME_MINUS_32"
     },
     "expected_landing_rsp_mod16": {
       "const": 0
@@ -166,13 +168,20 @@
       "pattern": "^0x[0-9A-F]{16}$"
     },
     "expected_landing_rsp_equals_establisher_frame": {
-      "const": true
+      "const": false
     },
     "landing_shadow_space_begin_hex": {
       "type": "string",
       "pattern": "^0x[0-9A-F]{16}$"
     },
     "landing_shadow_space_end_hex": {
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{16}$"
+    },
+    "expected_landing_rsp_from_establisher_frame_bytes": {
+      "const": -32
+    },
+    "expected_landing_rsp_hex": {
       "type": "string",
       "pattern": "^0x[0-9A-F]{16}$"
     }
