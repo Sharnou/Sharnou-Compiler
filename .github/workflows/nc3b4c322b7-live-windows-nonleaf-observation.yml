@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - nc/nc-3b-4c-3-2-2b7-live-windows-observation
-      - fix/b7-codespaces-stage7a-runtime-gating
       - nc/c3-2-2-c-rtlunwindex-bounded-transfer
   pull_request:
     branches: [fix/b7-codespaces-stage7a-runtime-gating]
