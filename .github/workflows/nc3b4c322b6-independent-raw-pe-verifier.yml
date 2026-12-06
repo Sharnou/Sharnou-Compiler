@@ -668,6 +668,18 @@ jobs:
           if($actual -cne 'ec08458715f18ef0cce581ae58797f2750101f0da54b08c892467a096c4c2d32'){throw 'B.6 verifier payload hash mismatch.'}
           "B.6 verifier source SHA-256: $actual" >> $env:GITHUB_STEP_SUMMARY
 
+      - name: Apply deterministic Windows mutation-fixture serialization patch
+        id: b6_patch
+        shell: pwsh
+        run: |
+          python .\\Tests\\Apply-NC3B4C322B6VerifierPatch.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          $actual=(Get-FileHash -LiteralPath '.\\Tests\\NC3B4C322B6IndependentRawPEVerifier.py' -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($actual -cne '1e1345dec117419b5f7b1bc57bf203c70d1b8a6e8714ca0b42ef0be26a8aac40'){throw 'Patched B.6 verifier source hash mismatch.'}
+          python -m py_compile .\\Tests\\NC3B4C322B6IndependentRawPEVerifier.py
+          if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+          "Patched B.6 verifier source SHA-256: $actual" >> $env:GITHUB_STEP_SUMMARY
+
       - name: Run independent B.6 raw-PE parser, ABI decoder, CFG and 63-mutation suite
         id: b6_raw_pe_verifier
         shell: pwsh
@@ -744,6 +756,7 @@ jobs:
             Build/NC3B/SEH4C323B4/
             Tests/NC3B4C322B6IndependentRawPEVerifier.py
             Tests/NC3B4C322B6IndependentRawPEVerifier.py.gz
+            Tests/Apply-NC3B4C322B6VerifierPatch.py
             Tests/Validate-NC3B4C322B6Evidence.py
             Schemas/NC3B/NC3B4C322B6-RawPE-Verification-v1.schema.json
             Docs/NC.3B.4C.3.2.2-B.6-Independent-Raw-PE-Verifier.md
