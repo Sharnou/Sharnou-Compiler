@@ -680,18 +680,24 @@ function Read-C322CImageMetadata{
     $callRva=[UInt32]$side.callsite_rva;$callMarkerRva=[UInt32]$side.callsite_marker_rva
     $landingRva=[UInt32]$side.target_ip_rva;$postRva=[UInt32]$side.post_call_trap_rva
     $callbackRva=[UInt32]$side.callback_begin_rva;$helperRva=[UInt32]$side.owner_begin_rva
+    $callbackMarkerRva=[UInt32]$side.callback_entry_marker_rva;$helperMarkerRva=[UInt32]$side.helper_entry_marker_rva
     $callOff=Convert-C322CRvaToOffset $callRva 7 $sections $bytes.Length
     $callMarkerOff=Convert-C322CRvaToOffset $callMarkerRva 1 $sections $bytes.Length
     $landingOff=Convert-C322CRvaToOffset $landingRva 1 $sections $bytes.Length
     $postOff=Convert-C322CRvaToOffset $postRva 1 $sections $bytes.Length
     $callbackOff=Convert-C322CRvaToOffset $callbackRva 1 $sections $bytes.Length
     $helperOff=Convert-C322CRvaToOffset $helperRva 1 $sections $bytes.Length
+    $callbackMarkerOff=Convert-C322CRvaToOffset $callbackMarkerRva 1 $sections $bytes.Length
+    $helperMarkerOff=Convert-C322CRvaToOffset $helperMarkerRva 1 $sections $bytes.Length
     if($bytes[$callOff] -ne 0xFF -or $bytes[$callOff+1] -ne 0x15 -or $bytes[$callOff+6] -ne 0xCC -or $bytes[$postOff] -ne 0xCC -or $bytes[$landingOff] -ne 0xCC){
         throw 'C3.2.2-C call/post-return/landing opcodes differ from the statically accepted raw-PE contract.'
     }
     if($callMarkerRva + 1 -ne $callRva -or $bytes[$callMarkerOff] -ne 0x90 -or
-       $callbackRva -eq 0 -or $helperRva -eq 0 -or $bytes[$callbackOff] -ne 0x90 -or $bytes[$helperOff] -ne 0x90){
-        throw 'C3.2.2-C callback/helper/callsite NOP observation marker contract is invalid.'
+       $callbackRva -eq 0 -or $helperRva -eq 0 -or $callbackMarkerRva -le $callbackRva -or $helperMarkerRva -le $helperRva -or
+       $bytes[$callbackOff] -ne 0x55 -or $bytes[$helperOff] -ne 0x55 -or
+       $bytes[$callbackMarkerOff] -ne 0x90 -or $bytes[$helperMarkerOff] -ne 0x90 -or
+       [UInt32]$side.callback_prologue_stack_delta_bytes -eq 0 -or [UInt32]$side.helper_prologue_stack_delta_bytes -eq 0){
+        throw 'C3.2.2-C callback/helper prologue and first-body NOP observation marker contract is invalid.'
     }
     if([int]$side.argument_count -ne 6 -or [int]$side.call_area_allocation_bytes -ne 48 -or
        [int]$side.pre_call_rsp_mod16 -ne 0 -or [int]$side.stack_argument_offsets[0] -ne 0x20 -or
@@ -702,7 +708,11 @@ function Read-C322CImageMetadata{
         Path=$dll;Bytes=$bytes;Sha256=$sha;ImageSize=[UInt32][BitConverter]::ToUInt32($bytes,$opt+56)
         Sections=$sections;Idata=$idata;RaiseIatRva=[UInt32]($idata.Rva+0x80);RtlIatRva=[UInt32]($idata.Rva+0xA8)
         CallbackRva=$callbackRva;CallbackByte=[byte]$bytes[$callbackOff]
+        CallbackMarkerRva=$callbackMarkerRva;CallbackMarkerByte=[byte]$bytes[$callbackMarkerOff]
+        CallbackStackDeltaBytes=[UInt32]$side.callback_prologue_stack_delta_bytes
         HelperRva=$helperRva;HelperByte=[byte]$bytes[$helperOff]
+        HelperMarkerRva=$helperMarkerRva;HelperMarkerByte=[byte]$bytes[$helperMarkerOff]
+        HelperStackDeltaBytes=[UInt32]$side.helper_prologue_stack_delta_bytes
         CallsiteRva=$callRva;CallsiteByte=[byte]$bytes[$callOff]
         CallsiteMarkerRva=$callMarkerRva;CallsiteMarkerByte=[byte]$bytes[$callMarkerOff]
         TargetIpRva=$landingRva;TargetIpByte=[byte]$bytes[$landingOff]
@@ -727,8 +737,8 @@ function Invoke-C322CDebuggedChild{
     $events=[Collections.Generic.List[object]]::new()
     $patches=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
     $sites=@(
-        [pscustomobject]@{Name='callback_entry';Rva=$Image.CallbackRva;Byte=$Image.CallbackByte},
-        [pscustomobject]@{Name='helper_entry';Rva=$Image.HelperRva;Byte=$Image.HelperByte},
+        [pscustomobject]@{Name='callback_entry';Rva=$Image.CallbackMarkerRva;Byte=$Image.CallbackMarkerByte},
+        [pscustomobject]@{Name='helper_entry';Rva=$Image.HelperMarkerRva;Byte=$Image.HelperMarkerByte},
         [pscustomobject]@{Name='callsite';Rva=$Image.CallsiteMarkerRva;Byte=$Image.CallsiteMarkerByte}
     )
     $moduleBase=[UInt64]0;$moduleMatched=$false;$workerTid=[UInt32]0;$pidValue=[UInt32]0
@@ -835,7 +845,10 @@ function Invoke-C322CDebuggedChild{
                         }
                         if($siteName -eq 'callback_entry'){
                             $counts.callback_entry++
-                            if($counts.callback_entry -ne 1 -or ($ctx.rsp -band [UInt64]15) -ne 8){throw 'C3.2.2-C callback entry count/stack alignment mismatch.'}
+                            $entryRsp=$ctx.rsp+[UInt64]$Image.CallbackStackDeltaBytes
+                            if($counts.callback_entry -ne 1 -or ($ctx.rsp -band [UInt64]15) -ne 0 -or ($entryRsp -band [UInt64]15) -ne 8){
+                                throw 'C3.2.2-C callback first-body marker does not reconstruct Windows AMD64 entry RSP/alignment from verified prologue.'
+                            }
                             $state=Read-B7BorrowedState $Native $ph $ctx.rcx $ctx.r8 $ctx.r9
                             if($state.exception_code -cne ('0x{0:X8}' -f $applicationException) -or $state.exception_flags -cne '0x00000081' -or
                                $state.exception_parameter_count -ne 3 -or
@@ -852,7 +865,8 @@ function Invoke-C322CDebuggedChild{
                                 exception_record=('0x{0:X16}' -f $ctx.rcx);establisher_frame=('0x{0:X16}' -f $ctx.rdx)
                                 context_record=('0x{0:X16}' -f $ctx.r8);dispatcher_context=('0x{0:X16}' -f $ctx.r9)
                                 establisher_frame_hex=('0x{0:X16}' -f $ctx.rdx);exception_flags=$state.exception_flags
-                                rsp=('0x{0:X16}' -f $ctx.rsp);entry_rsp_mod16=[int]($ctx.rsp -band [UInt64]15);borrowed=$state
+                                body_rsp=('0x{0:X16}' -f $ctx.rsp);rsp=('0x{0:X16}' -f $entryRsp)
+                                entry_rsp_mod16=[int]($entryRsp -band [UInt64]15);prologue_stack_delta_bytes=$Image.CallbackStackDeltaBytes;borrowed=$state
                                 marker_rip=('0x{0:X16}' -f $ctx.rip)
                             }
                             $workerMarker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json
@@ -860,8 +874,10 @@ function Invoke-C322CDebuggedChild{
                             $workerTid=$tid
                         }elseif($siteName -eq 'helper_entry'){
                             $counts.helper_entry++
-                            if($counts.helper_entry -ne 1 -or $null -eq $callback -or ($ctx.rsp -band [UInt64]15) -ne 8){
-                                throw 'C3.2.2-C helper entry was duplicated or arrived without the original callback.'
+                            $entryRsp=$ctx.rsp+[UInt64]$Image.HelperStackDeltaBytes
+                            if($counts.helper_entry -ne 1 -or $null -eq $callback -or
+                               ($ctx.rsp -band [UInt64]15) -ne 0 -or ($entryRsp -band [UInt64]15) -ne 8){
+                                throw 'C3.2.2-C helper first-body marker does not reconstruct Windows AMD64 entry RSP/alignment from verified prologue.'
                             }
                             $args=@(('0x{0:X16}' -f $ctx.rcx),('0x{0:X16}' -f $ctx.rdx),('0x{0:X16}' -f $ctx.r8),('0x{0:X16}' -f $ctx.r9))
                             $expected=@($callback.exception_record,$callback.establisher_frame,$callback.context_record,$callback.dispatcher_context)
@@ -869,8 +885,8 @@ function Invoke-C322CDebuggedChild{
                             $state=Read-B7BorrowedState $Native $ph $ctx.rcx $ctx.r8 $ctx.r9
                             if(-not(Test-B7BorrowedStateStable $callback.borrowed $state)){throw 'C3.2.2-C borrowed records changed before the API call.'}
                             $helper=[pscustomobject]@{
-                                arguments=$args;entry_rsp=('0x{0:X16}' -f $ctx.rsp)
-                                entry_rsp_mod16=[int]($ctx.rsp -band 15);borrowed=$state
+                                arguments=$args;body_rsp=('0x{0:X16}' -f $ctx.rsp);entry_rsp=('0x{0:X16}' -f $entryRsp)
+                                entry_rsp_mod16=[int]($entryRsp -band 15);prologue_stack_delta_bytes=$Image.HelperStackDeltaBytes;borrowed=$state
                                 marker_rip=('0x{0:X16}' -f $ctx.rip)
                             }
                         }elseif($siteName -eq 'callsite'){
