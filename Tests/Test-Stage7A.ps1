@@ -13,7 +13,10 @@ $exampleRoot = Join-Path $repoRoot 'Examples\ControlFlow'
 $buildRoot = Join-Path $repoRoot 'Build\Stage7A'
 $encoding = [Text.UTF8Encoding]::new($false)
 $nl = [string][char]10
-$nativeRuntimeAvailable = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+$nativeRuntimeAvailable = (
+    [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT -and
+    [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::X64
+)
 
 $positiveCases = @(
     [pscustomobject]@{ Name = 'if and else branches'; File = 'IfElse.sharnou'; Expected = ('greater' + $nl + 'equal' + $nl + 'not equal branch') },
@@ -115,7 +118,7 @@ function Invoke-PositiveCase {
 }
 try {
     if ($RequireNativeRuntime -and -not $nativeRuntimeAvailable) {
-        throw 'Native Windows runtime tests were required, but this host is not Windows. Use a Windows x64 host or GitHub Actions runner.'
+        throw 'Native Windows runtime tests were required, but this host is not native Windows AMD64. Use a Windows AMD64 host or GitHub Actions runner.'
     }
     foreach ($required in @($compilerPath, $verifierPath)) {
         if (-not (Test-Path -LiteralPath $required -PathType Leaf)) { throw "Required tool is missing: $required" }
@@ -124,7 +127,7 @@ try {
     if ($nativeRuntimeAvailable) {
         Write-Host '=== Milestone 7A native Windows runtime cases ==='
     } else {
-        Write-Warning 'Native .exe execution is unavailable on this host. Positive cases will still be compiled and PE-verified; runtime assertions will be marked SKIP.'
+        Write-Warning 'Native AMD64 .exe execution is unavailable on this host. Positive cases will still be compiled and PE-verified; runtime assertions will be marked SKIP.'
         Write-Host '=== Milestone 7A build/PE checks (native runtime skipped) ==='
     }
     foreach ($case in $positiveCases) {
@@ -135,7 +138,7 @@ try {
         } elseif ($nativeRuntimeAvailable) {
             Record-Result -Name $case.Name -Passed $true
         } else {
-            Record-Skipped -Name $case.Name -Reason 'Windows PE executable requires native Windows x64 runtime.'
+            Record-Skipped -Name $case.Name -Reason 'AMD64 Windows PE executable requires a native Windows AMD64 runtime.'
         }
     }
 
@@ -236,7 +239,7 @@ try {
     if ($actualTotal -ne $expectedTotal) { throw "Test accounting mismatch: expected $expectedTotal result records, got $actualTotal." }
     if ($script:FailedCount -ne 0) { throw 'One or more Milestone 7A cases failed.' }
     if ($script:SkippedCount -gt 0) {
-        Write-Host 'Stage 7A test result: INCOMPLETE - native Windows runtime tests were skipped on a non-Windows host.' -ForegroundColor Yellow
+        Write-Host 'Stage 7A test result: INCOMPLETE - native Windows AMD64 runtime tests were skipped on an unsupported host.' -ForegroundColor Yellow
     } else {
         Write-Host 'Stage 7A test result: PASS' -ForegroundColor Green
     }
