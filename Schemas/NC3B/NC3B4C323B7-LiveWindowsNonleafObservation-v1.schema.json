@@ -783,7 +783,8 @@
             "rsp_mod16",
             "return_address",
             "debugger_override_rax",
-            "borrowed"
+            "borrowed",
+            "debugger_rax_after_override"
           ],
           "properties": {
             "rax_before_override": {
@@ -971,6 +972,9 @@
                   "pattern": "^0x[0-9A-F]{16}$"
                 }
               }
+            },
+            "debugger_rax_after_override": {
+              "const": "0x0000000000000001"
             }
           }
         },

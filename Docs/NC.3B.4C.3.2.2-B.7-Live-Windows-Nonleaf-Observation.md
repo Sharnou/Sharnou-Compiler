@@ -65,7 +65,7 @@ The 48-byte outgoing area and pre-call alignment are inherited from the B.6 raw 
 
 The existing helper is a pointer-ABI test helper; the real dispatcher supplies real record pointers rather than the synthetic sentinel pointers used by its direct ABI test. The observer records the helper's actual return register value at its RET breakpoint. For the disposable test only, the debugger changes the debugger-owned execution-thread RAX to `1` before resuming that RET, so the callback returns `ExceptionContinueSearch` to Windows and the original noncontinuable exception can finish unhandled.
 
-This is an explicit debugger-owned thread-context intervention used only to continue the observation safely. It is not a write to the borrowed ContextRecord pointer supplied by Windows. The evidence must retain the helper's pre-override RAX value, the override value, and the explicit test-only flag. The observer must never represent the helper's pre-override return as `ExceptionContinueSearch` unless the live snapshot proves it.
+This is an explicit debugger-owned thread-context intervention used only to continue the observation safely. It is not a write to the borrowed ContextRecord pointer supplied by Windows. The evidence must retain the helper's pre-override RAX value, the override value, the explicit test-only flag, and an immediate GetThreadContext readback proving that the debugger-owned RAX was set to 1 before the child resumes. The observer must never represent the helper's pre-override return as `ExceptionContinueSearch` unless the live snapshot proves it.
 
 ## Borrowed-record immutability
 

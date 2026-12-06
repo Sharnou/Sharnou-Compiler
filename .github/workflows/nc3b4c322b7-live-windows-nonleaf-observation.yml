@@ -819,6 +819,9 @@ jobs:
             }elseif($null -ne $me.clr_managed_exception_hresult){throw 'B.7 zero-parameter CLR exception incorrectly claims an HRESULT.'}
           }
           if($e.runtime_staged_arguments_materialized -or -not $e.runtime_live_arguments_cross_bound_to_static_staging){throw 'B.7 six-argument static/runtime distinction is incorrect.'}
+          $cb=$e.callback_and_helper_observations.callback_entry
+          if([UInt64]::Parse($cb.dispatcher_context_record.Substring(2),[Globalization.NumberStyles]::HexNumber) -eq 0 -or $cb.dispatcher_context_context_record_bytes -ne 1232 -or $cb.dispatcher_context_context_record_sha256.Length -ne 64){throw 'B.7 nested DISPATCHER_CONTEXT.ContextRecord snapshot is absent or malformed.'}
+          if($e.callback_and_helper_observations.helper_return.debugger_rax_after_override -cne '0x0000000000000001'){throw 'B.7 debugger-owned helper RET RAX override readback is not 1.'}
           if($e.helper_disposition_override_test_only -ne $true -or $e.debugger_override_return_value -cne '0x0000000000000001'){throw 'B.7 test-only ExceptionContinueSearch override is not explicitly recorded.'}
           foreach($flag in @('production_dispatch_enabled','rtl_unwind_ex_invocation_enabled','rtl_unwind_ex_executed','borrowed_exception_record_modified','borrowed_context_record_modified','borrowed_dispatcher_context_modified','catch_transfer_enabled','catch_landing_executed','cleanup_executed','exception_object_lifecycle_enabled','cpuid_executed','xgetbv_executed','on_disk_pe_modified')){
             if([bool]$e.$flag){throw "B.7 crossed prohibited boundary: $flag"}

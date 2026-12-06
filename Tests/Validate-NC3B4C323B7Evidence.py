@@ -442,8 +442,9 @@ def main() -> int:
             report["debugger_override_return_value"] == "0x0000000000000001" and
             report["helper_disposition_before_override"] == obs["helper_return"]["rax_before_override"] and
             obs["helper_return"]["debugger_override_rax"] == report["debugger_override_return_value"] and
+            obs["helper_return"]["debugger_rax_after_override"] == report["debugger_override_return_value"] and
             obs["callback_return"]["rax"] == report["debugger_override_return_value"],
-            "test-only debugger-owned return-disposition override is missing or not accurately recorded")
+            "test-only debugger-owned return-disposition override/readback is missing or not accurately recorded")
     require(report["child_memory_breakpoints_only"] is True and
             report["debugger_owned_thread_context_rewound_for_int3"] is True,
             "B.7 debugger instrumentation boundary is not explicit")

@@ -1164,8 +1164,13 @@ function Invoke-B7DebuggedChild {
                         }
                         'callback_return'{
                             $counts.callback_return++
-                            if($counts.callback_return -ne 1 -or $null -eq $obs.helper_return -or ($ctx.rsp -band [UInt64]15) -ne 8 -or ([UInt32]$ctx.rax -ne 1)){
-                                $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 callback did not return ExceptionContinueSearch=1 or has invalid RSP.'
+                            $callbackRspMod=[int]($ctx.rsp -band [UInt64]15)
+                            $callbackRax32=[UInt32]($ctx.rax -band [UInt64]0xFFFFFFFF)
+                            if($counts.callback_return -ne 1 -or $null -eq $obs.helper_return -or $callbackRspMod -ne 8 -or $callbackRax32 -ne 1){
+                                $failureKind='DEBUGGER_PROTOCOL_FAILURE'
+                                $helperReturnRax=if($null -ne $obs.helper_return){$obs.helper_return.rax_before_override}else{'<missing>'}
+                                $helperOverrideRax=if($null -ne $obs.helper_return -and $null -ne $obs.helper_return.debugger_rax_after_override){$obs.helper_return.debugger_rax_after_override}else{'<not-captured>'}
+                                throw ('B.7 callback return contract mismatch: callback_RAX=0x{0:X16} low32=0x{1:X8}, callback_RSP=0x{2:X16} mod16={3}, helper_RAX_before_override={4}, helper_RAX_after_override={5}, callback_return_count={6}.' -f $ctx.rax,$callbackRax32,$ctx.rsp,$callbackRspMod,$helperReturnRax,$helperOverrideRax,$counts.callback_return)
                             }
                             $retBytes=Read-B7RemoteBlock $Native $ph $ctx.rsp 8
                             $ret=[UInt64][BitConverter]::ToUInt64($retBytes,0)
@@ -1185,6 +1190,11 @@ function Invoke-B7DebuggedChild {
                     $override=($site.Name -ceq 'helper_return')
                     $resume=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip $exAddress -TrapMode NoChange -SetRax:$override -NewRax ([UInt64]1)
                     $row.thread_context_rewind_succeeded=$resume.set_context_succeeded
+                    if($override){
+                        $overrideCheck=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip $exAddress -NewRip ([UInt64]0) -TrapMode NoChange
+                        $obs.helper_return | Add-Member -NotePropertyName debugger_rax_after_override -NotePropertyValue ('0x{0:X16}' -f $overrideCheck.rax) -Force
+                        if($overrideCheck.rax -ne [UInt64]1){$failureKind='DEBUGGER_CONTEXT_UPDATE_FAILURE';throw ('B.7 test-only helper RET RAX override did not persist: readback=0x{0:X16}.' -f $overrideCheck.rax)}
+                    }
                     $status=$dbgContinue;$row.continue_status='0x00010002'
                 }else{$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw ('Unexpected first-chance exception 0x{0:X8} at 0x{1:X16}.' -f $exCode,$exAddress)}
             }elseif($code -eq $exitProcessDebugEvent){
@@ -1270,7 +1280,9 @@ try{
     Assert-B7 'Live dispatcher context binds owner image, establisher frame, ContextRecord, EHANDLER and HandlerData' (
         $obs.callback_entry.dispatcher_image_base -ceq $run.target_module_base_hex -and
         $obs.callback_entry.dispatcher_establisher_frame -ceq $obs.callback_entry.callback_establisher_frame -and
-        $obs.callback_entry.dispatcher_context_record -ceq $obs.callback_entry.callback_context_record -and
+        ([UInt64]::Parse($obs.callback_entry.dispatcher_context_record.Substring(2),[Globalization.NumberStyles]::HexNumber) -ne 0) -and
+        $obs.callback_entry.dispatcher_context_context_record_bytes -eq 1232 -and
+        $obs.callback_entry.dispatcher_context_context_record_sha256.Length -eq 64 -and
         $obs.callback_entry.dispatcher_language_handler -ceq ('0x{0:X16}' -f ([UInt64]::Parse($run.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)+[UInt64]$image.CallbackRva)))
     Assert-B7 'Callback and helper qword homes preserve all four original 64-bit pointers' (
         ($obs.callback_body.qword_homes -join ',') -ceq ($cbArgs -join ',') -and
@@ -1290,9 +1302,11 @@ try{
         $obs.callback_entry.exception_record_sha256 -ceq $obs.helper_entry.borrowed.exception_record_sha256 -and
         $obs.callback_entry.context_record_sha256 -ceq $obs.helper_entry.borrowed.context_record_sha256 -and
         $obs.callback_entry.dispatcher_context_sha256 -ceq $obs.helper_entry.borrowed.dispatcher_context_sha256 -and
+        $obs.callback_entry.dispatcher_context_context_record_sha256 -ceq $obs.helper_entry.borrowed.dispatcher_context_context_record_sha256 -and
         $obs.callback_entry.exception_record_sha256 -ceq $obs.callback_return.borrowed.exception_record_sha256 -and
         $obs.callback_entry.context_record_sha256 -ceq $obs.callback_return.borrowed.context_record_sha256 -and
-        $obs.callback_entry.dispatcher_context_sha256 -ceq $obs.callback_return.borrowed.dispatcher_context_sha256)
+        $obs.callback_entry.dispatcher_context_sha256 -ceq $obs.callback_return.borrowed.dispatcher_context_sha256 -and
+        $obs.callback_entry.dispatcher_context_context_record_sha256 -ceq $obs.callback_return.borrowed.dispatcher_context_context_record_sha256)
     Assert-B7 'Test-only helper disposition override produces ExceptionContinueSearch without enabling catch transfer' (
         $obs.helper_return.low32_before_override -ge 0 -and
         $obs.helper_return.debugger_override_rax -ceq '0x0000000000000001' -and
