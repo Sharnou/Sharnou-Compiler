@@ -1033,7 +1033,20 @@ function Invoke-B7DebuggedChild {
                         throw 'Execution reached B.4 quarantined RtlUnwindEx callsite; original instruction was not resumed.'
                     }
                     $ctx=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip ([UInt64]0) -TrapMode NoChange
-                    $row.breakpoint_name=$site.Name;$row.context_snapshot=$ctx
+                    $row.breakpoint_name=$site.Name
+                    # Keep the internal CONTEXT register values numeric for debugger
+                    # comparisons, but serialize evidence registers as fixed-width hex
+                    # strings so the closed schema has a canonical pointer/register form.
+                    $row.context_snapshot=[ordered]@{
+                        rip=('0x{0:X16}' -f $ctx.rip);rax=('0x{0:X16}' -f $ctx.rax)
+                        rcx=('0x{0:X16}' -f $ctx.rcx);rdx=('0x{0:X16}' -f $ctx.rdx)
+                        r8=('0x{0:X16}' -f $ctx.r8);r9=('0x{0:X16}' -f $ctx.r9)
+                        rsp=('0x{0:X16}' -f $ctx.rsp);rbp=('0x{0:X16}' -f $ctx.rbp)
+                        eflags=$ctx.eflags;updated_eflags=$ctx.updated_eflags
+                        trap_flag_requested=$ctx.trap_flag_requested;set_context_succeeded=$ctx.set_context_succeeded
+                        context_flags=$ctx.context_flags;context_size=$ctx.context_size;context_alignment=$ctx.context_alignment
+                        debugger_rax_override=$ctx.debugger_rax_override;debugger_rax_value=$ctx.debugger_rax_value
+                    }
                     switch($site.Name){
                         'callback_entry'{
                             $counts.callback_entry++
