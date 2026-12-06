@@ -182,6 +182,8 @@ def decode_unwind(record_bytes: bytes, record: dict[str, Any], ledger_fn: dict[s
     frame_offset = record_bytes[3] >> 4
     require(version == 1, "B5_UNWIND_VERSION_UNSUPPORTED", f"{record['symbol']} UNWIND_INFO version {version}")
     require(flags <= 3, "B5_UNWIND_FLAGS_UNSUPPORTED", f"{record['symbol']} unwind flags {flags} are unsupported")
+    require(flags == int(record.get("handler_flags", 0)), "B5_UNWIND_FLAGS_MISMATCH",
+            f"{record['symbol']} raw UNWIND_INFO flags differ from encoder manifest")
     require(prologue == int(record["prologue_size"]),
             "B5_UNWIND_PROLOGUE_SIZE", f"{record['symbol']} SizeOfProlog differs from manifest")
     require(prologue == int(ledger_fn["prologue_end_offset"]) - int(ledger_fn["code_start_offset"]),
@@ -353,6 +355,14 @@ def validate(image: bytes | bytearray, ledger: dict[str, Any], link: dict[str, A
     require(manifest.get("pe_pdata_emitted") is False and manifest.get("pe_xdata_emitted") is False
             and manifest.get("pe_exception_directory_emitted") is False,
             "B5_PRELINK_MANIFEST_SEMANTICS", "encoder manifest is not marked as a pre-link sidecar")
+    require(manifest.get("native_dispatch_enabled") is False,
+            "B5_NATIVE_DISPATCH_ENABLED", "encoder manifest unexpectedly enables native dispatch")
+    for section_obj, link_obj, section_name in ((pdata, link["pdata_section"], ".pdata"),
+                                                (xdata, link["xdata_section"], ".xdata"),
+                                                (text, link["text_section"], ".text")):
+        for field in ("rva", "virtual_size", "raw_pointer", "raw_size", "characteristics"):
+            require(int(section_obj[field]) == int(link_obj[field]),
+                    "B5_LINKMAP_SECTION_MISMATCH", f"link map {section_name} {field} differs from PE")
     require(link.get("pe_sha256") == sha256_bytes(image),
             "B5_LINKMAP_PE_SHA_MISMATCH", "post-link map does not bind the final PE SHA-256")
     require(link.get("machine") == "AMD64" and link.get("image_kind") == "DynamicLibrary",
@@ -396,6 +406,8 @@ def validate(image: bytes | bytearray, ledger: dict[str, Any], link: dict[str, A
     # Exact one-to-one row binding. Link-map array order is the linker-assigned
     # runtime-function index and must match the raw PE table byte for byte.
     function_map = {str(f["function_id"]): f for f in funcs}
+    xdata_ranges: list[tuple[int, int, str]] = []
+    expected_sidecar_offset = 0
     for index, row in enumerate(runtime_rows):
         lm = linked[index]
         function_id = str(lm["function_id"])
@@ -422,8 +434,15 @@ def validate(image: bytes | bytearray, ledger: dict[str, Any], link: dict[str, A
         require(int(lm["unwind_size_bytes"]) == int(record["record_size_bytes"])
                 and lm["unwind_sha256"] == record["unwind_info_sha256"],
                 "B5_LINKMAP_UNWIND_RECORD_MISMATCH", f"{lm['symbol']} link-map unwind record metadata differs")
-        record_off = rva_to_offset(pe, row["unwind_rva"], int(record["record_size_bytes"]))
-        xdata_record = bytes(image[record_off:record_off + int(record["record_size_bytes"])])
+        record_size = int(record["record_size_bytes"])
+        record_off = rva_to_offset(pe, row["unwind_rva"], record_size)
+        xdata_start = int(row["unwind_rva"])
+        xdata_end = xdata_start + record_size
+        xdata_ranges.append((xdata_start, xdata_end, str(lm["symbol"])))
+        require(int(record["sidecar_offset"]) == expected_sidecar_offset,
+                "B5_UNWIND_SIDECAR_ORDER", f"{lm['symbol']} encoder sidecar offset is not contiguous")
+        expected_sidecar_offset += record_size
+        xdata_record = bytes(image[record_off:record_off + record_size])
         require(xdata_record == bytes.fromhex(record["unwind_info_hex"]),
                 "B5_XDATA_RECORD_BYTES_MISMATCH", f"{lm['symbol']} raw .xdata differs from manifest bytes")
         require(sha256_bytes(xdata_record) == record["unwind_info_sha256"],
@@ -498,6 +517,13 @@ def validate(image: bytes | bytearray, ledger: dict[str, Any], link: dict[str, A
         runtime_rows[index]["stack_delta_bytes"] = int(fn["total_stack_delta_bytes"])
         runtime_rows[index]["body_rsp_mod16"] = body_mod16
 
+    require(expected_sidecar_offset == len(unwind_binary), "B5_UNWIND_SIDECAR_TRAILING_BYTES",
+            "encoder binary contains unreferenced bytes after the final nonleaf record")
+    xdata_ranges.sort()
+    for previous, current in zip(xdata_ranges, xdata_ranges[1:]):
+        require(current[0] >= previous[1], "B5_XDATA_RECORD_OVERLAP",
+                f"{current[2]} .xdata record overlaps {previous[2]}")
+
     # Every nonleaf ledger function owns exactly one link-map row. A leaf entry
     # remains omitted from .pdata and cannot be aliased by a runtime-function row.
     leaf_personality = [leaf for leaf in ledger.get("leaf_ranges", [])
@@ -542,9 +568,11 @@ def validate(image: bytes | bytearray, ledger: dict[str, Any], link: dict[str, A
     helper_row = link_map[helper["function_id"]]
     call_offset = int(b4["callsite_code_offset"])
     branch_offset = int(b4["branch_around_offset"])
-    require(int(ledger["functions"][5]["code_start_offset"]) <= call_offset < int(ledger["functions"][5]["code_end_offset"]),
+    helper_ledger = function_map[helper["function_id"]]
+    callback_ledger = function_map[callback["function_id"]]
+    require(int(helper_ledger["code_start_offset"]) <= call_offset < int(helper_ledger["code_end_offset"]),
             "B5_B4_CALLSITE_OUTSIDE_HELPER", "B.4 callsite is outside helper code ownership")
-    helper_edge = [edge for edge in function_map[callback["function_id"]].get("branch_edges", [])
+    helper_edge = [edge for edge in callback_ledger.get("branch_edges", [])
                    if edge.get("edge_kind") == "call" and edge.get("target_function_id") == helper["function_id"]]
     require(len(helper_edge) == 1, "B5_CALLBACK_HELPER_EDGE_COUNT",
             "callback/helper direct call edge is not unique")
@@ -563,6 +591,21 @@ def validate(image: bytes | bytearray, ledger: dict[str, Any], link: dict[str, A
     branch_target = branch_offset + 5 + struct.unpack_from("<i", image, branch_file + 1)[0]
     require(branch_target == int(b4["quarantine_resume_offset"]),
             "B5_B4_QUARANTINE_TARGET", "B.4 branch-around target differs from recorded resume offset")
+    call_file = int(text["raw_pointer"]) + call_offset
+    call_bytes = bytes(image[call_file:call_file + 6])
+    require(len(call_bytes) == 6 and call_bytes[:2] == b"\\xFF\\x15",
+            "B5_B4_CALLSITE_ENCODING", "B.4 callsite is not FF 15 disp32")
+    call_rva = int(text["rva"]) + call_offset
+    iat_rva = call_rva + 6 + struct.unpack_from("<i", call_bytes, 2)[0]
+    require(iat_rva == int(b4["iat_rva"]), "B5_B4_IAT_BINDING",
+            "B.4 helper callsite displacement differs from RtlUnwindEx IAT RVA")
+    all_edges = ledger.get("branch_edges", [])
+    incoming = [edge for edge in all_edges
+                if str(edge.get("target_function_id")) == helper["function_id"]
+                and int(edge.get("target_offset", -1)) >= int(b4["quarantine_start_offset"])
+                and int(edge.get("target_offset", -1)) < int(b4["quarantine_end_offset"])]
+    require(not incoming, "B5_B4_QUARANTINE_INBOUND_EDGE",
+            "ownership ledger contains an inbound edge into the staged call island")
 
     return {
         "pe": pe, "text": text, "pdata": pdata, "xdata": xdata,
@@ -655,7 +698,7 @@ def mutation_tests(image: bytes, ledger: dict[str, Any], link: dict[str, Any],
     def mutate_link_begin(buf: bytearray, l: dict, m: dict) -> None:
         target = next(f for f in l["functions"] if f["symbol"] == "SharnouSehCallbackHelper")
         target["begin_rva"] += 4
-    cases.append(("linkmap-pdata-range-disagreement", "B5_LINKMAP_PDATA_MISMATCH", mutate_link_begin))
+    cases.append(("linkmap-pdata-range-disagreement", "B5_PDATA_FUNCTION_BOUNDARY_MISMATCH", mutate_link_begin))
 
     def mutate_duplicate_ledger(buf: bytearray, l: dict, m: dict) -> None:
         l["functions"].append(copy.deepcopy(l["functions"][0]))
