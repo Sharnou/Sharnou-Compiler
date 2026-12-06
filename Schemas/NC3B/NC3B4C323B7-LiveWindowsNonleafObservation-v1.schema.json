@@ -64,7 +64,8 @@
     "assertions",
     "failure_detail",
     "final_pe_sha256_after",
-    "result"
+    "result",
+    "raise_exception_count"
   ],
   "properties": {
     "schema_id": {
@@ -1555,6 +1556,9 @@
     },
     "result": {
       "const": "PASS_B7_LIVE_WINDOWS_NONLEAF_CALLBACK_HELPER"
+    },
+    "raise_exception_count": {
+      "const": 2
     }
   }
 }
