@@ -68,7 +68,16 @@
     "cleanup_executed",
     "exception_object_lifecycle_enabled",
     "cpuid_executed",
-    "xgetbv_executed"
+    "xgetbv_executed",
+    "landing_owner_function_id",
+    "landing_owner_symbol",
+    "landing_offset",
+    "exception_record_frame_slot",
+    "exception_record_frame_disp",
+    "establisher_frame_frame_slot",
+    "establisher_frame_frame_disp",
+    "context_record_frame_slot",
+    "context_record_frame_disp"
   ],
   "properties": {
     "schema_id": {
@@ -446,6 +455,35 @@
     },
     "xgetbv_executed": {
       "const": false
+    },
+    "landing_owner_function_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "landing_owner_symbol": {
+      "const": "PersonalityHandlerOwner"
+    },
+    "landing_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "exception_record_frame_slot": {
+      "const": 128
+    },
+    "exception_record_frame_disp": {
+      "type": "integer"
+    },
+    "establisher_frame_frame_slot": {
+      "const": 144
+    },
+    "establisher_frame_frame_disp": {
+      "type": "integer"
+    },
+    "context_record_frame_slot": {
+      "const": 160
+    },
+    "context_record_frame_disp": {
+      "type": "integer"
     }
   }
 }
