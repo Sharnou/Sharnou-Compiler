@@ -209,6 +209,22 @@ def main() -> int:
             b4.get("callsite_rva") == b6["positive"]["quarantine"]["callsite_rva"] and
             b6["positive"]["quarantine"]["callsite_reachable"] is False,
             "B.4/B.6 helper callsite quarantine is not bound and unreachable")
+    expected_sidecar_args = [
+        ("RCX", "ORIGINAL_HELPER_PARAMETER_2_ESTABLISHERFRAME", "ORIGINAL_CALLBACK_ARGUMENT_2"),
+        ("RDX", "RIP_RELATIVE_OWNER_LOCAL_LANDING_LABEL", None),
+        ("R8", "ORIGINAL_HELPER_PARAMETER_1_EXCEPTIONRECORD", "ORIGINAL_CALLBACK_ARGUMENT_1"),
+        ("R9", "FIXED_64_BIT_TEST_RETURNVALUE", "0x534841524E4F5531"),
+        ("[RSP+0x20]", "ORIGINAL_HELPER_PARAMETER_3_CONTEXTRECORD", "ORIGINAL_CALLBACK_ARGUMENT_3"),
+        ("[RSP+0x28]", "NULL_HISTORYTABLE", "0x0000000000000000"),
+    ]
+    require(len(b4["argument_sources"]) == 6, "B.4 sidecar does not contain exactly six argument sources")
+    for item, (location, source, value) in zip(b4["argument_sources"], expected_sidecar_args):
+        require(item["location"] == location and item["source"] == source,
+                "B.4 argument source order/location differs from approved six-argument contract")
+        if value is not None:
+            require(item["value"] == value, "B.4 argument value binding differs from approved contract")
+    require(b4["argument_sources"][1]["target_rva"] == b6["positive"]["b4_arguments"]["rdx_target_rva"],
+            "B.4 TargetIp RVA differs between raw sidecar and B.6 raw-PE proof")
     require(b6["positive"]["quarantine"]["owner"] == "SharnouSehCallbackHelper" and
             b6["positive"]["quarantine"]["no_direct_or_rip_inbound_edges"] is True and
             b6["positive"]["quarantine"]["no_entry_export_or_relocation_alias"] is True,
@@ -329,8 +345,12 @@ def main() -> int:
     require(first["envelope_pointer_hex"] == cb["exception_information"][1] and
             first["generation_cookie_hex"] == "0xC2B1000000000001",
             "callback EXCEPTION_RECORD does not carry the observed original RaiseException envelope")
-    require(report["exit_code"] == "0xE0530001" and report["raise_exception_count"] if "raise_exception_count" in report else True,
-            "unexpected child exception exit status")
+    require(cb["exception_code"] == "0xE0530001" and cb["exception_flags"] == "0x00000081" and
+            cb["exception_information"][0] == SENTINEL and
+            cb["exception_information"][2] == "0xC2B1000000000001",
+            "live callback EXCEPTION_RECORD code/flags/parameters differ from the original RaiseException event")
+    require(report["exit_code"] == "0xE0530001" and report["raise_exception_count"] == 2,
+            "unexpected child exception exit status or first-/last-chance count")
     require(all(event["continue_succeeded"] for event in report["debug_events"]),
             "one or more debugger events were not continued successfully")
     require(not any(event.get("quarantine_callsite_hit", False) for event in report["debug_events"]),
@@ -341,6 +361,9 @@ def main() -> int:
     require(report["windows_exception_dispatcher_observed"] is True and
             report["production_dispatch_enabled"] is False,
             "B.7 did not prove a test-only live dispatcher entry without enabling production transfer")
+    require(report["runtime_live_arguments_cross_bound_to_static_staging"] is True and
+            report["runtime_staged_arguments_materialized"] is False,
+            "B.7 runtime/static six-argument distinction is not accurately recorded")
     require(report["helper_disposition_override_test_only"] is True and
             report["debugger_override_return_value"] == "0x0000000000000001" and
             report["helper_disposition_before_override"] == obs["helper_return"]["rax_before_override"] and
