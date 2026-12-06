@@ -204,10 +204,19 @@ export fn SharnouSehPersonalityNonleaf(
     for($i=0;$i -lt $count;$i++){$h=$table+40*$i;$sections+=,[pscustomobject]@{Name=[Text.Encoding]::ASCII.GetString($bytes,$h,8).Trim([char[]]@(0));Rva=[UInt32][BitConverter]::ToUInt32($bytes,$h+12);RawSize=[UInt32][BitConverter]::ToUInt32($bytes,$h+16);RawPointer=[UInt32][BitConverter]::ToUInt32($bytes,$h+20)}}
     $idata=@($sections|Where-Object Name -ceq '.idata');if($idata.Count -ne 1){throw 'Expected one .idata section.'};$idata=$idata[0]
     $callRva=[UInt32]$side.callsite_rva;$callOff=Get-RvaFileOffset $callRva 7 $sections $bytes.Length
+    $callMarkerRva=[UInt32]$side.callsite_marker_rva;$callMarkerOff=Get-RvaFileOffset $callMarkerRva 1 $sections $bytes.Length
+    $callbackMarkerRva=[UInt32]$side.callback_entry_marker_rva;$callbackMarkerOff=Get-RvaFileOffset $callbackMarkerRva 1 $sections $bytes.Length
+    $helperMarkerRva=[UInt32]$side.helper_entry_marker_rva;$helperMarkerOff=Get-RvaFileOffset $helperMarkerRva 1 $sections $bytes.Length
     if($bytes[$callOff] -ne 0xFF -or $bytes[$callOff+1] -ne 0x15 -or $bytes[$callOff+6] -ne 0xCC){throw 'Callsite must be FF15 and followed by fail-closed INT3.'}
+    if($callMarkerRva + 1 -ne $callRva -or $bytes[$callMarkerOff] -ne 0x90 -or
+       $callbackMarkerRva -ne [UInt32]$side.callback_begin_rva -or $helperMarkerRva -ne [UInt32]$side.owner_begin_rva -or
+       $bytes[$callbackMarkerOff] -ne 0x90 -or $bytes[$helperMarkerOff] -ne 0x90){
+        throw 'Callback/helper/callsite observation markers must be NOPs at exact raw PE boundaries.'
+    }
     $disp=[BitConverter]::ToInt32($bytes,$callOff+2);$iat=[UInt64]$callRva+6+[Int64]$disp
     if($iat -ne [UInt64]$side.iat_rva -or $iat -ne ([UInt64]$idata.Rva+0xA8)){throw 'Callsite does not target KERNEL32 RtlUnwindEx IAT +0xA8.'}
-    Record-Result 'Raw PE proves exact RtlUnwindEx indirect call and post-call trap' $true
+    Record-Result 'Raw PE proves exact RtlUnwindEx call and no-context-write NOP observation markers' $true
+    Record-Result 'Raw PE proves the exact KERNEL32 RtlUnwindEx IAT call and post-call failure trap' $true
     if([string]$side.unwind_reentry_guard_mask_hex -cne '0x00000066' -or -not $side.unwind_reentry_returns_exception_continue_search -or -not $side.unwind_reentry_api_call_suppressed){throw 'Recursive unwind-call guard is absent.'}
     Record-Result 'Unwind-phase callback re-entry is guarded against recursive API calls' $true
     $link=Get-Content -LiteralPath ($dll+'.unwind-linkmap.json') -Raw|ConvertFrom-Json;$ledger=Get-Content -LiteralPath ($dll+'.nc3b3a.json') -Raw|ConvertFrom-Json
