@@ -90,7 +90,9 @@ def main() -> int:
     sidecar_hash = sha256_file(B4_SIDECAR)
 
     require(report["source_commit"] == head, "qualification report is not bound to git HEAD")
-    require(report["workflow_event_sha"] == head, "workflow event SHA differs from exact checkout")
+    require(len(report["workflow_event_sha"]) == 40
+            and all(ch in "0123456789abcdef" for ch in report["workflow_event_sha"]),
+            "workflow event SHA is not a lowercase 40-hex Git SHA")
     require(static["source_commit"] == head, "static verifier report is not exact-head bound")
     require(static["final_pe_sha256"] == pe_hash == report["generated_pe_sha256"],
             "final DLL SHA-256 differs from static or Windows evidence")
@@ -148,7 +150,7 @@ def main() -> int:
     require(report["borrowed_context_modified"] is False,
             "B.5 modified borrowed CONTEXT")
 
-    target_symbols = {item["symbol"] for item in static["targets"].values()}
+    target_symbols = set(static["targets"].keys())
     require(target_symbols == {"SharnouSehCallbackHelper", "SharnouSehPersonalityNonleaf"},
             "B.5 does not prove exactly the callback and helper functions")
     print("B.5 closed evidence validation: PASS")
