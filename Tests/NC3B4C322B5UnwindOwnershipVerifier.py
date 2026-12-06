@@ -474,6 +474,9 @@ def validate(image: bytes | bytearray, ledger: dict[str, Any], link: dict[str, A
         xdata_ranges.append((xdata_start, xdata_end, str(lm["symbol"])))
         require(int(record["sidecar_offset"]) == expected_sidecar_offset,
                 "B5_UNWIND_SIDECAR_ORDER", f"{lm['symbol']} encoder sidecar offset is not contiguous")
+        require(int(row["unwind_rva"]) == int(xdata["rva"]) + int(record["sidecar_offset"]),
+                "B5_XDATA_RVA_SIDECAR_OFFSET",
+                f"{lm['symbol']} UnwindInfoAddress does not match .xdata base plus encoder offset")
         expected_sidecar_offset += record_size
         xdata_record = bytes(image[record_off:record_off + record_size])
         require(xdata_record == bytes.fromhex(record["unwind_info_hex"]),
