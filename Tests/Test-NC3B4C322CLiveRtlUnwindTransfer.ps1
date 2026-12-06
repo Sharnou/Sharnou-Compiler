@@ -1050,6 +1050,10 @@ function Invoke-C322CDebuggedChild{
         }
         if(-not $moduleMatched -or $null -eq $markerPath -or -not(Test-Path -LiteralPath $markerPath -PathType Leaf)){
             $eventSummary=@($events.ToArray()|Select-Object event_code,tid,exception_code,exception_address,first_chance,loaded_image_path,module_base,exit_code|Select-Object -Last 24)
+            $loadedPaths=@($events.ToArray()|ForEach-Object {
+                $property=$_.PSObject.Properties['loaded_image_path']
+                if($null -ne $property -and -not [string]::IsNullOrWhiteSpace([string]$property.Value)){[string]$property.Value}
+            })
             $diag=[ordered]@{
                 module_matched=$moduleMatched
                 marker_path=$markerPath
@@ -1058,7 +1062,7 @@ function Invoke-C322CDebuggedChild{
                 process_id=$pidValue
                 process_exit_code=('0x{0:X8}' -f $exitCode)
                 events=$eventSummary
-                loaded_paths=@($events.ToArray()|Where-Object {$_.loaded_image_path}|ForEach-Object {$_.loaded_image_path})
+                loaded_paths=$loadedPaths
                 counts=$counts
                 breakpoints=@($patches.Values)
             }
