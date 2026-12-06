@@ -740,11 +740,23 @@ function Read-B7ImageMetadata {
     $helperBody=[UInt32]([UInt64]$helperRva+[UInt64]$hfRecord.prologue_size)
     $callbackRets=@($b6.positive.instruction_map|Where-Object {$_.owner -ceq 'SharnouSehPersonalityNonleaf' -and $_.mnemonic -ceq 'ret'}|Sort-Object rva)
     $helperRets=@($b6.positive.instruction_map|Where-Object {$_.owner -ceq 'SharnouSehCallbackHelper' -and $_.mnemonic -ceq 'ret'}|Sort-Object rva)
-    if($callbackRets.Count -lt 1 -or $helperRets.Count -lt 1){throw 'B.7 B.6 independent instruction map has no normal callback/helper RET instruction.'}
+    if($callbackRets.Count -lt 1 -or $helperRets.Count -lt 1){throw 'B.7 B.6 independent instruction map has no callback/helper RET instruction.'}
     $callbackRet=[UInt32]$callbackRets[0].rva
-    $helperRet=[UInt32]$helperRets[0].rva
-    if($callbackRets[0].bytes -cne 'c3' -or $helperRets[0].bytes -cne 'c3'){
-        throw 'B.7 normal callback/helper epilogues do not end in raw C3 RET instructions.'
+    # The live callback arguments are real dispatcher-owned pointers, not the
+    # helper's synthetic ABI-test sentinels. B.6 identifies the helper's
+    # jcc-to-zero-disposition path at the last failure label. Break on that
+    # actual RET, then replace only debugger-owned RAX with ContinueSearch.
+    $helperFailureBranches=@($b6.positive.instruction_map|Where-Object {
+        $_.owner -ceq 'SharnouSehCallbackHelper' -and $_.mnemonic -ceq 'jcc' -and
+        [UInt32]$_.branch_target -gt [UInt32]$callRva -and [UInt32]$_.branch_target -lt $helperEndRva
+    }|Sort-Object branch_target)
+    if($helperFailureBranches.Count -lt 1){throw 'B.7 B.6 raw instruction map does not identify the helper real-pointer mismatch path.'}
+    $helperFailureRva=[UInt32]$helperFailureBranches[0].branch_target
+    $helperFailureRets=@($helperRets|Where-Object {[UInt32]$_.rva -ge $helperFailureRva})
+    if($helperFailureRets.Count -lt 1){throw 'B.7 helper mismatch path has no raw RET breakpoint site.'}
+    $helperRet=[UInt32]$helperFailureRets[0].rva
+    if($callbackRets[0].bytes -cne 'c3' -or $helperFailureRets[0].bytes -cne 'c3'){
+        throw 'B.7 selected callback/helper epilogues do not end in raw C3 RET instructions.'
     }
     $callbackCall=[UInt32]$b6.positive.callback_helper_call_rva
     $callHelperOff=Convert-RvaToOffset $callbackCall 5 $sections $bytes.Length
@@ -1026,6 +1038,12 @@ function Invoke-B7DebuggedChild {
                                 $obs.callback_entry.callback_context_record,$obs.callback_entry.callback_dispatcher_context)
                             $ha=@(('0x{0:X16}' -f $ctx.rcx),('0x{0:X16}' -f $ctx.rdx),('0x{0:X16}' -f $ctx.r8),('0x{0:X16}' -f $ctx.r9))
                             if(($ha -join ',') -cne ($cb -join ',')){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 helper RCX/RDX/R8/R9 do not equal original callback arguments.'}
+                            foreach($arg in $ha){
+                                $argValue=[UInt64]::Parse($arg.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                                if($argValue -ge $moduleBase -and $argValue -lt ($moduleBase+[UInt64]$Image.ImageSize)){
+                                    $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 live dispatcher pointer unexpectedly aliases a helper test sentinel stored inside the image.'
+                                }
+                            }
                             $retBytes=Read-B7RemoteBlock $Native $ph $ctx.rsp 8
                             $ret=[UInt64][BitConverter]::ToUInt64($retBytes,0)
                             if($ret -ne ($moduleBase+[UInt64]$Image.CallbackHelperReturnRva)){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 helper return address is not the callback E8+5 continuation.'}
