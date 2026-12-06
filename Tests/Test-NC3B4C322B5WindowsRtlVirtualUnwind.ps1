@@ -263,7 +263,7 @@ try{
         source_branch=if(-not [string]::IsNullOrWhiteSpace($env:GITHUB_HEAD_REF)){$env:GITHUB_HEAD_REF}else{$env:GITHUB_REF_NAME}
         runner_os=[string]$env:RUNNER_OS
         runner_arch=[string]$env:PROCESSOR_ARCHITECTURE
-        disposition='PASS_B5_CALLBACK_HELPER_UNWIND_OWNERSHIP'
+        disposition=if($script:failed -eq 0){'PASS_B5_CALLBACK_HELPER_UNWIND_OWNERSHIP'}else{'FAIL_B5_CALLBACK_HELPER_UNWIND_OWNERSHIP'}
         static_report_sha256=(Get-FileHash -LiteralPath $staticReportPath -Algorithm SHA256).Hash.ToLowerInvariant()
         generated_pe_sha256=$peSha
         generated_pe_bytes=[Int64](Get-Item -LiteralPath $dll).Length
