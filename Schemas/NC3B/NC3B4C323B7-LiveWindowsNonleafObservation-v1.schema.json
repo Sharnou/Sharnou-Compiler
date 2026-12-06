@@ -66,7 +66,8 @@
     "final_pe_sha256_after",
     "result",
     "raise_exception_count",
-    "clr_debug_notification_count"
+    "clr_debug_notification_count",
+    "clr_managed_exception_count"
   ],
   "properties": {
     "schema_id": {
@@ -1446,8 +1447,64 @@
           },
           "clr_notification_protocol": {
             "const": "CLRDBG_NOTIFICATION_EXCEPTION_CODE"
+          },
+          "clr_managed_exception_forwarded": {
+            "const": true
+          },
+          "clr_managed_exception_parameter_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 15
+          },
+          "clr_managed_exception_hresult": {
+            "type": "string",
+            "pattern": "^0x[0-9A-F]{8}$"
+          },
+          "clr_managed_exception_arguments": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 15,
+            "items": {
+              "type": "string",
+              "pattern": "^0x[0-9A-F]{16}$"
+            }
+          },
+          "clr_managed_exception_disposition": {
+            "const": "FIRST_CHANCE_FORWARDED_TO_CLR"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "exception_code": {
+                  "const": "0xE0434352"
+                }
+              },
+              "required": [
+                "exception_code"
+              ]
+            },
+            "then": {
+              "required": [
+                "first_chance",
+                "clr_managed_exception_forwarded",
+                "clr_managed_exception_parameter_count",
+                "clr_managed_exception_hresult",
+                "clr_managed_exception_arguments",
+                "clr_managed_exception_disposition"
+              ],
+              "properties": {
+                "first_chance": {
+                  "const": true
+                },
+                "continue_status": {
+                  "const": "0x80010001"
+                }
+              }
+            }
+          }
+        ]
       }
     },
     "test_child_process_id": {
@@ -1584,6 +1641,11 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 8
+    },
+    "clr_managed_exception_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 64
     }
   }
 }

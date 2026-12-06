@@ -856,7 +856,7 @@ function Invoke-B7DebuggedChild {
     $counts=[ordered]@{callback_entry=0;callback_body=0;helper_entry=0;helper_body=0;helper_return=0;callback_return=0;quarantine_callsite=0}
     $moduleBase=[UInt64]0;$moduleMatched=$false;$workerTid=[UInt32]0;$initialTid=[UInt32]0;$pidValue=[UInt32]0
     $initialBp=$false;$exitSeen=$false;$exitCode=[UInt32]::MaxValue;$first=$null;$last=$null;$exceptionTid=[UInt32]0;$appExceptionCount=0
-    $clrNotifications=0
+    $clrNotifications=0;$clrManagedExceptions=0
     $failureKind='';$deadline=[DateTime]::UtcNow.AddSeconds(120)
     try{
         for($i=0;$i -lt 104;$i++){[Runtime.InteropServices.Marshal]::WriteByte($startup,$i,0)}
@@ -933,6 +933,35 @@ function Invoke-B7DebuggedChild {
                     # notification. It is not forwarded to the app's SEH search.
                     $status=$dbgContinue
                     $row.continue_status='0x00010002'
+                }elseif($exCode -eq [UInt32]0xE0434352 -and $chance){
+                    # EXCEPTION_COMPLUS: let the CLR's own first-chance handler inspect
+                    # this managed exception. DBG_EXCEPTION_NOT_HANDLED resumes the
+                    # normal Windows exception search; it does not swallow the event.
+                    # A genuinely unhandled managed exception returns as a second-chance
+                    # event below and is rejected instead of being treated as benign.
+                    if($paramCount -lt 1 -or $paramCount -gt 15){
+                        $failureKind='CLR_EXCEPTION_MALFORMED';throw 'B.7 first-chance CLR exception has an invalid bounded parameter count.'
+                    }
+                    $managedArgs=@()
+                    for($n=0;$n -lt [int]$paramCount;$n++){
+                        $managedArgs+=,('0x{0:X16}' -f (Read-U64FromBuffer $evt (48+8*$n)))
+                    }
+                    $clrManagedExceptions++
+                    if($clrManagedExceptions -gt 64){
+                        $failureKind='CLR_EXCEPTION_LIMIT';throw 'B.7 first-chance CLR exception count exceeded the bounded observer limit.'
+                    }
+                    $hresult=[UInt32](Read-U64FromBuffer $evt 48)
+                    $row.clr_managed_exception_forwarded=$true
+                    $row.clr_managed_exception_parameter_count=$paramCount
+                    $row.clr_managed_exception_hresult=('0x{0:X8}' -f $hresult)
+                    $row.clr_managed_exception_arguments=$managedArgs
+                    $row.clr_managed_exception_disposition='FIRST_CHANCE_FORWARDED_TO_CLR'
+                    $status=$dbgExceptionNotHandled
+                    $row.continue_status='0x80010001'
+                }elseif($exCode -eq [UInt32]0xE0434352 -and -not $chance){
+                    $failureKind='CLR_UNHANDLED_EXCEPTION'
+                    $hresult=if($paramCount -gt 0){'0x{0:X8}' -f [UInt32](Read-U64FromBuffer $evt 48)}else{'<missing>'}
+                    throw ('B.7 second-chance CLR exception is unhandled; HRESULT={0}, address=0x{1:X16}.' -f $hresult,$exAddress)
                 }elseif($exCode -eq $applicationException){
                     $appExceptionCount++;$exceptionTid=$tid
                     if($chance -and $null -eq $first){
@@ -1160,6 +1189,7 @@ function Invoke-B7DebuggedChild {
             exit_code=('0x{0:X8}' -f $exitCode);marker=$marker
             target_module_matched=$moduleMatched;target_module_base_hex=('0x{0:X16}' -f $moduleBase)
             clr_debug_notification_count=$clrNotifications
+            clr_managed_exception_count=$clrManagedExceptions
             raise_exception_count=$appExceptionCount;first_chance=$first;last_chance=$last
             counts=$counts;observations=$obs;debug_events=@($events.ToArray())
             initial_system_breakpoint_consumed=$initialBp;quarantine_callsite_hit=$false
@@ -1277,6 +1307,7 @@ $evidence=[pscustomobject][ordered]@{
     helper_return_count=if($null -ne $run){$run.counts.helper_return}else{0}
     callback_return_count=if($null -ne $run){$run.counts.callback_return}else{0}
     clr_debug_notification_count=if($null -ne $run){$run.clr_debug_notification_count}else{0}
+    clr_managed_exception_count=if($null -ne $run){$run.clr_managed_exception_count}else{0}
     raise_exception_count=if($null -ne $run){$run.raise_exception_count}else{0}
     quarantine_callsite_hit=if($null -ne $run){$run.quarantine_callsite_hit}else{$false}
     callback_and_helper_observations=if($null -ne $run){$run.observations}else{$null}

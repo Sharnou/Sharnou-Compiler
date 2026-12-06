@@ -397,6 +397,24 @@ def main() -> int:
                 event.get("clr_notification_arguments", [None])[0] == "0x0000000031415927" and
                 event.get("continue_status") == "0x00010002",
                 "a CLR debugger notification was not checksum-validated and consumed as a debugger protocol event")
+
+    managed_clr_events = [event for event in report["debug_events"]
+                          if event.get("exception_code") == "0xE0434352"]
+    require(len(managed_clr_events) == report["clr_managed_exception_count"] <= 64,
+            "first-chance CLR managed-exception count does not match the bounded event stream")
+    for event in managed_clr_events:
+        args = event.get("clr_managed_exception_arguments", [])
+        require(event.get("first_chance") is True and
+                event.get("clr_managed_exception_forwarded") is True and
+                event.get("clr_managed_exception_disposition") == "FIRST_CHANCE_FORWARDED_TO_CLR" and
+                1 <= event.get("clr_managed_exception_parameter_count", 0) <= 15 and
+                len(args) == event.get("clr_managed_exception_parameter_count") and
+                len(args) >= 1 and
+                event.get("continue_status") == "0x80010001",
+                "a first-chance CLR exception was not bounded and forwarded to CLR exception processing")
+        hresult = hex_u64(args[0], "CLR exception HRESULT parameter") & 0xFFFFFFFF
+        require(event.get("clr_managed_exception_hresult") == f"0x{hresult:08X}",
+                "captured CLR exception HRESULT does not match EXCEPTION_RECORD parameter zero")
     require(not any(event.get("quarantine_callsite_hit", False) for event in report["debug_events"]),
             "debugger event log records a hit on the quarantined RtlUnwindEx callsite")
 
