@@ -192,7 +192,9 @@ export fn SharnouSehPersonalityNonleaf(
     if([string]$b4.schema_id -cne 'SHARNOU.NC3B.NC3B4C322B4.RTLUNWINDEx_STAGING_EVIDENCE' -or [string]$b4.milestone -cne 'NC.3B.4C.3.2.2-B.4' -or [string]$b4.source_commit -cne $head -or [string]$b4.final_pe_sha256 -cne (Get-Sha256 $dll) -or [string]$b4.owner_symbol -cne 'SharnouSehCallbackHelper'){throw 'B.4 staging sidecar identity, source, owner or final PE hash is invalid.'}
     foreach($flag in @('api_invocation_enabled','api_executed','dispatcher_invocation_enabled','context_modified','control_transfer_performed','catch_landing_executed','cleanup_executed','exception_object_lifecycle_enabled','cpuid_executed','xgetbv_executed')){if([bool]$b4.$flag){throw ('Forbidden B.4 action flag is enabled: '+$flag)}}
     if([int]$b4.argument_count -ne 6 -or [int]$b4.callsite_stack_allocation_bytes -ne 48 -or [int]$b4.caller_shadow_space_bytes -ne 32 -or [int]$b4.stack_argument_bytes -ne 16 -or [int]$b4.stack_argument_offsets[0] -ne 0x20 -or [int]$b4.stack_argument_offsets[1] -ne 0x28 -or -not $b4.call_area_restored){throw 'B.4 six-argument 48-byte call-area metadata is invalid.'}
+    Record-Result 'B.4 sidecar proves six arguments, 32-byte shadow space, two stack slots and exact 48-byte reservation/restoration' $true
     if([int]$b4.helper_body_rsp_mod16 -ne 0 -or [int]$b4.pre_call_rsp_mod16 -ne 0 -or [int]$b4.function_entry_rsp_mod16 -ne 8 -or ([int]$b4.helper_pushed_nonvolatile_bytes+[int]$b4.helper_sub_allocation_bytes) -ne [int]$b4.helper_stack_delta_bytes){throw 'B.4 stack alignment derivation failed.'}
+    Record-Result 'B.4 helper prologue stack delta derives 16-byte-aligned body and pre-CALL RSP' $true
     if([string]$b4.call_instruction -cne 'FF 15 disp32 ; call qword ptr [rip+disp32]' -or
        [string]$b4.imported_dll -cne 'KERNEL32.dll' -or [string]$b4.imported_symbol -cne 'RtlUnwindEx' -or
        [int]$b4.iat_slot_offset -ne 0xA8 -or [string]$b4.callsite_bytes_hex -notmatch '^ff15[a-f0-9]{8}$'){
@@ -203,6 +205,7 @@ export fn SharnouSehPersonalityNonleaf(
     $hf=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
     $hl=@($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
     if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or $hl[0].handler_flags -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
+    Record-Result 'B.4 callback and helper ownership records are unique and helper retains ordinary nonleaf metadata' $true
     $callbackRow=$cb[0];$helperRow=$hf[0]
     $textStart=[int]$pe.Text.RawPointer
     $callbackStart=$textStart+[int]$callbackRow.code_start_offset
@@ -246,6 +249,7 @@ export fn SharnouSehPersonalityNonleaf(
         @{p=$o.restore;b=[byte[]]@(0x48,0x83,0xC4,0x30);n='ADD RSP,48'}
     )
     foreach($item in $expected){for($i=0;$i -lt $item.b.Length;$i++){if($pe.Bytes[$item.p+$i] -ne $item.b[$i]){throw ('B.4 raw instruction mismatch: '+$item.n)}}}
+    Record-Result 'B.4 raw machine bytes verify stack allocation/restoration and both stack-argument values' $true
     if($o.alloc -ge $o.contextStore -or $o.contextStore -ge $o.history -or $o.history -ge $o.frame -or $o.frame -ge $o.targetIp -or $o.targetIp -ge $o.exception -or $o.exception -ge $o.retval -or $o.retval -ge $callFile -or $callFile+6 -gt $o.restore){throw 'B.4 six arguments are not staged in the required order before CALL.'}
     Record-Result 'Raw x64 bytes prove all six RtlUnwindEx arguments in exact source/order/locations' $true
 
