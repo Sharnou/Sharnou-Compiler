@@ -568,7 +568,43 @@ function Read-C322CThreadContext {
     }
 }
 
-if($ChildMode){exit (Invoke-ChildMode)}
+if($ChildMode){
+    try{
+        $childExitCode=[int](Invoke-ChildMode)
+        if($TransferChildMode -and -not [string]::IsNullOrWhiteSpace($MarkerPath) -and (Test-Path -LiteralPath $MarkerPath -PathType Leaf)){
+            $childMarker=Get-Content -LiteralPath $MarkerPath -Raw|ConvertFrom-Json
+            $childMarker.child_host_completed=$true
+            $childMarker.child_host_exit_code=$childExitCode
+            [IO.File]::WriteAllText($MarkerPath,($childMarker|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))
+        }
+        exit $childExitCode
+    }catch{
+        $childFailure=[ordered]@{
+            failure_kind='CHILD_MODE_SCRIPT_FAILURE'
+            exception_type=$_.Exception.GetType().FullName
+            message=$_.Exception.Message
+            script_stack=[string]$_.ScriptStackTrace
+            last_win32_error=[Runtime.InteropServices.Marshal]::GetLastWin32Error()
+            transfer_child_mode=[bool]$TransferChildMode
+            marker_path=$MarkerPath
+        }
+        if(-not [string]::IsNullOrWhiteSpace($MarkerPath)){
+            try{
+                if(Test-Path -LiteralPath $MarkerPath -PathType Leaf){
+                    $childMarker=Get-Content -LiteralPath $MarkerPath -Raw|ConvertFrom-Json
+                }else{
+                    $childMarker=[pscustomobject]@{pid=[Diagnostics.Process]::GetCurrentProcess().Id;transfer_child_mode=[bool]$TransferChildMode}
+                }
+                $childMarker|Add-Member -NotePropertyName child_mode_failure -NotePropertyValue $childFailure -Force
+                [IO.File]::WriteAllText($MarkerPath,($childMarker|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))
+            }catch{
+                $childFailure.marker_update_failure=$_.Exception.Message
+            }
+        }
+        [Console]::Error.WriteLine(('C3.2.2-C_CHILD_MODE_FAILURE: '+($childFailure|ConvertTo-Json -Depth 8 -Compress)))
+        exit 1
+    }
+}
 
 function Read-B7RemoteBlock {
     param([Type]$Native,[IntPtr]$ProcessHandle,[UInt64]$Address,[int]$Length)
@@ -914,7 +950,7 @@ function Invoke-C322CDebuggedChild{
     $exitSeen=$false;$exitCode=[UInt32]::MaxValue;$first=$null;$appExceptionCount=0;$initialBp=$false
     # StrictMode requires all debugger-event counters to be initialized before CLR debug events arrive.
     $clrManagedExceptions=0;$clrNotifications=0
-    $callback=$null;$helper=$null;$callObservation=$null;$landing=$null;$landingProbe=$null;$currentDebugEvent=$null;$processStarted=$false
+    $callback=$null;$helper=$null;$callObservation=$null;$landing=$null;$landingProbe=$null;$currentDebugEvent=$null;$processStarted=$false;$markerSnapshot=$null;$markerReadError='';$workerThreadExitCode=$null
     $counts=[ordered]@{callback_entry=0;helper_entry=0;callsite=0;landing=0;post_call_return=0}
     $failureKind=''
     $deadline=[DateTime]::UtcNow.AddSeconds(180)
@@ -1136,6 +1172,11 @@ function Invoke-C322CDebuggedChild{
                     $status=$dbgExceptionNotHandled
                 }
             }
+            elseif($code -eq 4){
+                $threadExitCode=Read-U32FromBuffer $evt 16
+                $row.thread_exit_code=('0x{0:X8}' -f $threadExitCode)
+                if($tid -eq $workerTid){$workerThreadExitCode=('0x{0:X8}' -f $threadExitCode)}
+            }
             elseif($code -eq $exitProcessDebugEvent){
                 $exitCode=Read-U32FromBuffer $evt 16;$exitSeen=$true;$row.exit_code=('0x{0:X8}' -f $exitCode)
             }
@@ -1165,6 +1206,7 @@ function Invoke-C322CDebuggedChild{
             throw ('C3.2.2-C child module/worker marker did not materialize: '+($diag|ConvertTo-Json -Depth 12 -Compress))
         }
         $marker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json
+        $markerSnapshot=$marker
         foreach($name in @('callback_entry','helper_entry','callsite','landing')){if([int]$counts[$name] -ne 1){throw ('C3.2.2-C exact-once count failed: '+$name)}}
         if($counts.post_call_return -ne 0 -or $exitCode -ne 0 -or -not $marker.worker_thread_completed -or
            $marker.worker_wait_result -cne '0x00000000' -or $marker.transfer_child_mode -ne $true -or
@@ -1186,11 +1228,18 @@ function Invoke-C322CDebuggedChild{
         $detail=$_.Exception.Message
         $trace=[string]$_.ScriptStackTrace
         if(-not [string]::IsNullOrWhiteSpace($trace)){$detail += ' | stack: '+$trace}
+        if($null -eq $markerSnapshot -and $null -ne $markerPath -and (Test-Path -LiteralPath $markerPath -PathType Leaf)){
+            try{$markerSnapshot=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json}
+            catch{$markerReadError=$_.Exception.Message}
+        }
         $script:c322cLastDebuggerDiagnostics=[pscustomobject][ordered]@{
             failure_kind=$failureKind;failure_message=$detail
             process_id=$pidValue;process_started=$processStarted;process_exit_seen=$exitSeen
             process_exit_code=('0x{0:X8}' -f $exitCode)
-            worker_thread_id=$workerTid;module_base=('0x{0:X16}' -f $moduleBase)
+            worker_thread_id=$workerTid;worker_thread_exit_code=$workerThreadExitCode;module_base=('0x{0:X16}' -f $moduleBase)
+            marker_path=$markerPath;marker_exists=($null -ne $markerPath -and (Test-Path -LiteralPath $markerPath -PathType Leaf))
+            marker_snapshot=$markerSnapshot;marker_read_error=$markerReadError
+            debug_events=@($events.ToArray())
             counts=[pscustomobject]$counts
             callback=$callback;helper=$helper;callsite=$callObservation
             landing=$landing;landing_probe=$landingProbe
