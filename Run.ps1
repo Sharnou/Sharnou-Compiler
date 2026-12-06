@@ -1,5 +1,7 @@
 [CmdletBinding()]
-param()
+param(
+    [switch] $RequireWindowsRuntime
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -17,6 +19,17 @@ $cases = @(
     [pscustomobject]@{ Name = 'ComparisonPrecedence'; Expected = 'arithmetic before comparison' }
 )
 try {
+    $isWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+    if (-not $isWindows) {
+        if ($RequireWindowsRuntime) {
+            throw 'Native runtime execution was required, but this host is not Windows. Run this test on a Windows x64 machine or Windows GitHub Actions runner.'
+        }
+        Write-Warning 'The generated files are Windows PE executables and cannot be executed natively in this non-Windows environment.'
+        Write-Host 'SKIP: Stage 7A native runtime cases require Windows x64.'
+        Write-Host 'Run result: INCOMPLETE - no native runtime cases were executed.'
+        return
+    }
+
     foreach ($case in $cases) {
         $exe = Join-Path $buildRoot ($case.Name + '.exe')
         if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Executable is missing: $exe. Run .\Build.ps1 first." }
