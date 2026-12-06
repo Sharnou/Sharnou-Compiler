@@ -1220,6 +1220,7 @@ $evidence=[pscustomobject][ordered]@{
     helper_body_count=if($null -ne $run){$run.counts.helper_body}else{0}
     helper_return_count=if($null -ne $run){$run.counts.helper_return}else{0}
     callback_return_count=if($null -ne $run){$run.counts.callback_return}else{0}
+    raise_exception_count=if($null -ne $run){$run.raise_exception_count}else{0}
     quarantine_callsite_hit=if($null -ne $run){$run.quarantine_callsite_hit}else{$false}
     callback_and_helper_observations=if($null -ne $run){$run.observations}else{$null}
     first_chance=if($null -ne $run){$run.first_chance}else{$null};last_chance=if($null -ne $run){$run.last_chance}else{$null}
