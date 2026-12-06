@@ -209,9 +209,9 @@ export fn SharnouSehPersonalityNonleaf(
     $helperMarkerRva=[UInt32]$side.helper_entry_marker_rva;$helperMarkerOff=Get-RvaFileOffset $helperMarkerRva 1 $sections $bytes.Length
     if($bytes[$callOff] -ne 0xFF -or $bytes[$callOff+1] -ne 0x15 -or $bytes[$callOff+6] -ne 0xCC){throw 'Callsite must be FF15 and followed by fail-closed INT3.'}
     if($callMarkerRva + 1 -ne $callRva -or $bytes[$callMarkerOff] -ne 0x90 -or
-       $callbackMarkerRva -ne [UInt32]$side.callback_begin_rva -or $helperMarkerRva -ne [UInt32]$side.owner_begin_rva -or
+       $callbackMarkerRva -le [UInt32]$side.callback_begin_rva -or $helperMarkerRva -le [UInt32]$side.owner_begin_rva -or
        $bytes[$callbackMarkerOff] -ne 0x90 -or $bytes[$helperMarkerOff] -ne 0x90){
-        throw 'Callback/helper/callsite observation markers must be NOPs at exact raw PE boundaries.'
+        throw 'Callback/helper body markers and callsite marker must be NOPs at non-entry raw PE boundaries.'
     }
     $disp=[BitConverter]::ToInt32($bytes,$callOff+2);$iat=[UInt64]$callRva+6+[Int64]$disp
     if($iat -ne [UInt64]$side.iat_rva -or $iat -ne ([UInt64]$idata.Rva+0xA8)){throw 'Callsite does not target KERNEL32 RtlUnwindEx IAT +0xA8.'}
@@ -226,6 +226,17 @@ export fn SharnouSehPersonalityNonleaf(
     $hlink=@($link.functions|Where-Object {$_.function_id -ceq $side.owner_function_id -and $_.symbol -ceq 'SharnouSehCallbackHelper'})
     $olink=@($link.functions|Where-Object {$_.function_id -ceq $side.target_frame_owner_function_id -and $_.symbol -ceq $side.target_frame_owner_symbol})
     if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $ow.Count -ne 1 -or $hlink.Count -ne 1 -or $olink.Count -ne 1 -or [int]$hlink[0].handler_flags -ne 0 -or [int]$olink[0].handler_flags -ne 1){throw 'Unique callback/helper/target-frame ownership and unwind metadata not proven.'}
+    if($callbackMarkerRva -ne [UInt32](0x1000+[int]$cb[0].prologue_end_offset) -or
+       $helperMarkerRva -ne [UInt32](0x1000+[int]$hf[0].prologue_end_offset) -or
+       [int]$side.callback_prologue_stack_delta_bytes -ne [int]$cb[0].total_stack_delta_bytes -or
+       [int]$side.helper_prologue_stack_delta_bytes -ne [int]$hf[0].total_stack_delta_bytes){
+        throw 'Callback/helper entry markers are not exactly at the verified first body instruction after their prologues.'
+    }
+    $callbackEntryOff=Get-RvaFileOffset ([UInt32]$side.callback_begin_rva) 1 $sections $bytes.Length
+    $helperEntryOff=Get-RvaFileOffset ([UInt32]$side.owner_begin_rva) 1 $sections $bytes.Length
+    if($bytes[$callbackEntryOff] -ne 0x55 -or $bytes[$helperEntryOff] -ne 0x55){
+        throw 'Callback/helper first machine byte must remain the mandatory PUSH RBP prologue instruction.'
+    }
     Record-Result 'Callback/helper ordinary unwind metadata and unique EHANDLER target frame proven' $true
     $target=[UInt32]$side.target_ip_rva;$landingOff=Get-RvaFileOffset $target 1 $sections $bytes.Length
     if($bytes[$landingOff] -ne 0xCC -or $target -lt [UInt32]$side.target_frame_owner_begin_rva -or $target -ge [UInt32]$side.target_frame_owner_end_rva){throw 'TargetIp is not the owner-local C3.2.2-A landing INT3.'}
