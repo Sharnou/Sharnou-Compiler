@@ -1048,7 +1048,22 @@ function Invoke-C322CDebuggedChild{
             foreach($h in $owned){if($h -ne [IntPtr]::Zero){$null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($h))}}
             if(-not $continued){throw 'ContinueDebugEvent failed during C3.2.2-C.'}
         }
-        if(-not $moduleMatched -or $null -eq $markerPath -or -not(Test-Path -LiteralPath $markerPath -PathType Leaf)){throw 'C3.2.2-C child module/worker marker did not materialize.'}
+        if(-not $moduleMatched -or $null -eq $markerPath -or -not(Test-Path -LiteralPath $markerPath -PathType Leaf)){
+            $eventSummary=@($events.ToArray()|Select-Object event_code,tid,exception_code,exception_address,first_chance,loaded_image_path,module_base,exit_code|Select-Object -Last 24)
+            $diag=[ordered]@{
+                module_matched=$moduleMatched
+                marker_path=$markerPath
+                marker_exists=($null -ne $markerPath -and (Test-Path -LiteralPath $markerPath -PathType Leaf))
+                expected_dll_path=(Normalize-WindowsImagePath $Image.Path)
+                process_id=$pidValue
+                process_exit_code=('0x{0:X8}' -f $exitCode)
+                events=$eventSummary
+                loaded_paths=@($events.ToArray()|Where-Object {$_.loaded_image_path}|ForEach-Object {$_.loaded_image_path})
+                counts=$counts
+                breakpoints=@($patches.Values)
+            }
+            throw ('C3.2.2-C child module/worker marker did not materialize: '+($diag|ConvertTo-Json -Depth 12 -Compress))
+        }
         $marker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json
         foreach($name in @('callback_entry','helper_entry','callsite','landing')){if([int]$counts[$name] -ne 1){throw ('C3.2.2-C exact-once count failed: '+$name)}}
         if($counts.post_call_return -ne 0 -or $exitCode -ne 0 -or -not $marker.worker_thread_completed -or
