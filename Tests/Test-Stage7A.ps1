@@ -220,7 +220,7 @@ try {
         if (-not (Find-BytePattern -Bytes $image -Start $text.Offset -Length $text.Size -Pattern ([byte[]]@(0xE9)))) {
             throw 'Expected near JMP loop-back instruction was not found.'
         }
-        if (-not (Find-BytePattern -Bytes $image -Start $text.Offset -Length $text.Size -Pattern ([byte[]]@(0x0F, 0x84))) {
+        if (-not (Find-BytePattern -Bytes $image -Start $text.Offset -Length $text.Size -Pattern ([byte[]]@(0x0F, 0x84)))) {
             throw 'Expected JZ loop-exit instruction was not found.'
         }
     } catch {
