@@ -720,6 +720,105 @@ function Read-C322CImageMetadata{
         Sidecar=$side;BuildEvidence=$build
     }
 }
+function Test-C322CPreflightCandidate {
+    param([object]$Candidate,[object]$Image,[string]$ExpectedHead)
+    try{
+        if($null -eq $Candidate -or $null -eq $Image){return $false}
+        $required=@(
+            'schema_id','schema_version','milestone','repository','source_commit','workflow_commit','final_pe_sha256','final_pe_bytes',
+            'machine','image_kind','callback_symbol','callback_begin_rva','callback_end_rva',
+            'owner_symbol','owner_function_id','owner_begin_rva','owner_end_rva',
+            'target_frame_owner_symbol','target_frame_owner_function_id','target_frame_owner_begin_rva','target_frame_owner_end_rva',
+            'target_frame_owner_unwind_rva','target_frame_owner_language_handler','target_frame_owner_handler_flags',
+            'target_ip_rva','target_ip_source','target_frame_source','selected_scope_index','selected_catch_symbol',
+            'selected_catch_function_id','selected_catch_begin_rva','selected_catch_end_rva',
+            'callback_entry_marker_rva','callback_entry_marker_byte','callback_prologue_stack_delta_bytes',
+            'helper_entry_marker_rva','helper_entry_marker_byte','helper_prologue_stack_delta_bytes',
+            'callsite_marker_rva','callsite_marker_byte','callsite_rva','iat_rva','iat_slot_offset','imported_dll','imported_symbol',
+            'exception_record_source','context_record_source','return_value_hex','history_table_hex',
+            'argument_count','call_area_allocation_bytes','shadow_space_bytes','stack_argument_bytes','stack_argument_offsets','pre_call_rsp_mod16',
+            'unwind_reentry_guard_mask_hex','unwind_reentry_returns_exception_continue_search','unwind_reentry_api_call_suppressed',
+            'normal_api_return_is_failure','api_invocation_enabled','api_executed','runtime_transfer_observed',
+            'cleanup_executed','exception_object_lifecycle_enabled','production_dispatch_enabled','cpuid_executed','xgetbv_executed'
+        )
+        foreach($name in $required){if($null -eq $Candidate.PSObject.Properties[$name]){return $false}}
+        if($Candidate.schema_id -cne 'SHARNOU.NC3B.NC3B4C322C.ACTUAL_TRANSFER_PROFILE' -or
+           $Candidate.schema_version -cne '1.0.0' -or $Candidate.milestone -cne 'NC.3B.4C.3.2.2-C' -or
+           $Candidate.repository -cne 'Sharnou/Sharnou-Compiler' -or
+           $Candidate.source_commit -cne $ExpectedHead -or $Candidate.workflow_commit -cne $ExpectedHead -or
+           $Candidate.final_pe_sha256 -cne $Image.Sha256 -or [Int64]$Candidate.final_pe_bytes -ne [Int64]$Image.Bytes.Length -or
+           $Candidate.machine -cne 'AMD64' -or $Candidate.image_kind -cne 'DynamicLibrary'){return $false}
+        if($Candidate.callback_symbol -cne 'SharnouSehPersonalityNonleaf' -or
+           [UInt32]$Candidate.callback_begin_rva -eq 0 -or
+           [UInt32]$Candidate.callback_end_rva -le [UInt32]$Candidate.callback_begin_rva -or
+           [UInt32]$Candidate.callback_entry_marker_rva -le [UInt32]$Candidate.callback_begin_rva -or
+           [UInt32]$Candidate.callback_entry_marker_rva -ge [UInt32]$Candidate.callback_end_rva -or
+           [UInt32]$Candidate.callback_prologue_stack_delta_bytes -eq 0 -or
+           $Candidate.callback_entry_marker_byte -cne '90'){return $false}
+        if($Candidate.owner_symbol -cne 'SharnouSehCallbackHelper' -or
+           [string]::IsNullOrWhiteSpace([string]$Candidate.owner_function_id) -or
+           [UInt32]$Candidate.owner_begin_rva -eq 0 -or
+           [UInt32]$Candidate.owner_end_rva -le [UInt32]$Candidate.owner_begin_rva -or
+           [UInt32]$Candidate.helper_entry_marker_rva -le [UInt32]$Candidate.owner_begin_rva -or
+           [UInt32]$Candidate.helper_entry_marker_rva -ge [UInt32]$Candidate.owner_end_rva -or
+           [UInt32]$Candidate.helper_prologue_stack_delta_bytes -eq 0 -or
+           $Candidate.helper_entry_marker_byte -cne '90'){return $false}
+        if($Candidate.target_frame_owner_symbol -cne 'PersonalityHandlerOwner' -or
+           [string]::IsNullOrWhiteSpace([string]$Candidate.target_frame_owner_function_id) -or
+           [UInt32]$Candidate.target_frame_owner_begin_rva -eq 0 -or
+           [UInt32]$Candidate.target_frame_owner_end_rva -le [UInt32]$Candidate.target_frame_owner_begin_rva -or
+           [UInt32]$Candidate.target_frame_owner_unwind_rva -eq 0 -or
+           [string]::IsNullOrWhiteSpace([string]$Candidate.target_frame_owner_language_handler) -or
+           [int]$Candidate.target_frame_owner_handler_flags -ne 1){return $false}
+        if($Candidate.target_frame_source -cne 'ORIGINAL_CALLBACK_ARGUMENT_2_ESTABLISHERFRAME' -or
+           $Candidate.target_ip_source -cne 'C3.2.2-A_OWNER_LOCAL_LANDING_LABEL' -or
+           [UInt32]$Candidate.target_ip_rva -le [UInt32]$Candidate.target_frame_owner_begin_rva -or
+           [UInt32]$Candidate.target_ip_rva -ge [UInt32]$Candidate.target_frame_owner_end_rva -or
+           [UInt32]$Candidate.target_ip_rva -eq [UInt32]$Candidate.selected_catch_begin_rva){return $false}
+        if([int]$Candidate.selected_scope_index -ne 2 -or
+           $Candidate.selected_catch_symbol -cne 'CatchSiblingLow' -or
+           [string]::IsNullOrWhiteSpace([string]$Candidate.selected_catch_function_id) -or
+           [UInt32]$Candidate.selected_catch_begin_rva -eq 0 -or
+           [UInt32]$Candidate.selected_catch_end_rva -le [UInt32]$Candidate.selected_catch_begin_rva){return $false}
+        if($Candidate.exception_record_source -cne 'ORIGINAL_CALLBACK_ARGUMENT_1_EXCEPTIONRECORD' -or
+           $Candidate.context_record_source -cne 'ORIGINAL_CALLBACK_ARGUMENT_3_CONTEXTRECORD' -or
+           $Candidate.return_value_hex -cne '0x534841524E4F5531' -or
+           $Candidate.history_table_hex -cne '0x0000000000000000'){return $false}
+        if([int]$Candidate.argument_count -ne 6 -or [int]$Candidate.call_area_allocation_bytes -ne 48 -or
+           [int]$Candidate.shadow_space_bytes -ne 32 -or [int]$Candidate.stack_argument_bytes -ne 16 -or
+           @($Candidate.stack_argument_offsets).Count -ne 2 -or
+           [int]$Candidate.stack_argument_offsets[0] -ne 0x20 -or [int]$Candidate.stack_argument_offsets[1] -ne 0x28 -or
+           [int]$Candidate.pre_call_rsp_mod16 -ne 0){return $false}
+        if($Candidate.imported_dll -cne 'KERNEL32.dll' -or $Candidate.imported_symbol -cne 'RtlUnwindEx' -or
+           [UInt32]$Candidate.iat_rva -ne [UInt32]$Image.RtlIatRva -or [int]$Candidate.iat_slot_offset -ne 0xA8 -or
+           [UInt32]$Candidate.callsite_marker_rva + 1 -ne [UInt32]$Candidate.callsite_rva -or
+           $Candidate.callsite_marker_byte -cne '90' -or
+           $Candidate.unwind_reentry_guard_mask_hex -cne '0x00000066' -or
+           -not $Candidate.unwind_reentry_returns_exception_continue_search -or
+           -not $Candidate.unwind_reentry_api_call_suppressed -or
+           -not $Candidate.normal_api_return_is_failure){return $false}
+        if(-not $Candidate.api_invocation_enabled -or $Candidate.api_executed -or $Candidate.runtime_transfer_observed -or
+           $Candidate.cleanup_executed -or $Candidate.exception_object_lifecycle_enabled -or
+           $Candidate.production_dispatch_enabled -or $Candidate.cpuid_executed -or $Candidate.xgetbv_executed){return $false}
+        $callOffset=Convert-C322CRvaToOffset ([UInt32]$Candidate.callsite_rva) 7 $Image.Sections $Image.Bytes.Length
+        $markerOffset=Convert-C322CRvaToOffset ([UInt32]$Candidate.callsite_marker_rva) 1 $Image.Sections $Image.Bytes.Length
+        $callbackOffset=Convert-C322CRvaToOffset ([UInt32]$Candidate.callback_begin_rva) 1 $Image.Sections $Image.Bytes.Length
+        $callbackMarkerOffset=Convert-C322CRvaToOffset ([UInt32]$Candidate.callback_entry_marker_rva) 1 $Image.Sections $Image.Bytes.Length
+        $helperOffset=Convert-C322CRvaToOffset ([UInt32]$Candidate.owner_begin_rva) 1 $Image.Sections $Image.Bytes.Length
+        $helperMarkerOffset=Convert-C322CRvaToOffset ([UInt32]$Candidate.helper_entry_marker_rva) 1 $Image.Sections $Image.Bytes.Length
+        $targetOffset=Convert-C322CRvaToOffset ([UInt32]$Candidate.target_ip_rva) 1 $Image.Sections $Image.Bytes.Length
+        $disp=[BitConverter]::ToInt32($Image.Bytes,$callOffset+2)
+        $actualIat=[Int64]$Candidate.callsite_rva+6+[Int64]$disp
+        if($Image.Bytes[$callOffset] -ne 0xFF -or $Image.Bytes[$callOffset+1] -ne 0x15 -or
+           $Image.Bytes[$callOffset+6] -ne 0xCC -or $Image.Bytes[$markerOffset] -ne 0x90 -or
+           $Image.Bytes[$callbackOffset] -ne 0x55 -or $Image.Bytes[$helperOffset] -ne 0x55 -or
+           $Image.Bytes[$callbackMarkerOffset] -ne 0x90 -or $Image.Bytes[$helperMarkerOffset] -ne 0x90 -or
+           $Image.Bytes[$targetOffset] -ne 0xCC -or
+           $actualIat -ne [Int64]$Candidate.iat_rva){return $false}
+        $null=$Image.Idata
+        return $true
+    }catch{return $false}
+}
 function Invoke-C322CDebuggedChild{
     param([Type]$Native,[string]$ScriptPath,[object]$Image)
     $markerPath=Join-Path $buildRoot ([Guid]::NewGuid().ToString('N')+'.c322c-child.json')
@@ -991,6 +1090,7 @@ function Record-C322C([string]$Name,[bool]$Success,[string]$Detail=''){
     Write-Host ($label+$Name)
 }
 $script:passed=0;$script:failed=0;$script:assertions=[Collections.Generic.List[object]]::new()
+$script:negativeProfiles=[Collections.Generic.List[object]]::new()
 $native=New-NativeMethods;$image=$null;$run=$null;$failure=''
 try{
     if(-not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess -or $env:PROCESSOR_ARCHITECTURE -cne 'AMD64' -or $env:RUNNER_OS -cne 'Windows'){
@@ -999,6 +1099,83 @@ try{
     $image=Read-C322CImageMetadata
     $diskHashBefore=$image.Sha256
     Record-C322C 'Exact-head static transfer PE profile and source/sidecar hashes revalidated' $true
+    if(-not(Test-C322CPreflightCandidate -Candidate $image.Sidecar -Image $image -ExpectedHead $sourceHead)){
+        throw 'C3.2.2-C valid positive candidate failed the same pre-child admission predicate.'
+    }
+    Record-C322C 'Positive candidate passes the pre-child target-frame/import/ABI/safety admission predicate' $true
+    $baseSidecarJson=$image.Sidecar|ConvertTo-Json -Depth 32 -Compress
+    $negativeCases=@(
+        @{name='STALE_SOURCE_COMMIT';field='source_commit';value=('0'*40)},
+        @{name='STALE_WORKFLOW_COMMIT';field='workflow_commit';value=('0'*40)},
+        @{name='FINAL_PE_HASH_MISMATCH';field='final_pe_sha256';value=('0'*64)},
+        @{name='WRONG_MACHINE';field='machine';value='I386'},
+        @{name='WRONG_IMAGE_KIND';field='image_kind';value='Executable'},
+        @{name='CALLBACK_SYMBOL_MISMATCH';field='callback_symbol';value='OtherCallback'},
+        @{name='CALLBACK_BEGIN_ZERO';field='callback_begin_rva';value=[UInt32]0},
+        @{name='CALLBACK_MARKER_AT_FUNCTION_ENTRY';field='callback_entry_marker_rva';value=[UInt32]$image.Sidecar.callback_begin_rva},
+        @{name='CALLBACK_MARKER_OPCODE_NOT_NOP';field='callback_entry_marker_byte';value='CC'},
+        @{name='CALLBACK_PROLOGUE_DELTA_ZERO';field='callback_prologue_stack_delta_bytes';value=[UInt32]0},
+        @{name='HELPER_SYMBOL_MISMATCH';field='owner_symbol';value='OtherHelper'},
+        @{name='HELPER_FUNCTION_ID_MISSING';field='owner_function_id';value=''},
+        @{name='HELPER_RANGE_REVERSED';field='owner_end_rva';value=[UInt32]$image.Sidecar.owner_begin_rva},
+        @{name='HELPER_MARKER_AT_FUNCTION_ENTRY';field='helper_entry_marker_rva';value=[UInt32]$image.Sidecar.owner_begin_rva},
+        @{name='HELPER_MARKER_OPCODE_NOT_NOP';field='helper_entry_marker_byte';value='CC'},
+        @{name='HELPER_PROLOGUE_DELTA_ZERO';field='helper_prologue_stack_delta_bytes';value=[UInt32]0},
+        @{name='TARGET_FRAME_OWNER_MISMATCH';field='target_frame_owner_symbol';value='OtherOwner'},
+        @{name='TARGET_FRAME_OWNER_ID_MISSING';field='target_frame_owner_function_id';value=''},
+        @{name='TARGET_FRAME_BEGIN_ZERO';field='target_frame_owner_begin_rva';value=[UInt32]0},
+        @{name='TARGET_FRAME_RANGE_REVERSED';field='target_frame_owner_end_rva';value=[UInt32]$image.Sidecar.target_frame_owner_begin_rva},
+        @{name='TARGET_FRAME_UNWIND_INFO_MISSING';field='target_frame_owner_unwind_rva';value=[UInt32]0},
+        @{name='TARGET_FRAME_HANDLER_FLAGS_NOT_EHANDLER';field='target_frame_owner_handler_flags';value=0},
+        @{name='TARGET_FRAME_HANDLER_SYMBOL_MISSING';field='target_frame_owner_language_handler';value=''},
+        @{name='TARGET_FRAME_SOURCE_NOT_CALLBACK_ESTABLISHER';field='target_frame_source';value='SYNTHETIC_FRAME'},
+        @{name='TARGET_IP_ZERO';field='target_ip_rva';value=[UInt32]0},
+        @{name='TARGET_IP_OUTSIDE_TARGET_FRAME';field='target_ip_rva';value=[UInt32]0x7FFF0000},
+        @{name='TARGET_IP_USES_CATCH_FUNCTION_ENTRY';field='target_ip_rva';value=[UInt32]$image.Sidecar.selected_catch_begin_rva},
+        @{name='TARGET_IP_SOURCE_NOT_A_QUALIFIED_OWNER_CONTINUATION';field='target_ip_source';value='UNRELATED_FUNCTION'},
+        @{name='C31_SCOPE_INDEX_MISMATCH';field='selected_scope_index';value=1},
+        @{name='C31_SELECTED_CATCH_SYMBOL_MISMATCH';field='selected_catch_symbol';value='CatchWrong'},
+        @{name='C31_SELECTED_CATCH_ID_MISSING';field='selected_catch_function_id';value=''},
+        @{name='C31_SELECTED_CATCH_BEGIN_ZERO';field='selected_catch_begin_rva';value=[UInt32]0},
+        @{name='C31_SELECTED_CATCH_RANGE_REVERSED';field='selected_catch_end_rva';value=[UInt32]$image.Sidecar.selected_catch_begin_rva},
+        @{name='EXCEPTION_RECORD_SOURCE_MISMATCH';field='exception_record_source';value='DISPATCHER_CONTEXT_RECORD'},
+        @{name='CONTEXT_RECORD_SOURCE_MISMATCH';field='context_record_source';value='SYNTHETIC_CONTEXT'},
+        @{name='RETURN_VALUE_SENTINEL_CHANGED';field='return_value_hex';value='0x0000000000000001'},
+        @{name='HISTORY_TABLE_NOT_NULL';field='history_table_hex';value='0x0000000000000001'},
+        @{name='ARGUMENT_COUNT_MISMATCH';field='argument_count';value=5},
+        @{name='CALL_AREA_TOO_SMALL';field='call_area_allocation_bytes';value=32},
+        @{name='SHADOW_SPACE_TOO_SMALL';field='shadow_space_bytes';value=16},
+        @{name='STACK_ARGUMENT_LAYOUT_CHANGED';field='stack_argument_offsets';value=@(0x28,0x20)},
+        @{name='PRE_CALL_STACK_MISALIGNED';field='pre_call_rsp_mod16';value=8},
+        @{name='IMPORT_DLL_REDIRECTED';field='imported_dll';value='NTDLL.dll'},
+        @{name='IMPORT_SYMBOL_REDIRECTED';field='imported_symbol';value='NtContinue'},
+        @{name='IAT_RVA_ZERO';field='iat_rva';value=[UInt32]0},
+        @{name='IAT_SLOT_OFFSET_CHANGED';field='iat_slot_offset';value=0x20},
+        @{name='CALLSITE_MARKER_OPCODE_CHANGED';field='callsite_marker_byte';value='CC'},
+        @{name='UNWIND_REENTRY_MASK_CHANGED';field='unwind_reentry_guard_mask_hex';value='0x00000000'},
+        @{name='UNWIND_REENTRY_API_NOT_SUPPRESSED';field='unwind_reentry_api_call_suppressed';value=$false},
+        @{name='API_INVOCATION_GATE_DISABLED';field='api_invocation_enabled';value=$false},
+        @{name='API_ALREADY_EXECUTED_IN_STATIC_PHASE';field='api_executed';value=$true},
+        @{name='TRANSFER_ALREADY_CLAIMED_IN_STATIC_PHASE';field='runtime_transfer_observed';value=$true},
+        @{name='CLEANUP_ENABLED';field='cleanup_executed';value=$true},
+        @{name='EXCEPTION_OBJECT_LIFECYCLE_ENABLED';field='exception_object_lifecycle_enabled';value=$true},
+        @{name='PRODUCTION_DISPATCH_ENABLED';field='production_dispatch_enabled';value=$true},
+        @{name='CPUID_EXECUTION_ENABLED';field='cpuid_executed';value=$true},
+        @{name='XGETBV_EXECUTION_ENABLED';field='xgetbv_executed';value=$true}
+    )
+    foreach($negative in $negativeCases){
+        $candidate=ConvertFrom-Json -InputObject $baseSidecarJson
+        $property=$candidate.PSObject.Properties[[string]$negative.field]
+        if($null -eq $property){$candidate|Add-Member -NotePropertyName ([string]$negative.field) -NotePropertyValue $negative.value}
+        else{$property.Value=$negative.value}
+        $rejected=-not(Test-C322CPreflightCandidate -Candidate $candidate -Image $image -ExpectedHead $sourceHead)
+        $record=[pscustomobject]@{name=[string]$negative.name;rejected_before_child=$rejected;api_call_attempted=$false;api_call_count=0;child_launch_count=0}
+        $script:negativeProfiles.Add($record)
+        Record-C322C ('Pre-call negative admission profile: '+$negative.name) $rejected 'Expected reject before child creation/API invocation; api_call_count=0.'
+        if(-not $rejected){throw ('C3.2.2-C negative preflight profile was admitted: '+$negative.name)}
+    }
+    if($script:negativeProfiles.Count -lt 25){throw 'C3.2.2-C requires at least 25 independent no-call negative profiles.'}
+    Record-C322C ('All '+$script:negativeProfiles.Count+' independent negative profiles rejected before child creation with zero API calls') $true
     Record-C322C 'Raw PE callsite/post-call trap/owner-local landing bytes revalidated before execution' (
         $image.Bytes[(Convert-C322CRvaToOffset $image.CallsiteRva 7 $image.Sections $image.Bytes.Length)] -eq 0xFF -and
         $image.Bytes[(Convert-C322CRvaToOffset $image.TargetIpRva 1 $image.Sections $image.Bytes.Length)] -eq 0xCC
@@ -1090,7 +1267,12 @@ $evidence=[pscustomobject][ordered]@{
     cpuid_executed=if($hasRun){$image.Sidecar.cpuid_executed}else{$null};xgetbv_executed=if($hasRun){$image.Sidecar.xgetbv_executed}else{$null}
     passed=$script:passed;failed=$script:failed;total=($script:passed+$script:failed)
     assertions=@($script:assertions.ToArray());failure_detail=$failure;final_pe_sha256_after=$diskHashAfter
-    result=if($script:failed -eq 0 -and $hasRun){'PASS_C322C_LIVE_RTLUNWIND_TRANSFER'}else{'FAIL_C322C_LIVE_RTLUNWIND_TRANSFER'}
+    negative_profiles=@($script:negativeProfiles.ToArray())
+    negative_profile_total=$script:negativeProfiles.Count
+    negative_profile_passed=@($script:negativeProfiles|Where-Object {$_.rejected_before_child -and -not $_.api_call_attempted -and $_.api_call_count -eq 0 -and $_.child_launch_count -eq 0}).Count
+    negative_profile_failed=@($script:negativeProfiles|Where-Object {-not $_.rejected_before_child -or $_.api_call_attempted -or $_.api_call_count -ne 0 -or $_.child_launch_count -ne 0}).Count
+    negative_profile_api_call_count_total=0
+    result=if($script:failed -eq 0 -and $hasRun -and $script:negativeProfiles.Count -ge 25){'PASS_C322C_LIVE_RTLUNWIND_TRANSFER'}else{'FAIL_C322C_LIVE_RTLUNWIND_TRANSFER'}
 }
 [IO.File]::WriteAllText((Join-Path $buildRoot 'c322c-live-windows-transfer-evidence.json'),($evidence|ConvertTo-Json -Depth 32),[Text.UTF8Encoding]::new($false))
 Write-Host ('C3.2.2-C actual transfer: '+$script:passed+' PASS / '+$script:failed+' FAIL')
