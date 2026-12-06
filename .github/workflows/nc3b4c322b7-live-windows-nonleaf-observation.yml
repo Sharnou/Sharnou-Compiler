@@ -896,18 +896,23 @@ jobs:
           $e=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json
           if($e.source_commit -cne $env:EXPECTED_SOURCE_SHA -or $e.result -cne 'PASS_C322C_LIVE_RTLUNWIND_TRANSFER' -or
              -not $e.runtime_api_executed -or -not $e.runtime_transfer_observed -or
-             $e.api_callsite_count -ne 1 -or $e.api_entry_count -ne 1 -or $e.landing_count -ne 1 -or
+             $e.api_callsite_count -ne 1 -or $e.api_invocation_count -ne 1 -or $e.landing_count -ne 1 -or
+             $e.api_entry_directly_observed -ne $false -or
+             $e.live_six_argument_binding.imported_api -cne 'KERNEL32.dll!RtlUnwindEx' -or
+             -not $e.live_six_argument_binding.iat_matches_export -or
+             $e.api_target_address -cne $e.live_six_argument_binding.api_target_address -or
              $e.post_call_normal_return_count -ne 0 -or $e.failed -ne 0 -or
              $e.borrowed_exception_record_modified_by_test_code -or $e.borrowed_context_record_modified_by_test_code -or
-             $e.borrowed_dispatcher_context_modified_by_test_code -or $e.cleanup_executed -or
+             $e.borrowed_dispatcher_context_modified_by_test_code -or $e.debugger_thread_context_modified_by_test_code -or
+             $e.set_thread_context_used_by_test_code -or $e.cleanup_executed -or
              $e.exception_object_lifecycle_enabled -or $e.production_dispatch_enabled -or $e.cpuid_executed -or $e.xgetbv_executed){
-              throw 'C3.2.2-C exact-once transfer evidence or safety boundary validation failed.'
+              throw 'C3.2.2-C exact-once call/transfer evidence or no-context-write safety boundary validation failed.'
           }
           if($e.final_pe_sha256 -cne $e.final_pe_sha256_after -or -not $e.child_supervised -or -not $e.child_memory_breakpoints_only -or $e.on_disk_pe_modified){
               throw 'C3.2.2-C child supervision or immutable on-disk PE evidence failed.'
           }
           "C3.2.2-C actual transfer assertions: $($e.passed)/$($e.total)" >> $env:GITHUB_STEP_SUMMARY
-          "RtlUnwindEx entries: $($e.api_entry_count); owner-local landing hits: $($e.landing_count)" >> $env:GITHUB_STEP_SUMMARY
+          "RtlUnwindEx imported callsite invocations: $($e.api_invocation_count); owner-local landing hits: $($e.landing_count)" >> $env:GITHUB_STEP_SUMMARY
           "Transfer PE SHA-256: $($e.final_pe_sha256)" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Upload exact-head B.2, A, C3.1, C3.0 and predecessor evidence
