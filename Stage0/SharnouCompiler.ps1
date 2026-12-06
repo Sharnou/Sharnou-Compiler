@@ -2406,6 +2406,13 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     $context.CodeStartOffset = $script:Code.Count
     $script:ActiveContext = $context
     Mark-CodeLabel -Label $functionObject.Label
+    if ($script:NativeSehC322CActualTransferTestEnabled -and
+        ([string]$functionObject.Name -ceq 'SharnouSehPersonalityNonleaf' -or
+         [string]$functionObject.Name -ceq [string]$script:NativeSehCallbackHelperSymbol)) {
+        # One-byte NOP marker permits a software-breakpoint observation without SetThreadContext,
+        # RIP rewinds, or single-step flag manipulation. INT3 advances RIP past this no-op.
+        Emit-Bytes -Bytes ([byte[]]@(0x90))
+    }
     Emit-Prologue -Context $context -Function $functionObject
     foreach ($statement in $functionObject.BodyStatements) { Emit-Statement -Statement $statement }
     $script:ActiveContext = $context; $script:TempDepth = 0
@@ -2481,6 +2488,13 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
         $returnValueSentinel = [UInt64]::Parse('534841524E4F5531',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
         Emit-Bytes -Bytes ([byte[]]@(0x49,0xB9))
         Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$returnValueSentinel))
+        $b4CallsiteMarkerOffset = -1
+        if ($script:NativeSehC322CActualTransferTestEnabled) {
+            # Break on a one-byte NOP immediately before the FF 15 call. After INT3,
+            # Windows has already advanced RIP to the real call instruction; no thread-context write is needed.
+            $b4CallsiteMarkerOffset = [int]$script:Code.Count
+            Emit-Bytes -Bytes ([byte[]]@(0x90))
+        }
         $b4CallsiteOffset = [int]$script:Code.Count
         Emit-CallIat -TargetRva ([UInt32]0x30A8) # existing C3.0 KERNEL32.dll!RtlUnwindEx IAT slot
         $postCallTrapOffset = -1
@@ -2516,6 +2530,7 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
             exception_record_load_offset=$exceptionRecordLoadOffset
             return_value_load_offset=$returnValueLoadOffset
             callsite_code_offset=$b4CallsiteOffset
+            callsite_marker_offset=$b4CallsiteMarkerOffset
             stack_restore_offset=$stackRestoreOffset
             exception_record_frame_slot=$exceptionSlot
             establisher_frame_frame_slot=$establisherSlot
@@ -3529,6 +3544,10 @@ if ($script:NativeSehC322CActualTransferTestEnabled) {
         [int]$c322c.unwind_reentry_guard.call_path_offset -le [int]$c322c.unwind_reentry_guard.skip_unwind_call_offset) {
         throw 'C3.2.2-C requires the unwind-reentry guard that prevents recursive RtlUnwindEx from an unwind-phase EHANDLER callback.'
     }
+    if ([int]$c322c.callsite_marker_offset -lt 0 -or
+        [int]$c322c.callsite_marker_offset + 1 -ne [int]$c322c.callsite_code_offset) {
+        throw 'C3.2.2-C requires a one-byte no-op observation marker immediately before the imported callsite.'
+    }
     $cLedger = Get-Content -LiteralPath $ownershipLedgerPath -Raw | ConvertFrom-Json
     $cFunctions = @($cLedger.functions)
     $cHelperRows = @($cFunctions | Where-Object { $_.function_id -ceq $c322c.owner_function_id -and $_.symbol -ceq 'SharnouSehCallbackHelper' })
@@ -3557,8 +3576,17 @@ if ($script:NativeSehC322CActualTransferTestEnabled) {
     }
     $cBytes = [IO.File]::ReadAllBytes($outputFullPath)
     $cCallFile = 0x400 + [int]$c322c.callsite_code_offset
+    $cMarkerFile = 0x400 + [int]$c322c.callsite_marker_offset
     $cTrapFile = 0x400 + [int]$c322c.post_call_trap_offset
     $cTargetIpFile = 0x400 + [int]$c322c.target_ip_lea_offset
+    if ($cMarkerFile -lt 0 -or $cMarkerFile -ge $cBytes.Length -or
+        $cBytes[$cMarkerFile] -ne 0x90 -or $cMarkerFile + 1 -ne $cCallFile) {
+        throw 'C3.2.2-C callsite observation marker is not a one-byte NOP immediately before FF 15.'
+    }
+    if ($cBytes[0x400 + [int]$cHelperRows[0].code_start_offset] -ne 0x90 -or
+        $cBytes[0x400 + [int]$cCallbackRows[0].code_start_offset] -ne 0x90) {
+        throw 'C3.2.2-C callback/helper entry markers must be one-byte NOPs before their prologues.'
+    }
     if ($cCallFile -lt 0 -or $cCallFile + 7 -gt $cBytes.Length -or
         $cBytes[$cCallFile] -ne 0xFF -or $cBytes[$cCallFile+1] -ne 0x15 -or $cBytes[$cTrapFile] -ne 0xCC) {
         throw 'C3.2.2-C raw callsite must be FF 15 disp32 followed immediately by the fail-closed normal-return INT3.'
@@ -3657,6 +3685,9 @@ if ($script:NativeSehC322CActualTransferTestEnabled) {
         selected_scope_index=[int]$script:NativeSehLandingContracts[0].selected_scope_index
         selected_catch_symbol=[string]$script:NativeSehLandingContracts[0].selected_catch_symbol
         selected_catch_function_id=[string]$script:NativeSehLandingContracts[0].selected_catch_function_id
+        callback_entry_marker_rva=[UInt32](0x1000+[int]$cCallbackRows[0].code_start_offset);callback_entry_marker_byte='90'
+        helper_entry_marker_rva=[UInt32](0x1000+[int]$cHelperRows[0].code_start_offset);helper_entry_marker_byte='90'
+        callsite_marker_rva=[UInt32](0x1000+[int]$c322c.callsite_marker_offset);callsite_marker_byte='90'
         callsite_rva=[UInt32]$cCallRva;callsite_code_offset=[int]$c322c.callsite_code_offset
         callsite_bytes_hex=([BitConverter]::ToString([byte[]]$cBytes[$cCallFile..($cCallFile+5)])).Replace('-','').ToLowerInvariant()
         iat_rva=[UInt32]$cIatRva;iat_slot_offset=0xA8;imported_dll='KERNEL32.dll';imported_symbol='RtlUnwindEx'
