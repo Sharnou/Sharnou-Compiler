@@ -195,7 +195,12 @@ export fn SharnouSehPersonalityNonleaf(
     if([int]$b4.helper_body_rsp_mod16 -ne 0 -or [int]$b4.pre_call_rsp_mod16 -ne 0 -or [int]$b4.function_entry_rsp_mod16 -ne 8 -or ([int]$b4.helper_pushed_nonvolatile_bytes+[int]$b4.helper_sub_allocation_bytes) -ne [int]$b4.helper_stack_delta_bytes){throw 'B.4 stack alignment derivation failed.'}
     if([string]$b4.call_instruction -cne 'FF 15 disp32 ; call qword ptr [rip+disp32]' -or
        [string]$b4.imported_dll -cne 'KERNEL32.dll' -or [string]$b4.imported_symbol -cne 'RtlUnwindEx' -or
-       [int]$b4.iat_slot_offset -ne 0xA8 -or [string]$b4.callsite_bytes_hex -notmatch '^ff15[a-f0-9]{8}$ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
+       [int]$b4.iat_slot_offset -ne 0xA8 -or [string]$b4.callsite_bytes_hex -notmatch '^ff15[a-f0-9]{8}$'){
+        throw 'B.4 call instruction, import symbol, IAT slot or raw callsite encoding is invalid.'
+    }
+
+    $cb=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
+    $hf=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
     $hl=@($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
     if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or [int]($hl[0].handler_flags) -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
     $callbackRow=$cb[0];$helperRow=$hf[0]
