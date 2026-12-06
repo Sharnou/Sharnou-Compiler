@@ -760,7 +760,7 @@ function Invoke-C322CDebuggedChild{
         [pscustomobject]@{Name='callsite';Rva=$Image.CallsiteRva;Byte=$Image.CallsiteByte}
     )
     $moduleBase=[UInt64]0;$moduleMatched=$false;$workerTid=[UInt32]0;$pidValue=[UInt32]0
-    $exitSeen=$false;$exitCode=[UInt32]::MaxValue;$first=$null;$appExceptionCount=0
+    $exitSeen=$false;$exitCode=[UInt32]::MaxValue;$first=$null;$appExceptionCount=0;$initialBp=$false
     $callback=$null;$helper=$null;$callObservation=$null;$landing=$null
     $counts=[ordered]@{callback_entry=0;helper_entry=0;callsite=0;api_single_step=0;landing=0;post_call_return=0}
     $awaitingApiEntry=$false;$callsiteRearmed=$false;$failureKind=''
@@ -828,7 +828,8 @@ function Invoke-C322CDebuggedChild{
                     }elseif(-not $chance){throw 'The original C3.2.2-C application exception reached second chance (transfer did not catch it).'}
                     else{$status=$dbgExceptionNotHandled}
                 }elseif($exCode -eq $exceptionBreakpoint){
-                    if(-not $moduleMatched){throw 'C3.2.2-C breakpoint occurred before target DLL load.'}
+                    if(-not $initialBp){$initialBp=$true;$row.initial_system_breakpoint=$true;$status=$dbgContinue}
+                    elseif(-not $moduleMatched){throw 'C3.2.2-C breakpoint occurred before target DLL load.'}
                     $siteName=$null
                     foreach($key in $patches.Keys){if(($moduleBase+[UInt64]$patches[$key].rva) -eq $exAddress){$siteName=$key;break}}
                     $landingAddress=$moduleBase+[UInt64]$Image.TargetIpRva
@@ -853,7 +854,7 @@ function Invoke-C322CDebuggedChild{
                         # Continue directly; do not rewrite the borrowed CONTEXT or alter RAX.
                         $status=$dbgContinue
                     }elseif($null -ne $siteName){
-                        $ctx=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip $exAddress -TrapMode NoChange
+                        $ctx=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip 0 -TrapMode NoChange
                         if($siteName -eq 'callback_entry'){
                             $counts.callback_entry++
                             if($counts.callback_entry -ne 1 -or ($ctx.rsp -band [UInt64]15) -ne 8){throw 'C3.2.2-C callback entry count/stack alignment mismatch.'}
@@ -902,6 +903,8 @@ function Invoke-C322CDebuggedChild{
                             $state=Read-B7BorrowedState $Native $ph $expectedException $expectedContext ([UInt64]::Parse($callback.dispatcher_context.Substring(2),[Globalization.NumberStyles]::HexNumber)
                             )
                             if(-not(Test-B7BorrowedStateStable $callback.borrowed $state)){throw 'C3.2.2-C borrowed ExceptionRecord/ContextRecord/DispatcherContext changed before API invocation.'}
+                            if(-not(Test-Path -LiteralPath $markerPath -PathType Leaf)){throw 'C3.2.2-C child marker must exist before the actual call.'}
+                            $marker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json
                             $callObservation=[pscustomobject]@{
                                 rcx=('0x{0:X16}' -f $ctx.rcx);rdx=('0x{0:X16}' -f $ctx.rdx);r8=('0x{0:X16}' -f $ctx.r8);r9=('0x{0:X16}' -f $ctx.r9)
                                 rsp=('0x{0:X16}' -f $ctx.rsp);rsp_mod16=[int]($ctx.rsp -band 15)
@@ -923,6 +926,7 @@ function Invoke-C322CDebuggedChild{
                             $patch=$patches[$siteName]
                             Set-RemoteCodeByte -Native $Native -ProcessHandle $ph -Address ([IntPtr][Int64]$patch.address) -Value ([byte]$patch.original_byte)
                             $patch.restored=$true
+                            $null=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip $exAddress -TrapMode NoChange
                         }
                         $row.breakpoint_site=$siteName
                         $status=$dbgContinue
@@ -987,7 +991,8 @@ function Record-C322C([string]$Name,[bool]$Success,[string]$Detail=''){
     $script:passed += [int]$Success
     if(-not $Success){$script:failed++}
     $script:assertions.Add([pscustomobject]@{name=$Name;result=if($Success){'PASS'}else{'FAIL'};detail=$Detail})
-    Write-Host ((if($Success){'PASS: '}else{'FAIL: '})+$Name)
+    $label=if($Success){'PASS: '}else{'FAIL: '}
+    Write-Host ($label+$Name)
 }
 $script:passed=0;$script:failed=0;$script:assertions=[Collections.Generic.List[object]]::new()
 $native=New-NativeMethods;$image=$null;$run=$null;$failure=''
