@@ -761,6 +761,8 @@ function Invoke-C322CDebuggedChild{
     )
     $moduleBase=[UInt64]0;$moduleMatched=$false;$workerTid=[UInt32]0;$pidValue=[UInt32]0
     $exitSeen=$false;$exitCode=[UInt32]::MaxValue;$first=$null;$appExceptionCount=0;$initialBp=$false
+    # StrictMode requires all debugger-event counters to be initialized before CLR debug events arrive.
+    $clrManagedExceptions=0;$clrNotifications=0
     $callback=$null;$helper=$null;$callObservation=$null;$landing=$null
     $counts=[ordered]@{callback_entry=0;helper_entry=0;callsite=0;api_single_step=0;landing=0;post_call_return=0}
     $awaitingApiEntry=$false;$callsiteRearmed=$false;$failureKind=''
