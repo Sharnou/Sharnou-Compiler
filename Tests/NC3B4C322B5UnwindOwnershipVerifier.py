@@ -135,6 +135,30 @@ def parse_pe(data: bytes | bytearray) -> dict[str, Any]:
             "raw_size": raw_size, "raw_pointer": raw_ptr,
             "characteristics": characteristics, "header_offset": off,
         })
+    # PE section RVA/raw ranges must be unambiguous. Check both the loader's
+    # virtual intervals and the actual on-disk byte intervals independently.
+    virtual_ranges = []
+    raw_ranges = []
+    for sec in sections:
+        require(sec["virtual_size"] > 0, "B5_PE_SECTION_EMPTY", f"{sec['name']} has zero VirtualSize")
+        require(sec["rva"] % section_alignment == 0,
+                "B5_PE_SECTION_RVA_ALIGNMENT", f"{sec['name']} RVA is not section aligned")
+        require(sec["raw_pointer"] % file_alignment == 0 and sec["raw_size"] % file_alignment == 0,
+                "B5_PE_SECTION_RAW_ALIGNMENT", f"{sec['name']} raw pointer/size is not file aligned")
+        virtual_end = sec["rva"] + ((sec["virtual_size"] + section_alignment - 1) // section_alignment) * section_alignment
+        require(virtual_end <= size_of_image,
+                "B5_PE_SECTION_VIRTUAL_BOUNDS", f"{sec['name']} exceeds SizeOfImage")
+        virtual_ranges.append((sec["rva"], virtual_end, sec["name"]))
+        if sec["raw_size"]:
+            raw_ranges.append((sec["raw_pointer"], sec["raw_pointer"] + sec["raw_size"], sec["name"]))
+    virtual_ranges.sort()
+    for previous, current in zip(virtual_ranges, virtual_ranges[1:]):
+        require(current[0] >= previous[1], "B5_PE_SECTION_RVA_OVERLAP",
+                f"{current[2]} virtual section overlaps {previous[2]}")
+    raw_ranges.sort()
+    for previous, current in zip(raw_ranges, raw_ranges[1:]):
+        require(current[0] >= previous[1], "B5_PE_SECTION_RAW_OVERLAP",
+                f"{current[2]} raw file range overlaps {previous[2]}")
     require(size_of_image > 0 and size_of_image % section_alignment == 0,
             "B5_PE_SIZE_OF_IMAGE", "SizeOfImage is invalid")
     return {
@@ -315,6 +339,10 @@ def validate(image: bytes | bytearray, ledger: dict[str, Any], link: dict[str, A
              manifest: dict[str, Any], unwind_binary: bytes) -> dict[str, Any]:
     pe = parse_pe(image)
     text = get_section(pe, ".text")
+    text_characteristics = int(text["characteristics"])
+    require(text_characteristics & 0x40000000 and text_characteristics & 0x20000000
+            and not (text_characteristics & 0x80000000),
+            "B5_PE_TEXT_PERMISSIONS", ".text must be readable/executable and not writable")
     pdata = check_section_readonly(pe, ".pdata")
     xdata = check_section_readonly(pe, ".xdata")
     require(pe["exception_rva"] == pdata["rva"], "B5_EXCEPTION_DIRECTORY_RVA",
