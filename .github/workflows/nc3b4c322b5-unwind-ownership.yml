@@ -595,14 +595,14 @@ jobs:
         id: b5_static_ownership
         shell: pwsh
         run: |
-          python .\\Tests\\NC3B4C322B5UnwindOwnershipVerifier.py
+          python .\Tests\NC3B4C322B5UnwindOwnershipVerifier.py
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
 
       - name: Qualify native Windows callback/helper RtlVirtualUnwind
         id: b5_windows_unwind
         shell: pwsh
         run: |
-          & .\\Tests\\Test-NC3B4C322B5WindowsRtlVirtualUnwind.ps1
+          & .\Tests\Test-NC3B4C322B5WindowsRtlVirtualUnwind.ps1
           if(-not $?) { exit 1 }
 
       - name: Validate closed B.5 evidence and source/PE hashes
@@ -611,7 +611,7 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check jsonschema==4.26.0
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
-          python .\\Tests\\Validate-NC3B4C322B5Evidence.py
+          python .\Tests\Validate-NC3B4C322B5Evidence.py
           if($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
 
       - name: Bind B.5 ownership/unwind evidence to exact head
@@ -621,7 +621,7 @@ jobs:
         run: |
           $actual=(git rev-parse HEAD).Trim().ToLowerInvariant()
           if($LASTEXITCODE -ne 0 -or $actual -cne $env:EXPECTED_SOURCE_SHA.ToLowerInvariant()){throw 'B.5 checkout differs from the exact workflow source SHA.'}
-          $build='.\\Build\\NC3B\\SEH4C323B4'
+          $build='.\Build\NC3B\SEH4C323B4'
           $dll=Join-Path $build 'SharnouSehRtlUnwindExStaging.dll'
           $static=Join-Path $build 'b5-unwind-ownership-static-evidence.json'
           $report=Join-Path $build 'b5-unwind-ownership-evidence.json'
