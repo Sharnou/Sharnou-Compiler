@@ -896,8 +896,11 @@ jobs:
           $e=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json
           if($e.source_commit -cne $env:EXPECTED_SOURCE_SHA -or $e.result -cne 'PASS_C322C_LIVE_RTLUNWIND_TRANSFER' -or
              -not $e.runtime_api_executed -or -not $e.runtime_transfer_observed -or
-             $e.api_callsite_count -ne 1 -or $e.api_invocation_count -ne 1 -or $e.landing_count -ne 1 -or
+             $e.api_callsite_count -ne 1 -or $e.api_invocation_count -ne 1 -or $e.api_call_attempted -ne $true -or
+             $e.api_call_count -ne 1 -or $e.api_call_returned_normally -ne $false -or $e.landing_count -ne 1 -or
              $e.api_entry_directly_observed -ne $false -or
+             -not $e.worker_thread_completed -or -not $e.child_host_completed -or
+             $e.child_host_exit_code -cne '0x00000000' -or
              $e.live_six_argument_binding.imported_api -cne 'KERNEL32.dll!RtlUnwindEx' -or
              -not $e.live_six_argument_binding.iat_matches_export -or
              $e.api_target_address -cne $e.live_six_argument_binding.api_target_address -or

@@ -172,6 +172,9 @@ function Invoke-ChildMode {
         transfer_child_mode = [bool]$TransferChildMode
         worker_thread_completed = $false
         worker_thread_exit_code_hex = ''
+        worker_wait_result = ''
+        child_host_completed = $false
+        child_host_exit_code = ''
         raise_invocation_requested = (-not $NoRaise)
         pointer_lifetime = 'CHILD_ADDRESS_SPACE_ONLY_INVALID_AFTER_PROCESS_EXIT'
     }
@@ -1209,7 +1212,8 @@ function Invoke-C322CDebuggedChild{
         $markerSnapshot=$marker
         foreach($name in @('callback_entry','helper_entry','callsite','landing')){if([int]$counts[$name] -ne 1){throw ('C3.2.2-C exact-once count failed: '+$name)}}
         if($counts.post_call_return -ne 0 -or $exitCode -ne 0 -or -not $marker.worker_thread_completed -or
-           $marker.worker_wait_result -cne '0x00000000' -or $marker.transfer_child_mode -ne $true -or
+           $marker.worker_wait_result -cne '0x00000000' -or -not $marker.child_host_completed -or
+           $marker.child_host_exit_code -cne '0x00000000' -or $marker.transfer_child_mode -ne $true -or
            @($patches.Values|Where-Object {$_.restored -ne $true}).Count -ne 0){
             throw 'C3.2.2-C final child completion/normal-return trap/breakpoint-restoration contract failed.'
         }
@@ -1388,6 +1392,10 @@ try{
         $run.callsite.iat_matches_export -eq $true -and $run.callsite.api_target_address -ceq $run.marker.rtlunwindex_export_hex -and
         $run.callsite.marker_rip -ceq ('0x{0:X16}' -f ([UInt64]::Parse($run.marker.module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)+[UInt64]$image.CallsiteRva))
     )
+    Record-C322C 'Exactly one imported RtlUnwindEx call produced one owner-local OS landing and no normal return' (
+        $run.counts.callsite -eq 1 -and $run.counts.landing -eq 1 -and $run.counts.post_call_return -eq 0 -and
+        $run.callsite.imported_api -ceq 'KERNEL32.dll!RtlUnwindEx' -and $run.callsite.iat_matches_export -eq $true
+    )
     Record-C322C 'OS-mediated transfer reached the exact owner-local TargetIp with measured TargetFrame-0x20 RSP exactly once' (
         $run.counts.landing -eq 1 -and $run.landing.rax -ceq '0x534841524E4F5531' -and
         $run.landing.rsp -ceq $run.landing.expected_rsp -and
@@ -1432,6 +1440,9 @@ $evidence=[pscustomobject][ordered]@{
     final_pe_sha256=if($null -ne $image){$image.Sha256}else{''}
     final_pe_bytes=if($null -ne $image){[Int64](Get-Item -LiteralPath $image.Path).Length}else{0}
     runtime_api_invocation_enabled=$true;runtime_api_executed=($null -ne $runCounts.callsite -and $runCounts.callsite -eq 1 -and $null -ne $runCounts.landing -and $runCounts.landing -eq 1)
+    api_call_attempted=($null -ne $runCounts.callsite -and $runCounts.callsite -eq 1)
+    api_call_count=if($null -ne $runCounts.callsite){$runCounts.callsite}else{0}
+    api_call_returned_normally=($null -ne $runCounts.post_call_return -and $runCounts.post_call_return -gt 0)
     runtime_transfer_observed=($null -ne $runCounts.landing -and $runCounts.landing -eq 1)
     api_callsite_count=if($null -ne $runCounts.callsite){$runCounts.callsite}else{0}
     api_invocation_count=if($null -ne $runCounts.callsite){$runCounts.callsite}else{0}
@@ -1439,11 +1450,15 @@ $evidence=[pscustomobject][ordered]@{
     landing_count=if($null -ne $runCounts.landing){$runCounts.landing}else{0}
     post_call_normal_return_count=if($hasRun){$runCounts.post_call_return}else{0}
     callback=$runCallback;helper=$runHelper;live_six_argument_binding=$runCallsite;landing=$runLanding
-    child_exit_code=if($hasRun){$run.exit_code}elseif($null -ne $debugFailure -and $debugFailure.process_exit_seen){$debugFailure.process_exit_code}else{''};worker_thread_exit_code=if($hasRun){$run.worker_thread_exit_code_hex}else{''}
+    child_exit_code=if($hasRun){$run.exit_code}elseif($null -ne $debugFailure -and $debugFailure.process_exit_seen){$debugFailure.process_exit_code}else{''}
+    worker_thread_exit_code=if($hasRun){$run.worker_thread_exit_code_hex}elseif($null -ne $debugFailure){$debugFailure.worker_thread_exit_code}else{''}
+    worker_thread_completed=if($hasRun){$run.worker_thread_completed}elseif($null -ne $debugFailure -and $null -ne $debugFailure.marker_snapshot){$debugFailure.marker_snapshot.worker_thread_completed}else{$false}
+    child_host_completed=if($hasRun){$run.marker.child_host_completed}elseif($null -ne $debugFailure -and $null -ne $debugFailure.marker_snapshot){$debugFailure.marker_snapshot.child_host_completed}else{$false}
+    child_host_exit_code=if($hasRun){$run.marker.child_host_exit_code}elseif($null -ne $debugFailure -and $null -ne $debugFailure.marker_snapshot){$debugFailure.marker_snapshot.child_host_exit_code}else{''}
     child_supervised=if($hasRun){$run.process_supervised_by_parent}elseif($null -ne $debugFailure){$debugFailure.parent_supervisor_owned_process}else{$false}
     child_memory_breakpoints_only=if($hasRun){$run.child_memory_breakpoints_only}elseif($null -ne $debugFailure){$debugFailure.target_image_remote_breakpoint_mutation_only}else{$false}
     on_disk_pe_modified=if($null -ne $image){($diskHashBefore -cne $diskHashAfter)}else{$null}
-    debugger_failure_diagnostics=$debugFailure
+    debugger_failure_diagnostics=if($hasRun){$null}else{$debugFailure}
     borrowed_exception_record_modified_by_test_code=if($hasRun -or $null -ne $runCallback){$false}else{$null}
     borrowed_context_record_modified_by_test_code=if($hasRun -or $null -ne $runCallback){$false}else{$null}
     borrowed_dispatcher_context_modified_by_test_code=if($hasRun -or $null -ne $runCallback){$false}else{$null}
