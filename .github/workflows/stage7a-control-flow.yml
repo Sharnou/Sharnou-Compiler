@@ -11,7 +11,7 @@ on:
 
 jobs:
   windows-stage7a:
-    runs-on: windows-latest
+    runs-on: windows-2025
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,17 +22,25 @@ jobs:
           $files = Get-ChildItem -Recurse -File | Where-Object {
             $_.Extension -in @('.ps1', '.sharnou', '.md', '.yml')
           }
+          $utf8Strict = [Text.UTF8Encoding]::new($false, $true)
           foreach ($file in $files) {
             $bytes = [IO.File]::ReadAllBytes($file.FullName)
             if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
               throw "UTF-8 BOM is not allowed: $($file.FullName)"
             }
-            foreach ($byte in $bytes) {
-              if ($byte -gt 127) { throw "Non-ASCII byte found: $($file.FullName)" }
+            try {
+              [void]$utf8Strict.GetString($bytes)
+            } catch {
+              throw "File is not valid UTF-8: $($file.FullName)"
+            }
+            if ($file.Extension -in @('.ps1', '.sharnou', '.yml')) {
+              foreach ($byte in $bytes) {
+                if ($byte -gt 127) { throw "Non-ASCII source byte found: $($file.FullName)" }
+              }
             }
           }
-          Write-Host "PASS: ASCII source and UTF-8 without BOM."
+          Write-Host "PASS: UTF-8 documents and ASCII executable sources without BOM."
 
       - name: Run native compiler control-flow tests
         shell: powershell
-        run: .\Test.ps1
+        run: .\Test.ps1 -RequireNativeRuntime
