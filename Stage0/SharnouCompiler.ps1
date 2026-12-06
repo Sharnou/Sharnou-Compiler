@@ -3584,9 +3584,13 @@ if ($script:NativeSehC322CActualTransferTestEnabled) {
         $cBytes[$cMarkerFile] -ne 0x90 -or $cMarkerFile + 1 -ne $cCallFile) {
         throw 'C3.2.2-C callsite observation marker is not a one-byte NOP immediately before FF 15.'
     }
-    if ($cBytes[0x400 + [int]$cHelperRows[0].code_start_offset] -ne 0x90 -or
-        $cBytes[0x400 + [int]$cCallbackRows[0].code_start_offset] -ne 0x90) {
-        throw 'C3.2.2-C callback/helper entry markers must be one-byte NOPs before their prologues.'
+    $cHelperEntryFile = 0x400 + [int]$cHelperRows[0].code_start_offset
+    $cCallbackEntryFile = 0x400 + [int]$cCallbackRows[0].code_start_offset
+    $cHelperMarkerFile = 0x400 + [int]$cHelperRows[0].prologue_end_offset
+    $cCallbackMarkerFile = 0x400 + [int]$cCallbackRows[0].prologue_end_offset
+    if ($cBytes[$cHelperEntryFile] -ne 0x55 -or $cBytes[$cCallbackEntryFile] -ne 0x55 -or
+        $cBytes[$cHelperMarkerFile] -ne 0x90 -or $cBytes[$cCallbackMarkerFile] -ne 0x90) {
+        throw 'C3.2.2-C callback/helper must preserve PUSH RBP at true function entry and place NOP markers at the first body instruction.'
     }
     if ($cCallFile -lt 0 -or $cCallFile + 7 -gt $cBytes.Length -or
         $cBytes[$cCallFile] -ne 0xFF -or $cBytes[$cCallFile+1] -ne 0x15 -or $cBytes[$cTrapFile] -ne 0xCC) {
