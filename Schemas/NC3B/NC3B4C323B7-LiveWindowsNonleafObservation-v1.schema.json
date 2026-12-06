@@ -544,7 +544,8 @@
             "rsp",
             "rbp",
             "rsp_mod16",
-            "qword_homes"
+            "qword_homes",
+            "borrowed"
           ],
           "properties": {
             "rsp": {
