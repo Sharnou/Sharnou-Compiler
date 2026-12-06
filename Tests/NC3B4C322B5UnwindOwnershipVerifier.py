@@ -593,7 +593,7 @@ def validate(image: bytes | bytearray, ledger: dict[str, Any], link: dict[str, A
             "B5_B4_QUARANTINE_TARGET", "B.4 branch-around target differs from recorded resume offset")
     call_file = int(text["raw_pointer"]) + call_offset
     call_bytes = bytes(image[call_file:call_file + 6])
-    require(len(call_bytes) == 6 and call_bytes[:2] == b"\\xFF\\x15",
+    require(len(call_bytes) == 6 and call_bytes[:2] == b"\xFF\x15",
             "B5_B4_CALLSITE_ENCODING", "B.4 callsite is not FF 15 disp32")
     call_rva = int(text["rva"]) + call_offset
     iat_rva = call_rva + 6 + struct.unpack_from("<i", call_bytes, 2)[0]
