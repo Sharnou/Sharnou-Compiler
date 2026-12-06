@@ -348,6 +348,9 @@ def validate(image: bytes | bytearray, ledger: dict[str, Any], link: dict[str, A
             "B5_XDATA_SHA_MISMATCH", ".xdata SHA-256 differs from link map")
     require(len(unwind_binary) == len(xdata_bytes) and unwind_binary == xdata_bytes,
             "B5_XDATA_SIDECAR_MISMATCH", "final .xdata differs from pre-link UNWIND_INFO binary payload")
+    require(len(unwind_binary) == int(manifest["binary_size_bytes"])
+            and sha256_bytes(unwind_binary) == manifest["binary_sha256"],
+            "B5_ENCODER_BINARY_HASH", "encoder binary size/SHA-256 differs from manifest")
 
     # The B.3B manifest predates image integration; its false pe_* fields are
     # intentional. The final linked PE is authoritative and separately bound by
@@ -428,6 +431,8 @@ def validate(image: bytes | bytearray, ledger: dict[str, Any], link: dict[str, A
         require(int(row["unwind_rva"]) == int(lm["unwind_rva"]),
                 "B5_LINKMAP_PDATA_MISMATCH",
                 f"{lm['symbol']} .pdata UnwindInfoAddress differs from post-link map")
+        require(int(lm.get("handler_flags", 0)) == int(record.get("handler_flags", 0)),
+                "B5_LINKMAP_HANDLER_FLAGS", f"{lm['symbol']} link-map handler flags differ from UNWIND_INFO")
         require(str(lm["symbol"]) == str(fn["symbol"]) == str(record["symbol"])
                 and lm["kind"] == "nonleaf",
                 "B5_FUNCTION_IDENTITY_MISMATCH", f"function identity/kind mismatch for {function_id}")
@@ -711,8 +716,33 @@ def mutation_tests(image: bytes, ledger: dict[str, Any], link: dict[str, Any],
         link_mutant = copy.deepcopy(link)
         manifest_mutant = copy.deepcopy(manifest)
         mutate(mutant, ledger_mutant, link_mutant, manifest_mutant)
+        # Re-bind outer checksums and mirrored pre-link records after the single
+        # mutation. This ensures each fixture reaches its intended invariant
+        # instead of being rejected merely because a containing hash went stale.
+        pe_mut = parse_pe(mutant)
+        pdata_mut = get_section(pe_mut, ".pdata")
+        xdata_mut = get_section(pe_mut, ".xdata")
+        pdata_bytes_mut = bytes(mutant[pdata_mut["raw_pointer"]:pdata_mut["raw_pointer"] + pdata_mut["virtual_size"]])
+        xdata_bytes_mut = bytes(mutant[xdata_mut["raw_pointer"]:xdata_mut["raw_pointer"] + xdata_mut["virtual_size"]])
+        link_mutant["pe_sha256"] = sha256_bytes(mutant)
+        link_mutant["pdata_section"]["sha256"] = sha256_bytes(pdata_bytes_mut)
+        link_mutant["runtime_function_table_sha256"] = sha256_bytes(pdata_bytes_mut)
+        link_mutant["xdata_section"]["sha256"] = sha256_bytes(xdata_bytes_mut)
+        link_mutant["unwind_payload_sha256"] = sha256_bytes(xdata_bytes_mut)
+        binary_mutant = xdata_bytes_mut
+        manifest_mutant["binary_sha256"] = sha256_bytes(binary_mutant)
+        manifest_mutant["binary_size_bytes"] = len(binary_mutant)
+        for record_mutant in manifest_mutant["records"]:
+            off = int(record_mutant["sidecar_offset"])
+            size = int(record_mutant["record_size_bytes"])
+            record_slice = binary_mutant[off:off + size]
+            record_mutant["unwind_info_hex"] = record_slice.hex()
+            record_mutant["unwind_info_sha256"] = sha256_bytes(record_slice)
+            link_entry = next(entry for entry in link_mutant["functions"]
+                              if entry["function_id"] == record_mutant["function_id"])
+            link_entry["unwind_sha256"] = record_mutant["unwind_info_sha256"]
         try:
-            validate(mutant, ledger_mutant, link_mutant, manifest_mutant, unwind_binary)
+            validate(mutant, ledger_mutant, link_mutant, manifest_mutant, binary_mutant)
         except B5Error as exc:
             require(exc.code == expected_code, "B5_MUTATION_WRONG_REASON",
                     f"{name}: expected {expected_code}, got {exc.code}: {exc.message}")
