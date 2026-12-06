@@ -198,11 +198,11 @@ jobs:
         id: stage7a_entrypoints
         shell: pwsh
         run: |
-          & .\\Build.ps1
+          & .\Build.ps1
           if(-not $?) { exit 1 }
-          & .\\Test.ps1 -RequireNativeRuntime
+          & .\Test.ps1 -RequireNativeRuntime
           if(-not $?) { exit 1 }
-          & .\\Run.ps1 -RequireWindowsRuntime
+          & .\Run.ps1 -RequireWindowsRuntime
           if(-not $?) { exit 1 }
 
       - name: Preserve NC.3B.3B unwind encoder regression
