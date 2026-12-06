@@ -242,7 +242,8 @@ export fn SharnouSehPersonalityNonleaf(
     if($bytes[$landingOff] -ne 0xCC -or $target -lt [UInt32]$side.target_frame_owner_begin_rva -or $target -ge [UInt32]$side.target_frame_owner_end_rva){throw 'TargetIp is not the owner-local C3.2.2-A landing INT3.'}
     Record-Result 'TargetIp resolves to the C3.2.2-A owner-local landing sentinel' $true
     if([int]$side.argument_count -ne 6 -or [int]$side.call_area_allocation_bytes -ne 48 -or [int]$side.shadow_space_bytes -ne 32 -or [int]$side.stack_argument_offsets[0] -ne 0x20 -or [int]$side.stack_argument_offsets[1] -ne 0x28 -or [int]$side.pre_call_rsp_mod16 -ne 0){throw 'Six-argument stack frame or alignment incorrect.'}
-    Record-Result 'Six-argument ABI, shadow space, stack args and pre-call alignment proven' $true
+    if([int]$side.landing_rsp_from_establisher_frame_bytes -ne -32 -or [int]$side.landing_shadow_space_begin_delta_from_establisher_frame -ne -64 -or [int]$side.landing_shadow_space_end_delta_from_establisher_frame -ne -32){throw 'C3.2.2-C target-frame landing RSP/shadow-area relation differs from the measured Windows AMD64 continuation contract.'}
+    Record-Result 'Six-argument ABI, pre-call alignment and measured TargetFrame-0x20 landing contract proven' $true
     $negative=Join-Path $build 'negative-c322c-no-prerequisites.dll';if(Test-Path $negative){Remove-Item $negative -Force};$neg=$false;$diag=''
     try{& $compiler -Source $sourcePath -Output $negative -OutputKind DynamicLibrary -EnableNativeSehC322CActualTransferTest -UnwindHandlerMapPath $handlerMapPath -UnwindScopeMapPath $scopeMapPath}catch{$neg=$true;$diag=[string]$_.Exception.Message}
     if(-not $neg -or -not $diag.Contains('-EnableNativeSehC322CActualTransferTest requires the complete B.1-B.7/C3.0/C3.1/C3.2.2-A callback/helper profile') -or (Test-Path $negative)){throw 'Partial/unauthorized C3.2.2-C profile was not rejected before output.'}
