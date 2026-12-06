@@ -71,8 +71,6 @@ function New-NativeMethods {
         [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([UInt32],[bool],[UInt32]),$cc,[Runtime.InteropServices.CharSet]::None)
     $methods += $builder.DefinePInvokeMethod('GetThreadContext','kernel32.dll','GetThreadContext',$attributes,
         [Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr],[IntPtr]),$cc,[Runtime.InteropServices.CharSet]::None)
-    $methods += $builder.DefinePInvokeMethod('SetThreadContext','kernel32.dll','SetThreadContext',$attributes,
-        [Reflection.CallingConventions]::Standard,[bool],[Type[]]@([IntPtr],[IntPtr]),$cc,[Runtime.InteropServices.CharSet]::None)
     $methods += $builder.DefinePInvokeMethod('VirtualAlloc','kernel32.dll','VirtualAlloc',$attributes,
         [Reflection.CallingConventions]::Standard,[IntPtr],[Type[]]@([IntPtr],[UIntPtr],[UInt32],[UInt32]),$cc,[Runtime.InteropServices.CharSet]::None)
     $methods += $builder.DefinePInvokeMethod('VirtualProtect','kernel32.dll','VirtualProtect',$attributes,
@@ -545,53 +543,25 @@ function Read-RemoteBytes {
     }
 }
 
-function Invoke-ThreadContextUpdate {
-    param(
-        [Type]$Native,[UInt32]$ThreadId,[UInt64]$ExpectedRip,
-        [UInt64]$NewRip,[ValidateSet('EnableTrap','DisableTrap','NoChange')][string]$TrapMode,
-        [switch]$SetRax,[UInt64]$NewRax=0
-    )
+function Read-C322CThreadContext {
+    param([Type]$Native,[UInt32]$ThreadId)
     $thread=[IntPtr]::Zero;$raw=[IntPtr]::Zero
     try{
-        $thread=[IntPtr]$Native.GetMethod('OpenThread').Invoke($null,[object[]]@([UInt32]0x18,$false,$ThreadId))
-        if($thread -eq [IntPtr]::Zero){throw 'OpenThread(THREAD_GET_CONTEXT|THREAD_SET_CONTEXT) failed for the debug-event thread.'}
+        $thread=[IntPtr]$Native.GetMethod('OpenThread').Invoke($null,[object[]]@([UInt32]0x8,$false,$ThreadId))
+        if($thread -eq [IntPtr]::Zero){throw 'OpenThread(THREAD_GET_CONTEXT) failed for the debug-event thread.'}
         $raw=[Runtime.InteropServices.Marshal]::AllocHGlobal(1248)
         $misalignment=[int]($raw.ToInt64() -band 15)
         $context=if($misalignment -eq 0){$raw}else{[IntPtr]::Add($raw,16-$misalignment)}
-        for($i=0;$i -lt 1232;$i++){[Runtime.InteropServices.Marshal]::WriteByte($context,$i,0)}
+        for($k=0;$k -lt 1232;$k++){[Runtime.InteropServices.Marshal]::WriteByte($context,$k,0)}
         [Runtime.InteropServices.Marshal]::WriteInt32($context,48,0x00100003)
         $ok=[bool]$Native.GetMethod('GetThreadContext').Invoke($null,[object[]]@($thread,$context))
         if(-not $ok){throw 'GetThreadContext failed for the debugger-suspended child thread.'}
-        $rip=Read-U64FromBuffer $context 248;$rax=Read-U64FromBuffer $context 120
-        $rcx=Read-U64FromBuffer $context 128;$rdx=Read-U64FromBuffer $context 136
-        $rsp=Read-U64FromBuffer $context 152;$rbp=Read-U64FromBuffer $context 160
-        $r8=Read-U64FromBuffer $context 184;$r9=Read-U64FromBuffer $context 192
-        $eflags=Read-U32FromBuffer $context 68
-        if($ExpectedRip -ne 0 -and $rip -ne $ExpectedRip){
-            throw ('x64 CONTEXT RIP mismatch: received 0x{0:X16}; expected 0x{1:X16}.' -f $rip,$ExpectedRip)
-        }
-        $updatedEflags=[UInt32]$eflags
-        if($NewRip -ne [UInt64]0){[Runtime.InteropServices.Marshal]::WriteInt64($context,248,[Int64]$NewRip)}
-        if($SetRax){[Runtime.InteropServices.Marshal]::WriteInt64($context,120,[Int64]$NewRax)}
-        if($TrapMode -eq 'EnableTrap'){
-            $updatedEflags=[UInt32]($eflags -bor [UInt32]0x100)
-            [Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]$updatedEflags)
-        }elseif($TrapMode -eq 'DisableTrap'){
-            $mask=[UInt32]::Parse('FFFFFEFF',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
-            $updatedEflags=[UInt32]($eflags -band $mask)
-            [Runtime.InteropServices.Marshal]::WriteInt32($context,68,[int]$updatedEflags)
-        }
-        $setSucceeded=$false
-        if($TrapMode -ne 'NoChange' -or $NewRip -ne [UInt64]0 -or $SetRax){
-            $setSucceeded=[bool]$Native.GetMethod('SetThreadContext').Invoke($null,[object[]]@($thread,$context))
-            if(-not $setSucceeded){throw 'SetThreadContext failed while rewinding the debugger-owned child instruction pointer.'}
-        }
         return [pscustomobject]@{
-            rip=$rip;rax=$rax;rcx=$rcx;rdx=$rdx;r8=$r8;r9=$r9;rsp=$rsp;rbp=$rbp
-            eflags=$eflags;updated_eflags=$updatedEflags
-            trap_flag_requested=($TrapMode -eq 'EnableTrap');set_context_succeeded=$setSucceeded
-            context_flags='0x00100003';context_size=1232;context_alignment=16
-            debugger_rax_override=([bool]$SetRax);debugger_rax_value=if($SetRax){$NewRax}else{$null}
+            rip=(Read-U64FromBuffer $context 248);rax=(Read-U64FromBuffer $context 120)
+            rcx=(Read-U64FromBuffer $context 128);rdx=(Read-U64FromBuffer $context 136)
+            rsp=(Read-U64FromBuffer $context 152);rbp=(Read-U64FromBuffer $context 160)
+            r8=(Read-U64FromBuffer $context 184);r9=(Read-U64FromBuffer $context 192)
+            context_flags='0x00100003';context_size=1232;context_alignment=16;access_mask='THREAD_GET_CONTEXT_ONLY'
         }
     }finally{
         if($thread -ne [IntPtr]::Zero){$null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($thread))}
@@ -708,19 +678,21 @@ function Read-C322CImageMetadata{
     $idata=@($sections|Where-Object Name -ceq '.idata')
     if($idata.Count -ne 1){throw 'C3.2.2-C requires exactly one .idata section.'}
     $idata=$idata[0]
-    $callRva=[UInt32]$side.callsite_rva;$landingRva=[UInt32]$side.target_ip_rva
-    $postRva=[UInt32]$side.post_call_trap_rva;$callbackRva=[UInt32]$side.callback_begin_rva
-    $helperRva=[UInt32]$side.owner_begin_rva
+    $callRva=[UInt32]$side.callsite_rva;$callMarkerRva=[UInt32]$side.callsite_marker_rva
+    $landingRva=[UInt32]$side.target_ip_rva;$postRva=[UInt32]$side.post_call_trap_rva
+    $callbackRva=[UInt32]$side.callback_begin_rva;$helperRva=[UInt32]$side.owner_begin_rva
     $callOff=Convert-C322CRvaToOffset $callRva 7 $sections $bytes.Length
+    $callMarkerOff=Convert-C322CRvaToOffset $callMarkerRva 1 $sections $bytes.Length
     $landingOff=Convert-C322CRvaToOffset $landingRva 1 $sections $bytes.Length
     $postOff=Convert-C322CRvaToOffset $postRva 1 $sections $bytes.Length
     $callbackOff=Convert-C322CRvaToOffset $callbackRva 1 $sections $bytes.Length
     $helperOff=Convert-C322CRvaToOffset $helperRva 1 $sections $bytes.Length
-    if($bytes[$callOff] -ne 0xFF -or $bytes[$callOff+1] -ne 0x15 -or $bytes[$postOff] -ne 0xCC -or $bytes[$landingOff] -ne 0xCC){
+    if($bytes[$callOff] -ne 0xFF -or $bytes[$callOff+1] -ne 0x15 -or $bytes[$callOff+6] -ne 0xCC -or $bytes[$postOff] -ne 0xCC -or $bytes[$landingOff] -ne 0xCC){
         throw 'C3.2.2-C call/post-return/landing opcodes differ from the statically accepted raw-PE contract.'
     }
-    if($callbackRva -eq 0 -or $helperRva -eq 0 -or $bytes[$callbackOff] -eq 0xCC -or $bytes[$helperOff] -eq 0xCC){
-        throw 'C3.2.2-C callback/helper instrumentable entry bytes are invalid.'
+    if($callMarkerRva + 1 -ne $callRva -or $bytes[$callMarkerOff] -ne 0x90 -or
+       $callbackRva -eq 0 -or $helperRva -eq 0 -or $bytes[$callbackOff] -ne 0x90 -or $bytes[$helperOff] -ne 0x90){
+        throw 'C3.2.2-C callback/helper/callsite NOP observation marker contract is invalid.'
     }
     if([int]$side.argument_count -ne 6 -or [int]$side.call_area_allocation_bytes -ne 48 -or
        [int]$side.pre_call_rsp_mod16 -ne 0 -or [int]$side.stack_argument_offsets[0] -ne 0x20 -or
@@ -733,6 +705,7 @@ function Read-C322CImageMetadata{
         CallbackRva=$callbackRva;CallbackByte=[byte]$bytes[$callbackOff]
         HelperRva=$helperRva;HelperByte=[byte]$bytes[$helperOff]
         CallsiteRva=$callRva;CallsiteByte=[byte]$bytes[$callOff]
+        CallsiteMarkerRva=$callMarkerRva;CallsiteMarkerByte=[byte]$bytes[$callMarkerOff]
         TargetIpRva=$landingRva;TargetIpByte=[byte]$bytes[$landingOff]
         PostCallRva=$postRva;PostCallByte=[byte]$bytes[$postOff]
         Sidecar=$side;BuildEvidence=$build
@@ -757,15 +730,15 @@ function Invoke-C322CDebuggedChild{
     $sites=@(
         [pscustomobject]@{Name='callback_entry';Rva=$Image.CallbackRva;Byte=$Image.CallbackByte},
         [pscustomobject]@{Name='helper_entry';Rva=$Image.HelperRva;Byte=$Image.HelperByte},
-        [pscustomobject]@{Name='callsite';Rva=$Image.CallsiteRva;Byte=$Image.CallsiteByte}
+        [pscustomobject]@{Name='callsite';Rva=$Image.CallsiteMarkerRva;Byte=$Image.CallsiteMarkerByte}
     )
     $moduleBase=[UInt64]0;$moduleMatched=$false;$workerTid=[UInt32]0;$pidValue=[UInt32]0
     $exitSeen=$false;$exitCode=[UInt32]::MaxValue;$first=$null;$appExceptionCount=0;$initialBp=$false
     # StrictMode requires all debugger-event counters to be initialized before CLR debug events arrive.
     $clrManagedExceptions=0;$clrNotifications=0
     $callback=$null;$helper=$null;$callObservation=$null;$landing=$null
-    $counts=[ordered]@{callback_entry=0;helper_entry=0;callsite=0;api_single_step=0;landing=0;post_call_return=0}
-    $awaitingApiEntry=$false;$callsiteRearmed=$false;$failureKind=''
+    $counts=[ordered]@{callback_entry=0;helper_entry=0;callsite=0;landing=0;post_call_return=0}
+    $failureKind=''
     $deadline=[DateTime]::UtcNow.AddSeconds(180)
     try{
         for($i=0;$i -lt 104;$i++){[Runtime.InteropServices.Marshal]::WriteByte($startup,$i,0)}
