@@ -197,7 +197,11 @@
             "callback_establisher_frame",
             "callback_context_record",
             "callback_dispatcher_context",
-            "entry_rsp_mod16"
+            "entry_rsp_mod16",
+            "dispatcher_context_context_record_bytes",
+            "dispatcher_context_context_record_sha256",
+            "dispatcher_context_context_record_rip",
+            "dispatcher_context_context_record_rsp"
           ],
           "properties": {
             "exception_record_pointer": {
@@ -327,6 +331,21 @@
             },
             "entry_rsp_mod16": {
               "const": 8
+            },
+            "dispatcher_context_context_record_bytes": {
+              "const": 1232
+            },
+            "dispatcher_context_context_record_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "dispatcher_context_context_record_rip": {
+              "type": "string",
+              "pattern": "^0x[0-9A-F]{16}$"
+            },
+            "dispatcher_context_context_record_rsp": {
+              "type": "string",
+              "pattern": "^0x[0-9A-F]{16}$"
             }
           }
         },
@@ -423,7 +442,11 @@
                 "dispatcher_language_handler",
                 "dispatcher_handler_data",
                 "dispatcher_history_table",
-                "dispatcher_scope_index"
+                "dispatcher_scope_index",
+                "dispatcher_context_context_record_bytes",
+                "dispatcher_context_context_record_sha256",
+                "dispatcher_context_context_record_rip",
+                "dispatcher_context_context_record_rsp"
               ],
               "properties": {
                 "exception_record_pointer": {
@@ -534,6 +557,21 @@
                 "dispatcher_scope_index": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "dispatcher_context_context_record_bytes": {
+                  "const": 1232
+                },
+                "dispatcher_context_context_record_sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "dispatcher_context_context_record_rip": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_context_context_record_rsp": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
                 }
               }
             }
@@ -600,7 +638,11 @@
                 "dispatcher_language_handler",
                 "dispatcher_handler_data",
                 "dispatcher_history_table",
-                "dispatcher_scope_index"
+                "dispatcher_scope_index",
+                "dispatcher_context_context_record_bytes",
+                "dispatcher_context_context_record_sha256",
+                "dispatcher_context_context_record_rip",
+                "dispatcher_context_context_record_rsp"
               ],
               "properties": {
                 "exception_record_pointer": {
@@ -711,6 +753,21 @@
                 "dispatcher_scope_index": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "dispatcher_context_context_record_bytes": {
+                  "const": 1232
+                },
+                "dispatcher_context_context_record_sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "dispatcher_context_context_record_rip": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_context_context_record_rsp": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
                 }
               }
             }
@@ -782,7 +839,11 @@
                 "dispatcher_language_handler",
                 "dispatcher_handler_data",
                 "dispatcher_history_table",
-                "dispatcher_scope_index"
+                "dispatcher_scope_index",
+                "dispatcher_context_context_record_bytes",
+                "dispatcher_context_context_record_sha256",
+                "dispatcher_context_context_record_rip",
+                "dispatcher_context_context_record_rsp"
               ],
               "properties": {
                 "exception_record_pointer": {
@@ -893,6 +954,21 @@
                 "dispatcher_scope_index": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "dispatcher_context_context_record_bytes": {
+                  "const": 1232
+                },
+                "dispatcher_context_context_record_sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "dispatcher_context_context_record_rip": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_context_context_record_rsp": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
                 }
               }
             }
@@ -953,7 +1029,11 @@
                 "dispatcher_language_handler",
                 "dispatcher_handler_data",
                 "dispatcher_history_table",
-                "dispatcher_scope_index"
+                "dispatcher_scope_index",
+                "dispatcher_context_context_record_bytes",
+                "dispatcher_context_context_record_sha256",
+                "dispatcher_context_context_record_rip",
+                "dispatcher_context_context_record_rsp"
               ],
               "properties": {
                 "exception_record_pointer": {
@@ -1064,6 +1144,21 @@
                 "dispatcher_scope_index": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "dispatcher_context_context_record_bytes": {
+                  "const": 1232
+                },
+                "dispatcher_context_context_record_sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "dispatcher_context_context_record_rip": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_context_context_record_rsp": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
                 }
               }
             }

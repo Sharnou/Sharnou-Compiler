@@ -592,6 +592,9 @@ function Read-B7BorrowedState {
     $er=Read-B7RemoteBlock $Native $ProcessHandle $ExceptionRecord 152
     $cx=Read-B7RemoteBlock $Native $ProcessHandle $ContextRecord 1232
     $dc=Read-B7RemoteBlock $Native $ProcessHandle $DispatcherContext 80
+    $dispatcherContextRecord=[BitConverter]::ToUInt64($dc,40)
+    if($dispatcherContextRecord -eq 0){throw 'Windows DISPATCHER_CONTEXT.ContextRecord is null.'}
+    $dispatcherContextContext=Read-B7RemoteBlock $Native $ProcessHandle $dispatcherContextRecord 1232
     $info=@()
     for($i=0;$i -lt 3;$i++){$info+=,('0x{0:X16}' -f [BitConverter]::ToUInt64($er,32+8*$i))}
     return [pscustomobject]@{
@@ -611,7 +614,11 @@ function Read-B7BorrowedState {
         dispatcher_function_entry=('0x{0:X16}' -f [BitConverter]::ToUInt64($dc,16))
         dispatcher_establisher_frame=('0x{0:X16}' -f [BitConverter]::ToUInt64($dc,24))
         dispatcher_target_ip=('0x{0:X16}' -f [BitConverter]::ToUInt64($dc,32))
-        dispatcher_context_record=('0x{0:X16}' -f [BitConverter]::ToUInt64($dc,40))
+        dispatcher_context_record=('0x{0:X16}' -f $dispatcherContextRecord)
+        dispatcher_context_context_record_bytes=1232
+        dispatcher_context_context_record_sha256=(Get-B7Sha256 $dispatcherContextContext)
+        dispatcher_context_context_record_rip=('0x{0:X16}' -f [BitConverter]::ToUInt64($dispatcherContextContext,248))
+        dispatcher_context_context_record_rsp=('0x{0:X16}' -f [BitConverter]::ToUInt64($dispatcherContextContext,152))
         dispatcher_language_handler=('0x{0:X16}' -f [BitConverter]::ToUInt64($dc,48))
         dispatcher_handler_data=('0x{0:X16}' -f [BitConverter]::ToUInt64($dc,56))
         dispatcher_history_table=('0x{0:X16}' -f [BitConverter]::ToUInt64($dc,64))
@@ -623,7 +630,8 @@ function Test-B7BorrowedStateStable([object]$Reference,[object]$Current){
         'exception_record_sha256','context_record_sha256','dispatcher_context_sha256','exception_code','exception_flags',
         'exception_record_chain','exception_address','exception_parameter_count','dispatcher_control_pc','dispatcher_image_base',
         'dispatcher_function_entry','dispatcher_establisher_frame','dispatcher_target_ip','dispatcher_context_record',
-        'dispatcher_language_handler','dispatcher_handler_data','dispatcher_history_table','dispatcher_scope_index')){
+        'dispatcher_context_context_record_bytes','dispatcher_context_context_record_sha256',
+        'dispatcher_context_context_record_rip','dispatcher_context_context_record_rsp','dispatcher_language_handler','dispatcher_handler_data','dispatcher_history_table','dispatcher_scope_index')){
         if([string]$Reference.$field -cne [string]$Current.$field){return $false}
     }
     return (($Reference.exception_information -join ',') -ceq ($Current.exception_information -join ','))
@@ -1052,7 +1060,7 @@ function Invoke-B7DebuggedChild {
                             $expectedFunctionEntry=$moduleBase+[UInt64]$Image.OwnerPdataRva
                             if($dcBase -ne $moduleBase){$dcMismatches.Add(('ImageBase actual=0x{0:X16} expected=0x{1:X16}' -f $dcBase,$moduleBase))}
                             if($dcEst -ne $ctx.rdx){$dcMismatches.Add(('EstablisherFrame actual=0x{0:X16} callback_RDX=0x{1:X16}' -f $dcEst,$ctx.rdx))}
-                            if($dcCtx -ne $ctx.r8){$dcMismatches.Add(('ContextRecord actual=0x{0:X16} callback_R8=0x{1:X16}' -f $dcCtx,$ctx.r8))}
+                            if($dcCtx -eq 0){$dcMismatches.Add('DispatcherContext.ContextRecord is null')}
                             if($dcLang -ne $expectedLanguageHandler){$dcMismatches.Add(('LanguageHandler actual=0x{0:X16} expected=0x{1:X16}' -f $dcLang,$expectedLanguageHandler))}
                             if($dcData -ne $expectedHandlerData){$dcMismatches.Add(('HandlerData actual=0x{0:X16} expected=0x{1:X16}' -f $dcData,$expectedHandlerData))}
                             if($dcFun -ne $expectedFunctionEntry){$dcMismatches.Add(('FunctionEntry actual=0x{0:X16} expected=0x{1:X16}' -f $dcFun,$expectedFunctionEntry))}

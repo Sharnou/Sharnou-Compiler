@@ -149,6 +149,8 @@ def same_borrowed_records(reference: dict[str, Any], candidate: dict[str, Any], 
         "exception_parameter_count", "exception_information",
         "dispatcher_control_pc", "dispatcher_image_base", "dispatcher_function_entry",
         "dispatcher_establisher_frame", "dispatcher_target_ip", "dispatcher_context_record",
+        "dispatcher_context_context_record_bytes", "dispatcher_context_context_record_sha256",
+        "dispatcher_context_context_record_rip", "dispatcher_context_context_record_rsp",
         "dispatcher_language_handler", "dispatcher_handler_data", "dispatcher_history_table",
         "dispatcher_scope_index",
     ):
@@ -322,9 +324,16 @@ def main() -> int:
     require(hex_u64(cb["dispatcher_establisher_frame"], "dispatcher establisher frame") ==
             hex_u64(cb["callback_establisher_frame"], "callback EstablisherFrame"),
             "DISPATCHER_CONTEXT EstablisherFrame differs from callback RDX")
-    require(hex_u64(cb["dispatcher_context_record"], "dispatcher ContextRecord") ==
-            hex_u64(cb["callback_context_record"], "callback ContextRecord"),
-            "DISPATCHER_CONTEXT ContextRecord differs from callback R8")
+    dispatcher_context_record = hex_u64(cb["dispatcher_context_record"], "dispatcher ContextRecord")
+    require(dispatcher_context_record != 0,
+            "DISPATCHER_CONTEXT.ContextRecord is null")
+    require(cb["dispatcher_context_context_record_bytes"] == 1232 and
+            re.fullmatch(r"[a-f0-9]{64}", cb["dispatcher_context_context_record_sha256"]) is not None and
+            hex_u64(cb["dispatcher_context_context_record_rip"], "dispatcher-owned ContextRecord RIP") != 0 and
+            hex_u64(cb["dispatcher_context_context_record_rsp"], "dispatcher-owned ContextRecord RSP") != 0,
+            "DISPATCHER_CONTEXT.ContextRecord lacks a complete readable x64 CONTEXT snapshot")
+    # The callback's third argument and DISPATCHER_CONTEXT.ContextRecord are
+    # separate borrowed pointers in the Windows ABI; pointer aliasing is not required.
     require(hex_u64(cb["dispatcher_language_handler"], "dispatcher LanguageHandler") ==
             module_base + callback_rva, "DISPATCHER_CONTEXT LanguageHandler does not point to callback")
     require(hex_u64(cb["dispatcher_handler_data"], "dispatcher HandlerData") ==

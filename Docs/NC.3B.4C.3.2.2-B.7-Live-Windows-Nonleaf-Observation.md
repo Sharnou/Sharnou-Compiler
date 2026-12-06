@@ -69,7 +69,7 @@ This is an explicit debugger-owned thread-context intervention used only to cont
 
 ## Borrowed-record immutability
 
-The observer reads, hashes and compares the byte contents of the 152-byte x64 EXCEPTION_RECORD, 1232-byte x64 CONTEXT, and 80-byte x64 DISPATCHER_CONTEXT supplied to the callback. It repeats the reads at helper entry, helper body, helper return and callback return. The original pointers, key fields, exception parameters and full byte hashes must remain identical.
+The observer reads, hashes and compares the 152-byte x64 EXCEPTION_RECORD, the 1,232-byte x64 CONTEXT passed as the callback's third argument (R8), and the 80-byte x64 DISPATCHER_CONTEXT. It separately reads and hashes the 1,232-byte CONTEXT referenced by the DISPATCHER_CONTEXT.ContextRecord member. These are distinct Windows ABI pointer locations; B.7 does not assume they alias. It repeats all reads at helper entry, helper body, helper return and callback return. Both CONTEXT pointers, the EXCEPTION_RECORD, the DISPATCHER_CONTEXT pointer, key fields, exception parameters, and every full-record SHA-256 must remain unchanged.
 
 The debugger-owned execution thread CONTEXT used to rewind an INT3 instruction is a separate buffer obtained with GetThreadContext. It is not the borrowed CONTEXT pointer in the callback arguments. The evidence reports that debugger instrumentation separately and never labels it as borrowed-record mutation.
 
