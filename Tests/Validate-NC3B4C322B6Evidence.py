@@ -117,10 +117,10 @@ def main() -> None:
 
     schema_hashes = {key: sha(path.read_bytes()) for key, path in SCHEMA_FILES.items()}
     require(report["input_schema_hashes"] == schema_hashes, "one or more input schema hashes are stale")
-    require(b5.get("source_commit") == ACCEPTED_B5_SHA, "B.5 predecessor report is not from the accepted B.5 source SHA")
+    require(b5.get("source_commit") == head, "B.5 inherited qualification evidence is not bound to this exact B.6 source head")
     require(b5.get("disposition") == "PASS_B5_CALLBACK_HELPER_UNWIND_OWNERSHIP" and b5.get("failed") == 0,
             "B.5 predecessor evidence is not accepted")
-    require(static.get("source_commit") == ACCEPTED_B5_SHA and static.get("failed") == 0,
+    require(static.get("source_commit") == head and static.get("failed") == 0,
             "B.5 independent static evidence is stale or failed")
     require(b5.get("generated_pe_sha256") == report["final_pe_sha256"] == static.get("final_pe_sha256"),
             "B.5 and B.6 PE identity cross-binding failed")
@@ -129,7 +129,7 @@ def main() -> None:
             b5.get("encoder_manifest_sha256") == expected_hashes["unwind_manifest_sha256"] and
             b5.get("b4_staging_sidecar_sha256") == expected_hashes["b4_staging_sidecar_sha256"],
             "B.5 sidecar cross-hash binding failed")
-    require(link.get("source_commit") == ledger.get("source_commit") == manifest.get("source_commit") == b4.get("source_commit") == ACCEPTED_B5_SHA,
+    require(link.get("source_commit") == ledger.get("source_commit") == manifest.get("source_commit") == b4.get("source_commit") == head,
             "source provenance differs across PE metadata sidecars")
     require(b4.get("final_pe_sha256") == report["final_pe_sha256"], "B.4 sidecar final PE binding mismatch")
 
