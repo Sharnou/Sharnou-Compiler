@@ -1,5 +1,7 @@
 [CmdletBinding()]
-param()
+param(
+    [switch] $RequireWindowsRuntime
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -18,6 +20,20 @@ $cases = @(
     [pscustomobject]@{ Name = 'LargeStackFrame'; Expected = '300' }
 )
 try {
+    $nativeWindowsAmd64 = (
+        [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT -and
+        [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::X64
+    )
+    if (-not $nativeWindowsAmd64) {
+        if ($RequireWindowsRuntime) {
+            throw 'Native runtime execution was required, but this host is not native Windows AMD64. Run this test on a Windows AMD64 machine or Windows Server 2025 AMD64 runner.'
+        }
+        Write-Warning 'The generated files are AMD64 Windows PE executables and require a native Windows AMD64 host.'
+        Write-Host 'SKIP: Stage 7A native runtime cases require Windows AMD64.'
+        Write-Host 'Run result: INCOMPLETE - no native runtime cases were executed.'
+        return
+    }
+
     foreach ($case in $cases) {
         $exe = Join-Path $buildRoot ($case.Name + '.exe')
         if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Executable is missing: $exe. Run .\Build.ps1 first." }

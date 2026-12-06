@@ -1,9 +1,11 @@
 name: NC.3B.4C.3.2.2-B.7 Live Windows Nonleaf Callback/Helper Observation — Exact-Head Qualification
 on:
   push:
-    branches: [nc/nc-3b-4c-3-2-2b7-live-windows-observation]
+    branches:
+      - nc/nc-3b-4c-3-2-2b7-live-windows-observation
+      - nc/c3-2-2-c-rtlunwindex-bounded-transfer
   pull_request:
-    branches: [nc/nc-3b-4c-3-2-2b6-independent-raw-pe-verifier]
+    branches: [fix/b7-codespaces-stage7a-runtime-gating]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,7 +36,7 @@ jobs:
           $actual=(git rev-parse HEAD).Trim()
           if($actual -cne $env:EXPECTED_SOURCE_SHA){throw "Exact-head mismatch: $actual"}
           if($actual -notmatch '^[a-fA-F0-9]{40}$'){throw 'Invalid source SHA.'}
-          if($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -cne 'nc/nc-3b-4c-3-2-2b6-independent-raw-pe-verifier'){throw "Unexpected base ref: $env:EXPECTED_BASE_REF"}
+          if($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -cne 'fix/b7-codespaces-stage7a-runtime-gating'){throw "Unexpected base ref: $env:EXPECTED_BASE_REF"}
           git merge-base --is-ancestor $env:SHARNOU_ACCEPTED_B5_SHA $actual
           if($LASTEXITCODE -ne 0){throw 'Accepted B.5 source is not an ancestor of this B.6 candidate.'}
           git merge-base --is-ancestor $env:SHARNOU_ACCEPTED_B6_SHA $actual
@@ -194,6 +196,17 @@ jobs:
           & .\Tests\Test-Stage7A.ps1
           if(-not $?) { exit 1 }
 
+      - name: Qualify Stage 7A public Build/Test/Run entrypoints on native Windows AMD64
+        id: stage7a_entrypoints
+        shell: pwsh
+        run: |
+          & .\Build.ps1
+          if(-not $?) { exit 1 }
+          & .\Test.ps1 -RequireNativeRuntime
+          if(-not $?) { exit 1 }
+          & .\Run.ps1 -RequireWindowsRuntime
+          if(-not $?) { exit 1 }
+
       - name: Preserve NC.3B.3B unwind encoder regression
         id: encoder
         shell: pwsh
@@ -255,7 +268,7 @@ jobs:
         shell: pwsh
         env:
           NC3B3F_STEP_RESULTS: >-
-            {"encoder":"${{ steps.encoder.outcome }}","pe_integration":"${{ steps.pe_integration.outcome }}","ownership":"${{ steps.ownership.outcome }}","nc3a":"${{ steps.nc3a.outcome }}","r26":"${{ steps.r26.outcome }}","r27":"${{ steps.r27.outcome }}","stage7a":"${{ steps.stage7a.outcome }}","stack_probe":"${{ steps.stack_probe.outcome }}","rbx":"${{ steps.rbx.outcome }}","dll_exports":"${{ steps.dll_exports.outcome }}","dll_host":"${{ steps.dll_host.outcome }}","string_abi":"${{ steps.string_abi.outcome }}","independent_pe":"${{ steps.independent_pe.outcome }}","windows_os":"${{ steps.windows_os.outcome }}"}
+            {"encoder":"${{ steps.encoder.outcome }}","pe_integration":"${{ steps.pe_integration.outcome }}","ownership":"${{ steps.ownership.outcome }}","nc3a":"${{ steps.nc3a.outcome }}","r26":"${{ steps.r26.outcome }}","r27":"${{ steps.r27.outcome }}","stage7a":"${{ steps.stage7a.outcome }}","stage7a_entrypoints":"${{ steps.stage7a_entrypoints.outcome }}","stack_probe":"${{ steps.stack_probe.outcome }}","rbx":"${{ steps.rbx.outcome }}","dll_exports":"${{ steps.dll_exports.outcome }}","dll_host":"${{ steps.dll_host.outcome }}","string_abi":"${{ steps.string_abi.outcome }}","independent_pe":"${{ steps.independent_pe.outcome }}","windows_os":"${{ steps.windows_os.outcome }}"}
         run: |
           & .\Tests\Test-NC3B3FUnwindIntegrationAcceptance.ps1
           if(-not $?) { exit 1 }
@@ -831,6 +844,71 @@ jobs:
           "B.7 final PE SHA-256: $peHash" >> $env:GITHUB_STEP_SUMMARY
           "B.7 independent validator SHA-256: $((Get-FileHash -LiteralPath $validation -Algorithm SHA256).Hash.ToLowerInvariant())" >> $env:GITHUB_STEP_SUMMARY
 
+      - name: Parse C3.2.2-C transfer-profile PowerShell test harness
+        id: c322c_powershell_syntax
+        if: success()
+        shell: pwsh
+        run: |
+          $tokens=$null;$errors=$null
+          $path=(Resolve-Path '.\\Tests\\Test-NC3B4C322CActualTransfer.ps1').Path
+          [System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$errors) | Out-Null
+          if($errors.Count -ne 0){$errors | Format-List * | Out-String | Write-Host;throw 'C3.2.2-C PowerShell syntax validation failed.'}
+          "C3.2.2-C test harness PowerShell syntax: PASS" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Build and independently qualify the C3.2.2-C actual-transfer PE profile
+        id: c322c_static_profile
+        if: success()
+        shell: pwsh
+        env:
+          SHARNOU_ENFORCE_B5_ANCESTRY: '1'
+        run: |
+          & .\\Tests\\Test-NC3B4C322CActualTransfer.ps1
+          if(-not $?) { exit 1 }
+          $report='.\\Build\\NC3B\\SEH4C322C\\c322c-actual-transfer-build-evidence.json'
+          if(-not(Test-Path -LiteralPath $report -PathType Leaf)){throw 'C3.2.2-C static profile evidence is missing.'}
+          $e=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json
+          if($e.source_head_sha -cne $env:EXPECTED_SOURCE_SHA -or $e.result -cne 'PASS_C322C_STATIC_PROFILE' -or $e.failed -ne 0 -or $e.runtime_transfer_observed){throw 'C3.2.2-C static profile evidence is not a same-head pass.'}
+          "C3.2.2-C static profile: $($e.passed)/$($e.total); PE SHA-256: $($e.pe_sha256)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Parse C3.2.2-C live transfer observer PowerShell
+        id: c322c_live_syntax
+        if: success()
+        shell: pwsh
+        run: |
+          $tokens=$null;$errors=$null
+          $path=(Resolve-Path '.\\Tests\\Test-NC3B4C322CLiveRtlUnwindTransfer.ps1').Path
+          [System.Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$errors) | Out-Null
+          if($errors.Count -ne 0){$errors | Format-List * | Out-String | Write-Host;throw 'C3.2.2-C live observer PowerShell syntax validation failed.'}
+          "C3.2.2-C live observer syntax: PASS" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Prove exactly-one RtlUnwindEx transfer in a supervised disposable child
+        id: c322c_live_transfer
+        if: success()
+        shell: pwsh
+        env:
+          SHARNOU_EXACT_HEAD_SHA: ${{ env.EXPECTED_SOURCE_SHA }}
+        run: |
+          & .\\Tests\\Test-NC3B4C322CLiveRtlUnwindTransfer.ps1
+          if(-not $?) { exit 1 }
+          $report='.\\Build\\NC3B\\SEH4C322C\\c322c-live-windows-transfer-evidence.json'
+          if(-not(Test-Path -LiteralPath $report -PathType Leaf)){throw 'C3.2.2-C live runtime evidence is missing.'}
+          $e=Get-Content -LiteralPath $report -Raw|ConvertFrom-Json
+          if($e.source_commit -cne $env:EXPECTED_SOURCE_SHA -or $e.result -cne 'PASS_C322C_LIVE_RTLUNWIND_TRANSFER' -or
+             -not $e.runtime_api_executed -or -not $e.runtime_transfer_observed -or
+             $e.api_callsite_count -ne 1 -or $e.api_entry_count -ne 1 -or $e.landing_count -ne 1 -or
+             $e.post_call_normal_return_count -ne 0 -or $e.failed -ne 0 -or
+             $e.borrowed_exception_record_modified_by_test_code -or $e.borrowed_context_record_modified_by_test_code -or
+             $e.borrowed_dispatcher_context_modified_by_test_code -or $e.cleanup_executed -or
+             $e.exception_object_lifecycle_enabled -or $e.production_dispatch_enabled -or $e.cpuid_executed -or $e.xgetbv_executed){
+              throw 'C3.2.2-C exact-once transfer evidence or safety boundary validation failed.'
+          }
+          if($e.final_pe_sha256 -cne $e.final_pe_sha256_after -or -not $e.child_supervised -or -not $e.child_memory_breakpoints_only -or $e.on_disk_pe_modified){
+              throw 'C3.2.2-C child supervision or immutable on-disk PE evidence failed.'
+          }
+          "C3.2.2-C actual transfer assertions: $($e.passed)/$($e.total)" >> $env:GITHUB_STEP_SUMMARY
+          "RtlUnwindEx entries: $($e.api_entry_count); owner-local landing hits: $($e.landing_count)" >> $env:GITHUB_STEP_SUMMARY
+          "Transfer PE SHA-256: $($e.final_pe_sha256)" >> $env:GITHUB_STEP_SUMMARY
+
       - name: Upload exact-head B.2, A, C3.1, C3.0 and predecessor evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -860,6 +938,9 @@ jobs:
             Build/NC3B/SEH4C323B/
             Build/NC3B/SEH4C323B4/
             Build/NC3B/SEH4C323B7/
+            Build/NC3B/SEH4C322C/
+            Tests/Test-NC3B4C322CActualTransfer.ps1
+            Tests/Test-NC3B4C322CLiveRtlUnwindTransfer.ps1
             Tests/Test-NC3B4C323B7LiveWindowsNonleafObserver.ps1
             Tests/Validate-NC3B4C323B7Evidence.py
             Schemas/NC3B/NC3B4C323B7-LiveWindowsNonleafObservation-v1.schema.json
