@@ -666,77 +666,77 @@ def mutation_tests(image: bytes, ledger: dict[str, Any], link: dict[str, Any],
     exception_size_off = pe["exception_dir_off"] + 4
     cases: list[tuple[str, str, Any]] = []
 
-    def mutate_pdata_size(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_pdata_size(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         put_u32(buf, exception_size_off, pe["exception_size"] - 12)
     cases.append(("missing-pdata-entry", "B5_PDATA_SIZE_MISMATCH", mutate_pdata_size))
 
-    def mutate_duplicate_row(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_duplicate_row(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         buf[pdata_off + 12:pdata_off + 24] = buf[pdata_off:pdata_off + 12]
     cases.append(("duplicate-pdata-row", "B5_PDATA_ROW_DUPLICATE", mutate_duplicate_row))
 
-    def mutate_overlap(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_overlap(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         first_end = u32(buf, pdata_off + 4)
         put_u32(buf, pdata_off + 12, first_end - 1)
     cases.append(("overlapping-pdata-ranges", "B5_PDATA_OVERLAP", mutate_overlap))
 
-    def mutate_gap(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_gap(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         first_end = u32(buf, pdata_off + 4)
         put_u32(buf, pdata_off + 12, first_end + 1)
     cases.append(("gapped-function-boundary", "B5_PDATA_FUNCTION_BOUNDARY_MISMATCH", mutate_gap))
 
-    def mutate_unwind_outside(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_unwind_outside(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         put_u32(buf, pdata_off + helper_index * 12 + 8, 0xFFFFFFF0)
     cases.append(("unwind-rva-outside-image", "B5_PE_RVA_UNMAPPED", mutate_unwind_outside))
 
-    def mutate_unwind_unaligned(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_unwind_unaligned(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         put_u32(buf, pdata_off + helper_index * 12 + 8, helper_unwind + 1)
     cases.append(("unwind-rva-unaligned", "B5_UNWIND_RVA_ALIGNMENT", mutate_unwind_unaligned))
 
-    def mutate_version(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_version(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         buf[helper_xdata_off] = (buf[helper_xdata_off] & 0xF8) | 0x07
     cases.append(("unsupported-unwind-version", "B5_UNWIND_VERSION_UNSUPPORTED", mutate_version))
 
-    def mutate_opcode(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_opcode(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         # The first helper code slot is SET_FPREG; change its opcode nibble to 6.
         buf[helper_xdata_off + 5] = (buf[helper_xdata_off + 5] & 0xF0) | 0x06
     cases.append(("unsupported-unwind-opcode", "B5_UNWIND_OPCODE_UNSUPPORTED", mutate_opcode))
 
-    def mutate_prologue_offset(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_prologue_offset(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         buf[helper_xdata_off + 4] = 0xFF
     cases.append(("code-offset-exceeds-prologue", "B5_UNWIND_PROLOGUE_OFFSET", mutate_prologue_offset))
 
-    def mutate_frame_register(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_frame_register(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         buf[helper_xdata_off + 3] = (buf[helper_xdata_off + 3] & 0xF0) | 3
     cases.append(("wrong-frame-register", "B5_UNWIND_FRAME_REGISTER", mutate_frame_register))
 
-    def mutate_frame_offset(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_frame_offset(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         buf[helper_xdata_off + 3] = (buf[helper_xdata_off + 3] & 0x0F) | (14 << 4)
     cases.append(("wrong-frame-offset", "B5_UNWIND_FRAME_OFFSET", mutate_frame_offset))
 
-    def mutate_alloc(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_alloc(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         # Helper's second UNWIND_CODE is ALLOC_LARGE at slot index 1; its
         # operand slot follows it. Change 4808/8 (601) to 600.
         buf[helper_xdata_off + 8] = 0x58
         buf[helper_xdata_off + 9] = 0x02
     cases.append(("wrong-stack-allocation", "B5_UNWIND_OPERATION_MISMATCH", mutate_alloc))
 
-    def mutate_unwind_order(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_unwind_order(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         a = bytes(buf[helper_xdata_off + 4:helper_xdata_off + 8])
         buf[helper_xdata_off + 4:helper_xdata_off + 6] = a[2:4]
         buf[helper_xdata_off + 6:helper_xdata_off + 8] = a[0:2]
     cases.append(("reordered-unwind-codes", "B5_UNWIND_OPERATION_MISMATCH", mutate_unwind_order))
 
-    def mutate_ledger_end(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_ledger_end(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         target = next(f for f in l["functions"] if f["symbol"] == "SharnouSehCallbackHelper")
         target["code_end_offset"] += 1
     cases.append(("ledger-linkmap-range-disagreement", "B5_PDATA_FUNCTION_BOUNDARY_MISMATCH", mutate_ledger_end))
 
-    def mutate_link_begin(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_link_begin(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         target = next(f for f in l["functions"] if f["symbol"] == "SharnouSehCallbackHelper")
         target["begin_rva"] += 4
     cases.append(("linkmap-pdata-range-disagreement", "B5_PDATA_FUNCTION_BOUNDARY_MISMATCH", mutate_link_begin))
 
-    def mutate_duplicate_ledger(buf: bytearray, l: dict, m: dict) -> None:
+    def mutate_duplicate_ledger(buf: bytearray, l: dict, k: dict, m: dict) -> None:
         # Keep the object count fixed but create two records with the same owner ID.
         l["functions"][1]["function_id"] = l["functions"][0]["function_id"]
     cases.append(("duplicate-ledger-function", "B5_OWNERSHIP_DUPLICATE_ID", mutate_duplicate_ledger))
