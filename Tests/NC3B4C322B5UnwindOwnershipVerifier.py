@@ -685,9 +685,9 @@ def mutation_tests(image: bytes, ledger: dict[str, Any], link: dict[str, Any],
     cases.append(("gapped-function-boundary", "B5_PDATA_FUNCTION_BOUNDARY_MISMATCH", mutate_gap))
 
     def mutate_unwind_outside(buf: bytearray, l: dict, k: dict, m: dict) -> None:
-        put_u32(buf, pdata_off + helper_index * 12 + 8, 0xFFFFFFF0)
+        put_u32(buf, pdata_off + helper_index * 12 + 8, 0xF0000000)
         target = next(entry for entry in k["functions"] if entry["symbol"] == "SharnouSehCallbackHelper")
-        target["unwind_rva"] = 0xFFFFFFF0
+        target["unwind_rva"] = 0xF0000000
     cases.append(("unwind-rva-outside-image", "B5_PE_RVA_UNMAPPED", mutate_unwind_outside))
 
     def mutate_unwind_unaligned(buf: bytearray, l: dict, k: dict, m: dict) -> None:
