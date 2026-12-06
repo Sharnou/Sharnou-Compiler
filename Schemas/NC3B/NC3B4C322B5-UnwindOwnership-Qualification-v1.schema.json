@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/NC3B4C322B5-UnwindOwnership-Qualification-v1.schema.json",
+  "title": "Sharnou B.5 callback/helper unwind ownership qualification",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "schema_version",
+    "milestone",
+    "repository",
+    "source_commit",
+    "workflow_event",
+    "workflow_event_sha",
+    "workflow_run_id",
+    "workflow_run_attempt",
+    "source_branch",
+    "runner_os",
+    "runner_arch",
+    "disposition",
+    "static_report_sha256",
+    "generated_pe_sha256",
+    "generated_pe_bytes",
+    "ledger_sha256",
+    "link_map_sha256",
+    "encoder_manifest_sha256",
+    "b4_staging_sidecar_sha256",
+    "verifier_sha256",
+    "windows_test_sha256",
+    "passed",
+    "failed",
+    "assertions",
+    "windows_api",
+    "windows_rtl_virtual_unwind_executed",
+    "windows_handler_callback_invoked",
+    "windows_native_dispatch_enabled",
+    "synthetic_context_copy_used",
+    "borrowed_context_modified",
+    "b4_rtlunwindex_invocation_enabled",
+    "b4_rtlunwindex_executed",
+    "dispatcher_invocation_enabled",
+    "context_modified",
+    "control_transfer_performed",
+    "catch_landing_executed",
+    "cleanup_executed",
+    "exception_object_lifecycle_enabled",
+    "cpuid_executed",
+    "xgetbv_executed",
+    "mutation_test_count",
+    "runtime_function_count",
+    "target_function_count"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "SHARNOU.NC3B.NC3B4C322B5.UNWIND_OWNERSHIP_QUALIFICATION"
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "milestone": {
+      "const": "NC.3B.4C.3.2.2-B.5"
+    },
+    "repository": {
+      "const": "Sharnou/Sharnou-Compiler"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "workflow_event": {
+      "type": "string",
+      "minLength": 1
+    },
+    "workflow_event_sha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "workflow_run_id": {
+      "type": "string"
+    },
+    "workflow_run_attempt": {
+      "type": "string"
+    },
+    "source_branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runner_os": {
+      "const": "Windows"
+    },
+    "runner_arch": {
+      "const": "AMD64"
+    },
+    "disposition": {
+      "const": "PASS_B5_CALLBACK_HELPER_UNWIND_OWNERSHIP"
+    },
+    "static_report_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "generated_pe_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "generated_pe_bytes": {
+      "type": "integer",
+      "minimum": 512
+    },
+    "ledger_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "link_map_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "encoder_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "b4_staging_sidecar_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "verifier_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "windows_test_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "passed": {
+      "type": "integer",
+      "minimum": 10
+    },
+    "failed": {
+      "const": 0
+    },
+    "assertions": {
+      "type": "array",
+      "minItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "result",
+          "detail"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "result": {
+            "const": "PASS"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "windows_api": {
+      "const": "kernel32!RtlLookupFunctionEntry+RtlVirtualUnwind"
+    },
+    "windows_rtl_virtual_unwind_executed": {
+      "const": true
+    },
+    "windows_handler_callback_invoked": {
+      "const": false
+    },
+    "windows_native_dispatch_enabled": {
+      "const": false
+    },
+    "synthetic_context_copy_used": {
+      "const": true
+    },
+    "borrowed_context_modified": {
+      "const": false
+    },
+    "b4_rtlunwindex_invocation_enabled": {
+      "const": false
+    },
+    "b4_rtlunwindex_executed": {
+      "const": false
+    },
+    "dispatcher_invocation_enabled": {
+      "const": false
+    },
+    "context_modified": {
+      "const": false
+    },
+    "control_transfer_performed": {
+      "const": false
+    },
+    "catch_landing_executed": {
+      "const": false
+    },
+    "cleanup_executed": {
+      "const": false
+    },
+    "exception_object_lifecycle_enabled": {
+      "const": false
+    },
+    "cpuid_executed": {
+      "const": false
+    },
+    "xgetbv_executed": {
+      "const": false
+    },
+    "mutation_test_count": {
+      "type": "integer",
+      "minimum": 15
+    },
+    "runtime_function_count": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "target_function_count": {
+      "const": 2
+    }
+  }
+}
