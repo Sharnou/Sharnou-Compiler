@@ -1165,7 +1165,7 @@ function Invoke-B7DebuggedChild {
                         'callback_return'{
                             $counts.callback_return++
                             $callbackRspMod=[int]($ctx.rsp -band [UInt64]15)
-                            $callbackRax32=[UInt32]($ctx.rax -band [UInt64]0xFFFFFFFF)
+                            $callbackRax32=[UInt32]$ctx.rax
                             if($counts.callback_return -ne 1 -or $null -eq $obs.helper_return -or $callbackRspMod -ne 8 -or $callbackRax32 -ne 1){
                                 $failureKind='DEBUGGER_PROTOCOL_FAILURE'
                                 $helperReturnRax=if($null -ne $obs.helper_return){$obs.helper_return.rax_before_override}else{'<missing>'}
