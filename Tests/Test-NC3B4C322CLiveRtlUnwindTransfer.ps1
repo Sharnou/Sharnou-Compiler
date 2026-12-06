@@ -797,7 +797,7 @@ function Test-C322CPreflightCandidate {
             'owner_symbol','owner_function_id','owner_begin_rva','owner_end_rva',
             'target_frame_owner_symbol','target_frame_owner_function_id','target_frame_owner_begin_rva','target_frame_owner_end_rva',
             'target_frame_owner_unwind_rva','target_frame_owner_language_handler','target_frame_owner_handler_flags',
-            'target_ip_rva','target_ip_source','target_frame_source','selected_scope_index','selected_catch_symbol',
+            'target_ip_rva','target_ip_source','target_frame_source','landing_rsp_from_establisher_frame_bytes','landing_shadow_space_begin_delta_from_establisher_frame','landing_shadow_space_end_delta_from_establisher_frame','selected_scope_index','selected_catch_symbol',
             'selected_catch_function_id','selected_catch_begin_rva','selected_catch_end_rva',
             'callback_entry_marker_rva','callback_entry_marker_byte','callback_prologue_stack_delta_bytes',
             'helper_entry_marker_rva','helper_entry_marker_byte','helper_prologue_stack_delta_bytes',
@@ -856,6 +856,9 @@ function Test-C322CPreflightCandidate {
            @($Candidate.stack_argument_offsets).Count -ne 2 -or
            [int]$Candidate.stack_argument_offsets[0] -ne 0x20 -or [int]$Candidate.stack_argument_offsets[1] -ne 0x28 -or
            [int]$Candidate.pre_call_rsp_mod16 -ne 0){return $false}
+        if([int]$Candidate.landing_rsp_from_establisher_frame_bytes -ne -32 -or
+           [int]$Candidate.landing_shadow_space_begin_delta_from_establisher_frame -ne -64 -or
+           [int]$Candidate.landing_shadow_space_end_delta_from_establisher_frame -ne -32){return $false}
         if($Candidate.imported_dll -cne 'KERNEL32.dll' -or $Candidate.imported_symbol -cne 'RtlUnwindEx' -or
            [UInt32]$Candidate.iat_rva -ne [UInt32]$Image.RtlIatRva -or [int]$Candidate.iat_slot_offset -ne 0xA8 -or
            [UInt32]$Candidate.callsite_marker_rva + 1 -ne [UInt32]$Candidate.callsite_rva -or
@@ -1273,6 +1276,9 @@ try{
         @{name='SHADOW_SPACE_TOO_SMALL';field='shadow_space_bytes';value=16},
         @{name='STACK_ARGUMENT_LAYOUT_CHANGED';field='stack_argument_offsets';value=@(0x28,0x20)},
         @{name='PRE_CALL_STACK_MISALIGNED';field='pre_call_rsp_mod16';value=8},
+         @{name='LANDING_RSP_TARGET_FRAME_BIAS_CHANGED';field='landing_rsp_from_establisher_frame_bytes';value=-16},
+         @{name='LANDING_SHADOW_SPACE_BEGIN_CHANGED';field='landing_shadow_space_begin_delta_from_establisher_frame';value=-32},
+         @{name='LANDING_SHADOW_SPACE_END_CHANGED';field='landing_shadow_space_end_delta_from_establisher_frame';value=0},
         @{name='IMPORT_DLL_REDIRECTED';field='imported_dll';value='NTDLL.dll'},
         @{name='IMPORT_SYMBOL_REDIRECTED';field='imported_symbol';value='NtContinue'},
         @{name='IAT_RVA_ZERO';field='iat_rva';value=[UInt32]0},
@@ -1333,9 +1339,14 @@ try{
         $run.callsite.iat_matches_export -eq $true -and $run.callsite.api_target_address -ceq $run.marker.rtlunwindex_export_hex -and
         $run.callsite.marker_rip -ceq ('0x{0:X16}' -f ([UInt64]::Parse($run.marker.module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)+[UInt64]$image.CallsiteRva))
     )
-    Record-C322C 'OS-mediated transfer reached the exact owner-local target IP exactly once' (
+    Record-C322C 'OS-mediated transfer reached the exact owner-local TargetIp with measured TargetFrame-0x20 RSP exactly once' (
         $run.counts.landing -eq 1 -and $run.landing.rax -ceq '0x534841524E4F5531' -and
-        $run.landing.rsp -ceq $run.callback.establisher_frame
+        $run.landing.rsp -ceq $run.landing.expected_rsp -and
+        $run.landing.target_frame_establisher_frame -ceq $run.callback.establisher_frame -and
+        [int]$run.landing.rsp_delta_from_establisher_frame_bytes -eq -32 -and
+        [UInt64]::Parse($run.landing.rsp.Substring(2),[Globalization.NumberStyles]::HexNumber) -eq
+          ([UInt64]::Parse($run.callback.establisher_frame.Substring(2),[Globalization.NumberStyles]::HexNumber)-[UInt64]0x20) -and
+        $run.landing.rsp_mod16 -eq 0
     )
     Record-C322C 'Disposable child completed normally under parent supervision and returned from the owner' (
         $run.worker_thread_completed -and $run.exit_code -ceq '0x00000000'
