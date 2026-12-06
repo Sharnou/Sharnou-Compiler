@@ -751,21 +751,15 @@ function Read-B7ImageMetadata {
     $helperRets=@($b6.positive.instruction_map|Where-Object {$_.owner -ceq 'SharnouSehCallbackHelper' -and $_.mnemonic -ceq 'ret'}|Sort-Object rva)
     if($callbackRets.Count -lt 1 -or $helperRets.Count -lt 1){throw 'B.7 B.6 independent instruction map has no callback/helper RET instruction.'}
     $callbackRet=[UInt32]$callbackRets[0].rva
-    # The live callback arguments are real dispatcher-owned pointers, not the
-    # helper's synthetic ABI-test sentinels. B.6 identifies the helper's
-    # jcc-to-zero-disposition path at the last failure label. Break on that
-    # actual RET, then replace only debugger-owned RAX with ContinueSearch.
-    $helperFailureBranches=@($b6.positive.instruction_map|Where-Object {
-        $_.owner -ceq 'SharnouSehCallbackHelper' -and $_.mnemonic -ceq 'jcc' -and
-        [UInt32]$_.branch_target -gt [UInt32]$callRva -and [UInt32]$_.branch_target -lt $helperEndRva
-    }|Sort-Object branch_target)
-    if($helperFailureBranches.Count -lt 1){throw 'B.7 B.6 raw instruction map does not identify the helper real-pointer mismatch path.'}
-    $helperFailureRva=[UInt32]$helperFailureBranches[0].branch_target
-    $helperFailureRets=@($helperRets|Where-Object {[UInt32]$_.rva -ge $helperFailureRva})
-    if($helperFailureRets.Count -lt 1){throw 'B.7 helper mismatch path has no raw RET breakpoint site.'}
-    $helperRet=[UInt32]$helperFailureRets[0].rva
-    if($callbackRets[0].bytes -cne 'c3' -or $helperFailureRets[0].bytes -cne 'c3'){
-        throw 'B.7 selected callback/helper epilogues do not end in raw C3 RET instructions.'
+    # Live dispatcher arguments are genuine Windows-owned pointers. Do not infer
+    # which helper epilogue they take from a JCC target: the helper has multiple
+    # statically valid RETs and the exact live return path must be observed.
+    # Instrument every RET in the independently verified helper function. The
+    # live run must hit exactly one of these sites and return to the callback's
+    # exact E8+5 continuation before the test-only debugger RAX intervention.
+    $helperRetRvas=@($helperRets|ForEach-Object {[UInt32]$_.rva})
+    if($callbackRets[0].bytes -cne 'c3' -or @($helperRets|Where-Object {$_.bytes -cne 'c3'}).Count -ne 0){
+        throw 'B.7 callback/helper RET bytes disagree with B.6 raw instruction map.'
     }
     $callbackCall=[UInt32]$b6.positive.callback_helper_call_rva
     $callHelperOff=Convert-RvaToOffset $callbackCall 5 $sections $bytes.Length
@@ -779,10 +773,15 @@ function Read-B7ImageMetadata {
     $callbackRetOff=Convert-RvaToOffset $callbackRet 1 $sections $bytes.Length
     $helperEntryOff=Convert-RvaToOffset $helperRva 1 $sections $bytes.Length
     $helperBodyOff=Convert-RvaToOffset $helperBody 1 $sections $bytes.Length
-    $helperRetOff=Convert-RvaToOffset $helperRet 1 $sections $bytes.Length
+    $helperRetOffsets=@()
+    foreach($helperRetRva in $helperRetRvas){
+        $helperRetOffset=Convert-RvaToOffset $helperRetRva 1 $sections $bytes.Length
+        if($bytes[$helperRetOffset] -ne 0xC3){throw ('B.7 helper RET byte at RVA 0x{0:X8} is not C3.' -f $helperRetRva)}
+        $helperRetOffsets+=,[int]$helperRetOffset
+    }
     if($bytes[$callbackEntryOff] -ne 0x55 -or $bytes[$helperEntryOff] -ne 0x55 -or
-       $bytes[$callbackRetOff] -ne 0xC3 -or $bytes[$helperRetOff] -ne 0xC3){
-        throw 'B.7 callback/helper breakpoint bytes disagree with B.6 raw instruction map.'
+       $bytes[$callbackRetOff] -ne 0xC3){
+        throw 'B.7 callback/helper entry or callback RET bytes disagree with B.6 raw instruction map.'
     }
     $pdataRva=Read-U32 $bytes ($optional+136);$pdataSize=Read-U32 $bytes ($optional+140)
     if($pdataRva -ne $pdata.rva -or $pdataSize -ne ([UInt32]$b6.positive.runtime_function_count*12) -or
@@ -823,7 +822,7 @@ function Read-B7ImageMetadata {
         Path=$dll;Sha256=$sha;Bytes=$bytes;Sections=$sections;ImageSize=[UInt32]$imageSize
         RaiseIatRva=$raiseIat;RtlUnwindExIatRva=$rtlIat
         CallbackRva=$callbackRva;CallbackEndRva=$callbackEndRva;CallbackBodyRva=$callbackBody;CallbackRetRva=$callbackRet
-        HelperRva=$helperRva;HelperEndRva=$helperEndRva;HelperBodyRva=$helperBody;HelperRetRva=$helperRet
+        HelperRva=$helperRva;HelperEndRva=$helperEndRva;HelperBodyRva=$helperBody;HelperRetRvas=$helperRetRvas
         CallbackHelperCallRva=$callbackCall;CallbackHelperReturnRva=[UInt32]($callbackCall+5)
         QuarantineBranchRva=$branchRva;QuarantineCallsiteRva=$callRva;QuarantineResumeRva=$resumeRva
         OwnerRva=[UInt32]$ownerRecord.begin
@@ -831,7 +830,7 @@ function Read-B7ImageMetadata {
         OwnerPdataRva=$ownerPdataRva;OwnerPdataIndex=$ownerPdataIndex;OwnerHandlerDataRva=$handlerDataRva;OwnerHandlerRva=$ownerHandler
         B6Report=$b6;B4Sidecar=$b4
         CallbackEntryByte=[byte]$bytes[$callbackEntryOff];CallbackBodyByte=[byte]$bytes[$callbackBodyOff];CallbackRetByte=[byte]$bytes[$callbackRetOff]
-        HelperEntryByte=[byte]$bytes[$helperEntryOff];HelperBodyByte=[byte]$bytes[$helperBodyOff];HelperRetByte=[byte]$bytes[$helperRetOff]
+        HelperEntryByte=[byte]$bytes[$helperEntryOff];HelperBodyByte=[byte]$bytes[$helperBodyOff];HelperRetOffsets=@($helperRetOffsets)
     }
 }
 
@@ -857,10 +856,14 @@ function Invoke-B7DebuggedChild {
         [pscustomobject]@{Name='callback_body';Rva=$Image.CallbackBodyRva;Byte=$Image.CallbackBodyByte},
         [pscustomobject]@{Name='callback_return';Rva=$Image.CallbackRetRva;Byte=$Image.CallbackRetByte},
         [pscustomobject]@{Name='helper_entry';Rva=$Image.HelperRva;Byte=$Image.HelperEntryByte},
-        [pscustomobject]@{Name='helper_body';Rva=$Image.HelperBodyRva;Byte=$Image.HelperBodyByte},
-        [pscustomobject]@{Name='helper_return';Rva=$Image.HelperRetRva;Byte=$Image.HelperRetByte},
-        [pscustomobject]@{Name='quarantine_callsite';Rva=$Image.QuarantineCallsiteRva;Byte=[byte]0xFF}
+        [pscustomobject]@{Name='helper_body';Rva=$Image.HelperBodyRva;Byte=$Image.HelperBodyByte}
     )
+    for($helperRetIndex=0;$helperRetIndex -lt $Image.HelperRetRvas.Count;$helperRetIndex++){
+        $helperRetRva=[UInt32]$Image.HelperRetRvas[$helperRetIndex]
+        $helperRetOffset=[int]$Image.HelperRetOffsets[$helperRetIndex]
+        $sites+=,[pscustomobject]@{Name=('helper_return_{0:X8}' -f $helperRetRva);Rva=$helperRetRva;Byte=[byte]$Image.Bytes[$helperRetOffset]}
+    }
+    $sites+=,[pscustomobject]@{Name='quarantine_callsite';Rva=$Image.QuarantineCallsiteRva;Byte=[byte]0xFF}
     $obs=[ordered]@{callback_entry=$null;callback_body=$null;helper_entry=$null;helper_body=$null;helper_return=$null;callback_return=$null;six_argument_binding=$null}
     $counts=[ordered]@{callback_entry=0;callback_body=0;helper_entry=0;helper_body=0;helper_return=0;callback_return=0;quarantine_callsite=0}
     $moduleBase=[UInt64]0;$moduleMatched=$false;$workerTid=[UInt32]0;$initialTid=[UInt32]0;$pidValue=[UInt32]0
@@ -1146,7 +1149,7 @@ function Invoke-B7DebuggedChild {
                             $obs.helper_body=[pscustomobject]@{rsp=('0x{0:X16}' -f $ctx.rsp);rbp=('0x{0:X16}' -f $ctx.rbp);rsp_mod16=0;qword_homes=@($homes|ForEach-Object{'0x{0:X16}' -f $_});borrowed=$state}
                             $row.helper_body_observed=$true
                         }
-                        'helper_return'{
+                        {$_ -like 'helper_return_*'}{
                             $counts.helper_return++
                             if($counts.helper_return -ne 1 -or $null -eq $obs.helper_body -or ($ctx.rsp -band [UInt64]15) -ne 8){
                                 $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw ('B.7 helper original observer disposition/stack is unexpected, RAX=0x{0:X16}.' -f $ctx.rax)
@@ -1159,7 +1162,7 @@ function Invoke-B7DebuggedChild {
                             $dcPtr=[UInt64]::Parse($obs.callback_entry.callback_dispatcher_context.Substring(2),[Globalization.NumberStyles]::HexNumber)
                             $state=Read-B7BorrowedState $Native $ph $erPtr $cxPtr $dcPtr
                             if(-not(Test-B7BorrowedStateStable $obs.callback_entry $state)){$failureKind='BORROWED_CONTEXT_CHANGED';throw 'B.7 borrowed records changed before helper RET.'}
-                            $obs.helper_return=[pscustomobject]@{rax_before_override=('0x{0:X16}' -f $ctx.rax);low32_before_override=[UInt32]$ctx.rax;rsp=('0x{0:X16}' -f $ctx.rsp);rsp_mod16=[int]($ctx.rsp -band 15);return_address=('0x{0:X16}' -f $ret);debugger_override_rax='0x0000000000000001';borrowed=$state}
+                            $obs.helper_return=[pscustomobject]@{site_rva=('0x{0:X8}' -f [UInt32]$site.Rva);rax_before_override=('0x{0:X16}' -f $ctx.rax);low32_before_override=[UInt32]$ctx.rax;rsp=('0x{0:X16}' -f $ctx.rsp);rsp_mod16=[int]($ctx.rsp -band 15);return_address=('0x{0:X16}' -f $ret);debugger_override_rax='0x0000000000000001';borrowed=$state}
                             $row.helper_return_observed=$true;$row.helper_disposition_override='test-only RAX=1 / EXCEPTION_CONTINUE_SEARCH'
                         }
                         'callback_return'{
@@ -1187,7 +1190,7 @@ function Invoke-B7DebuggedChild {
                     $patch=$patches[$site.Name]
                     Set-RemoteCodeByte -Native $Native -ProcessHandle $ph -Address ([IntPtr][Int64]$patch.address) -Value ([byte]$patch.original_byte)
                     $patch.restored=$true
-                    $override=($site.Name -ceq 'helper_return')
+                    $override=($site.Name -like 'helper_return_*')
                     $resume=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip $exAddress -TrapMode NoChange -SetRax:$override -NewRax ([UInt64]1)
                     $row.thread_context_rewind_succeeded=$resume.set_context_succeeded
                     if($override){

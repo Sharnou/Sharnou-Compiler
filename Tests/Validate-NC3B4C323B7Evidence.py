@@ -367,6 +367,12 @@ def main() -> int:
     require(stack_points == (8, 0, 8, 0, 8, 8), "live Win64 RSP alignment observations are invalid")
     require(obs["helper_entry"]["return_address"] == f"0x{module_base + b6['positive']['callback_helper_call_rva'] + 5:016X}",
             "helper entry return address is not the exact callback CALL continuation")
+    helper_ret_rvas = {
+        f"0x{int(row['rva']):08X}" for row in b6["positive"]["instruction_map"]
+        if row.get("owner") == "SharnouSehCallbackHelper" and row.get("mnemonic") == "ret" and row.get("bytes") == "c3"
+    }
+    require(obs["helper_return"]["site_rva"] in helper_ret_rvas,
+            "observed helper RET site is not one of the B.6 raw-PE verified helper RET instructions")
 
     states = (
         obs["helper_entry"]["borrowed"],

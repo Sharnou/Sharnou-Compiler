@@ -784,7 +784,8 @@
             "return_address",
             "debugger_override_rax",
             "borrowed",
-            "debugger_rax_after_override"
+            "debugger_rax_after_override",
+            "site_rva"
           ],
           "properties": {
             "rax_before_override": {
@@ -975,6 +976,10 @@
             },
             "debugger_rax_after_override": {
               "const": "0x0000000000000001"
+            },
+            "site_rva": {
+              "type": "string",
+              "pattern": "^0x[0-9A-F]{8}$"
             }
           }
         },
