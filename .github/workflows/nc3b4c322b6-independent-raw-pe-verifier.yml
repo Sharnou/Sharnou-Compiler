@@ -34,7 +34,8 @@ jobs:
           if($actual -cne $env:EXPECTED_SOURCE_SHA){throw "Exact-head mismatch: $actual"}
           if($actual -notmatch '^[a-fA-F0-9]{40}$'){throw 'Invalid source SHA.'}
           if($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -cne 'nc/nc-3b-4c-3-2-2b5-unwind-ownership'){throw "Unexpected base ref: $env:EXPECTED_BASE_REF"}
-          if(-not (git merge-base --is-ancestor $env:SHARNOU_ACCEPTED_B5_SHA $actual)){throw 'Accepted B.5 source is not an ancestor of this B.6 candidate.'}
+          git merge-base --is-ancestor $env:SHARNOU_ACCEPTED_B5_SHA $actual
+          if($LASTEXITCODE -ne 0){throw 'Accepted B.5 source is not an ancestor of this B.6 candidate.'}
           "Accepted B.5 ancestor: $env:SHARNOU_ACCEPTED_B5_SHA" >> $env:GITHUB_STEP_SUMMARY
           "SHARNOU_EXACT_HEAD_SHA=$actual" >> $env:GITHUB_ENV
           "Exact candidate head: $actual" >> $env:GITHUB_STEP_SUMMARY
@@ -693,7 +694,8 @@ jobs:
         run: |
           $actual=(git rev-parse HEAD).Trim().ToLowerInvariant()
           if($LASTEXITCODE -ne 0 -or $actual -cne $env:EXPECTED_SOURCE_SHA.ToLowerInvariant()){throw 'B.6 checkout differs from exact workflow source SHA.'}
-          if(-not (git merge-base --is-ancestor $env:SHARNOU_ACCEPTED_B5_SHA $actual)){throw 'Accepted B.5 commit is not an ancestor.'}
+          git merge-base --is-ancestor $env:SHARNOU_ACCEPTED_B5_SHA $actual
+          if($LASTEXITCODE -ne 0){throw 'Accepted B.5 commit is not an ancestor.'}
           $build='.\Build\NC3B\SEH4C323B4'
           $dll=Join-Path $build 'SharnouSehRtlUnwindExStaging.dll'
           $report=Join-Path $build 'b6-independent-raw-pe-evidence.json'
