@@ -1,7 +1,9 @@
 name: NC.3B.4C.3.2.2-B.7 Live Windows Nonleaf Callback/Helper Observation — Exact-Head Qualification
 on:
   push:
-    branches: [nc/nc-3b-4c-3-2-2b7-live-windows-observation]
+    branches:
+      - nc/nc-3b-4c-3-2-2b7-live-windows-observation
+      - fix/b7-codespaces-stage7a-runtime-gating
   pull_request:
     branches: [nc/nc-3b-4c-3-2-2b7-live-windows-observation]
   workflow_dispatch:
