@@ -230,43 +230,76 @@ def main() -> int:
             b6["positive"]["quarantine"]["no_entry_export_or_relocation_alias"] is True,
             "B.6 raw-PE quarantine proof did not close all alias paths")
     require(ledger.get("source_commit") == link.get("source_commit") == head,
-            "B.7 ownership ledger/link map do not bind exact source head")
-    require(link.get("pe_sha256") == pe_hash, "B.7 link map does not bind final PE SHA")
+            "B.7 inherited ledger/link-map provenance is not bound to the exact source head")
 
+    # The B.4-adjacent .nc3b3a ledger and unwind link map are inherited
+    # fixture metadata; they are not the authoritative callback/helper
+    # ownership map. B.6's independent raw-PE report is authoritative here.
     sections_optional, _, sections = parse_sections(raw)
     pdata = sections[".pdata"]
     pdata_rva = u32(raw, sections_optional + 112 + 3 * 8)
     pdata_size = u32(raw, sections_optional + 112 + 3 * 8 + 4)
-    require(pdata_rva == pdata["rva"] and pdata_size == 84 and pdata_size % 12 == 0,
-            "B.7 .pdata directory does not match the seven-row B.6 PE")
+    expected_pdata_size = b6["positive"]["runtime_function_count"] * 12
+    require(pdata_rva == pdata["rva"] and pdata_size == expected_pdata_size and pdata_size % 12 == 0,
+            "B.7 .pdata directory does not match the independently verified B.6 runtime-function count")
     pdata_off = rva_to_offset(pdata_rva, pdata_size, sections, len(raw))
 
-    owner_rows = [x for x in link["functions"] if x.get("symbol") == "PersonalityHandlerOwner"]
-    require(len(owner_rows) == 1, "owner link-map row is not unique")
-    owner = owner_rows[0]
-    callback_rva = next(x["begin"] for x in b6["positive"]["unwind_records"]
-                        if x.get("symbol") == "SharnouSehPersonalityNonleaf")
-    require(owner["handler_symbol"] == "SharnouSehPersonalityNonleaf" and
-            owner["handler_rva"] == callback_rva, "owner link map HandlerRVA does not bind to callback")
-    owner_row_index = owner["runtime_function_index"]
-    require(isinstance(owner_row_index, int) and 0 <= owner_row_index < pdata_size // 12,
-            "owner runtime-function index is outside .pdata")
+    unwind_records = b6["positive"]["unwind_records"]
+    owner_records = [x for x in unwind_records if x.get("symbol") == "PersonalityHandlerOwner"]
+    callback_records = [x for x in unwind_records if x.get("symbol") == "SharnouSehPersonalityNonleaf"]
+    helper_records = [x for x in unwind_records if x.get("symbol") == "SharnouSehCallbackHelper"]
+    require(len(owner_records) == len(callback_records) == len(helper_records) == 1,
+            "B.6 raw-PE report lacks unique owner/callback/helper unwind records")
+    owner = owner_records[0]
+    callback = callback_records[0]
+    helper = helper_records[0]
+    callback_rva = callback["begin"]
+    callback_end_rva = callback["end"]
+    helper_rva = helper["begin"]
+    helper_end_rva = helper["end"]
+
+    def raw_pdata_rows(record: dict[str, Any]) -> list[int]:
+        rows = []
+        for index in range(pdata_size // 12):
+            off = pdata_off + index * 12
+            if (u32(raw, off) == record["begin"] and
+                u32(raw, off + 4) == record["end"] and
+                u32(raw, off + 8) == record["unwind"]):
+                rows.append(index)
+        return rows
+
+    owner_rows = raw_pdata_rows(owner)
+    callback_rows = raw_pdata_rows(callback)
+    helper_rows = raw_pdata_rows(helper)
+    require(len(owner_rows) == len(callback_rows) == len(helper_rows) == 1,
+            "raw .pdata does not contain exactly one owner, callback and helper record")
+    owner_row_index = owner_rows[0]
     owner_row_off = pdata_off + owner_row_index * 12
-    require(u32(raw, owner_row_off) == owner["begin_rva"] and
-            u32(raw, owner_row_off + 4) == owner["end_rva"] and
-            u32(raw, owner_row_off + 8) == owner["unwind_rva"],
-            "raw owner .pdata row differs from linked RUNTIME_FUNCTION")
-    unwind_off = rva_to_offset(owner["unwind_rva"], 4, sections, len(raw))
+    require(u32(raw, owner_row_off) == owner["begin"] and
+            u32(raw, owner_row_off + 4) == owner["end"] and
+            u32(raw, owner_row_off + 8) == owner["unwind"],
+            "raw owner .pdata row differs from B.6 independent raw-PE record")
+    require(owner.get("flags") == 1 and owner.get("handler_rva") == callback_rva,
+            "B.6 owner unwind record does not declare the callback as EHANDLER")
+    unwind_off = rva_to_offset(owner["unwind"], 4, sections, len(raw))
     unwind_flags = raw[unwind_off] >> 3
     code_count = raw[unwind_off + 2]
     handler_offset = 4 + 2 * (code_count + (code_count % 2))
-    require(unwind_flags == 1, "owner UNWIND_INFO is not EHANDLER")
+    require(unwind_flags == 1, "raw owner UNWIND_INFO is not EHANDLER")
     require(u32(raw, unwind_off + handler_offset) == callback_rva,
             "raw owner UNWIND_INFO HandlerRVA differs from callback entry")
-    handler_data_rva = owner["unwind_rva"] + handler_offset + 4
-    require(owner.get("handler_data_offset") == handler_offset + 4,
-            "link-map HandlerData offset differs from raw UNWIND_INFO")
-    require(owner.get("handler_data_size_bytes", 0) >= 32, "owner HandlerData is unexpectedly short")
+    handler_data_rva = owner["unwind"] + handler_offset + 4
+    require(owner.get("handler_data_bytes", 0) >= 32,
+            "B.6 owner raw HandlerData extent is unexpectedly short")
+
+    callback_function = b6["positive"]["functions"]["SharnouSehPersonalityNonleaf"]
+    helper_function = b6["positive"]["functions"]["SharnouSehCallbackHelper"]
+    require(callback_function["begin_rva"] == callback_rva and
+            callback_function["end_rva"] == callback_end_rva and
+            helper_function["begin_rva"] == helper_rva and
+            helper_function["end_rva"] == helper_end_rva,
+            "B.6 independently reconstructed callback/helper function ranges disagree with .pdata")
+    require(owner_row_index == 0, "B.6 owner .pdata row index differs from the expected owner registration")
 
     obs = report["callback_and_helper_observations"]
     cb = obs["callback_entry"]
@@ -300,7 +333,7 @@ def main() -> int:
             module_base + pdata_rva + owner_row_index * 12,
             "DISPATCHER_CONTEXT FunctionEntry differs from raw owner .pdata row")
     control_pc = hex_u64(cb["dispatcher_control_pc"], "dispatcher ControlPc")
-    require(module_base + owner["begin_rva"] <= control_pc < module_base + owner["end_rva"],
+    require(module_base + owner["begin"] <= control_pc < module_base + owner["end"],
             "DISPATCHER_CONTEXT ControlPc is outside the owning function")
 
     six = obs["six_argument_binding"]
