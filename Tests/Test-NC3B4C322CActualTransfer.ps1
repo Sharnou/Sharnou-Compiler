@@ -144,6 +144,7 @@ try {
     if($ac.api_invocation_enabled -or $ac.api_executed -or $ac.context_modified -or $ac.transfer_performed -or $ac.cleanup_executed -or $ac.final_pe_sha256 -cne (Get-Sha256 $aDll)){throw 'C3.2.2-A predecessor safety or PE integrity failed.'}
     Record-Result 'C3.2.2-A and C3.1 owner/landing predecessor evidence revalidated' $true
 
+    New-Item -ItemType Directory -Path $build -Force | Out-Null
     $baseText=[IO.File]::ReadAllText($baseSource)
     if($baseText -match '(?m)^\s*export\s+fn\s+SharnouSehPersonalityNonleaf\b'){throw 'C3.2.2-A fixture already contains callback; duplicate callback rejected.'}
     $helper=@'
