@@ -1,0 +1,1519 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/NC3B4C322B6-RawPE-Verification-v1.schema.json",
+  "title": "Sharnou B.6 independent raw-PE callback/helper verifier evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "schema_version",
+    "milestone",
+    "repository",
+    "source_commit",
+    "accepted_b5_commit",
+    "source_branch",
+    "workflow_event",
+    "workflow_run_id",
+    "workflow_run_attempt",
+    "runner_os",
+    "runner_arch",
+    "final_pe_sha256",
+    "final_pe_bytes",
+    "verifier_source_sha256",
+    "verifier_version",
+    "ledger_sha256",
+    "link_map_sha256",
+    "unwind_manifest_sha256",
+    "b4_staging_sidecar_sha256",
+    "b5_qualification_evidence_sha256",
+    "b5_static_evidence_sha256",
+    "input_schema_hashes",
+    "positive",
+    "mutation_count",
+    "mutations",
+    "windows_handler_callback_invoked",
+    "windows_native_dispatch_enabled",
+    "borrowed_context_modified",
+    "b4_rtlunwindex_invocation_enabled",
+    "b4_rtlunwindex_executed",
+    "api_invocation_enabled",
+    "api_executed",
+    "rtl_unwind_ex_invocation_enabled",
+    "rtl_unwind_ex_executed",
+    "dispatcher_invocation_enabled",
+    "context_modified",
+    "control_transfer_performed",
+    "catch_landing_executed",
+    "cleanup_executed",
+    "exception_object_lifecycle_enabled",
+    "cpuid_executed",
+    "xgetbv_executed",
+    "result"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "SHARNOU.NC3B.NC3B4C322B6.INDEPENDENT_RAW_PE_VERIFICATION"
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "milestone": {
+      "const": "NC.3B.4C.3.2.2-B.6"
+    },
+    "repository": {
+      "const": "Sharnou/Sharnou-Compiler"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "accepted_b5_commit": {
+      "const": "0883ac18dc27f0c337446ed82a791ad813b4ace6"
+    },
+    "source_branch": {
+      "type": "string"
+    },
+    "workflow_event": {
+      "type": "string"
+    },
+    "workflow_run_id": {
+      "type": "string"
+    },
+    "workflow_run_attempt": {
+      "type": "string"
+    },
+    "runner_os": {
+      "enum": [
+        "Windows",
+        "Linux"
+      ]
+    },
+    "runner_arch": {
+      "enum": [
+        "AMD64",
+        "x86_64"
+      ]
+    },
+    "final_pe_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "final_pe_bytes": {
+      "type": "integer",
+      "minimum": 512
+    },
+    "verifier_source_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "verifier_version": {
+      "type": "string"
+    },
+    "ledger_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "link_map_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "unwind_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "b4_staging_sidecar_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "b5_qualification_evidence_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "b5_static_evidence_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "input_schema_hashes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "b4_staging",
+        "b4_qualification",
+        "b5_qualification",
+        "b6_verification"
+      ],
+      "properties": {
+        "b4_staging": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "b4_qualification": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "b5_qualification": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "b6_verification": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "positive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sections",
+        "imports",
+        "exports",
+        "relocation_count",
+        "relocation_targets",
+        "runtime_function_count",
+        "runtime_functions",
+        "unwind_records",
+        "indirect_import_calls",
+        "functions",
+        "instruction_map",
+        "cfg",
+        "callback_helper_call_rva",
+        "quarantine",
+        "stack_contracts",
+        "b4_arguments",
+        "pe_identity"
+      ],
+      "properties": {
+        "sections": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            ".text",
+            ".rdata",
+            ".idata",
+            ".reloc",
+            ".edata",
+            ".pdata",
+            ".xdata"
+          ],
+          "properties": {
+            ".text": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read",
+                "write",
+                "execute"
+              ],
+              "properties": {
+                "read": {
+                  "type": "boolean"
+                },
+                "write": {
+                  "type": "boolean"
+                },
+                "execute": {
+                  "type": "boolean"
+                }
+              }
+            },
+            ".rdata": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read",
+                "write",
+                "execute"
+              ],
+              "properties": {
+                "read": {
+                  "type": "boolean"
+                },
+                "write": {
+                  "type": "boolean"
+                },
+                "execute": {
+                  "type": "boolean"
+                }
+              }
+            },
+            ".idata": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read",
+                "write",
+                "execute"
+              ],
+              "properties": {
+                "read": {
+                  "type": "boolean"
+                },
+                "write": {
+                  "type": "boolean"
+                },
+                "execute": {
+                  "type": "boolean"
+                }
+              }
+            },
+            ".reloc": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read",
+                "write",
+                "execute"
+              ],
+              "properties": {
+                "read": {
+                  "type": "boolean"
+                },
+                "write": {
+                  "type": "boolean"
+                },
+                "execute": {
+                  "type": "boolean"
+                }
+              }
+            },
+            ".edata": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read",
+                "write",
+                "execute"
+              ],
+              "properties": {
+                "read": {
+                  "type": "boolean"
+                },
+                "write": {
+                  "type": "boolean"
+                },
+                "execute": {
+                  "type": "boolean"
+                }
+              }
+            },
+            ".pdata": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read",
+                "write",
+                "execute"
+              ],
+              "properties": {
+                "read": {
+                  "type": "boolean"
+                },
+                "write": {
+                  "type": "boolean"
+                },
+                "execute": {
+                  "type": "boolean"
+                }
+              }
+            },
+            ".xdata": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "read",
+                "write",
+                "execute"
+              ],
+              "properties": {
+                "read": {
+                  "type": "boolean"
+                },
+                "write": {
+                  "type": "boolean"
+                },
+                "execute": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        },
+        "imports": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "KERNEL32.DLL"
+          ],
+          "properties": {
+            "KERNEL32.DLL": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "exports": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "PersonalityHandlerOwner",
+            "SharnouSehAbiProbe",
+            "SharnouSehPersonality",
+            "SharnouSehPersonalityNonleaf",
+            "SharnouSehStackProbe"
+          ],
+          "properties": {
+            "PersonalityHandlerOwner": {
+              "type": "integer"
+            },
+            "SharnouSehAbiProbe": {
+              "type": "integer"
+            },
+            "SharnouSehPersonality": {
+              "type": "integer"
+            },
+            "SharnouSehPersonalityNonleaf": {
+              "type": "integer"
+            },
+            "SharnouSehStackProbe": {
+              "type": "integer"
+            }
+          }
+        },
+        "relocation_count": {
+          "type": "integer"
+        },
+        "relocation_targets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slot_rva",
+              "target_rva",
+              "stored_va"
+            ],
+            "properties": {
+              "slot_rva": {
+                "type": "integer"
+              },
+              "target_rva": {
+                "type": "integer"
+              },
+              "stored_va": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "runtime_function_count": {
+          "type": "integer"
+        },
+        "runtime_functions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "begin",
+              "end",
+              "unwind",
+              "index"
+            ],
+            "properties": {
+              "begin": {
+                "type": "integer"
+              },
+              "end": {
+                "type": "integer"
+              },
+              "unwind": {
+                "type": "integer"
+              },
+              "index": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "unwind_records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "symbol",
+              "begin",
+              "end",
+              "unwind",
+              "flags",
+              "prologue_size",
+              "count",
+              "frame_register",
+              "frame_offset",
+              "slots",
+              "unwind_sha256",
+              "handler_rva",
+              "handler_data_bytes",
+              "handler_data_sha256"
+            ],
+            "properties": {
+              "symbol": {
+                "type": "string"
+              },
+              "begin": {
+                "type": "integer"
+              },
+              "end": {
+                "type": "integer"
+              },
+              "unwind": {
+                "type": "integer"
+              },
+              "flags": {
+                "type": "integer"
+              },
+              "prologue_size": {
+                "type": "integer"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "frame_register": {
+                "type": "integer"
+              },
+              "frame_offset": {
+                "type": "integer"
+              },
+              "slots": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code_offset",
+                    "opcode",
+                    "op_info",
+                    "operand",
+                    "operand_slots"
+                  ],
+                  "properties": {
+                    "code_offset": {
+                      "type": "integer"
+                    },
+                    "opcode": {
+                      "type": "integer"
+                    },
+                    "op_info": {
+                      "type": "integer"
+                    },
+                    "operand": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "operand_slots": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "unwind_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "handler_rva": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "handler_data_bytes": {
+                "type": "integer"
+              },
+              "handler_data_sha256": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "indirect_import_calls": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "owner",
+              "site_rva",
+              "iat_rva",
+              "import"
+            ],
+            "properties": {
+              "owner": {
+                "type": "string"
+              },
+              "site_rva": {
+                "type": "integer"
+              },
+              "iat_rva": {
+                "type": "integer"
+              },
+              "import": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "functions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "SharnouSehCallbackHelper",
+            "SharnouSehPersonalityNonleaf"
+          ],
+          "properties": {
+            "SharnouSehCallbackHelper": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "begin_rva",
+                "end_rva",
+                "instruction_count",
+                "reachable_instruction_count"
+              ],
+              "properties": {
+                "begin_rva": {
+                  "type": "integer"
+                },
+                "end_rva": {
+                  "type": "integer"
+                },
+                "instruction_count": {
+                  "type": "integer"
+                },
+                "reachable_instruction_count": {
+                  "type": "integer"
+                }
+              }
+            },
+            "SharnouSehPersonalityNonleaf": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "begin_rva",
+                "end_rva",
+                "instruction_count",
+                "reachable_instruction_count"
+              ],
+              "properties": {
+                "begin_rva": {
+                  "type": "integer"
+                },
+                "end_rva": {
+                  "type": "integer"
+                },
+                "instruction_count": {
+                  "type": "integer"
+                },
+                "reachable_instruction_count": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "instruction_map": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "owner",
+              "rva",
+              "length",
+              "bytes",
+              "mnemonic",
+              "branch_target",
+              "rip_target"
+            ],
+            "properties": {
+              "owner": {
+                "type": "string"
+              },
+              "rva": {
+                "type": "integer"
+              },
+              "length": {
+                "type": "integer"
+              },
+              "bytes": {
+                "type": "string"
+              },
+              "mnemonic": {
+                "type": "string"
+              },
+              "branch_target": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              },
+              "rip_target": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "cfg": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "roots",
+            "functions",
+            "direct_edges",
+            "rip_relative_targets"
+          ],
+          "properties": {
+            "roots": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "symbol",
+                  "entry_rva",
+                  "kind"
+                ],
+                "properties": {
+                  "symbol": {
+                    "type": "string"
+                  },
+                  "entry_rva": {
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "functions": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "PersonalityHandlerOwner",
+                "CatchRoot",
+                "CatchSiblingHigh",
+                "CatchSiblingLow",
+                "CleanupMetadataOnly",
+                "SharnouSehCallbackHelper",
+                "SharnouSehPersonalityNonleaf",
+                "__dllmain",
+                "__sharnou_worker",
+                "SharnouSehPersonality",
+                "SharnouSehAbiProbe",
+                "SharnouSehStackProbe"
+              ],
+              "properties": {
+                "PersonalityHandlerOwner": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry_rva",
+                    "roots",
+                    "instruction_count",
+                    "reachable_count",
+                    "unreachable_rvas"
+                  ],
+                  "properties": {
+                    "entry_rva": {
+                      "type": "integer"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "instruction_count": {
+                      "type": "integer"
+                    },
+                    "reachable_count": {
+                      "type": "integer"
+                    },
+                    "unreachable_rvas": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "CatchRoot": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry_rva",
+                    "roots",
+                    "instruction_count",
+                    "reachable_count",
+                    "unreachable_rvas"
+                  ],
+                  "properties": {
+                    "entry_rva": {
+                      "type": "integer"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "instruction_count": {
+                      "type": "integer"
+                    },
+                    "reachable_count": {
+                      "type": "integer"
+                    },
+                    "unreachable_rvas": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "CatchSiblingHigh": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry_rva",
+                    "roots",
+                    "instruction_count",
+                    "reachable_count",
+                    "unreachable_rvas"
+                  ],
+                  "properties": {
+                    "entry_rva": {
+                      "type": "integer"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "instruction_count": {
+                      "type": "integer"
+                    },
+                    "reachable_count": {
+                      "type": "integer"
+                    },
+                    "unreachable_rvas": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "CatchSiblingLow": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry_rva",
+                    "roots",
+                    "instruction_count",
+                    "reachable_count",
+                    "unreachable_rvas"
+                  ],
+                  "properties": {
+                    "entry_rva": {
+                      "type": "integer"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "instruction_count": {
+                      "type": "integer"
+                    },
+                    "reachable_count": {
+                      "type": "integer"
+                    },
+                    "unreachable_rvas": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "CleanupMetadataOnly": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry_rva",
+                    "roots",
+                    "instruction_count",
+                    "reachable_count",
+                    "unreachable_rvas"
+                  ],
+                  "properties": {
+                    "entry_rva": {
+                      "type": "integer"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "instruction_count": {
+                      "type": "integer"
+                    },
+                    "reachable_count": {
+                      "type": "integer"
+                    },
+                    "unreachable_rvas": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "SharnouSehCallbackHelper": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry_rva",
+                    "roots",
+                    "instruction_count",
+                    "reachable_count",
+                    "unreachable_rvas"
+                  ],
+                  "properties": {
+                    "entry_rva": {
+                      "type": "integer"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "instruction_count": {
+                      "type": "integer"
+                    },
+                    "reachable_count": {
+                      "type": "integer"
+                    },
+                    "unreachable_rvas": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "SharnouSehPersonalityNonleaf": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry_rva",
+                    "roots",
+                    "instruction_count",
+                    "reachable_count",
+                    "unreachable_rvas"
+                  ],
+                  "properties": {
+                    "entry_rva": {
+                      "type": "integer"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "instruction_count": {
+                      "type": "integer"
+                    },
+                    "reachable_count": {
+                      "type": "integer"
+                    },
+                    "unreachable_rvas": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "__dllmain": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry_rva",
+                    "roots",
+                    "instruction_count",
+                    "reachable_count",
+                    "unreachable_rvas"
+                  ],
+                  "properties": {
+                    "entry_rva": {
+                      "type": "integer"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "instruction_count": {
+                      "type": "integer"
+                    },
+                    "reachable_count": {
+                      "type": "integer"
+                    },
+                    "unreachable_rvas": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "__sharnou_worker": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry_rva",
+                    "roots",
+                    "instruction_count",
+                    "reachable_count",
+                    "unreachable_rvas"
+                  ],
+                  "properties": {
+                    "entry_rva": {
+                      "type": "integer"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "instruction_count": {
+                      "type": "integer"
+                    },
+                    "reachable_count": {
+                      "type": "integer"
+                    },
+                    "unreachable_rvas": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "SharnouSehPersonality": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry_rva",
+                    "roots",
+                    "instruction_count",
+                    "reachable_count",
+                    "unreachable_rvas"
+                  ],
+                  "properties": {
+                    "entry_rva": {
+                      "type": "integer"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "instruction_count": {
+                      "type": "integer"
+                    },
+                    "reachable_count": {
+                      "type": "integer"
+                    },
+                    "unreachable_rvas": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "SharnouSehAbiProbe": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry_rva",
+                    "roots",
+                    "instruction_count",
+                    "reachable_count",
+                    "unreachable_rvas"
+                  ],
+                  "properties": {
+                    "entry_rva": {
+                      "type": "integer"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "instruction_count": {
+                      "type": "integer"
+                    },
+                    "reachable_count": {
+                      "type": "integer"
+                    },
+                    "unreachable_rvas": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "SharnouSehStackProbe": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry_rva",
+                    "roots",
+                    "instruction_count",
+                    "reachable_count",
+                    "unreachable_rvas"
+                  ],
+                  "properties": {
+                    "entry_rva": {
+                      "type": "integer"
+                    },
+                    "roots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "instruction_count": {
+                      "type": "integer"
+                    },
+                    "reachable_count": {
+                      "type": "integer"
+                    },
+                    "unreachable_rvas": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "direct_edges": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "owner",
+                  "source_rva",
+                  "target_rva",
+                  "kind"
+                ],
+                "properties": {
+                  "owner": {
+                    "type": "string"
+                  },
+                  "source_rva": {
+                    "type": "integer"
+                  },
+                  "target_rva": {
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "rip_relative_targets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "owner",
+                  "source_rva",
+                  "target_rva"
+                ],
+                "properties": {
+                  "owner": {
+                    "type": "string"
+                  },
+                  "source_rva": {
+                    "type": "integer"
+                  },
+                  "target_rva": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "callback_helper_call_rva": {
+          "type": "integer"
+        },
+        "quarantine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "owner",
+            "branch_rva",
+            "start_rva",
+            "end_rva",
+            "resume_rva",
+            "callsite_rva",
+            "callsite_reachable",
+            "no_direct_or_rip_inbound_edges",
+            "no_entry_export_or_relocation_alias",
+            "scope"
+          ],
+          "properties": {
+            "owner": {
+              "const": "SharnouSehCallbackHelper"
+            },
+            "branch_rva": {
+              "type": "integer"
+            },
+            "start_rva": {
+              "type": "integer"
+            },
+            "end_rva": {
+              "type": "integer"
+            },
+            "resume_rva": {
+              "type": "integer"
+            },
+            "callsite_rva": {
+              "type": "integer"
+            },
+            "callsite_reachable": {
+              "const": false
+            },
+            "no_direct_or_rip_inbound_edges": {
+              "const": true
+            },
+            "no_entry_export_or_relocation_alias": {
+              "const": true
+            },
+            "scope": {
+              "type": "string"
+            }
+          }
+        },
+        "stack_contracts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "callback",
+            "helper"
+          ],
+          "properties": {
+            "callback": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "push_bytes",
+                "fixed_allocation_bytes",
+                "outgoing_area_bytes",
+                "pre_call_rsp_mod16",
+                "net_delta_bytes"
+              ],
+              "properties": {
+                "push_bytes": {
+                  "type": "integer"
+                },
+                "fixed_allocation_bytes": {
+                  "type": "integer"
+                },
+                "outgoing_area_bytes": {
+                  "type": "integer"
+                },
+                "pre_call_rsp_mod16": {
+                  "type": "integer"
+                },
+                "net_delta_bytes": {
+                  "type": "integer"
+                }
+              }
+            },
+            "helper": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "push_bytes",
+                "fixed_allocation_bytes",
+                "outgoing_area_bytes",
+                "pre_call_rsp_mod16",
+                "net_delta_bytes"
+              ],
+              "properties": {
+                "push_bytes": {
+                  "type": "integer"
+                },
+                "fixed_allocation_bytes": {
+                  "type": "integer"
+                },
+                "outgoing_area_bytes": {
+                  "type": "integer"
+                },
+                "pre_call_rsp_mod16": {
+                  "type": "integer"
+                },
+                "net_delta_bytes": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "b4_arguments": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rcx_source",
+            "rdx_target_rva",
+            "r8_source",
+            "r9_sentinel",
+            "rsp_20_source",
+            "rsp_28_value",
+            "call_area_bytes"
+          ],
+          "properties": {
+            "rcx_source": {
+              "type": "string"
+            },
+            "rdx_target_rva": {
+              "type": "integer"
+            },
+            "r8_source": {
+              "type": "string"
+            },
+            "r9_sentinel": {
+              "type": "string"
+            },
+            "rsp_20_source": {
+              "type": "string"
+            },
+            "rsp_28_value": {
+              "type": "integer"
+            },
+            "call_area_bytes": {
+              "type": "integer"
+            }
+          }
+        },
+        "pe_identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "machine",
+            "machine_value",
+            "optional_header_magic",
+            "optional_header_magic_value",
+            "image_base",
+            "size_of_image",
+            "section_alignment",
+            "file_alignment",
+            "data_directories"
+          ],
+          "properties": {
+            "machine": {
+              "const": "AMD64"
+            },
+            "machine_value": {
+              "const": 34404
+            },
+            "optional_header_magic": {
+              "const": "PE32+"
+            },
+            "optional_header_magic_value": {
+              "const": 523
+            },
+            "image_base": {
+              "type": "integer"
+            },
+            "size_of_image": {
+              "type": "integer"
+            },
+            "section_alignment": {
+              "type": "integer"
+            },
+            "file_alignment": {
+              "type": "integer"
+            },
+            "data_directories": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "index",
+                  "rva",
+                  "size"
+                ],
+                "properties": {
+                  "index": {
+                    "type": "integer"
+                  },
+                  "rva": {
+                    "type": "integer"
+                  },
+                  "size": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "mutation_count": {
+      "type": "integer",
+      "minimum": 50
+    },
+    "mutations": {
+      "type": "array",
+      "minItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "result",
+          "reason_code",
+          "input_sha256"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "result": {
+            "const": "REJECTED"
+          },
+          "reason_code": {
+            "type": "string",
+            "pattern": "^B6_[A-Z0-9_]+$"
+          },
+          "input_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    },
+    "windows_handler_callback_invoked": {
+      "const": false
+    },
+    "windows_native_dispatch_enabled": {
+      "const": false
+    },
+    "borrowed_context_modified": {
+      "const": false
+    },
+    "b4_rtlunwindex_invocation_enabled": {
+      "const": false
+    },
+    "b4_rtlunwindex_executed": {
+      "const": false
+    },
+    "api_invocation_enabled": {
+      "const": false
+    },
+    "api_executed": {
+      "const": false
+    },
+    "rtl_unwind_ex_invocation_enabled": {
+      "const": false
+    },
+    "rtl_unwind_ex_executed": {
+      "const": false
+    },
+    "dispatcher_invocation_enabled": {
+      "const": false
+    },
+    "context_modified": {
+      "const": false
+    },
+    "control_transfer_performed": {
+      "const": false
+    },
+    "catch_landing_executed": {
+      "const": false
+    },
+    "cleanup_executed": {
+      "const": false
+    },
+    "exception_object_lifecycle_enabled": {
+      "const": false
+    },
+    "cpuid_executed": {
+      "const": false
+    },
+    "xgetbv_executed": {
+      "const": false
+    },
+    "result": {
+      "const": "PASS_B6_INDEPENDENT_RAW_PE_VERIFIER_CANDIDATE"
+    }
+  }
+}
