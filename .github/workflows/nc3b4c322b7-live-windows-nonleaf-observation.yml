@@ -803,6 +803,10 @@ jobs:
             if([int]$e.$name -ne 1){throw "B.7 observation count is not exactly one: $name"}
           }
           if($e.raise_exception_count -ne 2 -or $e.quarantine_callsite_hit -or -not $e.windows_exception_dispatcher_observed){throw 'B.7 first/last-chance/dispatcher/quarantine evidence is invalid.'}
+          if($e.clr_debug_notification_count -lt 1 -or $e.clr_debug_notification_count -gt 8){throw 'B.7 validated CLR debugger notification count is outside its bounded range.'}
+          $clrEvents=@($e.debug_events|Where-Object {$_.exception_code -ceq '0x04242420'})
+          if($clrEvents.Count -ne $e.clr_debug_notification_count){throw 'B.7 CLR notification count differs from captured debug events.'}
+          foreach($ce in $clrEvents){if($ce.clr_notification_checksum -cne '0x31415927' -or $ce.clr_notification_handled -ne $true -or $ce.continue_status -cne '0x00010002'){throw 'B.7 CLR debugger notification was not checksum-validated and explicitly consumed.'}}
           if($e.runtime_staged_arguments_materialized -or -not $e.runtime_live_arguments_cross_bound_to_static_staging){throw 'B.7 six-argument static/runtime distinction is incorrect.'}
           if($e.helper_disposition_override_test_only -ne $true -or $e.debugger_override_return_value -cne '0x0000000000000001'){throw 'B.7 test-only ExceptionContinueSearch override is not explicitly recorded.'}
           foreach($flag in @('production_dispatch_enabled','rtl_unwind_ex_invocation_enabled','rtl_unwind_ex_executed','borrowed_exception_record_modified','borrowed_context_record_modified','borrowed_dispatcher_context_modified','catch_transfer_enabled','catch_landing_executed','cleanup_executed','exception_object_lifecycle_enabled','cpuid_executed','xgetbv_executed','on_disk_pe_modified')){
