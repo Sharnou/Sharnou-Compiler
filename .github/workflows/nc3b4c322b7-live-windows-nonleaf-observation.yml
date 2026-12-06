@@ -10,6 +10,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
+# The transfer is proven from the unchanged imported CALLsite/IAT and owner-local OS landing;
+# the observer never plants a breakpoint in or patches the OS-owned RtlUnwindEx export prologue.
 concurrency:
   group: nc3b4c322b7-live-windows-observation-${{ github.ref }}
   cancel-in-progress: true
