@@ -793,7 +793,7 @@ function Read-B7ImageMetadata {
     }
     $b4Args=$b6.positive.b4_arguments
     if($b4Args.rcx_source -cne 'original EstablisherFrame' -or $b4Args.r8_source -cne 'original ExceptionRecord' -or
-       $b4Args.r9_sentinel -cne '0x534841524E4F5531' -or $b4Args.rsp_20_source -cne 'original ContextRecord' -or
+       $b4Args.r9_sentinel.ToLowerInvariant() -cne '0x534841524e4f5531' -or $b4Args.rsp_20_source -cne 'original ContextRecord' -or
        $b4Args.rsp_28_value -ne 0 -or $b4Args.call_area_bytes -ne 48 -or
        [UInt32]$b4Args.rdx_target_rva -ne [UInt32]$b4.argument_sources[1].target_rva){
         throw 'B.7 inherited six-argument B.4 staged contract is stale or incomplete.'
