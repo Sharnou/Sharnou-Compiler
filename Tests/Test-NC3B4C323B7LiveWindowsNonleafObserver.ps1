@@ -717,30 +717,42 @@ function Read-B7ImageMetadata {
     $branchDisp=[BitConverter]::ToInt32($bytes,$branchOff+1)
     $resumeRva=[UInt32]([UInt64]$text.rva+[UInt64]$b4.quarantine_resume_offset)
     if([Int64]$branchRva+5+[Int64]$branchDisp -ne [Int64]$resumeRva){throw 'B.7 E9 branch-around does not target the exact post-quarantine continuation.'}
-    $functions=@($ledger.functions)
-    $cb=@($functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
-    $hf=@($functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper'})
-    $ow=@($functions|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
-    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $ow.Count -ne 1){throw 'B.7 compiler ownership ledger callback/helper/owner rows are not unique.'}
-    $cb=$cb[0];$hf=$hf[0];$ow=$ow[0]
-    $callbackRva=[UInt32]([UInt64]$text.rva+[UInt64]$cb.code_start_offset)
-    $helperRva=[UInt32]([UInt64]$text.rva+[UInt64]$hf.code_start_offset)
-    $callbackEndRva=[UInt32]([UInt64]$text.rva+[UInt64]$cb.code_end_offset)
-    $helperEndRva=[UInt32]([UInt64]$text.rva+[UInt64]$hf.code_end_offset)
-    if($callbackRva -ne [UInt32]$b6.positive.functions.SharnouSehPersonalityNonleaf.begin_rva -or
-       $helperRva -ne [UInt32]$b6.positive.functions.SharnouSehCallbackHelper.begin_rva -or
-       $callbackEndRva -ne [UInt32]$b6.positive.functions.SharnouSehPersonalityNonleaf.end_rva -or
-       $helperEndRva -ne [UInt32]$b6.positive.functions.SharnouSehCallbackHelper.end_rva){
-        throw 'B.7 raw compiler-owned callback/helper ranges disagree with B.6 raw-PE reconstruction.'
+    $cbFunction=$b6.positive.functions.SharnouSehPersonalityNonleaf
+    $hfFunction=$b6.positive.functions.SharnouSehCallbackHelper
+    $unwindRecords=@($b6.positive.unwind_records)
+    $cbRecords=@($unwindRecords|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
+    $hfRecords=@($unwindRecords|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper'})
+    $ownerRecords=@($unwindRecords|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
+    if($null -eq $cbFunction -or $null -eq $hfFunction -or
+       $cbRecords.Count -ne 1 -or $hfRecords.Count -ne 1 -or $ownerRecords.Count -ne 1){
+        throw 'B.7 B.6 independent raw-PE evidence lacks unique callback/helper/owner function records.'
     }
-    $callbackBody=[UInt32]([UInt64]$text.rva+[UInt64]$cb.prologue_end_offset)
-    $helperBody=[UInt32]([UInt64]$text.rva+[UInt64]$hf.prologue_end_offset)
-    $callbackRet=[UInt32]([UInt64]$text.rva+[UInt64]$cb.normal_epilogue_end_offset-1)
-    $helperRet=[UInt32]([UInt64]$text.rva+[UInt64]$hf.normal_epilogue_end_offset-1)
-    $callbackCall=[UInt32]$b6.positive.callback_helper_call_rva;$callHelperOff=Convert-RvaToOffset $callbackCall 5 $sections $bytes.Length
-    if($bytes[$callHelperOff] -ne 0xE8){throw 'B.7 callback to helper edge is not a direct rel32 E8 call.'}
+    $cbRecord=$cbRecords[0];$hfRecord=$hfRecords[0];$ownerRecord=$ownerRecords[0]
+    $callbackRva=[UInt32]$cbFunction.begin_rva
+    $helperRva=[UInt32]$hfFunction.begin_rva
+    $callbackEndRva=[UInt32]$cbFunction.end_rva
+    $helperEndRva=[UInt32]$hfFunction.end_rva
+    if($callbackRva -ne [UInt32]$cbRecord.begin -or $callbackEndRva -ne [UInt32]$cbRecord.end -or
+       $helperRva -ne [UInt32]$hfRecord.begin -or $helperEndRva -ne [UInt32]$hfRecord.end){
+        throw 'B.7 B.6 function reconstruction and .pdata/.xdata symbol ownership ranges disagree.'
+    }
+    $callbackBody=[UInt32]([UInt64]$callbackRva+[UInt64]$cbRecord.prologue_size)
+    $helperBody=[UInt32]([UInt64]$helperRva+[UInt64]$hfRecord.prologue_size)
+    $callbackRets=@($b6.positive.instruction_map|Where-Object {$_.owner -ceq 'SharnouSehPersonalityNonleaf' -and $_.mnemonic -ceq 'ret'}|Sort-Object rva)
+    $helperRets=@($b6.positive.instruction_map|Where-Object {$_.owner -ceq 'SharnouSehCallbackHelper' -and $_.mnemonic -ceq 'ret'}|Sort-Object rva)
+    if($callbackRets.Count -lt 1 -or $helperRets.Count -lt 1){throw 'B.7 B.6 independent instruction map has no normal callback/helper RET instruction.'}
+    $callbackRet=[UInt32]$callbackRets[0].rva
+    $helperRet=[UInt32]$helperRets[0].rva
+    if($callbackRets[0].bytes -cne 'c3' -or $helperRets[0].bytes -cne 'c3'){
+        throw 'B.7 normal callback/helper epilogues do not end in raw C3 RET instructions.'
+    }
+    $callbackCall=[UInt32]$b6.positive.callback_helper_call_rva
+    $callHelperOff=Convert-RvaToOffset $callbackCall 5 $sections $bytes.Length
+    if($bytes[$callHelperOff] -ne 0xE8){throw 'B.7 callback-to-helper edge is not a direct rel32 E8 call.'}
     $callHelperDisp=[BitConverter]::ToInt32($bytes,$callHelperOff+1)
-    if([Int64]$callbackCall+5+[Int64]$callHelperDisp -ne [Int64]$helperRva){throw 'B.7 callback E8 rel32 does not target helper RVA.'}
+    if([Int64]$callbackCall+5+[Int64]$callHelperDisp -ne [Int64]$helperRva){
+        throw 'B.7 raw callback E8 rel32 does not target the helper entry RVA.'
+    }
     $callbackEntryOff=Convert-RvaToOffset $callbackRva 1 $sections $bytes.Length
     $callbackBodyOff=Convert-RvaToOffset $callbackBody 1 $sections $bytes.Length
     $callbackRetOff=Convert-RvaToOffset $callbackRet 1 $sections $bytes.Length
@@ -749,37 +761,35 @@ function Read-B7ImageMetadata {
     $helperRetOff=Convert-RvaToOffset $helperRet 1 $sections $bytes.Length
     if($bytes[$callbackEntryOff] -ne 0x55 -or $bytes[$helperEntryOff] -ne 0x55 -or
        $bytes[$callbackRetOff] -ne 0xC3 -or $bytes[$helperRetOff] -ne 0xC3){
-        throw 'B.7 code-entry/return breakpoint bytes disagree with exact PE function bytes.'
+        throw 'B.7 callback/helper breakpoint bytes disagree with B.6 raw instruction map.'
     }
-    $ownerLink=@($link.functions|Where-Object {$_.symbol -ceq 'PersonalityHandlerOwner'})
-    if($ownerLink.Count -ne 1){throw 'B.7 owner runtime-function link record is not unique.'}
-    $ownerLink=$ownerLink[0]
     $pdataRva=Read-U32 $bytes ($optional+136);$pdataSize=Read-U32 $bytes ($optional+140)
-    if($pdataRva -ne $pdata.rva -or $pdataSize -lt 12 -or ($pdataSize%12) -ne 0){throw 'B.7 exception directory is not a bounded .pdata table.'}
+    if($pdataRva -ne $pdata.rva -or $pdataSize -ne ([UInt32]$b6.positive.runtime_function_count*12) -or
+       ($pdataSize%12) -ne 0){throw 'B.7 exception directory does not match B.6 seven-row .pdata table.'}
     $pdataOff=Convert-RvaToOffset $pdataRva $pdataSize $sections $bytes.Length
-    $ownerPdataRva=[UInt32]0;$ownerRows=0;$cbRows=0;$helperRows=0
+    $ownerPdataRva=[UInt32]0;$ownerPdataIndex=-1;$ownerRows=0;$cbRows=0;$helperRows=0
     for($i=0;$i -lt [int]($pdataSize/12);$i++){
-        $o=$pdataOff+12*$i;$begin=Read-U32 $bytes $o;$end=Read-U32 $bytes ($o+4)
-        $unwind=Read-U32 $bytes ($o+8)
-        if($begin -eq [UInt32]$ownerLink.begin_rva -and $end -eq [UInt32]$ownerLink.end_rva){
-            if($unwind -ne [UInt32]$ownerLink.unwind_rva){throw 'B.7 raw owner .pdata UnwindData differs from link-map unwind RVA.'}
-            $ownerPdataRva=[UInt32]($pdataRva+12*$i);$ownerRows++
+        $o=$pdataOff+12*$i;$begin=Read-U32 $bytes $o;$end=Read-U32 $bytes ($o+4);$unwind=Read-U32 $bytes ($o+8)
+        if($begin -eq [UInt32]$ownerRecord.begin -and $end -eq [UInt32]$ownerRecord.end -and
+           $unwind -eq [UInt32]$ownerRecord.unwind){
+            $ownerPdataRva=[UInt32]($pdataRva+12*$i);$ownerPdataIndex=$i;$ownerRows++
         }
-        if($begin -eq $callbackRva -and $end -eq $callbackEndRva){$cbRows++}
-        if($begin -eq $helperRva -and $end -eq $helperEndRva){$helperRows++}
+        if($begin -eq $callbackRva -and $end -eq $callbackEndRva -and $unwind -eq [UInt32]$cbRecord.unwind){$cbRows++}
+        if($begin -eq $helperRva -and $end -eq $helperEndRva -and $unwind -eq [UInt32]$hfRecord.unwind){$helperRows++}
     }
-    if($ownerRows -ne 1 -or $cbRows -ne 1 -or $helperRows -ne 1){throw 'B.7 .pdata lacks unique owner/callback/helper runtime-function entries.'}
-    $ownerUnwindRva=[UInt32]$ownerLink.unwind_rva;$ownerUnwindOff=Convert-RvaToOffset $ownerUnwindRva 4 $sections $bytes.Length
+    if($ownerRows -ne 1 -or $cbRows -ne 1 -or $helperRows -ne 1){
+        throw 'B.7 raw .pdata does not uniquely contain the owner, callback and helper runtime-function rows.'
+    }
+    $ownerUnwindRva=[UInt32]$ownerRecord.unwind
+    $ownerUnwindOff=Convert-RvaToOffset $ownerUnwindRva 4 $sections $bytes.Length
     $flags=[int]($bytes[$ownerUnwindOff] -shr 3);$codeCount=[int]$bytes[$ownerUnwindOff+2]
     $handlerOffset=4+2*($codeCount+($codeCount%2))
     $ownerHandler=[UInt32](Read-U32 $bytes ($ownerUnwindOff+$handlerOffset))
     $handlerDataRva=[UInt32]([UInt64]$ownerUnwindRva+[UInt64]$handlerOffset+4)
-    if($flags -ne 1 -or $ownerHandler -ne $callbackRva -or
-       $ownerLink.handler_symbol -cne 'SharnouSehPersonalityNonleaf' -or
-       [UInt32]$ownerLink.handler_rva -ne $callbackRva -or
-       [UInt32]$ownerLink.handler_data_offset -ne ($handlerOffset+4) -or
-       [UInt32]$ownerLink.handler_data_size_bytes -lt 32){
-        throw 'B.7 owner .xdata EHANDLER does not point to the exact callback and HandlerData.'
+    if($flags -ne 1 -or [UInt32]$ownerRecord.flags -ne 1 -or
+       $ownerHandler -ne $callbackRva -or [UInt32]$ownerRecord.handler_rva -ne $callbackRva -or
+       [UInt32]$ownerRecord.handler_data_bytes -lt 32){
+        throw 'B.7 owner .xdata EHANDLER does not point to the exact callback and language-specific HandlerData.'
     }
     $b4Args=$b6.positive.b4_arguments
     if($b4Args.rcx_source -cne 'original EstablisherFrame' -or $b4Args.r8_source -cne 'original ExceptionRecord' -or
@@ -795,9 +805,9 @@ function Read-B7ImageMetadata {
         HelperRva=$helperRva;HelperEndRva=$helperEndRva;HelperBodyRva=$helperBody;HelperRetRva=$helperRet
         CallbackHelperCallRva=$callbackCall;CallbackHelperReturnRva=[UInt32]($callbackCall+5)
         QuarantineBranchRva=$branchRva;QuarantineCallsiteRva=$callRva;QuarantineResumeRva=$resumeRva
-        OwnerRva=[UInt32]([UInt64]$text.rva+[UInt64]$ow.code_start_offset)
-        OwnerEndRva=[UInt32]([UInt64]$text.rva+[UInt64]$ow.code_end_offset)
-        OwnerPdataRva=$ownerPdataRva;OwnerHandlerDataRva=$handlerDataRva
+        OwnerRva=[UInt32]$ownerRecord.begin
+        OwnerEndRva=[UInt32]$ownerRecord.end
+        OwnerPdataRva=$ownerPdataRva;OwnerPdataIndex=$ownerPdataIndex;OwnerHandlerDataRva=$handlerDataRva;OwnerHandlerRva=$ownerHandler
         B6Report=$b6;B4Sidecar=$b4
         CallbackEntryByte=[byte]$bytes[$callbackEntryOff];CallbackBodyByte=[byte]$bytes[$callbackBodyOff];CallbackRetByte=[byte]$bytes[$callbackRetOff]
         HelperEntryByte=[byte]$bytes[$helperEntryOff];HelperBodyByte=[byte]$bytes[$helperBodyOff];HelperRetByte=[byte]$bytes[$helperRetOff]
