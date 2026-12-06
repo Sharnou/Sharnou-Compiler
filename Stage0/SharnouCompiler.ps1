@@ -15,6 +15,7 @@ param(
     [switch] $EnableNativeSehLandingContractTest,
     [switch] $EnableNativeSehNonleafCallbackTest,
     [switch] $EnableNativeSehCallbackHelperAbiTest,
+    [switch] $EnableNativeSehRtlUnwindExStagingTest,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -30,6 +31,7 @@ $script:NativeSehTransferPreconditionsTestEnabled = [bool]$EnableNativeSehTransf
 $script:NativeSehLandingContractTestEnabled = [bool]$EnableNativeSehLandingContractTest
 $script:NativeSehNonleafCallbackTestEnabled = [bool]$EnableNativeSehNonleafCallbackTest
 $script:NativeSehCallbackHelperAbiTestEnabled = [bool]$EnableNativeSehCallbackHelperAbiTest
+$script:NativeSehRtlUnwindExStagingTestEnabled = [bool]$EnableNativeSehRtlUnwindExStagingTest
 $script:NativeSehCallbackHelperSymbol = 'SharnouSehCallbackHelper'
 $script:NativeSehHandlerSymbol = if ($script:NativeSehNonleafCallbackTestEnabled) { 'SharnouSehPersonalityNonleaf' } else { 'SharnouSehPersonality' }
 $script:NativeSehRaiseScopeMap = $null
@@ -38,6 +40,7 @@ $script:NativeSehRaiseExceptionOwnerSymbol = ''
 $script:NativeSehRaiseExceptionCode = [UInt32]::Parse('E0530001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $script:NativeSehRaiseCallSites = [System.Collections.Generic.List[object]]::new()
 $script:NativeSehUnwindCallSites = [System.Collections.Generic.List[object]]::new()
+$script:NativeSehB4UnwindCallSites = [System.Collections.Generic.List[object]]::new()
 if ($script:NativeSehRaiseExceptionTestEnabled) {
     if ($OutputKind -ne 'DynamicLibrary') { throw '-EnableNativeSehRaiseExceptionTest is restricted to -OutputKind DynamicLibrary.' }
     if (-not $script:NativeSehPersonalityEnabled) { throw '-EnableNativeSehRaiseExceptionTest requires -EnableNativeSehPersonality.' }
@@ -98,6 +101,14 @@ if ($script:NativeSehCallbackHelperAbiTestEnabled) {
         throw '-EnableNativeSehCallbackHelperAbiTest requires the B.2 DynamicLibrary callback profile and -EnableInternalAbiTestIntrinsics.'
     }
     if ($script:NativeSehTransferPreconditionsTestEnabled) { throw 'B.3 callback/helper ABI qualification cannot be combined with the C3.2.1 static probe profile.' }
+}
+if ($script:NativeSehRtlUnwindExStagingTestEnabled) {
+    if ($OutputKind -ne 'DynamicLibrary' -or -not $script:NativeSehNonleafCallbackTestEnabled -or
+        -not $script:NativeSehCallbackHelperAbiTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled -or
+        -not $script:NativeSehLandingContractTestEnabled -or -not $EnableInternalAbiTestIntrinsics) {
+        throw '-EnableNativeSehRtlUnwindExStagingTest requires the B.3 DynamicLibrary callback/helper profile, C3.0 two-import profile, C3.2.2-A landing-contract profile, and -EnableInternalAbiTestIntrinsics.'
+    }
+    if ($script:NativeSehTransferPreconditionsTestEnabled) { throw 'B.4 RtlUnwindEx staging cannot be combined with the C3.2.1 static ABI-probe profile.' }
 }
 if ($script:NativeSehLandingContractTestEnabled) {
     if ($OutputKind -ne 'DynamicLibrary' -or -not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehCatchScopeSelectionTestEnabled) {
@@ -834,6 +845,13 @@ function Emit-LeaR8CodeLabel {
     Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x8D, 0x05)); $dispOffset = $script:Code.Count; Emit-I32 -Value 0
     $script:CodeFixups.Add([pscustomobject]@{ Kind = 'CodeAddress'; OwnerFunctionId = [string]$script:ActiveContext.FunctionId; DispOffset = $dispOffset; Target = $Label })
 }
+function Emit-LeaRdxCodeLabel {
+    param([string] $Label)
+    if ($null -eq $script:ActiveContext) { throw 'Code-address reference emitted without an owning function/entry context.' }
+    Emit-Bytes -Bytes ([byte[]]@(0x48, 0x8D, 0x15)); $dispOffset = $script:Code.Count; Emit-I32 -Value 0
+    $script:CodeFixups.Add([pscustomobject]@{ Kind = 'CodeAddress'; OwnerFunctionId = [string]$script:ActiveContext.FunctionId; DispOffset = $dispOffset; Target = $Label })
+}
+function Emit-LoadR8Frame { param([int] $SlotPosition) Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x8B, 0x85)); Emit-I32 -Value (Get-FrameDisp -SlotPosition $SlotPosition) }
 function Emit-CallFunction {
     param([string] $Name)
     if ($null -eq $script:ActiveContext) { throw 'Function call emitted without an owning function/entry context.' }
@@ -2380,6 +2398,85 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     foreach ($statement in $functionObject.BodyStatements) { Emit-Statement -Statement $statement }
     $script:ActiveContext = $context; $script:TempDepth = 0
     Emit-IntegerExpression -Node $functionObject.ReturnExpression
+    if ($script:NativeSehRtlUnwindExStagingTestEnabled -and [string]$functionObject.Name -ceq $script:NativeSehCallbackHelperSymbol) {
+        if ($script:NativeSehB4UnwindCallSites.Count -ne 0 -or $script:NativeSehLandingContracts.Count -ne 1) {
+            throw 'B.4 requires exactly one helper callsite and one previously emitted C3.2.2-A owner-local landing contract.'
+        }
+        $b4Landing = $script:NativeSehLandingContracts[0]
+        $b4LandingLabel = [string]$b4Landing.landing_label
+        if (-not $script:CodeLabels.ContainsKey($b4LandingLabel) -or
+            [string]$b4Landing.owner_symbol -cne $script:NativeSehRaiseExceptionOwnerSymbol -or
+            [string]$b4Landing.owner_function_id -cne [string]$script:CodeLabelOwners[$b4LandingLabel]) {
+            throw 'B.4 TargetIp must resolve to the exact compiler-owned C3.2.2-A landing label in the mapped EHANDLER owner.'
+        }
+        $exceptionSlot = 0x80
+        $establisherSlot = 0x90
+        $contextSlot = 0xA0
+        $branchAroundLabel = New-UniqueLabel -Prefix 'b4_rtlunwindex_quarantine_resume'
+        $branchAroundOffset = [int]$script:Code.Count
+        Emit-Jump -Label $branchAroundLabel
+        $quarantineStartOffset = [int]$script:Code.Count
+
+        $contextLoadOffset = [int]$script:Code.Count
+        Emit-LoadRaxFrame -SlotPosition $contextSlot
+        $stackAllocationOffset = [int]$script:Code.Count
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xEC,0x30)) # 32-byte shadow space + two 8-byte stack arguments
+        $contextStoreOffset = [int]$script:Code.Count
+        Emit-StackArgumentRax -Offset 0x20
+        $historyStoreOffset = [int]$script:Code.Count
+        Emit-StackArgumentImmediate -Offset 0x28 -Value 0
+        $targetFrameLoadOffset = [int]$script:Code.Count
+        Emit-LoadRcxFrame -SlotPosition $establisherSlot
+        $targetIpLeaOffset = [int]$script:Code.Count
+        Emit-LeaRdxCodeLabel -Label $b4LandingLabel
+        $exceptionRecordLoadOffset = [int]$script:Code.Count
+        Emit-LoadR8Frame -SlotPosition $exceptionSlot
+        $returnValueLoadOffset = [int]$script:Code.Count
+        $returnValueSentinel = [UInt64]::Parse('534841524E4F5531',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+        Emit-Bytes -Bytes ([byte[]]@(0x49,0xB9))
+        Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$returnValueSentinel))
+        $b4CallsiteOffset = [int]$script:Code.Count
+        Emit-CallIat -TargetRva ([UInt32]0x30A8) # existing C3.0 KERNEL32.dll!RtlUnwindEx IAT slot
+        $stackRestoreOffset = [int]$script:Code.Count
+        Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x30))
+        Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
+        $quarantineEndOffset = [int]$script:Code.Count
+        Mark-CodeLabel -Label $branchAroundLabel
+        $script:NativeSehB4UnwindCallSites.Add([pscustomobject][ordered]@{
+            owner_function_id=[string]$context.FunctionId
+            owner_symbol=[string]$context.Name
+            branch_around_offset=$branchAroundOffset
+            quarantine_start_offset=$quarantineStartOffset
+            quarantine_end_offset=$quarantineEndOffset
+            quarantine_resume_offset=[int]$script:CodeLabels[$branchAroundLabel]
+            landing_owner_function_id=[string]$b4Landing.owner_function_id
+            landing_owner_symbol=[string]$b4Landing.owner_symbol
+            landing_label=$b4LandingLabel
+            landing_offset=[int]$b4Landing.landing_offset
+            context_load_offset=$contextLoadOffset
+            stack_allocation_offset=$stackAllocationOffset
+            context_store_offset=$contextStoreOffset
+            history_store_offset=$historyStoreOffset
+            target_frame_load_offset=$targetFrameLoadOffset
+            target_ip_lea_offset=$targetIpLeaOffset
+            exception_record_load_offset=$exceptionRecordLoadOffset
+            return_value_load_offset=$returnValueLoadOffset
+            callsite_code_offset=$b4CallsiteOffset
+            stack_restore_offset=$stackRestoreOffset
+            exception_record_frame_slot=$exceptionSlot
+            establisher_frame_frame_slot=$establisherSlot
+            context_record_frame_slot=$contextSlot
+            exception_record_frame_disp=(Get-FrameDisp -SlotPosition $exceptionSlot)
+            establisher_frame_frame_disp=(Get-FrameDisp -SlotPosition $establisherSlot)
+            context_record_frame_disp=(Get-FrameDisp -SlotPosition $contextSlot)
+            return_value_sentinel_hex='0x534841524E4F5531'
+            stack_allocation_bytes=48
+            shadow_space_bytes=32
+            stack_argument_bytes=16
+            api_invocation_enabled=$false
+            api_executed=$false
+        })
+    }
     if ($script:NativeSehLandingContractTestEnabled -and [string]$functionObject.Name -ceq $script:NativeSehRaiseExceptionOwnerSymbol) {
         if ($script:NativeSehLandingContracts.Count -ne 0 -or $script:NativeSehRaiseCallSites.Count -ne 1 -or $script:NativeSehUnwindCallSites.Count -ne 1) { throw 'C3.2.2-A requires exactly one owner and one RaiseException/RtlUnwindEx source marker.' }
         if (($context.TotalStackDeltaBytes % 16) -ne 8 -or $context.FrameSize -le 0) { throw 'C3.2.2-A owner prologue does not establish the required Windows x64 body alignment.' }
@@ -2453,6 +2550,7 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
             owner_function_id=[string]$context.FunctionId
             branch_around_offset=$branchAroundOffset
             landing_offset=$landingOffset
+            landing_label=$landingLabel
             landing_end_offset=$landingEndOffset
             normal_epilogue_offset=$normalEpilogueOffset
             landing_call_offset=$landingCallOffset
@@ -2516,7 +2614,12 @@ $dynamicIatFixups = @($script:CodeFixups | Where-Object { $_.Kind -eq 'Iat' })
 if ($script:OutputKind -eq 'DynamicLibrary') {
     if ($script:NativeSehCatchTransferImportTestEnabled) {
         $fixupOffsets = @($dynamicIatFixups | ForEach-Object { [int]$_.TargetOffset } | Sort-Object)
-        if ($dynamicIatFixups.Count -ne 2 -or $fixupOffsets.Count -ne 2 -or $fixupOffsets[0] -ne 0xA0 -or $fixupOffsets[1] -ne 0xA8 -or
+        if ($script:NativeSehRtlUnwindExStagingTestEnabled) {
+            if ($dynamicIatFixups.Count -ne 3 -or $fixupOffsets.Count -ne 3 -or $fixupOffsets[0] -ne 0xA0 -or $fixupOffsets[1] -ne 0xA8 -or $fixupOffsets[2] -ne 0xA8 -or
+                $script:NativeSehRaiseCallSites.Count -ne 1 -or $script:NativeSehUnwindCallSites.Count -ne 1 -or $script:NativeSehB4UnwindCallSites.Count -ne 1) {
+                throw 'B.4 requires one RaiseException fixup, the inherited C3.0 RtlUnwindEx probe, and exactly one quarantined helper RtlUnwindEx fixup at KERNEL32 IAT offsets 0xA0/0xA8.'
+            }
+        } elseif ($dynamicIatFixups.Count -ne 2 -or $fixupOffsets.Count -ne 2 -or $fixupOffsets[0] -ne 0xA0 -or $fixupOffsets[1] -ne 0xA8 -or
             $script:NativeSehRaiseCallSites.Count -ne 1 -or $script:NativeSehUnwindCallSites.Count -ne 1) {
             throw 'C3.0 DynamicLibrary must contain exactly the RaiseException and RtlUnwindEx IAT fixups at 0xA0/0xA8.'
         }
@@ -3165,6 +3268,197 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
         }
         [IO.File]::WriteAllText($outputFullPath + '.native-seh-rtlunwindex-callsite.json',($unwindCallsiteReport|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
     }
+}
+try {
+if ($script:NativeSehRtlUnwindExStagingTestEnabled) {
+    if ($script:NativeSehB4UnwindCallSites.Count -ne 1 -or $script:NativeSehLandingContracts.Count -ne 1) {
+        throw 'B.4 finalization requires exactly one quarantined helper RtlUnwindEx callsite and one C3.2.2-A landing contract.'
+    }
+    $b4 = $script:NativeSehB4UnwindCallSites[0]
+    $b4Ledger = Get-Content -LiteralPath $ownershipLedgerPath -Raw | ConvertFrom-Json
+    $b4OwnerRows = @($b4Ledger.functions | Where-Object { $_.function_id -ceq $b4.owner_function_id -and $_.symbol -ceq $b4.owner_symbol })
+    if ($b4OwnerRows.Count -ne 1 -or [string]$b4.owner_symbol -cne $script:NativeSehCallbackHelperSymbol) {
+        throw 'B.4 RtlUnwindEx staging callsite must belong to exactly one compiler-owned SharnouSehCallbackHelper function.'
+    }
+    $b4Owner = $b4OwnerRows[0]
+    $b4Link = Get-Content -LiteralPath ($outputFullPath + '.unwind-linkmap.json') -Raw | ConvertFrom-Json
+    $b4LinkOwner = @($b4Link.functions | Where-Object { $_.function_id -ceq $b4.owner_function_id -and $_.symbol -ceq $b4.owner_symbol })
+    if ($b4LinkOwner.Count -ne 1 -or [int]$b4LinkOwner[0].handler_flags -ne 0) {
+        throw 'B.4 helper must remain an ordinary nonleaf function without language-handler flags.'
+    }
+    if ([int]$b4.callsite_code_offset -lt [int]$b4Owner[0].code_start_offset -or
+        [int]$b4.callsite_code_offset -ge [int]$b4Owner[0].code_end_offset -or
+        [int]$b4.quarantine_start_offset -le [int]$b4.branch_around_offset -or
+        [int]$b4.quarantine_end_offset -ne [int]$b4.quarantine_resume_offset -or
+        [int]$b4.quarantine_resume_offset -ne [int]$b4Owner[0].normal_epilogue_start_offset) {
+        throw 'B.4 quarantined callsite/resume range is not wholly contained before the helper normal epilogue.'
+    }
+    $finalB4Bytes = [IO.File]::ReadAllBytes($outputFullPath)
+    $branchFile = 0x400 + [int]$b4.branch_around_offset
+    $callFile = 0x400 + [int]$b4.callsite_code_offset
+    $targetIpFile = 0x400 + [int]$b4.target_ip_lea_offset
+    if ($branchFile -lt 0 -or $branchFile + 5 -gt $finalB4Bytes.Length -or $finalB4Bytes[$branchFile] -ne 0xE9) {
+        throw 'B.4 quarantine does not begin with one unconditional near JMP.'
+    }
+    $branchDisp = [BitConverter]::ToInt32($finalB4Bytes,$branchFile+1)
+    $branchTarget = [Int64]$b4.branch_around_offset + 5 + [Int64]$branchDisp
+    if ($branchTarget -ne [Int64]$b4.quarantine_resume_offset) { throw 'B.4 unconditional branch does not jump exactly over the entire staged-call island.' }
+    if ($callFile -lt 0 -or $callFile + 6 -gt $finalB4Bytes.Length -or $finalB4Bytes[$callFile] -ne 0xFF -or $finalB4Bytes[$callFile+1] -ne 0x15) {
+        throw 'B.4 final PE staging callsite is not the required six-byte FF 15 disp32 indirect IAT call.'
+    }
+    $callDisp = [BitConverter]::ToInt32($finalB4Bytes,$callFile+2)
+    $callRva = [UInt64](0x1000 + [int]$b4.callsite_code_offset)
+    $iatRva = [UInt64]([long]$callRva + 6 + [long]$callDisp)
+    if ($iatRva -ne ([UInt64]([long]$idataRva + 0xA8))) { throw 'B.4 FF 15 callsite does not resolve to the exact KERNEL32.dll!RtlUnwindEx IAT slot.' }
+
+    $contextLoadFile = 0x400 + [int]$b4.context_load_offset
+    $stackAllocFile = 0x400 + [int]$b4.stack_allocation_offset
+    $contextStoreFile = 0x400 + [int]$b4.context_store_offset
+    $historyStoreFile = 0x400 + [int]$b4.history_store_offset
+    $targetFrameFile = 0x400 + [int]$b4.target_frame_load_offset
+    $exceptionFile = 0x400 + [int]$b4.exception_record_load_offset
+    $returnValueFile = 0x400 + [int]$b4.return_value_load_offset
+    $stackRestoreFile = 0x400 + [int]$b4.stack_restore_offset
+    $expectedContextLoad = [byte[]]@(0x48,0x8B,0x85) + [byte[]]([BitConverter]::GetBytes([Int32]$b4.context_record_frame_disp))
+    $expectedContextStore = [byte[]]@(0x48,0x89,0x44,0x24,0x20)
+    $expectedHistoryStore = [byte[]]@(0x48,0xC7,0x44,0x24,0x28,0,0,0,0)
+    $expectedTargetFrame = [byte[]]@(0x48,0x8B,0x8D) + [byte[]]([BitConverter]::GetBytes([Int32]$b4.establisher_frame_frame_disp))
+    $expectedException = [byte[]]@(0x4C,0x8B,0x85) + [byte[]]([BitConverter]::GetBytes([Int32]$b4.exception_record_frame_disp))
+    $expectedReturnValue = [byte[]]@(0x49,0xB9) + [byte[]]([BitConverter]::GetBytes([UInt64]::Parse('534841524E4F5531',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)))
+    $expectedAlloc = [byte[]]@(0x48,0x83,0xEC,0x30)
+    $expectedRestore = [byte[]]@(0x48,0x83,0xC4,0x30)
+    foreach ($check in @(
+        @{Offset=$contextLoadFile;Bytes=$expectedContextLoad;Name='original helper ContextRecord load'},
+        @{Offset=$stackAllocFile;Bytes=$expectedAlloc;Name='48-byte call-area allocation'},
+        @{Offset=$contextStoreFile;Bytes=$expectedContextStore;Name='fifth argument ContextRecord store at [RSP+0x20]'},
+        @{Offset=$historyStoreFile;Bytes=$expectedHistoryStore;Name='sixth argument NULL HistoryTable store at [RSP+0x28]'},
+        @{Offset=$targetFrameFile;Bytes=$expectedTargetFrame;Name='first argument EstablisherFrame load into RCX'},
+        @{Offset=$exceptionFile;Bytes=$expectedException;Name='third argument ExceptionRecord load into R8'},
+        @{Offset=$returnValueFile;Bytes=$expectedReturnValue;Name='fourth argument fixed 64-bit ReturnValue load'},
+        @{Offset=$stackRestoreFile;Bytes=$expectedRestore;Name='48-byte call-area restoration'}
+    )) {
+        for ($i=0; $i -lt $check.Bytes.Length; $i++) {
+            if ($finalB4Bytes[$check.Offset+$i] -ne $check.Bytes[$i]) { throw ('B.4 machine-code argument/stacksource mismatch: '+$check.Name) }
+        }
+    }
+    if ($targetIpFile -lt 0 -or $targetIpFile + 7 -gt $finalB4Bytes.Length -or
+        $finalB4Bytes[$targetIpFile] -ne 0x48 -or $finalB4Bytes[$targetIpFile+1] -ne 0x8D -or $finalB4Bytes[$targetIpFile+2] -ne 0x15) {
+        throw 'B.4 TargetIp is not materialized by RIP-relative LEA RDX.'
+    }
+    $targetIpDisp = [BitConverter]::ToInt32($finalB4Bytes,$targetIpFile+3)
+    $targetIpRva = [Int64](0x1000 + [int]$b4.target_ip_lea_offset + 7 + $targetIpDisp)
+    if ($targetIpRva -ne [Int64](0x1000 + [int]$b4.landing_offset) -or
+        [string]$b4.landing_label -cne [string]$script:NativeSehLandingContracts[0].landing_label -or
+        [int]$b4.landing_offset -ne [int]$script:NativeSehLandingContracts[0].landing_offset) {
+        throw 'B.4 TargetIp does not resolve to the exact C3.2.2-A owner-local landing label.'
+    }
+    $allEdges = @($b4Ledger.branch_edges)
+    $incomingQuarantineEdges = @($allEdges | Where-Object {
+        [string]$_.target_function_id -ceq [string]$b4.owner_function_id -and
+        [int]$_.target_offset -ge [int]$b4.quarantine_start_offset -and [int]$_.target_offset -lt [int]$b4.quarantine_end_offset
+    })
+    if ($incomingQuarantineEdges.Count -ne 0) { throw 'B.4 quarantine contains an incoming compiler-owned branch/call edge.' }
+    $branchEdge = @($allEdges | Where-Object {
+        [string]$_.source_function_id -ceq [string]$b4.owner_function_id -and
+        [int]$_.source_offset -eq [int]$b4.branch_around_offset -and
+        [string]$_.edge_kind -ceq 'unconditional' -and [int]$_.target_offset -eq [int]$b4.quarantine_resume_offset
+    })
+    if ($branchEdge.Count -ne 1) { throw 'B.4 quarantine is not represented by exactly one compiler-owned unconditional skip edge.' }
+    $b4Sha = (Get-FileHash -LiteralPath $outputFullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $b4Report = [pscustomobject][ordered]@{
+        schema_id='SHARNOU.NC3B.NC3B4C322B4.RTLUNWINDEx_STAGING_EVIDENCE'
+        schema_version='1.0.0'
+        milestone='NC.3B.4C.3.2.2-B.4'
+        source_commit=$sourceCommit.ToLowerInvariant()
+        workflow_commit=$sourceCommit.ToLowerInvariant()
+        final_pe_sha256=$b4Sha
+        image_kind='DynamicLibrary'
+        machine='AMD64'
+        calling_convention='Windows-x64'
+        owner_symbol=[string]$b4.owner_symbol
+        owner_function_id=[string]$b4.owner_function_id
+        owner_begin_rva=[UInt32](0x1000+[int]$b4Owner[0].code_start_offset)
+        owner_end_rva=[UInt32](0x1000+[int]$b4Owner[0].code_end_offset)
+        owner_unwind_rva=[UInt32]$b4LinkOwner[0].unwind_rva
+        branch_around_offset=[int]$b4.branch_around_offset
+        branch_around_rva=[UInt32](0x1000+[int]$b4.branch_around_offset)
+        branch_around_bytes_hex=([BitConverter]::ToString([byte[]]$finalB4Bytes[$branchFile..($branchFile+4)])).Replace('-','').ToLowerInvariant()
+        quarantine_start_offset=[int]$b4.quarantine_start_offset
+        quarantine_end_offset=[int]$b4.quarantine_end_offset
+        quarantine_resume_offset=[int]$b4.quarantine_resume_offset
+        quarantine_proof='UNCONDITIONAL_BRANCH_AROUND_NO_INBOUND_FUNCTION_EDGES_AND_NO_FALLTHROUGH'
+        callsite_code_offset=[int]$b4.callsite_code_offset
+        callsite_rva=[UInt32]$callRva
+        callsite_bytes_hex=([BitConverter]::ToString([byte[]]$finalB4Bytes[$callFile..($callFile+5)])).Replace('-','').ToLowerInvariant()
+        call_instruction='FF 15 disp32 ; call qword ptr [rip+disp32]'
+        imported_dll='KERNEL32.dll'
+        imported_symbol='RtlUnwindEx'
+        iat_rva=[UInt32]$iatRva
+        import_directory_rva=[UInt32]$idataRva
+        iat_slot_offset=0xA8
+        argument_count=6
+        argument_sources=@(
+            [pscustomobject]@{position=1;location='RCX';source='ORIGINAL_HELPER_PARAMETER_2_ESTABLISHERFRAME';value='ORIGINAL_CALLBACK_ARGUMENT_2'},
+            [pscustomobject]@{position=2;location='RDX';source='RIP_RELATIVE_OWNER_LOCAL_LANDING_LABEL';target_rva=[UInt32]$targetIpRva},
+            [pscustomobject]@{position=3;location='R8';source='ORIGINAL_HELPER_PARAMETER_1_EXCEPTIONRECORD';value='ORIGINAL_CALLBACK_ARGUMENT_1'},
+            [pscustomobject]@{position=4;location='R9';source='FIXED_64_BIT_TEST_RETURNVALUE';value='0x534841524E4F5531'},
+            [pscustomobject]@{position=5;location='[RSP+0x20]';source='ORIGINAL_HELPER_PARAMETER_3_CONTEXTRECORD';value='ORIGINAL_CALLBACK_ARGUMENT_3'},
+            [pscustomobject]@{position=6;location='[RSP+0x28]';source='NULL_HISTORYTABLE';value='0x0000000000000000'}
+        )
+        target_ip_lea_offset=[int]$b4.target_ip_lea_offset
+        target_ip_lea_bytes_hex=([BitConverter]::ToString([byte[]]$finalB4Bytes[$targetIpFile..($targetIpFile+6)])).Replace('-','').ToLowerInvariant()
+        landing_owner_function_id=[string]$b4.landing_owner_function_id
+        landing_owner_symbol=[string]$b4.landing_owner_symbol
+        landing_offset=[int]$b4.landing_offset
+        exception_record_frame_slot=[int]$b4.exception_record_frame_slot
+        exception_record_frame_disp=[int]$b4.exception_record_frame_disp
+        establisher_frame_frame_slot=[int]$b4.establisher_frame_frame_slot
+        establisher_frame_frame_disp=[int]$b4.establisher_frame_frame_disp
+        context_record_frame_slot=[int]$b4.context_record_frame_slot
+        context_record_frame_disp=[int]$b4.context_record_frame_disp
+        context_load_offset=[int]$b4.context_load_offset
+        stack_allocation_offset=[int]$b4.stack_allocation_offset
+        context_store_offset=[int]$b4.context_store_offset
+        history_store_offset=[int]$b4.history_store_offset
+        target_frame_load_offset=[int]$b4.target_frame_load_offset
+        exception_record_load_offset=[int]$b4.exception_record_load_offset
+        return_value_load_offset=[int]$b4.return_value_load_offset
+        stack_restore_offset=[int]$b4.stack_restore_offset
+        callsite_stack_allocation_bytes=48
+        caller_shadow_space_bytes=32
+        stack_argument_bytes=16
+        stack_argument_offsets=@(0x20,0x28)
+        helper_stack_delta_bytes=[int]$b4Owner[0].total_stack_delta_bytes
+        helper_pushed_nonvolatile_bytes=[int]$b4Owner[0].pushed_nonvolatile_bytes
+        helper_sub_allocation_bytes=[int]$b4Owner[0].sub_allocation_bytes
+        function_entry_rsp_mod16=8
+        helper_body_rsp_mod16=[int]((8-([int]$b4Owner[0].total_stack_delta_bytes%16)+16)%16)
+        pre_call_rsp_mod16=[int]((8-([int]$b4Owner[0].total_stack_delta_bytes%16)+16-[int]48%16+16)%16)
+        call_area_allocation_bytes=48
+        call_area_restored=$true
+        api_invocation_enabled=$false
+        api_executed=$false
+        rtl_unwind_ex_invocation_enabled=$false
+        rtl_unwind_ex_executed=$false
+        dispatcher_invocation_enabled=$false
+        context_modified=$false
+        control_transfer_performed=$false
+        catch_landing_executed=$false
+        cleanup_executed=$false
+        exception_object_lifecycle_enabled=$false
+        cpuid_executed=$false
+        xgetbv_executed=$false
+    }
+    if ([int]$b4Report.helper_body_rsp_mod16 -ne 0 -or [int]$b4Report.pre_call_rsp_mod16 -ne 0) {
+        throw 'B.4 helper body/pre-CALL RSP alignment derivation failed.'
+    }
+    [IO.File]::WriteAllText($outputFullPath + '.native-seh-b4-rtlunwindex-staging.json',($b4Report|ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
+}
+} catch {
+    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath, ($outputFullPath + '.native-seh-b4-rtlunwindex-staging.json'))) {
+        if (Test-Path -LiteralPath $failedOutput) { Remove-Item -LiteralPath $failedOutput -Force -ErrorAction SilentlyContinue }
+    }
+    throw ("B.4 RtlUnwindEx staging finalization failed closed: {0}" -f $_.Exception.Message)
 }
 try {
 if ($script:NativeSehLandingContractTestEnabled) {

@@ -1,0 +1,497 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/nc3b/NC3B4C322B4-RtlUnwindEx-Staging-v1.schema.json",
+  "title": "Sharnou B.4 RtlUnwindEx staged callsite evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_id",
+    "schema_version",
+    "milestone",
+    "source_commit",
+    "workflow_commit",
+    "final_pe_sha256",
+    "image_kind",
+    "machine",
+    "calling_convention",
+    "owner_symbol",
+    "owner_function_id",
+    "owner_begin_rva",
+    "owner_end_rva",
+    "owner_unwind_rva",
+    "branch_around_offset",
+    "branch_around_rva",
+    "branch_around_bytes_hex",
+    "quarantine_start_offset",
+    "quarantine_end_offset",
+    "quarantine_resume_offset",
+    "quarantine_proof",
+    "callsite_code_offset",
+    "callsite_rva",
+    "callsite_bytes_hex",
+    "call_instruction",
+    "imported_dll",
+    "imported_symbol",
+    "iat_rva",
+    "import_directory_rva",
+    "iat_slot_offset",
+    "argument_count",
+    "argument_sources",
+    "target_ip_lea_offset",
+    "target_ip_lea_bytes_hex",
+    "context_load_offset",
+    "stack_allocation_offset",
+    "context_store_offset",
+    "history_store_offset",
+    "target_frame_load_offset",
+    "exception_record_load_offset",
+    "return_value_load_offset",
+    "stack_restore_offset",
+    "callsite_stack_allocation_bytes",
+    "caller_shadow_space_bytes",
+    "stack_argument_bytes",
+    "stack_argument_offsets",
+    "helper_stack_delta_bytes",
+    "helper_pushed_nonvolatile_bytes",
+    "helper_sub_allocation_bytes",
+    "function_entry_rsp_mod16",
+    "helper_body_rsp_mod16",
+    "pre_call_rsp_mod16",
+    "call_area_allocation_bytes",
+    "call_area_restored",
+    "api_invocation_enabled",
+    "api_executed",
+    "dispatcher_invocation_enabled",
+    "context_modified",
+    "control_transfer_performed",
+    "catch_landing_executed",
+    "cleanup_executed",
+    "exception_object_lifecycle_enabled",
+    "cpuid_executed",
+    "xgetbv_executed",
+    "landing_owner_function_id",
+    "landing_owner_symbol",
+    "landing_offset",
+    "exception_record_frame_slot",
+    "exception_record_frame_disp",
+    "establisher_frame_frame_slot",
+    "establisher_frame_frame_disp",
+    "context_record_frame_slot",
+    "context_record_frame_disp",
+    "rtl_unwind_ex_invocation_enabled",
+    "rtl_unwind_ex_executed"
+  ],
+  "properties": {
+    "schema_id": {
+      "const": "SHARNOU.NC3B.NC3B4C322B4.RTLUNWINDEx_STAGING_EVIDENCE"
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "milestone": {
+      "const": "NC.3B.4C.3.2.2-B.4"
+    },
+    "source_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "workflow_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "final_pe_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "image_kind": {
+      "const": "DynamicLibrary"
+    },
+    "machine": {
+      "const": "AMD64"
+    },
+    "calling_convention": {
+      "const": "Windows-x64"
+    },
+    "owner_symbol": {
+      "const": "SharnouSehCallbackHelper"
+    },
+    "owner_function_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner_begin_rva": {
+      "type": "integer",
+      "minimum": 4096
+    },
+    "owner_end_rva": {
+      "type": "integer",
+      "minimum": 4097
+    },
+    "owner_unwind_rva": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "branch_around_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "branch_around_rva": {
+      "type": "integer",
+      "minimum": 4096
+    },
+    "branch_around_bytes_hex": {
+      "type": "string",
+      "pattern": "^e9[0-9a-f]{8}$"
+    },
+    "quarantine_start_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "quarantine_end_offset": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "quarantine_resume_offset": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "quarantine_proof": {
+      "const": "UNCONDITIONAL_BRANCH_AROUND_NO_INBOUND_FUNCTION_EDGES_AND_NO_FALLTHROUGH"
+    },
+    "callsite_code_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "callsite_rva": {
+      "type": "integer",
+      "minimum": 4096
+    },
+    "callsite_bytes_hex": {
+      "type": "string",
+      "pattern": "^ff15[0-9a-f]{8}$"
+    },
+    "call_instruction": {
+      "const": "FF 15 disp32 ; call qword ptr [rip+disp32]"
+    },
+    "imported_dll": {
+      "const": "KERNEL32.dll"
+    },
+    "imported_symbol": {
+      "const": "RtlUnwindEx"
+    },
+    "iat_rva": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "import_directory_rva": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "iat_slot_offset": {
+      "const": 168
+    },
+    "argument_count": {
+      "const": 6
+    },
+    "argument_sources": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position",
+            "location",
+            "source",
+            "value"
+          ],
+          "properties": {
+            "position": {
+              "const": 1
+            },
+            "location": {
+              "const": "RCX"
+            },
+            "source": {
+              "const": "ORIGINAL_HELPER_PARAMETER_2_ESTABLISHERFRAME"
+            },
+            "value": {
+              "const": "ORIGINAL_CALLBACK_ARGUMENT_2"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position",
+            "location",
+            "source",
+            "target_rva"
+          ],
+          "properties": {
+            "position": {
+              "const": 2
+            },
+            "location": {
+              "const": "RDX"
+            },
+            "source": {
+              "const": "RIP_RELATIVE_OWNER_LOCAL_LANDING_LABEL"
+            },
+            "target_rva": {
+              "type": "integer",
+              "minimum": 4096
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position",
+            "location",
+            "source",
+            "value"
+          ],
+          "properties": {
+            "position": {
+              "const": 3
+            },
+            "location": {
+              "const": "R8"
+            },
+            "source": {
+              "const": "ORIGINAL_HELPER_PARAMETER_1_EXCEPTIONRECORD"
+            },
+            "value": {
+              "const": "ORIGINAL_CALLBACK_ARGUMENT_1"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position",
+            "location",
+            "source",
+            "value"
+          ],
+          "properties": {
+            "position": {
+              "const": 4
+            },
+            "location": {
+              "const": "R9"
+            },
+            "source": {
+              "const": "FIXED_64_BIT_TEST_RETURNVALUE"
+            },
+            "value": {
+              "const": "0x534841524E4F5531"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position",
+            "location",
+            "source",
+            "value"
+          ],
+          "properties": {
+            "position": {
+              "const": 5
+            },
+            "location": {
+              "const": "[RSP+0x20]"
+            },
+            "source": {
+              "const": "ORIGINAL_HELPER_PARAMETER_3_CONTEXTRECORD"
+            },
+            "value": {
+              "const": "ORIGINAL_CALLBACK_ARGUMENT_3"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "position",
+            "location",
+            "source",
+            "value"
+          ],
+          "properties": {
+            "position": {
+              "const": 6
+            },
+            "location": {
+              "const": "[RSP+0x28]"
+            },
+            "source": {
+              "const": "NULL_HISTORYTABLE"
+            },
+            "value": {
+              "const": "0x0000000000000000"
+            }
+          }
+        }
+      ],
+      "items": false
+    },
+    "target_ip_lea_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "target_ip_lea_bytes_hex": {
+      "type": "string",
+      "pattern": "^488d15[0-9a-f]{8}$"
+    },
+    "context_load_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stack_allocation_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "context_store_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "history_store_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "target_frame_load_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "exception_record_load_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "return_value_load_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stack_restore_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "callsite_stack_allocation_bytes": {
+      "const": 48
+    },
+    "caller_shadow_space_bytes": {
+      "const": 32
+    },
+    "stack_argument_bytes": {
+      "const": 16
+    },
+    "stack_argument_offsets": {
+      "const": [
+        32,
+        40
+      ]
+    },
+    "helper_stack_delta_bytes": {
+      "type": "integer",
+      "minimum": 8
+    },
+    "helper_pushed_nonvolatile_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "helper_sub_allocation_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "function_entry_rsp_mod16": {
+      "const": 8
+    },
+    "helper_body_rsp_mod16": {
+      "const": 0
+    },
+    "pre_call_rsp_mod16": {
+      "const": 0
+    },
+    "call_area_allocation_bytes": {
+      "const": 48
+    },
+    "call_area_restored": {
+      "const": true
+    },
+    "api_invocation_enabled": {
+      "const": false
+    },
+    "api_executed": {
+      "const": false
+    },
+    "dispatcher_invocation_enabled": {
+      "const": false
+    },
+    "context_modified": {
+      "const": false
+    },
+    "control_transfer_performed": {
+      "const": false
+    },
+    "catch_landing_executed": {
+      "const": false
+    },
+    "cleanup_executed": {
+      "const": false
+    },
+    "exception_object_lifecycle_enabled": {
+      "const": false
+    },
+    "cpuid_executed": {
+      "const": false
+    },
+    "xgetbv_executed": {
+      "const": false
+    },
+    "landing_owner_function_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "landing_owner_symbol": {
+      "const": "PersonalityHandlerOwner"
+    },
+    "landing_offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "exception_record_frame_slot": {
+      "const": 128
+    },
+    "exception_record_frame_disp": {
+      "type": "integer"
+    },
+    "establisher_frame_frame_slot": {
+      "const": 144
+    },
+    "establisher_frame_frame_disp": {
+      "type": "integer"
+    },
+    "context_record_frame_slot": {
+      "const": 160
+    },
+    "context_record_frame_disp": {
+      "type": "integer"
+    },
+    "rtl_unwind_ex_invocation_enabled": {
+      "const": false
+    },
+    "rtl_unwind_ex_executed": {
+      "const": false
+    }
+  }
+}
