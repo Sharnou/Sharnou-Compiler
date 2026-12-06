@@ -14,6 +14,7 @@ $buildRoot = Join-Path $repoRoot 'Build\NC3B\SEH4C323B7'
 $parentReportPath = Join-Path $buildRoot 'b7-live-windows-observation-evidence.json'
 $sourceHead = (git -C $repoRoot rev-parse HEAD).Trim().ToLowerInvariant()
 $applicationException = [UInt32]::Parse('E0530001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
+$clrManagedExceptionCode = [UInt32]::Parse('E0434352',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 $noncontinuable = [UInt32]1
 $expectedWindowsExceptionFlags = [UInt32]0x81
 $abiTag = [UInt64]::Parse('534841524E4F5531',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
@@ -933,7 +934,7 @@ function Invoke-B7DebuggedChild {
                     # notification. It is not forwarded to the app's SEH search.
                     $status=$dbgContinue
                     $row.continue_status='0x00010002'
-                }elseif($exCode -eq [UInt32]0xE0434352 -and $chance){
+                }elseif($exCode -eq $clrManagedExceptionCode -and $chance){
                     # EXCEPTION_COMPLUS: let the CLR's own first-chance handler inspect
                     # this managed exception. DBG_EXCEPTION_NOT_HANDLED resumes the
                     # normal Windows exception search; it does not swallow the event.
@@ -950,7 +951,7 @@ function Invoke-B7DebuggedChild {
                     if($clrManagedExceptions -gt 64){
                         $failureKind='CLR_EXCEPTION_LIMIT';throw 'B.7 first-chance CLR exception count exceeded the bounded observer limit.'
                     }
-                    $hresult=[UInt32](Read-U64FromBuffer $evt 48)
+                    $hresult=Read-U32FromBuffer $evt 48
                     $row.clr_managed_exception_forwarded=$true
                     $row.clr_managed_exception_parameter_count=$paramCount
                     $row.clr_managed_exception_hresult=('0x{0:X8}' -f $hresult)
@@ -958,9 +959,9 @@ function Invoke-B7DebuggedChild {
                     $row.clr_managed_exception_disposition='FIRST_CHANCE_FORWARDED_TO_CLR'
                     $status=$dbgExceptionNotHandled
                     $row.continue_status='0x80010001'
-                }elseif($exCode -eq [UInt32]0xE0434352 -and -not $chance){
+                }elseif($exCode -eq $clrManagedExceptionCode -and -not $chance){
                     $failureKind='CLR_UNHANDLED_EXCEPTION'
-                    $hresult=if($paramCount -gt 0){'0x{0:X8}' -f [UInt32](Read-U64FromBuffer $evt 48)}else{'<missing>'}
+                    $hresult=if($paramCount -gt 0){'0x{0:X8}' -f (Read-U32FromBuffer $evt 48)}else{'<missing>'}
                     throw ('B.7 second-chance CLR exception is unhandled; HRESULT={0}, address=0x{1:X16}.' -f $hresult,$exAddress)
                 }elseif($exCode -eq $applicationException){
                     $appExceptionCount++;$exceptionTid=$tid
