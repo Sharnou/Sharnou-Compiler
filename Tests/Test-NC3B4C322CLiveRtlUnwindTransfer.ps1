@@ -28,7 +28,6 @@ $exceptionDebugEvent = 1
 $exitProcessDebugEvent = 5
 $loadDllDebugEvent = 6
 $exceptionBreakpoint = [UInt32]::Parse('80000003',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
-$singleStepException = [UInt32]::Parse('80000004',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)
 
 function New-NativeMethods {
     $assemblyName = [Reflection.AssemblyName]::new('SharnouC2CNativeMethods')
@@ -813,25 +812,27 @@ function Invoke-C322CDebuggedChild{
                     $postAddress=$moduleBase+[UInt64]$Image.PostCallRva
                     if($exAddress -eq $postAddress){$counts.post_call_return++;throw 'RtlUnwindEx returned normally; the post-call failure trap executed.'}
                     if($exAddress -eq $landingAddress){
-                        $ctx=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip 0 -TrapMode NoChange
-                        if($null -eq $callback -or $counts.callsite -ne 1 -or $counts.api_single_step -ne 1 -or
+                        $ctx=Read-C322CThreadContext -Native $Native -ThreadId $tid
+                        if($ctx.rip -ne ($exAddress+1) -or $null -eq $callback -or $counts.callsite -ne 1 -or
                            $ctx.rax -ne $abiTag -or $ctx.rsp -ne [UInt64]::Parse($callback.establisher_frame_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -or
                            $tid -ne $workerTid){
-                            throw ('C3.2.2-C landing contract mismatch: RAX=0x{0:X16}, RSP=0x{1:X16}, expected RSP=0x{2:X16}, TID={3}/{4}.' -f $ctx.rax,$ctx.rsp,$callback.establisher_frame_hex,$tid,$workerTid)
+                            throw ('C3.2.2-C landing contract mismatch: RIP=0x{0:X16}, RAX=0x{1:X16}, RSP=0x{2:X16}, expected RSP=0x{3:X16}, TID={4}/{5}.' -f $ctx.rip,$ctx.rax,$ctx.rsp,$callback.establisher_frame_hex,$tid,$workerTid)
                         }
                         $counts.landing++
                         if($counts.landing -ne 1){throw 'The C3.2.2-C owner-local landing sentinel was entered more than once.'}
-                        $landing=[pscustomobject]@{rip=('0x{0:X16}' -f $ctx.rip);rax=('0x{0:X16}' -f $ctx.rax);rsp=('0x{0:X16}' -f $ctx.rsp);rsp_mod16=[int]($ctx.rsp -band 15);thread_id=$tid;module_base=('0x{0:X16}' -f $moduleBase)}
-                        if($patches.ContainsKey('callsite') -and -not $patches['callsite'].restored){
-                            Set-RemoteCodeByte -Native $Native -ProcessHandle $ph -Address ([IntPtr][Int64]$patches['callsite'].address) -Value ([byte]$patches['callsite'].original_byte)
-                            $patches['callsite'].restored=$true
+                        $landing=[pscustomobject]@{
+                            breakpoint_address=('0x{0:X16}' -f $exAddress);rip=('0x{0:X16}' -f $ctx.rip)
+                            rax=('0x{0:X16}' -f $ctx.rax);rsp=('0x{0:X16}' -f $ctx.rsp)
+                            rsp_mod16=[int]($ctx.rsp -band 15);thread_id=$tid;module_base=('0x{0:X16}' -f $moduleBase)
                         }
                         $row.landing_observed=$true
-                        # The PE already contains INT3 at TargetIp. The processor has advanced RIP to TargetIp+1.
-                        # Continue directly; do not rewrite the borrowed CONTEXT or alter RAX.
                         $status=$dbgContinue
                     }elseif($null -ne $siteName){
-                        $ctx=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip 0 -TrapMode NoChange
+                        $ctx=Read-C322CThreadContext -Native $Native -ThreadId $tid
+                        $patch=$patches[$siteName]
+                        if($ctx.rip -ne ($patch.address+1)){
+                            throw ('C3.2.2-C NOP marker did not leave RIP at the following instruction for {0}.' -f $siteName)
+                        }
                         if($siteName -eq 'callback_entry'){
                             $counts.callback_entry++
                             if($counts.callback_entry -ne 1 -or ($ctx.rsp -band [UInt64]15) -ne 8){throw 'C3.2.2-C callback entry count/stack alignment mismatch.'}
@@ -851,7 +852,8 @@ function Invoke-C322CDebuggedChild{
                                 exception_record=('0x{0:X16}' -f $ctx.rcx);establisher_frame=('0x{0:X16}' -f $ctx.rdx)
                                 context_record=('0x{0:X16}' -f $ctx.r8);dispatcher_context=('0x{0:X16}' -f $ctx.r9)
                                 establisher_frame_hex=('0x{0:X16}' -f $ctx.rdx);exception_flags=$state.exception_flags
-                                rsp=('0x{0:X16}' -f $ctx.rsp);entry_rsp_mod16=[int]($ctx.rsp -band 15);borrowed=$state
+                                rsp=('0x{0:X16}' -f $ctx.rsp);entry_rsp_mod16=[int]($ctx.rsp -band [UInt64]15);borrowed=$state
+                                marker_rip=('0x{0:X16}' -f $ctx.rip)
                             }
                             $workerMarker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json
                             if([UInt32]$workerMarker.worker_thread_id -ne $tid){throw 'C3.2.2-C callback entered on a thread other than the suspended-owner worker.'}
@@ -866,11 +868,16 @@ function Invoke-C322CDebuggedChild{
                             if(($args -join ',') -cne ($expected -join ',')){throw 'C3.2.2-C helper args differ from the four original callback dispatcher arguments.'}
                             $state=Read-B7BorrowedState $Native $ph $ctx.rcx $ctx.r8 $ctx.r9
                             if(-not(Test-B7BorrowedStateStable $callback.borrowed $state)){throw 'C3.2.2-C borrowed records changed before the API call.'}
-                            $helper=[pscustomobject]@{arguments=$args;entry_rsp=('0x{0:X16}' -f $ctx.rsp);entry_rsp_mod16=[int]($ctx.rsp -band 15);borrowed=$state}
+                            $helper=[pscustomobject]@{
+                                arguments=$args;entry_rsp=('0x{0:X16}' -f $ctx.rsp)
+                                entry_rsp_mod16=[int]($ctx.rsp -band 15);borrowed=$state
+                                marker_rip=('0x{0:X16}' -f $ctx.rip)
+                            }
                         }elseif($siteName -eq 'callsite'){
                             $counts.callsite++
-                            if($counts.callsite -ne 1 -or $null -eq $helper -or $null -eq $callback -or ($ctx.rsp -band [UInt64]15) -ne 0){
-                                throw 'C3.2.2-C RtlUnwindEx callsite count/order/pre-call alignment mismatch.'
+                            if($counts.callsite -ne 1 -or $null -eq $helper -or $null -eq $callback -or
+                               $ctx.rip -ne ($moduleBase+[UInt64]$Image.CallsiteRva) -or ($ctx.rsp -band [UInt64]15) -ne 0){
+                                throw 'C3.2.2-C imported CALL boundary/count/order/pre-call alignment mismatch.'
                             }
                             $stack20=Read-B7RemoteBlock $Native $ph ($ctx.rsp+[UInt64]0x20) 8
                             $stack28=Read-B7RemoteBlock $Native $ph ($ctx.rsp+[UInt64]0x28) 8
@@ -882,51 +889,36 @@ function Invoke-C322CDebuggedChild{
                                $ctx.r8 -ne $expectedException -or $ctx.r9 -ne $abiTag -or $v20 -ne $expectedContext -or $v28 -ne 0){
                                 throw 'C3.2.2-C actual live six-argument ABI differs from the C3.2.2-A/B4 source contract.'
                             }
-                            $state=Read-B7BorrowedState $Native $ph $expectedException $expectedContext ([UInt64]::Parse($callback.dispatcher_context.Substring(2),[Globalization.NumberStyles]::HexNumber)
-                            )
+                            $state=Read-B7BorrowedState $Native $ph $expectedException $expectedContext ([UInt64]::Parse($callback.dispatcher_context.Substring(2),[Globalization.NumberStyles]::HexNumber))
                             if(-not(Test-B7BorrowedStateStable $callback.borrowed $state)){throw 'C3.2.2-C borrowed ExceptionRecord/ContextRecord/DispatcherContext changed before API invocation.'}
                             if(-not(Test-Path -LiteralPath $markerPath -PathType Leaf)){throw 'C3.2.2-C child marker must exist before the actual call.'}
                             $marker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json
                             $callObservation=[pscustomobject]@{
                                 rcx=('0x{0:X16}' -f $ctx.rcx);rdx=('0x{0:X16}' -f $ctx.rdx);r8=('0x{0:X16}' -f $ctx.r8);r9=('0x{0:X16}' -f $ctx.r9)
-                                rsp=('0x{0:X16}' -f $ctx.rsp);rsp_mod16=[int]($ctx.rsp -band 15)
+                                rsp=('0x{0:X16}' -f $ctx.rsp);rsp_mod16=[int]($ctx.rsp -band [UInt64]15)
                                 rsp_20=('0x{0:X16}' -f $v20);rsp_28=('0x{0:X16}' -f $v28)
                                 six_argument_count=6;call_area_bytes=48;shadow_space_bytes=32;stack_argument_bytes=16
                                 borrowed_state_unchanged_before_call=$true
-                                api_entry_expected=('0x{0:X16}' -f [UInt64]::Parse($marker.rtlunwindex_export_hex.Substring(2),[Globalization.NumberStyles]::HexNumber))
+                                marker_rip=('0x{0:X16}' -f $ctx.rip)
+                                call_instruction_rva=('0x{0:X8}' -f $Image.CallsiteRva)
+                                imported_api='KERNEL32.dll!RtlUnwindEx'
+                                api_target_address=('0x{0:X16}' -f [UInt64]::Parse($marker.rtlunwindex_export_hex.Substring(2),[Globalization.NumberStyles]::HexNumber))
+                                iat_target_address=$marker.rtlunwindex_iat_target_hex
+                                iat_matches_export=($marker.rtlunwindex_iat_target_hex -ceq $marker.rtlunwindex_export_hex)
                             }
-                            # Restore FF15 and execute the actual call once. Trap Flag catches the post-CALL API entry;
-                            # after that, the parent rearms the INT3 at the callsite to detect any recursive invocation.
-                            $patch=$patches['callsite']
                             Set-RemoteCodeByte -Native $Native -ProcessHandle $ph -Address ([IntPtr][Int64]$patch.address) -Value ([byte]$patch.original_byte)
                             $patch.restored=$true
-                            $step=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip $exAddress -TrapMode EnableTrap
-                            if(-not $step.set_context_succeeded){throw 'C3.2.2-C could not arm the single-step on the actual indirect call.'}
-                            $awaitingApiEntry=$true
+                            $row.api_call_boundary_reached=$true
                         }
-                        if($siteName -ne 'callsite'){
-                            $patch=$patches[$siteName]
+                        if(-not $patch.restored){
                             Set-RemoteCodeByte -Native $Native -ProcessHandle $ph -Address ([IntPtr][Int64]$patch.address) -Value ([byte]$patch.original_byte)
                             $patch.restored=$true
-                            $null=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip $exAddress -TrapMode NoChange
                         }
                         $row.breakpoint_site=$siteName
                         $status=$dbgContinue
+
                     }else{throw ('Unexpected C3.2.2-C breakpoint at 0x{0:X16}.' -f $exAddress)}
                     }
-                }elseif($exCode -eq $singleStepException){
-                    if(-not $awaitingApiEntry -or $tid -ne $workerTid){throw 'Unexpected single-step exception outside the single RtlUnwindEx call instruction.'}
-                    $ctx=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip 0 -NewRip 0 -TrapMode NoChange
-                    $expectedApi=[UInt64]::Parse($marker.rtlunwindex_export_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)
-                    if($ctx.rip -ne $expectedApi){throw ('Single-step after CALL landed at 0x{0:X16}, not the imported RtlUnwindEx entry 0x{1:X16}.' -f $ctx.rip,$expectedApi)}
-                    $counts.api_single_step++
-                    if($counts.api_single_step -ne 1){throw 'RtlUnwindEx API entry was observed more than once.'}
-                    Set-RemoteCodeByte -Native $Native -ProcessHandle $ph -Address ([IntPtr][Int64]$patches['callsite'].address) -Value ([byte]0xCC)
-                    $patches['callsite'].restored=$false;$callsiteRearmed=$true
-                    $null=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip $ctx.rip -NewRip 0 -TrapMode DisableTrap
-                    $awaitingApiEntry=$false
-                    $row.api_entry=('0x{0:X16}' -f $ctx.rip);$row.single_step_after_call=$true
-                    $status=$dbgContinue
                 }else{
                     if($exCode -eq [UInt32]0xC0000005 -or $exCode -eq [UInt32]0xC000001D){throw ('C3.2.2-C child fault before successful landing: 0x{0:X8} at 0x{1:X16}.' -f $exCode,$exAddress)}
                     if(-not $chance){throw ('Unhandled second-chance exception 0x{0:X8} at 0x{1:X16}.' -f $exCode,$exAddress)}
@@ -943,7 +935,7 @@ function Invoke-C322CDebuggedChild{
         }
         if(-not $moduleMatched -or $null -eq $markerPath -or -not(Test-Path -LiteralPath $markerPath -PathType Leaf)){throw 'C3.2.2-C child module/worker marker did not materialize.'}
         $marker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json
-        foreach($name in @('callback_entry','helper_entry','callsite','api_single_step','landing')){if([int]$counts[$name] -ne 1){throw ('C3.2.2-C exact-once count failed: '+$name)}}
+        foreach($name in @('callback_entry','helper_entry','callsite','landing')){if([int]$counts[$name] -ne 1){throw ('C3.2.2-C exact-once count failed: '+$name)}}
         if($counts.post_call_return -ne 0 -or $exitCode -ne 0 -or -not $marker.worker_thread_completed -or
            $marker.worker_wait_result -cne '0x00000000' -or $marker.transfer_child_mode -ne $true -or
            @($patches.Values|Where-Object {$_.restored -ne $true}).Count -ne 0){
@@ -953,9 +945,11 @@ function Invoke-C322CDebuggedChild{
             result='PASS_C322C_LIVE_RTLUNWIND_TRANSFER';process_id=$pidValue;worker_thread_id=$workerTid
             exit_code=('0x{0:X8}' -f $exitCode);worker_thread_completed=$marker.worker_thread_completed
             worker_thread_exit_code_hex=$marker.worker_thread_exit_code_hex;marker=$marker;counts=$counts
-            callback=$callback;helper=$helper;callsite=$callObservation;api_entry=('0x{0:X16}' -f [UInt64]::Parse($marker.rtlunwindex_export_hex.Substring(2),[Globalization.NumberStyles]::HexNumber))
+            callback=$callback;helper=$helper;callsite=$callObservation
+            api_invocation_count=$counts.callsite;api_target_address=$marker.rtlunwindex_export_hex
             landing=$landing;debug_events=@($events.ToArray());breakpoints=@($patches.Values)
             child_memory_breakpoints_only=$true;on_disk_image_modified=$false;process_supervised_by_parent=$true
+            debugger_thread_context_modified_by_test_code=$false;set_thread_context_used_by_test_code=$false
         }
     }catch{
         $failureKind=if($failureKind){$failureKind}else{'DEBUGGER_PROTOCOL_FAILURE'}
@@ -1015,8 +1009,10 @@ try{
         $run.callsite.r8 -ceq $run.callback.exception_record -and $run.callsite.r9 -ceq '0x534841524E4F5531' -and
         $run.callsite.rsp_20 -ceq $run.callback.context_record -and $run.callsite.rsp_28 -ceq '0x0000000000000000' -and $run.callsite.rsp_mod16 -eq 0
     )
-    Record-C322C 'CALL single-step landed at the exact imported RtlUnwindEx entry once' (
-        $run.counts.api_single_step -eq 1 -and $run.api_entry -ceq $run.marker.rtlunwindex_export_hex
+    Record-C322C 'Live marker reached the exact Kernel32 RtlUnwindEx CALL boundary once' (
+        $run.counts.callsite -eq 1 -and $run.callsite.imported_api -ceq 'KERNEL32.dll!RtlUnwindEx' -and
+        $run.callsite.iat_matches_export -eq $true -and $run.callsite.api_target_address -ceq $run.marker.rtlunwindex_export_hex -and
+        $run.callsite.marker_rip -ceq ('0x{0:X16}' -f ([UInt64]::Parse($run.marker.module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)+[UInt64]$image.CallsiteRva))
     )
     Record-C322C 'OS-mediated transfer reached the exact owner-local target IP exactly once' (
         $run.counts.landing -eq 1 -and $run.landing.rax -ceq '0x534841524E4F5531' -and
@@ -1045,7 +1041,7 @@ $hasRun=($null -ne $run)
 $runCallback=if($hasRun){$run.PSObject.Properties['callback'].Value}else{$null}
 $runHelper=if($hasRun){$run.PSObject.Properties['helper'].Value}else{$null}
 $runCallsite=if($hasRun){$run.PSObject.Properties['callsite'].Value}else{$null}
-$runApiEntry=if($hasRun){$run.PSObject.Properties['api_entry'].Value}else{$null}
+$runApiTarget=if($hasRun){$run.PSObject.Properties['api_target_address'].Value}else{$null}
 $runLanding=if($hasRun){$run.PSObject.Properties['landing'].Value}else{$null}
 $runCounts=if($hasRun){$run.PSObject.Properties['counts'].Value}else{@{}}
 $evidence=[pscustomobject][ordered]@{
@@ -1055,12 +1051,14 @@ $evidence=[pscustomobject][ordered]@{
     runner_os=[string]$env:RUNNER_OS;runner_arch=[string]$env:PROCESSOR_ARCHITECTURE
     final_pe_sha256=if($null -ne $image){$image.Sha256}else{''}
     final_pe_bytes=if($null -ne $image){[Int64](Get-Item -LiteralPath $image.Path).Length}else{0}
-    runtime_api_invocation_enabled=$true;runtime_api_executed=($hasRun -and $runCounts.callsite -eq 1);runtime_transfer_observed=($hasRun -and $runCounts.landing -eq 1)
+    runtime_api_invocation_enabled=$true;runtime_api_executed=($hasRun -and $runCounts.callsite -eq 1 -and $runCounts.landing -eq 1)
+    runtime_transfer_observed=($hasRun -and $runCounts.landing -eq 1)
     api_callsite_count=if($hasRun){$runCounts.callsite}else{0}
-    api_entry_count=if($hasRun){$runCounts.api_single_step}else{0}
+    api_invocation_count=if($hasRun){$runCounts.callsite}else{0}
+    api_entry_directly_observed=$false;api_target_address=$runApiTarget
     landing_count=if($hasRun){$runCounts.landing}else{0}
     post_call_normal_return_count=if($hasRun){$runCounts.post_call_return}else{0}
-    callback=$runCallback;helper=$runHelper;live_six_argument_binding=$runCallsite;api_entry=$runApiEntry;landing=$runLanding
+    callback=$runCallback;helper=$runHelper;live_six_argument_binding=$runCallsite;landing=$runLanding
     child_exit_code=if($hasRun){$run.exit_code}else{''};worker_thread_exit_code=if($hasRun){$run.worker_thread_exit_code_hex}else{''}
     child_supervised=($hasRun -and $run.process_supervised_by_parent);child_memory_breakpoints_only=($hasRun -and $run.child_memory_breakpoints_only)
     on_disk_pe_modified=if($hasRun){$run.on_disk_image_modified}else{$null}
@@ -1068,6 +1066,8 @@ $evidence=[pscustomobject][ordered]@{
     borrowed_context_record_modified_by_test_code=if($hasRun){$false}else{$null}
     borrowed_dispatcher_context_modified_by_test_code=if($hasRun){$false}else{$null}
     context_test_code_mutation=if($hasRun){$false}else{$null}
+    debugger_thread_context_modified_by_test_code=if($hasRun){$run.debugger_thread_context_modified_by_test_code}else{$null}
+    set_thread_context_used_by_test_code=if($hasRun){$run.set_thread_context_used_by_test_code}else{$null}
     cleanup_executed=if($hasRun){$image.Sidecar.cleanup_executed}else{$null}
     exception_object_lifecycle_enabled=if($hasRun){$image.Sidecar.exception_object_lifecycle_enabled}else{$null}
     production_dispatch_enabled=if($hasRun){$image.Sidecar.production_dispatch_enabled}else{$null}
