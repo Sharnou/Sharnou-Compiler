@@ -77,7 +77,9 @@
     "establisher_frame_frame_slot",
     "establisher_frame_frame_disp",
     "context_record_frame_slot",
-    "context_record_frame_disp"
+    "context_record_frame_disp",
+    "rtl_unwind_ex_invocation_enabled",
+    "rtl_unwind_ex_executed"
   ],
   "properties": {
     "schema_id": {
@@ -484,6 +486,12 @@
     },
     "context_record_frame_disp": {
       "type": "integer"
+    },
+    "rtl_unwind_ex_invocation_enabled": {
+      "const": false
+    },
+    "rtl_unwind_ex_executed": {
+      "const": false
     }
   }
 }
