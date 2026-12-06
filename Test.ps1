@@ -8,8 +8,8 @@ $ErrorActionPreference = 'Stop'
 $testScript = Join-Path $PSScriptRoot 'Tests\Test-Stage7A.ps1'
 if (-not (Test-Path -LiteralPath $testScript -PathType Leaf)) { throw "Test suite is missing: $testScript" }
 
-$isWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
-if ($RequireNativeRuntime -and -not $isWindows) {
+$nativeWindowsHost = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+if ($RequireNativeRuntime -and -not $nativeWindowsHost) {
     throw 'Native Windows runtime tests were required, but this host is not Windows. Use a Windows x64 host or GitHub Actions runner.'
 }
 
@@ -20,7 +20,7 @@ try {
         & $testScript
     }
 
-    if ($isWindows) {
+    if ($nativeWindowsHost) {
         Write-Host 'Combined result: PASS' -ForegroundColor Green
     } else {
         Write-Warning 'Portable build, PE, parser and instruction checks completed; native Windows runtime cases were skipped.'
