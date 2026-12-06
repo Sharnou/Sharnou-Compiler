@@ -3554,7 +3554,11 @@ if ($script:NativeSehC322CActualTransferTestEnabled) {
     $cHelperRows = @($cFunctions | Where-Object { $_.function_id -ceq $c322c.owner_function_id -and $_.symbol -ceq 'SharnouSehCallbackHelper' })
     $cCallbackRows = @($cFunctions | Where-Object { $_.symbol -ceq 'SharnouSehPersonalityNonleaf' })
     $cOwnerRows = @($cFunctions | Where-Object { $_.function_id -ceq $c322c.landing_owner_function_id -and $_.symbol -ceq $c322c.landing_owner_symbol })
-    if ($cHelperRows.Count -ne 1 -or $cCallbackRows.Count -ne 1 -or $cOwnerRows.Count -ne 1 -or
+    $cCatchRows = @($cFunctions | Where-Object {
+        $_.function_id -ceq $script:NativeSehLandingContracts[0].selected_catch_function_id -and
+        $_.symbol -ceq $script:NativeSehLandingContracts[0].selected_catch_symbol
+    })
+    if ($cHelperRows.Count -ne 1 -or $cCallbackRows.Count -ne 1 -or $cOwnerRows.Count -ne 1 -or $cCatchRows.Count -ne 1 -or
         [string]$c322c.owner_symbol -cne 'SharnouSehCallbackHelper' -or
         [string]$c322c.landing_owner_symbol -cne $script:NativeSehRaiseExceptionOwnerSymbol) {
         throw 'C3.2.2-C requires unique callback/helper/target-owner ownership records.'
@@ -3678,6 +3682,9 @@ if ($script:NativeSehC322CActualTransferTestEnabled) {
         owner_end_rva=[UInt32](0x1000+[int]$cHelperRows[0].code_end_offset)
         callback_symbol='SharnouSehPersonalityNonleaf'
         callback_begin_rva=[UInt32](0x1000+[int]$cCallbackRows[0].code_start_offset)
+        callback_end_rva=[UInt32](0x1000+[int]$cCallbackRows[0].code_end_offset)
+        selected_catch_begin_rva=[UInt32](0x1000+[int]$cCatchRows[0].code_start_offset)
+        selected_catch_end_rva=[UInt32](0x1000+[int]$cCatchRows[0].code_end_offset)
         target_frame_owner_symbol=[string]$c322c.landing_owner_symbol
         target_frame_owner_function_id=[string]$c322c.landing_owner_function_id
         target_frame_owner_begin_rva=[UInt32](0x1000+[int]$cOwnerRows[0].code_start_offset)
