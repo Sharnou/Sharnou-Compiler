@@ -3714,6 +3714,9 @@ if ($script:NativeSehC322CActualTransferTestEnabled) {
         unwind_reentry_guard_sha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant()
         target_frame_source='ORIGINAL_CALLBACK_ARGUMENT_2_ESTABLISHERFRAME'
         target_ip_source='C3.2.2-A_OWNER_LOCAL_LANDING_LABEL'
+        landing_rsp_from_establisher_frame_bytes=-32
+        landing_shadow_space_begin_delta_from_establisher_frame=-64
+        landing_shadow_space_end_delta_from_establisher_frame=-32
         exception_record_source='ORIGINAL_CALLBACK_ARGUMENT_1_EXCEPTIONRECORD'
         return_value_hex='0x534841524E4F5531'
         context_record_source='ORIGINAL_CALLBACK_ARGUMENT_3_CONTEXTRECORD'
@@ -3823,9 +3826,12 @@ if ($script:NativeSehLandingContractTestEnabled) {
         owner_establisher_frame_relation='RBP'
         owner_fixed_allocation_base_relation='RBP_MINUS_240'
         owner_fixed_allocation_base_delta_from_establisher_frame=-240
-        landing_stack_base_source='TARGET_FRAME_ESTABLISHER_FRAME'
-        landing_rsp_equals_establisher_frame=$true
+        landing_stack_base_source='TARGET_FRAME_ESTABLISHER_FRAME_MINUS_32'
+        landing_rsp_equals_establisher_frame=$false
+        landing_rsp_from_establisher_frame_bytes=-32
         landing_shadow_space_bytes=32
+        landing_shadow_space_begin_delta_from_establisher_frame=-64
+        landing_shadow_space_end_delta_from_establisher_frame=-32
         landing_shadow_space_within_fixed_allocation=$true
         runtime_function_index=[int]$landingLinkedRows[0].runtime_function_index
         runtime_function_begin_rva=('0x{0:X8}' -f [UInt32]$landingLinkedRows[0].begin_rva)
