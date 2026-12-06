@@ -1190,6 +1190,21 @@ function Invoke-B7DebuggedChild {
                     $patch=$patches[$site.Name]
                     Set-RemoteCodeByte -Native $Native -ProcessHandle $ph -Address ([IntPtr][Int64]$patch.address) -Value ([byte]$patch.original_byte)
                     $patch.restored=$true
+                    if($site.Name -like 'helper_return_*'){
+                        # The child is suspended at the helper RET it actually selected.
+                        # All other helper RETs are mutually exclusive alternate epilogues
+                        # for this invocation, so restore their temporary INT3 bytes now,
+                        # before resuming the child and before the final restoration audit.
+                        foreach($alternativeSite in $sites){
+                            if($alternativeSite.Name -like 'helper_return_*' -and $alternativeSite.Name -cne $site.Name){
+                                $alternativePatch=$patches[$alternativeSite.Name]
+                                if(-not $alternativePatch.restored){
+                                    Set-RemoteCodeByte -Native $Native -ProcessHandle $ph -Address ([IntPtr][Int64]$alternativePatch.address) -Value ([byte]$alternativePatch.original_byte)
+                                    $alternativePatch.restored=$true
+                                }
+                            }
+                        }
+                    }
                     $override=($site.Name -like 'helper_return_*')
                     $resume=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip $exAddress -TrapMode NoChange -SetRax:$override -NewRax ([UInt64]1)
                     $row.thread_context_rewind_succeeded=$resume.set_context_succeeded
