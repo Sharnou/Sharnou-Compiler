@@ -174,7 +174,7 @@ def hexint(value: Any, label: str) -> int:
     try:
         return int(value, 16)
     except ValueError as exc:
-        fail(f"{label} is not valid hexadecimal") from exc
+        raise ValueError(f"{label} is not valid hexadecimal") from exc
 
 
 def close(a: Any, b: Any, label: str) -> None:
