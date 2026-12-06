@@ -130,7 +130,8 @@ def main() -> int:
             "B.5 Windows assertions count is inconsistent")
     require(all(item["result"] == "PASS" for item in report["assertions"]),
             "B.5 Windows evidence contains a failed assertion")
-    require(static["prelink_manifest_semantics"] is True
+    require(static["prelink_encoder_manifest"] is True
+            and static["prelink_manifest_pe_emitted_flags_false_by_design"] is True
             and static["final_pe_pdata_xdata_verified_from_raw_image"] is True
             and manifest["pe_pdata_emitted"] is False
             and manifest["pe_xdata_emitted"] is False
