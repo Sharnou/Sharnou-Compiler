@@ -16,6 +16,7 @@ param(
     [switch] $EnableNativeSehNonleafCallbackTest,
     [switch] $EnableNativeSehCallbackHelperAbiTest,
     [switch] $EnableNativeSehRtlUnwindExStagingTest,
+    [switch] $EnableNativeSehC322CActualTransferTest,
     [string] $UnwindHandlerMapPath = '',
     [string] $UnwindScopeMapPath = ''
 )
@@ -32,6 +33,7 @@ $script:NativeSehLandingContractTestEnabled = [bool]$EnableNativeSehLandingContr
 $script:NativeSehNonleafCallbackTestEnabled = [bool]$EnableNativeSehNonleafCallbackTest
 $script:NativeSehCallbackHelperAbiTestEnabled = [bool]$EnableNativeSehCallbackHelperAbiTest
 $script:NativeSehRtlUnwindExStagingTestEnabled = [bool]$EnableNativeSehRtlUnwindExStagingTest
+$script:NativeSehC322CActualTransferTestEnabled = [bool]$EnableNativeSehC322CActualTransferTest
 $script:NativeSehCallbackHelperSymbol = 'SharnouSehCallbackHelper'
 $script:NativeSehHandlerSymbol = if ($script:NativeSehNonleafCallbackTestEnabled) { 'SharnouSehPersonalityNonleaf' } else { 'SharnouSehPersonality' }
 $script:NativeSehRaiseScopeMap = $null
@@ -109,6 +111,16 @@ if ($script:NativeSehRtlUnwindExStagingTestEnabled) {
         throw '-EnableNativeSehRtlUnwindExStagingTest requires the B.3 DynamicLibrary callback/helper profile, C3.0 two-import profile, C3.2.2-A landing-contract profile, and -EnableInternalAbiTestIntrinsics.'
     }
     if ($script:NativeSehTransferPreconditionsTestEnabled) { throw 'B.4 RtlUnwindEx staging cannot be combined with the C3.2.1 static ABI-probe profile.' }
+}
+if ($script:NativeSehC322CActualTransferTestEnabled) {
+    if (-not $script:NativeSehRtlUnwindExStagingTestEnabled -or $OutputKind -ne 'DynamicLibrary' -or
+        -not $script:NativeSehNonleafCallbackTestEnabled -or -not $script:NativeSehCallbackHelperAbiTestEnabled -or
+        -not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehLandingContractTestEnabled -or
+        -not $script:NativeSehCatchScopeSelectionTestEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or
+        -not $script:NativeSehPersonalityEnabled -or -not $EnableInternalAbiTestIntrinsics) {
+        throw '-EnableNativeSehC322CActualTransferTest requires the complete B.1-B.7/C3.0/C3.1/C3.2.2-A callback/helper profile and the explicit B.4 staging switch.'
+    }
+    if ($script:NativeSehTransferPreconditionsTestEnabled) { throw 'C3.2.2-C actual transfer cannot be combined with the C3.2.1 static precondition profile.' }
 }
 if ($script:NativeSehLandingContractTestEnabled) {
     if ($OutputKind -ne 'DynamicLibrary' -or -not $script:NativeSehPersonalityEnabled -or -not $script:NativeSehRaiseExceptionTestEnabled -or -not $script:NativeSehCatchTransferImportTestEnabled -or -not $script:NativeSehCatchScopeSelectionTestEnabled) {
@@ -2413,8 +2425,11 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
         $establisherSlot = 0x90
         $contextSlot = 0xA0
         $branchAroundLabel = New-UniqueLabel -Prefix 'b4_rtlunwindex_quarantine_resume'
-        $branchAroundOffset = [int]$script:Code.Count
-        Emit-Jump -Label $branchAroundLabel
+        $branchAroundOffset = -1
+        if (-not $script:NativeSehC322CActualTransferTestEnabled) {
+            $branchAroundOffset = [int]$script:Code.Count
+            Emit-Jump -Label $branchAroundLabel
+        }
         $quarantineStartOffset = [int]$script:Code.Count
 
         $contextLoadOffset = [int]$script:Code.Count
@@ -2437,6 +2452,11 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
         Emit-Bytes -Bytes ([BitConverter]::GetBytes([UInt64]$returnValueSentinel))
         $b4CallsiteOffset = [int]$script:Code.Count
         Emit-CallIat -TargetRva ([UInt32]0x30A8) # existing C3.0 KERNEL32.dll!RtlUnwindEx IAT slot
+        $postCallTrapOffset = -1
+        if ($script:NativeSehC322CActualTransferTestEnabled) {
+            $postCallTrapOffset = [int]$script:Code.Count
+            Emit-Bytes -Bytes ([byte[]]@(0xCC)) # A normal API return is a hard failure; only OS transfer to the owner landing is success.
+        }
         $stackRestoreOffset = [int]$script:Code.Count
         Emit-Bytes -Bytes ([byte[]]@(0x48,0x83,0xC4,0x30))
         Emit-Bytes -Bytes ([byte[]]@(0x31,0xC0))
@@ -2446,6 +2466,8 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
             owner_function_id=[string]$context.FunctionId
             owner_symbol=[string]$context.Name
             branch_around_offset=$branchAroundOffset
+            actual_transfer_profile=[bool]$script:NativeSehC322CActualTransferTestEnabled
+            post_call_trap_offset=$postCallTrapOffset
             quarantine_start_offset=$quarantineStartOffset
             quarantine_end_offset=$quarantineEndOffset
             quarantine_resume_offset=[int]$script:CodeLabels[$branchAroundLabel]
@@ -3270,7 +3292,7 @@ if ($script:NativeSehRaiseExceptionTestEnabled) {
     }
 }
 try {
-if ($script:NativeSehRtlUnwindExStagingTestEnabled) {
+if ($script:NativeSehRtlUnwindExStagingTestEnabled -and -not $script:NativeSehC322CActualTransferTestEnabled) {
     if ($script:NativeSehB4UnwindCallSites.Count -ne 1 -or $script:NativeSehLandingContracts.Count -ne 1) {
         throw 'B.4 finalization requires exactly one quarantined helper RtlUnwindEx callsite and one C3.2.2-A landing contract.'
     }
@@ -3455,7 +3477,7 @@ if ($script:NativeSehRtlUnwindExStagingTestEnabled) {
     [IO.File]::WriteAllText($outputFullPath + '.native-seh-b4-rtlunwindex-staging.json',($b4Report|ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
 }
 } catch {
-    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath, ($outputFullPath + '.native-seh-b4-rtlunwindex-staging.json'))) {
+    foreach ($failedOutput in @($outputFullPath, $ownershipLedgerPath, $unwindBinaryPath, $unwindManifestPath, ($outputFullPath + '.unwind-linkmap.json'), $nativeSehManifestPath, ($outputFullPath + '.native-seh-b4-rtlunwindex-staging.json'), ($outputFullPath + '.native-seh-c322c-actual-transfer.json'))) {
         if (Test-Path -LiteralPath $failedOutput) { Remove-Item -LiteralPath $failedOutput -Force -ErrorAction SilentlyContinue }
     }
     throw ("B.4 RtlUnwindEx staging finalization failed closed: {0}" -f $_.Exception.Message)
