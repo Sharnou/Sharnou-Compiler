@@ -3407,6 +3407,15 @@ if ($script:NativeSehRtlUnwindExStagingTestEnabled) {
         )
         target_ip_lea_offset=[int]$b4.target_ip_lea_offset
         target_ip_lea_bytes_hex=([BitConverter]::ToString([byte[]]$finalB4Bytes[$targetIpFile..($targetIpFile+6)])).Replace('-','').ToLowerInvariant()
+        landing_owner_function_id=[string]$b4.landing_owner_function_id
+        landing_owner_symbol=[string]$b4.landing_owner_symbol
+        landing_offset=[int]$b4.landing_offset
+        exception_record_frame_slot=[int]$b4.exception_record_frame_slot
+        exception_record_frame_disp=[int]$b4.exception_record_frame_disp
+        establisher_frame_frame_slot=[int]$b4.establisher_frame_frame_slot
+        establisher_frame_frame_disp=[int]$b4.establisher_frame_frame_disp
+        context_record_frame_slot=[int]$b4.context_record_frame_slot
+        context_record_frame_disp=[int]$b4.context_record_frame_disp
         context_load_offset=[int]$b4.context_load_offset
         stack_allocation_offset=[int]$b4.stack_allocation_offset
         context_store_offset=[int]$b4.context_store_offset
