@@ -565,6 +565,150 @@
                 "type": "string",
                 "pattern": "^0x[0-9A-F]{16}$"
               }
+            },
+            "borrowed": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "exception_record_pointer",
+                "context_record_pointer",
+                "dispatcher_context_pointer",
+                "exception_record_bytes",
+                "context_record_bytes",
+                "dispatcher_context_bytes",
+                "exception_record_sha256",
+                "context_record_sha256",
+                "dispatcher_context_sha256",
+                "exception_code",
+                "exception_flags",
+                "exception_record_chain",
+                "exception_address",
+                "exception_parameter_count",
+                "exception_information",
+                "context_rip",
+                "context_rsp",
+                "dispatcher_control_pc",
+                "dispatcher_image_base",
+                "dispatcher_function_entry",
+                "dispatcher_establisher_frame",
+                "dispatcher_target_ip",
+                "dispatcher_context_record",
+                "dispatcher_language_handler",
+                "dispatcher_handler_data",
+                "dispatcher_history_table",
+                "dispatcher_scope_index"
+              ],
+              "properties": {
+                "exception_record_pointer": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "context_record_pointer": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_context_pointer": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "exception_record_bytes": {
+                  "const": 152
+                },
+                "context_record_bytes": {
+                  "const": 1232
+                },
+                "dispatcher_context_bytes": {
+                  "const": 80
+                },
+                "exception_record_sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "context_record_sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "dispatcher_context_sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "exception_code": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{8}$"
+                },
+                "exception_flags": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{8}$"
+                },
+                "exception_record_chain": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "exception_address": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "exception_parameter_count": {
+                  "const": 3
+                },
+                "exception_information": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^0x[0-9A-F]{16}$"
+                  }
+                },
+                "context_rip": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "context_rsp": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_control_pc": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_image_base": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_function_entry": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_establisher_frame": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_target_ip": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_context_record": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_language_handler": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_handler_data": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_history_table": {
+                  "type": "string",
+                  "pattern": "^0x[0-9A-F]{16}$"
+                },
+                "dispatcher_scope_index": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
             }
           }
         },
