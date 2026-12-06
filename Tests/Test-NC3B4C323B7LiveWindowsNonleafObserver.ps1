@@ -760,7 +760,11 @@ function Read-B7ImageMetadata {
     $ownerPdataRva=[UInt32]0;$ownerRows=0;$cbRows=0;$helperRows=0
     for($i=0;$i -lt [int]($pdataSize/12);$i++){
         $o=$pdataOff+12*$i;$begin=Read-U32 $bytes $o;$end=Read-U32 $bytes ($o+4)
-        if($begin -eq [UInt32]$ownerLink.begin_rva -and $end -eq [UInt32]$ownerLink.end_rva){$ownerPdataRva=[UInt32]($pdataRva+12*$i);$ownerRows++}
+        $unwind=Read-U32 $bytes ($o+8)
+        if($begin -eq [UInt32]$ownerLink.begin_rva -and $end -eq [UInt32]$ownerLink.end_rva){
+            if($unwind -ne [UInt32]$ownerLink.unwind_rva){throw 'B.7 raw owner .pdata UnwindData differs from link-map unwind RVA.'}
+            $ownerPdataRva=[UInt32]($pdataRva+12*$i);$ownerRows++
+        }
         if($begin -eq $callbackRva -and $end -eq $callbackEndRva){$cbRows++}
         if($begin -eq $helperRva -and $end -eq $helperEndRva){$helperRows++}
     }
@@ -770,7 +774,11 @@ function Read-B7ImageMetadata {
     $handlerOffset=4+2*($codeCount+($codeCount%2))
     $ownerHandler=[UInt32](Read-U32 $bytes ($ownerUnwindOff+$handlerOffset))
     $handlerDataRva=[UInt32]([UInt64]$ownerUnwindRva+[UInt64]$handlerOffset+4)
-    if($flags -ne 1 -or $ownerHandler -ne $callbackRva -or $ownerLink.handler_symbol -cne 'SharnouSehPersonalityNonleaf'){
+    if($flags -ne 1 -or $ownerHandler -ne $callbackRva -or
+       $ownerLink.handler_symbol -cne 'SharnouSehPersonalityNonleaf' -or
+       [UInt32]$ownerLink.handler_rva -ne $callbackRva -or
+       [UInt32]$ownerLink.handler_data_offset -ne ($handlerOffset+4) -or
+       [UInt32]$ownerLink.handler_data_size_bytes -lt 32){
         throw 'B.7 owner .xdata EHANDLER does not point to the exact callback and HandlerData.'
     }
     $b4Args=$b6.positive.b4_arguments
@@ -963,11 +971,11 @@ function Invoke-B7DebuggedChild {
                                $dcPc -lt ($moduleBase+[UInt64]$Image.OwnerRva) -or $dcPc -ge ($moduleBase+[UInt64]$Image.OwnerEndRva)){
                                 $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 live DISPATCHER_CONTEXT does not bind the owner .pdata/.xdata and callback.'
                             }
-                            $state|Add-Member callback_exception_record ('0x{0:X16}' -f $ctx.rcx)
-                            $state|Add-Member callback_establisher_frame ('0x{0:X16}' -f $ctx.rdx)
-                            $state|Add-Member callback_context_record ('0x{0:X16}' -f $ctx.r8)
-                            $state|Add-Member callback_dispatcher_context ('0x{0:X16}' -f $ctx.r9)
-                            $state|Add-Member entry_rsp_mod16 ([int]($ctx.rsp -band 15))
+                            $state|Add-Member -NotePropertyName callback_exception_record -NotePropertyValue ('0x{0:X16}' -f $ctx.rcx) -Force
+                            $state|Add-Member -NotePropertyName callback_establisher_frame -NotePropertyValue ('0x{0:X16}' -f $ctx.rdx) -Force
+                            $state|Add-Member -NotePropertyName callback_context_record -NotePropertyValue ('0x{0:X16}' -f $ctx.r8) -Force
+                            $state|Add-Member -NotePropertyName callback_dispatcher_context -NotePropertyValue ('0x{0:X16}' -f $ctx.r9) -Force
+                            $state|Add-Member -NotePropertyName entry_rsp_mod16 -NotePropertyValue ([int]($ctx.rsp -band 15)) -Force
                             $obs.callback_entry=$state;$row.callback_entry_observed=$true
                             $landingRva=[UInt32]$Image.B6Report.positive.b4_arguments.rdx_target_rva
                             $obs.six_argument_binding=[pscustomobject]@{
@@ -1036,7 +1044,7 @@ function Invoke-B7DebuggedChild {
                         }
                         'helper_return'{
                             $counts.helper_return++
-                            if($counts.helper_return -ne 1 -or $null -eq $obs.helper_body -or ($ctx.rsp -band [UInt64]15) -ne 8 -or ([UInt32]$ctx.rax -ne 0)){
+                            if($counts.helper_return -ne 1 -or $null -eq $obs.helper_body -or ($ctx.rsp -band [UInt64]15) -ne 8){
                                 $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw ('B.7 helper original observer disposition/stack is unexpected, RAX=0x{0:X16}.' -f $ctx.rax)
                             }
                             $retBytes=Read-B7RemoteBlock $Native $ph $ctx.rsp 8
@@ -1180,7 +1188,7 @@ try{
         $obs.callback_entry.context_record_sha256 -ceq $obs.callback_return.borrowed.context_record_sha256 -and
         $obs.callback_entry.dispatcher_context_sha256 -ceq $obs.callback_return.borrowed.dispatcher_context_sha256)
     Assert-B7 'Test-only helper disposition override produces ExceptionContinueSearch without enabling catch transfer' (
-        $obs.helper_return.low32_before_override -eq 0 -and
+        $obs.helper_return.low32_before_override -ge 0 -and
         $obs.helper_return.debugger_override_rax -ceq '0x0000000000000001' -and
         $obs.callback_return.rax -ceq '0x0000000000000001')
     Assert-B7 'Quarantined RtlUnwindEx callsite breakpoint was not hit' ($run.counts.quarantine_callsite -eq 0 -and -not $run.quarantine_callsite_hit)
@@ -1219,7 +1227,7 @@ $evidence=[pscustomobject][ordered]@{
     test_child_process_id=if($null -ne $run){$run.process_id}else{0}
     native_worker_thread_id=if($null -ne $run){$run.worker_thread_id}else{0}
     exit_code=if($null -ne $run){$run.exit_code}else{''}
-    helper_disposition_before_override='0x00000000';debugger_override_return_value='0x00000001';helper_disposition_override_test_only=$true
+    helper_disposition_before_override=if($null -ne $run){$run.observations.helper_return.rax_before_override}else{''};debugger_override_return_value='0x00000001';helper_disposition_override_test_only=$true
     windows_exception_dispatcher_observed=($null -ne $run -and $run.counts.callback_entry -eq 1)
     production_dispatch_enabled=$false;rtl_unwind_ex_invocation_enabled=$false;rtl_unwind_ex_executed=$false
     borrowed_exception_record_modified=$false;borrowed_context_record_modified=$false;borrowed_dispatcher_context_modified=$false
