@@ -2406,14 +2406,15 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
     $context.CodeStartOffset = $script:Code.Count
     $script:ActiveContext = $context
     Mark-CodeLabel -Label $functionObject.Label
+    Emit-Prologue -Context $context -Function $functionObject
     if ($script:NativeSehC322CActualTransferTestEnabled -and
         ([string]$functionObject.Name -ceq 'SharnouSehPersonalityNonleaf' -or
          [string]$functionObject.Name -ceq [string]$script:NativeSehCallbackHelperSymbol)) {
-        # One-byte NOP marker permits a software-breakpoint observation without SetThreadContext,
-        # RIP rewinds, or single-step flag manipulation. INT3 advances RIP past this no-op.
+        # Put the observer marker at the first body instruction, never before PUSH RBP.
+        # This preserves the Windows x64 function-entry/unwind contract while allowing
+        # a child-memory INT3 on a one-byte NOP with no CONTEXT writes.
         Emit-Bytes -Bytes ([byte[]]@(0x90))
     }
-    Emit-Prologue -Context $context -Function $functionObject
     foreach ($statement in $functionObject.BodyStatements) { Emit-Statement -Statement $statement }
     $script:ActiveContext = $context; $script:TempDepth = 0
     Emit-IntegerExpression -Node $functionObject.ReturnExpression
@@ -3685,8 +3686,10 @@ if ($script:NativeSehC322CActualTransferTestEnabled) {
         selected_scope_index=[int]$script:NativeSehLandingContracts[0].selected_scope_index
         selected_catch_symbol=[string]$script:NativeSehLandingContracts[0].selected_catch_symbol
         selected_catch_function_id=[string]$script:NativeSehLandingContracts[0].selected_catch_function_id
-        callback_entry_marker_rva=[UInt32](0x1000+[int]$cCallbackRows[0].code_start_offset);callback_entry_marker_byte='90'
-        helper_entry_marker_rva=[UInt32](0x1000+[int]$cHelperRows[0].code_start_offset);helper_entry_marker_byte='90'
+        callback_entry_marker_rva=[UInt32](0x1000+[int]$cCallbackRows[0].prologue_end_offset);callback_entry_marker_byte='90'
+        callback_prologue_stack_delta_bytes=[UInt32]$cCallbackRows[0].total_stack_delta_bytes
+        helper_entry_marker_rva=[UInt32](0x1000+[int]$cHelperRows[0].prologue_end_offset);helper_entry_marker_byte='90'
+        helper_prologue_stack_delta_bytes=[UInt32]$cHelperRows[0].total_stack_delta_bytes
         callsite_marker_rva=[UInt32](0x1000+[int]$c322c.callsite_marker_offset);callsite_marker_byte='90'
         callsite_rva=[UInt32]$cCallRva;callsite_code_offset=[int]$c322c.callsite_code_offset
         callsite_bytes_hex=([BitConverter]::ToString([byte[]]$cBytes[$cCallFile..($cCallFile+5)])).Replace('-','').ToLowerInvariant()
