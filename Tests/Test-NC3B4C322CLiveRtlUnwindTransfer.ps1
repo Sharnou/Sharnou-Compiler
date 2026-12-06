@@ -577,7 +577,7 @@ if($ChildMode){
         if($TransferChildMode -and -not [string]::IsNullOrWhiteSpace($MarkerPath) -and (Test-Path -LiteralPath $MarkerPath -PathType Leaf)){
             $childMarker=Get-Content -LiteralPath $MarkerPath -Raw|ConvertFrom-Json
             $childMarker.child_host_completed=$true
-            $childMarker.child_host_exit_code=$childExitCode
+            $childMarker.child_host_exit_code=('0x{0:X8}' -f [UInt32]$childExitCode)
             [IO.File]::WriteAllText($MarkerPath,($childMarker|ConvertTo-Json -Depth 12),[Text.UTF8Encoding]::new($false))
         }
         exit $childExitCode
@@ -1069,6 +1069,8 @@ function Invoke-C322CDebuggedChild{
                             expected_rsp=('0x{0:X16}' -f $expectedLandingRsp)
                             rsp_delta_from_establisher_frame_bytes=-32
                             rsp_mod16=[int]($ctx.rsp -band 15);thread_id=$tid;module_base=('0x{0:X16}' -f $moduleBase)
+                            callback_observation_count=$counts.callback_entry;callsite_observation_count=$counts.callsite
+                            landing_observation_count=$counts.landing;worker_thread_id=$workerTid
                         }
                         $status=$dbgContinue
                     }elseif($null -ne $siteName){
