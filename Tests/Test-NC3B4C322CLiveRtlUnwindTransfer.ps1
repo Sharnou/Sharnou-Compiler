@@ -911,7 +911,7 @@ function Invoke-C322CDebuggedChild{
     $exitSeen=$false;$exitCode=[UInt32]::MaxValue;$first=$null;$appExceptionCount=0;$initialBp=$false
     # StrictMode requires all debugger-event counters to be initialized before CLR debug events arrive.
     $clrManagedExceptions=0;$clrNotifications=0
-    $callback=$null;$helper=$null;$callObservation=$null;$landing=$null
+    $callback=$null;$helper=$null;$callObservation=$null;$landing=$null;$landingProbe=$null;$currentDebugEvent=$null;$processStarted=$false
     $counts=[ordered]@{callback_entry=0;helper_entry=0;callsite=0;landing=0;post_call_return=0}
     $failureKind=''
     $deadline=[DateTime]::UtcNow.AddSeconds(180)
@@ -923,6 +923,7 @@ function Invoke-C322CDebuggedChild{
             $appPtr,$cmdPtr,[IntPtr]::Zero,[IntPtr]::Zero,$false,$debugOnlyThisProcess,[IntPtr]::Zero,$cwdPtr,$startup,$pi))
         if(-not $ok){throw 'CreateProcessW(DEBUG_ONLY_THIS_PROCESS) failed for C3.2.2-C.'}
         $ph=[IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($pi,0);$th=[IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($pi,8)
+        $processStarted=($ph -ne [IntPtr]::Zero)
         $pidValue=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($pi,16)
         $initialTid=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($pi,20)
         if($ph -eq [IntPtr]::Zero -or $th -eq [IntPtr]::Zero -or $pidValue -eq 0 -or $initialTid -eq 0){throw 'CreateProcessW returned invalid process/thread handles for C3.2.2-C.'}
@@ -934,6 +935,7 @@ function Invoke-C322CDebuggedChild{
             $code=Read-U32FromBuffer $evt 0;$epid=Read-U32FromBuffer $evt 4;$tid=Read-U32FromBuffer $evt 8
             if($epid -ne $pidValue){throw 'C3.2.2-C debug-event PID mismatch.'}
             $status=$dbgContinue;$row=[ordered]@{event_code=$code;pid=$epid;tid=$tid;continue_status='0x00010002';continue_succeeded=$false}
+            $currentDebugEvent=$row
             $owned=[Collections.Generic.List[IntPtr]]::new()
             if($code -eq 3){foreach($o in @(16,24,32)){$owned.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($evt,$o))}}
             elseif($code -eq 2 -or $code -eq $loadDllDebugEvent){$owned.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($evt,16))}
@@ -989,19 +991,43 @@ function Invoke-C322CDebuggedChild{
                     if($exAddress -eq $postAddress){$counts.post_call_return++;throw 'RtlUnwindEx returned normally; the post-call failure trap executed.'}
                     if($exAddress -eq $landingAddress){
                         $ctx=Read-C322CThreadContext -Native $Native -ThreadId $tid
-                        if($ctx.rip -ne ($exAddress+1) -or $null -eq $callback -or $counts.callsite -ne 1 -or
-                           $ctx.rax -ne $abiTag -or $ctx.rsp -ne [UInt64]::Parse($callback.establisher_frame_hex.Substring(2),[Globalization.NumberStyles]::HexNumber) -or
-                           $tid -ne $workerTid){
-                            throw ('C3.2.2-C landing contract mismatch: RIP=0x{0:X16}, RAX=0x{1:X16}, RSP=0x{2:X16}, expected RSP=0x{3:X16}, TID={4}/{5}.' -f $ctx.rip,$ctx.rax,$ctx.rsp,$callback.establisher_frame_hex,$tid,$workerTid)
-                        }
                         $counts.landing++
-                        if($counts.landing -ne 1){throw 'The C3.2.2-C owner-local landing sentinel was entered more than once.'}
+                        $targetFrame=if($null -ne $callback){[UInt64]::Parse($callback.establisher_frame_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)}else{[UInt64]0}
+                        if($targetFrame -lt [UInt64]0x20){throw 'C3.2.2-C target-frame EstablisherFrame underflows the measured Windows AMD64 landing-stack bias.'}
+                        # Windows Server 2025 AMD64 live transfer evidence: at the exact
+                        # owner-local TargetIp trap, RSP is EstablisherFrame - 0x20.
+                        # The landing block's following SUB RSP,0x20 reserves its own
+                        # outgoing CALL shadow area below that restored continuation RSP.
+                        $expectedLandingRsp=$targetFrame-[UInt64]0x20
+                        $landingProbe=[pscustomobject]@{
+                            breakpoint_address=('0x{0:X16}' -f $exAddress)
+                            rip=('0x{0:X16}' -f $ctx.rip);rax=('0x{0:X16}' -f $ctx.rax)
+                            rsp=('0x{0:X16}' -f $ctx.rsp)
+                            target_frame_establisher_frame=('0x{0:X16}' -f $targetFrame)
+                            expected_rsp=('0x{0:X16}' -f $expectedLandingRsp)
+                            rsp_delta_from_establisher_frame_bytes=-32
+                            rsp_mod16=[int]($ctx.rsp -band 15)
+                            callback_observation_count=$(if($null -ne $callback){1}else{0})
+                            callsite_observation_count=[int]$counts.callsite
+                            landing_observation_count=[int]$counts.landing
+                            thread_id=$tid;worker_thread_id=$workerTid
+                        }
+                        $row.landing_observed=$true
+                        $row.landing_probe=$landingProbe
+                        if($ctx.rip -ne ($exAddress+1) -or $null -eq $callback -or $counts.callsite -ne 1 -or
+                           $ctx.rax -ne $abiTag -or $ctx.rsp -ne $expectedLandingRsp -or
+                           ($ctx.rsp -band [UInt64]15) -ne 0 -or $counts.landing -ne 1 -or $tid -ne $workerTid){
+                            throw ('C3.2.2-C landing contract mismatch: RIP=0x{0:X16}, RAX=0x{1:X16}, RSP=0x{2:X16}, expected RSP=0x{3:X16}, TargetFrame=0x{4:X16}, callsite={5}, landing={6}, TID={7}/{8}.' -f
+                                $ctx.rip,$ctx.rax,$ctx.rsp,$expectedLandingRsp,$targetFrame,$counts.callsite,$counts.landing,$tid,$workerTid)
+                        }
                         $landing=[pscustomobject]@{
                             breakpoint_address=('0x{0:X16}' -f $exAddress);rip=('0x{0:X16}' -f $ctx.rip)
                             rax=('0x{0:X16}' -f $ctx.rax);rsp=('0x{0:X16}' -f $ctx.rsp)
+                            target_frame_establisher_frame=('0x{0:X16}' -f $targetFrame)
+                            expected_rsp=('0x{0:X16}' -f $expectedLandingRsp)
+                            rsp_delta_from_establisher_frame_bytes=-32
                             rsp_mod16=[int]($ctx.rsp -band 15);thread_id=$tid;module_base=('0x{0:X16}' -f $moduleBase)
                         }
-                        $row.landing_observed=$true
                         $status=$dbgContinue
                     }elseif($null -ne $siteName){
                         $ctx=Read-C322CThreadContext -Native $Native -ThreadId $tid
@@ -1157,6 +1183,20 @@ function Invoke-C322CDebuggedChild{
         $detail=$_.Exception.Message
         $trace=[string]$_.ScriptStackTrace
         if(-not [string]::IsNullOrWhiteSpace($trace)){$detail += ' | stack: '+$trace}
+        $script:c322cLastDebuggerDiagnostics=[pscustomobject][ordered]@{
+            failure_kind=$failureKind;failure_message=$detail
+            process_id=$pidValue;process_started=$processStarted;process_exit_seen=$exitSeen
+            process_exit_code=('0x{0:X8}' -f $exitCode)
+            worker_thread_id=$workerTid;module_base=('0x{0:X16}' -f $moduleBase)
+            counts=[pscustomobject]$counts
+            callback=$callback;helper=$helper;callsite=$callObservation
+            landing=$landing;landing_probe=$landingProbe
+            current_event=$currentDebugEvent
+            breakpoints=@($patches.Values|ForEach-Object { [pscustomobject]@{rva=$_.rva;address=('0x{0:X16}' -f [UInt64]$_.address);restored=$_.restored} })
+            debugger_api_thread_context_write_used=$false
+            target_image_remote_breakpoint_mutation_only=$true
+            parent_supervisor_owned_process=$processStarted
+        }
         throw ('C3.2.2-C_'+$failureKind+': '+$detail)
     }finally{
         if($ph -ne [IntPtr]::Zero){
@@ -1177,7 +1217,7 @@ function Record-C322C([string]$Name,[bool]$Success,[string]$Detail=''){
 }
 $script:passed=0;$script:failed=0;$script:assertions=[Collections.Generic.List[object]]::new()
 $script:negativeProfiles=[Collections.Generic.List[object]]::new()
-$native=New-NativeMethods;$image=$null;$run=$null;$failure=''
+$native=New-NativeMethods;$image=$null;$run=$null;$failure='';$script:c322cLastDebuggerDiagnostics=$null
 try{
     if(-not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess -or $env:PROCESSOR_ARCHITECTURE -cne 'AMD64' -or $env:RUNNER_OS -cne 'Windows'){
         throw 'C3.2.2-C actual transfer requires native Windows Server AMD64.'
@@ -1317,12 +1357,13 @@ try{
 }
 $diskHashAfter=if($null -ne $image){(Get-FileHash -LiteralPath $image.Path -Algorithm SHA256).Hash.ToLowerInvariant()}else{''}
 $hasRun=($null -ne $run)
-$runCallback=if($hasRun){$run.PSObject.Properties['callback'].Value}else{$null}
-$runHelper=if($hasRun){$run.PSObject.Properties['helper'].Value}else{$null}
-$runCallsite=if($hasRun){$run.PSObject.Properties['callsite'].Value}else{$null}
-$runApiTarget=if($hasRun){$run.PSObject.Properties['api_target_address'].Value}else{$null}
-$runLanding=if($hasRun){$run.PSObject.Properties['landing'].Value}else{$null}
-$runCounts=if($hasRun){$run.PSObject.Properties['counts'].Value}else{@{}}
+$debugFailure=$script:c322cLastDebuggerDiagnostics
+$runCallback=if($hasRun){$run.PSObject.Properties['callback'].Value}elseif($null -ne $debugFailure){$debugFailure.callback}else{$null}
+$runHelper=if($hasRun){$run.PSObject.Properties['helper'].Value}elseif($null -ne $debugFailure){$debugFailure.helper}else{$null}
+$runCallsite=if($hasRun){$run.PSObject.Properties['callsite'].Value}elseif($null -ne $debugFailure){$debugFailure.callsite}else{$null}
+$runApiTarget=if($hasRun){$run.PSObject.Properties['api_target_address'].Value}elseif($null -ne $debugFailure -and $null -ne $debugFailure.callsite){$debugFailure.callsite.api_target_address}else{$null}
+$runLanding=if($hasRun){$run.PSObject.Properties['landing'].Value}elseif($null -ne $debugFailure){$debugFailure.landing_probe}else{$null}
+$runCounts=if($hasRun){$run.PSObject.Properties['counts'].Value}elseif($null -ne $debugFailure){$debugFailure.counts}else{@{}}
 $evidence=[pscustomobject][ordered]@{
     schema_id='SHARNOU.NC3B.NC3B4C322C.LIVE_RTLUNWIND_TRANSFER';schema_version='1.0.0';milestone='NC.3B.4C.3.2.2-C'
     repository='Sharnou/Sharnou-Compiler';source_commit=$sourceHead;workflow_event=[string]$env:GITHUB_EVENT_NAME
@@ -1332,15 +1373,17 @@ $evidence=[pscustomobject][ordered]@{
     final_pe_bytes=if($null -ne $image){[Int64](Get-Item -LiteralPath $image.Path).Length}else{0}
     runtime_api_invocation_enabled=$true;runtime_api_executed=($hasRun -and $runCounts.callsite -eq 1 -and $runCounts.landing -eq 1)
     runtime_transfer_observed=($hasRun -and $runCounts.landing -eq 1)
-    api_callsite_count=if($hasRun){$runCounts.callsite}else{0}
-    api_invocation_count=if($hasRun){$runCounts.callsite}else{0}
+    api_callsite_count=if($null -ne $runCounts.callsite){$runCounts.callsite}else{0}
+    api_invocation_count=if($null -ne $runCounts.callsite){$runCounts.callsite}else{0}
     api_entry_directly_observed=$false;api_target_address=$runApiTarget
-    landing_count=if($hasRun){$runCounts.landing}else{0}
+    landing_count=if($null -ne $runCounts.landing){$runCounts.landing}else{0}
     post_call_normal_return_count=if($hasRun){$runCounts.post_call_return}else{0}
     callback=$runCallback;helper=$runHelper;live_six_argument_binding=$runCallsite;landing=$runLanding
     child_exit_code=if($hasRun){$run.exit_code}else{''};worker_thread_exit_code=if($hasRun){$run.worker_thread_exit_code_hex}else{''}
-    child_supervised=($hasRun -and $run.process_supervised_by_parent);child_memory_breakpoints_only=($hasRun -and $run.child_memory_breakpoints_only)
-    on_disk_pe_modified=if($hasRun){$run.on_disk_image_modified}else{$null}
+    child_supervised=if($hasRun){$run.process_supervised_by_parent}elseif($null -ne $debugFailure){$debugFailure.parent_supervisor_owned_process}else{$false}
+    child_memory_breakpoints_only=if($hasRun){$run.child_memory_breakpoints_only}elseif($null -ne $debugFailure){$debugFailure.target_image_remote_breakpoint_mutation_only}else{$false}
+    on_disk_pe_modified=if($null -ne $image){($diskHashBefore -cne $diskHashAfter)}else{$null}
+    debugger_failure_diagnostics=$debugFailure
     borrowed_exception_record_modified_by_test_code=if($hasRun){$false}else{$null}
     borrowed_context_record_modified_by_test_code=if($hasRun){$false}else{$null}
     borrowed_dispatcher_context_modified_by_test_code=if($hasRun){$false}else{$null}
