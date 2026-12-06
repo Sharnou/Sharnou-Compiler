@@ -17,10 +17,11 @@ $cases = @(
     [pscustomobject]@{ Name = 'SignedComparisonEdges'; Expected = ('signed less' + $nl + 'minimum inclusive' + $nl + 'signed greater' + $nl + 'maximum inclusive' + $nl + 'not equal') },
     [pscustomobject]@{ Name = 'WhileFalse'; Expected = 'zero iterations' },
     [pscustomobject]@{ Name = 'ComparisonPrecedence'; Expected = 'arithmetic before comparison' }
+    [pscustomobject]@{ Name = 'LargeStackFrame'; Expected = '300' }
 )
 try {
-    $isWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
-    if (-not $isWindows) {
+    $nativeWindowsHost = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+    if (-not $nativeWindowsHost) {
         if ($RequireWindowsRuntime) {
             throw 'Native runtime execution was required, but this host is not Windows. Run this test on a Windows x64 machine or Windows GitHub Actions runner.'
         }
