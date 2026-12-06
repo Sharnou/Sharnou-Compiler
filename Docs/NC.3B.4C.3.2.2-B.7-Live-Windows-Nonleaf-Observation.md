@@ -31,6 +31,9 @@ The proof must capture and reconcile:
 
 ## Runtime observation design
 
+The parent also recognizes the CLR's reserved `CLRDBG_NOTIFICATION_EXCEPTION_CODE` (`0x04242420`) when it is emitted by the PowerShell/.NET host. It accepts this debugger-protocol event only when its first exception parameter matches the CLR debugger notification checksum `0x31415927`, records the full bounded parameter list, and consumes the notification as a debugger-handled event. This is distinct from the application RaiseException and is never passed into the native SEH callback observation path. Any event with this code but a missing/wrong checksum is a hard protocol failure.
+
+
 The parent starts the existing RaiseException child in a disposable debugged process. The child loads the exact B.4/B.6 target DLL, verifies the expected RaiseException IAT binding, creates the native worker thread and calls the exported owner using the existing native observer path. No callback is directly called, and there is no synthetic callback-argument injection.
 
 The parent observes the real Windows debug/exception event stream. After the target DLL is loaded, it installs temporary one-byte INT3 breakpoints in child memory at the raw-PE-verified callback/helper entry, post-prologue and return sites, plus the quarantined B.4 RtlUnwindEx callsite. Every breakpoint must be restored before the child exits. The on-disk DLL must remain byte-identical.
