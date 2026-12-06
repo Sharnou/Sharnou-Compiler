@@ -2426,7 +2426,38 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
         $contextSlot = 0xA0
         $branchAroundLabel = New-UniqueLabel -Prefix 'b4_rtlunwindex_quarantine_resume'
         $branchAroundOffset = -1
-        if (-not $script:NativeSehC322CActualTransferTestEnabled) {
+        $unwindGuard = [ordered]@{
+            load_exception_record_offset = -1
+            load_exception_flags_offset = -1
+            test_unwind_flags_offset = -1
+            conditional_to_call_offset = -1
+            set_continue_search_offset = -1
+            skip_unwind_call_offset = -1
+            call_path_offset = -1
+            mask = 0x66
+        }
+        if ($script:NativeSehC322CActualTransferTestEnabled) {
+            # RtlUnwindEx re-enters language handlers while walking the stack.
+            # The target frame's EHANDLER must return ExceptionContinueSearch and
+            # MUST NOT recursively invoke RtlUnwindEx during UNWINDING/TARGET_UNWIND.
+            # ExceptionFlags bits: EXCEPTION_UNWINDING=0x2, EXIT_UNWIND=0x4,
+            # TARGET_UNWIND=0x20, COLLIDED_UNWIND=0x40.
+            $unwindGuard.load_exception_record_offset = [int]$script:Code.Count
+            Emit-LoadRaxFrame -SlotPosition $exceptionSlot
+            $unwindGuard.load_exception_flags_offset = [int]$script:Code.Count
+            Emit-Bytes -Bytes ([byte[]]@(0x8B,0x40,0x04)) # mov eax,dword ptr [rax+4]
+            $unwindGuard.test_unwind_flags_offset = [int]$script:Code.Count
+            Emit-Bytes -Bytes ([byte[]]@(0xF7,0xC0,0x66,0x00,0x00,0x00)) # test eax,66h
+            $callPathLabel = New-UniqueLabel -Prefix 'c322c_initial_dispatch_call'
+            $unwindGuard.conditional_to_call_offset = [int]$script:Code.Count
+            Emit-JumpConditional -ConditionCode ([byte]0x84) -Label $callPathLabel # JZ: first dispatch only
+            $unwindGuard.set_continue_search_offset = [int]$script:Code.Count
+            Emit-Bytes -Bytes ([byte[]]@(0xB8,0x01,0x00,0x00,0x00)) # mov eax, ExceptionContinueSearch
+            $unwindGuard.skip_unwind_call_offset = [int]$script:Code.Count
+            Emit-Jump -Label $branchAroundLabel
+            $unwindGuard.call_path_offset = [int]$script:Code.Count
+            Mark-CodeLabel -Label $callPathLabel
+        } else {
             $branchAroundOffset = [int]$script:Code.Count
             Emit-Jump -Label $branchAroundLabel
         }
@@ -2468,6 +2499,7 @@ foreach ($functionObject in ($script:Functions.Values | Sort-Object Index)) {
             branch_around_offset=$branchAroundOffset
             actual_transfer_profile=[bool]$script:NativeSehC322CActualTransferTestEnabled
             post_call_trap_offset=$postCallTrapOffset
+            unwind_reentry_guard=$unwindGuard
             quarantine_start_offset=$quarantineStartOffset
             quarantine_end_offset=$quarantineEndOffset
             quarantine_resume_offset=[int]$script:CodeLabels[$branchAroundLabel]
@@ -3492,6 +3524,11 @@ if ($script:NativeSehC322CActualTransferTestEnabled) {
         [int]$c322c.post_call_trap_offset -ne ([int]$c322c.callsite_code_offset + 6)) {
         throw 'C3.2.2-C source profile must omit the B.4 quarantine branch and install the post-call failure trap.'
     }
+    if ([int]$c322c.unwind_reentry_guard.mask -ne 0x66 -or
+        [int]$c322c.unwind_reentry_guard.skip_unwind_call_offset -lt [int]$c322c.unwind_reentry_guard.load_exception_record_offset -or
+        [int]$c322c.unwind_reentry_guard.call_path_offset -le [int]$c322c.unwind_reentry_guard.skip_unwind_call_offset) {
+        throw 'C3.2.2-C requires the unwind-reentry guard that prevents recursive RtlUnwindEx from an unwind-phase EHANDLER callback.'
+    }
     $cLedger = Get-Content -LiteralPath $ownershipLedgerPath -Raw | ConvertFrom-Json
     $cFunctions = @($cLedger.functions)
     $cHelperRows = @($cFunctions | Where-Object { $_.function_id -ceq $c322c.owner_function_id -and $_.symbol -ceq 'SharnouSehCallbackHelper' })
@@ -3531,6 +3568,30 @@ if ($script:NativeSehC322CActualTransferTestEnabled) {
     $cIatRva = [UInt64]([long]$cCallRva + 6 + [long]$cCallDisp)
     if ($cIatRva -ne ([UInt64]([long]$idataRva + 0xA8))) {
         throw 'C3.2.2-C call does not resolve to the admitted KERNEL32.dll!RtlUnwindEx IAT slot.'
+    }
+    $cGuard = $c322c.unwind_reentry_guard
+    $cGuardLoadFile = 0x400 + [int]$cGuard.load_exception_record_offset
+    $cGuardFlagsFile = 0x400 + [int]$cGuard.load_exception_flags_offset
+    $cGuardTestFile = 0x400 + [int]$cGuard.test_unwind_flags_offset
+    $cGuardJzFile = 0x400 + [int]$cGuard.conditional_to_call_offset
+    $cGuardSetFile = 0x400 + [int]$cGuard.set_continue_search_offset
+    $cGuardJmpFile = 0x400 + [int]$cGuard.skip_unwind_call_offset
+    $cGuardCallFile = 0x400 + [int]$cGuard.call_path_offset
+    $cGuardExpected = @(
+        @{Offset=$cGuardLoadFile;Bytes=([byte[]]@(0x48,0x8B,0x85)+[byte[]]([BitConverter]::GetBytes([Int32]$c322c.exception_record_frame_disp)));Name='load original ExceptionRecord pointer for unwind guard'},
+        @{Offset=$cGuardFlagsFile;Bytes=[byte[]]@(0x8B,0x40,0x04);Name='load ExceptionRecord.ExceptionFlags'},
+        @{Offset=$cGuardTestFile;Bytes=[byte[]]@(0xF7,0xC0,0x66,0x00,0x00,0x00);Name='test unwind-phase flag mask 0x66'},
+        @{Offset=$cGuardJzFile;Bytes=[byte[]]@(0x0F,0x84);Name='conditional JZ to initial-dispatch API path'},
+        @{Offset=$cGuardSetFile;Bytes=[byte[]]@(0xB8,0x01,0x00,0x00,0x00);Name='return ExceptionContinueSearch during unwind'},
+        @{Offset=$cGuardJmpFile;Bytes=[byte[]]@(0xE9);Name='skip recursive RtlUnwindEx during unwind'}
+    )
+    foreach ($g in $cGuardExpected) { for ($i=0; $i -lt $g.Bytes.Length; $i++) { if ($cBytes[$g.Offset+$i] -ne $g.Bytes[$i]) { throw ('C3.2.2-C raw unwind-reentry guard mismatch: '+$g.Name) } } }
+    $cGuardJzDisp = [BitConverter]::ToInt32($cBytes,$cGuardJzFile+2)
+    $cGuardJzTarget = [Int64]$cGuard.conditional_to_call_offset + 6 + [Int64]$cGuardJzDisp
+    $cGuardJmpDisp = [BitConverter]::ToInt32($cBytes,$cGuardJmpFile+1)
+    $cGuardJmpTarget = [Int64]$cGuard.skip_unwind_call_offset + 5 + [Int64]$cGuardJmpDisp
+    if ($cGuardJzTarget -ne [Int64]$cGuard.call_path_offset -or $cGuardJmpTarget -ne [Int64]$c322c.quarantine_resume_offset) {
+        throw 'C3.2.2-C unwind guard branches do not isolate initial dispatch from unwind re-entry.'
     }
     $cTargetFrameFile = 0x400 + [int]$c322c.target_frame_load_offset
     $cExceptionFile = 0x400 + [int]$c322c.exception_record_load_offset
@@ -3601,6 +3662,11 @@ if ($script:NativeSehC322CActualTransferTestEnabled) {
         iat_rva=[UInt32]$cIatRva;iat_slot_offset=0xA8;imported_dll='KERNEL32.dll';imported_symbol='RtlUnwindEx'
         post_call_trap_rva=[UInt32](0x1000+[int]$c322c.post_call_trap_offset)
         post_call_trap_byte='CC';normal_api_return_is_failure=$true
+        unwind_reentry_guard_mask_hex='0x00000066'
+        unwind_reentry_guard_exception_flags_offset=4
+        unwind_reentry_returns_exception_continue_search=$true
+        unwind_reentry_api_call_suppressed=$true
+        unwind_reentry_guard_sha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant()
         target_frame_source='ORIGINAL_CALLBACK_ARGUMENT_2_ESTABLISHERFRAME'
         target_ip_source='C3.2.2-A_OWNER_LOCAL_LANDING_LABEL'
         exception_record_source='ORIGINAL_CALLBACK_ARGUMENT_1_EXCEPTIONRECORD'
