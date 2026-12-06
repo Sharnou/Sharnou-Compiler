@@ -1044,12 +1044,22 @@ function Invoke-B7DebuggedChild {
                             $dcData=[UInt64]::Parse($state.dispatcher_handler_data.Substring(2),[Globalization.NumberStyles]::HexNumber)
                             $dcFun=[UInt64]::Parse($state.dispatcher_function_entry.Substring(2),[Globalization.NumberStyles]::HexNumber)
                             $dcPc=[UInt64]::Parse($state.dispatcher_control_pc.Substring(2),[Globalization.NumberStyles]::HexNumber)
-                            if($dcBase -ne $moduleBase -or $dcEst -ne $ctx.rdx -or $dcCtx -ne $ctx.r8 -or
-                               $dcLang -ne ($moduleBase+[UInt64]$Image.CallbackRva) -or
-                               $dcData -ne ($moduleBase+[UInt64]$Image.OwnerHandlerDataRva) -or
-                               $dcFun -ne ($moduleBase+[UInt64]$Image.OwnerPdataRva) -or
-                               $dcPc -lt ($moduleBase+[UInt64]$Image.OwnerRva) -or $dcPc -ge ($moduleBase+[UInt64]$Image.OwnerEndRva)){
-                                $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 live DISPATCHER_CONTEXT does not bind the owner .pdata/.xdata and callback.'
+                            $dcMismatches=[Collections.Generic.List[string]]::new()
+                            $expectedOwnerStart=$moduleBase+[UInt64]$Image.OwnerRva
+                            $expectedOwnerEnd=$moduleBase+[UInt64]$Image.OwnerEndRva
+                            $expectedLanguageHandler=$moduleBase+[UInt64]$Image.CallbackRva
+                            $expectedHandlerData=$moduleBase+[UInt64]$Image.OwnerHandlerDataRva
+                            $expectedFunctionEntry=$moduleBase+[UInt64]$Image.OwnerPdataRva
+                            if($dcBase -ne $moduleBase){$dcMismatches.Add(('ImageBase actual=0x{0:X16} expected=0x{1:X16}' -f $dcBase,$moduleBase))}
+                            if($dcEst -ne $ctx.rdx){$dcMismatches.Add(('EstablisherFrame actual=0x{0:X16} callback_RDX=0x{1:X16}' -f $dcEst,$ctx.rdx))}
+                            if($dcCtx -ne $ctx.r8){$dcMismatches.Add(('ContextRecord actual=0x{0:X16} callback_R8=0x{1:X16}' -f $dcCtx,$ctx.r8))}
+                            if($dcLang -ne $expectedLanguageHandler){$dcMismatches.Add(('LanguageHandler actual=0x{0:X16} expected=0x{1:X16}' -f $dcLang,$expectedLanguageHandler))}
+                            if($dcData -ne $expectedHandlerData){$dcMismatches.Add(('HandlerData actual=0x{0:X16} expected=0x{1:X16}' -f $dcData,$expectedHandlerData))}
+                            if($dcFun -ne $expectedFunctionEntry){$dcMismatches.Add(('FunctionEntry actual=0x{0:X16} expected=0x{1:X16}' -f $dcFun,$expectedFunctionEntry))}
+                            if($dcPc -lt $expectedOwnerStart -or $dcPc -ge $expectedOwnerEnd){$dcMismatches.Add(('ControlPc actual=0x{0:X16} expected_range=[0x{1:X16},0x{2:X16})' -f $dcPc,$expectedOwnerStart,$expectedOwnerEnd))}
+                            if($dcMismatches.Count -gt 0){
+                                $failureKind='DEBUGGER_PROTOCOL_FAILURE'
+                                throw ('B.7 live DISPATCHER_CONTEXT binding mismatch: '+($dcMismatches -join '; '))
                             }
                             $state|Add-Member -NotePropertyName callback_exception_record -NotePropertyValue ('0x{0:X16}' -f $ctx.rcx) -Force
                             $state|Add-Member -NotePropertyName callback_establisher_frame -NotePropertyValue ('0x{0:X16}' -f $ctx.rdx) -Force
