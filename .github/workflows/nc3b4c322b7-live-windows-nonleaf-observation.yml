@@ -266,7 +266,7 @@ jobs:
         shell: pwsh
         env:
           NC3B3F_STEP_RESULTS: >-
-            {"encoder":"${{ steps.encoder.outcome }}","pe_integration":"${{ steps.pe_integration.outcome }}","ownership":"${{ steps.ownership.outcome }}","nc3a":"${{ steps.nc3a.outcome }}","r26":"${{ steps.r26.outcome }}","r27":"${{ steps.r27.outcome }}","stage7a":"${{ steps.stage7a.outcome }}","stack_probe":"${{ steps.stack_probe.outcome }}","rbx":"${{ steps.rbx.outcome }}","dll_exports":"${{ steps.dll_exports.outcome }}","dll_host":"${{ steps.dll_host.outcome }}","string_abi":"${{ steps.string_abi.outcome }}","independent_pe":"${{ steps.independent_pe.outcome }}","windows_os":"${{ steps.windows_os.outcome }}"}
+            {"encoder":"${{ steps.encoder.outcome }}","pe_integration":"${{ steps.pe_integration.outcome }}","ownership":"${{ steps.ownership.outcome }}","nc3a":"${{ steps.nc3a.outcome }}","r26":"${{ steps.r26.outcome }}","r27":"${{ steps.r27.outcome }}","stage7a":"${{ steps.stage7a.outcome }}","stage7a_entrypoints":"${{ steps.stage7a_entrypoints.outcome }}","stack_probe":"${{ steps.stack_probe.outcome }}","rbx":"${{ steps.rbx.outcome }}","dll_exports":"${{ steps.dll_exports.outcome }}","dll_host":"${{ steps.dll_host.outcome }}","string_abi":"${{ steps.string_abi.outcome }}","independent_pe":"${{ steps.independent_pe.outcome }}","windows_os":"${{ steps.windows_os.outcome }}"}
         run: |
           & .\Tests\Test-NC3B3FUnwindIntegrationAcceptance.ps1
           if(-not $?) { exit 1 }
