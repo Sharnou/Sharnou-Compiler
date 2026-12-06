@@ -1039,7 +1039,7 @@ function Invoke-B7DebuggedChild {
                             for($k=0;$k -lt 4;$k++){if($homes[$k] -ne $expected[$k]){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 helper qword home differs from live incoming pointer.'}}
                             $state=Read-B7BorrowedState $Native $ph $expected[0] $expected[2] $expected[3]
                             if(-not(Test-B7BorrowedStateStable $obs.callback_entry $state)){$failureKind='BORROWED_CONTEXT_CHANGED';throw 'B.7 borrowed records changed inside helper.'}
-                            $obs.helper_body=[pscustomobject]@{rsp=('0x{0:X16}' -f $ctx.rsp);rbp=('0x{0:X16}' -f $ctx.rbp);rsp_mod16=0;qword_homes=@($homes|ForEach-Object{'0x{0:X16}' -f $_})}
+                            $obs.helper_body=[pscustomobject]@{rsp=('0x{0:X16}' -f $ctx.rsp);rbp=('0x{0:X16}' -f $ctx.rbp);rsp_mod16=0;qword_homes=@($homes|ForEach-Object{'0x{0:X16}' -f $_});borrowed=$state}
                             $row.helper_body_observed=$true
                         }
                         'helper_return'{
