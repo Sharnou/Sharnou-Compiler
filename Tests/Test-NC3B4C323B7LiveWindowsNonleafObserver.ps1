@@ -856,6 +856,7 @@ function Invoke-B7DebuggedChild {
     $counts=[ordered]@{callback_entry=0;callback_body=0;helper_entry=0;helper_body=0;helper_return=0;callback_return=0;quarantine_callsite=0}
     $moduleBase=[UInt64]0;$moduleMatched=$false;$workerTid=[UInt32]0;$initialTid=[UInt32]0;$pidValue=[UInt32]0
     $initialBp=$false;$exitSeen=$false;$exitCode=[UInt32]::MaxValue;$first=$null;$last=$null;$exceptionTid=[UInt32]0;$appExceptionCount=0
+    $clrNotifications=0
     $failureKind='';$deadline=[DateTime]::UtcNow.AddSeconds(120)
     try{
         for($i=0;$i -lt 104;$i++){[Runtime.InteropServices.Marshal]::WriteByte($startup,$i,0)}
@@ -906,7 +907,33 @@ function Invoke-B7DebuggedChild {
                 $chance=[Runtime.InteropServices.Marshal]::ReadInt32($evt,168) -ne 0
                 $row.exception_code=('0x{0:X8}' -f $exCode);$row.exception_flags=('0x{0:X8}' -f $exFlags)
                 $row.exception_address_hex=('0x{0:X16}' -f $exAddress);$row.first_chance=$chance
-                if($exCode -eq $applicationException){
+                if($exCode -eq [UInt32]0x04242420 -and $chance){
+                    # CoreCLR uses CLRDBG_NOTIFICATION_EXCEPTION_CODE as a managed-debugger
+                    # IPC notification. It is not an application exception and must not
+                    # enter the application's SEH search. Validate the documented checksum
+                    # before consuming this notification as a debugger-handled event.
+                    if($paramCount -lt 1 -or $paramCount -gt 15){
+                        $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 CLR debugger notification parameter count is outside the supported EXCEPTION_RECORD bound.'
+                    }
+                    $clrArgs=@()
+                    for($n=0;$n -lt [int]$paramCount;$n++){
+                        $clrArgs+=,('0x{0:X16}' -f (Read-U64FromBuffer $evt (48+8*$n)))
+                    }
+                    $checksum=[UInt64]::Parse($clrArgs[0].Substring(2),[Globalization.NumberStyles]::HexNumber)
+                    if($checksum -ne [UInt64]0x31415927){
+                        $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 CLR debugger notification checksum is invalid.'
+                    }
+                    $clrNotifications++
+                    if($clrNotifications -gt 8){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 CLR debugger notification count exceeded its bounded observer limit.'}
+                    $row.clr_notification_handled=$true
+                    $row.clr_notification_checksum=('0x{0:X8}' -f [UInt32]$checksum)
+                    $row.clr_notification_arguments=$clrArgs
+                    $row.clr_notification_protocol='CLRDBG_NOTIFICATION_EXCEPTION_CODE'
+                    # DBG_CONTINUE consumes only this validated runtime-debugger
+                    # notification. It is not forwarded to the app's SEH search.
+                    $status=$dbgContinue
+                    $row.continue_status='0x00010002'
+                }elseif($exCode -eq $applicationException){
                     $appExceptionCount++;$exceptionTid=$tid
                     if($chance -and $null -eq $first){
                         $arg0=Read-U64FromBuffer $evt 48;$arg1=Read-U64FromBuffer $evt 56;$arg2=Read-U64FromBuffer $evt 64
@@ -1132,6 +1159,7 @@ function Invoke-B7DebuggedChild {
             worker_thread_id=$workerTid;exception_thread_id=$exceptionTid;exit_seen=$exitSeen
             exit_code=('0x{0:X8}' -f $exitCode);marker=$marker
             target_module_matched=$moduleMatched;target_module_base_hex=('0x{0:X16}' -f $moduleBase)
+            clr_debug_notification_count=$clrNotifications
             raise_exception_count=$appExceptionCount;first_chance=$first;last_chance=$last
             counts=$counts;observations=$obs;debug_events=@($events.ToArray())
             initial_system_breakpoint_consumed=$initialBp;quarantine_callsite_hit=$false
@@ -1248,6 +1276,7 @@ $evidence=[pscustomobject][ordered]@{
     helper_body_count=if($null -ne $run){$run.counts.helper_body}else{0}
     helper_return_count=if($null -ne $run){$run.counts.helper_return}else{0}
     callback_return_count=if($null -ne $run){$run.counts.callback_return}else{0}
+    clr_debug_notification_count=if($null -ne $run){$run.clr_debug_notification_count}else{0}
     raise_exception_count=if($null -ne $run){$run.raise_exception_count}else{0}
     quarantine_callsite_hit=if($null -ne $run){$run.quarantine_callsite_hit}else{$false}
     callback_and_helper_observations=if($null -ne $run){$run.observations}else{$null}
