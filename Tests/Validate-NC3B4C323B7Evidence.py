@@ -244,7 +244,7 @@ def main() -> int:
     owner_rows = [x for x in link["functions"] if x.get("symbol") == "PersonalityHandlerOwner"]
     require(len(owner_rows) == 1, "owner link-map row is not unique")
     owner = owner_rows[0]
-    callback_rva = next(x["begin_rva"] for x in b6["positive"]["unwind_records"]
+    callback_rva = next(x["begin"] for x in b6["positive"]["unwind_records"]
                         if x.get("symbol") == "SharnouSehPersonalityNonleaf")
     require(owner["handler_symbol"] == "SharnouSehPersonalityNonleaf" and
             owner["handler_rva"] == callback_rva, "owner link map HandlerRVA does not bind to callback")
