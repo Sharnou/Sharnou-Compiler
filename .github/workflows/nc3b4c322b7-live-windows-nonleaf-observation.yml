@@ -3,7 +3,7 @@ on:
   push:
     branches: [nc/nc-3b-4c-3-2-2b7-live-windows-observation]
   pull_request:
-    branches: [nc/nc-3b-4c-3-2-2b6-independent-raw-pe-verifier]
+    branches: [nc/nc-3b-4c-3-2-2b7-live-windows-observation]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,7 +34,7 @@ jobs:
           $actual=(git rev-parse HEAD).Trim()
           if($actual -cne $env:EXPECTED_SOURCE_SHA){throw "Exact-head mismatch: $actual"}
           if($actual -notmatch '^[a-fA-F0-9]{40}$'){throw 'Invalid source SHA.'}
-          if($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -cne 'nc/nc-3b-4c-3-2-2b6-independent-raw-pe-verifier'){throw "Unexpected base ref: $env:EXPECTED_BASE_REF"}
+          if($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:EXPECTED_BASE_REF -cne 'nc/nc-3b-4c-3-2-2b7-live-windows-observation'){throw "Unexpected base ref: $env:EXPECTED_BASE_REF"}
           git merge-base --is-ancestor $env:SHARNOU_ACCEPTED_B5_SHA $actual
           if($LASTEXITCODE -ne 0){throw 'Accepted B.5 source is not an ancestor of this B.6 candidate.'}
           git merge-base --is-ancestor $env:SHARNOU_ACCEPTED_B6_SHA $actual
