@@ -202,7 +202,7 @@ export fn SharnouSehPersonalityNonleaf(
     $cb=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
     $hf=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
     $hl=@($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
-    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or [int]($hl[0].handler_flags) -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
+    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or $hl[0].handler_flags -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
     $callbackRow=$cb[0];$helperRow=$hf[0]
     $textStart=[int]$pe.Text.RawPointer
     $callbackStart=$textStart+[int]$callbackRow.code_start_offset
@@ -416,7 +416,7 @@ Write-Host ('B.4 evidence: PASS; assertions='+$total+'; RtlUnwindEx staged/quara
     $cb=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
     $hf=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
     $hl=@($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
-    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or [int]($hl[0].handler_flags) -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
+    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or $hl[0].handler_flags -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
     $callbackRow=$cb[0];$helperRow=$hf[0]
     $textStart=[int]$pe.Text.RawPointer
     $callbackStart=$textStart+[int]$callbackRow.code_start_offset
@@ -626,7 +626,7 @@ Write-Host ('B.4 evidence: PASS; assertions='+$total+'; RtlUnwindEx staged/quara
     $cb=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
     $hf=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
     $hl=@($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
-    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or [int]($hl[0].handler_flags) -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
+    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or $hl[0].handler_flags -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
     $callbackRow=$cb[0];$helperRow=$hf[0]
     $textStart=[int]$pe.Text.RawPointer
     $callbackStart=$textStart+[int]$callbackRow.code_start_offset
@@ -840,7 +840,7 @@ Write-Host ('B.4 evidence: PASS; assertions='+$total+'; RtlUnwindEx staged/quara
     $cb=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
     $hf=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
     $hl=@($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
-    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or [int]($hl[0].handler_flags) -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
+    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or $hl[0].handler_flags -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
     $callbackRow=$cb[0];$helperRow=$hf[0]
     $textStart=[int]$pe.Text.RawPointer
     $callbackStart=$textStart+[int]$callbackRow.code_start_offset
@@ -1052,7 +1052,7 @@ Write-Host ('B.4 evidence: PASS; assertions='+$total+'; RtlUnwindEx staged/quara
     $cb=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
     $hf=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
     $hl=@($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
-    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or [int]($hl[0].handler_flags) -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
+    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or $hl[0].handler_flags -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
     $callbackRow=$cb[0];$helperRow=$hf[0]
     $textStart=[int]$pe.Text.RawPointer
     $callbackStart=$textStart+[int]$callbackRow.code_start_offset
@@ -1266,7 +1266,7 @@ Write-Host ('B.4 evidence: PASS; assertions='+$total+'; RtlUnwindEx staged/quara
     $cb=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
     $hf=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
     $hl=@($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
-    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or [int]($hl[0].handler_flags) -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
+    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or $hl[0].handler_flags -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
     $callbackRow=$cb[0];$helperRow=$hf[0]
     $textStart=[int]$pe.Text.RawPointer
     $callbackStart=$textStart+[int]$callbackRow.code_start_offset
@@ -1476,7 +1476,7 @@ Write-Host ('B.4 evidence: PASS; assertions='+$total+'; RtlUnwindEx staged/quara
     $cb=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
     $hf=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
     $hl=@($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
-    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or [int]($hl[0].handler_flags) -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
+    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or $hl[0].handler_flags -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
     $callbackRow=$cb[0];$helperRow=$hf[0]
     $textStart=[int]$pe.Text.RawPointer
     $callbackStart=$textStart+[int]$callbackRow.code_start_offset
@@ -1690,7 +1690,7 @@ Write-Host ('B.4 evidence: PASS; assertions='+$total+'; RtlUnwindEx staged/quara
     $cb=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehPersonalityNonleaf'})
     $hf=@($ledger.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
     $hl=@($link.functions|Where-Object {$_.symbol -ceq 'SharnouSehCallbackHelper' -and $_.function_id -ceq [string]$b4.owner_function_id})
-    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or [int]($hl[0].handler_flags) -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
+    if($cb.Count -ne 1 -or $hf.Count -ne 1 -or $hl.Count -ne 1 -or $hl[0].handler_flags -ne 0){throw 'B.4 helper/callback ownership and ordinary nonleaf link metadata are not unique.'}
     $callbackRow=$cb[0];$helperRow=$hf[0]
     $textStart=[int]$pe.Text.RawPointer
     $callbackStart=$textStart+[int]$callbackRow.code_start_offset
