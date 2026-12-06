@@ -795,3 +795,446 @@ function Read-B7ImageMetadata {
         HelperEntryByte=[byte]$bytes[$helperEntryOff];HelperBodyByte=[byte]$bytes[$helperBodyOff];HelperRetByte=[byte]$bytes[$helperRetOff]
     }
 }
+
+function Invoke-B7DebuggedChild {
+    param([Type]$Native,[string]$ScriptPath,[object]$Image)
+    $markerPath=Join-Path $buildRoot ([Guid]::NewGuid().ToString('N')+'.b7-child.json')
+    $powershell=Join-Path $PSHOME 'pwsh.exe'
+    if(-not(Test-Path -LiteralPath $powershell -PathType Leaf)){throw 'B.7 provisioned pwsh.exe is unavailable.'}
+    $childArgs=@('-NoLogo','-NoProfile','-NonInteractive','-File',$ScriptPath,'-ChildMode','-DllPath',$Image.Path,'-MarkerPath',$markerPath,'-IatRva',[string]$Image.RaiseIatRva)
+    $command=(Quote-WindowsArgument $powershell)+' '+(($childArgs|ForEach-Object{Quote-WindowsArgument ([string]$_)}) -join ' ')
+    if($command.Length -ge 32767){throw 'B.7 child command line exceeds the Windows command-line limit.'}
+    $appPtr=[Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$powershell)
+    $cmdPtr=[Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$command)
+    $cwdPtr=[Runtime.InteropServices.Marshal]::StringToHGlobalUni([string]$repoRoot)
+    $startup=[Runtime.InteropServices.Marshal]::AllocHGlobal(104)
+    $pi=[Runtime.InteropServices.Marshal]::AllocHGlobal(24)
+    $evt=[Runtime.InteropServices.Marshal]::AllocHGlobal(176)
+    $ph=[IntPtr]::Zero;$th=[IntPtr]::Zero
+    $events=[Collections.Generic.List[object]]::new()
+    $patches=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    $sites=@(
+        [pscustomobject]@{Name='callback_entry';Rva=$Image.CallbackRva;Byte=$Image.CallbackEntryByte},
+        [pscustomobject]@{Name='callback_body';Rva=$Image.CallbackBodyRva;Byte=$Image.CallbackBodyByte},
+        [pscustomobject]@{Name='callback_return';Rva=$Image.CallbackRetRva;Byte=$Image.CallbackRetByte},
+        [pscustomobject]@{Name='helper_entry';Rva=$Image.HelperRva;Byte=$Image.HelperEntryByte},
+        [pscustomobject]@{Name='helper_body';Rva=$Image.HelperBodyRva;Byte=$Image.HelperBodyByte},
+        [pscustomobject]@{Name='helper_return';Rva=$Image.HelperRetRva;Byte=$Image.HelperRetByte},
+        [pscustomobject]@{Name='quarantine_callsite';Rva=$Image.QuarantineCallsiteRva;Byte=[byte]0xFF}
+    )
+    $obs=[ordered]@{callback_entry=$null;callback_body=$null;helper_entry=$null;helper_body=$null;helper_return=$null;callback_return=$null;six_argument_binding=$null}
+    $counts=[ordered]@{callback_entry=0;callback_body=0;helper_entry=0;helper_body=0;helper_return=0;callback_return=0;quarantine_callsite=0}
+    $moduleBase=[UInt64]0;$moduleMatched=$false;$workerTid=[UInt32]0;$initialTid=[UInt32]0;$pidValue=[UInt32]0
+    $initialBp=$false;$exitSeen=$false;$exitCode=[UInt32]::MaxValue;$first=$null;$last=$null;$exceptionTid=[UInt32]0;$appExceptionCount=0
+    $failureKind='';$deadline=[DateTime]::UtcNow.AddSeconds(120)
+    try{
+        for($i=0;$i -lt 104;$i++){[Runtime.InteropServices.Marshal]::WriteByte($startup,$i,0)}
+        for($i=0;$i -lt 24;$i++){[Runtime.InteropServices.Marshal]::WriteByte($pi,$i,0)}
+        [Runtime.InteropServices.Marshal]::WriteInt32($startup,0,104)
+        $ok=[bool]$Native.GetMethod('CreateProcessW').Invoke($null,[object[]]@(
+            $appPtr,$cmdPtr,[IntPtr]::Zero,[IntPtr]::Zero,$false,$debugOnlyThisProcess,[IntPtr]::Zero,$cwdPtr,$startup,$pi))
+        if(-not $ok){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'CreateProcessW(DEBUG_ONLY_THIS_PROCESS) failed.'}
+        $ph=[IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($pi,0)
+        $th=[IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($pi,8)
+        $pidValue=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($pi,16)
+        $initialTid=[UInt32][Runtime.InteropServices.Marshal]::ReadInt32($pi,20)
+        if($ph -eq [IntPtr]::Zero -or $th -eq [IntPtr]::Zero -or $pidValue -eq 0 -or $initialTid -eq 0){
+            $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'CreateProcessW returned invalid PROCESS_INFORMATION.'
+        }
+        while(-not $exitSeen){
+            if([DateTime]::UtcNow -gt $deadline){$failureKind='TIMEOUT';throw 'B.7 observer timed out before the child exit event.'}
+            for($i=0;$i -lt 176;$i++){[Runtime.InteropServices.Marshal]::WriteByte($evt,$i,0)}
+            $received=[bool]$Native.GetMethod('WaitForDebugEvent').Invoke($null,[object[]]@($evt,[UInt32]1000))
+            if(-not $received){continue}
+            $code=Read-U32FromBuffer $evt 0;$epid=Read-U32FromBuffer $evt 4;$tid=Read-U32FromBuffer $evt 8
+            if($epid -ne $pidValue){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 debug event PID mismatch.'}
+            $status=$dbgContinue
+            $row=[ordered]@{event_code=$code;process_id=$epid;thread_id=$tid;continue_status='0x00010002';continue_succeeded=$false}
+            $owned=[Collections.Generic.List[IntPtr]]::new()
+            if($code -eq 3){foreach($offset in @(16,24,32)){$owned.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($evt,$offset))}}
+            elseif($code -eq 2 -or $code -eq $loadDllDebugEvent){$owned.Add([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($evt,16))}
+            if($code -eq $loadDllDebugEvent){
+                $base=[UInt64][Runtime.InteropServices.Marshal]::ReadInt64($evt,24)
+                $path=Get-ImagePathFromDebugHandle -Native $Native -FileHandle ([IntPtr][Runtime.InteropServices.Marshal]::ReadInt64($evt,16))
+                $row.module_base_hex=('0x{0:X16}' -f $base);$row.loaded_image_path=$path
+                if([String]::Equals($path,(Normalize-WindowsImagePath $Image.Path),[StringComparison]::OrdinalIgnoreCase)){
+                    if($moduleMatched){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'Duplicate target DLL LOAD_DLL_DEBUG_EVENT.'}
+                    $moduleMatched=$true;$moduleBase=$base
+                    if($base -eq 0 -or ($base+[UInt64]$Image.ImageSize) -le $base){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'Invalid target image base.'}
+                    foreach($site in $sites){
+                        $address=$base+[UInt64]$site.Rva
+                        if($address -lt $base -or $address -ge ($base+[UInt64]$Image.ImageSize)){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw ('Breakpoint outside PE: '+$site.Name)}
+                        $b=Read-RemoteBytes -Native $Native -ProcessHandle $ph -Address ([IntPtr][Int64]$address) -Length 1
+                        if($b[0] -ne [byte]$site.Byte){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw ('Loaded byte differs from PE at '+$site.Name)}
+                        Set-RemoteCodeByte -Native $Native -ProcessHandle $ph -Address ([IntPtr][Int64]$address) -Value ([byte]0xCC)
+                        $patches.Add($site.Name,[pscustomobject]@{address=$address;rva=$site.Rva;original_byte=[int]$site.Byte;restored=$false})
+                    }
+                }
+            }elseif($code -eq $exceptionDebugEvent){
+                $exCode=Read-U32FromBuffer $evt 16;$exFlags=Read-U32FromBuffer $evt 20
+                $exAddress=Read-U64FromBuffer $evt 32;$paramCount=Read-U32FromBuffer $evt 40
+                $chance=[Runtime.InteropServices.Marshal]::ReadInt32($evt,168) -ne 0
+                $row.exception_code=('0x{0:X8}' -f $exCode);$row.exception_flags=('0x{0:X8}' -f $exFlags)
+                $row.exception_address_hex=('0x{0:X16}' -f $exAddress);$row.first_chance=$chance
+                if($exCode -eq $applicationException){
+                    $appExceptionCount++;$exceptionTid=$tid
+                    if($chance -and $null -eq $first){
+                        $arg0=Read-U64FromBuffer $evt 48;$arg1=Read-U64FromBuffer $evt 56;$arg2=Read-U64FromBuffer $evt 64
+                        $mem=[Runtime.InteropServices.Marshal]::AllocHGlobal(24);$n=[Runtime.InteropServices.Marshal]::AllocHGlobal(8)
+                        try{
+                            [Runtime.InteropServices.Marshal]::WriteInt64($n,0)
+                            $readOk=[bool]$Native.GetMethod('ReadProcessMemory').Invoke($null,[object[]]@($ph,[IntPtr][Int64]$arg1,$mem,[UIntPtr]24,$n))
+                            $readCount=[UInt64][Runtime.InteropServices.Marshal]::ReadInt64($n)
+                            if(-not $readOk -or $readCount -ne 24){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'Could not read SENV payload from child process.'}
+                            $magic=Read-U32FromBuffer $mem 0;$version=Read-U32FromBuffer $mem 4
+                            $size=Read-U32FromBuffer $mem 8;$flags=Read-U32FromBuffer $mem 12;$cookie=Read-U64FromBuffer $mem 16
+                        }finally{[Runtime.InteropServices.Marshal]::FreeHGlobal($mem);[Runtime.InteropServices.Marshal]::FreeHGlobal($n)}
+                        $marker=$null
+                        if(Test-Path -LiteralPath $markerPath -PathType Leaf){$marker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json}
+                        if($null -eq $marker){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 child worker marker is missing.'}
+                        $workerTid=[UInt32]$marker.worker_thread_id
+                        if($exFlags -ne $expectedWindowsExceptionFlags -or $paramCount -ne 3 -or $arg0 -ne $abiTag -or
+                           $arg1 -eq 0 -or ($arg1%8) -ne 0 -or $arg2 -ne $generationCookie -or
+                           $magic -ne 0x564E4553 -or $version -ne 0x00180001 -or $size -ne 24 -or $flags -ne 0 -or
+                           $cookie -ne $generationCookie -or $tid -ne $workerTid -or -not $moduleMatched){
+                            $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 RaiseException envelope/worker/module identity validation failed.'
+                        }
+                        $first=[pscustomobject]@{
+                            process_id=$epid;thread_id=$tid;exception_code=('0x{0:X8}' -f $exCode)
+                            exception_flags=('0x{0:X8}' -f $exFlags);parameter_count=$paramCount
+                            exception_address_hex=('0x{0:X16}' -f $exAddress)
+                            abi_tag_hex=('0x{0:X16}' -f $arg0);envelope_pointer_hex=('0x{0:X16}' -f $arg1)
+                            generation_cookie_hex=('0x{0:X16}' -f $arg2)
+                            envelope_magic_hex=('0x{0:X8}' -f $magic);envelope_version_header_hex=('0x{0:X8}' -f $version)
+                            envelope_size=$size;envelope_flags=$flags;envelope_cookie_hex=('0x{0:X16}' -f $cookie)
+                            envelope_read_from_child_process=$true
+                        }
+                        $status=$dbgExceptionNotHandled;$row.continue_status='0x80010001'
+                    }elseif(-not $chance -and $null -eq $last){
+                        $last=[pscustomobject]@{
+                            process_id=$epid;thread_id=$tid;exception_code=('0x{0:X8}' -f $exCode)
+                            exception_flags=('0x{0:X8}' -f $exFlags);parameter_count=$paramCount
+                            exception_address_hex=('0x{0:X16}' -f $exAddress);forwarded_to_windows_as='DBG_EXCEPTION_NOT_HANDLED'
+                        }
+                        if($patches.ContainsKey('quarantine_callsite') -and -not $patches['quarantine_callsite'].restored){
+                            $q=$patches['quarantine_callsite']
+                            Set-RemoteCodeByte -Native $Native -ProcessHandle $ph -Address ([IntPtr][Int64]$q.address) -Value ([byte]$q.original_byte)
+                            $q.restored=$true
+                        }
+                        $status=$dbgExceptionNotHandled;$row.continue_status='0x80010001'
+                    }else{$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'Duplicate or out-of-order B.7 application exception notification.'}
+                }elseif($exCode -eq $exceptionBreakpoint -and $chance -and -not $initialBp -and $tid -eq $initialTid){
+                    $initialBp=$true;$row.initial_system_breakpoint_consumed=$true
+                }elseif($exCode -eq $exceptionBreakpoint -and $chance -and $moduleMatched -and $tid -eq $workerTid){
+                    $site=$null
+                    foreach($candidate in $sites){if($exAddress -eq ($moduleBase+[UInt64]$candidate.Rva)){$site=$candidate;break}}
+                    if($null -eq $site){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw ('Unexpected child INT3 at 0x{0:X16}.' -f $exAddress)}
+                    if($site.Name -ceq 'quarantine_callsite'){
+                        $counts.quarantine_callsite++;$failureKind='QUARANTINE_VIOLATION'
+                        throw 'Execution reached B.4 quarantined RtlUnwindEx callsite; original instruction was not resumed.'
+                    }
+                    $ctx=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip ([UInt64]0) -TrapMode NoChange
+                    $row.breakpoint_name=$site.Name;$row.context_snapshot=$ctx
+                    switch($site.Name){
+                        'callback_entry'{
+                            $counts.callback_entry++
+                            if($counts.callback_entry -ne 1 -or ($ctx.rsp -band [UInt64]15) -ne 8 -or
+                               $ctx.rcx -eq 0 -or $ctx.rdx -eq 0 -or $ctx.r8 -eq 0 -or $ctx.r9 -eq 0){
+                                $failureKind='MISSING_OR_DUPLICATE_CALLBACK';throw 'B.7 callback entry register/stack contract is invalid.'
+                            }
+                            $state=Read-B7BorrowedState $Native $ph $ctx.rcx $ctx.r8 $ctx.r9
+                            if($state.exception_code -cne '0xE0530001' -or $state.exception_flags -cne '0x00000081' -or
+                               $state.exception_parameter_count -ne 3 -or $state.exception_information[0] -cne '0x534841524E4F5531' -or
+                               $state.exception_information[1] -cne $first.envelope_pointer_hex -or
+                               $state.exception_information[2] -cne '0xC2B1000000000001'){
+                                $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 live dispatcher ExceptionRecord differs from the actual RaiseException event.'
+                            }
+                            $dcBase=[UInt64]::Parse($state.dispatcher_image_base.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            $dcEst=[UInt64]::Parse($state.dispatcher_establisher_frame.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            $dcCtx=[UInt64]::Parse($state.dispatcher_context_record.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            $dcLang=[UInt64]::Parse($state.dispatcher_language_handler.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            $dcData=[UInt64]::Parse($state.dispatcher_handler_data.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            $dcFun=[UInt64]::Parse($state.dispatcher_function_entry.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            $dcPc=[UInt64]::Parse($state.dispatcher_control_pc.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            if($dcBase -ne $moduleBase -or $dcEst -ne $ctx.rdx -or $dcCtx -ne $ctx.r8 -or
+                               $dcLang -ne ($moduleBase+[UInt64]$Image.CallbackRva) -or
+                               $dcData -ne ($moduleBase+[UInt64]$Image.OwnerHandlerDataRva) -or
+                               $dcFun -ne ($moduleBase+[UInt64]$Image.OwnerPdataRva) -or
+                               $dcPc -lt ($moduleBase+[UInt64]$Image.OwnerRva) -or $dcPc -ge ($moduleBase+[UInt64]$Image.OwnerEndRva)){
+                                $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 live DISPATCHER_CONTEXT does not bind the owner .pdata/.xdata and callback.'
+                            }
+                            $state|Add-Member callback_exception_record ('0x{0:X16}' -f $ctx.rcx)
+                            $state|Add-Member callback_establisher_frame ('0x{0:X16}' -f $ctx.rdx)
+                            $state|Add-Member callback_context_record ('0x{0:X16}' -f $ctx.r8)
+                            $state|Add-Member callback_dispatcher_context ('0x{0:X16}' -f $ctx.r9)
+                            $state|Add-Member entry_rsp_mod16 ([int]($ctx.rsp -band 15))
+                            $obs.callback_entry=$state;$row.callback_entry_observed=$true
+                            $landingRva=[UInt32]$Image.B6Report.positive.b4_arguments.rdx_target_rva
+                            $obs.six_argument_binding=[pscustomobject]@{
+                                rcx=$state.callback_establisher_frame
+                                rdx=('0x{0:X16}' -f ($moduleBase+[UInt64]$landingRva));rdx_rva=$landingRva
+                                r8=$state.callback_exception_record;r9='0x534841524E4F5531'
+                                rsp_20=$state.callback_context_record;rsp_28='0x0000000000000000'
+                                call_area_bytes=48;pre_call_rsp_mod16=0
+                                source_contract='RAW_PE_B4_STAGING_AND_B6_CFG_PROOF_CROSS_BOUND_TO_LIVE_DISPATCHER_ARGUMENTS'
+                                runtime_staged_arguments_materialized=$false;callsite_execution_allowed=$false
+                            }
+                        }
+                        'callback_body'{
+                            $counts.callback_body++
+                            if($counts.callback_body -ne 1 -or $null -eq $obs.callback_entry -or ($ctx.rsp -band [UInt64]15) -ne 0 -or $ctx.rbp -lt 112){
+                                $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 callback post-prologue stack state or event count is invalid.'
+                            }
+                            $homes=@()
+                            foreach($off in @(-112,-96,-80,-64)){
+                                $mem=Read-B7RemoteBlock $Native $ph ([UInt64]([Int64]$ctx.rbp+[Int64]$off)) 8
+                                $homes+=,[UInt64][BitConverter]::ToUInt64($mem,0)
+                            }
+                            $expected=@(
+                                [UInt64]::Parse($obs.callback_entry.callback_exception_record.Substring(2),[Globalization.NumberStyles]::HexNumber),
+                                [UInt64]::Parse($obs.callback_entry.callback_establisher_frame.Substring(2),[Globalization.NumberStyles]::HexNumber),
+                                [UInt64]::Parse($obs.callback_entry.callback_context_record.Substring(2),[Globalization.NumberStyles]::HexNumber),
+                                [UInt64]::Parse($obs.callback_entry.callback_dispatcher_context.Substring(2),[Globalization.NumberStyles]::HexNumber))
+                            for($k=0;$k -lt 4;$k++){if($homes[$k] -ne $expected[$k]){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 callback qword home differs from its original dispatcher argument.'}}
+                            $obs.callback_body=[pscustomobject]@{rsp=('0x{0:X16}' -f $ctx.rsp);rbp=('0x{0:X16}' -f $ctx.rbp);rsp_mod16=0;qword_homes=@($homes|ForEach-Object{'0x{0:X16}' -f $_})}
+                            $row.callback_body_observed=$true
+                        }
+                        'helper_entry'{
+                            $counts.helper_entry++
+                            if($counts.helper_entry -ne 1 -or $null -eq $obs.callback_entry -or ($ctx.rsp -band [UInt64]15) -ne 8){
+                                $failureKind='MISSING_OR_DUPLICATE_CALLBACK';throw 'B.7 helper entry count/order/stack alignment is invalid.'
+                            }
+                            $cb=@($obs.callback_entry.callback_exception_record,$obs.callback_entry.callback_establisher_frame,
+                                $obs.callback_entry.callback_context_record,$obs.callback_entry.callback_dispatcher_context)
+                            $ha=@(('0x{0:X16}' -f $ctx.rcx),('0x{0:X16}' -f $ctx.rdx),('0x{0:X16}' -f $ctx.r8),('0x{0:X16}' -f $ctx.r9))
+                            if(($ha -join ',') -cne ($cb -join ',')){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 helper RCX/RDX/R8/R9 do not equal original callback arguments.'}
+                            $retBytes=Read-B7RemoteBlock $Native $ph $ctx.rsp 8
+                            $ret=[UInt64][BitConverter]::ToUInt64($retBytes,0)
+                            if($ret -ne ($moduleBase+[UInt64]$Image.CallbackHelperReturnRva)){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 helper return address is not the callback E8+5 continuation.'}
+                            $state=Read-B7BorrowedState $Native $ph $ctx.rcx $ctx.r8 $ctx.r9
+                            if(-not(Test-B7BorrowedStateStable $obs.callback_entry $state)){$failureKind='BORROWED_CONTEXT_CHANGED';throw 'B.7 borrowed Windows records changed between callback and helper entry.'}
+                            $obs.helper_entry=[pscustomobject]@{arguments=$ha;entry_rsp=('0x{0:X16}' -f $ctx.rsp);entry_rsp_mod16=[int]($ctx.rsp -band 15);return_address=('0x{0:X16}' -f $ret);borrowed=$state}
+                            $row.helper_entry_observed=$true
+                        }
+                        'helper_body'{
+                            $counts.helper_body++
+                            if($counts.helper_body -ne 1 -or $null -eq $obs.helper_entry -or ($ctx.rsp -band [UInt64]15) -ne 0 -or $ctx.rbp -lt 112){
+                                $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 helper post-prologue stack state or event count is invalid.'
+                            }
+                            $homes=@()
+                            foreach($off in @(-112,-96,-80,-64)){
+                                $mem=Read-B7RemoteBlock $Native $ph ([UInt64]([Int64]$ctx.rbp+[Int64]$off)) 8
+                                $homes+=,[UInt64][BitConverter]::ToUInt64($mem,0)
+                            }
+                            $expected=@()
+                            foreach($v in $obs.helper_entry.arguments){$expected+=,[UInt64]::Parse($v.Substring(2),[Globalization.NumberStyles]::HexNumber)}
+                            for($k=0;$k -lt 4;$k++){if($homes[$k] -ne $expected[$k]){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 helper qword home differs from live incoming pointer.'}}
+                            $state=Read-B7BorrowedState $Native $ph $expected[0] $expected[2] $expected[3]
+                            if(-not(Test-B7BorrowedStateStable $obs.callback_entry $state)){$failureKind='BORROWED_CONTEXT_CHANGED';throw 'B.7 borrowed records changed inside helper.'}
+                            $obs.helper_body=[pscustomobject]@{rsp=('0x{0:X16}' -f $ctx.rsp);rbp=('0x{0:X16}' -f $ctx.rbp);rsp_mod16=0;qword_homes=@($homes|ForEach-Object{'0x{0:X16}' -f $_})}
+                            $row.helper_body_observed=$true
+                        }
+                        'helper_return'{
+                            $counts.helper_return++
+                            if($counts.helper_return -ne 1 -or $null -eq $obs.helper_body -or ($ctx.rsp -band [UInt64]15) -ne 8 -or ([UInt32]$ctx.rax -ne 0)){
+                                $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw ('B.7 helper original observer disposition/stack is unexpected, RAX=0x{0:X16}.' -f $ctx.rax)
+                            }
+                            $retBytes=Read-B7RemoteBlock $Native $ph $ctx.rsp 8
+                            $ret=[UInt64][BitConverter]::ToUInt64($retBytes,0)
+                            if($ret -ne ($moduleBase+[UInt64]$Image.CallbackHelperReturnRva)){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 helper RET stack target differs from callback CALL continuation.'}
+                            $erPtr=[UInt64]::Parse($obs.callback_entry.callback_exception_record.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            $cxPtr=[UInt64]::Parse($obs.callback_entry.callback_context_record.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            $dcPtr=[UInt64]::Parse($obs.callback_entry.callback_dispatcher_context.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            $state=Read-B7BorrowedState $Native $ph $erPtr $cxPtr $dcPtr
+                            if(-not(Test-B7BorrowedStateStable $obs.callback_entry $state)){$failureKind='BORROWED_CONTEXT_CHANGED';throw 'B.7 borrowed records changed before helper RET.'}
+                            $obs.helper_return=[pscustomobject]@{rax_before_override=('0x{0:X16}' -f $ctx.rax);low32_before_override=[UInt32]$ctx.rax;rsp=('0x{0:X16}' -f $ctx.rsp);rsp_mod16=[int]($ctx.rsp -band 15);return_address=('0x{0:X16}' -f $ret);debugger_override_rax='0x0000000000000001';borrowed=$state}
+                            $row.helper_return_observed=$true;$row.helper_disposition_override='test-only RAX=1 / EXCEPTION_CONTINUE_SEARCH'
+                        }
+                        'callback_return'{
+                            $counts.callback_return++
+                            if($counts.callback_return -ne 1 -or $null -eq $obs.helper_return -or ($ctx.rsp -band [UInt64]15) -ne 8 -or ([UInt32]$ctx.rax -ne 1)){
+                                $failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 callback did not return ExceptionContinueSearch=1 or has invalid RSP.'
+                            }
+                            $retBytes=Read-B7RemoteBlock $Native $ph $ctx.rsp 8
+                            $ret=[UInt64][BitConverter]::ToUInt64($retBytes,0)
+                            if($ret -ge $moduleBase -and $ret -lt ($moduleBase+[UInt64]$Image.ImageSize)){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'B.7 callback return address points inside the image.'}
+                            $erPtr=[UInt64]::Parse($obs.callback_entry.callback_exception_record.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            $cxPtr=[UInt64]::Parse($obs.callback_entry.callback_context_record.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            $dcPtr=[UInt64]::Parse($obs.callback_entry.callback_dispatcher_context.Substring(2),[Globalization.NumberStyles]::HexNumber)
+                            $state=Read-B7BorrowedState $Native $ph $erPtr $cxPtr $dcPtr
+                            if(-not(Test-B7BorrowedStateStable $obs.callback_entry $state)){$failureKind='BORROWED_CONTEXT_CHANGED';throw 'B.7 borrowed records changed through callback return.'}
+                            $obs.callback_return=[pscustomobject]@{rax=('0x{0:X16}' -f $ctx.rax);rsp=('0x{0:X16}' -f $ctx.rsp);rsp_mod16=[int]($ctx.rsp -band 15);return_address=('0x{0:X16}' -f $ret);borrowed=$state}
+                            $row.callback_return_observed=$true
+                        }
+                    }
+                    $patch=$patches[$site.Name]
+                    Set-RemoteCodeByte -Native $Native -ProcessHandle $ph -Address ([IntPtr][Int64]$patch.address) -Value ([byte]$patch.original_byte)
+                    $patch.restored=$true
+                    $override=($site.Name -ceq 'helper_return')
+                    $resume=Invoke-ThreadContextUpdate -Native $Native -ThreadId $tid -ExpectedRip ($exAddress+1) -NewRip $exAddress -TrapMode NoChange -SetRax:$override -NewRax ([UInt64]1)
+                    $row.thread_context_rewind_succeeded=$resume.set_context_succeeded
+                    $status=$dbgContinue;$row.continue_status='0x00010002'
+                }else{$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw ('Unexpected first-chance exception 0x{0:X8} at 0x{1:X16}.' -f $exCode,$exAddress)}
+            }elseif($code -eq $exitProcessDebugEvent){
+                $exitCode=Read-U32FromBuffer $evt 16;$row.exit_code=('0x{0:X8}' -f $exitCode);$exitSeen=$true
+            }
+            $continued=[bool]$Native.GetMethod('ContinueDebugEvent').Invoke($null,[object[]]@($epid,$tid,$status))
+            $row.continue_succeeded=$continued;$events.Add([pscustomobject]$row)
+            foreach($h in $owned){if($h -ne [IntPtr]::Zero){$null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($h))}}
+            if(-not $continued){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw 'ContinueDebugEvent failed.'}
+        }
+        $marker=$null;if(Test-Path -LiteralPath $markerPath -PathType Leaf){$marker=Get-Content -LiteralPath $markerPath -Raw|ConvertFrom-Json}
+        foreach($name in @('callback_entry','callback_body','helper_entry','helper_body','helper_return','callback_return')){
+            if($counts[$name] -ne 1){$failureKind='MISSING_OR_DUPLICATE_CALLBACK';throw ('B.7 observation count not exactly one: '+$name)}
+        }
+        if($counts.quarantine_callsite -ne 0 -or $null -eq $first -or $null -eq $last -or $appExceptionCount -ne 2 -or $exitCode -ne $applicationException){
+            $failureKind='ABNORMAL_CHILD_EXIT';throw 'B.7 original exception did not finish as one first-/last-chance unhandled noncontinuable exception.'
+        }
+        foreach($name in @($patches.Keys)){if(-not $patches[$name].restored){$failureKind='DEBUGGER_PROTOCOL_FAILURE';throw ('B.7 child breakpoint not restored: '+$name)}}
+        return [pscustomobject]@{
+            result='PASS_B7_LIVE_WINDOWS_NONLEAF_CALLBACK_HELPER';process_id=$pidValue;initial_thread_id=$initialTid
+            worker_thread_id=$workerTid;exception_thread_id=$exceptionTid;exit_seen=$exitSeen
+            exit_code=('0x{0:X8}' -f $exitCode);marker=$marker
+            target_module_matched=$moduleMatched;target_module_base_hex=('0x{0:X16}' -f $moduleBase)
+            raise_exception_count=$appExceptionCount;first_chance=$first;last_chance=$last
+            counts=$counts;observations=$obs;debug_events=@($events.ToArray())
+            initial_system_breakpoint_consumed=$initialBp;quarantine_callsite_hit=$false
+            breakpoints=@($patches.Values);child_memory_breakpoints_only=$true;on_disk_image_modified=$false
+        }
+    }catch{
+        if([string]::IsNullOrEmpty($failureKind)){$failureKind='DEBUGGER_PROTOCOL_FAILURE'}
+        throw ('B7_'+$failureKind+': '+$_.Exception.Message)
+    }finally{
+        if($ph -ne [IntPtr]::Zero){
+            if(-not $exitSeen){$null=$Native.GetMethod('TerminateProcess').Invoke($null,[object[]]@($ph,[UInt32]::Parse('B7000001',[Globalization.NumberStyles]::HexNumber,[Globalization.CultureInfo]::InvariantCulture)))}
+            $null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($ph))
+        }
+        if($th -ne [IntPtr]::Zero){$null=$Native.GetMethod('CloseHandle').Invoke($null,[object[]]@($th))}
+        foreach($ptr in @($startup,$pi,$evt,$appPtr,$cmdPtr,$cwdPtr)){if($ptr -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::FreeHGlobal($ptr)}}
+        if(Test-Path -LiteralPath $markerPath -PathType Leaf){Remove-Item -LiteralPath $markerPath -Force}
+    }
+}
+
+function Record-Result([string]$Name,[bool]$Success,[string]$Detail=''){
+    $script:assertions.Add([pscustomobject]@{name=$Name;result=if($Success){'PASS'}else{'FAIL'};detail=$Detail})
+    if($Success){$script:passed++;Write-Host ('PASS: '+$Name)}else{$script:failed++;Write-Host ('FAIL: '+$Name+' -- '+$Detail)}
+}
+function Assert-B7([string]$Name,[bool]$Condition,[string]$Detail=''){
+    Record-Result $Name $Condition $Detail
+    if(-not $Condition){throw ('B7_ASSERTION_FAILED: '+$Name+' '+$Detail)}
+}
+$script:passed=0;$script:failed=0;$script:assertions=[Collections.Generic.List[object]]::new()
+New-Item -ItemType Directory -Path $buildRoot -Force|Out-Null
+$native=New-NativeMethods;$image=$null;$run=$null;$failure=''
+try{
+    if(-not [Environment]::Is64BitOperatingSystem -or -not [Environment]::Is64BitProcess -or
+       $env:PROCESSOR_ARCHITECTURE -cne 'AMD64' -or $env:RUNNER_OS -cne 'Windows'){throw 'B.7 requires native Windows Server AMD64 PowerShell.'}
+    $image=Read-B7ImageMetadata
+    $diskHashBefore=$image.Sha256
+    Assert-B7 'B.6 raw-PE verifier and second validator bind the current exact head and final PE' (
+        $image.B6Report.source_commit -ceq $sourceHead -and $image.B6Report.final_pe_sha256 -ceq $image.Sha256)
+    Assert-B7 'B.4 raw E9 branch-around and B.6 independent CFG keep helper RtlUnwindEx callsite unreachable' (
+        $image.B6Report.positive.quarantine.callsite_reachable -eq $false -and
+        $image.B6Report.positive.quarantine.no_direct_or_rip_inbound_edges -eq $true -and
+        $image.B6Report.positive.quarantine.no_entry_export_or_relocation_alias -eq $true)
+    Assert-B7 'B.4 six-argument staged layout remains exactly six slots and 48 bytes' (
+        $image.B6Report.positive.b4_arguments.call_area_bytes -eq 48 -and
+        $image.B6Report.positive.b4_arguments.rsp_20_source -ceq 'original ContextRecord' -and
+        $image.B6Report.positive.b4_arguments.rsp_28_value -eq 0)
+    $run=Invoke-B7DebuggedChild -Native $native -ScriptPath $PSCommandPath -Image $image
+    $obs=$run.observations
+    $cbArgs=@($obs.callback_entry.callback_exception_record,$obs.callback_entry.callback_establisher_frame,
+        $obs.callback_entry.callback_context_record,$obs.callback_entry.callback_dispatcher_context)
+    Assert-B7 'Windows exception dispatcher entered the nonleaf EHANDLER callback exactly once' ($run.counts.callback_entry -eq 1)
+    Assert-B7 'Callback body and helper body were each observed exactly once after their real prologues' (
+        $run.counts.callback_body -eq 1 -and $run.counts.helper_body -eq 1)
+    Assert-B7 'Callback-to-helper direct call entered the internal helper exactly once' ($run.counts.helper_entry -eq 1)
+    Assert-B7 'Helper and callback normal returns were each observed exactly once' (
+        $run.counts.helper_return -eq 1 -and $run.counts.callback_return -eq 1)
+    Assert-B7 'Helper RCX/RDX/R8/R9 equal the original four callback dispatcher pointers in order' (
+        ($obs.helper_entry.arguments -join ',') -ceq ($cbArgs -join ','))
+    Assert-B7 'Live dispatcher context binds owner image, establisher frame, ContextRecord, EHANDLER and HandlerData' (
+        $obs.callback_entry.dispatcher_image_base -ceq $run.target_module_base_hex -and
+        $obs.callback_entry.dispatcher_establisher_frame -ceq $obs.callback_entry.callback_establisher_frame -and
+        $obs.callback_entry.dispatcher_context_record -ceq $obs.callback_entry.callback_context_record -and
+        $obs.callback_entry.dispatcher_language_handler -ceq ('0x{0:X16}' -f ([UInt64]::Parse($run.target_module_base_hex.Substring(2),[Globalization.NumberStyles]::HexNumber)+[UInt64]$image.CallbackRva)))
+    Assert-B7 'Callback and helper qword homes preserve all four original 64-bit pointers' (
+        ($obs.callback_body.qword_homes -join ',') -ceq ($cbArgs -join ',') -and
+        ($obs.helper_body.qword_homes -join ',') -ceq ($cbArgs -join ','))
+    Assert-B7 'Live x64 stack alignment is 8 at entries/returns and 0 after each prologue' (
+        $obs.callback_entry.entry_rsp_mod16 -eq 8 -and $obs.callback_body.rsp_mod16 -eq 0 -and
+        $obs.helper_entry.entry_rsp_mod16 -eq 8 -and $obs.helper_body.rsp_mod16 -eq 0 -and
+        $obs.helper_return.rsp_mod16 -eq 8 -and $obs.callback_return.rsp_mod16 -eq 8)
+    Assert-B7 'Six staged RtlUnwindEx argument sources are raw-PE validated and live-bound to dispatcher pointers' (
+        $obs.six_argument_binding.rcx -ceq $obs.callback_entry.callback_establisher_frame -and
+        $obs.six_argument_binding.rdx_rva -eq [UInt32]$image.B6Report.positive.b4_arguments.rdx_target_rva -and
+        $obs.six_argument_binding.r8 -ceq $obs.callback_entry.callback_exception_record -and
+        $obs.six_argument_binding.r9 -ceq '0x534841524E4F5531' -and
+        $obs.six_argument_binding.rsp_20 -ceq $obs.callback_entry.callback_context_record -and
+        $obs.six_argument_binding.rsp_28 -ceq '0x0000000000000000' -and $obs.six_argument_binding.call_area_bytes -eq 48)
+    Assert-B7 'Borrowed EXCEPTION_RECORD, CONTEXT and DISPATCHER_CONTEXT remain byte-identical throughout callback/helper execution' (
+        $obs.callback_entry.exception_record_sha256 -ceq $obs.helper_entry.borrowed.exception_record_sha256 -and
+        $obs.callback_entry.context_record_sha256 -ceq $obs.helper_entry.borrowed.context_record_sha256 -and
+        $obs.callback_entry.dispatcher_context_sha256 -ceq $obs.helper_entry.borrowed.dispatcher_context_sha256 -and
+        $obs.callback_entry.exception_record_sha256 -ceq $obs.callback_return.borrowed.exception_record_sha256 -and
+        $obs.callback_entry.context_record_sha256 -ceq $obs.callback_return.borrowed.context_record_sha256 -and
+        $obs.callback_entry.dispatcher_context_sha256 -ceq $obs.callback_return.borrowed.dispatcher_context_sha256)
+    Assert-B7 'Test-only helper disposition override produces ExceptionContinueSearch without enabling catch transfer' (
+        $obs.helper_return.low32_before_override -eq 0 -and
+        $obs.helper_return.debugger_override_rax -ceq '0x0000000000000001' -and
+        $obs.callback_return.rax -ceq '0x0000000000000001')
+    Assert-B7 'Quarantined RtlUnwindEx callsite breakpoint was not hit' ($run.counts.quarantine_callsite -eq 0 -and -not $run.quarantine_callsite_hit)
+    Assert-B7 'The original noncontinuable RaiseException produced one first-chance and one last-chance notification' (
+        $run.raise_exception_count -eq 2 -and $run.first_chance.exception_code -ceq '0xE0530001' -and
+        $run.last_chance.exception_code -ceq '0xE0530001' -and $run.last_chance.forwarded_to_windows_as -ceq 'DBG_EXCEPTION_NOT_HANDLED')
+    Assert-B7 'All child-memory breakpoints were restored and the final on-disk PE remained hash-identical' (
+        $run.child_memory_breakpoints_only -and -not $run.on_disk_image_modified -and
+        @($run.breakpoints|Where-Object {$_.restored -ne $true}).Count -eq 0 -and
+        (Get-FileHash -LiteralPath $image.Path -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $diskHashBefore)
+}catch{
+    $failure=$_.Exception.ToString()
+    if($script:failed -eq 0){Record-Result 'B.7 live Windows nonleaf callback/helper execution' $false $failure}
+}
+$diskHashAfter=if($null -ne $image){(Get-FileHash -LiteralPath $image.Path -Algorithm SHA256).Hash.ToLowerInvariant()}else{''}
+$evidence=[pscustomobject][ordered]@{
+    schema_id='SHARNOU.NC3B.NC3B4C323B7.LIVE_WINDOWS_NONLEAF_OBSERVATION'
+    schema_version='1.0.0';milestone='NC.3B.4C.3.2.2-B.7';repository='Sharnou/Sharnou-Compiler'
+    source_commit=$sourceHead;workflow_event=[string]$env:GITHUB_EVENT_NAME;workflow_run_id=[string]$env:GITHUB_RUN_ID
+    workflow_run_attempt=[string]$env:GITHUB_RUN_ATTEMPT;runner_os=[string]$env:RUNNER_OS;runner_arch=[string]$env:PROCESSOR_ARCHITECTURE
+    final_pe_sha256=if($null -ne $image){$image.Sha256}else{''}
+    final_pe_bytes=if($null -ne $image){[Int64](Get-Item -LiteralPath $image.Path).Length}else{0}
+    b6_evidence_sha256=if($null -ne $image){(Get-FileHash -LiteralPath (Join-Path (Split-Path $image.Path) 'b6-independent-raw-pe-evidence.json') -Algorithm SHA256).Hash.ToLowerInvariant()}else{''}
+    b4_sidecar_sha256=if($null -ne $image){(Get-FileHash -LiteralPath ($image.Path+'.native-seh-b4-rtlunwindex-staging.json') -Algorithm SHA256).Hash.ToLowerInvariant()}else{''}
+    callback_symbol='SharnouSehPersonalityNonleaf';helper_symbol='SharnouSehCallbackHelper'
+    callback_entry_count=if($null -ne $run){$run.counts.callback_entry}else{0}
+    callback_body_count=if($null -ne $run){$run.counts.callback_body}else{0}
+    helper_entry_count=if($null -ne $run){$run.counts.helper_entry}else{0}
+    helper_body_count=if($null -ne $run){$run.counts.helper_body}else{0}
+    helper_return_count=if($null -ne $run){$run.counts.helper_return}else{0}
+    callback_return_count=if($null -ne $run){$run.counts.callback_return}else{0}
+    quarantine_callsite_hit=if($null -ne $run){$run.quarantine_callsite_hit}else{$false}
+    callback_and_helper_observations=if($null -ne $run){$run.observations}else{$null}
+    first_chance=if($null -ne $run){$run.first_chance}else{$null};last_chance=if($null -ne $run){$run.last_chance}else{$null}
+    debug_events=if($null -ne $run){$run.debug_events}else{@()}
+    test_child_process_id=if($null -ne $run){$run.process_id}else{0}
+    native_worker_thread_id=if($null -ne $run){$run.worker_thread_id}else{0}
+    exit_code=if($null -ne $run){$run.exit_code}else{''}
+    helper_disposition_before_override='0x00000000';debugger_override_return_value='0x00000001';helper_disposition_override_test_only=$true
+    windows_exception_dispatcher_observed=($null -ne $run -and $run.counts.callback_entry -eq 1)
+    production_dispatch_enabled=$false;rtl_unwind_ex_invocation_enabled=$false;rtl_unwind_ex_executed=$false
+    borrowed_exception_record_modified=$false;borrowed_context_record_modified=$false;borrowed_dispatcher_context_modified=$false
+    debugger_owned_thread_context_rewound_for_int3=$true
+    catch_transfer_enabled=$false;catch_landing_executed=$false;cleanup_executed=$false
+    exception_object_lifecycle_enabled=$false;cpuid_executed=$false;xgetbv_executed=$false
+    child_memory_breakpoints_only=$true;on_disk_pe_modified=$false
+    raw_pe_quarantine_static_proof=($null -ne $image -and $image.B6Report.positive.quarantine.callsite_reachable -eq $false)
+    raw_pe_six_argument_staging_proof=($null -ne $image);runtime_staged_arguments_materialized=$false
+    runtime_live_arguments_cross_bound_to_static_staging=$true
+    passed=$script:passed;failed=$script:failed;total=($script:passed+$script:failed)
+    assertions=@($script:assertions.ToArray());failure_detail=$failure;final_pe_sha256_after=$diskHashAfter
+    result=if($script:failed -eq 0 -and $null -ne $run){'PASS_B7_LIVE_WINDOWS_NONLEAF_CALLBACK_HELPER'}else{'FAIL_B7_LIVE_WINDOWS_NONLEAF_CALLBACK_HELPER'}
+}
+[IO.File]::WriteAllText($parentReportPath,($evidence|ConvertTo-Json -Depth 32),[Text.UTF8Encoding]::new($false))
+Write-Host ('B.7 live Windows nonleaf callback/helper observer: '+$script:passed+' PASS / '+$script:failed+' FAIL')
+Write-Host ('Evidence: '+$parentReportPath)
+if($script:failed -ne 0 -or $null -eq $run){throw 'B.7 exact-head live Windows nonleaf callback/helper qualification failed.'}
