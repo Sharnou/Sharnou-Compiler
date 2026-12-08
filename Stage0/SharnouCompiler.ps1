@@ -790,6 +790,14 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0x89, 0xD0)) # EAX = EDX (UTF-8/ASCII byte length)
             return
         }
+        'StringIsNull' {
+            # String expressions leave the raw 64-bit pointer in RAX and byte length in EDX.
+            # Inspect only the pointer slot: a non-null empty string must remain non-null.
+            # TEST/SETZ/MOVZX returns exactly 1 for pointer == 0 and 0 otherwise.
+            Emit-StringExpression -Node $Node.Arguments[0]
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0, 0x0F, 0x94, 0xC0, 0x0F, 0xB6, 0xC0))
+            return
+        }
         'Log' {
             Emit-PrintString -Node $Node.Arguments[0]
             Emit-Bytes -Bytes ([byte[]]@(0xB8, 0x01, 0x00, 0x00, 0x00))
@@ -1804,6 +1812,7 @@ $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_string_is_null'; Builtin = 'StringIsNull'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_equal'; Builtin = 'StringEqual'; ParameterTypes = @('String', 'String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_log'; Builtin = 'Log'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_memory_fill'; Builtin = 'MemoryFill'; ParameterTypes = @('Integer', 'Integer'); ReturnType = 'Integer' },
