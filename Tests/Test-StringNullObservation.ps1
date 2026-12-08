@@ -252,6 +252,7 @@ function NewGuardedSpan {
 }
 function Run-NativeMatrix([string]$Dll,[switch]$RecordChecks) {
     $nativeApi=NewNativeApi
+    $script:native=$nativeApi
     $delegate=NewProbeDelegate
     $loadArgs=[object[]]::new(1);$loadArgs[0]=$Dll
     $script:module=[IntPtr]$nativeApi.GetMethod('LoadLibraryW').Invoke([object]$null,$loadArgs)
@@ -259,7 +260,6 @@ function Run-NativeMatrix([string]$Dll,[switch]$RecordChecks) {
     $call=GetProbeCall $script:module $nativeApi $delegate
     $cases=@(
       [pscustomobject]@{id='NN-empty';firstNull=$false;firstLength=[uint32]0;secondNull=$false;secondLength=[uint32]0;expected=0},
-      [pscustomobject]@{id='N0-N0-empty';firstNull=$false;firstLength=[uint32]0;secondNull=$false;secondLength=[uint32]0;expected=0},
       [pscustomobject]@{id='NULL0-N0';firstNull=$true;firstLength=[uint32]0;secondNull=$false;secondLength=[uint32]0;expected=1},
       [pscustomobject]@{id='N0-NULL0';firstNull=$false;firstLength=[uint32]0;secondNull=$true;secondLength=[uint32]0;expected=2},
       [pscustomobject]@{id='NULL0-NULL0';firstNull=$true;firstLength=[uint32]0;secondNull=$true;secondLength=[uint32]0;expected=3},
@@ -268,7 +268,8 @@ function Run-NativeMatrix([string]$Dll,[switch]$RecordChecks) {
       [pscustomobject]@{id='NULL1-NULL1';firstNull=$true;firstLength=[uint32]1;secondNull=$true;secondLength=[uint32]1;expected=3},
       [pscustomobject]@{id='N1-N1';firstNull=$false;firstLength=[uint32]1;secondNull=$false;secondLength=[uint32]1;expected=0},
       [pscustomobject]@{id='N0-N1';firstNull=$false;firstLength=[uint32]0;secondNull=$false;secondLength=[uint32]1;expected=0},
-      [pscustomobject]@{id='N1-N0';firstNull=$false;firstLength=[uint32]1;secondNull=$false;secondLength=[uint32]0;expected=0}
+      [pscustomobject]@{id='N1-N0';firstNull=$false;firstLength=[uint32]1;secondNull=$false;secondLength=[uint32]0;expected=0},
+      [pscustomobject]@{id='NULL-max-N0';firstNull=$true;firstLength=[uint32]::MaxValue;secondNull=$false;secondLength=[uint32]0;expected=1}
     )
     foreach($case in $cases) {
         $script:allocations.Clear()
@@ -389,6 +390,10 @@ export fn SharnouStringNullObservationProbe(string first_text, string second_tex
     Copy-Item -LiteralPath $compiler -Destination (Join-Path $candidateRoot 'SharnouCompiler.ps1') -Force
 
     Run-NativeMatrix -Dll $dllPath -RecordChecks
+    Invoke-NegativeSource 'Reject integer argument to sh_string_is_null' 'export fn InvalidNullProbe(int value) { return sh_string_is_null(value); }'
+    Invoke-NegativeSource 'Reject missing sh_string_is_null argument' 'export fn InvalidNullProbe(string value) { return sh_string_is_null(); }'
+    Invoke-NegativeSource 'Reject extra sh_string_is_null argument' 'export fn InvalidNullProbe(string value) { return sh_string_is_null(value, value); }'
+    Check 'Three builtin type and arity rejection cases pass' (@($checks|Where-Object{$_.name -like 'Reject *sh_string_is_null*'}).Count -eq 3) '3/3'
     Check 'Eleven direct native pointer/length cases passed' (@($runtimeRows|Where-Object{$_.passed}).Count -eq 11) '11/11'
     $report=[ordered]@{
         schema='sharnou-string-null-observation-primary/1'
