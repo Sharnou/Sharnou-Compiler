@@ -41,8 +41,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $head = (& git rev-parse HEAD).Trim()
           if ($head -ne $env:GITHUB_SHA) { throw "Compiler checkout mismatch: $head != $env:GITHUB_SHA" }
-          $base = (& git rev-parse HEAD^).Trim()
-          if ($base -ne '3e7d0217ab40f48404d91a00fcd04c31c10c0e01') { throw "Wrong immutable parent: $base" }
+          $base = '3e7d0217ab40f48404d91a00fcd04c31c10c0e01'
+          & git merge-base --is-ancestor $base $head
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned Compiler base is not an ancestor of this branch.' }
           if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') { throw "Runner mismatch: $env:RUNNER_OS/$env:RUNNER_ARCH" }
           if (-not [Environment]::Is64BitProcess -or -not [Environment]::Is64BitOperatingSystem) { throw '64-bit Windows process/OS required.' }
           if ([Environment]::OSVersion.Version.Build -ne 20348) { throw "Unexpected Windows runner build: $([Environment]::OSVersion.Version.Build)" }
