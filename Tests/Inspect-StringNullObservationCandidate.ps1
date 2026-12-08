@@ -110,7 +110,7 @@ try{
         }
         Check 'Candidate ZIP entries are unique and all streams read' $true ($names.Count.ToString()+' entries')
     }finally{$archive.Dispose()}
-    [IO.Compression.ZipFile]::ExtractToDirectory($PackageZip,$reviewRoot,$true)
+    [IO.Compression.ZipFile]::ExtractToDirectory($PackageZip,$reviewRoot)
     $manifestPath=Join-Path $reviewRoot 'manifest.tsv';$manifest=Get-Content -LiteralPath $manifestPath
     $manifestMap=@{};$seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     foreach($line in $manifest){
