@@ -65,7 +65,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-  independent-review:
+  independent_review:
     name: Separate downloaded-candidate PE and native replay
     needs: [primary]
     if: ${{ always() && needs.primary.result == 'success' }}
@@ -106,7 +106,7 @@ jobs:
 
   qualify:
     name: Require primary and independent downloaded-package success
-    needs: [primary, independent-review]
+    needs: [primary, independent_review]
     if: always()
     runs-on: windows-2022
     steps:
@@ -114,7 +114,7 @@ jobs:
         shell: powershell
         env:
           PRIMARY_RESULT: ${{ needs.primary.result }}
-          REVIEW_RESULT: ${{ needs.independent-review.result }}
+          REVIEW_RESULT: ${{ needs.independent_review.result }}
         run: |
           if ($env:PRIMARY_RESULT -ne 'success' -or $env:REVIEW_RESULT -ne 'success') {
             Write-Error "String-null qualification not accepted: primary=$env:PRIMARY_RESULT; independent=$env:REVIEW_RESULT"
