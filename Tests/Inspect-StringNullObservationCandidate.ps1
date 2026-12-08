@@ -141,10 +141,10 @@ try{
     Check 'Independent parser walks every actual runtime-function unwind record' ($pe.runtime_function_count-eq $report.pe_audit.runtime_function_count -and $pe.runtime_function_count-gt 0)
 
     $api=NewApi;$delType=NewDel
-    $la=[object[]]::new(1);$la[0]=$dll
+    $la=[object[]]::new(1);$la[0]=[string]$dll
     $module=[IntPtr]$api.GetMethod('LoadLibraryW').Invoke([object]$null,$la)
     if($module-eq [IntPtr]::Zero){throw 'Independent reviewer could not load downloaded DLL'}
-    $ga=[object[]]::new(2);$ga[0]=$module;$ga[1]='SharnouStringNullObservationProbe'
+    $ga=[object[]]::new(2);$ga[0]=[IntPtr]$module;$ga[1]=[string]'SharnouStringNullObservationProbe'
     $address=[IntPtr]$api.GetMethod('GetProcAddress').Invoke([object]$null,$ga)
     if($address-eq [IntPtr]::Zero){throw 'Independent reviewer could not resolve exported probe'}
     $call=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($address,$delType)
@@ -174,7 +174,7 @@ try{
             if(-not $pass){throw ('Native replay mismatch '+$v.id)}
         }finally{foreach($p in $allocations){[Runtime.InteropServices.Marshal]::FreeHGlobal($p)};$allocations.Clear()}
     }
-    $fa=[object[]]::new(1);$fa[0]=$module;$ok=[bool]$api.GetMethod('FreeLibrary').Invoke([object]$null,$fa);$module=[IntPtr]::Zero
+    $fa=[object[]]::new(1);$fa[0]=[IntPtr]$module;$ok=[bool]$api.GetMethod('FreeLibrary').Invoke([object]$null,$fa);$module=[IntPtr]::Zero
     Check 'Independent downloaded-DLL native replay passes all 11 pointer/length vectors' (@($runtime|Where-Object{$_.passed}).Count-eq 11) '11/11'
     Check 'Independent output rows agree with pinned primary expectations' (@($report.runtime_cases|Where-Object{$_.passed}).Count-eq 11 -and $report.runtime_case_count-eq 11)
 
@@ -200,7 +200,7 @@ try{
     [IO.File]::WriteAllText($ReviewOutput,($result|ConvertTo-Json -Depth 24),[Text.UTF8Encoding]::new($false))
     Write-Host ("STRING_NULL_OBSERVATION INDEPENDENT REVIEW PASS: checks={0}, runtime=11/11, dll_sha256={1}" -f $checks.Count,$dllHash)
 }catch{
-    $failure=[ordered]@{schema='sharnou-string-null-observation-independent-review/1';disposition='REVISE_INDEPENDENT_REVIEW';error=[string]$_.Exception.Message;checks=$checks.ToArray();check_count=$checks.Count;passed=@($checks|Where-Object{$_.passed}).Count;failed=1}
+    $failure=[ordered]@{schema='sharnou-string-null-observation-independent-review/1';disposition='REVISE_INDEPENDENT_REVIEW';error=[string]$_.Exception.Message;exception_type=$_.Exception.GetType().FullName;script_line=[int]$_.InvocationInfo.ScriptLineNumber;stack_trace=[string]$_.ScriptStackTrace;checks=$checks.ToArray();check_count=$checks.Count;passed=@($checks|Where-Object{$_.passed}).Count;failed=1}
     try{[IO.File]::WriteAllText($ReviewOutput,($failure|ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))}catch{}
     Write-Error ('Independent String-null package review failed: '+$_.Exception.Message)
     exit 1
