@@ -1,0 +1,201 @@
+{
+  "schema": "sharnou-e364-string-pointer-null-observation-qualification/1",
+  "disposition": "IMPLEMENTATION_CANDIDATE_QUALIFICATION_PENDING",
+  "issue": 221,
+  "branch": "feature/string-null-observability-e35a-20261208",
+  "accepted_base_compiler_commit": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+  "existing_abi_test_blob": "2493ace307478e5bdbef105caf002d1b021253ae",
+  "capability": {
+    "builtin": "sh_string_is_null",
+    "signature": "int sh_string_is_null(string value)",
+    "return_semantics": {
+      "null_pointer_any_length": 1,
+      "non_null_pointer_any_length": 0
+    },
+    "pointer_only": true,
+    "dereferences_pointer": false,
+    "reads_byte_length_for_nullness": false,
+    "emitted_bytes_hex": "4885C00F94C00FB6C0",
+    "added_runtime_dependency": false,
+    "string_abi_changed": false
+  },
+  "fixture": {
+    "source_path": "Tests/Test-StringNullObservation.ps1",
+    "export": "SharnouStringNullObservationProbe",
+    "signature": "int SharnouStringNullObservationProbe(String first_text, String second_text)",
+    "bitfield": "first pointer null -> bit 0; second pointer null -> bit 1",
+    "arguments": [
+      "first pointer RCX",
+      "first byte length RDX",
+      "second pointer R8",
+      "second byte length R9"
+    ]
+  },
+  "primary": {
+    "workflow": ".github/workflows/string-null-observation.yml",
+    "candidate_artifact": "StringNullObservation-Candidate",
+    "native_calls": 11,
+    "compiler_regression_suites": [
+      {
+        "name": "pe-dll-exports",
+        "count": 26
+      },
+      {
+        "name": "pe-dll-host-invocation",
+        "count": 33
+      },
+      {
+        "name": "string-pointer-length-abi",
+        "count": 11
+      },
+      {
+        "name": "stage7a",
+        "count": 23
+      }
+    ],
+    "compiler_regressions_total": 93,
+    "existing_abi_suite_expected": "11/11"
+  },
+  "native_cases": [
+    {
+      "id": "NN-empty",
+      "first_pointer": "non-null",
+      "first_length": 0,
+      "second_pointer": "non-null",
+      "second_length": 0,
+      "expected": 0
+    },
+    {
+      "id": "NULL0-N0",
+      "first_pointer": "null",
+      "first_length": 0,
+      "second_pointer": "non-null",
+      "second_length": 0,
+      "expected": 1
+    },
+    {
+      "id": "N0-NULL0",
+      "first_pointer": "non-null",
+      "first_length": 0,
+      "second_pointer": "null",
+      "second_length": 0,
+      "expected": 2
+    },
+    {
+      "id": "NULL0-NULL0",
+      "first_pointer": "null",
+      "first_length": 0,
+      "second_pointer": "null",
+      "second_length": 0,
+      "expected": 3
+    },
+    {
+      "id": "NULL1-N0",
+      "first_pointer": "null",
+      "first_length": 1,
+      "second_pointer": "non-null",
+      "second_length": 0,
+      "expected": 1
+    },
+    {
+      "id": "N0-NULL1",
+      "first_pointer": "non-null",
+      "first_length": 0,
+      "second_pointer": "null",
+      "second_length": 1,
+      "expected": 2
+    },
+    {
+      "id": "NULL1-NULL1",
+      "first_pointer": "null",
+      "first_length": 1,
+      "second_pointer": "null",
+      "second_length": 1,
+      "expected": 3
+    },
+    {
+      "id": "N1-N1",
+      "first_pointer": "non-null",
+      "first_length": 1,
+      "second_pointer": "non-null",
+      "second_length": 1,
+      "expected": 0
+    },
+    {
+      "id": "N0-N1",
+      "first_pointer": "non-null",
+      "first_length": 0,
+      "second_pointer": "non-null",
+      "second_length": 1,
+      "expected": 0
+    },
+    {
+      "id": "N1-N0",
+      "first_pointer": "non-null",
+      "first_length": 1,
+      "second_pointer": "non-null",
+      "second_length": 0,
+      "expected": 0
+    },
+    {
+      "id": "NULL-max-N0",
+      "first_pointer": "null",
+      "first_length": 4294967295,
+      "second_pointer": "non-null",
+      "second_length": 0,
+      "expected": 1
+    }
+  ],
+  "negative_compile_cases": [
+    "Integer argument rejected",
+    "missing argument rejected",
+    "additional argument rejected"
+  ],
+  "execution_environment": {
+    "os": "Windows Server 2022",
+    "build": 20348,
+    "architecture": "AMD64",
+    "process_bits": 64
+  },
+  "pe_requirements": {
+    "machine": "0x8664",
+    "optional_header": "0x020B",
+    "is_dll": true,
+    "exact_named_exports": 1,
+    "export_name": "SharnouStringNullObservationProbe",
+    "executable_backed": true,
+    "non_forwarded": true,
+    "normal_import_directory_absent": true,
+    "delay_import_directory_absent": true,
+    "clr_directory_absent": true,
+    "decode_actual_pdata_xdata_unwind_records": true
+  },
+  "independent_review": {
+    "separate_windows_job": true,
+    "artifact_from_same_run": true,
+    "independent_manifest_hash_and_size_validation": true,
+    "independently_parse_downloaded_pe": true,
+    "independently_replay_native_calls": 11,
+    "rebuild_replacement_dll": false,
+    "require_primary_reviewer_dll_sha_size_match": true
+  },
+  "acceptance": {
+    "requires_primary_success": true,
+    "compiler_regressions": "93/93",
+    "existing_abi_regression": "11/11",
+    "builtin_native_calls": "11/11",
+    "negative_type_arity_cases": "3/3",
+    "downloaded_replay": "11/11",
+    "closed_manifest": true,
+    "e1_changed": false,
+    "string_abi_changed": false,
+    "os_imports_added": false
+  },
+  "status": {
+    "implementation_committed": true,
+    "windows_compile_executed": false,
+    "native_execution_performed": false,
+    "primary_artifact_downloaded_reviewed": false,
+    "accepted": false
+  }
+}
