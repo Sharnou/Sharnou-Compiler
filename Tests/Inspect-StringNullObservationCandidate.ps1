@@ -159,7 +159,7 @@ try{
       @{id='N1-N1';a=$false;al=[uint32]1;b=$false;bl=[uint32]1;expected=0},
       @{id='N0-N1';a=$false;al=[uint32]0;b=$false;bl=[uint32]1;expected=0},
       @{id='N1-N0';a=$false;al=[uint32]1;b=$false;bl=[uint32]0;expected=0},
-      @{id='high-pointers-empty';a=$false;al=[uint32]0;b=$false;bl=[uint32]0;expected=0}
+      @{id='NULL-max-N0';a=$true;al=[uint32]::MaxValue;b=$false;bl=[uint32]0;expected=1}
     )
     foreach($v in $vectors){
         $allocations.Clear();$a=[IntPtr]::Zero;$b=[IntPtr]::Zero
