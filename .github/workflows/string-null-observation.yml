@@ -1,0 +1,123 @@
+name: Sharnou String Pointer Null Observation Qualification
+
+on:
+  push:
+    branches:
+      - "feature/string-null-observability-e35a-20261208"
+    paths:
+      - "Stage0/SharnouCompiler.ps1"
+      - "Tests/Test-StringNullObservation.ps1"
+      - "Tests/Inspect-StringNullObservationCandidate.ps1"
+      - "Tests/Test-StringPointerLengthAbi.ps1"
+      - "Tests/Test-PeDllExports.ps1"
+      - "Tests/Test-PeDllHostInvocation.ps1"
+      - "Test.ps1"
+      - "Docs/E.3.6.4-String-Null-Observation-Builtin.md"
+      - "Tests/E.3.6.4-String-Null-Observation-Matrix.json"
+      - ".github/workflows/string-null-observation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: string-null-observation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  primary:
+    name: Exact-head Windows Server 2022 native pointer-null qualification
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact Compiler source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run pinned Compiler 93/93, existing ABI 11/11 and new native null-observation matrix
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') { throw 'Windows AMD64 runner required.' }
+          if ([Environment]::OSVersion.Version.Build -ne 20348) { throw 'Windows Server 2022 build 20348 required.' }
+          & "$env:GITHUB_WORKSPACE/Tests/Test-StringNullObservation.ps1" -EvidenceRoot "$env:GITHUB_WORKSPACE/Build/StringNullObservation"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload closed primary candidate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: StringNullObservation-Candidate
+          path: Build/StringNullObservation/StringNullObservation-Candidate.zip
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Upload candidate summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: StringNullObservation-Primary-Summary
+          path: Build/StringNullObservation/CandidateSummary.json
+          if-no-files-found: warn
+          retention-days: 90
+
+  independent-review:
+    name: Separate downloaded-candidate PE and native replay
+    needs: [primary]
+    if: ${{ always() && needs.primary.result == 'success' }}
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact same Compiler source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download primary candidate artifact by this run
+        uses: actions/download-artifact@v4
+        with:
+          name: StringNullObservation-Candidate
+          path: review-input
+
+      - name: Independently verify manifest, downloaded PE bytes and replay native null matrix
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') { throw 'Windows AMD64 reviewer required.' }
+          if ([Environment]::OSVersion.Version.Build -ne 20348) { throw 'Windows Server 2022 build 20348 required.' }
+          New-Item -ItemType Directory -Path Build/StringNullObservation-Review -Force | Out-Null
+          & "$env:GITHUB_WORKSPACE/Tests/Inspect-StringNullObservationCandidate.ps1" -PackageZip "$env:GITHUB_WORKSPACE/review-input/StringNullObservation-Candidate.zip" -ReviewOutput "$env:GITHUB_WORKSPACE/Build/StringNullObservation-Review/IndependentReview.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload independent review record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: StringNullObservation-Independent-Review
+          path: Build/StringNullObservation-Review/IndependentReview.json
+          if-no-files-found: error
+          retention-days: 90
+
+  qualify:
+    name: Require primary and independent downloaded-package success
+    needs: [primary, independent-review]
+    if: always()
+    runs-on: windows-2022
+    steps:
+      - name: Enforce both qualification lanes
+        shell: powershell
+        env:
+          PRIMARY_RESULT: ${{ needs.primary.result }}
+          REVIEW_RESULT: ${{ needs.independent-review.result }}
+        run: |
+          if ($env:PRIMARY_RESULT -ne 'success' -or $env:REVIEW_RESULT -ne 'success') {
+            Write-Error "String-null qualification not accepted: primary=$env:PRIMARY_RESULT; independent=$env:REVIEW_RESULT"
+            exit 1
+          }
+          Write-Host 'PASS: primary and independent downloaded-package qualification succeeded.'
