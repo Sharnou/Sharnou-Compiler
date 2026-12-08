@@ -86,7 +86,7 @@ export fn SharnouSpanWritePastCapacity(string input, string output) { return sh_
  [IO.File]::WriteAllText((Join-Path $candidate 'compiler-identities.json'),($ids|ConvertTo-Json -Depth 12),$utf8)
  [IO.File]::WriteAllText((Join-Path $candidate 'runtime-observations.json'),($runtime|ConvertTo-Json -Depth 16),$utf8)
  [IO.File]::WriteAllText((Join-Path $candidate 'suite-results.json'),($suiteResults.ToArray()|ConvertTo-Json -Depth 10),$utf8)
- Copy-Item $fixturePath (Join-Path $candidate 'SpanReadAtProbe.sharnou') -Force
+ # Fixture is already written directly into the candidate directory above.
  [IO.File]::WriteAllText((Join-Path $candidate 'PrimaryReport.json'),([pscustomobject][ordered]@{schema='sharnou-rea6-span-read-at-primary/1';status='PASS_SPAN_READ_AT_NATIVE_CANDIDATE';compiler_head=$head;compiler_parent=$base;engine_head=$engineHead;dll_bytes=(Get-Item $dll).Length;dll_sha256=(ShaFile $dll);inherited_suites=$suiteResults.ToArray();runtime=$runtime;parser_implementation_qualified=$false;engine_milestone_acceptance=$false;dxbc_qualified=$false}|ConvertTo-Json -Depth 18),$utf8)
  $scriptSource=Join-Path $compilerRoot 'Tests/Test-SpanReadAt.ps1';Copy-Item $scriptSource (Join-Path $candidate 'Test-SpanReadAt.ps1') -Force
  $rows=[Collections.Generic.List[string]]::new();$manifest=Join-Path $candidate 'evidence-manifest.tsv'
