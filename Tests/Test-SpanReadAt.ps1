@@ -5,8 +5,10 @@ $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $compilerRoot=[IO.Path]::GetFullPath($CompilerRoot);$engineRoot=[IO.Path]::GetFullPath($EngineRoot);$evidenceRoot=[IO.Path]::GetFullPath($EvidenceRoot)
 $candidate=Join-Path $evidenceRoot 'candidate';$logs=Join-Path $candidate 'logs';$suites=Join-Path $candidate 'suites'
+$fixturePath=Join-Path $candidate 'SpanReadAtProbe.sharnou'
+$packageZip=Join-Path $evidenceRoot 'REA6-SpanReadAt-Candidate.zip'
 New-Item -ItemType Directory -Path $candidate,$logs,$suites -Force|Out-Null
-$utf8=[Text.UTF8Encoding]::new($false);$allocs=[Collections.Generic.List[IntPtr]]::new();$module=[IntPtr]::Zero
+$utf8=[Text.UTF8Encoding]::new($false);$allocs=[Collections.Generic.List[IntPtr]]::new();$module=[IntPtr]::Zero;$interop=$null;$dt=$null
 function ShaFile([string]$p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant()}
 function ShaBytes([byte[]]$b){$s=[Security.Cryptography.SHA256]::Create();try{([BitConverter]::ToString($s.ComputeHash($b))).Replace('-','').ToLowerInvariant()}finally{$s.Dispose()}}
 function New-Asm([string]$n){$an=[Reflection.AssemblyName]::new($n);$m=[Reflection.Emit.AssemblyBuilder].GetMethod('DefineDynamicAssembly',[Reflection.BindingFlags]::Public -bor [Reflection.BindingFlags]::Static,$null,[Type[]]@([Reflection.AssemblyName],[Reflection.Emit.AssemblyBuilderAccess]),$null);if($null-ne $m){return $m.Invoke($null,[object[]]@($an,[Reflection.Emit.AssemblyBuilderAccess]::Run))};[AppDomain]::CurrentDomain.DefineDynamicAssembly($an,[Reflection.Emit.AssemblyBuilderAccess]::Run)}
@@ -35,7 +37,10 @@ try{
  if($LASTEXITCODE-ne 0){throw 'Pinned Compiler base is not an ancestor of this implementation branch.'}
  $origin=(& git -C $compilerRoot remote get-url origin).Trim();if($origin-notmatch 'Sharnou/Sharnou-Compiler'){throw 'Compiler remote identity mismatch.'}
  $legacy=[ordered]@{'Tools/SharnouPEVerify.ps1'='42e547b1059e53e4b0ea0887bba7bfe9cddbbbec';'Tests/Test-PeDllExports.ps1'='a70e34cba094497484c706a4df9dd3f3e9baa7ff';'Tests/Test-PeDllHostInvocation.ps1'='edf838ad48246b7468e1469bea575866e8c56198';'Tests/Test-StringPointerLengthAbi.ps1'='2493ace307478e5bdbef105caf002d1b021253ae';'Test.ps1'='699eb04aefdf1149aa5807107ce351f8c2aae676';'Tests/Test-Stage7A.ps1'='80d8df1c9a6da7c8fb6f2b414c2929f07ba44804'}
- foreach($p in $legacy.Keys){if((& git -C $compilerRoot rev-parse ('HEAD:'+ $p)).Trim()-ne $legacy[$p]){throw "Legacy source changed: $p"}}
+$legacyEvidence=[Collections.Generic.List[object]]::new()
+foreach($p in $legacy.Keys){$actualBlob=(& git -C $compilerRoot rev-parse ('HEAD:'+ $p)).Trim();if($LASTEXITCODE-ne 0 -or $actualBlob-ne $legacy[$p]){throw "Legacy source changed: $p"};$legacyEvidence.Add([pscustomobject]@{path=$p;blob=$actualBlob;unchanged=$true})}
+$stage0Blob=(& git -C $compilerRoot rev-parse 'HEAD:Stage0/SharnouCompiler.ps1').Trim()
+if($LASTEXITCODE-ne 0 -or -not $stage0Blob){throw 'Current Stage 0 compiler blob identity unavailable.'}
  $engineHead=(& git -C $engineRoot rev-parse HEAD).Trim();if($engineHead-ne '4f9da4f6d8764bb51f3ec5fe31350a9afbc51805'){throw 'Frozen Engine head mismatch.'}
  $sources=@([pscustomobject]@{p='tests/rea4/engine_shader.hlsl';name='engine_shader.hlsl';n=603;sha='fd331b721448aaf2769d4b2f8ee37ecb7a446309f4a03c8e992419b3c2e28df1';blob='33bd48b65d01a6c2755c857b1afd29d98df137de'},[pscustomobject]@{p='tests/rea4/macro_probe.hlsl';name='macro_probe.hlsl';n=357;sha='4a1d079337d04dc46f395076c1ea3f57472aeb41664488603a4251b87908029f';blob='778cbdb5e91ea18b4f92c50c772e7059941b3508'})
  $input=@{}
