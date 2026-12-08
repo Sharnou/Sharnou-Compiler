@@ -1,0 +1,123 @@
+name: REA6 integration - checked full-span byte read intrinsic
+
+on:
+  push:
+    branches:
+      - "rea6/checked-span-read-at-20261208"
+    paths:
+      - "Stage0/SharnouCompiler.ps1"
+      - "Tests/Test-SpanReadAt.ps1"
+      - "Tests/Inspect-SpanReadAtPackage.ps1"
+      - ".github/workflows/rea6-span-read-at.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  native-span-read-at:
+    name: Exact-head Windows AMD64 compiler and native DLL probe
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - name: Checkout exact compiler head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout immutable accepted Engine HLSL fixtures
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: 4f9da4f6d8764bb51f3ec5fe31350a9afbc51805
+          path: engine-src
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Execute inherited regressions and native full-span DLL probes
+        id: probe
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = (& git rev-parse HEAD).Trim()
+          if ($head -ne $env:GITHUB_SHA) { throw "Compiler checkout mismatch: $head != $env:GITHUB_SHA" }
+          $base = (& git rev-parse HEAD^).Trim()
+          if ($base -ne '3e7d0217ab40f48404d91a00fcd04c31c10c0e01') { throw "Wrong immutable parent: $base" }
+          if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') { throw "Runner mismatch: $env:RUNNER_OS/$env:RUNNER_ARCH" }
+          if (-not [Environment]::Is64BitProcess -or -not [Environment]::Is64BitOperatingSystem) { throw '64-bit Windows process/OS required.' }
+          if ([Environment]::OSVersion.Version.Build -ne 20348) { throw "Unexpected Windows runner build: $([Environment]::OSVersion.Version.Build)" }
+          & "$env:GITHUB_WORKSPACE/Tests/Test-SpanReadAt.ps1" -CompilerRoot $env:GITHUB_WORKSPACE -EngineRoot "$env:GITHUB_WORKSPACE/engine-src" -EvidenceRoot "$env:GITHUB_WORKSPACE/Build/Evidence/REA6-SpanReadAt"
+      - name: Upload native candidate package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6-span-read-at-candidate
+          path: Build/Evidence/REA6-SpanReadAt/REA6-SpanReadAt-Candidate.zip
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Fail when native candidate probe did not complete
+        if: steps.probe.outcome != 'success'
+        shell: powershell
+        run: |
+          Write-Error 'REA6 full-span native DLL probe failed; candidate is not qualified.'
+          exit 1
+
+  independent-downloaded-review:
+    name: Independent downloaded ZIP, PE and live-runtime review
+    needs: [native-span-read-at]
+    if: always()
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact workflow head
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout accepted frozen HLSL source
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Engine
+          ref: 4f9da4f6d8764bb51f3ec5fe31350a9afbc51805
+          path: engine-src
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download primary candidate package
+        id: candidate
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: REA6-span-read-at-candidate
+          path: review-input
+      - name: Independently inspect downloaded package and rerun native DLL tests
+        id: review
+        if: steps.candidate.outcome == 'success'
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:GITHUB_WORKSPACE 'review-input/REA6-SpanReadAt-Candidate.zip'
+          $out = Join-Path $env:GITHUB_WORKSPACE 'Build/Evidence/REA6-SpanReadAt/IndependentReview.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $out) -Force | Out-Null
+          & "$env:GITHUB_WORKSPACE/Tests/Inspect-SpanReadAtPackage.ps1" -PackageZip $package -CompilerRoot $env:GITHUB_WORKSPACE -ReviewOutput $out
+      - name: Record DEFER when no candidate package exists
+        if: steps.candidate.outcome != 'success'
+        shell: powershell
+        run: |
+          $out = 'Build/Evidence/REA6-SpanReadAt/IndependentReview.json'
+          New-Item -ItemType Directory -Path (Split-Path -Parent $out) -Force | Out-Null
+          [ordered]@{schema='sharnou-rea6-span-read-at-independent-review/1';disposition='DEFER_NO_CANDIDATE_PACKAGE';checks=@();check_count=0;passed=0;failed=1;error='Primary candidate package unavailable.';parser_implementation_qualified=$false;engine_milestone_acceptance=$false;dxbc_qualified=$false} | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $out -Encoding UTF8
+      - name: Upload independent review report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: REA6-span-read-at-independent-review
+          path: Build/Evidence/REA6-SpanReadAt/IndependentReview.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Fail unless downloaded package review passed
+        if: steps.candidate.outcome != 'success' || steps.review.outcome != 'success'
+        shell: powershell
+        run: |
+          Write-Error 'Independent downloaded-package review did not pass.'
+          exit 1
