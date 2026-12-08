@@ -312,8 +312,10 @@ function Invoke-NegativeSource([string]$Name,[string]$Source) {
         [IO.File]::WriteAllText($negativeSource,$Source+$([Environment]::NewLine),$utf8)
         try { & $compiler -Source $negativeSource -Output $negativeDll -OutputKind DynamicLibrary *> (Join-Path $logs 'negative-compile.log') }
         catch { $failedCompile=$true;$diagnostic=[string]$_.Exception.Message }
-        if(-not $failedCompile -and (Test-Path -LiteralPath $negativeDll)) { throw 'Compiler accepted a type/arity-invalid null builtin call.' }
-        Check $Name $failedCompile $diagnostic
+        if(-not $failedCompile) { throw 'Compiler accepted a type/arity-invalid null builtin call.' }
+        if(Test-Path -LiteralPath $negativeDll) { throw 'Failed compilation left a DLL behind.' }
+        if($diagnostic -notmatch '(?i)line\s+\d+,\s*column\s+\d+') { throw ('Missing source line/column diagnostic: '+$diagnostic) }
+        Check $Name $true $diagnostic
     } finally {
         if(Test-Path $negativeSource){Remove-Item $negativeSource -Force}
         if(Test-Path $negativeDll){Remove-Item $negativeDll -Force}
