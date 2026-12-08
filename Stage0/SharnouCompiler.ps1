@@ -866,6 +866,38 @@ function Emit-BuiltinCall {
             Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF)) # -1
             Mark-CodeLabel -Label $doneLabel
         }
+        'SpanReadByteAt' {
+            # General bounded read over the caller-declared readable span.
+            # Preserve SpanReadByte's separate 15-byte architectural window.
+            $spanSlot = $argSlots[0]; $indexSlot = $argSlots[1]
+            $invalidLabel = New-UniqueLabel -Prefix 'span_read_at_invalid'
+            $doneLabel = New-UniqueLabel -Prefix 'span_read_at_done'
+            Emit-LoadRaxFrame -SlotPosition $spanSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0x85, 0xC0))
+            Emit-JumpConditional -ConditionCode 0x84 -Label $invalidLabel
+            Emit-Bytes -Bytes ([byte[]]@(0x49, 0x89, 0xC0)) # r8 = pointer
+            Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x89, 0xC0, 0x48, 0xC1, 0xE8, 0x2F, 0x48, 0x85, 0xC0))
+            Emit-JumpConditional -ConditionCode 0x85 -Label $invalidLabel # base must be lower-canonical
+            Emit-LoadEdxFrame -SlotPosition ($spanSlot + 8)
+            Emit-Bytes -Bytes ([byte[]]@(0x41, 0x89, 0xD1)) # r9d = byte length
+            Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x89, 0xC0, 0x4C, 0x01, 0xC8)) # rax = base + length
+            Emit-JumpConditional -ConditionCode 0x82 -Label $invalidLabel # unsigned carry
+            Emit-Bytes -Bytes ([byte[]]@(0x48, 0xC1, 0xE8, 0x2F, 0x48, 0x85, 0xC0))
+            Emit-JumpConditional -ConditionCode 0x85 -Label $invalidLabel # endpoint must be lower-canonical
+            Emit-LoadEaxFrame -SlotPosition $indexSlot
+            Emit-Bytes -Bytes ([byte[]]@(0x85, 0xC0))
+            Emit-JumpConditional -ConditionCode 0x88 -Label $invalidLabel # negative index
+            Emit-Bytes -Bytes ([byte[]]@(0x44, 0x39, 0xC8)) # cmp eax,r9d
+            Emit-JumpConditional -ConditionCode 0x83 -Label $invalidLabel # index >= length
+            # index < length and checked base+length guarantee base+index cannot wrap.
+            Emit-Bytes -Bytes ([byte[]]@(0x4C, 0x01, 0xC0)) # rax = base + index
+            Emit-JumpConditional -ConditionCode 0x82 -Label $invalidLabel
+            Emit-Bytes -Bytes ([byte[]]@(0x0F, 0xB6, 0x00)) # movzx eax, byte ptr [rax]
+            Emit-Jump -Label $doneLabel
+            Mark-CodeLabel -Label $invalidLabel
+            Emit-Bytes -Bytes ([byte[]]@(0xB8, 0xFF, 0xFF, 0xFF, 0xFF)) # -1
+            Mark-CodeLabel -Label $doneLabel
+        }
         'SpanWriteByte' {
             # Caller output writes are capacity-bounded. Every pointer/length/index/value
             # check is complete before the single byte store instruction.
@@ -1777,6 +1809,7 @@ $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_memory_fill'; Builtin = 'MemoryFill'; ParameterTypes = @('Integer', 'Integer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_memory_byte_at'; Builtin = 'MemoryByteAt'; ParameterTypes = @('Integer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_span_read_u8'; Builtin = 'SpanReadByte'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' },
+    [pscustomobject]@{ Name = 'sh_span_read_u8_at'; Builtin = 'SpanReadByteAt'; ParameterTypes = @('String', 'Integer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_span_write_u8'; Builtin = 'SpanWriteByte'; ParameterTypes = @('String', 'Integer', 'Integer'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_file_exists'; Builtin = 'FileExists'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_file_size'; Builtin = 'FileSize'; ParameterTypes = @('String'); ReturnType = 'Integer' },
