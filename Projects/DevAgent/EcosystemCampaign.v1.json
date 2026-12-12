@@ -574,7 +574,10 @@
       "preservePhysicalGpuGates": true,
       "preserveOwnerDecisionGates": true,
       "preserveHardStops": true,
-      "adapterQualification": "ROUND_TRIP_AND_GATE_PRESERVATION_REQUIRED"
+      "adapterQualification": "ROUND_TRIP_AND_GATE_PRESERVATION_REQUIRED",
+      "sourceSchemaGitBlobSha": "fd2bf0dfd47383dde6751ca4dfa35131e28331fa",
+      "sourceHeadSha": "9db82798bd3e4f97f16cbfa74baee85687932ce1",
+      "sourceCampaignId": "sharnou.graphics-compiler"
     },
     {
       "adapterId": "pixel-art-engine-v1",
