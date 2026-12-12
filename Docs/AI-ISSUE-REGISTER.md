@@ -552,3 +552,8 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 - New DGA-0.8R issue #227 tracks the separately implemented, read-only AI reviewer. It is GENERATED / NOT STARTED.
 - Compiler PR #7 is only a test orchestrator; PR #18 and #24 are open draft security candidates without current security acceptance; PR #42 is campaign specification only.
 - #140 remains DEFER, #88 DEFER, #83 IN PROGRESS / NOT ACCEPTED, #89 BLOCKED, #76 BLOCKED. Keep the Engine sequence unchanged.
+
+
+### PR #228 — Portfolio architecture and resume handoff
+
+Draft PR [#228](https://github.com/Sharnou/Sharnou-Compiler/pull/228) is OPEN / DRAFT / UNMERGED on `devagent/portfolio-reviewer-and-resume-plan-20261212`. It contains five documentation-only files/updates, binds the 2026-12-12 portfolio snapshot to the PR head, and references reviewer issue #227. No workflow/build/test was run; CI is NOT RUN. Immediate prerequisite remains DGA-0.1R #124.
