@@ -76,6 +76,43 @@ function New-EcoEvidence {
     }
 }
 
+function Get-TestSha256 {
+    param([Parameter(Mandatory=$true)][string]$Text)
+    $utf8 = New-Object System.Text.UTF8Encoding($false,$true)
+    $bytes = $utf8.GetBytes($Text)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-','').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+}
+function New-EcoReferenceSnapshot {
+    param([string]$Repository='Sharnou/Sharnou-Compiler',[int]$Number=228,[string]$HeadSha=('b' * 40),[string]$BaseSha=('a' * 40),[string]$HeadBranch='devagent/fixture',[string]$BaseBranch='Sharnou-Compiler')
+    $payload = [pscustomobject][ordered]@{
+        number=$Number; state='open'; draft=$true; merged=$false
+        base=[pscustomobject][ordered]@{ ref=$BaseBranch; sha=$BaseSha }
+        head=[pscustomobject][ordered]@{ ref=$HeadBranch; sha=$HeadSha }
+    }
+    $body = ConvertTo-Json -InputObject $payload -Depth 20 -Compress
+    return [pscustomobject][ordered]@{
+        schemaVersion='sharnou.devagent.github-api-snapshot/1'
+        snapshotKind='pull_request'; repository=$Repository; number=$Number
+        source='GITHUB_PULL_REQUEST_API_SNAPSHOT'; capturedAtUtc='2026-12-12T12:00:00Z'
+        sourceUrl="https://api.github.com/repos/$Repository/pulls/$Number"
+        responseBody=$body; responseSha256=(Get-TestSha256 $body)
+    }
+}
+function New-EcoWorkflowSnapshot {
+    param([string]$Repository='Sharnou/Sharnou-Compiler',[long]$RunId=987654321,[string]$HeadSha=('b' * 40),[string]$Status='completed',[string]$Conclusion='success')
+    $payload = [pscustomobject][ordered]@{ id=$RunId; status=$Status; conclusion=$Conclusion; head_sha=$HeadSha }
+    $body = ConvertTo-Json -InputObject $payload -Depth 20 -Compress
+    return [pscustomobject][ordered]@{
+        schemaVersion='sharnou.devagent.github-api-snapshot/1'
+        snapshotKind='workflow_run'; repository=$Repository; number=$RunId
+        source='GITHUB_ACTIONS_RUN_API_SNAPSHOT'; capturedAtUtc='2026-12-12T12:00:00Z'
+        sourceUrl="https://api.github.com/repos/$Repository/actions/runs/$RunId"
+        responseBody=$body; responseSha256=(Get-TestSha256 $body)
+    }
+}
+
 $manifestPath = Join-Path $root 'Projects\DevAgent\EcosystemCampaign.v1.json'
 $schemaPath = Join-Path $root 'Schemas\DevAgent\EcosystemCampaign.v1.schema.json'
 
@@ -94,6 +131,8 @@ if (-not $validation.valid) { foreach ($message in $validation.errors) { Write-H
 Assert-Eco ($validation.milestoneCount -eq 34) 'combined graph includes eleven DGA, eleven GFX, six Pixel Art and six Hybrid 2.5D milestones'
 Assert-Eco ($validation.dgaMilestoneCount -eq 11) 'existing DGA milestone inventory is retained without duplication'
 Assert-Eco ($validation.workloadMilestoneCount -eq 23) 'existing workload milestone inventory is retained without duplication'
+$dga02RecordRows = @($campaign.milestones | Where-Object { $_.id -eq 'DGA-0.2' })[0].records
+Assert-Eco (@($dga02RecordRows | Where-Object { $_.kind -eq 'pull_request' -and $_.number -eq 230 }).Count -eq 1) 'DGA-0.2 tracks its existing implementation PR #230'
 Assert-Eco $validation.gfxAdapter.valid 'typed GFX adapter validates its embedded source manifest and schema snapshots'
 Assert-Eco ($validation.gfxAdapter.milestoneCount -eq 11) 'GFX adapter retains all eleven specialized milestone IDs'
 Assert-Eco $validation.gfxAdapter.sourceManifestSchemaValid 'embedded GFX manifest validates against its pinned source schema'
@@ -195,66 +234,75 @@ Assert-Eco ($plan.acceptedMilestones.Count -eq 0) 'no milestone is reported ACCE
 Assert-Eco ($plan.executionState -eq 'DISABLED') 'campaign planner cannot activate process execution'
 
 $evidence = New-EcoEvidence
-$good = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -ExpectedBaseSha ('a' * 40) -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco ($good.valid -and $good.status -eq 'ACCEPTED') 'complete seeded exact-head evidence satisfies the evidence contract'
+$referenceSnapshot = New-EcoReferenceSnapshot
+$workflowSnapshot = New-EcoWorkflowSnapshot
+$good = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco ($good.valid -and $good.status -eq 'ACCEPTED') 'qualify only when independently hashed PR and workflow API response snapshots bind to the same head'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.headSha = 'e' * 40
-$stale = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -ExpectedBaseSha ('a' * 40) -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco (-not $stale.valid -and $stale.status -eq 'STALE') 'reject stale PR heads'
+$stale = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot
+Assert-Eco (-not $stale.valid -and $stale.status -eq 'STALE') 'reject evidence head that differs from the raw PR API head'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.commitSha = ''
-$missingCommit = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco (-not $missingCommit.valid -and $missingCommit.status -eq 'STALE') 'reject missing exact commit SHA'
+$missingCommit = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot
+Assert-Eco (-not $missingCommit.valid -and $missingCommit.status -eq 'STALE') 'reject missing exact tested commit SHA'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.baseBranch = 'unexpected-base'
-$baseMismatch = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco (-not $baseMismatch.valid -and $baseMismatch.status -eq 'BLOCKED') 'reject mismatched PR base branch'
+$baseMismatch = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot
+Assert-Eco (-not $baseMismatch.valid -and $baseMismatch.status -eq 'BLOCKED') 'reject PR base branch mismatch against the independent API payload'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.headBranch = 'unexpected-head'
-$headBranchMismatch = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco (-not $headBranchMismatch.valid) 'reject mismatched PR head branch'
-$missingArtifact = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results','windows-runtime-capture')
-Assert-Eco (-not $missingArtifact.valid) 'reject missing required artifacts'
+$headBranchMismatch = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot
+Assert-Eco (-not $headBranchMismatch.valid -and $headBranchMismatch.status -eq 'BLOCKED') 'reject PR head branch mismatch against the independent API payload'
+$missingArtifact = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @('ecosystem-test-results','windows-runtime-capture')
+Assert-Eco (-not $missingArtifact.valid -and $missingArtifact.status -eq 'BLOCKED') 'reject missing required artifacts'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.artifacts[0].verifiedSha256 = 'e' * 64
-$badDigest = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco (-not $badDigest.valid) 'reject mismatched artifact SHA-256 digest'
+$badDigest = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot
+Assert-Eco (-not $badDigest.valid) 'reject mismatched artifact SHA-256 evidence envelope'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.testTotals = $null
-$missingTotals = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+$missingTotals = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot
 Assert-Eco (-not $missingTotals.valid) 'reject missing test totals'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.PSObject.Properties.Remove('independentReview')
-$missingReview = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco (-not $missingReview.valid) 'reject absent independent review'
+$missingReview = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot
+Assert-Eco (-not $missingReview.valid -and $missingReview.status -eq 'BLOCKED') 'reject absent independent review'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.PSObject.Properties.Remove('ownerAcceptance')
-$missingOwnerAcceptance = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+$missingOwnerAcceptance = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot
 Assert-Eco ($missingOwnerAcceptance.valid -and $missingOwnerAcceptance.status -eq 'OWNER_REVIEW') 'technical pass without owner acceptance remains OWNER_REVIEW'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.ownerAcceptance.acceptedHeadSha = 'f' * 40
-$wrongOwnerHead = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+$wrongOwnerHead = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot
 Assert-Eco ($wrongOwnerHead.valid -and $wrongOwnerHead.status -eq 'OWNER_REVIEW') 'owner acceptance attached to a different head cannot qualify the current head'
-$ownerReview = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results') -RequireOwnerAcceptance $false
+$ownerReview = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequireOwnerAcceptance $false
 Assert-Eco ($ownerReview.valid -and $ownerReview.status -eq 'OWNER_REVIEW') 'technical evidence alone yields OWNER_REVIEW, never ACCEPTED'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.workflowRunId = 0
- $noRun = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+$noRun = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $null
 Assert-Eco (-not $noRun.valid -and $noRun.status -eq 'NOT_RUN') 'classify missing workflow evidence as NOT_RUN'
-$runningEvidence = Copy-Eco $evidence
-$runningEvidence.workflowStatus = 'in_progress'
-$runningEvidence.workflowConclusion = ''
-$running = Test-EcosystemEvidenceObject -Evidence $runningEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco (-not $running.valid -and $running.status -eq 'IN_PROGRESS') 'classify active workflow evidence as IN_PROGRESS'
-$unknownWorkflow = Copy-Eco $evidence
-$unknownWorkflow.workflowStatus = 'completed'
-$unknownWorkflow.workflowConclusion = 'unrecognized'
-$inconclusive = Test-EcosystemEvidenceObject -Evidence $unknownWorkflow -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+$runningSnapshot = New-EcoWorkflowSnapshot -Status 'in_progress' -Conclusion ''
+$running = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $runningSnapshot
+Assert-Eco (-not $running.valid -and $running.status -eq 'IN_PROGRESS') 'classify independently captured in-progress workflow as IN_PROGRESS'
+$unknownSnapshot = New-EcoWorkflowSnapshot -Status 'completed' -Conclusion 'unrecognized'
+$inconclusive = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $unknownSnapshot
 Assert-Eco (-not $inconclusive.valid -and $inconclusive.status -eq 'INCONCLUSIVE') 'classify unknown workflow conclusion as INCONCLUSIVE'
-$badEvidence = Copy-Eco $evidence
-$badEvidence.expectedRefsSha256 = 'bad'
-$badRefs = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco (-not $badRefs.valid -and $badRefs.status -eq 'BLOCKED') 'reject missing or malformed expected-ref API snapshot digest'
+$badWorkflowHead = New-EcoWorkflowSnapshot -HeadSha ('e' * 40)
+$staleWorkflow = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $badWorkflowHead
+Assert-Eco (-not $staleWorkflow.valid -and $staleWorkflow.status -eq 'STALE') 'reject workflow run whose exact head differs from the PR API head'
+$badReference = Copy-Eco $referenceSnapshot
+$badReference.responseSha256 = 'e' * 64
+$badRefs = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $badReference -WorkflowSnapshot $workflowSnapshot
+Assert-Eco (-not $badRefs.valid -and $badRefs.status -eq 'BLOCKED') 'recompute and reject a tampered raw PR API response digest'
+$badReference = Copy-Eco $referenceSnapshot
+$badReference.sourceUrl = 'https://api.github.com/repos/attacker/repo/pulls/228'
+$badUrl = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $badReference -WorkflowSnapshot $workflowSnapshot
+Assert-Eco (-not $badUrl.valid -and $badUrl.status -eq 'BLOCKED') 'reject a PR API response snapshot whose source URL does not match resource identity'
+$missingReference = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $null -WorkflowSnapshot $workflowSnapshot
+Assert-Eco (-not $missingReference.valid -and $missingReference.status -eq 'BLOCKED') 'missing independent PR API response snapshot never qualifies evidence'
+$missingWorkflowSnapshot = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $null
+Assert-Eco (-not $missingWorkflowSnapshot.valid -and $missingWorkflowSnapshot.status -eq 'INCONCLUSIVE') 'missing independent workflow API response remains INCONCLUSIVE'
 
 $moduleText = [System.IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\EcosystemCampaign.psm1'))
 $entryText = [System.IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\Invoke-EcosystemCampaign.ps1'))
