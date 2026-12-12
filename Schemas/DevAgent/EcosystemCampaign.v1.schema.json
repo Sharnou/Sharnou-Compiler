@@ -522,10 +522,7 @@
       "required": [
         "adapterId",
         "workload",
-        "status",
-        "sourceContinuousImprovementPolicy",
-        "sourceManifestSnapshot",
-        "sourceSchemaSnapshot"
+        "status"
       ],
       "properties": {
         "adapterId": {
@@ -645,7 +642,33 @@
           "type": "object",
           "additionalProperties": true
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "adapterId": {
+                "const": "gfx-campaign-v1"
+              }
+            },
+            "required": [
+              "adapterId"
+            ]
+          },
+          "then": {
+            "required": [
+              "sourceContinuousImprovementPolicy",
+              "sourceManifestSnapshot",
+              "sourceSchemaSnapshot",
+              "sourceGitBlobSha",
+              "sourceSchemaGitBlobSha",
+              "sourceHeadSha",
+              "sourceCampaignId",
+              "sourceMilestoneIds"
+            ]
+          }
+        }
+      ]
     },
     "workloadMilestone": {
       "type": "object",
