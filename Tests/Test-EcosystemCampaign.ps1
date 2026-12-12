@@ -326,6 +326,11 @@ Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $bad -Schema $schema).valid
 $badSchema = Copy-Eco $schema
 $badSchema | Add-Member -NotePropertyName unevaluatedProperties -NotePropertyValue $false
 Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $campaign -Schema $badSchema).valid) 'fail closed on an unsupported JSON Schema 2020-12 keyword'
+$caseMismatchSchema = [ordered]@{ TYPE='string' }
+$caseMismatchResult = Test-EcosystemJsonSchema -Instance 'value' -Schema $caseMismatchSchema
+Assert-Eco (-not $caseMismatchResult.valid -and (@($caseMismatchResult.errors | Where-Object { $_ -like "*unsupported JSON Schema keyword 'TYPE'*" }).Count -eq 1)) 'reject case-mismatched schema keywords instead of treating them as supported'
+$exactTypeSchema = [ordered]@{ type='string' }
+Assert-Eco (Test-EcosystemJsonSchema -Instance 'value' -Schema $exactTypeSchema).valid 'accept exact-case supported JSON Schema keywords'
 
 $malformedCaught = $false
 try { $null = ConvertFrom-EcosystemJsonBytes -Bytes ([System.Text.Encoding]::UTF8.GetBytes('{')) } catch { $malformedCaught = $true }
