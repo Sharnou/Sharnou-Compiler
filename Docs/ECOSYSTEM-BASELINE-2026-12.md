@@ -343,7 +343,7 @@ The owner-approved source-to-cooked asset boundary and SPP v2 policy are now rep
 
 | Repository | Existing candidate | Branch | Current HEAD | Status | Changed files |
 |---|---:|---|---|---|---:|
-| Compiler | #228 | `devagent/portfolio-reviewer-and-resume-plan-20261212` | `a2ce807325b877015fd71b681a66f505949f6755` | OPEN / DRAFT / UNMERGED | 16 |
+| Compiler | #228 | `devagent/portfolio-reviewer-and-resume-plan-20261212` | SELF-REFERENTIAL — resolve from live PR metadata | OPEN / DRAFT / UNMERGED | 16 |
 | Honour War | #17 | `docs/optional-ide-standalone-game-contract` | `964e3844d08f7c09d3bb908171ced680860002a8` | OPEN / DRAFT / UNMERGED | 12 |
 | IDE | #7 | `docs/optional-authoring-client-contract` | `a7fab23cd8a2148a35e375293abb24ab77b0dc52` | OPEN / DRAFT / UNMERGED | 5 |
 | Engine | #139 | `fix/runtime-architecture-truth-20261212` | `3c61e778a9cad8de80ab65aa746425fcd4bc3f8e` | OPEN / UNMERGED | 9 |
@@ -364,3 +364,6 @@ The Honour War optional IDE coordinator and compatibility-named AVIF policy scri
 Existing implementation gates are retained: Engine #69/#129 for source/geometry intake, Engine #72 for KTX2/AVIF/GPU streaming, IDE #5/#6 for SPP/IDE audit and Honour War #16 for game-contract/provenance reconciliation. No duplicate issue was created.
 
 No PowerShell execution, Windows CI, product build, asset cook, project migration, native runtime or GPU test was run for these candidate changes. All four PRs remain unmerged and must be reviewed against their actual diffs before any acceptance.
+
+
+**Self-referential branch pin note:** Compiler PR #228 contains this report, its index and the remote inventory. Any commit that refreshes those files advances PR #228's own head. Therefore the evidence package deliberately does not claim a fixed current SHA for PR #228; fetch its live head from GitHub metadata at review time. The current live metadata observed immediately before this final evidence refresh was `d33c7cb0f5f03142c3261e589be9aea81a591bd9`, which will advance when this report/index update is committed. The other three cross-repository PR head SHAs are fixed in the table snapshot because those branches do not contain this report.
