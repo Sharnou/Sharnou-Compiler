@@ -1,0 +1,115 @@
+# DGA-0.2 — Universal Ecosystem Campaign Validation Contract
+
+**Implementation branch:** devagent/ecosystem-campaign-validator-20261212  
+**Parent issue:** https://github.com/Sharnou/Sharnou-Compiler/issues/229  
+**Baseline input:** DGA-0.1R #124 and its existing draft evidence PR #228  
+**Implementation scope:** declarative manifest validation, deterministic serialization, dependency-graph validation, and evidence-contract validation only.
+
+## 1. Scope and retained structure
+
+This implementation consumes the existing sharnou.devagent.ecosystem-campaign/1 manifest and schema introduced in PR #228. It does not rename, regenerate, or replace any existing milestone.
+
+The campaign's existing portfolio graph contains:
+
+| Scope | Existing identifiers | Count |
+|---|---|---:|
+| DevAgent programme | DGA-0.1R, DGA-0.2, DGA-0.3, DGA-0.4, DGA-0.5, DGA-0.6, DGA-0.7, DGA-0.8, DGA-0.8R, DGA-0.9, DGA-1.0 | 11 |
+| Graphics compiler / high-detail 3D adapter | GFX-0.1 through GFX-0.8, including GFX-A.1 through GFX-A.3 | 11 |
+| Pixel Art adapter | PA-0.1 through PA-0.6 | 6 |
+| Hybrid 2.5D adapter | H25-0.1 through H25-0.6 | 6 |
+| **Combined validation graph** | **Existing identifiers only** | **34** |
+
+The Engine/IDE/Honour War integration adapter retains its existing external issue and milestone-sequence references. It is a contract linkage, not another copy of the Engine's milestones.
+
+## 2. JSON schema validation
+
+Tools/DevAgent/EcosystemCampaign.psm1 contains a Sharnou-owned JSON Schema subset validator for the exact universal campaign schema and embedded GFX source schema.
+
+Supported keywords currently exercised by these contracts:
+
+$schema, $id, title, description, type, additionalProperties, required, properties, $defs, $ref, const, enum, format, minItems, maxItems, items, minLength, maxLength, pattern, minimum, maximum, uniqueItems, allOf, if, and then.
+
+The validator walks the schema before evaluating the instance. An unrecognized schema keyword, unsupported format, unresolved local reference, or malformed schema node fails closed. It does not silently ignore a keyword it cannot enforce.
+
+This is a documented, bounded implementation of the keyword subset used by the pinned contracts. It is not represented as a general-purpose, standards-complete JSON Schema engine. Execution of the official JSON Schema 2020-12 meta-schema and the Windows PowerShell 5.1 test suite are separate acceptance evidence and must be reported independently.
+
+## 3. Canonical serialization and input handling
+
+The canonical serializer applies these rules:
+
+- JSON object property names are ordered with ordinal comparison, independent of current culture.
+- Array order is contract-significant and is preserved. Arrays that require uniqueness are checked by the schema; their order is not silently rewritten.
+- Output is compact JSON followed by one LF byte.
+- UTF-8 output is encoded without a BOM.
+- Serialization followed by parse and serialization must produce identical bytes.
+- Input is size-bounded, rejects UTF-8 BOMs, rejects malformed UTF-8, and rejects malformed JSON.
+
+Git blob SHA-1 calculation is implemented separately from artifact SHA-256 verification. The two digest types are not interchangeable.
+
+## 4. DAG validation
+
+The validator composes the top-level DGA milestones with the embedded GFX source milestones and the PA/H25 adapter milestones. It then applies deterministic Kahn topological sorting. Whenever multiple milestones are simultaneously ready, their identifiers are compared using ordinal sorting.
+
+The graph fails closed for:
+- Duplicate milestone identifiers, including collisions between adapters.
+- Duplicate dependency edges.
+- Missing dependency targets.
+- Self-dependencies.
+- Cycles.
+
+Disconnected roots are valid and are emitted in stable ordinal order. The graph's existence or a milestone's declared status is not evidence that its implementation exists or is accepted.
+
+## 5. Typed GFX adapter preservation
+
+The gfx-campaign-v1 adapter embeds the exact source manifest and schema snapshots referenced by the existing GFX-specific PR #43:
+
+| Input | Pinned identity |
+|---|---|
+| PR #43 source head | 9db82798bd3e4f97f16cbfa74baee85687932ce1 |
+| GFX source manifest Git blob | 0797f2923ef2daf51d2ee6339111ab2ece7bf381 |
+| GFX source schema Git blob | fd2bf0dfd47383dde6751ca4dfa35131e28331fa |
+
+The adapter verifies the eleven source IDs and their order, the embedded source manifest against its embedded source schema, canonical snapshot round-trips, source dependencies, per-milestone allowed paths, Windows evidence requirements, physical-GPU requirements, owner-decision fields, hard-stop fields, and the continuous-improvement policy.
+
+The adapter does not create a new universal copy of the GFX milestone campaign. PRs #42 and #43 remain the existing specialized graphics candidates and remain independently gated. A structural snapshot check is not a live source re-fetch; the validator reports live source re-fetch and external meta-schema execution as NOT_RUN until those operations have actual evidence.
+
+## 6. Evidence contract and readiness
+
+Evidence records are evaluated against separately recorded expected PR reference fields. The expected-reference snapshot records its retrieval source, timestamp, API-response SHA-256, and HTTPS GitHub REST URL. The observed PR base/head branches and SHAs, tested commit, and tested head must match the expected values exactly.
+
+A qualifying evidence record also requires a successful workflow run, complete non-zero test totals with zero failures and zero skipped tests, every required artifact downloaded and digest-verified, an independent review report bound to the same exact head where required, and explicit owner acceptance bound to that same head.
+
+The validator distinguishes:
+
+- BLOCKED: a required technical, provenance, policy, or acceptance check failed.
+- READY: all predecessor gates are evidence-qualified and no implementation candidate is recorded for the milestone.
+- IN_PROGRESS: the exact-head workflow is queued or running.
+- NOT_RUN: no workflow evidence has been captured for a recorded candidate.
+- STALE: tested head, commit, or current reference differs from the expected exact head.
+- INCONCLUSIVE: required workflow/ref information is unknown, malformed, or cannot be classified.
+- DEFERRED: at least one predecessor is not evidence-qualified.
+- OWNER_REVIEW: technical evidence passes, but explicit owner acceptance is outstanding.
+- ACCEPTED: all required technical and governance evidence is present and bound to the exact same head.
+
+An open PR, green status badge, manifest status, SHA-256 value by itself, or a test report without exact-head binding cannot yield ACCEPTED.
+
+The current DGA-0.1R record remains FINAL ARTIFACT REVIEW PENDING / NOT ACCEPTED. Consequently the plan must keep DGA-0.2 deferred for acceptance until the existing predecessor record is actually qualified. This does not stop isolated DGA-0.2 implementation or its technical tests.
+
+## 7. Execution and security boundary
+
+DGA-0.2 is a validator and planner. Its module and entry point do not launch processes, invoke a shell, make network requests, patch workspaces, dispatch workflows, write branches, or mutate default branches. They do not download or execute binaries. They do not request credentials, email addresses, serial numbers, signup, or secrets.
+
+The manifest's policy continues to require:
+- Model-facing process execution: DISABLED.
+- Autonomous GitHub writes: DISABLED.
+- Direct default-branch writes, arbitrary commands, automatic merge and release: disabled.
+- Offline local workspace operation without GitHub authorization or signup.
+- Exact-head evidence, independent review where specified, and explicit owner acceptance.
+
+The Windows workflow is read-only with respect to repository source: it checks out the branch, runs the local validator tests, and uploads a test-summary artifact. It does not modify or merge the repository.
+
+## 8. Qualification status
+
+At the point this document is added, implementation files and regression cases are being assembled on the isolated DGA-0.2 branch. This document does not claim that the Windows PowerShell 5.1 suite has passed, that full JSON Schema 2020-12 meta-schema validation has run, that an artifact has been downloaded and independently hashed, or that DGA-0.1R has been accepted.
+
+The exact candidate-head Windows workflow, test totals, exit code, artifact availability and digest must be inspected after the workflow completes. Any failure is a repair input; no failure is to be waived by changing a milestone's declared status.
