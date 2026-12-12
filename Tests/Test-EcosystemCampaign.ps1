@@ -294,7 +294,6 @@ try {
     throw
 }
 $planItems = @($plan.milestones)
-Write-Host ("PLANNER_DEBUG: type={0}; total={1}; dga={2}; workload={3}" -f $plan.GetType().FullName,$planItems.Count,@($planItems | Where-Object { $_.scope -ceq 'DGA' }).Count,@($planItems | Where-Object { $_.scope -cne 'DGA' }).Count)
 Write-Host ("PLANNER_DEBUG_IDS: " + (($planItems | ForEach-Object { [string]$_.id }) -join '|'))
 $dgaBaseline = @($planItems | Where-Object { $_.id -ceq 'DGA-0.1R' }) | Select-Object -First 1
 $dga02 = @($planItems | Where-Object { $_.id -ceq 'DGA-0.2' }) | Select-Object -First 1
@@ -341,6 +340,11 @@ $multiCandidateCampaign = [pscustomobject]@{
 $multiCandidateValidation = [pscustomobject]@{ valid=$true; topologicalOrder=@('DGA-MULTI') }
 $multiCandidatePlan = Get-EcosystemCampaignPlan -Campaign $multiCandidateCampaign -Validation $multiCandidateValidation -EvidenceRecords @($evidence) -ReferenceSnapshots @($referenceSnapshot) -WorkflowSnapshots @($workflowSnapshot)
 Assert-Eco ($multiCandidatePlan.milestones[0].state -eq 'NOT_RUN') 'require evidence for every candidate PR instead of selecting only the first evidenced PR'
+
+$blockedCandidateEvidence = Copy-Eco $evidence
+$blockedCandidateEvidence.baseBranch = 'attacker/branch'
+$multiCandidateBlockedPlan = Get-EcosystemCampaignPlan -Campaign $multiCandidateCampaign -Validation $multiCandidateValidation -EvidenceRecords @($blockedCandidateEvidence) -ReferenceSnapshots @($referenceSnapshot) -WorkflowSnapshots @($workflowSnapshot)
+Assert-Eco ($multiCandidateBlockedPlan.milestones[0].state -eq 'BLOCKED') 'do not hide a known blocked candidate behind another missing candidate PR record'
 
 $incompleteSequenceCampaign = [pscustomobject]@{
     campaignId='dga-incomplete-sequence-test'
