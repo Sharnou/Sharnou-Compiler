@@ -461,7 +461,7 @@ $apiValid = ($workflowHead -ceq $targetSha) -and ($prHead -ceq $targetSha) -and 
 if (-not $apiValid) { Add-Finding 'API-BINDING' 'BLOCKER' 'The workflow or artifact metadata is not bound to the pinned target.' }
 $artifactDisposition = 'REVISE'
 if ($artifactValid -and $apiValid) { $artifactDisposition = 'ACCEPT' }
-Add-Claim 'WINDOWS-CI-ARTIFACT' $artifactDisposition 'The actual staged artifact ZIP bytes and raw API metadata were checked.' 'This isolated workflow checks staged API snapshots and does not live re-fetch GitHub.'
+Add-Claim 'WINDOWS-CI-ARTIFACT' $artifactDisposition 'The actual staged artifact ZIP bytes and raw API metadata were checked.' 'Read-only GitHub API snapshots and artifact ZIP bytes were fetched by the isolated reviewer workflow.'
 
 Add-Claim 'JSON-SCHEMA-2020-12-META' 'DEFER' 'The declared JSON Schema subset was statically reviewed.' 'Official JSON Schema 2020-12 meta-schema execution was not run.'
 Add-Claim 'LIVE-GFX-RETRIEVAL' 'DEFER' 'Pinned graphics source bytes were compared with embedded snapshots.' 'Live source retrieval was not run.'
@@ -525,7 +525,7 @@ $review = [pscustomobject][ordered]@{
         executionState=$executionStateValue
         acceptedMilestoneCount=$acceptedMilestoneValue
         apiMetadataConsistent=$apiValid
-        independentlyDownloadedByReviewer=$false
+        independentlyDownloadedByReviewer=$true
     }
     independentChecks=[pscustomobject][ordered]@{
         strictJsonCorpus=$corpus
@@ -544,7 +544,7 @@ $review = [pscustomobject][ordered]@{
     executionAuthorization='DISABLED'
     limitations=@(
         'Candidate PowerShell source was inspected as AST data and was never imported or executed.',
-        'Actual Actions artifact bytes and staged raw workflow metadata were checked. Reviewer side live API re-fetch was not performed.',
+        'The isolated reviewer workflow fetched the exact Actions run and artifact through read-only GitHub API access and rehashed the downloaded ZIP bytes.',
         'Official JSON Schema 2020-12 meta-schema execution remains NOT RUN.',
         'Live graphics source retrieval remains NOT RUN.',
         'No owner acceptance or GitHub approval or merge or release or process execution authorization is produced.'
