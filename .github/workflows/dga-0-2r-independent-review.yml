@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: dga-0-2r-review-${{ github.ref }}
@@ -21,6 +22,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
     steps:
       - name: Check out reviewer implementation at its exact event head
         uses: actions/checkout@v4
@@ -105,17 +107,57 @@ jobs:
           Add-Content -LiteralPath $env:GITHUB_PATH -Value $install -Encoding utf8
           Write-Host "Verified PowerShell $installedVersion; archive SHA-256 $actual"
 
-      - name: Materialize actual staged ZIP bytes from preserved base64
+      - name: Independently fetch exact Actions run metadata and artifact ZIP
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $inputRoot = Join-Path $env:GITHUB_WORKSPACE 'reviewer/Evidence/DGA-0.2R'
-          $encodedPath = Join-Path $inputRoot 'DGA-0.2-exact-head-run-49002617212.zip.base64'
-          $zipPath = Join-Path $inputRoot 'DGA-0.2-exact-head-run-49002617212.zip'
-          $encoded = [System.IO.File]::ReadAllText($encodedPath).Trim()
-          $bytes = [Convert]::FromBase64String($encoded)
-          [System.IO.File]::WriteAllBytes($zipPath,$bytes)
-          Write-Host "Materialized staged artifact: $($bytes.Length) bytes"
+          $manifestPath = Join-Path $inputRoot 'review-inputs.json'
+          $pins = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($manifestPath)) -ErrorAction Stop
+          if ([string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) { throw 'Read-only GitHub Actions token was not provided to the retrieval step.' }
+          $headers = @{
+            Authorization = 'Bearer ' + $env:GITHUB_TOKEN
+            Accept = 'application/vnd.github+json'
+            'X-GitHub-Api-Version' = '2022-11-28'
+          }
+          $apiRoot = 'https://api.github.com/repos/Sharnou/Sharnou-Compiler'
+          $runResponse = Invoke-WebRequest -Uri ($apiRoot + '/actions/runs/' + [string]$pins.workflowRunId) -Headers $headers -Method Get
+          $runRecord = ConvertFrom-Json -InputObject $runResponse.Content -ErrorAction Stop
+          if ([long]$runRecord.id -ne [long]$pins.workflowRunId -or $runRecord.status -ne 'completed' -or $runRecord.conclusion -ne 'success') {
+            throw 'The target workflow run is not the pinned completed successful run.'
+          }
+          if ($runRecord.head_sha -cne [string]$pins.targetHeadSha) { throw 'The workflow run is bound to a different candidate head.' }
+          $runPrs = @($runRecord.pull_requests)
+          if ($runPrs.Count -ne 1 -or $runPrs[0].number -ne [int]$pins.pullRequest) { throw 'The workflow run is not uniquely bound to the requested pull request.' }
+          if ($runPrs[0].head.sha -cne [string]$pins.targetHeadSha -or $runPrs[0].base.sha -cne [string]$pins.baseSha) {
+            throw 'The workflow run pull request head or base does not match the immutable review pins.'
+          }
+          $artifactResponse = Invoke-WebRequest -Uri ($apiRoot + '/actions/runs/' + [string]$pins.workflowRunId + '/artifacts?per_page=100') -Headers $headers -Method Get
+          $artifactCollection = ConvertFrom-Json -InputObject $artifactResponse.Content -ErrorAction Stop
+          $matches = @($artifactCollection.artifacts | Where-Object { [long]$_.id -eq [long]$pins.artifactId })
+          if ($matches.Count -ne 1) { throw 'The pinned artifact ID is not unique in the run artifact listing.' }
+          $artifactRecord = $matches[0]
+          if ($artifactRecord.expired -or $artifactRecord.digest -cne ('sha256:' + [string]$pins.artifactSha256)) {
+            throw 'The pinned artifact is expired or its metadata digest does not match.'
+          }
+          if ([long]$artifactRecord.workflow_run.id -ne [long]$pins.workflowRunId -or $artifactRecord.workflow_run.head_sha -cne [string]$pins.targetHeadSha) {
+            throw 'The artifact metadata is not bound to the pinned run and candidate head.'
+          }
+          $encoding = [System.Text.UTF8Encoding]::new($false)
+          [System.IO.File]::WriteAllText((Join-Path $inputRoot 'workflow-run.json'),$runResponse.Content,$encoding)
+          [System.IO.File]::WriteAllText((Join-Path $inputRoot 'workflow-artifact.json'),$artifactResponse.Content,$encoding)
+          $zipPath = Join-Path $inputRoot ([string]$pins.artifactZipName)
+          $downloadUrl = $apiRoot + '/actions/artifacts/' + [string]$pins.artifactId + '/zip'
+          Invoke-WebRequest -Uri $downloadUrl -Headers $headers -Method Get -OutFile $zipPath -MaximumRedirection 10
+          $actualZipSha = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualZipSha -cne [string]$pins.artifactSha256) {
+            throw "Freshly downloaded artifact ZIP digest mismatch: $actualZipSha"
+          }
+          Write-Host "Independently fetched run $($pins.workflowRunId), artifact $($pins.artifactId)"
+          Write-Host "Fresh artifact ZIP SHA-256: $actualZipSha"
+          Remove-Item Env:GITHUB_TOKEN -ErrorAction SilentlyContinue
 
       - name: Execute separate read-only reviewer implementation
         shell: pwsh
