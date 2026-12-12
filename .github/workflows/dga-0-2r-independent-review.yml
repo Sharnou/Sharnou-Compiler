@@ -1,0 +1,159 @@
+name: DGA-0.2R Independent Exact-Head Review
+
+on:
+  push:
+    branches:
+      - devagent/dga-0-2r-bootstrap-review-20261212
+  pull_request:
+    branches:
+      - devagent/portfolio-reviewer-and-resume-plan-20261212
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dga-0-2r-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out reviewer implementation at its exact event head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: reviewer
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read immutable review input pins
+        id: pins
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifestPath = Join-Path $env:GITHUB_WORKSPACE 'reviewer/Evidence/DGA-0.2R/review-inputs.json'
+          $pins = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($manifestPath)) -ErrorAction Stop
+          "reviewer_sha=$($env:GITHUB_SHA)" >> $env:GITHUB_OUTPUT
+          "target_sha=$($pins.targetHeadSha)" >> $env:GITHUB_OUTPUT
+          "gfx_sha=$($pins.gfxSourceHeadSha)" >> $env:GITHUB_OUTPUT
+          "base_sha=$($pins.baseSha)" >> $env:GITHUB_OUTPUT
+
+      - name: Check out DGA-0.2 target commit read-only
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: ${{ steps.pins.outputs.target_sha }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out pinned GFX PR #43 source read-only
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: ${{ steps.pins.outputs.gfx_sha }}
+          path: gfx-source
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify immutable checkout identities and preserve exact bytes
+        shell: pwsh
+        env:
+          EXPECTED_REVIEWER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_TARGET_SHA: ${{ steps.pins.outputs.target_sha }}
+          EXPECTED_GFX_SHA: ${{ steps.pins.outputs.gfx_sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($item in @(
+            @{ Path = 'reviewer'; Expected = $env:EXPECTED_REVIEWER_SHA },
+            @{ Path = 'candidate'; Expected = $env:EXPECTED_TARGET_SHA },
+            @{ Path = 'gfx-source'; Expected = $env:EXPECTED_GFX_SHA }
+          )) {
+            $root = Join-Path $env:GITHUB_WORKSPACE $item.Path
+            git -C $root config --local core.autocrlf false
+            git -C $root reset --hard HEAD
+            if ($LASTEXITCODE -ne 0) { throw "Could not reset exact checkout: $($item.Path)" }
+            $actual = (& git -C $root rev-parse HEAD).Trim()
+            if ($LASTEXITCODE -ne 0 -or $actual -cne $item.Expected) {
+              throw "Immutable checkout mismatch for $($item.Path): expected $($item.Expected), got $actual."
+            }
+            Write-Host "Verified $($item.Path) at $actual"
+          }
+
+      - name: Install and verify PowerShell Core 7.7.1
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '7.7.1'
+          $url = 'https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/PowerShell-7.7.1-win-x64.zip'
+          $expected = '8F4C3878C8DA9A5A599C23294FD585AB3C4269A4EC140CF18B7904CDCA132A48'
+          $archive = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1-win-x64.zip'
+          $install = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1'
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToUpperInvariant()
+          if ($actual -cne $expected) { throw "PowerShell archive SHA-256 mismatch: $actual" }
+          if (Test-Path -LiteralPath $install) { Remove-Item -LiteralPath $install -Recurse -Force }
+          New-Item -ItemType Directory -Path $install -Force | Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath $install -Force
+          $pwsh = Join-Path $install 'pwsh.exe'
+          $installedVersion = (& $pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
+          if ($installedVersion -ne $version) { throw "Expected PowerShell $version, got $installedVersion." }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $install -Encoding utf8
+          Write-Host "Verified PowerShell $installedVersion; archive SHA-256 $actual"
+
+      - name: Materialize actual staged ZIP bytes from preserved base64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $inputRoot = Join-Path $env:GITHUB_WORKSPACE 'reviewer/Evidence/DGA-0.2R'
+          $encodedPath = Join-Path $inputRoot 'DGA-0.2-exact-head-run-49002617212.zip.base64'
+          $zipPath = Join-Path $inputRoot 'DGA-0.2-exact-head-run-49002617212.zip'
+          $encoded = [System.IO.File]::ReadAllText($encodedPath).Trim()
+          $bytes = [Convert]::FromBase64String($encoded)
+          [System.IO.File]::WriteAllBytes($zipPath,$bytes)
+          Write-Host "Materialized staged artifact: $($bytes.Length) bytes"
+
+      - name: Execute separate read-only reviewer implementation
+        shell: pwsh
+        env:
+          DGA02R_INPUT_ROOT: ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R
+          DGA02R_CANDIDATE_ROOT: ${{ github.workspace }}/candidate
+          DGA02R_GFX_ROOT: ${{ github.workspace }}/gfx-source
+          DGA02R_REPORT_PATH: ${{ runner.temp }}/DGA-0.2R-Review.json
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($PSVersionTable.PSVersion.ToString() -ne '7.7.1' -or $PSVersionTable.PSEdition -ne 'Core') {
+            throw "DGA-0.2R requires PowerShell Core 7.7.1; found $($PSVersionTable.PSVersion) / $($PSVersionTable.PSEdition)."
+          }
+          foreach ($name in @('GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN','ACTIONS_RUNTIME_URL','ACTIONS_CACHE_URL')) {
+            Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
+          }
+          & .\reviewer\Tools\DGA02R\Invoke-DGA02R.ps1
+          if ($LASTEXITCODE -eq 2) { throw 'Independent reviewer returned REVISE.' }
+          if ($LASTEXITCODE -ne 0) { throw "Reviewer failed with exit code $LASTEXITCODE." }
+          $reportPath = $env:DGA02R_REPORT_PATH
+          if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) { throw 'Canonical review report is missing.' }
+          $reportBytes = [System.IO.File]::ReadAllBytes($reportPath)
+          $actualHash = (Get-FileHash -LiteralPath $reportPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expectedHash = [System.IO.File]::ReadAllText($reportPath + '.sha256').Trim().Split(' ')[0]
+          if ($actualHash -cne $expectedHash) { throw 'Review report SHA-256 sidecar mismatch.' }
+          $report = ConvertFrom-Json -InputObject ([System.Text.Encoding]::UTF8.GetString($reportBytes)) -ErrorAction Stop
+          if ($report.target.headSha -cne 'fcd00f018b4d78fc43a619bd8e681d650b268e4c') { throw 'Review report is bound to the wrong target head.' }
+          if (@('ACCEPT','REVISE','DEFER','EXCLUDE') -notcontains [string]$report.technicalRecommendation) { throw 'Unknown technical recommendation.' }
+          Write-Host "Independent recommendation: $($report.technicalRecommendation)"
+          Write-Host "Validated report SHA-256: $actualHash"
+
+      - name: Upload immutable independent review report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dga-0-2r-independent-review
+          path: |
+            ${{ runner.temp }}/DGA-0.2R-Review.json
+            ${{ runner.temp }}/DGA-0.2R-Review.json.sha256
+          if-no-files-found: warn
+          retention-days: 30
