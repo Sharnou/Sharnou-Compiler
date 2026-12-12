@@ -2,7 +2,7 @@
 
 **Audit date:** 2026-12-12  
 **Mode:** Read-only source, contract, tree and GitHub metadata audit  
-**Disposition:** EVIDENCE CAPTURED; OWNER DECISIONS AND REVIEW PENDING; NOT ACCEPTED  
+**Disposition:** EVIDENCE CAPTURED; DEC-001–DEC-005 AND DEC-007 RESOLVED; FINAL REPORT/ARTIFACT REVIEW PENDING; NOT ACCEPTED  
 **Coordinator:** `Sharnou/Sharnou-Compiler`, issue #124  
 **Related records:** Compiler #14, #124, #131, #132; Engine #3, #94, #119; IDE #4–#6; Honour War #16
 
@@ -94,18 +94,20 @@ It assigns:
 
 It also requires strict JSON for native project formats, project-root path containment, SHA-256 for external binary assets, and consumer-side fail-closed validation. It forbids silently rewriting/repairing/converting during validation. A future change to this canonical mirrored file must be one coordinated four-repository change with byte-for-byte comparison.
 
-### 4.2 Unresolved decisions
+### 4.2 Recorded owner dispositions and remaining technical gate
 
-| Decision | Evidence of conflict | Required owner disposition |
+| Decision | Current disposition | Normative result |
 |---|---|---|
-| Scene/geometry runtime representation | Canonical FileFormats, Engine contract, Honour War README and manifests allow glTF/GLB; Honour War migration/art pipeline reject them and say geometry is compiled to an Engine-native representation. | Confirm whether glTF/GLB are accepted authored/interchange/bootstrap inputs that are compiled to an Engine-native package, or whether they remain directly loadable runtime scene containers. Define source/intermediate/final distinctions. |
-| 3D texture handling | Canonical FileFormats, IDE Engine contract, Engine metadata and Honour War README specify KTX2/KHR_texture_basisu; Honour War migration/art pipeline reject KTX2; Engine runtime architecture mentions AVIF-only albedo while source has KTX2 validation scaffolding. | Confirm whether KTX2 is the approved canonical 3D texture input/runtime container and precisely where transcoding/upload occurs. AVIF remains a 2D/raster format, not a 3D mesh substitute. |
-| FBX/OBJ authoring inputs | Honour War README and manifests list FBX/OBJ as source/intake formats; ART_PIPELINE says FBX/OBJ are not part of the active generation path; migration calls them private authoring/interchange inputs. | Define if these are supported IDE intake formats, archived-only inputs, or excluded. Separate “accepted/preserved” from “conversion adapter implemented” and “runtime-supported”. |
-| SPP schema compatibility | IDE sample contract is `sharnou-project/1`; canonical Honour War manifest is `sharnou-project/2`; IDE compiler emits `sharnou-bytecode/1`. | Define supported producer/consumer versions, migrations, compatibility tests and fail-closed behavior. Do not accept silent v1/v2 substitution. |
-| Product/IDE authority | Existing IDE/Engine/Game documents say IDE is exclusive runtime controller; Engine #94/#119 require Engine direct launch/local workspace and IDE optional. | Adopt Engine #94 direct-launch/product ownership target across the docs and contracts. The actual Engine workbench/runtime remains unqualified until implemented and tested. Existing PRs #133/#136 and #17 are the correction path; review/reconcile them rather than creating duplicates. |
-| Compiler pin/build route | IDE native compiler contract pins `352c65e...`; Engine #88 pins `915ca1...`; Engine source/build route is C++/C++ CLI while Stage0 is Sharnou/PowerShell CLI. | Reconcile the compiler source pin to the correct versioned contract and determine an owned C++-compatible Sharnou route or a separately authorized Sharnou-native Engine port. No external compiler substitution. |
+| DEC-001 — Scene/geometry boundary | OWNER DISPOSITION RECORDED — RESOLVED | glTF/GLB are authored/interchange/bootstrap inputs; validated content is cooked into a versioned Sharnou-native geometry package. Direct final-runtime glTF/GLB delivery is not the policy. |
+| DEC-002 — 3D texture/raster boundary | OWNER DISPOSITION RECORDED — RESOLVED | KTX2 is the canonical 3D texture intake/cook container with explicit Engine validation/transcode/resource/GPU stages; AVIF is for raster/2D/UI and is not a 3D material substitute. |
+| DEC-003 — FBX/OBJ intake | OWNER DISPOSITION RECORDED — RESOLVED | FBX/OBJ are conditional source/interchange intake only when a Sharnou-owned importer is registered and independently qualified. No importer is currently established; no FBX/OBJ runtime delivery. |
+| DEC-004 — SPP project schema | OWNER DISPOSITION RECORDED — RESOLVED | sharnou-project/2 is canonical for new projects; v1 requires explicit deterministic non-destructive migration; unknown major versions reject; no silent coercion. sharnou-bytecode/1 remains separate. |
+| DEC-005 — Engine/IDE authority | OWNER DISPOSITION RECORDED — RESOLVED | Engine #94 governs: SharnouEngine.exe is the required product host, DevAgent Engine-hosted, IDE optional. Runtime remains NOT QUALIFIED until actual evidence. |
+| DEC-006 — Compiler/C++ Engine route | TECHNICAL PROOF GATE — NOT QUALIFIED | Preserve #140 → #88 → #83 → #223 → #224 → #225 → #89 → #76. Resolve through Sharnou-owned tooling; no external compiler substitution. |
+| DEC-007 — DevAgent host/privacy | OWNER DISPOSITION RECORDED — RESOLVED | Engine-hosted subsystem; local/offline use does not require GitHub authorization or signup; no credential/personal-secret prompts. |
 
-The shared canonical file has not changed; the issue is the downstream consumer/project contracts. No asset conversion, policy rewrite, compiler pin change or source migration was made.
+The owner asked that the four proposed DEC-001–DEC-004 dispositions be resolved and fixed. Those exact dispositions are now recorded in the canonical `Docs/ECOSYSTEM-DECISIONS.md` and the dated `Docs/ECOSYSTEM-DECISIONS-2026-12.md`. A decision defines the contract; it does not establish that its importer, migration, texture pipeline or runtime has been implemented or qualified.
+
 
 ## 5. Dependency and qualification graph
 
@@ -190,8 +192,8 @@ flowchart TD
 
 ### 5.1 Existing DGA campaign sequence
 
-- **DGA-0.1R #124:** this audit. Evidence capture is now substantially complete; owner decisions and review remain.
-- **DGA-GFX-0.2 PR #43:** existing deterministic GFX campaign validator/planner. Do not create a duplicate validator. DGA-0.2 universal portfolio adapter work must preserve the specialized GFX validation contract.
+- **DGA-0.1R #124:** four-repository inventory and dependency graph captured; DEC-001–DEC-005 and DEC-007 dispositions recorded. Final report/artifact review remains.
+- **DGA-0.2 issue #229:** new universal ecosystem campaign schema, canonical serializer, DAG/evidence validator and typed workload adapters. This is distinct from **DGA-GFX-0.2 PR #43**, which remains the GFX-specific validator/planner and must be preserved as an adapter. Do not duplicate its specialized rules.
 - **DGA-GFX-0.3 PR #44:** existing append-only journal/checkpoint/restart primitive. It is not an authenticated service boundary.
 - **DGA-GFX-0.4 PR #45:** existing read-only GitHub REST adapter. It does not implement write operations and has not independently downloaded/hashed artifact ZIP contents or completed a live API round-trip qualification.
 - **DGA-GFX-0.5 PRs #46–#50 and #52:** model metadata, tensor-header and tokenizer/search references; they do not establish a local transformer inference runtime. Pinned model/tokenizer/config artifacts remain incomplete/unqualified.
@@ -244,16 +246,17 @@ The Engine must work locally and offline without GitHub authorization. GitHub is
 
 ## 8. Outstanding gates and next action
 
-The technical inventory package is produced, but DGA-0.1R is not accepted/closed because explicit owner decisions and the owner's review of the decision register are still required:
+The four owner-review dispositions have been recorded:
+- DEC-001 through DEC-004: resolved in the normative register.
+- DEC-005 and DEC-007: resolved by the already established Engine #94 and local-first/no-credential product direction.
+- DEC-006 remains a technical proof gate, not a format-policy decision. Its existing Compiler/Engine build sequence remains unchanged.
 
-1. Confirm the runtime scene/geometry representation boundary: glTF/GLB input/container versus Engine-native compiled runtime representation.
-2. Confirm KTX2 3D texture processing/runtime semantics and AVIF raster/2D-only scope.
-3. Confirm FBX/OBJ status as registered source intake versus archived/excluded generation inputs.
-4. Confirm SPP v1/v2 compatibility/migration behavior.
-5. Align legacy IDE-exclusive statements with the already-existing Engine #94 direct-launch / optional-IDE product contract.
-6. Reconcile IDE compiler pin and Engine C++ build route through the existing #83/#88/A4 gates.
+The remaining DGA-0.1R gate is final review of the complete evidence package and its deterministic manifest/schema/migration map on the existing PR #228 branch. Do not claim Windows or full JSON Schema 2020-12 qualification from the static structural checks performed during preparation.
 
-**Next operation:** owner reviews this exact report and the decision register; DGA-0.1R remains `DEFER / OWNER_DECISION_PENDING` until that occurs. The next existing campaign target remains DGA-GFX-0.2 PR #43, but the #124 prerequisite does not allow its portfolio-wide activation until the report/decision register has been reviewed. Independent existing Engine lanes (#101/#102/#106/#97 etc.) remain separately trackable only under their own issue scopes and evidence gates.
+**Next milestone:** DGA-0.2 universal ecosystem campaign contract and validator is now tracked by [Compiler issue #229](https://github.com/Sharnou/Sharnou-Compiler/issues/229). The new issue is not the same as GFX PR #43. PR #43 remains the specialized GFX validator and will be imported via the typed adapter. DGA-0.2 implementation remains PLANNED / NOT STARTED; its exact-head Windows PowerShell acceptance is mandatory.
+
+Independent existing tracks may continue within their own scopes; there is no blanket development stop. Applying patches, invoking build/test processes, autonomous remote writes, merge and release remain blocked by the relevant DGA-0.6/DGA-0.7/security gates.
+
 
 ## 9. Change and test accounting
 
@@ -295,3 +298,35 @@ Provenance and retrieval limits:
 - The remote inventory is complete for the returned open PR/issue pages, branch listings and release endpoint results. The latest-20 workflow list is a bounded recent-history view, not a claim that every historical run was enumerated.
 
 Exact UTF-8 content SHA-256 digests for the report, decision register, tree inventory and remote inventory are stored in `Docs/ECOSYSTEM-BASELINE-2026-12.json`, alongside their Git blob SHAs. Git object identity and SHA-256 content integrity are separate values. SHA-256 is integrity evidence, not an owner signature or approval.
+
+
+## 11. Owner dispositions, universal campaign contract and static checks
+
+### 11.1 Decisions resolved
+
+The normative register and dated snapshot now contain explicit dispositions for DEC-001–DEC-004. DEC-005 and DEC-007 are recorded as resolved. DEC-006 remains an evidence-gated technical issue. Implementation consequences are stated in each decision: native cooked geometry, KTX2 3D texture path, conditional FBX/OBJ importers, and explicit non-destructive sharnou-project/1 to /2 migration.
+
+### 11.2 Universal portfolio campaign artifacts
+
+The existing PR #228 evidence branch now includes:
+- `Docs/ECOSYSTEM-DECISIONS.md` — canonical normative register.
+- `Docs/ECOSYSTEM-DECISIONS-2026-12.md` — dated decision snapshot.
+- `Projects/DevAgent/EcosystemCampaign.v1.json` — universal campaign manifest with four exact repository pins, eleven DGA milestones, seven decisions, GFX/Pixel Art/Hybrid 2.5D/Engine-IDE-Honour War workload adapters and fail-closed global policy.
+- `Schemas/DevAgent/EcosystemCampaign.v1.schema.json` — strict JSON Schema 2020-12 contract with closed objects and bounded identifiers/collections.
+- `Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md` and dated counterpart — explicit lossless mapping from the existing GFX campaign.
+- `Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md` — retained dependency map and independent execution tracks.
+
+### 11.3 Static contract checks performed
+
+- Manifest and schema parse as JSON.
+- A bounded structural pass checked required fields, types, enums, consts, patterns, array bounds, unique values and rejection of undeclared properties.
+- All eleven DGA milestone IDs are unique; all DGA dependencies resolve; deterministic topological ordering succeeds with no cycle.
+- The GFX adapter ID list matches the source campaign's eleven IDs exactly and pins the source manifest blob, source schema blob and PR #43 head.
+- The source GFX campaign's continuous-improvement policy and its physical-GPU gates are explicitly retained.
+- Pixel Art and Hybrid 2.5D each have six separate planned, unqualified milestones.
+
+**Not run:** a full standards-complete JSON Schema 2020-12 implementation, Windows PowerShell 5.1 tests, a live adapter round-trip execution, workflow dispatch, product build, native runtime or GPU capture. Those are part of DGA-0.2/individual runtime acceptance and must not be reported as PASS.
+
+### 11.4 New universal DGA-0.2 tracking record
+
+[Compiler issue #229](https://github.com/Sharnou/Sharnou-Compiler/issues/229) tracks the universal schema/serializer/DAG/evidence validator. It explicitly reuses PR #43 as a GFX-specific adapter rather than duplicating the GFX implementation. It is OPEN / PLANNED / NOT STARTED. Existing PRs #42–#52, #53–#64, #18/#24 and reviewer issue #227 remain retained.
