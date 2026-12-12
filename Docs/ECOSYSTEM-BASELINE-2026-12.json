@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "audit_id": "DGA-0.1R-2026-12-12",
-  "disposition": "EVIDENCE_CAPTURED_OWNER_DECISIONS_PENDING_NOT_ACCEPTED",
+  "disposition": "EVIDENCE_CAPTURED_OWNER_DISPOSITIONS_RECORDED_FINAL_REPORT_REVIEW_PENDING_NOT_ACCEPTED",
   "repository_heads": {
     "Sharnou/Sharnou-Compiler": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
     "Sharnou/Sharnou-IDE": "ae596680806e7534feddd0889150874fb32fee49",
@@ -15,11 +15,11 @@
   "inventory_files": {
     "report": {
       "path": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
-      "blob_after_update": "fd0f80d314836b9278bcd84b4c85018c73c69e35"
+      "blob_after_update": "ef3a58f61e36ef1bb1f139a831cd121de63fa0cd"
     },
     "decisions": {
       "path": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
-      "blob": "3088145f1a0d969d02456acfac58e19df6ecd77c"
+      "blob": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd"
     },
     "full_git_trees": {
       "path": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
@@ -37,6 +37,22 @@
       "branches": 223,
       "releases": 1,
       "default_branch_workflow_runs": 80
+    },
+    "decisions_canonical": {
+      "path": "Docs/ECOSYSTEM-DECISIONS.md",
+      "blob": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd"
+    },
+    "universal_campaign_manifest": {
+      "path": "Projects/DevAgent/EcosystemCampaign.v1.json",
+      "blob": "721ce0f616705b6f2326e324bc863a77554f174c"
+    },
+    "universal_campaign_schema": {
+      "path": "Schemas/DevAgent/EcosystemCampaign.v1.schema.json",
+      "blob": "310f99389e3d63d3940b97f2379f12a69f4caaf3"
+    },
+    "gfx_adapter_migration_map": {
+      "path": "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md",
+      "blob": "c8b2ea978ed3a54ca968f7f801d49aa804743e06"
     }
   },
   "current_totals": {
@@ -49,7 +65,11 @@
     "published_releases": 1,
     "default_branch_workflow_runs": 80,
     "inspected_workflow_runs_for_artifacts": 8,
-    "inspected_workflow_runs_with_zero_artifacts": 8
+    "inspected_workflow_runs_with_zero_artifacts": 8,
+    "dga_0_2_issue": 229,
+    "workload_adapters": 4,
+    "pixel_art_milestones": 6,
+    "hybrid_25d_milestones": 6
   },
   "reused_tracking": {
     "compiler_issues": [
@@ -117,19 +137,24 @@
   },
   "engine_product_host": "SharnouEngine.exe; SharnouDevAgent is an Engine-hosted subsystem; IDE optional",
   "privacy_policy": "Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values. Local mode requires no GitHub auth; optional remote integration uses trusted browser/OS auth.",
-  "next_action": "Owner review of DEC-001 through DEC-006; do not activate DGA-0.2 portfolio-wide until the decision register has been reviewed.",
+  "next_action": "DGA-0.2 universal campaign validator is tracked by Compiler issue #229; implement the deterministic serializer, DAG/evidence validator, and lossless GFX adapter. Keep DGA-0.2 PLANNED/NOT STARTED until its exact-head Windows validation passes. Final review of PR #228 and issue #124 remains open.",
   "integrity": {
     "algorithm": "SHA-256 over exact UTF-8 file bytes; Git blob SHA retained separately",
     "artifacts": {
       "Docs/ECOSYSTEM-BASELINE-2026-12.md": {
-        "git_blob_sha": "fd0f80d314836b9278bcd84b4c85018c73c69e35",
-        "sha256": "738aad792a14f1646ec26a98ef4ac64e861daa7d2f9e39c64503d573a132cdc2",
-        "utf8_byte_length": 26757
+        "git_blob_sha": "ef3a58f61e36ef1bb1f139a831cd121de63fa0cd",
+        "sha256": "2d0b099c5e68c91d6bce067c6ff085d6344c5283b125fb1e861a9a7ed9abcdaa",
+        "utf8_byte_length": 29269
       },
       "Docs/ECOSYSTEM-DECISIONS-2026-12.md": {
-        "git_blob_sha": "3088145f1a0d969d02456acfac58e19df6ecd77c",
-        "sha256": "69e2f269012ce3de06796c179c45880a1c2cfa000116c5d0c5ff0bacb6f31933",
-        "utf8_byte_length": 4984
+        "git_blob_sha": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd",
+        "sha256": "059448d47aad862b1cfa62f2672c8e6dcf3a8bd015c5be8f5368fff1dd57efed",
+        "utf8_byte_length": 7866
+      },
+      "Docs/ECOSYSTEM-DECISIONS.md": {
+        "git_blob_sha": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd",
+        "sha256": "059448d47aad862b1cfa62f2672c8e6dcf3a8bd015c5be8f5368fff1dd57efed",
+        "utf8_byte_length": 7866
       },
       "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json": {
         "git_blob_sha": "ee9ae9024ac3afbe0740af6b9182a025e012babe",
@@ -140,8 +165,42 @@
         "git_blob_sha": "617ba6cb33be41931381ea41c69c734107c2ca64",
         "sha256": "ee826bde22c0bdc1f73e7fd276944cb71ca6e629f491b7e8463094708d44e9eb",
         "utf8_byte_length": 234592
+      },
+      "Projects/DevAgent/EcosystemCampaign.v1.json": {
+        "git_blob_sha": "721ce0f616705b6f2326e324bc863a77554f174c",
+        "sha256": "e9c81442c4edff5d8f82a9f8c095dc4d64ea1b1db053b80e39cc0e3d25f2f53e",
+        "utf8_byte_length": 26435
+      },
+      "Schemas/DevAgent/EcosystemCampaign.v1.schema.json": {
+        "git_blob_sha": "310f99389e3d63d3940b97f2379f12a69f4caaf3",
+        "sha256": "f48bc7bf33b8a231e033be39c10302a2592003286f8642828b5ab9457944fed8",
+        "utf8_byte_length": 19001
+      },
+      "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION-2026-12.md": {
+        "git_blob_sha": "c8b2ea978ed3a54ca968f7f801d49aa804743e06",
+        "sha256": "35d4cdf4af500ecdf703f8753a5ddc851d3721a80845c1a8d7f36015138fabc5",
+        "utf8_byte_length": 6589
+      },
+      "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md": {
+        "git_blob_sha": "c8b2ea978ed3a54ca968f7f801d49aa804743e06",
+        "sha256": "35d4cdf4af500ecdf703f8753a5ddc851d3721a80845c1a8d7f36015138fabc5",
+        "utf8_byte_length": 6589
+      },
+      "Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md": {
+        "git_blob_sha": "eb0f1bb9880728315575970196bb56f818d03e5e",
+        "sha256": "2802139595bd3c63388282ba24c7e219366cace16bec60251ebe5e6e5d5871b4",
+        "utf8_byte_length": 40232
       }
     },
     "note": "SHA-256 values are content-integrity digests, not signatures or owner approval. The index file itself is intentionally not self-hashed."
+  },
+  "owner_decisions": {
+    "DEC-001": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+    "DEC-002": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+    "DEC-003": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+    "DEC-004": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+    "DEC-005": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+    "DEC-006": "TECHNICAL_PROOF_GATE_NOT_QUALIFIED",
+    "DEC-007": "OWNER_DISPOSITION_RECORDED_RESOLVED"
   }
 }
