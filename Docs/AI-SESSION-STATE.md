@@ -1481,3 +1481,12 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Updated `Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json`, baseline report, index and portfolio state. The prior 159 figure is historical and pre-dates issue #229.
 - The current report and remote-inventory Git blob SHAs are recorded in the index. Their SHA-256 digests were not recomputed after this final update and are explicitly marked NOT RECALCULATED; do not reuse earlier hashes for the revised bytes.
 - DGA-0.2 #229 remains PLANNED / NOT STARTED, distinct from GFX PR #43. PR #228 remains OPEN / DRAFT / UNMERGED pending final artifact review.
+
+
+## 2026-12-12 — Coordinated asset/project contract candidates
+
+- Updated existing candidate branches, not default branches: Compiler PR #228 (16 files), Honour War PR #17 (12), IDE PR #7 (5), Engine PR #139 (9).
+- All four candidate `Docs/FileFormats.md` copies are byte-identical at blob `3309d7b41b1b540eef384592673509b9a8a88242`.
+- Honour War IDE coordinator and AVIF policy checker now validate registered source adapters, explicit cook semantics, and SPP v2/v1 migration constraints. IDE README no longer says any format can be accepted or automatically converted.
+- Engine policy script/workflow/docs now distinguish source containers from cooked runtime packages. C++ `AssetFormatPolicy.hpp` remains unchanged and still has the previously recorded source/runtime mismatch.
+- No PowerShell, CI, build, cook, migration or runtime tests were executed. All four PRs remain unmerged; coordinated diff review is required.
