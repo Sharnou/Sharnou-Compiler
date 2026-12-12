@@ -1,0 +1,109 @@
+{
+  "schema_version": "1.0",
+  "audit_id": "DGA-0.1R-2026-12-12",
+  "disposition": "EVIDENCE_CAPTURED_OWNER_DECISIONS_PENDING_NOT_ACCEPTED",
+  "repository_heads": {
+    "Sharnou/Sharnou-Compiler": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+    "Sharnou/Sharnou-IDE": "ae596680806e7534feddd0889150874fb32fee49",
+    "Sharnou/Sharnou-Engine": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+    "Sharnou/Honour-War": "6608c5607e187f05b39b198eeb595c2e89af595b"
+  },
+  "inventory_files": {
+    "report": {
+      "path": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+      "blob_after_update": "4c3da67d0f3747de7fb47d9d6c44d8471c437e6e"
+    },
+    "decisions": {
+      "path": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+      "blob": "3088145f1a0d969d02456acfac58e19df6ecd77c"
+    },
+    "full_git_trees": {
+      "path": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
+      "blob": "3e1b4b488d6645f2ea0e09a13f0489c22fc988b0",
+      "entries": 380,
+      "blobs": 294,
+      "truncated": false
+    },
+    "open_remote_inventory": {
+      "path": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
+      "blob": "2a9c9ace8d0231e7d1cc4815dc3b9f65c9b409bf",
+      "open_prs": 145,
+      "draft_prs": 124,
+      "open_issues": 157
+    }
+  },
+  "current_totals": {
+    "tree_entries": 380,
+    "tracked_blobs": 294,
+    "open_prs": 145,
+    "open_draft_prs": 124,
+    "open_issues": 157
+  },
+  "reused_tracking": {
+    "compiler_issues": [
+      14,
+      124,
+      131,
+      132
+    ],
+    "reviewer_issue": 227,
+    "engine_issues": [
+      3,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      140
+    ],
+    "ide_issues": [
+      4,
+      5,
+      6
+    ],
+    "honour_war_issue": 16,
+    "compiler_dga_prs": [
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      52,
+      54,
+      55,
+      57,
+      59,
+      60,
+      62,
+      63
+    ]
+  },
+  "engine_product_host": "SharnouEngine.exe; SharnouDevAgent is an Engine-hosted subsystem; IDE optional",
+  "privacy_policy": "Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values. Local mode requires no GitHub auth; optional remote integration uses trusted browser/OS auth.",
+  "next_action": "Owner review of DEC-001 through DEC-006; do not activate DGA-0.2 portfolio-wide until the decision register has been reviewed."
+}
