@@ -326,7 +326,7 @@ Add-RClaim -Id 'EXECUTION-BOUNDARY' -Disposition $executionDisposition -Evidence
 $strictSource = ($moduleText -match 'System\.Text\.Json\.JsonDocument') -and
     ($moduleText -match 'JsonCommentHandling\]::Disallow') -and
     ($moduleText -match 'AllowTrailingCommas\s*=\s*\$false') -and
-    ($moduleText -match 'UTF8Encoding\(\$false,\s*\$true\)')
+    ($moduleText.Contains('UTF8Encoding($false, $true)') -or $moduleText.Contains('UTF8Encoding($false,$true)'))
 $strictTests = ($testText -match 'duplicate exact JSON property') -and
     ($testText -match 'Unicode escape') -and
     ($testText -match 'case-distinct JSON member names') -and
