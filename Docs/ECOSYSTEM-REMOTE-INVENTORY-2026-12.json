@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "audit": "DGA-0.1R-2026-12-12-live-refresh-with-branches-releases-workflows",
+  "audit": "DGA-0.1R-2026-12-12-issue-229-postcreation-refresh",
   "mode": "READ_ONLY_OPEN_REMOTE_WORK_INVENTORY",
   "fetched_state": "complete",
   "repositories": [
@@ -8,7 +8,7 @@
       "repo": "Sharnou/Sharnou-Compiler",
       "open_pr_count": 128,
       "draft_pr_count": 115,
-      "open_issue_count": 79,
+      "open_issue_count": 80,
       "pull_requests": [
         {
           "number": 228,
@@ -1677,6 +1677,14 @@
       ],
       "issues": [
         {
+          "number": 229,
+          "title": "DGA-0.2 — Universal Ecosystem Campaign Schema, Deterministic DAG and Evidence Validator",
+          "state": "open",
+          "updated_at": "2026-12-12T11:47:04Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/229"
+        },
+        {
           "number": 227,
           "title": "DGA-0.8R — Separately Implemented Sharnou Independent Review Agent",
           "state": "open",
@@ -2111,7 +2119,7 @@
           "number": 124,
           "title": "DGA-0.1R — Four-Repository Ecosystem Baseline and Contract Reconciliation",
           "state": "open",
-          "updated_at": "2026-12-12T10:18:27Z",
+          "updated_at": "2026-12-12T11:54:17Z",
           "labels": [],
           "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/124"
         },
@@ -2458,7 +2466,7 @@
           "number": 14,
           "title": "Build SharnouDevAgent as a native autonomous development system",
           "state": "open",
-          "updated_at": "2026-12-12T10:18:29Z",
+          "updated_at": "2026-12-12T11:53:41Z",
           "labels": [
             {
               "name": "enhancement",
@@ -3635,7 +3643,7 @@
           "number": 5,
           "title": "SIES-IDE-0.1 — Exact-Head Source and Capability Inventory (Read-Only)",
           "state": "open",
-          "updated_at": "2026-12-09T18:08:27Z",
+          "updated_at": "2026-12-12T11:53:45Z",
           "labels": [],
           "html_url": "https://github.com/Sharnou/Sharnou-IDE/issues/5"
         },
@@ -4555,7 +4563,7 @@
           "number": 72,
           "title": "GFX-0.4 — Production KTX2/AVIF Intake and Asynchronous Asset-to-GPU Streaming (BLOCKED)",
           "state": "open",
-          "updated_at": "2026-12-11T13:20:12Z",
+          "updated_at": "2026-12-12T11:53:48Z",
           "labels": [],
           "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/72"
         },
@@ -4579,7 +4587,7 @@
           "number": 69,
           "title": "GFX-0.1 — Renderer/Asset Baseline and Visual Acceptance Contract (READY)",
           "state": "open",
-          "updated_at": "2026-12-11T21:50:23Z",
+          "updated_at": "2026-12-12T11:53:46Z",
           "labels": [],
           "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/69"
         },
@@ -5275,7 +5283,7 @@
           "number": 16,
           "title": "SIES-HW-0 — Honour War Runtime Contract, Asset Policy and Build-Provenance Reconciliation",
           "state": "open",
-          "updated_at": "2026-12-02T09:18:28Z",
+          "updated_at": "2026-12-12T11:53:43Z",
           "labels": [],
           "html_url": "https://github.com/Sharnou/Honour-War/issues/16"
         },
@@ -5582,7 +5590,7 @@
   "totals": {
     "open_pull_requests": 145,
     "open_draft_pull_requests": 124,
-    "open_issues": 159
+    "open_issues": 160
   },
   "collection_notes": {
     "retrieved_on": "2026-12-12",
@@ -5593,7 +5601,8 @@
       "PR base/head commit identities are recorded; ahead/behind ancestry counts were not computed for every open PR.",
       "Exact connector build/version and retrieval minute are not exposed by the integration."
     ],
-    "rule": "Where payload or ancestry evidence is absent, record NOT_DOWNLOADED or NOT_COMPUTED; do not infer a PASS."
+    "rule": "Where payload or ancestry evidence is absent, record NOT_DOWNLOADED or NOT_COMPUTED; do not infer a PASS.",
+    "post_snapshot_change": "Issue #229 was created after the original DGA-0.1R open-issue snapshot; this refresh incorporates it. No other new issue or PR was created in this continuation."
   },
   "workflow_artifact_inspection": {
     "inspected_on": "2026-12-12",
@@ -5681,5 +5690,6 @@
       }
     ],
     "result": "All eight inspected runs returned zero workflow artifacts. No artifact ID or artifact digest exists for these selected run records; binary output therefore cannot be independently reviewed from an artifact download."
-  }
+  },
+  "fetch_context": {}
 }
