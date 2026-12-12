@@ -1,0 +1,2721 @@
+{
+  "schema_version": "1.0",
+  "audit": "DGA-0.1R-2026-12-12",
+  "mode": "READ_ONLY",
+  "note": "Complete recursive Git tree inventory for all four frozen default-branch heads. Each tree response reported truncated=false.",
+  "repositories": [
+    {
+      "repository": "Sharnou/Sharnou-Compiler",
+      "branch": "Sharnou-Compiler",
+      "commit": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+      "tree_sha": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+      "truncated": false,
+      "entry_count": 37,
+      "blob_count": 29,
+      "tree_count": 8,
+      "entries": [
+        {
+          "path": ".gitattributes",
+          "type": "blob",
+          "object_sha": "3dbce6b069ac2c82e8304627ba2e8df701addb9f",
+          "size_bytes": 314,
+          "mode": "100644"
+        },
+        {
+          "path": ".github",
+          "type": "tree",
+          "object_sha": "83bc7f365ec671c3f63c6737dcca603964d26f28",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": ".github/workflows",
+          "type": "tree",
+          "object_sha": "4b162896a35b0f7ccfe84307d9f24ad449485740",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": ".github/workflows/stage7a-control-flow.yml",
+          "type": "blob",
+          "object_sha": "2b982f0165495854b52d346637e457932a5b0271",
+          "size_bytes": 1127,
+          "mode": "100644"
+        },
+        {
+          "path": ".gitignore",
+          "type": "blob",
+          "object_sha": "93a72253245b8e265537c407c43b61895246c045",
+          "size_bytes": 176,
+          "mode": "100644"
+        },
+        {
+          "path": "AGENTS.md",
+          "type": "blob",
+          "object_sha": "e8e16c599b43105e4a586cb64e09f0b4f8cfc38f",
+          "size_bytes": 1240,
+          "mode": "100644"
+        },
+        {
+          "path": "AI_START_HERE.md",
+          "type": "blob",
+          "object_sha": "66f0e623b89e1bdb43da67c5bd60c32e9b825c59",
+          "size_bytes": 7345,
+          "mode": "100644"
+        },
+        {
+          "path": "Build.ps1",
+          "type": "blob",
+          "object_sha": "9e529e491167db17df37e2ea5fc705253ba9cc0a",
+          "size_bytes": 1781,
+          "mode": "100644"
+        },
+        {
+          "path": "Dev.ps1",
+          "type": "blob",
+          "object_sha": "4c001d6c692b43906f57e4478be060bb198e4f57",
+          "size_bytes": 1268,
+          "mode": "100644"
+        },
+        {
+          "path": "Docs",
+          "type": "tree",
+          "object_sha": "29f832ad7bfaee955f40fdcb344c30fab1e2c4d0",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Docs/AI-DEVELOPMENT-PLAN.md",
+          "type": "blob",
+          "object_sha": "38f04acb2a0fa0be8322d26aa9463e86391bbb82",
+          "size_bytes": 40298,
+          "mode": "100644"
+        },
+        {
+          "path": "Docs/AI-ISSUE-REGISTER.md",
+          "type": "blob",
+          "object_sha": "d552f679644d149de6c7ec583ba48e673a71e0d6",
+          "size_bytes": 79824,
+          "mode": "100644"
+        },
+        {
+          "path": "Docs/AI-SESSION-STATE.md",
+          "type": "blob",
+          "object_sha": "cb45a627e4c6885fffd19d240af7e4588e5a35fb",
+          "size_bytes": 209307,
+          "mode": "100644"
+        },
+        {
+          "path": "Docs/FileFormats.md",
+          "type": "blob",
+          "object_sha": "8947f4f3b0231a9662cc45dcfd4263f3a700a98f",
+          "size_bytes": 6930,
+          "mode": "100644"
+        },
+        {
+          "path": "Docs/Renderer-Roadmap-3D-MMORPG.md",
+          "type": "blob",
+          "object_sha": "829d0f0edf9786f28bdd0313ddd832a32793fe99",
+          "size_bytes": 18894,
+          "mode": "100644"
+        },
+        {
+          "path": "Docs/SHARNOU-DEVAGENT-AUTONOMOUS-ARCHITECTURE.md",
+          "type": "blob",
+          "object_sha": "24d0b9740c68de29570e1301eaf301abfdc75e2e",
+          "size_bytes": 20793,
+          "mode": "100644"
+        },
+        {
+          "path": "Examples",
+          "type": "tree",
+          "object_sha": "79c86622ca35a8c593a4d0810fba2b842d60709a",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Examples/ControlFlow",
+          "type": "tree",
+          "object_sha": "5fe84d4ace4408521c0412d324664c5cfa55cdf9",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Examples/ControlFlow/ComparisonPrecedence.sharnou",
+          "type": "blob",
+          "object_sha": "ae21a1cb764d7392998247ca359a709dc2a50e68",
+          "size_bytes": 129,
+          "mode": "100644"
+        },
+        {
+          "path": "Examples/ControlFlow/Comparisons.sharnou",
+          "type": "blob",
+          "object_sha": "509491756b473daf5f2ed8316a6835f24572e555",
+          "size_bytes": 110,
+          "mode": "100644"
+        },
+        {
+          "path": "Examples/ControlFlow/FunctionControlFlow.sharnou",
+          "type": "blob",
+          "object_sha": "c75f9d825b1b8f818ac51d307c5a2fd20f172ef2",
+          "size_bytes": 341,
+          "mode": "100644"
+        },
+        {
+          "path": "Examples/ControlFlow/IfElse.sharnou",
+          "type": "blob",
+          "object_sha": "dc4d00ecfa1c12d674d040dbeaa201ac9869313f",
+          "size_bytes": 242,
+          "mode": "100644"
+        },
+        {
+          "path": "Examples/ControlFlow/NestedControlFlow.sharnou",
+          "type": "blob",
+          "object_sha": "ad879eee9b3408763180377b146a386f1a18e590",
+          "size_bytes": 348,
+          "mode": "100644"
+        },
+        {
+          "path": "Examples/ControlFlow/SignedComparisonEdges.sharnou",
+          "type": "blob",
+          "object_sha": "3d5ec56439699204e2185e0cda7d1e3f94ea52b9",
+          "size_bytes": 334,
+          "mode": "100644"
+        },
+        {
+          "path": "Examples/ControlFlow/WhileFalse.sharnou",
+          "type": "blob",
+          "object_sha": "0b67116f4beacef93c4c0de67b41e28f85cb9898",
+          "size_bytes": 141,
+          "mode": "100644"
+        },
+        {
+          "path": "Examples/ControlFlow/WhileLoop.sharnou",
+          "type": "blob",
+          "object_sha": "f9246c81e5924b380da97e26f726c60bd6b858bf",
+          "size_bytes": 130,
+          "mode": "100644"
+        },
+        {
+          "path": "README.md",
+          "type": "blob",
+          "object_sha": "e649be010bbf437b3de79954ac706fec58b581b9",
+          "size_bytes": 6412,
+          "mode": "100644"
+        },
+        {
+          "path": "Readme2.txt",
+          "type": "blob",
+          "object_sha": "2c47f595aba8a118d5181c36003183ea1e4b5c70",
+          "size_bytes": 40777,
+          "mode": "100644"
+        },
+        {
+          "path": "Run.ps1",
+          "type": "blob",
+          "object_sha": "0973fa59313c9ca84e3eff0ab504f012ec66b035",
+          "size_bytes": 1978,
+          "mode": "100644"
+        },
+        {
+          "path": "Stage0",
+          "type": "tree",
+          "object_sha": "81fbd4f70b939e71ff16083d850a443323b44088",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Stage0/SharnouCompiler.ps1",
+          "type": "blob",
+          "object_sha": "ee01ef77b068df5d149934fbf463c43b34c54bf3",
+          "size_bytes": 128129,
+          "mode": "100644"
+        },
+        {
+          "path": "Test.ps1",
+          "type": "blob",
+          "object_sha": "699eb04aefdf1149aa5807107ce351f8c2aae676",
+          "size_bytes": 456,
+          "mode": "100644"
+        },
+        {
+          "path": "Tests",
+          "type": "tree",
+          "object_sha": "f44813f902c68abfbfd290b864ef5326be52d257",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Tests/Test-Stage7A.ps1",
+          "type": "blob",
+          "object_sha": "80d8df1c9a6da7c8fb6f2b414c2929f07ba44804",
+          "size_bytes": 12261,
+          "mode": "100644"
+        },
+        {
+          "path": "Tests/Validate-NC3B4C322B4Evidence.py",
+          "type": "blob",
+          "object_sha": "8efc4bd9b285c2cba905b27bf5570da56a3ea810",
+          "size_bytes": 5795,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools",
+          "type": "tree",
+          "object_sha": "be56d1fdbf988c1f110d8f70ceb2a65a2ad0bfa3",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Tools/SharnouPEVerify.ps1",
+          "type": "blob",
+          "object_sha": "3606b57920043882a2277ad41fd0e0578156944a",
+          "size_bytes": 14243,
+          "mode": "100644"
+        }
+      ]
+    },
+    {
+      "repository": "Sharnou/Sharnou-IDE",
+      "branch": "main",
+      "commit": "ae596680806e7534feddd0889150874fb32fee49",
+      "tree_sha": "ae596680806e7534feddd0889150874fb32fee49",
+      "truncated": false,
+      "entry_count": 33,
+      "blob_count": 23,
+      "tree_count": 10,
+      "entries": [
+        {
+          "path": ".gitattributes",
+          "type": "blob",
+          "object_sha": "3dbce6b069ac2c82e8304627ba2e8df701addb9f",
+          "size_bytes": 314,
+          "mode": "100644"
+        },
+        {
+          "path": ".github",
+          "type": "tree",
+          "object_sha": "88c101647ed07986e39945675534938e37749d36",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": ".github/workflows",
+          "type": "tree",
+          "object_sha": "652090f2b2a7a59c9c800afa81ea4a743ec9289d",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": ".github/workflows/sharnou-ide-policy.yml",
+          "type": "blob",
+          "object_sha": "4773b0902187a2b0683745fd15ac2bf4753877e0",
+          "size_bytes": 1058,
+          "mode": "100644"
+        },
+        {
+          "path": ".gitignore",
+          "type": "blob",
+          "object_sha": "93a72253245b8e265537c407c43b61895246c045",
+          "size_bytes": 176,
+          "mode": "100644"
+        },
+        {
+          "path": "Docs",
+          "type": "tree",
+          "object_sha": "223bd7719e8dc8bc8b2cb93fd5369438abf22265",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Docs/FileFormats.md",
+          "type": "blob",
+          "object_sha": "8947f4f3b0231a9662cc45dcfd4263f3a700a98f",
+          "size_bytes": 6930,
+          "mode": "100644"
+        },
+        {
+          "path": "Launch-SharnouIDE.ps1",
+          "type": "blob",
+          "object_sha": "55941236f7011146a48d9d91e507e03f576527f3",
+          "size_bytes": 641,
+          "mode": "100644"
+        },
+        {
+          "path": "README.md",
+          "type": "blob",
+          "object_sha": "c261998f32dab58bfa4ef16e5dc59ce30fe5ada1",
+          "size_bytes": 4694,
+          "mode": "100644"
+        },
+        {
+          "path": "architecture",
+          "type": "tree",
+          "object_sha": "d2f5d389a5cb8f2744ea229a53b35811009712f0",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "architecture/UNIVERSAL_ASSET_AUTOMATION.md",
+          "type": "blob",
+          "object_sha": "94928015371cc5892321fad8b84204f4cdfd388a",
+          "size_bytes": 4339,
+          "mode": "100644"
+        },
+        {
+          "path": "ci",
+          "type": "tree",
+          "object_sha": "d2b5d0017eb0b53ab89b88418b0773f27f700102",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "ci/sharnou-avif-policy.ps1",
+          "type": "blob",
+          "object_sha": "694c5dd49aa74f61a166970a28723a678d10f4ae",
+          "size_bytes": 804,
+          "mode": "100644"
+        },
+        {
+          "path": "ci/sharnou-ide-policy.ps1",
+          "type": "blob",
+          "object_sha": "50175c1128eaf494c39503f65a1b06e4d66c9ecd",
+          "size_bytes": 2092,
+          "mode": "100644"
+        },
+        {
+          "path": "ci/test-sharnou-compiler-bridge.ps1",
+          "type": "blob",
+          "object_sha": "bb2ef499f6a0bf46ba99ff72651d747e1fbb07a1",
+          "size_bytes": 5175,
+          "mode": "100644"
+        },
+        {
+          "path": "ci/test-sharnou-ide-paths.ps1",
+          "type": "blob",
+          "object_sha": "c448475ed87a4b05e3cd631fb7deb2c73f588b2b",
+          "size_bytes": 3790,
+          "mode": "100644"
+        },
+        {
+          "path": "engine",
+          "type": "tree",
+          "object_sha": "b909ef7fa756b04ab8da9edd08bacf6a0d4e1a8d",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "engine/sharnou-engine.contract.json",
+          "type": "blob",
+          "object_sha": "a6fae83ba8652c2607f9ab67c0203b66bb9c4c2d",
+          "size_bytes": 2651,
+          "mode": "100644"
+        },
+        {
+          "path": "project",
+          "type": "tree",
+          "object_sha": "40826b4b68407eb4d5b994f1c61a82f04550e042",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "project/honour-war.canonical.json",
+          "type": "blob",
+          "object_sha": "23a51fd13d4f696e1b24c604b53ca836ae1fe82a",
+          "size_bytes": 897,
+          "mode": "100644"
+        },
+        {
+          "path": "project/honour-war.sharnou.integration.json",
+          "type": "blob",
+          "object_sha": "be32397b004542a35e439ce20e68024c9033a16d",
+          "size_bytes": 1151,
+          "mode": "100644"
+        },
+        {
+          "path": "project/main.spp",
+          "type": "blob",
+          "object_sha": "fd9d1dc160280641c0f36e51cf4ef0a802a418c2",
+          "size_bytes": 141,
+          "mode": "100644"
+        },
+        {
+          "path": "protocol",
+          "type": "tree",
+          "object_sha": "851cfc776132152ac7ee625e5b7f046c10804cca",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "protocol/honour-war.spp.json",
+          "type": "blob",
+          "object_sha": "31cb4666202c94d8b20a49fcdc9471bb4fe64764",
+          "size_bytes": 1303,
+          "mode": "100644"
+        },
+        {
+          "path": "src",
+          "type": "tree",
+          "object_sha": "c2b001ac72bef17275c9d9c45dd64f99e3f470d2",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "src/Compile-Spp.ps1",
+          "type": "blob",
+          "object_sha": "7ed97ebdb58abde78571e470e5a7ac6d5e8344fd",
+          "size_bytes": 4582,
+          "mode": "100644"
+        },
+        {
+          "path": "src/Convert-All-IDE-Projects.ps1",
+          "type": "blob",
+          "object_sha": "fba9783601f631cfb917ebd3b6b76253d785101c",
+          "size_bytes": 2473,
+          "mode": "100644"
+        },
+        {
+          "path": "src/Convert-To-SharnouProject.ps1",
+          "type": "blob",
+          "object_sha": "70494eb89831e60995c61e823653a641f373f09b",
+          "size_bytes": 1728,
+          "mode": "100644"
+        },
+        {
+          "path": "src/EngineBridge.ps1",
+          "type": "blob",
+          "object_sha": "f9c3df4e4b45bbf29e209f1941d9764d2e22f2cf",
+          "size_bytes": 4464,
+          "mode": "100644"
+        },
+        {
+          "path": "src/SharnouIDE.ps1",
+          "type": "blob",
+          "object_sha": "a56104e0b8812b94babdcd9a0d6193a443c3cb9b",
+          "size_bytes": 6842,
+          "mode": "100644"
+        },
+        {
+          "path": "toolchain",
+          "type": "tree",
+          "object_sha": "7cef9463fd92cf030475743d11f5d8df4c19c627",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "toolchain/Invoke-SharnouCompiler.ps1",
+          "type": "blob",
+          "object_sha": "785e35240e8338433622678332dc2f958b3172a3",
+          "size_bytes": 8777,
+          "mode": "100644"
+        },
+        {
+          "path": "toolchain/sharnou-compiler.contract.json",
+          "type": "blob",
+          "object_sha": "6994061d5966c65a9257aac8b1796a3af4d1ec18",
+          "size_bytes": 1534,
+          "mode": "100644"
+        }
+      ]
+    },
+    {
+      "repository": "Sharnou/Sharnou-Engine",
+      "branch": "main",
+      "commit": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+      "tree_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+      "truncated": false,
+      "entry_count": 63,
+      "blob_count": 45,
+      "tree_count": 18,
+      "entries": [
+        {
+          "path": ".gitattributes",
+          "type": "blob",
+          "object_sha": "3dbce6b069ac2c82e8304627ba2e8df701addb9f",
+          "size_bytes": 314,
+          "mode": "100644"
+        },
+        {
+          "path": ".github",
+          "type": "tree",
+          "object_sha": "bf02ad40854e3a0c1488ac99ee0ff84ae0669f26",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": ".github/workflows",
+          "type": "tree",
+          "object_sha": "189ccb1c920bc39d130cc3144d33f09997521f40",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": ".github/workflows/dg-0-2b4-iunknown-blob.yml",
+          "type": "blob",
+          "object_sha": "de58d036adfbfa7c6c0bd13f995f45acee37c329",
+          "size_bytes": 3218,
+          "mode": "100644"
+        },
+        {
+          "path": ".github/workflows/windows-build.yml",
+          "type": "blob",
+          "object_sha": "91e7618babff8269b8f541908761dffc68e87344",
+          "size_bytes": 2140,
+          "mode": "100644"
+        },
+        {
+          "path": ".gitignore",
+          "type": "blob",
+          "object_sha": "2f36b58c1d39a6892c6e6656949e5ef0cc2708b1",
+          "size_bytes": 477,
+          "mode": "100644"
+        },
+        {
+          "path": "ATTRIBUTION.md",
+          "type": "blob",
+          "object_sha": "e4b045a5ab6fc0480d694fb5ad052825a55231ce",
+          "size_bytes": 643,
+          "mode": "100644"
+        },
+        {
+          "path": "Docs",
+          "type": "tree",
+          "object_sha": "223bd7719e8dc8bc8b2cb93fd5369438abf22265",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Docs/FileFormats.md",
+          "type": "blob",
+          "object_sha": "8947f4f3b0231a9662cc45dcfd4263f3a700a98f",
+          "size_bytes": 6930,
+          "mode": "100644"
+        },
+        {
+          "path": "README.md",
+          "type": "blob",
+          "object_sha": "3aef1aea4e70cdba6e0b513e32a2c3999911727f",
+          "size_bytes": 1990,
+          "mode": "100644"
+        },
+        {
+          "path": "SHARNOU_IDE_INTEGRATION.json",
+          "type": "blob",
+          "object_sha": "ccf881f1e76621372a9bb6d2e904308fc2b68f6e",
+          "size_bytes": 1516,
+          "mode": "100644"
+        },
+        {
+          "path": "assets",
+          "type": "tree",
+          "object_sha": "f76022ebe322d39ae876d1336801360ca8ab09de",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/branding",
+          "type": "tree",
+          "object_sha": "c9e99913ee42d84558c72218a63e294f68ee88d1",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/branding/SHARNOU_ENGINE_LOGO_LOCK.md",
+          "type": "blob",
+          "object_sha": "de31e086795b0c8f6a224d192b4f09cd8e65b9a8",
+          "size_bytes": 922,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/textures",
+          "type": "tree",
+          "object_sha": "acf1a63e5ca32b1919a2b6dca59aa8f9fcf24adc",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/textures/README.md",
+          "type": "blob",
+          "object_sha": "3bf6bc74e9f34cda077f85e2db2a639ccb409df0",
+          "size_bytes": 1227,
+          "mode": "100644"
+        },
+        {
+          "path": "docs",
+          "type": "tree",
+          "object_sha": "ccf2993f044105e1745496f357e4df1b8e91c8ed",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "docs/DG_0_2B_1_PRIMITIVE_TYPES_LAYOUT.md",
+          "type": "blob",
+          "object_sha": "cf3394c7e39a82085262bef5097e79f103ea063e",
+          "size_bytes": 10559,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/Implementation",
+          "type": "tree",
+          "object_sha": "1f6a182efd8ade5dceb55d5c202bbb6de1b512a8",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "docs/Implementation/REA6.1B.3-B3-0-RE-C-Technical-Case-Adjudication.md",
+          "type": "blob",
+          "object_sha": "3c61b31444931f66cdb6d14636950e62834295f1",
+          "size_bytes": 8915,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/NEXT_STAGE_GPU_STREAMING.md",
+          "type": "blob",
+          "object_sha": "c5bb289ed12ab6f6b9b9bf534a5b32f03a4e3e51",
+          "size_bytes": 2798,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/RUNTIME_ARCHITECTURE.md",
+          "type": "blob",
+          "object_sha": "0cd72630ac0f7f67f6daa4d8f8c395020e8c1676",
+          "size_bytes": 2383,
+          "mode": "100644"
+        },
+        {
+          "path": "src",
+          "type": "tree",
+          "object_sha": "6e6120e3ffaab395cccc1bb769a472622e43b246",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "src/RuntimeSelfTest.cpp",
+          "type": "blob",
+          "object_sha": "72e1618ebcfde50a2e5f0559c0ddc6c953565cca",
+          "size_bytes": 7762,
+          "mode": "100644"
+        },
+        {
+          "path": "src/SharnouEngine.cpp",
+          "type": "blob",
+          "object_sha": "41eed35c2f676d9e65d2b7184718728264ea1243",
+          "size_bytes": 25612,
+          "mode": "100644"
+        },
+        {
+          "path": "src/asset",
+          "type": "tree",
+          "object_sha": "e56d2abfb30c03ee93b9cfeac0537508614beca7",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "src/asset/AssetFormatPolicy.hpp",
+          "type": "blob",
+          "object_sha": "a1658e7614c843c747d2848bf8cccca0b5f6fa3a",
+          "size_bytes": 1792,
+          "mode": "100644"
+        },
+        {
+          "path": "src/asset/Ktx2Container.hpp",
+          "type": "blob",
+          "object_sha": "1f30613e3252d4a0c162014f4cbfb171139d809f",
+          "size_bytes": 1774,
+          "mode": "100644"
+        },
+        {
+          "path": "src/asset/RuntimeAssetIntake.hpp",
+          "type": "blob",
+          "object_sha": "3c013744c5f43dc1fa59dc939826d00fe154119e",
+          "size_bytes": 4642,
+          "mode": "100644"
+        },
+        {
+          "path": "src/gameplay",
+          "type": "tree",
+          "object_sha": "68a8304906877765bfbc2cb553e812969009d648",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "src/gameplay/CharacterMotor.hpp",
+          "type": "blob",
+          "object_sha": "7310a5bea4fbc7b6645e3ebd393b35f10885e41b",
+          "size_bytes": 889,
+          "mode": "100644"
+        },
+        {
+          "path": "src/net",
+          "type": "tree",
+          "object_sha": "d536b84c4fc8cae1b615a4f988db7b727f2e386e",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "src/net/MMOShardRuntime.hpp",
+          "type": "blob",
+          "object_sha": "f21bf7728f186a4224a426ce3ba2a9a81933561f",
+          "size_bytes": 2273,
+          "mode": "100644"
+        },
+        {
+          "path": "src/render",
+          "type": "tree",
+          "object_sha": "d98d776c5f13e0151085977937b314dbefcfef92",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "src/render/FrustumLOD.hpp",
+          "type": "blob",
+          "object_sha": "55fb0adf45fd27eab47167aab770caa4fc8b9c6e",
+          "size_bytes": 1092,
+          "mode": "100644"
+        },
+        {
+          "path": "src/render/GpuDrivenScene.hpp",
+          "type": "blob",
+          "object_sha": "bf765519e72b64d3902101432aa14b7202dc156d",
+          "size_bytes": 6058,
+          "mode": "100644"
+        },
+        {
+          "path": "src/render/GpuHiZPyramid.hpp",
+          "type": "blob",
+          "object_sha": "4d79f04ea59776880b2aebf7bb2b0a3d58a03905",
+          "size_bytes": 5868,
+          "mode": "100644"
+        },
+        {
+          "path": "src/render/GpuSkinning.hpp",
+          "type": "blob",
+          "object_sha": "10c0664dad414a8c1739d3764db6448f9ee2a69a",
+          "size_bytes": 734,
+          "mode": "100644"
+        },
+        {
+          "path": "src/render/GpuTimestampProfiler.hpp",
+          "type": "blob",
+          "object_sha": "428e82fe722b2aea81fdded2a22732b4768d4dc9",
+          "size_bytes": 2154,
+          "mode": "100644"
+        },
+        {
+          "path": "src/render/HiZOcclusion.hpp",
+          "type": "blob",
+          "object_sha": "e06fe9b1a03a3e71d714cec64e04b379212079f4",
+          "size_bytes": 1916,
+          "mode": "100644"
+        },
+        {
+          "path": "src/render/MaterialBatcher.hpp",
+          "type": "blob",
+          "object_sha": "da7953de00a6f9bfa8babf1aba17da6ac538eea0",
+          "size_bytes": 635,
+          "mode": "100644"
+        },
+        {
+          "path": "src/render/ProductionGpuVisibility.hpp",
+          "type": "blob",
+          "object_sha": "bd85476c98f411f9f4ac41e9e678457243aecd20",
+          "size_bytes": 7141,
+          "mode": "100644"
+        },
+        {
+          "path": "src/render/RenderFrameGraph.hpp",
+          "type": "blob",
+          "object_sha": "d8d151abe8767cb3a2d2e247c5f9b2da5a820c10",
+          "size_bytes": 1890,
+          "mode": "100644"
+        },
+        {
+          "path": "src/render/ShadowCulling.hpp",
+          "type": "blob",
+          "object_sha": "c4ca449f4712fb432425438dbdc0b9c10b417ef5",
+          "size_bytes": 540,
+          "mode": "100644"
+        },
+        {
+          "path": "src/render/TransientGpuAllocator.hpp",
+          "type": "blob",
+          "object_sha": "e3a224273d3a1d7ad8ecdb4212d86868e9b4c222",
+          "size_bytes": 756,
+          "mode": "100644"
+        },
+        {
+          "path": "src/runtime",
+          "type": "tree",
+          "object_sha": "11dafcb7f45cdbed2b6383fab73c8d3fa7c31e2e",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "src/runtime/RuntimeStack.hpp",
+          "type": "blob",
+          "object_sha": "afbcb72f4626c2076ff86f8c707f57afda263c6a",
+          "size_bytes": 8769,
+          "mode": "100644"
+        },
+        {
+          "path": "src/server",
+          "type": "tree",
+          "object_sha": "61201410146fb6bf5579d8d428aeffcefe78b33e",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "src/server/SharnouServer.cpp",
+          "type": "blob",
+          "object_sha": "1d574e2975234273c64750e357d6055d4a58854a",
+          "size_bytes": 834,
+          "mode": "100644"
+        },
+        {
+          "path": "src/world",
+          "type": "tree",
+          "object_sha": "62d54be246dedfab69f9afe578dfd6a1c79fd5e3",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "src/world/AsyncWorldStreaming.hpp",
+          "type": "blob",
+          "object_sha": "f620f190fd78482a41d4384af63a9113211d2432",
+          "size_bytes": 3474,
+          "mode": "100644"
+        },
+        {
+          "path": "src/world/StreamingUploadQueue.hpp",
+          "type": "blob",
+          "object_sha": "6e843479c13b269036a93435a151fb14a1cdfb12",
+          "size_bytes": 1055,
+          "mode": "100644"
+        },
+        {
+          "path": "toolchain",
+          "type": "tree",
+          "object_sha": "c99dff71f46474d966f9f9e35ae1bc8a56f43d75",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "toolchain/build-sharnou-engine.ps1",
+          "type": "blob",
+          "object_sha": "506b9595b817e90e5ba48b12d05fcd3d90451547",
+          "size_bytes": 2403,
+          "mode": "100644"
+        },
+        {
+          "path": "toolchain/capture-dg-0.2b4-iunknown-blob.ps1",
+          "type": "blob",
+          "object_sha": "c4813ebafdc6b0daf1dbc0634d41c2257236be59",
+          "size_bytes": 53541,
+          "mode": "100644"
+        },
+        {
+          "path": "toolchain/capture-dg-0.2b5-reflection.ps1",
+          "type": "blob",
+          "object_sha": "424feb2c869fd1d3701e1a60db5734828717d11c",
+          "size_bytes": 144894,
+          "mode": "100644"
+        },
+        {
+          "path": "toolchain/sharnou-toolchain.contract.json",
+          "type": "blob",
+          "object_sha": "2fff6bb8420991a87e7a0797580d362df9b3c2d7",
+          "size_bytes": 853,
+          "mode": "100644"
+        },
+        {
+          "path": "toolchain/verify-dg-0.2b5-reflection.ps1",
+          "type": "blob",
+          "object_sha": "5f065df07e594d18ae15bf2fd442ca5158054b6c",
+          "size_bytes": 121999,
+          "mode": "100644"
+        },
+        {
+          "path": "toolchain/verify-sharnou-toolchain.ps1",
+          "type": "blob",
+          "object_sha": "f002478345f035541dee04e3b11c6aa666d03550",
+          "size_bytes": 1850,
+          "mode": "100644"
+        },
+        {
+          "path": "tools",
+          "type": "tree",
+          "object_sha": "8ad536d5603e2dfb1fb33f5ac5e6ad0c58ebbf4e",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "tools/sharnou-gltf-pack.ps1",
+          "type": "blob",
+          "object_sha": "5fc0ac573b60912910601c3fb8f9749343697565",
+          "size_bytes": 2267,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/sharnou-policy.ps1",
+          "type": "blob",
+          "object_sha": "824a81649691d6310a2039103e948bccbb0adcc4",
+          "size_bytes": 3411,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/size_guard.ps1",
+          "type": "blob",
+          "object_sha": "84074cceeee3d6c8fe2d6530c498287007aa37ef",
+          "size_bytes": 563,
+          "mode": "100644"
+        }
+      ]
+    },
+    {
+      "repository": "Sharnou/Honour-War",
+      "branch": "main",
+      "commit": "6608c5607e187f05b39b198eeb595c2e89af595b",
+      "tree_sha": "6608c5607e187f05b39b198eeb595c2e89af595b",
+      "truncated": false,
+      "entry_count": 247,
+      "blob_count": 197,
+      "tree_count": 50,
+      "entries": [
+        {
+          "path": ".gitattributes",
+          "type": "blob",
+          "object_sha": "3dbce6b069ac2c82e8304627ba2e8df701addb9f",
+          "size_bytes": 314,
+          "mode": "100644"
+        },
+        {
+          "path": ".github",
+          "type": "tree",
+          "object_sha": "82c2fec2d87ba24be1ec6b53d7a8b59564c405ed",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": ".github/workflows",
+          "type": "tree",
+          "object_sha": "8949d06fdf3507e463f23c4d24b3b947071d3084",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": ".github/workflows/chatgpt-new-issue-annotations.yml",
+          "type": "blob",
+          "object_sha": "3fecd1e2ed4188801587159a903a6003a4cc8ac3",
+          "size_bytes": 4202,
+          "mode": "100644"
+        },
+        {
+          "path": ".github/workflows/chatgpt-workflow-failure-annotations.yml",
+          "type": "blob",
+          "object_sha": "c55a7a05f005ec895009d0386cecb04c5d50b4b7",
+          "size_bytes": 6701,
+          "mode": "100644"
+        },
+        {
+          "path": ".github/workflows/sharnou-engine-ci.yml",
+          "type": "blob",
+          "object_sha": "5ec717a681680acdef739dcf944b84cb4190b4d1",
+          "size_bytes": 8855,
+          "mode": "100644"
+        },
+        {
+          "path": ".github/workflows/sharnou-ide-stack-policy.yml",
+          "type": "blob",
+          "object_sha": "7c3a3f17eff0e9869b59e365a89726fa1b4186e3",
+          "size_bytes": 628,
+          "mode": "100644"
+        },
+        {
+          "path": ".gitignore",
+          "type": "blob",
+          "object_sha": "f038d5404a904b476be206c841363872ae287265",
+          "size_bytes": 570,
+          "mode": "100644"
+        },
+        {
+          "path": "ART_PIPELINE.md",
+          "type": "blob",
+          "object_sha": "9702d9c58de4bfc887cf2d277acb1257085421ef",
+          "size_bytes": 4817,
+          "mode": "100644"
+        },
+        {
+          "path": "Build",
+          "type": "tree",
+          "object_sha": "45c8dd4b7ce2e69b13b0e16a8c0d66f506972cdd",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Build/Run-SharnouEngine.ps1",
+          "type": "blob",
+          "object_sha": "dcc75a5e9d287806b87791afa7bbc0cbbeb9a2f4",
+          "size_bytes": 603,
+          "mode": "100644"
+        },
+        {
+          "path": "Build/Runtime",
+          "type": "tree",
+          "object_sha": "985d709c041e9069c09f6fbe09fadeb1544e421e",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Build/Runtime/honour-war.full-generation.json",
+          "type": "blob",
+          "object_sha": "48e600b68e1b4c78e71f63dc46ae7a0152302f2f",
+          "size_bytes": 1922,
+          "mode": "100644"
+        },
+        {
+          "path": "Build/Runtime/honour-war.sppc.json",
+          "type": "blob",
+          "object_sha": "466c9e3794f7939b5bbf170617044c8f6cb6aa85",
+          "size_bytes": 2209,
+          "mode": "100644"
+        },
+        {
+          "path": "ChatGPT Image Sep 16, 2026, 12_22_47 AM.png",
+          "type": "blob",
+          "object_sha": "de112b83ea7393a013b7b1f8df8a552e1095ceec",
+          "size_bytes": 3683114,
+          "mode": "100644"
+        },
+        {
+          "path": "Complete-Runtime.ps1",
+          "type": "blob",
+          "object_sha": "1eaa37cb6c11e0125107183a40793d50859de036",
+          "size_bytes": 5975,
+          "mode": "100644"
+        },
+        {
+          "path": "Content",
+          "type": "tree",
+          "object_sha": "3aa0d05e43105876fb32149a73d617bebc2c5ae9",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Content/Audio",
+          "type": "tree",
+          "object_sha": "e91a44f0fd4107455b51dd30d5a68d86ba9d0fdd",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Content/Audio/Piano",
+          "type": "tree",
+          "object_sha": "c1677ad10c391e8b0b652369ed670cc7146e9634",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Content/Audio/Piano/acolyte_piano.wav",
+          "type": "blob",
+          "object_sha": "88f8170166f245aebc711b3d632c62201ec09063",
+          "size_bytes": 176444,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/Piano/archer_piano.wav",
+          "type": "blob",
+          "object_sha": "88f8170166f245aebc711b3d632c62201ec09063",
+          "size_bytes": 176444,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/Piano/mage_piano.wav",
+          "type": "blob",
+          "object_sha": "88f8170166f245aebc711b3d632c62201ec09063",
+          "size_bytes": 176444,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/Piano/merchant_piano.wav",
+          "type": "blob",
+          "object_sha": "88f8170166f245aebc711b3d632c62201ec09063",
+          "size_bytes": 176444,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/Piano/ranger_piano.wav",
+          "type": "blob",
+          "object_sha": "88f8170166f245aebc711b3d632c62201ec09063",
+          "size_bytes": 176444,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/Piano/thief_piano.wav",
+          "type": "blob",
+          "object_sha": "88f8170166f245aebc711b3d632c62201ec09063",
+          "size_bytes": 176444,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/Piano/warrior_piano.wav",
+          "type": "blob",
+          "object_sha": "88f8170166f245aebc711b3d632c62201ec09063",
+          "size_bytes": 176444,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/SFX",
+          "type": "tree",
+          "object_sha": "28ae7c782a9681db0d77874fd01a58e003d8178b",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Content/Audio/SFX/basic_hit.wav",
+          "type": "blob",
+          "object_sha": "82ffa03590adb5bf8fea05a1e52bab6920ca443f",
+          "size_bytes": 11068,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/SFX/critical_hit.wav",
+          "type": "blob",
+          "object_sha": "ee6ed2e47ece3bb6c52f529b4a5cc3b1a31b54f3",
+          "size_bytes": 13714,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/SFX/heal_chime.wav",
+          "type": "blob",
+          "object_sha": "ad2c43614928b64149b87a59c3067b662a4e0e1f",
+          "size_bytes": 20990,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/SFX/item_pickup.wav",
+          "type": "blob",
+          "object_sha": "0bfac95d304a723e93f60f4a64db7c7acefd4d16",
+          "size_bytes": 12170,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/SFX/skill_cast.wav",
+          "type": "blob",
+          "object_sha": "f34f0c23433cb8cef70c7ef171bd2a7d4906632c",
+          "size_bytes": 19888,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/SFX/target_select.wav",
+          "type": "blob",
+          "object_sha": "957757e8a8da06486e7c5366570feab33ae43042",
+          "size_bytes": 14376,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/SFX/teleport_whoosh.wav",
+          "type": "blob",
+          "object_sha": "1ec501d97a77a0177aa03a4bab0a1b602ff91242",
+          "size_bytes": 24298,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/Audio/SFX/ui_confirm.wav",
+          "type": "blob",
+          "object_sha": "ab34ab961a25934188e4cded5a526f9b440b6bc4",
+          "size_bytes": 12170,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/HonourWarArt",
+          "type": "tree",
+          "object_sha": "674d98786cb0b095f0d606024b6c0a37176a5639",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Content/HonourWarArt/ART_ASSET_MANIFEST.json",
+          "type": "blob",
+          "object_sha": "7bb5faaf6ccd9a643f35449fa5ae0630593d3e68",
+          "size_bytes": 2853,
+          "mode": "100644"
+        },
+        {
+          "path": "Content/HonourWarArt/README.md",
+          "type": "blob",
+          "object_sha": "a0997ee525e4beb306bf6ed2543dfa2bd27fdd05",
+          "size_bytes": 1098,
+          "mode": "100644"
+        },
+        {
+          "path": "Docs",
+          "type": "tree",
+          "object_sha": "223bd7719e8dc8bc8b2cb93fd5369438abf22265",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Docs/FileFormats.md",
+          "type": "blob",
+          "object_sha": "8947f4f3b0231a9662cc45dcfd4263f3a700a98f",
+          "size_bytes": 6930,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine",
+          "type": "tree",
+          "object_sha": "38937e641778b8ff7e447cf3ce844f94cf64c931",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Engine/SharnouEngine",
+          "type": "tree",
+          "object_sha": "30d689b587442ec2096380b5aa3451989e5b8aee",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Engine/SharnouEngine/HONOUR_WAR_GENERATION.json",
+          "type": "blob",
+          "object_sha": "7054d32e817d037d042b46128f6d476200f0c94a",
+          "size_bytes": 1574,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/SHARNOU_ASSET_FORMATS.md",
+          "type": "blob",
+          "object_sha": "2ee5ac0972edc56a20dae93d32b3017f126ad232",
+          "size_bytes": 686,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/SHARNOU_ENGINE.md",
+          "type": "blob",
+          "object_sha": "d2a97621a5adfadd4f5fb9c6814b228b5c49f365",
+          "size_bytes": 1625,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/SHARNOU_FORMAT_SYNC.json",
+          "type": "blob",
+          "object_sha": "1aaeb2a85ea992dcf91307e316b56cb8dedfed99",
+          "size_bytes": 1977,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/include",
+          "type": "tree",
+          "object_sha": "1b82f08a87ba10031a6ed77b63b72ff77be50fb4",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Engine/SharnouEngine/include/sharnou",
+          "type": "tree",
+          "object_sha": "a15cb92fabf3ed324ee99b5d05baa8546847d6f1",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Engine/SharnouEngine/include/sharnou/D3D11Renderer.h",
+          "type": "blob",
+          "object_sha": "7912a628c80ff27118893ae0e94282261efe6f4a",
+          "size_bytes": 1352,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/include/sharnou/Engine.h",
+          "type": "blob",
+          "object_sha": "bf55d3584a0a988f72dfa99bc10ef74a47337988",
+          "size_bytes": 411,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/include/sharnou/HonourWarGame.h",
+          "type": "blob",
+          "object_sha": "0c508d9360c2dd8f4678fe252aca08bfe8f16bfd",
+          "size_bytes": 2510,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/include/sharnou/Win32Window.h",
+          "type": "blob",
+          "object_sha": "3abcdfaa35089a846577654a36fbb41181752dfd",
+          "size_bytes": 1106,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/sharnou_engine.json",
+          "type": "blob",
+          "object_sha": "5a6feb20b81c001b42f5a6d6c37df8ef05cbe03f",
+          "size_bytes": 1263,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/sharnou_engine_architecture.json",
+          "type": "blob",
+          "object_sha": "3b04d408ca1204ac9f313beba207fdf5fcd3cbbf",
+          "size_bytes": 1928,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/src",
+          "type": "tree",
+          "object_sha": "8286dbcce42a365e12f948f35a18d246c65e3439",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Engine/SharnouEngine/src/D3D11Renderer.cpp",
+          "type": "blob",
+          "object_sha": "8918ef76c698b53d75ffeca18890ef6b261f2212",
+          "size_bytes": 6274,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/src/Engine.cpp",
+          "type": "blob",
+          "object_sha": "d8980bef9c26ca72646f2891374f9b757b202f3c",
+          "size_bytes": 1404,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/src/HonourWarGame.cpp",
+          "type": "blob",
+          "object_sha": "c3ec9886f03c6798189233759a802bbfa6e38a38",
+          "size_bytes": 28630,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/src/Win32Window.cpp",
+          "type": "blob",
+          "object_sha": "5720603e04a0516401a91a61312dd2c69bee521f",
+          "size_bytes": 3544,
+          "mode": "100644"
+        },
+        {
+          "path": "Engine/SharnouEngine/src/main.cpp",
+          "type": "blob",
+          "object_sha": "63f68b9c0fa0c296097e97f19aac08eeb3e88be4",
+          "size_bytes": 1965,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy",
+          "type": "tree",
+          "object_sha": "7eca5ad70b83e220f2e7052ce8154680b3986fb8",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Legacy/Build",
+          "type": "tree",
+          "object_sha": "39878425d4e5924d3aa065882d885e7a15080f54",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Legacy/Build/CMakeLists.txt",
+          "type": "blob",
+          "object_sha": "6ec21d5fc18031eaec2a1f8fa767932def674ace",
+          "size_bytes": 1362,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity",
+          "type": "tree",
+          "object_sha": "e88c1f4e9c7eb577fc1530d12e791e62454a8660",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Legacy/Unity/Assets",
+          "type": "tree",
+          "object_sha": "7fb48d017a506032354e50485b9686cb0fa7645c",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Editor",
+          "type": "tree",
+          "object_sha": "c24bd806f0c9a810196a4776d6cd44bd59287bba",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Editor/HonourWarBuild.cs",
+          "type": "blob",
+          "object_sha": "9d5c2820e013e705b5053bab5c989444c2a8c654",
+          "size_bytes": 1041,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scenes",
+          "type": "tree",
+          "object_sha": "3a621c0bdfd71ff242b82144ccd2ffc225ff9faa",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scenes/HonourWarMain.unity",
+          "type": "blob",
+          "object_sha": "e532b55666c3bd7c0e9fc551acd3b2ef06e1e686",
+          "size_bytes": 1199,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scenes/HonourWarMain.unity.meta",
+          "type": "blob",
+          "object_sha": "8f7fe388d7ebae59bfe7a03376c69f2cc2f35835",
+          "size_bytes": 60,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts",
+          "type": "tree",
+          "object_sha": "5dd872cf2375b56a33d4280429cd7252892b4c3a",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarAccountSaveGame.cs",
+          "type": "blob",
+          "object_sha": "76b45646110668e88ec8e4d7121615fbc65fe30f",
+          "size_bytes": 302,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarBootstrap.cs",
+          "type": "blob",
+          "object_sha": "f02b7181634f1e68c243cd530d4ca1617b35f640",
+          "size_bytes": 17868,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarBootstrap.cs.meta",
+          "type": "blob",
+          "object_sha": "9a83085bd53e3effc48e919ed2d41be820bd8627",
+          "size_bytes": 60,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarCharacter.cs",
+          "type": "blob",
+          "object_sha": "c35c54885498dad32e61bdab70a04e1cc5952447",
+          "size_bytes": 1280,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarClassProgression.cs",
+          "type": "blob",
+          "object_sha": "9709c1f4dfc5c0c157f1b5f7f78a18142e6f5fc9",
+          "size_bytes": 3070,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarCombatComponent.cs",
+          "type": "blob",
+          "object_sha": "424d9952b89865732ebf66753bace43eb481c05a",
+          "size_bytes": 1144,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarCombatEffect.cs",
+          "type": "blob",
+          "object_sha": "a01acfc3577a3110608bac305576914a5a414038",
+          "size_bytes": 311,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarContentCatalog.cs",
+          "type": "blob",
+          "object_sha": "25cf7618553846dce4005cc02798f44deed1616a",
+          "size_bytes": 2379,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarDamagePopup.cs",
+          "type": "blob",
+          "object_sha": "6a919ee8b252b29f72de4d3fc7434cb0f8ce89f2",
+          "size_bytes": 346,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarGameMode.cs",
+          "type": "blob",
+          "object_sha": "d26006da0e62de4401430f59331bb6c9a8786d74",
+          "size_bytes": 391,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarGameModule.cs",
+          "type": "blob",
+          "object_sha": "81c98bf97f253503ee8e51c5a21b54770bee19f2",
+          "size_bytes": 254,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarGameState.cs",
+          "type": "blob",
+          "object_sha": "9a6d54a75f66bf436fdc270cd8d4f3a0e36150cb",
+          "size_bytes": 242,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarHUD.cs",
+          "type": "blob",
+          "object_sha": "f62605e13631ad9011cbf8348389c9cf27270342",
+          "size_bytes": 174,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarHUDWidget.cs",
+          "type": "blob",
+          "object_sha": "d9096a33aff97dd8c43b3813d8114fc8dd97b8b1",
+          "size_bytes": 347,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarItemEncyclopedia.cs",
+          "type": "blob",
+          "object_sha": "49af3b68074895c51a8491e37d7c66b0dca5ff60",
+          "size_bytes": 371,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarLootDatabase.cs",
+          "type": "blob",
+          "object_sha": "5104d34a8affb86fab7ba669b6fbb52265cb411e",
+          "size_bytes": 483,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarMonster.cs",
+          "type": "blob",
+          "object_sha": "faeb3eb4d7419a777e13919d58bdbb35b257e8bc",
+          "size_bytes": 1777,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarPlayerController.cs",
+          "type": "blob",
+          "object_sha": "d3e3e367bebbe7e6b6d17ff98c10b49bfdd7385b",
+          "size_bytes": 707,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarPlayerState.cs",
+          "type": "blob",
+          "object_sha": "8c27be7c8100d6861d9a6fc232397225bbfb033c",
+          "size_bytes": 211,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarQuestComponent.cs",
+          "type": "blob",
+          "object_sha": "255fd56aeb0010eac63c331daff738261fcf333a",
+          "size_bytes": 324,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarRuntimeTests.cs",
+          "type": "blob",
+          "object_sha": "8a5ce6a582d362b3d4130c2b039148b9ce8fe216",
+          "size_bytes": 833,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarSaveGame.cs",
+          "type": "blob",
+          "object_sha": "d61ed1407090f5f8582add80573c58778902ba9b",
+          "size_bytes": 1045,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarScreenshotDirector.cs",
+          "type": "blob",
+          "object_sha": "bb6b49c5320020388c20d8304b4ecdcce7a87491",
+          "size_bytes": 502,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarTypes.cs",
+          "type": "blob",
+          "object_sha": "eb5986e9d78e33db587acc7731b5f96df21a8a29",
+          "size_bytes": 1850,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Assets/Scripts/HonourWarWorldDirector.cs",
+          "type": "blob",
+          "object_sha": "fa72a5f9c5ce92470a4e4ef6bc2ecea16c10155b",
+          "size_bytes": 736,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/Packages",
+          "type": "tree",
+          "object_sha": "ece50d2f7b8feb30d77e8c2e181aaa9e98123cec",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Legacy/Unity/Packages/manifest.json",
+          "type": "blob",
+          "object_sha": "bb0a877411d46a1e80e4339f30ff6b96ee91fcdc",
+          "size_bytes": 442,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/ProjectSettings",
+          "type": "tree",
+          "object_sha": "38effb25719e669dd12f54142f61880c2b0c287c",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Legacy/Unity/ProjectSettings/EditorBuildSettings.asset",
+          "type": "blob",
+          "object_sha": "8b09b8b3159b7658d3672a46eebb59ee6b28e2a2",
+          "size_bytes": 284,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/ProjectSettings/ProjectSettings.asset",
+          "type": "blob",
+          "object_sha": "0916b3356a5aeb397d1a796d8e70c77483d611f2",
+          "size_bytes": 1943,
+          "mode": "100644"
+        },
+        {
+          "path": "Legacy/Unity/ProjectSettings/ProjectVersion.txt",
+          "type": "blob",
+          "object_sha": "5e1ee2278d8947dca6b101223ed8be17a5e6999e",
+          "size_bytes": 28,
+          "mode": "100644"
+        },
+        {
+          "path": "README.md",
+          "type": "blob",
+          "object_sha": "f36e31dca601fb7ed33e1890963b73703ffde912",
+          "size_bytes": 4352,
+          "mode": "100644"
+        },
+        {
+          "path": "Run-HonourWar.ps1",
+          "type": "blob",
+          "object_sha": "7eedd78b1d009f78d228bd026fe91c3339d60956",
+          "size_bytes": 1331,
+          "mode": "100644"
+        },
+        {
+          "path": "SHARNOU_ENGINE_MIGRATION.md",
+          "type": "blob",
+          "object_sha": "85e43838c9629c1492fb6beda7456d34cc81278f",
+          "size_bytes": 1553,
+          "mode": "100644"
+        },
+        {
+          "path": "Screenshot",
+          "type": "tree",
+          "object_sha": "bdc0cd52a98f4ba290c15b7588d56060461685c2",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Screenshot/ChatGPT Image Sep 14, 2026, 02_17_52 PM.png",
+          "type": "blob",
+          "object_sha": "08e4cb686c9d3080fa74581ce9c94119291c60f0",
+          "size_bytes": 3158528,
+          "mode": "100644"
+        },
+        {
+          "path": "Screenshot/ChatGPT Image Sep 15, 2026, 11_17_00 PM.png",
+          "type": "blob",
+          "object_sha": "a36ac714af2560d7694df0f564ade8b7cec1b892",
+          "size_bytes": 3701215,
+          "mode": "100644"
+        },
+        {
+          "path": "Screenshot/ChatGPT Image Sep 16, 2026, 12_22_47 AM.png",
+          "type": "blob",
+          "object_sha": "de112b83ea7393a013b7b1f8df8a552e1095ceec",
+          "size_bytes": 3683114,
+          "mode": "100644"
+        },
+        {
+          "path": "Screenshot/ChatGPT Image Sep 18, 2026, 11_57_21 PM.png",
+          "type": "blob",
+          "object_sha": "d95da86872c41f292b288cdf1520fbc33e3f3b18",
+          "size_bytes": 3014670,
+          "mode": "100644"
+        },
+        {
+          "path": "Screenshot/ChatGPT Image Sep 7, 2026, 03_54_35 PM.png",
+          "type": "blob",
+          "object_sha": "48e4be9a866771307da1ab565c8d53dc30dc9b86",
+          "size_bytes": 3165281,
+          "mode": "100644"
+        },
+        {
+          "path": "Screenshot/ChatGPT Image Sep 8, 2026, 12_13_55 AM.png",
+          "type": "blob",
+          "object_sha": "39d432a0ace37be39b94965c94c95d7491835b9d",
+          "size_bytes": 3082444,
+          "mode": "100644"
+        },
+        {
+          "path": "Screenshot/ChatGPT Image Sep 8, 2026, 12_30_08 AM.png",
+          "type": "blob",
+          "object_sha": "4a7271340c50d80386a56ae40ab2f66870c53e33",
+          "size_bytes": 3238846,
+          "mode": "100644"
+        },
+        {
+          "path": "Screenshot/image_a4469f29.jpg",
+          "type": "blob",
+          "object_sha": "c986d9c5d13cb91dc6e8a096311295068dc2081c",
+          "size_bytes": 860107,
+          "mode": "100644"
+        },
+        {
+          "path": "SharnouEngine.py",
+          "type": "blob",
+          "object_sha": "1420262f46e09b6569ff3d75a6fcf2f2fbfe4d8a",
+          "size_bytes": 5803,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools",
+          "type": "tree",
+          "object_sha": "240496112a973507de98c6572b939f16dc8794c8",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Tools/HonourWar.Tools.csproj",
+          "type": "blob",
+          "object_sha": "122cf0be036947e1b090fab0ecf7fd38ac907923",
+          "size_bytes": 375,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/Program.cs",
+          "type": "blob",
+          "object_sha": "915368921f01b85fe0ecef5e82cac26ba5fd0930",
+          "size_bytes": 318,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/SharnouIDE",
+          "type": "tree",
+          "object_sha": "9c4e91ea0214d1824ed7b3d90d7e476eef98fffd",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Tools/SharnouIDE/Build-StandaloneRuntime.ps1",
+          "type": "blob",
+          "object_sha": "5eb1265086a35a67b17fe3b2186c907008e90ae4",
+          "size_bytes": 4557,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/SharnouIDE/Compile-Spp.ps1",
+          "type": "blob",
+          "object_sha": "5f3e06c1726af56578ace73d7406b72c0299e470",
+          "size_bytes": 4914,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/SharnouIDE/FULL_GAME_GENERATION_STATUS.md",
+          "type": "blob",
+          "object_sha": "77c6a678ac541ae2d0bfed3504a52968c7ec81d0",
+          "size_bytes": 2145,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/SharnouIDE/Import-All-IDE-Projects.ps1",
+          "type": "blob",
+          "object_sha": "638faba94d153d29cc253c77a9857bc37cfb30da",
+          "size_bytes": 2039,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/SharnouIDE/README.md",
+          "type": "blob",
+          "object_sha": "1dab5899cc0c3fd4860fc6c6683bd1a52f4466f8",
+          "size_bytes": 1630,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/SharnouIDE/Setup-HonourWarRuntime.ps1",
+          "type": "blob",
+          "object_sha": "adea6c0f9cb209b47be32b5541ca3470f355e345",
+          "size_bytes": 4452,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/SharnouIDE/SharnouIDE.ps1",
+          "type": "blob",
+          "object_sha": "86a0fab7e85fa850a2772dd82a1a123fe6257d02",
+          "size_bytes": 5994,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/SharnouIDE/UNIVERSAL_ASSET_AUTOMATION.md",
+          "type": "blob",
+          "object_sha": "b61b9f6f6e189c09451ffdc41708a06c9507aaad",
+          "size_bytes": 957,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/SharnouIDE/honour-war.spp.json",
+          "type": "blob",
+          "object_sha": "e6f34b36c552c08108f36343a177c6004f970e47",
+          "size_bytes": 2468,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/SharnouIDE/project",
+          "type": "tree",
+          "object_sha": "79c47e70d892164342e2208651fa4774b786182d",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Tools/SharnouIDE/project/full-game.spp",
+          "type": "blob",
+          "object_sha": "112b256a48bc1b6578511c9cb806cca0fdafcb7c",
+          "size_bytes": 700,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/SharnouIDE/project/main.spp",
+          "type": "blob",
+          "object_sha": "112b256a48bc1b6578511c9cb806cca0fdafcb7c",
+          "size_bytes": 700,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/SharnouIDE/sharnou-ide-engine.integration.json",
+          "type": "blob",
+          "object_sha": "ad8d5fb288676eb3d4bf352c69f08ab39bd42406",
+          "size_bytes": 2140,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/sharnou_asset_registry.py",
+          "type": "blob",
+          "object_sha": "7084864a24ea0b17946b196f856671a17f8a31a3",
+          "size_bytes": 3219,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/sharnou_honour_war_runtime_generator.py",
+          "type": "blob",
+          "object_sha": "6188274068889b88c7a5141310b50bc68af85533",
+          "size_bytes": 6572,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/sharnou_resource_cache.py",
+          "type": "blob",
+          "object_sha": "6b5cb43d632f8c3b93755161f25f82b315b54066",
+          "size_bytes": 4507,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/tests",
+          "type": "tree",
+          "object_sha": "289c509ac506abb9b991debd50e61b672ed11baf",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "Tools/tests/test_asset_registry.py",
+          "type": "blob",
+          "object_sha": "4eed462229aac01c0c5422c2c8565fcb3ea51dea",
+          "size_bytes": 2084,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/tests/test_honour_war_runtime_generator.py",
+          "type": "blob",
+          "object_sha": "54f20ad451c14c0d8c11becf8a436db0c6046de4",
+          "size_bytes": 2047,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/tests/test_resource_cache.py",
+          "type": "blob",
+          "object_sha": "e8d10ef2e3e95cc9be2289dd9176bb43e3992e0c",
+          "size_bytes": 1891,
+          "mode": "100644"
+        },
+        {
+          "path": "Tools/tests/test_sharnou_engine_validator.py",
+          "type": "blob",
+          "object_sha": "8c85cdebb42b946556cf2fa703485b39de788cd5",
+          "size_bytes": 2837,
+          "mode": "100644"
+        },
+        {
+          "path": "VISUAL_REFERENCE_CONTRACT.md",
+          "type": "blob",
+          "object_sha": "e219ee7e6fd02442fa82e2a61005ff4bbe31495e",
+          "size_bytes": 2572,
+          "mode": "100644"
+        },
+        {
+          "path": "assets",
+          "type": "tree",
+          "object_sha": "c9e79aa6e8811ef07691a1dd53f6374d723ceac6",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/3d",
+          "type": "tree",
+          "object_sha": "1ff41a6ec16fc7da3dcc69e085fd3c41534bdace",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/3d/HD_ASSET_MANIFEST.md",
+          "type": "blob",
+          "object_sha": "05f681134378fef5b8031a991cf293e2067070f2",
+          "size_bytes": 2128,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/3d/armor",
+          "type": "tree",
+          "object_sha": "d564d0bc3dd917926892c55e3706cc116d5b165e",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/3d/armor/.gitkeep",
+          "type": "blob",
+          "object_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+          "size_bytes": 0,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/3d/props",
+          "type": "tree",
+          "object_sha": "d564d0bc3dd917926892c55e3706cc116d5b165e",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/3d/props/.gitkeep",
+          "type": "blob",
+          "object_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+          "size_bytes": 0,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/3d/sharnou",
+          "type": "tree",
+          "object_sha": "f53182ca4fd10cb22734a486af3442cc7c34ca90",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/3d/sharnou/GENERATION_QUEUE.json",
+          "type": "blob",
+          "object_sha": "c85d74442579430d5403a2f03b81ee873c47893e",
+          "size_bytes": 2033,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/3d/visual_rag",
+          "type": "tree",
+          "object_sha": "82f01b2b71d3a58d2547b653796a1f2fc44c6c44",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/3d/visual_rag/LATEST_VISUAL_BRIEF.json",
+          "type": "blob",
+          "object_sha": "45c29b6d33692846bc088a129df13ba31cfd8a34",
+          "size_bytes": 2558,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/3d/visual_rag/LATEST_VISUAL_BRIEF.md",
+          "type": "blob",
+          "object_sha": "404a8e8f32e4afcd08d55a8a630934e76a8898d4",
+          "size_bytes": 2347,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/3d/weapons",
+          "type": "tree",
+          "object_sha": "d564d0bc3dd917926892c55e3706cc116d5b165e",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/3d/weapons/.gitkeep",
+          "type": "blob",
+          "object_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+          "size_bytes": 0,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/README.md",
+          "type": "blob",
+          "object_sha": "32ec495b88d1528d66c32b0e5e93f61b30b955c0",
+          "size_bytes": 1007,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/audio",
+          "type": "tree",
+          "object_sha": "8d7219b7d266e76f5a6ee16f0447e9df703dd246",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/audio/README.md",
+          "type": "blob",
+          "object_sha": "01fb77b8e64cb37ed9791adf74d7642264723258",
+          "size_bytes": 335,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/characters",
+          "type": "tree",
+          "object_sha": "b5c65c18922c05799fcc63d5f285fa1109ad7f22",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/characters/README.md",
+          "type": "blob",
+          "object_sha": "9c756404115195a55008d4676944126781c8031a",
+          "size_bytes": 314,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/effects",
+          "type": "tree",
+          "object_sha": "63153a3d00bbf19cea1447e78b59029c480c81a8",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/effects/README.md",
+          "type": "blob",
+          "object_sha": "95f75a4d6c80a91a4bd99edca38f2f2bbac08c19",
+          "size_bytes": 369,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/maps",
+          "type": "tree",
+          "object_sha": "f159c891821a8d239b24b35bcfa3f33a5bbe16b6",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/maps/README.md",
+          "type": "blob",
+          "object_sha": "7a764d146e31a0b65d100ca7db45c50d06820963",
+          "size_bytes": 356,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/monsters",
+          "type": "tree",
+          "object_sha": "dce42b4cc7932492d82267b959608a87a1e7ded5",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/monsters/README.md",
+          "type": "blob",
+          "object_sha": "e3e0d5892a4ba480d5272b31ec96b37aa96df6ef",
+          "size_bytes": 363,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/pets",
+          "type": "tree",
+          "object_sha": "2f733856306a603ebd11f651f12bf17652075da3",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/pets/README.md",
+          "type": "blob",
+          "object_sha": "e7d338e9d258a53a2509d01887ba90a374309728",
+          "size_bytes": 272,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/ui",
+          "type": "tree",
+          "object_sha": "9b83cd6c69b2041e9f911df5381cd4f42a635bca",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/ui/README.md",
+          "type": "blob",
+          "object_sha": "8b5fdf2ec06769346010adf10b755265a7eb1140",
+          "size_bytes": 339,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/ui/icons",
+          "type": "tree",
+          "object_sha": "1e8c755a11cdd286ace31ce748ad8fb364c00b9c",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "assets/ui/icons/character.svg",
+          "type": "blob",
+          "object_sha": "4c9fc272c477bec6ebd31599906a8426498efce7",
+          "size_bytes": 260,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/ui/icons/combat.svg",
+          "type": "blob",
+          "object_sha": "ad6b4d1b41c223ba3f2b90061860a7d6308082e2",
+          "size_bytes": 360,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/ui/icons/equipment.svg",
+          "type": "blob",
+          "object_sha": "fc223072c7a074e24e71255af6eba3351308ce7e",
+          "size_bytes": 354,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/ui/icons/inventory.svg",
+          "type": "blob",
+          "object_sha": "e8e693c1d22891e9e13e91a5ae1400d4c02e822c",
+          "size_bytes": 334,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/ui/icons/pet.svg",
+          "type": "blob",
+          "object_sha": "5c55cdb04706958e3ec2553d15bbc720b0bccade",
+          "size_bytes": 454,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/ui/icons/refine.svg",
+          "type": "blob",
+          "object_sha": "71e009ad041579bef7a45afdc8e373937b1cf92a",
+          "size_bytes": 381,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/ui/icons/skills.svg",
+          "type": "blob",
+          "object_sha": "5bccf6bfeec73c57a9f40985b82bfa890bd5d077",
+          "size_bytes": 337,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/ui/icons/system.svg",
+          "type": "blob",
+          "object_sha": "cebad40b59f96093518b655e50cb28e7ffda1038",
+          "size_bytes": 441,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/ui/item_icons_atlas.svg",
+          "type": "blob",
+          "object_sha": "620f3dd0c477ee39393eb40b2bab34626acdd399",
+          "size_bytes": 2307,
+          "mode": "100644"
+        },
+        {
+          "path": "assets/ui/skill_icons_atlas.svg",
+          "type": "blob",
+          "object_sha": "384e467edd0c14f1fd027cfe0ed2c2c86d864e13",
+          "size_bytes": 2320,
+          "mode": "100644"
+        },
+        {
+          "path": "ci",
+          "type": "tree",
+          "object_sha": "45895363ba4b732a60260fc5712ac733a5618fcf",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "ci/sharnou-avif-policy.ps1",
+          "type": "blob",
+          "object_sha": "6472541d649826e9af96e99b6f39a9de32b31d8b",
+          "size_bytes": 3398,
+          "mode": "100644"
+        },
+        {
+          "path": "ci/sharnou-stack-policy.ps1",
+          "type": "blob",
+          "object_sha": "ad4176214bef3c7b7fa49ade94292c158d79a782",
+          "size_bytes": 2372,
+          "mode": "100644"
+        },
+        {
+          "path": "data",
+          "type": "tree",
+          "object_sha": "0cd67e79abbec493ec97d29f9bd923eddb1b8c75",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "data/character_visual_profiles",
+          "type": "tree",
+          "object_sha": "83468abee4e5692c993dd74abfb4c33aae21a370",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "data/character_visual_profiles/elder_veteran_adventurer.json",
+          "type": "blob",
+          "object_sha": "b864565c2199726b7ee858043818538f5fdde235",
+          "size_bytes": 3037,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_affixes.json",
+          "type": "blob",
+          "object_sha": "40c62aaa74a3f033ca6f46f2069db4e6e085b3a7",
+          "size_bytes": 10307,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_audio_manifest.json",
+          "type": "blob",
+          "object_sha": "27893b0b2f25c7c05c58a95a690217c9a4a3ca99",
+          "size_bytes": 2305,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_character_profiles.json",
+          "type": "blob",
+          "object_sha": "29b6272db9d39cf27ecedb508f44cf7339c14839",
+          "size_bytes": 553335,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_class_jobs.json",
+          "type": "blob",
+          "object_sha": "2fa72a3954f6dd19ddad36ad9d779ce9b4443fd0",
+          "size_bytes": 305765,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_class_tiers.json",
+          "type": "blob",
+          "object_sha": "2ff4a083bb91baea5c88080449509b12057dc9ed",
+          "size_bytes": 1761,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_content_catalog.json",
+          "type": "blob",
+          "object_sha": "041df6f640f3b4ad86b0dbed731747c925cdbb7e",
+          "size_bytes": 681288,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_default_rules.json",
+          "type": "blob",
+          "object_sha": "8a9769b7462028ac26ab0b5df4127188b3efdb3b",
+          "size_bytes": 14050,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_graphics_manifest.json",
+          "type": "blob",
+          "object_sha": "710d4062fb9738616c6ecc9bfb2e14cda9b9638c",
+          "size_bytes": 3239,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_item_encyclopedia.json",
+          "type": "blob",
+          "object_sha": "faf76a03247fd0605e4c6df7a7be2bb9e346c2c7",
+          "size_bytes": 764908,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_maps.json",
+          "type": "blob",
+          "object_sha": "cf81175d7f16d618c04205712c8c6cfeef75e4f5",
+          "size_bytes": 7484,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_pet_catalog.json",
+          "type": "blob",
+          "object_sha": "584dbb7767740060f5d785ac09f524de7ace87fb",
+          "size_bytes": 143647,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_quests_events.json",
+          "type": "blob",
+          "object_sha": "abdbf429c7577ead9d33ced4a04c2bc487b842d4",
+          "size_bytes": 2409,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_skill_system.json",
+          "type": "blob",
+          "object_sha": "899729feda6ab9ff86dae54ba61f7bd31021205c",
+          "size_bytes": 251197,
+          "mode": "100644"
+        },
+        {
+          "path": "data/honour_war_visual_style.json",
+          "type": "blob",
+          "object_sha": "309aee92f18e1a23bad5199937ae1f47ee8d2db2",
+          "size_bytes": 3335,
+          "mode": "100644"
+        },
+        {
+          "path": "data/top_100_items_cards.csv",
+          "type": "blob",
+          "object_sha": "2e8bc789178360b17d849d333ddba550ccb51cf1",
+          "size_bytes": 16294,
+          "mode": "100644"
+        },
+        {
+          "path": "docs",
+          "type": "tree",
+          "object_sha": "7c2867d0b99ad7f7a5ce9a2bdfa6de265aff7445",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "docs/ANIME_ISOMETRIC_STYLE_GUIDE.md",
+          "type": "blob",
+          "object_sha": "ff6a1c130992da797aaede7152500e5152768cc0",
+          "size_bytes": 2103,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/HD_ART_DIRECTION.md",
+          "type": "blob",
+          "object_sha": "281b1f92f56b7fb674f39d75b640a5fb923ab152",
+          "size_bytes": 3683,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/HD_UI_SPEC.md",
+          "type": "blob",
+          "object_sha": "7caba4986d1384541654ee0d992f5d442f0ff19b",
+          "size_bytes": 1867,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/HONOUR_WAR_CLASS_AND_PET_EXPANSION.md",
+          "type": "blob",
+          "object_sha": "4d24757d1d6aff894e1c07666cdbc734f51e68e9",
+          "size_bytes": 6089,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/HONOUR_WAR_HD_GAME_SPEC.md",
+          "type": "blob",
+          "object_sha": "c8ae7c1a4811ed4437271a1340bcbf3d4b53ef1d",
+          "size_bytes": 4830,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/HONOUR_WAR_HD_GENERATION_BIBLE.md",
+          "type": "blob",
+          "object_sha": "a63423854bac236e9f2738881e4b5d2dc23ba948",
+          "size_bytes": 8973,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/HONOUR_WAR_HD_MMO_ANIME_STYLE_CONTRACT.md",
+          "type": "blob",
+          "object_sha": "3c5f5673c02454133426b0c1ebf8ba068eea4963",
+          "size_bytes": 2149,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/HONOUR_WAR_PERMANENT_EXCLUSIONS.md",
+          "type": "blob",
+          "object_sha": "fff67902ac23359eb0d26a62061b3fe9c96fc7e8",
+          "size_bytes": 3437,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/HONOUR_WAR_PRIMARY_VISUAL_REFERENCE.md",
+          "type": "blob",
+          "object_sha": "48afadafa975afdd29ef6f83d3698698f8f64b24",
+          "size_bytes": 1463,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/HONOUR_WAR_SKILL_SYSTEM.md",
+          "type": "blob",
+          "object_sha": "b9917b8fcef295256ff43ac250ac82934d3ea10a",
+          "size_bytes": 3461,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/MMORPG_MOUSE_CONTROL_SPEC.md",
+          "type": "blob",
+          "object_sha": "806cb677f9c05b295b0ad140aaa3f1395dab833f",
+          "size_bytes": 1914,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/NO_GODOT_FOREVER.md",
+          "type": "blob",
+          "object_sha": "5967343e0f4c2178d857bea1775f281fc7e10ecf",
+          "size_bytes": 1476,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/SHARNOU_ENGINE_RUNTIME_ASSET_PIPELINE.md",
+          "type": "blob",
+          "object_sha": "3718d074c61742241857cf9d17940b999aae47e0",
+          "size_bytes": 3522,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/VISUAL_AUDIO_LOCK.md",
+          "type": "blob",
+          "object_sha": "ee49b67acc8e8c3198075486d94be004682a7fc9",
+          "size_bytes": 1465,
+          "mode": "100644"
+        },
+        {
+          "path": "docs/VISUAL_DEVELOPMENT_CYCLE_CONTRACT.md",
+          "type": "blob",
+          "object_sha": "1aaaba94d9ecdbedd053db4ec78b9cef7350010c",
+          "size_bytes": 2943,
+          "mode": "100644"
+        },
+        {
+          "path": "dummy.txt",
+          "type": "blob",
+          "object_sha": "c1b0730e0133447badcfd47fd144e254807b06e1",
+          "size_bytes": 1,
+          "mode": "100644"
+        },
+        {
+          "path": "tools",
+          "type": "tree",
+          "object_sha": "ed6fe9acb8638831a4b72c80e42de69018279d76",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "tools/audio_asset_qa.py",
+          "type": "blob",
+          "object_sha": "b6596a1ece9a1e8bf4602acfaaf7f1df3cc19c1d",
+          "size_bytes": 918,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/character_profile_qa.py",
+          "type": "blob",
+          "object_sha": "0cbafed2a6d12eb69fb0783004e09aef5619cc6c",
+          "size_bytes": 1596,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/class_job_qa.py",
+          "type": "blob",
+          "object_sha": "073752adf90f32c1c8ad949b9dbd6df7ba8fa331",
+          "size_bytes": 2627,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/content_catalog_qa.py",
+          "type": "blob",
+          "object_sha": "469188df3b6c18eb145fb477fe952c08722cbe66",
+          "size_bytes": 5835,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/full_game_test_contract_qa.py",
+          "type": "blob",
+          "object_sha": "e26c7261ab68f03220f67a4b17eee0012127c5d7",
+          "size_bytes": 6806,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/game_rules_qa.py",
+          "type": "blob",
+          "object_sha": "34fb2d2fbba41f29178090728241958184238a1e",
+          "size_bytes": 3550,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/honour_war_1h_soak_contract_qa.py",
+          "type": "blob",
+          "object_sha": "b2f3453d7d4475ade3ca3bd54e77a6b432d4cd06",
+          "size_bytes": 2344,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/honour_war_progression_contract_qa.py",
+          "type": "blob",
+          "object_sha": "c982abc24002d34a7ecfecf3037d0839b66537aa",
+          "size_bytes": 7529,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/item_help_qa.py",
+          "type": "blob",
+          "object_sha": "4d22a6b4f95576a2649ff1bd95b1d17adc0fb50b",
+          "size_bytes": 3265,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/quest_event_qa.py",
+          "type": "blob",
+          "object_sha": "8e6bdf336e7b36d316422d2496ccb29b5be2dd53",
+          "size_bytes": 3438,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/real_game_screenshot_content_qa.py",
+          "type": "blob",
+          "object_sha": "9bf18f768c1a1233d9386231eed6b07cdee62149",
+          "size_bytes": 2937,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/rejected_systems_qa.py",
+          "type": "blob",
+          "object_sha": "5a081fb87a1db33ef7232efc75594283eed9d811",
+          "size_bytes": 8600,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/run_honour_war_safe.bat",
+          "type": "blob",
+          "object_sha": "2dd83fa26239cf9d0f9307baeef1e40a4e55a880",
+          "size_bytes": 2478,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/run_honour_war_safe.ps1",
+          "type": "blob",
+          "object_sha": "0a8b14651fea6e185b2fdf742220d8bc35fbdf80",
+          "size_bytes": 1008,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/sharnou_engine_qa.py",
+          "type": "blob",
+          "object_sha": "fbf98b8c7e7baface43164df060a814763b69049",
+          "size_bytes": 2002,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/skill_system_qa.py",
+          "type": "blob",
+          "object_sha": "2a628f74cd1bb8c965bf29a7b4158d35f74f62e4",
+          "size_bytes": 3218,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/ss_rental_qa.py",
+          "type": "blob",
+          "object_sha": "b1f27a7bd9e16e444a85a31909f005dda7bb4119",
+          "size_bytes": 1873,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/top100_database_qa.py",
+          "type": "blob",
+          "object_sha": "61867a08537c6c4fa49144faf08ef561136c50d8",
+          "size_bytes": 3444,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/validate_art_generators.py",
+          "type": "blob",
+          "object_sha": "94b76ca300d11c24cbcd783c09cc498c90a76250",
+          "size_bytes": 2057,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/validate_camera_controls.py",
+          "type": "blob",
+          "object_sha": "a102c6d09e9d43385f542cca551928aaebbaf2f4",
+          "size_bytes": 3677,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/validate_hd_assets.py",
+          "type": "blob",
+          "object_sha": "5a892e239357fac382bbf1efb68227ff5c589d95",
+          "size_bytes": 4015,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/validate_monster_visual_distinctness.py",
+          "type": "blob",
+          "object_sha": "c82ab4b33de53e702a30d6264ddee8de9ec54a44",
+          "size_bytes": 2680,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/validate_visual_reference_source.py",
+          "type": "blob",
+          "object_sha": "f08f1999d9a28c02ceea97a5118fc710ff064b11",
+          "size_bytes": 1426,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/visual_frame_quality_qa.py",
+          "type": "blob",
+          "object_sha": "ad4b2eb656a99336d9302dcb7caf67517ff6ee28",
+          "size_bytes": 4001,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/visual_gap_register_qa.py",
+          "type": "blob",
+          "object_sha": "6ba065dd087e9d9164659dd79f3825101bf7ea21",
+          "size_bytes": 3605,
+          "mode": "100644"
+        },
+        {
+          "path": "tools/visual_rag",
+          "type": "tree",
+          "object_sha": "32744b3f3b15a01c66766ead2f042b3bfe7c4d63",
+          "size_bytes": null,
+          "mode": "040000"
+        },
+        {
+          "path": "tools/visual_rag/honour_war_visual_rag.py",
+          "type": "blob",
+          "object_sha": "e2cd5d13bcb41216fd5046da15416cda192a6d4e",
+          "size_bytes": 4197,
+          "mode": "100644"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "entries": 380,
+    "blob_files": 294,
+    "tree_directories": 86
+  }
+}
