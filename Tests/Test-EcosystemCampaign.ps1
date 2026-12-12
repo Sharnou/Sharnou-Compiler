@@ -252,7 +252,7 @@ $missingArtifact = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRep
 Assert-Eco (-not $missingArtifact.valid -and $missingArtifact.status -eq 'BLOCKED') 'reject missing required artifacts'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.artifacts[0].verifiedSha256 = 'e' * 64
-$badDigest = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot
+$badDigest = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @('ecosystem-test-results')
 Assert-Eco (-not $badDigest.valid) 'reject mismatched artifact SHA-256 evidence envelope'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.testTotals = $null
