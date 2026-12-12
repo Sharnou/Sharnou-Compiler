@@ -10,10 +10,12 @@
       "SharnouDevAgent",
       "independent reviewer"
     ],
-    "authorization_effect": "Development may resume; no prior candidate is automatically accepted, merged, deployed, or enabled for autonomous execution."
+    "authorization_effect": "Development may resume; no prior candidate is automatically accepted, merged, deployed, or enabled for autonomous execution.",
+    "product_host": "SharnouEngine.exe is the only required installed/launched application. SharnouDevAgent is an Engine-hosted subsystem; Sharnou-IDE is optional.",
+    "privacy_rule": "Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values in chat, prompts, source, checkpoints or logs. Local workspace operations must not require GitHub authorization."
   },
   "product_status": {
-    "sharnou_devagent": "AUTHORIZED_NOT_BUILT_NOT_QUALIFIED_NOT_DEPLOYED",
+    "sharnou_devagent": "AUTHORIZED_ENGINE_HOSTED_SUBSYSTEM_NOT_IMPLEMENTED_NOT_QUALIFIED",
     "native_test_orchestrator_pr_7": "HISTORICAL_TEST_ORCHESTRATOR_ONLY_NOT_AI_AGENT",
     "process_broker_pr_18": "OPEN_DRAFT_NOT_CURRENT_HEAD_SECURITY_ACCEPTED",
     "local_inference": "NOT_QUALIFIED",
@@ -22,7 +24,9 @@
     "autonomous_github_writes": "DISABLED",
     "native_sharnou_compiler": "NOT_ESTABLISHED_BY_CURRENT_EVIDENCE",
     "native_sharnou_ide_executable": "NOT_DEMONSTRATED",
-    "native_sharnou_engine_product_executable": "NOT_QUALIFIED"
+    "native_sharnou_engine_product_executable": "NOT_QUALIFIED",
+    "devagent_user_installation": "NOT_REQUIRED; SharnouEngine.exe is the product host",
+    "local_workspace_requires_github": "FALSE"
   },
   "repositories": {
     "compiler": {
@@ -113,13 +117,27 @@
         "art_pipeline_policy": "glTF/GLB/KTX2 rejected from runtime visual delivery; engine-native geometry; FBX/OBJ not active generation inputs",
         "owner_decision_required": true
       }
+    },
+    "inventory_files": {
+      "baseline_report": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+      "decision_register": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+      "baseline_index": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+      "tree_inventory": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
+      "remote_inventory": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json"
+    },
+    "audit_totals": {
+      "tree_entries": 380,
+      "tracked_blob_files": 294,
+      "open_pull_requests": 145,
+      "draft_pull_requests": 124,
+      "open_issues": 157
     }
   },
   "devagent_dependency_plan": [
     {
       "id": "DGA-0.1R",
       "issue": 124,
-      "status": "IN_PROGRESS_PARTIAL_EVIDENCE_CAPTURED_OWNER_DECISION_AND_FULL_CENSUS_PENDING",
+      "status": "INVENTORY_CAPTURED_OWNER_DECISIONS_AND_REVIEW_PENDING",
       "next": true
     },
     {
@@ -229,24 +247,18 @@
       "resume task/project identifier"
     ],
     "project_id": "sharnou-portfolio",
-    "next_task_id": "dga-0-1r-issue-124",
-    "resume_command": "resume sharnou-portfolio --task dga-0-1r-issue-124"
+    "next_task_id": "dga-0-1r-issue-124-owner-review",
+    "resume_command": "resume sharnou-portfolio --task dga-0-1r-issue-124-owner-review"
   },
   "next_action": {
     "milestone": "DGA-0.1R",
     "existing_issue": "Sharnou/Sharnou-Compiler#124",
-    "operation": "Complete DGA-0.1R full four-repository commit/tree/PR/issue/contract inventory, capture the confirmed Honour War policy conflict, then obtain the owner's decision-register review. Do not activate DGA-0.2 until the audit and owner review pass.",
+    "operation": "Owner review DEC-001 through DEC-006 and the completed four-repository evidence pack. Do not create replacement issues or activate DGA-0.2 portfolio-wide until this decision register has been reviewed.",
     "hard_stops": [
-      "No source changes during DGA-0.1R.",
-      "No workflow dispatch solely to refresh status.",
-      "No PR merge, compiler pin change or baseline promotion.",
-      "No model-facing process execution.",
-      "Do not start Engine #89/A3 or build speculative product binaries.",
-      "Do not create duplicate DGA issues already represented in #14/PR #42."
-    ],
-    "owner_decisions_required": [
-      "Choose the normative Honour War runtime geometry/texture policy across Docs/FileFormats.md, README.md, SHARNOU_ENGINE_MIGRATION.md and ART_PIPELINE.md.",
-      "Decide whether FBX/OBJ are approved IDE intake/interchange inputs, not runtime deliveries, and how registered conversion adapters affect this rule."
+      "Never ask for or accept passwords, serial numbers, email addresses, API keys, access tokens or recovery codes in chat or prompts.",
+      "Local workspace operation must not require GitHub authorization.",
+      "No source changes, workflow dispatch, product build or merge during this read-only audit.",
+      "Do not duplicate existing DGA, SIES, Engine independence, Compiler/Engine build-chain or Honour War milestones."
     ]
   },
   "evidence_policy": {
@@ -281,7 +293,15 @@
     "note": "Documentation-only. No source, build, test or runtime qualification.",
     "pull_request_head_at_snapshot": "942b37f1c4bb1fb046e1c87de168cadee16565dc",
     "snapshot_commit_note": "This exact PR head was live when the state snapshot was last reconciled. Subsequent documentation-only commits advance the branch; every resume must fetch the current PR/branch head rather than assume this snapshot SHA is still current.",
-    "initial_pull_request_head": "12404363ee98e53cf7ae76e929fc10f43f1b5adc"
+    "initial_pull_request_head": "12404363ee98e53cf7ae76e929fc10f43f1b5adc",
+    "pr228_changed_files_at_update": 10,
+    "latest_audit_files": {
+      "baseline_report": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+      "decision_register": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+      "baseline_index": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+      "tree_inventory": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
+      "remote_inventory": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json"
+    }
   },
   "status_comments": {
     "compiler_issue_14_comment": 7649475483,
