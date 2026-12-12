@@ -317,6 +317,16 @@ Until each relevant output is inspected, status remains NOT QUALIFIED or BLOCKED
 
 ## 11. Immediate next operation
 
-The next DevAgent portfolio operation is **DGA-0.1R #124 read-only completion and owner review of its decision register**. It must capture fresh exact heads and issue/PR states across Compiler, IDE, Engine and Honour War; identify contract owners/versions; preserve the existing project-specific gates; and emit a machine-readable dependency/evidence snapshot. It must not modify source, dispatch workflows, merge PRs, activate model-facing execution or start Engine A3.
+The read-only DGA-0.1R inventory package is now captured:
+- `Docs/ECOSYSTEM-BASELINE-2026-12.md` — full report and dependency graph.
+- `Docs/ECOSYSTEM-DECISIONS-2026-12.md` — DEC-001 through DEC-006.
+- `Docs/ECOSYSTEM-BASELINE-2026-12.json` — machine-readable index.
+- `Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json` — all four complete, non-truncated Git tree inventories.
+- `Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json` — complete paginated current open issue/PR inventory.
 
-After #124 is complete and its decision register has been reviewed, proceed to the already-defined DGA-0.2 validator. Do not create duplicate DGA issues. Track the independent reviewer submilestone in #227 and retain #140 as DEFER until the qualified reviewer has actually completed the raw-evidence review.
+**Current DGA-0.1R disposition: EVIDENCE CAPTURED / DEFER — OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED.** The next operation is the owner's review of DEC-001–DEC-006, not another source census and not a duplicate milestone. After that review, proceed to the already-existing DGA-GFX-0.2 PR #43/portfolio-validator path only as its own accepted scope allows. Do not create duplicate DGA issues.
+
+No credentials are needed for this review. The Engine product boundary follows existing #94: SharnouEngine.exe is the only required installed/launched application; DevAgent is Engine-hosted and IDE optional; local-folder work operates without GitHub authorization. The no-secret rule is permanent for this project: never request passwords, serial numbers, email addresses, API keys, access tokens or recovery codes in chat/prompts/logs.
+
+The Engine build sequence remains #140 → #88 → #83 → #223 → #224 → #225 → #89 → #76. #140 remains DEFER until the separately qualified reviewer (#227) actually reviews PR #141 and raw source/artifact evidence. Do not start Engine A3, promote A2 or claim a product executable from this audit.
+
