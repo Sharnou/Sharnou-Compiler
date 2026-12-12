@@ -432,7 +432,7 @@ $gfxParity = ((ConvertTo-RCanonicalJson $gfxManifest) -ceq (ConvertTo-RCanonical
     ($manifestBlob -ceq [string](Get-RProperty $gfxAdapter 'sourceGitBlobSha')) -and
     ($schemaBlob -ceq [string](Get-RProperty $gfxAdapter 'sourceSchemaGitBlobSha')) -and
     ([string](Get-RProperty $gfxAdapter 'sourceHeadSha') -ceq [string]$manifest.gfxSourceHeadSha)
-Assert-RCondition $gfxParity 'GFX-001' 'Embedded GFX manifest/schema do not match immutable pinned PR #43 source blobs and content.'
+Assert-RCondition $gfxParity 'GFX-001' 'Embedded GFX manifest and schema do not match the immutable pinned source blob identities and bytes.'
 $gfxDisposition = 'REVISE'
 if ($gfxParity) { $gfxDisposition = 'ACCEPT' }
 Add-RClaim -Id 'GFX-ADAPTER' -Disposition $gfxDisposition -Evidence ("Pinned GFX manifest blob " + $manifestBlob + ' and schema blob ' + $schemaBlob + ' were independently rehashed and compared.') -Limit 'Live network re-fetch is not performed by the isolated reviewer.'
