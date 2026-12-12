@@ -20,10 +20,23 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - name: Check out candidate source
+      - name: Check out candidate source at the exact PR head
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+
+      - name: Verify exact candidate checkout identity
+        shell: pwsh
+        env:
+          DGA_EXPECTED_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $actualCandidateSha = (& git rev-parse HEAD).Trim()
+          if ($actualCandidateSha -cne $env:DGA_EXPECTED_CANDIDATE_SHA) {
+            throw "Candidate checkout mismatch: expected $env:DGA_EXPECTED_CANDIDATE_SHA, got $actualCandidateSha."
+          }
+          Write-Host "Verified exact candidate source head $actualCandidateSha"
 
       - name: Check out DGA-0.1R baseline snapshot
         uses: actions/checkout@v4
@@ -98,6 +111,7 @@ jobs:
           DGA_BASELINE_ROOT: ${{ github.workspace }}/dga-0.1r-baseline
           DGA_BASELINE_COMMIT_SHA: 748f64a09eb205ec1fb2d269c068c25abf343b24
           DGA_GFX_SOURCE_ROOT: ${{ github.workspace }}/dga-gfx-source
+          DGA_EXPECTED_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           DGA_TEST_SUMMARY_PATH: ${{ runner.temp }}/DGA-0.2-TestSummary.json
           DGA_EVIDENCE_BUNDLE_PATH: ${{ runner.temp }}/DGA-0.2-TestEvidenceBundle.json
         run: |
