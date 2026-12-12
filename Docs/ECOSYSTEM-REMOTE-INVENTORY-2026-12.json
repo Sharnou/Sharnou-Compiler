@@ -1,0 +1,2986 @@
+{
+  "schema_version": "1.0",
+  "audit": "DGA-0.1R-2026-12-12",
+  "mode": "READ_ONLY_OPEN_REMOTE_WORK_INVENTORY",
+  "fetched_state": "open",
+  "repositories": [
+    {
+      "repo": "Sharnou/Sharnou-Compiler",
+      "open_pr_count": 128,
+      "draft_pr_count": 115,
+      "open_issue_count": 47,
+      "pull_requests": [
+        {
+          "number": 228,
+          "title": "DGA — portfolio resume architecture and independent reviewer plan",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent/portfolio-reviewer-and-resume-plan-20261212",
+          "head_sha": "a047bed6b516145c1b5670d9247d4a6ecedecd9d",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+          "updated_at": "2026-12-12T10:16:11Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/228"
+        },
+        {
+          "number": 226,
+          "title": "A4-B preflight — complete 0–16 Win64 call-plan boundary matrix",
+          "state": "open",
+          "draft": false,
+          "head_ref": "a4/a4-b-win64-runtime-20261212",
+          "head_sha": "84732b0e0a5b58cdfda49fe216455fcfa64bcfcf",
+          "base_ref": "a4/selective-typed-native-imports-20261212",
+          "base_sha": "d6436064489b72dd973598776ac8b8d4b222b5bb",
+          "updated_at": "2026-12-12T01:24:03Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/226"
+        },
+        {
+          "number": 222,
+          "title": "A4 — selective typed native Win64 imports on pinned Stage0",
+          "state": "open",
+          "draft": false,
+          "head_ref": "a4/selective-typed-native-imports-20261212",
+          "head_sha": "d6436064489b72dd973598776ac8b8d4b222b5bb",
+          "base_ref": "feature/string-null-observability-e35a-20261208",
+          "base_sha": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+          "updated_at": "2026-12-12T00:49:12Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/222"
+        },
+        {
+          "number": 219,
+          "title": "NC.3B.4C.3.2.2-C — bounded isolated RtlUnwindEx transfer and exact-head evidence",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/c3-2-2-c-rtlunwindex-bounded-transfer",
+          "head_sha": "a71c2c1274e4c9be4fe73baffb9d42b51e572f4d",
+          "base_ref": "fix/b7-codespaces-stage7a-runtime-gating",
+          "base_sha": "7013224a116da310e10f9ce45dae906c9e5a228e",
+          "updated_at": "2026-12-06T15:56:55Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/219"
+        },
+        {
+          "number": 218,
+          "title": "Stage 7A Codespaces gating and native Windows AMD64 output qualification",
+          "state": "open",
+          "draft": false,
+          "head_ref": "fix/b7-codespaces-stage7a-runtime-gating",
+          "head_sha": "7013224a116da310e10f9ce45dae906c9e5a228e",
+          "base_ref": "nc/nc-3b-4c-3-2-2b7-live-windows-observation",
+          "base_sha": "5c7d5bc1f58a994683ce8e54423085fdee5dfc99",
+          "updated_at": "2026-12-06T13:04:18Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/218"
+        },
+        {
+          "number": 217,
+          "title": "Make Stage 7A tests platform-aware for Codespaces",
+          "state": "open",
+          "draft": false,
+          "head_ref": "fix/codespaces-stage7a-platform-aware-tests",
+          "head_sha": "d78facdb6ed77d877ded81c4432d04ad9fae2369",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+          "updated_at": "2026-12-06T04:29:15Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/217"
+        },
+        {
+          "number": 216,
+          "title": "NC.3B.4C.3.2.2-B.7 — Live Windows Nonleaf Callback/Helper Observation",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-3-2-2b7-live-windows-observation",
+          "head_sha": "5c7d5bc1f58a994683ce8e54423085fdee5dfc99",
+          "base_ref": "nc/nc-3b-4c-3-2-2b6-independent-raw-pe-verifier",
+          "base_sha": "b63e320572f010856dd3a1c865fbaaad8dfaedb6",
+          "updated_at": "2026-12-06T12:16:04Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/216"
+        },
+        {
+          "number": 215,
+          "title": "NC.3B.4C.3.2.2-B.6 — Independent Raw-PE Callback/Helper Verifier",
+          "state": "open",
+          "draft": false,
+          "head_ref": "nc/nc-3b-4c-3-2-2b6-independent-raw-pe-verifier",
+          "head_sha": "b63e320572f010856dd3a1c865fbaaad8dfaedb6",
+          "base_ref": "nc/nc-3b-4c-3-2-2b5-unwind-ownership",
+          "base_sha": "0883ac18dc27f0c337446ed82a791ad813b4ace6",
+          "updated_at": "2026-12-06T01:41:06Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/215"
+        },
+        {
+          "number": 214,
+          "title": "NC.3B.4C.3.2.2-B.5 — Callback/Helper Unwind Ownership and Metadata",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-3-2-2b5-unwind-ownership",
+          "head_sha": "0883ac18dc27f0c337446ed82a791ad813b4ace6",
+          "base_ref": "nc/nc-3b-4c-3-2-2b4-rtlunwindex-staging",
+          "base_sha": "915589058e850266659d2695d86c97905d85af63",
+          "updated_at": "2026-12-06T00:59:58Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/214"
+        },
+        {
+          "number": 213,
+          "title": "NC.3B.4C.3.2.2-B.4 — Six-Argument RtlUnwindEx Staging (Quarantined)",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-3-2-2b4-rtlunwindex-staging",
+          "head_sha": "915589058e850266659d2695d86c97905d85af63",
+          "base_ref": "nc/nc-3b-4c-3-2-2b3-callback-helper-abi",
+          "base_sha": "335c54bf0c5bc8792beed713e9a3f1449e504c2e",
+          "updated_at": "2026-12-06T00:33:55Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/213"
+        },
+        {
+          "number": 212,
+          "title": "NC.3B.4C.3.2.2-B.3 — Callback-to-helper ABI",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-3-2-2b3-callback-helper-abi",
+          "head_sha": "335c54bf0c5bc8792beed713e9a3f1449e504c2e",
+          "base_ref": "nc/nc-3b-4c-3-2-2b-nonleaf-callback-helper-abi",
+          "base_sha": "d34bfd9ee72ed87a35cf91a05e428ec13b61fe19",
+          "updated_at": "2026-12-05T23:27:32Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/212"
+        },
+        {
+          "number": 203,
+          "title": "NC.3B.4C.3.2.2-B — pointer ABI and nonleaf callback/helper implementation",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-3-2-2b-nonleaf-callback-helper-abi",
+          "head_sha": "d34bfd9ee72ed87a35cf91a05e428ec13b61fe19",
+          "base_ref": "nc/nc-3b-4c-3-2-2-os-mediated-transfer",
+          "base_sha": "b832901842269240d193aaad69817c164109a597",
+          "updated_at": "2026-12-05T22:44:05Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/203"
+        },
+        {
+          "number": 201,
+          "title": "C3.2.2-A — Owner-local continuation implementation and independent PE verification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-3-2-2-os-mediated-transfer",
+          "head_sha": "b832901842269240d193aaad69817c164109a597",
+          "base_ref": "nc/nc-3b-4c-3-2-os-mediated-catch-transfer",
+          "base_sha": "f13e39bbc45b272ff319cdba20853cae8811b5b2",
+          "updated_at": "2026-12-05T20:53:52Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/201"
+        },
+        {
+          "number": 199,
+          "title": "NC.3B.4C.3.2.2 — Isolated OS-Mediated Transfer Specification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-3-2-2-rtlunwindex-isolated-transfer-spec",
+          "head_sha": "dd06f39ab776c04c189bae6fe22c847bd0f6a248",
+          "base_ref": "nc/nc-3b-4c-3-2-os-mediated-catch-transfer",
+          "base_sha": "f13e39bbc45b272ff319cdba20853cae8811b5b2",
+          "updated_at": "2026-12-05T19:06:43Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/199"
+        },
+        {
+          "number": 197,
+          "title": "NC.3B.4C.3.2.1 — Transfer Preconditions and Windows x64 ABI Contract",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-3-2-os-mediated-catch-transfer",
+          "head_sha": "f13e39bbc45b272ff319cdba20853cae8811b5b2",
+          "base_ref": "nc/nc-3b-4c-3-2-qualification-base",
+          "base_sha": "14a0b16d388d96e540caa3c08bb7f8b794d5142d",
+          "updated_at": "2026-12-05T18:43:57Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/197"
+        },
+        {
+          "number": 195,
+          "title": "NC.3B.4C.3.1 — Independently validate Windows callback CONTEXT records",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-3-1-catch-scope-selection-diag",
+          "head_sha": "6ead3946456b80119cb6694f724c7852bc607c43",
+          "base_ref": "nc/nc-3b-4c-2c-windows-handler-entry-int3",
+          "base_sha": "2035d416bc5997175ad9a6f126fd1832d0db5dd9",
+          "updated_at": "2026-12-05T16:39:50Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/195"
+        },
+        {
+          "number": 194,
+          "title": "NC.3B.4C.3.1 — Windows active-frame catch-scope selection",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-3-1-catch-scope-selection",
+          "head_sha": "5a7bf45c601f0f3895942fa6adc0bb8d671fb774",
+          "base_ref": "nc/nc-3b-4c-2c-windows-handler-entry-int3",
+          "base_sha": "2035d416bc5997175ad9a6f126fd1832d0db5dd9",
+          "updated_at": "2026-12-05T17:27:15Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/194"
+        },
+        {
+          "number": 190,
+          "title": "NC.3B.4C.3.0 — Normative Windows unwind API and PE import admission",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-3-os-mediated-catch-unwind",
+          "head_sha": "db0732c287f7739007eaa447ae27bef44b52fe9f",
+          "base_ref": "nc/nc-3b-4c-2c-windows-handler-entry-int3",
+          "base_sha": "2035d416bc5997175ad9a6f126fd1832d0db5dd9",
+          "updated_at": "2026-12-05T14:04:42Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/190"
+        },
+        {
+          "number": 189,
+          "title": "NC.3B.4C.2C — Windows EHANDLER HandlerRVA entry proof",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-2c-windows-handler-entry-int3",
+          "head_sha": "2035d416bc5997175ad9a6f126fd1832d0db5dd9",
+          "base_ref": "nc/nc-3b-4c-2b2-windows-raiseexception-debug-r2",
+          "base_sha": "e124473d9d7402dd977ce30bf5192c56f3125cbd",
+          "updated_at": "2026-12-05T12:05:28Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/189"
+        },
+        {
+          "number": 188,
+          "title": "NC.3B.4C.2B.2 — Windows RaiseException execution and debug observation",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-2b2-windows-raiseexception-debug-r2",
+          "head_sha": "e124473d9d7402dd977ce30bf5192c56f3125cbd",
+          "base_ref": "nc/nc-3b-4c-2b1-raiseexception-import",
+          "base_sha": "4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a",
+          "updated_at": "2026-12-05T05:39:53Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/188"
+        },
+        {
+          "number": 187,
+          "title": "NC.3B.4C.2B.1 — Test-only native RaiseException import and owner-frame emitter",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-2b1-raiseexception-import",
+          "head_sha": "4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a",
+          "base_ref": "nc/nc-3b-4c-2a-personality-leaf-handler",
+          "base_sha": "3f3112b69435d232c84e55b25928dd5063d5de3b",
+          "updated_at": "2026-12-05T04:39:38Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/187"
+        },
+        {
+          "number": 186,
+          "title": "NC.3B.4C.2B.1 — Sharnou-native RaiseException import and call-site emission",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-2b1-raiseexception-emission",
+          "head_sha": "919da63871f9488ded209f118f7c86f676d6a564",
+          "base_ref": "nc/nc-3b-4c-2a-personality-leaf-handler",
+          "base_sha": "3f3112b69435d232c84e55b25928dd5063d5de3b",
+          "updated_at": "2026-12-05T04:03:21Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/186"
+        },
+        {
+          "number": 183,
+          "title": "NC.3B.4C.2A — Bind native personality leaf as EHANDLER HandlerRVA",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-2a-personality-leaf-handler",
+          "head_sha": "3f3112b69435d232c84e55b25928dd5063d5de3b",
+          "base_ref": "nc/nc-3b-4c-1-native-seh-personality",
+          "base_sha": "3e7d0217ab40f48404d91a00fcd04c31c10c0e01",
+          "updated_at": "2026-12-05T03:21:33Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/183"
+        },
+        {
+          "number": 180,
+          "title": "NC.3B.4C.2–4G — Windows x64 SEH roadmap and exact qualification gates",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-2-through-4g-roadmap",
+          "head_sha": "c39548daab1d57e84ad157596f615a19e95a9782",
+          "base_ref": "nc/nc-3b-4c-1-native-seh-personality",
+          "base_sha": "3e7d0217ab40f48404d91a00fcd04c31c10c0e01",
+          "updated_at": "2026-12-05T04:44:42Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/180"
+        },
+        {
+          "number": 172,
+          "title": "NC.3B.4C.1 — Native Windows x64 SEH personality ABI",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4c-1-native-seh-personality",
+          "head_sha": "3e7d0217ab40f48404d91a00fcd04c31c10c0e01",
+          "base_ref": "nc/nc-3b-4b-4-windows-rtlvirtualunwind-qualification",
+          "base_sha": "0458c4d8ae2fa0df10815b0062b45519cd368e59",
+          "updated_at": "2026-12-05T01:56:08Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/172"
+        },
+        {
+          "number": 171,
+          "title": "NC.3B.4B.4 — Windows RtlVirtualUnwind Handler/HandlerData qualification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4b-4-windows-rtlvirtualunwind-qualification",
+          "head_sha": "0458c4d8ae2fa0df10815b0062b45519cd368e59",
+          "base_ref": "nc/nc-3b-4b-3-independent-seh-data-verifier",
+          "base_sha": "b50ca4b8202838e0207bc98609af579d7974e9df",
+          "updated_at": "2026-12-05T01:32:43Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/171"
+        },
+        {
+          "number": 170,
+          "title": "NC.3B.4B.3 — Independent raw-PE SHAR_EH_DATA_V1 verifier",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4b-3-independent-seh-data-verifier",
+          "head_sha": "b50ca4b8202838e0207bc98609af579d7974e9df",
+          "base_ref": "nc/nc-3b-4b-2-shar-eh-data-serializer",
+          "base_sha": "347ac15460654a6bd573f8b371d476d0c25de230",
+          "updated_at": "2026-12-05T01:23:27Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/170"
+        },
+        {
+          "number": 169,
+          "title": "NC.3B.4B.2 — SHAR_EH_DATA_V1 serialization",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4b-2-shar-eh-data-serializer",
+          "head_sha": "347ac15460654a6bd573f8b371d476d0c25de230",
+          "base_ref": "nc/nc-3b-4b-1-eh-uh-encoder-integration",
+          "base_sha": "907611cc262c7d1ff8313c3e8e7848d9cf76ca16",
+          "updated_at": "2026-12-05T01:16:08Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/169"
+        },
+        {
+          "number": 168,
+          "title": "NC.3B.4B.1 — EHANDLER/UHANDLER encoder integration",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4b-1-eh-uh-encoder-integration",
+          "head_sha": "907611cc262c7d1ff8313c3e8e7848d9cf76ca16",
+          "base_ref": "nc/nc-3b-4a-windows-seh-architecture",
+          "base_sha": "08613f9eced7229d7c6a4caf68aaa546e0f31b4c",
+          "updated_at": "2026-12-05T00:45:16Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/168"
+        },
+        {
+          "number": 167,
+          "title": "NC.3B.4A — Windows x64 SEH architecture and normative specification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4a-windows-seh-architecture",
+          "head_sha": "08613f9eced7229d7c6a4caf68aaa546e0f31b4c",
+          "base_ref": "nc/nc-3b-3f-unwind-integration-acceptance",
+          "base_sha": "0fdd5cebba09e03d7a756139cb217ea30ca7b69b",
+          "updated_at": "2026-12-05T00:09:05Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/167"
+        },
+        {
+          "number": 166,
+          "title": "NC.3B.6 — CPUID GO/NO-GO review and separate-authorization gate",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-6-cpuid-go-no-go-review",
+          "head_sha": "563848c06a60001cfdf235e7fb83b037e92f4dda",
+          "base_ref": "nc/nc-3b-5-cpuid-emitter-fixture",
+          "base_sha": "dfa5e2d635b7ca0fccd60c2703d8c056dd6b5117",
+          "updated_at": "2026-12-04T23:21:46Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/166"
+        },
+        {
+          "number": 165,
+          "title": "NC.3B.5 — Execution-disabled CPUID emitter fixture and byte-level qualification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-5-cpuid-emitter-fixture",
+          "head_sha": "dfa5e2d635b7ca0fccd60c2703d8c056dd6b5117",
+          "base_ref": "nc/nc-3b-4-cpuid-wire-abi",
+          "base_sha": "9dc014fddd43a48679c45aa55429393ae4359aaf",
+          "updated_at": "2026-12-04T23:21:06Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/165"
+        },
+        {
+          "number": 164,
+          "title": "NC.3B.3F — Exact-head unwind integration, regression and acceptance gate",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-3f-unwind-integration-acceptance",
+          "head_sha": "0fdd5cebba09e03d7a756139cb217ea30ca7b69b",
+          "base_ref": "nc/nc-3b-3e-windows-os-unwind-qualification",
+          "base_sha": "723ba27c613574001fed5704d1a8a88436db77f0",
+          "updated_at": "2026-12-04T23:51:49Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/164"
+        },
+        {
+          "number": 163,
+          "title": "NC.3B.3E — Windows OS function-table and virtual-unwind qualification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-3e-windows-os-unwind-qualification",
+          "head_sha": "723ba27c613574001fed5704d1a8a88436db77f0",
+          "base_ref": "nc/nc-3b-3d-independent-pe-unwind-verifier",
+          "base_sha": "1a76ab07f47d59cf4ff42172cac4d856abba1b0f",
+          "updated_at": "2026-12-04T23:37:19Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/163"
+        },
+        {
+          "number": 162,
+          "title": "NC.3B.3D — Independent PE32+ unwind metadata verifier",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-3d-independent-pe-unwind-verifier",
+          "head_sha": "1a76ab07f47d59cf4ff42172cac4d856abba1b0f",
+          "base_ref": "nc/nc-3b-3c-pe-exception-directory",
+          "base_sha": "abb1aa8209777bdee47b8849efe66b8faba0549b",
+          "updated_at": "2026-12-04T23:06:55Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/162"
+        },
+        {
+          "number": 161,
+          "title": "NC.3B.3C — PE32+ .pdata/.xdata and Exception Directory integration",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-3c-pe-exception-directory",
+          "head_sha": "abb1aa8209777bdee47b8849efe66b8faba0549b",
+          "base_ref": "nc/nc-3b-3b-native-unwind-encoder",
+          "base_sha": "e0b2de783e07d09fd65467ae4ec99ff211ec1532",
+          "updated_at": "2026-12-04T23:06:44Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/161"
+        },
+        {
+          "number": 160,
+          "title": "NC.3B.3B — Sharnou-native AMD64 UNWIND_INFO encoder",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-3b-native-unwind-encoder",
+          "head_sha": "e0b2de783e07d09fd65467ae4ec99ff211ec1532",
+          "base_ref": "nc/nc-3b-3a-function-failure-ownership",
+          "base_sha": "f9c2872cac206e7cf5ff30b87aca3cada939552f",
+          "updated_at": "2026-12-04T22:01:27Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/160"
+        },
+        {
+          "number": 159,
+          "title": "NC.3C — Windows processor-group API and import boundary",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3c-processor-group-api",
+          "head_sha": "23ab9412b084d9eba30813010811f96746ecf665",
+          "base_ref": "nc3b/readiness-audit",
+          "base_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
+          "updated_at": "2026-12-04T16:58:02Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/159"
+        },
+        {
+          "number": 158,
+          "title": "NC.3B.4 — CPUID request/result wire ABI v1",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-4-cpuid-wire-abi",
+          "head_sha": "9dc014fddd43a48679c45aa55429393ae4359aaf",
+          "base_ref": "nc/nc-3b-3f-unwind-integration-acceptance",
+          "base_sha": "9b974bbe898031cd0c0fe0cc6e05faa986233b10",
+          "updated_at": "2026-12-04T23:20:00Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/158"
+        },
+        {
+          "number": 157,
+          "title": "NC.3B.3A — Function-owned failure paths and unwind-safe code layout",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-3a-function-failure-ownership",
+          "head_sha": "f9c2872cac206e7cf5ff30b87aca3cada939552f",
+          "base_ref": "nc3b/readiness-audit",
+          "base_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
+          "updated_at": "2026-12-04T21:46:32Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/157"
+        },
+        {
+          "number": 156,
+          "title": "NC.3B follow-on roadmap — unwind, wire ABI, CPUID gates and platform runtime",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-follow-on-roadmap",
+          "head_sha": "f70c712f712b2fe2454c51b6f129b002e0eb3939",
+          "base_ref": "nc3b/readiness-audit",
+          "base_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
+          "updated_at": "2026-12-04T16:44:51Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/156"
+        },
+        {
+          "number": 155,
+          "title": "NC.3B.3 — Sharnou-native PE unwind metadata and Windows OS qualification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc/nc-3b-3-pe-unwind-spec",
+          "head_sha": "b1ebfdbcc9a72ff7e2b9a05bf7897babc80740e5",
+          "base_ref": "audit/h4-e36-2-decoder-contract",
+          "base_sha": "5438dab18ee7668595d1211842bc2e51820ad87f",
+          "updated_at": "2026-12-04T16:29:10Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/155"
+        },
+        {
+          "number": 152,
+          "title": "NC.3B — Native CPUID readiness audit and NC.3B.1 stack probe repair",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc3b/readiness-audit",
+          "head_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
+          "base_ref": "nc3a/processor-contract-validation",
+          "base_sha": "75b3e84c7780c383a3ebead2ee20fb805df1b4b0",
+          "updated_at": "2026-12-04T15:01:03Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/152"
+        },
+        {
+          "number": 150,
+          "title": "NC.3A — Processor observation contract schema and adversarial validation",
+          "state": "open",
+          "draft": true,
+          "head_ref": "nc3a/processor-contract-validation",
+          "head_sha": "75b3e84c7780c383a3ebead2ee20fb805df1b4b0",
+          "base_ref": "audit/h4-e36-2-decoder-contract",
+          "base_sha": "5438dab18ee7668595d1211842bc2e51820ad87f",
+          "updated_at": "2026-12-04T13:28:46Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/150"
+        },
+        {
+          "number": 130,
+          "title": "H.4.0-E.3.6.3 — AMD64 Golden Corpus Schema and Freeze Plan",
+          "state": "open",
+          "draft": true,
+          "head_ref": "audit/h4-e36-3-corpus-plan",
+          "head_sha": "287631824b3df3c7dde5ae11ea1d548cdaf8c6e0",
+          "base_ref": "audit/h4-e36-2-decoder-contract",
+          "base_sha": "63b0964ba16e73a5066b47a079237b2b9e74477f",
+          "updated_at": "2026-12-03T15:16:27Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/130"
+        },
+        {
+          "number": 128,
+          "title": "H.4.0-E.3.6.2 — Independent AMD64 Decoder Architecture and Contract",
+          "state": "open",
+          "draft": true,
+          "head_ref": "audit/h4-e36-2-decoder-contract",
+          "head_sha": "5438dab18ee7668595d1211842bc2e51820ad87f",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "0204cdb41d9b5c05e8cb413c9b36c843b21d9d24",
+          "updated_at": "2026-12-04T13:13:52Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/128"
+        },
+        {
+          "number": 122,
+          "title": "H.4.0-E.3.3 — Fix1 Import-Layout Root-Cause Closure and Audit",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-h4-e3-3-import-layout-root-cause-audit-20261201",
+          "head_sha": "63e56aafc433e291a5432798a722f9e9263a0a1c",
+          "base_ref": "devagent-ca212-iterative-module-loader-20261201",
+          "base_sha": "35707ffc6e69aeffea97b3c9d438f20b2e0757d6",
+          "updated_at": "2026-12-01T13:31:56Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/122"
+        },
+        {
+          "number": 121,
+          "title": "CA-2.1.2 — Iterative module loading and deterministic CLI failures",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca212-iterative-module-loader-20261201",
+          "head_sha": "35707ffc6e69aeffea97b3c9d438f20b2e0757d6",
+          "base_ref": "devagent-ca211-module-loader-boundary-20261201",
+          "base_sha": "54efbaa985ada82680b4e093e80f12eebf727a78",
+          "updated_at": "2026-12-01T12:27:21Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/121"
+        },
+        {
+          "number": 120,
+          "title": "CA-2.1.1 — Measure module-loader recursion boundary",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca211-module-loader-boundary-20261201",
+          "head_sha": "54efbaa985ada82680b4e093e80f12eebf727a78",
+          "base_ref": "devagent-ca4941-evidence-report-correction-20261201",
+          "base_sha": "30f09e11e6c9559af52bff9c44be8d26ee8d15d7",
+          "updated_at": "2026-12-01T10:40:45Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/120"
+        },
+        {
+          "number": 119,
+          "title": "CA-4.9.4.1 — Correct timestamp-policy evidence report semantics",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca4941-evidence-report-correction-20261201",
+          "head_sha": "30f09e11e6c9559af52bff9c44be8d26ee8d15d7",
+          "base_ref": "devagent-ca494-import-timestamp-policy-20261201",
+          "base_sha": "581d9ae5bb83f49ffd3641b3cbe316ca869d2543",
+          "updated_at": "2026-12-01T09:44:15Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/119"
+        },
+        {
+          "number": 118,
+          "title": "CA-4.9.4: Enforce zero TimeDateStamp on non-null Stage0 imports",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca494-import-timestamp-policy-20261201",
+          "head_sha": "581d9ae5bb83f49ffd3641b3cbe316ca869d2543",
+          "base_ref": "devagent-ca493-import-descriptor-metadata-audit-20261201",
+          "base_sha": "256f109b309898e34c12ed65fcd2e189b3f3d5f3",
+          "updated_at": "2026-12-01T09:55:55Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/118"
+        },
+        {
+          "number": 117,
+          "title": "CA-4.9.4: enforce Stage0 unbound import timestamps",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca494-unbound-import-timestamp-policy-20261201",
+          "head_sha": "5dae5d356a6c43c6a1b9df190a9c5fde35165545",
+          "base_ref": "devagent-ca493-import-descriptor-metadata-audit-20261201",
+          "base_sha": "256f109b309898e34c12ed65fcd2e189b3f3d5f3",
+          "updated_at": "2026-12-01T08:51:31Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/117"
+        },
+        {
+          "number": 115,
+          "title": "CA-4.9.3: Audit Stage0 import descriptor binding and forwarder metadata",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca493-import-descriptor-metadata-audit-20261201",
+          "head_sha": "256f109b309898e34c12ed65fcd2e189b3f3d5f3",
+          "base_ref": "devagent-ca492-rva-virtual-section-bounds-20261201",
+          "base_sha": "12cd5d4e4390164dc31414cf2873be4de56dd639",
+          "updated_at": "2026-12-01T08:52:52Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/115"
+        },
+        {
+          "number": 113,
+          "title": "CA-4.9.3: Audit certificate-table tail placement and alignment padding",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca493-certificate-table-tail-audit-20261201",
+          "head_sha": "9737073b82fb140298e213edb4c209a1b0926021",
+          "base_ref": "devagent-ca492-rva-virtual-section-bounds-20261201",
+          "base_sha": "12cd5d4e4390164dc31414cf2873be4de56dd639",
+          "updated_at": "2026-12-01T06:56:42Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/113"
+        },
+        {
+          "number": 111,
+          "title": "CA-4.9.2: Enforce virtual-section bounds for RVA-backed PE data",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca492-rva-virtual-section-bounds-20261201",
+          "head_sha": "12cd5d4e4390164dc31414cf2873be4de56dd639",
+          "base_ref": "devagent-ca491-pe-directory-verifier-repair-20261130",
+          "base_sha": "2b0612277b6241e8d025a0205182a9cf216daaa7",
+          "updated_at": "2026-12-01T06:40:19Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/111"
+        },
+        {
+          "number": 109,
+          "title": "CA-4.9.1: Repair PE32+ optional-header and data-directory verification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca491-pe-directory-verifier-repair-20261130",
+          "head_sha": "2b0612277b6241e8d025a0205182a9cf216daaa7",
+          "base_ref": "devagent-ca4-optional-header-audit-20261130",
+          "base_sha": "9bf4789de9dd06284229bf6614bdb6218c277403",
+          "updated_at": "2026-11-30T23:08:37Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/109"
+        },
+        {
+          "number": 107,
+          "title": "CA-4.9: Audit PE32+ optional-header and data-directory integrity",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca4-optional-header-audit-20261130",
+          "head_sha": "9bf4789de9dd06284229bf6614bdb6218c277403",
+          "base_ref": "devagent-ca4-imagebase-fix-20261130",
+          "base_sha": "d56ec19bfe8857542958480ba32a449d0e4b5a2a",
+          "updated_at": "2026-11-30T16:01:35Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/107"
+        },
+        {
+          "number": 101,
+          "title": "CA-4.8: Enforce PE32+ ImageBase 64-KiB alignment",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca4-imagebase-fix-20261130",
+          "head_sha": "d56ec19bfe8857542958480ba32a449d0e4b5a2a",
+          "base_ref": "devagent-ca4-imagebase-audit-20261130",
+          "base_sha": "705c717689884b591f5c9b19840bfdc72c6fa9c7",
+          "updated_at": "2026-11-30T15:14:40Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/101"
+        },
+        {
+          "number": 99,
+          "title": "CA-4.7: Audit PE32+ ImageBase alignment enforcement",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca4-imagebase-audit-20261130",
+          "head_sha": "705c717689884b591f5c9b19840bfdc72c6fa9c7",
+          "base_ref": "devagent-ca4-relocation-fix-20261130",
+          "base_sha": "76df2427e798b215d7d20678d2f27ec3bfe7c05e",
+          "updated_at": "2026-11-30T14:23:10Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/99"
+        },
+        {
+          "number": 96,
+          "title": "CA-4.6: Enforce base-relocation PageRVA alignment",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca4-relocation-fix-20261130",
+          "head_sha": "76df2427e798b215d7d20678d2f27ec3bfe7c05e",
+          "base_ref": "devagent-ca4-relocation-audit-20261130",
+          "base_sha": "394169310fb1f44a3ae38f681d7998297c38d461",
+          "updated_at": "2026-11-30T14:13:50Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/96"
+        },
+        {
+          "number": 95,
+          "title": "CA-4.5: Audit base-relocation PageRVA integrity",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca4-relocation-audit-20261130",
+          "head_sha": "394169310fb1f44a3ae38f681d7998297c38d461",
+          "base_ref": "devagent-ca4-section-header-fix-20261130",
+          "base_sha": "cf83080acc2a379f515bce41481d2bf67e8e0aff",
+          "updated_at": "2026-11-30T13:58:25Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/95"
+        },
+        {
+          "number": 94,
+          "title": "CA-4.4: Enforce PE header extent and section permissions",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca4-section-header-fix-20261130",
+          "head_sha": "cf83080acc2a379f515bce41481d2bf67e8e0aff",
+          "base_ref": "devagent-ca4-section-header-audit-20261130",
+          "base_sha": "0be3d0af3d566df7a8117cf8aa1407bc3423137b",
+          "updated_at": "2026-11-30T13:44:42Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/94"
+        },
+        {
+          "number": 93,
+          "title": "CA-4.3: Audit PE section-header extent and permissions",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca4-section-header-audit-20261130",
+          "head_sha": "0be3d0af3d566df7a8117cf8aa1407bc3423137b",
+          "base_ref": "devagent-ca4-entrypoint-unwind-fix-r2-20261130",
+          "base_sha": "67e0609098a79e7e78db2f62a403ca63d1751b28",
+          "updated_at": "2026-11-30T13:34:11Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/93"
+        },
+        {
+          "number": 92,
+          "title": "CA-4.2: Bind PE entry point to the first unwind function",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca4-entrypoint-unwind-fix-r2-20261130",
+          "head_sha": "c3b5b79c04778202f488d95b771e6d5b7ad106d5",
+          "base_ref": "devagent-ca4-entrypoint-unwind-audit-20261130",
+          "base_sha": "45e607dd93b2a03d62fc7a500fe0012be39e5c52",
+          "updated_at": "2026-11-30T13:26:56Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/92"
+        },
+        {
+          "number": 91,
+          "title": "CA-4.1: Audit PE entrypoint and unwind-function consistency",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca4-entrypoint-unwind-audit-20261130",
+          "head_sha": "45e607dd93b2a03d62fc7a500fe0012be39e5c52",
+          "base_ref": "devagent-ca2-frontend-depth-fix-20261130",
+          "base_sha": "573079bea53c9261650f723ae8b35cae2c065124",
+          "updated_at": "2026-11-30T13:16:08Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/91"
+        },
+        {
+          "number": 89,
+          "title": "CA-2.2: Bound recursive frontend, semantic and codegen paths",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca2-frontend-depth-fix-20261130",
+          "head_sha": "573079bea53c9261650f723ae8b35cae2c065124",
+          "base_ref": "devagent-ca2-frontend-depth-audit-20261130",
+          "base_sha": "139a004b3ae2d0c331173741b219448b82a7a2d4",
+          "updated_at": "2026-11-30T11:10:20Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/89"
+        },
+        {
+          "number": 88,
+          "title": "CA-5.2: Publish verified compiler outputs atomically",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca5-output-transaction-fix-20261130",
+          "head_sha": "7b79cfc709bfac37304c08fae8b4c9c4d3639500",
+          "base_ref": "devagent-compiler-output-transaction-audit-20261130",
+          "base_sha": "084dde834f141c503f317c3715cc0b2c0e022907",
+          "updated_at": "2026-11-30T11:00:12Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/88"
+        },
+        {
+          "number": 87,
+          "title": "CA-3.2: Preserve full unsigned 64-bit Win64 immediate values",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca3-u64-immediate-fix-20261130",
+          "head_sha": "d403db2946a68829c4b52087834bac4c9396d300",
+          "base_ref": "devagent-ca3-u64-immediate-audit-20261130",
+          "base_sha": "dc9fe3700c6f00e29f916e4ca8715c2ac7418779",
+          "updated_at": "2026-11-30T10:23:07Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/87"
+        },
+        {
+          "number": 86,
+          "title": "CA-3.1: Audit unsigned 64-bit native immediate boundaries",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca3-u64-immediate-audit-20261130",
+          "head_sha": "aaea8cc90c4644bc17b6259202a021753f308bd9",
+          "base_ref": "devagent-stage0-iat-array-layout-fix-20261130",
+          "base_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
+          "updated_at": "2026-11-30T10:16:26Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/86"
+        },
+        {
+          "number": 85,
+          "title": "CA-2.1: Reproduce frontend recursion-depth failures on Windows",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-ca2-frontend-depth-audit-20261130",
+          "head_sha": "139a004b3ae2d0c331173741b219448b82a7a2d4",
+          "base_ref": "devagent-stage0-iat-array-layout-fix-20261130",
+          "base_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
+          "updated_at": "2026-11-30T09:30:25Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/85"
+        },
+        {
+          "number": 84,
+          "title": "CA-5.1: Audit compiler output transaction and last-known-good preservation",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-compiler-output-transaction-audit-20261130",
+          "head_sha": "084dde834f141c503f317c3715cc0b2c0e022907",
+          "base_ref": "devagent-stage0-iat-array-layout-fix-20261130",
+          "base_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
+          "updated_at": "2026-11-30T10:23:23Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/84"
+        },
+        {
+          "number": 80,
+          "title": "CA-1.2: Repair overlapping Stage0 FirstThunk arrays",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-stage0-iat-array-layout-fix-20261130",
+          "head_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
+          "base_ref": "devagent-peverifier-iat-fix-20261130",
+          "base_sha": "3eb4ef8740c53cbffd2ddd8ebee63a6ad839f4fa",
+          "updated_at": "2026-11-30T09:13:36Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/80"
+        },
+        {
+          "number": 79,
+          "title": "CA-1.1: Harden PE verifier IAT and import descriptor integrity",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-peverifier-iat-fix-20261130",
+          "head_sha": "3eb4ef8740c53cbffd2ddd8ebee63a6ad839f4fa",
+          "base_ref": "devagent-compiler-audit-20261130",
+          "base_sha": "4db49297b138dda470d8e295070bcfb8eda1245d",
+          "updated_at": "2026-11-30T09:14:24Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/79"
+        },
+        {
+          "number": 78,
+          "title": "CA-2026-11-30: Begin Sharnou Compiler integrity audit",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-compiler-audit-20261130",
+          "head_sha": "4db49297b138dda470d8e295070bcfb8eda1245d",
+          "base_ref": "devagent-h4-e3-2-import-layout-fix1-20261130",
+          "base_sha": "db54343c486903c051d9e6aaf60555176489f2fb",
+          "updated_at": "2026-11-30T09:14:12Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/78"
+        },
+        {
+          "number": 76,
+          "title": "H.4.0-E.3.2: Isolated import-layout Fix1 candidate",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-h4-e3-2-import-layout-fix1-20261130",
+          "head_sha": "db54343c486903c051d9e6aaf60555176489f2fb",
+          "base_ref": "devagent-h4-e3-1-pe-capture-20261130",
+          "base_sha": "c1d5d0318b1ea43ac72549f9647d8365bc31ebc7",
+          "updated_at": "2026-11-30T08:36:02Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/76"
+        },
+        {
+          "number": 75,
+          "title": "H.4.0-E.3.1: retain and inspect rejected PE bytes before compiler repair",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-h4-e3-1-pe-capture-20261130",
+          "head_sha": "c1d5d0318b1ea43ac72549f9647d8365bc31ebc7",
+          "base_ref": "devagent-h4-e2-windows-real-archive-audit-20261129",
+          "base_sha": "ae3b500f97a8cb0b9dfe36232af72b774a81ba87",
+          "updated_at": "2026-11-30T00:38:57Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/75"
+        },
+        {
+          "number": 72,
+          "title": "H.4.0-E.2: Windows real-archive provenance and comparison",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-h4-e2-windows-real-archive-audit-20261129",
+          "head_sha": "f18e7662d13ca36d394555dedf692877278a97ee",
+          "base_ref": "devagent-h4-e-baseline-provenance-20261129",
+          "base_sha": "36b7fb5092384b0e800dcfa09365263a159df6b8",
+          "updated_at": "2026-11-29T23:42:31Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/72"
+        },
+        {
+          "number": 69,
+          "title": "H.4.0-E: baseline provenance and R25-R4 comparison",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-h4-e-baseline-provenance-20261129",
+          "head_sha": "bfe73f4cedb59231e9814fc1bf21daff6ba3a17a",
+          "base_ref": "devagent-h4-d5-leaf-large-frame-20261129",
+          "base_sha": "f830cbccb8ede41566bac9d4aa1ad582692819e9",
+          "updated_at": "2026-11-29T17:04:57Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/69"
+        },
+        {
+          "number": 67,
+          "title": "D.5: qualify leaf unwind, large frames and stack-probe integration",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-h4-d5-leaf-large-frame-20261129",
+          "head_sha": "f830cbccb8ede41566bac9d4aa1ad582692819e9",
+          "base_ref": "devagent-gfx-h4-0d-windows-os-unwind-20261129",
+          "base_sha": "cdb29e72976a79a73792258ba636e004cfa0b8ec",
+          "updated_at": "2026-11-29T15:47:35Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/67"
+        },
+        {
+          "number": 66,
+          "title": "D.4: qualify Windows x64 prologue, body and epilogue unwind ControlPc states",
+          "state": "open",
+          "draft": false,
+          "head_ref": "devagent-h4-d4-control-pc-conformance-20261129",
+          "head_sha": "53c1d07c64aa4831dffe913d7820ddf02af15e66",
+          "base_ref": "devagent-gfx-h4-0d-windows-os-unwind-20261129",
+          "base_sha": "cdb29e72976a79a73792258ba636e004cfa0b8ec",
+          "updated_at": "2026-11-29T15:26:12Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/66"
+        },
+        {
+          "number": 63,
+          "title": "DGA-GFX-0.5H.4.0-D — Windows OS unwind qualification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-h4-0d-windows-os-unwind-20261129",
+          "head_sha": "cdb29e72976a79a73792258ba636e004cfa0b8ec",
+          "base_ref": "devagent-gfx-h4-0c-signature-driven-marshalling-20261129",
+          "base_sha": "185caf4c0d73e7caae93bdea1e688aa40baebb67",
+          "updated_at": "2026-11-29T15:05:51Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/63"
+        },
+        {
+          "number": 62,
+          "title": "DGA-GFX-0.5H.4.0-C: define signature-driven Win64 call lowering",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-h4-0c-signature-driven-marshalling-20261129",
+          "head_sha": "185caf4c0d73e7caae93bdea1e688aa40baebb67",
+          "base_ref": "devagent-gfx-h4-0b-abi-source-transplant-20261129",
+          "base_sha": "50f2503a6fb0c368b60b6c76ae99808cf16f129f",
+          "updated_at": "2026-11-29T07:48:17Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/62"
+        },
+        {
+          "number": 60,
+          "title": "DGA-GFX-0.5H.4.0-B: selectively transplant Win64 ABI foundation",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-h4-0b-abi-source-transplant-20261129",
+          "head_sha": "50f2503a6fb0c368b60b6c76ae99808cf16f129f",
+          "base_ref": "devagent-gfx-h4-0-abi-reconcile-20261129",
+          "base_sha": "feec3c852de9127257008ffdda7ef9d5e0d0bfc1",
+          "updated_at": "2026-11-29T06:58:49Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/60"
+        },
+        {
+          "number": 59,
+          "title": "DGA-GFX-0.5H.4.0: reconcile ABI foundation dependencies",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-h4-0-abi-reconcile-20261129",
+          "head_sha": "feec3c852de9127257008ffdda7ef9d5e0d0bfc1",
+          "base_ref": "devagent-gfx-h4-native-typed-imports-20261129",
+          "base_sha": "ec37ef598fe1db88a80c53436f7ee11ede39442e",
+          "updated_at": "2026-11-29T00:11:33Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/59"
+        },
+        {
+          "number": 57,
+          "title": "DGA-GFX-0.5H.4: manifest-backed native Win64 typed imports (milestone design)",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-h4-native-typed-imports-20261129",
+          "head_sha": "ec37ef598fe1db88a80c53436f7ee11ede39442e",
+          "base_ref": "devagent-gfx-h3-tls-interoperability-20261129",
+          "base_sha": "34c710f6ae49dab1d6f9e665808c5d0d3f091dca",
+          "updated_at": "2026-11-29T00:09:43Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/57"
+        },
+        {
+          "number": 55,
+          "title": "DGA-GFX-0.5H.3 - controlled TLS security and interoperability qualification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-h3-tls-interoperability-20261129",
+          "head_sha": "34c710f6ae49dab1d6f9e665808c5d0d3f091dca",
+          "base_ref": "devagent-gfx-ip-pinned-https-20261129",
+          "base_sha": "d27c325f79ba2abd1ca6c8ee5c835a779f81f400",
+          "updated_at": "2026-11-28T23:42:25Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/55"
+        },
+        {
+          "number": 54,
+          "title": "[DGA-GFX-0.5H] Win64 ABI contract and IP-pinned HTTPS/TLS bootstrap",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-ip-pinned-https-20261129",
+          "head_sha": "d27c325f79ba2abd1ca6c8ee5c835a779f81f400",
+          "base_ref": "devagent-gfx-owned-web-search-20261129",
+          "base_sha": "4fb3a7feec9dcbc5e04ebeab54e54ca987ce389a",
+          "updated_at": "2026-11-28T23:06:48Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/54"
+        },
+        {
+          "number": 52,
+          "title": "DGA-GFX-0.5G: Sharnou-owned web search and LLM context",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-owned-web-search-20261129",
+          "head_sha": "4fb3a7feec9dcbc5e04ebeab54e54ca987ce389a",
+          "base_ref": "devagent-gfx-artifact-qualification-20261128",
+          "base_sha": "8dce995ac1494d041dd4fd196513c8896bfd8cdb",
+          "updated_at": "2026-11-28T22:27:54Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/52"
+        },
+        {
+          "number": 50,
+          "title": "DGA-GFX-0.5E: qualify offline tokenizer artifact bundles",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-artifact-qualification-20261128",
+          "head_sha": "8dce995ac1494d041dd4fd196513c8896bfd8cdb",
+          "base_ref": "devagent-gfx-tokenizer-pipeline-20261128",
+          "base_sha": "6be9070510681cc0ccd71e18392a09fd71e531de",
+          "updated_at": "2026-11-28T21:19:57Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/50"
+        },
+        {
+          "number": 49,
+          "title": "DGA-GFX-0.5D: implement complete bounded tokenizer pipeline",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-tokenizer-pipeline-20261128",
+          "head_sha": "6be9070510681cc0ccd71e18392a09fd71e531de",
+          "base_ref": "devagent-gfx-tokenizer-core-20261128",
+          "base_sha": "77d56c801b69b4cfceb332bf7f7f2db894d3635b",
+          "updated_at": "2026-11-28T21:04:31Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/49"
+        },
+        {
+          "number": 48,
+          "title": "DGA-GFX-0.5C: add Sharnou byte-level BPE tokenizer core",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-tokenizer-core-20261128",
+          "head_sha": "77d56c801b69b4cfceb332bf7f7f2db894d3635b",
+          "base_ref": "devagent-gfx-safetensors-reader-20261128",
+          "base_sha": "15477f1ae69fc8e75c72850cce1e2aaf9f7b2828",
+          "updated_at": "2026-11-28T20:46:51Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/48"
+        },
+        {
+          "number": 47,
+          "title": "DGA-GFX-0.5B: add bounded Safetensors inspection and artifact provenance",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-safetensors-reader-20261128",
+          "head_sha": "15477f1ae69fc8e75c72850cce1e2aaf9f7b2828",
+          "base_ref": "devagent-gfx-local-inference-contract-20261128",
+          "base_sha": "82bf0409ad2d32c4079b28f221838da24b0795b2",
+          "updated_at": "2026-11-28T17:53:35Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/47"
+        },
+        {
+          "number": 46,
+          "title": "DGA-GFX-0.5A: define native local-inference model contract",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-local-inference-contract-20261128",
+          "head_sha": "82bf0409ad2d32c4079b28f221838da24b0795b2",
+          "base_ref": "devagent-gfx-readonly-github-adapter-20261128",
+          "base_sha": "485481364d57153b16e340d7333a9bf6f4a94e0c",
+          "updated_at": "2026-11-28T17:29:06Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/46"
+        },
+        {
+          "number": 45,
+          "title": "DGA-GFX-0.4: read-only GitHub repository and Actions adapter",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-readonly-github-adapter-20261128",
+          "head_sha": "485481364d57153b16e340d7333a9bf6f4a94e0c",
+          "base_ref": "devagent-gfx-task-journal-20261128",
+          "base_sha": "dba4e402f49162c3bd4b71ad0f1b0e90cf144c0e",
+          "updated_at": "2026-11-28T16:33:44Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/45"
+        },
+        {
+          "number": 44,
+          "title": "DGA-GFX-0.3: durable task journal, checkpoints and restart recovery",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-task-journal-20261128",
+          "head_sha": "dba4e402f49162c3bd4b71ad0f1b0e90cf144c0e",
+          "base_ref": "devagent-gfx-campaign-planner-20261128",
+          "base_sha": "9db82798bd3e4f97f16cbfa74baee85687932ce1",
+          "updated_at": "2026-11-28T15:29:02Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/44"
+        },
+        {
+          "number": 43,
+          "title": "DGA-GFX-0.2: deterministic campaign validator and dependency planner",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-campaign-planner-20261128",
+          "head_sha": "9db82798bd3e4f97f16cbfa74baee85687932ce1",
+          "base_ref": "devagent-gfx-campaign-automation-20261128",
+          "base_sha": "0475505f3d0876045f3a48fafec01380ca63766b",
+          "updated_at": "2026-11-28T13:16:19Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/43"
+        },
+        {
+          "number": 42,
+          "title": "DGA-GFX-0.1: define automatic Sharnou graphics milestone campaign",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-gfx-campaign-automation-20261128",
+          "head_sha": "0475505f3d0876045f3a48fafec01380ca63766b",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "36b07383cb0ee1996298724202454eb8aec57d98",
+          "updated_at": "2026-11-28T12:34:19Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/42"
+        },
+        {
+          "number": 41,
+          "title": "GFX-0.2: SGIR/1 schema and fail-closed verifier",
+          "state": "open",
+          "draft": true,
+          "head_ref": "graphics-compiler-gfx02-sgir-20261128",
+          "head_sha": "d331970ab3fd463e3977aaba04fccd12bd523dad",
+          "base_ref": "graphics-compiler-gfx01-architecture-20261128",
+          "base_sha": "da35987afb7db46736b152bc6c249634a886e836",
+          "updated_at": "2026-11-28T12:16:05Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/41"
+        },
+        {
+          "number": 39,
+          "title": "GFX-0.1: Sharnou graphics compiler and analysis architecture",
+          "state": "open",
+          "draft": true,
+          "head_ref": "graphics-compiler-gfx01-architecture-20261128",
+          "head_sha": "da35987afb7db46736b152bc6c249634a886e836",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "36b07383cb0ee1996298724202454eb8aec57d98",
+          "updated_at": "2026-11-28T10:13:57Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/39"
+        },
+        {
+          "number": 38,
+          "title": "R5.1.d: Native SCM lifecycle and failure qualification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "phase-2b8-r5-1d-scm-lifecycle-20261128",
+          "head_sha": "48b9dfc1f1897ed7b950e05f27f5257485746251",
+          "base_ref": "phase-2b8-r5-1c-native-scm-host-20261128",
+          "base_sha": "502fdab9c4f957d110a9664bf22f27844b3dcd3d",
+          "updated_at": "2026-11-28T10:14:13Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/38"
+        },
+        {
+          "number": 37,
+          "title": "Phase 2B.8 R5.1.c: Sharnou-generated native SCM service host",
+          "state": "open",
+          "draft": true,
+          "head_ref": "phase-2b8-r5-1c-native-scm-host-20261128",
+          "head_sha": "502fdab9c4f957d110a9664bf22f27844b3dcd3d",
+          "base_ref": "phase-2b8-r5-1b-win64-callback-abi-r2-20261127",
+          "base_sha": "ab00219f1aa9783c148035b754eebce7269f6fbb",
+          "updated_at": "2026-11-28T08:13:57Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/37"
+        },
+        {
+          "number": 36,
+          "title": "Phase 2B.8 R5.2/R5.3: service identity, protected key, authenticated IPC design",
+          "state": "open",
+          "draft": true,
+          "head_ref": "phase-2b8-r5-2-3-service-identity-ipc-design-20261127",
+          "head_sha": "426a0a79905e47ae2dec32fabe856feb12a28847",
+          "base_ref": "phase-2b8-r5-1b-win64-callback-abi-r2-20261127",
+          "base_sha": "ab00219f1aa9783c148035b754eebce7269f6fbb",
+          "updated_at": "2026-11-28T08:57:31Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/36"
+        },
+        {
+          "number": 35,
+          "title": "Phase 2B.8 R5.1.b: typed Win64 callback pointers and ABI probes",
+          "state": "open",
+          "draft": true,
+          "head_ref": "phase-2b8-r5-1b-win64-callback-abi-r2-20261127",
+          "head_sha": "ab00219f1aa9783c148035b754eebce7269f6fbb",
+          "base_ref": "phase-2b8-r5-1a-pe-relocations-20261127",
+          "base_sha": "2583faec76d5e469962756d17d2ffabecd6fcd98",
+          "updated_at": "2026-11-27T21:37:14Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/35"
+        },
+        {
+          "number": 33,
+          "title": "Phase 2B.8 R5.1.a: bounded multi-target PE DIR64 relocations",
+          "state": "open",
+          "draft": true,
+          "head_ref": "phase-2b8-r5-1a-pe-relocations-20261127",
+          "head_sha": "2583faec76d5e469962756d17d2ffabecd6fcd98",
+          "base_ref": "phase-2b8-r5-1-native-scm-host-20261127",
+          "base_sha": "3b62b9fc63ee387d28c48834ea4dc3877a60ef1f",
+          "updated_at": "2026-11-27T21:00:23Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/33"
+        },
+        {
+          "number": 32,
+          "title": "Phase 2B.8 R5.1: native SCM service-host implementation gate",
+          "state": "open",
+          "draft": true,
+          "head_ref": "phase-2b8-r5-1-native-scm-host-20261127",
+          "head_sha": "3b62b9fc63ee387d28c48834ea4dc3877a60ef1f",
+          "base_ref": "phase-2b8-r5-authority-service-protocol-20261127",
+          "base_sha": "37db61d6cf441b969d3aae66d96c8466726d19f4",
+          "updated_at": "2026-11-27T21:00:20Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/32"
+        },
+        {
+          "number": 31,
+          "title": "Phase 2B.8 R5.0: typed Native Authority Service IPC contract",
+          "state": "open",
+          "draft": true,
+          "head_ref": "phase-2b8-r5-authority-service-protocol-20261127",
+          "head_sha": "37db61d6cf441b969d3aae66d96c8466726d19f4",
+          "base_ref": "phase-2b8-r4-signed-journal-qualification-20261127",
+          "base_sha": "b0d3ff96deadd04072d7f63ccb4b2c85b42a5c15",
+          "updated_at": "2026-11-27T19:49:29Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/31"
+        },
+        {
+          "number": 30,
+          "title": "Phase 2B.8 R4: authenticated journal envelope qualification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "phase-2b8-r4-signed-journal-qualification-20261127",
+          "head_sha": "b0d3ff96deadd04072d7f63ccb4b2c85b42a5c15",
+          "base_ref": "phase-2b8-r3-native-per-execution-profile-20261127",
+          "base_sha": "5be8faf1af2440accdb432862ee38a0a1b17ad5c",
+          "updated_at": "2026-11-27T19:35:30Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/30"
+        },
+        {
+          "number": 29,
+          "title": "Phase 2B.8 R3: native per-execution AppContainer identity lifecycle",
+          "state": "open",
+          "draft": true,
+          "head_ref": "phase-2b8-r3-native-per-execution-profile-20261127",
+          "head_sha": "5be8faf1af2440accdb432862ee38a0a1b17ad5c",
+          "base_ref": "phase-2b8-identity-profile-qualification-20261127",
+          "base_sha": "33c86d755e4a314520f00980d38f726d9606262c",
+          "updated_at": "2026-11-27T18:35:14Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/29"
+        },
+        {
+          "number": 28,
+          "title": "Begin Phase 2B.8 execution identity qualification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "phase-2b8-identity-profile-qualification-20261127",
+          "head_sha": "33c86d755e4a314520f00980d38f726d9606262c",
+          "base_ref": "devagent-acl-transaction-recovery-20261126",
+          "base_sha": "6344632746cd0666025a0beb0d31f4752d6480f6",
+          "updated_at": "2026-11-27T16:43:25Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/28"
+        },
+        {
+          "number": 27,
+          "title": "Phase 2B.8 R1 — independently verify ACL journal and recovery idempotence",
+          "state": "open",
+          "draft": true,
+          "head_ref": "phase-2b8-r1-journal-evidence-20261127",
+          "head_sha": "afb39e1a50a4b74afb8c6f24ff2276526f1f6c36",
+          "base_ref": "devagent-acl-transaction-recovery-20261126",
+          "base_sha": "6344632746cd0666025a0beb0d31f4752d6480f6",
+          "updated_at": "2026-11-27T13:59:55Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/27"
+        },
+        {
+          "number": 26,
+          "title": "Specify Phase 2B.8 crash-safe execution lifecycle qualification",
+          "state": "open",
+          "draft": true,
+          "head_ref": "phase-2b8-crash-safe-execution-lifecycle-20261127",
+          "head_sha": "adab3f6234bf60d2e75482a1a51ed2d0f025a413",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "53e26cca3c4b55865ca595801e09c0d62e61975f",
+          "updated_at": "2026-11-27T13:33:18Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/26"
+        },
+        {
+          "number": 24,
+          "title": "Add durable per-execution ACL journal and crash recovery",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-acl-transaction-recovery-20261126",
+          "head_sha": "6344632746cd0666025a0beb0d31f4752d6480f6",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "8893ef5156b271132a4104300beb55cac5a74923",
+          "updated_at": "2026-11-27T14:39:27Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/24"
+        },
+        {
+          "number": 23,
+          "title": "Fail closed on abandoned DevAgent ACL transaction mutex",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-abandoned-mutex-failclosed-20261126",
+          "head_sha": "4e89729bee61f5cfaa43fa806d91a59500de96c3",
+          "base_ref": "devagent-sandbox-tool-order-diagnostics-20261126",
+          "base_sha": "6f7c39b937e62f656204e2b53ec4f903787d587a",
+          "updated_at": "2026-11-26T14:05:24Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/23"
+        },
+        {
+          "number": 22,
+          "title": "Correct AppContainer probe and output-cap test sequence",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-sandbox-tool-order-diagnostics-20261126",
+          "head_sha": "6fb58433013bcd8bcdbfba39459f2432a96bf4a5",
+          "base_ref": "devagent-sandbox-runtime-20261126",
+          "base_sha": "23db9ca5712d369f0207168f0ff4c12a9c154f52",
+          "updated_at": "2026-11-26T13:30:45Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/22"
+        },
+        {
+          "number": 21,
+          "title": "Harden AppContainer SID and workspace ACL helpers",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-appcontainer-helper-hardening-20261126",
+          "head_sha": "b551d5c7065861dd7fd5048b2bcce72434fd8493",
+          "base_ref": "devagent-appcontainer-acl-output-20261126",
+          "base_sha": "6a418b2b772d65406fef69914e5bb5721f0df9cd",
+          "updated_at": "2026-11-26T13:07:29Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/21"
+        },
+        {
+          "number": 20,
+          "title": "Integrate restricted AppContainer execution and bounded broker output",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-sandbox-runtime-20261126",
+          "head_sha": "23db9ca5712d369f0207168f0ff4c12a9c154f52",
+          "base_ref": "devagent-appcontainer-acl-output-20261126",
+          "base_sha": "6a418b2b772d65406fef69914e5bb5721f0df9cd",
+          "updated_at": "2026-11-26T13:13:02Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/20"
+        },
+        {
+          "number": 19,
+          "title": "Add AppContainer and workspace ACL helper scaffolding",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-appcontainer-acl-output-20261126",
+          "head_sha": "6a418b2b772d65406fef69914e5bb5721f0df9cd",
+          "base_ref": "devagent-secure-process-broker-20261126",
+          "base_sha": "3cefcd4dc9ecdd68dee137749a1dbd27f145e88c",
+          "updated_at": "2026-11-26T12:31:23Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/19"
+        },
+        {
+          "number": 18,
+          "title": "Add typed Windows Job Object DevAgent process broker foundation",
+          "state": "open",
+          "draft": true,
+          "head_ref": "devagent-secure-process-broker-20261126",
+          "head_sha": "ffd6dc9bd7ea086d01d79d89b7675629e41f6ada",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "f80dae6fc6efccce84bc733a7529664085b3250e",
+          "updated_at": "2026-11-27T10:50:37Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/18"
+        },
+        {
+          "number": 17,
+          "title": "Integrate frozen M1-M6 regression baseline with x64 ABI completion work",
+          "state": "open",
+          "draft": true,
+          "head_ref": "milestone7-abi-baseline-completion-20261126",
+          "head_sha": "3272a095dd697541f7f3fd4d0a6636178028b8ca",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "f80dae6fc6efccce84bc733a7529664085b3250e",
+          "updated_at": "2026-11-25T23:11:23Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/17"
+        },
+        {
+          "number": 16,
+          "title": "Add Windows x64 stack probing and unwind metadata",
+          "state": "open",
+          "draft": false,
+          "head_ref": "repair/m7a-x64-stack-probe-unwind-20261125",
+          "head_sha": "2b5e293a053b82925ddac4d07668114323f7fa08",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "f80dae6fc6efccce84bc733a7529664085b3250e",
+          "updated_at": "2026-11-25T21:36:28Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/16"
+        },
+        {
+          "number": 15,
+          "title": "Repair Stage 5 collection imports and add full Stage 7A branch regression",
+          "state": "open",
+          "draft": false,
+          "head_ref": "repair/m7a-collections-branch-regression-20261125",
+          "head_sha": "13fc1835d54a8d64370832183d68c617ec528613",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "f80dae6fc6efccce84bc733a7529664085b3250e",
+          "updated_at": "2026-11-25T21:16:32Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/15"
+        },
+        {
+          "number": 13,
+          "title": "docs: record Windows reverse-engineering DevAgent capability audit",
+          "state": "open",
+          "draft": true,
+          "head_ref": "docs/windows-reverse-engineer-devagent-audit-20261124",
+          "head_sha": "43d2447cdbadb6280fbcc3b190c666c07b97b352",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "cf8a9cd26cf3819d1ee3156155eafa5259c39b05",
+          "updated_at": "2026-11-23T23:08:22Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/13"
+        },
+        {
+          "number": 11,
+          "title": "Restore frozen Milestone 6 83-case baseline on current default head",
+          "state": "open",
+          "draft": false,
+          "head_ref": "automation/m6-baseline-current-head-20261122",
+          "head_sha": "135b7eec7bf13fc147756dfaeeb3f92eab57a250",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "45c83e1941fd74ca1ce94a4f0bc9ffe72a43efe3",
+          "updated_at": "2026-11-22T08:47:23Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/11"
+        },
+        {
+          "number": 7,
+          "title": "Build and test native SharnouDevAgent.exe",
+          "state": "open",
+          "draft": true,
+          "head_ref": "automation/sharnou-dev-agent-native",
+          "head_sha": "ac3849800412b1208acb540ef090ffb3ac0455ca",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "352c65e05524d494970b2d8b52b7089d12d19435",
+          "updated_at": "2026-11-20T14:59:27Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/7"
+        },
+        {
+          "number": 6,
+          "title": "Restore frozen Milestone 6 83-case regression baseline",
+          "state": "open",
+          "draft": false,
+          "head_ref": "automation/restore-m6-83-regression",
+          "head_sha": "9dfe1bc09685a6f7deb9d29b5192b1aae0686039",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "352c65e05524d494970b2d8b52b7089d12d19435",
+          "updated_at": "2026-11-20T08:13:30Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/6"
+        },
+        {
+          "number": 5,
+          "title": "Implement Milestone 7B Boolean and control-flow semantics",
+          "state": "open",
+          "draft": false,
+          "head_ref": "automation/milestone-7b-boolean-loop-return",
+          "head_sha": "0b8dee87b699eabcaaac37f111686231fb29a82c",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "352c65e05524d494970b2d8b52b7089d12d19435",
+          "updated_at": "2026-11-20T08:14:16Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/5"
+        },
+        {
+          "number": 4,
+          "title": "Document the complete Sharnou compiler and engine roadmap",
+          "state": "open",
+          "draft": false,
+          "head_ref": "roadmap/compiler-stack",
+          "head_sha": "c80828005c069956dca4ab3b045adc8afcce397b",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "352c65e05524d494970b2d8b52b7089d12d19435",
+          "updated_at": "2026-11-19T19:05:37Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/4"
+        },
+        {
+          "number": 2,
+          "title": "Add pinned compiler release database and Windows validation publisher",
+          "state": "open",
+          "draft": false,
+          "head_ref": "automation/compiler-release-database",
+          "head_sha": "4f16c9426cd51ad3bdfe97e7f1691a8fa26e218f",
+          "base_ref": "Sharnou-Compiler",
+          "base_sha": "0c623a4ea3e0f909f88abc1c532eba190d19ba82",
+          "updated_at": "2026-11-06T04:44:11Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/2"
+        }
+      ],
+      "issues": [
+        {
+          "number": 227,
+          "title": "DGA-0.8R — Separately Implemented Sharnou Independent Review Agent",
+          "state": "open",
+          "updated_at": "2026-12-12T09:50:07Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/227"
+        },
+        {
+          "number": 225,
+          "title": "A4-D — compiler-owned Win64 record layout and bounded COM interface calls",
+          "state": "open",
+          "updated_at": "2026-12-12T01:09:56Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/225"
+        },
+        {
+          "number": 224,
+          "title": "A4-C — bounded typed native pointers and output-buffer semantics",
+          "state": "open",
+          "updated_at": "2026-12-12T01:25:23Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/224"
+        },
+        {
+          "number": 223,
+          "title": "A4-B — emitted Win64 native-call runtime conformance across 0–16 arguments",
+          "state": "open",
+          "updated_at": "2026-12-12T01:25:22Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/223"
+        },
+        {
+          "number": 206,
+          "title": "NC.3B.4C.3.2.2-B.3 — callback-to-helper nonleaf ABI",
+          "state": "open",
+          "updated_at": "2026-12-05T22:44:30Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/206"
+        },
+        {
+          "number": 200,
+          "title": "C3.2.2 — Prove continuation/TargetFrame contract and callback call ABI before RtlUnwindEx",
+          "state": "open",
+          "updated_at": "2026-12-06T12:38:00Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/200"
+        },
+        {
+          "number": 196,
+          "title": "NC.3B.4C.3.2.1 — Transfer Preconditions and Windows x64 ABI Contract",
+          "state": "open",
+          "updated_at": "2026-12-05T18:43:52Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/196"
+        },
+        {
+          "number": 193,
+          "title": "NC.3B.4C.3.3 — Windows catch-transfer qualification and adversarial acceptance",
+          "state": "open",
+          "updated_at": "2026-12-05T17:28:10Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/193"
+        },
+        {
+          "number": 192,
+          "title": "NC.3B.4C.3.2 — Execute OS-mediated catch transfer through the approved Kernel32 API",
+          "state": "open",
+          "updated_at": "2026-12-05T18:45:21Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/192"
+        },
+        {
+          "number": 191,
+          "title": "NC.3B.4C.3.1 — Validate catch-scope selection and active frame target",
+          "state": "open",
+          "updated_at": "2026-12-05T17:28:28Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/191"
+        },
+        {
+          "number": 185,
+          "title": "NC.3B.4C.2B.2 — Execute and observe the generated RaiseException contract on Windows",
+          "state": "open",
+          "updated_at": "2026-12-05T05:38:41Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/185"
+        },
+        {
+          "number": 184,
+          "title": "NC.3B.4C.2B.1 — Emit test-only RaiseException IAT call from the EHANDLER owner frame",
+          "state": "open",
+          "updated_at": "2026-12-05T04:43:07Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/184"
+        },
+        {
+          "number": 182,
+          "title": "NC.3B.4C.2B — Generate a same-frame RaiseException call and prove the PE import",
+          "state": "open",
+          "updated_at": "2026-12-05T12:05:39Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/182"
+        },
+        {
+          "number": 181,
+          "title": "NC.3B.4C.2A — Bind the C1 personality leaf as a validated EHANDLER target",
+          "state": "open",
+          "updated_at": "2026-12-05T03:23:58Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/181"
+        },
+        {
+          "number": 179,
+          "title": "NC.3B.4G — SEH security, adversarial, stress and regression integration gate",
+          "state": "open",
+          "updated_at": "2026-12-05T02:25:31Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/179"
+        },
+        {
+          "number": 178,
+          "title": "NC.3B.4F — Cross-module same-runtime-version exception propagation",
+          "state": "open",
+          "updated_at": "2026-12-05T02:25:30Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/178"
+        },
+        {
+          "number": 177,
+          "title": "NC.3B.4E — Typed catch matching and nested lexical exception scopes",
+          "state": "open",
+          "updated_at": "2026-12-05T02:25:28Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/177"
+        },
+        {
+          "number": 176,
+          "title": "NC.3B.4D — Exception envelope, ownership, catch lifetime and rethrow",
+          "state": "open",
+          "updated_at": "2026-12-05T02:25:27Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/176"
+        },
+        {
+          "number": 175,
+          "title": "NC.3B.4C.4 — Windows UHANDLER termination and exactly-once cleanup",
+          "state": "open",
+          "updated_at": "2026-12-05T02:25:25Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/175"
+        },
+        {
+          "number": 174,
+          "title": "NC.3B.4C.3 — OS-mediated catch target selection and unwind transfer",
+          "state": "open",
+          "updated_at": "2026-12-05T14:06:16Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/174"
+        },
+        {
+          "number": 173,
+          "title": "NC.3B.4C.2C — Prove Windows frame-based dispatch enters the Sharnou EHANDLER",
+          "state": "open",
+          "updated_at": "2026-12-05T12:05:13Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/173"
+        },
+        {
+          "number": 151,
+          "title": "NC.3B — Native CPUID primitive readiness and ABI blockers",
+          "state": "open",
+          "updated_at": "2026-12-04T15:26:27Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/151"
+        },
+        {
+          "number": 149,
+          "title": "NC.3 — Sharnou-native AMD64 processor observation contract",
+          "state": "open",
+          "updated_at": "2026-12-04T14:28:06Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/149"
+        },
+        {
+          "number": 146,
+          "title": "E.3.6.11 — AMD64 Differential Testing, Deterministic Fuzzing and PE Integration",
+          "state": "open",
+          "updated_at": "2026-12-04T09:32:46Z",
+          "labels": [
+            "reverse-engineering"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/146"
+        },
+        {
+          "number": 145,
+          "title": "E.3.6.10 — DPRB-PROTOCOL-2 Physical-Read Qualification for Decoder A, Decoder B and Adapter",
+          "state": "open",
+          "updated_at": "2026-12-04T09:32:44Z",
+          "labels": [
+            "reverse-engineering"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/145"
+        },
+        {
+          "number": 144,
+          "title": "E.3.6.9 — Sharnou Decoder B: Independent Staged-State-Machine AMD64 Decoder",
+          "state": "open",
+          "updated_at": "2026-12-04T09:32:42Z",
+          "labels": [
+            "reverse-engineering"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/144"
+        },
+        {
+          "number": 143,
+          "title": "E.3.6.8 — Sharnou Decoder A: Independent Table-Driven Native AMD64 Decoder",
+          "state": "open",
+          "updated_at": "2026-12-04T09:32:41Z",
+          "labels": [
+            "reverse-engineering"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/143"
+        },
+        {
+          "number": 142,
+          "title": "E.3.6.7 — Independently Derived AMD64 Normative Corpus and Immutable Freeze",
+          "state": "open",
+          "updated_at": "2026-12-04T10:36:35Z",
+          "labels": [
+            "reverse-engineering"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/142"
+        },
+        {
+          "number": 141,
+          "title": "E.3.6.6 — AMD64 Instruction Catalog and Processor Applicability Closure",
+          "state": "open",
+          "updated_at": "2026-12-04T10:22:36Z",
+          "labels": [
+            "reverse-engineering"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/141"
+        },
+        {
+          "number": 140,
+          "title": "E.3.6.5.1-B.1.P2.3.2 — Externally Trusted Independent-Review Attestation Verifier",
+          "state": "open",
+          "updated_at": "2026-12-04T09:26:22Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/140"
+        },
+        {
+          "number": 139,
+          "title": "E.3.6.5.1-B.1.P2.3.1 — Exact-Head Windows Qualification and Independent Source Adjudication",
+          "state": "open",
+          "updated_at": "2026-12-04T08:11:00Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/139"
+        },
+        {
+          "number": 138,
+          "title": "E.3.6.5.1-B.1.P.2.2 — Rights/Provenance Adjudication and B.1 Closure Reconciliation",
+          "state": "open",
+          "updated_at": "2026-12-04T00:49:28Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/138"
+        },
+        {
+          "number": 137,
+          "title": "E.3.6.5.1-B.1.P.2.1 — Four-File Integration and Exact-Head Windows Qualification",
+          "state": "open",
+          "updated_at": "2026-12-04T00:06:14Z",
+          "labels": [
+            "reverse-engineering"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/137"
+        },
+        {
+          "number": 136,
+          "title": "E.3.6.5.1-B.1/B.2 — Publisher Notice and Immutable Dataset Artifact Pins",
+          "state": "open",
+          "updated_at": "2026-12-04T00:06:24Z",
+          "labels": [
+            "reverse-engineering",
+            "blocked"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/136"
+        },
+        {
+          "number": 135,
+          "title": "E.3.6.5.1-B — Immutable Candidate Artifact, License and Notice Pinning",
+          "state": "open",
+          "updated_at": "2026-12-03T21:12:50Z",
+          "labels": [
+            "reverse-engineering",
+            "blocked"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/135"
+        },
+        {
+          "number": 134,
+          "title": "E.3.6.5.1 — Alternative Oracle Candidate Provenance and License Audit",
+          "state": "open",
+          "updated_at": "2026-12-04T12:09:14Z",
+          "labels": [
+            "reverse-engineering"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/134"
+        },
+        {
+          "number": 133,
+          "title": "E.3.6.5 — Adjudicate normative-source eligibility and commercial derived-corpus scope",
+          "state": "open",
+          "updated_at": "2026-12-04T12:09:11Z",
+          "labels": [
+            "reverse-engineering",
+            "blocked"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/133"
+        },
+        {
+          "number": 132,
+          "title": "SIES-PORTFOLIO-0 — Sharnou Ecosystem Independence Registry and Cross-Project Contract Governance",
+          "state": "open",
+          "updated_at": "2026-12-02T09:19:04Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/132"
+        },
+        {
+          "number": 131,
+          "title": "SIES-COMP-0 — Compiler, DevAgent and Graphics Compiler Independence Audit",
+          "state": "open",
+          "updated_at": "2026-12-02T09:18:30Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/131"
+        },
+        {
+          "number": 129,
+          "title": "H.4.0-E.3.6.3 — Frozen AMD64 Golden Vector Corpus and Expected-Result Provenance",
+          "state": "open",
+          "updated_at": "2026-12-03T18:28:49Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/129"
+        },
+        {
+          "number": 127,
+          "title": "H.4.0-E.3.6.2 — Independent Sharnou AMD64 Decoder Architecture and Contract",
+          "state": "open",
+          "updated_at": "2026-12-03T18:33:42Z",
+          "labels": [
+            "documentation"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/127"
+        },
+        {
+          "number": 126,
+          "title": "H.4.0-E.3.5 RE-3 — Current-H4 Function-Boundary, AMD64 Control-Flow and ABI Reverse Engineering",
+          "state": "open",
+          "updated_at": "2026-12-01T20:07:34Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/126"
+        },
+        {
+          "number": 125,
+          "title": "H.4.0-E.3.5 — Independent Binary Reverse-Engineering and Promotion-Readiness Qualification",
+          "state": "open",
+          "updated_at": "2026-12-01T19:58:32Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/125"
+        },
+        {
+          "number": 124,
+          "title": "DGA-0.1R — Four-Repository Ecosystem Baseline and Contract Reconciliation",
+          "state": "open",
+          "updated_at": "2026-12-12T09:55:15Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/124"
+        },
+        {
+          "number": 123,
+          "title": "H.4.0-E.3.4 — Independent Fix1 Review and Separate Promotion Authorization",
+          "state": "open",
+          "updated_at": "2026-12-01T19:37:01Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/123"
+        },
+        {
+          "number": 116,
+          "title": "CA-4.9.4: Enforce unbound Stage0 import timestamp policy",
+          "state": "open",
+          "updated_at": "2026-12-01T08:36:10Z",
+          "labels": [
+            "bug",
+            "compiler"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/116"
+        },
+        {
+          "number": 114,
+          "title": "CA-4.9.3: Audit Stage0 import-descriptor binding and forwarder metadata",
+          "state": "open",
+          "updated_at": "2026-12-01T08:15:38Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/114"
+        }
+      ]
+    },
+    {
+      "repo": "Sharnou/Sharnou-IDE",
+      "open_pr_count": 3,
+      "draft_pr_count": 1,
+      "open_issue_count": 3,
+      "pull_requests": [
+        {
+          "number": 7,
+          "title": "[Draft] Clarify Sharnou IDE as optional authoring client",
+          "state": "open",
+          "draft": true,
+          "head_ref": "docs/optional-authoring-client-contract",
+          "head_sha": "a14c1dce6ebc538da8028b984cf13bf497f6e24b",
+          "base_ref": "main",
+          "base_sha": "ae596680806e7534feddd0889150874fb32fee49",
+          "updated_at": "2026-12-11T22:48:34Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-IDE/pull/7"
+        },
+        {
+          "number": 3,
+          "title": "Add Sharnou IDE production roadmap",
+          "state": "open",
+          "draft": false,
+          "head_ref": "roadmap/ide-production-roadmap",
+          "head_sha": "8901226ea82bd74e7520054df7ca059338ce3100",
+          "base_ref": "main",
+          "base_sha": "ae596680806e7534feddd0889150874fb32fee49",
+          "updated_at": "2026-11-19T19:05:39Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-IDE/pull/3"
+        },
+        {
+          "number": 1,
+          "title": "Pin Sharnou compiler R26.0-R2-R8 and add verified resolver",
+          "state": "open",
+          "draft": false,
+          "head_ref": "automation/pin-r26-compiler",
+          "head_sha": "8b361af27eecb5e6214f4fcc62c67d5c7241466a",
+          "base_ref": "main",
+          "base_sha": "accd5f9a7f7747a142e0037be67ac49318e82175",
+          "updated_at": "2026-11-06T04:43:10Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-IDE/pull/1"
+        }
+      ],
+      "issues": [
+        {
+          "number": 6,
+          "title": "SIES-IDE-0.2 — Contract and Dependency Graph Audit (Read-Only)",
+          "state": "open",
+          "updated_at": "2026-12-09T18:08:24Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-IDE/issues/6"
+        },
+        {
+          "number": 5,
+          "title": "SIES-IDE-0.1 — Exact-Head Source and Capability Inventory (Read-Only)",
+          "state": "open",
+          "updated_at": "2026-12-09T18:08:27Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-IDE/issues/5"
+        },
+        {
+          "number": 4,
+          "title": "SIES-IDE-0 — Independent IDE, SPP and Project-Controller Boundary Audit",
+          "state": "open",
+          "updated_at": "2026-12-09T18:08:28Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-IDE/issues/4"
+        }
+      ]
+    },
+    {
+      "repo": "Sharnou/Sharnou-Engine",
+      "open_pr_count": 12,
+      "draft_pr_count": 7,
+      "open_issue_count": 74,
+      "pull_requests": [
+        {
+          "number": 141,
+          "title": "GFX-0.1B-A2R — Second-Method Reproduction Record (DEFER)",
+          "state": "open",
+          "draft": false,
+          "head_ref": "review/gfx-0-1b-a2r-second-method-20261212",
+          "head_sha": "4043432c2225981ab6b1d1f310e33d95f6c04e25",
+          "base_ref": "main",
+          "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "updated_at": "2026-12-12T09:30:35Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/141"
+        },
+        {
+          "number": 139,
+          "title": "Correct runtime architecture claims and add an evidence-linked implementation truth register",
+          "state": "open",
+          "draft": false,
+          "head_ref": "fix/runtime-architecture-truth-20261212",
+          "head_sha": "5571ae97d16729faecb19c90a8d931c42b42b877",
+          "base_ref": "main",
+          "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "updated_at": "2026-12-12T01:37:50Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/139"
+        },
+        {
+          "number": 138,
+          "title": "[Draft] GFX-0.1B-B3 — Remaining Stage0 Intrinsic Runtime Conformance",
+          "state": "open",
+          "draft": true,
+          "head_ref": "gfx-0-1b-b3-stage0-builtin-conformance-20261212",
+          "head_sha": "a0322c50df8b158f25bb810f72120e617f7060b2",
+          "base_ref": "main",
+          "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "updated_at": "2026-12-12T09:10:05Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/138"
+        },
+        {
+          "number": 137,
+          "title": "[Draft] GFX-0.1B-B2 — Sharnou Native Host Runtime Qualification",
+          "state": "open",
+          "draft": false,
+          "head_ref": "gfx-0-1b-b2-native-host-runtime-20261212",
+          "head_sha": "53ea79630ef5da03d98957531631b2bcf31b3a69",
+          "base_ref": "main",
+          "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "updated_at": "2026-12-12T01:36:27Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/137"
+        },
+        {
+          "number": 136,
+          "title": "[Draft] #119 — Make Engine direct launch authoritative and IDE optional",
+          "state": "open",
+          "draft": true,
+          "head_ref": "docs/direct-engine-optional-ide-contract",
+          "head_sha": "de98143537f9a54a4345f1cd428a8d1b089b32b9",
+          "base_ref": "main",
+          "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "updated_at": "2026-12-11T22:48:32Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/136"
+        },
+        {
+          "number": 135,
+          "title": "[Draft] #91 — Register authored C2 watercolor/PBR material candidate r1",
+          "state": "open",
+          "draft": true,
+          "head_ref": "gfx/gfx-0-1c2-authored-materials",
+          "head_sha": "aaea3ff1c420e2e0aaaf2c4feb4df6cffbad8ef3",
+          "base_ref": "main",
+          "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "updated_at": "2026-12-11T22:44:46Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/135"
+        },
+        {
+          "number": 134,
+          "title": "[Draft] #90 — Register deterministic C1 geometry fixture candidate r1",
+          "state": "open",
+          "draft": true,
+          "head_ref": "gfx/gfx-0-1c1-authored-fixture",
+          "head_sha": "66867d56df21d6e4570a23cee0e968da320b783a",
+          "base_ref": "main",
+          "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "updated_at": "2026-12-11T22:44:44Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/134"
+        },
+        {
+          "number": 133,
+          "title": "[Draft] #119 — Audit cross-repository product authority and implementation truth",
+          "state": "open",
+          "draft": true,
+          "head_ref": "work/issue-119-product-contract",
+          "head_sha": "15186d48e49de58224c8921d16fc939ef3e38e92",
+          "base_ref": "main",
+          "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "updated_at": "2026-12-11T22:43:51Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/133"
+        },
+        {
+          "number": 132,
+          "title": "[Draft] #88 — Pinned compiler FFI/ABI source inventory",
+          "state": "open",
+          "draft": true,
+          "head_ref": "work/issue-88-a2-source-audit",
+          "head_sha": "3eef1ae4b835f78510bf23fc973e2203266d59b5",
+          "base_ref": "main",
+          "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "updated_at": "2026-12-12T02:12:05Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/132"
+        },
+        {
+          "number": 75,
+          "title": "Fix REA6.2-0B independent review manifest closure",
+          "state": "open",
+          "draft": true,
+          "head_ref": "fix/rea6-2-0b-review-manifest-closure-20261211",
+          "head_sha": "0d5baea368f5618fde9deb487fd25eca3c7b6b82",
+          "base_ref": "analysis/rea6-2-0b-rdef-reflection-20261210",
+          "base_sha": "e3669f43966c5e7eea21768c9105572dd9737057",
+          "updated_at": "2026-12-11T15:52:41Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/75"
+        },
+        {
+          "number": 2,
+          "title": "Add Sharnou Engine production roadmap",
+          "state": "open",
+          "draft": false,
+          "head_ref": "roadmap/engine-production-roadmap",
+          "head_sha": "78242c74abbfebc3a6ab639491f673d886558c30",
+          "base_ref": "main",
+          "base_sha": "91f90cf34c081184d54e5d3f71435922679ff5f8",
+          "updated_at": "2026-11-19T19:05:41Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/2"
+        },
+        {
+          "number": 1,
+          "title": "Pin Sharnou compiler R26.0-R2-R8 with C++ target fail-closed gate",
+          "state": "open",
+          "draft": false,
+          "head_ref": "automation/pin-r26-compiler",
+          "head_sha": "4ae6fb066bff630f9eef1138dc07d5dca549d92b",
+          "base_ref": "main",
+          "base_sha": "e8cbdb49a287412bdebc85a18537cc3303ba52cd",
+          "updated_at": "2026-11-06T04:43:13Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/1"
+        }
+      ],
+      "issues": [
+        {
+          "number": 140,
+          "title": "GFX-0.1B-A2R — Exact-Pin Independent Source Review and Evidence Closure",
+          "state": "open",
+          "updated_at": "2026-12-12T09:53:12Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/140"
+        },
+        {
+          "number": 131,
+          "title": "GFX-0.1F — Recover and Freeze the Missing Deterministic Visual Fixture Contract",
+          "state": "open",
+          "updated_at": "2026-12-11T21:50:00Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/131"
+        },
+        {
+          "number": 130,
+          "title": "SHARNOU-VERIFY-0 — Native Test Runner, Fixture Registry and Reproducible Evidence Packaging",
+          "state": "open",
+          "updated_at": "2026-12-11T21:39:41Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/130"
+        },
+        {
+          "number": 129,
+          "title": "GFX-0.3A — Bounded glTF 2.x/GLB Scene Intake, Accessor Validation and Asset Resolution",
+          "state": "open",
+          "updated_at": "2026-12-11T21:39:02Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/129"
+        },
+        {
+          "number": 128,
+          "title": "SHARNOU-MMO-OPS1 — MMO Load, Soak, Fault-Injection, Security and Operational Qualification",
+          "state": "open",
+          "updated_at": "2026-12-11T21:38:24Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/128"
+        },
+        {
+          "number": 127,
+          "title": "SHARNOU-MMO-SERVER1 — Independent Headless Dedicated-Server Executable and Deployment Package",
+          "state": "open",
+          "updated_at": "2026-12-11T21:38:23Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/127"
+        },
+        {
+          "number": 126,
+          "title": "SHARNOU-MMO-SOC1 — Social, Economy, Inventory Transactions and Moderation Services",
+          "state": "open",
+          "updated_at": "2026-12-11T21:38:21Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/126"
+        },
+        {
+          "number": 125,
+          "title": "SHARNOU-MMO-SVC1 — Account Identity, Login Gateway, Sessions and World/Shard Services",
+          "state": "open",
+          "updated_at": "2026-12-11T21:38:20Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/125"
+        },
+        {
+          "number": 124,
+          "title": "SHARNOU-MMO-PERSIST1 — Transactional Character, Inventory and World Persistence",
+          "state": "open",
+          "updated_at": "2026-12-11T21:37:53Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/124"
+        },
+        {
+          "number": 123,
+          "title": "SHARNOU-MMO-REPL1 — Authoritative State Replication, Interest Management and Client Reconciliation",
+          "state": "open",
+          "updated_at": "2026-12-11T21:37:52Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/123"
+        },
+        {
+          "number": 122,
+          "title": "SHARNOU-MMO-NET1 — Secure Native Transport, Session Framing and Versioned Wire Protocol",
+          "state": "open",
+          "updated_at": "2026-12-11T21:37:50Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/122"
+        },
+        {
+          "number": 121,
+          "title": "SHARNOU-MMO-SIM1 — Authoritative Simulation Core and Deterministic Fixed-Tick Scheduler",
+          "state": "open",
+          "updated_at": "2026-12-11T21:37:49Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/121"
+        },
+        {
+          "number": 120,
+          "title": "SHARNOU-MMO-0 — Authoritative MMORPG Runtime, Networking, Persistence and Live-World Programme",
+          "state": "open",
+          "updated_at": "2026-12-11T21:39:12Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/120"
+        },
+        {
+          "number": 119,
+          "title": "SHARNOU-BASELINE-TRUTH-0 — Canonical Product Contract and Implementation-Truth Reconciliation",
+          "state": "open",
+          "updated_at": "2026-12-11T22:48:43Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/119"
+        },
+        {
+          "number": 118,
+          "title": "SHARNOU-INDEP-UX1 — Engine-Integrated Creator Workbench and Native Editors (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:30:46Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/118"
+        },
+        {
+          "number": 117,
+          "title": "SHARNOU-INDEP-DEMO0 — Honour War End-to-End Development Vertical Slice (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:30:09Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/117"
+        },
+        {
+          "number": 116,
+          "title": "SHARNOU-INDEP-QA1 — Automated Gameplay, Visual Regression and Performance Intelligence (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:30:07Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/116"
+        },
+        {
+          "number": 115,
+          "title": "SHARNOU-INDEP-PACK1 — Standalone Game Compiler, Packaging and GameName.exe Export (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:30:05Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/115"
+        },
+        {
+          "number": 114,
+          "title": "SHARNOU-INDEP-PREVIEW1 — Integrated Playable Demo, Live Preview and Safe Hot Reload (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:30:04Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/114"
+        },
+        {
+          "number": 113,
+          "title": "SHARNOU-INDEP-ORCH1 — Autonomous Game-Development Task Orchestrator (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:30:02Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/113"
+        },
+        {
+          "number": 112,
+          "title": "SHARNOU-INDEP-AUDIO1 — Native Audio Asset and Runtime Authoring Pipeline (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:30:01Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/112"
+        },
+        {
+          "number": 111,
+          "title": "SHARNOU-INDEP-VFX1 — Native Animation, Combat Motion and VFX Authoring/Generation (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:29:59Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/111"
+        },
+        {
+          "number": 110,
+          "title": "SHARNOU-INDEP-ASSET3D — Native 3D Geometry, Character and Environment Generation (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:29:57Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/110"
+        },
+        {
+          "number": 109,
+          "title": "SHARNOU-INDEP-ASSET2D — Native 2D Image, Texture and Reference-Guided Generation (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:29:55Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/109"
+        },
+        {
+          "number": 108,
+          "title": "SHARNOU-INDEP-CODE1 — Sharnou-Native Game Code Authoring and Compiler-Aware Refactoring (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:29:54Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/108"
+        },
+        {
+          "number": 107,
+          "title": "SHARNOU-INDEP-PLAN1 — Natural-Language and Image-to-Game Specification Planner (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:29:52Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/107"
+        },
+        {
+          "number": 106,
+          "title": "SHARNOU-INDEP-RESEARCH1 — Built-In Web Research, Visual Reference and Source Provenance (READY)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:29:50Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/106"
+        },
+        {
+          "number": 105,
+          "title": "SHARNOU-INDEP-MEM1 — Persistent Per-Project Knowledge, Design Memory and Provenance Graph (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:29:49Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/105"
+        },
+        {
+          "number": 104,
+          "title": "SHARNOU-INDEP-AI1 — Sharnou-Owned Native Intelligence Runtime and Model Package Format (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-12T01:10:15Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/104"
+        },
+        {
+          "number": 103,
+          "title": "SHARNOU-INDEP-GH1 — Native GitHub Account and Repository Integration (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:29:45Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/103"
+        },
+        {
+          "number": 102,
+          "title": "SHARNOU-INDEP-GOV1 — Capability Permissions, Sandbox and Auditable Development Actions (READY)",
+          "state": "open",
+          "updated_at": "2026-12-11T23:23:55Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/102"
+        },
+        {
+          "number": 101,
+          "title": "SHARNOU-INDEP-W1 — Native Project Workspace, Folder Intake and Checkpoint Store (READY)",
+          "state": "open",
+          "updated_at": "2026-12-11T23:23:53Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/101"
+        },
+        {
+          "number": 100,
+          "title": "REA-X3 — Independent REA Corpus, Dual-Reader Qualification and Aggregate Acceptance (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T18:24:00Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/100"
+        },
+        {
+          "number": 99,
+          "title": "REA-X2 — Controlled Runtime Observation and Differential Behavior Capture (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T18:23:58Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/99"
+        },
+        {
+          "number": 98,
+          "title": "REA-X1 — Native Static Forensics Core and First Adapter Qualification (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T18:23:55Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/98"
+        },
+        {
+          "number": 97,
+          "title": "REA-X0 — Universal External Target Model, Adapter Architecture and Evidence Schema (READY)",
+          "state": "open",
+          "updated_at": "2026-12-11T18:26:12Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/97"
+        },
+        {
+          "number": 96,
+          "title": "SHARNOU-INDEP-R2 — Portable Offline Package and Clean-Host Runtime Qualification (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T18:26:09Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/96"
+        },
+        {
+          "number": 95,
+          "title": "SHARNOU-INDEP-R1 — Runtime Dependency Closure and Zero-Setup Acceptance Contract (READY)",
+          "state": "open",
+          "updated_at": "2026-12-11T18:26:03Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/95"
+        },
+        {
+          "number": 94,
+          "title": "SHARNOU-INDEP-0 — Fully Standalone Engine and Engine-Owned Universal REA Programme",
+          "state": "open",
+          "updated_at": "2026-12-11T22:48:44Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/94"
+        },
+        {
+          "number": 93,
+          "title": "GFX-0.1C4 — Independent Downloaded Fixture and Asset-Provenance Review (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T17:48:06Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/93"
+        },
+        {
+          "number": 92,
+          "title": "GFX-0.1C3 — Deterministic Scene/Material Assembly and Closed Asset Package (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T17:48:05Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/92"
+        },
+        {
+          "number": 91,
+          "title": "GFX-0.1C2 — Authored Watercolor and Stylized-PBR Material Source Corpus (READY / INDEPENDENT)",
+          "state": "open",
+          "updated_at": "2026-12-11T23:25:06Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/91"
+        },
+        {
+          "number": 90,
+          "title": "GFX-0.1C1 — Deterministic Character, Environment and Geometry Fixture (READY / INDEPENDENT)",
+          "state": "open",
+          "updated_at": "2026-12-11T23:25:05Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/90"
+        },
+        {
+          "number": 89,
+          "title": "GFX-0.1B-A3 — Sharnou-Native Engine-Core Vertical Slice and Build-Route Decision (BLOCKED UNTIL A1/A2 ACCEPT)",
+          "state": "open",
+          "updated_at": "2026-12-12T02:10:48Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/89"
+        },
+        {
+          "number": 88,
+          "title": "GFX-0.1B-A2 — Sharnou Native FFI, ABI and Graphics Binding Capability Inventory (INDEPENDENT REVIEW PENDING)",
+          "state": "open",
+          "updated_at": "2026-12-12T02:12:17Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/88"
+        },
+        {
+          "number": 86,
+          "title": "REA6.2-0C-B3 — Primary Operand Crosswalk, Mutation and Exact-Head Qualification (BLOCKED UNTIL B2 ACCEPT)",
+          "state": "open",
+          "updated_at": "2026-12-11T16:18:47Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/86"
+        },
+        {
+          "number": 85,
+          "title": "REA6.2-0C-B2 — Bounded SM5.0 Instruction and Operand Reader (READY / SOLE NEXT)",
+          "state": "open",
+          "updated_at": "2026-12-11T18:24:44Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/85"
+        },
+        {
+          "number": 83,
+          "title": "GFX-0.1B-A — Sharnou Compiler/Engine Source-Language and Build-Contract Compatibility Proof (IN PROGRESS — A2 NEXT)",
+          "state": "open",
+          "updated_at": "2026-12-12T02:10:47Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/83"
+        },
+        {
+          "number": 82,
+          "title": "REA6.2-0C-C — Independent SHEX Replay and Exact-Head Reconciliation (BLOCKED UNTIL 0C-B ACCEPT)",
+          "state": "open",
+          "updated_at": "2026-12-11T15:56:04Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/82"
+        },
+        {
+          "number": 81,
+          "title": "REA6.2-0C-B — Bounded SM5.0 Instruction and Operand Decoder (IN PROGRESS — #85 NEXT)",
+          "state": "open",
+          "updated_at": "2026-12-11T18:25:41Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/81"
+        },
+        {
+          "number": 79,
+          "title": "GFX-0.1E — Independent Downloaded-Evidence Reconciliation and GFX-0.1 Acceptance (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T15:47:47Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/79"
+        },
+        {
+          "number": 78,
+          "title": "GFX-0.1D — Real-Hardware Renderer Runtime Baseline Capture (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T15:47:45Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/78"
+        },
+        {
+          "number": 77,
+          "title": "GFX-0.1C — Authored Deterministic Visual Fixture and Asset Provenance (IN PROGRESS — #90/#91 NEXT)",
+          "state": "open",
+          "updated_at": "2026-12-11T18:24:03Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/77"
+        },
+        {
+          "number": 76,
+          "title": "GFX-0.1B — Sharnou Product Build Graph and Exact Binary Import Closure (BLOCKED — SOURCE/CLI MISMATCH)",
+          "state": "open",
+          "updated_at": "2026-12-12T02:10:50Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/76"
+        },
+        {
+          "number": 74,
+          "title": "GFX-0.6 — Exact-Head Integrated Renderer, Streaming and Final Executable Qualification (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T13:20:42Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/74"
+        },
+        {
+          "number": 73,
+          "title": "GFX-0.5 — Toon/Watercolor/PBR Lighting, Outline and Post-Process Renderer (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T13:20:29Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/73"
+        },
+        {
+          "number": 72,
+          "title": "GFX-0.4 — Production KTX2/AVIF Intake and Asynchronous Asset-to-GPU Streaming (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T13:20:12Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/72"
+        },
+        {
+          "number": 71,
+          "title": "GFX-0.3 — Hardware GPU Backend and Asynchronous Queue/Fence Contract (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T13:19:54Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/71"
+        },
+        {
+          "number": 70,
+          "title": "GFX-0.2 — Stylized HLSL Feature Profile and Shader Conformance Corpus (BLOCKED)",
+          "state": "open",
+          "updated_at": "2026-12-11T13:19:39Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/70"
+        },
+        {
+          "number": 69,
+          "title": "GFX-0.1 — Renderer/Asset Baseline and Visual Acceptance Contract (READY)",
+          "state": "open",
+          "updated_at": "2026-12-11T21:50:23Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/69"
+        },
+        {
+          "number": 68,
+          "title": "GFX-0 — Stylized High-Detail Renderer and GPU Asset-Streaming Programme",
+          "state": "open",
+          "updated_at": "2026-12-11T15:13:20Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/68"
+        },
+        {
+          "number": 57,
+          "title": "REA.7 — Final Engine Integration, D3D11 Runtime Equivalence and Executable Import Qualification (Future / Blocked)",
+          "state": "open",
+          "updated_at": "2026-12-10T16:17:19Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/57"
+        },
+        {
+          "number": 56,
+          "title": "REA6.4 — SharnouShaderCompiler.dll Product Build and Export Contract Qualification (Future / Blocked)",
+          "state": "open",
+          "updated_at": "2026-12-10T16:17:17Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/56"
+        },
+        {
+          "number": 55,
+          "title": "REA6.3 — Deterministic DXBC Code Generation and Binary Equivalence Qualification (Future / Blocked)",
+          "state": "open",
+          "updated_at": "2026-12-10T16:17:15Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/55"
+        },
+        {
+          "number": 54,
+          "title": "REA6.1B.5 — HLSL Semantic Analysis and Typed IR Qualification (Future / Blocked)",
+          "state": "open",
+          "updated_at": "2026-12-10T16:17:13Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/54"
+        },
+        {
+          "number": 53,
+          "title": "REA6.2-0C — SM5 SHEX Instruction and Operand Decoder (IN PROGRESS — #85 NEXT)",
+          "state": "open",
+          "updated_at": "2026-12-11T17:47:01Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/53"
+        },
+        {
+          "number": 50,
+          "title": "REA6.1B.4 — Bounded HLSL Parser and AST Qualification (PREREQUISITES ACCEPTED / AUTHORIZATION REQUIRED)",
+          "state": "open",
+          "updated_at": "2026-12-11T15:14:08Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/50"
+        },
+        {
+          "number": 49,
+          "title": "REA6.2-0 — DXBC Container, Reflection and SM5 Token Forensics (IN PROGRESS)",
+          "state": "open",
+          "updated_at": "2026-12-11T17:47:04Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/49"
+        },
+        {
+          "number": 44,
+          "title": "REA6.1B.3-B3-0 — SHNP1 Interface Candidate (DEFER; independent review pending)",
+          "state": "open",
+          "updated_at": "2026-12-11T00:42:05Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/44"
+        },
+        {
+          "number": 43,
+          "title": "REA6.1B.3 — B3-0 SHNP1 Candidate (DEFER; B3-A blocked)",
+          "state": "open",
+          "updated_at": "2026-12-11T00:42:03Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/43"
+        },
+        {
+          "number": 17,
+          "title": "DG-0.2C.1-REA.6 — Sharnou-Owned Shader Compiler Implementation",
+          "state": "open",
+          "updated_at": "2026-12-10T16:18:57Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/17"
+        },
+        {
+          "number": 14,
+          "title": "DG-0.2C.1 — Independent DLL Reverse Engineering and Sharnou-Owned Reconstruction",
+          "state": "open",
+          "updated_at": "2026-12-10T16:18:52Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/14"
+        },
+        {
+          "number": 13,
+          "title": "DG-0.2C — Independent DLL Analysis, Sharnou-Owned Reconstruction and Windows Runtime Qualification",
+          "state": "open",
+          "updated_at": "2026-12-10T16:18:49Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/13"
+        },
+        {
+          "number": 3,
+          "title": "SIES-ENG-0 — Independent Engine Runtime, Build and Integration Boundary Audit",
+          "state": "open",
+          "updated_at": "2026-12-11T18:26:43Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/3"
+        }
+      ]
+    },
+    {
+      "repo": "Sharnou/Honour-War",
+      "open_pr_count": 2,
+      "draft_pr_count": 1,
+      "open_issue_count": 3,
+      "pull_requests": [
+        {
+          "number": 17,
+          "title": "[Draft] Align Honour War with optional IDE and standalone player contract",
+          "state": "open",
+          "draft": true,
+          "head_ref": "docs/optional-ide-standalone-game-contract",
+          "head_sha": "c14ea5c2d5715563b51ca0bbaa71ddda6df2fc01",
+          "base_ref": "main",
+          "base_sha": "6608c5607e187f05b39b198eeb595c2e89af595b",
+          "updated_at": "2026-12-11T22:48:36Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Honour-War/pull/17"
+        },
+        {
+          "number": 15,
+          "title": "Pin Honour War to Sharnou compiler R26.0-R2-R8",
+          "state": "open",
+          "draft": false,
+          "head_ref": "automation/pin-r26-compiler",
+          "head_sha": "3fb0333f139e492b7742389c1996d2bd965019a4",
+          "base_ref": "main",
+          "base_sha": "9c80ed8f98f1417cf319974aa8d0b06d278b30b6",
+          "updated_at": "2026-11-06T04:43:15Z",
+          "mergeable": null,
+          "html_url": "https://github.com/Sharnou/Honour-War/pull/15"
+        }
+      ],
+      "issues": [
+        {
+          "number": 16,
+          "title": "SIES-HW-0 — Honour War Runtime Contract, Asset Policy and Build-Provenance Reconciliation",
+          "state": "open",
+          "updated_at": "2026-12-02T09:18:28Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Honour-War/issues/16"
+        },
+        {
+          "number": 14,
+          "title": "Honour War next-generation gameplay and visual expansion roadmap",
+          "state": "open",
+          "updated_at": "2026-09-20T00:52:38Z",
+          "labels": [
+            "enhancement"
+          ],
+          "html_url": "https://github.com/Sharnou/Honour-War/issues/14"
+        },
+        {
+          "number": 7,
+          "title": "CHATGPT Annotations — Honour War CI Failures",
+          "state": "open",
+          "updated_at": "2026-09-22T07:20:15Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Honour-War/issues/7"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "open_pull_requests": 145,
+    "open_draft_pull_requests": 124,
+    "open_issues": 127
+  }
+}
