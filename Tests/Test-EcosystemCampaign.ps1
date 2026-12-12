@@ -78,8 +78,8 @@ function New-EcoReferenceSnapshot {
     param([string]$Repository='Sharnou/Sharnou-Compiler',[int]$Number=228,[string]$HeadSha=('b' * 40),[string]$BaseSha=('a' * 40),[string]$HeadBranch='devagent/fixture',[string]$BaseBranch='Sharnou-Compiler')
     $payload = [pscustomobject][ordered]@{
         number=$Number; state='open'; draft=$true; merged=$false
-        base=[pscustomobject][ordered]@{ ref=$BaseBranch; sha=$BaseSha }
-        head=[pscustomobject][ordered]@{ ref=$HeadBranch; sha=$HeadSha }
+        base=[pscustomobject][ordered]@{ ref=$BaseBranch; sha=$BaseSha; repo=[pscustomobject][ordered]@{ full_name=$Repository } }
+        head=[pscustomobject][ordered]@{ ref=$HeadBranch; sha=$HeadSha; repo=[pscustomobject][ordered]@{ full_name=$Repository } }
     }
     $body = ConvertTo-Json -InputObject $payload -Depth 20 -Compress
     return [pscustomobject][ordered]@{
@@ -91,8 +91,12 @@ function New-EcoReferenceSnapshot {
     }
 }
 function New-EcoWorkflowSnapshot {
-    param([string]$Repository='Sharnou/Sharnou-Compiler',[long]$RunId=987654321,[string]$HeadSha=('b' * 40),[string]$Status='completed',[string]$Conclusion='success')
-    $payload = [pscustomobject][ordered]@{ id=$RunId; status=$Status; conclusion=$Conclusion; head_sha=$HeadSha }
+    param([string]$Repository='Sharnou/Sharnou-Compiler',[long]$RunId=987654321,[string]$HeadSha=('b' * 40),[string]$Status='completed',[string]$Conclusion='success',[string]$HeadBranch='devagent/fixture')
+    $payload = [pscustomobject][ordered]@{
+        id=$RunId; status=$Status; conclusion=$Conclusion; head_sha=$HeadSha; head_branch=$HeadBranch
+        repository=[pscustomobject][ordered]@{ full_name=$Repository }
+        head_repository=[pscustomobject][ordered]@{ full_name=$Repository }
+    }
     $body = ConvertTo-Json -InputObject $payload -Depth 20 -Compress
     return [pscustomobject][ordered]@{
         schemaVersion='sharnou.devagent.github-api-snapshot/1'
@@ -278,6 +282,24 @@ $refSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $referenceSnapshot -Ex
 Assert-Eco ($refSnapshotResult.valid -and $refSnapshotResult.responseSha256 -eq $referenceSnapshot.responseSha256) 'independently recompute the raw GitHub PR API response SHA-256'
 $workflowSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $workflowSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 987654321 -SnapshotKind 'workflow_run'
 Assert-Eco ($workflowSnapshotResult.valid -and $workflowSnapshotResult.payload.head_sha -eq ('b' * 40)) 'independently parse and verify the Actions workflow-run API response'
+$badReferenceIdentity = Copy-Eco $referenceSnapshot
+$badPrPayload = ConvertFrom-Json -InputObject $badReferenceIdentity.responseBody -DateKind String -ErrorAction Stop
+$badPrPayload.base.repo.full_name = 'Attacker/Other-Repository'
+$badReferenceIdentity.responseBody = ConvertTo-EcosystemCanonicalJson $badPrPayload
+$badReferenceIdentity.responseSha256 = Get-TestSha256 $badReferenceIdentity.responseBody
+$badRepositorySnapshot = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $badReferenceIdentity -WorkflowSnapshot $workflowSnapshot
+Assert-Eco (-not $badRepositorySnapshot.valid -and $badRepositorySnapshot.status -eq 'BLOCKED') 'reject PR API payload whose base repository identity differs from the expected repository'
+$badWorkflowIdentity = Copy-Eco $workflowSnapshot
+$badWorkflowPayload = ConvertFrom-Json -InputObject $badWorkflowIdentity.responseBody -DateKind String -ErrorAction Stop
+$badWorkflowPayload.repository.full_name = 'Attacker/Other-Repository'
+$badWorkflowIdentity.responseBody = ConvertTo-EcosystemCanonicalJson $badWorkflowPayload
+$badWorkflowIdentity.responseSha256 = Get-TestSha256 $badWorkflowIdentity.responseBody
+$badWorkflowRepository = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $badWorkflowIdentity
+Assert-Eco (-not $badWorkflowRepository.valid -and $badWorkflowRepository.status -eq 'BLOCKED') 'reject workflow API payload whose repository identity differs from the expected repository'
+$wrongWorkflowBranch = New-EcoWorkflowSnapshot -HeadBranch 'devagent/attacker'
+$branchMismatch = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $wrongWorkflowBranch
+Assert-Eco (-not $branchMismatch.valid -and $branchMismatch.status -eq 'BLOCKED') 'reject workflow evidence bound to a different PR source branch'
+
 $badEvidence = Copy-Eco $evidence
 $badEvidence.headSha = 'e' * 40
 $stale = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot
