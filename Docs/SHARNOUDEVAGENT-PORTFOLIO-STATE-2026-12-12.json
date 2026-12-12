@@ -443,12 +443,12 @@
     "evidence_capture_complete": true,
     "owner_review_complete": true,
     "evidence_artifacts": {
-      "report_git_blob_sha": "08062e935ca8a3f68c724272e119a3088a55e39e",
-      "report_sha256": "76577090325e3ca1ec206192b35e91c31ece78b8894e1eda2bb3998a8aa8dd3c",
+      "report_git_blob_sha": "ea53dce5bea31cd3b14617f11089b14eb2738518",
+      "report_sha256": "d761ed2438410f110fba74b6abba742c863562050cd7378290382151c68160c1",
       "decision_register_sha256": "059448d47aad862b1cfa62f2672c8e6dcf3a8bd015c5be8f5368fff1dd57efed",
       "tree_inventory_sha256": "8e686c3891d7e4775b7cf312de892db301a6d5b4ad01f4e6d2ffa8a28fc758d7",
-      "remote_inventory_git_blob_sha": "234f00d8a0d29806de89e4aaa6626906f2d26156",
-      "remote_inventory_sha256": "bef3a0a9e8567bc372752fbf3900a8af4392af0a2a39aaa483896f8c67b786b8",
+      "remote_inventory_git_blob_sha": "da540f2d1f035a39abdbfc78b4c2f7eabd048ca0",
+      "remote_inventory_sha256": "819cb869517372fbb866f84bdec05ca91a7a09af254973b70bff0f1328f17b41",
       "campaign_manifest_git_blob_sha": "459b73842bcc617009f55e52ec0faccb40f52d11",
       "campaign_manifest_sha256": "76131df570c129261cd7a71ac2cd91470ce877c8caf3bbe455478e0bf64bc360",
       "campaign_schema_git_blob_sha": "91b9196541115e4eceecb60963637778263ac790",
@@ -508,28 +508,29 @@
     {
       "repository": "Sharnou/Sharnou-Compiler",
       "pr": 228,
-      "head": "a2ce807325b877015fd71b681a66f505949f6755",
+      "head_sha": null,
+      "head_status": "SELF_REFERENTIAL_LIVE_REF_REQUIRED",
       "state": "OPEN_DRAFT_UNMERGED",
       "changed_files": 16
     },
     {
       "repository": "Sharnou/Honour-War",
       "pr": 17,
-      "head": "964e3844d08f7c09d3bb908171ced680860002a8",
+      "head_sha": "964e3844d08f7c09d3bb908171ced680860002a8",
       "state": "OPEN_DRAFT_UNMERGED",
       "changed_files": 12
     },
     {
       "repository": "Sharnou/Sharnou-IDE",
       "pr": 7,
-      "head": "a7fab23cd8a2148a35e375293abb24ab77b0dc52",
+      "head_sha": "a7fab23cd8a2148a35e375293abb24ab77b0dc52",
       "state": "OPEN_DRAFT_UNMERGED",
       "changed_files": 5
     },
     {
       "repository": "Sharnou/Sharnou-Engine",
       "pr": 139,
-      "head": "3c61e778a9cad8de80ab65aa746425fcd4bc3f8e",
+      "head_sha": "3c61e778a9cad8de80ab65aa746425fcd4bc3f8e",
       "state": "OPEN_UNMERGED",
       "changed_files": 9
     }
