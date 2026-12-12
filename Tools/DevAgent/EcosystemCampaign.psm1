@@ -10,21 +10,38 @@ $script:EcoSupportedSchemaKeywords = @(
 function Test-EcoHasProperty {
     param([object]$InputObject, [string]$Name)
     if ($null -eq $InputObject) { return $false }
-    if ($InputObject -is [System.Collections.IDictionary]) { return $InputObject.Contains($Name) }
-    return ($null -ne $InputObject.PSObject.Properties[$Name])
+    if ($InputObject -is [System.Collections.IDictionary]) {
+        foreach ($key in $InputObject.Keys) { if ([string]$key -ceq $Name) { return $true } }
+        return $false
+    }
+    foreach ($property in $InputObject.PSObject.Properties) {
+        if ([string]$property.Name -ceq $Name) { return $true }
+    }
+    return $false
 }
 function Get-EcoProperty {
     param([object]$InputObject, [string]$Name, [object]$Default = $null)
-    if (-not (Test-EcoHasProperty $InputObject $Name)) { return $Default }
-    if ($InputObject -is [System.Collections.IDictionary]) { return $InputObject[$Name] }
-    return $InputObject.PSObject.Properties[$Name].Value
+    if ($null -eq $InputObject) { return $Default }
+    if ($InputObject -is [System.Collections.IDictionary]) {
+        foreach ($key in $InputObject.Keys) {
+            if ([string]$key -ceq $Name) { return $InputObject[$key] }
+        }
+        return $Default
+    }
+    foreach ($property in $InputObject.PSObject.Properties) {
+        if ([string]$property.Name -ceq $Name) { return $property.Value }
+    }
+    return $Default
 }
 function Get-EcoPropertyNames {
     param([object]$InputObject)
     if ($null -eq $InputObject) { return @() }
-    if ($InputObject -is [System.Collections.IDictionary]) { return @($InputObject.Keys | ForEach-Object { [string]$_ }) }
+    if ($InputObject -is [System.Collections.IDictionary]) {
+        return @($InputObject.Keys | ForEach-Object { [string]$_ })
+    }
     return @($InputObject.PSObject.Properties | ForEach-Object { [string]$_.Name })
 }
+
 function Get-EcoJsonType {
     param([object]$Value)
     if ($null -eq $Value) { return 'null' }
@@ -51,16 +68,16 @@ function ConvertTo-EcoCanonicalValue {
     if ($kind -eq 'object') {
         $names = [string[]](Get-EcoPropertyNames $Value)
         [Array]::Sort($names, [System.StringComparer]::Ordinal)
-        $ordered = [ordered]@{}
+        $ordered = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
         foreach ($name in $names) {
-            if ($Value -is [System.Collections.IDictionary]) { $propertyValue = $Value[$name] }
-            else { $propertyValue = $Value.PSObject.Properties[$name].Value }
-            $ordered[$name] = ConvertTo-EcoCanonicalValue -Value $propertyValue
+            $propertyValue = Get-EcoProperty $Value $name
+            $ordered.Add($name,(ConvertTo-EcoCanonicalValue -Value $propertyValue))
         }
         return $ordered
     }
     return $Value
 }
+
 function ConvertTo-EcosystemCanonicalJson {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)][AllowNull()][object]$Value)
@@ -213,9 +230,9 @@ function Test-EcoJsonSchemaNode {
             }
         }
         $properties = Get-EcoProperty $SchemaNode 'properties'
-        $known = @{}
+        $known = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
         foreach ($name in (Get-EcoPropertyNames $properties)) {
-            $known[$name] = $true
+            $null = $known.Add([string]$name)
             if (Test-EcoHasProperty $Instance $name) {
                 if ($Instance -is [System.Collections.IDictionary]) { $propertyValue = $Instance[$name] }
                 else { $propertyValue = $Instance.PSObject.Properties[$name].Value }
@@ -226,7 +243,7 @@ function Test-EcoJsonSchemaNode {
         if (Test-EcoHasProperty $SchemaNode 'additionalProperties') {
             $additional = Get-EcoProperty $SchemaNode 'additionalProperties'
             foreach ($name in (Get-EcoPropertyNames $Instance)) {
-                if (-not $known.ContainsKey($name)) {
+                if (-not $known.Contains([string]$name)) {
                     if ($additional -is [bool]) {
                         if (-not $additional) { $null = $Errors.Add("$($Path): unknown property '$name' is forbidden.") }
                     } else { Test-EcoJsonSchemaNode (Get-EcoProperty $Instance $name) $additional $RootSchema "$Path/$name" $Errors }
