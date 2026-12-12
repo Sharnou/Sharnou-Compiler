@@ -14,6 +14,9 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$script:Win64AbiModulePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Tools\SharnouWin64Abi.psm1'))
+if (-not (Test-Path -LiteralPath $script:Win64AbiModulePath -PathType Leaf)) { throw 'Required Sharnou Win64 ABI module is missing.' }
+Import-Module -Name $script:Win64AbiModulePath -Force -ErrorAction Stop
 
 $script:NativeSehPersonalityEnabled = [bool]$EnableNativeSehPersonality
 $script:NativeSehLeafDefinitions = @()
@@ -158,8 +161,8 @@ function Expect-Text {
     return (Move-NextToken)
 }
 function New-AstNode {
-    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [int] $Line = 1, [int] $Column = 1)
-    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Line = $Line; Column = $Column }
+    param([string] $Kind, [string] $Type, [object] $Value = $null, [string] $Name = '', [int] $Slot = -1, [string] $Operator = '', [object] $Left = $null, [object] $Right = $null, [object] $Operand = $null, [object[]] $Arguments = @(), [object[]] $Statements = @(), [string] $Builtin = '', [object] $Signature = $null, [int] $Line = 1, [int] $Column = 1)
+    return [pscustomobject]@{ Kind = $Kind; Type = $Type; Value = $Value; Name = $Name; Slot = $Slot; Operator = $Operator; Left = $Left; Right = $Right; Operand = $Operand; Arguments = $Arguments; Statements = $Statements; Builtin = $Builtin; Signature = $Signature; Line = $Line; Column = $Column }
 }
 function New-Statement {
     param([string] $Kind, [string] $Name = '', [string] $Type = '', [int] $Slot = -1, [object] $Expression = $null, [object[]] $Statements = @(), [object[]] $ElseStatements = @(), [int] $Line = 1, [int] $Column = 1)
@@ -222,8 +225,14 @@ function Parse-Primary {
             }
             $builtinName = ''
             $returnType = 'Integer'
-            if ($isBuiltin) { $builtinName = [string]$target.Builtin; $returnType = [string]$target.ReturnType }
-            return (New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column)
+            $callSignature = $null
+            if ($isBuiltin) {
+                $builtinName = [string]$target.Builtin
+                $returnType = [string]$target.ReturnType
+                if ($builtinName -eq 'NativeImport') { $callSignature = $target.Signature }
+            }
+            if ($returnType -eq 'Void') { Throw-SourceError -Line $token.Line -Column $token.Column -Message "Void native import '$name' cannot be used as a value expression." }
+            return (New-AstNode -Kind 'Call' -Type $returnType -Name $name -Builtin $builtinName -Signature $callSignature -Arguments ($callArguments.ToArray()) -Line $token.Line -Column $token.Column)
         }
         $symbol = Find-Variable -Name $name
         if ($null -eq $symbol) { Throw-SourceError -Line $token.Line -Column $token.Column -Message ("Undefined variable '{0}'." -f $name) }
@@ -782,6 +791,7 @@ function Emit-BuiltinArguments {
 }
 function Emit-BuiltinCall {
     param([object] $Node)
+    if ($Node.Builtin -eq 'NativeImport') { Emit-Win64NativeImportCall -Node $Node; return }
     $baseDepth = [int]$script:TempDepth
     $argSlots = [System.Collections.Generic.List[int]]::new()
     switch ($Node.Builtin) {
@@ -1365,13 +1375,126 @@ function Emit-ThreadSyncCore {
     Mark-CodeLabel -Label $mutexFail; Emit-Bytes -Bytes ([byte[]]@(0x31, 0xC0))
     Mark-CodeLabel -Label $done
 }
+
+function Assert-SharnouJsonKeys {
+    param([object]$Object,[string[]]$Expected,[string]$Context)
+    if($null -eq $Object){throw "$Context is missing."}
+    $actual=@($Object.PSObject.Properties|ForEach-Object{[string]$_.Name}|Sort-Object -CaseSensitive)
+    $expectedSorted=@($Expected|Sort-Object -CaseSensitive)
+    if(($actual -join '|') -cne ($expectedSorted -join '|')){throw "$Context contains missing or unknown properties."}
+}
+function New-CompilerNativeSignature {
+    param([string]$Module,[string]$Name,[string[]]$ParameterTypeNames,[string]$ReturnTypeName,[UInt32]$ImportRva,[object]$Manifest)
+    $parameters=[System.Collections.Generic.List[object]]::new()
+    for($i=0;$i -lt $ParameterTypeNames.Count;$i++){
+        $typeName=[string]$ParameterTypeNames[$i];$property=$Manifest.types.PSObject.Properties[$typeName]
+        if($null -eq $property){throw "Unknown native ABI type '$typeName'."}
+        $descriptor=Get-SharnouWin64TypeDescriptor -TypeName $typeName -TypeDefinition $property.Value
+        $sourceType=switch($descriptor.AbiClass){'Integer'{'Integer'}'Pointer'{'Pointer'}default{'Unsupported'}}
+        if($sourceType -eq 'Unsupported'){throw "Unsupported parameter type in $Module!$Name."}
+        $parameters.Add([pscustomobject]@{Ordinal=$i;Name="arg$i";Type=$sourceType;CanonicalType=$descriptor.CanonicalType;TypeDescriptor=$descriptor;AbiClass=$descriptor.AbiClass;WidthBits=$descriptor.WidthBits;Signed=$descriptor.Signed})
+    }
+    $returnProperty=$Manifest.types.PSObject.Properties[$ReturnTypeName]
+    if($null -eq $returnProperty){throw "Unknown native return type '$ReturnTypeName'."}
+    $returnDescriptor=Get-SharnouWin64TypeDescriptor -TypeName $ReturnTypeName -TypeDefinition $returnProperty.Value
+    $returnSourceType=switch($returnDescriptor.AbiClass){'Integer'{'Integer'}'Pointer'{'Pointer'}'Void'{'Void'}default{'Unsupported'}}
+    if($returnSourceType -eq 'Unsupported'){throw "Unsupported native return type in $Module!$Name."}
+    return [pscustomobject]@{Version=1;Architecture='AMD64';CallingConvention='MicrosoftX64';IsVariadic=$false;Parameters=$parameters.ToArray();ParameterCount=$parameters.Count;ReturnType=$returnSourceType;ReturnCanonicalType=$returnDescriptor.CanonicalType;ReturnWidthBits=$returnDescriptor.WidthBits;ReturnSigned=$returnDescriptor.Signed;ReturnDescriptor=$returnDescriptor;ImportModule=$Module;ImportName=$Name;ImportRva=$ImportRva}
+}
+function Load-SharnouNativeAbiManifest {
+    $path=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Manifests\Win64NativeImports.v1.json'))
+    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw "Required native ABI manifest is missing: $path"}
+    $m=[IO.File]::ReadAllText($path,[Text.Encoding]::UTF8)|ConvertFrom-Json
+    Assert-SharnouJsonKeys $m @('schema','contractVersion','target','callingConvention','allowedModules','types','imports') 'Native import manifest'
+    if($m.schema -cne 'sharnou.native.win64-imports.v1' -or [int]$m.contractVersion -ne 1){throw 'Unsupported native import schema/version.'}
+    Assert-SharnouJsonKeys $m.target @('architecture','format','pointerSize') 'Native target'
+    if($m.target.architecture -cne 'AMD64' -or $m.target.format -cne 'PE32+' -or [int]$m.target.pointerSize -ne 8){throw 'Native imports require AMD64 PE32+.'}
+    Assert-SharnouJsonKeys $m.callingConvention @('name') 'Native calling convention'
+    if($m.callingConvention.name -cne 'MICROSOFT_X64_UNIFIED'){throw 'Only Microsoft x64 unified convention is supported.'}
+    if(@($m.allowedModules).Count -ne 1 -or $m.allowedModules[0] -cne 'KERNEL32.dll'){throw 'A4 import allow-list must contain only KERNEL32.dll.'}
+    $typeNames=@($m.types.PSObject.Properties|ForEach-Object{[string]$_.Name}|Sort-Object -CaseSensitive)
+    if(($typeNames -join '|') -cne 'BOOL|DWORD|HANDLE'){throw 'A4 manifest must contain exactly BOOL, DWORD and HANDLE.'}
+    Assert-SharnouJsonKeys $m.types.HANDLE @('kind','size','alignment') 'HANDLE type'
+    Assert-SharnouJsonKeys $m.types.DWORD @('kind','size','alignment','signed') 'DWORD type'
+    Assert-SharnouJsonKeys $m.types.BOOL @('kind','size','alignment','signed') 'BOOL type'
+    if($m.types.HANDLE.kind -cne 'handle' -or [int]$m.types.HANDLE.size -ne 8 -or [int]$m.types.HANDLE.alignment -ne 8){throw 'HANDLE must be 64-bit and 8-byte aligned.'}
+    if($m.types.DWORD.kind -cne 'scalar' -or [int]$m.types.DWORD.size -ne 4 -or [int]$m.types.DWORD.alignment -ne 4 -or [bool]$m.types.DWORD.signed){throw 'DWORD must be unsigned 32-bit.'}
+    if($m.types.BOOL.kind -cne 'scalar' -or [int]$m.types.BOOL.size -ne 4 -or [int]$m.types.BOOL.alignment -ne 4 -or -not [bool]$m.types.BOOL.signed){throw 'BOOL must be signed 32-bit.'}
+    $rules=@{
+        GetCurrentProcess=@{Alias='native_GetCurrentProcess';Args=@();Return='HANDLE';Offset=0x178}
+        GetProcessId=@{Alias='native_GetProcessId';Args=@('HANDLE');Return='DWORD';Offset=0x180}
+        GetCurrentProcessId=@{Alias='native_GetCurrentProcessId';Args=@();Return='DWORD';Offset=0x188}
+        IsProcessorFeaturePresent=@{Alias='native_IsProcessorFeaturePresent';Args=@('DWORD');Return='BOOL';Offset=0x190}
+    }
+    if(@($m.imports).Count -ne 4){throw 'A4 permits exactly four reviewed imports.'}
+    $registry=[System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $seenAliases=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    $seenOffsets=[System.Collections.Generic.HashSet[int]]::new()
+    foreach($entry in $m.imports){
+        Assert-SharnouJsonKeys $entry @('module','name','alias','argumentCount','arguments','returnType','iatOffset') 'Import entry'
+        if($entry.module -cne 'KERNEL32.dll' -or -not $rules.ContainsKey([string]$entry.name)){throw "Unapproved native import: $($entry.module)!$($entry.name)."}
+        $rule=$rules[[string]$entry.name]
+        if($entry.alias -cne $rule.Alias -or $entry.returnType -cne $rule.Return -or [int]$entry.iatOffset -ne [int]$rule.Offset){throw "Native import '$($entry.name)' does not match its compiler-owned signature/slot."}
+        $argumentTypes=@($rule.Args);$argumentEntries=@($entry.arguments)
+        if([int]$entry.argumentCount -ne $argumentTypes.Count -or $argumentEntries.Count -ne $argumentTypes.Count){throw "Wrong native argument count for '$($entry.name)'."}
+        for($i=0;$i -lt $argumentEntries.Count;$i++){Assert-SharnouJsonKeys $argumentEntries[$i] @('type') 'Import argument';if($argumentEntries[$i].type -cne $argumentTypes[$i]){throw "Wrong argument type for '$($entry.name)'."}}
+        if(-not $seenAliases.Add([string]$entry.alias) -or -not $seenOffsets.Add([int]$entry.iatOffset)){throw 'Native aliases and IAT offsets must be unique.'}
+        $key=[string]$entry.module+'!'+[string]$entry.name
+        if($registry.ContainsKey($key)){throw "Duplicate native import: $key"}
+        $signature=New-CompilerNativeSignature -Module $entry.module -Name $entry.name -ParameterTypeNames $argumentTypes -ReturnTypeName $rule.Return -ImportRva ([UInt32](0x3000+[int]$rule.Offset)) -Manifest $m
+        $registry.Add($key,[pscustomobject]@{Module=$entry.module;Name=$entry.name;Alias=$entry.alias;Signature=$signature;ManifestEntry=$entry})
+    }
+    foreach($name in $rules.Keys){if(-not $registry.ContainsKey('KERNEL32.dll!'+$name)){throw "Missing native import: $name"}}
+    return [pscustomobject]@{Manifest=$m;Imports=$registry}
+}
+function Get-Win64CallPlan {param([object]$Signature,[int]$ArgumentCount);return (Get-SharnouWin64CallPlan -Signature $Signature -ArgumentCount $ArgumentCount)}
+function Emit-Win64PlaceNativeCall {
+    param([object]$Signature,[int]$BaseDepth,[int]$ArgumentCount)
+    $plan=Get-Win64CallPlan -Signature $Signature -ArgumentCount $ArgumentCount
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xEC));Emit-I32 -Value $plan.FrameSize
+    foreach($placement in $plan.Arguments){
+        $slot=Get-TempSlotPosition -Depth ($BaseDepth+[int]$placement.Ordinal);Emit-LoadRaxFrame -SlotPosition $slot
+        switch([string]$placement.Extension){
+            'SignExtend'{if($placement.WidthBits -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBE,0xC0))}elseif($placement.WidthBits -eq 16){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBF,0xC0))}elseif($placement.WidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))}}
+            'ZeroExtend'{if($placement.WidthBits -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0))}elseif($placement.WidthBits -eq 16){Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB7,0xC0))}elseif($placement.WidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0))}}
+        }
+        if($placement.Location -eq 'Register'){
+            switch([string]$placement.Register){'RCX'{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC1))}'RDX'{Emit-Bytes -Bytes ([byte[]]@(0x48,0x89,0xC2))}'R8'{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC0))}'R9'{Emit-Bytes -Bytes ([byte[]]@(0x49,0x89,0xC1))}default{throw 'Unsupported Win64 integer argument register.'}}
+        }elseif($placement.Location -eq 'Stack'){Emit-StackArgumentRax -Offset ([int]$placement.StackOffset)}else{throw 'Unsupported Win64 argument placement.'}
+    }
+    Emit-CallIat -TargetRva ([UInt32]$Signature.ImportRva)
+    Emit-Bytes -Bytes ([byte[]]@(0x48,0x81,0xC4));Emit-I32 -Value $plan.FrameSize
+    switch([string]$plan.ReturnExtension){
+        'SignExtend'{if($plan.ReturnWidthBits -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBE,0xC0))}elseif($plan.ReturnWidthBits -eq 16){Emit-Bytes -Bytes ([byte[]]@(0x48,0x0F,0xBF,0xC0))}elseif($plan.ReturnWidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x48,0x63,0xC0))}}
+        'ZeroExtend'{if($plan.ReturnWidthBits -eq 8){Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB6,0xC0))}elseif($plan.ReturnWidthBits -eq 16){Emit-Bytes -Bytes ([byte[]]@(0x0F,0xB7,0xC0))}elseif($plan.ReturnWidthBits -eq 32){Emit-Bytes -Bytes ([byte[]]@(0x89,0xC0))}}
+    }
+}
+function Emit-Win64NativeImportCall {
+    param([object]$Node)
+    $signature=$Node.Signature
+    if($null -eq $signature -or [UInt32]$signature.ImportRva -lt 0x3000 -or [UInt32]$signature.ImportRva -ge 0x4000){Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Native import lacks a compiler-owned IAT identity.'}
+    $count=[int]$Node.Arguments.Count;$null=Get-Win64CallPlan -Signature $signature -ArgumentCount $count
+    $baseDepth=[int]$script:TempDepth
+    for($i=0;$i -lt $count;$i++){
+        $argument=$Node.Arguments[$i];$parameter=$signature.Parameters[$i]
+        if($argument.Type -cne $parameter.Type){Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Argument $($i+1) of '$($Node.Name)' must be $($parameter.CanonicalType)."}
+        if($argument.Type -notin @('Integer','Pointer')){Throw-SourceError -Line $argument.Line -Column $argument.Column -Message "Unsupported native argument representation '$($argument.Type)'."}
+        Emit-IntegerExpression -Node $argument
+        Emit-StoreRaxFrame -SlotPosition (Get-TempSlotPosition -Depth $script:TempDepth);$script:TempDepth++
+    }
+    Emit-Win64PlaceNativeCall -Signature $signature -BaseDepth $baseDepth -ArgumentCount $count
+    $script:TempDepth=$baseDepth
+}
+
 function Emit-IntegerExpression {
     param([object] $Node)
     switch ($Node.Kind) {
         'Integer' { Emit-Bytes -Bytes ([byte[]]@(0xB8)); Emit-I32 -Value ([long]$Node.Value); return }
         'Variable' {
-            if ($Node.Type -ne 'Integer') { Throw-SourceError -Line $Node.Line -Column $Node.Column -Message 'Internal type error: integer expression expected.' }
-            Emit-LoadEaxFrame -SlotPosition (0x80 + ([int]$Node.Slot * 16)); return
+            $slotPosition = 0x80 + ([int]$Node.Slot * 16)
+            if ($Node.Type -eq 'Integer') { Emit-LoadEaxFrame -SlotPosition $slotPosition; return }
+            if ($Node.Type -eq 'Pointer') { Emit-LoadRaxFrame -SlotPosition $slotPosition; return }
+            Throw-SourceError -Line $Node.Line -Column $Node.Column -Message "Internal type error: integer or pointer expression expected, found '$($Node.Type)'."
         }
         'Unary' { Emit-IntegerExpression -Node $Node.Operand; if ($Node.Operator -eq '-') { Emit-Bytes -Bytes ([byte[]]@(0xF7, 0xD8)); Emit-JumpConditional -ConditionCode 0x80 -Label (Get-ActiveFailureLabel) }; return }
         'Comparison' {
@@ -1810,6 +1933,8 @@ $script:OutputKind = $OutputKind
 $script:EnableInternalAbiTestIntrinsics = [bool]$EnableInternalAbiTestIntrinsics
 $script:Functions = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
 $script:Builtins = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+$script:NativeAbiManifest = Load-SharnouNativeAbiManifest
+$script:NativeImports = $script:NativeAbiManifest.Imports
 $builtinDefinitions = @(
     [pscustomobject]@{ Name = 'sh_string_length'; Builtin = 'StringLength'; ParameterTypes = @('String'); ReturnType = 'Integer' },
     [pscustomobject]@{ Name = 'sh_string_is_null'; Builtin = 'StringIsNull'; ParameterTypes = @('String'); ReturnType = 'Integer' },
@@ -1838,6 +1963,12 @@ if ($EnableInternalAbiTestIntrinsics) {
     }
 }
 foreach ($definition in $builtinDefinitions) { $script:Builtins.Add($definition.Name, $definition) }
+foreach($nativeEntry in $script:NativeImports.Values){
+    $nativeSignature=$nativeEntry.Signature
+    $nativeTypes=@($nativeSignature.Parameters|ForEach-Object{[string]$_.Type})
+    if($script:Builtins.ContainsKey([string]$nativeEntry.Alias)){throw "Native alias conflicts with existing builtin: $($nativeEntry.Alias)"}
+    $script:Builtins.Add([string]$nativeEntry.Alias,[pscustomobject]@{Name=[string]$nativeEntry.Alias;Builtin='NativeImport';ParameterTypes=$nativeTypes;ReturnType=[string]$nativeSignature.ReturnType;Signature=$nativeSignature})
+}
 $script:Modules = [System.Collections.Generic.List[object]]::new()
 $script:ModuleMap = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:FunctionIndex = 0
@@ -2110,7 +2241,7 @@ $dataRawSize = Align-Up -Value $dataBytes.Length -Alignment 0x200
 $idata = [byte[]]::new($idataLength)
 # DLL images have no OS imports in EXPORTED-1. The historical EXE import map is unchanged.
 $descriptorBase = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0x700 }
-$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0xB4 }
+$importDirectorySize = if ($script:OutputKind -eq 'DynamicLibrary') { 0 } else { 0xC8 }
 if ($importDirectorySize -gt 0 -and ($descriptorBase + $importDirectorySize) -gt $idata.Length) { throw 'Import descriptor table exceeds .idata storage.' }
 $importSets = @()
 if ($script:OutputKind -eq 'Executable') {
@@ -2122,7 +2253,8 @@ $importSets = @(
     [pscustomobject]@{ Descriptor = 0x50; Lookup = 0x5C0; Iat = 0x130; Dll = 'D3D11.dll'; Names = @('D3D11CreateDeviceAndSwapChain') },
     [pscustomobject]@{ Descriptor = 0x64; Lookup = 0x5D0; Iat = 0x140; Dll = 'DXGI.dll'; Names = @('CreateDXGIFactory') },
     [pscustomobject]@{ Descriptor = 0x78; Lookup = 0x5E0; Iat = 0x150; Dll = 'KERNEL32.dll'; Names = @('QueryPerformanceCounter', 'QueryPerformanceFrequency') },
-    [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') }
+    [pscustomobject]@{ Descriptor = 0x8C; Lookup = 0x600; Iat = 0x168; Dll = 'USER32.dll'; Names = @('IsWindow') },
+    [pscustomobject]@{ Descriptor = 0xA0; Lookup = 0x610; Iat = 0x178; Dll = 'KERNEL32.dll'; Names = @('GetCurrentProcess','GetProcessId','GetCurrentProcessId','IsProcessorFeaturePresent') }
  )
 $apiNameRvas = @{}
 $nameCursor = 0x280
@@ -2170,6 +2302,7 @@ $script:StdLibIatOffsets = @{
     'PeekMessageA' = [UInt32]0x108; 'TranslateMessage' = [UInt32]0x110; 'DispatchMessageA' = [UInt32]0x118; 'DestroyWindow' = [UInt32]0x120
     'D3D11CreateDeviceAndSwapChain' = [UInt32]0x130; 'CreateDXGIFactory' = [UInt32]0x140
     'QueryPerformanceCounter' = [UInt32]0x150; 'QueryPerformanceFrequency' = [UInt32]0x158; 'IsWindow' = [UInt32]0x168
+    'GetCurrentProcess' = [UInt32]0x178; 'GetProcessId' = [UInt32]0x180; 'GetCurrentProcessId' = [UInt32]0x188; 'IsProcessorFeaturePresent' = [UInt32]0x190
 }
 
 # One DIR64 relocation patches the absolute image-base + entry-point pointer at the dynamic .rdata RVA.
@@ -2205,7 +2338,7 @@ Set-U64 -Buffer $image -Offset ($opt + 72) -Value ([UInt64]0x100000); Set-U64 -B
 Set-U32 -Buffer $image -Offset ($opt + 104) -Value 0; Set-U32 -Buffer $image -Offset ($opt + 108) -Value 16
 if ($script:OutputKind -eq 'Executable') {
     Set-U32 -Buffer $image -Offset ($opt + 120) -Value ([UInt32]([long]$idataRva + [long]$descriptorBase)); Set-U32 -Buffer $image -Offset ($opt + 124) -Value $importDirectorySize
-    Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x108
+    Set-U32 -Buffer $image -Offset ($opt + 208) -Value ([UInt32]([long]$idataRva + 0x70)); Set-U32 -Buffer $image -Offset ($opt + 212) -Value 0x130
 }
 Set-U32 -Buffer $image -Offset ($opt + 152) -Value $relocRva; Set-U32 -Buffer $image -Offset ($opt + 156) -Value 12
 if ($script:OutputKind -eq 'DynamicLibrary') {

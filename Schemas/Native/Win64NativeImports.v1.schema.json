@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/win64-native-imports-v1.schema.json",
+  "title": "Sharnou Win64 Native Import Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "contractVersion",
+    "target",
+    "callingConvention",
+    "allowedModules",
+    "types",
+    "imports"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sharnou.native.win64-imports.v1"
+    },
+    "contractVersion": {
+      "const": 1
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "architecture",
+        "format",
+        "pointerSize"
+      ],
+      "properties": {
+        "architecture": {
+          "const": "AMD64"
+        },
+        "format": {
+          "const": "PE32+"
+        },
+        "pointerSize": {
+          "const": 8
+        }
+      }
+    },
+    "callingConvention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "const": "MICROSOFT_X64_UNIFIED"
+        }
+      }
+    },
+    "allowedModules": {
+      "type": "array",
+      "const": [
+        "KERNEL32.dll"
+      ]
+    },
+    "types": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "HANDLE",
+        "DWORD",
+        "BOOL"
+      ],
+      "properties": {
+        "HANDLE": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "size",
+            "alignment"
+          ],
+          "properties": {
+            "kind": {
+              "const": "handle"
+            },
+            "size": {
+              "const": 8
+            },
+            "alignment": {
+              "const": 8
+            }
+          }
+        },
+        "DWORD": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "size",
+            "alignment",
+            "signed"
+          ],
+          "properties": {
+            "kind": {
+              "const": "scalar"
+            },
+            "size": {
+              "const": 4
+            },
+            "alignment": {
+              "const": 4
+            },
+            "signed": {
+              "const": false
+            }
+          }
+        },
+        "BOOL": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "size",
+            "alignment",
+            "signed"
+          ],
+          "properties": {
+            "kind": {
+              "const": "scalar"
+            },
+            "size": {
+              "const": 4
+            },
+            "alignment": {
+              "const": 4
+            },
+            "signed": {
+              "const": true
+            }
+          }
+        }
+      }
+    },
+    "imports": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "module",
+          "name",
+          "alias",
+          "argumentCount",
+          "arguments",
+          "returnType",
+          "iatOffset"
+        ],
+        "properties": {
+          "module": {
+            "const": "KERNEL32.dll"
+          },
+          "name": {
+            "enum": [
+              "GetCurrentProcess",
+              "GetProcessId",
+              "GetCurrentProcessId",
+              "IsProcessorFeaturePresent"
+            ]
+          },
+          "alias": {
+            "type": "string",
+            "pattern": "^native_[A-Za-z][A-Za-z0-9_]*$"
+          },
+          "argumentCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "arguments": {
+            "type": "array",
+            "maxItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "HANDLE",
+                    "DWORD"
+                  ]
+                }
+              }
+            }
+          },
+          "returnType": {
+            "enum": [
+              "HANDLE",
+              "DWORD",
+              "BOOL"
+            ]
+          },
+          "iatOffset": {
+            "type": "integer",
+            "minimum": 376,
+            "maximum": 400,
+            "multipleOf": 8
+          }
+        }
+      }
+    }
+  }
+}
