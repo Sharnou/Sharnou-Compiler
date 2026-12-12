@@ -330,3 +330,55 @@ No credentials are needed for this review. The Engine product boundary follows e
 
 The Engine build sequence remains #140 → #88 → #83 → #223 → #224 → #225 → #89 → #76. #140 remains DEFER until the separately qualified reviewer (#227) actually reviews PR #141 and raw source/artifact evidence. Do not start Engine A3, promote A2 or claim a product executable from this audit.
 
+
+
+## 12. DGA portfolio execution map — retained milestone IDs, refreshed 2026-12-12
+
+No blanket SharnouDevAgent development stop is in force. Work may continue on independent tracks within their existing issue scope and security boundaries. The DGA-0.1R inventory has been captured; portfolio-wide activation remains gated only by the unresolved owner decisions and review recorded in issue #124. Do not recreate any existing milestone, issue, PR or branch merely because its implementation is incomplete.
+
+| Existing milestone | Required output and qualification boundary | Existing work to retain/reuse | Dependency |
+|---|---|---|---|
+| DGA-0.1R — Compiler #124 | Four-repository source/tree/remote/contract inventory, machine-readable evidence, dependency graph and owner decision register | Existing report package on PR #228 | Evidence capture complete; owner review pending; not accepted |
+| DGA-0.2 — universal campaign contract | Versioned ecosystem manifest/schema, canonical serializer, deterministic DAG validator, evidence-contract validator, capability/path/risk/decision gate validator, plus adapter interface | PR #42 is the GFX campaign specification; PR #43 is the GFX-specific validator/planner. Reuse as a typed workload adapter, not as the universal validator | #124 owner review |
+| DGA-0.3 — durable state | Append-only event journal, hash-chained checkpoints, idempotency keys, crash-safe commit/replay, interrupted-operation reconciliation and forced-restart proof | PR #44 journal/checkpoint candidate | DGA-0.2 contract |
+| DGA-0.4 — read-only repository research | Multi-repository refs/tree/blob/issue/PR/Actions/artifact pagination; exact ref pinning; rate-limit/permission handling; independently downloaded and hashed artifact bytes; strictly read-only proof | PR #45 adapter candidate | DGA-0.2 schema + DGA-0.3 journal |
+| DGA-0.5 — local cognition | Actual offline Sharnou-owned inference runtime with pinned model, tokenizer, vocabulary, chat-template/config and runtime hashes; golden-vector/numerical tests, bounded context/memory, deterministic mode and clean-host Windows inference | PRs #46–#50 and #52, plus existing #53/#56/#58/#61/#64 and #54/#55/#57/#59/#60/#62/#63 where their specific scopes apply | Artifact/provenance and tokenizer subgates must precede real inference; no mock or metadata-only result counts |
+| DGA-0.6 — patch transactions | Workspace-contained typed patch staging, immutable before/after receipts, diff/path/encoding limits, precondition checks, registered validation, atomic commit and rollback after injected failures | Existing #14 campaign design and Engine #101/#102 workspace/policy contracts | DGA-0.2 and DGA-0.3; model-facing use additionally requires DGA-0.7 |
+| DGA-0.7 — secure tool broker | Production-bound native tool registry and broker; restricted token/AppContainer, workspace ACLs, explicit environment/DLL search policy, Job Object containment, bounded output, timeout/cancellation, cleanup, durable audit/restart recovery and adversarial tests | Existing Compiler PRs #18/#24 and issue #25; Phase 2B.8/R5 remains the security acceptance gate | Must be independently security-accepted before any model-facing process execution |
+| DGA-0.8 — planner and specialist workers | Project-scoped planner/critic, specialist manifests, provenance-aware memory, risk scoring, bounded web research, diagnostics and repair proposals; deterministic evidence collection | Compiler #14 and Engine #104–#113 subsystem issues | DGA-0.2–0.5 for research/planning; DGA-0.6/#0.7 for patch execution |
+| DGA-0.8R — independent reviewer | Separately implemented, read-only reviewer with its own pinned model/runtime, isolated process/storage, independent evidence readers and blind-first corpus; then review PR #141 and raw evidence for Engine #140 | Existing Compiler issue #227; do not merge it into the developer worker | #227's stated DGA-0.2–0.5 prerequisites; never self-approve or impersonate a human reviewer |
+| DGA-0.9 — scheduler and publication | Dependency-aware scheduling, isolated worktrees/branches, exact-base/head binding, idempotent draft-PR publication, safe interruption recovery and owner handoff; no automatic merge/release | Existing campaign plan under #14 and #42; preserve exact DGA-GFX branch/PR chain | DGA-0.6, DGA-0.7, DGA-0.8 and DGA-0.8R acceptance |
+| DGA-1.0 — end-to-end product qualification | Clean Windows host, offline-first, local-folder task, research/provenance, diagnosis, bounded patch, registered tests, rollback injection, forced restart/resume and final evidence package in the Engine host | Existing Engine #94 product boundary and DGA parent #14 | All required DGA predecessor gates accepted |
+
+### 12.1 Existing GFX candidates are workload adapters, not duplicate master milestones
+
+Keep PR #42 (GFX-0.1) and PR #43 (GFX-specific DGA-GFX-0.2) as the graphics workload/campaign chain. Keep PR #44 as the journal candidate and PR #45 as the read-only repository adapter candidate. Keep the model/tokenizer/search candidates #46–#50 and #52, and the networking/ABI sequence already recorded in #53–#64. These remain candidate branches and require their own exact-head evidence/review; their existence or historical green runs do not automatically qualify the universal campaign.
+
+### 12.2 Independent product workload tracks
+
+The universal campaign must admit independent workload adapters without conflating their acceptance criteria:
+- GFX / high-detail 3D renderer and graphics compiler.
+- Pixel Art PA-0.1 through PA-0.6.
+- Hybrid 2.5D H25-0.1 through H25-0.6.
+- Compiler/IDE/Engine integration and Honour War gameplay.
+
+The Pixel Art and Hybrid 2.5D tracks remain separate renderer capabilities with their own visual fixtures, deterministic captures, performance measures and runtime acceptance. They are not evidence of completed features until real Engine outputs pass.
+
+### 12.3 Decision recommendations — proposals only, not owner decisions
+
+The audit does not silently decide the four open asset/project contracts. The following defaults are recommended for the owner review:
+- DEC-001: glTF/GLB as authored/interchange/bootstrap scene inputs; compile validated content into a versioned Sharnou-native cooked runtime package. Do not equate source-container support with final runtime delivery.
+- DEC-002: KTX2 as the canonical 3D texture interchange/cooked input; define explicit Engine-side validation, transcoding and GPU upload stages. Keep AVIF scoped to raster/UI imagery unless a separately justified contract revision is approved.
+- DEC-003: accept FBX/OBJ only as registered intake formats when an actual Sharnou-owned adapter is present; do not imply that a converter exists or ship these as final runtime assets by default.
+- DEC-004: make sharnou-project/2 the canonical schema for new projects; provide an explicit, tested v1 import/migration path and reject unknown versions. Never silently coerce schemas.
+
+These are engineering recommendations, not accepted owner dispositions. DEC-005 follows the Engine #94 product target already recorded in the ecosystem baseline: SharnouEngine.exe is the only required installed/launched application and IDE is optional. DEC-006 remains governed by the existing Engine/compiler proof chain; no external compiler substitution is permitted.
+
+### 12.4 Global evidence and privacy invariants
+
+- A milestone moves only after its actual output is inspected against explicit acceptance criteria with exact-head reproducible evidence.
+- A plan, schema, issue description, green policy workflow, candidate PR or historical test is not product qualification.
+- Missing, stale, partial or inconclusive evidence remains NOT ACCEPTED / DEFER.
+- Local-folder operation, local memory, local inference and cached offline work must not require GitHub sign-in or any signup flow.
+- Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values in chat, prompts, source, logs or model context. Optional remote GitHub access must use a trusted browser/OS authorization flow with protected storage.
+- No model-facing process execution, unrestricted shell, default-branch write, automatic merge or release is enabled by this roadmap.
