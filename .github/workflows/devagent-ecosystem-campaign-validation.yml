@@ -28,7 +28,7 @@ jobs:
       - name: Run Windows PowerShell 5.1 regression suite
         shell: powershell
         env:
-          DGA_TEST_SUMMARY_PATH: ${{ runner.temp }}\DGA-0.2-TestSummary.json
+          DGA_TEST_SUMMARY_PATH: ${{ runner.temp }}/DGA-0.2-TestSummary.json
         run: |
           $ErrorActionPreference = 'Stop'
           $PSVersionTable.PSVersion.ToString()
@@ -56,7 +56,7 @@ jobs:
         with:
           name: dga-0.2-ecosystem-validation-summary
           path: |
-            ${{ runner.temp }}\DGA-0.2-TestSummary.json
-            ${{ runner.temp }}\DGA-0.2-CampaignReport.json
+            ${{ runner.temp }}/DGA-0.2-TestSummary.json
+            ${{ runner.temp }}/DGA-0.2-CampaignReport.json
           if-no-files-found: warn
           retention-days: 14
