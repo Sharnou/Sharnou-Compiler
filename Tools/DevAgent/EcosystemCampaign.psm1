@@ -431,16 +431,28 @@ function Get-EcoVerifiedApiSnapshot {
 
     if ($null -ne $payload) {
         if ($SnapshotKind -eq 'pull_request') {
-            if ([long](Get-EcoProperty $payload 'number' 0) -ne $ExpectedNumber) { $null = $errors.Add('Pull-request API payload number does not match its snapshot key.') }
+            if ([long](Get-EcoProperty $payload 'number' 0) -ne $ExpectedNumber) {
+                $null = $errors.Add('Pull-request API payload number does not match its snapshot key.')
+            }
             $baseRepository = Get-EcoProperty (Get-EcoProperty $payload 'base') 'repo'
             $headRepository = Get-EcoProperty (Get-EcoProperty $payload 'head') 'repo'
             if ((Get-EcoProperty $baseRepository 'full_name') -cne $ExpectedRepository) {
                 $null = $errors.Add('Pull-request API base repository identity does not match the expected repository.')
             }
             $headRepositoryName = [string](Get-EcoProperty $headRepository 'full_name' '')
-            if ($headRepositoryName -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+
+            if ($headRepositoryName -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
+                $null = $errors.Add('Pull-request API head repository identity is missing or malformed.')
+            }
+        } else {
+            if ([long](Get-EcoProperty $payload 'id' 0) -ne $ExpectedNumber) {
+                $null = $errors.Add('Workflow-run API payload ID does not match its snapshot key.')
+            }
+            $repositoryName = [string](Get-EcoProperty (Get-EcoProperty $payload 'repository') 'full_name' '')
+            if ($repositoryName -cne $ExpectedRepository) {
+                $null = $errors.Add('Workflow-run API repository identity does not match the expected repository.')
+            }
+        }
     }
-
     return [pscustomobject][ordered]@{
         valid=($errors.Count -eq 0)
         errors=@($errors.ToArray())
