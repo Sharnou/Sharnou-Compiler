@@ -11,6 +11,7 @@ on:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 
 concurrency:
   group: dga-0-2r-review-${{ github.ref }}
@@ -23,6 +24,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     steps:
       - name: Check out reviewer implementation at its exact event head
         uses: actions/checkout@v4
@@ -134,6 +136,13 @@ jobs:
           if ($runPrs[0].head.sha -cne [string]$pins.targetHeadSha -or $runPrs[0].base.sha -cne [string]$pins.baseSha) {
             throw 'The workflow run pull request head or base does not match the immutable review pins.'
           }
+          $pullRequestResponse = Invoke-WebRequest -Uri ($apiRoot + '/pulls/' + [string]$pins.pullRequest) -Headers $headers -Method Get
+          $pullRequestRecord = ConvertFrom-Json -InputObject $pullRequestResponse.Content -ErrorAction Stop
+          if ([int]$pullRequestRecord.number -ne [int]$pins.pullRequest -or
+              $pullRequestRecord.state -ne 'open' -or $pullRequestRecord.draft -ne $true -or $pullRequestRecord.merged -ne $false -or
+              $pullRequestRecord.head.sha -cne [string]$pins.targetHeadSha -or $pullRequestRecord.base.sha -cne [string]$pins.baseSha) {
+            throw 'The live pull request is not OPEN / DRAFT / UNMERGED at the pinned exact head and base.'
+          }
           $artifactResponse = Invoke-WebRequest -Uri ($apiRoot + '/actions/runs/' + [string]$pins.workflowRunId + '/artifacts?per_page=100') -Headers $headers -Method Get
           $artifactCollection = ConvertFrom-Json -InputObject $artifactResponse.Content -ErrorAction Stop
           $matches = @($artifactCollection.artifacts | Where-Object { [long]$_.id -eq [long]$pins.artifactId })
@@ -148,9 +157,42 @@ jobs:
           $encoding = [System.Text.UTF8Encoding]::new($false)
           [System.IO.File]::WriteAllText((Join-Path $inputRoot 'workflow-run.json'),$runResponse.Content,$encoding)
           [System.IO.File]::WriteAllText((Join-Path $inputRoot 'workflow-artifact.json'),$artifactResponse.Content,$encoding)
+          [System.IO.File]::WriteAllText((Join-Path $inputRoot 'workflow-pull-request.json'),$pullRequestResponse.Content,$encoding)
           $zipPath = Join-Path $inputRoot ([string]$pins.artifactZipName)
           $downloadUrl = $apiRoot + '/actions/artifacts/' + [string]$pins.artifactId + '/zip'
-          Invoke-WebRequest -Uri $downloadUrl -Headers $headers -Method Get -OutFile $zipPath -MaximumRedirection 10
+
+          # Do not forward the short-lived GitHub bearer token to the signed blob host.
+          $handler = [System.Net.Http.HttpClientHandler]::new()
+          $handler.AllowAutoRedirect = $false
+          $httpClient = [System.Net.Http.HttpClient]::new($handler)
+          $downloadRequest = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get,$downloadUrl)
+          $downloadRequest.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$env:GITHUB_TOKEN)
+          $downloadRequest.Headers.Accept.ParseAdd('application/vnd.github+json')
+          try {
+            $redirectResponse = $httpClient.SendAsync($downloadRequest).GetAwaiter().GetResult()
+            try {
+              if (-not ([int]$redirectResponse.StatusCode -in @(301,302,303,307,308))) {
+                throw ('Artifact API did not return a redirect; status=' + [int]$redirectResponse.StatusCode)
+              }
+              $signedLocation = $redirectResponse.Headers.Location
+              if ($null -eq $signedLocation) { throw 'Artifact API redirect omitted its signed download location.' }
+              $signedUri = if ($signedLocation.IsAbsoluteUri) { $signedLocation } else { [Uri]::new([Uri]$downloadUrl,$signedLocation) }
+              if ($signedUri.Scheme -cne 'https' -or $signedUri.Host -ceq 'api.github.com') {
+                throw 'Artifact redirect destination is not an external HTTPS blob URL.'
+              }
+            } finally { $redirectResponse.Dispose() }
+
+            $blobResponse = $httpClient.GetAsync($signedUri).GetAwaiter().GetResult()
+            try {
+              if (-not $blobResponse.IsSuccessStatusCode) { throw ('Artifact blob download failed with HTTP ' + [int]$blobResponse.StatusCode) }
+              $zipBytes = $blobResponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+              [System.IO.File]::WriteAllBytes($zipPath,$zipBytes)
+            } finally { $blobResponse.Dispose() }
+          } finally {
+            $downloadRequest.Dispose()
+            $httpClient.Dispose()
+            $handler.Dispose()
+          }
           $actualZipSha = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actualZipSha -cne [string]$pins.artifactSha256) {
             throw "Freshly downloaded artifact ZIP digest mismatch: $actualZipSha"
@@ -165,6 +207,7 @@ jobs:
           DGA02R_INPUT_ROOT: ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R
           DGA02R_CANDIDATE_ROOT: ${{ github.workspace }}/candidate
           DGA02R_GFX_ROOT: ${{ github.workspace }}/gfx-source
+          DGA02R_REVIEWER_ROOT: ${{ github.workspace }}/reviewer
           DGA02R_REPORT_PATH: ${{ runner.temp }}/DGA-0.2R-Review.json
           DGA02R_REVIEWER_COMMIT_SHA: ${{ steps.pins.outputs.reviewer_sha }}
           DGA02R_REVIEWER_WORKFLOW_RUN_ID: ${{ github.run_id }}
@@ -187,8 +230,8 @@ jobs:
             throw 'Independent reviewer source did not parse.'
           }
           & $reviewerScript
-          if ($LASTEXITCODE -eq 2) { throw 'Independent reviewer returned REVISE.' }
-          if ($LASTEXITCODE -ne 0) { throw "Reviewer failed with exit code $LASTEXITCODE." }
+          $reviewExitCode = $LASTEXITCODE
+          if (@(0,2) -notcontains $reviewExitCode) { throw "Reviewer failed with exit code $reviewExitCode." }
           $reportPath = $env:DGA02R_REPORT_PATH
           if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) { throw 'Canonical review report is missing.' }
           $reportBytes = [System.IO.File]::ReadAllBytes($reportPath)
@@ -206,10 +249,26 @@ jobs:
           if ($report.independentChecks.campaignNodeCount -ne 34 -or $report.independentChecks.dgaNodeCount -ne 11) { throw 'Independent campaign DAG inventory count mismatch.' }
           if ($report.independentChecks.strictJsonCorpus.passed -ne $report.independentChecks.strictJsonCorpus.total -or @($report.independentChecks.strictJsonCorpus.failed).Count -ne 0) { throw 'Independent strict JSON adversarial corpus failed.' }
           if ($report.independentChecks.schemaSubsetCorpus.passed -ne $report.independentChecks.schemaSubsetCorpus.total -or @($report.independentChecks.schemaSubsetCorpus.failed).Count -ne 0) { throw 'Independent JSON Schema subset semantic corpus failed.' }
-          if (-not $report.windowsEvidence.independentlyDownloadedByReviewer -or -not $report.windowsEvidence.apiMetadataConsistent -or -not $report.windowsEvidence.digestMatches) { throw 'Reviewer did not independently fetch and verify exact Actions evidence.' }
-          if ($report.windowsEvidence.testFailed -ne 0 -or $report.windowsEvidence.executionState -ne 'DISABLED' -or $report.windowsEvidence.acceptedMilestoneCount -ne 0) { throw 'Reviewed test artifact fails required safety or report invariants.' }
+          if (-not $report.windowsEvidence.independentlyDownloadedByReviewer -or
+              -not $report.windowsEvidence.apiMetadataConsistent -or
+              -not $report.windowsEvidence.pullRequestMetadataConsistent -or
+              -not $report.windowsEvidence.artifactDigestMatches) {
+            throw 'Reviewer did not independently fetch and verify exact PR, Actions and artifact evidence.'
+          }
+          if ($report.windowsEvidence.pullRequestState -ne 'open' -or
+              -not $report.windowsEvidence.pullRequestDraft -or
+              $report.windowsEvidence.pullRequestMerged) {
+            throw 'Reviewed PR state is not OPEN / DRAFT / UNMERGED.'
+          }
+          if ($report.windowsEvidence.testPassed -le 0 -or $report.windowsEvidence.testFailed -ne 0 -or
+              $report.windowsEvidence.executionState -ne 'DISABLED' -or
+              $report.windowsEvidence.acceptedMilestoneCount -ne 0) {
+            throw 'Reviewed test artifact fails required safety or report invariants.'
+          }
           if ($report.ownerDisposition -ne 'PENDING_NOT_INFERRED' -or $report.executionAuthorization -ne 'DISABLED') { throw 'Reviewer crossed owner or execution authority boundary.' }
           if (@('ACCEPT','REVISE','DEFER','EXCLUDE') -notcontains [string]$report.technicalRecommendation) { throw 'Unknown technical recommendation.' }
+          $expectedExitCode = if ($report.technicalRecommendation -eq 'REVISE') { 2 } else { 0 }
+          if ($reviewExitCode -ne $expectedExitCode) { throw 'Reviewer process exit code does not match the canonical report recommendation.' }
           Write-Host "Independent recommendation: $($report.technicalRecommendation)"
           Write-Host "Validated report SHA-256: $actualHash"
 
@@ -221,5 +280,11 @@ jobs:
           path: |
             ${{ runner.temp }}/DGA-0.2R-Review.json
             ${{ runner.temp }}/DGA-0.2R-Review.json.sha256
+            ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R/review-inputs.json
+            ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R/workflow-run.json
+            ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R/workflow-artifact.json
+            ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R/workflow-pull-request.json
+            ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R/*.zip
+            ${{ github.workspace }}/reviewer/Tools/DGA02R/Review2.ps1
           if-no-files-found: warn
           retention-days: 30
