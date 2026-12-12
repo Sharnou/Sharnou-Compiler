@@ -116,9 +116,9 @@ The Windows workflow is read-only with respect to repository source: it checks o
 
 ## 8. Qualification status — 2026-12-12
 
-Exact tested candidate head: 0edc3e7b40c63d83086ffa2424eecbd284f5290a.
+Exact tested candidate head: a09b84d4ab30fcf3cf726dbd5eca528ef72db5ba.
 
-- Windows GitHub Actions run [48984027123](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/48984027123) completed successfully on that exact head.
+- Windows GitHub Actions run [48984685154](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/48984685154) completed successfully on that exact head.
 - PowerShell Core 7.7.1 was installed into the ephemeral runner from the official Windows x64 ZIP; archive SHA-256: 8f4c3878c8da9a5a599c23294fd585ab3c4269a4ec140cf18b7904cdca132a48.
 - Regression suite: 116 passed, 0 failed, 116 total.
 - CLI end-to-end validation passed; generated report was valid, array shapes were preserved, and execution remained disabled.
@@ -126,3 +126,13 @@ Exact tested candidate head: 0edc3e7b40c63d83086ffa2424eecbd284f5290a.
 - The same workflow independently rehashed all nine DGA-0.1R baseline artifacts from a separate checkout of the baseline branch; byte lengths, SHA-256 and Git blob SHA-1 all matched the baseline index.
 
 Still NOT RUN: official JSON Schema 2020-12 meta-schema execution and live GFX source re-fetch. Actual artifact payload-byte download/re-hash is reserved for DGA-0.4. Independent review and owner-acceptance API source records are not yet verified; therefore evidence status remains OWNER_REVIEW and no milestone is marked ACCEPTED. No Compiler/IDE/Engine/game product build, native runtime or GPU result is claimed.
+
+
+## Generated next issue wrappers — 2026-12-12
+
+The retained milestone IDs and dependency order are unchanged. Missing issue wrappers were added for:
+- DGA-0.3 — issue #231, reusing existing PR #44 only as a candidate.
+- DGA-0.4 — issue #232, reusing existing PR #45 only as a candidate.
+- DGA-0.5 — issue #233, retaining PRs #46–#50/#52 and supporting issues #53–#64.
+
+The baseline evidence snapshot's 160 open issues is a point-in-time capture. The subsequent creation of #231–#233 brings the current live count to 163; the baseline snapshot remains immutable at 160.
