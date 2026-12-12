@@ -85,7 +85,7 @@ function New-EcoReferenceSnapshot {
     return [pscustomobject][ordered]@{
         schemaVersion='sharnou.devagent.github-api-snapshot/1'
         snapshotKind='pull_request'; repository=$Repository; number=$Number
-        source='GITHUB_PULL_REQUEST_API_SNAPSHOT'; capturedAtUtc='2026-12-12T12:00:00Z'
+        source='GITHUB_PULL_REQUEST_API_SNAPSHOT'; httpMethod='GET'; responseStatus=200; capturedAtUtc='2026-12-12T12:00:00Z'
         sourceUrl="https://api.github.com/repos/$Repository/pulls/$Number"
         responseBody=$body; responseSha256=(Get-TestSha256 $body)
     }
@@ -101,7 +101,7 @@ function New-EcoWorkflowSnapshot {
     return [pscustomobject][ordered]@{
         schemaVersion='sharnou.devagent.github-api-snapshot/1'
         snapshotKind='workflow_run'; repository=$Repository; number=$RunId
-        source='GITHUB_ACTIONS_RUN_API_SNAPSHOT'; capturedAtUtc='2026-12-12T12:00:00Z'
+        source='GITHUB_ACTIONS_RUN_API_SNAPSHOT'; httpMethod='GET'; responseStatus=200; capturedAtUtc='2026-12-12T12:00:00Z'
         sourceUrl="https://api.github.com/repos/$Repository/actions/runs/$RunId"
         responseBody=$body; responseSha256=(Get-TestSha256 $body)
     }
@@ -360,6 +360,15 @@ Assert-Eco ($incompleteSequencePlan.milestones[0].state -eq 'INCONCLUSIVE') 'do 
 
 $refSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $referenceSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -SnapshotKind 'pull_request'
 Assert-Eco ($refSnapshotResult.valid -and $refSnapshotResult.responseSha256 -eq $referenceSnapshot.responseSha256) 'independently recompute the raw GitHub PR API response SHA-256'
+$writeMethodSnapshot = Copy-Eco $referenceSnapshot
+$writeMethodSnapshot.httpMethod = 'POST'
+$writeMethod = Get-EcoVerifiedApiSnapshot -Snapshot $writeMethodSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -SnapshotKind 'pull_request'
+Assert-Eco (-not $writeMethod.valid -and (@($writeMethod.errors | Where-Object { $_ -like '*HTTP method must be GET*' }).Count -gt 0)) 'reject non-GET methods in read-only evidence snapshots'
+$notFoundSnapshot = Copy-Eco $referenceSnapshot
+$notFoundSnapshot.responseStatus = 404
+$notFound = Get-EcoVerifiedApiSnapshot -Snapshot $notFoundSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -SnapshotKind 'pull_request'
+Assert-Eco (-not $notFound.valid -and (@($notFound.errors | Where-Object { $_ -like '*status must be 200*' }).Count -gt 0)) 'reject unsuccessful HTTP responses as qualifying API evidence'
+
 $workflowSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $workflowSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 987654321 -SnapshotKind 'workflow_run'
 Assert-Eco ($workflowSnapshotResult.valid -and $workflowSnapshotResult.payload.head_sha -eq ('b' * 40)) 'independently parse and verify the Actions workflow-run API response'
 $oversizedUtf8Snapshot = New-EcoWorkflowSnapshot
