@@ -545,6 +545,11 @@ $corpusValid = (@($corpus.failed).Count -eq 0 -and $corpus.passed -eq $corpus.to
 $strictDisposition = 'REVISE'
 if ($strictSource -and $strictTests -and $corpusValid) { $strictDisposition = 'ACCEPT' }
 Add-Claim 'STRICT-JSON' $strictDisposition ('Independent strict-reader tests passed ' + $corpus.passed + ' of ' + $corpus.total + '.') 'The reviewer parser is separately implemented and does not invoke the candidate parser.'
+$schemaCorpus = Test-RSchemaSemanticCorpus
+$schemaCorpusValid = (@($schemaCorpus.failed).Count -eq 0 -and $schemaCorpus.passed -eq $schemaCorpus.total)
+$schemaDisposition = 'REVISE'
+if ($schemaCorpusValid) { $schemaDisposition = 'ACCEPT' }
+Add-Claim 'SCHEMA-SUBSET' $schemaDisposition ('Independent semantic corpus passed ' + $schemaCorpus.passed + ' of ' + $schemaCorpus.total + ' schema subset cases.') 'This does not constitute official JSON Schema 2020-12 meta-schema execution or full standards conformance.'
 
 $campaign = Read-StrictJsonFile -Path (Join-Path $candidateRoot 'Projects/DevAgent/EcosystemCampaign.v1.json')
 $nodes = New-Object System.Collections.ArrayList
@@ -773,6 +778,7 @@ $review = [pscustomobject][ordered]@{
     }
     independentChecks=[pscustomobject][ordered]@{
         strictJsonCorpus=$corpus
+        schemaSubsetCorpus=$schemaCorpus
         parsedCandidateFiles=@($astResults.ToArray())
         campaignNodeCount=$nodes.Count
         dgaNodeCount=$dgaCount
