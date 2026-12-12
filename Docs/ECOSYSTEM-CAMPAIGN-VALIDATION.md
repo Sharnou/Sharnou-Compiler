@@ -31,7 +31,7 @@ $schema, $id, title, description, type, additionalProperties, required, properti
 
 The validator walks the schema before evaluating the instance. An unrecognized schema keyword, unsupported format, unresolved local reference, or malformed schema node fails closed. It does not silently ignore a keyword it cannot enforce.
 
-This is a documented, bounded implementation of the keyword subset used by the pinned contracts. It is not represented as a general-purpose, standards-complete JSON Schema engine. Execution of the official JSON Schema 2020-12 meta-schema and the Windows PowerShell 5.1 test suite are separate acceptance evidence and must be reported independently.
+This is a documented, bounded implementation of the keyword subset used by the pinned contracts. It is not represented as a general-purpose, standards-complete JSON Schema engine. Execution of the official JSON Schema 2020-12 meta-schema and the PowerShell Core 7.7.1 test suite are separate acceptance evidence and must be reported independently. The workflow downloads the pinned upstream Windows x64 ZIP, verifies its published SHA-256, and executes the suite under that exact PowerShell Core version; Windows PowerShell 5.1 is not the test runtime.
 
 ## 3. Canonical serialization and input handling
 
@@ -110,6 +110,6 @@ The Windows workflow is read-only with respect to repository source: it checks o
 
 ## 8. Qualification status
 
-At the point this document is added, implementation files and regression cases are being assembled on the isolated DGA-0.2 branch. This document does not claim that the Windows PowerShell 5.1 suite has passed, that full JSON Schema 2020-12 meta-schema validation has run, that an artifact has been downloaded and independently hashed, or that DGA-0.1R has been accepted.
+At the point this document is added, implementation files and regression cases are being assembled on the isolated DGA-0.2 branch. This document does not claim that the PowerShell Core 7.7.1 suite has passed, that full JSON Schema 2020-12 meta-schema validation has run, that an artifact has been downloaded and independently hashed, or that DGA-0.1R has been accepted.
 
 The exact candidate-head Windows workflow, test totals, exit code, artifact availability and digest must be inspected after the workflow completes. Any failure is a repair input; no failure is to be waived by changing a milestone's declared status.
