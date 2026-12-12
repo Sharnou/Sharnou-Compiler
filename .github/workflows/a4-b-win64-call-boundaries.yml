@@ -1,0 +1,89 @@
+name: A4-B Win64 call-boundary preflight
+
+on:
+  push:
+    branches:
+      - 'a4/a4-b-win64-runtime-20261212'
+    paths:
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tests/Test-A4BPlannerBoundaries.ps1'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-A4TypedNativeImports.ps1'
+      - 'Tests/A4/**'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Manifests/Win64NativeImports.v1.json'
+      - '.github/workflows/a4-b-win64-call-boundaries.yml'
+  pull_request:
+    branches:
+      - 'a4/selective-typed-native-imports-20261212'
+    paths:
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tests/Test-A4BPlannerBoundaries.ps1'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-A4TypedNativeImports.ps1'
+      - 'Tests/A4/**'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Manifests/Win64NativeImports.v1.json'
+      - '.github/workflows/a4-b-win64-call-boundaries.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a4-b-win64-call-boundaries-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-exact-head-preflight:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.EXPECTED_SOURCE_SHA }}
+          fetch-depth: 1
+
+      - name: Verify exact source identity
+        shell: pwsh
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($actual -cne $env:EXPECTED_SOURCE_SHA) { throw "Exact-head mismatch: $actual" }
+          if ($actual -notmatch '^[a-fA-F0-9]{40}$') { throw 'Invalid exact source SHA.' }
+          "A4-B preflight source: $actual" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Preserve original 59-assertion ABI regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-Win64AbiPlanner.ps1
+          if (-not $?) { throw 'Existing 59-assertion Win64 ABI planner regression failed.' }
+
+      - name: Preserve A4 typed-import compile, runtime and PE regression
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4TypedNativeImports.ps1
+          if (-not $?) { throw 'A4 typed native-import regression failed.' }
+
+      - name: Exercise every planned arity from 0 through 16
+        shell: pwsh
+        run: |
+          & .\Tests\Test-A4BPlannerBoundaries.ps1
+          if (-not $?) { throw 'A4-B planner boundary preflight failed.' }
+
+      - name: Record qualification boundary
+        if: always()
+        shell: pwsh
+        run: |
+          @(
+            '## A4-B preflight disposition'
+            ''
+            'This workflow validates the call-plan matrix and preserves the A4 baseline.'
+            'It does not execute a 0–16-argument emitted-call probe and cannot establish A4-B ACCEPT.'
+            'A separately built Sharnou-owned probe DLL, runtime stack/register observations, stack restoration,'
+            'shadow-space canaries, nonvolatile sentinels and independent PE/import inspection remain required.'
+          ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
