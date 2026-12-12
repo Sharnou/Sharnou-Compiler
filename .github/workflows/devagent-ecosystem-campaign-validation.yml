@@ -22,6 +22,13 @@ jobs:
     steps:
       - name: Check out candidate source
         uses: actions/checkout@v4
+
+      - name: Check out DGA-0.1R baseline snapshot
+        uses: actions/checkout@v4
+        with:
+          ref: devagent/portfolio-reviewer-and-resume-plan-20261212
+          path: dga-0.1r-baseline
+          persist-credentials: false
         with:
           persist-credentials: false
 
@@ -33,6 +40,16 @@ jobs:
           git reset --hard HEAD
           if ((git config --get core.autocrlf) -ne 'false') {
             throw 'Git line-ending conversion remains enabled; exact blob-byte verification is unsafe.'
+          }
+          Push-Location dga-0.1r-baseline
+          try {
+            git config --local core.autocrlf false
+            git reset --hard HEAD
+            if ((git config --get core.autocrlf) -ne 'false') {
+              throw 'Baseline Git line-ending conversion remains enabled; exact blob-byte verification is unsafe.'
+            }
+          } finally {
+            Pop-Location
           }
 
       - name: Install and verify PowerShell 7.7.1
@@ -71,6 +88,7 @@ jobs:
       - name: Run PowerShell 7.7.1 regression suite
         shell: pwsh
         env:
+          DGA_BASELINE_ROOT: ${{ github.workspace }}/dga-0.1r-baseline
           DGA_TEST_SUMMARY_PATH: ${{ runner.temp }}/DGA-0.2-TestSummary.json
           DGA_EVIDENCE_BUNDLE_PATH: ${{ runner.temp }}/DGA-0.2-TestEvidenceBundle.json
         run: |
