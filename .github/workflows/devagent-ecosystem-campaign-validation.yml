@@ -22,14 +22,14 @@ jobs:
     steps:
       - name: Check out candidate source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Check out DGA-0.1R baseline snapshot
         uses: actions/checkout@v4
         with:
           ref: devagent/portfolio-reviewer-and-resume-plan-20261212
           path: dga-0.1r-baseline
-          persist-credentials: false
-        with:
           persist-credentials: false
 
       - name: Preserve repository blob bytes for independent hash verification
