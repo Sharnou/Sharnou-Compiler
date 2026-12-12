@@ -430,6 +430,7 @@ function Get-EcoVerifiedApiSnapshot {
     try {
         $utf8 = New-Object System.Text.UTF8Encoding($false,$true)
         $responseBytes = $utf8.GetBytes($responseBody)
+        if ($responseBytes.Length -gt 1048576) { $null = $errors.Add('API snapshot response body exceeds the one-megabyte UTF-8 byte bound.') }
         $sha = [System.Security.Cryptography.SHA256]::Create()
         try { $responseSha256 = ([BitConverter]::ToString($sha.ComputeHash($responseBytes))).Replace('-','').ToLowerInvariant() }
         finally { $sha.Dispose() }
@@ -722,6 +723,23 @@ function Get-EcosystemCampaignPlan {
         [object[]]$WorkflowSnapshots=@()
     )
     if (-not $Validation.valid) { throw 'Cannot plan an invalid ecosystem campaign.' }
+    # Do not choose the first of multiple competing evidence/snapshot records.
+    # Ambiguity is a fail-closed input error, not an arbitrary ordering decision.
+    $evidenceKeys = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($record in $EvidenceRecords) {
+        $key = ([string](Get-EcoProperty $record 'repository')) + '|' + [string](Get-EcoProperty $record 'number')
+        if (-not $evidenceKeys.Add($key)) { throw "Duplicate evidence record for $key." }
+    }
+    $referenceKeys = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($snapshot in $ReferenceSnapshots) {
+        $key = ([string](Get-EcoProperty $snapshot 'repository')) + '|' + [string](Get-EcoProperty $snapshot 'number') + '|' + [string](Get-EcoProperty $snapshot 'snapshotKind')
+        if (-not $referenceKeys.Add($key)) { throw "Duplicate PR reference snapshot for $key." }
+    }
+    $workflowKeys = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($snapshot in $WorkflowSnapshots) {
+        $key = ([string](Get-EcoProperty $snapshot 'repository')) + '|' + [string](Get-EcoProperty $snapshot 'number') + '|' + [string](Get-EcoProperty $snapshot 'snapshotKind')
+        if (-not $workflowKeys.Add($key)) { throw "Duplicate workflow snapshot for $key." }
+    }
     $accepted = @{}
     $items = New-Object System.Collections.ArrayList
     $milestones = @(Get-EcoProperty $Campaign 'milestones' @())
