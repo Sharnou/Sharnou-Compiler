@@ -540,3 +540,15 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 - Windows push run 46828885142 failed in the legacy inline source-encoding step before Stage 7A; native compiler tests were skipped. The check rejects all bytes above 0x7F and failed on Docs/AI-SESSION-STATE.md. This conflicts with AI_START_HERE.md, which permits valid UTF-8 without BOM.
 - Classification: BLOCKED / workflow-policy mismatch; not a compiler failure. Exit code 1; Stage 7A NOT RUN. Preserve the prior exact-head 23/23 run 46366900353 and PR #6 83/83 run 44700641397 as separate historical evidence.
 - Required bounded repair: isolated workflow change to invoke the strict UTF-8/no-BOM validator, reject malformed UTF-8/BOM/NUL, and keep compiler tests gated on validator success. No default-branch workflow write is authorized by the status-only exception.
+
+
+## 2026-12-12 — DevAgent authorization restored and reviewer submilestone
+
+- The owner explicitly revoked the 2026-12-04 stop instruction. DevAgent work may resume within existing product/security policy; no runtime, model-facing execution or autonomous write capability is thereby accepted.
+- Portfolio architecture and restart/resume contract: `Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md`.
+- Machine-readable current snapshot: `Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json`.
+- DGA-0.1R #124 is the next prerequisite and remains READY FOR READ-ONLY AUDIT / owner-review required.
+- Existing DGA-0.2 through DGA-0.9 sequence is retained; no duplicates are created.
+- New DGA-0.8R issue #227 tracks the separately implemented, read-only AI reviewer. It is GENERATED / NOT STARTED.
+- Compiler PR #7 is only a test orchestrator; PR #18 and #24 are open draft security candidates without current security acceptance; PR #42 is campaign specification only.
+- #140 remains DEFER, #88 DEFER, #83 IN PROGRESS / NOT ACCEPTED, #89 BLOCKED, #76 BLOCKED. Keep the Engine sequence unchanged.
