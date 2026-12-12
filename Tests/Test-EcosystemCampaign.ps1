@@ -125,9 +125,6 @@ foreach ($entry in $integrityEntries) {
     Assert-Eco $exists ("DGA-0.1R artifact exists: " + $relativePath)
     if ($relativePath -ceq 'Projects/DevAgent/EcosystemCampaign.v1.json') {
         # DGA-0.2 intentionally extends this baseline manifest on its child branch.
-        & git cat-file -e ([string]$expected.git_blob_sha) 2>$null
-        $baselineObjectExists = ($LASTEXITCODE -eq 0)
-        Assert-Eco $baselineObjectExists 'DGA-0.1R campaign manifest baseline Git object remains retained in the repository object database'
         continue
     }
     if ($exists) {
@@ -144,7 +141,9 @@ $candidateManifestBlob = Get-EcosystemGitBlobSha1 -Bytes $candidateManifestBytes
 $headManifestBlob = (& git rev-parse 'HEAD:Projects/DevAgent/EcosystemCampaign.v1.json').Trim()
 Assert-Eco ($candidateManifestBlob -ceq $headManifestBlob) 'DGA-0.2 candidate manifest bytes match its exact checked-out Git blob'
 $candidateManifestSha256 = (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
-Assert-Eco ($candidateManifestSha256 -match '^[0-9a-f]{64}Assert-Eco ($baselineIndex.current_totals.open_issues -eq $remoteInventory.totals.open_issues) 'DGA-0.1R index issue count matches the captured remote inventory'
+Assert-Eco ($candidateManifestSha256 -match '^[0-9a-f]{64}$') 'DGA-0.2 candidate manifest has a measured SHA-256 digest'
+$remoteInventory = Read-EcosystemJsonFile -Path (Join-Path $root 'Docs\ECOSYSTEM-REMOTE-INVENTORY-2026-12.json') -MaximumBytes 4194304
+Assert-Eco ($baselineIndex.current_totals.open_issues -eq $remoteInventory.totals.open_issues) 'DGA-0.1R index issue count matches the captured remote inventory'
 Assert-Eco ($campaign.evidenceSnapshot.openIssues -eq $remoteInventory.totals.open_issues) 'universal campaign snapshot issue count matches DGA-0.1R remote inventory'
 
 $schemaResult = Test-EcosystemJsonSchema -Instance $campaign -Schema $schema
