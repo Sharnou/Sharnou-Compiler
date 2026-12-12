@@ -27,13 +27,13 @@ function Add-Finding {
 }
 function Get-ExactProperty {
     param([AllowNull()][object]$Object,[string]$Name,[object]$Default = $null)
-    if ($null -eq $Object) { return ,$Default }
+    if ($null -eq $Object) { return $Default }
     if ($Object -is [System.Collections.IDictionary]) {
         foreach ($key in $Object.Keys) {
-            if ([string]$key -ceq $Name) { return ,$Object[$key] }
+            if ([string]$key -ceq $Name) { return $Object[$key] }
         }
     }
-    return ,$Default
+    return $Default
 }
 function Convert-JsonElement {
     param([System.Text.Json.JsonElement]$Element,[string]$Path = '$')
@@ -291,7 +291,7 @@ Add-Claim 'EXECUTION-BOUNDARY' $boundaryDisposition 'PowerShell command and type
 $strictSource = $moduleText.Contains('System.Text.Json.JsonDocument') -and
     $moduleText.Contains('JsonCommentHandling]::Disallow') -and
     $moduleText.Contains('AllowTrailingCommas = $false')
-$strictTests = $testText.Contains('duplicate exact JSON property') -and
+$strictTests = $testText.Contains('reject exact duplicate JSON property names') -and
     $testText.Contains('Unicode escape') -and
     $testText.Contains('case-distinct JSON member names') -and
     $testText.Contains('reject non-standard JSON comments') -and
