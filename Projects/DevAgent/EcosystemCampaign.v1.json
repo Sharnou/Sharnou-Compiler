@@ -433,9 +433,7 @@
       "dependsOn": [
         "DGA-0.2",
         "DGA-0.4",
-        "DGA-0.5",
-        "DGA-0.6",
-        "DGA-0.7"
+        "DGA-0.5"
       ],
       "records": [
         {
@@ -450,11 +448,11 @@
         }
       ],
       "acceptanceGates": [
-        "Typed specialist manifests and bounded budgets",
-        "Cited retrieval and source provenance",
-        "Independent critic/evidence path",
-        "No self-granted permissions",
-        "Patch execution only through accepted DGA-0.6/#0.7"
+        "Typed specialist manifests, bounded budgets and deterministic task decomposition",
+        "Cited retrieval, source provenance and project-scoped memory interfaces",
+        "Independent critic/evidence path and adversarial plan validation",
+        "No self-granted permissions or untrusted capability elevation",
+        "DGA-0.8 remains planning/research/repair-proposal scope; applying patches or invoking tools requires DGA-0.6 and DGA-0.7 acceptance"
       ]
     },
     {
