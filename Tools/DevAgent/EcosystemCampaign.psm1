@@ -773,4 +773,4 @@ function Get-EcosystemCampaignPlan {
         executionState='DISABLED'
     }
 }
-Export-ModuleMember -Function Test-EcosystemJsonSchema,Test-EcosystemCampaignObject,Test-EcosystemGfxAdapter,Test-EcosystemEvidenceObject,Get-EcosystemTopologicalOrder,Get-EcosystemCampaignPlan,ConvertTo-EcosystemCanonicalJson,ConvertFrom-EcosystemJsonBytes,Read-EcosystemJsonFile,Get-EcosystemGitBlobSha1
+Export-ModuleMember -Function Test-EcosystemJsonSchema,Test-EcosystemCampaignObject,Test-EcosystemGfxAdapter,Test-EcosystemEvidenceObject,Get-EcoVerifiedApiSnapshot,Get-EcosystemTopologicalOrder,Get-EcosystemCampaignPlan,ConvertTo-EcosystemCanonicalJson,ConvertFrom-EcosystemJsonBytes,Read-EcosystemJsonFile,Get-EcosystemGitBlobSha1
