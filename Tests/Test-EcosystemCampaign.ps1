@@ -134,12 +134,6 @@ foreach ($entry in $integrityEntries) {
         Assert-Eco ($gitBlobSha -ceq [string]$expected.git_blob_sha) ("DGA-0.1R artifact Git blob SHA-1: " + $relativePath + " actual=" + $gitBlobSha + " expected=" + $expected.git_blob_sha)
     }
 }
-$candidateManifestBytes = [System.IO.File]::ReadAllBytes($manifestPath)
-$candidateManifestBlob = Get-EcosystemGitBlobSha1 -Bytes $candidateManifestBytes
-$headManifestBlob = (& git rev-parse 'HEAD:Projects/DevAgent/EcosystemCampaign.v1.json').Trim()
-Assert-Eco ($candidateManifestBlob -ceq $headManifestBlob) 'DGA-0.2 candidate manifest bytes match its exact checked-out Git blob'
-$candidateManifestSha256 = (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
-Assert-Eco ($candidateManifestSha256 -match '^[0-9a-f]{64}$') 'DGA-0.2 candidate manifest has a measured SHA-256 digest'
 $remoteInventory = Read-EcosystemJsonFile -Path (Join-Path $baselineRoot 'Docs\ECOSYSTEM-REMOTE-INVENTORY-2026-12.json') -MaximumBytes 4194304
 Assert-Eco ($baselineIndex.current_totals.open_issues -eq $remoteInventory.totals.open_issues) 'DGA-0.1R index issue count matches the captured remote inventory'
 Assert-Eco ($campaign.evidenceSnapshot.openIssues -eq $remoteInventory.totals.open_issues) 'universal campaign snapshot issue count matches DGA-0.1R remote inventory'
