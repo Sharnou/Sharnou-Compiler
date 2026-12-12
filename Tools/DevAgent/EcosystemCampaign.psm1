@@ -148,7 +148,8 @@ function Test-EcoSchemaVocabularyNode {
         Test-EcoSchemaVocabularyNode (Get-EcoProperty $SchemaNode 'additionalProperties') "$Path/additionalProperties" $Errors
     }
     if (Test-EcoHasProperty $SchemaNode 'allOf') {
-        $items = $SchemaNode.PSObject.Properties['allOf'].Value
+        if ($SchemaNode -is [System.Collections.IDictionary]) { $items = $SchemaNode['allOf'] }
+        else { $items = $SchemaNode.PSObject.Properties['allOf'].Value }
         $index = 0
         foreach ($subSchema in $items) {
             Test-EcoSchemaVocabularyNode $subSchema "$Path/allOf/$index" $Errors
