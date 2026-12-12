@@ -23,9 +23,11 @@ $m=Get-Content -Raw -Encoding UTF8 $manifestPath|ConvertFrom-Json
 Assert-True ($m.schema -ceq 'sharnou.native.win64-imports.v1' -and @($m.imports).Count -eq 4 -and @($m.allowedModules).Count -eq 1 -and $m.allowedModules[0] -ceq 'KERNEL32.dll') 'Manifest allow-list/count mismatch.'
 if(Test-Path $out){Remove-Item $out -Force}
 & $compiler -Source $fixture -Output $out
-if($LASTEXITCODE -ne 0 -or -not(Test-Path $out -PathType Leaf)){throw 'Stage0 failed to emit positive native-import executable.'}
+$compilerSucceeded=$?
+if(-not $compilerSucceeded -or -not(Test-Path $out -PathType Leaf)){throw 'Stage0 failed to emit positive native-import executable.'}
 & $verifier -Path $out
-if($LASTEXITCODE -ne 0){throw 'Repository PE verifier rejected typed-native-import executable.'}
+$verifierSucceeded=$?
+if(-not $verifierSucceeded){throw 'Repository PE verifier rejected typed-native-import executable.'}
 $lines=@(& $out 2>&1);$runtimeExit=$LASTEXITCODE
 $values=@($lines|ForEach-Object{([string]$_).Trim()}|Where-Object{$_ -ne ''})
 Assert-True ($runtimeExit -eq 0 -and $values.Count -eq 3) 'Generated PE did not return three successful runtime values.'
