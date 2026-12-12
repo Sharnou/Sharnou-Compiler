@@ -61,7 +61,9 @@
         "capturedAtUtc",
         "sourceUrl",
         "responseBody",
-        "responseSha256"
+        "responseSha256",
+        "httpMethod",
+        "responseStatus"
       ],
       "properties": {
         "schemaVersion": {
@@ -106,6 +108,12 @@
         },
         "responseSha256": {
           "$ref": "#/$defs/sha256"
+        },
+        "httpMethod": {
+          "const": "GET"
+        },
+        "responseStatus": {
+          "const": 200
         }
       }
     },
