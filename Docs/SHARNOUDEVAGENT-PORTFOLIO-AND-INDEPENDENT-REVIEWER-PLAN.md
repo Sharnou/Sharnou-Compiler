@@ -23,7 +23,7 @@ The user requires outcome-driven progression. A plan, issue, architecture diagra
 
 ## 2. Product architecture and repository ownership
 
-SharnouDevAgent is a first-party development system coordinated with, but not merged into, the responsibilities of the Compiler, IDE or Engine.
+SharnouDevAgent is the first-party development subsystem hosted by Sharnou Engine. Its implementation and language/runtime contracts may be coordinated from the Compiler repository, but the shipped user-facing host is SharnouEngine.exe. The subsystem coordinates Compiler, IDE, Engine and Honour War projects without making IDE mandatory.
 
 ```text
                          User / Project Owner
@@ -33,7 +33,7 @@ SharnouDevAgent is a first-party development system coordinated with, but not me
                                   |
                        Versioned local IPC contract
                                   |
-                      SharnouDevAgent.exe
+                      SharnouEngine.exe / Engine-hosted SharnouDevAgent
           +-----------------------+------------------------+
           |                       |                        |
      Agent Kernel           Durable State             Policy Engine
@@ -70,13 +70,13 @@ SharnouDevAgent is a first-party development system coordinated with, but not me
 
 ### 2.1 SharnouDevAgent core
 
-The core owns task intake, planning, dependency scheduling, repository state reconciliation, durable journaling, checkpointing, evidence indexing, tool permission decisions, bounded repair transactions, and resume reporting. It must be a native Sharnou-owned Windows application generated through Sharnou's owned compiler path once that path supports the required implementation.
+The core owns task intake, planning, dependency scheduling, repository state reconciliation, durable journaling, checkpointing, evidence indexing, tool permission decisions, bounded repair transactions, and resume reporting. It is an Engine-hosted Sharnou-owned subsystem shipped within the official SharnouEngine product package; it is not a separately installed or independently required user-launched application. The final native implementation must be built through Sharnou's owned compiler route after that route is qualified. The only required product entry point remains SharnouEngine.exe, as defined by Engine issue #94.
 
 The agent is project-scoped. Each configured project has an explicit repository/workspace identity, allowed roots, branch policy, permitted network hosts, credential scope, build/test catalog and evidence policy. The agent must never silently broaden these boundaries.
 
 ### 2.2 Sharnou IDE
 
-The IDE is the user-facing authoring and control surface. It may display tasks, diffs, run logs, evidence, blockers and resume summaries, and request owner decisions through a versioned IPC contract. It must not infer undocumented Compiler or Engine internals, become the source of truth for task state, or bypass the DevAgent policy engine.
+The Engine is the primary user-facing surface for the workspace, DevAgent, research and REA capabilities. Sharnou-IDE is an optional authoring/migration/review client. It may display tasks, diffs, run logs, evidence, blockers and resume summaries through a versioned IPC contract, but it must not be a required parent/controller, become the source of truth for task state, or bypass the Engine-hosted DevAgent policy engine.
 
 Existing IDE milestones remain controlling: umbrella audit #4, source/capability inventory #5, and contract/dependency audit #6. The current IDE source audit records project-schema version mismatch, asset-policy disagreement, side effects in validation, missing executable adapters/scheduler and unbound runtime path selection. These are unresolved findings, not silently repaired by this plan.
 
@@ -112,6 +112,12 @@ A live policy conflict remains in Honour War:
 
 This conflict must be resolved by an explicit owner decision in DGA-0.1R #124. The agent must not silently select a policy or mutate the asset pipeline. The complete four-repository inventory is still in progress; the above is a confirmed partial result, not DGA-0.1R acceptance.
 
+
+### Product installation and local-first access
+
+The official product must be launched through SharnouEngine.exe. SharnouDevAgent, its planner, memory, research, and reviewer interfaces are Engine-hosted features. No separate DevAgent installer, external scripting runtime or IDE installation is required for local-folder work. Local project selection, source editing, evidence review, offline memory and cached research must remain available with networking disabled. GitHub is an optional remote connector, not a prerequisite for starting the Engine or using a local project.
+
+**No-secret interaction rule:** the Agent must never prompt the user in ChatGPT or in model-generated messages for a password, serial number, email address, API key, access token, recovery code or other secret/personal identifier. It must never ask the user to paste credentials into prompts, source files, manifests or logs. Remote GitHub authorization, when enabled, must be handled only by a trusted browser/OS authorization flow with minimum permissions and protected storage. A user who disables remote access must retain all local capabilities.
 
 ## 3. Separate developer and reviewer planes
 
@@ -295,8 +301,8 @@ No performance/autonomy/security capability is qualified by a test that only ver
 
 ## 10. Definition of done
 
-SharnouDevAgent may be described as a qualified native autonomous development system only after it can:
-1. Run as a native Windows x64 Sharnou executable with exact import table and dependency closure verified.
+SharnouDevAgent may be described as a qualified Engine-hosted autonomous development subsystem only after it can:
+1. Run inside the official native Windows x64 SharnouEngine.exe product host, with the final Engine package, imported modules and dependency closure independently verified.
 2. Start offline and complete a useful repository analysis/patch proposal with the pinned local model.
 3. Preserve exact source, task, model, tool and evidence provenance.
 4. Survive forced restart and restore its journal/checkpoint without replaying non-idempotent operations.
