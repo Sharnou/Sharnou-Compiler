@@ -79,6 +79,8 @@ Evidence records are evaluated against separately recorded expected PR reference
 
 A qualifying evidence record also requires a successful workflow run bound to the same exact head, complete non-zero test totals with zero failures and zero skipped tests, required artifact receipt fields with matching SHA-256 declarations, an independent review report bound to the same exact head where required, and explicit owner acceptance bound to that same head. DGA-0.2 checks the artifact receipt envelope; actual artifact download and hashing of payload bytes remain a DGA-0.4 read-only adapter responsibility and cannot be inferred from self-reported digest fields.
 
+The CLI accepts only the versioned `sharnou.devagent.evidence-bundle/1` input envelope. Its companion closed schema constrains PR evidence records, raw PR/Actions snapshots, test totals, artifact receipt fields, review records and owner-acceptance records. Unknown bundle properties fail closed. The bundle is supplied by file; DGA-0.2 performs no network fetch.
+
 The validator distinguishes:
 
 - BLOCKED: a required technical, provenance, policy, or acceptance check failed.
