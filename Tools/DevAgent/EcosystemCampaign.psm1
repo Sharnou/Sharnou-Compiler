@@ -366,6 +366,7 @@ function Test-EcosystemEvidenceObject {
         [bool]$RequireOwnerAcceptance=$true
     )
     $errors = New-Object System.Collections.ArrayList; $stale = $false
+    $workflowState = 'INCONCLUSIVE'
     if ((Get-EcoProperty $Evidence 'schemaVersion') -cne 'sharnou.devagent.ecosystem-pr-evidence/1') { $null = $errors.Add('Unsupported evidence schema version.') }
     if ((Get-EcoProperty $Evidence 'repository') -cne $ExpectedRepository) { $null = $errors.Add('Repository identity mismatch.') }
     if ([int](Get-EcoProperty $Evidence 'number' 0) -ne $ExpectedNumber) { $null = $errors.Add('PR number mismatch.') }
@@ -373,6 +374,158 @@ function Test-EcosystemEvidenceObject {
     if ((Get-EcoProperty $Evidence 'baseBranch') -cne $ExpectedBaseBranch) { $null = $errors.Add('PR base branch mismatch.') }
     if ((Get-EcoProperty $Evidence 'headBranch') -cne $ExpectedHeadBranch) { $null = $errors.Add('PR head branch mismatch.') }
     if ($ExpectedBaseSha -ne '' -and (Get-EcoProperty $Evidence 'baseSha') -cne $ExpectedBaseSha) { $null = $errors.Add('PR base commit mismatch.') }
+    $refSource = [string](Get-EcoProperty $Evidence 'expectedRefsSource' '')
+    $refCaptured = [string](Get-EcoProperty $Evidence 'expectedRefsCapturedAtUtc' '')
+    $refDigest = [string](Get-EcoProperty $Evidence 'expectedRefsSha256' '')
+    $refUrl = [string](Get-EcoProperty $Evidence 'expectedRefsUrl' '')
+    $parsedRefTime = [DateTimeOffset]::MinValue; $parsedRefUrl = $null
+    if ($refSource -cne 'GITHUB_PULL_REQUEST_API_SNAPSHOT') { $null = $errors.Add('Expected refs must be identified as an independently retrieved GitHub pull-request API snapshot.') }
+    if (-not [DateTimeOffset]::TryParse($refCaptured,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::AssumeUniversal,[ref]$parsedRefTime)) { $null = $errors.Add('Expected-ref snapshot timestamp is missing or invalid.') }
+    if ($refDigest -notmatch '^[0-9a-f]{64} = [string](Get-EcoProperty $Evidence 'headSha' '')
+    if ($headSha -notmatch '^[0-9a-f]{40}$') { $null = $errors.Add('PR exact head SHA is missing or malformed.'); $stale = $true }
+    elseif ($headSha -cne $ExpectedHeadSha) { $null = $errors.Add('PR head SHA is stale or differs from the pinned expected head.'); $stale = $true }
+    foreach ($field in @('commitSha','testedHeadSha')) {
+        $value = [string](Get-EcoProperty $Evidence $field '')
+        if ($value -notmatch '^[0-9a-f]{40}$') { $null = $errors.Add("$field is missing or malformed."); $stale = $true }
+        elseif ($value -cne $headSha) { $null = $errors.Add("$field does not match the exact PR head."); $stale = $true }
+    }
+    $runId = [long](Get-EcoProperty $Evidence 'workflowRunId' 0)
+    $runStatus = ([string](Get-EcoProperty $Evidence 'workflowStatus' '')).ToLowerInvariant()
+    $runConclusion = ([string](Get-EcoProperty $Evidence 'workflowConclusion' '')).ToLowerInvariant()
+    if ($runId -le 0) { $workflowState = 'NOT_RUN'; $null = $errors.Add('Exact-head workflow run has not been captured.') }
+    elseif (@('queued','requested','waiting','in_progress','pending') -contains $runStatus) { $workflowState = 'IN_PROGRESS' }
+    elseif ($runStatus -eq 'completed' -and $runConclusion -eq 'success') { $workflowState = 'SUCCESS' }
+    elseif ($runStatus -eq 'completed' -and @('failure','cancelled','timed_out','action_required','startup_failure','stale') -contains $runConclusion) { $workflowState = 'BLOCKED'; $null = $errors.Add('Exact-head workflow completed without success.') }
+    else { $workflowState = 'INCONCLUSIVE'; $null = $errors.Add('Workflow status/conclusion is missing or not a recognized completed result.') }
+    $totals = Get-EcoProperty $Evidence 'testTotals'
+    $passed = [int](Get-EcoProperty $totals 'passed' -1); $failed = [int](Get-EcoProperty $totals 'failed' -1)
+    $skipped = [int](Get-EcoProperty $totals 'skipped' -1); $total = [int](Get-EcoProperty $totals 'total' -1)
+    if ($passed -le 0 -or $failed -ne 0 -or $skipped -ne 0 -or $total -ne ($passed + $failed + $skipped)) { $null = $errors.Add('Test totals are missing, inconsistent, failed, or include skipped assertions.') }
+    $artifacts = @(Get-EcoProperty $Evidence 'artifacts' @())
+    foreach ($requiredName in $RequiredArtifacts) {
+        $matches = @($artifacts | Where-Object { (Get-EcoProperty $_ 'name') -ceq $requiredName })
+        if ($matches.Count -eq 0) { $null = $errors.Add("Required artifact '$requiredName' is missing."); continue }
+        $artifact = $matches[0]
+        if ((Get-EcoProperty $artifact 'downloadState') -cne 'DOWNLOADED') { $null = $errors.Add("Required artifact '$requiredName' was not downloaded.") }
+        $digest = [string](Get-EcoProperty $artifact 'sha256' ''); $verified = [string](Get-EcoProperty $artifact 'verifiedSha256' '')
+        if ($digest -notmatch '^[0-9a-f]{64}$' -or $verified -notmatch '^[0-9a-f]{64}$' -or $digest -cne $verified) { $null = $errors.Add("Required artifact '$requiredName' has a missing, malformed, or mismatched SHA-256 digest.") }
+    }
+    if ($RequireIndependentReview) {
+        $review = Get-EcoProperty $Evidence 'independentReview'
+        if ((Get-EcoProperty $review 'status') -cne 'PASS' -or (Get-EcoProperty $review 'reviewedHeadSha') -cne $headSha) { $null = $errors.Add('Independent review is absent, non-passing, or bound to another head.') }
+        $reviewDigest = [string](Get-EcoProperty $review 'reportSha256' ''); $verifiedReviewDigest = [string](Get-EcoProperty $review 'verifiedReportSha256' '')
+        if ($reviewDigest -notmatch '^[0-9a-f]{64}$' -or $verifiedReviewDigest -cne $reviewDigest) { $null = $errors.Add('Independent review report digest is missing or mismatched.') }
+    }
+    if ($RequireOwnerAcceptance) {
+        $acceptance = Get-EcoProperty $Evidence 'ownerAcceptance'
+        if ((Get-EcoProperty $acceptance 'status') -cne 'RECORDED' -or (Get-EcoProperty $acceptance 'acceptedHeadSha') -cne $headSha) { $null = $errors.Add('Explicit owner acceptance for this exact head is absent.') }
+        $sourceUrl = [string](Get-EcoProperty $acceptance 'sourceRecordUrl' ''); $parsedUrl = $null
+        if (-not [Uri]::TryCreate($sourceUrl,[UriKind]::Absolute,[ref]$parsedUrl) -or $parsedUrl.Scheme -cne 'https' -or $parsedUrl.Host -cne 'github.com') { $null = $errors.Add('Owner acceptance must reference an existing HTTPS GitHub record.') }
+    }
+    $status = 'ACCEPTED'
+    if ($stale) { $status = 'STALE' }
+    elseif (@('NOT_RUN','IN_PROGRESS','INCONCLUSIVE','BLOCKED') -contains $workflowState) { $status = $workflowState }
+    elseif ($errors.Count -gt 0) { $status = 'BLOCKED' }
+    elseif (-not $RequireOwnerAcceptance) { $status = 'OWNER_REVIEW' }
+    return [pscustomobject][ordered]@{
+        valid=($errors.Count -eq 0); status=$status; errors=@($errors.ToArray()); repository=$ExpectedRepository; number=$ExpectedNumber
+        exactHeadSha=$headSha; workflowRunId=$runId; workflowState=$workflowState; expectedRefsSource=$refSource; expectedRefsCapturedAtUtc=$refCaptured; passed=$passed; failed=$failed; skipped=$skipped; artifactCount=$artifacts.Count
+        independentReviewRequired=$RequireIndependentReview; ownerAcceptanceRequired=$RequireOwnerAcceptance
+    }
+}
+function Test-EcosystemCampaignObject {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][object]$Campaign,[Parameter(Mandatory=$true)][object]$Schema)
+    $schemaResult = Test-EcosystemJsonSchema -Instance $Campaign -Schema $Schema
+    $errors = New-Object System.Collections.ArrayList
+    foreach ($message in $schemaResult.errors) { $null = $errors.Add([string]$message) }
+    $repositories = @((Get-EcoProperty $Campaign 'repositoryPins' @()) | ForEach-Object { [string](Get-EcoProperty $_ 'repository') })
+    if ($repositories.Count -ne 4 -or @($repositories | Select-Object -Unique).Count -ne 4) { $null = $errors.Add('Exactly four unique repository pins are required.') }
+    foreach ($repository in @('Sharnou/Sharnou-Compiler','Sharnou/Sharnou-IDE','Sharnou/Sharnou-Engine','Sharnou/Honour-War')) {
+        if ($repositories -cnotcontains $repository) { $null = $errors.Add("Missing repository pin: $repository.") }
+    }
+    $policy = Get-EcoProperty $Campaign 'executionPolicy'
+    foreach ($pair in @(@('directDefaultBranchWrites',$false),@('arbitraryCommands',$false),@('automaticMerge',$false),@('automaticRelease',$false),@('downloadedExecutableExecution',$false),@('credentialsInPromptsOrModelContext',$false),@('signupRequired',$false),@('failClosedOnUnknownSchemaOrCapability',$true))) {
+        if ((Get-EcoProperty $policy $pair[0]) -ne $pair[1]) { $null = $errors.Add("Execution policy invariant failed: $($pair[0]).") }
+    }
+    foreach ($name in @('modelFacingProcessExecution','autonomousGitHubWrites')) { if ((Get-EcoProperty $policy $name) -cne 'DISABLED') { $null = $errors.Add("$name must remain DISABLED.") } }
+    $adapterIds = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | ForEach-Object { [string](Get-EcoProperty $_ 'adapterId') })
+    foreach ($requiredAdapter in @('gfx-campaign-v1','pixel-art-engine-v1','hybrid-25d-engine-v1','sharnou-engine-ide-honourwar-v1')) {
+        if ($adapterIds -cnotcontains $requiredAdapter) { $null = $errors.Add("Required workload adapter is missing: $requiredAdapter.") }
+    }
+    $gfx = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | Where-Object { (Get-EcoProperty $_ 'adapterId') -ceq 'gfx-campaign-v1' }) | Select-Object -First 1
+    if ($null -ne $gfx) { $gfxResult = Test-EcosystemGfxAdapter -Adapter $gfx; foreach ($message in $gfxResult.errors) { $null = $errors.Add("GFX adapter: $message") } }
+    $pixel = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | Where-Object { (Get-EcoProperty $_ 'adapterId') -ceq 'pixel-art-engine-v1' }) | Select-Object -First 1
+    $pixelIds = @((Get-EcoProperty $pixel 'milestones' @()) | ForEach-Object { [string](Get-EcoProperty $_ 'id') })
+    if (($pixelIds -join '|') -cne 'PA-0.1|PA-0.2|PA-0.3|PA-0.4|PA-0.5|PA-0.6') { $null = $errors.Add('Pixel Art adapter must preserve PA-0.1 through PA-0.6 as a separate track.') }
+    $hybrid = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | Where-Object { (Get-EcoProperty $_ 'adapterId') -ceq 'hybrid-25d-engine-v1' }) | Select-Object -First 1
+    $hybridIds = @((Get-EcoProperty $hybrid 'milestones' @()) | ForEach-Object { [string](Get-EcoProperty $_ 'id') })
+    if (($hybridIds -join '|') -cne 'H25-0.1|H25-0.2|H25-0.3|H25-0.4|H25-0.5|H25-0.6') { $null = $errors.Add('Hybrid 2.5D adapter must preserve H25-0.1 through H25-0.6 as a separate track.') }
+    $nodes = Get-EcoCampaignNodes $Campaign
+    $dag = Get-EcosystemTopologicalOrder -Nodes $nodes
+    foreach ($message in $dag.errors) { $null = $errors.Add([string]$message) }
+    return [pscustomobject][ordered]@{
+        valid=($errors.Count -eq 0); errors=@($errors.ToArray()); milestoneCount=$nodes.Count
+        dgaMilestoneCount=@((Get-EcoProperty $Campaign 'milestones' @())).Count
+        workloadMilestoneCount=$nodes.Count - @((Get-EcoProperty $Campaign 'milestones' @())).Count
+        topologicalOrder=@($dag.topologicalOrder); schemaValidator=$schemaResult.validator
+        gfxAdapter=$(if ($null -ne $gfx) { $gfxResult } else { $null })
+    }
+}
+function Get-EcosystemCampaignPlan {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][object]$Campaign,[Parameter(Mandatory=$true)][object]$Validation,[object[]]$EvidenceRecords=@())
+    if (-not $Validation.valid) { throw 'Cannot plan an invalid ecosystem campaign.' }
+    $accepted = @{}; $items = New-Object System.Collections.ArrayList; $milestones = @(Get-EcoProperty $Campaign 'milestones' @()); $nodes = @{}
+    foreach ($milestone in $milestones) { $nodes[[string](Get-EcoProperty $milestone 'id')] = $milestone }
+    foreach ($id in $Validation.topologicalOrder) {
+        if (-not $nodes.ContainsKey($id)) { continue }
+        $milestone = $nodes[$id]; $dependenciesAccepted = $true
+        foreach ($dep in @(Get-EcoProperty $milestone 'dependsOn' @())) {
+            if (-not $accepted.ContainsKey([string]$dep) -or -not $accepted[[string]$dep]) { $dependenciesAccepted = $false }
+        }
+        $state = 'NOT_RUN'; $reasons = New-Object System.Collections.ArrayList
+        if (-not $dependenciesAccepted) {
+            $state = 'DEFERRED'; $null = $reasons.Add('One or more predecessor milestones lack qualified exact-head acceptance evidence.')
+        } else {
+            $candidate = $null; $hasQualifyingPullRequestRecord = $false
+            foreach ($record in @(Get-EcoProperty $milestone 'records' @())) {
+                if ((Get-EcoProperty $record 'kind') -ne 'pull_request' -or (Test-EcoHasProperty $record 'role')) { continue }
+                $hasQualifyingPullRequestRecord = $true
+                $candidate = @($EvidenceRecords | Where-Object {
+                    (Get-EcoProperty $_ 'repository') -ceq (Get-EcoProperty $record 'repository') -and
+                    [int](Get-EcoProperty $_ 'number' 0) -eq [int](Get-EcoProperty $record 'number' 0)
+                } | Select-Object -First 1)
+                if ($candidate.Count -gt 0) { $candidate = $candidate[0]; break }
+                $candidate = $null
+            }
+            if ($null -ne $candidate) {
+                $check = Test-EcosystemEvidenceObject -Evidence $candidate -ExpectedRepository ([string](Get-EcoProperty $candidate 'repository')) -ExpectedNumber ([int](Get-EcoProperty $candidate 'number')) -ExpectedBaseBranch ([string](Get-EcoProperty $candidate 'expectedBaseBranch')) -ExpectedHeadBranch ([string](Get-EcoProperty $candidate 'expectedHeadBranch')) -ExpectedHeadSha ([string](Get-EcoProperty $candidate 'expectedHeadSha')) -ExpectedBaseSha ([string](Get-EcoProperty $candidate 'expectedBaseSha' '')) -RequiredArtifacts @((Get-EcoProperty $candidate 'requiredArtifacts' @())) -RequireIndependentReview $true -RequireOwnerAcceptance $true
+                $state = $check.status; foreach ($message in $check.errors) { $null = $reasons.Add([string]$message) }
+            } elseif ($hasQualifyingPullRequestRecord) {
+                $state = 'NOT_RUN'; $null = $reasons.Add('A candidate PR is referenced, but no independently retrieved evidence snapshot is supplied.')
+            } else {
+                $state = 'READY'; $null = $reasons.Add('Predecessors are evidence-qualified; no implementation candidate is recorded yet.')
+            }
+        }
+        $accepted[$id] = ($state -eq 'ACCEPTED')
+        $null = $items.Add([pscustomobject][ordered]@{
+            id=$id; title=[string](Get-EcoProperty $milestone 'title'); declaredStatus=[string](Get-EcoProperty $milestone 'status')
+            state=$state; dependencies=@(Get-EcoProperty $milestone 'dependsOn' @()); reasons=@($reasons.ToArray())
+        })
+    }
+    return [pscustomobject][ordered]@{
+        schemaVersion='sharnou.devagent.ecosystem-plan/1'; campaignId=[string](Get-EcoProperty $Campaign 'campaignId')
+        campaignState='DECLARATIVE_PLANNING_AND_EVIDENCE_VALIDATION'; topologicalOrder=@($Validation.topologicalOrder)
+        readyMilestones=@($items | Where-Object { $_.state -eq 'READY' } | ForEach-Object { $_.id })
+        acceptedMilestones=@($items | Where-Object { $_.state -eq 'ACCEPTED' } | ForEach-Object { $_.id })
+        deferredMilestones=@($items | Where-Object { $_.state -eq 'DEFERRED' } | ForEach-Object { $_.id })
+        milestones=@($items.ToArray()); executionState='DISABLED'
+    }
+}
+Export-ModuleMember -Function Test-EcosystemJsonSchema,Test-EcosystemCampaignObject,Test-EcosystemGfxAdapter,Test-EcosystemEvidenceObject,Get-EcosystemTopologicalOrder,Get-EcosystemCampaignPlan,ConvertTo-EcosystemCanonicalJson,ConvertFrom-EcosystemJsonBytes,Read-EcosystemJsonFile,Get-EcosystemGitBlobSha1
+) { $null = $errors.Add('Expected-ref API response SHA-256 is missing or malformed.') }
+    if (-not [Uri]::TryCreate($refUrl,[UriKind]::Absolute,[ref]$parsedRefUrl) -or $parsedRefUrl.Scheme -cne 'https' -or $parsedRefUrl.Host -cne 'api.github.com') { $null = $errors.Add('Expected-ref source URL must be an HTTPS GitHub REST API URL.') }
     $headSha = [string](Get-EcoProperty $Evidence 'headSha' '')
     if ($headSha -notmatch '^[0-9a-f]{40}$') { $null = $errors.Add('PR exact head SHA is missing or malformed.'); $stale = $true }
     elseif ($headSha -cne $ExpectedHeadSha) { $null = $errors.Add('PR head SHA is stale or differs from the pinned expected head.'); $stale = $true }
