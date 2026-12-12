@@ -143,8 +143,8 @@
     "artifacts": {
       "Docs/ECOSYSTEM-BASELINE-2026-12.md": {
         "git_blob_sha": "ea53dce5bea31cd3b14617f11089b14eb2738518",
-        "sha256": null,
-        "sha256_status": "NOT_RECALCULATED_AFTER_SELF_REF_PIN_NOTE"
+        "sha256": "d761ed2438410f110fba74b6abba742c863562050cd7378290382151c68160c1",
+        "utf8_byte_length": 33206
       },
       "Docs/ECOSYSTEM-DECISIONS.md": {
         "git_blob_sha": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd",
@@ -163,8 +163,8 @@
       },
       "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json": {
         "git_blob_sha": "da540f2d1f035a39abdbfc78b4c2f7eabd048ca0",
-        "sha256": null,
-        "sha256_status": "NOT_RECALCULATED_AFTER_PR_228_HEAD_NOTE"
+        "sha256": "819cb869517372fbb866f84bdec05ca91a7a09af254973b70bff0f1328f17b41",
+        "utf8_byte_length": 235386
       },
       "Projects/DevAgent/EcosystemCampaign.v1.json": {
         "git_blob_sha": "459b73842bcc617009f55e52ec0faccb40f52d11",
@@ -187,7 +187,7 @@
         "utf8_byte_length": 40232
       }
     },
-    "note": "All SHA-256 values above were recalculated after the latest file updates and verified using the standard SHA-256 'abc' test vector. SHA-256 is integrity evidence, not a signature or owner approval. The index file is not self-hashed."
+    "note": "All digests recalculated after the latest updates; self-test passed against SHA-256 test vector 'abc'. SHA-256 is integrity evidence, not signature/approval. The index file is not self-hashed."
   },
   "owner_decisions": {
     "DEC-001": "OWNER_DISPOSITION_RECORDED_RESOLVED",
