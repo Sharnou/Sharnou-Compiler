@@ -26,19 +26,54 @@ try {
         $bundleSchemaCheck = Test-EcosystemJsonSchema -Instance $loadedBundle -Schema $bundleSchema
         if (-not $bundleSchemaCheck.valid) { throw ('Evidence bundle schema validation failed: ' + ($bundleSchemaCheck.errors -join '; ')) }
         if ($loadedBundle -is [System.Array]) { throw 'Legacy evidence arrays are not accepted; provide a versioned evidence bundle.' }
-        $bundleKeys = @($loadedBundle.PSObject.Properties | ForEach-Object { $_.Name })
+        if ($loadedBundle -is [System.Collections.IDictionary]) {
+            $bundleKeys = @($loadedBundle.Keys | ForEach-Object { [string]$_ })
+        } else {
+            $bundleKeys = @($loadedBundle.PSObject.Properties | ForEach-Object { [string]$_.Name })
+        }
         $allowedBundleKeys = @('schemaVersion','evidenceRecords','referenceSnapshots','workflowSnapshots')
         foreach ($key in $bundleKeys) {
             if ($allowedBundleKeys -cnotcontains $key) { throw "Evidence bundle contains unknown property '$key'." }
         }
-        if ($loadedBundle.schemaVersion -cne 'sharnou.devagent.evidence-bundle/1') { throw 'Unsupported evidence bundle schemaVersion.' }
-        foreach ($field in @('evidenceRecords','referenceSnapshots','workflowSnapshots')) {
-            if ($null -eq $loadedBundle.PSObject.Properties[$field]) { throw "Evidence bundle missing required array '$field'." }
-            if ($loadedBundle.PSObject.Properties[$field].Value -isnot [System.Array]) { throw "Evidence bundle '$field' must be a JSON array." }
+        $bundleSchemaVersion = $null
+        if ($loadedBundle -is [System.Collections.IDictionary]) {
+            foreach ($key in $loadedBundle.Keys) {
+                if ([string]$key -ceq 'schemaVersion') { $bundleSchemaVersion = $loadedBundle[$key]; break }
+            }
+        } else {
+            foreach ($property in $loadedBundle.PSObject.Properties) {
+                if ([string]$property.Name -ceq 'schemaVersion') { $bundleSchemaVersion = $property.Value; break }
+            }
         }
-        $evidence = @($loadedBundle.evidenceRecords)
-        $referenceSnapshots = @($loadedBundle.referenceSnapshots)
-        $workflowSnapshots = @($loadedBundle.workflowSnapshots)
+        if ($bundleSchemaVersion -cne 'sharnou.devagent.evidence-bundle/1') { throw 'Unsupported evidence bundle schemaVersion.' }
+        $bundleArrays = @{}
+        foreach ($field in @('evidenceRecords','referenceSnapshots','workflowSnapshots')) {
+            $fieldPresent = $false
+            $fieldValue = $null
+            if ($loadedBundle -is [System.Collections.IDictionary]) {
+                foreach ($key in $loadedBundle.Keys) {
+                    if ([string]$key -ceq $field) {
+                        $fieldPresent = $true
+                        $fieldValue = $loadedBundle[$key]
+                        break
+                    }
+                }
+            } else {
+                foreach ($property in $loadedBundle.PSObject.Properties) {
+                    if ([string]$property.Name -ceq $field) {
+                        $fieldPresent = $true
+                        $fieldValue = $property.Value
+                        break
+                    }
+                }
+            }
+            if (-not $fieldPresent) { throw "Evidence bundle missing required array '$field'." }
+            if ($fieldValue -isnot [System.Array]) { throw "Evidence bundle '$field' must be a JSON array." }
+            $bundleArrays[$field] = $fieldValue
+        }
+        $evidence = @($bundleArrays['evidenceRecords'])
+        $referenceSnapshots = @($bundleArrays['referenceSnapshots'])
+        $workflowSnapshots = @($bundleArrays['workflowSnapshots'])
     }
 
     $plan = $null
