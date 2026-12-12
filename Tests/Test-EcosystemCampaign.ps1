@@ -162,7 +162,7 @@ $bad = Copy-Eco $campaign
 $bad.milestones[0].title = 'X' * 241
 Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $bad -Schema $schema).valid) 'reject oversized bounded fields'
 $badSchema = Copy-Eco $schema
-$badSchema.unevaluatedProperties = $false
+$badSchema | Add-Member -NotePropertyName unevaluatedProperties -NotePropertyValue $false
 Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $campaign -Schema $badSchema).valid) 'fail closed on an unsupported JSON Schema 2020-12 keyword'
 
 $malformedCaught = $false
