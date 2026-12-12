@@ -570,3 +570,8 @@ Draft PR [#228](https://github.com/Sharnou/Sharnou-Compiler/pull/228) is OPEN / 
 - Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values. Optional GitHub integration uses trusted browser/OS authorization only; no credential is pasted into chat/model prompts.
 - Compiler run #47584529189 failed at source-encoding validation before compiler tests (0 executed). Other default workflows are policy/stack checks only, not product runtime qualification.
 
+
+
+### DGA-0.1R disposition refresh — 2026-12-12
+
+Read-only four-repository source/tree/contract and complete paginated open remote work inventory is captured in `Docs/ECOSYSTEM-BASELINE-2026-12.md` and its linked JSON inventory files. Exact counts: 380 tree entries, 294 blob files, 145 open PRs (124 draft), 157 open issues. DGA-0.1R remains DEFER / OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED until DEC-001–DEC-006 are reviewed. Keep the existing DGA, SIES, Engine and game milestone IDs; do not duplicate.
