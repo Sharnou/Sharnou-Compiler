@@ -52,7 +52,11 @@ function ConvertTo-EcoCanonicalValue {
         $names = [string[]](Get-EcoPropertyNames $Value)
         [Array]::Sort($names, [System.StringComparer]::Ordinal)
         $ordered = [ordered]@{}
-        foreach ($name in $names) { $ordered[$name] = ConvertTo-EcoCanonicalValue (Get-EcoProperty $Value $name) }
+        foreach ($name in $names) {
+            if ($Value -is [System.Collections.IDictionary]) { $propertyValue = $Value[$name] }
+            else { $propertyValue = $Value.PSObject.Properties[$name].Value }
+            $ordered[$name] = ConvertTo-EcoCanonicalValue -Value $propertyValue
+        }
         return $ordered
     }
     return $Value
