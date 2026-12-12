@@ -15,7 +15,7 @@
   "inventory_files": {
     "report": {
       "path": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
-      "blob_after_update": "ef3a58f61e36ef1bb1f139a831cd121de63fa0cd"
+      "blob_after_update": "1f90d5a8ee02ea496753d6950efb70f4499519dd"
     },
     "decisions": {
       "path": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
@@ -30,10 +30,10 @@
     },
     "open_remote_inventory": {
       "path": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
-      "blob": "617ba6cb33be41931381ea41c69c734107c2ca64",
+      "blob": "234f00d8a0d29806de89e4aaa6626906f2d26156",
       "open_prs": 145,
       "draft_prs": 124,
-      "open_issues": 159,
+      "open_issues": 160,
       "branches": 223,
       "releases": 1,
       "default_branch_workflow_runs": 80
@@ -60,7 +60,7 @@
     "tracked_blobs": 294,
     "open_prs": 145,
     "open_draft_prs": 124,
-    "open_issues": 159,
+    "open_issues": 160,
     "observed_branches": 223,
     "published_releases": 1,
     "default_branch_workflow_runs": 80,
@@ -142,9 +142,9 @@
     "algorithm": "SHA-256 over exact UTF-8 file bytes; Git blob SHA retained separately",
     "artifacts": {
       "Docs/ECOSYSTEM-BASELINE-2026-12.md": {
-        "git_blob_sha": "ef3a58f61e36ef1bb1f139a831cd121de63fa0cd",
-        "sha256": "2d0b099c5e68c91d6bce067c6ff085d6344c5283b125fb1e861a9a7ed9abcdaa",
-        "utf8_byte_length": 29269
+        "git_blob_sha": "1f90d5a8ee02ea496753d6950efb70f4499519dd",
+        "sha256": null,
+        "sha256_status": "NOT_RECALCULATED_AFTER_POST_CREATION_REFRESH"
       },
       "Docs/ECOSYSTEM-DECISIONS-2026-12.md": {
         "git_blob_sha": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd",
@@ -162,9 +162,9 @@
         "utf8_byte_length": 86404
       },
       "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json": {
-        "git_blob_sha": "617ba6cb33be41931381ea41c69c734107c2ca64",
-        "sha256": "ee826bde22c0bdc1f73e7fd276944cb71ca6e629f491b7e8463094708d44e9eb",
-        "utf8_byte_length": 234592
+        "git_blob_sha": "234f00d8a0d29806de89e4aaa6626906f2d26156",
+        "sha256": null,
+        "sha256_status": "NOT_RECALCULATED_AFTER_POST_CREATION_REFRESH"
       },
       "Projects/DevAgent/EcosystemCampaign.v1.json": {
         "git_blob_sha": "721ce0f616705b6f2326e324bc863a77554f174c",
@@ -192,7 +192,7 @@
         "utf8_byte_length": 40232
       }
     },
-    "note": "SHA-256 values are content-integrity digests, not signatures or owner approval. The index file itself is intentionally not self-hashed."
+    "note": "Git blob SHAs are recorded as object identities. SHA-256 content digests are retained only for artifacts whose exact bytes were hashed after their latest update; null indicates not recalculated. Digests are integrity evidence, not signatures or owner approval. The index file is not self-hashed."
   },
   "owner_decisions": {
     "DEC-001": "OWNER_DISPOSITION_RECORDED_RESOLVED",
@@ -202,5 +202,11 @@
     "DEC-005": "OWNER_DISPOSITION_RECORDED_RESOLVED",
     "DEC-006": "TECHNICAL_PROOF_GATE_NOT_QUALIFIED",
     "DEC-007": "OWNER_DISPOSITION_RECORDED_RESOLVED"
+  },
+  "post_creation_refresh": {
+    "issue_229_created": true,
+    "remote_open_issue_total": 160,
+    "prior_snapshot_total": 159,
+    "note": "The original inventory predated creation of issue #229; the live paginated refresh now includes it."
   }
 }
