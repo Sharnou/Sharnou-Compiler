@@ -161,38 +161,11 @@ jobs:
           $zipPath = Join-Path $inputRoot ([string]$pins.artifactZipName)
           $downloadUrl = $apiRoot + '/actions/artifacts/' + [string]$pins.artifactId + '/zip'
 
-          # Do not forward the short-lived GitHub bearer token to the signed blob host.
-          $handler = [System.Net.Http.HttpClientHandler]::new()
-          $handler.AllowAutoRedirect = $false
-          $httpClient = [System.Net.Http.HttpClient]::new($handler)
-          $downloadRequest = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Get,$downloadUrl)
-          $downloadRequest.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$env:GITHUB_TOKEN)
-          $downloadRequest.Headers.Accept.ParseAdd('application/vnd.github+json')
-          try {
-            $redirectResponse = $httpClient.SendAsync($downloadRequest).GetAwaiter().GetResult()
-            try {
-              if (-not ([int]$redirectResponse.StatusCode -in @(301,302,303,307,308))) {
-                throw ('Artifact API did not return a redirect; status=' + [int]$redirectResponse.StatusCode)
-              }
-              $signedLocation = $redirectResponse.Headers.Location
-              if ($null -eq $signedLocation) { throw 'Artifact API redirect omitted its signed download location.' }
-              $signedUri = if ($signedLocation.IsAbsoluteUri) { $signedLocation } else { [Uri]::new([Uri]$downloadUrl,$signedLocation) }
-              if ($signedUri.Scheme -cne 'https' -or $signedUri.Host -ceq 'api.github.com') {
-                throw 'Artifact redirect destination is not an external HTTPS blob URL.'
-              }
-            } finally { $redirectResponse.Dispose() }
-
-            $blobResponse = $httpClient.GetAsync($signedUri).GetAwaiter().GetResult()
-            try {
-              if (-not $blobResponse.IsSuccessStatusCode) { throw ('Artifact blob download failed with HTTP ' + [int]$blobResponse.StatusCode) }
-              $zipBytes = $blobResponse.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
-              [System.IO.File]::WriteAllBytes($zipPath,$zipBytes)
-            } finally { $blobResponse.Dispose() }
-          } finally {
-            $downloadRequest.Dispose()
-            $httpClient.Dispose()
-            $handler.Dispose()
-          }
+          # Invoke-WebRequest follows GitHub's short-lived HTTPS artifact redirect.
+          # The PowerShell Core / .NET HttpClient redirect handler strips Authorization
+          # on cross-origin redirects, so the GitHub bearer token is not sent to the
+          # signed artifact blob host. The downloaded bytes are hash-checked below.
+          Invoke-WebRequest -Uri $downloadUrl -Headers $headers -Method Get -OutFile $zipPath -MaximumRedirection 10
           $actualZipSha = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actualZipSha -cne [string]$pins.artifactSha256) {
             throw "Freshly downloaded artifact ZIP digest mismatch: $actualZipSha"
@@ -252,9 +225,12 @@ jobs:
           if (-not $report.windowsEvidence.independentlyDownloadedByReviewer -or
               -not $report.windowsEvidence.apiMetadataConsistent -or
               -not $report.windowsEvidence.pullRequestMetadataConsistent -or
-              -not $report.windowsEvidence.artifactDigestMatches) {
-            throw 'Reviewer did not independently fetch and verify exact PR, Actions and artifact evidence.'
+              -not $report.windowsEvidence.artifactDigestMatches -or
+              -not $report.windowsEvidence.artifactMembersMatchPinned -or
+              -not $report.windowsEvidence.testSummaryMatchesPinned) {
+            throw 'Reviewer did not independently fetch and verify exact PR, Actions, artifact ZIP and member evidence.'
           }
+          if (-not $report.independentChecks.evidenceTrust.valid) { throw 'Independent evidence-trust source and adversarial assertion checks failed.' }
           if ($report.windowsEvidence.pullRequestState -ne 'open' -or
               -not $report.windowsEvidence.pullRequestDraft -or
               $report.windowsEvidence.pullRequestMerged) {
