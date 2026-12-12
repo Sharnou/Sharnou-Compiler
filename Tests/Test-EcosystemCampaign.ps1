@@ -303,6 +303,12 @@ $refSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $referenceSnapshot -Ex
 Assert-Eco ($refSnapshotResult.valid -and $refSnapshotResult.responseSha256 -eq $referenceSnapshot.responseSha256) 'independently recompute the raw GitHub PR API response SHA-256'
 $workflowSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $workflowSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 987654321 -SnapshotKind 'workflow_run'
 Assert-Eco ($workflowSnapshotResult.valid -and $workflowSnapshotResult.payload.head_sha -eq ('b' * 40)) 'independently parse and verify the Actions workflow-run API response'
+$oversizedUtf8Snapshot = New-EcoWorkflowSnapshot
+$oversizedUtf8Snapshot.responseBody = '"' + ('é' * 524300) + '"'
+$oversizedUtf8Snapshot.responseSha256 = Get-TestSha256 $oversizedUtf8Snapshot.responseBody
+$oversizedUtf8 = Get-EcoVerifiedApiSnapshot -Snapshot $oversizedUtf8Snapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 987654321 -SnapshotKind 'workflow_run'
+Assert-Eco (-not $oversizedUtf8.valid -and (@($oversizedUtf8.errors | Where-Object { $_ -like '*one-megabyte UTF-8 byte bound*' }).Count -gt 0)) 'enforce API snapshot size limits on UTF-8 bytes, not character count'
+
 $badReferenceIdentity = Copy-Eco $referenceSnapshot
 $badPrPayload = ConvertFrom-Json -InputObject $badReferenceIdentity.responseBody -DateKind String -ErrorAction Stop
 $badPrPayload.base.repo.full_name = 'Attacker/Other-Repository'
@@ -386,6 +392,24 @@ $missingReference = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRe
 Assert-Eco (-not $missingReference.valid -and $missingReference.status -eq 'BLOCKED') 'missing independent PR API response snapshot never qualifies evidence'
 $missingWorkflowSnapshot = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $null
 Assert-Eco (-not $missingWorkflowSnapshot.valid -and $missingWorkflowSnapshot.status -eq 'INCONCLUSIVE') 'missing independent workflow API response remains INCONCLUSIVE'
+$duplicateEvidenceRejected = $false
+try {
+    $null = Get-EcosystemCampaignPlan -Campaign $campaign -Validation $validation -EvidenceRecords @($evidence,$evidence) -ReferenceSnapshots @($referenceSnapshot) -WorkflowSnapshots @($workflowSnapshot)
+} catch { $duplicateEvidenceRejected = $_.Exception.Message -like '*Duplicate evidence record*' }
+Assert-Eco $duplicateEvidenceRejected 'reject duplicate evidence records for the same repository and PR'
+
+$duplicateReferenceRejected = $false
+try {
+    $null = Get-EcosystemCampaignPlan -Campaign $campaign -Validation $validation -EvidenceRecords @() -ReferenceSnapshots @($referenceSnapshot,(Copy-Eco $referenceSnapshot)) -WorkflowSnapshots @()
+} catch { $duplicateReferenceRejected = $_.Exception.Message -like '*Duplicate PR reference snapshot*' }
+Assert-Eco $duplicateReferenceRejected 'reject competing PR reference snapshots for the same repository and PR'
+
+$duplicateWorkflowRejected = $false
+try {
+    $null = Get-EcosystemCampaignPlan -Campaign $campaign -Validation $validation -EvidenceRecords @() -ReferenceSnapshots @() -WorkflowSnapshots @($workflowSnapshot,(Copy-Eco $workflowSnapshot))
+} catch { $duplicateWorkflowRejected = $_.Exception.Message -like '*Duplicate workflow snapshot*' }
+Assert-Eco $duplicateWorkflowRejected 'reject competing workflow snapshots for the same repository and run ID'
+
 
 $evidenceSchemaPath = Join-Path $root 'Schemas\DevAgent\EcosystemEvidenceBundle.v1.schema.json'
 $evidenceSchema = Read-EcosystemJsonFile -Path $evidenceSchemaPath -MaximumBytes 1048576
