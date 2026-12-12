@@ -607,11 +607,17 @@ function Test-EcosystemEvidenceObject {
     elseif ($stale) { $status = 'STALE' }
     elseif (@('NOT_RUN','IN_PROGRESS','INCONCLUSIVE','BLOCKED') -contains $workflowState) { $status = $workflowState }
     elseif ($errors.Count -gt 0) { $status = 'BLOCKED' }
-    elseif ($ownerAcceptancePending -or -not $RequireOwnerAcceptance) { $status = 'OWNER_REVIEW' }
+    else {
+        # DGA-0.2 validates supplied PR/workflow snapshots, but it does not fetch or
+        # verify GitHub review records or owner-acceptance comments. Never promote
+        # a self-reported review/acceptance envelope to ACCEPTED at this layer.
+        $status = 'OWNER_REVIEW'
+    }
 
     return [pscustomobject][ordered]@{
         valid=($errors.Count -eq 0)
         status=$status
+        qualificationBoundary='REVIEW_AND_OWNER_API_PROVENANCE_PENDING'
         errors=@($errors.ToArray())
         repository=$ExpectedRepository
         number=$ExpectedNumber
