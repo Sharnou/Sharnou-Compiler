@@ -299,7 +299,7 @@
   "next_action": {
     "milestone": "DGA-0.2",
     "existing_issue": "Sharnou/Sharnou-Compiler#229",
-    "operation": "Complete the formal exact-head review and owner disposition for DGA-0.2 PR #230. Do not merge or mark accepted by status badge alone. After DGA-0.2 acceptance, proceed to DGA-0.3 issue #231, then DGA-0.4 #232, then DGA-0.5 #233; reuse existing candidate PRs only after exact-head review.",
+    "operation": "Record the independent reviewer disposition and owner milestone disposition for DGA-0.2 PR #230 against exact head 3572b14667ed7cf083d2ce74918589c049711f8c. Keep the PR OPEN / DRAFT / UNMERGED until both dispositions and all predecessor gates are satisfied. Then proceed to DGA-0.3 #231, DGA-0.4 #232 and DGA-0.5 #233 in the retained order.",
     "owner_decisions_required": [
       "DEC-006 remains an engineering proof gate and must follow #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76."
     ],
