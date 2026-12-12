@@ -393,7 +393,7 @@ function Test-EcosystemEvidenceObject {
     $runStatus = ([string](Get-EcoProperty $Evidence 'workflowStatus' '')).ToLowerInvariant()
     $runConclusion = ([string](Get-EcoProperty $Evidence 'workflowConclusion' '')).ToLowerInvariant()
     if ($runId -le 0) { $workflowState = 'NOT_RUN'; $null = $errors.Add('Exact-head workflow run has not been captured.') }
-    elseif (@('queued','requested','waiting','in_progress','pending') -contains $runStatus) { $workflowState = 'IN_PROGRESS' }
+    elseif (@('queued','requested','waiting','in_progress','pending') -contains $runStatus) { $workflowState = 'IN_PROGRESS'; $null = $errors.Add('Exact-head workflow is still running and cannot qualify.') }
     elseif ($runStatus -eq 'completed' -and $runConclusion -eq 'success') { $workflowState = 'SUCCESS' }
     elseif ($runStatus -eq 'completed' -and @('failure','cancelled','timed_out','action_required','startup_failure','stale') -contains $runConclusion) { $workflowState = 'BLOCKED'; $null = $errors.Add('Exact-head workflow completed without success.') }
     else { $workflowState = 'INCONCLUSIVE'; $null = $errors.Add('Workflow status/conclusion is missing or not a recognized completed result.') }
@@ -416,21 +416,25 @@ function Test-EcosystemEvidenceObject {
         $reviewDigest = [string](Get-EcoProperty $review 'reportSha256' ''); $verifiedReviewDigest = [string](Get-EcoProperty $review 'verifiedReportSha256' '')
         if ($reviewDigest -notmatch '^[0-9a-f]{64}$' -or $verifiedReviewDigest -cne $reviewDigest) { $null = $errors.Add('Independent review report digest is missing or mismatched.') }
     }
+    $ownerAcceptancePending = $false
     if ($RequireOwnerAcceptance) {
         $acceptance = Get-EcoProperty $Evidence 'ownerAcceptance'
-        if ((Get-EcoProperty $acceptance 'status') -cne 'RECORDED' -or (Get-EcoProperty $acceptance 'acceptedHeadSha') -cne $headSha) { $null = $errors.Add('Explicit owner acceptance for this exact head is absent.') }
-        $sourceUrl = [string](Get-EcoProperty $acceptance 'sourceRecordUrl' ''); $parsedUrl = $null
-        if (-not [Uri]::TryCreate($sourceUrl,[UriKind]::Absolute,[ref]$parsedUrl) -or $parsedUrl.Scheme -cne 'https' -or $parsedUrl.Host -cne 'github.com') { $null = $errors.Add('Owner acceptance must reference an existing HTTPS GitHub record.') }
+        if ((Get-EcoProperty $acceptance 'status') -cne 'RECORDED' -or (Get-EcoProperty $acceptance 'acceptedHeadSha') -cne $headSha) {
+            $ownerAcceptancePending = $true
+        } else {
+            $sourceUrl = [string](Get-EcoProperty $acceptance 'sourceRecordUrl' ''); $parsedUrl = $null
+            if (-not [Uri]::TryCreate($sourceUrl,[UriKind]::Absolute,[ref]$parsedUrl) -or $parsedUrl.Scheme -cne 'https' -or $parsedUrl.Host -cne 'github.com') { $null = $errors.Add('Recorded owner acceptance must reference an HTTPS GitHub record.') }
+        }
     }
     $status = 'ACCEPTED'
     if ($stale) { $status = 'STALE' }
     elseif (@('NOT_RUN','IN_PROGRESS','INCONCLUSIVE','BLOCKED') -contains $workflowState) { $status = $workflowState }
     elseif ($errors.Count -gt 0) { $status = 'BLOCKED' }
-    elseif (-not $RequireOwnerAcceptance) { $status = 'OWNER_REVIEW' }
+    elseif ($ownerAcceptancePending -or -not $RequireOwnerAcceptance) { $status = 'OWNER_REVIEW' }
     return [pscustomobject][ordered]@{
         valid=($errors.Count -eq 0); status=$status; errors=@($errors.ToArray()); repository=$ExpectedRepository; number=$ExpectedNumber
         exactHeadSha=$headSha; workflowRunId=$runId; workflowState=$workflowState; expectedRefsSource=$refSource; expectedRefsCapturedAtUtc=$refCaptured; passed=$passed; failed=$failed; skipped=$skipped; artifactCount=$artifacts.Count
-        independentReviewRequired=$RequireIndependentReview; ownerAcceptanceRequired=$RequireOwnerAcceptance
+        independentReviewRequired=$RequireIndependentReview; ownerAcceptanceRequired=$RequireOwnerAcceptance; ownerAcceptancePending=$ownerAcceptancePending
     }
 }
 function Test-EcosystemCampaignObject {
