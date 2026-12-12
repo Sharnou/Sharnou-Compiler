@@ -251,7 +251,7 @@ $forbidden = '(?i)\b(Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-Re
 Assert-Eco (-not [regex]::IsMatch($moduleText,$forbidden)) 'validator module contains no process, shell, job or network invocation'
 Assert-Eco (-not [regex]::IsMatch($entryText,$forbidden)) 'entry point contains no process, shell, job or network invocation'
 Assert-Eco ($entryText -match "executionState\s*=\s*'DISABLED'") 'entry point reports execution as disabled'
-Assert-Eco ($entryText -match "sideEffects\s*=\s*'NONE'") 'entry point declares no side effects'
+Assert-Eco ($entryText -match "sideEffects\s*=\s*\$\(if") 'entry point reports output-file side effects truthfully'
 
 Write-Host ''
 Write-Host ("DGA-0.2 tests: {0} passed; {1} failed; {2} total." -f $script:Passed,$script:Failed,($script:Passed + $script:Failed))
@@ -267,7 +267,11 @@ $summary = [pscustomobject][ordered]@{
     failures = @($script:Failures.ToArray())
     runtime = 'WINDOWS_POWERSHELL_5_1_REQUIRED'
 }
-$summaryPath = Join-Path $env:TEMP 'DGA-0.2-TestSummary.json'
+$summaryPath = $env:DGA_TEST_SUMMARY_PATH
+if ([string]::IsNullOrWhiteSpace($summaryPath)) { $summaryPath = Join-Path $env:TEMP 'DGA-0.2-TestSummary.json' }
+$summaryPath = [System.IO.Path]::GetFullPath($summaryPath)
+$summaryParent = [System.IO.Path]::GetDirectoryName($summaryPath)
+if (-not (Test-Path -LiteralPath $summaryParent -PathType Container)) { [void][System.IO.Directory]::CreateDirectory($summaryParent) }
 $summaryBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((ConvertTo-EcosystemCanonicalJson $summary))
 [System.IO.File]::WriteAllBytes($summaryPath,$summaryBytes)
 
