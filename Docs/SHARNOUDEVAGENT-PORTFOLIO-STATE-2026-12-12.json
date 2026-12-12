@@ -43,7 +43,7 @@
         "10": "OPEN_STAGE_7A_DEFAULT_INTEGRATION_AND_LOCAL_ACCEPTANCE_INCOMPLETE",
         "14": "OPEN_DEVAGENT_SCOPE_REAUTHORIZED",
         "25": "OPEN_PHASE_2B8_NOT_SECURITY_ACCEPTED",
-        "124": "OPEN_DGA_0_1R_READY_FOR_READ_ONLY_AUDIT_OWNER_REVIEW_REQUIRED",
+        "124": "OPEN_DGA_0_1R_EVIDENCE_CAPTURED_OWNER_DECISIONS_PENDING_NOT_ACCEPTED",
         "131": "OPEN_SIES_COMPILER_DEVAGENT_GRAPHICS_AUDIT_PLAN",
         "227": "OPEN_DGA_0_8R_REVIEWER_GENERATED_NOT_STARTED"
       },
@@ -52,6 +52,13 @@
         "18": "OPEN_DRAFT_PROCESS_BROKER_NOT_SECURITY_ACCEPTED",
         "24": "OPEN_DRAFT_DURABLE_ACL_RECOVERY_CANDIDATE_NOT_SECURITY_ACCEPTED",
         "42": "OPEN_DRAFT_GRAPHICS_CAMPAIGN_CONTRACT_ONLY"
+      },
+      "audit_totals": {
+        "tree_entries": 37,
+        "tracked_blob_files": 29,
+        "open_pull_requests": 128,
+        "draft_pull_requests": 115,
+        "open_issues": 79
       }
     },
     "ide": {
@@ -70,7 +77,14 @@
         "No executable asset adapter registry or conversion scheduler demonstrated.",
         "IDE validation path has side effects.",
         "Engine runtime candidate selection is path-based without a fully qualified trusted hash/version record."
-      ]
+      ],
+      "audit_totals": {
+        "tree_entries": 33,
+        "tracked_blob_files": 23,
+        "open_pull_requests": 3,
+        "draft_pull_requests": 1,
+        "open_issues": 3
+      }
     },
     "engine": {
       "name": "Sharnou/Sharnou-Engine",
@@ -99,19 +113,27 @@
         225,
         89,
         76
-      ]
+      ],
+      "audit_totals": {
+        "tree_entries": 63,
+        "tracked_blob_files": 45,
+        "open_pull_requests": 12,
+        "draft_pull_requests": 7,
+        "open_issues": 74
+      }
     },
     "honour-war": {
       "name": "Sharnou/Honour-War",
       "default_branch": "main",
       "observed_head": "6608c5607e187f05b39b198eeb595c2e89af595b",
-      "tracking_issue_inventory": "NOT_COMPLETED_IN_DGA_0_1R",
-      "pull_request_inventory": "NOT_COMPLETED_IN_DGA_0_1R",
+      "tracking_issue_inventory": "COMPLETE_OPEN_ISSUE_INVENTORY_CAPTURED",
+      "pull_request_inventory": "COMPLETE_OPEN_PULL_REQUEST_INVENTORY_CAPTURED",
       "source_files": {
         "Docs/FileFormats.md": "8947f4f3b0231a9662cc45dcfd4263f3a700a98f",
         "README.md": "f36e31dca601fb7ed33e1890963b73703ffde912",
         "SHARNOU_ENGINE_MIGRATION.md": "85e43838c9629c1492fb6beda7456d34cc81278f",
-        "ART_PIPELINE.md": "9702d9c58de4bfc887cf2d277acb1257085421ef"
+        "ART_PIPELINE.md": "9702d9c58de4bfc887cf2d277acb1257085421ef",
+        "inventory_note": "All four recursive trees and all open issue/PR pages captured against pinned refs; full inventory stored in ECOSYSTEM-TREE and ECOSYSTEM-REMOTE files."
       },
       "known_policy_conflict": {
         "shared_file_formats_policy": "glTF/GLB 3D containers; KTX2 GPU texture container; AVIF raster/UI visuals",
@@ -119,6 +141,13 @@
         "engine_migration_policy": "glTF/GLB/KTX2 rejected from active runtime visual delivery; engine-native compiled geometry; AVIF only shipped raster",
         "art_pipeline_policy": "glTF/GLB/KTX2 rejected from runtime visual delivery; engine-native geometry; FBX/OBJ not active generation inputs",
         "owner_decision_required": true
+      },
+      "audit_totals": {
+        "tree_entries": 247,
+        "tracked_blob_files": 197,
+        "open_pull_requests": 2,
+        "draft_pull_requests": 1,
+        "open_issues": 3
       }
     },
     "inventory_files": {
@@ -140,7 +169,7 @@
     {
       "id": "DGA-0.1R",
       "issue": 124,
-      "status": "EVIDENCE_CAPTURED_DEFERRED_OWNER_DECISIONS_AND_REVIEW_PENDING",
+      "status": "EVIDENCE_CAPTURED_OWNER_DECISIONS_AND_REVIEW_PENDING_NOT_ACCEPTED",
       "next": true
     },
     {
@@ -250,13 +279,13 @@
       "resume task/project identifier"
     ],
     "project_id": "sharnou-portfolio",
-    "next_task_id": "dga-0-1r-issue-124-owner-review",
-    "resume_command": "resume sharnou-portfolio --task dga-0-1r-issue-124-owner-review"
+    "next_task_id": "dga-0-1r-owner-decision-review",
+    "resume_command": "resume sharnou-portfolio --task dga-0-1r-owner-decision-review"
   },
   "next_action": {
-    "milestone": "DGA-0.1R",
+    "milestone": "DGA-0.1R / owner decision review",
     "existing_issue": "Sharnou/Sharnou-Compiler#124",
-    "operation": "Owner review DEC-001 through DEC-006 from Docs/ECOSYSTEM-DECISIONS-2026-12.md. After review, proceed through the existing DGA campaign PR #43 and successor candidates; do not create duplicates or bypass the DGA-0.1R gate.",
+    "operation": "Technical inventory and dependency graph have been captured and refreshed. Next, owner reviews DEC-001–DEC-004; DEC-005 follows Engine #94 and DEC-007 follows the explicit no-credential/local-first instruction. Preserve existing milestones and PRs; do not duplicate them. DGA-0.2 portfolio-wide activation follows this review.",
     "hard_stops": [
       "Never ask for or accept passwords, serial numbers, email addresses, API keys, access tokens or recovery codes in chat or prompts.",
       "Local workspace operation must not require GitHub authorization.",
@@ -264,13 +293,18 @@
       "Do not duplicate existing DGA, SIES, Engine independence, Compiler/Engine build-chain or Honour War milestones."
     ],
     "owner_decisions_required": [
-      "DEC-001: Confirm glTF/GLB source/interchange/bootstrap inputs versus Engine-native cooked runtime geometry.",
-      "DEC-002: Confirm KTX2 3D texture runtime/input/transcode boundary and AVIF raster/2D-only scope.",
-      "DEC-003: Confirm FBX/OBJ active registered intake versus archive/excluded generation inputs.",
-      "DEC-004: Define SPP sharnou-project/1 to /2 compatibility/migration.",
-      "DEC-005: Align existing docs with Engine #94 direct SharnouEngine.exe launch and optional IDE target.",
-      "DEC-006: Reconcile compiler pins and C++ Engine route through existing #83/#88/A4/#89/#76."
-    ]
+      "DEC-001: Confirm glTF/GLB authored/interchange inputs versus Sharnou-native cooked runtime representation.",
+      "DEC-002: Confirm KTX2 3D texture intake/cook/transcode/upload boundary and AVIF raster/UI scope.",
+      "DEC-003: Confirm FBX/OBJ supported intake and adapter availability versus archive-only/excluded status.",
+      "DEC-004: Define sharnou-project/1 to sharnou-project/2 migration and compatibility behavior.",
+      "DEC-006: Continue the existing Compiler/Engine build proof sequence; technical acceptance remains evidence-gated."
+    ],
+    "recommendation_only": {
+      "DEC-001": "glTF/GLB source/interchange/bootstrap inputs cooked into a versioned Sharnou-native runtime package.",
+      "DEC-002": "KTX2 canonical 3D texture input with explicit Engine transcode/upload; AVIF raster/UI.",
+      "DEC-003": "FBX/OBJ accepted only through registered Sharnou-owned intake adapters; do not infer converter availability.",
+      "DEC-004": "sharnou-project/2 canonical for new projects with explicit tested v1 migration and fail-closed unknown versions."
+    }
   },
   "evidence_policy": {
     "required_labels": [
@@ -292,7 +326,7 @@
     "pull_request_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/228",
     "base": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
     "state": "OPEN_DRAFT_UNMERGED",
-    "changed_files": 5,
+    "changed_files": 10,
     "workflow": "NOT_RUN_BY_EXPLICIT_SKIP_CI",
     "changes": [
       "Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md",
@@ -328,7 +362,14 @@
       "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json"
     ],
     "test_status": "NOT_RUN; all commits contain CI skip directive; no build/test/runtime execution",
-    "snapshot_note": "Branch/PR head cfcd39f76582fead018c07a6d1b733e5f9940b84 was independently re-fetched and verified immediately before this final portfolio-state refresh. The portfolio-state commit that follows necessarily advances the PR head. On every resume, re-fetch live branch/PR metadata rather than assuming this recorded SHA remains current."
+    "snapshot_note": "Branch/PR head cfcd39f76582fead018c07a6d1b733e5f9940b84 was independently re-fetched and verified immediately before this final portfolio-state refresh. The portfolio-state commit that follows necessarily advances the PR head. On every resume, re-fetch live branch/PR metadata rather than assuming this recorded SHA remains current.",
+    "last_reconciled_inventory_totals": {
+      "tree_entries": 380,
+      "tracked_blob_files": 294,
+      "open_pull_requests": 145,
+      "draft_pull_requests": 124,
+      "open_issues": 159
+    }
   },
   "status_comments": {
     "compiler_issue_14_comment": 7649475483,
@@ -360,18 +401,27 @@
     "remote_inventory": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
     "totals": {
       "tree_entries": 380,
-      "blobs": 294,
-      "open_prs": 145,
-      "draft_prs": 124,
-      "open_issues": 157
+      "tracked_blob_files": 294,
+      "open_pull_requests": 145,
+      "draft_pull_requests": 124,
+      "open_issues": 159
     },
     "owner_decisions_pending": [
       "DEC-001",
       "DEC-002",
       "DEC-003",
       "DEC-004",
-      "DEC-005",
       "DEC-006"
-    ]
-  }
+    ],
+    "evidence_capture_complete": true,
+    "owner_review_complete": false
+  },
+  "audit_totals": {
+    "tree_entries": 380,
+    "tracked_blob_files": 294,
+    "open_pull_requests": 145,
+    "draft_pull_requests": 124,
+    "open_issues": 159
+  },
+  "next_task_id": "dga-0-1r-owner-decision-review"
 }
