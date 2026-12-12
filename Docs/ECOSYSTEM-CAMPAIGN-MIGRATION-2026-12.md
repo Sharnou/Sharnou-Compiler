@@ -1,7 +1,7 @@
 # Ecosystem Campaign Migration Map — DGA-0.1R / DGA-0.2
 
 **Status:** contract map generated; adapter implementation and round-trip qualification remain DGA-0.2 work.  
-**Source adapter:** `Projects/DevAgent/GfxCampaign.v1.json` on `devagent-gfx-campaign-automation-20261128`, Git blob `38708ae5eb802ca5c6c9ace1d3170c67a59cfff5`.  
+**Source adapter:** `Projects/DevAgent/GfxCampaign.v1.json` on `devagent-gfx-campaign-planner-20261128`, Git blob `0797f2923ef2daf51d2ee6339111ab2ece7bf381`.  
 **Source PRs:** #42 (campaign contract), #43 (GFX-specific validator).  
 **Target contract:** `Projects/DevAgent/EcosystemCampaign.v1.json`, schema `Schemas/DevAgent/EcosystemCampaign.v1.schema.json`.
 
@@ -30,6 +30,8 @@ All eleven source IDs are preserved exactly:
 | GFX-A.3 | GFX-A.3 | GFX-A.1 | planned |
 | GFX-0.7 | GFX-0.7 | GFX-0.3, GFX-0.4, GFX-0.5, GFX-A.1, GFX-A.2, GFX-A.3, GFX-0.6 | planned |
 | GFX-0.8 | GFX-0.8 | GFX-0.6, GFX-0.7 | planned |
+
+The inspected PR #43 source manifest also contains the persistent `continuousImprovement` policy. The adapter must preserve that field and its requirements for primary-source research, source/revision/content-hash provenance, measured baselines, versioned follow-on proposals, independent review and owner acceptance. The source schema remains the GFX-specific validator boundary.
 
 The adapter must compare the imported source IDs and dependency arrays to this source manifest at runtime; this table is a review map, not a replacement source of truth.
 
