@@ -62,6 +62,7 @@ jobs:
         shell: pwsh
         env:
           DGA_TEST_SUMMARY_PATH: ${{ runner.temp }}/DGA-0.2-TestSummary.json
+          DGA_EVIDENCE_BUNDLE_PATH: ${{ runner.temp }}/DGA-0.2-TestEvidenceBundle.json
         run: |
           $ErrorActionPreference = 'Stop'
           if ($PSVersionTable.PSVersion.ToString() -ne '7.7.1' -or $PSVersionTable.PSEdition -ne 'Core') {
@@ -73,13 +74,14 @@ jobs:
         shell: pwsh
         run: |
           $report = Join-Path $env:RUNNER_TEMP 'DGA-0.2-CampaignReport.json'
-          & .\Tools\DevAgent\Invoke-EcosystemCampaign.ps1 -OutputPath $report
+          & .\Tools\DevAgent\Invoke-EcosystemCampaign.ps1 -EvidencePath (Join-Path $env:RUNNER_TEMP 'DGA-0.2-TestEvidenceBundle.json') -OutputPath $report
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path -LiteralPath $report -PathType Leaf)) { throw 'Campaign report was not written.' }
           $result = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($report)) -ErrorAction Stop
           if (-not $result.valid) { throw 'CLI campaign validation returned invalid.' }
           if ($result.executionState -ne 'DISABLED') { throw 'CLI enabled execution unexpectedly.' }
           if ($result.sideEffects -ne 'REPORT_FILE_WRITTEN') { throw 'CLI report side-effect state is incorrect.' }
+          if ($result.evidenceRecordCount -ne 1 -or $result.referenceSnapshotCount -ne 1 -or $result.workflowSnapshotCount -ne 1) { throw 'CLI did not load the complete versioned evidence bundle.' }
           if ($result.plan.readyMilestones -isnot [System.Array]) { throw 'CLI flattened the empty readyMilestones array.' }
           if ($result.plan.acceptedMilestones -isnot [System.Array]) { throw 'CLI flattened the empty acceptedMilestones array.' }
           $dga02 = @($result.plan.milestones | Where-Object { $_.id -eq 'DGA-0.2' })[0]
@@ -95,5 +97,6 @@ jobs:
           path: |
             ${{ runner.temp }}/DGA-0.2-TestSummary.json
             ${{ runner.temp }}/DGA-0.2-CampaignReport.json
+            ${{ runner.temp }}/DGA-0.2-TestEvidenceBundle.json
           if-no-files-found: warn
           retention-days: 14
