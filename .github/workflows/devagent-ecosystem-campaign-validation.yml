@@ -25,6 +25,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Preserve repository blob bytes for independent hash verification
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config --local core.autocrlf false
+          git reset --hard HEAD
+          if ((git config --get core.autocrlf) -ne 'false') {
+            throw 'Git line-ending conversion remains enabled; exact blob-byte verification is unsafe.'
+          }
+
       - name: Install and verify PowerShell 7.7.1
         shell: pwsh
         run: |
