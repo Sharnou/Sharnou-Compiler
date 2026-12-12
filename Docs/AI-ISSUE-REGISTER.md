@@ -575,3 +575,12 @@ Draft PR [#228](https://github.com/Sharnou/Sharnou-Compiler/pull/228) is OPEN / 
 ### DGA-0.1R disposition refresh — 2026-12-12
 
 Read-only four-repository source/tree/contract and complete paginated open remote work inventory is captured in `Docs/ECOSYSTEM-BASELINE-2026-12.md` and its linked JSON inventory files. Exact counts: 380 tree entries, 294 blob files, 145 open PRs (124 draft), 157 open issues. DGA-0.1R remains DEFER / OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED until DEC-001–DEC-006 are reviewed. Keep the existing DGA, SIES, Engine and game milestone IDs; do not duplicate.
+
+
+## 2026-12-12 — DGA portfolio decision and milestone refresh
+
+- DEC-001–DEC-004 owner dispositions are recorded in `Docs/ECOSYSTEM-DECISIONS.md`; DEC-005/DEC-007 resolved, DEC-006 remains technical proof-gated.
+- DGA-0.1R #124 evidence files now include universal campaign manifest/schema and GFX adapter migration map.
+- DGA-0.2 universal portfolio validator has new issue #229. It is distinct from GFX validator PR #43; reuse #43 as a specialized adapter.
+- Existing PRs #42–#52, #53–#64, #18/#24 and reviewer #227 remain retained. No duplicates were created.
+- Product host remains SharnouEngine.exe; DevAgent Engine-hosted; IDE optional; offline local workspace without GitHub auth.
