@@ -42,12 +42,6 @@ function New-EcoEvidence {
         commitSha = $headSha
         testedHeadSha = $headSha
         workflowRunId = 987654321
-        workflowStatus = 'completed'
-        workflowConclusion = 'success'
-        expectedRefsSource = 'GITHUB_PULL_REQUEST_API_SNAPSHOT'
-        expectedRefsCapturedAtUtc = '2026-12-12T12:00:00Z'
-        expectedRefsSha256 = ('e' * 64)
-        expectedRefsUrl = 'https://api.github.com/repos/Sharnou/Sharnou-Compiler/pulls/228'
         testTotals = [pscustomobject][ordered]@{ passed=42; failed=0; skipped=0; total=42 }
         artifacts = @(
             [pscustomobject][ordered]@{
@@ -68,10 +62,6 @@ function New-EcoEvidence {
             acceptedHeadSha = $headSha
             sourceRecordUrl = 'https://github.com/Sharnou/Sharnou-Compiler/issues/229'
         }
-        expectedBaseBranch = 'Sharnou-Compiler'
-        expectedHeadBranch = 'devagent/fixture'
-        expectedHeadSha = $headSha
-        expectedBaseSha = $baseSha
         requiredArtifacts = @('ecosystem-test-results')
     }
 }
@@ -238,6 +228,10 @@ $referenceSnapshot = New-EcoReferenceSnapshot
 $workflowSnapshot = New-EcoWorkflowSnapshot
 $good = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @('ecosystem-test-results')
 Assert-Eco ($good.valid -and $good.status -eq 'ACCEPTED') 'qualify only when independently hashed PR and workflow API response snapshots bind to the same head'
+$refSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $referenceSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -SnapshotKind 'pull_request'
+Assert-Eco ($refSnapshotResult.valid -and $refSnapshotResult.responseSha256 -eq $referenceSnapshot.responseSha256) 'independently recompute the raw GitHub PR API response SHA-256'
+$workflowSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $workflowSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 987654321 -SnapshotKind 'workflow_run'
+Assert-Eco ($workflowSnapshotResult.valid -and $workflowSnapshotResult.payload.head_sha -eq ('b' * 40)) 'independently parse and verify the Actions workflow-run API response'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.headSha = 'e' * 40
 $stale = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot
