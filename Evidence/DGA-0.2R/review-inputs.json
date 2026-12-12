@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "sharnou.dga-0-2r-inputs/1",
+  "reviewId": "DGA-0.2R",
+  "repository": "Sharnou/Sharnou-Compiler",
+  "pullRequest": 230,
+  "targetHeadSha": "fcd00f018b4d78fc43a619bd8e681d650b268e4c",
+  "baseSha": "748f64a09eb205ec1fb2d269c068c25abf343b24",
+  "gfxSourceHeadSha": "9db82798bd3e4f97f16cbfa74baee85687932ce1",
+  "expectedChangedFiles": [
+    ".github/workflows/devagent-ecosystem-campaign-validation.yml",
+    "Docs/ECOSYSTEM-CAMPAIGN-VALIDATION.md",
+    "Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json",
+    "Projects/DevAgent/EcosystemCampaign.v1.json",
+    "Schemas/DevAgent/EcosystemCampaign.v1.schema.json",
+    "Schemas/DevAgent/EcosystemEvidenceBundle.v1.schema.json",
+    "Tests/Test-EcosystemCampaign.ps1",
+    "Tools/DevAgent/EcosystemCampaign.psm1",
+    "Tools/DevAgent/Invoke-EcosystemCampaign.ps1"
+  ],
+  "sourceBlobs": [
+    {
+      "path": ".github/workflows/devagent-ecosystem-campaign-validation.yml",
+      "gitBlobSha1": "60c9236159d6d3141fa94c2ccd41efadb6fff16a"
+    },
+    {
+      "path": "Docs/ECOSYSTEM-CAMPAIGN-VALIDATION.md",
+      "gitBlobSha1": "1190d6eacf5f03ace6f507188e1c849a025a2050"
+    },
+    {
+      "path": "Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json",
+      "gitBlobSha1": "72f3b23b32d1c08ed5f38d49e4db173431e465d2"
+    },
+    {
+      "path": "Projects/DevAgent/EcosystemCampaign.v1.json",
+      "gitBlobSha1": "fdd88afa5060362b8035c97efc2c053a796e367f"
+    },
+    {
+      "path": "Schemas/DevAgent/EcosystemCampaign.v1.schema.json",
+      "gitBlobSha1": "5829a683ec5650a3773d635996bdd011c128ec4c"
+    },
+    {
+      "path": "Schemas/DevAgent/EcosystemEvidenceBundle.v1.schema.json",
+      "gitBlobSha1": "0ecdaa39eb4f5b7aae3b47ba06e7c6448585c53d"
+    },
+    {
+      "path": "Tests/Test-EcosystemCampaign.ps1",
+      "gitBlobSha1": "b168c1359fb99f4c5838ab01cfb5345bc71cc786"
+    },
+    {
+      "path": "Tools/DevAgent/EcosystemCampaign.psm1",
+      "gitBlobSha1": "511eff941769528094381905ca768465a69dcdf5"
+    },
+    {
+      "path": "Tools/DevAgent/Invoke-EcosystemCampaign.ps1",
+      "gitBlobSha1": "c055e75abf39e4a6f91b2bd999a7e3513037eb54"
+    }
+  ],
+  "workflowRunId": 49002617212,
+  "workflowEvent": "push",
+  "artifactId": 16628816964,
+  "artifactZipName": "DGA-0.2-exact-head-run-49002617212.zip",
+  "artifactSha256": "00ef63aaadebcda33ae54709ccd2a38af897835b0ebebe2c20585c1535275855",
+  "testPassed": 167,
+  "testFailed": 0,
+  "artifactMembers": {
+    "DGA-0.2-TestSummary.json": "09b9c8bca75db08c03cd0ac1969f56d2ae03d64b50700fa00ff6e53f652a2d44",
+    "DGA-0.2-TestEvidenceBundle.json": "d70b7626bcf8e4dbfc2d63ed0988ba0c8f964d0cefbf4fd55170e84dba79775d",
+    "DGA-0.2-CampaignReport.json": "5b7caddd3eff9e42d424450392f91e601d27c3f94d601e8ec239bc84db5a00f2"
+  },
+  "artifactByteRetrieval": "Downloaded through GitHub Actions artifact endpoint and staged as exact ZIP bytes for isolated hash verification.",
+  "fullJsonSchemaMetaExecution": "NOT_RUN",
+  "liveGfxRefetch": "NOT_RUN",
+  "ownerDisposition": "PENDING_NOT_INFERRED"
+}
