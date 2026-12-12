@@ -223,10 +223,10 @@ function Test-EcoJsonSchemaNode {
         if ((Test-EcoHasProperty $SchemaNode 'minItems') -and $count -lt [int](Get-EcoProperty $SchemaNode 'minItems')) { $null = $Errors.Add("$($Path): array has fewer than minItems.") }
         if ((Test-EcoHasProperty $SchemaNode 'maxItems') -and $count -gt [int](Get-EcoProperty $SchemaNode 'maxItems')) { $null = $Errors.Add("$($Path): array exceeds maxItems.") }
         if ((Get-EcoProperty $SchemaNode 'uniqueItems' $false) -eq $true) {
-            $seen = @{}
+            $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
             for ($i = 0; $i -lt $count; $i++) {
                 $key = ConvertTo-EcosystemCanonicalJson $Instance[$i]
-                if ($seen.ContainsKey($key)) { $null = $Errors.Add("$($Path)[$i]: duplicate array item violates uniqueItems.") } else { $seen[$key] = $true }
+                if (-not $seen.Add($key)) { $null = $Errors.Add("$($Path)[$i]: duplicate array item violates uniqueItems.") }
             }
         }
         if (Test-EcoHasProperty $SchemaNode 'items') {
@@ -299,22 +299,28 @@ function Get-EcosystemTopologicalOrder {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)][object[]]$Nodes)
     $errors = New-Object System.Collections.ArrayList
-    $byId = @{}; $indegree = @{}; $outgoing = @{}
+    # JSON string identifiers are case-sensitive. Use ordinal dictionaries and
+    # sets rather than PowerShell's default case-insensitive hashtables.
+    $ordinal = [System.StringComparer]::Ordinal
+    $byId = [System.Collections.Generic.Dictionary[string,object]]::new($ordinal)
+    $indegree = [System.Collections.Generic.Dictionary[string,int]]::new($ordinal)
+    $outgoing = [System.Collections.Generic.Dictionary[string,object]]::new($ordinal)
     foreach ($node in $Nodes) {
         $id = [string]$node.id
         if ([string]::IsNullOrWhiteSpace($id)) { $null = $errors.Add('Milestone ID is empty.'); continue }
         if ($byId.ContainsKey($id)) { $null = $errors.Add("Duplicate milestone ID '$id'."); continue }
-        $byId[$id] = $node; $indegree[$id] = 0; $outgoing[$id] = New-Object System.Collections.ArrayList
+        $byId.Add($id,$node)
+        $indegree.Add($id,0)
+        $outgoing.Add($id,(New-Object System.Collections.ArrayList))
     }
     foreach ($node in $Nodes) {
         $id = [string]$node.id
         if (-not $byId.ContainsKey($id)) { continue }
-        $seenDependencies = @{}
+        $seenDependencies = [System.Collections.Generic.HashSet[string]]::new($ordinal)
         foreach ($dependencyValue in @($node.dependsOn)) {
             $dependency = [string]$dependencyValue
-            if ($seenDependencies.ContainsKey($dependency)) { $null = $errors.Add("Milestone '$id' declares duplicate dependency '$dependency'."); continue }
-            $seenDependencies[$dependency] = $true
-            if ($dependency -eq $id) { $null = $errors.Add("Milestone '$id' depends on itself."); continue }
+            if (-not $seenDependencies.Add($dependency)) { $null = $errors.Add("Milestone '$id' declares duplicate dependency '$dependency'."); continue }
+            if ($dependency -ceq $id) { $null = $errors.Add("Milestone '$id' depends on itself."); continue }
             if (-not $byId.ContainsKey($dependency)) { $null = $errors.Add("Milestone '$id' has dangling dependency '$dependency'."); continue }
             $indegree[$id] = [int]$indegree[$id] + 1
             $null = $outgoing[$dependency].Add($id)
@@ -325,17 +331,18 @@ function Get-EcosystemTopologicalOrder {
     foreach ($id in $indegree.Keys) { if ($indegree[$id] -eq 0) { $null = $ready.Add([string]$id) } }
     while ($ready.Count -gt 0) {
         $readyArray = [string[]]$ready.ToArray()
-        [Array]::Sort($readyArray,[System.StringComparer]::Ordinal)
+        [Array]::Sort($readyArray,$ordinal)
         $next = $readyArray[0]; [void]$ready.Remove($next); $null = $ordered.Add($next)
         $dependents = [string[]]$outgoing[$next].ToArray()
-        [Array]::Sort($dependents,[System.StringComparer]::Ordinal)
+        [Array]::Sort($dependents,$ordinal)
         foreach ($dependent in $dependents) {
             $indegree[$dependent] = [int]$indegree[$dependent] - 1
             if ($indegree[$dependent] -eq 0) { $null = $ready.Add($dependent) }
         }
     }
     if ($ordered.Count -ne $byId.Count) {
-        $remaining = @($indegree.Keys | Where-Object { $indegree[$_] -gt 0 } | Sort-Object -CaseSensitive)
+        $remaining = [string[]]@($indegree.Keys | Where-Object { $indegree[$_] -gt 0 })
+        [Array]::Sort($remaining,$ordinal)
         $null = $errors.Add("Dependency cycle detected among: $($remaining -join ', ').")
     }
     return [pscustomobject][ordered]@{ valid=($errors.Count -eq 0); topologicalOrder=@($ordered.ToArray()); errors=@($errors.ToArray()); nodeCount=$byId.Count }
@@ -766,9 +773,10 @@ function Get-EcosystemCampaignPlan {
 
     $nodeResult = Get-EcoCampaignNodes $Campaign
     $nodes = @($nodeResult)
-    $nodeById = @{}
-    foreach ($node in $nodes) { $nodeById[[string]$node.id] = $node }
-    $accepted = @{}
+    $ordinal = [System.StringComparer]::Ordinal
+    $nodeById = [System.Collections.Generic.Dictionary[string,object]]::new($ordinal)
+    foreach ($node in $nodes) { $nodeById.Add([string]$node.id,$node) }
+    $accepted = [System.Collections.Generic.Dictionary[string,bool]]::new($ordinal)
     $items = New-Object System.Collections.ArrayList
 
     $gfxAdapter = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | Where-Object { (Get-EcoProperty $_ 'adapterId') -ceq 'gfx-campaign-v1' }) | Select-Object -First 1

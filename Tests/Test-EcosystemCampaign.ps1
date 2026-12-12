@@ -217,6 +217,11 @@ $arrayShapeParsed = ConvertFrom-Json -InputObject $arrayShapeJson -ErrorAction S
 Assert-Eco (($arrayShapeParsed.empty -is [System.Array]) -and $arrayShapeParsed.empty.Count -eq 0) 'canonical JSON preserves empty arrays as arrays'
 Assert-Eco (($arrayShapeParsed.single -is [System.Array]) -and $arrayShapeParsed.single.Count -eq 1 -and $arrayShapeParsed.single[0] -eq 'only') 'canonical JSON preserves singleton arrays as arrays'
 Assert-Eco (($arrayShapeParsed.multiple -is [System.Array]) -and $arrayShapeParsed.multiple.Count -eq 2) 'canonical JSON preserves multi-item arrays and order'
+$uniqueItemsSchema = ConvertFrom-Json -InputObject '{"type":"array","uniqueItems":true,"items":{"type":"string"}}' -DateKind String -ErrorAction Stop
+$caseDistinctUniqueItems = Test-EcosystemJsonSchema -Instance @('A','a') -Schema $uniqueItemsSchema
+Assert-Eco $caseDistinctUniqueItems.valid 'JSON Schema uniqueItems uses case-sensitive JSON string equality'
+$duplicateUniqueItems = Test-EcosystemJsonSchema -Instance @('A','A') -Schema $uniqueItemsSchema
+Assert-Eco (-not $duplicateUniqueItems.valid) 'JSON Schema uniqueItems still rejects byte-equivalent duplicate strings'
 $caseSensitiveSchema = ConvertFrom-Json -InputObject '{"type":"object","required":["id"],"properties":{"id":{"type":"string"}},"additionalProperties":false}' -DateKind String -ErrorAction Stop
 $caseSensitiveInstance = [pscustomobject]@{}
 $caseSensitiveInstance | Add-Member -NotePropertyName 'ID' -NotePropertyValue 'wrong-case'
@@ -259,6 +264,19 @@ $badNodes = @(
     [pscustomobject]@{ id='B'; dependsOn=@('A') }
 )
 Assert-Eco (-not (Get-EcosystemTopologicalOrder -Nodes $badNodes).valid) 'standalone DAG validator rejects a seeded two-node cycle'
+$caseDistinctNodes = @(
+    [pscustomobject]@{ id='Node'; dependsOn=@() },
+    [pscustomobject]@{ id='node'; dependsOn=@() }
+)
+$caseDistinctDag = Get-EcosystemTopologicalOrder -Nodes $caseDistinctNodes
+Assert-Eco ($caseDistinctDag.valid -and $caseDistinctDag.nodeCount -eq 2 -and ($caseDistinctDag.topologicalOrder -join ',') -ceq 'Node,node') 'DAG milestone identity uses case-sensitive ordinal string equality'
+$caseDistinctDependencyNodes = @(
+    [pscustomobject]@{ id='Root'; dependsOn=@() },
+    [pscustomobject]@{ id='root'; dependsOn=@() },
+    [pscustomobject]@{ id='Child'; dependsOn=@('Root','root') }
+)
+$caseDistinctDependencyDag = Get-EcosystemTopologicalOrder -Nodes $caseDistinctDependencyNodes
+Assert-Eco ($caseDistinctDependencyDag.valid -and ($caseDistinctDependencyDag.topologicalOrder -join ',') -ceq 'Root,root,Child') 'DAG dependency edges preserve case-sensitive source IDs'
 
 $bad = Copy-Eco $campaign
 $bad | Add-Member -NotePropertyName unapprovedCapability -NotePropertyValue $true
