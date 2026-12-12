@@ -371,3 +371,16 @@ The next existing gate is owner review of DGA-0.1R's decision register. DGA-GFX-
 DGA-0.1R #124 now has a complete read-only four-repository inventory: 380 recursive Git-tree entries / 294 blobs, 145 open PRs (124 draft), and 157 open issues. The exact evidence files are under `Docs/ECOSYSTEM-*`. DGA-0.1R remains DEFER until owner review of DEC-001–DEC-006. The existing DGA sequence and Engine #94 child gates are retained; no duplicate milestones are created.
 
 SharnouDevAgent remains an Engine-hosted subsystem. `SharnouEngine.exe` is the only required installed/launched product; IDE optional; local project access must work without GitHub authorization. Never request passwords, serial numbers, email addresses, API keys, access tokens or recovery codes.
+
+
+## 2026-12-12 — DGA-0.2 universal campaign milestone
+
+The universal portfolio-level milestone is tracked by Compiler issue #229. It owns the strict ecosystem manifest/schema, deterministic canonical serializer, dependency DAG and evidence-contract validator. It is not a replacement for the graphics campaign: PR #43 remains the DGA-GFX-0.2 specialized validator and is consumed through a typed adapter that must preserve all eleven GFX IDs, dependencies, path allowlists, Windows evidence, physical-GPU gates, owner decisions and hard stops.
+
+DGA-0.1R's DEC-001–DEC-004 owner dispositions have been recorded in the normative decision register. The product format and project-schema decisions are now fixed at the policy level, while their importers, cooking/transcoding, project migration and runtime implementation remain separately NOT QUALIFIED until actual outputs pass their acceptance gates.
+
+Current portfolio state:
+- DGA-0.1R #124: evidence captured and owner dispositions recorded; final evidence-PR review remains pending.
+- DGA-0.2 #229: OPEN / PLANNED / NOT STARTED; exact-head Windows validation required.
+- DGA-0.8 read-only planning/research may proceed once its DGA-0.2/#0.4/#0.5 contract prerequisites qualify; applying patches/tools remains blocked on DGA-0.6/#0.7.
+- DGA-0.8R remains issue #227.
