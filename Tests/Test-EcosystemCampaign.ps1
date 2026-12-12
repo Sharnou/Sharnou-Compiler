@@ -120,6 +120,10 @@ $schema = Read-EcosystemJsonFile -Path $schemaPath -MaximumBytes 524288
 # Independently review the DGA-0.1R artifact package carried by the base branch.
 $baselineRoot = $env:DGA_BASELINE_ROOT
 if ([string]::IsNullOrWhiteSpace($baselineRoot)) { $baselineRoot = $root }
+$baselineHeadSha = (& git -C $baselineRoot rev-parse HEAD).Trim()
+$baselineHeadExit = $LASTEXITCODE
+$expectedBaselineHeadSha = [string]$env:DGA_BASELINE_COMMIT_SHA
+Assert-Eco ($baselineHeadExit -eq 0 -and $baselineHeadSha -ceq $expectedBaselineHeadSha) 'DGA-0.1R baseline checkout is pinned to its exact immutable commit'
 $baselineIndexPath = Join-Path $baselineRoot 'Docs\ECOSYSTEM-BASELINE-2026-12.json'
 $baselineIndex = Read-EcosystemJsonFile -Path $baselineIndexPath -MaximumBytes 1048576
 $integrityEntries = @($baselineIndex.integrity.artifacts.PSObject.Properties)
@@ -179,6 +183,9 @@ $gfxSourceRoot = $env:DGA_GFX_SOURCE_ROOT
 $gfxSourceReady = -not [string]::IsNullOrWhiteSpace($gfxSourceRoot) -and (Test-Path -LiteralPath $gfxSourceRoot -PathType Container)
 Assert-Eco $gfxSourceReady 'exact PR #43 source checkout is present for independent adapter comparison'
 if ($gfxSourceReady) {
+    $gfxHeadSha = (& git -C $gfxSourceRoot rev-parse HEAD).Trim()
+    $gfxHeadExit = $LASTEXITCODE
+    Assert-Eco ($gfxHeadExit -eq 0 -and $gfxHeadSha -ceq $gfx.sourceHeadSha) 'GFX source checkout is pinned to the exact PR #43 commit'
     $gfxSourceManifestPath = Join-Path $gfxSourceRoot 'Projects\DevAgent\GfxCampaign.v1.json'
     $gfxSourceSchemaPath = Join-Path $gfxSourceRoot 'Schemas\DevAgent\GfxCampaign.v1.schema.json'
     $gfxSourceManifest = Read-EcosystemJsonFile -Path $gfxSourceManifestPath -MaximumBytes 1048576
