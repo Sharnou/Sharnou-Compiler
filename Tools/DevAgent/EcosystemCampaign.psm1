@@ -584,8 +584,11 @@ function Test-EcosystemEvidenceObject {
             $runHeadBranch = [string](Get-EcoProperty $workflowPayload 'head_branch' '')
             $runStatus = ([string](Get-EcoProperty $workflowPayload 'status' '')).ToLowerInvariant()
             $runConclusion = ([string](Get-EcoProperty $workflowPayload 'conclusion' '')).ToLowerInvariant()
-            $prHeadRepositoryName = [string](Get-EcoProperty (Get-EcoProperty $referencePayload 'head') 'repo' | ForEach-Object { Get-EcoProperty $_ 'full_name' })
-            $workflowHeadRepositoryName = [string](Get-EcoProperty $workflowPayload 'head_repository' | ForEach-Object { Get-EcoProperty $_ 'full_name' })
+            $prHeadObject = Get-EcoProperty $referencePayload 'head'
+            $prHeadRepository = Get-EcoProperty $prHeadObject 'repo'
+            $workflowHeadRepository = Get-EcoProperty $workflowPayload 'head_repository'
+            $prHeadRepositoryName = [string](Get-EcoProperty $prHeadRepository 'full_name' '')
+            $workflowHeadRepositoryName = [string](Get-EcoProperty $workflowHeadRepository 'full_name' '')
             if ([string]::IsNullOrWhiteSpace($workflowHeadRepositoryName) -or $workflowHeadRepositoryName -cne $prHeadRepositoryName) {
                 $workflowState = 'BLOCKED'
                 $null = $errors.Add('Workflow-run head repository differs from the PR head repository.')
@@ -836,7 +839,7 @@ function Get-EcosystemCampaignPlan {
                     $candidateExpectedHead = if ($scope -ceq 'gfx-campaign-v1') { $expectedHeadSha } else { '' }
                     $check = Test-EcosystemEvidenceObject -Evidence $candidate -ExpectedRepository $expectedRepository -ExpectedNumber $expectedNumber -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @((Get-EcoProperty $candidate 'requiredArtifacts' @())) -ExpectedHeadSha $candidateExpectedHead -RequireIndependentReview $true -RequireOwnerAcceptance $true
                     $null = $checks.Add($check)
-                    foreach ($message in $check.errors) { $null = $reasons.Add("$expectedRepository#$expectedNumber: $message") }
+                    foreach ($message in $check.errors) { $null = $reasons.Add("${expectedRepository}#${expectedNumber}: $message") }
                 }
                 if ($missingEvidence) {
                     $state = 'NOT_RUN'
