@@ -75,9 +75,9 @@ The adapter does not create a new universal copy of the GFX milestone campaign. 
 
 ## 6. Evidence contract and readiness
 
-Evidence records are evaluated against separately recorded expected PR reference fields. The expected-reference snapshot records its retrieval source, timestamp, API-response SHA-256, and HTTPS GitHub REST URL. The observed PR base/head branches and SHAs, tested commit, and tested head must match the expected values exactly.
+Evidence records are evaluated against separately recorded expected PR reference fields. The versioned evidence bundle carries two separate raw API response snapshots: the current pull-request response and the referenced Actions workflow-run response. Each snapshot includes its exact HTTPS API URL, resource identity, retrieval timestamp, raw UTF-8 response body, and declared SHA-256. The validator recomputes SHA-256 from the supplied response-body bytes, parses the payload, checks its resource identity, and compares the PR base/head refs and SHAs, workflow head SHA, tested commit, and tested head. It performs no network reads itself; the later DGA-0.4 read-only adapter is the planned provider for live snapshots.
 
-A qualifying evidence record also requires a successful workflow run, complete non-zero test totals with zero failures and zero skipped tests, every required artifact downloaded and digest-verified, an independent review report bound to the same exact head where required, and explicit owner acceptance bound to that same head.
+A qualifying evidence record also requires a successful workflow run bound to the same exact head, complete non-zero test totals with zero failures and zero skipped tests, required artifact receipt fields with matching SHA-256 declarations, an independent review report bound to the same exact head where required, and explicit owner acceptance bound to that same head. DGA-0.2 checks the artifact receipt envelope; actual artifact download and hashing of payload bytes remain a DGA-0.4 read-only adapter responsibility and cannot be inferred from self-reported digest fields.
 
 The validator distinguishes:
 
