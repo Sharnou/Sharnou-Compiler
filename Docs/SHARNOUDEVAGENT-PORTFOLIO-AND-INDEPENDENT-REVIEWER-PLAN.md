@@ -233,7 +233,7 @@ The existing DGA sequence is retained; do not create duplicate issues for it. Th
 
 | Order | Existing milestone | Primary output | Current state / gate |
 |---|---|---|---|
-| 0 | DGA-0.1R #124 | Four-repository exact baseline, contract graph, capability/evidence truth matrix and owner decision register | READY FOR READ-ONLY AUDIT; not accepted; owner review required |
+| 0 | DGA-0.1R #124 | Four-repository exact baseline, contract graph, capability/evidence truth matrix and owner decision register | IN PROGRESS; partial Honour War/FileFormats evidence captured; full census and owner decisions pending |
 | 1 | DGA-0.2 | Deterministic campaign schema/DAG/evidence validator | Planned in #14 / campaign PR #42; execution follows #124 |
 | 2 | DGA-0.3 | Durable append-only task journal, checkpoints and forced-restart recovery | Planned; not implemented/qualified |
 | 3 | DGA-0.4 | Native read-only GitHub repository/PR/Actions/artifact adapter | Planned; not implemented/qualified |
