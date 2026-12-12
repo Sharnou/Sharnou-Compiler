@@ -172,7 +172,13 @@ Assert-Eco ((ConvertTo-EcosystemCanonicalJson $gfx.sourceContinuousImprovementPo
 $sourceWindows = @($gfx.sourceManifestSnapshot.milestones | Where-Object { $_.requiresRealWindowsRuntimeEvidence }).Count
 $sourceGpu = @($gfx.sourceManifestSnapshot.milestones | Where-Object { $_.requiresPhysicalGpuEvidence }).Count
 $sourcePathRecords = @($gfx.sourceManifestSnapshot.milestones | Where-Object { @($_.allowedPaths).Count -gt 0 }).Count
-$sourceOwnerRecords = @($gfx.sourceManifestSnapshot.milestones | Where-Object { $null -ne $_.PSObject.Properties['requiredOwnerDecisions'] }).Count
+$sourceOwnerRecords = @($gfx.sourceManifestSnapshot.milestones | Where-Object {
+    if ($_ -is [System.Collections.IDictionary]) {
+        @($_.Keys | Where-Object { [string]$_ -ceq 'requiredOwnerDecisions' }).Count -gt 0
+    } else {
+        $null -ne $_.PSObject.Properties['requiredOwnerDecisions']
+    }
+}).Count
 Assert-Eco ($sourceWindows -gt 0) 'GFX exact-Windows evidence gates are preserved'
 Assert-Eco ($sourceGpu -gt 0) 'GFX physical-GPU evidence gates are preserved'
 Assert-Eco ($sourcePathRecords -eq 11) 'allowed-path constraints exist for all eleven GFX milestones'
