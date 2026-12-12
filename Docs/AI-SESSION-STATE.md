@@ -1412,3 +1412,14 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Privacy requirement: never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values. Local work is offline-capable and does not require GitHub authorization. GitHub is optional.
 - Engine-hosted product rule: SharnouEngine.exe is the only required installed/launched application; SharnouDevAgent is an Engine-hosted subsystem; Sharnou-IDE is optional.
 - **DGA-0.1R = EVIDENCE CAPTURED / DEFER—OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED.** The remaining review is DEC-001–DEC-006 in the decision register. Do not duplicate milestones.
+
+
+### DGA-0.1R audit evidence and owner-review gate — 2026-12-12
+- Four current default refs and full recursive trees captured (380 tree entries / 294 blobs; no tree response truncated).
+- Full paginated open work register captured: 145 open PRs (124 draft) and 157 open issues.
+- Evidence docs: `Docs/ECOSYSTEM-BASELINE-2026-12.md`, `Docs/ECOSYSTEM-DECISIONS-2026-12.md`, `Docs/ECOSYSTEM-BASELINE-2026-12.json`, `Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json`, `Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json`.
+- **Disposition:** technical evidence capture complete; DGA-0.1R remains DEFER / OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED.
+- Next action: owner review DEC-001–DEC-006. DGA-GFX-0.2 PR #43 remains the existing validator candidate; do not create a duplicate.
+- Product host is `SharnouEngine.exe`; DevAgent/REA are Engine-hosted; IDE optional. Local workspace is independent of GitHub auth.
+- No password, serial number, email address, API key, token or recovery code is required or to be requested.
+- Current Compiler default run #47584529189 failed at encoding validation before tests; zero compiler tests executed. IDE/Engine/Honour War runs were policy/stack-only.
