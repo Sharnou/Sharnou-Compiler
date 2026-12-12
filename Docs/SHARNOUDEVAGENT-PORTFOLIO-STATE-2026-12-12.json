@@ -299,7 +299,7 @@
   "next_action": {
     "milestone": "DGA-0.2",
     "existing_issue": "Sharnou/Sharnou-Compiler#229",
-    "operation": "Implement the universal campaign serializer and validators against the new EcosystemCampaign.v1 manifest/schema. Preserve DGA-GFX-0.2 PR #43 as the specialized adapter. First finish PR #228 evidence review; then exact-head Windows PowerShell 5.1 qualification.",
+    "operation": "Implement the universal campaign serializer and validators against the new EcosystemCampaign.v1 manifest/schema. Preserve DGA-GFX-0.2 PR #43 as the specialized adapter. First finish PR #228 evidence review; then exact-head PowerShell Core 7.7.1 qualification.",
     "owner_decisions_required": [
       "DEC-006 remains an engineering proof gate and must follow #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76."
     ],
