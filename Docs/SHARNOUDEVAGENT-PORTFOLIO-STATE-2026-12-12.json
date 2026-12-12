@@ -59,7 +59,7 @@
         "tracked_blob_files": 29,
         "open_pull_requests": 128,
         "draft_pull_requests": 115,
-        "open_issues": 79,
+        "open_issues": 80,
         "branches": 158,
         "published_releases": 1,
         "default_branch_workflow_runs": 20
@@ -431,7 +431,7 @@
       "tracked_blob_files": 294,
       "open_pull_requests": 145,
       "draft_pull_requests": 124,
-      "open_issues": 159,
+      "open_issues": 160,
       "observed_branches": 223,
       "published_releases": 1,
       "default_branch_workflow_runs": 80,
@@ -442,14 +442,16 @@
     "evidence_capture_complete": true,
     "owner_review_complete": false,
     "evidence_artifacts": {
-      "report_git_blob_sha": "ef3a58f61e36ef1bb1f139a831cd121de63fa0cd",
-      "report_sha256": "2d0b099c5e68c91d6bce067c6ff085d6344c5283b125fb1e861a9a7ed9abcdaa",
+      "report_git_blob_sha": "1f90d5a8ee02ea496753d6950efb70f4499519dd",
+      "report_sha256": null,
       "decision_register_sha256": "059448d47aad862b1cfa62f2672c8e6dcf3a8bd015c5be8f5368fff1dd57efed",
       "tree_inventory_sha256": "8e686c3891d7e4775b7cf312de892db301a6d5b4ad01f4e6d2ffa8a28fc758d7",
-      "remote_inventory_sha256": "ee826bde22c0bdc1f73e7fd276944cb71ca6e629f491b7e8463094708d44e9eb",
+      "remote_inventory_sha256": null,
       "campaign_manifest_sha256": "e9c81442c4edff5d8f82a9f8c095dc4d64ea1b1db053b80e39cc0e3d25f2f53e",
       "campaign_schema_sha256": "f48bc7bf33b8a231e033be39c10302a2592003286f8642828b5ab9457944fed8",
-      "campaign_migration_map_sha256": "35d4cdf4af500ecdf703f8753a5ddc851d3721a80845c1a8d7f36015138fabc5"
+      "campaign_migration_map_sha256": "35d4cdf4af500ecdf703f8753a5ddc851d3721a80845c1a8d7f36015138fabc5",
+      "remote_inventory_git_blob_sha": "234f00d8a0d29806de89e4aaa6626906f2d26156",
+      "post_refresh_sha256_status": "NOT_RECALCULATED_AFTER_POST_CREATION_REFRESH"
     },
     "evidence_limits": [
       "Eight selected workflow runs returned zero artifacts; no binary artifact payload was downloaded or independently hashed.",
@@ -472,14 +474,19 @@
       "Projects/DevAgent/EcosystemCampaign.v1.json",
       "Schemas/DevAgent/EcosystemCampaign.v1.schema.json",
       "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md"
-    ]
+    ],
+    "post_creation_issue_refresh": {
+      "issue": 229,
+      "open_issue_total": 160,
+      "previous_snapshot_total": 159
+    }
   },
   "audit_totals": {
     "tree_entries": 380,
     "tracked_blob_files": 294,
     "open_pull_requests": 145,
     "draft_pull_requests": 124,
-    "open_issues": 159,
+    "open_issues": 160,
     "observed_branches": 223,
     "published_releases": 1,
     "default_branch_workflow_runs": 80,
