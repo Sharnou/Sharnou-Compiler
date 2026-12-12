@@ -1400,3 +1400,15 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - At this Honour War head, README blob `f36e31dca601fb7ed33e1890963b73703ffde912` describes glTF/GLB + KTX2 for 3D runtime assets; `SHARNOU_ENGINE_MIGRATION.md` blob `85e43838c9629c1492fb6beda7456d34cc81278f` rejects glTF/GLB/KTX2 from runtime delivery; `ART_PIPELINE.md` blob `9702d9c58de4bfc887cf2d277acb1257085421ef` also rejects them and conflicts with README on FBX/OBJ intake/generation.
 - This confirms a live owner-decision-required conflict; no asset policy was changed. A detailed evidence comment was added to DGA-0.1R #124.
 - DGA-0.1R remains IN PROGRESS / NOT ACCEPTED: full four-repository tracked-tree, open-PR/issue, interface and evidence inventory and owner review remain outstanding.
+
+
+## 2026-12-12 — DGA-0.1R four-repository inventory captured
+
+- The read-only audit pinned Compiler `a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3`, IDE `ae596680806e7534feddd0889150874fb32fee49`, Engine `4102ae293b1e9fa2c44e271c3f3b4f425603e924`, Honour War `6608c5607e187f05b39b198eeb595c2e89af595b`.
+- Complete recursive Git trees were captured without truncation: 380 entries / 294 blob files. Complete paginated open remote inventory: 145 open PRs (124 draft) and 157 open issues.
+- Evidence files: `Docs/ECOSYSTEM-BASELINE-2026-12.md`, `Docs/ECOSYSTEM-DECISIONS-2026-12.md`, `Docs/ECOSYSTEM-BASELINE-2026-12.json`, `Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json`, `Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json`.
+- Confirmed contract findings: FileFormats mirrors identical; downstream Honour War asset conflicts; IDE SPP v1 versus Honour War project v2; legacy IDE-exclusive statements conflict with Engine #94 direct Engine launch/optional IDE; C++ Engine build route is incompatible with pinned Stage0 Sharnou bootstrap.
+- Default Compiler run 47584529189 failed at source-encoding validation before compiler tests; zero compiler cases executed. IDE, Engine and Honour War default runs are policy/stack checks only.
+- Privacy requirement: never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values. Local work is offline-capable and does not require GitHub authorization. GitHub is optional.
+- Engine-hosted product rule: SharnouEngine.exe is the only required installed/launched application; SharnouDevAgent is an Engine-hosted subsystem; Sharnou-IDE is optional.
+- **DGA-0.1R = EVIDENCE CAPTURED / DEFER—OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED.** The remaining review is DEC-001–DEC-006 in the decision register. Do not duplicate milestones.
