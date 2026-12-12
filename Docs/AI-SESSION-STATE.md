@@ -1445,3 +1445,15 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - No source code, build file, asset, workflow or default branch was modified. No workflow was dispatched; no build, test, native runtime or GPU claim was made. PR #228 remains documentation/evidence-only and CI is NOT RUN.
 - The next decision gate is the owner review in #124. After that, continue the existing DGA-0.2 -> DGA-1.0 sequence and independent #227 reviewer track without duplicating IDs. The Engine product proof sequence #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76 is unchanged.
 - No password, serial number, email address, signup, API key, access token, recovery code or other personal/secret value is needed or to be requested. Local workspace use is offline-capable and does not require GitHub authorization.
+
+
+## 2026-12-12 — branch, release and artifact evidence finalization
+
+- Complete branch enumeration: Compiler 158, IDE 6, Engine 56, Honour War 3; total 223 current branch refs with their tip commit SHAs.
+- Published releases: Compiler has one published release (`v0.2.0-R25-R4`); IDE, Engine and Honour War have no published release records.
+- Default-branch workflow metadata: latest 20 runs recorded per repository (80 records total).
+- Eight selected baseline and DGA-GFX candidate runs were queried for artifacts; every run returned zero artifacts. No artifact IDs/digests or downloadable binary payload exist for those selected runs.
+- Every open PR retains exact base/head refs and SHAs. A full ahead/behind comparison was not run for all 145 PRs; no ancestry or mergeability claim is inferred.
+- Final baseline report SHA-256: `738aad792a14f1646ec26a98ef4ac64e861daa7d2f9e39c64503d573a132cdc2`. Hashes for the decision register, tree inventory and refreshed remote inventory are in `Docs/ECOSYSTEM-BASELINE-2026-12.json`; Git blob SHAs are recorded separately.
+- These limitations are explicit: the inventory is comprehensive for the captured repository trees, open issue/PR pages, branch refs, release records and bounded latest-run metadata, while the selected workflow artifacts are unavailable and full PR ancestry deltas remain NOT COMPUTED.
+- DGA-0.1R overall remains DEFER / OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED; owner review is still required. No code, CI, build or runtime was executed.
