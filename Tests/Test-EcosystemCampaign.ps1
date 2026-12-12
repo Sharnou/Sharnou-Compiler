@@ -127,9 +127,9 @@ foreach ($entry in $integrityEntries) {
         $bytes = [System.IO.File]::ReadAllBytes($fullPath)
         $sha256 = (Get-FileHash -LiteralPath $fullPath -Algorithm SHA256).Hash.ToLowerInvariant()
         $gitBlobSha = Get-EcosystemGitBlobSha1 -Bytes $bytes
-        Assert-Eco ($bytes.Length -eq [int]$expected.utf8_byte_length) ("DGA-0.1R artifact byte length matches index: " + $relativePath)
-        Assert-Eco ($sha256 -ceq [string]$expected.sha256) ("DGA-0.1R artifact SHA-256 independently matches index: " + $relativePath)
-        Assert-Eco ($gitBlobSha -ceq [string]$expected.git_blob_sha) ("DGA-0.1R artifact Git blob SHA-1 matches index: " + $relativePath)
+        Assert-Eco ($bytes.Length -eq [int]$expected.utf8_byte_length) ("DGA-0.1R artifact byte length: " + $relativePath + " actual=" + $bytes.Length + " expected=" + $expected.utf8_byte_length)
+        Assert-Eco ($sha256 -ceq [string]$expected.sha256) ("DGA-0.1R artifact SHA-256: " + $relativePath + " actual=" + $sha256 + " expected=" + $expected.sha256)
+        Assert-Eco ($gitBlobSha -ceq [string]$expected.git_blob_sha) ("DGA-0.1R artifact Git blob SHA-1: " + $relativePath + " actual=" + $gitBlobSha + " expected=" + $expected.git_blob_sha)
     }
 }
 $remoteInventory = Read-EcosystemJsonFile -Path (Join-Path $root 'Docs\ECOSYSTEM-REMOTE-INVENTORY-2026-12.json') -MaximumBytes 4194304
