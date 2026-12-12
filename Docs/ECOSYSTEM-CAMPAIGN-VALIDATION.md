@@ -42,7 +42,8 @@ The canonical serializer applies these rules:
 - Output is compact JSON followed by one LF byte.
 - UTF-8 output is encoded without a BOM.
 - Serialization followed by parse and serialization must produce identical bytes.
-- Input is size-bounded, rejects UTF-8 BOMs, rejects malformed UTF-8, and rejects malformed JSON.
+- Input is size-bounded, rejects UTF-8 BOMs, rejects malformed UTF-8, rejects malformed JSON, rejects duplicate decoded object-property names before map materialization, and rejects non-standard JSON comments and trailing commas.
+- The same strict byte parser is used for both local evidence/campaign files and raw PR/Actions API response bodies; duplicate-key handling cannot silently select a last value.
 
 Git blob SHA-1 calculation is implemented separately from artifact SHA-256 verification. The two digest types are not interchangeable.
 

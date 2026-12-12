@@ -330,6 +330,30 @@ Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $campaign -Schema $badSchem
 $malformedCaught = $false
 try { $null = ConvertFrom-EcosystemJsonBytes -Bytes ([System.Text.Encoding]::UTF8.GetBytes('{')) } catch { $malformedCaught = $true }
 Assert-Eco $malformedCaught 'reject malformed JSON'
+$duplicatePropertyCaught = $false
+try {
+    $duplicateJson = '{"id":"first","id":"second"}'
+    $null = ConvertFrom-EcosystemJsonBytes -Bytes ([System.Text.Encoding]::UTF8.GetBytes($duplicateJson)) -Label 'duplicate property fixture'
+} catch { $duplicatePropertyCaught = $_.Exception.Message -like '*Duplicate JSON property*' }
+Assert-Eco $duplicatePropertyCaught 'reject exact duplicate JSON property names before map materialization'
+$nestedDuplicatePropertyCaught = $false
+try {
+    $nestedDuplicateJson = '{"outer":{"value":1,"value":2}}'
+    $null = ConvertFrom-EcosystemJsonBytes -Bytes ([System.Text.Encoding]::UTF8.GetBytes($nestedDuplicateJson)) -Label 'nested duplicate property fixture'
+} catch { $nestedDuplicatePropertyCaught = $_.Exception.Message -like '*Duplicate JSON property*' }
+Assert-Eco $nestedDuplicatePropertyCaught 'reject duplicate property names at nested object depth'
+$commentJsonCaught = $false
+try {
+    $commentJson = '{"value":1/* comments are not RFC JSON */}'
+    $null = ConvertFrom-EcosystemJsonBytes -Bytes ([System.Text.Encoding]::UTF8.GetBytes($commentJson)) -Label 'comment fixture'
+} catch { $commentJsonCaught = $true }
+Assert-Eco $commentJsonCaught 'reject non-standard JSON comments'
+$trailingCommaCaught = $false
+try {
+    $trailingCommaJson = '{"value":1,}'
+    $null = ConvertFrom-EcosystemJsonBytes -Bytes ([System.Text.Encoding]::UTF8.GetBytes($trailingCommaJson)) -Label 'trailing comma fixture'
+} catch { $trailingCommaCaught = $true }
+Assert-Eco $trailingCommaCaught 'reject non-standard JSON trailing commas'
 $utf8Caught = $false
 try { $null = ConvertFrom-EcosystemJsonBytes -Bytes ([byte[]](0xC3,0x28)) } catch { $utf8Caught = $true }
 Assert-Eco $utf8Caught 'reject malformed UTF-8 instead of replacing invalid bytes'
@@ -411,6 +435,11 @@ Assert-Eco ($incompleteSequencePlan.milestones[0].state -eq 'INCONCLUSIVE') 'do 
 
 $refSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $referenceSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -SnapshotKind 'pull_request'
 Assert-Eco ($refSnapshotResult.valid -and $refSnapshotResult.responseSha256 -eq $referenceSnapshot.responseSha256) 'independently recompute the raw GitHub PR API response SHA-256'
+$duplicateApiSnapshot = Copy-Eco $referenceSnapshot
+$duplicateApiSnapshot.responseBody = '{"number":228,"number":228}'
+$duplicateApiSnapshot.responseSha256 = Get-TestSha256 $duplicateApiSnapshot.responseBody
+$duplicateApiCheck = Get-EcoVerifiedApiSnapshot -Snapshot $duplicateApiSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -SnapshotKind 'pull_request'
+Assert-Eco (-not $duplicateApiCheck.valid -and (@($duplicateApiCheck.errors | Where-Object { $_ -like '*Duplicate JSON property*' }).Count -gt 0)) 'reject duplicate properties in raw GitHub API response snapshots'
 $writeMethodSnapshot = Copy-Eco $referenceSnapshot
 $writeMethodSnapshot.httpMethod = 'POST'
 $writeMethod = Get-EcoVerifiedApiSnapshot -Snapshot $writeMethodSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -SnapshotKind 'pull_request'
