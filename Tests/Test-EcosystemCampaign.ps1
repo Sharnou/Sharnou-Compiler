@@ -1,0 +1,255 @@
+[CmdletBinding()]
+param()
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version 2.0
+
+$root = Split-Path -Parent $PSScriptRoot
+Import-Module (Join-Path $root 'Tools\DevAgent\EcosystemCampaign.psm1') -Force
+$script:Passed = 0
+$script:Failed = 0
+$script:Failures = New-Object System.Collections.ArrayList
+
+function Assert-Eco {
+    param([bool]$Condition,[string]$Name)
+    if ($Condition) {
+        $script:Passed++
+        Write-Host "PASS: $Name"
+    } else {
+        $script:Failed++
+        $null = $script:Failures.Add($Name)
+        Write-Host "FAIL: $Name"
+    }
+}
+function Copy-Eco {
+    param([object]$Value)
+    return (ConvertFrom-Json -InputObject (ConvertTo-EcosystemCanonicalJson $Value) -ErrorAction Stop)
+}
+function New-EcoEvidence {
+    param([string]$Repository='Sharnou/Sharnou-Compiler',[int]$Number=228)
+    $baseSha = 'a' * 40
+    $headSha = 'b' * 40
+    return [pscustomobject][ordered]@{
+        schemaVersion = 'sharnou.devagent.ecosystem-pr-evidence/1'
+        repository = $Repository
+        number = $Number
+        state = 'open'
+        draft = $true
+        merged = $false
+        baseBranch = 'Sharnou-Compiler'
+        baseSha = $baseSha
+        headBranch = 'devagent/fixture'
+        headSha = $headSha
+        commitSha = $headSha
+        testedHeadSha = $headSha
+        workflowRunId = 987654321
+        workflowConclusion = 'success'
+        testTotals = [pscustomobject][ordered]@{ passed=42; failed=0; skipped=0; total=42 }
+        artifacts = @(
+            [pscustomobject][ordered]@{
+                name = 'ecosystem-test-results'
+                downloadState = 'DOWNLOADED'
+                sha256 = ('c' * 64)
+                verifiedSha256 = ('c' * 64)
+            }
+        )
+        independentReview = [pscustomobject][ordered]@{
+            status = 'PASS'
+            reviewedHeadSha = $headSha
+            reportSha256 = ('d' * 64)
+            verifiedReportSha256 = ('d' * 64)
+        }
+        ownerAcceptance = [pscustomobject][ordered]@{
+            status = 'RECORDED'
+            acceptedHeadSha = $headSha
+            sourceRecordUrl = 'https://github.com/Sharnou/Sharnou-Compiler/issues/229'
+        }
+        expectedBaseBranch = 'Sharnou-Compiler'
+        expectedHeadBranch = 'devagent/fixture'
+        expectedHeadSha = $headSha
+        expectedBaseSha = $baseSha
+        requiredArtifacts = @('ecosystem-test-results')
+    }
+}
+
+$manifestPath = Join-Path $root 'Projects\DevAgent\EcosystemCampaign.v1.json'
+$schemaPath = Join-Path $root 'Schemas\DevAgent\EcosystemCampaign.v1.schema.json'
+$campaign = Read-EcosystemJsonFile -Path $manifestPath -MaximumBytes 1048576
+$schema = Read-EcosystemJsonFile -Path $schemaPath -MaximumBytes 524288
+
+$schemaResult = Test-EcosystemJsonSchema -Instance $campaign -Schema $schema
+$validation = Test-EcosystemCampaignObject -Campaign $campaign -Schema $schema
+Assert-Eco $schemaResult.valid 'universal manifest satisfies the implemented JSON Schema 2020-12 vocabulary subset'
+Assert-Eco $validation.valid 'universal campaign and cross-contract invariants pass'
+if (-not $validation.valid) { foreach ($message in $validation.errors) { Write-Host "VALIDATION DETAIL: $message" } }
+Assert-Eco ($validation.milestoneCount -eq 34) 'combined graph includes eleven DGA, eleven GFX, six Pixel Art and six Hybrid 2.5D milestones'
+Assert-Eco ($validation.dgaMilestoneCount -eq 11) 'existing DGA milestone inventory is retained without duplication'
+Assert-Eco ($validation.workloadMilestoneCount -eq 23) 'existing workload milestone inventory is retained without duplication'
+Assert-Eco $validation.gfxAdapter.valid 'typed GFX adapter validates its embedded source manifest and schema snapshots'
+Assert-Eco ($validation.gfxAdapter.milestoneCount -eq 11) 'GFX adapter retains all eleven specialized milestone IDs'
+Assert-Eco $validation.gfxAdapter.sourceManifestSchemaValid 'embedded GFX manifest validates against its pinned source schema'
+Assert-Eco ($validation.gfxAdapter.liveSourceReFetch -eq 'NOT_RUN') 'adapter report does not claim a live source re-fetch'
+Assert-Eco ($validation.gfxAdapter.sourceSchemaStandardsExecution -eq 'NOT_RUN') 'adapter report does not claim an external meta-schema engine run'
+
+$gfx = @($campaign.workloadAdapters | Where-Object { $_.adapterId -eq 'gfx-campaign-v1' })[0]
+$gfxIds = @($gfx.sourceManifestSnapshot.milestones | ForEach-Object { $_.id })
+Assert-Eco (($gfxIds -join ',') -eq 'GFX-0.1,GFX-0.2,GFX-0.3,GFX-0.4,GFX-0.5,GFX-0.6,GFX-A.1,GFX-A.2,GFX-A.3,GFX-0.7,GFX-0.8') 'GFX original order and all IDs are preserved'
+Assert-Eco (($gfx.sourceMilestoneIds -join ',') -eq ($gfxIds -join ',')) 'typed adapter ID index matches the embedded source manifest'
+Assert-Eco ($gfx.preserveSourceDependencies -and $gfx.preserveAllowedPaths -and $gfx.preservePhysicalGpuGates -and $gfx.preserveOwnerDecisionGates -and $gfx.preserveHardStops) 'all specialized GFX preservation switches remain mandatory'
+Assert-Eco ((ConvertTo-EcosystemCanonicalJson $gfx.sourceContinuousImprovementPolicy) -ceq (ConvertTo-EcosystemCanonicalJson $gfx.sourceManifestSnapshot.continuousImprovement)) 'GFX continuous-improvement policy is preserved deterministically'
+$sourceWindows = @($gfx.sourceManifestSnapshot.milestones | Where-Object { $_.requiresRealWindowsRuntimeEvidence }).Count
+$sourceGpu = @($gfx.sourceManifestSnapshot.milestones | Where-Object { $_.requiresPhysicalGpuEvidence }).Count
+$sourcePathRecords = @($gfx.sourceManifestSnapshot.milestones | Where-Object { @($_.allowedPaths).Count -gt 0 }).Count
+$sourceOwnerRecords = @($gfx.sourceManifestSnapshot.milestones | Where-Object { $null -ne $_.PSObject.Properties['requiredOwnerDecisions'] }).Count
+Assert-Eco ($sourceWindows -gt 0) 'GFX exact-Windows evidence gates are preserved'
+Assert-Eco ($sourceGpu -gt 0) 'GFX physical-GPU evidence gates are preserved'
+Assert-Eco ($sourcePathRecords -eq 11) 'allowed-path constraints exist for all eleven GFX milestones'
+Assert-Eco ($sourceOwnerRecords -eq 11) 'owner-decision gate fields exist for all eleven GFX milestones'
+Assert-Eco (($campaign.workloadAdapters | Where-Object { $_.adapterId -eq 'pixel-art-engine-v1' }).milestones.Count -eq 6) 'Pixel Art remains a separate six-milestone adapter'
+Assert-Eco (($campaign.workloadAdapters | Where-Object { $_.adapterId -eq 'hybrid-25d-engine-v1' }).milestones.Count -eq 6) 'Hybrid 2.5D remains a separate six-milestone adapter'
+
+$canonical1 = ConvertTo-EcosystemCanonicalJson $campaign
+$canonical2 = ConvertTo-EcosystemCanonicalJson (ConvertFrom-Json -InputObject $canonical1 -ErrorAction Stop)
+$cr = [string][char]13
+Assert-Eco ($canonical1 -ceq $canonical2) 'canonical serialize/parse/serialize is idempotent'
+Assert-Eco (-not $canonical1.Contains($cr)) 'canonical JSON uses LF line endings only'
+$canonicalBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($canonical1)
+Assert-Eco (-not ($canonicalBytes.Length -ge 3 -and $canonicalBytes[0] -eq 0xEF -and $canonicalBytes[1] -eq 0xBB -and $canonicalBytes[2] -eq 0xBF)) 'canonical JSON is UTF-8 without BOM'
+Assert-Eco ((Get-EcosystemGitBlobSha1 -Bytes ([System.Text.Encoding]::UTF8.GetBytes(('hello' + [string][char]10)))) -ceq 'ce013625030ba8dba906f756967f9e9ca394464a') 'Git blob SHA-1 helper matches a known Git object vector'
+
+$bad = Copy-Eco $campaign
+$bad.milestones[1].id = 'DGA-0.1R'
+Assert-Eco (-not (Test-EcosystemCampaignObject -Campaign $bad -Schema $schema).valid) 'reject duplicate milestone IDs'
+$bad = Copy-Eco $campaign
+$bad.milestones[1].dependsOn = @('DGA-0.1R','DGA-0.1R')
+Assert-Eco (-not (Test-EcosystemCampaignObject -Campaign $bad -Schema $schema).valid) 'reject duplicate dependency edges'
+$bad = Copy-Eco $campaign
+$bad.milestones[1].dependsOn = @('DGA-9.9')
+Assert-Eco (-not (Test-EcosystemCampaignObject -Campaign $bad -Schema $schema).valid) 'reject dangling dependencies'
+$bad = Copy-Eco $campaign
+$bad.milestones[1].dependsOn = @('DGA-0.2')
+Assert-Eco (-not (Test-EcosystemCampaignObject -Campaign $bad -Schema $schema).valid) 'reject self-dependencies'
+$bad = Copy-Eco $campaign
+$bad.milestones[0].dependsOn = @('DGA-0.2')
+Assert-Eco (-not (Test-EcosystemCampaignObject -Campaign $bad -Schema $schema).valid) 'reject dependency cycles'
+$disconnected = @(
+    [pscustomobject]@{ id='Z-ROOT'; dependsOn=@() },
+    [pscustomobject]@{ id='B-ROOT'; dependsOn=@() },
+    [pscustomobject]@{ id='A-ROOT'; dependsOn=@() }
+)
+$disconnectedResult = Get-EcosystemTopologicalOrder -Nodes $disconnected
+Assert-Eco ($disconnectedResult.valid -and ($disconnectedResult.topologicalOrder -join ',') -eq 'A-ROOT,B-ROOT,Z-ROOT') 'disconnected roots receive stable ordinal tie-breaking'
+$badNodes = @(
+    [pscustomobject]@{ id='A'; dependsOn=@('B') },
+    [pscustomobject]@{ id='B'; dependsOn=@('A') }
+)
+Assert-Eco (-not (Get-EcosystemTopologicalOrder -Nodes $badNodes).valid) 'standalone DAG validator rejects a seeded two-node cycle'
+
+$bad = Copy-Eco $campaign
+$bad.unapprovedCapability = $true
+Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $bad -Schema $schema).valid) 'reject unknown manifest properties'
+$bad = Copy-Eco $campaign
+$bad.milestones[1].status = 'ACCEPTED'
+Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $bad -Schema $schema).valid) 'reject invalid milestone enums'
+$bad = Copy-Eco $campaign
+$bad.workloadAdapters[0].sourceManifestSnapshot.milestones[0].allowedPaths[0] = '../../outside'
+Assert-Eco (-not (Test-EcosystemCampaignObject -Campaign $bad -Schema $schema).valid) 'reject unsafe paths using the pinned GFX schema'
+$bad = Copy-Eco $campaign
+$bad.milestones[0].title = 'X' * 241
+Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $bad -Schema $schema).valid) 'reject oversized bounded fields'
+$badSchema = Copy-Eco $schema
+$badSchema.unevaluatedProperties = $false
+Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $campaign -Schema $badSchema).valid) 'fail closed on an unsupported JSON Schema 2020-12 keyword'
+
+$malformedCaught = $false
+try { $null = ConvertFrom-EcosystemJsonBytes -Bytes ([System.Text.Encoding]::UTF8.GetBytes('{')) } catch { $malformedCaught = $true }
+Assert-Eco $malformedCaught 'reject malformed JSON'
+$utf8Caught = $false
+try { $null = ConvertFrom-EcosystemJsonBytes -Bytes ([byte[]](0xC3,0x28)) } catch { $utf8Caught = $true }
+Assert-Eco $utf8Caught 'reject malformed UTF-8 instead of replacing invalid bytes'
+$bomCaught = $false
+try { $null = ConvertFrom-EcosystemJsonBytes -Bytes ([byte[]](0xEF,0xBB,0xBF,0x7B,0x7D)) } catch { $bomCaught = $true }
+Assert-Eco $bomCaught 'reject UTF-8 BOM input'
+
+$plan = Get-EcosystemCampaignPlan -Campaign $campaign -Validation $validation
+$dgaBaseline = @($plan.milestones | Where-Object { $_.id -eq 'DGA-0.1R' })[0]
+$dga02 = @($plan.milestones | Where-Object { $_.id -eq 'DGA-0.2' })[0]
+Assert-Eco ($dgaBaseline.state -eq 'NOT_RUN') 'do not infer predecessor acceptance from its manifest declaration or open PR'
+Assert-Eco ($dga02.state -eq 'DEFERRED') 'defer DGA-0.2 acceptance while DGA-0.1R lacks exact-head acceptance evidence'
+Assert-Eco ($plan.acceptedMilestones.Count -eq 0) 'no milestone is reported ACCEPTED without evidence'
+Assert-Eco ($plan.executionState -eq 'DISABLED') 'campaign planner cannot activate process execution'
+
+$evidence = New-EcoEvidence
+$good = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -ExpectedBaseSha ('a' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco ($good.valid -and $good.status -eq 'ACCEPTED') 'complete seeded exact-head evidence satisfies the evidence contract'
+$badEvidence = Copy-Eco $evidence
+$badEvidence.headSha = 'e' * 40
+$stale = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -ExpectedBaseSha ('a' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $stale.valid -and $stale.status -eq 'STALE') 'reject stale PR heads'
+$badEvidence = Copy-Eco $evidence
+$badEvidence.commitSha = ''
+$missingCommit = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $missingCommit.valid -and $missingCommit.status -eq 'STALE') 'reject missing exact commit SHA'
+$badEvidence = Copy-Eco $evidence
+$badEvidence.baseBranch = 'unexpected-base'
+$baseMismatch = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $baseMismatch.valid -and $baseMismatch.status -eq 'BLOCKED') 'reject mismatched PR base branch'
+$badEvidence = Copy-Eco $evidence
+$badEvidence.headBranch = 'unexpected-head'
+$headBranchMismatch = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $headBranchMismatch.valid) 'reject mismatched PR head branch'
+$missingArtifact = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results','windows-runtime-capture')
+Assert-Eco (-not $missingArtifact.valid) 'reject missing required artifacts'
+$badEvidence = Copy-Eco $evidence
+$badEvidence.artifacts[0].verifiedSha256 = 'e' * 64
+$badDigest = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $badDigest.valid) 'reject mismatched artifact SHA-256 digest'
+$badEvidence = Copy-Eco $evidence
+$badEvidence.testTotals = $null
+$missingTotals = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $missingTotals.valid) 'reject missing test totals'
+$badEvidence = Copy-Eco $evidence
+$badEvidence.PSObject.Properties.Remove('independentReview')
+$missingReview = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $missingReview.valid) 'reject absent independent review'
+$badEvidence = Copy-Eco $evidence
+$badEvidence.PSObject.Properties.Remove('ownerAcceptance')
+$missingOwnerAcceptance = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $missingOwnerAcceptance.valid) 'reject absent explicit owner acceptance'
+$badEvidence = Copy-Eco $evidence
+$badEvidence.ownerAcceptance.acceptedHeadSha = 'f' * 40
+$wrongOwnerHead = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $wrongOwnerHead.valid) 'reject owner acceptance attached to a different head'
+$ownerReview = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results') -RequireOwnerAcceptance $false
+Assert-Eco ($ownerReview.valid -and $ownerReview.status -eq 'OWNER_REVIEW') 'technical evidence alone yields OWNER_REVIEW, never ACCEPTED'
+$badEvidence = Copy-Eco $evidence
+$badEvidence.workflowRunId = 0
+Assert-Eco (-not (Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')).valid) 'reject missing workflow run evidence'
+
+$moduleText = [System.IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\EcosystemCampaign.psm1'))
+$entryText = [System.IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\Invoke-EcosystemCampaign.ps1'))
+$forbidden = '(?i)\b(Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-RestMethod|Start-Job|cmd\.exe|powershell\.exe|pwsh\.exe)\b'
+Assert-Eco (-not [regex]::IsMatch($moduleText,$forbidden)) 'validator module contains no process, shell, job or network invocation'
+Assert-Eco (-not [regex]::IsMatch($entryText,$forbidden)) 'entry point contains no process, shell, job or network invocation'
+Assert-Eco ($entryText -match "executionState\s*=\s*'DISABLED'") 'entry point reports execution as disabled'
+Assert-Eco ($entryText -match "sideEffects\s*=\s*'NONE'") 'entry point declares no side effects'
+
+Write-Host ''
+Write-Host ("DGA-0.2 tests: {0} passed; {1} failed; {2} total." -f $script:Passed,$script:Failed,($script:Passed + $script:Failed))
+
+$summary = [pscustomobject][ordered]@{
+    schemaVersion = 'sharnou.devagent.ecosystem-test-summary/1'
+    campaignId = 'sharnou.portfolio'
+    testSuite = 'DGA-0.2'
+    passed = $script:Passed
+    failed = $script:Failed
+    total = ($script:Passed + $script:Failed)
+    result = $(if ($script:Failed -eq 0) { 'PASS' } else { 'FAIL' })
+    failures = @($script:Failures.ToArray())
+    runtime = 'WINDOWS_POWERSHELL_5_1_REQUIRED'
+}
+$summaryPath = Join-Path $env:TEMP 'DGA-0.2-TestSummary.json'
+$summaryBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((ConvertTo-EcosystemCanonicalJson $summary))
+[System.IO.File]::WriteAllBytes($summaryPath,$summaryBytes)
+
+if ($script:Failed -ne 0) { exit 1 }
+exit 0
