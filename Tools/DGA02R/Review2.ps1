@@ -566,11 +566,47 @@ $strictTests = $testText.Contains('reject exact duplicate JSON property names') 
     $testText.Contains('case-distinct JSON member names') -and
     $testText.Contains('reject non-standard JSON comments') -and
     $testText.Contains('reject non-standard JSON trailing commas')
+
+$evidenceStart = $moduleText.IndexOf('function Test-EcosystemEvidenceObject {',[System.StringComparison]::Ordinal)
+$evidenceEnd = $moduleText.IndexOf('function Test-EcosystemCampaignObject {',[System.StringComparison]::Ordinal)
+$evidenceSource = ''
+if ($evidenceStart -ge 0 -and $evidenceEnd -gt $evidenceStart) {
+    $evidenceSource = $moduleText.Substring($evidenceStart,$evidenceEnd - $evidenceStart)
+}
+$evidenceImplementationChecks = [ordered]@{
+    verifiesRawPrSnapshot = $evidenceSource.Contains('Get-EcoVerifiedApiSnapshot -Snapshot $ReferenceSnapshot')
+    verifiesRawWorkflowSnapshot = $evidenceSource.Contains('Get-EcoVerifiedApiSnapshot -Snapshot $WorkflowSnapshot')
+    validatesRepositoryAndPullRequest = $evidenceSource.Contains("Evidence repository identity mismatch.") -and $evidenceSource.Contains("Evidence PR number mismatch.")
+    bindsExactHeadAndBase = $evidenceSource.Contains('referenceHeadSha') -and $evidenceSource.Contains('referenceBaseSha') -and $evidenceSource.Contains('testedHeadSha')
+    bindsWorkflowIdAsInt64 = $evidenceSource.Contains("[long](Get-EcoProperty $Evidence 'workflowRunId' 0)")
+    bindsWorkflowHeadAndBranch = $evidenceSource.Contains('runHeadSha') -and $evidenceSource.Contains('runHeadBranch') -and $evidenceSource.Contains('head_repository')
+    validatesArtifactSha256 = $evidenceSource.Contains('verifiedSha256') -and $evidenceSource.Contains('RequiredArtifacts')
+    requiresHeadBoundIndependentReview = $evidenceSource.Contains('reviewedHeadSha') -and $evidenceSource.Contains('reportSha256') -and $evidenceSource.Contains('verifiedReportSha256')
+    refusesSelfReportedOwnerPromotion = $evidenceSource.Contains("status = 'OWNER_REVIEW'") -and $evidenceSource.Contains('Never promote') -and $evidenceSource.Contains('ownerAcceptancePending')
+    marksNetworkRetrievalBoundary = $evidenceSource.Contains("sourceRetrievalPerformed='NO_NETWORK_READS_IN_DGA_0_2'")
+}
+$evidenceTestLabels = @(
+    'validate technical PR/workflow evidence but retain OWNER_REVIEW until review and owner API provenance are verified',
+    'reject absent independent review',
+    'technical pass without owner acceptance remains OWNER_REVIEW',
+    'owner acceptance attached to a different head cannot qualify the current head',
+    'technical evidence alone yields OWNER_REVIEW, never ACCEPTED',
+    'reject workflow run whose exact head differs from the PR API head',
+    'missing independent PR API response snapshot never qualifies evidence',
+    'missing independent workflow API response remains INCONCLUSIVE'
+)
+$evidenceTestChecks = [ordered]@{}
+foreach ($label in $evidenceTestLabels) { $evidenceTestChecks[$label] = $testText.Contains($label) }
+$evidenceTrustValid = ($evidenceImplementationChecks.Values -notcontains $false) -and ($evidenceTestChecks.Values -notcontains $false)
 $parserCorpus = Test-StrictReaderCorpus
 $parserValid = ($parserCorpus.failed.Count -eq 0 -and $parserCorpus.passed -eq $parserCorpus.total)
 $parserDisposition = 'REVISE'
 if ($strictSource -and $strictTests -and $parserValid) { $parserDisposition = 'ACCEPT' }
 Add-Claim 'STRICT-JSON' $parserDisposition ('Independent strict JSON corpus passed ' + $parserCorpus.passed + ' of ' + $parserCorpus.total + ' cases.') 'Candidate parser code is not imported or executed by reviewer.'
+
+$evidenceDisposition = 'REVISE'
+if ($evidenceTrustValid) { $evidenceDisposition = 'ACCEPT' }
+Add-Claim 'EVIDENCE-TRUST' $evidenceDisposition 'Independently checked candidate evidence validator source predicates and adversarial assertions for exact repository/PR/head/workflow/artifact bindings, self-reported-review rejection and owner non-promotion.' 'Candidate evidence functions were inspected as source and not executed by the reviewer.'
 
 $schemaCorpus = Test-SchemaCorpus
 $schemaValid = ($schemaCorpus.failed.Count -eq 0 -and $schemaCorpus.passed -eq $schemaCorpus.total)
@@ -695,7 +731,24 @@ $hasMembers = $documents.ContainsKey($summaryName) -and $documents.ContainsKey($
 $summary = $null
 $campaignReport = $null
 $acceptedCount = -1
+$memberInventoryValid = $false
+$expectedMemberHashes = Get-Prop $manifest 'artifactMembers'
+$expectedMemberNames = @(Get-Names $expectedMemberHashes)
+$actualMemberNames = @($memberHashes.ToArray() | ForEach-Object { [string]$_.name })
+$memberInventoryValid = ($actualMemberNames.Count -eq $expectedMemberNames.Count)
+foreach ($memberName in $expectedMemberNames) {
+    $actual = @($memberHashes.ToArray() | Where-Object { $_.name -ceq $memberName })
+    $expectedHash = [string](Get-Prop $expectedMemberHashes $memberName '')
+    if ($actual.Count -ne 1 -or $actual[0].sha256 -cne $expectedHash) { $memberInventoryValid = $false }
+}
+foreach ($memberName in $actualMemberNames) {
+    if ($expectedMemberNames -cnotcontains $memberName) { $memberInventoryValid = $false }
+}
+$summary = $null
+$campaignReport = $null
+$acceptedCount = -1
 $artifactValid = $false
+$testSummaryValid = $false
 if ($hasMembers) {
     $summary = $documents[$summaryName]
     $campaignReport = $documents[$reportName]
@@ -705,11 +758,13 @@ if ($hasMembers) {
     $candidateHead = [string](Get-Prop $summary 'candidateHeadSha' '')
     $plan = Get-Prop $campaignReport 'plan'
     $acceptedCount = @((Get-Prop $plan 'acceptedMilestones' @())).Count
-    $artifactValid = $zipMatches -and $passed -gt 0 -and $failed -eq 0 -and $total -eq $passed -and
-        ((Get-Prop $summary 'result') -ceq 'PASS') -and ($candidateHead -ceq $targetSha) -and
+    $testSummaryValid = $passed -gt 0 -and $failed -eq 0 -and $total -eq $passed -and
+        ((Get-Prop $summary 'result') -ceq 'PASS') -and ($candidateHead -ceq $targetSha)
+    $artifactValid = $zipMatches -and $memberInventoryValid -and $testSummaryValid -and
         ((Get-Prop $campaignReport 'valid') -eq $true) -and
         ((Get-Prop $campaignReport 'executionState') -ceq 'DISABLED') -and ($acceptedCount -eq 0)
 }
+if (-not $memberInventoryValid) { Add-Finding 'ZIP-MEMBERS' 'BLOCKER' 'Actual ZIP member set or one or more member SHA-256 digests differ from the independently pinned manifest.' }
 if (-not $artifactValid) { Add-Finding 'ZIP-CONTENT' 'BLOCKER' 'Artifact test summary/report failed exact-head integrity checks.' }
 
 $runPath = Join-Path $inputRoot 'workflow-run.json'
@@ -789,6 +844,8 @@ $report = [pscustomobject][ordered]@{
         artifactId = [long](Get-Prop $manifest 'artifactId')
         artifactZipSha256 = $zipSha
         artifactDigestMatches = $zipMatches
+        artifactMembersMatchPinned = $memberInventoryValid
+        testSummaryMatchesPinned = $testSummaryValid
         artifactMembers = @($memberHashes.ToArray())
         testPassed = $(if ($hasMembers) { [int](Get-Prop $summary 'passed' 0) } else { 0 })
         testFailed = $(if ($hasMembers) { [int](Get-Prop $summary 'failed' -1) } else { -1 })
@@ -816,6 +873,11 @@ $report = [pscustomobject][ordered]@{
         topologicalOrder = @($order.ToArray())
         gfxManifestGitBlobSha1 = $manifestBlob
         gfxSchemaGitBlobSha1 = $schemaBlob
+        evidenceTrust = [pscustomobject][ordered]@{
+            valid = $evidenceTrustValid
+            implementationChecks = $evidenceImplementationChecks
+            testChecks = $evidenceTestChecks
+        }
     }
     claims = @($script:Claims.ToArray())
     findings = @($script:Findings.ToArray())
