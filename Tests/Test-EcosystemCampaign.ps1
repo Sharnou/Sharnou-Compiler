@@ -217,6 +217,22 @@ $arrayShapeParsed = ConvertFrom-Json -InputObject $arrayShapeJson -ErrorAction S
 Assert-Eco (($arrayShapeParsed.empty -is [System.Array]) -and $arrayShapeParsed.empty.Count -eq 0) 'canonical JSON preserves empty arrays as arrays'
 Assert-Eco (($arrayShapeParsed.single -is [System.Array]) -and $arrayShapeParsed.single.Count -eq 1 -and $arrayShapeParsed.single[0] -eq 'only') 'canonical JSON preserves singleton arrays as arrays'
 Assert-Eco (($arrayShapeParsed.multiple -is [System.Array]) -and $arrayShapeParsed.multiple.Count -eq 2) 'canonical JSON preserves multi-item arrays and order'
+# Parse JSON objects into case-sensitive dictionaries so keys that differ only by
+# case are retained exactly instead of being collapsed by PSCustomObject.
+$caseKeyJson = '{"id":"lower","ID":"upper"}'
+$caseKeyBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($caseKeyJson)
+$caseKeyObject = ConvertFrom-EcosystemJsonBytes -Bytes $caseKeyBytes -Label 'case-sensitive property fixture'
+$caseKeySchema = ConvertFrom-Json -InputObject '{"type":"object","required":["id","ID"],"properties":{"id":{"const":"lower"},"ID":{"const":"upper"}},"additionalProperties":false}' -AsHashtable -DateKind String -ErrorAction Stop
+$caseKeyValidation = Test-EcosystemJsonSchema -Instance $caseKeyObject -Schema $caseKeySchema
+Assert-Eco ($caseKeyObject.Count -eq 2 -and (Get-EcoProperty $caseKeyObject 'id') -ceq 'lower' -and (Get-EcoProperty $caseKeyObject 'ID') -ceq 'upper') 'JSON byte parser preserves property names that differ only by case'
+Assert-Eco $caseKeyValidation.valid 'JSON Schema validates both case-distinct object properties independently'
+$caseKeyCanonical = ConvertTo-EcosystemCanonicalJson $caseKeyObject
+$caseKeyDocument = [System.Text.Json.JsonDocument]::Parse($caseKeyCanonical)
+try {
+    $caseKeyNames = @($caseKeyDocument.RootElement.EnumerateObject() | ForEach-Object { $_.Name })
+    Assert-Eco (($caseKeyNames.Count -eq 2) -and ($caseKeyNames -contains 'id') -and ($caseKeyNames -contains 'ID')) 'canonical JSON preserves both case-distinct object properties'
+} finally { $caseKeyDocument.Dispose() }
+
 $uniqueItemsSchema = ConvertFrom-Json -InputObject '{"type":"array","uniqueItems":true,"items":{"type":"string"}}' -DateKind String -ErrorAction Stop
 $caseDistinctUniqueItems = Test-EcosystemJsonSchema -Instance @('A','a') -Schema $uniqueItemsSchema
 Assert-Eco $caseDistinctUniqueItems.valid 'JSON Schema uniqueItems uses case-sensitive JSON string equality'
