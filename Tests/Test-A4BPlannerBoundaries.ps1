@@ -63,10 +63,10 @@ try {
         $minimumFrame = 0x20 + $stackBytes
         $expectedFrame = [int]([Math]::Ceiling([double]$minimumFrame / 16.0) * 16)
 
-        Assert-Plan ($plan.ArgumentCount -eq $count -and @($plan.Arguments).Count -eq $count) "arity $count: exact argument count"
-        Assert-Plan ($plan.ShadowSpaceBytes -eq 0x20 -and $plan.CallSiteAlignment -eq 16) "arity $count: 32-byte shadow space and 16-byte call alignment"
-        Assert-Plan ($plan.StackArgumentCount -eq $stackCount -and $plan.StackArgumentBytes -eq $stackBytes) "arity $count: exact stack argument count and byte extent"
-        Assert-Plan ($plan.FrameSize -eq $expectedFrame -and ($plan.FrameSize % 16) -eq 0 -and $plan.FrameSize -ge $minimumFrame) "arity $count: sufficient aligned outgoing frame"
+        Assert-Plan ($plan.ArgumentCount -eq $count -and @($plan.Arguments).Count -eq $count) "arity ${count}: exact argument count"
+        Assert-Plan ($plan.ShadowSpaceBytes -eq 0x20 -and $plan.CallSiteAlignment -eq 16) "arity ${count}: 32-byte shadow space and 16-byte call alignment"
+        Assert-Plan ($plan.StackArgumentCount -eq $stackCount -and $plan.StackArgumentBytes -eq $stackBytes) "arity ${count}: exact stack argument count and byte extent"
+        Assert-Plan ($plan.FrameSize -eq $expectedFrame -and ($plan.FrameSize % 16) -eq 0 -and $plan.FrameSize -ge $minimumFrame) "arity ${count}: sufficient aligned outgoing frame"
 
         $locationsValid = $true
         for ($ordinal = 0; $ordinal -lt $count; $ordinal++) {
@@ -83,11 +83,11 @@ try {
                 }
             }
         }
-        Assert-Plan $locationsValid "arity $count: positional registers and caller stack offsets"
+        Assert-Plan $locationsValid "arity ${count}: positional registers and caller stack offsets"
 
         if ($count -gt 4) {
             $last = $plan.Arguments[$count - 1]
-            Assert-Plan ($last.StackOffset -eq (0x20 + (($count - 5) * 8))) "arity $count: final stack argument ordinal is mapped exactly"
+            Assert-Plan ($last.StackOffset -eq (0x20 + (($count - 5) * 8))) "arity ${count}: final stack argument ordinal is mapped exactly"
         }
     }
 
