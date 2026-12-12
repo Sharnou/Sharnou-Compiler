@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: dga-0-2-ecosystem-validation-\${{ github.ref }}
+  group: dga-0-2-ecosystem-validation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -40,6 +40,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: dga-0.2-ecosystem-validation-summary
-          path: \${{ runner.temp }}\DGA-0.2-TestSummary.json
+          path: ${{ runner.temp }}\DGA-0.2-TestSummary.json
           if-no-files-found: warn
           retention-days: 14
