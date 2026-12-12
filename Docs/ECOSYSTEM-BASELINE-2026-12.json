@@ -6,7 +6,11 @@
     "Sharnou/Sharnou-Compiler": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
     "Sharnou/Sharnou-IDE": "ae596680806e7534feddd0889150874fb32fee49",
     "Sharnou/Sharnou-Engine": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
-    "Sharnou/Honour-War": "6608c5607e187f05b39b198eeb595c2e89af595b"
+    "Sharnou/Honour-War": "6608c5607e187f05b39b198eeb595c2e89af595b",
+    "Compiler_tree": "67f8cb7255b5e8e6aa986534708040848be6c5a9",
+    "IDE_tree": "36f10a6a7775776873776046b0c7e452cea9074f",
+    "Engine_tree": "999ff4e3b300dfa7030d80ed354c868fb1158b67",
+    "Honour_War_tree": "1cc874c2981384fb5b8e1fbf6248e1f26ee9260e"
   },
   "inventory_files": {
     "report": {
@@ -19,7 +23,7 @@
     },
     "full_git_trees": {
       "path": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
-      "blob": "3e1b4b488d6645f2ea0e09a13f0489c22fc988b0",
+      "blob": "ee9ae9024ac3afbe0740af6b9182a025e012babe",
       "entries": 380,
       "blobs": 294,
       "truncated": false
