@@ -36,7 +36,7 @@ try {
         plan = $plan
         evidenceRecordCount = $evidence.Count
         executionState = 'DISABLED'
-        sideEffects = 'NONE'
+        sideEffects = $(if ([string]::IsNullOrWhiteSpace($OutputPath)) { 'NONE' } else { 'REPORT_FILE_WRITTEN' })
     }
     $json = ConvertTo-EcosystemCanonicalJson $result
     if (-not [string]::IsNullOrWhiteSpace($OutputPath)) {
@@ -49,9 +49,11 @@ try {
         [System.IO.File]::WriteAllText($fullOutput, $json, $encoding)
     }
     [Console]::Out.Write($json)
-    if (-not $result.valid) { exit 2 }
-    exit 0
+    if (-not $result.valid) { $global:LASTEXITCODE = 2; return }
+    $global:LASTEXITCODE = 0
+    return
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
-    exit 10
+    $global:LASTEXITCODE = 10
+    return
 }
