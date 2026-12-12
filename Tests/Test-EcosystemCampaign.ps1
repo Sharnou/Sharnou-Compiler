@@ -157,6 +157,15 @@ Assert-Eco ($validation.dgaMilestoneCount -eq 11) 'existing DGA milestone invent
 Assert-Eco ($validation.workloadMilestoneCount -eq 23) 'existing workload milestone inventory is retained without duplication'
 $dga02RecordRows = @($campaign.milestones | Where-Object { $_.id -eq 'DGA-0.2' })[0].records
 Assert-Eco (@($dga02RecordRows | Where-Object { $_.kind -eq 'pull_request' -and $_.number -eq 230 }).Count -eq 1) 'DGA-0.2 tracks its existing implementation PR #230'
+$dga06Node = @($campaign.milestones | Where-Object { $_.id -ceq 'DGA-0.6' })[0]
+$dga07Node = @($campaign.milestones | Where-Object { $_.id -ceq 'DGA-0.7' })[0]
+$dga09Node = @($campaign.milestones | Where-Object { $_.id -ceq 'DGA-0.9' })[0]
+Assert-Eco (@($dga06Node.records | Where-Object { $_.kind -eq 'issue' -and $_.repository -ceq 'Sharnou/Sharnou-Compiler' -and $_.number -eq 234 }).Count -eq 1) 'DGA-0.6 maps to its retained typed patch/rollback issue #234'
+Assert-Eco (($dga06Node.dependsOn -join ',') -ceq 'DGA-0.2,DGA-0.3') 'DGA-0.6 preserves the required DGA-0.2/DGA-0.3 dependency order'
+Assert-Eco (@($dga07Node.records | Where-Object { $_.kind -eq 'issue' -and $_.repository -ceq 'Sharnou/Sharnou-Compiler' -and $_.number -eq 235 }).Count -eq 1) 'DGA-0.7 maps to its retained broker security issue #235'
+Assert-Eco (@($dga07Node.records | Where-Object { $_.kind -eq 'pull_request' -and $_.number -in @(18,24) }).Count -eq 2 -and ($dga07Node.dependsOn -join ',') -ceq 'DGA-0.3,DGA-0.6') 'DGA-0.7 preserves the existing broker candidates and dependency order'
+Assert-Eco (@($dga09Node.records | Where-Object { $_.kind -eq 'issue' -and $_.repository -ceq 'Sharnou/Sharnou-Compiler' -and $_.number -eq 236 }).Count -eq 1) 'DGA-0.9 maps to its retained scheduler issue #236'
+Assert-Eco (($dga09Node.dependsOn -join ',') -ceq 'DGA-0.6,DGA-0.7,DGA-0.8,DGA-0.8R') 'DGA-0.9 waits for patching, broker, specialist planning and independent reviewer predecessors'
 Assert-Eco $validation.gfxAdapter.valid 'typed GFX adapter validates its embedded source manifest and schema snapshots'
 Assert-Eco ($validation.gfxAdapter.milestoneCount -eq 11) 'GFX adapter retains all eleven specialized milestone IDs'
 Assert-Eco $validation.gfxAdapter.sourceManifestSchemaValid 'embedded GFX manifest validates against its pinned source schema'

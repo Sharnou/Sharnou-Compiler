@@ -404,6 +404,11 @@
           "kind": "issue",
           "repository": "Sharnou/Sharnou-Engine",
           "number": 102
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 234
         }
       ],
       "acceptanceGates": [
@@ -437,6 +442,11 @@
           "kind": "issue",
           "repository": "Sharnou/Sharnou-Compiler",
           "number": 25
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 235
         }
       ],
       "acceptanceGates": [
@@ -521,6 +531,11 @@
           "kind": "issue",
           "repository": "Sharnou/Sharnou-Compiler",
           "number": 14
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 236
         }
       ],
       "acceptanceGates": [
