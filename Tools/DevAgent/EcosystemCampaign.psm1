@@ -371,92 +371,262 @@ function Test-EcosystemGfxAdapter {
         qualification='STRUCTURAL_SNAPSHOT_AND_CANONICAL_ROUND_TRIP_ONLY'; sourceManifestSchemaValid=($null -ne $sourceValidation -and $sourceValidation.valid); liveSourceReFetch='NOT_RUN'; sourceSchemaStandardsExecution='NOT_RUN'
     }
 }
+function Get-EcoVerifiedApiSnapshot {
+    param(
+        [AllowNull()][object]$Snapshot,
+        [string]$ExpectedRepository,
+        [int]$ExpectedNumber,
+        [ValidateSet('pull_request','workflow_run')][string]$SnapshotKind
+    )
+    $errors = New-Object System.Collections.ArrayList
+    if ($null -eq $Snapshot) {
+        $null = $errors.Add('Required independent API response snapshot is absent.')
+        return [pscustomobject][ordered]@{ valid=$false; errors=@($errors.ToArray()); payload=$null; responseSha256='' }
+    }
+
+    $expectedSchema = 'sharnou.devagent.github-api-snapshot/1'
+    $expectedSource = if ($SnapshotKind -eq 'pull_request') { 'GITHUB_PULL_REQUEST_API_SNAPSHOT' } else { 'GITHUB_ACTIONS_RUN_API_SNAPSHOT' }
+    $expectedPath = if ($SnapshotKind -eq 'pull_request') { "pulls/$ExpectedNumber" } else { "actions/runs/$ExpectedNumber" }
+    $expectedUrl = "https://api.github.com/repos/$ExpectedRepository/$expectedPath"
+
+    if ((Get-EcoProperty $Snapshot 'schemaVersion') -cne $expectedSchema) { $null = $errors.Add('Unsupported API snapshot schema version.') }
+    if ((Get-EcoProperty $Snapshot 'snapshotKind') -cne $SnapshotKind) { $null = $errors.Add('API snapshot kind mismatch.') }
+    if ((Get-EcoProperty $Snapshot 'source') -cne $expectedSource) { $null = $errors.Add('API snapshot source type mismatch.') }
+    if ((Get-EcoProperty $Snapshot 'repository') -cne $ExpectedRepository) { $null = $errors.Add('API snapshot repository mismatch.') }
+    if ([long](Get-EcoProperty $Snapshot 'number' 0) -ne $ExpectedNumber) { $null = $errors.Add('API snapshot resource number mismatch.') }
+    if ((Get-EcoProperty $Snapshot 'sourceUrl') -cne $expectedUrl) { $null = $errors.Add('API snapshot URL does not match the expected repository/resource endpoint.') }
+
+    $capturedAt = [string](Get-EcoProperty $Snapshot 'capturedAtUtc' '')
+    $capturedTime = [DateTimeOffset]::MinValue
+    if (-not [DateTimeOffset]::TryParse($capturedAt,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::AssumeUniversal,[ref]$capturedTime)) {
+        $null = $errors.Add('API snapshot capture timestamp is missing or invalid.')
+    }
+
+    $responseBody = [string](Get-EcoProperty $Snapshot 'responseBody' '')
+    if ([string]::IsNullOrWhiteSpace($responseBody)) {
+        $null = $errors.Add('API snapshot response body is empty.')
+        return [pscustomobject][ordered]@{ valid=$false; errors=@($errors.ToArray()); payload=$null; responseSha256='' }
+    }
+    if ($responseBody.Length -gt 1048576) { $null = $errors.Add('API snapshot response body exceeds the one-megabyte bound.') }
+
+    $responseSha256 = ''
+    try {
+        $utf8 = New-Object System.Text.UTF8Encoding($false,$true)
+        $responseBytes = $utf8.GetBytes($responseBody)
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try { $responseSha256 = ([BitConverter]::ToString($sha.ComputeHash($responseBytes))).Replace('-','').ToLowerInvariant() }
+        finally { $sha.Dispose() }
+    } catch {
+        $null = $errors.Add("API snapshot response body could not be hashed as strict UTF-8: $($_.Exception.Message)")
+    }
+
+    $declaredSha256 = [string](Get-EcoProperty $Snapshot 'responseSha256' '')
+    if ($declaredSha256 -notmatch '^[0-9a-f]{64}$' -or $declaredSha256 -cne $responseSha256) {
+        $null = $errors.Add('API snapshot response SHA-256 is missing, malformed, or differs from the response-body bytes.')
+    }
+
+    $payload = $null
+    try { $payload = ConvertFrom-Json -InputObject $responseBody -ErrorAction Stop }
+    catch { $null = $errors.Add("API snapshot response body is not valid JSON: $($_.Exception.Message)") }
+
+    if ($null -ne $payload) {
+        if ($SnapshotKind -eq 'pull_request') {
+            if ([long](Get-EcoProperty $payload 'number' 0) -ne $ExpectedNumber) { $null = $errors.Add('Pull-request API payload number does not match its snapshot key.') }
+        } else {
+            if ([long](Get-EcoProperty $payload 'id' 0) -ne $ExpectedNumber) { $null = $errors.Add('Workflow-run API payload ID does not match its snapshot key.') }
+        }
+    }
+
+    return [pscustomobject][ordered]@{
+        valid=($errors.Count -eq 0)
+        errors=@($errors.ToArray())
+        payload=$payload
+        responseSha256=$responseSha256
+        capturedAtUtc=$capturedAt
+        sourceUrl=$expectedUrl
+    }
+}
+
 function Test-EcosystemEvidenceObject {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory=$true)][object]$Evidence,
         [Parameter(Mandatory=$true)][string]$ExpectedRepository,
         [Parameter(Mandatory=$true)][int]$ExpectedNumber,
-        [Parameter(Mandatory=$true)][string]$ExpectedBaseBranch,
-        [Parameter(Mandatory=$true)][string]$ExpectedHeadBranch,
-        [Parameter(Mandatory=$true)][string]$ExpectedHeadSha,
-        [string]$ExpectedBaseSha='',
+        [AllowNull()][object]$ReferenceSnapshot=$null,
+        [AllowNull()][object]$WorkflowSnapshot=$null,
         [string[]]$RequiredArtifacts=@(),
         [bool]$RequireIndependentReview=$true,
         [bool]$RequireOwnerAcceptance=$true
     )
-    $errors = New-Object System.Collections.ArrayList; $stale = $false
+    $errors = New-Object System.Collections.ArrayList
+    $stale = $false
     $workflowState = 'INCONCLUSIVE'
+
     if ((Get-EcoProperty $Evidence 'schemaVersion') -cne 'sharnou.devagent.ecosystem-pr-evidence/1') { $null = $errors.Add('Unsupported evidence schema version.') }
-    if ((Get-EcoProperty $Evidence 'repository') -cne $ExpectedRepository) { $null = $errors.Add('Repository identity mismatch.') }
-    if ([int](Get-EcoProperty $Evidence 'number' 0) -ne $ExpectedNumber) { $null = $errors.Add('PR number mismatch.') }
-    if ((Get-EcoProperty $Evidence 'state') -cne 'open' -or (Get-EcoProperty $Evidence 'draft') -ne $true -or (Get-EcoProperty $Evidence 'merged') -ne $false) { $null = $errors.Add('Candidate must remain OPEN / DRAFT / UNMERGED.') }
-    if ((Get-EcoProperty $Evidence 'baseBranch') -cne $ExpectedBaseBranch) { $null = $errors.Add('PR base branch mismatch.') }
-    if ((Get-EcoProperty $Evidence 'headBranch') -cne $ExpectedHeadBranch) { $null = $errors.Add('PR head branch mismatch.') }
-    if ($ExpectedBaseSha -ne '' -and (Get-EcoProperty $Evidence 'baseSha') -cne $ExpectedBaseSha) { $null = $errors.Add('PR base commit mismatch.') }
-    $refSource = [string](Get-EcoProperty $Evidence 'expectedRefsSource' '')
-    $refCaptured = [string](Get-EcoProperty $Evidence 'expectedRefsCapturedAtUtc' '')
-    $refDigest = [string](Get-EcoProperty $Evidence 'expectedRefsSha256' '')
-    $refUrl = [string](Get-EcoProperty $Evidence 'expectedRefsUrl' '')
-    $parsedRefTime = [DateTimeOffset]::MinValue; $parsedRefUrl = $null
-    if ($refSource -cne 'GITHUB_PULL_REQUEST_API_SNAPSHOT') { $null = $errors.Add('Expected refs must be identified as an independently retrieved GitHub pull-request API snapshot.') }
-    if (-not [DateTimeOffset]::TryParse($refCaptured,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::AssumeUniversal,[ref]$parsedRefTime)) { $null = $errors.Add('Expected-ref snapshot timestamp is missing or invalid.') }
-    if ($refDigest -notmatch '^[0-9a-f]{64}\z') { $null = $errors.Add('Expected-ref API response SHA-256 is missing or malformed.') }
-    if (-not [Uri]::TryCreate($refUrl,[UriKind]::Absolute,[ref]$parsedRefUrl) -or $parsedRefUrl.Scheme -cne 'https' -or $parsedRefUrl.Host -cne 'api.github.com') { $null = $errors.Add('Expected-ref source URL must be an HTTPS GitHub REST API URL.') }
+    if ((Get-EcoProperty $Evidence 'repository') -cne $ExpectedRepository) { $null = $errors.Add('Evidence repository identity mismatch.') }
+    if ([int](Get-EcoProperty $Evidence 'number' 0) -ne $ExpectedNumber) { $null = $errors.Add('Evidence PR number mismatch.') }
+
+    $referenceCheck = Get-EcoVerifiedApiSnapshot -Snapshot $ReferenceSnapshot -ExpectedRepository $ExpectedRepository -ExpectedNumber $ExpectedNumber -SnapshotKind 'pull_request'
+    foreach ($message in $referenceCheck.errors) { $null = $errors.Add("PR reference snapshot: $message") }
+    $referencePayload = $referenceCheck.payload
+    $referenceHeadSha = ''
+    $referenceBaseSha = ''
+    $referenceHeadBranch = ''
+    $referenceBaseBranch = ''
+    $referenceState = ''
+    $referenceDraft = $false
+    $referenceMerged = $false
+
+    if ($null -ne $referencePayload) {
+        $referenceBase = Get-EcoProperty $referencePayload 'base'
+        $referenceHead = Get-EcoProperty $referencePayload 'head'
+        $referenceHeadSha = [string](Get-EcoProperty $referenceHead 'sha' '')
+        $referenceBaseSha = [string](Get-EcoProperty $referenceBase 'sha' '')
+        $referenceHeadBranch = [string](Get-EcoProperty $referenceHead 'ref' '')
+        $referenceBaseBranch = [string](Get-EcoProperty $referenceBase 'ref' '')
+        $referenceState = [string](Get-EcoProperty $referencePayload 'state' '')
+        $referenceDraft = [bool](Get-EcoProperty $referencePayload 'draft' $false)
+        $referenceMerged = [bool](Get-EcoProperty $referencePayload 'merged' $false)
+    }
+
+    if ((Get-EcoProperty $Evidence 'state') -cne $referenceState -or (Get-EcoProperty $Evidence 'draft') -ne $referenceDraft -or (Get-EcoProperty $Evidence 'merged') -ne $referenceMerged) {
+        $null = $errors.Add('Evidence open/draft/merged state differs from the independently supplied PR API response.')
+    }
+    if ((Get-EcoProperty $Evidence 'baseBranch') -cne $referenceBaseBranch) { $null = $errors.Add('Evidence PR base branch differs from the PR API response.') }
+    if ((Get-EcoProperty $Evidence 'baseSha') -cne $referenceBaseSha) { $null = $errors.Add('Evidence PR base SHA differs from the PR API response.') }
+    if ((Get-EcoProperty $Evidence 'headBranch') -cne $referenceHeadBranch) { $null = $errors.Add('Evidence PR head branch differs from the PR API response.') }
+
     $headSha = [string](Get-EcoProperty $Evidence 'headSha' '')
-    if ($headSha -notmatch '^[0-9a-f]{40}$') { $null = $errors.Add('PR exact head SHA is missing or malformed.'); $stale = $true }
-    elseif ($headSha -cne $ExpectedHeadSha) { $null = $errors.Add('PR head SHA is stale or differs from the pinned expected head.'); $stale = $true }
+    if ($headSha -notmatch '^[0-9a-f]{40}$' -or $referenceHeadSha -notmatch '^[0-9a-f]{40}$') {
+        $null = $errors.Add('PR exact head SHA is missing or malformed.')
+        $stale = $true
+    } elseif ($headSha -cne $referenceHeadSha) {
+        $null = $errors.Add('Evidence PR head SHA differs from the independently supplied current PR API response.')
+        $stale = $true
+    }
+
     foreach ($field in @('commitSha','testedHeadSha')) {
         $value = [string](Get-EcoProperty $Evidence $field '')
-        if ($value -notmatch '^[0-9a-f]{40}$') { $null = $errors.Add("$field is missing or malformed."); $stale = $true }
-        elseif ($value -cne $headSha) { $null = $errors.Add("$field does not match the exact PR head."); $stale = $true }
+        if ($value -notmatch '^[0-9a-f]{40}$') {
+            $null = $errors.Add("$field is missing or malformed.")
+            $stale = $true
+        } elseif ($value -cne $referenceHeadSha) {
+            $null = $errors.Add("$field does not match the independently supplied PR API head.")
+            $stale = $true
+        }
     }
+
     $runId = [long](Get-EcoProperty $Evidence 'workflowRunId' 0)
-    $runStatus = ([string](Get-EcoProperty $Evidence 'workflowStatus' '')).ToLowerInvariant()
-    $runConclusion = ([string](Get-EcoProperty $Evidence 'workflowConclusion' '')).ToLowerInvariant()
-    if ($runId -le 0) { $workflowState = 'NOT_RUN'; $null = $errors.Add('Exact-head workflow run has not been captured.') }
-    elseif (@('queued','requested','waiting','in_progress','pending') -contains $runStatus) { $workflowState = 'IN_PROGRESS'; $null = $errors.Add('Exact-head workflow is still running and cannot qualify.') }
-    elseif ($runStatus -eq 'completed' -and $runConclusion -eq 'success') { $workflowState = 'SUCCESS' }
-    elseif ($runStatus -eq 'completed' -and @('failure','cancelled','timed_out','action_required','startup_failure','stale') -contains $runConclusion) { $workflowState = 'BLOCKED'; $null = $errors.Add('Exact-head workflow completed without success.') }
-    else { $workflowState = 'INCONCLUSIVE'; $null = $errors.Add('Workflow status/conclusion is missing or not a recognized completed result.') }
+    if ($runId -le 0) {
+        $workflowState = 'NOT_RUN'
+        $null = $errors.Add('Exact-head workflow run has not been captured.')
+    } elseif ($null -eq $WorkflowSnapshot) {
+        $workflowState = 'INCONCLUSIVE'
+        $null = $errors.Add('Workflow-run API response snapshot is missing; status and head association are unverified.')
+    } else {
+        $workflowCheck = Get-EcoVerifiedApiSnapshot -Snapshot $WorkflowSnapshot -ExpectedRepository $ExpectedRepository -ExpectedNumber ([int]$runId) -SnapshotKind 'workflow_run'
+        foreach ($message in $workflowCheck.errors) { $null = $errors.Add("Workflow-run snapshot: $message") }
+        $workflowPayload = $workflowCheck.payload
+        if ($null -eq $workflowPayload) {
+            $workflowState = 'INCONCLUSIVE'
+        } else {
+            $runHeadSha = [string](Get-EcoProperty $workflowPayload 'head_sha' '')
+            $runStatus = ([string](Get-EcoProperty $workflowPayload 'status' '')).ToLowerInvariant()
+            $runConclusion = ([string](Get-EcoProperty $workflowPayload 'conclusion' '')).ToLowerInvariant()
+            if ($runHeadSha -cne $referenceHeadSha) {
+                $workflowState = 'STALE'
+                $stale = $true
+                $null = $errors.Add('Workflow-run head SHA differs from the independently supplied PR head SHA.')
+            } elseif (@('queued','requested','waiting','in_progress','pending') -contains $runStatus) {
+                $workflowState = 'IN_PROGRESS'
+                $null = $errors.Add('Exact-head workflow is still running and cannot qualify.')
+            } elseif ($runStatus -eq 'completed' -and $runConclusion -eq 'success') {
+                $workflowState = 'SUCCESS'
+            } elseif ($runStatus -eq 'completed' -and @('failure','cancelled','timed_out','action_required','startup_failure','stale') -contains $runConclusion) {
+                $workflowState = 'BLOCKED'
+                $null = $errors.Add('Exact-head workflow completed without success.')
+            } else {
+                $workflowState = 'INCONCLUSIVE'
+                $null = $errors.Add('Workflow status/conclusion is missing or not a recognized completed result.')
+            }
+        }
+    }
+
     $totals = Get-EcoProperty $Evidence 'testTotals'
-    $passed = [int](Get-EcoProperty $totals 'passed' -1); $failed = [int](Get-EcoProperty $totals 'failed' -1)
-    $skipped = [int](Get-EcoProperty $totals 'skipped' -1); $total = [int](Get-EcoProperty $totals 'total' -1)
-    if ($passed -le 0 -or $failed -ne 0 -or $skipped -ne 0 -or $total -ne ($passed + $failed + $skipped)) { $null = $errors.Add('Test totals are missing, inconsistent, failed, or include skipped assertions.') }
+    $passed = [int](Get-EcoProperty $totals 'passed' -1)
+    $failed = [int](Get-EcoProperty $totals 'failed' -1)
+    $skipped = [int](Get-EcoProperty $totals 'skipped' -1)
+    $total = [int](Get-EcoProperty $totals 'total' -1)
+    if ($passed -le 0 -or $failed -ne 0 -or $skipped -ne 0 -or $total -ne ($passed + $failed + $skipped)) {
+        $null = $errors.Add('Test totals are missing, inconsistent, failed, or include skipped assertions.')
+    }
+
     $artifacts = @(Get-EcoProperty $Evidence 'artifacts' @())
     foreach ($requiredName in $RequiredArtifacts) {
         $matches = @($artifacts | Where-Object { (Get-EcoProperty $_ 'name') -ceq $requiredName })
         if ($matches.Count -eq 0) { $null = $errors.Add("Required artifact '$requiredName' is missing."); continue }
         $artifact = $matches[0]
         if ((Get-EcoProperty $artifact 'downloadState') -cne 'DOWNLOADED') { $null = $errors.Add("Required artifact '$requiredName' was not downloaded.") }
-        $digest = [string](Get-EcoProperty $artifact 'sha256' ''); $verified = [string](Get-EcoProperty $artifact 'verifiedSha256' '')
-        if ($digest -notmatch '^[0-9a-f]{64}$' -or $verified -notmatch '^[0-9a-f]{64}$' -or $digest -cne $verified) { $null = $errors.Add("Required artifact '$requiredName' has a missing, malformed, or mismatched SHA-256 digest.") }
+        $digest = [string](Get-EcoProperty $artifact 'sha256' '')
+        $verified = [string](Get-EcoProperty $artifact 'verifiedSha256' '')
+        if ($digest -notmatch '^[0-9a-f]{64}$' -or $verified -notmatch '^[0-9a-f]{64}$' -or $digest -cne $verified) {
+            $null = $errors.Add("Required artifact '$requiredName' has a missing, malformed, or mismatched SHA-256 digest.")
+        }
     }
+
     if ($RequireIndependentReview) {
         $review = Get-EcoProperty $Evidence 'independentReview'
-        if ((Get-EcoProperty $review 'status') -cne 'PASS' -or (Get-EcoProperty $review 'reviewedHeadSha') -cne $headSha) { $null = $errors.Add('Independent review is absent, non-passing, or bound to another head.') }
-        $reviewDigest = [string](Get-EcoProperty $review 'reportSha256' ''); $verifiedReviewDigest = [string](Get-EcoProperty $review 'verifiedReportSha256' '')
-        if ($reviewDigest -notmatch '^[0-9a-f]{64}$' -or $verifiedReviewDigest -cne $reviewDigest) { $null = $errors.Add('Independent review report digest is missing or mismatched.') }
+        if ((Get-EcoProperty $review 'status') -cne 'PASS' -or (Get-EcoProperty $review 'reviewedHeadSha') -cne $referenceHeadSha) {
+            $null = $errors.Add('Independent review is absent, non-passing, or bound to another exact PR head.')
+        }
+        $reviewDigest = [string](Get-EcoProperty $review 'reportSha256' '')
+        $verifiedReviewDigest = [string](Get-EcoProperty $review 'verifiedReportSha256' '')
+        if ($reviewDigest -notmatch '^[0-9a-f]{64}$' -or $verifiedReviewDigest -cne $reviewDigest) {
+            $null = $errors.Add('Independent review report digest is missing or mismatched.')
+        }
     }
+
     $ownerAcceptancePending = $false
     if ($RequireOwnerAcceptance) {
         $acceptance = Get-EcoProperty $Evidence 'ownerAcceptance'
-        if ((Get-EcoProperty $acceptance 'status') -cne 'RECORDED' -or (Get-EcoProperty $acceptance 'acceptedHeadSha') -cne $headSha) {
+        if ((Get-EcoProperty $acceptance 'status') -cne 'RECORDED' -or (Get-EcoProperty $acceptance 'acceptedHeadSha') -cne $referenceHeadSha) {
             $ownerAcceptancePending = $true
         } else {
-            $sourceUrl = [string](Get-EcoProperty $acceptance 'sourceRecordUrl' ''); $parsedUrl = $null
-            if (-not [Uri]::TryCreate($sourceUrl,[UriKind]::Absolute,[ref]$parsedUrl) -or $parsedUrl.Scheme -cne 'https' -or $parsedUrl.Host -cne 'github.com') { $null = $errors.Add('Recorded owner acceptance must reference an HTTPS GitHub record.') }
+            $sourceUrl = [string](Get-EcoProperty $acceptance 'sourceRecordUrl' '')
+            $parsedUrl = $null
+            if (-not [Uri]::TryCreate($sourceUrl,[UriKind]::Absolute,[ref]$parsedUrl) -or $parsedUrl.Scheme -cne 'https' -or $parsedUrl.Host -cne 'github.com') {
+                $null = $errors.Add('Recorded owner acceptance must reference an HTTPS GitHub record.')
+            }
         }
     }
+
     $status = 'ACCEPTED'
     if ($stale) { $status = 'STALE' }
     elseif (@('NOT_RUN','IN_PROGRESS','INCONCLUSIVE','BLOCKED') -contains $workflowState) { $status = $workflowState }
+    elseif (-not $referenceCheck.valid) { $status = 'BLOCKED' }
     elseif ($errors.Count -gt 0) { $status = 'BLOCKED' }
     elseif ($ownerAcceptancePending -or -not $RequireOwnerAcceptance) { $status = 'OWNER_REVIEW' }
+
     return [pscustomobject][ordered]@{
-        valid=($errors.Count -eq 0); status=$status; errors=@($errors.ToArray()); repository=$ExpectedRepository; number=$ExpectedNumber
-        exactHeadSha=$headSha; workflowRunId=$runId; workflowState=$workflowState; expectedRefsSource=$refSource; expectedRefsCapturedAtUtc=$refCaptured; passed=$passed; failed=$failed; skipped=$skipped; artifactCount=$artifacts.Count
-        independentReviewRequired=$RequireIndependentReview; ownerAcceptanceRequired=$RequireOwnerAcceptance; ownerAcceptancePending=$ownerAcceptancePending
+        valid=($errors.Count -eq 0)
+        status=$status
+        errors=@($errors.ToArray())
+        repository=$ExpectedRepository
+        number=$ExpectedNumber
+        exactHeadSha=$referenceHeadSha
+        workflowRunId=$runId
+        workflowState=$workflowState
+        referenceSnapshotSha256=$referenceCheck.responseSha256
+        workflowSnapshotSha256=$(if ($null -ne $WorkflowSnapshot -and $null -ne $workflowCheck) { $workflowCheck.responseSha256 } else { '' })
+        passed=$passed
+        failed=$failed
+        skipped=$skipped
+        artifactCount=$artifacts.Count
+        independentReviewRequired=$RequireIndependentReview
+        ownerAcceptanceRequired=$RequireOwnerAcceptance
+        ownerAcceptancePending=$ownerAcceptancePending
+        sourceRetrievalPerformed='NO_NETWORK_READS_IN_DGA_0_2'
     }
 }
 function Test-EcosystemCampaignObject {
@@ -500,53 +670,106 @@ function Test-EcosystemCampaignObject {
 }
 function Get-EcosystemCampaignPlan {
     [CmdletBinding()]
-    param([Parameter(Mandatory=$true)][object]$Campaign,[Parameter(Mandatory=$true)][object]$Validation,[object[]]$EvidenceRecords=@())
+    param(
+        [Parameter(Mandatory=$true)][object]$Campaign,
+        [Parameter(Mandatory=$true)][object]$Validation,
+        [object[]]$EvidenceRecords=@(),
+        [object[]]$ReferenceSnapshots=@(),
+        [object[]]$WorkflowSnapshots=@()
+    )
     if (-not $Validation.valid) { throw 'Cannot plan an invalid ecosystem campaign.' }
-    $accepted = @{}; $items = New-Object System.Collections.ArrayList; $milestones = @(Get-EcoProperty $Campaign 'milestones' @()); $nodes = @{}
+    $accepted = @{}
+    $items = New-Object System.Collections.ArrayList
+    $milestones = @(Get-EcoProperty $Campaign 'milestones' @())
+    $nodes = @{}
     foreach ($milestone in $milestones) { $nodes[[string](Get-EcoProperty $milestone 'id')] = $milestone }
+
     foreach ($id in $Validation.topologicalOrder) {
         if (-not $nodes.ContainsKey($id)) { continue }
-        $milestone = $nodes[$id]; $dependenciesAccepted = $true
+        $milestone = $nodes[$id]
+        $dependenciesAccepted = $true
         foreach ($dep in @(Get-EcoProperty $milestone 'dependsOn' @())) {
             if (-not $accepted.ContainsKey([string]$dep) -or -not $accepted[[string]$dep]) { $dependenciesAccepted = $false }
         }
-        $state = 'NOT_RUN'; $reasons = New-Object System.Collections.ArrayList
+
+        $state = 'NOT_RUN'
+        $reasons = New-Object System.Collections.ArrayList
         if (-not $dependenciesAccepted) {
-            $state = 'DEFERRED'; $null = $reasons.Add('One or more predecessor milestones lack qualified exact-head acceptance evidence.')
+            $state = 'DEFERRED'
+            $null = $reasons.Add('One or more predecessor milestones lack qualified exact-head acceptance evidence.')
         } else {
-            $candidate = $null; $hasQualifyingPullRequestRecord = $false
+            $candidate = $null
+            $hasQualifyingPullRequestRecord = $false
+            $expectedRepository = ''
+            $expectedNumber = 0
             foreach ($record in @(Get-EcoProperty $milestone 'records' @())) {
                 if ((Get-EcoProperty $record 'kind') -ne 'pull_request' -or (Test-EcoHasProperty $record 'role')) { continue }
                 $hasQualifyingPullRequestRecord = $true
+                $expectedRepository = [string](Get-EcoProperty $record 'repository')
+                $expectedNumber = [int](Get-EcoProperty $record 'number' 0)
                 $candidate = @($EvidenceRecords | Where-Object {
-                    (Get-EcoProperty $_ 'repository') -ceq (Get-EcoProperty $record 'repository') -and
-                    [int](Get-EcoProperty $_ 'number' 0) -eq [int](Get-EcoProperty $record 'number' 0)
+                    (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and
+                    [int](Get-EcoProperty $_ 'number' 0) -eq $expectedNumber
                 } | Select-Object -First 1)
                 if ($candidate.Count -gt 0) { $candidate = $candidate[0]; break }
                 $candidate = $null
             }
+
             if ($null -ne $candidate) {
-                $check = Test-EcosystemEvidenceObject -Evidence $candidate -ExpectedRepository ([string](Get-EcoProperty $candidate 'repository')) -ExpectedNumber ([int](Get-EcoProperty $candidate 'number')) -ExpectedBaseBranch ([string](Get-EcoProperty $candidate 'expectedBaseBranch')) -ExpectedHeadBranch ([string](Get-EcoProperty $candidate 'expectedHeadBranch')) -ExpectedHeadSha ([string](Get-EcoProperty $candidate 'expectedHeadSha')) -ExpectedBaseSha ([string](Get-EcoProperty $candidate 'expectedBaseSha' '')) -RequiredArtifacts @((Get-EcoProperty $candidate 'requiredArtifacts' @())) -RequireIndependentReview $true -RequireOwnerAcceptance $true
-                $state = $check.status; foreach ($message in $check.errors) { $null = $reasons.Add([string]$message) }
+                $referenceSnapshot = @($ReferenceSnapshots | Where-Object {
+                    (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and
+                    [int](Get-EcoProperty $_ 'number' 0) -eq $expectedNumber -and
+                    (Get-EcoProperty $_ 'snapshotKind') -ceq 'pull_request'
+                } | Select-Object -First 1)
+                if ($referenceSnapshot.Count -gt 0) { $referenceSnapshot = $referenceSnapshot[0] } else { $referenceSnapshot = $null }
+
+                $workflowRunId = [long](Get-EcoProperty $candidate 'workflowRunId' 0)
+                $workflowSnapshot = $null
+                if ($workflowRunId -gt 0) {
+                    $workflowSnapshot = @($WorkflowSnapshots | Where-Object {
+                        (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and
+                        [long](Get-EcoProperty $_ 'number' 0) -eq $workflowRunId -and
+                        (Get-EcoProperty $_ 'snapshotKind') -ceq 'workflow_run'
+                    } | Select-Object -First 1)
+                    if ($workflowSnapshot.Count -gt 0) { $workflowSnapshot = $workflowSnapshot[0] } else { $workflowSnapshot = $null }
+                }
+
+                $check = Test-EcosystemEvidenceObject -Evidence $candidate -ExpectedRepository $expectedRepository -ExpectedNumber $expectedNumber -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @((Get-EcoProperty $candidate 'requiredArtifacts' @())) -RequireIndependentReview $true -RequireOwnerAcceptance $true
+                $state = $check.status
+                foreach ($message in $check.errors) { $null = $reasons.Add([string]$message) }
             } elseif ($hasQualifyingPullRequestRecord) {
-                $state = 'NOT_RUN'; $null = $reasons.Add('A candidate PR is referenced, but no independently retrieved evidence snapshot is supplied.')
+                $state = 'NOT_RUN'
+                $null = $reasons.Add('A candidate PR is referenced, but no evidence record and independently supplied API snapshots are available.')
             } else {
-                $state = 'READY'; $null = $reasons.Add('Predecessors are evidence-qualified; no implementation candidate is recorded yet.')
+                $state = 'READY'
+                $null = $reasons.Add('Predecessors are evidence-qualified; no implementation candidate is recorded yet.')
             }
         }
+
         $accepted[$id] = ($state -eq 'ACCEPTED')
         $null = $items.Add([pscustomobject][ordered]@{
-            id=$id; title=[string](Get-EcoProperty $milestone 'title'); declaredStatus=[string](Get-EcoProperty $milestone 'status')
-            state=$state; dependencies=@(Get-EcoProperty $milestone 'dependsOn' @()); reasons=@($reasons.ToArray())
+            id=$id
+            title=[string](Get-EcoProperty $milestone 'title')
+            declaredStatus=[string](Get-EcoProperty $milestone 'status')
+            state=$state
+            dependencies=@(Get-EcoProperty $milestone 'dependsOn' @())
+            reasons=@($reasons.ToArray())
         })
     }
+
     return [pscustomobject][ordered]@{
-        schemaVersion='sharnou.devagent.ecosystem-plan/1'; campaignId=[string](Get-EcoProperty $Campaign 'campaignId')
-        campaignState='DECLARATIVE_PLANNING_AND_EVIDENCE_VALIDATION'; topologicalOrder=@($Validation.topologicalOrder)
+        schemaVersion='sharnou.devagent.ecosystem-plan/1'
+        campaignId=[string](Get-EcoProperty $Campaign 'campaignId')
+        campaignState='DECLARATIVE_PLANNING_AND_EVIDENCE_VALIDATION'
+        topologicalOrder=@($Validation.topologicalOrder)
         readyMilestones=@($items | Where-Object { $_.state -eq 'READY' } | ForEach-Object { $_.id })
         acceptedMilestones=@($items | Where-Object { $_.state -eq 'ACCEPTED' } | ForEach-Object { $_.id })
         deferredMilestones=@($items | Where-Object { $_.state -eq 'DEFERRED' } | ForEach-Object { $_.id })
-        milestones=@($items.ToArray()); executionState='DISABLED'
+        milestones=@($items.ToArray())
+        evidenceRecordCount=@($EvidenceRecords).Count
+        referenceSnapshotCount=@($ReferenceSnapshots).Count
+        workflowSnapshotCount=@($WorkflowSnapshots).Count
+        executionState='DISABLED'
     }
 }
 Export-ModuleMember -Function Test-EcosystemJsonSchema,Test-EcosystemCampaignObject,Test-EcosystemGfxAdapter,Test-EcosystemEvidenceObject,Get-EcosystemTopologicalOrder,Get-EcosystemCampaignPlan,ConvertTo-EcosystemCanonicalJson,ConvertFrom-EcosystemJsonBytes,Read-EcosystemJsonFile,Get-EcosystemGitBlobSha1
