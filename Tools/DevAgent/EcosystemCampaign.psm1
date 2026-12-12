@@ -70,8 +70,18 @@ function ConvertTo-EcoCanonicalValue {
         [Array]::Sort($names, [System.StringComparer]::Ordinal)
         $ordered = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
         foreach ($name in $names) {
-            $propertyValue = Get-EcoProperty $Value $name
-            $ordered.Add($name,(ConvertTo-EcoCanonicalValue -Value $propertyValue))
+            if ($Value -is [System.Collections.IDictionary]) {
+                $propertyValue = $null
+                foreach ($key in $Value.Keys) {
+                    if ([string]$key -ceq $name) { $propertyValue = $Value[$key]; break }
+                }
+            } else {
+                # Direct PSObject property access is intentional: returning an
+                # array through a helper function would unwrap empty/singleton arrays.
+                $propertyValue = $Value.PSObject.Properties[$name].Value
+            }
+            $canonicalPropertyValue = ConvertTo-EcoCanonicalValue -Value $propertyValue
+            $ordered.Add($name,$canonicalPropertyValue)
         }
         return $ordered
     }
