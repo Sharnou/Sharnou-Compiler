@@ -114,19 +114,17 @@ $campaign = Read-EcosystemJsonFile -Path $manifestPath -MaximumBytes 1048576
 $schema = Read-EcosystemJsonFile -Path $schemaPath -MaximumBytes 524288
 
 # Independently review the DGA-0.1R artifact package carried by the base branch.
-$baselineIndexPath = Join-Path $root 'Docs\ECOSYSTEM-BASELINE-2026-12.json'
+$baselineRoot = $env:DGA_BASELINE_ROOT
+if ([string]::IsNullOrWhiteSpace($baselineRoot)) { $baselineRoot = $root }
+$baselineIndexPath = Join-Path $baselineRoot 'Docs\ECOSYSTEM-BASELINE-2026-12.json'
 $baselineIndex = Read-EcosystemJsonFile -Path $baselineIndexPath -MaximumBytes 1048576
 $integrityEntries = @($baselineIndex.integrity.artifacts.PSObject.Properties)
 foreach ($entry in $integrityEntries) {
     $relativePath = [string]$entry.Name
-    $fullPath = Join-Path $root ($relativePath.Replace('/',[System.IO.Path]::DirectorySeparatorChar))
+    $fullPath = Join-Path $baselineRoot ($relativePath.Replace('/',[System.IO.Path]::DirectorySeparatorChar))
     $expected = $entry.Value
     $exists = Test-Path -LiteralPath $fullPath -PathType Leaf
     Assert-Eco $exists ("DGA-0.1R artifact exists: " + $relativePath)
-    if ($relativePath -ceq 'Projects/DevAgent/EcosystemCampaign.v1.json') {
-        # DGA-0.2 intentionally extends this baseline manifest on its child branch.
-        continue
-    }
     if ($exists) {
         $bytes = [System.IO.File]::ReadAllBytes($fullPath)
         $sha256 = (Get-FileHash -LiteralPath $fullPath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -142,7 +140,7 @@ $headManifestBlob = (& git rev-parse 'HEAD:Projects/DevAgent/EcosystemCampaign.v
 Assert-Eco ($candidateManifestBlob -ceq $headManifestBlob) 'DGA-0.2 candidate manifest bytes match its exact checked-out Git blob'
 $candidateManifestSha256 = (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
 Assert-Eco ($candidateManifestSha256 -match '^[0-9a-f]{64}$') 'DGA-0.2 candidate manifest has a measured SHA-256 digest'
-$remoteInventory = Read-EcosystemJsonFile -Path (Join-Path $root 'Docs\ECOSYSTEM-REMOTE-INVENTORY-2026-12.json') -MaximumBytes 4194304
+$remoteInventory = Read-EcosystemJsonFile -Path (Join-Path $baselineRoot 'Docs\ECOSYSTEM-REMOTE-INVENTORY-2026-12.json') -MaximumBytes 4194304
 Assert-Eco ($baselineIndex.current_totals.open_issues -eq $remoteInventory.totals.open_issues) 'DGA-0.1R index issue count matches the captured remote inventory'
 Assert-Eco ($campaign.evidenceSnapshot.openIssues -eq $remoteInventory.totals.open_issues) 'universal campaign snapshot issue count matches DGA-0.1R remote inventory'
 
