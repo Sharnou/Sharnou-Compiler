@@ -402,7 +402,7 @@ function Get-EcoVerifiedApiSnapshot {
     param(
         [AllowNull()][object]$Snapshot,
         [string]$ExpectedRepository,
-        [int]$ExpectedNumber,
+        [long]$ExpectedNumber,
         [ValidateSet('pull_request','workflow_run')][string]$SnapshotKind
     )
     $errors = New-Object System.Collections.ArrayList
@@ -576,7 +576,7 @@ function Test-EcosystemEvidenceObject {
         $workflowState = 'INCONCLUSIVE'
         $null = $errors.Add('Workflow-run API response snapshot is missing; status and head association are unverified.')
     } else {
-        $workflowCheck = Get-EcoVerifiedApiSnapshot -Snapshot $WorkflowSnapshot -ExpectedRepository $ExpectedRepository -ExpectedNumber ([int]$runId) -SnapshotKind 'workflow_run'
+        $workflowCheck = Get-EcoVerifiedApiSnapshot -Snapshot $WorkflowSnapshot -ExpectedRepository $ExpectedRepository -ExpectedNumber ([long]$runId) -SnapshotKind 'workflow_run'
         foreach ($message in $workflowCheck.errors) { $null = $errors.Add("Workflow-run snapshot: $message") }
         $workflowPayload = $workflowCheck.payload
         if ($null -eq $workflowPayload) {
