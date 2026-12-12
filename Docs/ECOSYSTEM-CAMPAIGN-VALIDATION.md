@@ -31,7 +31,7 @@ $schema, $id, title, description, type, additionalProperties, required, properti
 
 The validator walks the schema before evaluating the instance. An unrecognized schema keyword, unsupported format, unresolved local reference, or malformed schema node fails closed. It does not silently ignore a keyword it cannot enforce.
 
-This is a documented, bounded implementation of the keyword subset used by the pinned contracts. It is not represented as a general-purpose, standards-complete JSON Schema engine. Execution of the official JSON Schema 2020-12 meta-schema and the PowerShell Core 7.7.1 test suite are separate acceptance evidence and must be reported independently. The workflow downloads the pinned upstream Windows x64 ZIP, verifies its published SHA-256, and executes the suite under that exact PowerShell Core version; Windows PowerShell 5.1 is not the test runtime.
+This is a documented, bounded implementation of the keyword subset used by the pinned contracts. It is not represented as a general-purpose, standards-complete JSON Schema engine. Execution of the official JSON Schema 2020-12 meta-schema and the PowerShell Core 7.6.6 test suite are separate acceptance evidence and must be reported independently. The workflow downloads the pinned upstream Windows x64 ZIP, verifies its published SHA-256, and executes the suite under that exact PowerShell Core version; Windows PowerShell 5.1 is not the test runtime.
 
 ## 3. Canonical serialization and input handling
 
@@ -119,7 +119,7 @@ The Windows workflow is read-only with respect to repository source: it checks o
 Exact tested candidate head: a09b84d4ab30fcf3cf726dbd5eca528ef72db5ba.
 
 - Windows GitHub Actions run [48984685154](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/48984685154) completed successfully on that exact head.
-- PowerShell Core 7.7.1 was installed into the ephemeral runner from the official Windows x64 ZIP; archive SHA-256: 8f4c3878c8da9a5a599c23294fd585ab3c4269a4ec140cf18b7904cdca132a48.
+- PowerShell Core 7.6.6 was installed into the ephemeral runner from the official Windows x64 LTS ZIP; archive SHA-256: 02fe458be20493fbdf43f61ea20610b811ee6c738ab1676c61b9cfcd1a33c860.
 - Regression suite: 116 passed, 0 failed, 116 total.
 - CLI end-to-end validation passed; generated report was valid, array shapes were preserved, and execution remained disabled.
 - Artifact: [16621055695](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/48984027123/artifacts/16621055695), ZIP SHA-256 97770d1bcb5e55e5fe2ed02b5882040d1bd6aebaafb65441995dbc09d468f03f.
