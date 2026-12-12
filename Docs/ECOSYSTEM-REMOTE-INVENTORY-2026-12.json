@@ -16,12 +16,13 @@
           "state": "open",
           "draft": true,
           "head_ref": "devagent/portfolio-reviewer-and-resume-plan-20261212",
-          "head_sha": "42484bec0c53d8189f6a19230db93a18408bb576",
+          "head_sha": null,
           "base_ref": "Sharnou-Compiler",
           "base_sha": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
           "updated_at": "2026-12-12T10:22:34Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/228"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/228",
+          "head_sha_status": "SELF_REFERENTIAL_LIVE_REF_REQUIRED"
         },
         {
           "number": 226,
@@ -5602,7 +5603,8 @@
       "Exact connector build/version and retrieval minute are not exposed by the integration."
     ],
     "rule": "Where payload or ancestry evidence is absent, record NOT_DOWNLOADED or NOT_COMPUTED; do not infer a PASS.",
-    "post_snapshot_change": "Issue #229 was created after the original DGA-0.1R open-issue snapshot; this refresh incorporates it. No other new issue or PR was created in this continuation."
+    "post_snapshot_change": "Issue #229 was created after the original DGA-0.1R open-issue snapshot; this refresh incorporates it. No other new issue or PR was created in this continuation.",
+    "pr_228_head_note": "PR #228 contains the report/index/remote-inventory snapshot, so any update advances its head. Its static inventory row intentionally omits head_sha; resolve live head through PR metadata during review."
   },
   "workflow_artifact_inspection": {
     "inspected_on": "2026-12-12",
