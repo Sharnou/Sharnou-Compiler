@@ -371,6 +371,10 @@ Assert-Eco (-not $notFound.valid -and (@($notFound.errors | Where-Object { $_ -l
 
 $workflowSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $workflowSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 987654321 -SnapshotKind 'workflow_run'
 Assert-Eco ($workflowSnapshotResult.valid -and $workflowSnapshotResult.payload.head_sha -eq ('b' * 40)) 'independently parse and verify the Actions workflow-run API response'
+$largeWorkflowSnapshot = New-EcoWorkflowSnapshot -RunId 3000000000
+$largeWorkflowCheck = Get-EcoVerifiedApiSnapshot -Snapshot $largeWorkflowSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 3000000000 -SnapshotKind 'workflow_run'
+Assert-Eco ($largeWorkflowCheck.valid -and [long]$largeWorkflowCheck.payload.id -eq 3000000000) 'support 64-bit GitHub Actions workflow-run identifiers'
+
 $oversizedUtf8Snapshot = New-EcoWorkflowSnapshot
 $oversizedUtf8Snapshot.responseBody = '"' + ('é' * 524300) + '"'
 $oversizedUtf8Snapshot.responseSha256 = Get-TestSha256 $oversizedUtf8Snapshot.responseBody
