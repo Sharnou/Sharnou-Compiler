@@ -1423,3 +1423,12 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Product host is `SharnouEngine.exe`; DevAgent/REA are Engine-hosted; IDE optional. Local workspace is independent of GitHub auth.
 - No password, serial number, email address, API key, token or recovery code is required or to be requested.
 - Current Compiler default run #47584529189 failed at encoding validation before tests; zero compiler tests executed. IDE/Engine/Honour War runs were policy/stack-only.
+
+
+### PR #228 and DGA-0.1R final audit handoff — 2026-12-12
+
+- Current audit evidence and owner decisions are recorded in the five `ECOSYSTEM-*` report/index/inventory artifacts.
+- Correct paginated counts: Compiler 77 open issues; IDE 3; Engine 74; Honour War 3; total 157 open issues. Total open PRs 145, of which 124 are drafts.
+- PR #228 remains OPEN / DRAFT / UNMERGED; it is documentation/evidence only. No workflow dispatch or Windows build/test occurred; CI is NOT RUN.
+- The Agent product target is Engine-hosted under SharnouEngine.exe. IDE remains optional. Local work must not depend on GitHub login or any credential prompt.
+- The only pending DGA-0.1R gate is owner review DEC-001–DEC-006; the complete inventory should not be recreated on resume unless the live heads have changed.
