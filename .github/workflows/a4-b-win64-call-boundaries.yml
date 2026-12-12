@@ -16,7 +16,17 @@ on:
       - '.github/workflows/a4-b-win64-call-boundaries.yml'
   pull_request:
     branches:
-      - 'a4/a4-b-win64-runtime-20261212'
+      - 'a4/selective-typed-native-imports-20261212'
+    paths:
+      - 'Tools/SharnouWin64Abi.psm1'
+      - 'Tests/Test-A4BPlannerBoundaries.ps1'
+      - 'Tests/Test-Win64AbiPlanner.ps1'
+      - 'Tests/Test-A4TypedNativeImports.ps1'
+      - 'Tests/A4/**'
+      - 'Stage0/SharnouCompiler.ps1'
+      - 'Tools/SharnouPEVerify.ps1'
+      - 'Manifests/Win64NativeImports.v1.json'
+      - '.github/workflows/a4-b-win64-call-boundaries.yml'
   workflow_dispatch:
 
 permissions:
