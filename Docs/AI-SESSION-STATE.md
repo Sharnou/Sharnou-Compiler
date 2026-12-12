@@ -1350,3 +1350,143 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Per the user's standing instruction, ChatGPT-based SharnouDevAgent development is permanently stopped unless the user explicitly reverses that instruction. No agent design, source, milestone, research, reverse-engineering or implementation work was performed. The recurring automations `Sharnou DevAgent Progress` and `Advance Sharnou Stack` were disabled successfully to prevent future ChatGPT-scheduled agent development. This is an automation-control change, not a claim about the agent's external implementation state.
 - Evidence classifications: REPOSITORY PRESENT / STATIC REVIEWED for current repository governance documents and PR/issue records; WINDOWS CI PASS only for the exact historical/candidate runs above; BLOCKED for the default-branch encoding gate; NOT RUN for compiler tests on current default HEAD and for native agent build/runtime in this run.
 - Next: no ChatGPT DevAgent task. Compiler-only activity must remain separate from the stopped agent track, must follow the actual-output qualification rule, and must not select or advance a milestone without inspected, exact-head evidence.
+
+
+## 2026-12-12 — DevAgent development reauthorized; portfolio and independent reviewer plan generated
+
+**Authorization reversal:** The user explicitly revoked the 2026-12-04 stop instruction and reauthorized SharnouDevAgent development for the Sharnou Compiler, Sharnou IDE and Sharnou Engine ecosystem. The prior stop instruction is superseded from this date. This authorizes scoped development work; it does not enable model-facing process execution or qualify/deploy an agent.
+
+**Current live repository snapshot**
+- Compiler default branch `Sharnou-Compiler`: `a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3`.
+- IDE default branch `main`: `ae596680806e7534feddd0889150874fb32fee49`.
+- Engine default branch `main`: `4102ae293b1e9fa2c44e271c3f3b4f425603e924`.
+- DevAgent is tracked as a subsystem in `Sharnou/Sharnou-Compiler`; no separate DevAgent repository was found in this repository discovery.
+- The portfolio architecture and resume requirements are proposed in `Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md`.
+- The machine-readable snapshot is `Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json`.
+- New independent reviewer submilestone: Compiler issue [#227](https://github.com/Sharnou/Sharnou-Compiler/issues/227), DGA-0.8R. It is GENERATED / NOT STARTED.
+
+**DevAgent implementation truth**
+- PR #7 remains a historical native test orchestrator, not an AI source-generating agent.
+- PR #18 remains an open draft process-broker foundation; current-head security acceptance is not established.
+- PR #24 remains an open draft ACL/journal recovery candidate; it is not security accepted.
+- PR #42 defines a graphics campaign contract only; it does not provide the autonomous runtime.
+- Sharnou-owned local inference, pinned model/tokenizer completion, durable worker journal/checkpoint, forced restart recovery, secure production broker, native GitHub/Actions adapter, native final DevAgent executable, and persistent Windows deployment are NOT QUALIFIED / NOT ESTABLISHED.
+- Model-facing process execution and autonomous GitHub writes remain DISABLED.
+
+**Next DevAgent dependency:** complete existing DGA-0.1R issue #124 as a read-only four-repository baseline and owner-reviewed decision register. DGA-0.2 through DGA-0.9 remain the existing planned sequence; do not generate duplicates. DGA-0.8R #227 is a focused reviewer qualification subgate.
+
+**Reviewer boundary:** reviewer implementation/model/process/storage/evidence tooling must be separately qualified. The reviewer is read-only and must not impersonate a human GitHub identity. #140 remains DEFER until actual reviewer qualification and a complete review of PR #141 plus the underlying raw source/binary evidence have been inspected and their admissibility adjudicated.
+
+**Engine boundary:** preserve the exact sequence #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76. #140 DEFER; #88 DEFER; #83 IN PROGRESS / NOT ACCEPTED; #223-#225 existing blockers; #89 BLOCKED / NOT STARTED; #76 BLOCKED. Do not start Engine A3, promote A2 or create speculative product binaries.
+
+**Change accounting for this session:** a dedicated branch `devagent/portfolio-reviewer-and-resume-plan-20261212` was created from the exact compiler default head above. Two new documentation artifacts were committed: the portfolio/reviewer plan and the machine-readable resume snapshot. No compiler, IDE, Engine or game source was changed. No workflow was dispatched, no Windows build/test was run, no native DevAgent was built/launched, and no runtime/restart result is claimed. Documentation changes use the repository's CI-skip directive; CI status for these commits is NOT RUN.
+
+**Resume instruction:** fetch this file, the portfolio JSON snapshot, the current repository refs and all referenced issues/PRs before resuming. Reconcile live remote status; do not trust snapshot statuses without refresh. The next eligible DevAgent task is DGA-0.1R #124 read-only completion and owner review.
+
+
+### PR #228 created — 2026-12-12
+
+- Draft PR [#228](https://github.com/Sharnou/Sharnou-Compiler/pull/228) is OPEN / DRAFT / UNMERGED.
+- PR head observed at the state refresh: `942b37f1c4bb1fb046e1c87de168cadee16565dc`; base head: `a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3`; 5 documentation files changed.
+- PR contents: portfolio/reviewer architecture, machine-readable resume snapshot, and updates to the AI session state, development plan and issue register.
+- New issue #227 / DGA-0.8R is linked; existing DGA-0.1R #124 remains the immediate prerequisite.
+- PR commits use `[skip ci]`; no workflow run was dispatched and CI remains NOT RUN. No compiler or product executable was built.
+
+
+## DGA-0.1R partial read-only evidence — Honour War contract conflict (2026-12-12)
+
+- Current Honour War `main` head observed: `6608c5607e187f05b39b198eeb595c2e89af595b`.
+- `Docs/FileFormats.md` was fetched at the current observed default refs of Compiler, IDE, Engine and Honour War. All four resolve to Git blob `8947f4f3b0231a9662cc45dcfd4263f3a700a98f`.
+- At this Honour War head, README blob `f36e31dca601fb7ed33e1890963b73703ffde912` describes glTF/GLB + KTX2 for 3D runtime assets; `SHARNOU_ENGINE_MIGRATION.md` blob `85e43838c9629c1492fb6beda7456d34cc81278f` rejects glTF/GLB/KTX2 from runtime delivery; `ART_PIPELINE.md` blob `9702d9c58de4bfc887cf2d277acb1257085421ef` also rejects them and conflicts with README on FBX/OBJ intake/generation.
+- This confirms a live owner-decision-required conflict; no asset policy was changed. A detailed evidence comment was added to DGA-0.1R #124.
+- DGA-0.1R remains IN PROGRESS / NOT ACCEPTED: full four-repository tracked-tree, open-PR/issue, interface and evidence inventory and owner review remain outstanding.
+
+
+## 2026-12-12 — DGA-0.1R four-repository inventory captured
+
+- The read-only audit pinned Compiler `a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3`, IDE `ae596680806e7534feddd0889150874fb32fee49`, Engine `4102ae293b1e9fa2c44e271c3f3b4f425603e924`, Honour War `6608c5607e187f05b39b198eeb595c2e89af595b`.
+- Complete recursive Git trees were captured without truncation: 380 entries / 294 blob files. Complete paginated open remote inventory: 145 open PRs (124 draft) and 157 open issues.
+- Evidence files: `Docs/ECOSYSTEM-BASELINE-2026-12.md`, `Docs/ECOSYSTEM-DECISIONS-2026-12.md`, `Docs/ECOSYSTEM-BASELINE-2026-12.json`, `Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json`, `Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json`.
+- Confirmed contract findings: FileFormats mirrors identical; downstream Honour War asset conflicts; IDE SPP v1 versus Honour War project v2; legacy IDE-exclusive statements conflict with Engine #94 direct Engine launch/optional IDE; C++ Engine build route is incompatible with pinned Stage0 Sharnou bootstrap.
+- Default Compiler run 47584529189 failed at source-encoding validation before compiler tests; zero compiler cases executed. IDE, Engine and Honour War default runs are policy/stack checks only.
+- Privacy requirement: never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values. Local work is offline-capable and does not require GitHub authorization. GitHub is optional.
+- Engine-hosted product rule: SharnouEngine.exe is the only required installed/launched application; SharnouDevAgent is an Engine-hosted subsystem; Sharnou-IDE is optional.
+- **DGA-0.1R = EVIDENCE CAPTURED / DEFER—OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED.** The remaining review is DEC-001–DEC-006 in the decision register. Do not duplicate milestones.
+
+
+### DGA-0.1R audit evidence and owner-review gate — 2026-12-12
+- Four current default refs and full recursive trees captured (380 tree entries / 294 blobs; no tree response truncated).
+- Full paginated open work register captured: 145 open PRs (124 draft) and 157 open issues.
+- Evidence docs: `Docs/ECOSYSTEM-BASELINE-2026-12.md`, `Docs/ECOSYSTEM-DECISIONS-2026-12.md`, `Docs/ECOSYSTEM-BASELINE-2026-12.json`, `Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json`, `Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json`.
+- **Disposition:** technical evidence capture complete; DGA-0.1R remains DEFER / OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED.
+- Next action: owner review DEC-001–DEC-006. DGA-GFX-0.2 PR #43 remains the existing validator candidate; do not create a duplicate.
+- Product host is `SharnouEngine.exe`; DevAgent/REA are Engine-hosted; IDE optional. Local workspace is independent of GitHub auth.
+- No password, serial number, email address, API key, token or recovery code is required or to be requested.
+- Current Compiler default run #47584529189 failed at encoding validation before tests; zero compiler tests executed. IDE/Engine/Honour War runs were policy/stack-only.
+
+
+### PR #228 and DGA-0.1R final audit handoff — 2026-12-12
+
+- Current audit evidence and owner decisions are recorded in the five `ECOSYSTEM-*` report/index/inventory artifacts.
+- Correct paginated counts: Compiler 77 open issues; IDE 3; Engine 74; Honour War 3; total 157 open issues. Total open PRs 145, of which 124 are drafts.
+- PR #228 remains OPEN / DRAFT / UNMERGED; it is documentation/evidence only. No workflow dispatch or Windows build/test occurred; CI is NOT RUN.
+- The Agent product target is Engine-hosted under SharnouEngine.exe. IDE remains optional. Local work must not depend on GitHub login or any credential prompt.
+- The only pending DGA-0.1R gate is owner review DEC-001–DEC-006; the complete inventory should not be recreated on resume unless the live heads have changed.
+
+
+## 2026-12-12 — final DGA-0.1R inventory reconciliation and milestone map
+
+- Freshly re-fetched all four default refs; they remain Compiler `a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3`, IDE `ae596680806e7534feddd0889150874fb32fee49`, Engine `4102ae293b1e9fa2c44e271c3f3b4f425603e924`, Honour War `6608c5607e187f05b39b198eeb595c2e89af595b`.
+- Independently verified four complete recursive trees: 380 entries / 294 blob files; all four tree responses report `truncated=false`.
+- Re-fetched every page of open PRs and issues. Correct live totals: 145 open PRs (124 draft) and 159 open issues. Repository issue totals: Compiler 79, IDE 3, Engine 74, Honour War 3. This supersedes the earlier 157-issue snapshot; historical earlier records are retained as history.
+- Updated the existing PR #228 evidence branch only: remote inventory JSON, baseline report and baseline index. The refreshed remote inventory contains each PR's current base/head refs and SHAs plus issue labels and updated timestamps.
+- Existing milestone/PR map is now made explicit in the portfolio plan. Reuse #42/#43 (GFX campaign/adapter), #44 (journal), #45 (read-only adapter), #46–#50/#52 (model/tokenizer/search candidates), #53–#64 (network/ABI candidate gates), #18/#24/#25 (broker/R5 security), and #227 (independent read-only reviewer). No replacement issues or duplicate PRs were created.
+- DGA-0.1R technical evidence capture is complete; overall disposition remains DEFER / OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED. DEC-001–DEC-004 require owner disposition; DEC-006 remains technical proof-gated. DEC-005 follows the existing Engine #94 product boundary; DEC-007 records the explicit Engine-hosted/local-first/no-credential rule.
+- No source code, build file, asset, workflow or default branch was modified. No workflow was dispatched; no build, test, native runtime or GPU claim was made. PR #228 remains documentation/evidence-only and CI is NOT RUN.
+- The next decision gate is the owner review in #124. After that, continue the existing DGA-0.2 -> DGA-1.0 sequence and independent #227 reviewer track without duplicating IDs. The Engine product proof sequence #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76 is unchanged.
+- No password, serial number, email address, signup, API key, access token, recovery code or other personal/secret value is needed or to be requested. Local workspace use is offline-capable and does not require GitHub authorization.
+
+
+## 2026-12-12 — branch, release and artifact evidence finalization
+
+- Complete branch enumeration: Compiler 158, IDE 6, Engine 56, Honour War 3; total 223 current branch refs with their tip commit SHAs.
+- Published releases: Compiler has one published release (`v0.2.0-R25-R4`); IDE, Engine and Honour War have no published release records.
+- Default-branch workflow metadata: latest 20 runs recorded per repository (80 records total).
+- Eight selected baseline and DGA-GFX candidate runs were queried for artifacts; every run returned zero artifacts. No artifact IDs/digests or downloadable binary payload exist for those selected runs.
+- Every open PR retains exact base/head refs and SHAs. A full ahead/behind comparison was not run for all 145 PRs; no ancestry or mergeability claim is inferred.
+- Final baseline report SHA-256: `738aad792a14f1646ec26a98ef4ac64e861daa7d2f9e39c64503d573a132cdc2`. Hashes for the decision register, tree inventory and refreshed remote inventory are in `Docs/ECOSYSTEM-BASELINE-2026-12.json`; Git blob SHAs are recorded separately.
+- These limitations are explicit: the inventory is comprehensive for the captured repository trees, open issue/PR pages, branch refs, release records and bounded latest-run metadata, while the selected workflow artifacts are unavailable and full PR ancestry deltas remain NOT COMPUTED.
+- DGA-0.1R overall remains DEFER / OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED; owner review is still required. No code, CI, build or runtime was executed.
+
+
+## 2026-12-12 — Owner dispositions recorded; DGA-0.2 universal milestone generated
+
+- The owner instructed resolution of DEC-001–DEC-004. The normative decision register now records: glTF/GLB authored/interchange/bootstrap inputs cooked to a versioned Sharnou-native geometry package; KTX2 as canonical 3D texture input with Engine-owned validation/transcode/resource/GPU stages and AVIF raster/2D/UI scope; FBX/OBJ conditional only on a registered, independently qualified Sharnou importer; and sharnou-project/2 as canonical with explicit non-destructive v1 migration and rejection of unknown major versions.
+- DEC-005 is recorded against Engine #94. DEC-007 records Engine-hosted DevAgent and permanent local-first/no-credential/no-signup behavior. DEC-006 remains a technical proof gate and the Engine sequence is unchanged.
+- Added canonical decision register `Docs/ECOSYSTEM-DECISIONS.md`, universal campaign manifest `Projects/DevAgent/EcosystemCampaign.v1.json`, strict schema `Schemas/DevAgent/EcosystemCampaign.v1.schema.json`, and GFX adapter migration map `Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md` plus dated copy.
+- Campaign defines 11 DGA milestones, four workload adapters, six Pixel Art milestones, six Hybrid 2.5D milestones, exact four-repository pins and global fail-closed/no-process/no-remote-write policy.
+- GFX adapter source is pinned to PR #43 head `9db82798bd3e4f97f16cbfa74baee85687932ce1`, source manifest Git blob `0797f2923ef2daf51d2ee6339111ab2ece7bf381`, source schema Git blob `fd2bf0dfd47383dde6751ca4dfa35131e28331fa`. Its eleven milestone IDs, continuous-improvement policy and physical-GPU gates are preserved.
+- Static JSON/schema-subset checks PASS: required fields/types/enums/consts/patterns/bounds/closed objects, unique DGA IDs, dependency resolution and acyclic stable topological order. Full JSON Schema 2020-12 engine, Windows PowerShell 5.1 test, GFX adapter runtime round-trip, product build and runtime were NOT RUN.
+- Created **DGA-0.2 universal campaign schema/serializer/DAG/evidence-validator issue #229**. This is distinct from DGA-GFX-0.2 PR #43; #43 remains the GFX-specific validator and must be imported as a typed adapter, not duplicated.
+- DGA-0.2 is PLANNED / NOT STARTED until its implementation branch and exact-head Windows validation exist. PR #228 remains OPEN / DRAFT / UNMERGED, documentation/evidence only; final artifact review remains pending.
+- No default branch, source executable, Engine, IDE, Honour War runtime, asset or workflow was modified. No workflow was dispatched. Model-facing process execution and autonomous GitHub writes remain DISABLED.
+- No credentials, email, serial number, signup or secret is needed or to be requested.
+
+
+## 2026-12-12 — Post-creation issue inventory correction
+
+- Created universal DGA-0.2 issue #229 after the earlier 159-open-issue audit snapshot.
+- Re-fetched every page of open issues across all four repositories. Current total: **160 open issues** (Compiler 80, IDE 3, Engine 74, Honour War 3).
+- Open PRs remain 145 (124 draft); the recursive-tree count remains 380 entries / 294 blobs; 223 branches, one published Compiler release and 80 latest default-branch workflow records.
+- Updated `Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json`, baseline report, index and portfolio state. The prior 159 figure is historical and pre-dates issue #229.
+- The current report and remote-inventory Git blob SHAs are recorded in the index. Their SHA-256 digests were not recomputed after this final update and are explicitly marked NOT RECALCULATED; do not reuse earlier hashes for the revised bytes.
+- DGA-0.2 #229 remains PLANNED / NOT STARTED, distinct from GFX PR #43. PR #228 remains OPEN / DRAFT / UNMERGED pending final artifact review.
+
+
+## 2026-12-12 — Coordinated asset/project contract candidates
+
+- Updated existing candidate branches, not default branches: Compiler PR #228 (16 files), Honour War PR #17 (12), IDE PR #7 (5), Engine PR #139 (9).
+- All four candidate `Docs/FileFormats.md` copies are byte-identical at blob `3309d7b41b1b540eef384592673509b9a8a88242`.
+- Honour War IDE coordinator and AVIF policy checker now validate registered source adapters, explicit cook semantics, and SPP v2/v1 migration constraints. IDE README no longer says any format can be accepted or automatically converted.
+- Engine policy script/workflow/docs now distinguish source containers from cooked runtime packages. C++ `AssetFormatPolicy.hpp` remains unchanged and still has the previously recorded source/runtime mismatch.
+- No PowerShell, CI, build, cook, migration or runtime tests were executed. All four PRs remain unmerged; coordinated diff review is required.

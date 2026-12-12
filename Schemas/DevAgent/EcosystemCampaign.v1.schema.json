@@ -1,0 +1,790 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/devagent/ecosystem-campaign/v1.json",
+  "title": "Sharnou Universal Ecosystem Campaign",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "schemaVersion",
+    "campaignId",
+    "snapshotDate",
+    "productBoundary",
+    "repositoryPins",
+    "executionPolicy",
+    "assetAndProjectContracts",
+    "ownerDecisions",
+    "milestones",
+    "workloadAdapters",
+    "evidenceSnapshot"
+  ],
+  "properties": {
+    "$schema": {
+      "const": "https://sharnou.dev/schemas/devagent/ecosystem-campaign/v1.json"
+    },
+    "schemaVersion": {
+      "const": "sharnou.devagent.ecosystem-campaign/1"
+    },
+    "campaignId": {
+      "const": "sharnou.portfolio"
+    },
+    "snapshotDate": {
+      "type": "string",
+      "format": "date"
+    },
+    "productBoundary": {
+      "$ref": "#/$defs/productBoundary"
+    },
+    "repositoryPins": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/$defs/repositoryPin"
+      }
+    },
+    "executionPolicy": {
+      "$ref": "#/$defs/executionPolicy"
+    },
+    "assetAndProjectContracts": {
+      "$ref": "#/$defs/assetAndProjectContracts"
+    },
+    "ownerDecisions": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "$ref": "#/$defs/ownerDecision"
+      }
+    },
+    "milestones": {
+      "type": "array",
+      "minItems": 11,
+      "items": {
+        "$ref": "#/$defs/milestone"
+      }
+    },
+    "workloadAdapters": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "$ref": "#/$defs/workloadAdapter"
+      }
+    },
+    "evidenceSnapshot": {
+      "$ref": "#/$defs/evidenceSnapshot"
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Z0-9][A-Z0-9.-]{1,63}$",
+      "maxLength": 64
+    },
+    "repoName": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+      "maxLength": 200
+    },
+    "sha40": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "safePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^(?!/)(?!.*\\\\.\\\\.)(?!.*:)[A-Za-z0-9._*/-]+$"
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "repository",
+        "number"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "issue",
+            "pull_request"
+          ]
+        },
+        "repository": {
+          "$ref": "#/$defs/repoName"
+        },
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "productBoundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requiredInstalledApplication",
+        "developerSubsystem",
+        "developerSubsystemHosting",
+        "separateDeveloperAgentExecutableRequired",
+        "ideRole",
+        "localWorkspaceRequiresGitHubAuthorization",
+        "offlineLocalOperationRequired"
+      ],
+      "properties": {
+        "requiredInstalledApplication": {
+          "const": "SharnouEngine.exe"
+        },
+        "developerSubsystem": {
+          "const": "SharnouDevAgent"
+        },
+        "developerSubsystemHosting": {
+          "const": "ENGINE_HOSTED"
+        },
+        "separateDeveloperAgentExecutableRequired": {
+          "const": false
+        },
+        "ideRole": {
+          "const": "OPTIONAL_AUTHORING_REVIEW_CLIENT"
+        },
+        "localWorkspaceRequiresGitHubAuthorization": {
+          "const": false
+        },
+        "offlineLocalOperationRequired": {
+          "const": true
+        }
+      }
+    },
+    "repositoryPin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "defaultBranch",
+        "observedHead",
+        "treeSha"
+      ],
+      "properties": {
+        "repository": {
+          "$ref": "#/$defs/repoName"
+        },
+        "defaultBranch": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "observedHead": {
+          "$ref": "#/$defs/sha40"
+        },
+        "treeSha": {
+          "$ref": "#/$defs/sha40"
+        }
+      }
+    },
+    "executionPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "directDefaultBranchWrites",
+        "arbitraryCommands",
+        "modelFacingProcessExecution",
+        "autonomousGitHubWrites",
+        "automaticMerge",
+        "automaticRelease",
+        "downloadedExecutableExecution",
+        "credentialsInPromptsOrModelContext",
+        "signupRequired",
+        "offlineLocalWorkspace",
+        "requireExactHeadEvidence",
+        "requireIndependentReviewWhereSpecified",
+        "requireExplicitOwnerAcceptance",
+        "failClosedOnUnknownSchemaOrCapability"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "DECLARATIVE_PLANNING_AND_EVIDENCE_VALIDATION"
+          ]
+        },
+        "directDefaultBranchWrites": {
+          "const": false
+        },
+        "arbitraryCommands": {
+          "const": false
+        },
+        "modelFacingProcessExecution": {
+          "const": "DISABLED"
+        },
+        "autonomousGitHubWrites": {
+          "const": "DISABLED"
+        },
+        "automaticMerge": {
+          "const": false
+        },
+        "automaticRelease": {
+          "const": false
+        },
+        "downloadedExecutableExecution": {
+          "const": false
+        },
+        "credentialsInPromptsOrModelContext": {
+          "const": false
+        },
+        "signupRequired": {
+          "const": false
+        },
+        "offlineLocalWorkspace": {
+          "const": true
+        },
+        "requireExactHeadEvidence": {
+          "const": true
+        },
+        "requireIndependentReviewWhereSpecified": {
+          "const": true
+        },
+        "requireExplicitOwnerAcceptance": {
+          "const": true
+        },
+        "failClosedOnUnknownSchemaOrCapability": {
+          "const": true
+        }
+      }
+    },
+    "assetAndProjectContracts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "geometry",
+        "textures",
+        "modelSourceIntake",
+        "projectSchema"
+      ],
+      "properties": {
+        "geometry": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sourceInputs",
+            "sourceUse",
+            "directFinalRuntimeContainer",
+            "cookedRuntimeRepresentation",
+            "provenanceRequired",
+            "unknownRequiredExtensions"
+          ],
+          "properties": {
+            "sourceInputs": {
+              "const": [
+                ".gltf",
+                ".glb"
+              ]
+            },
+            "sourceUse": {
+              "const": "AUTHORED_INTERCHANGE_AND_BOOTSTRAP_INPUT"
+            },
+            "directFinalRuntimeContainer": {
+              "const": false
+            },
+            "cookedRuntimeRepresentation": {
+              "const": "VERSIONED_SHARNOU_NATIVE_GEOMETRY_PACKAGE"
+            },
+            "provenanceRequired": {
+              "const": true
+            },
+            "unknownRequiredExtensions": {
+              "const": "REJECT"
+            }
+          }
+        },
+        "textures": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "canonical3DInput",
+            "processingStages",
+            "finalRuntimeRepresentation",
+            "avifScope",
+            "avifAs3DMaterialSubstitute",
+            "gpuUploadQualified"
+          ],
+          "properties": {
+            "canonical3DInput": {
+              "const": ".ktx2"
+            },
+            "processingStages": {
+              "type": "array",
+              "minItems": 5,
+              "maxItems": 5,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "CONTAINER_VALIDATION",
+                  "FORMAT_TRANSCODE_OR_SELECTION",
+                  "MIP_AND_COLORSPACE_VALIDATION",
+                  "ENGINE_RESOURCE_CREATION",
+                  "GPU_UPLOAD"
+                ]
+              }
+            },
+            "finalRuntimeRepresentation": {
+              "const": "VERSIONED_ENGINE_NATIVE_OR_GPU_NATIVE_COOKED_TEXTURE"
+            },
+            "avifScope": {
+              "const": [
+                "RASTER",
+                "2D",
+                "UI"
+              ]
+            },
+            "avifAs3DMaterialSubstitute": {
+              "const": false
+            },
+            "gpuUploadQualified": {
+              "const": false
+            }
+          }
+        },
+        "modelSourceIntake": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "conditionalFormats",
+            "admissionCondition",
+            "qualifiedAdapterCurrentlyEstablished",
+            "runtimeDelivery",
+            "sourceMutation",
+            "provenanceRequired"
+          ],
+          "properties": {
+            "conditionalFormats": {
+              "const": [
+                ".fbx",
+                ".obj"
+              ]
+            },
+            "admissionCondition": {
+              "const": "REGISTERED_SHARNOU_OWNED_IMPORTER_MUST_PASS_ITS_OWN_QUALIFICATION"
+            },
+            "qualifiedAdapterCurrentlyEstablished": {
+              "const": false
+            },
+            "runtimeDelivery": {
+              "const": false
+            },
+            "sourceMutation": {
+              "const": false
+            },
+            "provenanceRequired": {
+              "const": true
+            }
+          }
+        },
+        "projectSchema": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "canonicalForNewProjects",
+            "legacyImportSchema",
+            "legacyMigration",
+            "preserveOriginal",
+            "unknownMajorVersion",
+            "silentCoercion",
+            "bytecodeSchema",
+            "bytecodeIsSeparateContract"
+          ],
+          "properties": {
+            "canonicalForNewProjects": {
+              "const": "sharnou-project/2"
+            },
+            "legacyImportSchema": {
+              "const": "sharnou-project/1"
+            },
+            "legacyMigration": {
+              "const": "EXPLICIT_DETERMINISTIC_NON_DESTRUCTIVE_V1_TO_V2"
+            },
+            "preserveOriginal": {
+              "const": true
+            },
+            "unknownMajorVersion": {
+              "const": "REJECT"
+            },
+            "silentCoercion": {
+              "const": false
+            },
+            "bytecodeSchema": {
+              "const": "sharnou-bytecode/1"
+            },
+            "bytecodeIsSeparateContract": {
+              "const": true
+            }
+          }
+        }
+      }
+    },
+    "ownerDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decisionId",
+        "status",
+        "disposition",
+        "implementationQualification"
+      ],
+      "properties": {
+        "decisionId": {
+          "enum": [
+            "DEC-001",
+            "DEC-002",
+            "DEC-003",
+            "DEC-004",
+            "DEC-005",
+            "DEC-006",
+            "DEC-007"
+          ]
+        },
+        "status": {
+          "enum": [
+            "OWNER_DISPOSITION_RECORDED_RESOLVED",
+            "TECHNICAL_PROOF_GATE_NOT_QUALIFIED"
+          ]
+        },
+        "disposition": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "implementationQualification": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "milestone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "status",
+        "dependsOn",
+        "records",
+        "acceptanceGates"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "status": {
+          "enum": [
+            "EVIDENCE_CAPTURED_OWNER_DECISIONS_RECORDED_FINAL_REVIEW_PENDING",
+            "PLANNED_NOT_STARTED",
+            "CANDIDATE_OPEN_REVIEW_PENDING",
+            "CANDIDATE_SEQUENCE_INCOMPLETE",
+            "PLANNED_NOT_IMPLEMENTED",
+            "SECURITY_BLOCKED",
+            "GENERATED_NOT_STARTED",
+            "PLANNED_BLOCKED_PREDECESSORS"
+          ]
+        },
+        "dependsOn": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        },
+        "acceptanceGates": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        }
+      }
+    },
+    "workloadAdapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adapterId",
+        "workload",
+        "status"
+      ],
+      "properties": {
+        "adapterId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{2,63}$",
+          "maxLength": 64
+        },
+        "workload": {
+          "enum": [
+            "GRAPHICS_COMPILER_AND_HIGH_DETAIL_3D",
+            "PIXEL_ART",
+            "HYBRID_2_5D",
+            "ENGINE_IDE_GAME_INTEGRATION"
+          ]
+        },
+        "status": {
+          "enum": [
+            "EXISTING_SPECIALIZED_DRAFT_CAMPAIGN_NOT_ACCEPTED",
+            "PLANNED_NOT_IMPLEMENTED",
+            "CONTRACT_AND_RUNTIME_GATES_OPEN"
+          ]
+        },
+        "sourceManifest": {
+          "$ref": "#/$defs/safePath"
+        },
+        "sourceSchema": {
+          "$ref": "#/$defs/safePath"
+        },
+        "sourceGitBlobSha": {
+          "$ref": "#/$defs/sha40"
+        },
+        "sourceBranch": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "existingRecords": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/record"
+          }
+        },
+        "sourceMilestoneIds": {
+          "type": "array",
+          "minItems": 11,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "preserveSourceDependencies": {
+          "const": true
+        },
+        "preserveAllowedPaths": {
+          "const": true
+        },
+        "preservePhysicalGpuGates": {
+          "const": true
+        },
+        "preserveOwnerDecisionGates": {
+          "const": true
+        },
+        "preserveHardStops": {
+          "const": true
+        },
+        "adapterQualification": {
+          "const": "ROUND_TRIP_AND_GATE_PRESERVATION_REQUIRED"
+        },
+        "milestones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/workloadMilestone"
+          }
+        },
+        "externalSequences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sequenceId",
+              "milestoneIds"
+            ],
+            "properties": {
+              "sequenceId": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+                "maxLength": 64
+              },
+              "milestoneIds": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              }
+            }
+          }
+        },
+        "sourceSchemaGitBlobSha": {
+          "$ref": "#/$defs/sha40"
+        },
+        "sourceHeadSha": {
+          "$ref": "#/$defs/sha40"
+        },
+        "sourceCampaignId": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "sourceContinuousImprovementPolicy": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "sourceManifestSnapshot": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "sourceSchemaSnapshot": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "adapterId": {
+                "const": "gfx-campaign-v1"
+              }
+            },
+            "required": [
+              "adapterId"
+            ]
+          },
+          "then": {
+            "required": [
+              "sourceContinuousImprovementPolicy",
+              "sourceManifestSnapshot",
+              "sourceSchemaSnapshot",
+              "sourceGitBlobSha",
+              "sourceSchemaGitBlobSha",
+              "sourceHeadSha",
+              "sourceCampaignId",
+              "sourceMilestoneIds"
+            ]
+          }
+        }
+      ]
+    },
+    "workloadMilestone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "dependsOn",
+        "status",
+        "acceptance"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "dependsOn": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/id"
+          }
+        },
+        "status": {
+          "const": "PLANNED_NOT_IMPLEMENTED"
+        },
+        "acceptance": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "evidenceSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "treeEntries",
+        "trackedBlobs",
+        "openPullRequests",
+        "openDraftPullRequests",
+        "openIssues",
+        "branches",
+        "publishedReleases",
+        "defaultBranchWorkflowRecords",
+        "artifactInspection",
+        "sha256EvidenceIndex",
+        "evidenceLimitations"
+      ],
+      "properties": {
+        "treeEntries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "trackedBlobs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "openPullRequests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "openDraftPullRequests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "openIssues": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "branches": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "publishedReleases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "defaultBranchWorkflowRecords": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "artifactInspection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "selectedWorkflowRuns",
+            "runsWithZeroArtifacts",
+            "payloadsDownloaded"
+          ],
+          "properties": {
+            "selectedWorkflowRuns": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "runsWithZeroArtifacts": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "payloadsDownloaded": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "sha256EvidenceIndex": {
+          "$ref": "#/$defs/safePath"
+        },
+        "evidenceLimitations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        }
+      }
+    }
+  }
+}

@@ -540,3 +540,52 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 - Windows push run 46828885142 failed in the legacy inline source-encoding step before Stage 7A; native compiler tests were skipped. The check rejects all bytes above 0x7F and failed on Docs/AI-SESSION-STATE.md. This conflicts with AI_START_HERE.md, which permits valid UTF-8 without BOM.
 - Classification: BLOCKED / workflow-policy mismatch; not a compiler failure. Exit code 1; Stage 7A NOT RUN. Preserve the prior exact-head 23/23 run 46366900353 and PR #6 83/83 run 44700641397 as separate historical evidence.
 - Required bounded repair: isolated workflow change to invoke the strict UTF-8/no-BOM validator, reject malformed UTF-8/BOM/NUL, and keep compiler tests gated on validator success. No default-branch workflow write is authorized by the status-only exception.
+
+
+## 2026-12-12 — DevAgent authorization restored and reviewer submilestone
+
+- The owner explicitly revoked the 2026-12-04 stop instruction. DevAgent work may resume within existing product/security policy; no runtime, model-facing execution or autonomous write capability is thereby accepted.
+- Portfolio architecture and restart/resume contract: `Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md`.
+- Machine-readable current snapshot: `Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json`.
+- DGA-0.1R #124 is the next prerequisite and remains READY FOR READ-ONLY AUDIT / owner-review required.
+- Existing DGA-0.2 through DGA-0.9 sequence is retained; no duplicates are created.
+- New DGA-0.8R issue #227 tracks the separately implemented, read-only AI reviewer. It is GENERATED / NOT STARTED.
+- Compiler PR #7 is only a test orchestrator; PR #18 and #24 are open draft security candidates without current security acceptance; PR #42 is campaign specification only.
+- #140 remains DEFER, #88 DEFER, #83 IN PROGRESS / NOT ACCEPTED, #89 BLOCKED, #76 BLOCKED. Keep the Engine sequence unchanged.
+
+
+### PR #228 — Portfolio architecture and resume handoff
+
+Draft PR [#228](https://github.com/Sharnou/Sharnou-Compiler/pull/228) is OPEN / DRAFT / UNMERGED on `devagent/portfolio-reviewer-and-resume-plan-20261212`. It contains five documentation-only files/updates, binds the 2026-12-12 portfolio snapshot to the PR head, and references reviewer issue #227. No workflow/build/test was run; CI is NOT RUN. Immediate prerequisite remains DGA-0.1R #124.
+
+
+## 2026-12-12 — DGA-0.1R completed evidence capture; owner review pending
+
+- Full source-tree inventories, source/contract register, paginated issue/PR metadata and dependency graph are captured in `Docs/ECOSYSTEM-BASELINE-2026-12.md`, `Docs/ECOSYSTEM-DECISIONS-2026-12.md`, and the three JSON inventory files with the matching `ECOSYSTEM-*` names.
+- Four baseline commits: Compiler `a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3`; IDE `ae596680806e7534feddd0889150874fb32fee49`; Engine `4102ae293b1e9fa2c44e271c3f3b4f425603e924`; Honour War `6608c5607e187f05b39b198eeb595c2e89af595b`.
+- Inventory totals: 380 tree entries / 294 blobs; 145 open PRs (124 draft); 157 open issues.
+- DGA-0.1R disposition: EVIDENCE CAPTURED / DEFER — OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED. No duplicate DGA/SIES/Engine/game milestone was created.
+- Existing DGA-GFX PR #43 is the DGA-GFX-0.2 candidate; PRs #44/#45 are journal and read-only GitHub adapter candidates. Their green Windows candidate runs do not mean they are integrated or fully live-qualified.
+- Engine #94 defines the only required installed/launched product application as `SharnouEngine.exe`; DevAgent is Engine-hosted; IDE optional. Local use must work without GitHub authorization.
+- Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values. Optional GitHub integration uses trusted browser/OS authorization only; no credential is pasted into chat/model prompts.
+- Compiler run #47584529189 failed at source-encoding validation before compiler tests (0 executed). Other default workflows are policy/stack checks only, not product runtime qualification.
+
+
+
+### DGA-0.1R disposition refresh — 2026-12-12
+
+Read-only four-repository source/tree/contract and complete paginated open remote work inventory is captured in `Docs/ECOSYSTEM-BASELINE-2026-12.md` and its linked JSON inventory files. Exact counts: 380 tree entries, 294 blob files, 145 open PRs (124 draft), 157 open issues. DGA-0.1R remains DEFER / OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED until DEC-001–DEC-006 are reviewed. Keep the existing DGA, SIES, Engine and game milestone IDs; do not duplicate.
+
+
+## 2026-12-12 — DGA portfolio decision and milestone refresh
+
+- DEC-001–DEC-004 owner dispositions are recorded in `Docs/ECOSYSTEM-DECISIONS.md`; DEC-005/DEC-007 resolved, DEC-006 remains technical proof-gated.
+- DGA-0.1R #124 evidence files now include universal campaign manifest/schema and GFX adapter migration map.
+- DGA-0.2 universal portfolio validator has new issue #229. It is distinct from GFX validator PR #43; reuse #43 as a specialized adapter.
+- Existing PRs #42–#52, #53–#64, #18/#24 and reviewer #227 remain retained. No duplicates were created.
+- Product host remains SharnouEngine.exe; DevAgent Engine-hosted; IDE optional; offline local workspace without GitHub auth.
+
+
+## 2026-12-12 — Post-creation issue inventory correction
+
+Current live open issue inventory after creation of DGA-0.2 #229: 160 open issues (Compiler 80, IDE 3, Engine 74, Honour War 3). Open PRs remain 145 (124 draft). Earlier 159 issue count is the pre-#229 historical snapshot. DGA-0.2 is tracked by issue #229 and remains PLANNED / NOT STARTED.

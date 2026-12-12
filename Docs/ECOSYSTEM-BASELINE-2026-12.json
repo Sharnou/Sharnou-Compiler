@@ -1,0 +1,247 @@
+{
+  "schema_version": "1.0",
+  "audit_id": "DGA-0.1R-2026-12-12",
+  "disposition": "EVIDENCE_CAPTURED_OWNER_DISPOSITIONS_RECORDED_FINAL_ARTIFACT_REVIEW_PENDING_NOT_ACCEPTED",
+  "repository_heads": {
+    "Sharnou/Sharnou-Compiler": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+    "Sharnou/Sharnou-IDE": "ae596680806e7534feddd0889150874fb32fee49",
+    "Sharnou/Sharnou-Engine": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+    "Sharnou/Honour-War": "6608c5607e187f05b39b198eeb595c2e89af595b",
+    "Compiler_tree": "67f8cb7255b5e8e6aa986534708040848be6c5a9",
+    "IDE_tree": "36f10a6a7775776873776046b0c7e452cea9074f",
+    "Engine_tree": "999ff4e3b300dfa7030d80ed354c868fb1158b67",
+    "Honour_War_tree": "1cc874c2981384fb5b8e1fbf6248e1f26ee9260e"
+  },
+  "inventory_files": {
+    "report": {
+      "path": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+      "blob": "ea53dce5bea31cd3b14617f11089b14eb2738518"
+    },
+    "decisions": {
+      "path": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+      "blob": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd"
+    },
+    "full_git_trees": {
+      "path": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
+      "blob": "ee9ae9024ac3afbe0740af6b9182a025e012babe",
+      "entries": 380,
+      "blobs": 294,
+      "truncated": false
+    },
+    "open_remote_inventory": {
+      "path": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
+      "blob": "da540f2d1f035a39abdbfc78b4c2f7eabd048ca0",
+      "open_prs": 145,
+      "draft_prs": 124,
+      "open_issues": 160,
+      "branches": 223,
+      "releases": 1,
+      "default_branch_workflow_runs": 80
+    },
+    "decisions_canonical": {
+      "path": "Docs/ECOSYSTEM-DECISIONS.md",
+      "blob": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd"
+    },
+    "universal_campaign_manifest": {
+      "path": "Projects/DevAgent/EcosystemCampaign.v1.json",
+      "blob": "459b73842bcc617009f55e52ec0faccb40f52d11"
+    },
+    "universal_campaign_schema": {
+      "path": "Schemas/DevAgent/EcosystemCampaign.v1.schema.json",
+      "blob": "91b9196541115e4eceecb60963637778263ac790"
+    },
+    "gfx_adapter_migration_map": {
+      "path": "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md",
+      "blob": "c8b2ea978ed3a54ca968f7f801d49aa804743e06"
+    }
+  },
+  "current_totals": {
+    "tree_entries": 380,
+    "tracked_blobs": 294,
+    "open_prs": 145,
+    "open_draft_prs": 124,
+    "open_issues": 160,
+    "observed_branches": 223,
+    "published_releases": 1,
+    "default_branch_workflow_runs": 80,
+    "inspected_workflow_runs_for_artifacts": 8,
+    "inspected_workflow_runs_with_zero_artifacts": 8,
+    "dga_0_2_issue": 229,
+    "workload_adapters": 4,
+    "pixel_art_milestones": 6,
+    "hybrid_25d_milestones": 6
+  },
+  "reused_tracking": {
+    "compiler_issues": [
+      14,
+      124,
+      131,
+      132
+    ],
+    "reviewer_issue": 227,
+    "engine_issues": [
+      3,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      140
+    ],
+    "ide_issues": [
+      4,
+      5,
+      6
+    ],
+    "honour_war_issue": 16,
+    "compiler_dga_prs": [
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      52,
+      54,
+      55,
+      57,
+      59,
+      60,
+      62,
+      63
+    ]
+  },
+  "engine_product_host": "SharnouEngine.exe; SharnouDevAgent is an Engine-hosted subsystem; IDE optional",
+  "privacy_policy": "Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values. Local mode requires no GitHub auth; optional remote integration uses trusted browser/OS auth.",
+  "next_action": "DGA-0.2 universal campaign validator is tracked by Compiler issue #229; implement the deterministic serializer, DAG/evidence validator, and lossless GFX adapter. Keep DGA-0.2 PLANNED/NOT STARTED until its exact-head Windows validation passes. Final review of PR #228 and issue #124 remains open.",
+  "integrity": {
+    "algorithm": "SHA-256 over exact UTF-8 file bytes; Git blob SHA recorded separately",
+    "artifacts": {
+      "Docs/ECOSYSTEM-BASELINE-2026-12.md": {
+        "git_blob_sha": "ea53dce5bea31cd3b14617f11089b14eb2738518",
+        "sha256": "d761ed2438410f110fba74b6abba742c863562050cd7378290382151c68160c1",
+        "utf8_byte_length": 33206
+      },
+      "Docs/ECOSYSTEM-DECISIONS.md": {
+        "git_blob_sha": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd",
+        "sha256": "059448d47aad862b1cfa62f2672c8e6dcf3a8bd015c5be8f5368fff1dd57efed",
+        "utf8_byte_length": 7866
+      },
+      "Docs/ECOSYSTEM-DECISIONS-2026-12.md": {
+        "git_blob_sha": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd",
+        "sha256": "059448d47aad862b1cfa62f2672c8e6dcf3a8bd015c5be8f5368fff1dd57efed",
+        "utf8_byte_length": 7866
+      },
+      "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json": {
+        "git_blob_sha": "ee9ae9024ac3afbe0740af6b9182a025e012babe",
+        "sha256": "8e686c3891d7e4775b7cf312de892db301a6d5b4ad01f4e6d2ffa8a28fc758d7",
+        "utf8_byte_length": 86404
+      },
+      "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json": {
+        "git_blob_sha": "da540f2d1f035a39abdbfc78b4c2f7eabd048ca0",
+        "sha256": "819cb869517372fbb866f84bdec05ca91a7a09af254973b70bff0f1328f17b41",
+        "utf8_byte_length": 235386
+      },
+      "Projects/DevAgent/EcosystemCampaign.v1.json": {
+        "git_blob_sha": "459b73842bcc617009f55e52ec0faccb40f52d11",
+        "sha256": "76131df570c129261cd7a71ac2cd91470ce877c8caf3bbe455478e0bf64bc360",
+        "utf8_byte_length": 73431
+      },
+      "Schemas/DevAgent/EcosystemCampaign.v1.schema.json": {
+        "git_blob_sha": "91b9196541115e4eceecb60963637778263ac790",
+        "sha256": "1a0489ff86916ccf95aa6e1dda90df3cafc7b4078bc377dd7035a237589dfaa3",
+        "utf8_byte_length": 20001
+      },
+      "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md": {
+        "git_blob_sha": "c8b2ea978ed3a54ca968f7f801d49aa804743e06",
+        "sha256": "35d4cdf4af500ecdf703f8753a5ddc851d3721a80845c1a8d7f36015138fabc5",
+        "utf8_byte_length": 6589
+      },
+      "Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md": {
+        "git_blob_sha": "eb0f1bb9880728315575970196bb56f818d03e5e",
+        "sha256": "2802139595bd3c63388282ba24c7e219366cace16bec60251ebe5e6e5d5871b4",
+        "utf8_byte_length": 40232
+      }
+    },
+    "note": "All digests recalculated after the latest updates; self-test passed against SHA-256 test vector 'abc'. SHA-256 is integrity evidence, not signature/approval. The index file is not self-hashed."
+  },
+  "owner_decisions": {
+    "DEC-001": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+    "DEC-002": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+    "DEC-003": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+    "DEC-004": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+    "DEC-005": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+    "DEC-006": "TECHNICAL_PROOF_GATE_NOT_QUALIFIED",
+    "DEC-007": "OWNER_DISPOSITION_RECORDED_RESOLVED"
+  },
+  "post_creation_refresh": {
+    "issue_229_created": true,
+    "remote_open_issue_total": 160,
+    "prior_snapshot_total": 159,
+    "note": "The original inventory predated creation of issue #229; the live paginated refresh now includes it."
+  },
+  "cross_repository_contract_candidates": [
+    {
+      "repository": "Sharnou/Sharnou-Compiler",
+      "pr": 228,
+      "head": null,
+      "state": "OPEN_DRAFT_UNMERGED",
+      "changed_files": 16,
+      "head_status": "SELF_REFERENTIAL_LIVE_REF_REQUIRED"
+    },
+    {
+      "repository": "Sharnou/Honour-War",
+      "pr": 17,
+      "head": "964e3844d08f7c09d3bb908171ced680860002a8",
+      "state": "OPEN_DRAFT_UNMERGED",
+      "changed_files": 12
+    },
+    {
+      "repository": "Sharnou/Sharnou-IDE",
+      "pr": 7,
+      "head": "a7fab23cd8a2148a35e375293abb24ab77b0dc52",
+      "state": "OPEN_DRAFT_UNMERGED",
+      "changed_files": 5
+    },
+    {
+      "repository": "Sharnou/Sharnou-Engine",
+      "pr": 139,
+      "head": "3c61e778a9cad8de80ab65aa746425fcd4bc3f8e",
+      "state": "OPEN_UNMERGED",
+      "changed_files": 9
+    }
+  ],
+  "shared_format_mirror_candidate_blob": "3309d7b41b1b540eef384592673509b9a8a88242",
+  "implementation_drift": [
+    "Engine src/asset/AssetFormatPolicy.hpp still classifies glTF/GLB/KTX2 source containers as runtime assets.",
+    "Full glTF/GLB production cooking is NOT QUALIFIED.",
+    "KTX2/Basis transcode and GPU upload/publication are NOT QUALIFIED.",
+    "No FBX/OBJ importer is established.",
+    "SPP v1-to-v2 migration implementation is NOT QUALIFIED.",
+    "C++ Compiler/Engine product build route remains blocked by the existing #83/#88/#89/#76 chain."
+  ]
+}
