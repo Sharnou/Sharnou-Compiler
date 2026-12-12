@@ -70,15 +70,18 @@ function ConvertTo-EcoCanonicalValue {
         [Array]::Sort($names, [System.StringComparer]::Ordinal)
         $ordered = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
         foreach ($name in $names) {
+            $propertyValue = $null
             if ($Value -is [System.Collections.IDictionary]) {
-                $propertyValue = $null
                 foreach ($key in $Value.Keys) {
                     if ([string]$key -ceq $name) { $propertyValue = $Value[$key]; break }
                 }
             } else {
-                # Direct PSObject property access is intentional: returning an
-                # array through a helper function would unwrap empty/singleton arrays.
-                $propertyValue = $Value.PSObject.Properties[$name].Value
+                # Enumerate properties with ordinal name matching: the PSObject
+                # collection indexer can resolve case-only collisions incorrectly.
+                # Local assignment preserves empty and singleton array values.
+                foreach ($property in $Value.PSObject.Properties) {
+                    if ([string]$property.Name -ceq $name) { $propertyValue = $property.Value; break }
+                }
             }
             $canonicalPropertyValue = ConvertTo-EcoCanonicalValue -Value $propertyValue
             $ordered.Add($name,$canonicalPropertyValue)
@@ -244,8 +247,16 @@ function Test-EcoJsonSchemaNode {
         foreach ($name in (Get-EcoPropertyNames $properties)) {
             $null = $known.Add([string]$name)
             if (Test-EcoHasProperty $Instance $name) {
-                if ($Instance -is [System.Collections.IDictionary]) { $propertyValue = $Instance[$name] }
-                else { $propertyValue = $Instance.PSObject.Properties[$name].Value }
+                $propertyValue = $null
+                if ($Instance -is [System.Collections.IDictionary]) {
+                    foreach ($key in $Instance.Keys) {
+                        if ([string]$key -ceq $name) { $propertyValue = $Instance[$key]; break }
+                    }
+                } else {
+                    foreach ($property in $Instance.PSObject.Properties) {
+                        if ([string]$property.Name -ceq $name) { $propertyValue = $property.Value; break }
+                    }
+                }
                 $propertySchema = Get-EcoProperty $properties $name
                 Test-EcoJsonSchemaNode -Instance $propertyValue -SchemaNode $propertySchema -RootSchema $RootSchema -Path "$Path/$name" -Errors $Errors
             }

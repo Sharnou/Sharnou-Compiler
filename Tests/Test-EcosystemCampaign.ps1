@@ -126,11 +126,12 @@ $expectedBaselineHeadSha = [string]$env:DGA_BASELINE_COMMIT_SHA
 Assert-Eco ($baselineHeadExit -eq 0 -and $baselineHeadSha -ceq $expectedBaselineHeadSha) 'DGA-0.1R baseline checkout is pinned to its exact immutable commit'
 $baselineIndexPath = Join-Path $baselineRoot 'Docs\ECOSYSTEM-BASELINE-2026-12.json'
 $baselineIndex = Read-EcosystemJsonFile -Path $baselineIndexPath -MaximumBytes 1048576
-$integrityEntries = @($baselineIndex.integrity.artifacts.PSObject.Properties)
-foreach ($entry in $integrityEntries) {
-    $relativePath = [string]$entry.Name
+$integrityArtifacts = Get-EcoProperty $baselineIndex.integrity 'artifacts'
+$integrityEntries = @(Get-EcoPropertyNames $integrityArtifacts)
+foreach ($relativePathValue in $integrityEntries) {
+    $relativePath = [string]$relativePathValue
     $fullPath = Join-Path $baselineRoot ($relativePath.Replace('/',[System.IO.Path]::DirectorySeparatorChar))
-    $expected = $entry.Value
+    $expected = Get-EcoProperty $integrityArtifacts $relativePath
     $exists = Test-Path -LiteralPath $fullPath -PathType Leaf
     Assert-Eco $exists ("DGA-0.1R artifact exists: " + $relativePath)
     if ($exists) {
