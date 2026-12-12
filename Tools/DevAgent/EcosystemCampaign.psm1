@@ -500,6 +500,7 @@ function Test-EcosystemEvidenceObject {
         [AllowNull()][object]$ReferenceSnapshot=$null,
         [AllowNull()][object]$WorkflowSnapshot=$null,
         [string[]]$RequiredArtifacts=@(),
+        [string]$ExpectedHeadSha='',
         [bool]$RequireIndependentReview=$true,
         [bool]$RequireOwnerAcceptance=$true
     )
@@ -543,11 +544,610 @@ function Test-EcosystemEvidenceObject {
     if ((Get-EcoProperty $Evidence 'headBranch') -cne $referenceHeadBranch) { $null = $errors.Add('Evidence PR head branch differs from the PR API response.') }
 
     $headSha = [string](Get-EcoProperty $Evidence 'headSha' '')
-    if ($headSha -notmatch '^[0-9a-f]{40}$' -or $referenceHeadSha -notmatch '^[0-9a-f]{40}$') {
+    if ($headSha -notmatch '^[0-9a-f]{40}
+    foreach ($field in @('commitSha','testedHeadSha')) {
+        $value = [string](Get-EcoProperty $Evidence $field '')
+        if ($value -notmatch '^[0-9a-f]{40}$') {
+            $null = $errors.Add("$field is missing or malformed.")
+            $stale = $true
+        } elseif ($value -cne $referenceHeadSha) {
+            $null = $errors.Add("$field does not match the independently supplied PR API head.")
+            $stale = $true
+        }
+    }
+
+    $runId = [long](Get-EcoProperty $Evidence 'workflowRunId' 0)
+    if ($runId -le 0) {
+        $workflowState = 'NOT_RUN'
+        $null = $errors.Add('Exact-head workflow run has not been captured.')
+    } elseif ($null -eq $WorkflowSnapshot) {
+        $workflowState = 'INCONCLUSIVE'
+        $null = $errors.Add('Workflow-run API response snapshot is missing; status and head association are unverified.')
+    } else {
+        $workflowCheck = Get-EcoVerifiedApiSnapshot -Snapshot $WorkflowSnapshot -ExpectedRepository $ExpectedRepository -ExpectedNumber ([int]$runId) -SnapshotKind 'workflow_run'
+        foreach ($message in $workflowCheck.errors) { $null = $errors.Add("Workflow-run snapshot: $message") }
+        $workflowPayload = $workflowCheck.payload
+        if ($null -eq $workflowPayload) {
+            $workflowState = 'INCONCLUSIVE'
+        } else {
+            $runHeadSha = [string](Get-EcoProperty $workflowPayload 'head_sha' '')
+            $runHeadBranch = [string](Get-EcoProperty $workflowPayload 'head_branch' '')
+            $runStatus = ([string](Get-EcoProperty $workflowPayload 'status' '')).ToLowerInvariant()
+            $runConclusion = ([string](Get-EcoProperty $workflowPayload 'conclusion' '')).ToLowerInvariant()
+            $prHeadRepositoryName = [string](Get-EcoProperty (Get-EcoProperty $referencePayload 'head') 'repo' | ForEach-Object { Get-EcoProperty $_ 'full_name' })
+            $workflowHeadRepositoryName = [string](Get-EcoProperty $workflowPayload 'head_repository' | ForEach-Object { Get-EcoProperty $_ 'full_name' })
+            if ([string]::IsNullOrWhiteSpace($workflowHeadRepositoryName) -or $workflowHeadRepositoryName -cne $prHeadRepositoryName) {
+                $workflowState = 'BLOCKED'
+                $null = $errors.Add('Workflow-run head repository differs from the PR head repository.')
+            } elseif ($runHeadBranch -cne $referenceHeadBranch) {
+                $workflowState = 'BLOCKED'
+                $null = $errors.Add('Workflow-run head branch differs from the PR source branch.')
+            } elseif ($runHeadSha -cne $referenceHeadSha) {
+                $workflowState = 'STALE'
+                $stale = $true
+                $null = $errors.Add('Workflow-run head SHA differs from the independently supplied PR head SHA.')
+            } elseif (@('queued','requested','waiting','in_progress','pending') -contains $runStatus) {
+                $workflowState = 'IN_PROGRESS'
+                $null = $errors.Add('Exact-head workflow is still running and cannot qualify.')
+            } elseif ($runStatus -eq 'completed' -and $runConclusion -eq 'success') {
+                $workflowState = 'SUCCESS'
+            } elseif ($runStatus -eq 'completed' -and @('failure','cancelled','timed_out','action_required','startup_failure','stale') -contains $runConclusion) {
+                $workflowState = 'BLOCKED'
+                $null = $errors.Add('Exact-head workflow completed without success.')
+            } else {
+                $workflowState = 'INCONCLUSIVE'
+                $null = $errors.Add('Workflow status/conclusion is missing or not a recognized completed result.')
+            }
+        }
+    }
+
+    $totals = Get-EcoProperty $Evidence 'testTotals'
+    $passed = [int](Get-EcoProperty $totals 'passed' -1)
+    $failed = [int](Get-EcoProperty $totals 'failed' -1)
+    $skipped = [int](Get-EcoProperty $totals 'skipped' -1)
+    $total = [int](Get-EcoProperty $totals 'total' -1)
+    if ($passed -le 0 -or $failed -ne 0 -or $skipped -ne 0 -or $total -ne ($passed + $failed + $skipped)) {
+        $null = $errors.Add('Test totals are missing, inconsistent, failed, or include skipped assertions.')
+    }
+
+    $artifacts = @(Get-EcoProperty $Evidence 'artifacts' @())
+    foreach ($requiredName in $RequiredArtifacts) {
+        $matches = @($artifacts | Where-Object { (Get-EcoProperty $_ 'name') -ceq $requiredName })
+        if ($matches.Count -eq 0) { $null = $errors.Add("Required artifact '$requiredName' is missing."); continue }
+        $artifact = $matches[0]
+        if ((Get-EcoProperty $artifact 'downloadState') -cne 'DOWNLOADED') { $null = $errors.Add("Required artifact '$requiredName' was not downloaded.") }
+        $digest = [string](Get-EcoProperty $artifact 'sha256' '')
+        $verified = [string](Get-EcoProperty $artifact 'verifiedSha256' '')
+        if ($digest -notmatch '^[0-9a-f]{64}$' -or $verified -notmatch '^[0-9a-f]{64}$' -or $digest -cne $verified) {
+            $null = $errors.Add("Required artifact '$requiredName' has a missing, malformed, or mismatched SHA-256 digest.")
+        }
+    }
+
+    if ($RequireIndependentReview) {
+        $review = Get-EcoProperty $Evidence 'independentReview'
+        if ((Get-EcoProperty $review 'status') -cne 'PASS' -or (Get-EcoProperty $review 'reviewedHeadSha') -cne $referenceHeadSha) {
+            $null = $errors.Add('Independent review is absent, non-passing, or bound to another exact PR head.')
+        }
+        $reviewDigest = [string](Get-EcoProperty $review 'reportSha256' '')
+        $verifiedReviewDigest = [string](Get-EcoProperty $review 'verifiedReportSha256' '')
+        if ($reviewDigest -notmatch '^[0-9a-f]{64}$' -or $verifiedReviewDigest -cne $reviewDigest) {
+            $null = $errors.Add('Independent review report digest is missing or mismatched.')
+        }
+    }
+
+    $ownerAcceptancePending = $false
+    if ($RequireOwnerAcceptance) {
+        $acceptance = Get-EcoProperty $Evidence 'ownerAcceptance'
+        if ((Get-EcoProperty $acceptance 'status') -cne 'RECORDED' -or (Get-EcoProperty $acceptance 'acceptedHeadSha') -cne $referenceHeadSha) {
+            $ownerAcceptancePending = $true
+        } else {
+            $sourceUrl = [string](Get-EcoProperty $acceptance 'sourceRecordUrl' '')
+            $parsedUrl = $null
+            if (-not [Uri]::TryCreate($sourceUrl,[UriKind]::Absolute,[ref]$parsedUrl) -or $parsedUrl.Scheme -cne 'https' -or $parsedUrl.Host -cne 'github.com') {
+                $null = $errors.Add('Recorded owner acceptance must reference an HTTPS GitHub record.')
+            }
+        }
+    }
+
+    $status = 'ACCEPTED'
+    if (-not $referenceCheck.valid) { $status = 'BLOCKED' }
+    elseif ($stale) { $status = 'STALE' }
+    elseif (@('NOT_RUN','IN_PROGRESS','INCONCLUSIVE','BLOCKED') -contains $workflowState) { $status = $workflowState }
+    elseif ($errors.Count -gt 0) { $status = 'BLOCKED' }
+    else {
+        # DGA-0.2 validates supplied PR/workflow snapshots, but it does not fetch or
+        # verify GitHub review records or owner-acceptance comments. Never promote
+        # a self-reported review/acceptance envelope to ACCEPTED at this layer.
+        $status = 'OWNER_REVIEW'
+    }
+
+    return [pscustomobject][ordered]@{
+        valid=($errors.Count -eq 0)
+        status=$status
+        qualificationBoundary='REVIEW_AND_OWNER_API_PROVENANCE_PENDING'
+        errors=@($errors.ToArray())
+        repository=$ExpectedRepository
+        number=$ExpectedNumber
+        exactHeadSha=$referenceHeadSha
+        workflowRunId=$runId
+        workflowState=$workflowState
+        referenceSnapshotSha256=$referenceCheck.responseSha256
+        workflowSnapshotSha256=$(if ($null -ne $WorkflowSnapshot -and $null -ne $workflowCheck) { $workflowCheck.responseSha256 } else { '' })
+        passed=$passed
+        failed=$failed
+        skipped=$skipped
+        artifactCount=$artifacts.Count
+        independentReviewRequired=$RequireIndependentReview
+        ownerAcceptanceRequired=$RequireOwnerAcceptance
+        ownerAcceptancePending=$ownerAcceptancePending
+        sourceRetrievalPerformed='NO_NETWORK_READS_IN_DGA_0_2'
+    }
+}
+function Test-EcosystemCampaignObject {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][object]$Campaign,[Parameter(Mandatory=$true)][object]$Schema)
+    $schemaResult = Test-EcosystemJsonSchema -Instance $Campaign -Schema $Schema
+    $errors = New-Object System.Collections.ArrayList
+    foreach ($message in $schemaResult.errors) { $null = $errors.Add([string]$message) }
+    $repositories = @((Get-EcoProperty $Campaign 'repositoryPins' @()) | ForEach-Object { [string](Get-EcoProperty $_ 'repository') })
+    if ($repositories.Count -ne 4 -or @($repositories | Select-Object -Unique).Count -ne 4) { $null = $errors.Add('Exactly four unique repository pins are required.') }
+    foreach ($repository in @('Sharnou/Sharnou-Compiler','Sharnou/Sharnou-IDE','Sharnou/Sharnou-Engine','Sharnou/Honour-War')) {
+        if ($repositories -cnotcontains $repository) { $null = $errors.Add("Missing repository pin: $repository.") }
+    }
+    $policy = Get-EcoProperty $Campaign 'executionPolicy'
+    foreach ($pair in @(@('directDefaultBranchWrites',$false),@('arbitraryCommands',$false),@('automaticMerge',$false),@('automaticRelease',$false),@('downloadedExecutableExecution',$false),@('credentialsInPromptsOrModelContext',$false),@('signupRequired',$false),@('failClosedOnUnknownSchemaOrCapability',$true))) {
+        if ((Get-EcoProperty $policy $pair[0]) -ne $pair[1]) { $null = $errors.Add("Execution policy invariant failed: $($pair[0]).") }
+    }
+    foreach ($name in @('modelFacingProcessExecution','autonomousGitHubWrites')) { if ((Get-EcoProperty $policy $name) -cne 'DISABLED') { $null = $errors.Add("$name must remain DISABLED.") } }
+    $adapterIds = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | ForEach-Object { [string](Get-EcoProperty $_ 'adapterId') })
+    foreach ($requiredAdapter in @('gfx-campaign-v1','pixel-art-engine-v1','hybrid-25d-engine-v1','sharnou-engine-ide-honourwar-v1')) {
+        if ($adapterIds -cnotcontains $requiredAdapter) { $null = $errors.Add("Required workload adapter is missing: $requiredAdapter.") }
+    }
+    $gfx = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | Where-Object { (Get-EcoProperty $_ 'adapterId') -ceq 'gfx-campaign-v1' }) | Select-Object -First 1
+    if ($null -ne $gfx) { $gfxResult = Test-EcosystemGfxAdapter -Adapter $gfx; foreach ($message in $gfxResult.errors) { $null = $errors.Add("GFX adapter: $message") } }
+    $pixel = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | Where-Object { (Get-EcoProperty $_ 'adapterId') -ceq 'pixel-art-engine-v1' }) | Select-Object -First 1
+    $pixelIds = @((Get-EcoProperty $pixel 'milestones' @()) | ForEach-Object { [string](Get-EcoProperty $_ 'id') })
+    if (($pixelIds -join '|') -cne 'PA-0.1|PA-0.2|PA-0.3|PA-0.4|PA-0.5|PA-0.6') { $null = $errors.Add('Pixel Art adapter must preserve PA-0.1 through PA-0.6 as a separate track.') }
+    $hybrid = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | Where-Object { (Get-EcoProperty $_ 'adapterId') -ceq 'hybrid-25d-engine-v1' }) | Select-Object -First 1
+    $hybridIds = @((Get-EcoProperty $hybrid 'milestones' @()) | ForEach-Object { [string](Get-EcoProperty $_ 'id') })
+    if (($hybridIds -join '|') -cne 'H25-0.1|H25-0.2|H25-0.3|H25-0.4|H25-0.5|H25-0.6') { $null = $errors.Add('Hybrid 2.5D adapter must preserve H25-0.1 through H25-0.6 as a separate track.') }
+    $nodes = Get-EcoCampaignNodes $Campaign
+    $dag = Get-EcosystemTopologicalOrder -Nodes $nodes
+    foreach ($message in $dag.errors) { $null = $errors.Add([string]$message) }
+    return [pscustomobject][ordered]@{
+        valid=($errors.Count -eq 0); errors=@($errors.ToArray()); milestoneCount=$nodes.Count
+        dgaMilestoneCount=@((Get-EcoProperty $Campaign 'milestones' @())).Count
+        workloadMilestoneCount=$nodes.Count - @((Get-EcoProperty $Campaign 'milestones' @())).Count
+        topologicalOrder=@($dag.topologicalOrder); schemaValidator=$schemaResult.validator
+        gfxAdapter=$(if ($null -ne $gfx) { $gfxResult } else { $null })
+    }
+}
+function Get-EcosystemCampaignPlan {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][object]$Campaign,
+        [Parameter(Mandatory=$true)][object]$Validation,
+        [object[]]$EvidenceRecords=@(),
+        [object[]]$ReferenceSnapshots=@(),
+        [object[]]$WorkflowSnapshots=@()
+    )
+    if (-not $Validation.valid) { throw 'Cannot plan an invalid ecosystem campaign.' }
+    # Do not choose the first of multiple competing evidence/snapshot records.
+    # Ambiguity is a fail-closed input error, not an arbitrary ordering decision.
+    $evidenceKeys = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($record in $EvidenceRecords) {
+        $key = ([string](Get-EcoProperty $record 'repository')) + '|' + [string](Get-EcoProperty $record 'number')
+        if (-not $evidenceKeys.Add($key)) { throw "Duplicate evidence record for $key." }
+    }
+    $referenceKeys = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($snapshot in $ReferenceSnapshots) {
+        $key = ([string](Get-EcoProperty $snapshot 'repository')) + '|' + [string](Get-EcoProperty $snapshot 'number') + '|' + [string](Get-EcoProperty $snapshot 'snapshotKind')
+        if (-not $referenceKeys.Add($key)) { throw "Duplicate PR reference snapshot for $key." }
+    }
+    $workflowKeys = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($snapshot in $WorkflowSnapshots) {
+        $key = ([string](Get-EcoProperty $snapshot 'repository')) + '|' + [string](Get-EcoProperty $snapshot 'number') + '|' + [string](Get-EcoProperty $snapshot 'snapshotKind')
+        if (-not $workflowKeys.Add($key)) { throw "Duplicate workflow snapshot for $key." }
+    }
+    $accepted = @{}
+    $items = New-Object System.Collections.ArrayList
+    $milestones = @(Get-EcoProperty $Campaign 'milestones' @())
+    $nodes = @{}
+    foreach ($milestone in $milestones) { $nodes[[string](Get-EcoProperty $milestone 'id')] = $milestone }
+
+    foreach ($id in $Validation.topologicalOrder) {
+        if (-not $nodes.ContainsKey($id)) { continue }
+        $milestone = $nodes[$id]
+        $dependenciesAccepted = $true
+        foreach ($dep in @(Get-EcoProperty $milestone 'dependsOn' @())) {
+            if (-not $accepted.ContainsKey([string]$dep) -or -not $accepted[[string]$dep]) { $dependenciesAccepted = $false }
+        }
+
+        $state = 'NOT_RUN'
+        $reasons = New-Object System.Collections.ArrayList
+        if (-not $dependenciesAccepted) {
+            $state = 'DEFERRED'
+            $null = $reasons.Add('One or more predecessor milestones lack qualified exact-head acceptance evidence.')
+        } else {
+            $candidate = $null
+            $hasQualifyingPullRequestRecord = $false
+            $expectedRepository = ''
+            $expectedNumber = 0
+            foreach ($record in @(Get-EcoProperty $milestone 'records' @())) {
+                if ((Get-EcoProperty $record 'kind') -ne 'pull_request' -or (Test-EcoHasProperty $record 'role')) { continue }
+                $hasQualifyingPullRequestRecord = $true
+                $expectedRepository = [string](Get-EcoProperty $record 'repository')
+                $expectedNumber = [int](Get-EcoProperty $record 'number' 0)
+                $candidate = @($EvidenceRecords | Where-Object {
+                    (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and
+                    [int](Get-EcoProperty $_ 'number' 0) -eq $expectedNumber
+                } | Select-Object -First 1)
+                if ($candidate.Count -gt 0) { $candidate = $candidate[0]; break }
+                $candidate = $null
+            }
+
+            if ($null -ne $candidate) {
+                $referenceSnapshot = @($ReferenceSnapshots | Where-Object {
+                    (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and
+                    [int](Get-EcoProperty $_ 'number' 0) -eq $expectedNumber -and
+                    (Get-EcoProperty $_ 'snapshotKind') -ceq 'pull_request'
+                } | Select-Object -First 1)
+                if ($referenceSnapshot.Count -gt 0) { $referenceSnapshot = $referenceSnapshot[0] } else { $referenceSnapshot = $null }
+
+                $workflowRunId = [long](Get-EcoProperty $candidate 'workflowRunId' 0)
+                $workflowSnapshot = $null
+                if ($workflowRunId -gt 0) {
+                    $workflowSnapshot = @($WorkflowSnapshots | Where-Object {
+                        (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and
+                        [long](Get-EcoProperty $_ 'number' 0) -eq $workflowRunId -and
+                        (Get-EcoProperty $_ 'snapshotKind') -ceq 'workflow_run'
+                    } | Select-Object -First 1)
+                    if ($workflowSnapshot.Count -gt 0) { $workflowSnapshot = $workflowSnapshot[0] } else { $workflowSnapshot = $null }
+                }
+
+                $check = Test-EcosystemEvidenceObject -Evidence $candidate -ExpectedRepository $expectedRepository -ExpectedNumber $expectedNumber -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @((Get-EcoProperty $candidate 'requiredArtifacts' @())) -RequireIndependentReview $true -RequireOwnerAcceptance $true
+                $state = $check.status
+                foreach ($message in $check.errors) { $null = $reasons.Add([string]$message) }
+            } elseif ($hasQualifyingPullRequestRecord) {
+                $state = 'NOT_RUN'
+                $null = $reasons.Add('A candidate PR is referenced, but no evidence record and independently supplied API snapshots are available.')
+            } else {
+                $state = 'READY'
+                $null = $reasons.Add('Predecessors are evidence-qualified; no implementation candidate is recorded yet.')
+            }
+        }
+
+        $accepted[$id] = ($state -eq 'ACCEPTED')
+        $null = $items.Add([pscustomobject][ordered]@{
+            id=$id
+            title=[string](Get-EcoProperty $milestone 'title')
+            declaredStatus=[string](Get-EcoProperty $milestone 'status')
+            state=$state
+            dependencies=@(Get-EcoProperty $milestone 'dependsOn' @())
+            reasons=@($reasons.ToArray())
+        })
+    }
+
+    return [pscustomobject][ordered]@{
+        schemaVersion='sharnou.devagent.ecosystem-plan/1'
+        campaignId=[string](Get-EcoProperty $Campaign 'campaignId')
+        campaignState='DECLARATIVE_PLANNING_AND_EVIDENCE_VALIDATION'
+        topologicalOrder=@($Validation.topologicalOrder)
+        readyMilestones=@($items | Where-Object { $_.state -eq 'READY' } | ForEach-Object { $_.id })
+        acceptedMilestones=@($items | Where-Object { $_.state -eq 'ACCEPTED' } | ForEach-Object { $_.id })
+        deferredMilestones=@($items | Where-Object { $_.state -eq 'DEFERRED' } | ForEach-Object { $_.id })
+        milestones=@($items.ToArray())
+        evidenceRecordCount=@($EvidenceRecords).Count
+        referenceSnapshotCount=@($ReferenceSnapshots).Count
+        workflowSnapshotCount=@($WorkflowSnapshots).Count
+        executionState='DISABLED'
+    }
+}
+Export-ModuleMember -Function Test-EcosystemJsonSchema,Test-EcosystemCampaignObject,Test-EcosystemGfxAdapter,Test-EcosystemEvidenceObject,Get-EcoVerifiedApiSnapshot,Get-EcosystemTopologicalOrder,Get-EcosystemCampaignPlan,ConvertTo-EcosystemCanonicalJson,ConvertFrom-EcosystemJsonBytes,Read-EcosystemJsonFile,Get-EcosystemGitBlobSha1
+ -or $referenceHeadSha -notmatch '^[0-9a-f]{40}
+    foreach ($field in @('commitSha','testedHeadSha')) {
+        $value = [string](Get-EcoProperty $Evidence $field '')
+        if ($value -notmatch '^[0-9a-f]{40}$') {
+            $null = $errors.Add("$field is missing or malformed.")
+            $stale = $true
+        } elseif ($value -cne $referenceHeadSha) {
+            $null = $errors.Add("$field does not match the independently supplied PR API head.")
+            $stale = $true
+        }
+    }
+
+    $runId = [long](Get-EcoProperty $Evidence 'workflowRunId' 0)
+    if ($runId -le 0) {
+        $workflowState = 'NOT_RUN'
+        $null = $errors.Add('Exact-head workflow run has not been captured.')
+    } elseif ($null -eq $WorkflowSnapshot) {
+        $workflowState = 'INCONCLUSIVE'
+        $null = $errors.Add('Workflow-run API response snapshot is missing; status and head association are unverified.')
+    } else {
+        $workflowCheck = Get-EcoVerifiedApiSnapshot -Snapshot $WorkflowSnapshot -ExpectedRepository $ExpectedRepository -ExpectedNumber ([int]$runId) -SnapshotKind 'workflow_run'
+        foreach ($message in $workflowCheck.errors) { $null = $errors.Add("Workflow-run snapshot: $message") }
+        $workflowPayload = $workflowCheck.payload
+        if ($null -eq $workflowPayload) {
+            $workflowState = 'INCONCLUSIVE'
+        } else {
+            $runHeadSha = [string](Get-EcoProperty $workflowPayload 'head_sha' '')
+            $runHeadBranch = [string](Get-EcoProperty $workflowPayload 'head_branch' '')
+            $runStatus = ([string](Get-EcoProperty $workflowPayload 'status' '')).ToLowerInvariant()
+            $runConclusion = ([string](Get-EcoProperty $workflowPayload 'conclusion' '')).ToLowerInvariant()
+            if ($runHeadBranch -cne $referenceHeadBranch) {
+                $workflowState = 'BLOCKED'
+                $null = $errors.Add('Workflow-run head branch differs from the PR source branch.')
+            } elseif ($runHeadSha -cne $referenceHeadSha) {
+                $workflowState = 'STALE'
+                $stale = $true
+                $null = $errors.Add('Workflow-run head SHA differs from the independently supplied PR head SHA.')
+            } elseif (@('queued','requested','waiting','in_progress','pending') -contains $runStatus) {
+                $workflowState = 'IN_PROGRESS'
+                $null = $errors.Add('Exact-head workflow is still running and cannot qualify.')
+            } elseif ($runStatus -eq 'completed' -and $runConclusion -eq 'success') {
+                $workflowState = 'SUCCESS'
+            } elseif ($runStatus -eq 'completed' -and @('failure','cancelled','timed_out','action_required','startup_failure','stale') -contains $runConclusion) {
+                $workflowState = 'BLOCKED'
+                $null = $errors.Add('Exact-head workflow completed without success.')
+            } else {
+                $workflowState = 'INCONCLUSIVE'
+                $null = $errors.Add('Workflow status/conclusion is missing or not a recognized completed result.')
+            }
+        }
+    }
+
+    $totals = Get-EcoProperty $Evidence 'testTotals'
+    $passed = [int](Get-EcoProperty $totals 'passed' -1)
+    $failed = [int](Get-EcoProperty $totals 'failed' -1)
+    $skipped = [int](Get-EcoProperty $totals 'skipped' -1)
+    $total = [int](Get-EcoProperty $totals 'total' -1)
+    if ($passed -le 0 -or $failed -ne 0 -or $skipped -ne 0 -or $total -ne ($passed + $failed + $skipped)) {
+        $null = $errors.Add('Test totals are missing, inconsistent, failed, or include skipped assertions.')
+    }
+
+    $artifacts = @(Get-EcoProperty $Evidence 'artifacts' @())
+    foreach ($requiredName in $RequiredArtifacts) {
+        $matches = @($artifacts | Where-Object { (Get-EcoProperty $_ 'name') -ceq $requiredName })
+        if ($matches.Count -eq 0) { $null = $errors.Add("Required artifact '$requiredName' is missing."); continue }
+        $artifact = $matches[0]
+        if ((Get-EcoProperty $artifact 'downloadState') -cne 'DOWNLOADED') { $null = $errors.Add("Required artifact '$requiredName' was not downloaded.") }
+        $digest = [string](Get-EcoProperty $artifact 'sha256' '')
+        $verified = [string](Get-EcoProperty $artifact 'verifiedSha256' '')
+        if ($digest -notmatch '^[0-9a-f]{64}$' -or $verified -notmatch '^[0-9a-f]{64}$' -or $digest -cne $verified) {
+            $null = $errors.Add("Required artifact '$requiredName' has a missing, malformed, or mismatched SHA-256 digest.")
+        }
+    }
+
+    if ($RequireIndependentReview) {
+        $review = Get-EcoProperty $Evidence 'independentReview'
+        if ((Get-EcoProperty $review 'status') -cne 'PASS' -or (Get-EcoProperty $review 'reviewedHeadSha') -cne $referenceHeadSha) {
+            $null = $errors.Add('Independent review is absent, non-passing, or bound to another exact PR head.')
+        }
+        $reviewDigest = [string](Get-EcoProperty $review 'reportSha256' '')
+        $verifiedReviewDigest = [string](Get-EcoProperty $review 'verifiedReportSha256' '')
+        if ($reviewDigest -notmatch '^[0-9a-f]{64}$' -or $verifiedReviewDigest -cne $reviewDigest) {
+            $null = $errors.Add('Independent review report digest is missing or mismatched.')
+        }
+    }
+
+    $ownerAcceptancePending = $false
+    if ($RequireOwnerAcceptance) {
+        $acceptance = Get-EcoProperty $Evidence 'ownerAcceptance'
+        if ((Get-EcoProperty $acceptance 'status') -cne 'RECORDED' -or (Get-EcoProperty $acceptance 'acceptedHeadSha') -cne $referenceHeadSha) {
+            $ownerAcceptancePending = $true
+        } else {
+            $sourceUrl = [string](Get-EcoProperty $acceptance 'sourceRecordUrl' '')
+            $parsedUrl = $null
+            if (-not [Uri]::TryCreate($sourceUrl,[UriKind]::Absolute,[ref]$parsedUrl) -or $parsedUrl.Scheme -cne 'https' -or $parsedUrl.Host -cne 'github.com') {
+                $null = $errors.Add('Recorded owner acceptance must reference an HTTPS GitHub record.')
+            }
+        }
+    }
+
+    $status = 'ACCEPTED'
+    if (-not $referenceCheck.valid) { $status = 'BLOCKED' }
+    elseif ($stale) { $status = 'STALE' }
+    elseif (@('NOT_RUN','IN_PROGRESS','INCONCLUSIVE','BLOCKED') -contains $workflowState) { $status = $workflowState }
+    elseif ($errors.Count -gt 0) { $status = 'BLOCKED' }
+    else {
+        # DGA-0.2 validates supplied PR/workflow snapshots, but it does not fetch or
+        # verify GitHub review records or owner-acceptance comments. Never promote
+        # a self-reported review/acceptance envelope to ACCEPTED at this layer.
+        $status = 'OWNER_REVIEW'
+    }
+
+    return [pscustomobject][ordered]@{
+        valid=($errors.Count -eq 0)
+        status=$status
+        qualificationBoundary='REVIEW_AND_OWNER_API_PROVENANCE_PENDING'
+        errors=@($errors.ToArray())
+        repository=$ExpectedRepository
+        number=$ExpectedNumber
+        exactHeadSha=$referenceHeadSha
+        workflowRunId=$runId
+        workflowState=$workflowState
+        referenceSnapshotSha256=$referenceCheck.responseSha256
+        workflowSnapshotSha256=$(if ($null -ne $WorkflowSnapshot -and $null -ne $workflowCheck) { $workflowCheck.responseSha256 } else { '' })
+        passed=$passed
+        failed=$failed
+        skipped=$skipped
+        artifactCount=$artifacts.Count
+        independentReviewRequired=$RequireIndependentReview
+        ownerAcceptanceRequired=$RequireOwnerAcceptance
+        ownerAcceptancePending=$ownerAcceptancePending
+        sourceRetrievalPerformed='NO_NETWORK_READS_IN_DGA_0_2'
+    }
+}
+function Test-EcosystemCampaignObject {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true)][object]$Campaign,[Parameter(Mandatory=$true)][object]$Schema)
+    $schemaResult = Test-EcosystemJsonSchema -Instance $Campaign -Schema $Schema
+    $errors = New-Object System.Collections.ArrayList
+    foreach ($message in $schemaResult.errors) { $null = $errors.Add([string]$message) }
+    $repositories = @((Get-EcoProperty $Campaign 'repositoryPins' @()) | ForEach-Object { [string](Get-EcoProperty $_ 'repository') })
+    if ($repositories.Count -ne 4 -or @($repositories | Select-Object -Unique).Count -ne 4) { $null = $errors.Add('Exactly four unique repository pins are required.') }
+    foreach ($repository in @('Sharnou/Sharnou-Compiler','Sharnou/Sharnou-IDE','Sharnou/Sharnou-Engine','Sharnou/Honour-War')) {
+        if ($repositories -cnotcontains $repository) { $null = $errors.Add("Missing repository pin: $repository.") }
+    }
+    $policy = Get-EcoProperty $Campaign 'executionPolicy'
+    foreach ($pair in @(@('directDefaultBranchWrites',$false),@('arbitraryCommands',$false),@('automaticMerge',$false),@('automaticRelease',$false),@('downloadedExecutableExecution',$false),@('credentialsInPromptsOrModelContext',$false),@('signupRequired',$false),@('failClosedOnUnknownSchemaOrCapability',$true))) {
+        if ((Get-EcoProperty $policy $pair[0]) -ne $pair[1]) { $null = $errors.Add("Execution policy invariant failed: $($pair[0]).") }
+    }
+    foreach ($name in @('modelFacingProcessExecution','autonomousGitHubWrites')) { if ((Get-EcoProperty $policy $name) -cne 'DISABLED') { $null = $errors.Add("$name must remain DISABLED.") } }
+    $adapterIds = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | ForEach-Object { [string](Get-EcoProperty $_ 'adapterId') })
+    foreach ($requiredAdapter in @('gfx-campaign-v1','pixel-art-engine-v1','hybrid-25d-engine-v1','sharnou-engine-ide-honourwar-v1')) {
+        if ($adapterIds -cnotcontains $requiredAdapter) { $null = $errors.Add("Required workload adapter is missing: $requiredAdapter.") }
+    }
+    $gfx = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | Where-Object { (Get-EcoProperty $_ 'adapterId') -ceq 'gfx-campaign-v1' }) | Select-Object -First 1
+    if ($null -ne $gfx) { $gfxResult = Test-EcosystemGfxAdapter -Adapter $gfx; foreach ($message in $gfxResult.errors) { $null = $errors.Add("GFX adapter: $message") } }
+    $pixel = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | Where-Object { (Get-EcoProperty $_ 'adapterId') -ceq 'pixel-art-engine-v1' }) | Select-Object -First 1
+    $pixelIds = @((Get-EcoProperty $pixel 'milestones' @()) | ForEach-Object { [string](Get-EcoProperty $_ 'id') })
+    if (($pixelIds -join '|') -cne 'PA-0.1|PA-0.2|PA-0.3|PA-0.4|PA-0.5|PA-0.6') { $null = $errors.Add('Pixel Art adapter must preserve PA-0.1 through PA-0.6 as a separate track.') }
+    $hybrid = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | Where-Object { (Get-EcoProperty $_ 'adapterId') -ceq 'hybrid-25d-engine-v1' }) | Select-Object -First 1
+    $hybridIds = @((Get-EcoProperty $hybrid 'milestones' @()) | ForEach-Object { [string](Get-EcoProperty $_ 'id') })
+    if (($hybridIds -join '|') -cne 'H25-0.1|H25-0.2|H25-0.3|H25-0.4|H25-0.5|H25-0.6') { $null = $errors.Add('Hybrid 2.5D adapter must preserve H25-0.1 through H25-0.6 as a separate track.') }
+    $nodes = Get-EcoCampaignNodes $Campaign
+    $dag = Get-EcosystemTopologicalOrder -Nodes $nodes
+    foreach ($message in $dag.errors) { $null = $errors.Add([string]$message) }
+    return [pscustomobject][ordered]@{
+        valid=($errors.Count -eq 0); errors=@($errors.ToArray()); milestoneCount=$nodes.Count
+        dgaMilestoneCount=@((Get-EcoProperty $Campaign 'milestones' @())).Count
+        workloadMilestoneCount=$nodes.Count - @((Get-EcoProperty $Campaign 'milestones' @())).Count
+        topologicalOrder=@($dag.topologicalOrder); schemaValidator=$schemaResult.validator
+        gfxAdapter=$(if ($null -ne $gfx) { $gfxResult } else { $null })
+    }
+}
+function Get-EcosystemCampaignPlan {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][object]$Campaign,
+        [Parameter(Mandatory=$true)][object]$Validation,
+        [object[]]$EvidenceRecords=@(),
+        [object[]]$ReferenceSnapshots=@(),
+        [object[]]$WorkflowSnapshots=@()
+    )
+    if (-not $Validation.valid) { throw 'Cannot plan an invalid ecosystem campaign.' }
+    # Do not choose the first of multiple competing evidence/snapshot records.
+    # Ambiguity is a fail-closed input error, not an arbitrary ordering decision.
+    $evidenceKeys = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($record in $EvidenceRecords) {
+        $key = ([string](Get-EcoProperty $record 'repository')) + '|' + [string](Get-EcoProperty $record 'number')
+        if (-not $evidenceKeys.Add($key)) { throw "Duplicate evidence record for $key." }
+    }
+    $referenceKeys = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($snapshot in $ReferenceSnapshots) {
+        $key = ([string](Get-EcoProperty $snapshot 'repository')) + '|' + [string](Get-EcoProperty $snapshot 'number') + '|' + [string](Get-EcoProperty $snapshot 'snapshotKind')
+        if (-not $referenceKeys.Add($key)) { throw "Duplicate PR reference snapshot for $key." }
+    }
+    $workflowKeys = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($snapshot in $WorkflowSnapshots) {
+        $key = ([string](Get-EcoProperty $snapshot 'repository')) + '|' + [string](Get-EcoProperty $snapshot 'number') + '|' + [string](Get-EcoProperty $snapshot 'snapshotKind')
+        if (-not $workflowKeys.Add($key)) { throw "Duplicate workflow snapshot for $key." }
+    }
+    $accepted = @{}
+    $items = New-Object System.Collections.ArrayList
+    $milestones = @(Get-EcoProperty $Campaign 'milestones' @())
+    $nodes = @{}
+    foreach ($milestone in $milestones) { $nodes[[string](Get-EcoProperty $milestone 'id')] = $milestone }
+
+    foreach ($id in $Validation.topologicalOrder) {
+        if (-not $nodes.ContainsKey($id)) { continue }
+        $milestone = $nodes[$id]
+        $dependenciesAccepted = $true
+        foreach ($dep in @(Get-EcoProperty $milestone 'dependsOn' @())) {
+            if (-not $accepted.ContainsKey([string]$dep) -or -not $accepted[[string]$dep]) { $dependenciesAccepted = $false }
+        }
+
+        $state = 'NOT_RUN'
+        $reasons = New-Object System.Collections.ArrayList
+        if (-not $dependenciesAccepted) {
+            $state = 'DEFERRED'
+            $null = $reasons.Add('One or more predecessor milestones lack qualified exact-head acceptance evidence.')
+        } else {
+            $candidate = $null
+            $hasQualifyingPullRequestRecord = $false
+            $expectedRepository = ''
+            $expectedNumber = 0
+            foreach ($record in @(Get-EcoProperty $milestone 'records' @())) {
+                if ((Get-EcoProperty $record 'kind') -ne 'pull_request' -or (Test-EcoHasProperty $record 'role')) { continue }
+                $hasQualifyingPullRequestRecord = $true
+                $expectedRepository = [string](Get-EcoProperty $record 'repository')
+                $expectedNumber = [int](Get-EcoProperty $record 'number' 0)
+                $candidate = @($EvidenceRecords | Where-Object {
+                    (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and
+                    [int](Get-EcoProperty $_ 'number' 0) -eq $expectedNumber
+                } | Select-Object -First 1)
+                if ($candidate.Count -gt 0) { $candidate = $candidate[0]; break }
+                $candidate = $null
+            }
+
+            if ($null -ne $candidate) {
+                $referenceSnapshot = @($ReferenceSnapshots | Where-Object {
+                    (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and
+                    [int](Get-EcoProperty $_ 'number' 0) -eq $expectedNumber -and
+                    (Get-EcoProperty $_ 'snapshotKind') -ceq 'pull_request'
+                } | Select-Object -First 1)
+                if ($referenceSnapshot.Count -gt 0) { $referenceSnapshot = $referenceSnapshot[0] } else { $referenceSnapshot = $null }
+
+                $workflowRunId = [long](Get-EcoProperty $candidate 'workflowRunId' 0)
+                $workflowSnapshot = $null
+                if ($workflowRunId -gt 0) {
+                    $workflowSnapshot = @($WorkflowSnapshots | Where-Object {
+                        (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and
+                        [long](Get-EcoProperty $_ 'number' 0) -eq $workflowRunId -and
+                        (Get-EcoProperty $_ 'snapshotKind') -ceq 'workflow_run'
+                    } | Select-Object -First 1)
+                    if ($workflowSnapshot.Count -gt 0) { $workflowSnapshot = $workflowSnapshot[0] } else { $workflowSnapshot = $null }
+                }
+
+                $check = Test-EcosystemEvidenceObject -Evidence $candidate -ExpectedRepository $expectedRepository -ExpectedNumber $expectedNumber -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @((Get-EcoProperty $candidate 'requiredArtifacts' @())) -RequireIndependentReview $true -RequireOwnerAcceptance $true
+                $state = $check.status
+                foreach ($message in $check.errors) { $null = $reasons.Add([string]$message) }
+            } elseif ($hasQualifyingPullRequestRecord) {
+                $state = 'NOT_RUN'
+                $null = $reasons.Add('A candidate PR is referenced, but no evidence record and independently supplied API snapshots are available.')
+            } else {
+                $state = 'READY'
+                $null = $reasons.Add('Predecessors are evidence-qualified; no implementation candidate is recorded yet.')
+            }
+        }
+
+        $accepted[$id] = ($state -eq 'ACCEPTED')
+        $null = $items.Add([pscustomobject][ordered]@{
+            id=$id
+            title=[string](Get-EcoProperty $milestone 'title')
+            declaredStatus=[string](Get-EcoProperty $milestone 'status')
+            state=$state
+            dependencies=@(Get-EcoProperty $milestone 'dependsOn' @())
+            reasons=@($reasons.ToArray())
+        })
+    }
+
+    return [pscustomobject][ordered]@{
+        schemaVersion='sharnou.devagent.ecosystem-plan/1'
+        campaignId=[string](Get-EcoProperty $Campaign 'campaignId')
+        campaignState='DECLARATIVE_PLANNING_AND_EVIDENCE_VALIDATION'
+        topologicalOrder=@($Validation.topologicalOrder)
+        readyMilestones=@($items | Where-Object { $_.state -eq 'READY' } | ForEach-Object { $_.id })
+        acceptedMilestones=@($items | Where-Object { $_.state -eq 'ACCEPTED' } | ForEach-Object { $_.id })
+        deferredMilestones=@($items | Where-Object { $_.state -eq 'DEFERRED' } | ForEach-Object { $_.id })
+        milestones=@($items.ToArray())
+        evidenceRecordCount=@($EvidenceRecords).Count
+        referenceSnapshotCount=@($ReferenceSnapshots).Count
+        workflowSnapshotCount=@($WorkflowSnapshots).Count
+        executionState='DISABLED'
+    }
+}
+Export-ModuleMember -Function Test-EcosystemJsonSchema,Test-EcosystemCampaignObject,Test-EcosystemGfxAdapter,Test-EcosystemEvidenceObject,Get-EcoVerifiedApiSnapshot,Get-EcosystemTopologicalOrder,Get-EcosystemCampaignPlan,ConvertTo-EcosystemCanonicalJson,ConvertFrom-EcosystemJsonBytes,Read-EcosystemJsonFile,Get-EcosystemGitBlobSha1
+) {
         $null = $errors.Add('PR exact head SHA is missing or malformed.')
         $stale = $true
     } elseif ($headSha -cne $referenceHeadSha) {
         $null = $errors.Add('Evidence PR head SHA differs from the independently supplied current PR API response.')
+        $stale = $true
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ExpectedHeadSha) -and $referenceHeadSha -cne $ExpectedHeadSha) {
+        $null = $errors.Add('Current PR head SHA differs from the exact head pinned by the workload milestone.')
         $stale = $true
     }
 
