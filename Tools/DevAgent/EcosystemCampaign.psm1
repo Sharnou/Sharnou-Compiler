@@ -603,9 +603,9 @@ function Test-EcosystemEvidenceObject {
     }
 
     $status = 'ACCEPTED'
-    if ($stale) { $status = 'STALE' }
+    if (-not $referenceCheck.valid) { $status = 'BLOCKED' }
+    elseif ($stale) { $status = 'STALE' }
     elseif (@('NOT_RUN','IN_PROGRESS','INCONCLUSIVE','BLOCKED') -contains $workflowState) { $status = $workflowState }
-    elseif (-not $referenceCheck.valid) { $status = 'BLOCKED' }
     elseif ($errors.Count -gt 0) { $status = 'BLOCKED' }
     elseif ($ownerAcceptancePending -or -not $RequireOwnerAcceptance) { $status = 'OWNER_REVIEW' }
 
