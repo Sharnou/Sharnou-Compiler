@@ -284,7 +284,11 @@ foreach ($relative in $scriptFiles) {
     $parseErrorCount = Get-RCount $parseErrors
     if ($parseErrorCount -gt 0) {
         $syntaxValid = $false
-        $parseMessage = [string]::Join('; ',[string[]]@($parseErrors.Message))
+        $parseMessage = ''
+        foreach ($parseError in $parseErrors) {
+            $parseMessage += [string]$parseError.Message
+            $parseMessage += [string][char]10
+        }
         Add-RFinding -Id 'PS-001' -Severity 'BLOCKER' -Message ("PowerShell syntax errors in " + $relative + ": " + $parseMessage)
     }
     $commands = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] },$true)
