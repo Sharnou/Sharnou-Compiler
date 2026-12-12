@@ -762,9 +762,12 @@ function Get-EcosystemCampaignPlan {
         if (-not $workflowKeys.Add($key)) { throw "Duplicate workflow snapshot for $key." }
     }
 
-    $nodes = @(Get-EcoCampaignNodes $Campaign)
+    $nodeResult = Get-EcoCampaignNodes $Campaign
+    $nodes = @($nodeResult)
+    Write-Host ("PLAN_INTERNAL_DEBUG: campaignMilestones={0}; nodeResultType={1}; nodeResultCount={2}; nodesCount={3}; validationTopoCount={4}; firstTopo='{5}'" -f @((Get-EcoProperty $Campaign 'milestones' @())).Count,$nodeResult.GetType().FullName,$nodeResult.Count,$nodes.Count,@($Validation.topologicalOrder).Count,([string](@($Validation.topologicalOrder)[0])))
     $nodeById = @{}
     foreach ($node in $nodes) { $nodeById[[string]$node.id] = $node }
+    Write-Host ("PLAN_INTERNAL_DEBUG: nodeByIdCount={0}; firstNodeType={1}; firstNodeId='{2}'" -f $nodeById.Count,($nodes[0].GetType().FullName),([string]$nodes[0].id))
     $accepted = @{}
     $items = New-Object System.Collections.ArrayList
 
