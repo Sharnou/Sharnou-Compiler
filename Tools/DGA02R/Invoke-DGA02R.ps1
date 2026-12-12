@@ -39,6 +39,13 @@ function Get-RProperty {
     }
     return $Default
 }
+function Get-RCount {
+    param([AllowNull()][object]$Value)
+    if ($null -eq $Value) { return 0 }
+    if ($Value -is [string]) { return 1 }
+    if ($Value -is [System.Collections.ICollection]) { return [int]$Value.Count }
+    return 1
+}
 function ConvertFrom-RJsonElement {
     param([Parameter(Mandatory=$true)][System.Text.Json.JsonElement]$Element,[string]$Path = '$')
     switch ($Element.ValueKind.ToString()) {
@@ -253,8 +260,8 @@ foreach ($record in $manifest.sourceBlobs) {
 $sourceIdentityValid = ($actualHead -ceq [string]$manifest.targetHeadSha) -and
     ($actualMergeBase -ceq [string]$manifest.baseSha) -and
     (([string]::Join([string][char]10,[string[]]$actualChanged)) -ceq ([string]::Join([string][char]10,[string[]]$expectedChanged))) -and
-    (@($blobResults | Where-Object { -not $_.matches }).Count -eq 0) -and
-    ($blobResults.Count -eq @(Get-RProperty $manifest 'sourceBlobs' @()).Count)
+    ((Get-RCount ($blobResults | Where-Object { -not $_.matches })) -eq 0) -and
+    ($blobResults.Count -eq (Get-RCount (Get-RProperty $manifest 'sourceBlobs' @())))
 Add-RClaim -Id 'SRC-IDENTITY' -Disposition $(if ($sourceIdentityValid) { 'ACCEPT' } else { 'REVISE' }) -Evidence 'Pinned head/base/merge-base, changed paths and Git blob IDs/SHA-256 values were reconstructed from source bytes.'
 
 # 2. AST-only parse. No candidate file is imported or invoked.
@@ -274,7 +281,8 @@ foreach ($relative in $scriptFiles) {
     $tokens = $null
     $parseErrors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($full,[ref]$tokens,[ref]$parseErrors)
-    if (@($parseErrors).Count -gt 0) {
+    $parseErrorCount = Get-RCount $parseErrors
+    if ($parseErrorCount -gt 0) {
         $syntaxValid = $false
         $parseMessage = [string]::Join('; ',[string[]]@($parseErrors.Message))
         Add-RFinding -Id 'PS-001' -Severity 'BLOCKER' -Message ("PowerShell syntax errors in " + $relative + ": " + $parseMessage)
@@ -299,8 +307,8 @@ foreach ($relative in $scriptFiles) {
             Add-RFinding -Id 'SEC-003' -Severity 'BLOCKER' -Message "Restricted process/network/native type '$typeName' in $relative."
         }
     }
-    $dynamicCount = @($commands | Where-Object { $null -eq $_.GetCommandName() }).Count
-    $null = $astSummary.Add([pscustomobject]@{ path=$relative; parseErrorCount=@($parseErrors).Count; commandCount=@($commands).Count; dynamicCommandCount=$dynamicCount })
+    $dynamicCount = Get-RCount ($commands | Where-Object { $null -eq $_.GetCommandName() })
+    $null = $astSummary.Add([pscustomobject]@{ path=$relative; parseErrorCount=$parseErrorCount; commandCount=$commands.Count; dynamicCommandCount=$dynamicCount })
 }
 Add-RClaim -Id 'PS-SYNTAX' -Disposition $(if ($syntaxValid) { 'ACCEPT' } else { 'REVISE' }) -Evidence 'Candidate PowerShell sources were parsed as AST data; no candidate source was imported or executed.'
 Add-RClaim -Id 'EXECUTION-BOUNDARY' -Disposition $(if ($executionBoundaryValid) { 'ACCEPT' } else { 'REVISE' }) -Evidence 'Command AST and type AST scanned for process, network, job and native interop entry points.' -Limit 'Static AST inspection is not a proof against arbitrary obfuscated behavior.'
@@ -320,7 +328,7 @@ $ordinalVocabulary = ($moduleText -match 'HashSet\[string\].*StringComparer\]::O
 $caseKeywordFixture = ($testText -match "TYPE='string'") -and ($testText -match 'reject case-mismatched schema keywords')
 Assert-RCondition ($ordinalVocabulary -and $caseKeywordFixture) 'SCH-001' 'Ordinal, case-sensitive fail-closed schema keyword set or its negative regression is missing.'
 $strictCorpus = Test-RStrictParserAdversarialCorpus
-$parserCorpusValid = (@($strictCorpus.failed).Count -eq 0 -and $strictCorpus.passed -eq $strictCorpus.total)
+$parserCorpusValid = ((Get-RCount (Get-RProperty $strictCorpus 'failed' @())) -eq 0 -and $strictCorpus.passed -eq $strictCorpus.total)
 Add-RClaim -Id 'STRICT-JSON' -Disposition $(if ($parserCorpusValid -and $strictSource -and $strictTests) { 'ACCEPT' } else { 'REVISE' }) -Evidence "Independent strict-parser corpus: $($strictCorpus.passed)/$($strictCorpus.total) passed; separate parser implementation and negative fixtures." -Limit 'Independent parser corpus does not import or execute the candidate DGA-0.2 parser.'
 
 # 3. Independently reconstruct global milestone identities and dependency DAG.
@@ -388,7 +396,7 @@ if ($order.Count -ne $nodes.Count) {
     $dagValid = $false
     Add-RFinding -Id 'DAG-003' -Severity 'BLOCKER' -Message 'Independent Kahn topological sort did not consume all campaign nodes.'
 }
-$dgaCount = @($nodes | Where-Object { $_.scope -ceq 'DGA' }).Count
+$dgaCount = Get-RCount ($nodes | Where-Object { $_.scope -ceq 'DGA' })
 $countsValid = ($nodes.Count -eq 34 -and $dgaCount -eq 11 -and $adapterCounts['gfx-campaign-v1'] -eq 11 -and
     $adapterCounts['pixel-art-engine-v1'] -eq 6 -and $adapterCounts['hybrid-25d-engine-v1'] -eq 6)
 Assert-RCondition $countsValid 'DAG-004' 'Combined campaign node or workload adapter counts differ from the retained 34-node graph.'
@@ -450,7 +458,7 @@ if ($membersPresent) {
     $summary = $memberDocuments[$summaryName]
     $campaignReport = $memberDocuments[$reportName]
     $plan = Get-RProperty $campaignReport 'plan'
-    $acceptedCount = @(Get-RProperty $plan 'acceptedMilestones' @()).Count
+    $acceptedCount = Get-RCount (Get-RProperty $plan 'acceptedMilestones' @())
     $artifactValid = $zipDigestMatches -and
         ([int](Get-RProperty $summary 'passed' -1) -gt 0) -and
         ([int](Get-RProperty $summary 'failed' -1) -eq 0) -and
@@ -489,9 +497,9 @@ Add-RClaim -Id 'LIVE-GFX-RETRIEVAL' -Disposition 'DEFER' -Evidence 'Pinned PR #4
 Add-RClaim -Id 'PRODUCT-RUNTIME-GPU' -Disposition 'EXCLUDE' -Evidence 'DGA-0.2 validates campaign structure and evidence contracts only.' -Limit 'Native executable, runtime, GPU/device and rendering qualification are outside this review.'
 Add-RClaim -Id 'OWNER-DISPOSITION' -Disposition 'DEFER' -Evidence 'The reviewer does not synthesize owner acceptance.' -Limit 'DGA-0.1R #124 and DGA-0.2 owner dispositions remain separate gates.'
 
-$blockerCount = @($script:Findings | Where-Object { $_.severity -eq 'BLOCKER' }).Count
-$reviseCount = @($script:Claims | Where-Object { $_.disposition -eq 'REVISE' }).Count
-$deferCount = @($script:Claims | Where-Object { $_.disposition -eq 'DEFER' }).Count
+$blockerCount = Get-RCount ($script:Findings | Where-Object { $_.severity -eq 'BLOCKER' })
+$reviseCount = Get-RCount ($script:Claims | Where-Object { $_.disposition -eq 'REVISE' })
+$deferCount = Get-RCount ($script:Claims | Where-Object { $_.disposition -eq 'DEFER' })
 $recommendation = if ($blockerCount -gt 0 -or $reviseCount -gt 0) { 'REVISE' } elseif ($deferCount -gt 0) { 'DEFER' } else { 'ACCEPT' }
 
 $review = [pscustomobject][ordered]@{
@@ -526,7 +534,7 @@ $review = [pscustomobject][ordered]@{
         candidateHeadSha=$(if ($membersPresent) { [string](Get-RProperty $summary 'candidateHeadSha' '') } else { '' })
         reportValid=$(if ($membersPresent) { [bool](Get-RProperty $campaignReport 'valid' $false) } else { $false })
         executionState=$(if ($membersPresent) { [string](Get-RProperty $campaignReport 'executionState' 'UNKNOWN') } else { 'UNKNOWN' })
-        acceptedMilestoneCount=$(if ($membersPresent) { @(Get-RProperty (Get-RProperty $campaignReport 'plan') 'acceptedMilestones' @()).Count } else { -1 })
+        acceptedMilestoneCount=$(if ($membersPresent) { Get-RCount (Get-RProperty (Get-RProperty $campaignReport 'plan') 'acceptedMilestones' @()) } else { -1 })
         apiMetadataConsistent=$apiConsistent
         independentlyDownloadedByReviewer=$false
     }
