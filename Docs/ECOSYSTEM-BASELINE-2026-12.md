@@ -12,11 +12,11 @@ The four-repository source and remote-work inventory is now captured against the
 
 | Repository | Default branch | Exact observed commit | Git tree | Tracked entries | Blob files | Open PRs | Draft PRs | Open issues |
 |---|---|---|---|---:|---:|---:|---:|---:|
-| Sharnou-Compiler | `Sharnou-Compiler` | `a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3` | `67f8cb7255b5e8e6aa986534708040848be6c5a9` | 37 | 29 | 128 | 115 | 79 |
+| Sharnou-Compiler | `Sharnou-Compiler` | `a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3` | `67f8cb7255b5e8e6aa986534708040848be6c5a9` | 37 | 29 | 128 | 115 | 80 |
 | Sharnou-IDE | `main` | `ae596680806e7534feddd0889150874fb32fee49` | `36f10a6a7775776873776046b0c7e452cea9074f` | 33 | 23 | 3 | 1 | 3 |
 | Sharnou-Engine | `main` | `4102ae293b1e9fa2c44e271c3f3b4f425603e924` | `999ff4e3b300dfa7030d80ed354c868fb1158b67` | 63 | 45 | 12 | 7 | 74 |
 | Honour-War | `main` | `6608c5607e187f05b39b198eeb595c2e89af595b` | `1cc874c2981384fb5b8e1fbf6248e1f26ee9260e` | 247 | 197 | 2 | 1 | 3 |
-| **Total** |  |  |  | **380** | **294** | **145** | **124** | **159** |
+| **Total** |  |  |  | **380** | **294** | **145** | **124** | **160** |
 
 The full recursive path/blob inventory is stored in `Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json`; the complete paginated currently-open issue/PR metadata is stored in `Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json`; `Docs/ECOSYSTEM-BASELINE-2026-12.json` is the index joining them. Each count is a live API observation, not a claim that any open PR or issue is accepted. Open-PR metadata includes head/base branch and SHA; open issue metadata includes the issue number, title, labels and update time.
 
@@ -261,7 +261,7 @@ Independent existing tracks may continue within their own scopes; there is no bl
 ## 9. Change and test accounting
 
 - Read-only source, Git tree and GitHub issue/PR metadata inventory; 4 full recursive Git trees, 380 entries, 294 blobs; none truncated.
-- Live remote inventory: 145 open PRs (124 draft) and 159 open issues across the four repositories.
+- Live remote inventory: 145 open PRs (124 draft) and 160 open issues across the four repositories.
 - No source/build/test/asset/workflow/default-branch mutation.
 - No workflow dispatch, native build, runtime launch, product installation or test execution performed by this audit.
 - Documentation/report/snapshot records are placed on the existing DevAgent plan branch within PR #228; PR remains draft/unmerged and CI is not run unless a future non-skip implementation candidate requires it.
@@ -330,3 +330,8 @@ The existing PR #228 evidence branch now includes:
 ### 11.4 New universal DGA-0.2 tracking record
 
 [Compiler issue #229](https://github.com/Sharnou/Sharnou-Compiler/issues/229) tracks the universal schema/serializer/DAG/evidence validator. It explicitly reuses PR #43 as a GFX-specific adapter rather than duplicating the GFX implementation. It is OPEN / PLANNED / NOT STARTED. Existing PRs #42–#52, #53–#64, #18/#24 and reviewer issue #227 remain retained.
+
+
+### Post-creation remote-inventory refresh
+
+The universal DGA-0.2 tracking issue #229 was created after the original 159-open-issue snapshot. The full paginated open-issue inventory was refreshed again and now contains **160 open issues** (Compiler 80, IDE 3, Engine 74, Honour War 3). The remote inventory JSON includes issue #229 and its current update timestamp. Open PR totals remain 145 (124 draft). This is a post-creation refresh; the initial 159 count is retained only as historical snapshot context.
