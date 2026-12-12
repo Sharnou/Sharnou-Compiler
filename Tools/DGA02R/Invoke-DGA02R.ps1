@@ -165,14 +165,15 @@ function Assert-RCondition {
     if (-not $Condition) { Add-RFinding -Id $FindingId -Severity 'BLOCKER' -Message $Message }
 }
 function Test-RStrictParserAdversarialCorpus {
-    $q = [string][char]34
-    $jsonDuplicateExact = '{' + $q + 'k' + $q + ':1,' + $q + 'k' + $q + ':2}'
-    $jsonDuplicateEscaped = '{' + $q + 'key' + $q + ':1,' + $q + '\u006bey' + $q + ':2}'
-    $jsonNestedDuplicate = '{' + $q + 'outer' + $q + ':{' + $q + 'v' + $q + ':1,' + $q + 'v' + $q + ':2}}'
-    $jsonComment = '{' + $q + 'v' + $q + ':1/*x*/}'
-    $jsonTrailingComma = '{' + $q + 'v' + $q + ':1,}'
-    $jsonCaseDistinct = '{' + $q + 'A' + $q + ':1,' + $q + 'a' + $q + ':2}'
-    $jsonNestedArrays = '{' + $q + 'x' + $q + ':[[],[1]]}'
+    # Build JSON fixtures from Unicode code points so PowerShell parser quoting
+    # cannot reinterpret embedded JSON quotes or separators.
+    $jsonDuplicateExact = -join ([char[]](123,34,107,34,58,49,44,34,107,34,58,50,125))
+    $jsonDuplicateEscaped = -join ([char[]](123,34,107,101,121,34,58,49,44,34,92,117,48,48,54,98,101,121,34,58,50,125))
+    $jsonNestedDuplicate = -join ([char[]](123,34,111,117,116,101,114,34,58,123,34,118,34,58,49,44,34,118,34,58,50,125,125))
+    $jsonComment = -join ([char[]](123,34,118,34,58,49,47,42,120,42,47,125))
+    $jsonTrailingComma = -join ([char[]](123,34,118,34,58,49,44,125))
+    $jsonCaseDistinct = -join ([char[]](123,34,65,34,58,49,44,34,97,34,58,50,125))
+    $jsonNestedArrays = -join ([char[]](123,34,120,34,58,91,91,93,44,91,49,93,93,125))
     $tests = @(
         [pscustomobject]@{ name='duplicate exact key'; json=$jsonDuplicateExact; reject=$true },
         [pscustomobject]@{ name='duplicate escaped key'; json=$jsonDuplicateEscaped; reject=$true },
