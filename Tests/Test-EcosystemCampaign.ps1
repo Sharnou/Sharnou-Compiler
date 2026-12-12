@@ -112,7 +112,7 @@ $schemaPath = Join-Path $root 'Schemas\DevAgent\EcosystemCampaign.v1.schema.json
 
 $runtimeVersion = $PSVersionTable.PSVersion.ToString()
 $runtimeEdition = [string]$PSVersionTable.PSEdition
-Assert-Eco ($runtimeVersion -eq '7.7.1') 'test suite runs on pinned PowerShell 7.7.1'
+Assert-Eco ($runtimeVersion -eq '7.6.6') 'test suite runs on pinned PowerShell 7.6.6'
 Assert-Eco ($runtimeEdition -eq 'Core') 'test suite runs on PowerShell Core, not Windows PowerShell 5.1'
 $campaign = Read-EcosystemJsonFile -Path $manifestPath -MaximumBytes 1048576
 $schema = Read-EcosystemJsonFile -Path $schemaPath -MaximumBytes 524288
