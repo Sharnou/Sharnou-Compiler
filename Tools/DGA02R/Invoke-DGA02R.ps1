@@ -262,7 +262,9 @@ $sourceIdentityValid = ($actualHead -ceq [string]$manifest.targetHeadSha) -and
     (([string]::Join([string][char]10,[string[]]$actualChanged)) -ceq ([string]::Join([string][char]10,[string[]]$expectedChanged))) -and
     ((Get-RCount ($blobResults | Where-Object { -not $_.matches })) -eq 0) -and
     ($blobResults.Count -eq (Get-RCount (Get-RProperty $manifest 'sourceBlobs' @())))
-Add-RClaim -Id 'SRC-IDENTITY' -Disposition $(if ($sourceIdentityValid) { 'ACCEPT' } else { 'REVISE' }) -Evidence 'Pinned head/base/merge-base, changed paths and Git blob IDs/SHA-256 values were reconstructed from source bytes.'
+$sourceDisposition = 'REVISE'
+if ($sourceIdentityValid) { $sourceDisposition = 'ACCEPT' }
+Add-RClaim -Id 'SRC-IDENTITY' -Disposition $sourceDisposition -Evidence 'Pinned head base merge-base paths and raw source blob hashes were reconstructed from file bytes.'
 
 # 2. AST-only parse. No candidate file is imported or invoked.
 $scriptFiles = @('Tools/DevAgent/EcosystemCampaign.psm1','Tools/DevAgent/Invoke-EcosystemCampaign.ps1','Tests/Test-EcosystemCampaign.ps1')
@@ -314,8 +316,12 @@ foreach ($relative in $scriptFiles) {
     $dynamicCount = Get-RCount ($commands | Where-Object { $null -eq $_.GetCommandName() })
     $null = $astSummary.Add([pscustomobject]@{ path=$relative; parseErrorCount=$parseErrorCount; commandCount=$commands.Count; dynamicCommandCount=$dynamicCount })
 }
-Add-RClaim -Id 'PS-SYNTAX' -Disposition $(if ($syntaxValid) { 'ACCEPT' } else { 'REVISE' }) -Evidence 'Candidate PowerShell sources were parsed as AST data; no candidate source was imported or executed.'
-Add-RClaim -Id 'EXECUTION-BOUNDARY' -Disposition $(if ($executionBoundaryValid) { 'ACCEPT' } else { 'REVISE' }) -Evidence 'Command AST and type AST scanned for process, network, job and native interop entry points.' -Limit 'Static AST inspection is not a proof against arbitrary obfuscated behavior.'
+$syntaxDisposition = 'REVISE'
+if ($syntaxValid) { $syntaxDisposition = 'ACCEPT' }
+Add-RClaim -Id 'PS-SYNTAX' -Disposition $syntaxDisposition -Evidence 'Candidate PowerShell sources were parsed as AST data. No candidate source was imported or executed.'
+$executionDisposition = 'REVISE'
+if ($executionBoundaryValid) { $executionDisposition = 'ACCEPT' }
+Add-RClaim -Id 'EXECUTION-BOUNDARY' -Disposition $executionDisposition -Evidence 'Command and type AST nodes were checked for process network job and native interop entry points.' -Limit 'Static AST inspection is not a proof against arbitrary obfuscated behavior.'
 
 $strictSource = ($moduleText -match 'System\.Text\.Json\.JsonDocument') -and
     ($moduleText -match 'JsonCommentHandling\]::Disallow') -and
@@ -333,7 +339,9 @@ $caseKeywordFixture = ($testText -match "TYPE='string'") -and ($testText -match 
 Assert-RCondition ($ordinalVocabulary -and $caseKeywordFixture) 'SCH-001' 'Ordinal, case-sensitive fail-closed schema keyword set or its negative regression is missing.'
 $strictCorpus = Test-RStrictParserAdversarialCorpus
 $parserCorpusValid = ((Get-RCount (Get-RProperty $strictCorpus 'failed' @())) -eq 0 -and $strictCorpus.passed -eq $strictCorpus.total)
-Add-RClaim -Id 'STRICT-JSON' -Disposition $(if ($parserCorpusValid -and $strictSource -and $strictTests) { 'ACCEPT' } else { 'REVISE' }) -Evidence "Independent strict-parser corpus: $($strictCorpus.passed)/$($strictCorpus.total) passed; separate parser implementation and negative fixtures." -Limit 'Independent parser corpus does not import or execute the candidate DGA-0.2 parser.'
+$strictDisposition = 'REVISE'
+if ($parserCorpusValid -and $strictSource -and $strictTests) { $strictDisposition = 'ACCEPT' }
+Add-RClaim -Id 'STRICT-JSON' -Disposition $strictDisposition -Evidence ("Independent strict-reader corpus: " + $strictCorpus.passed + '/' + $strictCorpus.total + ' passed. Separate parser implementation and negative fixtures.') -Limit 'Independent parser corpus does not import or execute the candidate DGA-0.2 parser.'
 
 # 3. Independently reconstruct global milestone identities and dependency DAG.
 $campaign = Read-RStrictJsonFile -Path (Join-Path $candidateRoot 'Projects/DevAgent/EcosystemCampaign.v1.json') -MaximumBytes 4194304
@@ -405,7 +413,9 @@ $countsValid = ($nodes.Count -eq 34 -and $dgaCount -eq 11 -and $adapterCounts['g
     $adapterCounts['pixel-art-engine-v1'] -eq 6 -and $adapterCounts['hybrid-25d-engine-v1'] -eq 6)
 Assert-RCondition $countsValid 'DAG-004' 'Combined campaign node or workload adapter counts differ from the retained 34-node graph.'
 $dagValid = $dagValid -and $countsValid
-Add-RClaim -Id 'DAG-PLAN' -Disposition $(if ($dagValid) { 'ACCEPT' } else { 'REVISE' }) -Evidence "Independent ordinal DAG reconstruction: $($nodes.Count) nodes; $dgaCount DGA nodes; $($order.Count) topologically ordered."
+$dagDisposition = 'REVISE'
+if ($dagValid) { $dagDisposition = 'ACCEPT' }
+Add-RClaim -Id 'DAG-PLAN' -Disposition $dagDisposition -Evidence ("Independent ordinal DAG reconstruction: " + $nodes.Count + ' nodes; DGA nodes=' + $dgaCount + '; sorted=' + $order.Count + '.')
 
 # 4. Compare embedded GFX snapshot against immutable PR #43 source files.
 $gfxAdapter = @((Get-RProperty $campaign 'workloadAdapters' @()) | Where-Object { (Get-RProperty $_ 'adapterId') -ceq 'gfx-campaign-v1' }) | Select-Object -First 1
@@ -423,7 +433,9 @@ $gfxParity = ((ConvertTo-RCanonicalJson $gfxManifest) -ceq (ConvertTo-RCanonical
     ($schemaBlob -ceq [string](Get-RProperty $gfxAdapter 'sourceSchemaGitBlobSha')) -and
     ([string](Get-RProperty $gfxAdapter 'sourceHeadSha') -ceq [string]$manifest.gfxSourceHeadSha)
 Assert-RCondition $gfxParity 'GFX-001' 'Embedded GFX manifest/schema do not match immutable pinned PR #43 source blobs and content.'
-Add-RClaim -Id 'GFX-ADAPTER' -Disposition $(if ($gfxParity) { 'ACCEPT' } else { 'REVISE' }) -Evidence "Pinned GFX source manifest blob $manifestBlob and schema blob $schemaBlob were independently rehashed and structurally compared." -Limit 'Live network re-fetch is not performed by the isolated reviewer.'
+$gfxDisposition = 'REVISE'
+if ($gfxParity) { $gfxDisposition = 'ACCEPT' }
+Add-RClaim -Id 'GFX-ADAPTER' -Disposition $gfxDisposition -Evidence ("Pinned GFX manifest blob " + $manifestBlob + ' and schema blob ' + $schemaBlob + ' were independently rehashed and compared.') -Limit 'Live network re-fetch is not performed by the isolated reviewer.'
 
 # 5. Rehash actual staged ZIP bytes and inspect raw members.
 $zipPath = Join-Path $inputRoot ([string]$manifest.artifactZipName)
@@ -493,7 +505,9 @@ $apiConsistent = ([string](Get-RProperty $runRecord 'head_sha') -ceq [string]$ma
     ([long](Get-RProperty (Get-RProperty $artifactRecord 'workflow_run') 'id' 0) -eq [long]$manifest.workflowRunId) -and
     ([string](Get-RProperty (Get-RProperty $artifactRecord 'workflow_run') 'head_sha') -ceq [string]$manifest.targetHeadSha)
 if (-not $apiConsistent) { Add-RFinding -Id 'API-001' -Severity 'BLOCKER' -Message 'Staged workflow/artifact API metadata is inconsistent with the exact PR head, base or downloaded ZIP digest.' }
-Add-RClaim -Id 'WINDOWS-CI-ARTIFACT' -Disposition $(if ($artifactValid -and $apiConsistent) { 'ACCEPT' } else { 'REVISE' }) -Evidence "ZIP bytes SHA-256 $zipSha; JSON members parsed and exact candidateHeadSha checked." -Limit 'This isolated run hashes staged bytes and checks staged API records; it does not independently call the GitHub API or Actions download endpoint.'
+$artifactDisposition = 'REVISE'
+if ($artifactValid -and $apiConsistent) { $artifactDisposition = 'ACCEPT' }
+Add-RClaim -Id 'WINDOWS-CI-ARTIFACT' -Disposition $artifactDisposition -Evidence ("ZIP bytes SHA-256 " + $zipSha + '. JSON members parsed and candidate head binding checked.') -Limit 'This isolated run hashes staged bytes and checks staged API records. It does not independently call the GitHub API or Actions download endpoint.'
 
 # 6. Explicit non-promotion of unrun standards, live API and product gates.
 Add-RClaim -Id 'JSON-SCHEMA-2020-12-META' -Disposition 'DEFER' -Evidence 'Fail-closed keyword subset and adversarial behavior are reviewed.' -Limit 'Official JSON Schema 2020-12 meta-schema execution is NOT RUN.'
