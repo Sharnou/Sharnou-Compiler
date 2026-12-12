@@ -15,7 +15,7 @@
   "inventory_files": {
     "report": {
       "path": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
-      "blob_after_update": "1f90d5a8ee02ea496753d6950efb70f4499519dd"
+      "blob_after_update": "08062e935ca8a3f68c724272e119a3088a55e39e"
     },
     "decisions": {
       "path": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
@@ -44,11 +44,11 @@
     },
     "universal_campaign_manifest": {
       "path": "Projects/DevAgent/EcosystemCampaign.v1.json",
-      "blob": "721ce0f616705b6f2326e324bc863a77554f174c"
+      "blob": "459b73842bcc617009f55e52ec0faccb40f52d11"
     },
     "universal_campaign_schema": {
       "path": "Schemas/DevAgent/EcosystemCampaign.v1.schema.json",
-      "blob": "310f99389e3d63d3940b97f2379f12a69f4caaf3"
+      "blob": "91b9196541115e4eceecb60963637778263ac790"
     },
     "gfx_adapter_migration_map": {
       "path": "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md",
@@ -142,9 +142,9 @@
     "algorithm": "SHA-256 over exact UTF-8 file bytes; Git blob SHA retained separately",
     "artifacts": {
       "Docs/ECOSYSTEM-BASELINE-2026-12.md": {
-        "git_blob_sha": "1f90d5a8ee02ea496753d6950efb70f4499519dd",
+        "git_blob_sha": "08062e935ca8a3f68c724272e119a3088a55e39e",
         "sha256": null,
-        "sha256_status": "NOT_RECALCULATED_AFTER_POST_CREATION_REFRESH"
+        "sha256_status": "NOT_RECALCULATED_AFTER_CROSS_REPO_CANDIDATE_UPDATE"
       },
       "Docs/ECOSYSTEM-DECISIONS-2026-12.md": {
         "git_blob_sha": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd",
@@ -167,14 +167,14 @@
         "sha256_status": "NOT_RECALCULATED_AFTER_POST_CREATION_REFRESH"
       },
       "Projects/DevAgent/EcosystemCampaign.v1.json": {
-        "git_blob_sha": "721ce0f616705b6f2326e324bc863a77554f174c",
-        "sha256": "e9c81442c4edff5d8f82a9f8c095dc4d64ea1b1db053b80e39cc0e3d25f2f53e",
-        "utf8_byte_length": 26435
+        "git_blob_sha": "459b73842bcc617009f55e52ec0faccb40f52d11",
+        "sha256": null,
+        "sha256_status": "NOT_RECALCULATED_AFTER_GFX_SOURCE_SNAPSHOT_UPDATE"
       },
       "Schemas/DevAgent/EcosystemCampaign.v1.schema.json": {
-        "git_blob_sha": "310f99389e3d63d3940b97f2379f12a69f4caaf3",
-        "sha256": "f48bc7bf33b8a231e033be39c10302a2592003286f8642828b5ab9457944fed8",
-        "utf8_byte_length": 19001
+        "git_blob_sha": "91b9196541115e4eceecb60963637778263ac790",
+        "sha256": null,
+        "sha256_status": "NOT_RECALCULATED_AFTER_GFX_SOURCE_SNAPSHOT_UPDATE"
       },
       "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION-2026-12.md": {
         "git_blob_sha": "c8b2ea978ed3a54ca968f7f801d49aa804743e06",
@@ -192,7 +192,7 @@
         "utf8_byte_length": 40232
       }
     },
-    "note": "Git blob SHAs are recorded as object identities. SHA-256 content digests are retained only for artifacts whose exact bytes were hashed after their latest update; null indicates not recalculated. Digests are integrity evidence, not signatures or owner approval. The index file is not self-hashed."
+    "note": "Git blob identities are current object IDs. SHA-256 digests are retained only for exact file bytes hashed after their latest update. Null values are explicitly NOT RECALCULATED; older hashes must not be reused for changed bytes."
   },
   "owner_decisions": {
     "DEC-001": "OWNER_DISPOSITION_RECORDED_RESOLVED",
@@ -208,5 +208,44 @@
     "remote_open_issue_total": 160,
     "prior_snapshot_total": 159,
     "note": "The original inventory predated creation of issue #229; the live paginated refresh now includes it."
-  }
+  },
+  "cross_repository_contract_candidates": [
+    {
+      "repository": "Sharnou/Sharnou-Compiler",
+      "pr": 228,
+      "head": "a2ce807325b877015fd71b681a66f505949f6755",
+      "state": "OPEN_DRAFT_UNMERGED",
+      "changed_files": 16
+    },
+    {
+      "repository": "Sharnou/Honour-War",
+      "pr": 17,
+      "head": "964e3844d08f7c09d3bb908171ced680860002a8",
+      "state": "OPEN_DRAFT_UNMERGED",
+      "changed_files": 12
+    },
+    {
+      "repository": "Sharnou/Sharnou-IDE",
+      "pr": 7,
+      "head": "a7fab23cd8a2148a35e375293abb24ab77b0dc52",
+      "state": "OPEN_DRAFT_UNMERGED",
+      "changed_files": 5
+    },
+    {
+      "repository": "Sharnou/Sharnou-Engine",
+      "pr": 139,
+      "head": "3c61e778a9cad8de80ab65aa746425fcd4bc3f8e",
+      "state": "OPEN_UNMERGED",
+      "changed_files": 9
+    }
+  ],
+  "shared_format_mirror_candidate_blob": "3309d7b41b1b540eef384592673509b9a8a88242",
+  "implementation_drift": [
+    "Engine src/asset/AssetFormatPolicy.hpp still classifies glTF/GLB/KTX2 source containers as runtime assets.",
+    "Full glTF/GLB production cooking is NOT QUALIFIED.",
+    "KTX2/Basis transcode and GPU upload/publication are NOT QUALIFIED.",
+    "No FBX/OBJ importer is established.",
+    "SPP v1-to-v2 migration implementation is NOT QUALIFIED.",
+    "C++ Compiler/Engine product build route remains blocked by the existing #83/#88/#89/#76 chain."
+  ]
 }
