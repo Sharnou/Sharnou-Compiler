@@ -26,7 +26,10 @@
     "native_sharnou_ide_executable": "NOT_DEMONSTRATED",
     "native_sharnou_engine_product_executable": "NOT_QUALIFIED",
     "devagent_user_installation": "NOT_REQUIRED; SharnouEngine.exe is the product host",
-    "local_workspace_requires_github": "FALSE"
+    "local_workspace_requires_github": "FALSE",
+    "sharnou_engine_product_entry": "SharnouEngine.exe_ONLY_REQUIRED_INSTALLED_LAUNCHED_APPLICATION",
+    "sharnou_ide": "OPTIONAL_CLIENT_NOT_REQUIRED_FOR_LOCAL_WORK",
+    "local_workspace": "MUST_WORK_WITHOUT_GITHUB_AUTH"
   },
   "repositories": {
     "compiler": {
@@ -137,7 +140,7 @@
     {
       "id": "DGA-0.1R",
       "issue": 124,
-      "status": "INVENTORY_CAPTURED_OWNER_DECISIONS_AND_REVIEW_PENDING",
+      "status": "EVIDENCE_CAPTURED_DEFERRED_OWNER_DECISIONS_AND_REVIEW_PENDING",
       "next": true
     },
     {
@@ -253,12 +256,20 @@
   "next_action": {
     "milestone": "DGA-0.1R",
     "existing_issue": "Sharnou/Sharnou-Compiler#124",
-    "operation": "Owner review DEC-001 through DEC-006 and the completed four-repository evidence pack. Do not create replacement issues or activate DGA-0.2 portfolio-wide until this decision register has been reviewed.",
+    "operation": "Owner review DEC-001 through DEC-006 from Docs/ECOSYSTEM-DECISIONS-2026-12.md. After review, proceed through the existing DGA campaign PR #43 and successor candidates; do not create duplicates or bypass the DGA-0.1R gate.",
     "hard_stops": [
       "Never ask for or accept passwords, serial numbers, email addresses, API keys, access tokens or recovery codes in chat or prompts.",
       "Local workspace operation must not require GitHub authorization.",
       "No source changes, workflow dispatch, product build or merge during this read-only audit.",
       "Do not duplicate existing DGA, SIES, Engine independence, Compiler/Engine build-chain or Honour War milestones."
+    ],
+    "owner_decisions_required": [
+      "DEC-001: Confirm glTF/GLB source/interchange/bootstrap inputs versus Engine-native cooked runtime geometry.",
+      "DEC-002: Confirm KTX2 3D texture runtime/input/transcode boundary and AVIF raster/2D-only scope.",
+      "DEC-003: Confirm FBX/OBJ active registered intake versus archive/excluded generation inputs.",
+      "DEC-004: Define SPP sharnou-project/1 to /2 compatibility/migration.",
+      "DEC-005: Align existing docs with Engine #94 direct SharnouEngine.exe launch and optional IDE target.",
+      "DEC-006: Reconcile compiler pins and C++ Engine route through existing #83/#88/A4/#89/#76."
     ]
   },
   "evidence_policy": {
@@ -291,7 +302,7 @@
       "Docs/AI-ISSUE-REGISTER.md"
     ],
     "note": "Documentation-only. No source, build, test or runtime qualification.",
-    "pull_request_head_at_snapshot": "942b37f1c4bb1fb046e1c87de168cadee16565dc",
+    "pull_request_head_at_snapshot": "6676bc736ebed0674fcee9e37c2c45cc22991105",
     "snapshot_commit_note": "This exact PR head was live when the state snapshot was last reconciled. Subsequent documentation-only commits advance the branch; every resume must fetch the current PR/branch head rather than assume this snapshot SHA is still current.",
     "initial_pull_request_head": "12404363ee98e53cf7ae76e929fc10f43f1b5adc",
     "pr228_changed_files_at_update": 10,
@@ -301,12 +312,42 @@
       "baseline_index": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
       "tree_inventory": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
       "remote_inventory": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json"
-    }
+    },
+    "pull_request_state": "OPEN_DRAFT_UNMERGED_MERGEABLE",
+    "pull_request_changed_files": 10,
+    "change_paths": [
+      "Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md",
+      "Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json",
+      "Docs/AI-SESSION-STATE.md",
+      "Docs/AI-DEVELOPMENT-PLAN.md",
+      "Docs/AI-ISSUE-REGISTER.md",
+      "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+      "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+      "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+      "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
+      "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json"
+    ],
+    "test_status": "NOT_RUN; all commits contain CI skip directive; no build/test/runtime execution"
   },
   "status_comments": {
     "compiler_issue_14_comment": 7649475483,
     "compiler_issue_8_comment": 7649475956,
     "compiler_issue_124_comment": 7649476469,
     "engine_issue_140_comment": 7649476847
+  },
+  "privacy_policy": {
+    "never_request": [
+      "password",
+      "serial number",
+      "email address",
+      "API key",
+      "access token",
+      "recovery code",
+      "other personal/secret value"
+    ],
+    "local_features_require_github_auth": false,
+    "remote_github_optional": true,
+    "secret_pasting_to_chat_or_model_forbidden": true,
+    "authorization": "trusted browser/OS flow with protected credential storage; no credential prompts in conversation"
   }
 }
