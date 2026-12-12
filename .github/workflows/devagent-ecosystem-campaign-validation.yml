@@ -1,0 +1,45 @@
+name: DGA-0.2 Ecosystem Campaign Validation
+
+on:
+  push:
+    branches:
+      - devagent/ecosystem-campaign-validator-20261212
+  pull_request:
+    branches:
+      - devagent/portfolio-reviewer-and-resume-plan-20261212
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dga-0-2-ecosystem-validation-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out candidate source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run Windows PowerShell 5.1 regression suite
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSVersionTable.PSVersion.ToString()
+          .\Tests\Test-EcosystemCampaign.ps1
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+      - name: Upload test summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dga-0.2-ecosystem-validation-summary
+          path: \${{ runner.temp }}\DGA-0.2-TestSummary.json
+          if-no-files-found: warn
+          retention-days: 14
