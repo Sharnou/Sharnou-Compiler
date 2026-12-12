@@ -113,6 +113,29 @@ Assert-Eco ($runtimeEdition -eq 'Core') 'test suite runs on PowerShell Core, not
 $campaign = Read-EcosystemJsonFile -Path $manifestPath -MaximumBytes 1048576
 $schema = Read-EcosystemJsonFile -Path $schemaPath -MaximumBytes 524288
 
+# Independently review the DGA-0.1R artifact package carried by the base branch.
+$baselineIndexPath = Join-Path $root 'Docs\ECOSYSTEM-BASELINE-2026-12.json'
+$baselineIndex = Read-EcosystemJsonFile -Path $baselineIndexPath -MaximumBytes 1048576
+$integrityEntries = @($baselineIndex.integrity.artifacts.PSObject.Properties)
+foreach ($entry in $integrityEntries) {
+    $relativePath = [string]$entry.Name
+    $fullPath = Join-Path $root ($relativePath.Replace('/',[System.IO.Path]::DirectorySeparatorChar))
+    $expected = $entry.Value
+    $exists = Test-Path -LiteralPath $fullPath -PathType Leaf
+    Assert-Eco $exists ("DGA-0.1R artifact exists: " + $relativePath)
+    if ($exists) {
+        $bytes = [System.IO.File]::ReadAllBytes($fullPath)
+        $sha256 = (Get-FileHash -LiteralPath $fullPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $gitBlobSha = Get-EcosystemGitBlobSha1 -Bytes $bytes
+        Assert-Eco ($bytes.Length -eq [int]$expected.utf8_byte_length) ("DGA-0.1R artifact byte length matches index: " + $relativePath)
+        Assert-Eco ($sha256 -ceq [string]$expected.sha256) ("DGA-0.1R artifact SHA-256 independently matches index: " + $relativePath)
+        Assert-Eco ($gitBlobSha -ceq [string]$expected.git_blob_sha) ("DGA-0.1R artifact Git blob SHA-1 matches index: " + $relativePath)
+    }
+}
+$remoteInventory = Read-EcosystemJsonFile -Path (Join-Path $root 'Docs\ECOSYSTEM-REMOTE-INVENTORY-2026-12.json') -MaximumBytes 4194304
+Assert-Eco ($baselineIndex.current_totals.open_issues -eq $remoteInventory.totals.open_issues) 'DGA-0.1R index issue count matches the captured remote inventory'
+Assert-Eco ($campaign.evidenceSnapshot.openIssues -eq $remoteInventory.totals.open_issues) 'universal campaign snapshot issue count matches DGA-0.1R remote inventory'
+
 $schemaResult = Test-EcosystemJsonSchema -Instance $campaign -Schema $schema
 $validation = Test-EcosystemCampaignObject -Campaign $campaign -Schema $schema
 Assert-Eco $schemaResult.valid 'universal manifest satisfies the implemented JSON Schema 2020-12 vocabulary subset'
