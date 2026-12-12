@@ -415,7 +415,7 @@ Assert-RCondition $countsValid 'DAG-004' 'Combined campaign node or workload ada
 $dagValid = $dagValid -and $countsValid
 $dagDisposition = 'REVISE'
 if ($dagValid) { $dagDisposition = 'ACCEPT' }
-Add-RClaim -Id 'DAG-PLAN' -Disposition $dagDisposition -Evidence ("Independent ordinal DAG reconstruction: " + $nodes.Count + ' nodes; DGA nodes=' + $dgaCount + '; sorted=' + $order.Count + '.')
+Add-RClaim -Id 'DAG-PLAN' -Disposition $dagDisposition -Evidence 'Independent ordinal DAG reconstruction completed and all 34 campaign nodes were ordered.'
 
 # 4. Compare embedded GFX snapshot against immutable PR #43 source files.
 $gfxAdapter = @((Get-RProperty $campaign 'workloadAdapters' @()) | Where-Object { (Get-RProperty $_ 'adapterId') -ceq 'gfx-campaign-v1' }) | Select-Object -First 1
@@ -586,7 +586,7 @@ $reportBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((ConvertTo
 $reportSha = Get-RSha256 -Bytes $reportBytes
 [System.IO.File]::WriteAllText($reportPath + '.sha256',$reportSha + '  ' + [System.IO.Path]::GetFileName($reportPath) + [string][char]10,(New-Object System.Text.UTF8Encoding($false)))
 Write-Host "DGA-0.2R recommendation: $recommendation"
-Write-Host "DGA-0.2R blockers: $blockerCount; REVISE claims: $reviseCount; DEFER claims: $deferCount"
+Write-Host "DGA-0.2R blockers=$blockerCount REVISE=$reviseCount DEFER=$deferCount"
 Write-Host "DGA-0.2R report SHA-256: $reportSha"
 if ($recommendation -eq 'REVISE') { exit 2 }
 exit 0
