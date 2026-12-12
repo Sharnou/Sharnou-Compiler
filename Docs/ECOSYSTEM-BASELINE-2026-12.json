@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "audit_id": "DGA-0.1R-2026-12-12",
-  "disposition": "EVIDENCE_CAPTURED_OWNER_DISPOSITIONS_RECORDED_FINAL_REPORT_REVIEW_PENDING_NOT_ACCEPTED",
+  "disposition": "EVIDENCE_CAPTURED_OWNER_DISPOSITIONS_RECORDED_FINAL_ARTIFACT_REVIEW_PENDING_NOT_ACCEPTED",
   "repository_heads": {
     "Sharnou/Sharnou-Compiler": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
     "Sharnou/Sharnou-IDE": "ae596680806e7534feddd0889150874fb32fee49",
@@ -15,7 +15,7 @@
   "inventory_files": {
     "report": {
       "path": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
-      "blob_after_update": "08062e935ca8a3f68c724272e119a3088a55e39e"
+      "blob": "08062e935ca8a3f68c724272e119a3088a55e39e"
     },
     "decisions": {
       "path": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
@@ -139,19 +139,19 @@
   "privacy_policy": "Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values. Local mode requires no GitHub auth; optional remote integration uses trusted browser/OS auth.",
   "next_action": "DGA-0.2 universal campaign validator is tracked by Compiler issue #229; implement the deterministic serializer, DAG/evidence validator, and lossless GFX adapter. Keep DGA-0.2 PLANNED/NOT STARTED until its exact-head Windows validation passes. Final review of PR #228 and issue #124 remains open.",
   "integrity": {
-    "algorithm": "SHA-256 over exact UTF-8 file bytes; Git blob SHA retained separately",
+    "algorithm": "SHA-256 over exact UTF-8 file bytes; Git blob SHA recorded separately",
     "artifacts": {
       "Docs/ECOSYSTEM-BASELINE-2026-12.md": {
         "git_blob_sha": "08062e935ca8a3f68c724272e119a3088a55e39e",
-        "sha256": null,
-        "sha256_status": "NOT_RECALCULATED_AFTER_CROSS_REPO_CANDIDATE_UPDATE"
+        "sha256": "76577090325e3ca1ec206192b35e91c31ece78b8894e1eda2bb3998a8aa8dd3c",
+        "utf8_byte_length": 32545
       },
-      "Docs/ECOSYSTEM-DECISIONS-2026-12.md": {
+      "Docs/ECOSYSTEM-DECISIONS.md": {
         "git_blob_sha": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd",
         "sha256": "059448d47aad862b1cfa62f2672c8e6dcf3a8bd015c5be8f5368fff1dd57efed",
         "utf8_byte_length": 7866
       },
-      "Docs/ECOSYSTEM-DECISIONS.md": {
+      "Docs/ECOSYSTEM-DECISIONS-2026-12.md": {
         "git_blob_sha": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd",
         "sha256": "059448d47aad862b1cfa62f2672c8e6dcf3a8bd015c5be8f5368fff1dd57efed",
         "utf8_byte_length": 7866
@@ -163,23 +163,18 @@
       },
       "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json": {
         "git_blob_sha": "234f00d8a0d29806de89e4aaa6626906f2d26156",
-        "sha256": null,
-        "sha256_status": "NOT_RECALCULATED_AFTER_POST_CREATION_REFRESH"
+        "sha256": "bef3a0a9e8567bc372752fbf3900a8af4392af0a2a39aaa483896f8c67b786b8",
+        "utf8_byte_length": 235128
       },
       "Projects/DevAgent/EcosystemCampaign.v1.json": {
         "git_blob_sha": "459b73842bcc617009f55e52ec0faccb40f52d11",
-        "sha256": null,
-        "sha256_status": "NOT_RECALCULATED_AFTER_GFX_SOURCE_SNAPSHOT_UPDATE"
+        "sha256": "76131df570c129261cd7a71ac2cd91470ce877c8caf3bbe455478e0bf64bc360",
+        "utf8_byte_length": 73431
       },
       "Schemas/DevAgent/EcosystemCampaign.v1.schema.json": {
         "git_blob_sha": "91b9196541115e4eceecb60963637778263ac790",
-        "sha256": null,
-        "sha256_status": "NOT_RECALCULATED_AFTER_GFX_SOURCE_SNAPSHOT_UPDATE"
-      },
-      "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION-2026-12.md": {
-        "git_blob_sha": "c8b2ea978ed3a54ca968f7f801d49aa804743e06",
-        "sha256": "35d4cdf4af500ecdf703f8753a5ddc851d3721a80845c1a8d7f36015138fabc5",
-        "utf8_byte_length": 6589
+        "sha256": "1a0489ff86916ccf95aa6e1dda90df3cafc7b4078bc377dd7035a237589dfaa3",
+        "utf8_byte_length": 20001
       },
       "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md": {
         "git_blob_sha": "c8b2ea978ed3a54ca968f7f801d49aa804743e06",
@@ -192,7 +187,7 @@
         "utf8_byte_length": 40232
       }
     },
-    "note": "Git blob identities are current object IDs. SHA-256 digests are retained only for exact file bytes hashed after their latest update. Null values are explicitly NOT RECALCULATED; older hashes must not be reused for changed bytes."
+    "note": "All SHA-256 values above were recalculated after the latest file updates and verified using the standard SHA-256 'abc' test vector. SHA-256 is integrity evidence, not a signature or owner approval. The index file is not self-hashed."
   },
   "owner_decisions": {
     "DEC-001": "OWNER_DISPOSITION_RECORDED_RESOLVED",
