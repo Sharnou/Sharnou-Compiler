@@ -1471,3 +1471,13 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - DGA-0.2 is PLANNED / NOT STARTED until its implementation branch and exact-head Windows validation exist. PR #228 remains OPEN / DRAFT / UNMERGED, documentation/evidence only; final artifact review remains pending.
 - No default branch, source executable, Engine, IDE, Honour War runtime, asset or workflow was modified. No workflow was dispatched. Model-facing process execution and autonomous GitHub writes remain DISABLED.
 - No credentials, email, serial number, signup or secret is needed or to be requested.
+
+
+## 2026-12-12 — Post-creation issue inventory correction
+
+- Created universal DGA-0.2 issue #229 after the earlier 159-open-issue audit snapshot.
+- Re-fetched every page of open issues across all four repositories. Current total: **160 open issues** (Compiler 80, IDE 3, Engine 74, Honour War 3).
+- Open PRs remain 145 (124 draft); the recursive-tree count remains 380 entries / 294 blobs; 223 branches, one published Compiler release and 80 latest default-branch workflow records.
+- Updated `Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json`, baseline report, index and portfolio state. The prior 159 figure is historical and pre-dates issue #229.
+- The current report and remote-inventory Git blob SHAs are recorded in the index. Their SHA-256 digests were not recomputed after this final update and are explicitly marked NOT RECALCULATED; do not reuse earlier hashes for the revised bytes.
+- DGA-0.2 #229 remains PLANNED / NOT STARTED, distinct from GFX PR #43. PR #228 remains OPEN / DRAFT / UNMERGED pending final artifact review.
