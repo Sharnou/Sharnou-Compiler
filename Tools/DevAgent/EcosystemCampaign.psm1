@@ -462,6 +462,7 @@ function Test-EcosystemEvidenceObject {
     $errors = New-Object System.Collections.ArrayList
     $stale = $false
     $workflowState = 'INCONCLUSIVE'
+    $workflowCheck = $null
 
     if ((Get-EcoProperty $Evidence 'schemaVersion') -cne 'sharnou.devagent.ecosystem-pr-evidence/1') { $null = $errors.Add('Unsupported evidence schema version.') }
     if ((Get-EcoProperty $Evidence 'repository') -cne $ExpectedRepository) { $null = $errors.Add('Evidence repository identity mismatch.') }
