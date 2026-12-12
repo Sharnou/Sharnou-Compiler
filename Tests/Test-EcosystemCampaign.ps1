@@ -613,6 +613,31 @@ Assert-Eco ($entryText -match "sideEffects\s*=\s*\$\(if") 'entry point reports o
 Write-Host ''
 Write-Host ("DGA-0.2 tests: {0} passed; {1} failed; {2} total." -f $script:Passed,$script:Failed,($script:Passed + $script:Failed))
 
+$candidateHeadSha = [string]$env:DGA_EXPECTED_CANDIDATE_SHA
+if (-not [string]::IsNullOrWhiteSpace($candidateHeadSha) -and $candidateHeadSha -cnotmatch '^[0-9a-f]{40}    schemaVersion = 'sharnou.devagent.ecosystem-test-summary/1'
+    campaignId = 'sharnou.portfolio'
+    testSuite = 'DGA-0.2'
+    candidateHeadSha = $candidateHeadSha
+    passed = $script:Passed
+    failed = $script:Failed
+    total = ($script:Passed + $script:Failed)
+    result = $(if ($script:Failed -eq 0) { 'PASS' } else { 'FAIL' })
+    failures = @($script:Failures.ToArray())
+    runtime = 'POWERSHELL_CORE_7_7_1_REQUIRED'
+}
+$summaryPath = $env:DGA_TEST_SUMMARY_PATH
+if ([string]::IsNullOrWhiteSpace($summaryPath)) { $summaryPath = Join-Path $env:TEMP 'DGA-0.2-TestSummary.json' }
+$summaryPath = [System.IO.Path]::GetFullPath($summaryPath)
+$summaryParent = [System.IO.Path]::GetDirectoryName($summaryPath)
+if (-not (Test-Path -LiteralPath $summaryParent -PathType Container)) { [void][System.IO.Directory]::CreateDirectory($summaryParent) }
+$summaryBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((ConvertTo-EcosystemCanonicalJson $summary))
+[System.IO.File]::WriteAllBytes($summaryPath,$summaryBytes)
+
+if ($script:Failed -ne 0) { exit 1 }
+exit 0
+) {
+    throw "Expected candidate head SHA must be a 40-character lowercase hexadecimal commit ID: $candidateHeadSha"
+}
 $summary = [pscustomobject][ordered]@{
     schemaVersion = 'sharnou.devagent.ecosystem-test-summary/1'
     campaignId = 'sharnou.portfolio'
