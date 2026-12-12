@@ -48,7 +48,12 @@ jobs:
           if (-not $result.valid) { throw 'CLI campaign validation returned invalid.' }
           if ($result.executionState -ne 'DISABLED') { throw 'CLI enabled execution unexpectedly.' }
           if ($result.sideEffects -ne 'REPORT_FILE_WRITTEN') { throw 'CLI report side-effect state is incorrect.' }
-          Write-Host 'PASS: CLI entry point generated a valid report with execution disabled.'
+          if ($result.plan.readyMilestones -isnot [System.Array]) { throw 'CLI flattened the empty readyMilestones array.' }
+          if ($result.plan.acceptedMilestones -isnot [System.Array]) { throw 'CLI flattened the empty acceptedMilestones array.' }
+          $dga02 = @($result.plan.milestones | Where-Object { $_.id -eq 'DGA-0.2' })[0]
+          if ($dga02.dependencies -isnot [System.Array]) { throw 'CLI flattened the singleton DGA-0.2 dependency array.' }
+          if ($dga02.dependencies.Count -ne 1 -or $dga02.dependencies[0] -ne 'DGA-0.1R') { throw 'CLI emitted an incorrect DGA-0.2 dependency list.' }
+          Write-Host 'PASS: CLI entry point generated valid report, preserved array shapes and kept execution disabled.'
 
       - name: Upload test and campaign reports
         if: always()
