@@ -13,7 +13,7 @@ on:
       - 'Tests/A4/**'
       - '.github/workflows/a4-typed-native-imports.yml'
   pull_request:
-    branches: [a4/selective-typed-native-imports-20261212]
+    branches: [feature/string-null-observability-e35a-20261208]
     paths:
       - 'Stage0/SharnouCompiler.ps1'
       - 'Tools/SharnouWin64Abi.psm1'
