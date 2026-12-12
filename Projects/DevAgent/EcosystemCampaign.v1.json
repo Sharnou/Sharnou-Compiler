@@ -1,0 +1,789 @@
+{
+  "$schema": "https://sharnou.dev/schemas/devagent/ecosystem-campaign/v1.json",
+  "schemaVersion": "sharnou.devagent.ecosystem-campaign/1",
+  "campaignId": "sharnou.portfolio",
+  "snapshotDate": "2026-12-12",
+  "productBoundary": {
+    "requiredInstalledApplication": "SharnouEngine.exe",
+    "developerSubsystem": "SharnouDevAgent",
+    "developerSubsystemHosting": "ENGINE_HOSTED",
+    "separateDeveloperAgentExecutableRequired": false,
+    "ideRole": "OPTIONAL_AUTHORING_REVIEW_CLIENT",
+    "localWorkspaceRequiresGitHubAuthorization": false,
+    "offlineLocalOperationRequired": true
+  },
+  "repositoryPins": [
+    {
+      "repository": "Sharnou/Sharnou-Compiler",
+      "defaultBranch": "Sharnou-Compiler",
+      "observedHead": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+      "treeSha": "67f8cb7255b5e8e6aa986534708040848be6c5a9"
+    },
+    {
+      "repository": "Sharnou/Sharnou-IDE",
+      "defaultBranch": "main",
+      "observedHead": "ae596680806e7534feddd0889150874fb32fee49",
+      "treeSha": "36f10a6a7775776873776046b0c7e452cea9074f"
+    },
+    {
+      "repository": "Sharnou/Sharnou-Engine",
+      "defaultBranch": "main",
+      "observedHead": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+      "treeSha": "999ff4e3b300dfa7030d80ed354c868fb1158b67"
+    },
+    {
+      "repository": "Sharnou/Honour-War",
+      "defaultBranch": "main",
+      "observedHead": "6608c5607e187f05b39b198eeb595c2e89af595b",
+      "treeSha": "1cc874c2981384fb5b8e1fbf6248e1f26ee9260e"
+    }
+  ],
+  "executionPolicy": {
+    "mode": "DECLARATIVE_PLANNING_AND_EVIDENCE_VALIDATION",
+    "directDefaultBranchWrites": false,
+    "arbitraryCommands": false,
+    "modelFacingProcessExecution": "DISABLED",
+    "autonomousGitHubWrites": "DISABLED",
+    "automaticMerge": false,
+    "automaticRelease": false,
+    "downloadedExecutableExecution": false,
+    "credentialsInPromptsOrModelContext": false,
+    "signupRequired": false,
+    "offlineLocalWorkspace": true,
+    "requireExactHeadEvidence": true,
+    "requireIndependentReviewWhereSpecified": true,
+    "requireExplicitOwnerAcceptance": true,
+    "failClosedOnUnknownSchemaOrCapability": true
+  },
+  "assetAndProjectContracts": {
+    "geometry": {
+      "sourceInputs": [
+        ".gltf",
+        ".glb"
+      ],
+      "sourceUse": "AUTHORED_INTERCHANGE_AND_BOOTSTRAP_INPUT",
+      "directFinalRuntimeContainer": false,
+      "cookedRuntimeRepresentation": "VERSIONED_SHARNOU_NATIVE_GEOMETRY_PACKAGE",
+      "provenanceRequired": true,
+      "unknownRequiredExtensions": "REJECT"
+    },
+    "textures": {
+      "canonical3DInput": ".ktx2",
+      "processingStages": [
+        "CONTAINER_VALIDATION",
+        "FORMAT_TRANSCODE_OR_SELECTION",
+        "MIP_AND_COLORSPACE_VALIDATION",
+        "ENGINE_RESOURCE_CREATION",
+        "GPU_UPLOAD"
+      ],
+      "finalRuntimeRepresentation": "VERSIONED_ENGINE_NATIVE_OR_GPU_NATIVE_COOKED_TEXTURE",
+      "avifScope": [
+        "RASTER",
+        "2D",
+        "UI"
+      ],
+      "avifAs3DMaterialSubstitute": false,
+      "gpuUploadQualified": false
+    },
+    "modelSourceIntake": {
+      "conditionalFormats": [
+        ".fbx",
+        ".obj"
+      ],
+      "admissionCondition": "REGISTERED_SHARNOU_OWNED_IMPORTER_MUST_PASS_ITS_OWN_QUALIFICATION",
+      "qualifiedAdapterCurrentlyEstablished": false,
+      "runtimeDelivery": false,
+      "sourceMutation": false,
+      "provenanceRequired": true
+    },
+    "projectSchema": {
+      "canonicalForNewProjects": "sharnou-project/2",
+      "legacyImportSchema": "sharnou-project/1",
+      "legacyMigration": "EXPLICIT_DETERMINISTIC_NON_DESTRUCTIVE_V1_TO_V2",
+      "preserveOriginal": true,
+      "unknownMajorVersion": "REJECT",
+      "silentCoercion": false,
+      "bytecodeSchema": "sharnou-bytecode/1",
+      "bytecodeIsSeparateContract": true
+    }
+  },
+  "ownerDecisions": [
+    {
+      "decisionId": "DEC-001",
+      "status": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "disposition": "glTF/GLB source/interchange/bootstrap inputs cooked into a versioned Sharnou-native geometry package.",
+      "implementationQualification": "NOT_QUALIFIED_BY_DECISION"
+    },
+    {
+      "decisionId": "DEC-002",
+      "status": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "disposition": "KTX2 is the canonical 3D texture input/cook container; Engine-owned validation/transcode/resource/GPU stages; AVIF raster/2D/UI only.",
+      "implementationQualification": "NOT_QUALIFIED_BY_DECISION"
+    },
+    {
+      "decisionId": "DEC-003",
+      "status": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "disposition": "FBX/OBJ accepted only when a registered Sharnou-owned importer is independently qualified; no adapter is currently established.",
+      "implementationQualification": "NOT_QUALIFIED_BY_DECISION"
+    },
+    {
+      "decisionId": "DEC-004",
+      "status": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "disposition": "sharnou-project/2 canonical for new projects; explicit non-destructive v1 migration; reject unknown major versions; never silently coerce.",
+      "implementationQualification": "MIGRATION_IMPLEMENTATION_NOT_QUALIFIED"
+    },
+    {
+      "decisionId": "DEC-005",
+      "status": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "disposition": "SharnouEngine.exe is the required product host; DevAgent Engine-hosted; IDE optional.",
+      "implementationQualification": "ENGINE_WORKBENCH_RUNTIME_NOT_QUALIFIED"
+    },
+    {
+      "decisionId": "DEC-006",
+      "status": "TECHNICAL_PROOF_GATE_NOT_QUALIFIED",
+      "disposition": "Preserve the existing #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76 proof sequence; no external compiler substitution.",
+      "implementationQualification": "BLOCKED_PENDING_EXACT_OUTPUTS"
+    },
+    {
+      "decisionId": "DEC-007",
+      "status": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "disposition": "Local/offline use requires no GitHub authorization or signup; never request or expose secrets.",
+      "implementationQualification": "POLICY_CAPTURED_RUNTIME_NOT_QUALIFIED"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "DGA-0.1R",
+      "title": "Four-repository baseline and contract reconciliation",
+      "status": "EVIDENCE_CAPTURED_OWNER_DECISIONS_RECORDED_FINAL_REVIEW_PENDING",
+      "dependsOn": [],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 124
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 228
+        }
+      ],
+      "acceptanceGates": [
+        "Four default heads and complete recursive trees pinned",
+        "Paginated open issue and PR inventories recorded",
+        "Branch, release and bounded workflow metadata captured",
+        "DEC-001 through DEC-004 owner dispositions recorded",
+        "Decision register, universal campaign manifest/schema and GFX migration map published",
+        "Known unavailable artifact/ancestry evidence explicitly labelled"
+      ]
+    },
+    {
+      "id": "DGA-0.2",
+      "title": "Universal ecosystem campaign schema and deterministic DAG/evidence validator",
+      "status": "PLANNED_NOT_STARTED",
+      "dependsOn": [
+        "DGA-0.1R"
+      ],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 229
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 43,
+          "role": "GFX-specialized-adapter-not-universal-validator"
+        }
+      ],
+      "acceptanceGates": [
+        "Strict JSON Schema 2020-12 contract validated",
+        "Canonical serializer deterministic on Windows PowerShell 5.1",
+        "DAG validator rejects duplicate, dangling, self and cyclic edges",
+        "Evidence validator rejects stale/mismatched heads and unsupported acceptance claims",
+        "GFX adapter preserves all eleven IDs and every specialized gate",
+        "Pixel Art and Hybrid 2.5D declared as separate unqualified workloads"
+      ]
+    },
+    {
+      "id": "DGA-0.3",
+      "title": "Durable journal, checkpoints and forced restart recovery",
+      "status": "CANDIDATE_OPEN_REVIEW_PENDING",
+      "dependsOn": [
+        "DGA-0.2"
+      ],
+      "records": [
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 44
+        }
+      ],
+      "acceptanceGates": [
+        "Append-only event hash chain",
+        "Crash-consistent checkpoint commit and replay",
+        "Idempotent retry and duplicate prevention",
+        "Corruption, truncation, sequence-gap and restart fault injection",
+        "Exact-head Windows qualification"
+      ]
+    },
+    {
+      "id": "DGA-0.4",
+      "title": "Read-only repository, Actions and artifact evidence adapter",
+      "status": "CANDIDATE_OPEN_REVIEW_PENDING",
+      "dependsOn": [
+        "DGA-0.2",
+        "DGA-0.3"
+      ],
+      "records": [
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 45
+        }
+      ],
+      "acceptanceGates": [
+        "Paginated ref/tree/blob/issue/PR/workflow retrieval",
+        "Read-only behavior positively and negatively proved",
+        "Artifact bytes downloaded and independently SHA-256 hashed when available",
+        "Rate-limit, permission, stale-ref and empty-artifact cases explicit",
+        "Credential material never enters prompts or model context"
+      ]
+    },
+    {
+      "id": "DGA-0.5",
+      "title": "Sharnou-owned local cognition and inference runtime",
+      "status": "CANDIDATE_SEQUENCE_INCOMPLETE",
+      "dependsOn": [
+        "DGA-0.4"
+      ],
+      "records": [
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 46
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 47
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 48
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 49
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 50
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 52
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 53
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 56
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 58
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 61
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 64
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 54
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 55
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 57
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 59
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 60
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 62
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 63
+        }
+      ],
+      "acceptanceGates": [
+        "Model/tokenizer/config revisions and exact hashes pinned",
+        "Actual local inference, not metadata-only or canned responses",
+        "Golden tokenizer and numerical inference vectors pass",
+        "Windows clean-host, offline and bounded-memory qualification",
+        "Independent model/license/provenance and adversarial input review"
+      ]
+    },
+    {
+      "id": "DGA-0.6",
+      "title": "Typed workspace patch transaction and rollback",
+      "status": "PLANNED_NOT_STARTED",
+      "dependsOn": [
+        "DGA-0.2",
+        "DGA-0.3"
+      ],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 14
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 101
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 102
+        }
+      ],
+      "acceptanceGates": [
+        "Project-root containment and allowlisted paths",
+        "Immutable baseline and before/after receipts",
+        "Bounded diff, files, bytes and encoding",
+        "Atomic stage/validate/commit and rollback",
+        "Failure injection at every transaction boundary"
+      ]
+    },
+    {
+      "id": "DGA-0.7",
+      "title": "Secure native tool broker and Phase 2B.8/R5 acceptance",
+      "status": "SECURITY_BLOCKED",
+      "dependsOn": [
+        "DGA-0.3",
+        "DGA-0.6"
+      ],
+      "records": [
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 18
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 24
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 25
+        }
+      ],
+      "acceptanceGates": [
+        "Restricted token/AppContainer and workspace-only ACL",
+        "Job Object process-tree containment and cleanup",
+        "Explicit environment, DLL search and handle-list policy",
+        "Bounded stdout/stderr, timeout and cancellation",
+        "Forced restart and service-owned journal/credential recovery",
+        "Full Phase 2B.8/R5 adversarial acceptance"
+      ]
+    },
+    {
+      "id": "DGA-0.8",
+      "title": "Specialist planning, critic, research and bounded repair",
+      "status": "PLANNED_NOT_STARTED",
+      "dependsOn": [
+        "DGA-0.2",
+        "DGA-0.4",
+        "DGA-0.5",
+        "DGA-0.6",
+        "DGA-0.7"
+      ],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 14
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 104
+        }
+      ],
+      "acceptanceGates": [
+        "Typed specialist manifests and bounded budgets",
+        "Cited retrieval and source provenance",
+        "Independent critic/evidence path",
+        "No self-granted permissions",
+        "Patch execution only through accepted DGA-0.6/#0.7"
+      ]
+    },
+    {
+      "id": "DGA-0.8R",
+      "title": "Separately implemented read-only independent reviewer",
+      "status": "GENERATED_NOT_STARTED",
+      "dependsOn": [
+        "DGA-0.2",
+        "DGA-0.4",
+        "DGA-0.5"
+      ],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 227
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 140
+        }
+      ],
+      "acceptanceGates": [
+        "Independent implementation/model/runtime/storage",
+        "Blind-first seeded-defect evaluation",
+        "Read-only evidence access and independent binary/source readers",
+        "Never impersonates a human reviewer or self-approves",
+        "Actual PR #141 and raw binary/source review before #140 adjudication"
+      ]
+    },
+    {
+      "id": "DGA-0.9",
+      "title": "Dependency scheduler, isolated worktrees and draft-PR handoff",
+      "status": "PLANNED_NOT_STARTED",
+      "dependsOn": [
+        "DGA-0.6",
+        "DGA-0.7",
+        "DGA-0.8",
+        "DGA-0.8R"
+      ],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 14
+        }
+      ],
+      "acceptanceGates": [
+        "Idempotent scheduling and interruption recovery",
+        "Isolated branches/worktrees with exact base/head binding",
+        "Draft PR creation only after exact-head test evidence",
+        "No automatic merge or release",
+        "Owner-review handoff and rollback receipts"
+      ]
+    },
+    {
+      "id": "DGA-1.0",
+      "title": "Engine-hosted offline-first end-to-end qualification",
+      "status": "PLANNED_BLOCKED_PREDECESSORS",
+      "dependsOn": [
+        "DGA-0.9"
+      ],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 94
+        }
+      ],
+      "acceptanceGates": [
+        "Runs inside SharnouEngine.exe product host",
+        "Offline local-folder task succeeds without GitHub sign-in",
+        "Research, provenance, diagnosis and patch proposal are reproducible",
+        "Injected failed gate rolls back correctly",
+        "Forced restart restores task state without duplicate side effects",
+        "Clean Windows host end-to-end evidence reviewed"
+      ]
+    }
+  ],
+  "workloadAdapters": [
+    {
+      "adapterId": "gfx-campaign-v1",
+      "workload": "GRAPHICS_COMPILER_AND_HIGH_DETAIL_3D",
+      "status": "EXISTING_SPECIALIZED_DRAFT_CAMPAIGN_NOT_ACCEPTED",
+      "sourceManifest": "Projects/DevAgent/GfxCampaign.v1.json",
+      "sourceSchema": "Schemas/DevAgent/GfxCampaign.v1.schema.json",
+      "sourceGitBlobSha": "38708ae5eb802ca5c6c9ace1d3170c67a59cfff5",
+      "sourceBranch": "devagent-gfx-campaign-automation-20261128",
+      "existingRecords": [
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 42
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 43
+        }
+      ],
+      "sourceMilestoneIds": [
+        "GFX-0.1",
+        "GFX-0.2",
+        "GFX-0.3",
+        "GFX-0.4",
+        "GFX-0.5",
+        "GFX-0.6",
+        "GFX-A.1",
+        "GFX-A.2",
+        "GFX-A.3",
+        "GFX-0.7",
+        "GFX-0.8"
+      ],
+      "preserveSourceDependencies": true,
+      "preserveAllowedPaths": true,
+      "preservePhysicalGpuGates": true,
+      "preserveOwnerDecisionGates": true,
+      "preserveHardStops": true,
+      "adapterQualification": "ROUND_TRIP_AND_GATE_PRESERVATION_REQUIRED"
+    },
+    {
+      "adapterId": "pixel-art-engine-v1",
+      "workload": "PIXEL_ART",
+      "status": "PLANNED_NOT_IMPLEMENTED",
+      "milestones": [
+        {
+          "id": "PA-0.1",
+          "title": "Pixel-art coordinate, viewport, scaling and sampling contract",
+          "dependsOn": [],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Exact Engine runtime output, deterministic reference captures, measured frame time and memory; no mock output."
+        },
+        {
+          "id": "PA-0.2",
+          "title": "Native sprite/atlas resource path and deterministic upload",
+          "dependsOn": [
+            "PA-0.1"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Exact Engine runtime output, deterministic reference captures, measured frame time and memory; no mock output."
+        },
+        {
+          "id": "PA-0.3",
+          "title": "Sprite batching, tile/layer draw ordering, transforms and compositing",
+          "dependsOn": [
+            "PA-0.2"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Exact Engine runtime output, deterministic reference captures, measured frame time and memory; no mock output."
+        },
+        {
+          "id": "PA-0.4",
+          "title": "2D skeletal rig, weighted sprite deformation, keyframes and sockets",
+          "dependsOn": [
+            "PA-0.2"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Exact Engine runtime output, deterministic reference captures, measured frame time and memory; no mock output."
+        },
+        {
+          "id": "PA-0.5",
+          "title": "Tilemap/world integration, collisions, animation state and accessibility fixtures",
+          "dependsOn": [
+            "PA-0.3",
+            "PA-0.4"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Exact Engine runtime output, deterministic reference captures, measured frame time and memory; no mock output."
+        },
+        {
+          "id": "PA-0.6",
+          "title": "Real Engine executable, pixel-deterministic captures and performance qualification",
+          "dependsOn": [
+            "PA-0.5"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Exact Engine runtime output, deterministic reference captures, measured frame time and memory; no mock output."
+        }
+      ]
+    },
+    {
+      "adapterId": "hybrid-25d-engine-v1",
+      "workload": "HYBRID_2_5D",
+      "status": "PLANNED_NOT_IMPLEMENTED",
+      "milestones": [
+        {
+          "id": "H25-0.1",
+          "title": "2D/3D coordinate, depth and camera contract",
+          "dependsOn": [],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Real Engine runtime scene, reproducible visual reference, physical-GPU measurements where required; no static mock."
+        },
+        {
+          "id": "H25-0.2",
+          "title": "2D/3D render-graph composition, depth, sorting, occlusion and transparency",
+          "dependsOn": [
+            "H25-0.1"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Real Engine runtime scene, reproducible visual reference, physical-GPU measurements where required; no static mock."
+        },
+        {
+          "id": "H25-0.3",
+          "title": "Parallax, billboards, sprite/mesh lighting, shadows and camera transitions",
+          "dependsOn": [
+            "H25-0.2"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Real Engine runtime scene, reproducible visual reference, physical-GPU measurements where required; no static mock."
+        },
+        {
+          "id": "H25-0.4",
+          "title": "2.5D collision/navigation projection and Honour War click-to-move contract",
+          "dependsOn": [
+            "H25-0.1",
+            "H25-0.2"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Real Engine runtime scene, reproducible visual reference, physical-GPU measurements where required; no static mock."
+        },
+        {
+          "id": "H25-0.5",
+          "title": "Representative hybrid scene with overdraw, draw-call, CPU/GPU and memory measurements",
+          "dependsOn": [
+            "H25-0.3",
+            "H25-0.4"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Real Engine runtime scene, reproducible visual reference, physical-GPU measurements where required; no static mock."
+        },
+        {
+          "id": "H25-0.6",
+          "title": "Real runtime capture and visual comparison against fixed reference scenes",
+          "dependsOn": [
+            "H25-0.5"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Real Engine runtime scene, reproducible visual reference, physical-GPU measurements where required; no static mock."
+        }
+      ]
+    },
+    {
+      "adapterId": "sharnou-engine-ide-honourwar-v1",
+      "workload": "ENGINE_IDE_GAME_INTEGRATION",
+      "status": "CONTRACT_AND_RUNTIME_GATES_OPEN",
+      "existingRecords": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 94
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 101
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 102
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 119
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-IDE",
+          "number": 4
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-IDE",
+          "number": 5
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-IDE",
+          "number": 6
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Honour-War",
+          "number": 16
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Honour-War",
+          "number": 17
+        }
+      ],
+      "externalSequences": [
+        {
+          "sequenceId": "ENGINE_PRODUCT_BUILD",
+          "milestoneIds": [
+            "#140",
+            "#88",
+            "#83",
+            "#223",
+            "#224",
+            "#225",
+            "#89",
+            "#76"
+          ]
+        }
+      ]
+    }
+  ],
+  "evidenceSnapshot": {
+    "treeEntries": 380,
+    "trackedBlobs": 294,
+    "openPullRequests": 145,
+    "openDraftPullRequests": 124,
+    "openIssues": 159,
+    "branches": 223,
+    "publishedReleases": 1,
+    "defaultBranchWorkflowRecords": 80,
+    "artifactInspection": {
+      "selectedWorkflowRuns": 8,
+      "runsWithZeroArtifacts": 8,
+      "payloadsDownloaded": 0
+    },
+    "sha256EvidenceIndex": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+    "evidenceLimitations": [
+      "No workflow artifact payload was downloadable from the eight selected runs.",
+      "Ahead/behind ancestry counts were not computed for every open PR.",
+      "Historical workflow success is not current product-runtime qualification."
+    ]
+  }
+}
