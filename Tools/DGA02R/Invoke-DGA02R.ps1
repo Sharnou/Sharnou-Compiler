@@ -518,7 +518,25 @@ Add-RClaim -Id 'OWNER-DISPOSITION' -Disposition 'DEFER' -Evidence 'The reviewer 
 $blockerCount = Get-RCount ($script:Findings | Where-Object { $_.severity -eq 'BLOCKER' })
 $reviseCount = Get-RCount ($script:Claims | Where-Object { $_.disposition -eq 'REVISE' })
 $deferCount = Get-RCount ($script:Claims | Where-Object { $_.disposition -eq 'DEFER' })
-$recommendation = if ($blockerCount -gt 0 -or $reviseCount -gt 0) { 'REVISE' } elseif ($deferCount -gt 0) { 'DEFER' } else { 'ACCEPT' }
+$testPassedValue = 0
+$testFailedValue = -1
+$testTotalValue = 0
+$candidateHeadValue = ''
+$reportValidValue = $false
+$executionStateValue = 'UNKNOWN'
+$acceptedMilestoneValue = -1
+if ($membersPresent) {
+    $testPassedValue = [int](Get-RProperty $summary 'passed' 0)
+    $testFailedValue = [int](Get-RProperty $summary 'failed' -1)
+    $testTotalValue = [int](Get-RProperty $summary 'total' 0)
+    $candidateHeadValue = [string](Get-RProperty $summary 'candidateHeadSha' '')
+    $reportValidValue = [bool](Get-RProperty $campaignReport 'valid' $false)
+    $executionStateValue = [string](Get-RProperty $campaignReport 'executionState' 'UNKNOWN')
+    $acceptedMilestoneValue = Get-RCount (Get-RProperty (Get-RProperty $campaignReport 'plan') 'acceptedMilestones' @())
+}
+$recommendation = 'ACCEPT'
+if ($blockerCount -gt 0 -or $reviseCount -gt 0) { $recommendation = 'REVISE' }
+elseif ($deferCount -gt 0) { $recommendation = 'DEFER' }
 
 $review = [pscustomobject][ordered]@{
     schemaVersion='sharnou.dga-0-2r-review/1'
@@ -546,13 +564,13 @@ $review = [pscustomobject][ordered]@{
         artifactSha256=$zipSha
         digestMatches=$zipDigestMatches
         members=@($memberHashes.ToArray())
-        testPassed=$(if ($membersPresent) { [int](Get-RProperty $summary 'passed' 0) } else { 0 })
-        testFailed=$(if ($membersPresent) { [int](Get-RProperty $summary 'failed' -1) } else { -1 })
-        testTotal=$(if ($membersPresent) { [int](Get-RProperty $summary 'total' 0) } else { 0 })
-        candidateHeadSha=$(if ($membersPresent) { [string](Get-RProperty $summary 'candidateHeadSha' '') } else { '' })
-        reportValid=$(if ($membersPresent) { [bool](Get-RProperty $campaignReport 'valid' $false) } else { $false })
-        executionState=$(if ($membersPresent) { [string](Get-RProperty $campaignReport 'executionState' 'UNKNOWN') } else { 'UNKNOWN' })
-        acceptedMilestoneCount=$(if ($membersPresent) { Get-RCount (Get-RProperty (Get-RProperty $campaignReport 'plan') 'acceptedMilestones' @()) } else { -1 })
+        testPassed=$testPassedValue
+        testFailed=$testFailedValue
+        testTotal=$testTotalValue
+        candidateHeadSha=$candidateHeadValue
+        reportValid=$reportValidValue
+        executionState=$executionStateValue
+        acceptedMilestoneCount=$acceptedMilestoneValue
         apiMetadataConsistent=$apiConsistent
         independentlyDownloadedByReviewer=$false
     }
