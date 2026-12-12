@@ -150,7 +150,7 @@ $badNodes = @(
 Assert-Eco (-not (Get-EcosystemTopologicalOrder -Nodes $badNodes).valid) 'standalone DAG validator rejects a seeded two-node cycle'
 
 $bad = Copy-Eco $campaign
-$bad.unapprovedCapability = $true
+$bad | Add-Member -NotePropertyName unapprovedCapability -NotePropertyValue $true
 Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $bad -Schema $schema).valid) 'reject unknown manifest properties'
 $bad = Copy-Eco $campaign
 $bad.milestones[1].status = 'ACCEPTED'
