@@ -126,12 +126,12 @@ $expectedBaselineHeadSha = [string]$env:DGA_BASELINE_COMMIT_SHA
 Assert-Eco ($baselineHeadExit -eq 0 -and $baselineHeadSha -ceq $expectedBaselineHeadSha) 'DGA-0.1R baseline checkout is pinned to its exact immutable commit'
 $baselineIndexPath = Join-Path $baselineRoot 'Docs\ECOSYSTEM-BASELINE-2026-12.json'
 $baselineIndex = Read-EcosystemJsonFile -Path $baselineIndexPath -MaximumBytes 1048576
-$integrityArtifacts = Get-EcoProperty $baselineIndex.integrity 'artifacts'
-$integrityEntries = @(Get-EcoPropertyNames $integrityArtifacts)
+$integrityArtifacts = $baselineIndex['integrity']['artifacts']
+$integrityEntries = @($integrityArtifacts.Keys | ForEach-Object { [string]$_ })
 foreach ($relativePathValue in $integrityEntries) {
     $relativePath = [string]$relativePathValue
     $fullPath = Join-Path $baselineRoot ($relativePath.Replace('/',[System.IO.Path]::DirectorySeparatorChar))
-    $expected = Get-EcoProperty $integrityArtifacts $relativePath
+    $expected = $integrityArtifacts[$relativePath]
     $exists = Test-Path -LiteralPath $fullPath -PathType Leaf
     Assert-Eco $exists ("DGA-0.1R artifact exists: " + $relativePath)
     if ($exists) {
@@ -225,7 +225,7 @@ $caseKeyBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($caseKeyJ
 $caseKeyObject = ConvertFrom-EcosystemJsonBytes -Bytes $caseKeyBytes -Label 'case-sensitive property fixture'
 $caseKeySchema = ConvertFrom-Json -InputObject '{"type":"object","required":["id","ID"],"properties":{"id":{"const":"lower"},"ID":{"const":"upper"}},"additionalProperties":false}' -AsHashtable -DateKind String -ErrorAction Stop
 $caseKeyValidation = Test-EcosystemJsonSchema -Instance $caseKeyObject -Schema $caseKeySchema
-Assert-Eco ($caseKeyObject.Count -eq 2 -and (Get-EcoProperty $caseKeyObject 'id') -ceq 'lower' -and (Get-EcoProperty $caseKeyObject 'ID') -ceq 'upper') 'JSON byte parser preserves property names that differ only by case'
+Assert-Eco ($caseKeyObject.Count -eq 2 -and $caseKeyObject['id'] -ceq 'lower' -and $caseKeyObject['ID'] -ceq 'upper') 'JSON byte parser preserves property names that differ only by case'
 Assert-Eco $caseKeyValidation.valid 'JSON Schema validates both case-distinct object properties independently'
 $caseKeyCanonical = ConvertTo-EcosystemCanonicalJson $caseKeyObject
 $caseKeyDocument = [System.Text.Json.JsonDocument]::Parse($caseKeyCanonical)
