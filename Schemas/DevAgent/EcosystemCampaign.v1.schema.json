@@ -322,6 +322,8 @@
             "processingStages": {
               "type": "array",
               "minItems": 5,
+              "maxItems": 5,
+              "uniqueItems": true,
               "items": {
                 "enum": [
                   "CONTAINER_VALIDATION",
@@ -604,7 +606,9 @@
             ],
             "properties": {
               "sequenceId": {
-                "$ref": "#/$defs/id"
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+                "maxLength": 64
               },
               "milestoneIds": {
                 "type": "array",
