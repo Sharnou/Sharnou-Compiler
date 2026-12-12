@@ -43,9 +43,10 @@
         "10": "OPEN_STAGE_7A_DEFAULT_INTEGRATION_AND_LOCAL_ACCEPTANCE_INCOMPLETE",
         "14": "OPEN_DEVAGENT_SCOPE_REAUTHORIZED",
         "25": "OPEN_PHASE_2B8_NOT_SECURITY_ACCEPTED",
-        "124": "OPEN_DGA_0_1R_EVIDENCE_CAPTURED_OWNER_DECISIONS_PENDING_NOT_ACCEPTED",
+        "124": "OPEN_DGA_0_1R_EVIDENCE_CAPTURED_OWNER_DISPOSITIONS_RECORDED_FINAL_REVIEW_PENDING",
         "131": "OPEN_SIES_COMPILER_DEVAGENT_GRAPHICS_AUDIT_PLAN",
-        "227": "OPEN_DGA_0_8R_REVIEWER_GENERATED_NOT_STARTED"
+        "227": "OPEN_DGA_0_8R_REVIEWER_GENERATED_NOT_STARTED",
+        "229": "OPEN_DGA_0_2_UNIVERSAL_CAMPAIGN_SCHEMA_DAG_EVIDENCE_VALIDATOR_PLANNED_NOT_STARTED"
       },
       "candidate_prs": {
         "7": "OPEN_DRAFT_TEST_ORCHESTRATOR_ONLY",
@@ -181,13 +182,14 @@
     {
       "id": "DGA-0.1R",
       "issue": 124,
-      "status": "EVIDENCE_CAPTURED_OWNER_DECISIONS_AND_REVIEW_PENDING_NOT_ACCEPTED",
+      "status": "EVIDENCE_CAPTURED_OWNER_DISPOSITIONS_RECORDED_FINAL_ARTIFACT_REVIEW_PENDING",
       "next": true
     },
     {
       "id": "DGA-0.2",
-      "status": "PLANNED_NOT_STARTED",
-      "output": "Deterministic campaign schema/DAG/evidence validator"
+      "status": "PLANNED_NOT_STARTED_TRACKED_BY_ISSUE_229",
+      "output": "Universal ecosystem manifest/schema, deterministic serializer, DAG/evidence validator and typed GFX workload adapter.",
+      "issue": 229
     },
     {
       "id": "DGA-0.3",
@@ -291,32 +293,31 @@
       "resume task/project identifier"
     ],
     "project_id": "sharnou-portfolio",
-    "next_task_id": "dga-0-1r-owner-decision-review",
-    "resume_command": "resume sharnou-portfolio --task dga-0-1r-owner-decision-review"
+    "next_task_id": "dga-0-2-universal-campaign-validator-issue-229",
+    "resume_command": "resume sharnou-portfolio --task dga-0-2-universal-campaign-validator-issue-229"
   },
   "next_action": {
-    "milestone": "DGA-0.1R / owner decision review",
-    "existing_issue": "Sharnou/Sharnou-Compiler#124",
-    "operation": "Technical inventory and dependency graph have been captured and refreshed. Next, owner reviews DEC-001–DEC-004; DEC-005 follows Engine #94 and DEC-007 follows the explicit no-credential/local-first instruction. Preserve existing milestones and PRs; do not duplicate them. DGA-0.2 portfolio-wide activation follows this review.",
-    "hard_stops": [
-      "Never ask for or accept passwords, serial numbers, email addresses, API keys, access tokens or recovery codes in chat or prompts.",
-      "Local workspace operation must not require GitHub authorization.",
-      "No source changes, workflow dispatch, product build or merge during this read-only audit.",
-      "Do not duplicate existing DGA, SIES, Engine independence, Compiler/Engine build-chain or Honour War milestones."
-    ],
+    "milestone": "DGA-0.2",
+    "existing_issue": "Sharnou/Sharnou-Compiler#229",
+    "operation": "Implement the universal campaign serializer and validators against the new EcosystemCampaign.v1 manifest/schema. Preserve DGA-GFX-0.2 PR #43 as the specialized adapter. First finish PR #228 evidence review; then exact-head Windows PowerShell 5.1 qualification.",
     "owner_decisions_required": [
-      "DEC-001: Confirm glTF/GLB authored/interchange inputs versus Sharnou-native cooked runtime representation.",
-      "DEC-002: Confirm KTX2 3D texture intake/cook/transcode/upload boundary and AVIF raster/UI scope.",
-      "DEC-003: Confirm FBX/OBJ supported intake and adapter availability versus archive-only/excluded status.",
-      "DEC-004: Define sharnou-project/1 to sharnou-project/2 migration and compatibility behavior.",
-      "DEC-006: Continue the existing Compiler/Engine build proof sequence; technical acceptance remains evidence-gated."
+      "DEC-006 remains an engineering proof gate and must follow #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76."
     ],
-    "recommendation_only": {
-      "DEC-001": "glTF/GLB source/interchange/bootstrap inputs cooked into a versioned Sharnou-native runtime package.",
-      "DEC-002": "KTX2 canonical 3D texture input with explicit Engine transcode/upload; AVIF raster/UI.",
-      "DEC-003": "FBX/OBJ accepted only through registered Sharnou-owned intake adapters; do not infer converter availability.",
-      "DEC-004": "sharnou-project/2 canonical for new projects with explicit tested v1 migration and fail-closed unknown versions."
-    }
+    "hard_stops": [
+      "Never request passwords, serial numbers, email addresses, signup, API keys, access tokens, recovery codes or other personal/secret values.",
+      "Local workspace, project memory and offline operation must not require GitHub authorization.",
+      "No model-facing process execution or autonomous GitHub writes until the existing Phase 2B.8/R5 security gate is accepted.",
+      "No duplicate DGA-GFX, SIES, Engine, Compiler/Engine build-chain or Honour War milestones.",
+      "No default-branch writes, auto-merge or release."
+    ],
+    "owner_dispositions_recorded": [
+      "DEC-001",
+      "DEC-002",
+      "DEC-003",
+      "DEC-004",
+      "DEC-005",
+      "DEC-007"
+    ]
   },
   "evidence_policy": {
     "required_labels": [
@@ -338,7 +339,7 @@
     "pull_request_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/228",
     "base": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
     "state": "OPEN_DRAFT_UNMERGED",
-    "changed_files": 10,
+    "changed_files": 15,
     "workflow": "NOT_RUN_BY_EXPLICIT_SKIP_CI",
     "changes": [
       "Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md",
@@ -354,24 +355,33 @@
     "pr228_changed_files_at_update": 10,
     "latest_audit_files": {
       "baseline_report": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
-      "decision_register": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+      "decision_register": "Docs/ECOSYSTEM-DECISIONS.md",
+      "dated_decision_snapshot": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
       "baseline_index": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
       "tree_inventory": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
-      "remote_inventory": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json"
+      "remote_inventory": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
+      "campaign_manifest": "Projects/DevAgent/EcosystemCampaign.v1.json",
+      "campaign_schema": "Schemas/DevAgent/EcosystemCampaign.v1.schema.json",
+      "campaign_migration_map": "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md"
     },
     "pull_request_state": "OPEN_DRAFT_UNMERGED_MERGEABLE",
-    "pull_request_changed_files": 10,
+    "pull_request_changed_files": 15,
     "change_paths": [
-      "Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md",
-      "Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json",
-      "Docs/AI-SESSION-STATE.md",
       "Docs/AI-DEVELOPMENT-PLAN.md",
       "Docs/AI-ISSUE-REGISTER.md",
-      "Docs/ECOSYSTEM-BASELINE-2026-12.md",
-      "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+      "Docs/AI-SESSION-STATE.md",
       "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+      "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+      "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION-2026-12.md",
+      "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md",
+      "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+      "Docs/ECOSYSTEM-DECISIONS.md",
+      "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
       "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
-      "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json"
+      "Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md",
+      "Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json",
+      "Projects/DevAgent/EcosystemCampaign.v1.json",
+      "Schemas/DevAgent/EcosystemCampaign.v1.schema.json"
     ],
     "test_status": "NOT_RUN; all commits contain CI skip directive; no build/test/runtime execution",
     "snapshot_note": "Branch/PR head cfcd39f76582fead018c07a6d1b733e5f9940b84 was independently re-fetched and verified immediately before this final portfolio-state refresh. The portfolio-state commit that follows necessarily advances the PR head. On every resume, re-fetch live branch/PR metadata rather than assuming this recorded SHA remains current.",
@@ -410,7 +420,7 @@
     "authorization": "trusted browser/OS flow with protected credential storage; no credential prompts in conversation"
   },
   "dga_0_1r": {
-    "status": "EVIDENCE_CAPTURED_DEFERRED_OWNER_DECISIONS_AND_REVIEW_PENDING_NOT_ACCEPTED",
+    "status": "EVIDENCE_CAPTURED_OWNER_DISPOSITIONS_RECORDED_FINAL_ARTIFACT_REVIEW_PENDING_NOT_ACCEPTED",
     "report": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
     "decision_register": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
     "index": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
@@ -428,26 +438,40 @@
       "inspected_workflow_runs_for_artifacts": 8,
       "inspected_workflow_runs_with_zero_artifacts": 8
     },
-    "owner_decisions_pending": [
-      "DEC-001",
-      "DEC-002",
-      "DEC-003",
-      "DEC-004",
-      "DEC-006"
-    ],
+    "owner_decisions_pending": [],
     "evidence_capture_complete": true,
     "owner_review_complete": false,
     "evidence_artifacts": {
-      "report_git_blob_sha": "fd0f80d314836b9278bcd84b4c85018c73c69e35",
-      "report_sha256": "738aad792a14f1646ec26a98ef4ac64e861daa7d2f9e39c64503d573a132cdc2",
-      "decision_register_sha256": "69e2f269012ce3de06796c179c45880a1c2cfa000116c5d0c5ff0bacb6f31933",
+      "report_git_blob_sha": "ef3a58f61e36ef1bb1f139a831cd121de63fa0cd",
+      "report_sha256": "2d0b099c5e68c91d6bce067c6ff085d6344c5283b125fb1e861a9a7ed9abcdaa",
+      "decision_register_sha256": "059448d47aad862b1cfa62f2672c8e6dcf3a8bd015c5be8f5368fff1dd57efed",
       "tree_inventory_sha256": "8e686c3891d7e4775b7cf312de892db301a6d5b4ad01f4e6d2ffa8a28fc758d7",
-      "remote_inventory_sha256": "ee826bde22c0bdc1f73e7fd276944cb71ca6e629f491b7e8463094708d44e9eb"
+      "remote_inventory_sha256": "ee826bde22c0bdc1f73e7fd276944cb71ca6e629f491b7e8463094708d44e9eb",
+      "campaign_manifest_sha256": "e9c81442c4edff5d8f82a9f8c095dc4d64ea1b1db053b80e39cc0e3d25f2f53e",
+      "campaign_schema_sha256": "f48bc7bf33b8a231e033be39c10302a2592003286f8642828b5ab9457944fed8",
+      "campaign_migration_map_sha256": "35d4cdf4af500ecdf703f8753a5ddc851d3721a80845c1a8d7f36015138fabc5"
     },
     "evidence_limits": [
       "Eight selected workflow runs returned zero artifacts; no binary artifact payload was downloaded or independently hashed.",
       "All open PR base/head refs and SHAs are recorded; ahead/behind ancestry counts are not computed for every PR.",
       "Exact connector build/version and retrieval minute are not exposed."
+    ],
+    "owner_decisions": {
+      "DEC-001": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "DEC-002": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "DEC-003": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "DEC-004": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "DEC-005": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "DEC-006": "TECHNICAL_PROOF_GATE_NOT_QUALIFIED",
+      "DEC-007": "OWNER_DISPOSITION_RECORDED_RESOLVED"
+    },
+    "owner_decisions_review_complete": true,
+    "final_artifact_review_complete": false,
+    "generated_artifacts": [
+      "Docs/ECOSYSTEM-DECISIONS.md",
+      "Projects/DevAgent/EcosystemCampaign.v1.json",
+      "Schemas/DevAgent/EcosystemCampaign.v1.schema.json",
+      "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md"
     ]
   },
   "audit_totals": {
@@ -462,7 +486,7 @@
     "inspected_workflow_runs_for_artifacts": 8,
     "inspected_workflow_runs_with_zero_artifacts": 8
   },
-  "next_task_id": "dga-0-1r-owner-decision-review",
+  "next_task_id": "dga-0-2-universal-campaign-validator-issue-229",
   "inventory_files": {
     "baseline_report": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
     "decision_register": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
