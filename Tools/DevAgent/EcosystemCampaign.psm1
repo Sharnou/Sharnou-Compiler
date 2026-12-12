@@ -342,10 +342,12 @@ function Test-EcosystemGfxAdapter {
         if ((ConvertTo-EcosystemCanonicalJson $roundTrip) -cne (ConvertTo-EcosystemCanonicalJson $manifest)) { $null = $errors.Add('GFX source manifest canonical round-trip identity failed.') }
         $roundTripSchema = ConvertFrom-Json -InputObject (ConvertTo-EcosystemCanonicalJson $schema) -ErrorAction Stop
         if ((ConvertTo-EcosystemCanonicalJson $roundTripSchema) -cne (ConvertTo-EcosystemCanonicalJson $schema)) { $null = $errors.Add('GFX source schema canonical round-trip identity failed.') }
+        $sourceValidation = Test-EcosystemJsonSchema -Instance $manifest -Schema $schema
+        foreach ($sourceError in $sourceValidation.errors) { $null = $errors.Add("GFX source manifest/schema validation: $sourceError") }
     }
     return [pscustomobject][ordered]@{
         valid=($errors.Count -eq 0); errors=@($errors.ToArray()); milestoneIds=@($expectedIds); milestoneCount=$expectedIds.Count
-        qualification='STRUCTURAL_SNAPSHOT_AND_CANONICAL_ROUND_TRIP_ONLY'; liveSourceReFetch='NOT_RUN'; sourceSchemaStandardsExecution='NOT_RUN'
+        qualification='STRUCTURAL_SNAPSHOT_AND_CANONICAL_ROUND_TRIP_ONLY'; sourceManifestSchemaValid=($null -ne $sourceValidation -and $sourceValidation.valid); liveSourceReFetch='NOT_RUN'; sourceSchemaStandardsExecution='NOT_RUN'
     }
 }
 function Test-EcosystemEvidenceObject {
@@ -468,9 +470,10 @@ function Get-EcosystemCampaignPlan {
         if (-not $dependenciesAccepted) {
             $state = 'DEFERRED'; $null = $reasons.Add('One or more predecessor milestones lack qualified exact-head acceptance evidence.')
         } else {
-            $candidate = $null
+            $candidate = $null; $hasQualifyingPullRequestRecord = $false
             foreach ($record in @(Get-EcoProperty $milestone 'records' @())) {
                 if ((Get-EcoProperty $record 'kind') -ne 'pull_request' -or (Test-EcoHasProperty $record 'role')) { continue }
+                $hasQualifyingPullRequestRecord = $true
                 $candidate = @($EvidenceRecords | Where-Object {
                     (Get-EcoProperty $_ 'repository') -ceq (Get-EcoProperty $record 'repository') -and
                     [int](Get-EcoProperty $_ 'number' 0) -eq [int](Get-EcoProperty $record 'number' 0)
@@ -481,6 +484,8 @@ function Get-EcosystemCampaignPlan {
             if ($null -ne $candidate) {
                 $check = Test-EcosystemEvidenceObject -Evidence $candidate -ExpectedRepository ([string](Get-EcoProperty $candidate 'repository')) -ExpectedNumber ([int](Get-EcoProperty $candidate 'number')) -ExpectedBaseBranch ([string](Get-EcoProperty $candidate 'expectedBaseBranch')) -ExpectedHeadBranch ([string](Get-EcoProperty $candidate 'expectedHeadBranch')) -ExpectedHeadSha ([string](Get-EcoProperty $candidate 'expectedHeadSha')) -ExpectedBaseSha ([string](Get-EcoProperty $candidate 'expectedBaseSha' '')) -RequiredArtifacts @((Get-EcoProperty $candidate 'requiredArtifacts' @())) -RequireIndependentReview $true -RequireOwnerAcceptance $true
                 $state = $check.status; foreach ($message in $check.errors) { $null = $reasons.Add([string]$message) }
+            } elseif ($hasQualifyingPullRequestRecord) {
+                $state = 'NOT_RUN'; $null = $reasons.Add('A candidate PR is referenced, but no independently retrieved evidence snapshot is supplied.')
             } else {
                 $state = 'READY'; $null = $reasons.Add('Predecessors are evidence-qualified; no implementation candidate is recorded yet.')
             }
