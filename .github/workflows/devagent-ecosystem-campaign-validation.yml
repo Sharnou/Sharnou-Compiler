@@ -59,20 +59,20 @@ jobs:
             Pop-Location
           }
 
-      - name: Install and verify PowerShell 7.7.1
+      - name: Install and verify PowerShell 7.6.6
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $version = '7.7.1'
-          $assetUrl = 'https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/PowerShell-7.7.1-win-x64.zip'
-          $expectedSha256 = '8F4C3878C8DA9A5A599C23294FD585AB3C4269A4EC140CF18B7904CDCA132A48'
-          $archive = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1-win-x64.zip'
-          $installDirectory = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1'
+          $version = '7.6.6'
+          $assetUrl = 'https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/PowerShell-7.6.6-win-x64.zip'
+          $expectedSha256 = '02FE458BE20493FBDF43F61EA20610B811EE6C738AB1676C61B9CFCD1A33C860'
+          $archive = Join-Path $env:RUNNER_TEMP 'PowerShell-7.6.6-win-x64.zip'
+          $installDirectory = Join-Path $env:RUNNER_TEMP 'PowerShell-7.6.6'
 
           Invoke-WebRequest -Uri $assetUrl -OutFile $archive
           $actualSha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToUpperInvariant()
           if ($actualSha256 -cne $expectedSha256) {
-            throw "PowerShell 7.7.1 archive SHA-256 mismatch: $actualSha256"
+            throw "PowerShell 7.6.6 archive SHA-256 mismatch: $actualSha256"
           }
 
           if (Test-Path -LiteralPath $installDirectory) {
@@ -92,7 +92,7 @@ jobs:
           Add-Content -LiteralPath $env:GITHUB_PATH -Value $installDirectory -Encoding utf8
           Write-Host "Verified PowerShell $installedVersion; archive SHA-256 $actualSha256"
 
-      - name: Run PowerShell 7.7.1 regression suite
+      - name: Run PowerShell 7.6.6 regression suite
         shell: pwsh
         env:
           DGA_BASELINE_ROOT: ${{ github.workspace }}/dga-0.1r-baseline
@@ -102,8 +102,8 @@ jobs:
           DGA_EVIDENCE_BUNDLE_PATH: ${{ runner.temp }}/DGA-0.2-TestEvidenceBundle.json
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($PSVersionTable.PSVersion.ToString() -ne '7.7.1' -or $PSVersionTable.PSEdition -ne 'Core') {
-            throw "DGA-0.2 requires PowerShell Core 7.7.1; actual runtime is $($PSVersionTable.PSVersion) / $($PSVersionTable.PSEdition)."
+          if ($PSVersionTable.PSVersion.ToString() -ne '7.6.6' -or $PSVersionTable.PSEdition -ne 'Core') {
+            throw "DGA-0.2 requires PowerShell Core 7.6.6; actual runtime is $($PSVersionTable.PSVersion) / $($PSVersionTable.PSEdition)."
           }
           .\Tests\Test-EcosystemCampaign.ps1
 
