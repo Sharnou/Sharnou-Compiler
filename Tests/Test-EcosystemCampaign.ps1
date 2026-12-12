@@ -252,7 +252,7 @@ $evidence = New-EcoEvidence
 $referenceSnapshot = New-EcoReferenceSnapshot
 $workflowSnapshot = New-EcoWorkflowSnapshot
 $good = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco ($good.valid -and $good.status -eq 'ACCEPTED') 'qualify only when independently hashed PR and workflow API response snapshots bind to the same head'
+Assert-Eco ($good.valid -and $good.status -eq 'OWNER_REVIEW' -and $good.qualificationBoundary -eq 'REVIEW_AND_OWNER_API_PROVENANCE_PENDING') 'validate technical PR/workflow evidence but retain OWNER_REVIEW until review and owner API provenance are verified'
 $refSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $referenceSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -SnapshotKind 'pull_request'
 Assert-Eco ($refSnapshotResult.valid -and $refSnapshotResult.responseSha256 -eq $referenceSnapshot.responseSha256) 'independently recompute the raw GitHub PR API response SHA-256'
 $workflowSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $workflowSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 987654321 -SnapshotKind 'workflow_run'
@@ -495,7 +495,7 @@ $evidence = New-EcoEvidence
 $referenceSnapshot = New-EcoReferenceSnapshot
 $workflowSnapshot = New-EcoWorkflowSnapshot
 $good = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco ($good.valid -and $good.status -eq 'ACCEPTED') 'qualify only when independently hashed PR and workflow API response snapshots bind to the same head'
+Assert-Eco ($good.valid -and $good.status -eq 'OWNER_REVIEW' -and $good.qualificationBoundary -eq 'REVIEW_AND_OWNER_API_PROVENANCE_PENDING') 'validate technical PR/workflow evidence but retain OWNER_REVIEW until review and owner API provenance are verified'
 $refSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $referenceSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -SnapshotKind 'pull_request'
 Assert-Eco ($refSnapshotResult.valid -and $refSnapshotResult.responseSha256 -eq $referenceSnapshot.responseSha256) 'independently recompute the raw GitHub PR API response SHA-256'
 $workflowSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $workflowSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 987654321 -SnapshotKind 'workflow_run'
