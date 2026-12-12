@@ -267,3 +267,31 @@ The technical inventory package is produced, but DGA-0.1R is not accepted/closed
 ### Live remote inventory refresh — 2026-12-12
 
 All four repositories' open PR endpoints and paginated issue endpoints were re-fetched. The repository heads remained identical to the recorded tree pins. The refreshed inventory contains 145 open PRs (124 draft) and 159 open issues; the Compiler count is 79 open issues. PR/issue rows are sorted by number and retain the current base/head refs, SHAs, labels and update timestamps. The recursive tree inventory remains complete at 380 entries / 294 blobs with `truncated=false` for every repository. No source, workflow, build, test, runtime, merge or default-branch action was performed by this refresh.
+
+
+## 10. Branch, release, workflow and artifact provenance
+
+The remote inventory was extended to include all repository branch refs, published releases, and the latest 20 default-branch workflow-run metadata records per repository:
+
+| Repository | Branches enumerated | Published releases | Default-branch workflow runs recorded |
+|---|---:|---:|---:|
+| Sharnou-Compiler | 158 | 1 | 20 |
+| Sharnou-IDE | 6 | 0 | 20 |
+| Sharnou-Engine | 56 | 0 | 20 |
+| Honour-War | 3 | 0 | 20 |
+| **Total** | **223** | **1** | **80** |
+
+The Compiler branch list required two pages (100 + 58); the other repository branch listings were each complete on one page. The only published release returned by the four release endpoints is Compiler `v0.2.0-R25-R4`; IDE, Engine and Honour War returned no published releases. All branch names and tip commit SHAs, release metadata and workflow run IDs/status/head SHAs/URLs are retained in the remote-inventory JSON.
+
+Eight selected baseline/candidate workflow runs were checked through both the run-details and per-run artifact endpoints: Compiler #47584529189, IDE #44575026417, Engine #48676429092, Honour War #44178026612 and #44178026603, and DGA-GFX candidate runs #46148716994, #46159996294 and #46165733085. Each returned **zero workflow artifacts**. Consequently, there are no artifact IDs or artifact digests available for these runs and no binary payload was independently downloaded or hash-verified. The workflow conclusions remain limited to the stated run/job result; they are not product build/runtime evidence.
+
+The remote inventory records the exact PR base/head branch names and commit SHAs for all open PRs. Ahead/behind ancestry counts were **not computed for every open PR**; no branch divergence or mergeability is inferred from names or SHAs alone. The PR metadata's GitHub `mergeable` field is preserved where returned.
+
+Provenance and retrieval limits:
+- Source: GitHub REST API through the connected GitHub integration, on 2026-12-12. Per-record `updated_at`, branch SHA, workflow run ID and canonical URL are retained where available.
+- Exact retrieval minute and connector build/version are not exposed by the integration and are therefore not invented.
+- Workflow artifact payloads are NOT DOWNLOADED; selected runs returned zero artifacts.
+- PR ahead/behind counts are NOT COMPUTED for the full PR set.
+- The remote inventory is complete for the returned open PR/issue pages, branch listings and release endpoint results. The latest-20 workflow list is a bounded recent-history view, not a claim that every historical run was enumerated.
+
+Exact UTF-8 content SHA-256 digests for the report, decision register, tree inventory and remote inventory are stored in `Docs/ECOSYSTEM-BASELINE-2026-12.json`, alongside their Git blob SHAs. Git object identity and SHA-256 content integrity are separate values. SHA-256 is integrity evidence, not an owner signature or approval.
