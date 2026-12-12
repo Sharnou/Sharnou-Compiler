@@ -262,7 +262,7 @@ Before creating an issue, branch, PR, workflow dispatch or artifact promotion, s
 
 The first repository adapter is read-only. Write operations are introduced one by one after permission, idempotency, failure and rollback tests. The agent may create isolated draft branches and draft PRs only after DGA-0.9 acceptance; it must not merge or release. Every PR must bind to an exact base/head SHA, tested workflow run, test artifact, and generated diff hash.
 
-A reviewer report is a machine-authored technical recommendation. Do not file it under the owner’s GitHub identity as though it were a human peer review. If GitHub cannot represent the machine reviewer without impersonation, preserve the signed-by-software provenance record as an artifact and have the project owner adjudicate its admissibility. Never create fake reviewer accounts.
+A reviewer report is a machine-authored technical recommendation. Do not file it under the owner’s GitHub identity as though it were a human peer review. If GitHub cannot represent the machine reviewer without impersonation, preserve the machine-authored, hash-bound provenance record as an artifact and have the project owner adjudicate its admissibility. Never create fake reviewer accounts.
 
 ## 9. Qualification strategy
 
