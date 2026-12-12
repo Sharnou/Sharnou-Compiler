@@ -230,7 +230,7 @@ foreach ($record in $manifest.sourceBlobs) {
     $blobSha = Get-RGitBlobSha1 -Bytes $bytes
     $sha256 = Get-RSha256 -Bytes $bytes
     $matches = ($blobSha -ceq [string]$record.gitBlobSha1)
-    if (-not $matches) { Add-RFinding -Id 'SRC-005' -Severity 'BLOCKER' -Message "Git blob mismatch for $relative: expected $($record.gitBlobSha1), got $blobSha." }
+    if (-not $matches) { Add-RFinding -Id 'SRC-005' -Severity 'BLOCKER' -Message "Git blob mismatch for ${relative}: expected $($record.gitBlobSha1), got $blobSha." }
     $null = $blobResults.Add([pscustomobject][ordered]@{
         path=$relative; gitBlobSha1=$blobSha; expectedGitBlobSha1=[string]$record.gitBlobSha1
         sha256=$sha256; byteLength=$bytes.Length; matches=$matches
@@ -262,7 +262,7 @@ foreach ($relative in $scriptFiles) {
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($full,[ref]$tokens,[ref]$parseErrors)
     if ($parseErrors.Count -gt 0) {
         $syntaxValid = $false
-        Add-RFinding -Id 'PS-001' -Severity 'BLOCKER' -Message "PowerShell syntax errors in $relative: $($parseErrors.Message -join '; ')"
+        Add-RFinding -Id 'PS-001' -Severity 'BLOCKER' -Message "PowerShell syntax errors in ${relative}: $($parseErrors.Message -join '; ')"
     }
     $commands = $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] },$true)
     foreach ($command in $commands) {
