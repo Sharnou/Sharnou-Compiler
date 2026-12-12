@@ -58,7 +58,10 @@
         "tracked_blob_files": 29,
         "open_pull_requests": 128,
         "draft_pull_requests": 115,
-        "open_issues": 79
+        "open_issues": 79,
+        "branches": 158,
+        "published_releases": 1,
+        "default_branch_workflow_runs": 20
       }
     },
     "ide": {
@@ -83,7 +86,10 @@
         "tracked_blob_files": 23,
         "open_pull_requests": 3,
         "draft_pull_requests": 1,
-        "open_issues": 3
+        "open_issues": 3,
+        "branches": 6,
+        "published_releases": 0,
+        "default_branch_workflow_runs": 20
       }
     },
     "engine": {
@@ -119,7 +125,10 @@
         "tracked_blob_files": 45,
         "open_pull_requests": 12,
         "draft_pull_requests": 7,
-        "open_issues": 74
+        "open_issues": 74,
+        "branches": 56,
+        "published_releases": 0,
+        "default_branch_workflow_runs": 20
       }
     },
     "honour-war": {
@@ -147,7 +156,10 @@
         "tracked_blob_files": 197,
         "open_pull_requests": 2,
         "draft_pull_requests": 1,
-        "open_issues": 3
+        "open_issues": 3,
+        "branches": 3,
+        "published_releases": 0,
+        "default_branch_workflow_runs": 20
       }
     },
     "inventory_files": {
@@ -368,7 +380,12 @@
       "tracked_blob_files": 294,
       "open_pull_requests": 145,
       "draft_pull_requests": 124,
-      "open_issues": 159
+      "open_issues": 159,
+      "observed_branches": 223,
+      "published_releases": 1,
+      "default_branch_workflow_runs": 80,
+      "inspected_workflow_runs_for_artifacts": 8,
+      "inspected_workflow_runs_with_zero_artifacts": 8
     }
   },
   "status_comments": {
@@ -404,7 +421,12 @@
       "tracked_blob_files": 294,
       "open_pull_requests": 145,
       "draft_pull_requests": 124,
-      "open_issues": 159
+      "open_issues": 159,
+      "observed_branches": 223,
+      "published_releases": 1,
+      "default_branch_workflow_runs": 80,
+      "inspected_workflow_runs_for_artifacts": 8,
+      "inspected_workflow_runs_with_zero_artifacts": 8
     },
     "owner_decisions_pending": [
       "DEC-001",
@@ -414,14 +436,38 @@
       "DEC-006"
     ],
     "evidence_capture_complete": true,
-    "owner_review_complete": false
+    "owner_review_complete": false,
+    "evidence_artifacts": {
+      "report_git_blob_sha": "fd0f80d314836b9278bcd84b4c85018c73c69e35",
+      "report_sha256": "738aad792a14f1646ec26a98ef4ac64e861daa7d2f9e39c64503d573a132cdc2",
+      "decision_register_sha256": "69e2f269012ce3de06796c179c45880a1c2cfa000116c5d0c5ff0bacb6f31933",
+      "tree_inventory_sha256": "8e686c3891d7e4775b7cf312de892db301a6d5b4ad01f4e6d2ffa8a28fc758d7",
+      "remote_inventory_sha256": "ee826bde22c0bdc1f73e7fd276944cb71ca6e629f491b7e8463094708d44e9eb"
+    },
+    "evidence_limits": [
+      "Eight selected workflow runs returned zero artifacts; no binary artifact payload was downloaded or independently hashed.",
+      "All open PR base/head refs and SHAs are recorded; ahead/behind ancestry counts are not computed for every PR.",
+      "Exact connector build/version and retrieval minute are not exposed."
+    ]
   },
   "audit_totals": {
     "tree_entries": 380,
     "tracked_blob_files": 294,
     "open_pull_requests": 145,
     "draft_pull_requests": 124,
-    "open_issues": 159
+    "open_issues": 159,
+    "observed_branches": 223,
+    "published_releases": 1,
+    "default_branch_workflow_runs": 80,
+    "inspected_workflow_runs_for_artifacts": 8,
+    "inspected_workflow_runs_with_zero_artifacts": 8
   },
-  "next_task_id": "dga-0-1r-owner-decision-review"
+  "next_task_id": "dga-0-1r-owner-decision-review",
+  "inventory_files": {
+    "baseline_report": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+    "decision_register": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+    "baseline_index": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+    "tree_inventory": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
+    "remote_inventory": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json"
+  }
 }
