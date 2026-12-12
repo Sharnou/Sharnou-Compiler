@@ -196,7 +196,19 @@ jobs:
           $expectedHash = [System.IO.File]::ReadAllText($reportPath + '.sha256').Trim().Split(' ')[0]
           if ($actualHash -cne $expectedHash) { throw 'Review report SHA-256 sidecar mismatch.' }
           $report = ConvertFrom-Json -InputObject ([System.Text.Encoding]::UTF8.GetString($reportBytes)) -ErrorAction Stop
+          if ($report.schemaVersion -ne 'sharnou.dga-0-2r-review/1') { throw 'Review report schema version mismatch.' }
+          foreach ($required in @('reviewerImplementation','target','windowsEvidence','independentChecks','claims','findings','technicalRecommendation','ownerDisposition','executionAuthorization','limitations')) {
+            if (-not ($report.PSObject.Properties.Name -ccontains $required)) { throw "Review report missing required top-level field $required." }
+          }
           if ($report.target.headSha -cne 'fcd00f018b4d78fc43a619bd8e681d650b268e4c') { throw 'Review report is bound to the wrong target head.' }
+          if (@($report.target.sourceBlobResults).Count -ne 9 -or @($report.target.sourceBlobResults | Where-Object { -not $_.matches }).Count -ne 0) { throw 'Review source blob inventory is incomplete or mismatched.' }
+          if (@($report.independentChecks.parsedCandidateFiles).Count -ne 3 -or @($report.independentChecks.parsedCandidateFiles | Where-Object { $_.parseErrors -ne 0 }).Count -ne 0) { throw 'Candidate PowerShell AST inspection did not parse all three files cleanly.' }
+          if ($report.independentChecks.campaignNodeCount -ne 34 -or $report.independentChecks.dgaNodeCount -ne 11) { throw 'Independent campaign DAG inventory count mismatch.' }
+          if ($report.independentChecks.strictJsonCorpus.passed -ne $report.independentChecks.strictJsonCorpus.total -or @($report.independentChecks.strictJsonCorpus.failed).Count -ne 0) { throw 'Independent strict JSON adversarial corpus failed.' }
+          if ($report.independentChecks.schemaSubsetCorpus.passed -ne $report.independentChecks.schemaSubsetCorpus.total -or @($report.independentChecks.schemaSubsetCorpus.failed).Count -ne 0) { throw 'Independent JSON Schema subset semantic corpus failed.' }
+          if (-not $report.windowsEvidence.independentlyDownloadedByReviewer -or -not $report.windowsEvidence.apiMetadataConsistent -or -not $report.windowsEvidence.digestMatches) { throw 'Reviewer did not independently fetch and verify exact Actions evidence.' }
+          if ($report.windowsEvidence.testFailed -ne 0 -or $report.windowsEvidence.executionState -ne 'DISABLED' -or $report.windowsEvidence.acceptedMilestoneCount -ne 0) { throw 'Reviewed test artifact fails required safety or report invariants.' }
+          if ($report.ownerDisposition -ne 'PENDING_NOT_INFERRED' -or $report.executionAuthorization -ne 'DISABLED') { throw 'Reviewer crossed owner or execution authority boundary.' }
           if (@('ACCEPT','REVISE','DEFER','EXCLUDE') -notcontains [string]$report.technicalRecommendation) { throw 'Unknown technical recommendation.' }
           Write-Host "Independent recommendation: $($report.technicalRecommendation)"
           Write-Host "Validated report SHA-256: $actualHash"
