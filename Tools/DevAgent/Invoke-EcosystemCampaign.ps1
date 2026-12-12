@@ -17,15 +17,29 @@ try {
     $campaignCheck = Test-EcosystemCampaignObject -Campaign $campaign -Schema $schema
 
     $evidence = @()
+    $referenceSnapshots = @()
+    $workflowSnapshots = @()
     if (-not [string]::IsNullOrWhiteSpace($EvidencePath)) {
-        $loadedEvidence = Read-EcosystemJsonFile -Path $EvidencePath -MaximumBytes 1048576
-        if ($loadedEvidence -is [System.Array]) { $evidence = @($loadedEvidence) }
-        else { $evidence = @($loadedEvidence) }
+        $loadedBundle = Read-EcosystemJsonFile -Path $EvidencePath -MaximumBytes 4194304
+        if ($loadedBundle -is [System.Array]) { throw 'Legacy evidence arrays are not accepted; provide a versioned evidence bundle.' }
+        $bundleKeys = @($loadedBundle.PSObject.Properties | ForEach-Object { $_.Name })
+        $allowedBundleKeys = @('schemaVersion','evidenceRecords','referenceSnapshots','workflowSnapshots')
+        foreach ($key in $bundleKeys) {
+            if ($allowedBundleKeys -cnotcontains $key) { throw "Evidence bundle contains unknown property '$key'." }
+        }
+        if ($loadedBundle.schemaVersion -cne 'sharnou.devagent.evidence-bundle/1') { throw 'Unsupported evidence bundle schemaVersion.' }
+        foreach ($field in @('evidenceRecords','referenceSnapshots','workflowSnapshots')) {
+            if ($null -eq $loadedBundle.PSObject.Properties[$field]) { throw "Evidence bundle missing required array '$field'." }
+            if ($loadedBundle.PSObject.Properties[$field].Value -isnot [System.Array]) { throw "Evidence bundle '$field' must be a JSON array." }
+        }
+        $evidence = @($loadedBundle.evidenceRecords)
+        $referenceSnapshots = @($loadedBundle.referenceSnapshots)
+        $workflowSnapshots = @($loadedBundle.workflowSnapshots)
     }
 
     $plan = $null
     if ($campaignCheck.valid) {
-        $plan = Get-EcosystemCampaignPlan -Campaign $campaign -Validation $campaignCheck -EvidenceRecords $evidence
+        $plan = Get-EcosystemCampaignPlan -Campaign $campaign -Validation $campaignCheck -EvidenceRecords $evidence -ReferenceSnapshots $referenceSnapshots -WorkflowSnapshots $workflowSnapshots
     }
 
     $result = [pscustomobject][ordered]@{
@@ -35,6 +49,8 @@ try {
         campaignValidation = $campaignCheck
         plan = $plan
         evidenceRecordCount = $evidence.Count
+        referenceSnapshotCount = $referenceSnapshots.Count
+        workflowSnapshotCount = $workflowSnapshots.Count
         executionState = 'DISABLED'
         sideEffects = $(if ([string]::IsNullOrWhiteSpace($OutputPath)) { 'NONE' } else { 'REPORT_FILE_WRITTEN' })
     }
