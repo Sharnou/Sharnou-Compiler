@@ -194,6 +194,11 @@
         {
           "kind": "pull_request",
           "repository": "Sharnou/Sharnou-Compiler",
+          "number": 230
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
           "number": 43,
           "role": "GFX-specialized-adapter-not-universal-validator"
         }
