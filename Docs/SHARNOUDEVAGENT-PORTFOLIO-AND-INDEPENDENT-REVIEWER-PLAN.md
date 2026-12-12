@@ -98,6 +98,21 @@ The current audited Engine baseline is `4102ae293b1e9fa2c44e271c3f3b4f425603e924
 
 Do not begin #89/A3, generate speculative Engine builds, promote A2, or alter the compiler pin while the prerequisites remain unaccepted.
 
+
+### 2.5 Honour War
+
+Honour War is the canonical game/project repository and owns its game data, content manifests, progression and product acceptance criteria. It consumes Sharnou IDE project/asset services and Sharnou Engine runtime services; the DevAgent treats the game repository as a separately scoped project with its own branch, issue, artifact and owner-decision history.
+
+The current observed `main` head is `6608c5607e187f05b39b198eeb595c2e89af595b`. The four repositories' `Docs/FileFormats.md` files were fetched from their current observed default refs and all resolve to the same Git blob SHA `8947f4f3b0231a9662cc45dcfd4263f3a700a98f`.
+
+A live policy conflict remains in Honour War:
+- `README.md` blob `f36e31dca601fb7ed33e1890963b73703ffde912` describes glTF/GLB as 3D scene/model containers and KTX2 as GPU-facing 3D material textures, with AVIF for raster/2D visuals.
+- `SHARNOU_ENGINE_MIGRATION.md` blob `85e43838c9629c1492fb6beda7456d34cc81278f` rejects glTF, GLB and KTX2 from active runtime visual delivery and describes engine-native compiled geometry.
+- `ART_PIPELINE.md` blob `9702d9c58de4bfc887cf2d277acb1257085421ef` also rejects GLTF/GLB/KTX2 from runtime delivery and says FBX/OBJ are not part of active generation, while README describes FBX/OBJ as approved source/interchange inputs.
+
+This conflict must be resolved by an explicit owner decision in DGA-0.1R #124. The agent must not silently select a policy or mutate the asset pipeline. The complete four-repository inventory is still in progress; the above is a confirmed partial result, not DGA-0.1R acceptance.
+
+
 ## 3. Separate developer and reviewer planes
 
 The developer worker and independent reviewer are distinct products within the larger agent suite. They must not share a mutable decision path or be treated as two prompts for one model.
