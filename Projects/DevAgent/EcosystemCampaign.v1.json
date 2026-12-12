@@ -542,8 +542,8 @@
       "status": "EXISTING_SPECIALIZED_DRAFT_CAMPAIGN_NOT_ACCEPTED",
       "sourceManifest": "Projects/DevAgent/GfxCampaign.v1.json",
       "sourceSchema": "Schemas/DevAgent/GfxCampaign.v1.schema.json",
-      "sourceGitBlobSha": "38708ae5eb802ca5c6c9ace1d3170c67a59cfff5",
-      "sourceBranch": "devagent-gfx-campaign-automation-20261128",
+      "sourceGitBlobSha": "0797f2923ef2daf51d2ee6339111ab2ece7bf381",
+      "sourceBranch": "devagent-gfx-campaign-planner-20261128",
       "existingRecords": [
         {
           "kind": "pull_request",
