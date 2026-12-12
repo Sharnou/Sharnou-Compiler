@@ -135,7 +135,7 @@ function Invoke-GitReadOnly {
 function Convert-CanonicalJson {
     param([AllowNull()][object]$Value)
     if ($null -eq $Value) { return 'null' }
-    if ($Value -is [string]) { return [System.Text.Json.JsonSerializer]::Serialize($Value) }
+    if ($Value -is [string]) { return (ConvertTo-Json -InputObject ([string]$Value) -Compress) }
     if ($Value -is [bool]) {
         if ($Value) { return 'true' }
         return 'false'
