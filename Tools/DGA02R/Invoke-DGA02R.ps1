@@ -165,17 +165,18 @@ function Assert-RCondition {
     if (-not $Condition) { Add-RFinding -Id $FindingId -Severity 'BLOCKER' -Message $Message }
 }
 function Test-RStrictParserAdversarialCorpus {
+    $q = [string][char]34
     $tests = @(
-        [pscustomobject]@{ name='duplicate exact key'; json='{"k":1,"k":2}'; reject=$true },
-        [pscustomobject]@{ name='duplicate escaped key'; json='{"key":1,"\u006bey":2}'; reject=$true },
-        [pscustomobject]@{ name='nested duplicate'; json='{"outer":{"v":1,"v":2}}'; reject=$true },
-        [pscustomobject]@{ name='comment'; json='{"v":1/*x*/}'; reject=$true },
-        [pscustomobject]@{ name='trailing comma'; json='{"v":1,}'; reject=$true },
-        [pscustomobject]@{ name='case-distinct properties'; json='{"A":1,"a":2}'; reject=$false },
+        [pscustomobject]@{ name='duplicate exact key'; json=('{' + $q + 'k' + $q + ':1,' + $q + 'k' + $q + ':2}'); reject=$true },
+        [pscustomobject]@{ name='duplicate escaped key'; json=('{' + $q + 'key' + $q + ':1,' + $q + '\u006bey' + $q + ':2}'); reject=$true },
+        [pscustomobject]@{ name='nested duplicate'; json=('{' + $q + 'outer' + $q + ':{' + $q + 'v' + $q + ':1,' + $q + 'v' + $q + ':2}}'); reject=$true },
+        [pscustomobject]@{ name='comment'; json=('{' + $q + 'v' + $q + ':1/*x*/}'); reject=$true },
+        [pscustomobject]@{ name='trailing comma'; json=('{' + $q + 'v' + $q + ':1,}'); reject=$true },
+        [pscustomobject]@{ name='case-distinct properties'; json=('{' + $q + 'A' + $q + ':1,' + $q + 'a' + $q + ':2}'); reject=$false },
         [pscustomobject]@{ name='empty array'; json='[]'; reject=$false },
         [pscustomobject]@{ name='singleton array'; json='[1]'; reject=$false },
         [pscustomobject]@{ name='multi array'; json='[1,2,3]'; reject=$false },
-        [pscustomobject]@{ name='nested arrays'; json='{"x":[[],[1]]}'; reject=$false }
+        [pscustomobject]@{ name='nested arrays'; json=('{' + $q + 'x' + $q + ':[[],[1]]}'); reject=$false }
     )
     $passed = 0
     $failed = New-Object System.Collections.ArrayList
