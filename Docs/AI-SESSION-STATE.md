@@ -1457,3 +1457,17 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Final baseline report SHA-256: `738aad792a14f1646ec26a98ef4ac64e861daa7d2f9e39c64503d573a132cdc2`. Hashes for the decision register, tree inventory and refreshed remote inventory are in `Docs/ECOSYSTEM-BASELINE-2026-12.json`; Git blob SHAs are recorded separately.
 - These limitations are explicit: the inventory is comprehensive for the captured repository trees, open issue/PR pages, branch refs, release records and bounded latest-run metadata, while the selected workflow artifacts are unavailable and full PR ancestry deltas remain NOT COMPUTED.
 - DGA-0.1R overall remains DEFER / OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED; owner review is still required. No code, CI, build or runtime was executed.
+
+
+## 2026-12-12 — Owner dispositions recorded; DGA-0.2 universal milestone generated
+
+- The owner instructed resolution of DEC-001–DEC-004. The normative decision register now records: glTF/GLB authored/interchange/bootstrap inputs cooked to a versioned Sharnou-native geometry package; KTX2 as canonical 3D texture input with Engine-owned validation/transcode/resource/GPU stages and AVIF raster/2D/UI scope; FBX/OBJ conditional only on a registered, independently qualified Sharnou importer; and sharnou-project/2 as canonical with explicit non-destructive v1 migration and rejection of unknown major versions.
+- DEC-005 is recorded against Engine #94. DEC-007 records Engine-hosted DevAgent and permanent local-first/no-credential/no-signup behavior. DEC-006 remains a technical proof gate and the Engine sequence is unchanged.
+- Added canonical decision register `Docs/ECOSYSTEM-DECISIONS.md`, universal campaign manifest `Projects/DevAgent/EcosystemCampaign.v1.json`, strict schema `Schemas/DevAgent/EcosystemCampaign.v1.schema.json`, and GFX adapter migration map `Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md` plus dated copy.
+- Campaign defines 11 DGA milestones, four workload adapters, six Pixel Art milestones, six Hybrid 2.5D milestones, exact four-repository pins and global fail-closed/no-process/no-remote-write policy.
+- GFX adapter source is pinned to PR #43 head `9db82798bd3e4f97f16cbfa74baee85687932ce1`, source manifest Git blob `0797f2923ef2daf51d2ee6339111ab2ece7bf381`, source schema Git blob `fd2bf0dfd47383dde6751ca4dfa35131e28331fa`. Its eleven milestone IDs, continuous-improvement policy and physical-GPU gates are preserved.
+- Static JSON/schema-subset checks PASS: required fields/types/enums/consts/patterns/bounds/closed objects, unique DGA IDs, dependency resolution and acyclic stable topological order. Full JSON Schema 2020-12 engine, Windows PowerShell 5.1 test, GFX adapter runtime round-trip, product build and runtime were NOT RUN.
+- Created **DGA-0.2 universal campaign schema/serializer/DAG/evidence-validator issue #229**. This is distinct from DGA-GFX-0.2 PR #43; #43 remains the GFX-specific validator and must be imported as a typed adapter, not duplicated.
+- DGA-0.2 is PLANNED / NOT STARTED until its implementation branch and exact-head Windows validation exist. PR #228 remains OPEN / DRAFT / UNMERGED, documentation/evidence only; final artifact review remains pending.
+- No default branch, source executable, Engine, IDE, Honour War runtime, asset or workflow was modified. No workflow was dispatched. Model-facing process execution and autonomous GitHub writes remain DISABLED.
+- No credentials, email, serial number, signup or secret is needed or to be requested.
