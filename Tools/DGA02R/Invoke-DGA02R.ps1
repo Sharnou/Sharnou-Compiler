@@ -230,7 +230,7 @@ $expectedChanged = @($manifest.expectedChangedFiles)
 [Array]::Sort($expectedChanged,[System.StringComparer]::Ordinal)
 Assert-RCondition ($actualHead -ceq [string]$manifest.targetHeadSha) 'SRC-001' "Checked-out HEAD $actualHead differs from pinned target $($manifest.targetHeadSha)."
 Assert-RCondition ($actualMergeBase -ceq [string]$manifest.baseSha) 'SRC-002' "Merge base $actualMergeBase differs from pinned base $($manifest.baseSha)."
-Assert-RCondition (([string]::Join('|',[string[]]$actualChanged)) -ceq ([string]::Join('|',[string[]]$expectedChanged))) 'SRC-003' 'Changed-file inventory differs from expected immutable PR file inventory.'
+Assert-RCondition (([string]::Join([string][char]10,[string[]]$actualChanged)) -ceq ([string]::Join([string][char]10,[string[]]$expectedChanged))) 'SRC-003' 'Changed-file inventory differs from expected immutable PR file inventory.'
 
 $blobResults = New-Object System.Collections.ArrayList
 foreach ($record in $manifest.sourceBlobs) {
@@ -252,7 +252,7 @@ foreach ($record in $manifest.sourceBlobs) {
 }
 $sourceIdentityValid = ($actualHead -ceq [string]$manifest.targetHeadSha) -and
     ($actualMergeBase -ceq [string]$manifest.baseSha) -and
-    (([string]::Join('|',[string[]]$actualChanged)) -ceq ([string]::Join('|',[string[]]$expectedChanged))) -and
+    (([string]::Join([string][char]10,[string[]]$actualChanged)) -ceq ([string]::Join([string][char]10,[string[]]$expectedChanged))) -and
     (@($blobResults | Where-Object { -not $_.matches }).Count -eq 0) -and
     ($blobResults.Count -eq @(Get-RProperty $manifest 'sourceBlobs' @()).Count)
 Add-RClaim -Id 'SRC-IDENTITY' -Disposition $(if ($sourceIdentityValid) { 'ACCEPT' } else { 'REVISE' }) -Evidence 'Pinned head/base/merge-base, changed paths and Git blob IDs/SHA-256 values were reconstructed from source bytes.'
