@@ -293,10 +293,13 @@ try {
     Write-Host "PLANNER_STACK: $($_.ScriptStackTrace)"
     throw
 }
-$dgaBaseline = @($plan.milestones | Where-Object { $_.id -eq 'DGA-0.1R' })[0]
-$dga02 = @($plan.milestones | Where-Object { $_.id -eq 'DGA-0.2' })[0]
-Assert-Eco ($dgaBaseline.state -eq 'NOT_RUN') 'do not infer predecessor acceptance from its manifest declaration or open PR'
-Assert-Eco ($dga02.state -eq 'DEFERRED') 'defer DGA-0.2 acceptance while DGA-0.1R lacks exact-head acceptance evidence'
+$planItems = @($plan.milestones)
+Write-Host ("PLANNER_DEBUG: type={0}; total={1}; dga={2}; workload={3}" -f $plan.GetType().FullName,$planItems.Count,@($planItems | Where-Object { $_.scope -ceq 'DGA' }).Count,@($planItems | Where-Object { $_.scope -cne 'DGA' }).Count)
+Write-Host ("PLANNER_DEBUG_IDS: " + (($planItems | ForEach-Object { [string]$_.id }) -join '|'))
+$dgaBaseline = @($planItems | Where-Object { $_.id -ceq 'DGA-0.1R' }) | Select-Object -First 1
+$dga02 = @($planItems | Where-Object { $_.id -ceq 'DGA-0.2' }) | Select-Object -First 1
+Assert-Eco ($null -ne $dgaBaseline -and $dgaBaseline.state -eq 'NOT_RUN') 'do not infer predecessor acceptance from its manifest declaration or open PR'
+Assert-Eco ($null -ne $dga02 -and $dga02.state -eq 'DEFERRED') 'defer DGA-0.2 acceptance while DGA-0.1R lacks exact-head acceptance evidence'
 Assert-Eco ($plan.acceptedMilestones.Count -eq 0) 'no milestone is reported ACCEPTED without evidence'
 Assert-Eco ($plan.executionState -eq 'DISABLED') 'campaign planner cannot activate process execution'
 Assert-Eco ($plan.milestones.Count -eq 34) 'readiness planner emits a state for all 34 DGA and workload nodes'
