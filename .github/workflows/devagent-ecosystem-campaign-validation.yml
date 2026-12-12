@@ -18,27 +18,59 @@ concurrency:
 jobs:
   validate:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out candidate source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Run Windows PowerShell 5.1 regression suite
-        shell: powershell
+      - name: Install and verify PowerShell 7.7.1
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '7.7.1'
+          $assetUrl = 'https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/PowerShell-7.7.1-win-x64.zip'
+          $expectedSha256 = '8F4C3878C8DA9A5A599C23294FD585AB3C4269A4EC140CF18B7904CDCA132A48'
+          $archive = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1-win-x64.zip'
+          $installDirectory = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1'
+
+          Invoke-WebRequest -Uri $assetUrl -OutFile $archive
+          $actualSha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToUpperInvariant()
+          if ($actualSha256 -cne $expectedSha256) {
+            throw "PowerShell 7.7.1 archive SHA-256 mismatch: $actualSha256"
+          }
+
+          if (Test-Path -LiteralPath $installDirectory) {
+            Remove-Item -LiteralPath $installDirectory -Recurse -Force
+          }
+          New-Item -ItemType Directory -Path $installDirectory -Force | Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath $installDirectory -Force
+
+          $pwshPath = Join-Path $installDirectory 'pwsh.exe'
+          if (-not (Test-Path -LiteralPath $pwshPath -PathType Leaf)) {
+            throw 'Verified PowerShell archive did not contain pwsh.exe.'
+          }
+          $installedVersion = (& $pwshPath -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
+          if ($installedVersion -ne $version) {
+            throw "Expected PowerShell $version, found $installedVersion."
+          }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $installDirectory -Encoding utf8
+          Write-Host "Verified PowerShell $installedVersion; archive SHA-256 $actualSha256"
+
+      - name: Run PowerShell 7.7.1 regression suite
+        shell: pwsh
         env:
           DGA_TEST_SUMMARY_PATH: ${{ runner.temp }}/DGA-0.2-TestSummary.json
         run: |
           $ErrorActionPreference = 'Stop'
-          $PSVersionTable.PSVersion.ToString()
-          .\Tests\Test-EcosystemCampaign.ps1
-          if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
+          if ($PSVersionTable.PSVersion.ToString() -ne '7.7.1' -or $PSVersionTable.PSEdition -ne 'Core') {
+            throw "DGA-0.2 requires PowerShell Core 7.7.1; actual runtime is $($PSVersionTable.PSVersion) / $($PSVersionTable.PSEdition)."
           }
+          .\Tests\Test-EcosystemCampaign.ps1
 
       - name: Execute CLI and validate generated campaign report
-        shell: powershell
+        shell: pwsh
         run: |
           $report = Join-Path $env:RUNNER_TEMP 'DGA-0.2-CampaignReport.json'
           & .\Tools\DevAgent\Invoke-EcosystemCampaign.ps1 -OutputPath $report
