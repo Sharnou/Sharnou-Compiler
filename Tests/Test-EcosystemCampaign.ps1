@@ -336,6 +336,15 @@ try {
     $null = ConvertFrom-EcosystemJsonBytes -Bytes ([System.Text.Encoding]::UTF8.GetBytes($duplicateJson)) -Label 'duplicate property fixture'
 } catch { $duplicatePropertyCaught = $_.Exception.Message -like '*Duplicate JSON property*' }
 Assert-Eco $duplicatePropertyCaught 'reject exact duplicate JSON property names before map materialization'
+$escapedDuplicatePropertyCaught = $false
+try {
+    $escapedDuplicateJson = '{"key":1,"\u006bey":2}'
+    $null = ConvertFrom-EcosystemJsonBytes -Bytes ([System.Text.Encoding]::UTF8.GetBytes($escapedDuplicateJson)) -Label 'escaped duplicate property fixture'
+} catch { $escapedDuplicatePropertyCaught = $_.Exception.Message -like '*Duplicate JSON property*' }
+Assert-Eco $escapedDuplicatePropertyCaught 'reject duplicate decoded property names when one key uses a Unicode escape'
+$caseDistinctJson = '{"A":1,"a":2}'
+$caseDistinctParsed = ConvertFrom-EcosystemJsonBytes -Bytes ([System.Text.Encoding]::UTF8.GetBytes($caseDistinctJson)) -Label 'case-distinct property fixture'
+Assert-Eco ($caseDistinctParsed.Count -eq 2 -and $caseDistinctParsed['A'] -eq 1 -and $caseDistinctParsed['a'] -eq 2) 'preserve case-distinct JSON member names under ordinal comparison'
 $nestedDuplicatePropertyCaught = $false
 try {
     $nestedDuplicateJson = '{"outer":{"value":1,"value":2}}'
