@@ -99,15 +99,66 @@ function ConvertTo-EcosystemCanonicalJson {
     return ($json + [string][char]10)
 }
 function ConvertFrom-EcoStrictJsonElement {
-    param([Parameter(Mandatory=$true)][System.Text.Json.JsonElement]$Element,[string]$Path='
-function Read-EcosystemJsonFile {
+    param([Parameter(Mandatory=$true)][System.Text.Json.JsonElement]$Element,[string]$Path)
+    switch ($Element.ValueKind.ToString()) {
+        'Object' {
+            $properties = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
+            foreach ($property in $Element.EnumerateObject()) {
+                $name = [string]$property.Name
+                if ($properties.Contains($name)) { throw "Duplicate JSON property '$name' at $Path." }
+                $escapedName = $name.Replace('~','~0').Replace('/','~1')
+                $childPath = "$Path/$escapedName"
+                $child = ConvertFrom-EcoStrictJsonElement -Element $property.Value -Path $childPath
+                $properties.Add($name,$child)
+            }
+            return ,$properties
+        }
+        'Array' {
+            $items = New-Object System.Collections.ArrayList
+            $index = 0
+            foreach ($item in $Element.EnumerateArray()) {
+                $child = ConvertFrom-EcoStrictJsonElement -Element $item -Path "$Path[$index]"
+                $null = $items.Add($child)
+                $index++
+            }
+            return ,($items.ToArray())
+        }
+        'String' { return $Element.GetString() }
+        'Number' {
+            [long]$integerValue = 0
+            if ($Element.TryGetInt64([ref]$integerValue)) { return $integerValue }
+            [decimal]$decimalValue = 0
+            if ($Element.TryGetDecimal([ref]$decimalValue)) { return $decimalValue }
+            [double]$numberValue = 0
+            if ($Element.TryGetDouble([ref]$numberValue) -and -not [double]::IsNaN($numberValue) -and -not [double]::IsInfinity($numberValue)) { return $numberValue }
+            throw "JSON number is outside the supported numeric range at $Path."
+        }
+        'True' { return $true }
+        'False' { return $false }
+        'Null' { return $null }
+        default { throw "Unsupported JSON token '$($Element.ValueKind)' at $Path." }
+    }
+}
+function ConvertFrom-EcosystemJsonBytes {
     [CmdletBinding()]
-    param([Parameter(Mandatory=$true)][string]$Path,[int]$MaximumBytes=1048576)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Input file not found: $Path" }
-    $item = Get-Item -LiteralPath $Path
-    if ($item.Length -gt $MaximumBytes) { throw "Input file exceeds the configured byte limit: $Path" }
-    $bytes = [System.IO.File]::ReadAllBytes($item.FullName)
-    return (ConvertFrom-EcosystemJsonBytes -Bytes $bytes -MaximumBytes $MaximumBytes -Label $item.Name)
+    param([Parameter(Mandatory=$true)][byte[]]$Bytes,[int]$MaximumBytes=1048576,[string]$Label='JSON input')
+    if ($Bytes.Length -gt $MaximumBytes) { throw "$Label exceeds the configured byte limit." }
+    if ($Bytes.Length -ge 3 -and $Bytes[0] -eq 0xEF -and $Bytes[1] -eq 0xBB -and $Bytes[2] -eq 0xBF) { throw "$Label must be UTF-8 without a BOM." }
+    $utf8 = New-Object System.Text.UTF8Encoding($false, $true)
+    try { $text = $utf8.GetString($Bytes) } catch { throw "$Label contains malformed UTF-8: $($_.Exception.Message)" }
+    $options = [System.Text.Json.JsonDocumentOptions]::new()
+    $options.AllowTrailingCommas = $false
+    $options.CommentHandling = [System.Text.Json.JsonCommentHandling]::Disallow
+    $options.MaxDepth = 256
+    $document = $null
+    try {
+        $document = [System.Text.Json.JsonDocument]::Parse($text,$options)
+        return (ConvertFrom-EcoStrictJsonElement -Element $document.RootElement -Path '$')
+    } catch {
+        throw "$Label is malformed or non-strict JSON: $($_.Exception.Message)"
+    } finally {
+        if ($null -ne $document) { $document.Dispose() }
+    }
 }
 function Resolve-EcoJsonPointer {
     param([object]$RootSchema,[string]$Reference)
