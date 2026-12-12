@@ -145,7 +145,7 @@ function Convert-CanonicalJson {
         [Array]::Sort($keys,[System.StringComparer]::Ordinal)
         $parts = New-Object System.Collections.ArrayList
         foreach ($key in $keys) {
-            $part = [System.Text.Json.JsonSerializer]::Serialize($key) + ':' + (Convert-CanonicalJson $Value[$key])
+            $part = (ConvertTo-Json -InputObject ([string]$key) -Compress) + ':' + (Convert-CanonicalJson $Value[$key])
             [void]$parts.Add($part)
         }
         return '{' + [string]::Join(',', [string[]]@($parts.ToArray())) + '}'
