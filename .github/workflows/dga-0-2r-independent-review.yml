@@ -132,7 +132,17 @@ jobs:
           foreach ($name in @('GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN','ACTIONS_RUNTIME_URL','ACTIONS_CACHE_URL')) {
             Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
           }
-          & .\reviewer\Tools\DGA02R\Invoke-DGA02R.ps1
+          $reviewerScript = Join-Path $env:GITHUB_WORKSPACE 'reviewer/Tools/DGA02R/Review.ps1'
+          $tokens = $null
+          $parseErrors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile($reviewerScript,[ref]$tokens,[ref]$parseErrors)
+          if (@($parseErrors).Count -gt 0) {
+            foreach ($parseError in $parseErrors) {
+              Write-Host ("REVIEWER_PARSE_ERROR line " + $parseError.Extent.StartLineNumber + ": " + $parseError.Message)
+            }
+            throw 'Independent reviewer source did not parse.'
+          }
+          & $reviewerScript
           if ($LASTEXITCODE -eq 2) { throw 'Independent reviewer returned REVISE.' }
           if ($LASTEXITCODE -ne 0) { throw "Reviewer failed with exit code $LASTEXITCODE." }
           $reportPath = $env:DGA02R_REPORT_PATH
