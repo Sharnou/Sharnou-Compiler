@@ -165,7 +165,7 @@ $bad = Copy-Eco $campaign
 $bad.workloadAdapters[0].sourceManifestSnapshot.milestones[0].allowedPaths[0] = '../../outside'
 Assert-Eco (-not (Test-EcosystemCampaignObject -Campaign $bad -Schema $schema).valid) 'reject unsafe paths using the pinned GFX schema'
 $bad = Copy-Eco $campaign
-$bad.milestones[0].title = 'X' * 241
+$bad.milestones[0].title = 'X' * 4001
 Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $bad -Schema $schema).valid) 'reject oversized bounded fields'
 $badSchema = Copy-Eco $schema
 $badSchema | Add-Member -NotePropertyName unevaluatedProperties -NotePropertyValue $false
