@@ -386,11 +386,6 @@ $summaryBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes((ConvertT
 
 if ($script:Failed -ne 0) { exit 1 }
 exit 0
-) 'DGA-0.2 candidate manifest has a measured SHA-256 digest'
-
-$remoteInventory = Read-EcosystemJsonFile -Path (Join-Path $root 'Docs\ECOSYSTEM-REMOTE-INVENTORY-2026-12.json') -MaximumBytes 4194304
-Assert-Eco ($baselineIndex.current_totals.open_issues -eq $remoteInventory.totals.open_issues) 'DGA-0.1R index issue count matches the captured remote inventory'
-Assert-Eco ($campaign.evidenceSnapshot.openIssues -eq $remoteInventory.totals.open_issues) 'universal campaign snapshot issue count matches DGA-0.1R remote inventory'
 
 $schemaResult = Test-EcosystemJsonSchema -Instance $campaign -Schema $schema
 $validation = Test-EcosystemCampaignObject -Campaign $campaign -Schema $schema
