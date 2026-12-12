@@ -114,8 +114,12 @@ function Test-EcoSchemaVocabularyNode {
         Test-EcoSchemaVocabularyNode (Get-EcoProperty $SchemaNode 'additionalProperties') "$Path/additionalProperties" $Errors
     }
     if (Test-EcoHasProperty $SchemaNode 'allOf') {
-        $items = Get-EcoProperty $SchemaNode 'allOf'
-        for ($i = 0; $i -lt @($items).Count; $i++) { Test-EcoSchemaVocabularyNode $items[$i] "$Path/allOf/$i" $Errors }
+        $items = $SchemaNode.PSObject.Properties['allOf'].Value
+        $index = 0
+        foreach ($subSchema in $items) {
+            Test-EcoSchemaVocabularyNode $subSchema "$Path/allOf/$index" $Errors
+            $index++
+        }
     }
     foreach ($key in @('if','then')) {
         if (Test-EcoHasProperty $SchemaNode $key) { Test-EcoSchemaVocabularyNode (Get-EcoProperty $SchemaNode $key) "$Path/$key" $Errors }
@@ -208,7 +212,12 @@ function Test-EcoJsonSchemaNode {
         $known = @{}
         foreach ($name in (Get-EcoPropertyNames $properties)) {
             $known[$name] = $true
-            if (Test-EcoHasProperty $Instance $name) { Test-EcoJsonSchemaNode (Get-EcoProperty $Instance $name) (Get-EcoProperty $properties $name) $RootSchema "$Path/$name" $Errors }
+            if (Test-EcoHasProperty $Instance $name) {
+                if ($Instance -is [System.Collections.IDictionary]) { $propertyValue = $Instance[$name] }
+                else { $propertyValue = $Instance.PSObject.Properties[$name].Value }
+                $propertySchema = Get-EcoProperty $properties $name
+                Test-EcoJsonSchemaNode -Instance $propertyValue -SchemaNode $propertySchema -RootSchema $RootSchema -Path "$Path/$name" -Errors $Errors
+            }
         }
         if (Test-EcoHasProperty $SchemaNode 'additionalProperties') {
             $additional = Get-EcoProperty $SchemaNode 'additionalProperties'
