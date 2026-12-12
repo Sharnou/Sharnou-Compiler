@@ -557,3 +557,16 @@ PR #24 candidate head advanced to bd411c2fc777006f9b1160ab8d3d5992c2a15afa. Stag
 ### PR #228 — Portfolio architecture and resume handoff
 
 Draft PR [#228](https://github.com/Sharnou/Sharnou-Compiler/pull/228) is OPEN / DRAFT / UNMERGED on `devagent/portfolio-reviewer-and-resume-plan-20261212`. It contains five documentation-only files/updates, binds the 2026-12-12 portfolio snapshot to the PR head, and references reviewer issue #227. No workflow/build/test was run; CI is NOT RUN. Immediate prerequisite remains DGA-0.1R #124.
+
+
+## 2026-12-12 — DGA-0.1R completed evidence capture; owner review pending
+
+- Full source-tree inventories, source/contract register, paginated issue/PR metadata and dependency graph are captured in `Docs/ECOSYSTEM-BASELINE-2026-12.md`, `Docs/ECOSYSTEM-DECISIONS-2026-12.md`, and the three JSON inventory files with the matching `ECOSYSTEM-*` names.
+- Four baseline commits: Compiler `a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3`; IDE `ae596680806e7534feddd0889150874fb32fee49`; Engine `4102ae293b1e9fa2c44e271c3f3b4f425603e924`; Honour War `6608c5607e187f05b39b198eeb595c2e89af595b`.
+- Inventory totals: 380 tree entries / 294 blobs; 145 open PRs (124 draft); 157 open issues.
+- DGA-0.1R disposition: EVIDENCE CAPTURED / DEFER — OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED. No duplicate DGA/SIES/Engine/game milestone was created.
+- Existing DGA-GFX PR #43 is the DGA-GFX-0.2 candidate; PRs #44/#45 are journal and read-only GitHub adapter candidates. Their green Windows candidate runs do not mean they are integrated or fully live-qualified.
+- Engine #94 defines the only required installed/launched product application as `SharnouEngine.exe`; DevAgent is Engine-hosted; IDE optional. Local use must work without GitHub authorization.
+- Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values. Optional GitHub integration uses trusted browser/OS authorization only; no credential is pasted into chat/model prompts.
+- Compiler run #47584529189 failed at source-encoding validation before compiler tests (0 executed). Other default workflows are policy/stack checks only, not product runtime qualification.
+
