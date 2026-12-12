@@ -764,10 +764,8 @@ function Get-EcosystemCampaignPlan {
 
     $nodeResult = Get-EcoCampaignNodes $Campaign
     $nodes = @($nodeResult)
-    Write-Host ("PLAN_INTERNAL_DEBUG: campaignMilestones={0}; nodeResultType={1}; nodeResultCount={2}; nodesCount={3}; validationTopoCount={4}; firstTopo='{5}'" -f @((Get-EcoProperty $Campaign 'milestones' @())).Count,$nodeResult.GetType().FullName,$nodeResult.Count,$nodes.Count,@($Validation.topologicalOrder).Count,([string](@($Validation.topologicalOrder)[0])))
     $nodeById = @{}
     foreach ($node in $nodes) { $nodeById[[string]$node.id] = $node }
-    Write-Host ("PLAN_INTERNAL_DEBUG: nodeByIdCount={0}; firstNodeType={1}; firstNodeId='{2}'" -f $nodeById.Count,($nodes[0].GetType().FullName),([string]$nodes[0].id))
     $accepted = @{}
     $items = New-Object System.Collections.ArrayList
 
@@ -844,14 +842,14 @@ function Get-EcosystemCampaignPlan {
                     $null = $checks.Add($check)
                     foreach ($message in $check.errors) { $null = $reasons.Add("${expectedRepository}#${expectedNumber}: $message") }
                 }
-                if ($missingEvidence) {
-                    $state = 'NOT_RUN'
-                } elseif (@($checks | Where-Object { $_.status -eq 'BLOCKED' }).Count -gt 0) {
+                if (@($checks | Where-Object { $_.status -eq 'BLOCKED' }).Count -gt 0) {
                     $state = 'BLOCKED'
                 } elseif (@($checks | Where-Object { $_.status -eq 'STALE' }).Count -gt 0) {
                     $state = 'STALE'
                 } elseif (@($checks | Where-Object { $_.status -eq 'IN_PROGRESS' }).Count -gt 0) {
                     $state = 'IN_PROGRESS'
+                } elseif ($missingEvidence) {
+                    $state = 'NOT_RUN'
                 } elseif (@($checks | Where-Object { $_.status -eq 'NOT_RUN' }).Count -gt 0) {
                     $state = 'NOT_RUN'
                 } elseif (@($checks | Where-Object { $_.status -eq 'INCONCLUSIVE' }).Count -gt 0) {
