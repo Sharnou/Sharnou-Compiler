@@ -732,8 +732,7 @@ function Get-EcosystemCampaignPlan {
         [object[]]$WorkflowSnapshots=@()
     )
     if (-not $Validation.valid) { throw 'Cannot plan an invalid ecosystem campaign.' }
-    # Do not choose the first of multiple competing evidence/snapshot records.
-    # Ambiguity is a fail-closed input error, not an arbitrary ordering decision.
+    # Reject ambiguous records before any readiness calculation.
     $evidenceKeys = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     foreach ($record in $EvidenceRecords) {
         $key = ([string](Get-EcoProperty $record 'repository')) + '|' + [string](Get-EcoProperty $record 'number')
@@ -749,17 +748,23 @@ function Get-EcosystemCampaignPlan {
         $key = ([string](Get-EcoProperty $snapshot 'repository')) + '|' + [string](Get-EcoProperty $snapshot 'number') + '|' + [string](Get-EcoProperty $snapshot 'snapshotKind')
         if (-not $workflowKeys.Add($key)) { throw "Duplicate workflow snapshot for $key." }
     }
+
+    $nodes = @(Get-EcoCampaignNodes $Campaign)
+    $nodeById = @{}
+    foreach ($node in $nodes) { $nodeById[[string]$node.id] = $node }
     $accepted = @{}
     $items = New-Object System.Collections.ArrayList
-    $milestones = @(Get-EcoProperty $Campaign 'milestones' @())
-    $nodes = @{}
-    foreach ($milestone in $milestones) { $nodes[[string](Get-EcoProperty $milestone 'id')] = $milestone }
+
+    $gfxAdapter = @((Get-EcoProperty $Campaign 'workloadAdapters' @()) | Where-Object { (Get-EcoProperty $_ 'adapterId') -ceq 'gfx-campaign-v1' }) | Select-Object -First 1
+    $gfxRepository = [string](Get-EcoProperty (Get-EcoProperty $gfxAdapter 'sourceManifestSnapshot') 'repository' '')
 
     foreach ($id in $Validation.topologicalOrder) {
-        if (-not $nodes.ContainsKey($id)) { continue }
-        $milestone = $nodes[$id]
+        if (-not $nodeById.ContainsKey($id)) { continue }
+        $node = $nodeById[$id]
+        $source = $node.source
+        $scope = [string]$node.scope
         $dependenciesAccepted = $true
-        foreach ($dep in @(Get-EcoProperty $milestone 'dependsOn' @())) {
+        foreach ($dep in @($node.dependsOn)) {
             if (-not $accepted.ContainsKey([string]$dep) -or -not $accepted[[string]$dep]) { $dependenciesAccepted = $false }
         }
 
@@ -769,48 +774,83 @@ function Get-EcosystemCampaignPlan {
             $state = 'DEFERRED'
             $null = $reasons.Add('One or more predecessor milestones lack qualified exact-head acceptance evidence.')
         } else {
-            $candidate = $null
-            $hasQualifyingPullRequestRecord = $false
-            $expectedRepository = ''
-            $expectedNumber = 0
-            foreach ($record in @(Get-EcoProperty $milestone 'records' @())) {
-                if ((Get-EcoProperty $record 'kind') -ne 'pull_request' -or (Test-EcoHasProperty $record 'role')) { continue }
-                $hasQualifyingPullRequestRecord = $true
-                $expectedRepository = [string](Get-EcoProperty $record 'repository')
-                $expectedNumber = [int](Get-EcoProperty $record 'number' 0)
-                $candidate = @($EvidenceRecords | Where-Object {
-                    (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and
-                    [int](Get-EcoProperty $_ 'number' 0) -eq $expectedNumber
-                } | Select-Object -First 1)
-                if ($candidate.Count -gt 0) { $candidate = $candidate[0]; break }
-                $candidate = $null
+            $candidateRecords = New-Object System.Collections.ArrayList
+            $referenceOnlyCount = 0
+            $expectedHeadSha = ''
+
+            if ($scope -ceq 'DGA') {
+                foreach ($record in @(Get-EcoProperty $source 'records' @())) {
+                    if ((Get-EcoProperty $record 'kind') -cne 'pull_request') { continue }
+                    if (Test-EcoHasProperty $record 'role') { $referenceOnlyCount++; continue }
+                    $null = $candidateRecords.Add($record)
+                }
+            } elseif ($scope -ceq 'gfx-campaign-v1') {
+                $gfxPrNumber = [int](Get-EcoProperty $source 'existingPullRequest' 0)
+                if ($gfxPrNumber -gt 0) {
+                    $null = $candidateRecords.Add([pscustomobject]@{ repository=$gfxRepository; number=$gfxPrNumber })
+                    $expectedHeadSha = [string](Get-EcoProperty $source 'sourceHeadSha' '')
+                }
             }
 
-            if ($null -ne $candidate) {
-                $referenceSnapshot = @($ReferenceSnapshots | Where-Object {
-                    (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and
-                    [int](Get-EcoProperty $_ 'number' 0) -eq $expectedNumber -and
-                    (Get-EcoProperty $_ 'snapshotKind') -ceq 'pull_request'
-                } | Select-Object -First 1)
-                if ($referenceSnapshot.Count -gt 0) { $referenceSnapshot = $referenceSnapshot[0] } else { $referenceSnapshot = $null }
-
-                $workflowRunId = [long](Get-EcoProperty $candidate 'workflowRunId' 0)
-                $workflowSnapshot = $null
-                if ($workflowRunId -gt 0) {
-                    $workflowSnapshot = @($WorkflowSnapshots | Where-Object {
-                        (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and
-                        [long](Get-EcoProperty $_ 'number' 0) -eq $workflowRunId -and
-                        (Get-EcoProperty $_ 'snapshotKind') -ceq 'workflow_run'
-                    } | Select-Object -First 1)
-                    if ($workflowSnapshot.Count -gt 0) { $workflowSnapshot = $workflowSnapshot[0] } else { $workflowSnapshot = $null }
+            $declaredStatus = [string](Get-EcoProperty $source 'status' '')
+            if ($declaredStatus -ceq 'CANDIDATE_SEQUENCE_INCOMPLETE') {
+                $state = 'INCONCLUSIVE'
+                $null = $reasons.Add('The declared implementation candidate sequence is incomplete; one component PR cannot qualify the whole milestone.')
+            } elseif ($candidateRecords.Count -gt 0) {
+                $checks = New-Object System.Collections.ArrayList
+                $missingEvidence = $false
+                foreach ($candidateRecord in $candidateRecords) {
+                    $expectedRepository = [string](Get-EcoProperty $candidateRecord 'repository' '')
+                    $expectedNumber = [int](Get-EcoProperty $candidateRecord 'number' 0)
+                    $evidenceMatches = @($EvidenceRecords | Where-Object {
+                        (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and [int](Get-EcoProperty $_ 'number' 0) -eq $expectedNumber
+                    })
+                    if ($evidenceMatches.Count -eq 0) {
+                        $missingEvidence = $true
+                        $null = $reasons.Add("Required candidate PR $expectedRepository#$expectedNumber has no exact-head evidence record.")
+                        continue
+                    }
+                    $candidate = $evidenceMatches[0]
+                    $referenceMatches = @($ReferenceSnapshots | Where-Object {
+                        (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and [int](Get-EcoProperty $_ 'number' 0) -eq $expectedNumber -and (Get-EcoProperty $_ 'snapshotKind') -ceq 'pull_request'
+                    })
+                    $referenceSnapshot = if ($referenceMatches.Count -gt 0) { $referenceMatches[0] } else { $null }
+                    $workflowRunId = [long](Get-EcoProperty $candidate 'workflowRunId' 0)
+                    $workflowSnapshot = $null
+                    if ($workflowRunId -gt 0) {
+                        $workflowMatches = @($WorkflowSnapshots | Where-Object {
+                            (Get-EcoProperty $_ 'repository') -ceq $expectedRepository -and [long](Get-EcoProperty $_ 'number' 0) -eq $workflowRunId -and (Get-EcoProperty $_ 'snapshotKind') -ceq 'workflow_run'
+                        })
+                        if ($workflowMatches.Count -gt 0) { $workflowSnapshot = $workflowMatches[0] }
+                    }
+                    $candidateExpectedHead = if ($scope -ceq 'gfx-campaign-v1') { $expectedHeadSha } else { '' }
+                    $check = Test-EcosystemEvidenceObject -Evidence $candidate -ExpectedRepository $expectedRepository -ExpectedNumber $expectedNumber -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @((Get-EcoProperty $candidate 'requiredArtifacts' @())) -ExpectedHeadSha $candidateExpectedHead -RequireIndependentReview $true -RequireOwnerAcceptance $true
+                    $null = $checks.Add($check)
+                    foreach ($message in $check.errors) { $null = $reasons.Add("$expectedRepository#$expectedNumber: $message") }
                 }
-
-                $check = Test-EcosystemEvidenceObject -Evidence $candidate -ExpectedRepository $expectedRepository -ExpectedNumber $expectedNumber -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @((Get-EcoProperty $candidate 'requiredArtifacts' @())) -RequireIndependentReview $true -RequireOwnerAcceptance $true
-                $state = $check.status
-                foreach ($message in $check.errors) { $null = $reasons.Add([string]$message) }
-            } elseif ($hasQualifyingPullRequestRecord) {
-                $state = 'NOT_RUN'
-                $null = $reasons.Add('A candidate PR is referenced, but no evidence record and independently supplied API snapshots are available.')
+                if ($missingEvidence) {
+                    $state = 'NOT_RUN'
+                } elseif (@($checks | Where-Object { $_.status -eq 'BLOCKED' }).Count -gt 0) {
+                    $state = 'BLOCKED'
+                } elseif (@($checks | Where-Object { $_.status -eq 'STALE' }).Count -gt 0) {
+                    $state = 'STALE'
+                } elseif (@($checks | Where-Object { $_.status -eq 'IN_PROGRESS' }).Count -gt 0) {
+                    $state = 'IN_PROGRESS'
+                } elseif (@($checks | Where-Object { $_.status -eq 'NOT_RUN' }).Count -gt 0) {
+                    $state = 'NOT_RUN'
+                } elseif (@($checks | Where-Object { $_.status -eq 'INCONCLUSIVE' }).Count -gt 0) {
+                    $state = 'INCONCLUSIVE'
+                } elseif (@($checks | Where-Object { $_.status -eq 'OWNER_REVIEW' }).Count -gt 0) {
+                    $state = 'OWNER_REVIEW'
+                } elseif (@($checks | Where-Object { $_.status -ne 'ACCEPTED' }).Count -eq 0) {
+                    $state = 'ACCEPTED'
+                } else {
+                    $state = 'INCONCLUSIVE'
+                    $null = $reasons.Add('Candidate PR evidence set could not be reduced to one recognized qualification state.')
+                }
+            } elseif ($referenceOnlyCount -gt 0) {
+                $state = 'INCONCLUSIVE'
+                $null = $reasons.Add('Only specialized or reference-only PR records exist; no universal candidate PR is declared for this milestone.')
             } else {
                 $state = 'READY'
                 $null = $reasons.Add('Predecessors are evidence-qualified; no implementation candidate is recorded yet.')
@@ -819,24 +859,28 @@ function Get-EcosystemCampaignPlan {
 
         $accepted[$id] = ($state -eq 'ACCEPTED')
         $null = $items.Add([pscustomobject][ordered]@{
-            id=$id
-            title=[string](Get-EcoProperty $milestone 'title')
-            declaredStatus=[string](Get-EcoProperty $milestone 'status')
+            id=[string]$node.id
+            title=[string]$node.title
+            scope=$scope
+            declaredStatus=[string](Get-EcoProperty $source 'status' '')
             state=$state
-            dependencies=@(Get-EcoProperty $milestone 'dependsOn' @())
+            dependencies=@($node.dependsOn)
             reasons=@($reasons.ToArray())
         })
     }
 
+    $itemArray = @($items.ToArray())
     return [pscustomobject][ordered]@{
         schemaVersion='sharnou.devagent.ecosystem-plan/1'
         campaignId=[string](Get-EcoProperty $Campaign 'campaignId')
         campaignState='DECLARATIVE_PLANNING_AND_EVIDENCE_VALIDATION'
         topologicalOrder=@($Validation.topologicalOrder)
-        readyMilestones=@($items | Where-Object { $_.state -eq 'READY' } | ForEach-Object { $_.id })
-        acceptedMilestones=@($items | Where-Object { $_.state -eq 'ACCEPTED' } | ForEach-Object { $_.id })
-        deferredMilestones=@($items | Where-Object { $_.state -eq 'DEFERRED' } | ForEach-Object { $_.id })
-        milestones=@($items.ToArray())
+        readyMilestones=@($itemArray | Where-Object { $_.state -eq 'READY' } | ForEach-Object { $_.id })
+        acceptedMilestones=@($itemArray | Where-Object { $_.state -eq 'ACCEPTED' } | ForEach-Object { $_.id })
+        deferredMilestones=@($itemArray | Where-Object { $_.state -eq 'DEFERRED' } | ForEach-Object { $_.id })
+        dgaMilestones=@($itemArray | Where-Object { $_.scope -ceq 'DGA' })
+        workloadMilestones=@($itemArray | Where-Object { $_.scope -cne 'DGA' })
+        milestones=$itemArray
         evidenceRecordCount=@($EvidenceRecords).Count
         referenceSnapshotCount=@($ReferenceSnapshots).Count
         workflowSnapshotCount=@($WorkflowSnapshots).Count
