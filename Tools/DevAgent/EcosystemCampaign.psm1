@@ -313,6 +313,7 @@ function Test-EcosystemGfxAdapter {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true)][object]$Adapter)
     $errors = New-Object System.Collections.ArrayList
+    $sourceValidation = $null
     $expectedIds = @('GFX-0.1','GFX-0.2','GFX-0.3','GFX-0.4','GFX-0.5','GFX-0.6','GFX-A.1','GFX-A.2','GFX-A.3','GFX-0.7','GFX-0.8')
     $manifest = Get-EcoProperty $Adapter 'sourceManifestSnapshot'; $schema = Get-EcoProperty $Adapter 'sourceSchemaSnapshot'
     if ($null -eq $manifest -or $null -eq $schema) { $null = $errors.Add('GFX adapter must embed both pinned source manifest and source schema snapshots.') }
