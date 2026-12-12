@@ -511,9 +511,9 @@ Add-RClaim -Id 'WINDOWS-CI-ARTIFACT' -Disposition $artifactDisposition -Evidence
 
 # 6. Explicit non-promotion of unrun standards, live API and product gates.
 Add-RClaim -Id 'JSON-SCHEMA-2020-12-META' -Disposition 'DEFER' -Evidence 'Fail-closed keyword subset and adversarial behavior are reviewed.' -Limit 'Official JSON Schema 2020-12 meta-schema execution is NOT RUN.'
-Add-RClaim -Id 'LIVE-GFX-RETRIEVAL' -Disposition 'DEFER' -Evidence 'Pinned PR #43 source bytes are compared to embedded snapshots.' -Limit 'Live HTTP/API source re-fetch is NOT RUN.'
+Add-RClaim -Id 'LIVE-GFX-RETRIEVAL' -Disposition 'DEFER' -Evidence 'Pinned graphics source bytes are compared to embedded snapshots.' -Limit 'Live HTTP API source re-fetch is not run.'
 Add-RClaim -Id 'PRODUCT-RUNTIME-GPU' -Disposition 'EXCLUDE' -Evidence 'DGA-0.2 validates campaign structure and evidence contracts only.' -Limit 'Native executable, runtime, GPU/device and rendering qualification are outside this review.'
-Add-RClaim -Id 'OWNER-DISPOSITION' -Disposition 'DEFER' -Evidence 'The reviewer does not synthesize owner acceptance.' -Limit 'DGA-0.1R #124 and DGA-0.2 owner dispositions remain separate gates.'
+Add-RClaim -Id 'OWNER-DISPOSITION' -Disposition 'DEFER' -Evidence 'The reviewer does not synthesize owner acceptance.' -Limit 'The baseline and DGA-0.2 owner dispositions remain separate gates.'
 
 $blockerCount = Get-RCount ($script:Findings | Where-Object { $_.severity -eq 'BLOCKER' })
 $reviseCount = Get-RCount ($script:Claims | Where-Object { $_.disposition -eq 'REVISE' })
