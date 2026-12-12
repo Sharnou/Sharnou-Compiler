@@ -15,7 +15,7 @@
   "inventory_files": {
     "report": {
       "path": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
-      "blob_after_update": "291af0c88c5c4cae571c58e94971961a52c2a6b7"
+      "blob_after_update": "fd0f80d314836b9278bcd84b4c85018c73c69e35"
     },
     "decisions": {
       "path": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
@@ -30,10 +30,13 @@
     },
     "open_remote_inventory": {
       "path": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
-      "blob": "75171fccb78b133fde6fac515a45b61534ec3d50",
+      "blob": "617ba6cb33be41931381ea41c69c734107c2ca64",
       "open_prs": 145,
       "draft_prs": 124,
-      "open_issues": 159
+      "open_issues": 159,
+      "branches": 223,
+      "releases": 1,
+      "default_branch_workflow_runs": 80
     }
   },
   "current_totals": {
@@ -41,7 +44,12 @@
     "tracked_blobs": 294,
     "open_prs": 145,
     "open_draft_prs": 124,
-    "open_issues": 159
+    "open_issues": 159,
+    "observed_branches": 223,
+    "published_releases": 1,
+    "default_branch_workflow_runs": 80,
+    "inspected_workflow_runs_for_artifacts": 8,
+    "inspected_workflow_runs_with_zero_artifacts": 8
   },
   "reused_tracking": {
     "compiler_issues": [
@@ -114,9 +122,9 @@
     "algorithm": "SHA-256 over exact UTF-8 file bytes; Git blob SHA retained separately",
     "artifacts": {
       "Docs/ECOSYSTEM-BASELINE-2026-12.md": {
-        "git_blob_sha": "291af0c88c5c4cae571c58e94971961a52c2a6b7",
-        "sha256": "0373ec88f164ace824d5dffb869356ba365ed1b67f526d9a9afc3fa4a5738329",
-        "utf8_byte_length": 23834
+        "git_blob_sha": "fd0f80d314836b9278bcd84b4c85018c73c69e35",
+        "sha256": "738aad792a14f1646ec26a98ef4ac64e861daa7d2f9e39c64503d573a132cdc2",
+        "utf8_byte_length": 26757
       },
       "Docs/ECOSYSTEM-DECISIONS-2026-12.md": {
         "git_blob_sha": "3088145f1a0d969d02456acfac58e19df6ecd77c",
@@ -129,9 +137,9 @@
         "utf8_byte_length": 86404
       },
       "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json": {
-        "git_blob_sha": "75171fccb78b133fde6fac515a45b61534ec3d50",
-        "sha256": "73facdc111459df601a6fbf61be1cde92897f8458a40a4d9a94bd8e796a344d8",
-        "utf8_byte_length": 144542
+        "git_blob_sha": "617ba6cb33be41931381ea41c69c734107c2ca64",
+        "sha256": "ee826bde22c0bdc1f73e7fd276944cb71ca6e629f491b7e8463094708d44e9eb",
+        "utf8_byte_length": 234592
       }
     },
     "note": "SHA-256 values are content-integrity digests, not signatures or owner approval. The index file itself is intentionally not self-hashed."
