@@ -293,12 +293,58 @@ Assert-Eco ($dgaBaseline.state -eq 'NOT_RUN') 'do not infer predecessor acceptan
 Assert-Eco ($dga02.state -eq 'DEFERRED') 'defer DGA-0.2 acceptance while DGA-0.1R lacks exact-head acceptance evidence'
 Assert-Eco ($plan.acceptedMilestones.Count -eq 0) 'no milestone is reported ACCEPTED without evidence'
 Assert-Eco ($plan.executionState -eq 'DISABLED') 'campaign planner cannot activate process execution'
+Assert-Eco ($plan.milestones.Count -eq 34) 'readiness planner emits a state for all 34 DGA and workload nodes'
+Assert-Eco ($plan.dgaMilestones.Count -eq 11 -and $plan.workloadMilestones.Count -eq 23) 'planner separates eleven DGA states from twenty-three workload states'
+$paRoot = @($plan.workloadMilestones | Where-Object { $_.id -eq 'PA-0.1' })[0]
+$paNext = @($plan.workloadMilestones | Where-Object { $_.id -eq 'PA-0.2' })[0]
+$gfxRoot = @($plan.workloadMilestones | Where-Object { $_.id -eq 'GFX-0.1' })[0]
+$gfxNext = @($plan.workloadMilestones | Where-Object { $_.id -eq 'GFX-0.2' })[0]
+Assert-Eco ($paRoot.state -eq 'READY' -and $paNext.state -eq 'DEFERRED') 'Pixel Art readiness follows its separate six-node dependency chain'
+Assert-Eco ($gfxRoot.state -eq 'NOT_RUN' -and $gfxNext.state -eq 'DEFERRED') 'GFX candidate readiness is tracked without weakening its specialized predecessor gates'
+
 
 $evidence = New-EcoEvidence
 $referenceSnapshot = New-EcoReferenceSnapshot
 $workflowSnapshot = New-EcoWorkflowSnapshot
 $good = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @('ecosystem-test-results')
 Assert-Eco ($good.valid -and $good.status -eq 'OWNER_REVIEW' -and $good.qualificationBoundary -eq 'REVIEW_AND_OWNER_API_PROVENANCE_PENDING') 'validate technical PR/workflow evidence but retain OWNER_REVIEW until review and owner API provenance are verified'
+$wrongExpectedHead = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $workflowSnapshot -RequiredArtifacts @('ecosystem-test-results') -ExpectedHeadSha ('c' * 40)
+Assert-Eco ($wrongExpectedHead.status -eq 'STALE') 'reject current PR API head when it differs from a workload-pinned candidate head'
+$wrongWorkflowHeadRepository = Copy-Eco $workflowSnapshot
+$wrongWorkflowPayload = ConvertFrom-Json -InputObject $wrongWorkflowHeadRepository.responseBody -DateKind String -ErrorAction Stop
+$wrongWorkflowPayload.head_repository.full_name = 'Attacker/Fork'
+$wrongWorkflowHeadRepository.responseBody = ConvertTo-EcosystemCanonicalJson $wrongWorkflowPayload
+$wrongWorkflowHeadRepository.responseSha256 = Get-TestSha256 $wrongWorkflowHeadRepository.responseBody
+$wrongForkWorkflow = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $wrongWorkflowHeadRepository
+Assert-Eco (-not $wrongForkWorkflow.valid -and $wrongForkWorkflow.status -eq 'BLOCKED') 'reject Actions evidence associated with a different PR head repository'
+
+$multiCandidateCampaign = [pscustomobject]@{
+    campaignId='dga-multi-pr-test'
+    milestones=@([pscustomobject]@{
+        id='DGA-MULTI'; title='Multi-PR evidence completeness'; status='CANDIDATE_OPEN_REVIEW_PENDING'; dependsOn=@()
+        records=@(
+            [pscustomobject]@{ kind='pull_request'; repository='Sharnou/Sharnou-Compiler'; number=228 },
+            [pscustomobject]@{ kind='pull_request'; repository='Sharnou/Sharnou-Compiler'; number=229 }
+        )
+    })
+    workloadAdapters=@()
+}
+$multiCandidateValidation = [pscustomobject]@{ valid=$true; topologicalOrder=@('DGA-MULTI') }
+$multiCandidatePlan = Get-EcosystemCampaignPlan -Campaign $multiCandidateCampaign -Validation $multiCandidateValidation -EvidenceRecords @($evidence) -ReferenceSnapshots @($referenceSnapshot) -WorkflowSnapshots @($workflowSnapshot)
+Assert-Eco ($multiCandidatePlan.milestones[0].state -eq 'NOT_RUN') 'require evidence for every candidate PR instead of selecting only the first evidenced PR'
+
+$incompleteSequenceCampaign = [pscustomobject]@{
+    campaignId='dga-incomplete-sequence-test'
+    milestones=@([pscustomobject]@{
+        id='DGA-SEQUENCE'; title='Incomplete candidate sequence'; status='CANDIDATE_SEQUENCE_INCOMPLETE'; dependsOn=@()
+        records=@([pscustomobject]@{ kind='pull_request'; repository='Sharnou/Sharnou-Compiler'; number=228 })
+    })
+    workloadAdapters=@()
+}
+$incompleteSequenceValidation = [pscustomobject]@{ valid=$true; topologicalOrder=@('DGA-SEQUENCE') }
+$incompleteSequencePlan = Get-EcosystemCampaignPlan -Campaign $incompleteSequenceCampaign -Validation $incompleteSequenceValidation -EvidenceRecords @($evidence) -ReferenceSnapshots @($referenceSnapshot) -WorkflowSnapshots @($workflowSnapshot)
+Assert-Eco ($incompleteSequencePlan.milestones[0].state -eq 'INCONCLUSIVE') 'do not qualify any component of a declared incomplete candidate sequence as the whole milestone'
+
 $refSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $referenceSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -SnapshotKind 'pull_request'
 Assert-Eco ($refSnapshotResult.valid -and $refSnapshotResult.responseSha256 -eq $referenceSnapshot.responseSha256) 'independently recompute the raw GitHub PR API response SHA-256'
 $workflowSnapshotResult = Get-EcoVerifiedApiSnapshot -Snapshot $workflowSnapshot -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 987654321 -SnapshotKind 'workflow_run'
