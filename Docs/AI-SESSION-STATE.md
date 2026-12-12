@@ -1350,3 +1350,35 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - Per the user's standing instruction, ChatGPT-based SharnouDevAgent development is permanently stopped unless the user explicitly reverses that instruction. No agent design, source, milestone, research, reverse-engineering or implementation work was performed. The recurring automations `Sharnou DevAgent Progress` and `Advance Sharnou Stack` were disabled successfully to prevent future ChatGPT-scheduled agent development. This is an automation-control change, not a claim about the agent's external implementation state.
 - Evidence classifications: REPOSITORY PRESENT / STATIC REVIEWED for current repository governance documents and PR/issue records; WINDOWS CI PASS only for the exact historical/candidate runs above; BLOCKED for the default-branch encoding gate; NOT RUN for compiler tests on current default HEAD and for native agent build/runtime in this run.
 - Next: no ChatGPT DevAgent task. Compiler-only activity must remain separate from the stopped agent track, must follow the actual-output qualification rule, and must not select or advance a milestone without inspected, exact-head evidence.
+
+
+## 2026-12-12 — DevAgent development reauthorized; portfolio and independent reviewer plan generated
+
+**Authorization reversal:** The user explicitly revoked the 2026-12-04 stop instruction and reauthorized SharnouDevAgent development for the Sharnou Compiler, Sharnou IDE and Sharnou Engine ecosystem. The prior stop instruction is superseded from this date. This authorizes scoped development work; it does not enable model-facing process execution or qualify/deploy an agent.
+
+**Current live repository snapshot**
+- Compiler default branch `Sharnou-Compiler`: `a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3`.
+- IDE default branch `main`: `ae596680806e7534feddd0889150874fb32fee49`.
+- Engine default branch `main`: `4102ae293b1e9fa2c44e271c3f3b4f425603e924`.
+- DevAgent is tracked as a subsystem in `Sharnou/Sharnou-Compiler`; no separate DevAgent repository was found in this repository discovery.
+- The portfolio architecture and resume requirements are proposed in `Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md`.
+- The machine-readable snapshot is `Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json`.
+- New independent reviewer submilestone: Compiler issue [#227](https://github.com/Sharnou/Sharnou-Compiler/issues/227), DGA-0.8R. It is GENERATED / NOT STARTED.
+
+**DevAgent implementation truth**
+- PR #7 remains a historical native test orchestrator, not an AI source-generating agent.
+- PR #18 remains an open draft process-broker foundation; current-head security acceptance is not established.
+- PR #24 remains an open draft ACL/journal recovery candidate; it is not security accepted.
+- PR #42 defines a graphics campaign contract only; it does not provide the autonomous runtime.
+- Sharnou-owned local inference, pinned model/tokenizer completion, durable worker journal/checkpoint, forced restart recovery, secure production broker, native GitHub/Actions adapter, native final DevAgent executable, and persistent Windows deployment are NOT QUALIFIED / NOT ESTABLISHED.
+- Model-facing process execution and autonomous GitHub writes remain DISABLED.
+
+**Next DevAgent dependency:** complete existing DGA-0.1R issue #124 as a read-only four-repository baseline and owner-reviewed decision register. DGA-0.2 through DGA-0.9 remain the existing planned sequence; do not generate duplicates. DGA-0.8R #227 is a focused reviewer qualification subgate.
+
+**Reviewer boundary:** reviewer implementation/model/process/storage/evidence tooling must be separately qualified. The reviewer is read-only and must not impersonate a human GitHub identity. #140 remains DEFER until actual reviewer qualification and a complete review of PR #141 plus the underlying raw source/binary evidence have been inspected and their admissibility adjudicated.
+
+**Engine boundary:** preserve the exact sequence #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76. #140 DEFER; #88 DEFER; #83 IN PROGRESS / NOT ACCEPTED; #223-#225 existing blockers; #89 BLOCKED / NOT STARTED; #76 BLOCKED. Do not start Engine A3, promote A2 or create speculative product binaries.
+
+**Change accounting for this session:** a dedicated branch `devagent/portfolio-reviewer-and-resume-plan-20261212` was created from the exact compiler default head above. Two new documentation artifacts were committed: the portfolio/reviewer plan and the machine-readable resume snapshot. No compiler, IDE, Engine or game source was changed. No workflow was dispatched, no Windows build/test was run, no native DevAgent was built/launched, and no runtime/restart result is claimed. Documentation changes use the repository's CI-skip directive; CI status for these commits is NOT RUN.
+
+**Resume instruction:** fetch this file, the portfolio JSON snapshot, the current repository refs and all referenced issues/PRs before resuming. Reconcile live remote status; do not trust snapshot statuses without refresh. The next eligible DevAgent task is DGA-0.1R #124 read-only completion and owner review.
