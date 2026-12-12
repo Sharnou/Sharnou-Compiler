@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "audit": "DGA-0.1R-2026-12-12-live-refresh",
+  "audit": "DGA-0.1R-2026-12-12-live-refresh-with-branches-releases-workflows",
   "mode": "READ_ONLY_OPEN_REMOTE_WORK_INVENTORY",
   "fetched_state": "complete",
   "repositories": [
@@ -2513,7 +2513,1068 @@
           "labels": [],
           "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/1"
         }
-      ]
+      ],
+      "branches": {
+        "default_branch": "Sharnou-Compiler",
+        "total_observed": 158,
+        "complete": true,
+        "rows": [
+          {
+            "name": "Sharnou-Compiler",
+            "commit_sha": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+            "protected": false
+          },
+          {
+            "name": "a4/a4-b-win64-runtime-20261212",
+            "commit_sha": "84732b0e0a5b58cdfda49fe216455fcfa64bcfcf",
+            "protected": false
+          },
+          {
+            "name": "a4/selective-typed-native-imports-20261212",
+            "commit_sha": "d6436064489b72dd973598776ac8b8d4b222b5bb",
+            "protected": false
+          },
+          {
+            "name": "audit/h4-e36-2-decoder-contract",
+            "commit_sha": "5438dab18ee7668595d1211842bc2e51820ad87f",
+            "protected": false
+          },
+          {
+            "name": "audit/h4-e36-3-corpus-plan",
+            "commit_sha": "287631824b3df3c7dde5ae11ea1d548cdaf8c6e0",
+            "protected": false
+          },
+          {
+            "name": "automation/compiler-release-database",
+            "commit_sha": "4f16c9426cd51ad3bdfe97e7f1691a8fa26e218f",
+            "protected": false
+          },
+          {
+            "name": "automation/m6-baseline-current-head-20261122",
+            "commit_sha": "135b7eec7bf13fc147756dfaeeb3f92eab57a250",
+            "protected": false
+          },
+          {
+            "name": "automation/milestone-7b-boolean-loop-return",
+            "commit_sha": "0b8dee87b699eabcaaac37f111686231fb29a82c",
+            "protected": false
+          },
+          {
+            "name": "automation/milestone-7c-explicit-primitives",
+            "commit_sha": "de4effe98d361eb5ee8c8fd0c293fc018c47c681",
+            "protected": false
+          },
+          {
+            "name": "automation/restore-m6-83-regression",
+            "commit_sha": "9dfe1bc09685a6f7deb9d29b5192b1aae0686039",
+            "protected": false
+          },
+          {
+            "name": "automation/sharnou-dev-agent-native",
+            "commit_sha": "ac3849800412b1208acb540ef090ffb3ac0455ca",
+            "protected": false
+          },
+          {
+            "name": "candidate/e3651-b1p21-integration",
+            "commit_sha": "10d1d055f155d079029adc1c1c85ed6327695aef",
+            "protected": false
+          },
+          {
+            "name": "devagent/portfolio-reviewer-and-resume-plan-20261212",
+            "commit_sha": "52d0296bafeb501ecf19a870a8445f5bb881f7e5",
+            "protected": false
+          },
+          {
+            "name": "devagent-abandoned-mutex-failclosed-20261126",
+            "commit_sha": "4e89729bee61f5cfaa43fa806d91a59500de96c3",
+            "protected": false
+          },
+          {
+            "name": "devagent-acl-transaction-recovery-20261126",
+            "commit_sha": "6344632746cd0666025a0beb0d31f4752d6480f6",
+            "protected": false
+          },
+          {
+            "name": "devagent-appcontainer-acl-output-20261126",
+            "commit_sha": "6a418b2b772d65406fef69914e5bb5721f0df9cd",
+            "protected": false
+          },
+          {
+            "name": "devagent-appcontainer-helper-hardening-20261126",
+            "commit_sha": "b551d5c7065861dd7fd5048b2bcce72434fd8493",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca1-2-canonical-iat-layout-20261130",
+            "commit_sha": "92cf8d9c50c09d2eb7f4eaeaa62bb9ed6ca6ac60",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca2-1-frontend-depth-guards-20261130",
+            "commit_sha": "59aa96906edbd4ba90c946fee931205529d3f984",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca2-frontend-depth-audit-20261130",
+            "commit_sha": "139a004b3ae2d0c331173741b219448b82a7a2d4",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca2-frontend-depth-fix-20261130",
+            "commit_sha": "573079bea53c9261650f723ae8b35cae2c065124",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca2-frontend-depth-repair-20261130",
+            "commit_sha": "139a004b3ae2d0c331173741b219448b82a7a2d4",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca3-u64-immediate-audit-20261130",
+            "commit_sha": "aaea8cc90c4644bc17b6259202a021753f308bd9",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca3-u64-immediate-fix-20261130",
+            "commit_sha": "d403db2946a68829c4b52087834bac4c9396d300",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca4-entrypoint-unwind-audit-20261130",
+            "commit_sha": "45e607dd93b2a03d62fc7a500fe0012be39e5c52",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca4-entrypoint-unwind-fix-20261130",
+            "commit_sha": "88400bb6c0a602994d98f0d90d7959495922a724",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca4-entrypoint-unwind-fix-r2-20261130",
+            "commit_sha": "c3b5b79c04778202f488d95b771e6d5b7ad106d5",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca4-imagebase-audit-20261130",
+            "commit_sha": "705c717689884b591f5c9b19840bfdc72c6fa9c7",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca4-imagebase-fix-20261130",
+            "commit_sha": "d56ec19bfe8857542958480ba32a449d0e4b5a2a",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca4-optional-header-audit-20261130",
+            "commit_sha": "9bf4789de9dd06284229bf6614bdb6218c277403",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca4-relocation-audit-20261130",
+            "commit_sha": "394169310fb1f44a3ae38f681d7998297c38d461",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca4-relocation-fix-20261130",
+            "commit_sha": "76df2427e798b215d7d20678d2f27ec3bfe7c05e",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca4-section-header-audit-20261130",
+            "commit_sha": "0be3d0af3d566df7a8117cf8aa1407bc3423137b",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca4-section-header-fix-20261130",
+            "commit_sha": "cf83080acc2a379f515bce41481d2bf67e8e0aff",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca5-output-transaction-fix-20261130",
+            "commit_sha": "7b79cfc709bfac37304c08fae8b4c9c4d3639500",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca211-module-loader-boundary-20261201",
+            "commit_sha": "54efbaa985ada82680b4e093e80f12eebf727a78",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca212-iterative-module-loader-20261201",
+            "commit_sha": "35707ffc6e69aeffea97b3c9d438f20b2e0757d6",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca410-section-table-audit-20261130",
+            "commit_sha": "c44fe0e0bf9fb4ae98fe0da8537f50af0500161f",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca491-pe-directory-verifier-repair-20261130",
+            "commit_sha": "2b0612277b6241e8d025a0205182a9cf216daaa7",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca492-rva-virtual-section-bounds-20261201",
+            "commit_sha": "12cd5d4e4390164dc31414cf2873be4de56dd639",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca493-certificate-table-tail-audit-20261201",
+            "commit_sha": "9737073b82fb140298e213edb4c209a1b0926021",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca493-import-descriptor-metadata-audit-20261201",
+            "commit_sha": "256f109b309898e34c12ed65fcd2e189b3f3d5f3",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca494-import-timestamp-policy-20261201",
+            "commit_sha": "581d9ae5bb83f49ffd3641b3cbe316ca869d2543",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca494-unbound-import-timestamp-policy-20261201",
+            "commit_sha": "5dae5d356a6c43c6a1b9df190a9c5fde35165545",
+            "protected": false
+          },
+          {
+            "name": "devagent-ca4941-evidence-report-correction-20261201",
+            "commit_sha": "30f09e11e6c9559af52bff9c44be8d26ee8d15d7",
+            "protected": false
+          },
+          {
+            "name": "devagent-compiler-audit-20261130",
+            "commit_sha": "4db49297b138dda470d8e295070bcfb8eda1245d",
+            "protected": false
+          },
+          {
+            "name": "devagent-compiler-output-transaction-audit-20261130",
+            "commit_sha": "084dde834f141c503f317c3715cc0b2c0e022907",
+            "protected": false
+          },
+          {
+            "name": "devagent-crashsafe-workspace-security-20261126",
+            "commit_sha": "3cefcd4dc9ecdd68dee137749a1dbd27f145e88c",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-artifact-qualification-20261128",
+            "commit_sha": "8dce995ac1494d041dd4fd196513c8896bfd8cdb",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-campaign-automation-20261128",
+            "commit_sha": "0475505f3d0876045f3a48fafec01380ca63766b",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-campaign-planner-20261128",
+            "commit_sha": "9db82798bd3e4f97f16cbfa74baee85687932ce1",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-h3-tls-interoperability-20261129",
+            "commit_sha": "34c710f6ae49dab1d6f9e665808c5d0d3f091dca",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-h4-0-abi-reconcile-20261129",
+            "commit_sha": "feec3c852de9127257008ffdda7ef9d5e0d0bfc1",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-h4-0b-abi-source-transplant-20261129",
+            "commit_sha": "50f2503a6fb0c368b60b6c76ae99808cf16f129f",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-h4-0c-signature-driven-marshalling-20261129",
+            "commit_sha": "185caf4c0d73e7caae93bdea1e688aa40baebb67",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-h4-0d-windows-os-unwind-20261129",
+            "commit_sha": "cdb29e72976a79a73792258ba636e004cfa0b8ec",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-h4-native-typed-imports-20261129",
+            "commit_sha": "ec37ef598fe1db88a80c53436f7ee11ede39442e",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-ip-pinned-https-20261129",
+            "commit_sha": "d27c325f79ba2abd1ca6c8ee5c835a779f81f400",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-local-inference-contract-20261128",
+            "commit_sha": "82bf0409ad2d32c4079b28f221838da24b0795b2",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-owned-web-search-20261129",
+            "commit_sha": "4fb3a7feec9dcbc5e04ebeab54e54ca987ce389a",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-readonly-github-adapter-20261128",
+            "commit_sha": "485481364d57153b16e340d7333a9bf6f4a94e0c",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-safetensors-reader-20261128",
+            "commit_sha": "15477f1ae69fc8e75c72850cce1e2aaf9f7b2828",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-task-journal-20261128",
+            "commit_sha": "dba4e402f49162c3bd4b71ad0f1b0e90cf144c0e",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-tokenizer-core-20261128",
+            "commit_sha": "77d56c801b69b4cfceb332bf7f7f2db894d3635b",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-tokenizer-pipeline-20261128",
+            "commit_sha": "6be9070510681cc0ccd71e18392a09fd71e531de",
+            "protected": false
+          },
+          {
+            "name": "devagent-gfx-web-provenance-20261128",
+            "commit_sha": "e25d9214697e36ca6d2b16cde68b1cdb675fcc72",
+            "protected": false
+          },
+          {
+            "name": "devagent-h4-d3-context-pointers-isolation-20261129",
+            "commit_sha": "a001cbd1f73ef88400ab2d1a1fe70e82104c02bf",
+            "protected": false
+          },
+          {
+            "name": "devagent-h4-d4-control-pc-conformance-20261129",
+            "commit_sha": "53c1d07c64aa4831dffe913d7820ddf02af15e66",
+            "protected": false
+          },
+          {
+            "name": "devagent-h4-d5-leaf-large-frame-20261129",
+            "commit_sha": "f830cbccb8ede41566bac9d4aa1ad582692819e9",
+            "protected": false
+          },
+          {
+            "name": "devagent-h4-e1-powershell-count-fix-20261129",
+            "commit_sha": "69e8513d5bd0549fcce8160f21f7e854bd2c39c9",
+            "protected": false
+          },
+          {
+            "name": "devagent-h4-e2-windows-real-archive-audit-20261129",
+            "commit_sha": "f18e7662d13ca36d394555dedf692877278a97ee",
+            "protected": false
+          },
+          {
+            "name": "devagent-h4-e3-1-pe-capture-20261130",
+            "commit_sha": "c1d5d0318b1ea43ac72549f9647d8365bc31ebc7",
+            "protected": false
+          },
+          {
+            "name": "devagent-h4-e3-2-import-layout-fix1-20261130",
+            "commit_sha": "db54343c486903c051d9e6aaf60555176489f2fb",
+            "protected": false
+          },
+          {
+            "name": "devagent-h4-e3-3-import-layout-root-cause-audit-20261201",
+            "commit_sha": "63e56aafc433e291a5432798a722f9e9263a0a1c",
+            "protected": false
+          },
+          {
+            "name": "devagent-h4-e3-m1m6-83-replay-20261129",
+            "commit_sha": "8f3c281eee24ccc9564216a31a70edb024020b99",
+            "protected": false
+          },
+          {
+            "name": "devagent-h4-e-baseline-provenance-20261129",
+            "commit_sha": "bfe73f4cedb59231e9814fc1bf21daff6ba3a17a",
+            "protected": false
+          },
+          {
+            "name": "devagent-peverifier-iat-fix-20261130",
+            "commit_sha": "3eb4ef8740c53cbffd2ddd8ebee63a6ad839f4fa",
+            "protected": false
+          },
+          {
+            "name": "devagent-sandbox-runtime-20261126",
+            "commit_sha": "23db9ca5712d369f0207168f0ff4c12a9c154f52",
+            "protected": false
+          },
+          {
+            "name": "devagent-sandbox-tool-order-diagnostics-20261126",
+            "commit_sha": "6fb58433013bcd8bcdbfba39459f2432a96bf4a5",
+            "protected": false
+          },
+          {
+            "name": "devagent-secure-process-broker-20261126",
+            "commit_sha": "ffd6dc9bd7ea086d01d79d89b7675629e41f6ada",
+            "protected": false
+          },
+          {
+            "name": "devagent-stage0-iat-array-layout-fix-20261130",
+            "commit_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
+            "protected": false
+          },
+          {
+            "name": "docs/windows-reverse-engineer-devagent-audit-20261124",
+            "commit_sha": "43d2447cdbadb6280fbcc3b190c666c07b97b352",
+            "protected": false
+          },
+          {
+            "name": "feature/string-null-observability-e35a-20261208",
+            "commit_sha": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+            "protected": false
+          },
+          {
+            "name": "fix/b7-codespaces-stage7a-runtime-gating",
+            "commit_sha": "7013224a116da310e10f9ce45dae906c9e5a228e",
+            "protected": false
+          },
+          {
+            "name": "fix/codespaces-stage7a-platform-aware-tests",
+            "commit_sha": "d78facdb6ed77d877ded81c4432d04ad9fae2369",
+            "protected": false
+          },
+          {
+            "name": "graphics-compiler-gfx01-architecture-20261128",
+            "commit_sha": "da35987afb7db46736b152bc6c249634a886e836",
+            "protected": false
+          },
+          {
+            "name": "graphics-compiler-gfx02-sgir-20261128",
+            "commit_sha": "d331970ab3fd463e3977aaba04fccd12bd523dad",
+            "protected": false
+          },
+          {
+            "name": "milestone7-abi-baseline-completion-20261126",
+            "commit_sha": "3272a095dd697541f7f3fd4d0a6636178028b8ca",
+            "protected": false
+          },
+          {
+            "name": "milestone-7a-control-flow",
+            "commit_sha": "42df62953657b909e81423f3cf9de91252abd1af",
+            "protected": false
+          },
+          {
+            "name": "nc/c3-2-2-c-rtlunwindex-bounded-transfer",
+            "commit_sha": "a71c2c1274e4c9be4fe73baffb9d42b51e572f4d",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-3-pe-unwind",
+            "commit_sha": "fa19a99a0ad81699e6c58b668aaec7b5d73b7b92",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-3-pe-unwind-spec",
+            "commit_sha": "b1ebfdbcc9a72ff7e2b9a05bf7897babc80740e5",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-3a-function-failure-ownership",
+            "commit_sha": "f9c2872cac206e7cf5ff30b87aca3cada939552f",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-3b-native-unwind-encoder",
+            "commit_sha": "e0b2de783e07d09fd65467ae4ec99ff211ec1532",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-3c-pe-exception-directory",
+            "commit_sha": "abb1aa8209777bdee47b8849efe66b8faba0549b",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-3d-independent-pe-unwind-verifier",
+            "commit_sha": "1a76ab07f47d59cf4ff42172cac4d856abba1b0f",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-3e-windows-os-unwind-qualification",
+            "commit_sha": "723ba27c613574001fed5704d1a8a88436db77f0",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-3f-unwind-integration-acceptance",
+            "commit_sha": "0fdd5cebba09e03d7a756139cb217ea30ca7b69b",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4-cpuid-wire-abi",
+            "commit_sha": "9dc014fddd43a48679c45aa55429393ae4359aaf",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4a-windows-seh-architecture",
+            "commit_sha": "08613f9eced7229d7c6a4caf68aaa546e0f31b4c",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4b-1-eh-uh-encoder-integration",
+            "commit_sha": "907611cc262c7d1ff8313c3e8e7848d9cf76ca16",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4b-2-shar-eh-data-serializer",
+            "commit_sha": "347ac15460654a6bd573f8b371d476d0c25de230",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4b-3-independent-seh-data-verifier",
+            "commit_sha": "b50ca4b8202838e0207bc98609af579d7974e9df",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4b-4-windows-rtlvirtualunwind-qualification",
+            "commit_sha": "0458c4d8ae2fa0df10815b0062b45519cd368e59",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-1-native-personality-abi",
+            "commit_sha": "0458c4d8ae2fa0df10815b0062b45519cd368e59",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-1-native-seh-personality",
+            "commit_sha": "3e7d0217ab40f48404d91a00fcd04c31c10c0e01",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-2-native-dispatch-invocation",
+            "commit_sha": "cb2ad5381a5bfd53ab6ecfefac06f77c85867c50",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-2-through-4g-roadmap",
+            "commit_sha": "c39548daab1d57e84ad157596f615a19e95a9782",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-2a-personality-leaf-handler",
+            "commit_sha": "3f3112b69435d232c84e55b25928dd5063d5de3b",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-2b1-raiseexception-emission",
+            "commit_sha": "919da63871f9488ded209f118f7c86f676d6a564",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-2b1-raiseexception-import",
+            "commit_sha": "4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-2b2-windows-raiseexception-debug",
+            "commit_sha": "e470b328eb84291dd2ed33f52f0074045c2f9dec",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-2b2-windows-raiseexception-debug-r2",
+            "commit_sha": "e124473d9d7402dd977ce30bf5192c56f3125cbd",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-2b-raise-exception-import",
+            "commit_sha": "595660127e701a2b7ccf8283ca297c3722041731",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-2b-raiseexception-import",
+            "commit_sha": "3f3112b69435d232c84e55b25928dd5063d5de3b",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-2c-windows-handler-entry-int3",
+            "commit_sha": "2035d416bc5997175ad9a6f126fd1832d0db5dd9",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-1-catch-scope-selection",
+            "commit_sha": "5a7bf45c601f0f3895942fa6adc0bb8d671fb774",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-1-catch-scope-selection-diag",
+            "commit_sha": "6ead3946456b80119cb6694f724c7852bc607c43",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-2-2-b-callback-helper-abi",
+            "commit_sha": "b832901842269240d193aaad69817c164109a597",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-2-2-os-mediated-catch-transfer",
+            "commit_sha": "f13e39bbc45b272ff319cdba20853cae8811b5b2",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-2-2-os-mediated-transfer",
+            "commit_sha": "b832901842269240d193aaad69817c164109a597",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-2-2-rtlunwindex-isolated-transfer-spec",
+            "commit_sha": "dd06f39ab776c04c189bae6fe22c847bd0f6a248",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-2-2b3-callback-helper-abi",
+            "commit_sha": "335c54bf0c5bc8792beed713e9a3f1449e504c2e",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-2-2b4-rtlunwindex-staging",
+            "commit_sha": "915589058e850266659d2695d86c97905d85af63",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-2-2b5-unwind-ownership",
+            "commit_sha": "0883ac18dc27f0c337446ed82a791ad813b4ace6",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-2-2b6-independent-raw-pe-verifier",
+            "commit_sha": "b63e320572f010856dd3a1c865fbaaad8dfaedb6",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-2-2b7-live-windows-observation",
+            "commit_sha": "5c7d5bc1f58a994683ce8e54423085fdee5dfc99",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-2-2b-nonleaf-callback-helper-abi",
+            "commit_sha": "d34bfd9ee72ed87a35cf91a05e428ec13b61fe19",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-2-os-mediated-catch-transfer",
+            "commit_sha": "f13e39bbc45b272ff319cdba20853cae8811b5b2",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-2-qualification-base",
+            "commit_sha": "4d7474c0a98aebb491b792b40e9369a629dd238d",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-4c-3-os-mediated-catch-unwind",
+            "commit_sha": "db0732c287f7739007eaa447ae27bef44b52fe9f",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-5-cpuid-emitter-fixture",
+            "commit_sha": "dfa5e2d635b7ca0fccd60c2703d8c056dd6b5117",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-6-cpuid-go-no-go-review",
+            "commit_sha": "563848c06a60001cfdf235e7fb83b037e92f4dda",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3b-follow-on-roadmap",
+            "commit_sha": "f70c712f712b2fe2454c51b6f129b002e0eb3939",
+            "protected": false
+          },
+          {
+            "name": "nc/nc-3c-processor-group-api",
+            "commit_sha": "23ab9412b084d9eba30813010811f96746ecf665",
+            "protected": false
+          },
+          {
+            "name": "nc3a/processor-contract-validation",
+            "commit_sha": "75b3e84c7780c383a3ebead2ee20fb805df1b4b0",
+            "protected": false
+          },
+          {
+            "name": "nc3b/readiness-audit",
+            "commit_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-crash-safe-execution-lifecycle-20261127",
+            "commit_sha": "adab3f6234bf60d2e75482a1a51ed2d0f025a413",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-identity-profile-qualification-20261127",
+            "commit_sha": "33c86d755e4a314520f00980d38f726d9606262c",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r1-journal-evidence-20261127",
+            "commit_sha": "afb39e1a50a4b74afb8c6f24ff2276526f1f6c36",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r2-unique-profile-journal-20261127",
+            "commit_sha": "afb39e1a50a4b74afb8c6f24ff2276526f1f6c36",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r3-native-per-execution-profile-20261127",
+            "commit_sha": "5be8faf1af2440accdb432862ee38a0a1b17ad5c",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r4-signed-journal-qualification-20261127",
+            "commit_sha": "b0d3ff96deadd04072d7f63ccb4b2c85b42a5c15",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r5-1-native-scm-host-20261127",
+            "commit_sha": "3b62b9fc63ee387d28c48834ea4dc3877a60ef1f",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r5-1a-pe-relocations-20261127",
+            "commit_sha": "2583faec76d5e469962756d17d2ffabecd6fcd98",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r5-1b-win64-callback-abi-20261127",
+            "commit_sha": "beb7f47989b1180dcc83c916422cee5123ce58d2",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r5-1b-win64-callback-abi-r2-20261127",
+            "commit_sha": "ab00219f1aa9783c148035b754eebce7269f6fbb",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r5-1c-native-scm-host-20261128",
+            "commit_sha": "502fdab9c4f957d110a9664bf22f27844b3dcd3d",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r5-1c-native-scm-service-20261127",
+            "commit_sha": "ab00219f1aa9783c148035b754eebce7269f6fbb",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r5-1d-scm-lifecycle-20261128",
+            "commit_sha": "48b9dfc1f1897ed7b950e05f27f5257485746251",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r5-2-3-service-identity-ipc-design-20261127",
+            "commit_sha": "426a0a79905e47ae2dec32fabe856feb12a28847",
+            "protected": false
+          },
+          {
+            "name": "phase-2b8-r5-authority-service-protocol-20261127",
+            "commit_sha": "37db61d6cf441b969d3aae66d96c8466726d19f4",
+            "protected": false
+          },
+          {
+            "name": "probe/e3651-workflow-permission",
+            "commit_sha": "7466c55e759d7f3012f79090160d363e9bcdcbe7",
+            "protected": false
+          },
+          {
+            "name": "rea6/checked-span-read-at-20261208",
+            "commit_sha": "2ab1ff8b90d4329e3b784ea023d3b3f8179e4794",
+            "protected": false
+          },
+          {
+            "name": "repair/m7a-collections-branch-regression-20261125",
+            "commit_sha": "13fc1835d54a8d64370832183d68c617ec528613",
+            "protected": false
+          },
+          {
+            "name": "repair/m7a-x64-stack-probe-unwind-20261125",
+            "commit_sha": "2b5e293a053b82925ddac4d07668114323f7fa08",
+            "protected": false
+          },
+          {
+            "name": "roadmap/compiler-stack",
+            "commit_sha": "c80828005c069956dca4ab3b045adc8afcce397b",
+            "protected": false
+          },
+          {
+            "name": "staging/e3651-b1p21-integrated-qualification",
+            "commit_sha": "a44ca022e4becce1ef62798f295df3116d480a19",
+            "protected": false
+          }
+        ]
+      },
+      "releases": {
+        "first_page_count": 1,
+        "complete": true,
+        "rows": [
+          {
+            "id": 432623815,
+            "tag_name": "v0.2.0-R25-R4",
+            "name": "Sharnou Compiler v0.2.0-R25-R4",
+            "draft": false,
+            "prerelease": false,
+            "published_at": "2026-11-03T11:45:29Z",
+            "target_commitish": "Sharnou-Compiler",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/releases/tag/v0.2.0-R25-R4"
+          }
+        ]
+      },
+      "default_branch_workflow_runs": {
+        "branch": "Sharnou-Compiler",
+        "returned_count": 20,
+        "page_size": 20,
+        "latest": [
+          {
+            "id": 47584529189,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+            "created_at": "2026-12-05T23:50:13Z",
+            "updated_at": "2026-12-05T23:50:32Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47584529189"
+          },
+          {
+            "id": 47280389958,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "19437e65e5a42a1fdb197eb410c62c009cc6477c",
+            "created_at": "2026-12-04T06:19:14Z",
+            "updated_at": "2026-12-04T06:19:31Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47280389958"
+          },
+          {
+            "id": 47074794597,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "6291962223944ff236d3b2f0f7bb072eab9d3c4f",
+            "created_at": "2026-12-03T09:18:57Z",
+            "updated_at": "2026-12-03T09:19:17Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47074794597"
+          },
+          {
+            "id": 47074722804,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "de363b657990843e2561e0deeace8ad97f954742",
+            "created_at": "2026-12-03T09:18:30Z",
+            "updated_at": "2026-12-03T09:18:49Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47074722804"
+          },
+          {
+            "id": 47052272376,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "c2f32c660e0427f9457f6283d470c426b2d32143",
+            "created_at": "2026-12-03T06:43:51Z",
+            "updated_at": "2026-12-03T06:44:10Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47052272376"
+          },
+          {
+            "id": 47052234572,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "1d555c6e86fbdfc2866049b1ec9aa528e8509bdc",
+            "created_at": "2026-12-03T06:43:34Z",
+            "updated_at": "2026-12-03T06:43:49Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47052234572"
+          },
+          {
+            "id": 46828885142,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "0204cdb41d9b5c05e8cb413c9b36c843b21d9d24",
+            "created_at": "2026-12-02T06:58:42Z",
+            "updated_at": "2026-12-02T06:59:00Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46828885142"
+          },
+          {
+            "id": 46828715331,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "1ae009579d54d882208436f1226165bc2d4ec91f",
+            "created_at": "2026-12-02T06:57:23Z",
+            "updated_at": "2026-12-02T06:57:39Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46828715331"
+          },
+          {
+            "id": 46594343941,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "4b0a4c235622cde49216309138b97360b7d056f8",
+            "created_at": "2026-12-01T06:56:23Z",
+            "updated_at": "2026-12-01T06:56:39Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46594343941"
+          },
+          {
+            "id": 46594244555,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "b1cb852410a78306809d454427be1af4544c7928",
+            "created_at": "2026-12-01T06:55:38Z",
+            "updated_at": "2026-12-01T06:55:54Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46594244555"
+          },
+          {
+            "id": 46591795040,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "3a8f549a3013f706e7b12932a5f4435004c7c4b6",
+            "created_at": "2026-12-01T06:36:47Z",
+            "updated_at": "2026-12-01T06:37:02Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46591795040"
+          },
+          {
+            "id": 46591528021,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "fdff3cb406b6244349e069bdc03651e8cc87363e",
+            "created_at": "2026-12-01T06:34:42Z",
+            "updated_at": "2026-12-01T06:35:03Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46591528021"
+          },
+          {
+            "id": 46366900353,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "66f44eaa354df93e373b02d81ccced002b3ec56a",
+            "created_at": "2026-11-30T06:31:08Z",
+            "updated_at": "2026-11-30T06:31:40Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46366900353"
+          },
+          {
+            "id": 46235884455,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "0a1f8c3ad0f989d7ad0e90c50479d87f27135944",
+            "created_at": "2026-11-29T06:58:57Z",
+            "updated_at": "2026-11-29T06:59:18Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46235884455"
+          },
+          {
+            "id": 46235881623,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "ebcf1495040df582f42507e13e0805a086b716aa",
+            "created_at": "2026-11-29T06:58:54Z",
+            "updated_at": "2026-11-29T06:59:15Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46235881623"
+          },
+          {
+            "id": 46118916275,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "36b07383cb0ee1996298724202454eb8aec57d98",
+            "created_at": "2026-11-28T06:56:42Z",
+            "updated_at": "2026-11-28T06:57:04Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46118916275"
+          },
+          {
+            "id": 46118792816,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "2e4294c9170df2d8a45bfba63d75604036c2c85e",
+            "created_at": "2026-11-28T06:55:01Z",
+            "updated_at": "2026-11-28T06:55:27Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46118792816"
+          },
+          {
+            "id": 46118769818,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "5ba9f52d76d5f545d1a40cef70ab377f3dfcd654",
+            "created_at": "2026-11-28T06:54:41Z",
+            "updated_at": "2026-11-28T06:55:01Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46118769818"
+          },
+          {
+            "id": 45963690266,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "0d72e58940d2fe295da4539eea2cf4f98a77ec48",
+            "created_at": "2026-11-27T08:10:51Z",
+            "updated_at": "2026-11-27T08:11:08Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/45963690266"
+          },
+          {
+            "id": 45959814846,
+            "name": "Sharnou Compiler Stage 7A",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "Sharnou-Compiler",
+            "head_sha": "d71855e3debb3c177e67c8cf5cc77399e106c52d",
+            "created_at": "2026-11-27T07:38:07Z",
+            "updated_at": "2026-11-27T07:38:29Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/45959814846"
+          }
+        ]
+      },
+      "pull_request_divergence_note": "Each PR base_ref/base_sha and head_ref/head_sha is recorded. Ahead/behind commit counts were not computed for every PR; do not infer ancestry or mergeability from branch names."
     },
     {
       "repo": "Sharnou/Sharnou-IDE",
@@ -2586,7 +3647,297 @@
           "labels": [],
           "html_url": "https://github.com/Sharnou/Sharnou-IDE/issues/4"
         }
-      ]
+      ],
+      "branches": {
+        "default_branch": "main",
+        "total_observed": 6,
+        "complete": true,
+        "rows": [
+          {
+            "name": "audit/sies-ide-0-1-20261209",
+            "commit_sha": "647ecb1927c8607b504680dfbba976d1854bce8b",
+            "protected": false
+          },
+          {
+            "name": "automation/pin-r26-compiler",
+            "commit_sha": "8b361af27eecb5e6214f4fcc62c67d5c7241466a",
+            "protected": false
+          },
+          {
+            "name": "docs/optional-authoring-client-contract",
+            "commit_sha": "a14c1dce6ebc538da8028b984cf13bf497f6e24b",
+            "protected": false
+          },
+          {
+            "name": "feature/native-sharnou-compiler-bridge",
+            "commit_sha": "c4c96530d0d5e9b65c86aff16485a5fde44c8509",
+            "protected": false
+          },
+          {
+            "name": "main",
+            "commit_sha": "ae596680806e7534feddd0889150874fb32fee49",
+            "protected": false
+          },
+          {
+            "name": "roadmap/ide-production-roadmap",
+            "commit_sha": "8901226ea82bd74e7520054df7ca059338ce3100",
+            "protected": false
+          }
+        ]
+      },
+      "releases": {
+        "first_page_count": 0,
+        "complete": true,
+        "rows": []
+      },
+      "default_branch_workflow_runs": {
+        "branch": "main",
+        "returned_count": 20,
+        "page_size": 20,
+        "latest": [
+          {
+            "id": 44575026417,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "ae596680806e7534feddd0889150874fb32fee49",
+            "created_at": "2026-11-19T17:14:32Z",
+            "updated_at": "2026-11-20T17:56:26Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/44575026417"
+          },
+          {
+            "id": 44574788252,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "b5da1dd64564403d0e77ef01a805ad909449667e",
+            "created_at": "2026-11-19T17:13:13Z",
+            "updated_at": "2026-11-19T17:13:45Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/44574788252"
+          },
+          {
+            "id": 44177232383,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "c1ee5637a7092dd563b96402ed029d3b92fa08a6",
+            "created_at": "2026-11-17T21:11:44Z",
+            "updated_at": "2026-11-17T21:12:14Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/44177232383"
+          },
+          {
+            "id": 44177191017,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "f8416f1cf8347292444c7374e880e9944a1fb493",
+            "created_at": "2026-11-17T21:11:31Z",
+            "updated_at": "2026-11-17T21:11:51Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/44177191017"
+          },
+          {
+            "id": 44176285160,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "231f8a9636377f00d289c57101d31597c58feffd",
+            "created_at": "2026-11-17T21:06:22Z",
+            "updated_at": "2026-11-17T21:06:51Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/44176285160"
+          },
+          {
+            "id": 44173927808,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "88286b7c73d6f1e7360267d5c5df97a5120d5be1",
+            "created_at": "2026-11-17T20:52:51Z",
+            "updated_at": "2026-11-17T20:53:08Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/44173927808"
+          },
+          {
+            "id": 44173921848,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "b31cca2dfd7ea9e5679935dd64be7b62a4970f1e",
+            "created_at": "2026-11-17T20:52:49Z",
+            "updated_at": "2026-11-17T20:53:09Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/44173921848"
+          },
+          {
+            "id": 44173527697,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "f450c9a6e82b1eb8575d7bebb1d5e64e696e6f1d",
+            "created_at": "2026-11-17T20:50:32Z",
+            "updated_at": "2026-11-17T20:50:50Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/44173527697"
+          },
+          {
+            "id": 44173520465,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "4e1b024dfbffa55bea368dfecbe281609e6ba0dd",
+            "created_at": "2026-11-17T20:50:29Z",
+            "updated_at": "2026-11-17T20:50:47Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/44173520465"
+          },
+          {
+            "id": 44173516040,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "d694d6aa5a57f13840788cfab55c011c2b94b4f0",
+            "created_at": "2026-11-17T20:50:27Z",
+            "updated_at": "2026-11-17T20:50:46Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/44173516040"
+          },
+          {
+            "id": 44173506397,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "6ca1984c1111c384d32322cf375fbbccef52b31a",
+            "created_at": "2026-11-17T20:50:24Z",
+            "updated_at": "2026-11-17T20:50:43Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/44173506397"
+          },
+          {
+            "id": 42561157510,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "ad1eb691d235a6f15fa80ae9c3e8a15e397ba2b3",
+            "created_at": "2026-11-09T04:19:13Z",
+            "updated_at": "2026-11-09T04:19:30Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/42561157510"
+          },
+          {
+            "id": 42403747053,
+            "name": "Sharnou IDE Policy",
+            "event": "workflow_dispatch",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "accd5f9a7f7747a142e0037be67ac49318e82175",
+            "created_at": "2026-11-07T18:56:22Z",
+            "updated_at": "2026-11-07T18:56:39Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/42403747053"
+          },
+          {
+            "id": 42400808993,
+            "name": "Sharnou IDE Policy",
+            "event": "workflow_dispatch",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "accd5f9a7f7747a142e0037be67ac49318e82175",
+            "created_at": "2026-11-07T18:20:37Z",
+            "updated_at": "2026-11-07T18:48:02Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/42400808993"
+          },
+          {
+            "id": 42400554960,
+            "name": "Sharnou IDE Policy",
+            "event": "workflow_dispatch",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "accd5f9a7f7747a142e0037be67ac49318e82175",
+            "created_at": "2026-11-07T18:17:37Z",
+            "updated_at": "2026-11-07T18:20:03Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/42400554960"
+          },
+          {
+            "id": 42396834196,
+            "name": "Sharnou IDE Policy",
+            "event": "workflow_dispatch",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "accd5f9a7f7747a142e0037be67ac49318e82175",
+            "created_at": "2026-11-07T17:32:41Z",
+            "updated_at": "2026-11-07T18:15:04Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/42396834196"
+          },
+          {
+            "id": 36352026455,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "accd5f9a7f7747a142e0037be67ac49318e82175",
+            "created_at": "2026-09-27T21:31:12Z",
+            "updated_at": "2026-10-20T23:07:09Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/36352026455"
+          },
+          {
+            "id": 36352014483,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "4809945ea10b5f086dacd7f45783617837e56610",
+            "created_at": "2026-09-27T21:31:01Z",
+            "updated_at": "2026-09-27T21:31:18Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/36352014483"
+          },
+          {
+            "id": 36352009572,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "8993f4b60422c6f5e1e55c51eed35b332d5ff19d",
+            "created_at": "2026-09-27T21:30:57Z",
+            "updated_at": "2026-09-27T21:31:23Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/36352009572"
+          },
+          {
+            "id": 36352006196,
+            "name": "Sharnou IDE Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "7554c42a3aadb0706952424773a65463e31e39b4",
+            "created_at": "2026-09-27T21:30:54Z",
+            "updated_at": "2026-09-27T21:31:13Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/36352006196"
+          }
+        ]
+      },
+      "pull_request_divergence_note": "Each PR base_ref/base_sha and head_ref/head_sha is recorded. Ahead/behind commit counts were not computed for every PR; do not infer ancestry or mergeability from branch names."
     },
     {
       "repo": "Sharnou/Sharnou-Engine",
@@ -3344,7 +4695,547 @@
           "labels": [],
           "html_url": "https://github.com/Sharnou/Sharnou-Engine/issues/3"
         }
-      ]
+      ],
+      "branches": {
+        "default_branch": "main",
+        "total_observed": 56,
+        "complete": true,
+        "rows": [
+          {
+            "name": "analysis/rea6-2-0a-dxbc-container-20261210",
+            "commit_sha": "0c2196176b0d85e4d3d68d5ee86feea78a2971a0",
+            "protected": false
+          },
+          {
+            "name": "analysis/rea6-2-0b-rdef-reflection-20261210",
+            "commit_sha": "e3669f43966c5e7eea21768c9105572dd9737057",
+            "protected": false
+          },
+          {
+            "name": "automation/pin-r26-compiler",
+            "commit_sha": "4ae6fb066bff630f9eef1138dc07d5dca549d92b",
+            "protected": false
+          },
+          {
+            "name": "build/e0-1-interactive-window-fix",
+            "commit_sha": "ed4ff70f75abc692297ac1eeeef44c976d95c195",
+            "protected": false
+          },
+          {
+            "name": "build/e0-2-indexed-triangle-and-window-close",
+            "commit_sha": "176ed5e9c6d38732210397c38af83337eae38f74",
+            "protected": false
+          },
+          {
+            "name": "build/e0-3-native-window-proc-close-input",
+            "commit_sha": "79fda40f8b2e5f2bff19a3b3b2974698c9bd6c2a",
+            "protected": false
+          },
+          {
+            "name": "build/e0-4-runtime-boundary-audit",
+            "commit_sha": "66848586b2cee05da0b053502875c70721146b2e",
+            "protected": false
+          },
+          {
+            "name": "build/native-indexed-triangle-e2-1",
+            "commit_sha": "d4e36d9b6e76694d5be22b4adbe1199613c7d11b",
+            "protected": false
+          },
+          {
+            "name": "build/native-sharnou-pipeline-e0-1",
+            "commit_sha": "0b913d5ffe49eb8b56eafd90ab8832a8c8808e9c",
+            "protected": false
+          },
+          {
+            "name": "design/dg-0.2c1-rea5-shader-compiler-20261208",
+            "commit_sha": "d96ecb90edd39ff29c4d3e99a498ae43d0132bb0",
+            "protected": false
+          },
+          {
+            "name": "docs/direct-engine-optional-ide-contract",
+            "commit_sha": "de98143537f9a54a4345f1cd428a8d1b089b32b9",
+            "protected": false
+          },
+          {
+            "name": "e4/rea6-1b2-e4-a-20261210",
+            "commit_sha": "99046ecb4c6e86d9d9b8ea3f0de780b0f9f82891",
+            "protected": false
+          },
+          {
+            "name": "e4/rea6-1b2-e4-b-20261210",
+            "commit_sha": "3a8414aee983ad6f46698337e92d42757c3457ae",
+            "protected": false
+          },
+          {
+            "name": "e4/rea6-1b2-e4-c-20261210",
+            "commit_sha": "f404e69a84030876c88d94e601a4d1c4a7359e60",
+            "protected": false
+          },
+          {
+            "name": "evidence/dg-0.2c.1-a1-product-intent-20261207",
+            "commit_sha": "eafd646bb77d516779d2e77723e051e70ed988de",
+            "protected": false
+          },
+          {
+            "name": "evidence/dg-0.2c.1-rea1-binding-20261208",
+            "commit_sha": "a1dc7e25d97e6a4325c38327dbf18ad946ca2c93",
+            "protected": false
+          },
+          {
+            "name": "evidence/dg-0.2c.1-rea2-static-pe-20261208",
+            "commit_sha": "afb70d56ecc57744b22c6232d673ba5f2bb7f4e1",
+            "protected": false
+          },
+          {
+            "name": "evidence/dg-0.2c.1-rea3-abi-20261208",
+            "commit_sha": "20fe676ea7f733a6e7013eab5f5277fb29c2627e",
+            "protected": false
+          },
+          {
+            "name": "evidence/dg-0.2c1-rea4-runtime-20261208",
+            "commit_sha": "3e7c2fc11ee843fad0f6191250d4fcb23b4fa4c4",
+            "protected": false
+          },
+          {
+            "name": "fix/rea6-1b2-e3-aggregate-parser-closure-20261210",
+            "commit_sha": "8913099892c2e88aeb18813b726f5a2a7f5990b6",
+            "protected": false
+          },
+          {
+            "name": "fix/rea6-2-0b-review-manifest-closure-20261211",
+            "commit_sha": "0d5baea368f5618fde9deb487fd25eca3c7b6b82",
+            "protected": false
+          },
+          {
+            "name": "fix/runtime-architecture-truth-20261212",
+            "commit_sha": "5571ae97d16729faecb19c90a8d931c42b42b877",
+            "protected": false
+          },
+          {
+            "name": "gfx/gfx-0-1-b-baseline-evidence-20261211",
+            "commit_sha": "4f5b600544fb817d98624a80576567f59b2d12cd",
+            "protected": false
+          },
+          {
+            "name": "gfx/gfx-0-1c1-authored-fixture",
+            "commit_sha": "66867d56df21d6e4570a23cee0e968da320b783a",
+            "protected": false
+          },
+          {
+            "name": "gfx/gfx-0-1c2-authored-materials",
+            "commit_sha": "aaea3ff1c420e2e0aaaf2c4feb4df6cffbad8ef3",
+            "protected": false
+          },
+          {
+            "name": "gfx-0-1b-a1-d3d11-solid-clear-20261211",
+            "commit_sha": "6c2f82c92a96a23e23e81556e6bcb638f3511f48",
+            "protected": false
+          },
+          {
+            "name": "gfx-0-1b-b2-native-host-runtime-20261212",
+            "commit_sha": "53ea79630ef5da03d98957531631b2bcf31b3a69",
+            "protected": false
+          },
+          {
+            "name": "gfx-0-1b-b3-stage0-builtin-conformance-20261212",
+            "commit_sha": "a0322c50df8b158f25bb810f72120e617f7060b2",
+            "protected": false
+          },
+          {
+            "name": "gfx-0-1f-fixture-contract-candidate-20261211",
+            "commit_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+            "protected": false
+          },
+          {
+            "name": "implementation/dg-0.2c1-rea6-1b2-byte-lexer-20261208",
+            "commit_sha": "ca066252849ae84deea8b91d275ce930aad3fca2",
+            "protected": false
+          },
+          {
+            "name": "implementation/dg-0.2c1-rea6-shader-compiler-20261208",
+            "commit_sha": "677c292d0190577133df1aa86edbaf4079fe13fe",
+            "protected": false
+          },
+          {
+            "name": "implementation/rea6-0-e4-baseline-20261210",
+            "commit_sha": "dc637a9f8c2642003f5dc769a9a16cfbf390ccd7",
+            "protected": false
+          },
+          {
+            "name": "implementation/rea6-1b2-e4-a-20261210",
+            "commit_sha": "c5e7d89c0f6c4e387aaf68cefbeda19162ff5768",
+            "protected": false
+          },
+          {
+            "name": "main",
+            "commit_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+            "protected": false
+          },
+          {
+            "name": "qualification/dg-0-2c1-rea6-1b2-e3-5d-aggregate-20261209",
+            "commit_sha": "a65d6308f27fd5cf06a7bbd34fa812b4f8591458",
+            "protected": false
+          },
+          {
+            "name": "qualification/dg-0.2c1-rea6-1b1-host-feasibility-20261208",
+            "commit_sha": "474423f282c155122dbc05d1f783cd86ea9bf74f",
+            "protected": false
+          },
+          {
+            "name": "qualification/rea6-1b2-e3-aggregate-20261209",
+            "commit_sha": "d2f97235ee03425ac6832c0922174895a9acc259",
+            "protected": false
+          },
+          {
+            "name": "qualification/rea6-1b2-e4-gate-20261210",
+            "commit_sha": "03a1e4de1a99d2a92bbc8ebb5815cf3712bd5ddd",
+            "protected": false
+          },
+          {
+            "name": "rea6-1b3-b3-0-69-reconciliation-20261210",
+            "commit_sha": "ed5ded0d25534433ee742932fddd0f281e1805b9",
+            "protected": false
+          },
+          {
+            "name": "rea6-1b3-b3-0-reverse-engineering-20261211",
+            "commit_sha": "a8d7d800b8d9635f8aef335c91c97372445edd8a",
+            "protected": false
+          },
+          {
+            "name": "rea6-1b3-b3-a1-native-envelope-20261211",
+            "commit_sha": "be6095813fe9002d6efc7aa141d0ea2dd316e0a1",
+            "protected": false
+          },
+          {
+            "name": "rea6-1b3-b3-a2-macro-source-20261211",
+            "commit_sha": "65a61469a1019a4a715fe8422b5bb9223db41d67",
+            "protected": false
+          },
+          {
+            "name": "rea6-1b3-b3-a3-conditional-projection-20261211",
+            "commit_sha": "93212b63a1645c6dea1199e3a350d512874050a4",
+            "protected": false
+          },
+          {
+            "name": "rea6-1b3-b3-a4-lexer-integration-20261211",
+            "commit_sha": "b3869d13ccc4540a584b08f784fcd030782d219d",
+            "protected": false
+          },
+          {
+            "name": "rea6-1b3-b3-a5-exact-head-qualification-20261211",
+            "commit_sha": "4b570a462543dcee3f16287219236727e4b2c5ff",
+            "protected": false
+          },
+          {
+            "name": "rea6-1b3-b3-b-independent-review-20261211",
+            "commit_sha": "998969aad3515ef7df32b1eb5ca7970912f74c0b",
+            "protected": false
+          },
+          {
+            "name": "rea6-1b3-b3-c-exact-head-reconciliation-20261211",
+            "commit_sha": "a3576f53852c61975797fdb8c4cdf3e4bd18a934",
+            "protected": false
+          },
+          {
+            "name": "rea6-2-0c-a-shex-inventory-20261211",
+            "commit_sha": "b782a121f4e6c77fa27121caa2a11ff0c25f1124",
+            "protected": false
+          },
+          {
+            "name": "rea6-2-0c-b1-observed-operand-matrix-20261211",
+            "commit_sha": "23b5f85d76bf85466e2f7a4c0d2874863852fb2e",
+            "protected": false
+          },
+          {
+            "name": "rea6-2-0c-b1-observed-operand-matrix-r2-20261211",
+            "commit_sha": "954edacd99f9d72d5986d15b856fd6d1aa905a8d",
+            "protected": false
+          },
+          {
+            "name": "review/gfx-0-1b-a2r-second-method-20261212",
+            "commit_sha": "4043432c2225981ab6b1d1f310e33d95f6c04e25",
+            "protected": false
+          },
+          {
+            "name": "roadmap/engine-production-roadmap",
+            "commit_sha": "78242c74abbfebc3a6ab639491f673d886558c30",
+            "protected": false
+          },
+          {
+            "name": "specification/dg-0.2c1-rea6-1-hlsl-front-end-20261208",
+            "commit_sha": "4f9da4f6d8764bb51f3ec5fe31350a9afbc51805",
+            "protected": false
+          },
+          {
+            "name": "specification/dg-0.2c1-rea6-1b2-byte-lexer-20261208",
+            "commit_sha": "7fd57b35193b8eb9fd19371ca9c2d4adb375434e",
+            "protected": false
+          },
+          {
+            "name": "work/issue-88-a2-source-audit",
+            "commit_sha": "3eef1ae4b835f78510bf23fc973e2203266d59b5",
+            "protected": false
+          },
+          {
+            "name": "work/issue-119-product-contract",
+            "commit_sha": "15186d48e49de58224c8921d16fc939ef3e38e92",
+            "protected": false
+          }
+        ]
+      },
+      "releases": {
+        "first_page_count": 0,
+        "complete": true,
+        "rows": []
+      },
+      "default_branch_workflow_runs": {
+        "branch": "main",
+        "returned_count": 20,
+        "page_size": 20,
+        "latest": [
+          {
+            "id": 48676429092,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+            "created_at": "2026-12-10T23:52:06Z",
+            "updated_at": "2026-12-10T23:52:21Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/48676429092"
+          },
+          {
+            "id": 47875694012,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "0fe92007241056f2728dcbb6d3b6f8ffe2a6bf1e",
+            "created_at": "2026-12-07T17:11:22Z",
+            "updated_at": "2026-12-07T17:11:36Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/47875694012"
+          },
+          {
+            "id": 47875640109,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "5b0c96dc9df36a0d320d839e2222e01d8106b622",
+            "created_at": "2026-12-07T17:11:06Z",
+            "updated_at": "2026-12-07T17:11:21Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/47875640109"
+          },
+          {
+            "id": 47869277353,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "c4012c2ef598bb913447313d4fee9d1bf74062e1",
+            "created_at": "2026-12-07T16:40:04Z",
+            "updated_at": "2026-12-07T16:40:18Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/47869277353"
+          },
+          {
+            "id": 47869119726,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "695a573a0a0f3f80dca3ef089abc2adae06c3596",
+            "created_at": "2026-12-07T16:39:16Z",
+            "updated_at": "2026-12-07T16:39:31Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/47869119726"
+          },
+          {
+            "id": 47839437950,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "e1ab82f180b15e7eed3a48fd3b0dbc72bcf6f390",
+            "created_at": "2026-12-07T14:14:06Z",
+            "updated_at": "2026-12-07T14:14:20Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/47839437950"
+          },
+          {
+            "id": 44178125129,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "91f90cf34c081184d54e5d3f71435922679ff5f8",
+            "created_at": "2026-11-17T21:16:46Z",
+            "updated_at": "2026-11-20T17:55:59Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/44178125129"
+          },
+          {
+            "id": 44177909137,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "74e4cc649c07688369af99ed38c00d73702faa2c",
+            "created_at": "2026-11-17T21:15:32Z",
+            "updated_at": "2026-11-17T21:15:52Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/44177909137"
+          },
+          {
+            "id": 42561159744,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "c056c57afb90aee2eb062d89a15254e117d6d3eb",
+            "created_at": "2026-11-09T04:19:15Z",
+            "updated_at": "2026-11-09T04:19:27Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/42561159744"
+          },
+          {
+            "id": 37868042341,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "e8cbdb49a287412bdebc85a18537cc3303ba52cd",
+            "created_at": "2026-10-09T01:05:23Z",
+            "updated_at": "2026-10-20T23:10:25Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/37868042341"
+          },
+          {
+            "id": 37329073951,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "a854d8ff94e6c378b63365b741b28da6ba3722d9",
+            "created_at": "2026-10-05T14:58:36Z",
+            "updated_at": "2026-10-05T14:58:55Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/37329073951"
+          },
+          {
+            "id": 37328348236,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "4f6dc7b3c8bdc0ae4ca0d6b1b09aebd94957bb52",
+            "created_at": "2026-10-05T14:53:14Z",
+            "updated_at": "2026-10-05T14:53:29Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/37328348236"
+          },
+          {
+            "id": 37324240400,
+            "name": "Sharnou Engine Dependency Preflight",
+            "event": "workflow_dispatch",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "8d4426bf45822e97fc627de9a6385bd962fdf123",
+            "created_at": "2026-10-05T14:22:57Z",
+            "updated_at": "2026-10-05T14:23:17Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/37324240400"
+          },
+          {
+            "id": 37317459190,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "8d4426bf45822e97fc627de9a6385bd962fdf123",
+            "created_at": "2026-10-05T13:31:26Z",
+            "updated_at": "2026-10-05T13:31:41Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/37317459190"
+          },
+          {
+            "id": 37282942497,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "9a54885928fc6bbb64a937a98a7d2c9db885a141",
+            "created_at": "2026-10-05T08:19:43Z",
+            "updated_at": "2026-10-05T08:19:59Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/37282942497"
+          },
+          {
+            "id": 37282845527,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "160ffaf9fa880b7f0f83c29ebd21c21a38fbd817",
+            "created_at": "2026-10-05T08:18:46Z",
+            "updated_at": "2026-10-05T08:19:00Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/37282845527"
+          },
+          {
+            "id": 37282830269,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "94ff31e6d463f1884dd7876d80fe1ef5f4eaaa60",
+            "created_at": "2026-10-05T08:18:37Z",
+            "updated_at": "2026-10-05T08:18:51Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/37282830269"
+          },
+          {
+            "id": 37282813110,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "934dfd28e8d2c65f002ce2c692ed9ef491eb0e5b",
+            "created_at": "2026-10-05T08:18:26Z",
+            "updated_at": "2026-10-05T08:18:42Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/37282813110"
+          },
+          {
+            "id": 37282796406,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "c0b2b64e94702a592f5d2e1c97fc86a2b5ab475d",
+            "created_at": "2026-10-05T08:18:16Z",
+            "updated_at": "2026-10-05T08:18:29Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/37282796406"
+          },
+          {
+            "id": 37282787995,
+            "name": "Sharnou Engine Windows Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "97e63c7e1acf1f3de8f8d477a57aa784f1f4d80c",
+            "created_at": "2026-10-05T08:18:11Z",
+            "updated_at": "2026-10-05T08:18:24Z",
+            "html_url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/37282787995"
+          }
+        ]
+      },
+      "pull_request_divergence_note": "Each PR base_ref/base_sha and head_ref/head_sha is recorded. Ahead/behind commit counts were not computed for every PR; do not infer ancestry or mergeability from branch names."
     },
     {
       "repo": "Sharnou/Honour-War",
@@ -3410,12 +5301,298 @@
           "labels": [],
           "html_url": "https://github.com/Sharnou/Honour-War/issues/7"
         }
-      ]
+      ],
+      "branches": {
+        "default_branch": "main",
+        "total_observed": 3,
+        "complete": true,
+        "rows": [
+          {
+            "name": "automation/pin-r26-compiler",
+            "commit_sha": "3fb0333f139e492b7742389c1996d2bd965019a4",
+            "protected": false
+          },
+          {
+            "name": "docs/optional-ide-standalone-game-contract",
+            "commit_sha": "c14ea5c2d5715563b51ca0bbaa71ddda6df2fc01",
+            "protected": false
+          },
+          {
+            "name": "main",
+            "commit_sha": "6608c5607e187f05b39b198eeb595c2e89af595b",
+            "protected": false
+          }
+        ]
+      },
+      "releases": {
+        "first_page_count": 0,
+        "complete": true,
+        "rows": []
+      },
+      "default_branch_workflow_runs": {
+        "branch": "main",
+        "returned_count": 20,
+        "page_size": 20,
+        "latest": [
+          {
+            "id": 46849682100,
+            "name": "CHATGPT New Issue Annotations",
+            "event": "issues",
+            "status": "completed",
+            "conclusion": "skipped",
+            "head_branch": "main",
+            "head_sha": "6608c5607e187f05b39b198eeb595c2e89af595b",
+            "created_at": "2026-12-02T09:18:33Z",
+            "updated_at": "2026-12-02T09:18:43Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/46849682100"
+          },
+          {
+            "id": 44178026612,
+            "name": "Honour War Sharnou Stack Validation",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "6608c5607e187f05b39b198eeb595c2e89af595b",
+            "created_at": "2026-11-17T21:16:13Z",
+            "updated_at": "2026-11-20T17:56:21Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/44178026612"
+          },
+          {
+            "id": 44178026603,
+            "name": "Sharnou IDE Stack Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "6608c5607e187f05b39b198eeb595c2e89af595b",
+            "created_at": "2026-11-17T21:16:13Z",
+            "updated_at": "2026-11-20T17:56:18Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/44178026603"
+          },
+          {
+            "id": 42561161482,
+            "name": "Honour War Sharnou Stack Validation",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "359b4c9d267daf0cf5ce34de71d601fa0d700b54",
+            "created_at": "2026-11-09T04:19:16Z",
+            "updated_at": "2026-11-09T04:19:35Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/42561161482"
+          },
+          {
+            "id": 42561161473,
+            "name": "Sharnou IDE Stack Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "359b4c9d267daf0cf5ce34de71d601fa0d700b54",
+            "created_at": "2026-11-09T04:19:16Z",
+            "updated_at": "2026-11-09T04:19:40Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/42561161473"
+          },
+          {
+            "id": 37391774424,
+            "name": "Honour War Sharnou Stack Validation",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "9c80ed8f98f1417cf319974aa8d0b06d278b30b6",
+            "created_at": "2026-10-06T00:01:49Z",
+            "updated_at": "2026-10-06T00:02:06Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/37391774424"
+          },
+          {
+            "id": 37391774548,
+            "name": "Sharnou IDE Stack Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "9c80ed8f98f1417cf319974aa8d0b06d278b30b6",
+            "created_at": "2026-10-06T00:01:49Z",
+            "updated_at": "2026-10-06T00:02:16Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/37391774548"
+          },
+          {
+            "id": 37390040421,
+            "name": "Honour War Sharnou Stack Validation",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "d30beb3da32349a8cef0c5143a46f42685224dde",
+            "created_at": "2026-10-05T23:42:45Z",
+            "updated_at": "2026-10-05T23:43:09Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/37390040421"
+          },
+          {
+            "id": 37390040317,
+            "name": "Sharnou IDE Stack Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "d30beb3da32349a8cef0c5143a46f42685224dde",
+            "created_at": "2026-10-05T23:42:45Z",
+            "updated_at": "2026-10-05T23:43:09Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/37390040317"
+          },
+          {
+            "id": 37241828343,
+            "name": "Sharnou IDE Stack Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "291313fa71f6d5249a20780ba961e1dd58c1c43b",
+            "created_at": "2026-10-04T22:55:10Z",
+            "updated_at": "2026-10-04T22:55:32Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/37241828343"
+          },
+          {
+            "id": 37241828389,
+            "name": "Honour War Sharnou Stack Validation",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "291313fa71f6d5249a20780ba961e1dd58c1c43b",
+            "created_at": "2026-10-04T22:55:10Z",
+            "updated_at": "2026-10-04T22:55:30Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/37241828389"
+          },
+          {
+            "id": 37241553818,
+            "name": "Honour War Sharnou Stack Validation",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "9c84252551808189a3cb3be123c2828e65e1464f",
+            "created_at": "2026-10-04T22:50:43Z",
+            "updated_at": "2026-10-04T22:50:59Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/37241553818"
+          },
+          {
+            "id": 37241553771,
+            "name": "Sharnou IDE Stack Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "9c84252551808189a3cb3be123c2828e65e1464f",
+            "created_at": "2026-10-04T22:50:43Z",
+            "updated_at": "2026-10-04T22:51:09Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/37241553771"
+          },
+          {
+            "id": 36431580876,
+            "name": "Sharnou IDE Stack Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "7e14e44e538a79fb97202900c8963e5387f3dafb",
+            "created_at": "2026-09-28T13:51:09Z",
+            "updated_at": "2026-09-28T13:51:35Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/36431580876"
+          },
+          {
+            "id": 36431580832,
+            "name": "Honour War Sharnou Stack Validation",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "7e14e44e538a79fb97202900c8963e5387f3dafb",
+            "created_at": "2026-09-28T13:51:09Z",
+            "updated_at": "2026-09-28T13:51:29Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/36431580832"
+          },
+          {
+            "id": 36431393165,
+            "name": "Honour War Sharnou Stack Validation",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "eab1b28c7b9137b7cc6912f428624284303a18c2",
+            "created_at": "2026-09-28T13:49:38Z",
+            "updated_at": "2026-09-28T13:49:55Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/36431393165"
+          },
+          {
+            "id": 36431393190,
+            "name": "Sharnou IDE Stack Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "eab1b28c7b9137b7cc6912f428624284303a18c2",
+            "created_at": "2026-09-28T13:49:38Z",
+            "updated_at": "2026-09-28T13:50:01Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/36431393190"
+          },
+          {
+            "id": 36431380368,
+            "name": "Sharnou IDE Stack Policy",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "head_branch": "main",
+            "head_sha": "98f8ae95085a56d56d0af0231355a55e7d0fc0ce",
+            "created_at": "2026-09-28T13:49:31Z",
+            "updated_at": "2026-09-28T13:49:53Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/36431380368"
+          },
+          {
+            "id": 36431380323,
+            "name": "Honour War Sharnou Stack Validation",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "98f8ae95085a56d56d0af0231355a55e7d0fc0ce",
+            "created_at": "2026-09-28T13:49:31Z",
+            "updated_at": "2026-09-28T13:49:50Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/36431380323"
+          },
+          {
+            "id": 36431262347,
+            "name": "Honour War Sharnou Stack Validation",
+            "event": "push",
+            "status": "completed",
+            "conclusion": "failure",
+            "head_branch": "main",
+            "head_sha": "f68229cf8a1d876c956b52a86fcb13886912163f",
+            "created_at": "2026-09-28T13:48:32Z",
+            "updated_at": "2026-09-28T13:48:51Z",
+            "html_url": "https://github.com/Sharnou/Honour-War/actions/runs/36431262347"
+          }
+        ]
+      },
+      "pull_request_divergence_note": "Each PR base_ref/base_sha and head_ref/head_sha is recorded. Ahead/behind commit counts were not computed for every PR; do not infer ancestry or mergeability from branch names."
     }
   ],
   "totals": {
     "open_pull_requests": 145,
     "open_draft_pull_requests": 124,
     "open_issues": 159
+  },
+  "collection_notes": {
+    "retrieved_on": "2026-12-12",
+    "sources": "GitHub REST API via the connected GitHub integration; repository default refs, recursive trees, paginated issues/PRs, branches, releases and default-branch workflow runs.",
+    "limitations": [
+      "Workflow records are the latest 20 returned per default branch; they are status metadata, not downloaded workflow artifacts.",
+      "No workflow artifact ZIP or binary payload was downloaded or independently SHA-256 hashed in this read-only baseline refresh.",
+      "PR base/head commit identities are recorded, but ahead/behind ancestry counts were not computed for every PR.",
+      "Exact connector build/version and retrieval minute are not exposed by the integration."
+    ],
+    "rule": "Where payload or ancestry evidence is absent, record NOT_DOWNLOADED or NOT_COMPUTED; do not infer a PASS."
   }
 }
