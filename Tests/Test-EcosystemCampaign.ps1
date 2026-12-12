@@ -120,6 +120,12 @@ Assert-Eco (-not $canonical1.Contains($cr)) 'canonical JSON uses LF line endings
 $canonicalBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($canonical1)
 Assert-Eco (-not ($canonicalBytes.Length -ge 3 -and $canonicalBytes[0] -eq 0xEF -and $canonicalBytes[1] -eq 0xBB -and $canonicalBytes[2] -eq 0xBF)) 'canonical JSON is UTF-8 without BOM'
 Assert-Eco ((Get-EcosystemGitBlobSha1 -Bytes ([System.Text.Encoding]::UTF8.GetBytes(('hello' + [string][char]10)))) -ceq 'ce013625030ba8dba906f756967f9e9ca394464a') 'Git blob SHA-1 helper matches a known Git object vector'
+$arrayShape = [pscustomobject][ordered]@{ empty=@(); single=@('only'); multiple=@('first','second') }
+$arrayShapeJson = ConvertTo-EcosystemCanonicalJson $arrayShape
+$arrayShapeParsed = ConvertFrom-Json -InputObject $arrayShapeJson -ErrorAction Stop
+Assert-Eco (($arrayShapeParsed.empty -is [System.Array]) -and $arrayShapeParsed.empty.Count -eq 0) 'canonical JSON preserves empty arrays as arrays'
+Assert-Eco (($arrayShapeParsed.single -is [System.Array]) -and $arrayShapeParsed.single.Count -eq 1 -and $arrayShapeParsed.single[0] -eq 'only') 'canonical JSON preserves singleton arrays as arrays'
+Assert-Eco (($arrayShapeParsed.multiple -is [System.Array]) -and $arrayShapeParsed.multiple.Count -eq 2) 'canonical JSON preserves multi-item arrays and order'
 
 $bad = Copy-Eco $campaign
 $bad.milestones[1].id = 'DGA-0.1R'
