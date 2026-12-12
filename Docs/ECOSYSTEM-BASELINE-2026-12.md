@@ -335,3 +335,32 @@ The existing PR #228 evidence branch now includes:
 ### Post-creation remote-inventory refresh
 
 The universal DGA-0.2 tracking issue #229 was created after the original 159-open-issue snapshot. The full paginated open-issue inventory was refreshed again and now contains **160 open issues** (Compiler 80, IDE 3, Engine 74, Honour War 3). The remote inventory JSON includes issue #229 and its current update timestamp. Open PR totals remain 145 (124 draft). This is a post-creation refresh; the initial 159 count is retained only as historical snapshot context.
+
+
+## 12. Cross-repository contract correction candidates — 2026-12-12
+
+The owner-approved source-to-cooked asset boundary and SPP v2 policy are now represented consistently in four existing review branches; no new PRs were opened:
+
+| Repository | Existing candidate | Branch | Current HEAD | Status | Changed files |
+|---|---:|---|---|---|---:|
+| Compiler | #228 | `devagent/portfolio-reviewer-and-resume-plan-20261212` | `a2ce807325b877015fd71b681a66f505949f6755` | OPEN / DRAFT / UNMERGED | 16 |
+| Honour War | #17 | `docs/optional-ide-standalone-game-contract` | `964e3844d08f7c09d3bb908171ced680860002a8` | OPEN / DRAFT / UNMERGED | 12 |
+| IDE | #7 | `docs/optional-authoring-client-contract` | `a7fab23cd8a2148a35e375293abb24ab77b0dc52` | OPEN / DRAFT / UNMERGED | 5 |
+| Engine | #139 | `fix/runtime-architecture-truth-20261212` | `3c61e778a9cad8de80ab65aa746425fcd4bc3f8e` | OPEN / UNMERGED | 9 |
+
+All four candidate `Docs/FileFormats.md` copies have identical Git blob SHA `3309d7b41b1b540eef384592673509b9a8a88242`. These are coordinated PR candidates, not merged default-branch policy. Review/merge must be coordinated; no default branch was modified.
+
+The Honour War optional IDE coordinator and compatibility-named AVIF policy script were rewritten to validate registered source adapters, the cooked geometry/texture boundaries and SPP v2/v1 migration policy. The IDE README no longer claims any file format is accepted or automatically converted without a registered, qualified adapter. The Engine policy script and Windows workflow text were adjusted to describe source/cook roles rather than assert final runtime support.
+
+### Confirmed remaining implementation drift
+
+- Engine C++ `src/asset/AssetFormatPolicy.hpp` remains unchanged and currently classifies glTF/GLB and KTX2 as runtime assets. This is a confirmed mismatch against DEC-001/DEC-002.
+- No complete production glTF/GLB cook pipeline is qualified.
+- No complete KTX2/Basis transcode, GPU resource upload/fence or cooked texture publication is qualified.
+- No FBX/OBJ importer is established.
+- No deterministic non-destructive `sharnou-project/1` to `sharnou-project/2` migration implementation is qualified.
+- The Compiler/Engine C++ build-route proof remains under #83/#88/#89/#76.
+
+Existing implementation gates are retained: Engine #69/#129 for source/geometry intake, Engine #72 for KTX2/AVIF/GPU streaming, IDE #5/#6 for SPP/IDE audit and Honour War #16 for game-contract/provenance reconciliation. No duplicate issue was created.
+
+No PowerShell execution, Windows CI, product build, asset cook, project migration, native runtime or GPU test was run for these candidate changes. All four PRs remain unmerged and must be reviewed against their actual diffs before any acceptance.
