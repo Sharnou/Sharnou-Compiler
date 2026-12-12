@@ -78,6 +78,11 @@ function New-EcoEvidence {
 
 $manifestPath = Join-Path $root 'Projects\DevAgent\EcosystemCampaign.v1.json'
 $schemaPath = Join-Path $root 'Schemas\DevAgent\EcosystemCampaign.v1.schema.json'
+
+$runtimeVersion = $PSVersionTable.PSVersion.ToString()
+$runtimeEdition = [string]$PSVersionTable.PSEdition
+Assert-Eco ($runtimeVersion -eq '7.7.1') 'test suite runs on pinned PowerShell 7.7.1'
+Assert-Eco ($runtimeEdition -eq 'Core') 'test suite runs on PowerShell Core, not Windows PowerShell 5.1'
 $campaign = Read-EcosystemJsonFile -Path $manifestPath -MaximumBytes 1048576
 $schema = Read-EcosystemJsonFile -Path $schemaPath -MaximumBytes 524288
 
@@ -271,7 +276,7 @@ $summary = [pscustomobject][ordered]@{
     total = ($script:Passed + $script:Failed)
     result = $(if ($script:Failed -eq 0) { 'PASS' } else { 'FAIL' })
     failures = @($script:Failures.ToArray())
-    runtime = 'WINDOWS_POWERSHELL_5_1_REQUIRED'
+    runtime = 'POWERSHELL_CORE_7_7_1_REQUIRED'
 }
 $summaryPath = $env:DGA_TEST_SUMMARY_PATH
 if ([string]::IsNullOrWhiteSpace($summaryPath)) { $summaryPath = Join-Path $env:TEMP 'DGA-0.2-TestSummary.json' }
