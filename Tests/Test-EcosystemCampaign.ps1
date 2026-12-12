@@ -217,6 +217,20 @@ $arrayShapeParsed = ConvertFrom-Json -InputObject $arrayShapeJson -ErrorAction S
 Assert-Eco (($arrayShapeParsed.empty -is [System.Array]) -and $arrayShapeParsed.empty.Count -eq 0) 'canonical JSON preserves empty arrays as arrays'
 Assert-Eco (($arrayShapeParsed.single -is [System.Array]) -and $arrayShapeParsed.single.Count -eq 1 -and $arrayShapeParsed.single[0] -eq 'only') 'canonical JSON preserves singleton arrays as arrays'
 Assert-Eco (($arrayShapeParsed.multiple -is [System.Array]) -and $arrayShapeParsed.multiple.Count -eq 2) 'canonical JSON preserves multi-item arrays and order'
+$caseSensitiveSchema = ConvertFrom-Json -InputObject '{"type":"object","required":["id"],"properties":{"id":{"type":"string"}},"additionalProperties":false}' -DateKind String -ErrorAction Stop
+$caseSensitiveInstance = [pscustomobject]@{}
+$caseSensitiveInstance | Add-Member -NotePropertyName 'ID' -NotePropertyValue 'wrong-case'
+Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $caseSensitiveInstance -Schema $caseSensitiveSchema).valid) 'JSON Schema property names are case-sensitive'
+$caseSensitiveObject = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
+$caseSensitiveObject.Add('id','lower')
+$caseSensitiveObject.Add('ID','upper')
+$caseSensitiveJson = ConvertTo-EcosystemCanonicalJson $caseSensitiveObject
+$caseSensitiveDocument = [System.Text.Json.JsonDocument]::Parse($caseSensitiveJson)
+try {
+    $serializedNames = @($caseSensitiveDocument.RootElement.EnumerateObject() | ForEach-Object { $_.Name })
+    Assert-Eco (($serializedNames.Count -eq 2) -and ($serializedNames -contains 'id') -and ($serializedNames -contains 'ID')) 'canonical serializer preserves distinct case-sensitive JSON property names'
+} finally { $caseSensitiveDocument.Dispose() }
+
 
 $bad = Copy-Eco $campaign
 $bad.milestones[1].id = 'DGA-0.1R'
