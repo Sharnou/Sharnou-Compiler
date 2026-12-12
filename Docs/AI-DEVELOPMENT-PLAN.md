@@ -364,3 +364,10 @@ Exact observed heads: Compiler `a460d4b...`, IDE `ae59668...`, Engine `4102ae2..
 The product architecture is aligned to Engine #94: `SharnouEngine.exe` is the only required installed/launched application, DevAgent and REA are Engine-hosted, IDE optional. Local work requires no GitHub authorization. Do not request passwords, serial numbers, email addresses, tokens, API keys or recovery codes. GitHub remote access is optional and authorization occurs only through a trusted browser/OS flow.
 
 The next existing gate is owner review of DGA-0.1R's decision register. DGA-GFX-0.2 PR #43 is retained and must not be duplicated or activated portfolio-wide until the #124 review gate is satisfied.
+
+
+## 2026-12-12 — Four-repository baseline captured
+
+DGA-0.1R #124 now has a complete read-only four-repository inventory: 380 recursive Git-tree entries / 294 blobs, 145 open PRs (124 draft), and 157 open issues. The exact evidence files are under `Docs/ECOSYSTEM-*`. DGA-0.1R remains DEFER until owner review of DEC-001–DEC-006. The existing DGA sequence and Engine #94 child gates are retained; no duplicate milestones are created.
+
+SharnouDevAgent remains an Engine-hosted subsystem. `SharnouEngine.exe` is the only required installed/launched product; IDE optional; local project access must work without GitHub authorization. Never request passwords, serial numbers, email addresses, API keys, access tokens or recovery codes.
