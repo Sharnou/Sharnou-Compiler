@@ -1,0 +1,239 @@
+{
+  "schema_version": "1.0",
+  "snapshot_date": "2026-12-12",
+  "authorization": {
+    "devagent_development": "REVOKED_STOP_INSTRUCTION; USER_EXPLICITLY_REAUTHORIZED_ON_2026-12-12",
+    "scope": [
+      "Sharnou Compiler",
+      "Sharnou IDE",
+      "Sharnou Engine",
+      "SharnouDevAgent",
+      "independent reviewer"
+    ],
+    "authorization_effect": "Development may resume; no prior candidate is automatically accepted, merged, deployed, or enabled for autonomous execution."
+  },
+  "product_status": {
+    "sharnou_devagent": "AUTHORIZED_NOT_BUILT_NOT_QUALIFIED_NOT_DEPLOYED",
+    "native_test_orchestrator_pr_7": "HISTORICAL_TEST_ORCHESTRATOR_ONLY_NOT_AI_AGENT",
+    "process_broker_pr_18": "OPEN_DRAFT_NOT_CURRENT_HEAD_SECURITY_ACCEPTED",
+    "local_inference": "NOT_QUALIFIED",
+    "durable_journal_restart_recovery": "NOT_QUALIFIED",
+    "model_facing_process_execution": "DISABLED",
+    "autonomous_github_writes": "DISABLED",
+    "native_sharnou_compiler": "NOT_ESTABLISHED_BY_CURRENT_EVIDENCE",
+    "native_sharnou_ide_executable": "NOT_DEMONSTRATED",
+    "native_sharnou_engine_product_executable": "NOT_QUALIFIED"
+  },
+  "repositories": {
+    "compiler": {
+      "name": "Sharnou/Sharnou-Compiler",
+      "default_branch": "Sharnou-Compiler",
+      "observed_head": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+      "observed_at": "2026-12-12",
+      "tracking_issues": {
+        "8": "OPEN_LIVE_AI_SESSION_STATE",
+        "9": "OPEN_BASELINE_PROVENANCE_INTEGRATION_INCOMPLETE",
+        "10": "OPEN_STAGE_7A_DEFAULT_INTEGRATION_AND_LOCAL_ACCEPTANCE_INCOMPLETE",
+        "14": "OPEN_DEVAGENT_SCOPE_REAUTHORIZED",
+        "25": "OPEN_PHASE_2B8_NOT_SECURITY_ACCEPTED",
+        "124": "OPEN_DGA_0_1R_READY_FOR_READ_ONLY_AUDIT_OWNER_REVIEW_REQUIRED",
+        "131": "OPEN_SIES_COMPILER_DEVAGENT_GRAPHICS_AUDIT_PLAN",
+        "227": "OPEN_DGA_0_8R_REVIEWER_GENERATED_NOT_STARTED"
+      },
+      "candidate_prs": {
+        "7": "OPEN_DRAFT_TEST_ORCHESTRATOR_ONLY",
+        "18": "OPEN_DRAFT_PROCESS_BROKER_NOT_SECURITY_ACCEPTED",
+        "24": "OPEN_DRAFT_DURABLE_ACL_RECOVERY_CANDIDATE_NOT_SECURITY_ACCEPTED",
+        "42": "OPEN_DRAFT_GRAPHICS_CAMPAIGN_CONTRACT_ONLY"
+      }
+    },
+    "ide": {
+      "name": "Sharnou/Sharnou-IDE",
+      "default_branch": "main",
+      "observed_head": "ae596680806e7534feddd0889150874fb32fee49",
+      "tracking_issues": {
+        "4": "OPEN_SIES_IDE_AUDIT_PLAN",
+        "5": "OPEN_SIES_IDE_0_1_SOURCE_INVENTORY_IN_PROGRESS_REVIEW_PENDING",
+        "6": "OPEN_SIES_IDE_0_2_BLOCKED_UNTIL_0_1_ACCEPTED"
+      },
+      "known_findings": [
+        "No native SharnouIDE.exe demonstrated.",
+        "SPP/project schema version mismatch between IDE sharnou-project/1 and Honour War sharnou-project/2.",
+        "IDE runtime asset policy rejects GLB/GLTF while Engine/Honour War require them for 3D scenes.",
+        "No executable asset adapter registry or conversion scheduler demonstrated.",
+        "IDE validation path has side effects.",
+        "Engine runtime candidate selection is path-based without a fully qualified trusted hash/version record."
+      ]
+    },
+    "engine": {
+      "name": "Sharnou/Sharnou-Engine",
+      "default_branch": "main",
+      "observed_head": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+      "tracking_issues": {
+        "3": "OPEN_SIES_ENGINE_AUDIT_PLAN",
+        "76": "BLOCKED_PRODUCT_BUILD_AND_IMPORT_CLOSURE",
+        "83": "IN_PROGRESS_NOT_ACCEPTED_COMPILER_ENGINE_COMPATIBILITY",
+        "88": "DEFER_NATIVE_FFI_ABI_INVENTORY_NOT_ACCEPTED",
+        "89": "BLOCKED_A3_NOT_STARTED",
+        "140": "DEFER_INDEPENDENT_REVIEW_REQUIRED"
+      },
+      "review_target": {
+        "pr": 141,
+        "head": "4043432c2225981ab6b1d1f310e33d95f6c04e25",
+        "state": "OPEN_READY_FOR_REVIEW_UNMERGED",
+        "review_submissions_observed": 0
+      },
+      "required_sequence": [
+        140,
+        88,
+        83,
+        223,
+        224,
+        225,
+        89,
+        76
+      ]
+    }
+  },
+  "devagent_dependency_plan": [
+    {
+      "id": "DGA-0.1R",
+      "issue": 124,
+      "status": "READY_READ_ONLY_AUDIT_OWNER_REVIEW_REQUIRED",
+      "next": true
+    },
+    {
+      "id": "DGA-0.2",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Deterministic campaign schema/DAG/evidence validator"
+    },
+    {
+      "id": "DGA-0.3",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Append-only task journal, checkpoint and forced restart recovery"
+    },
+    {
+      "id": "DGA-0.4",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Native read-only repository/PR/Actions/artifact adapter"
+    },
+    {
+      "id": "DGA-0.5",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Sharnou-owned local inference runtime"
+    },
+    {
+      "id": "DGA-0.6",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Typed staging patch, validation and rollback engine"
+    },
+    {
+      "id": "DGA-0.7",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Secure native process broker and Phase 2B.8/R5 acceptance"
+    },
+    {
+      "id": "DGA-0.8",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Specialist planning, bounded repair and evidence collection"
+    },
+    {
+      "id": "DGA-0.8R",
+      "issue": 227,
+      "status": "GENERATED_NOT_STARTED",
+      "output": "Separately implemented read-only AI reviewer qualification; later review PR #141/#140"
+    },
+    {
+      "id": "DGA-0.9",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Dependency scheduler, isolated milestone branches and draft-PR writer"
+    }
+  ],
+  "independent_reviewer": {
+    "issue": "Sharnou/Sharnou-Compiler#227",
+    "status": "GENERATED_NOT_STARTED",
+    "required_independence": [
+      "separate reviewer implementation",
+      "separate pinned local reviewer model/checkpoint and tokenizer/config hashes",
+      "separate isolated process and memory/checkpoint namespace",
+      "read-only repository and evidence credentials",
+      "independent archive/hash/PE/source evidence readers",
+      "blind-first analysis from immutable raw evidence"
+    ],
+    "must_not": [
+      "write or delete repository content",
+      "create branches or issues",
+      "submit GitHub reviews under an impersonated human identity",
+      "merge or release",
+      "execute arbitrary processes or shell commands",
+      "self-approve or promote its own qualification"
+    ],
+    "condition_for_issue_140": "Do not change #140 until the reviewer implementation and model are qualified, a real evidence review of PR #141/raw source and binary inputs is completed, and machine-reviewer admissibility under #140 is explicitly adjudicated."
+  },
+  "engine_sequence": [
+    140,
+    88,
+    83,
+    223,
+    224,
+    225,
+    89,
+    76
+  ],
+  "resume_protocol": {
+    "authoritative_record": "append-only versioned event journal",
+    "materialized_views": [
+      "checkpoint",
+      "portfolio snapshot",
+      "human resume report"
+    ],
+    "startup_steps": [
+      "verify checkpoint schema and digest",
+      "replay journal after last committed sequence",
+      "re-fetch current refs/issues/PRs/review submissions/workflow runs/artifacts",
+      "mark old remote observations STALE until reconciled",
+      "mark interrupted non-idempotent operations INTERRUPTED",
+      "verify staging transactions and roll back incomplete ones",
+      "retry only idempotent operations using the same idempotency key",
+      "rebuild dependency DAG and expose one next eligible task",
+      "append reconciliation event"
+    ],
+    "required_resume_sections": [
+      "completed and qualified",
+      "completed but not accepted",
+      "in progress",
+      "blocked/deferred",
+      "single next action",
+      "owner action required",
+      "do not repeat",
+      "resume task/project identifier"
+    ]
+  },
+  "next_action": {
+    "milestone": "DGA-0.1R",
+    "existing_issue": "Sharnou/Sharnou-Compiler#124",
+    "operation": "Complete read-only four-repository baseline and dependency/evidence register; then owner reviews the decision register.",
+    "hard_stops": [
+      "No source changes during DGA-0.1R.",
+      "No workflow dispatch solely to refresh status.",
+      "No PR merge, compiler pin change or baseline promotion.",
+      "No model-facing process execution.",
+      "Do not start Engine #89/A3 or build speculative product binaries.",
+      "Do not create duplicate DGA issues already represented in #14/PR #42."
+    ]
+  },
+  "evidence_policy": {
+    "required_labels": [
+      "REPOSITORY_PRESENT_STATIC_REVIEWED",
+      "WINDOWS_CI_PASS",
+      "ACTUAL_NATIVE_RUNTIME_PASS",
+      "USER_REPORTED",
+      "NOT_RUN",
+      "BLOCKED",
+      "STALE",
+      "INCONCLUSIVE"
+    ],
+    "qualification_rule": "An exact source head, inspected output, verifier result, test totals, exit codes and artifact hashes are required for acceptance. Documentation or model confidence is not evidence.",
+    "integrity": "SHA-256 is integrity evidence, not a signature or human attestation."
+  }
+}
