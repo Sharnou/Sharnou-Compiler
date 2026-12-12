@@ -5589,10 +5589,97 @@
     "sources": "GitHub REST API via the connected GitHub integration; repository default refs, recursive trees, paginated issues/PRs, branches, releases and default-branch workflow runs.",
     "limitations": [
       "Workflow records are the latest 20 returned per default branch; they are status metadata, not downloaded workflow artifacts.",
-      "No workflow artifact ZIP or binary payload was downloaded or independently SHA-256 hashed in this read-only baseline refresh.",
-      "PR base/head commit identities are recorded, but ahead/behind ancestry counts were not computed for every PR.",
+      "Eight selected baseline/candidate workflow runs were queried for artifact metadata; all returned zero artifacts. No binary artifact payload or independent artifact SHA-256 is available from those runs.",
+      "PR base/head commit identities are recorded; ahead/behind ancestry counts were not computed for every open PR.",
       "Exact connector build/version and retrieval minute are not exposed by the integration."
     ],
     "rule": "Where payload or ancestry evidence is absent, record NOT_DOWNLOADED or NOT_COMPUTED; do not infer a PASS."
+  },
+  "workflow_artifact_inspection": {
+    "inspected_on": "2026-12-12",
+    "method": "GitHub REST Actions run details and per-run artifacts endpoints",
+    "selected_runs": [
+      {
+        "repository": "Sharnou/Sharnou-Compiler",
+        "run_id": 47584529189,
+        "head_sha": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+        "conclusion": "failure",
+        "artifact_count": 0,
+        "artifact_ids": [],
+        "artifact_digests": [],
+        "url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/47584529189"
+      },
+      {
+        "repository": "Sharnou/Sharnou-IDE",
+        "run_id": 44575026417,
+        "head_sha": "ae596680806e7534feddd0889150874fb32fee49",
+        "conclusion": "success",
+        "artifact_count": 0,
+        "artifact_ids": [],
+        "artifact_digests": [],
+        "url": "https://github.com/Sharnou/Sharnou-IDE/actions/runs/44575026417"
+      },
+      {
+        "repository": "Sharnou/Sharnou-Engine",
+        "run_id": 48676429092,
+        "head_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+        "conclusion": "success",
+        "artifact_count": 0,
+        "artifact_ids": [],
+        "artifact_digests": [],
+        "url": "https://github.com/Sharnou/Sharnou-Engine/actions/runs/48676429092"
+      },
+      {
+        "repository": "Sharnou/Honour-War",
+        "run_id": 44178026612,
+        "head_sha": "6608c5607e187f05b39b198eeb595c2e89af595b",
+        "conclusion": "success",
+        "artifact_count": 0,
+        "artifact_ids": [],
+        "artifact_digests": [],
+        "url": "https://github.com/Sharnou/Honour-War/actions/runs/44178026612"
+      },
+      {
+        "repository": "Sharnou/Honour-War",
+        "run_id": 44178026603,
+        "head_sha": "6608c5607e187f05b39b198eeb595c2e89af595b",
+        "conclusion": "success",
+        "artifact_count": 0,
+        "artifact_ids": [],
+        "artifact_digests": [],
+        "url": "https://github.com/Sharnou/Honour-War/actions/runs/44178026603"
+      },
+      {
+        "repository": "Sharnou/Sharnou-Compiler",
+        "run_id": 46148716994,
+        "head_sha": "9db82798bd3e4f97f16cbfa74baee85687932ce1",
+        "conclusion": "success",
+        "artifact_count": 0,
+        "artifact_ids": [],
+        "artifact_digests": [],
+        "url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46148716994"
+      },
+      {
+        "repository": "Sharnou/Sharnou-Compiler",
+        "run_id": 46159996294,
+        "head_sha": "dba4e402f49162c3bd4b71ad0f1b0e90cf144c0e",
+        "conclusion": "success",
+        "artifact_count": 0,
+        "artifact_ids": [],
+        "artifact_digests": [],
+        "url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46159996294"
+      },
+      {
+        "repository": "Sharnou/Sharnou-Compiler",
+        "run_id": 46165733085,
+        "head_sha": "485481364d57153b16e340d7333a9bf6f4a94e0c",
+        "conclusion": "success",
+        "artifact_count": 0,
+        "artifact_ids": [],
+        "artifact_digests": [],
+        "url": "https://github.com/Sharnou/Sharnou-Compiler/actions/runs/46165733085"
+      }
+    ],
+    "result": "All eight inspected runs returned zero workflow artifacts. No artifact ID or artifact digest exists for these selected run records; binary output therefore cannot be independently reviewed from an artifact download."
   }
 }
