@@ -8,7 +8,7 @@
       "repo": "Sharnou/Sharnou-Compiler",
       "open_pr_count": 128,
       "draft_pr_count": 115,
-      "open_issue_count": 47,
+      "open_issue_count": 77,
       "pull_requests": [
         {
           "number": 228,
@@ -2081,6 +2081,273 @@
           "updated_at": "2026-12-01T08:15:38Z",
           "labels": [],
           "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/114"
+        },
+        {
+          "number": 112,
+          "title": "CA-4.9.3: Audit certificate-table tail placement and alignment padding",
+          "state": "open",
+          "updated_at": "2026-12-01T06:46:05Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/112"
+        },
+        {
+          "number": 106,
+          "title": "CA-6: Cross-component compiler, PE, test, and evidence provenance qualification",
+          "state": "open",
+          "updated_at": "2026-11-30T15:05:05Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/106"
+        },
+        {
+          "number": 105,
+          "title": "CA-4.12: Complete PE verifier differential matrix and integrated Windows qualification",
+          "state": "open",
+          "updated_at": "2026-11-30T15:05:03Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/105"
+        },
+        {
+          "number": 104,
+          "title": "CA-4.11: Audit AMD64 .pdata/.xdata topology and UNWIND_INFO conformance",
+          "state": "open",
+          "updated_at": "2026-11-30T15:05:00Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/104"
+        },
+        {
+          "number": 103,
+          "title": "CA-4.10: Audit PE section-table ordering and image/file extent arithmetic",
+          "state": "open",
+          "updated_at": "2026-11-30T15:04:58Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/103"
+        },
+        {
+          "number": 102,
+          "title": "CA-4.9: Audit PE32+ optional-header and data-directory completeness",
+          "state": "open",
+          "updated_at": "2026-11-30T15:51:49Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/102"
+        },
+        {
+          "number": 100,
+          "title": "CA-4.8: Enforce PE32+ ImageBase 64-KiB alignment",
+          "state": "open",
+          "updated_at": "2026-11-30T15:08:27Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/100"
+        },
+        {
+          "number": 98,
+          "title": "CA-4.7: Audit PE32+ ImageBase 64-KiB alignment enforcement",
+          "state": "open",
+          "updated_at": "2026-11-30T14:23:31Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/98"
+        },
+        {
+          "number": 97,
+          "title": "CA-4.6: Enforce 4-KiB PageRVA alignment in PE relocation blocks",
+          "state": "open",
+          "updated_at": "2026-11-30T15:03:00Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/97"
+        },
+        {
+          "number": 90,
+          "title": "CA-4.1: Verify PE entrypoint against generated unwind-function entry",
+          "state": "open",
+          "updated_at": "2026-11-30T13:42:39Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/90"
+        },
+        {
+          "number": 83,
+          "title": "CA-2.1: Reproduce and bound frontend/parser recursion depth",
+          "state": "open",
+          "updated_at": "2026-11-30T11:08:32Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/83"
+        },
+        {
+          "number": 82,
+          "title": "Compiler output publication deletes last-known-good executable before build succeeds",
+          "state": "open",
+          "updated_at": "2026-11-30T09:17:41Z",
+          "labels": [
+            "bug",
+            "compiler",
+            "reliability"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/82"
+        },
+        {
+          "number": 81,
+          "title": "Stage0 import builder overlaps adjacent FirstThunk terminator with process-query IAT group",
+          "state": "open",
+          "updated_at": "2026-11-30T09:10:32Z",
+          "labels": [
+            "bug",
+            "compiler",
+            "pe-linker"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/81"
+        },
+        {
+          "number": 77,
+          "title": "Compiler integrity audit: independently verify declared IAT coverage and thunk-array integrity",
+          "state": "open",
+          "updated_at": "2026-11-30T09:13:53Z",
+          "labels": [
+            "bug",
+            "compiler",
+            "security"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/77"
+        },
+        {
+          "number": 74,
+          "title": "H.4.0-E.3 — Original M1-M6 83-case Windows replay with isolated current-compiler overlay",
+          "state": "open",
+          "updated_at": "2026-12-02T07:00:14Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/74"
+        },
+        {
+          "number": 73,
+          "title": "GitHub's attachment interface.",
+          "state": "open",
+          "updated_at": "2026-11-29T18:34:57Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/73"
+        },
+        {
+          "number": 71,
+          "title": "H.4.0-E.2: Windows PowerShell 5.1 real archive provenance and comparison",
+          "state": "open",
+          "updated_at": "2026-12-02T07:00:11Z",
+          "labels": [
+            "baseline",
+            "provenance",
+            "windows"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/71"
+        },
+        {
+          "number": 70,
+          "title": "H.4.0-E.1.1: repair PowerShell 5.1 single-result assertion and qualify the archive auditor",
+          "state": "open",
+          "updated_at": "2026-11-29T17:05:04Z",
+          "labels": [
+            "bug",
+            "baseline",
+            "windows"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/70"
+        },
+        {
+          "number": 68,
+          "title": "H.4.0-E: prove M1-M6 baseline provenance and compare R25-R4 archive",
+          "state": "open",
+          "updated_at": "2026-12-02T07:00:08Z",
+          "labels": [
+            "baseline",
+            "provenance",
+            "windows"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/68"
+        },
+        {
+          "number": 64,
+          "title": "DGA-GFX-0.5H.4.0-D — Windows OS unwind qualification",
+          "state": "open",
+          "updated_at": "2026-11-29T11:11:46Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/64"
+        },
+        {
+          "number": 61,
+          "title": "DGA-GFX-0.5H.4.0-C — Signature-driven Win64 call marshalling",
+          "state": "open",
+          "updated_at": "2026-11-29T07:48:19Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/61"
+        },
+        {
+          "number": 58,
+          "title": "DGA-GFX-0.5H.4.0 — ABI foundation reconciliation and qualification",
+          "state": "open",
+          "updated_at": "2026-12-02T07:00:04Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/58"
+        },
+        {
+          "number": 56,
+          "title": "DGA-GFX-0.5H.4: Manifest-backed native Win64 typed imports",
+          "state": "open",
+          "updated_at": "2026-11-29T00:09:42Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/56"
+        },
+        {
+          "number": 53,
+          "title": "DGA-GFX-0.5H: IP-pinned HTTPS transport and native Windows network ABI qualification",
+          "state": "open",
+          "updated_at": "2026-11-28T23:52:12Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/53"
+        },
+        {
+          "number": 40,
+          "title": "GFX-0: Build the Sharnou Graphics Compiler and Analysis System",
+          "state": "open",
+          "updated_at": "2026-11-28T16:33:48Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/40"
+        },
+        {
+          "number": 25,
+          "title": "Phase 2B.8 — Fully qualify the crash-safe native execution lifecycle",
+          "state": "open",
+          "updated_at": "2026-11-28T06:55:55Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/25"
+        },
+        {
+          "number": 14,
+          "title": "Build SharnouDevAgent as a native autonomous development system",
+          "state": "open",
+          "updated_at": "2026-12-12T09:53:06Z",
+          "labels": [
+            "enhancement",
+            "AI"
+          ],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/14"
+        },
+        {
+          "number": 12,
+          "title": "Add Windows Binary Reverse Engineer capability to SharnouDevAgent",
+          "state": "open",
+          "updated_at": "2026-11-25T16:31:37Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/12"
+        },
+        {
+          "number": 10,
+          "title": "Milestone 7A: verify native control flow and preserve the 83-case baseline",
+          "state": "open",
+          "updated_at": "2026-12-01T06:35:42Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/10"
+        },
+        {
+          "number": 9,
+          "title": "Restore and pin the exact frozen 83-case Milestone 1-6 regression baseline",
+          "state": "open",
+          "updated_at": "2026-12-02T06:59:56Z",
+          "labels": [],
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/issues/9"
         }
       ]
     },
@@ -2981,6 +3248,6 @@
   "totals": {
     "open_pull_requests": 145,
     "open_draft_pull_requests": 124,
-    "open_issues": 127
+    "open_issues": 157
   }
 }
