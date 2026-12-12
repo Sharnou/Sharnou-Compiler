@@ -1432,3 +1432,16 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - PR #228 remains OPEN / DRAFT / UNMERGED; it is documentation/evidence only. No workflow dispatch or Windows build/test occurred; CI is NOT RUN.
 - The Agent product target is Engine-hosted under SharnouEngine.exe. IDE remains optional. Local work must not depend on GitHub login or any credential prompt.
 - The only pending DGA-0.1R gate is owner review DEC-001–DEC-006; the complete inventory should not be recreated on resume unless the live heads have changed.
+
+
+## 2026-12-12 — final DGA-0.1R inventory reconciliation and milestone map
+
+- Freshly re-fetched all four default refs; they remain Compiler `a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3`, IDE `ae596680806e7534feddd0889150874fb32fee49`, Engine `4102ae293b1e9fa2c44e271c3f3b4f425603e924`, Honour War `6608c5607e187f05b39b198eeb595c2e89af595b`.
+- Independently verified four complete recursive trees: 380 entries / 294 blob files; all four tree responses report `truncated=false`.
+- Re-fetched every page of open PRs and issues. Correct live totals: 145 open PRs (124 draft) and 159 open issues. Repository issue totals: Compiler 79, IDE 3, Engine 74, Honour War 3. This supersedes the earlier 157-issue snapshot; historical earlier records are retained as history.
+- Updated the existing PR #228 evidence branch only: remote inventory JSON, baseline report and baseline index. The refreshed remote inventory contains each PR's current base/head refs and SHAs plus issue labels and updated timestamps.
+- Existing milestone/PR map is now made explicit in the portfolio plan. Reuse #42/#43 (GFX campaign/adapter), #44 (journal), #45 (read-only adapter), #46–#50/#52 (model/tokenizer/search candidates), #53–#64 (network/ABI candidate gates), #18/#24/#25 (broker/R5 security), and #227 (independent read-only reviewer). No replacement issues or duplicate PRs were created.
+- DGA-0.1R technical evidence capture is complete; overall disposition remains DEFER / OWNER DECISIONS AND REVIEW PENDING / NOT ACCEPTED. DEC-001–DEC-004 require owner disposition; DEC-006 remains technical proof-gated. DEC-005 follows the existing Engine #94 product boundary; DEC-007 records the explicit Engine-hosted/local-first/no-credential rule.
+- No source code, build file, asset, workflow or default branch was modified. No workflow was dispatched; no build, test, native runtime or GPU claim was made. PR #228 remains documentation/evidence-only and CI is NOT RUN.
+- The next decision gate is the owner review in #124. After that, continue the existing DGA-0.2 -> DGA-1.0 sequence and independent #227 reviewer track without duplicating IDs. The Engine product proof sequence #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76 is unchanged.
+- No password, serial number, email address, signup, API key, access token, recovery code or other personal/secret value is needed or to be requested. Local workspace use is offline-capable and does not require GitHub authorization.
