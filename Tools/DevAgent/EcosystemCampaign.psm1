@@ -381,7 +381,9 @@ function Test-EcosystemEvidenceObject {
     $parsedRefTime = [DateTimeOffset]::MinValue; $parsedRefUrl = $null
     if ($refSource -cne 'GITHUB_PULL_REQUEST_API_SNAPSHOT') { $null = $errors.Add('Expected refs must be identified as an independently retrieved GitHub pull-request API snapshot.') }
     if (-not [DateTimeOffset]::TryParse($refCaptured,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::AssumeUniversal,[ref]$parsedRefTime)) { $null = $errors.Add('Expected-ref snapshot timestamp is missing or invalid.') }
-    if ($refDigest -notmatch '^[0-9a-f]{64}
+    if ($refDigest -notmatch '^[0-9a-f]{64}\z') { $null = $errors.Add('Expected-ref API response SHA-256 is missing or malformed.') }
+    if (-not [Uri]::TryCreate($refUrl,[UriKind]::Absolute,[ref]$parsedRefUrl) -or $parsedRefUrl.Scheme -cne 'https' -or $parsedRefUrl.Host -cne 'api.github.com') { $null = $errors.Add('Expected-ref source URL must be an HTTPS GitHub REST API URL.') }
+    $headSha = [string](Get-EcoProperty $Evidence 'headSha' '')
     if ($headSha -notmatch '^[0-9a-f]{40}$') { $null = $errors.Add('PR exact head SHA is missing or malformed.'); $stale = $true }
     elseif ($headSha -cne $ExpectedHeadSha) { $null = $errors.Add('PR head SHA is stale or differs from the pinned expected head.'); $stale = $true }
     foreach ($field in @('commitSha','testedHeadSha')) {
