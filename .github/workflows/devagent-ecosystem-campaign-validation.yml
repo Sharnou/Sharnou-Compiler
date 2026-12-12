@@ -28,7 +28,7 @@ jobs:
       - name: Run Windows PowerShell 5.1 regression suite
         shell: powershell
         env:
-          DGA_TEST_SUMMARY_PATH: ${{ runner.temp }}\\DGA-0.2-TestSummary.json
+          DGA_TEST_SUMMARY_PATH: ${{ runner.temp }}\DGA-0.2-TestSummary.json
         run: |
           $ErrorActionPreference = 'Stop'
           $PSVersionTable.PSVersion.ToString()
@@ -37,11 +37,26 @@ jobs:
             exit $LASTEXITCODE
           }
 
-      - name: Upload test summary
+      - name: Execute CLI and validate generated campaign report
+        shell: powershell
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'DGA-0.2-CampaignReport.json'
+          & .\Tools\DevAgent\Invoke-EcosystemCampaign.ps1 -OutputPath $report
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path -LiteralPath $report -PathType Leaf)) { throw 'Campaign report was not written.' }
+          $result = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($report)) -ErrorAction Stop
+          if (-not $result.valid) { throw 'CLI campaign validation returned invalid.' }
+          if ($result.executionState -ne 'DISABLED') { throw 'CLI enabled execution unexpectedly.' }
+          if ($result.sideEffects -ne 'REPORT_FILE_WRITTEN') { throw 'CLI report side-effect state is incorrect.' }
+          Write-Host 'PASS: CLI entry point generated a valid report with execution disabled.'
+
+      - name: Upload test and campaign reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: dga-0.2-ecosystem-validation-summary
-          path: ${{ runner.temp }}\DGA-0.2-TestSummary.json
+          path: |
+            ${{ runner.temp }}\DGA-0.2-TestSummary.json
+            ${{ runner.temp }}\DGA-0.2-CampaignReport.json
           if-no-files-found: warn
           retention-days: 14
