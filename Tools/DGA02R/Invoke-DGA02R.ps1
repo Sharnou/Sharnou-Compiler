@@ -448,14 +448,24 @@ if ($membersPresent) {
 }
 Assert-RCondition $artifactValid 'ART-002' 'Artifact members or test/report fields do not bind to the exact candidate head and disabled execution state.'
 $runRecord = Read-RStrictJsonFile -Path (Join-Path $inputRoot 'workflow-run.json') -MaximumBytes 1048576
-$artifactRecord = Read-RStrictJsonFile -Path (Join-Path $inputRoot 'workflow-artifact.json') -MaximumBytes 1048576
+$artifactResponse = Read-RStrictJsonFile -Path (Join-Path $inputRoot 'workflow-artifact.json') -MaximumBytes 1048576
+$artifactList = @(Get-RProperty $artifactResponse 'artifacts' @())
+$artifactRecord = if ($artifactList.Count -eq 1) { $artifactList[0] } else { $null }
+$runPullRequests = @(Get-RProperty $runRecord 'pull_requests' @())
+$runPullRequest = if ($runPullRequests.Count -eq 1) { $runPullRequests[0] } else { $null }
+$runPrHead = [string](Get-RProperty (Get-RProperty $runPullRequest 'head') 'sha' '')
+$runPrBase = [string](Get-RProperty (Get-RProperty $runPullRequest 'base') 'sha' '')
 $apiConsistent = ([string](Get-RProperty $runRecord 'head_sha') -ceq [string]$manifest.targetHeadSha) -and
+    ($runPrHead -ceq [string]$manifest.targetHeadSha) -and
+    ($runPrBase -ceq [string]$manifest.baseSha) -and
     ((Get-RProperty $runRecord 'conclusion') -ceq 'success') -and
     ((Get-RProperty $runRecord 'status') -ceq 'completed') -and
     ([long](Get-RProperty $runRecord 'id' 0) -eq [long]$manifest.workflowRunId) -and
     ([long](Get-RProperty $artifactRecord 'id' 0) -eq [long]$manifest.artifactId) -and
-    ([string](Get-RProperty $artifactRecord 'digest') -ceq ('sha256:' + $zipSha))
-if (-not $apiConsistent) { Add-RFinding -Id 'API-001' -Severity 'BLOCKER' -Message 'Staged workflow/artifact API metadata is inconsistent with the candidate head or downloaded ZIP digest.' }
+    ([string](Get-RProperty $artifactRecord 'digest') -ceq ('sha256:' + $zipSha)) -and
+    ([long](Get-RProperty (Get-RProperty $artifactRecord 'workflow_run') 'id' 0) -eq [long]$manifest.workflowRunId) -and
+    ([string](Get-RProperty (Get-RProperty $artifactRecord 'workflow_run') 'head_sha') -ceq [string]$manifest.targetHeadSha)
+if (-not $apiConsistent) { Add-RFinding -Id 'API-001' -Severity 'BLOCKER' -Message 'Staged workflow/artifact API metadata is inconsistent with the exact PR head, base or downloaded ZIP digest.' }
 Add-RClaim -Id 'WINDOWS-CI-ARTIFACT' -Disposition $(if ($artifactValid -and $apiConsistent) { 'ACCEPT' } else { 'REVISE' }) -Evidence "ZIP bytes SHA-256 $zipSha; JSON members parsed and exact candidateHeadSha checked." -Limit 'This isolated run hashes staged bytes and checks staged API records; it does not independently call the GitHub API or Actions download endpoint.'
 
 # 6. Explicit non-promotion of unrun standards, live API and product gates.
