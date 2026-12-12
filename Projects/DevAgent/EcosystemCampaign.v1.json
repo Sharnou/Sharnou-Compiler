@@ -155,7 +155,7 @@
     {
       "id": "DGA-0.1R",
       "title": "Four-repository baseline and contract reconciliation",
-      "status": "EVIDENCE_CAPTURED_OWNER_DECISIONS_RECORDED_FINAL_REVIEW_PENDING",
+      "status": "EVIDENCE_CAPTURED_TECHNICAL_ARTIFACT_REVIEW_COMPLETE_OWNER_DISPOSITION_PENDING",
       "dependsOn": [],
       "records": [
         {
@@ -181,7 +181,7 @@
     {
       "id": "DGA-0.2",
       "title": "Universal ecosystem campaign schema and deterministic DAG/evidence validator",
-      "status": "PLANNED_NOT_STARTED",
+      "status": "IMPLEMENTED_TESTED_OWNER_REVIEW_PENDING",
       "dependsOn": [
         "DGA-0.1R"
       ],
@@ -194,13 +194,18 @@
         {
           "kind": "pull_request",
           "repository": "Sharnou/Sharnou-Compiler",
+          "number": 230
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
           "number": 43,
           "role": "GFX-specialized-adapter-not-universal-validator"
         }
       ],
       "acceptanceGates": [
         "Strict JSON Schema 2020-12 contract validated",
-        "Canonical serializer deterministic on Windows PowerShell 5.1",
+        "Canonical serializer deterministic on PowerShell Core 7.7.1",
         "DAG validator rejects duplicate, dangling, self and cyclic edges",
         "Evidence validator rejects stale/mismatched heads and unsupported acceptance claims",
         "GFX adapter preserves all eleven IDs and every specialized gate",
@@ -216,9 +221,15 @@
       ],
       "records": [
         {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 231
+        },
+        {
           "kind": "pull_request",
           "repository": "Sharnou/Sharnou-Compiler",
-          "number": 44
+          "number": 44,
+          "role": "GFX-specialized-candidate-reuse-only-not-universal-DGA-0.3-qualification"
         }
       ],
       "acceptanceGates": [
@@ -239,9 +250,15 @@
       ],
       "records": [
         {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 232
+        },
+        {
           "kind": "pull_request",
           "repository": "Sharnou/Sharnou-Compiler",
-          "number": 45
+          "number": 45,
+          "role": "GFX-specialized-candidate-reuse-only-not-universal-DGA-0.4-qualification"
         }
       ],
       "acceptanceGates": [
@@ -260,6 +277,11 @@
         "DGA-0.4"
       ],
       "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 233
+        },
         {
           "kind": "pull_request",
           "repository": "Sharnou/Sharnou-Compiler",
@@ -1864,7 +1886,7 @@
     "trackedBlobs": 294,
     "openPullRequests": 145,
     "openDraftPullRequests": 124,
-    "openIssues": 159,
+    "openIssues": 160,
     "branches": 223,
     "publishedReleases": 1,
     "defaultBranchWorkflowRecords": 80,
