@@ -6,6 +6,10 @@ $script:EcoSupportedSchemaKeywords = @(
     'minItems', 'maxItems', 'items', 'minLength', 'maxLength', 'pattern',
     'minimum', 'maximum', 'uniqueItems', 'allOf', 'if', 'then'
 )
+$script:EcoSupportedSchemaKeywordSet = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+foreach ($keyword in $script:EcoSupportedSchemaKeywords) {
+    $null = $script:EcoSupportedSchemaKeywordSet.Add([string]$keyword)
+}
 
 function Test-EcoHasProperty {
     param([object]$InputObject, [string]$Name)
@@ -184,7 +188,7 @@ function Test-EcoSchemaVocabularyNode {
     param([object]$SchemaNode,[string]$Path,[System.Collections.ArrayList]$Errors)
     if ($null -eq $SchemaNode -or (Get-EcoJsonType $SchemaNode) -ne 'object') { $null = $Errors.Add("$($Path): schema node must be an object."); return }
     foreach ($key in (Get-EcoPropertyNames $SchemaNode)) {
-        if ($script:EcoSupportedSchemaKeywords -notcontains $key) { $null = $Errors.Add("$($Path): unsupported JSON Schema keyword '$key' (fail-closed).") }
+        if (-not $script:EcoSupportedSchemaKeywordSet.Contains([string]$key)) { $null = $Errors.Add("$($Path): unsupported JSON Schema keyword '$key' (fail-closed).") }
     }
     if (Test-EcoHasProperty $SchemaNode 'properties') {
         $properties = Get-EcoProperty $SchemaNode 'properties'
