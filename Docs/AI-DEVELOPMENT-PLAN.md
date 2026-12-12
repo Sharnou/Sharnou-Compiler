@@ -337,3 +337,14 @@ R5.1.a and R5.1.b have passed their bounded exact-head Windows qualification on 
 - PR #36 records R5.2/R5.3 design only and does not waive R5.1.c/.d. The Low-IL AppContainer DPAPI subtest remains INCONCLUSIVE because the Windows PowerShell runner could not load `System.Security`; it is not accepted evidence.
 
 This status overlay changes no milestone scope and does not approve merging any PR, installing a persistent service, enabling model-facing execution, or deploying an autonomous agent. Model-facing and autonomous execution remain DISABLED; Phase 2B.8 remains NOT SECURITY ACCEPTED.
+
+
+## 2026-12-12 — DevAgent portfolio restart and independent reviewer
+
+The user has explicitly revoked the former DevAgent stop instruction and reauthorized development. The current portfolio architecture, persistent resume/checkpoint contract, independent reviewer boundary and exact current project snapshot are recorded in:
+- `Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md`
+- `Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json`
+
+This authorization is scope permission only. SharnouDevAgent remains NOT BUILT / NOT QUALIFIED / NOT DEPLOYED; model-facing execution remains DISABLED. The immediate prerequisite is existing DGA-0.1R issue #124 (read-only four-repository baseline and owner review). Continue the already-defined DGA-0.2 -> DGA-0.9 sequence without duplicate issues. The separately implemented reviewer is now tracked as DGA-0.8R issue #227; it must qualify its own implementation, model, permissions and blind-first evidence path before reviewing PR #141/#140. #140 stays DEFER until an actual qualified review output is inspected.
+
+The Engine sequence is unchanged: #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76. No A3 start, A2 promotion, speculative Engine executable or compiler pin change is authorized by this plan.
