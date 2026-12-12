@@ -75,7 +75,7 @@ function ConvertFrom-EcosystemJsonBytes {
     if ($Bytes.Length -ge 3 -and $Bytes[0] -eq 0xEF -and $Bytes[1] -eq 0xBB -and $Bytes[2] -eq 0xBF) { throw "$Label must be UTF-8 without a BOM." }
     $utf8 = New-Object System.Text.UTF8Encoding($false, $true)
     try { $text = $utf8.GetString($Bytes) } catch { throw "$Label contains malformed UTF-8: $($_.Exception.Message)" }
-    try { return (ConvertFrom-Json -InputObject $text -ErrorAction Stop) } catch { throw "$Label is malformed JSON: $($_.Exception.Message)" }
+    try { return (ConvertFrom-Json -InputObject $text -DateKind String -ErrorAction Stop) } catch { throw "$Label is malformed JSON: $($_.Exception.Message)" }
 }
 function Read-EcosystemJsonFile {
     [CmdletBinding()]
@@ -359,9 +359,9 @@ function Test-EcosystemGfxAdapter {
         if ((Get-EcoProperty $Adapter 'sourceGitBlobSha') -cne '0797f2923ef2daf51d2ee6339111ab2ece7bf381') { $null = $errors.Add('GFX source manifest blob pin mismatch.') }
         if ((Get-EcoProperty $Adapter 'sourceSchemaGitBlobSha') -cne 'fd2bf0dfd47383dde6751ca4dfa35131e28331fa') { $null = $errors.Add('GFX source schema blob pin mismatch.') }
         if ((Get-EcoProperty $Adapter 'sourceHeadSha') -cne '9db82798bd3e4f97f16cbfa74baee85687932ce1') { $null = $errors.Add('GFX source head pin mismatch.') }
-        $roundTrip = ConvertFrom-Json -InputObject (ConvertTo-EcosystemCanonicalJson $manifest) -ErrorAction Stop
+        $roundTrip = ConvertFrom-Json -InputObject (ConvertTo-EcosystemCanonicalJson $manifest) -DateKind String -ErrorAction Stop
         if ((ConvertTo-EcosystemCanonicalJson $roundTrip) -cne (ConvertTo-EcosystemCanonicalJson $manifest)) { $null = $errors.Add('GFX source manifest canonical round-trip identity failed.') }
-        $roundTripSchema = ConvertFrom-Json -InputObject (ConvertTo-EcosystemCanonicalJson $schema) -ErrorAction Stop
+        $roundTripSchema = ConvertFrom-Json -InputObject (ConvertTo-EcosystemCanonicalJson $schema) -DateKind String -ErrorAction Stop
         if ((ConvertTo-EcosystemCanonicalJson $roundTripSchema) -cne (ConvertTo-EcosystemCanonicalJson $schema)) { $null = $errors.Add('GFX source schema canonical round-trip identity failed.') }
         $sourceValidation = Test-EcosystemJsonSchema -Instance $manifest -Schema $schema
         foreach ($sourceError in $sourceValidation.errors) { $null = $errors.Add("GFX source manifest/schema validation: $sourceError") }
@@ -426,7 +426,7 @@ function Get-EcoVerifiedApiSnapshot {
     }
 
     $payload = $null
-    try { $payload = ConvertFrom-Json -InputObject $responseBody -ErrorAction Stop }
+    try { $payload = ConvertFrom-Json -InputObject $responseBody -DateKind String -ErrorAction Stop }
     catch { $null = $errors.Add("API snapshot response body is not valid JSON: $($_.Exception.Message)") }
 
     if ($null -ne $payload) {
