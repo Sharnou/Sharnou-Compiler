@@ -441,18 +441,20 @@
     },
     "owner_decisions_pending": [],
     "evidence_capture_complete": true,
-    "owner_review_complete": false,
+    "owner_review_complete": true,
     "evidence_artifacts": {
-      "report_git_blob_sha": "1f90d5a8ee02ea496753d6950efb70f4499519dd",
-      "report_sha256": null,
+      "report_git_blob_sha": "08062e935ca8a3f68c724272e119a3088a55e39e",
+      "report_sha256": "76577090325e3ca1ec206192b35e91c31ece78b8894e1eda2bb3998a8aa8dd3c",
       "decision_register_sha256": "059448d47aad862b1cfa62f2672c8e6dcf3a8bd015c5be8f5368fff1dd57efed",
       "tree_inventory_sha256": "8e686c3891d7e4775b7cf312de892db301a6d5b4ad01f4e6d2ffa8a28fc758d7",
-      "remote_inventory_sha256": null,
-      "campaign_manifest_sha256": "e9c81442c4edff5d8f82a9f8c095dc4d64ea1b1db053b80e39cc0e3d25f2f53e",
-      "campaign_schema_sha256": "f48bc7bf33b8a231e033be39c10302a2592003286f8642828b5ab9457944fed8",
-      "campaign_migration_map_sha256": "35d4cdf4af500ecdf703f8753a5ddc851d3721a80845c1a8d7f36015138fabc5",
       "remote_inventory_git_blob_sha": "234f00d8a0d29806de89e4aaa6626906f2d26156",
-      "post_refresh_sha256_status": "NOT_RECALCULATED_AFTER_POST_CREATION_REFRESH"
+      "remote_inventory_sha256": "bef3a0a9e8567bc372752fbf3900a8af4392af0a2a39aaa483896f8c67b786b8",
+      "campaign_manifest_git_blob_sha": "459b73842bcc617009f55e52ec0faccb40f52d11",
+      "campaign_manifest_sha256": "76131df570c129261cd7a71ac2cd91470ce877c8caf3bbe455478e0bf64bc360",
+      "campaign_schema_git_blob_sha": "91b9196541115e4eceecb60963637778263ac790",
+      "campaign_schema_sha256": "1a0489ff86916ccf95aa6e1dda90df3cafc7b4078bc377dd7035a237589dfaa3",
+      "campaign_migration_map_git_blob_sha": "c8b2ea978ed3a54ca968f7f801d49aa804743e06",
+      "campaign_migration_map_sha256": "35d4cdf4af500ecdf703f8753a5ddc851d3721a80845c1a8d7f36015138fabc5"
     },
     "evidence_limits": [
       "Eight selected workflow runs returned zero artifacts; no binary artifact payload was downloaded or independently hashed.",
