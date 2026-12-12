@@ -207,7 +207,10 @@
       "owner action required",
       "do not repeat",
       "resume task/project identifier"
-    ]
+    ],
+    "project_id": "sharnou-portfolio",
+    "next_task_id": "dga-0-1r-issue-124",
+    "resume_command": "resume sharnou-portfolio --task dga-0-1r-issue-124"
   },
   "next_action": {
     "milestone": "DGA-0.1R",
@@ -252,7 +255,9 @@
       "Docs/AI-DEVELOPMENT-PLAN.md",
       "Docs/AI-ISSUE-REGISTER.md"
     ],
-    "note": "Documentation-only. No source, build, test or runtime qualification."
+    "note": "Documentation-only. No source, build, test or runtime qualification.",
+    "pull_request_head_at_snapshot": "f5fefe56a3d1eb7fc97bfa77683506299435f642",
+    "snapshot_commit_note": "The recorded PR head is the exact branch head observed when this snapshot was reconciled; later documentation-only state appends advance the PR head without changing the recorded prior observation."
   },
   "status_comments": {
     "compiler_issue_14_comment": 7649475483,
