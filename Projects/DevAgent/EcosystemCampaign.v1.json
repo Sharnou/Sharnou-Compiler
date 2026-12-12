@@ -205,7 +205,7 @@
       ],
       "acceptanceGates": [
         "Strict JSON Schema 2020-12 contract validated",
-        "Canonical serializer deterministic on Windows PowerShell 5.1",
+        "Canonical serializer deterministic on PowerShell Core 7.7.1",
         "DAG validator rejects duplicate, dangling, self and cyclic edges",
         "Evidence validator rejects stale/mismatched heads and unsupported acceptance claims",
         "GFX adapter preserves all eleven IDs and every specialized gate",
