@@ -228,7 +228,8 @@
         {
           "kind": "pull_request",
           "repository": "Sharnou/Sharnou-Compiler",
-          "number": 44
+          "number": 44,
+          "role": "GFX-specialized-candidate-reuse-only-not-universal-DGA-0.3-qualification"
         }
       ],
       "acceptanceGates": [
@@ -256,7 +257,8 @@
         {
           "kind": "pull_request",
           "repository": "Sharnou/Sharnou-Compiler",
-          "number": 45
+          "number": 45,
+          "role": "GFX-specialized-candidate-reuse-only-not-universal-DGA-0.4-qualification"
         }
       ],
       "acceptanceGates": [
