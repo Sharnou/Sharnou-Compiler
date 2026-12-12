@@ -341,7 +341,14 @@ function Test-EcosystemGfxAdapter {
             foreach ($name in @('id','dependsOn','allowedPaths','acceptanceGates','hardStops','requiresRealWindowsRuntimeEvidence','requiresPhysicalGpuEvidence','requiredOwnerDecisions')) {
                 if (-not (Test-EcoHasProperty $milestone $name)) { $null = $errors.Add("GFX milestone '$(Get-EcoProperty $milestone 'id')' lost required gate field '$name'.") }
             }
-            if (@(Get-EcoProperty $milestone 'allowedPaths' @()).Count -eq 0) { $null = $errors.Add("GFX milestone '$(Get-EcoProperty $milestone 'id')' has no preserved allowed-path list.") }
+            $milestonePaths = @(Get-EcoProperty $milestone 'allowedPaths' @())
+            if ($milestonePaths.Count -eq 0) { $null = $errors.Add("GFX milestone '$(Get-EcoProperty $milestone 'id')' has no preserved allowed-path list.") }
+            foreach ($allowedPath in $milestonePaths) {
+                $pathText = [string]$allowedPath
+                if ($pathText -cnotmatch '^(?!/)(?!.*\.\.)(?!.*:)[A-Za-z0-9._*/-]+\z') {
+                    $null = $errors.Add("GFX milestone '$(Get-EcoProperty $milestone 'id')' contains an unsafe allowed path '$pathText'.")
+                }
+            }
         }
         if ((ConvertTo-EcosystemCanonicalJson (Get-EcoProperty $manifest 'continuousImprovement')) -cne (ConvertTo-EcosystemCanonicalJson (Get-EcoProperty $Adapter 'sourceContinuousImprovementPolicy'))) {
             $null = $errors.Add('GFX continuous-improvement policy differs from the pinned source snapshot.')
