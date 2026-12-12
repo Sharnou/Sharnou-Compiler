@@ -90,12 +90,14 @@ The validator distinguishes:
 - STALE: tested head, commit, or current reference differs from the expected exact head.
 - INCONCLUSIVE: required workflow/ref information is unknown, malformed, or cannot be classified.
 - DEFERRED: at least one predecessor is not evidence-qualified.
-- OWNER_REVIEW: technical evidence passes, but explicit owner acceptance is outstanding.
-- ACCEPTED: all required technical and governance evidence is present and bound to the exact same head.
+- OWNER_REVIEW: technical evidence passes, but independent review/owner source provenance has not been verified.
+- ACCEPTED: reserved for a future version that validates every required technical and governance source record.
+
+DGA-0.2 deliberately cannot return ACCEPTED. Its raw snapshot verifier supports PR and Actions workflow responses only. The independentReview and ownerAcceptance objects are receipt claims, not independently verified GitHub review/comment source records. Even if their declared status, head SHA, URL and digest fields are populated, DGA-0.2 returns OWNER_REVIEW and sets qualificationBoundary=REVIEW_AND_OWNER_API_PROVENANCE_PENDING. This fail-closed rule prevents a caller-supplied evidence JSON from self-certifying a reviewer or owner decision. DGA-0.4's read-only GitHub adapter must add exact raw review/comment API snapshots, recompute their digests, bind them to the same exact head and validate the required reviewer/owner semantics before a later validator version can emit ACCEPTED.
 
 An open PR, green status badge, manifest status, SHA-256 value by itself, or a test report without exact-head binding cannot yield ACCEPTED.
 
-The current DGA-0.1R record remains FINAL ARTIFACT REVIEW PENDING / NOT ACCEPTED. Consequently the plan must keep DGA-0.2 deferred for acceptance until the existing predecessor record is actually qualified. This does not stop isolated DGA-0.2 implementation or its technical tests.
+DGA-0.1R's baseline/evidence package and its final artifact integrity review are technically complete; the milestone disposition remains NOT ACCEPTED pending the owner's final milestone decision. DGA-0.2's technical tests may pass, but acceptance remains deferred until the predecessor and all review/owner provenance gates are satisfied.
 
 ## 7. Execution and security boundary
 
@@ -110,8 +112,15 @@ The manifest's policy continues to require:
 
 The Windows workflow is read-only with respect to repository source: it checks out the branch, runs the local validator tests, and uploads a test-summary artifact. It does not modify or merge the repository.
 
-## 8. Qualification status
+## 8. Qualification status — 2026-12-12
 
-At the point this document is added, implementation files and regression cases are being assembled on the isolated DGA-0.2 branch. This document does not claim that the PowerShell Core 7.7.1 suite has passed, that full JSON Schema 2020-12 meta-schema validation has run, that an artifact has been downloaded and independently hashed, or that DGA-0.1R has been accepted.
+Exact tested candidate head: 0edc3e7b40c63d83086ffa2424eecbd284f5290a.
 
-The exact candidate-head Windows workflow, test totals, exit code, artifact availability and digest must be inspected after the workflow completes. Any failure is a repair input; no failure is to be waived by changing a milestone's declared status.
+- Windows GitHub Actions run [48984027123](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/48984027123) completed successfully on that exact head.
+- PowerShell Core 7.7.1 was installed into the ephemeral runner from the official Windows x64 ZIP; archive SHA-256: 8f4c3878c8da9a5a599c23294fd585ab3c4269a4ec140cf18b7904cdca132a48.
+- Regression suite: 116 passed, 0 failed, 116 total.
+- CLI end-to-end validation passed; generated report was valid, array shapes were preserved, and execution remained disabled.
+- Artifact: [16621055695](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/48984027123/artifacts/16621055695), ZIP SHA-256 97770d1bcb5e55e5fe2ed02b5882040d1bd6aebaafb65441995dbc09d468f03f.
+- The same workflow independently rehashed all nine DGA-0.1R baseline artifacts from a separate checkout of the baseline branch; byte lengths, SHA-256 and Git blob SHA-1 all matched the baseline index.
+
+Still NOT RUN: official JSON Schema 2020-12 meta-schema execution and live GFX source re-fetch. Actual artifact payload-byte download/re-hash is reserved for DGA-0.4. Independent review and owner-acceptance API source records are not yet verified; therefore evidence status remains OWNER_REVIEW and no milestone is marked ACCEPTED. No Compiler/IDE/Engine/game product build, native runtime or GPU result is claimed.
