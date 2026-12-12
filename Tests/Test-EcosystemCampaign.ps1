@@ -286,7 +286,13 @@ $bomCaught = $false
 try { $null = ConvertFrom-EcosystemJsonBytes -Bytes ([byte[]](0xEF,0xBB,0xBF,0x7B,0x7D)) } catch { $bomCaught = $true }
 Assert-Eco $bomCaught 'reject UTF-8 BOM input'
 
-$plan = Get-EcosystemCampaignPlan -Campaign $campaign -Validation $validation
+try {
+    $plan = Get-EcosystemCampaignPlan -Campaign $campaign -Validation $validation
+} catch {
+    Write-Host "PLANNER_EXCEPTION: $($_.Exception.ToString())"
+    Write-Host "PLANNER_STACK: $($_.ScriptStackTrace)"
+    throw
+}
 $dgaBaseline = @($plan.milestones | Where-Object { $_.id -eq 'DGA-0.1R' })[0]
 $dga02 = @($plan.milestones | Where-Object { $_.id -eq 'DGA-0.2' })[0]
 Assert-Eco ($dgaBaseline.state -eq 'NOT_RUN') 'do not infer predecessor acceptance from its manifest declaration or open PR'
