@@ -522,7 +522,10 @@
       "required": [
         "adapterId",
         "workload",
-        "status"
+        "status",
+        "sourceContinuousImprovementPolicy",
+        "sourceManifestSnapshot",
+        "sourceSchemaSnapshot"
       ],
       "properties": {
         "adapterId": {
@@ -629,6 +632,18 @@
         },
         "sourceCampaignId": {
           "$ref": "#/$defs/nonEmptyString"
+        },
+        "sourceContinuousImprovementPolicy": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "sourceManifestSnapshot": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "sourceSchemaSnapshot": {
+          "type": "object",
+          "additionalProperties": true
         }
       }
     },
