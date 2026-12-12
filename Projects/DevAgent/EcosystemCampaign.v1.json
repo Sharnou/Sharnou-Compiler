@@ -155,7 +155,7 @@
     {
       "id": "DGA-0.1R",
       "title": "Four-repository baseline and contract reconciliation",
-      "status": "EVIDENCE_CAPTURED_OWNER_DECISIONS_RECORDED_FINAL_REVIEW_PENDING",
+      "status": "EVIDENCE_CAPTURED_TECHNICAL_ARTIFACT_REVIEW_COMPLETE_OWNER_DISPOSITION_PENDING",
       "dependsOn": [],
       "records": [
         {
@@ -181,7 +181,7 @@
     {
       "id": "DGA-0.2",
       "title": "Universal ecosystem campaign schema and deterministic DAG/evidence validator",
-      "status": "PLANNED_NOT_STARTED",
+      "status": "IMPLEMENTED_TESTED_OWNER_REVIEW_PENDING",
       "dependsOn": [
         "DGA-0.1R"
       ],
@@ -221,6 +221,11 @@
       ],
       "records": [
         {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 231
+        },
+        {
           "kind": "pull_request",
           "repository": "Sharnou/Sharnou-Compiler",
           "number": 44
@@ -243,6 +248,11 @@
         "DGA-0.3"
       ],
       "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 232
+        },
         {
           "kind": "pull_request",
           "repository": "Sharnou/Sharnou-Compiler",
