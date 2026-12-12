@@ -3,6 +3,7 @@ param(
     [string]$ManifestPath = (Join-Path $PSScriptRoot '..\..\Projects\DevAgent\EcosystemCampaign.v1.json'),
     [string]$SchemaPath = (Join-Path $PSScriptRoot '..\..\Schemas\DevAgent\EcosystemCampaign.v1.schema.json'),
     [string]$EvidencePath = '',
+    [string]$EvidenceSchemaPath = (Join-Path $PSScriptRoot '..\..\Schemas\DevAgent\EcosystemEvidenceBundle.v1.schema.json'),
     [string]$OutputPath = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -21,6 +22,9 @@ try {
     $workflowSnapshots = @()
     if (-not [string]::IsNullOrWhiteSpace($EvidencePath)) {
         $loadedBundle = Read-EcosystemJsonFile -Path $EvidencePath -MaximumBytes 4194304
+        $bundleSchema = Read-EcosystemJsonFile -Path $EvidenceSchemaPath -MaximumBytes 1048576
+        $bundleSchemaCheck = Test-EcosystemJsonSchema -Instance $loadedBundle -Schema $bundleSchema
+        if (-not $bundleSchemaCheck.valid) { throw ('Evidence bundle schema validation failed: ' + ($bundleSchemaCheck.errors -join '; ')) }
         if ($loadedBundle -is [System.Array]) { throw 'Legacy evidence arrays are not accepted; provide a versioned evidence bundle.' }
         $bundleKeys = @($loadedBundle.PSObject.Properties | ForEach-Object { $_.Name })
         $allowedBundleKeys = @('schemaVersion','evidenceRecords','referenceSnapshots','workflowSnapshots')
