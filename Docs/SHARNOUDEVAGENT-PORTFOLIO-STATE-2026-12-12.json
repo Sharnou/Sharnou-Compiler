@@ -302,7 +302,7 @@
       "Docs/AI-ISSUE-REGISTER.md"
     ],
     "note": "Documentation-only. No source, build, test or runtime qualification.",
-    "pull_request_head_at_snapshot": "6676bc736ebed0674fcee9e37c2c45cc22991105",
+    "pull_request_head_at_snapshot": "cfcd39f76582fead018c07a6d1b733e5f9940b84",
     "snapshot_commit_note": "This exact PR head was live when the state snapshot was last reconciled. Subsequent documentation-only commits advance the branch; every resume must fetch the current PR/branch head rather than assume this snapshot SHA is still current.",
     "initial_pull_request_head": "12404363ee98e53cf7ae76e929fc10f43f1b5adc",
     "pr228_changed_files_at_update": 10,
@@ -327,7 +327,8 @@
       "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
       "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json"
     ],
-    "test_status": "NOT_RUN; all commits contain CI skip directive; no build/test/runtime execution"
+    "test_status": "NOT_RUN; all commits contain CI skip directive; no build/test/runtime execution",
+    "snapshot_note": "Branch/PR head cfcd39f76582fead018c07a6d1b733e5f9940b84 was independently re-fetched and verified immediately before this final portfolio-state refresh. The portfolio-state commit that follows necessarily advances the PR head. On every resume, re-fetch live branch/PR metadata rather than assuming this recorded SHA remains current."
   },
   "status_comments": {
     "compiler_issue_14_comment": 7649475483,
@@ -349,5 +350,28 @@
     "remote_github_optional": true,
     "secret_pasting_to_chat_or_model_forbidden": true,
     "authorization": "trusted browser/OS flow with protected credential storage; no credential prompts in conversation"
+  },
+  "dga_0_1r": {
+    "status": "EVIDENCE_CAPTURED_DEFERRED_OWNER_DECISIONS_AND_REVIEW_PENDING_NOT_ACCEPTED",
+    "report": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+    "decision_register": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+    "index": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+    "tree_inventory": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
+    "remote_inventory": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
+    "totals": {
+      "tree_entries": 380,
+      "blobs": 294,
+      "open_prs": 145,
+      "draft_prs": 124,
+      "open_issues": 157
+    },
+    "owner_decisions_pending": [
+      "DEC-001",
+      "DEC-002",
+      "DEC-003",
+      "DEC-004",
+      "DEC-005",
+      "DEC-006"
+    ]
   }
 }
