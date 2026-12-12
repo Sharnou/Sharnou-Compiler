@@ -3,6 +3,11 @@ param()
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+trap {
+    Write-Host ('DGA02R_EXCEPTION: ' + $_.Exception.ToString())
+    Write-Host ('DGA02R_SCRIPTSTACK: ' + $_.ScriptStackTrace)
+    throw
+}
 
 # Separate deterministic read-only auditor. This file never imports DGA-0.2.
 $script:Findings = New-Object System.Collections.ArrayList
@@ -240,7 +245,7 @@ $sourceIdentityValid = ($actualHead -ceq [string]$manifest.targetHeadSha) -and
     ($actualMergeBase -ceq [string]$manifest.baseSha) -and
     (($actualChanged -join '|') -ceq ($expectedChanged -join '|')) -and
     (@($blobResults | Where-Object { -not $_.matches }).Count -eq 0) -and
-    ($blobResults.Count -eq $manifest.sourceBlobs.Count)
+    ($blobResults.Count -eq @(Get-RProperty $manifest 'sourceBlobs' @()).Count)
 Add-RClaim -Id 'SRC-IDENTITY' -Disposition $(if ($sourceIdentityValid) { 'ACCEPT' } else { 'REVISE' }) -Evidence 'Pinned head/base/merge-base, changed paths and Git blob IDs/SHA-256 values were reconstructed from source bytes.'
 
 # 2. AST-only parse. No candidate file is imported or invoked.
@@ -260,7 +265,7 @@ foreach ($relative in $scriptFiles) {
     $tokens = $null
     $parseErrors = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($full,[ref]$tokens,[ref]$parseErrors)
-    if ($parseErrors.Count -gt 0) {
+    if (@($parseErrors).Count -gt 0) {
         $syntaxValid = $false
         Add-RFinding -Id 'PS-001' -Severity 'BLOCKER' -Message "PowerShell syntax errors in ${relative}: $($parseErrors.Message -join '; ')"
     }
@@ -285,7 +290,7 @@ foreach ($relative in $scriptFiles) {
         }
     }
     $dynamicCount = @($commands | Where-Object { $null -eq $_.GetCommandName() }).Count
-    $null = $astSummary.Add([pscustomobject]@{ path=$relative; parseErrorCount=$parseErrors.Count; commandCount=$commands.Count; dynamicCommandCount=$dynamicCount })
+    $null = $astSummary.Add([pscustomobject]@{ path=$relative; parseErrorCount=@($parseErrors).Count; commandCount=@($commands).Count; dynamicCommandCount=$dynamicCount })
 }
 Add-RClaim -Id 'PS-SYNTAX' -Disposition $(if ($syntaxValid) { 'ACCEPT' } else { 'REVISE' }) -Evidence 'Candidate PowerShell sources were parsed as AST data; no candidate source was imported or executed.'
 Add-RClaim -Id 'EXECUTION-BOUNDARY' -Disposition $(if ($executionBoundaryValid) { 'ACCEPT' } else { 'REVISE' }) -Evidence 'Command AST and type AST scanned for process, network, job and native interop entry points.' -Limit 'Static AST inspection is not a proof against arbitrary obfuscated behavior.'
@@ -305,7 +310,7 @@ $ordinalVocabulary = ($moduleText -match 'HashSet\[string\].*StringComparer\]::O
 $caseKeywordFixture = ($testText -match "TYPE='string'") -and ($testText -match 'reject case-mismatched schema keywords')
 Assert-RCondition ($ordinalVocabulary -and $caseKeywordFixture) 'SCH-001' 'Ordinal, case-sensitive fail-closed schema keyword set or its negative regression is missing.'
 $strictCorpus = Test-RStrictParserAdversarialCorpus
-$parserCorpusValid = ($strictCorpus.failed.Count -eq 0 -and $strictCorpus.passed -eq $strictCorpus.total)
+$parserCorpusValid = (@($strictCorpus.failed).Count -eq 0 -and $strictCorpus.passed -eq $strictCorpus.total)
 Add-RClaim -Id 'STRICT-JSON' -Disposition $(if ($parserCorpusValid -and $strictSource -and $strictTests) { 'ACCEPT' } else { 'REVISE' }) -Evidence "Independent strict-parser corpus: $($strictCorpus.passed)/$($strictCorpus.total) passed; separate parser implementation and negative fixtures." -Limit 'Independent parser corpus does not import or execute the candidate DGA-0.2 parser.'
 
 # 3. Independently reconstruct global milestone identities and dependency DAG.
