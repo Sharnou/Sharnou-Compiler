@@ -243,7 +243,6 @@
     "branch": "devagent/portfolio-reviewer-and-resume-plan-20261212",
     "pull_request": 228,
     "pull_request_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/228",
-    "head": "12404363ee98e53cf7ae76e929fc10f43f1b5adc",
     "base": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
     "state": "OPEN_DRAFT_UNMERGED",
     "changed_files": 5,
@@ -256,8 +255,9 @@
       "Docs/AI-ISSUE-REGISTER.md"
     ],
     "note": "Documentation-only. No source, build, test or runtime qualification.",
-    "pull_request_head_at_snapshot": "f5fefe56a3d1eb7fc97bfa77683506299435f642",
-    "snapshot_commit_note": "The recorded PR head is the exact branch head observed when this snapshot was reconciled; later documentation-only state appends advance the PR head without changing the recorded prior observation."
+    "pull_request_head_at_snapshot": "942b37f1c4bb1fb046e1c87de168cadee16565dc",
+    "snapshot_commit_note": "This exact PR head was live when the state snapshot was last reconciled. Subsequent documentation-only commits advance the branch; every resume must fetch the current PR/branch head rather than assume this snapshot SHA is still current.",
+    "initial_pull_request_head": "12404363ee98e53cf7ae76e929fc10f43f1b5adc"
   },
   "status_comments": {
     "compiler_issue_14_comment": 7649475483,
