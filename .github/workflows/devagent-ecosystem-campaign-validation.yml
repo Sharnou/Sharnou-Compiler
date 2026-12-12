@@ -32,6 +32,13 @@ jobs:
           path: dga-0.1r-baseline
           persist-credentials: false
 
+      - name: Check out pinned GFX PR #43 source
+        uses: actions/checkout@v4
+        with:
+          ref: 9db82798bd3e4f97f16cbfa74baee85687932ce1
+          path: dga-gfx-source
+          persist-credentials: false
+
       - name: Preserve repository blob bytes for independent hash verification
         shell: pwsh
         run: |
@@ -89,6 +96,7 @@ jobs:
         shell: pwsh
         env:
           DGA_BASELINE_ROOT: ${{ github.workspace }}/dga-0.1r-baseline
+          DGA_GFX_SOURCE_ROOT: ${{ github.workspace }}/dga-gfx-source
           DGA_TEST_SUMMARY_PATH: ${{ runner.temp }}/DGA-0.2-TestSummary.json
           DGA_EVIDENCE_BUNDLE_PATH: ${{ runner.temp }}/DGA-0.2-TestEvidenceBundle.json
         run: |
