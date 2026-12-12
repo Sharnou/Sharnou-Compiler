@@ -616,6 +616,15 @@
               }
             }
           }
+        },
+        "sourceSchemaGitBlobSha": {
+          "$ref": "#/$defs/sha40"
+        },
+        "sourceHeadSha": {
+          "$ref": "#/$defs/sha40"
+        },
+        "sourceCampaignId": {
+          "$ref": "#/$defs/nonEmptyString"
         }
       }
     },
