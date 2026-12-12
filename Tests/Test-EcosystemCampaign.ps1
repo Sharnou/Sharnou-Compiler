@@ -298,6 +298,31 @@ Assert-Eco (-not $missingReference.valid -and $missingReference.status -eq 'BLOC
 $missingWorkflowSnapshot = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ReferenceSnapshot $referenceSnapshot -WorkflowSnapshot $null
 Assert-Eco (-not $missingWorkflowSnapshot.valid -and $missingWorkflowSnapshot.status -eq 'INCONCLUSIVE') 'missing independent workflow API response remains INCONCLUSIVE'
 
+$evidenceSchemaPath = Join-Path $root 'Schemas\DevAgent\EcosystemEvidenceBundle.v1.schema.json'
+$evidenceSchema = Read-EcosystemJsonFile -Path $evidenceSchemaPath -MaximumBytes 1048576
+$bundleEvidence = New-EcoEvidence -Number 230
+$bundleReference = New-EcoReferenceSnapshot -Number 230
+$bundleWorkflow = New-EcoWorkflowSnapshot
+$bundle = [pscustomobject][ordered]@{
+    schemaVersion='sharnou.devagent.evidence-bundle/1'
+    evidenceRecords=@($bundleEvidence)
+    referenceSnapshots=@($bundleReference)
+    workflowSnapshots=@($bundleWorkflow)
+}
+$bundleValidation = Test-EcosystemJsonSchema -Instance $bundle -Schema $evidenceSchema
+Assert-Eco $bundleValidation.valid 'versioned evidence bundle satisfies its closed JSON Schema'
+$badBundle = Copy-Eco $bundle
+$badBundle | Add-Member -NotePropertyName untrustedCommand -NotePropertyValue 'run arbitrary process'
+Assert-Eco (-not (Test-EcosystemJsonSchema -Instance $badBundle -Schema $evidenceSchema).valid) 'reject unknown evidence bundle properties'
+$bundlePath = $env:DGA_EVIDENCE_BUNDLE_PATH
+if ([string]::IsNullOrWhiteSpace($bundlePath)) { $bundlePath = Join-Path $env:TEMP 'DGA-0.2-TestEvidenceBundle.json' }
+$bundlePath = [System.IO.Path]::GetFullPath($bundlePath)
+$bundleParent = [System.IO.Path]::GetDirectoryName($bundlePath)
+if (-not (Test-Path -LiteralPath $bundleParent -PathType Container)) { [void][System.IO.Directory]::CreateDirectory($bundleParent) }
+[System.IO.File]::WriteAllText($bundlePath,(ConvertTo-EcosystemCanonicalJson $bundle),(New-Object System.Text.UTF8Encoding($false)))
+$bundleRoundTrip = Read-EcosystemJsonFile -Path $bundlePath -MaximumBytes 4194304
+Assert-Eco ($bundleRoundTrip.schemaVersion -eq 'sharnou.devagent.evidence-bundle/1' -and $bundleRoundTrip.referenceSnapshots.Count -eq 1 -and $bundleRoundTrip.workflowSnapshots.Count -eq 1) 'serialize and read the bounded evidence bundle with PR and workflow snapshots'
+
 $moduleText = [System.IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\EcosystemCampaign.psm1'))
 $entryText = [System.IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\Invoke-EcosystemCampaign.ps1'))
 $forbidden = '(?i)\b(Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-RestMethod|Start-Job|cmd\.exe|powershell\.exe|pwsh\.exe)\b'
