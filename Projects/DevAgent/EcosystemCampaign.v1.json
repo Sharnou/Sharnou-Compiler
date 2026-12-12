@@ -276,6 +276,11 @@
       ],
       "records": [
         {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 233
+        },
+        {
           "kind": "pull_request",
           "repository": "Sharnou/Sharnou-Compiler",
           "number": 46
