@@ -166,13 +166,17 @@ function Convert-CanonicalJson {
     throw 'Unsupported canonical JSON value type.'
 }
 function Test-StrictReaderCorpus {
-    $quote = [char]34
     $tests = New-Object System.Collections.ArrayList
-    [void]$tests.Add([pscustomobject]@{ json=([string]::new([char[]](123,34,107,34,58,49,44,34,107,34,58,50,125)); reject=$true })
-    [void]$tests.Add([pscustomobject]@{ json=([string]::new([char[]](123,34,107,101,121,34,58,49,44,34,92,117,48,48,54,98,101,121,34,58,50,125)); reject=$true })
-    [void]$tests.Add([pscustomobject]@{ json=([string]::new([char[]](123,34,118,34,58,49,47,42,120,42,47,125)); reject=$true })
-    [void]$tests.Add([pscustomobject]@{ json=([string]::new([char[]](123,34,118,34,58,49,44,125)); reject=$true })
-    [void]$tests.Add([pscustomobject]@{ json=([string]::new([char[]](123,34,65,34,58,49,44,34,97,34,58,50,125)); reject=$false })
+    $jsonDuplicateExact = [string]::new([char[]](123,34,107,34,58,49,44,34,107,34,58,50,125))
+    $jsonDuplicateEscaped = [string]::new([char[]](123,34,107,101,121,34,58,49,44,34,92,117,48,48,54,98,101,121,34,58,50,125))
+    $jsonComment = [string]::new([char[]](123,34,118,34,58,49,47,42,120,42,47,125))
+    $jsonTrailingComma = [string]::new([char[]](123,34,118,34,58,49,44,125))
+    $jsonCaseDistinct = [string]::new([char[]](123,34,65,34,58,49,44,34,97,34,58,50,125))
+    [void]$tests.Add([pscustomobject]@{ json=$jsonDuplicateExact; reject=$true })
+    [void]$tests.Add([pscustomobject]@{ json=$jsonDuplicateEscaped; reject=$true })
+    [void]$tests.Add([pscustomobject]@{ json=$jsonComment; reject=$true })
+    [void]$tests.Add([pscustomobject]@{ json=$jsonTrailingComma; reject=$true })
+    [void]$tests.Add([pscustomobject]@{ json=$jsonCaseDistinct; reject=$false })
     [void]$tests.Add([pscustomobject]@{ json='[]'; reject=$false })
     [void]$tests.Add([pscustomobject]@{ json='[1]'; reject=$false })
     [void]$tests.Add([pscustomobject]@{ json='[1,2,3]'; reject=$false })
