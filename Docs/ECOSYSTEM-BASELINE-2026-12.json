@@ -109,5 +109,31 @@
   },
   "engine_product_host": "SharnouEngine.exe; SharnouDevAgent is an Engine-hosted subsystem; IDE optional",
   "privacy_policy": "Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values. Local mode requires no GitHub auth; optional remote integration uses trusted browser/OS auth.",
-  "next_action": "Owner review of DEC-001 through DEC-006; do not activate DGA-0.2 portfolio-wide until the decision register has been reviewed."
+  "next_action": "Owner review of DEC-001 through DEC-006; do not activate DGA-0.2 portfolio-wide until the decision register has been reviewed.",
+  "integrity": {
+    "algorithm": "SHA-256 over exact UTF-8 file bytes; Git blob SHA retained separately",
+    "artifacts": {
+      "Docs/ECOSYSTEM-BASELINE-2026-12.md": {
+        "git_blob_sha": "291af0c88c5c4cae571c58e94971961a52c2a6b7",
+        "sha256": "0373ec88f164ace824d5dffb869356ba365ed1b67f526d9a9afc3fa4a5738329",
+        "utf8_byte_length": 23834
+      },
+      "Docs/ECOSYSTEM-DECISIONS-2026-12.md": {
+        "git_blob_sha": "3088145f1a0d969d02456acfac58e19df6ecd77c",
+        "sha256": "69e2f269012ce3de06796c179c45880a1c2cfa000116c5d0c5ff0bacb6f31933",
+        "utf8_byte_length": 4984
+      },
+      "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json": {
+        "git_blob_sha": "ee9ae9024ac3afbe0740af6b9182a025e012babe",
+        "sha256": "8e686c3891d7e4775b7cf312de892db301a6d5b4ad01f4e6d2ffa8a28fc758d7",
+        "utf8_byte_length": 86404
+      },
+      "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json": {
+        "git_blob_sha": "75171fccb78b133fde6fac515a45b61534ec3d50",
+        "sha256": "73facdc111459df601a6fbf61be1cde92897f8458a40a4d9a94bd8e796a344d8",
+        "utf8_byte_length": 144542
+      }
+    },
+    "note": "SHA-256 values are content-integrity digests, not signatures or owner approval. The index file itself is intentionally not self-hashed."
+  }
 }
