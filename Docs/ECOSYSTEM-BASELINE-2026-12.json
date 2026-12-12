@@ -15,7 +15,7 @@
   "inventory_files": {
     "report": {
       "path": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
-      "blob": "08062e935ca8a3f68c724272e119a3088a55e39e"
+      "blob": "ea53dce5bea31cd3b14617f11089b14eb2738518"
     },
     "decisions": {
       "path": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
@@ -30,7 +30,7 @@
     },
     "open_remote_inventory": {
       "path": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
-      "blob": "234f00d8a0d29806de89e4aaa6626906f2d26156",
+      "blob": "da540f2d1f035a39abdbfc78b4c2f7eabd048ca0",
       "open_prs": 145,
       "draft_prs": 124,
       "open_issues": 160,
@@ -142,9 +142,9 @@
     "algorithm": "SHA-256 over exact UTF-8 file bytes; Git blob SHA recorded separately",
     "artifacts": {
       "Docs/ECOSYSTEM-BASELINE-2026-12.md": {
-        "git_blob_sha": "08062e935ca8a3f68c724272e119a3088a55e39e",
-        "sha256": "76577090325e3ca1ec206192b35e91c31ece78b8894e1eda2bb3998a8aa8dd3c",
-        "utf8_byte_length": 32545
+        "git_blob_sha": "ea53dce5bea31cd3b14617f11089b14eb2738518",
+        "sha256": null,
+        "sha256_status": "NOT_RECALCULATED_AFTER_SELF_REF_PIN_NOTE"
       },
       "Docs/ECOSYSTEM-DECISIONS.md": {
         "git_blob_sha": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd",
@@ -162,9 +162,9 @@
         "utf8_byte_length": 86404
       },
       "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json": {
-        "git_blob_sha": "234f00d8a0d29806de89e4aaa6626906f2d26156",
-        "sha256": "bef3a0a9e8567bc372752fbf3900a8af4392af0a2a39aaa483896f8c67b786b8",
-        "utf8_byte_length": 235128
+        "git_blob_sha": "da540f2d1f035a39abdbfc78b4c2f7eabd048ca0",
+        "sha256": null,
+        "sha256_status": "NOT_RECALCULATED_AFTER_PR_228_HEAD_NOTE"
       },
       "Projects/DevAgent/EcosystemCampaign.v1.json": {
         "git_blob_sha": "459b73842bcc617009f55e52ec0faccb40f52d11",
@@ -208,9 +208,10 @@
     {
       "repository": "Sharnou/Sharnou-Compiler",
       "pr": 228,
-      "head": "a2ce807325b877015fd71b681a66f505949f6755",
+      "head": null,
       "state": "OPEN_DRAFT_UNMERGED",
-      "changed_files": 16
+      "changed_files": 16,
+      "head_status": "SELF_REFERENTIAL_LIVE_REF_REQUIRED"
     },
     {
       "repository": "Sharnou/Honour-War",
