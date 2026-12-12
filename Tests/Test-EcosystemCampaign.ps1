@@ -157,6 +157,7 @@ Assert-Eco ($validation.dgaMilestoneCount -eq 11) 'existing DGA milestone invent
 Assert-Eco ($validation.workloadMilestoneCount -eq 23) 'existing workload milestone inventory is retained without duplication'
 $dga02RecordRows = @($campaign.milestones | Where-Object { $_.id -eq 'DGA-0.2' })[0].records
 Assert-Eco (@($dga02RecordRows | Where-Object { $_.kind -eq 'pull_request' -and $_.number -eq 230 }).Count -eq 1) 'DGA-0.2 tracks its existing implementation PR #230'
+Assert-Eco (@($dga02RecordRows | Where-Object { $_.kind -eq 'issue' -and $_.repository -ceq 'Sharnou/Sharnou-Compiler' -and $_.number -eq 237 }).Count -eq 1) 'DGA-0.2 tracks its separate bootstrap independent-review gate #237'
 $dga06Node = @($campaign.milestones | Where-Object { $_.id -ceq 'DGA-0.6' })[0]
 $dga07Node = @($campaign.milestones | Where-Object { $_.id -ceq 'DGA-0.7' })[0]
 $dga09Node = @($campaign.milestones | Where-Object { $_.id -ceq 'DGA-0.9' })[0]

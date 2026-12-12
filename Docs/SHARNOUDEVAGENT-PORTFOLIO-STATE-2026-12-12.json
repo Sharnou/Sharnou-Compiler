@@ -299,7 +299,7 @@
   "next_action": {
     "milestone": "DGA-0.2",
     "existing_issue": "Sharnou/Sharnou-Compiler#229",
-    "operation": "Obtain an independently implemented exact-head review and the actual owner milestone disposition for DGA-0.2 PR #230 at be66d457850e296aedbc5dbe647328c3e468453a. Keep PR #230 OPEN / DRAFT / UNMERGED until both are recorded and DGA-0.1R's owner milestone disposition is resolved. Then follow the retained dependency order: DGA-0.3 #231 -> DGA-0.4 #232 -> DGA-0.5 #233 -> DGA-0.6 #234 -> DGA-0.7 #235; DGA-0.8 specialist work and DGA-0.8R #227 remain their own gates before DGA-0.9 #236.",
+    "operation": "Complete the separate bootstrap independent review tracked by DGA-0.2R #237 against the exact current PR #230 head, then record the owner's separate milestone disposition for DGA-0.2. Keep PR #230 OPEN / DRAFT / UNMERGED until both review and owner gates, and DGA-0.1R #124's owner milestone disposition, are resolved. Follow the retained sequence: DGA-0.3 #231 -> DGA-0.4 #232 -> DGA-0.5 #233 -> DGA-0.6 #234 -> DGA-0.7 #235; DGA-0.8 and DGA-0.8R #227 must be accepted before DGA-0.9 #236.",
     "owner_decisions_required": [
       "DEC-006 remains an engineering proof gate and must follow #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76.",
       "DGA-0.2 owner disposition remains PENDING; no ACCEPT has been inferred from exact-head technical PASS."
@@ -591,7 +591,8 @@
     "formal_pr_review_count": 0,
     "inline_review_thread_count": 0,
     "independent_reviewer_disposition": "PENDING",
-    "owner_milestone_disposition": "PENDING"
+    "owner_milestone_disposition": "PENDING",
+    "bootstrap_independent_review_issue": 237
   },
   "subsequent_issue_wrappers": [
     {
@@ -647,7 +648,13 @@
     {
       "milestone": "DGA-0.9",
       "issue": 236
+    },
+    {
+      "milestone": "DGA-0.2R",
+      "issue": 237,
+      "review_target_pull_request": 230,
+      "role": "one-time-bootstrap-independent-review-not-the-permanent-DGA-0.8R-agent"
     }
   ],
-  "current_live_open_issue_total_after_wrapper_creation": 166
+  "current_live_open_issue_total_after_wrapper_creation": 167
 }

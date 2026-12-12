@@ -201,6 +201,12 @@
           "repository": "Sharnou/Sharnou-Compiler",
           "number": 43,
           "role": "GFX-specialized-adapter-not-universal-validator"
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 237,
+          "role": "bootstrap-independent-exact-head-review-gate"
         }
       ],
       "acceptanceGates": [
