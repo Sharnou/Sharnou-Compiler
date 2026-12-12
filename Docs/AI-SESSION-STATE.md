@@ -1391,3 +1391,12 @@ Repository: `Sharnou/Sharnou-Compiler`. Default branch: `Sharnou-Compiler`. Star
 - PR contents: portfolio/reviewer architecture, machine-readable resume snapshot, and updates to the AI session state, development plan and issue register.
 - New issue #227 / DGA-0.8R is linked; existing DGA-0.1R #124 remains the immediate prerequisite.
 - PR commits use `[skip ci]`; no workflow run was dispatched and CI remains NOT RUN. No compiler or product executable was built.
+
+
+## DGA-0.1R partial read-only evidence — Honour War contract conflict (2026-12-12)
+
+- Current Honour War `main` head observed: `6608c5607e187f05b39b198eeb595c2e89af595b`.
+- `Docs/FileFormats.md` was fetched at the current observed default refs of Compiler, IDE, Engine and Honour War. All four resolve to Git blob `8947f4f3b0231a9662cc45dcfd4263f3a700a98f`.
+- At this Honour War head, README blob `f36e31dca601fb7ed33e1890963b73703ffde912` describes glTF/GLB + KTX2 for 3D runtime assets; `SHARNOU_ENGINE_MIGRATION.md` blob `85e43838c9629c1492fb6beda7456d34cc81278f` rejects glTF/GLB/KTX2 from runtime delivery; `ART_PIPELINE.md` blob `9702d9c58de4bfc887cf2d277acb1257085421ef` also rejects them and conflicts with README on FBX/OBJ intake/generation.
+- This confirms a live owner-decision-required conflict; no asset policy was changed. A detailed evidence comment was added to DGA-0.1R #124.
+- DGA-0.1R remains IN PROGRESS / NOT ACCEPTED: full four-repository tracked-tree, open-PR/issue, interface and evidence inventory and owner review remain outstanding.
