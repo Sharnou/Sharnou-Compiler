@@ -299,7 +299,7 @@
   "next_action": {
     "milestone": "DGA-0.2",
     "existing_issue": "Sharnou/Sharnou-Compiler#229",
-    "operation": "Implement the universal campaign serializer and validators against the new EcosystemCampaign.v1 manifest/schema. Preserve DGA-GFX-0.2 PR #43 as the specialized adapter. First finish PR #228 evidence review; then exact-head PowerShell Core 7.7.1 qualification.",
+    "operation": "Complete the formal exact-head review and owner disposition for DGA-0.2 PR #230. Do not merge or mark accepted by status badge alone. After DGA-0.2 acceptance, proceed to DGA-0.3 issue #231, then DGA-0.4 #232, then DGA-0.5 #233; reuse existing candidate PRs only after exact-head review.",
     "owner_decisions_required": [
       "DEC-006 remains an engineering proof gate and must follow #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76."
     ],
@@ -557,5 +557,54 @@
     "No FBX/OBJ importer is established.",
     "SPP v1-to-v2 migration implementation is NOT QUALIFIED.",
     "C++ Compiler/Engine product build route remains blocked by the existing #83/#88/#89/#76 chain."
-  ]
+  ],
+  "dga_0_2": {
+    "status": "IMPLEMENTED_TESTED_OWNER_REVIEW_PENDING",
+    "issue": 229,
+    "pull_request": 230,
+    "exact_head": "3572b14667ed7cf083d2ce74918589c049711f8c",
+    "workflow_run": 48984838232,
+    "workflow_conclusion": "success",
+    "test_summary": {
+      "passed": 116,
+      "failed": 0,
+      "total": 116
+    },
+    "cli_end_to_end": "PASS",
+    "execution_state": "DISABLED",
+    "artifact_id": 16621146618,
+    "artifact_sha256": "924ce7b43893848f79ceb54a25203bcaa3f35b1803011268afbd0cf33da0b6c6",
+    "power_shell_version": "7.7.1",
+    "known_limits": [
+      "Full official JSON Schema 2020-12 meta-schema execution NOT RUN; documented fail-closed subset used.",
+      "Live GFX source re-fetch NOT RUN.",
+      "Actual artifact payload-byte download and hashing deferred to DGA-0.4.",
+      "Evidence records remain OWNER_REVIEW until raw review/owner API provenance is verified."
+    ]
+  },
+  "subsequent_issue_wrappers": [
+    {
+      "milestone": "DGA-0.3",
+      "issue": 231,
+      "candidate_pull_request": 44
+    },
+    {
+      "milestone": "DGA-0.4",
+      "issue": 232,
+      "candidate_pull_request": 45
+    },
+    {
+      "milestone": "DGA-0.5",
+      "issue": 233,
+      "candidate_pull_requests": [
+        46,
+        47,
+        48,
+        49,
+        50,
+        52
+      ]
+    }
+  ],
+  "current_live_open_issue_total_after_wrapper_creation": 163
 }
