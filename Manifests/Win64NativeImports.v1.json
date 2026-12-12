@@ -1,0 +1,80 @@
+{
+  "schema": "sharnou.native.win64-imports.v1",
+  "contractVersion": 1,
+  "target": {
+    "architecture": "AMD64",
+    "format": "PE32+",
+    "pointerSize": 8
+  },
+  "callingConvention": {
+    "name": "MICROSOFT_X64_UNIFIED"
+  },
+  "allowedModules": [
+    "KERNEL32.dll"
+  ],
+  "types": {
+    "HANDLE": {
+      "kind": "handle",
+      "size": 8,
+      "alignment": 8
+    },
+    "DWORD": {
+      "kind": "scalar",
+      "size": 4,
+      "alignment": 4,
+      "signed": false
+    },
+    "BOOL": {
+      "kind": "scalar",
+      "size": 4,
+      "alignment": 4,
+      "signed": true
+    }
+  },
+  "imports": [
+    {
+      "module": "KERNEL32.dll",
+      "name": "GetCurrentProcess",
+      "alias": "native_GetCurrentProcess",
+      "argumentCount": 0,
+      "arguments": [],
+      "returnType": "HANDLE",
+      "iatOffset": 376
+    },
+    {
+      "module": "KERNEL32.dll",
+      "name": "GetProcessId",
+      "alias": "native_GetProcessId",
+      "argumentCount": 1,
+      "arguments": [
+        {
+          "type": "HANDLE"
+        }
+      ],
+      "returnType": "DWORD",
+      "iatOffset": 384
+    },
+    {
+      "module": "KERNEL32.dll",
+      "name": "GetCurrentProcessId",
+      "alias": "native_GetCurrentProcessId",
+      "argumentCount": 0,
+      "arguments": [],
+      "returnType": "DWORD",
+      "iatOffset": 392
+    },
+    {
+      "module": "KERNEL32.dll",
+      "name": "IsProcessorFeaturePresent",
+      "alias": "native_IsProcessorFeaturePresent",
+      "argumentCount": 1,
+      "arguments": [
+        {
+          "type": "DWORD"
+        }
+      ],
+      "returnType": "BOOL",
+      "iatOffset": 400
+    }
+  ]
+}
