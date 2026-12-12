@@ -525,7 +525,7 @@ $review = [pscustomobject][ordered]@{
     reviewerImplementation=[pscustomobject][ordered]@{
         id='DGA-0.2R-DETERMINISTIC-AUDITOR'
         version='1.0.0'
-        implementation='separate PowerShell implementation; no DGA-0.2 code import or function reuse'
+        implementation='separate PowerShell implementation with no DGA-0.2 code reuse'
         sourceSha256=$reviewerSha256
         gitBlobSha1=$reviewerBlobSha1
         runtime=$PSVersionTable.PSVersion.ToString()
@@ -573,7 +573,7 @@ $review = [pscustomobject][ordered]@{
     executionAuthorization='DISABLED'
     limitations=@(
         'No candidate PowerShell module, entry point or test suite was imported or executed by this reviewer.',
-        'Actions ZIP and raw workflow/artifact API records were staged as immutable inputs; reviewer-side API re-fetch and artifact download were not performed.',
+        'Actions ZIP and raw workflow artifact API records were staged as immutable inputs. Reviewer side API re-fetch and artifact download were not performed.',
         'Official JSON Schema 2020-12 meta-schema execution remains NOT RUN.',
         'No owner acceptance, GitHub APPROVE, merge, release or process-execution authorization is produced.'
     )
