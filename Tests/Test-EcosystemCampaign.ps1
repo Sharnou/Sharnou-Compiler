@@ -42,7 +42,12 @@ function New-EcoEvidence {
         commitSha = $headSha
         testedHeadSha = $headSha
         workflowRunId = 987654321
+        workflowStatus = 'completed'
         workflowConclusion = 'success'
+        expectedRefsSource = 'GITHUB_PULL_REQUEST_API_SNAPSHOT'
+        expectedRefsCapturedAtUtc = '2026-12-12T12:00:00Z'
+        expectedRefsSha256 = ('e' * 64)
+        expectedRefsUrl = 'https://api.github.com/repos/Sharnou/Sharnou-Compiler/pulls/228'
         testTotals = [pscustomobject][ordered]@{ passed=42; failed=0; skipped=0; total=42 }
         artifacts = @(
             [pscustomobject][ordered]@{
@@ -214,16 +219,31 @@ Assert-Eco (-not $missingReview.valid) 'reject absent independent review'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.PSObject.Properties.Remove('ownerAcceptance')
 $missingOwnerAcceptance = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco (-not $missingOwnerAcceptance.valid) 'reject absent explicit owner acceptance'
+Assert-Eco ($missingOwnerAcceptance.valid -and $missingOwnerAcceptance.status -eq 'OWNER_REVIEW') 'technical pass without owner acceptance remains OWNER_REVIEW'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.ownerAcceptance.acceptedHeadSha = 'f' * 40
 $wrongOwnerHead = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
-Assert-Eco (-not $wrongOwnerHead.valid) 'reject owner acceptance attached to a different head'
+Assert-Eco ($wrongOwnerHead.valid -and $wrongOwnerHead.status -eq 'OWNER_REVIEW') 'owner acceptance attached to a different head cannot qualify the current head'
 $ownerReview = Test-EcosystemEvidenceObject -Evidence $evidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results') -RequireOwnerAcceptance $false
 Assert-Eco ($ownerReview.valid -and $ownerReview.status -eq 'OWNER_REVIEW') 'technical evidence alone yields OWNER_REVIEW, never ACCEPTED'
 $badEvidence = Copy-Eco $evidence
 $badEvidence.workflowRunId = 0
-Assert-Eco (-not (Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')).valid) 'reject missing workflow run evidence'
+ $noRun = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $noRun.valid -and $noRun.status -eq 'NOT_RUN') 'classify missing workflow evidence as NOT_RUN'
+$runningEvidence = Copy-Eco $evidence
+$runningEvidence.workflowStatus = 'in_progress'
+$runningEvidence.workflowConclusion = ''
+$running = Test-EcosystemEvidenceObject -Evidence $runningEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $running.valid -and $running.status -eq 'IN_PROGRESS') 'classify active workflow evidence as IN_PROGRESS'
+$unknownWorkflow = Copy-Eco $evidence
+$unknownWorkflow.workflowStatus = 'completed'
+$unknownWorkflow.workflowConclusion = 'unrecognized'
+$inconclusive = Test-EcosystemEvidenceObject -Evidence $unknownWorkflow -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $inconclusive.valid -and $inconclusive.status -eq 'INCONCLUSIVE') 'classify unknown workflow conclusion as INCONCLUSIVE'
+$badEvidence = Copy-Eco $evidence
+$badEvidence.expectedRefsSha256 = 'bad'
+$badRefs = Test-EcosystemEvidenceObject -Evidence $badEvidence -ExpectedRepository 'Sharnou/Sharnou-Compiler' -ExpectedNumber 228 -ExpectedBaseBranch 'Sharnou-Compiler' -ExpectedHeadBranch 'devagent/fixture' -ExpectedHeadSha ('b' * 40) -RequiredArtifacts @('ecosystem-test-results')
+Assert-Eco (-not $badRefs.valid -and $badRefs.status -eq 'BLOCKED') 'reject missing or malformed expected-ref API snapshot digest'
 
 $moduleText = [System.IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\EcosystemCampaign.psm1'))
 $entryText = [System.IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\Invoke-EcosystemCampaign.ps1'))
