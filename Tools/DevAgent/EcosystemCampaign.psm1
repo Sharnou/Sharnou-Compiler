@@ -422,6 +422,8 @@ function Get-EcoVerifiedApiSnapshot {
     if ((Get-EcoProperty $Snapshot 'repository') -cne $ExpectedRepository) { $null = $errors.Add('API snapshot repository mismatch.') }
     if ([long](Get-EcoProperty $Snapshot 'number' 0) -ne $ExpectedNumber) { $null = $errors.Add('API snapshot resource number mismatch.') }
     if ((Get-EcoProperty $Snapshot 'sourceUrl') -cne $expectedUrl) { $null = $errors.Add('API snapshot URL does not match the expected repository/resource endpoint.') }
+    if ((Get-EcoProperty $Snapshot 'httpMethod') -cne 'GET') { $null = $errors.Add('API snapshot HTTP method must be GET; mutation methods are not accepted.') }
+    if ([int](Get-EcoProperty $Snapshot 'responseStatus' 0) -ne 200) { $null = $errors.Add('API snapshot HTTP response status must be 200.') }
 
     $capturedAt = [string](Get-EcoProperty $Snapshot 'capturedAtUtc' '')
     $capturedTime = [DateTimeOffset]::MinValue
