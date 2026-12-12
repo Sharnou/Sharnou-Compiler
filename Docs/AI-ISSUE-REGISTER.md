@@ -584,3 +584,8 @@ Read-only four-repository source/tree/contract and complete paginated open remot
 - DGA-0.2 universal portfolio validator has new issue #229. It is distinct from GFX validator PR #43; reuse #43 as a specialized adapter.
 - Existing PRs #42–#52, #53–#64, #18/#24 and reviewer #227 remain retained. No duplicates were created.
 - Product host remains SharnouEngine.exe; DevAgent Engine-hosted; IDE optional; offline local workspace without GitHub auth.
+
+
+## 2026-12-12 — Post-creation issue inventory correction
+
+Current live open issue inventory after creation of DGA-0.2 #229: 160 open issues (Compiler 80, IDE 3, Engine 74, Honour War 3). Open PRs remain 145 (124 draft). Earlier 159 issue count is the pre-#229 historical snapshot. DGA-0.2 is tracked by issue #229 and remains PLANNED / NOT STARTED.
