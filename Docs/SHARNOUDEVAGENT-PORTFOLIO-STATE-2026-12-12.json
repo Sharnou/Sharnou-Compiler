@@ -93,13 +93,33 @@
         89,
         76
       ]
+    },
+    "honour-war": {
+      "name": "Sharnou/Honour-War",
+      "default_branch": "main",
+      "observed_head": "6608c5607e187f05b39b198eeb595c2e89af595b",
+      "tracking_issue_inventory": "NOT_COMPLETED_IN_DGA_0_1R",
+      "pull_request_inventory": "NOT_COMPLETED_IN_DGA_0_1R",
+      "source_files": {
+        "Docs/FileFormats.md": "8947f4f3b0231a9662cc45dcfd4263f3a700a98f",
+        "README.md": "f36e31dca601fb7ed33e1890963b73703ffde912",
+        "SHARNOU_ENGINE_MIGRATION.md": "85e43838c9629c1492fb6beda7456d34cc81278f",
+        "ART_PIPELINE.md": "9702d9c58de4bfc887cf2d277acb1257085421ef"
+      },
+      "known_policy_conflict": {
+        "shared_file_formats_policy": "glTF/GLB 3D containers; KTX2 GPU texture container; AVIF raster/UI visuals",
+        "readme_policy": "glTF/GLB + KTX2 for runtime; AVIF for raster/UI; FBX/OBJ accepted source/interchange inputs",
+        "engine_migration_policy": "glTF/GLB/KTX2 rejected from active runtime visual delivery; engine-native compiled geometry; AVIF only shipped raster",
+        "art_pipeline_policy": "glTF/GLB/KTX2 rejected from runtime visual delivery; engine-native geometry; FBX/OBJ not active generation inputs",
+        "owner_decision_required": true
+      }
     }
   },
   "devagent_dependency_plan": [
     {
       "id": "DGA-0.1R",
       "issue": 124,
-      "status": "READY_READ_ONLY_AUDIT_OWNER_REVIEW_REQUIRED",
+      "status": "IN_PROGRESS_PARTIAL_EVIDENCE_CAPTURED_OWNER_DECISION_AND_FULL_CENSUS_PENDING",
       "next": true
     },
     {
@@ -215,7 +235,7 @@
   "next_action": {
     "milestone": "DGA-0.1R",
     "existing_issue": "Sharnou/Sharnou-Compiler#124",
-    "operation": "Complete read-only four-repository baseline and dependency/evidence register; then owner reviews the decision register.",
+    "operation": "Complete DGA-0.1R full four-repository commit/tree/PR/issue/contract inventory, capture the confirmed Honour War policy conflict, then obtain the owner's decision-register review. Do not activate DGA-0.2 until the audit and owner review pass.",
     "hard_stops": [
       "No source changes during DGA-0.1R.",
       "No workflow dispatch solely to refresh status.",
@@ -223,6 +243,10 @@
       "No model-facing process execution.",
       "Do not start Engine #89/A3 or build speculative product binaries.",
       "Do not create duplicate DGA issues already represented in #14/PR #42."
+    ],
+    "owner_decisions_required": [
+      "Choose the normative Honour War runtime geometry/texture policy across Docs/FileFormats.md, README.md, SHARNOU_ENGINE_MIGRATION.md and ART_PIPELINE.md.",
+      "Decide whether FBX/OBJ are approved IDE intake/interchange inputs, not runtime deliveries, and how registered conversion adapters affect this rule."
     ]
   },
   "evidence_policy": {
