@@ -361,6 +361,26 @@ $invalidDescriptor.createdAtUtc='not-a-roundtrip-timestamp'
 [IO.File]::WriteAllText($invalidDescriptorPath,(ConvertTo-Json -InputObject $invalidDescriptor -Compress),(New-Object System.Text.UTF8Encoding($false)))
 Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $invalidDescriptorRoot} 'consumer rejects malformed artifact descriptor timestamps even when artifact bytes remain valid'
 
+$checkpointCommitFailureRoot=Join-Path $script:TestRoot 'checkpoint-journal-commit-failure-state'
+$null=Initialize-GfxTaskJournal -StateDirectory $checkpointCommitFailureRoot
+$checkpointFailureTask=New-GfxTestTaskFor -StateDirectory $checkpointCommitFailureRoot -MilestoneId 'GFX-0.3' -TaskKind 'validation' -ScopeSha256 ('d'*64) -IdempotencyKey 'test/dga03/checkpoint-commit-failure'
+$null=Start-GfxTask -StateDirectory $checkpointCommitFailureRoot -TaskId $checkpointFailureTask.taskId -SessionId 'checkpoint-failure-worker'
+$checkpointFailureState=[pscustomobject][ordered]@{phase='checkpoint-commit-failure';completedUnits=3}
+$checkpointFailureEnvelope=[pscustomobject][ordered]@{schemaVersion='sharnou.devagent.gfx-checkpoint-state/1';state=$checkpointFailureState}
+$checkpointFailureStateText=ConvertTo-Json -InputObject $checkpointFailureEnvelope -Depth 12 -Compress
+$checkpointFailureStateHash=Get-GfxTestSha256 ([System.Text.Encoding]::UTF8.GetBytes($checkpointFailureStateText))
+$checkpointFailureKey='checkpoint/'+$checkpointFailureTask.taskId+'/'+$checkpointFailureStateHash
+$checkpointFailureEventId='e'+(Get-GfxTestSha256 ([System.Text.Encoding]::UTF8.GetBytes('event:'+$checkpointFailureKey))).Substring(0,32)
+$blockedCheckpointEventPath=Join-Path (Join-Path $checkpointCommitFailureRoot 'journal') ('000000000004_'+$checkpointFailureEventId+'.json')
+[void][IO.Directory]::CreateDirectory($blockedCheckpointEventPath)
+Assert-GfxThrows {Save-GfxTaskCheckpoint -StateDirectory $checkpointCommitFailureRoot -TaskId $checkpointFailureTask.taskId -CheckpointState $checkpointFailureState} 'checkpoint journal-event collision fails after immutable checkpoint bytes are written'
+$checkpointFailureStatus=Get-GfxTaskJournalStatus -StateDirectory $checkpointCommitFailureRoot
+Assert-GfxJournal ($checkpointFailureStatus.recordCount -eq 3 -and $checkpointFailureStatus.tasks[0].state -eq 'RUNNING' -and $checkpointFailureStatus.storageRecoveryState -ceq 'ORPHANED_DATA' -and $checkpointFailureStatus.orphanCheckpointFiles.Count -eq 1) 'failed checkpoint event commit preserves non-authoritative checkpoint file as reported orphan'
+Remove-Item -LiteralPath $blockedCheckpointEventPath -Recurse -Force
+$checkpointRetry=Save-GfxTaskCheckpoint -StateDirectory $checkpointCommitFailureRoot -TaskId $checkpointFailureTask.taskId -CheckpointState $checkpointFailureState
+$checkpointRetryStatus=Get-GfxTaskJournalStatus -StateDirectory $checkpointCommitFailureRoot
+Assert-GfxJournal ($checkpointRetry.status -eq 'APPENDED' -and $checkpointRetry.checkpointSequence -eq 1 -and $checkpointRetryStatus.recordCount -eq 4 -and $checkpointRetryStatus.tasks[0].checkpointSequence -eq 1 -and $checkpointRetryStatus.storageRecoveryState -ceq 'CLEAN') 'checkpoint retry verifies and commits the preserved immutable orphan exactly once'
+
 $concurrencyRoot=Join-Path $script:TestRoot 'concurrent-writer-state'
  $null=Initialize-GfxTaskJournal -StateDirectory $concurrencyRoot
  $modulePath=Join-Path $root 'Tools\DevAgent\GfxTaskJournal.psm1'
