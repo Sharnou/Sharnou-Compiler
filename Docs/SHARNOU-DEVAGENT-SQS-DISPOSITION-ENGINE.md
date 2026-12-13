@@ -2,7 +2,7 @@
 
 **Component:** Deterministic qualification disposition core  
 **Policy:** SQS 1.1  
-**Implementation status:** IMPLEMENTED - bounded core; Windows exact-head CI PASS (72/72); SQS technical disposition DEFER pending independent review.  
+**Implementation status:** IMPLEMENTED - bounded core; exact-head Windows CI PASS (102/102) at `40bdbd5ed55e1d9e252ea86d0a6be61be11aea56`; SQS technical disposition DEFER pending separately qualified independent review and predecessor acceptance.  
 **Execution authority:** DISABLED.
 
 ## Purpose and scope
@@ -66,3 +66,19 @@ The independent exact-head review of 41f0e774c64945c2be15646a5ed31dff943528f0 co
 - CLI matrix: direct exit-code assertions for ACCEPT=0, REVISE=10, DEFER=11, EXCLUDE=12 and malformed input=2; stale output is removed so malformed input cannot leave a misleading prior report.
 
 This is a repair candidate only. Its new exact-head Windows workflow, artifact download/inspection, and subsequent independent source review must complete before the technical disposition can change. Execution authorization remains DISABLED; the complete SharnouDevAgent remains NOT QUALIFIED.
+
+
+## 2026-12-13 — current repair qualification (supersedes earlier candidate status)
+
+The latest source head is `40bdbd5ed55e1d9e252ea86d0a6be61be11aea56` on the existing PR #240 branch. The earlier 72/72 evidence remains historical evidence for its exact tested head; it is not used as the current qualification result.
+
+- Exact-head Windows push workflow [#49118535146](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49118535146): SUCCESS on `40bdbd5ed55e1d9e252ea86d0a6be61be11aea56`.
+- PowerShell Core 7.7.1 installation/version verification and exact checkout SHA verification: PASS.
+- Parser validation: module, CLI and test runner all PASS.
+- Regression/CLI suite: **102 passed, 0 failed**. The expanded cases cover the two EXCLUDE predecessor negatives; frozen scope-manifest omission/mismatch/stale-head cases; nested duplicate keys, malformed UTF-8 variants, BOM, NUL, byte/depth bounds, comments, trailing commas, root type and valid non-ASCII UTF-8; and all five CLI exit codes including stale-report cleanup.
+- Workflow summary schema/policy/suite/runtime identity checks and the frozen 102-assertion minimum: PASS.
+- Artifact #16677644085 was downloaded and independently inspected. ZIP SHA-256: `66c10bea49f6ab42dca034e38b0bf73a01721750c2a2920da0af9d93a2a1da84`. It contains exactly one 241-byte `SQS-Disposition-TestSummary.json`; extracted summary reports SQS-1.1 / `SQS-DISPOSITION-CORE-1` / PowerShell Core 7.7.1 / 102 passed / 0 failed / result PASS.
+- The first repair run #49118302006 failed in test-fixture setup before producing a summary; the fixture was corrected on the same branch and the later exact-head run above passed. The failed run remains in Actions history.
+- **Finding repair status:** the five findings from review of `41f0e774c64945c2be15646a5ed31dff943528f0` have corresponding implementation and regression changes. A second-pass source/artifact review is recorded separately; it is not a substitute for a separately qualified reviewer service or an independent local Windows runtime replay.
+- **Current SQS technical disposition: DEFER, not ACCEPT.** The component kernel still consumes externally supplied manifest/evidence trust facts; this PR does not implement or qualify the external evidence acquisition/authentication or independent-review services. PR #239, the SQS rulebook predecessor, remains a separate prerequisite and is not promoted by this PR.
+- PR #240 remains OPEN / DRAFT / UNMERGED. Execution authorization remains DISABLED. The complete SharnouDevAgent remains NOT QUALIFIED and model-facing execution remains DISABLED. No merge, release, deployment or product promotion is authorized by these test results.
