@@ -14,6 +14,7 @@ on:
       - 'Tests/Test-GfxJournalCrashRecovery.ps1'
       - 'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1'
       - 'Tests/Test-GfxJournalNativeFaults.ps1'
+      - 'Tests/Test-GfxPersistenceProtocol.ps1'
       - 'Schemas/DevAgent/GfxTaskJournal.v1.schema.json'
       - 'Schemas/DevAgent/GfxCheckpoint.v1.schema.json'
       - 'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json'
@@ -81,6 +82,7 @@ jobs:
             'Tests/Test-GfxJournalCrashRecovery.ps1',
             'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1',
             'Tests/Test-GfxJournalNativeFaults.ps1',
+            'Tests/Test-GfxPersistenceProtocol.ps1',
             'Schemas/DevAgent/GfxTaskJournal.v1.schema.json',
             'Schemas/DevAgent/GfxCheckpoint.v1.schema.json',
             'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json',
@@ -230,3 +232,8 @@ jobs:
         shell: pwsh
         timeout-minutes: 7
         run: .\Tests\Test-GfxJournalNativeFaults.ps1
+
+      - name: Run DGA-0.3C.2 immutable persistence protocol and native identity tests
+        shell: pwsh
+        timeout-minutes: 4
+        run: .\Tests\Test-GfxPersistenceProtocol.ps1
