@@ -2,7 +2,7 @@
 
 **Implementation branch:** devagent/ecosystem-campaign-validator-20261212  
 **Parent issue:** https://github.com/Sharnou/Sharnou-Compiler/issues/229  
-**Baseline input:** DGA-0.1R #124 and its existing draft evidence PR #228  
+**Baseline input:** technically accepted DGA-0.1R #124; immutable baseline evidence commit 4c9374764e9d410d9f0996061cc3d54eb75862a4 (current head of its existing PR #228)  
 **Implementation scope:** declarative manifest validation, deterministic serialization, dependency-graph validation, and evidence-contract validation only.
 
 ## 1. Scope and retained structure
@@ -96,11 +96,11 @@ The validator distinguishes:
 
 DGA-0.2's evidence-object validator never returns ACCEPTED from self-reported review/owner receipt fields. Its raw snapshot verifier supports PR and Actions workflow responses only; independentReview and ownerAcceptance are receipt claims, not independently verified GitHub review/comment source records. Even if their declared status, head SHA, URL and digest fields are populated, an evidence record remains OWNER_REVIEW with qualificationBoundary=REVIEW_AND_OWNER_API_PROVENANCE_PENDING. This prevents a caller-supplied evidence JSON from self-certifying a reviewer or owner decision. DGA-0.4's read-only GitHub adapter must add exact raw review/comment API snapshots, recompute their digests, bind them to the same exact head and validate reviewer/owner semantics before a later validator version can mark those evidence records ACCEPTED.
 
-This evidence-record state is distinct from the DGA-0.2 implementation milestone's own acceptance. DGA-0.2 itself may be accepted after its predecessor disposition, exact-head implementation evidence, independent review of PR #230 and owner disposition. It does not depend on DGA-0.4. DGA-0.4 remains the later provider for verifying review/owner provenance on future evidence records; the retained DGA-0.2 → DGA-0.3 → DGA-0.4 milestone DAG therefore remains acyclic.
+This evidence-record state is distinct from the DGA-0.2 implementation milestone's own acceptance. DGA-0.2 technical disposition is based on its predecessor's recorded technical acceptance, exact-head implementation evidence, and independent review of PR #230. This technical classification does not manufacture a human review or require a signature-style owner receipt. Merge, release, or any elevated execution authority remain separate controlled actions. DGA-0.2 does not depend on DGA-0.4. DGA-0.4 remains the later provider for verifying raw review/owner provenance on future evidence records; the retained DGA-0.2 → DGA-0.3 → DGA-0.4 milestone DAG therefore remains acyclic.
 
 An open PR, green status badge, manifest status, SHA-256 value by itself, or a test report without exact-head binding cannot yield ACCEPTED.
 
-DGA-0.1R's baseline/evidence package and its final artifact integrity review are technically complete; the milestone disposition remains NOT ACCEPTED pending the owner's final milestone decision. DGA-0.2's own milestone acceptance is gated by DGA-0.1R disposition, exact-head implementation evidence, independent review of PR #230 and owner disposition. The OWNER_REVIEW state described above applies to evidence records evaluated by DGA-0.2, not to the DGA-0.2 implementation milestone itself.
+DGA-0.1R #124 has a recorded technical disposition of ACCEPT as of 2026-12-13. Its final baseline evidence is pinned to PR #228 head 4c9374764e9d410d9f0996061cc3d54eb75862a4, with the report, remote inventory and index carrying the verified ancestry analysis and updated hashes. This is technical acceptance of the audit deliverables, not a PR merge or runtime qualification. DGA-0.2's own technical disposition remains gated by its current-parent exact-head Windows evidence and independent review of PR #230. The OWNER_REVIEW state described above applies to evidence records evaluated by DGA-0.2, not to the DGA-0.2 implementation milestone itself.
 
 ## 7. Execution and security boundary
 
@@ -115,7 +115,7 @@ The manifest's policy continues to require:
 
 The Windows workflow is read-only with respect to repository source: it checks out the branch, runs the local validator tests, and uploads a test-summary artifact. It does not modify or merge the repository.
 
-## 8. Qualification status — 2026-12-12
+## 8. Qualification status — 2026-12-12 (historical snapshot; superseded by the 2026-12-13 exact-head refresh)
 
 Exact tested candidate head: a09b84d4ab30fcf3cf726dbd5eca528ef72db5ba.
 
