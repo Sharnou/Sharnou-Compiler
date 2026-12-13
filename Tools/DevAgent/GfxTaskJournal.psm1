@@ -155,6 +155,19 @@ function Test-GfxSensitiveNames {
  foreach($property in $Value.PSObject.Properties){if($property.Name -match '(?i)(password|secret|token|credential|private.?key|api.?key|authorization)'){return $true};if(Test-GfxSensitiveNames $property.Value ($Depth+1)){return $true}}
  return $false
 }
+function Assert-GfxNoReparseAncestors {
+ param([Parameter(Mandatory=$true)][string]$Path)
+ $current=[IO.Path]::GetFullPath($Path)
+ while(-not [string]::IsNullOrWhiteSpace($current)){
+  if(Test-Path -LiteralPath $current){
+   $item=Get-Item -LiteralPath $current -Force -ErrorAction Stop
+   if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw "State directory path contains a reparse-point ancestor: $current"}
+  }
+  $parent=[IO.Directory]::GetParent($current)
+  if($null -eq $parent){break}
+  $current=$parent.FullName
+ }
+}
 function Get-GfxStatePaths {
  param([string]$StateDirectory)
  if ([string]::IsNullOrWhiteSpace($StateDirectory)) { throw 'StateDirectory is required.' }
@@ -163,6 +176,10 @@ function Get-GfxStatePaths {
   throw 'StateDirectory must use a local filesystem path.'
  }
  $root = [IO.Path]::GetFullPath($StateDirectory)
+ Assert-GfxNoReparseAncestors $root
+ $driveRoot=[IO.Path]::GetPathRoot($root)
+ $driveInfo=[IO.DriveInfo]::new($driveRoot)
+ if($driveInfo.DriveType -eq [IO.DriveType]::Network){throw 'StateDirectory must use a local fixed/removable filesystem, not a mapped network drive.'}
  return [pscustomobject][ordered]@{
   root = $root
   journal = [IO.Path]::Combine($root, 'journal')
@@ -179,6 +196,7 @@ function Assert-GfxDirectory {
 function Ensure-GfxDirectories {
  param($Paths)
  foreach($p in @($Paths.root,$Paths.journal,$Paths.checkpoints,$Paths.artifacts)){if(-not(Test-Path -LiteralPath $p)){$null=[IO.Directory]::CreateDirectory($p)};Assert-GfxDirectory $p}
+ Assert-GfxNoReparseAncestors $Paths.root
 }
 function Enter-GfxLock {
  param([string]$Root)
