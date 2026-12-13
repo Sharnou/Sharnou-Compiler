@@ -320,6 +320,15 @@ try {
     $malformedExit=$LASTEXITCODE
     Assert-SqsTest ($malformedExit -eq 2) 'CLI uses distinct exit code for malformed input'
     Assert-SqsTest (-not (Test-Path -LiteralPath $malformedReport)) 'malformed CLI input leaves no stale or misleading report'
+
+    $samePathBytes=[IO.File]::ReadAllBytes($validRecord)
+    & $pwsh -NoLogo -NoProfile -File $cli -InputPath $validRecord -OutputPath $validRecord
+    $samePathExit=$LASTEXITCODE
+    $samePathStillExists=Test-Path -LiteralPath $validRecord -PathType Leaf
+    $samePathBytesAfter=if ($samePathStillExists) { [IO.File]::ReadAllBytes($validRecord) } else { [byte[]]@() }
+    $samePathUnchanged=([Convert]::ToBase64String($samePathBytes) -ceq [Convert]::ToBase64String($samePathBytesAfter))
+    Assert-SqsTest ($samePathExit -eq 2) 'CLI rejects identical input and output paths'
+    Assert-SqsTest ($samePathStillExists -and $samePathUnchanged) 'CLI never deletes the input record when output path aliases it'
 } finally {
     Remove-Item -LiteralPath $temp -Recurse -Force
 }

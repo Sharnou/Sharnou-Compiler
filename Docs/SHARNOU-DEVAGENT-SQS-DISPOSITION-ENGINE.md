@@ -82,3 +82,10 @@ The latest source head is `40bdbd5ed55e1d9e252ea86d0a6be61be11aea56` on the exis
 - **Finding repair status:** the five findings from review of `41f0e774c64945c2be15646a5ed31dff943528f0` have corresponding implementation and regression changes. A second-pass source/artifact review is recorded separately; it is not a substitute for a separately qualified reviewer service or an independent local Windows runtime replay.
 - **Current SQS technical disposition: DEFER, not ACCEPT.** The component kernel still consumes externally supplied manifest/evidence trust facts; this PR does not implement or qualify the external evidence acquisition/authentication or independent-review services. PR #239, the SQS rulebook predecessor, remains a separate prerequisite and is not promoted by this PR.
 - PR #240 remains OPEN / DRAFT / UNMERGED. Execution authorization remains DISABLED. The complete SharnouDevAgent remains NOT QUALIFIED and model-facing execution remains DISABLED. No merge, release, deployment or product promotion is authorized by these test results.
+
+
+## Additional CLI safety correction before the next exact-head run
+
+A second-pass edge-case inspection found that the CLI's failure cleanup could delete the input file when `InputPath` and `OutputPath` referred to the same path: alias rejection happened before output deletion, but the catch path did not preserve that distinction. The CLI now tracks whether the output path has passed the alias/parent/path checks before attempting cleanup. A same-path invocation is rejected without deleting or modifying the input record. Cleanup failures are reported explicitly rather than silently suppressed.
+
+Two new regression assertions verify exit code 2 for aliased input/output paths and byte-for-byte preservation of the input record. The workflow floor is raised to 104 assertions for the next exact-head qualification. This correction is not yet qualified until the exact-head Windows workflow and evidence artifact are inspected.
