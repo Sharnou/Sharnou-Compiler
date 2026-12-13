@@ -67,7 +67,7 @@ The first exact-head attempt on `814ff5702d6a080185a2ef3dc7a24e338698f20a` expos
 
 The second attempt replaced that with `System.IO.RandomAccess.FlushToDisk(SafeFileHandle)`, but the exact-head raw output again showed no exception and the native failure observations were absent. That attempt also failed and is not counted as evidence.
 
-The current fixture binds directly to the exported `kernel32!FlushFileBuffers` API through a runtime-created unmanaged delegate at the writer's `before-flush` observation point; it does not use `Add-Type`, a C# compilation step or an external toolchain:
+The current fixture binds directly to the exported `kernel32!FlushFileBuffers` API through a runtime-emitted unmanaged `calli` stub at the writer's `before-flush` observation point; it does not use `Add-Type`, a C# compilation step or an external toolchain:
 
 1. The production writer creates and fully writes the temporary file, then the private test seam replaces the stream with a handle opened using `FileAccess.Read` only.
 2. The observer invokes the actual `FlushFileBuffers(HANDLE)` export using the same native handle. The API contract requires `GENERIC_WRITE` on the file handle.
@@ -85,7 +85,7 @@ The retained native Windows fixtures separately record:
 - immutable destination collision: HRESULT `0x800700B7`, Win32 error 183 (`ERROR_ALREADY_EXISTS`), preserving original destination bytes and file ID;
 - cross-volume commit rejection before `File.Move`, verified with distinct native NTFS/exFAT volume GUIDs.
 
-Those are actual OS/filesystem outcomes; the synthetic boundary tests are not substitutes for them. The current access-mask fixture calls the native `FlushFileBuffers` export directly at the writer's pre-flush boundary and checks the BOOL return plus `GetLastError`; it must produce Win32 5 before the fixture can pass. It does **not** prove an error from the production stream's internal `Flush(true)` implementation or induce a physical-device, storage-controller or media failure; those failure modes remain NOT TESTED / NOT QUALIFIED.
+Those are actual OS/filesystem outcomes; the synthetic boundary tests are not substitutes for them. The current access-mask fixture calls the native `FlushFileBuffers` export directly through a runtime-emitted unmanaged `calli` stub at the writer's pre-flush boundary and checks the BOOL return plus `GetLastError`; it must produce Win32 5 before the fixture can pass. It does **not** prove an error from the production stream's internal `Flush(true)` implementation or induce a physical-device, storage-controller or media failure; those failure modes remain NOT TESTED / NOT QUALIFIED.
 
 ### C.5 exit boundary
 
