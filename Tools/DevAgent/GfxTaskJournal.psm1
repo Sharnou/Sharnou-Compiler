@@ -107,6 +107,9 @@ function Write-GfxArtifactUnlocked {
  if((Get-GfxSha256 $Bytes) -cne $ExpectedSha256){throw "$Boundary artifact bytes do not match the supplied SHA-256."}
  $reference='sharnou-artifact://sha256/'+$ExpectedSha256
  Assert-GfxArtifactBinding $reference $ExpectedSha256 $ExpectedByteLength $SchemaVersion $Boundary
+  $existingDescriptors=@(Get-ChildItem -LiteralPath $Paths.artifacts -Filter '*.json' -File)
+  if($existingDescriptors.Count -gt $script:GfxMaxArtifactCount){throw 'Artifact descriptor store exceeds the maximum descriptor-count quota.'}
+  if(-not (Test-Path -LiteralPath (Join-Path $Paths.artifacts ($ExpectedSha256+'.json')) -PathType Leaf) -and $existingDescriptors.Count -ge $script:GfxMaxArtifactCount){throw 'Artifact descriptor store reached the maximum descriptor-count quota.'}
  $existingBlobs=@(Get-ChildItem -LiteralPath $Paths.artifacts -Filter '*.blob' -File)
  if($existingBlobs.Count -gt $script:GfxMaxArtifactCount){throw 'Artifact store exceeds the maximum artifact-count quota.'}
  $existingBlob=$existingBlobs|Where-Object{$_.Name -ceq ($ExpectedSha256+'.blob')}|Select-Object -First 1
@@ -116,6 +119,153 @@ function Write-GfxArtifactUnlocked {
   foreach($existingFile in $existingBlobs){$existingBytesTotal += [long]$existingFile.Length}
   if($existingBytesTotal + $ExpectedByteLength -gt $script:GfxMaxArtifactStoreBytes){throw 'Artifact store would exceed its 1 GiB aggregate byte quota.'}
  }
+ $artifactPaths=Get-GfxArtifactFilePaths $Paths $ExpectedSha256
+ if(Test-Path -LiteralPath $artifactPaths.blob -PathType Leaf){
+  $existingItem=Get-Item -LiteralPath $artifactPaths.blob -Force
+  if(($existingItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw "$Boundary artifact destination is a reparse point."}
+  $existingBytes=[IO.File]::ReadAllBytes($artifactPaths.blob)
+  if($existingBytes.Length -ne $Bytes.Length -or (Get-GfxSha256 $existingBytes) -cne $ExpectedSha256){throw "$Boundary content-addressed artifact collision/corruption."}
+ } else {Write-GfxImmutableFile $artifactPaths.blob $Bytes}
+ if(Test-Path -LiteralPath $artifactPaths.descriptor -PathType Leaf){
+  $existingDescriptor=Read-GfxJsonFile $artifactPaths.descriptor 16384
+  Assert-GfxObject $existingDescriptor @('schemaVersion','sha256','byteLength','artifactSchemaVersion','createdAtUtc') 'artifact descriptor'
+  if($existingDescriptor.schemaVersion -cne $script:GfxArtifactDescriptorSchema -or $existingDescriptor.sha256 -cne $ExpectedSha256 -or [long]$existingDescriptor.byteLength -ne $ExpectedByteLength -or $existingDescriptor.artifactSchemaVersion -cne $SchemaVersion){throw "$Boundary artifact descriptor conflicts with the requested content."}
+ } else {
+  $descriptor=[pscustomobject][ordered]@{schemaVersion=$script:GfxArtifactDescriptorSchema;sha256=$ExpectedSha256;byteLength=$ExpectedByteLength;artifactSchemaVersion=$SchemaVersion;createdAtUtc=[DateTime]::UtcNow.ToString('o',[Globalization.CultureInfo]::InvariantCulture)}
+  Write-GfxImmutableFile $artifactPaths.descriptor (ConvertTo-GfxBytes (ConvertTo-GfxJson $descriptor 4))
+ }
+ return (Resolve-GfxArtifactUnlocked $Paths $reference $ExpectedSha256 $ExpectedByteLength $SchemaVersion $Boundary)
+}
+function ConvertTo-GfxJson {
+ param($Value,[int]$Depth=12)
+ $warnings=@()
+ $json=ConvertTo-Json -InputObject $Value -Depth $Depth -Compress -WarningVariable warnings -WarningAction SilentlyContinue
+ if(@($warnings).Count -gt 0){throw "JSON serialization emitted a warning; refusing possible depth truncation: $($warnings[0].Message)"}
+ $null=ConvertFrom-GfxStrictJsonText -Text $json -MaximumBytes 1048576
+ return [string]$json
+}
+function Assert-GfxIdempotencyKey { param([string]$Key) if([string]::IsNullOrWhiteSpace($Key) -or $Key.Length -gt 240 -or $Key -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._:/+|=-]{0,239}$'){throw 'Idempotency key must be 1-240 safe ASCII characters.'} }
+function Test-GfxSensitiveNames {
+ param($Value,[int]$Depth=0)
+ if($Depth -gt 12){throw 'Checkpoint object nesting exceeds the supported depth.'}
+ if($null -eq $Value){return $false}
+ if($Value -is [System.Array]){foreach($item in $Value){if(Test-GfxSensitiveNames $item ($Depth+1)){return $true}};return $false}
+ if($Value -is [string] -or $Value.GetType().IsValueType){return $false}
+ if($Value -is [System.Collections.IDictionary]){foreach($key in $Value.Keys){if([string]$key -match '(?i)(password|secret|token|credential|private.?key|api.?key|authorization)'){return $true};if(Test-GfxSensitiveNames $Value[$key] ($Depth+1)){return $true}};return $false}
+ foreach($property in $Value.PSObject.Properties){if($property.Name -match '(?i)(password|secret|token|credential|private.?key|api.?key|authorization)'){return $true};if(Test-GfxSensitiveNames $property.Value ($Depth+1)){return $true}}
+ return $false
+}
+function Get-GfxStatePaths {
+ param([string]$StateDirectory)
+ if ([string]::IsNullOrWhiteSpace($StateDirectory)) { throw 'StateDirectory is required.' }
+ if (-not [IO.Path]::IsPathRooted($StateDirectory)) { throw 'StateDirectory must be absolute.' }
+ if ($StateDirectory.Length -ge 2 -and $StateDirectory[0] -eq [char]92 -and $StateDirectory[1] -eq [char]92) {
+  throw 'StateDirectory must use a local filesystem path.'
+ }
+ $root = [IO.Path]::GetFullPath($StateDirectory)
+ return [pscustomobject][ordered]@{
+  root = $root
+  journal = [IO.Path]::Combine($root, 'journal')
+  checkpoints = [IO.Path]::Combine($root, 'checkpoints')
+  artifacts = [IO.Path]::Combine($root, 'artifacts')
+ }
+}
+function Assert-GfxDirectory {
+ param([string]$Path)
+ $item=Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+ if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw "Reparse-point state directory is not permitted: $Path"}
+ if(-not $item.PSIsContainer){throw "State path is not a directory: $Path"}
+}
+function Ensure-GfxDirectories {
+ param($Paths)
+ foreach($p in @($Paths.root,$Paths.journal,$Paths.checkpoints,$Paths.artifacts)){if(-not(Test-Path -LiteralPath $p)){$null=[IO.Directory]::CreateDirectory($p)};Assert-GfxDirectory $p}
+}
+function Enter-GfxLock {
+ param([string]$Root)
+ $norm=$Root.TrimEnd([IO.Path]::DirectorySeparatorChar).ToLowerInvariant()
+ $name='Global\Sharnou.GfxTaskJournal.'+(Get-GfxSha256 (ConvertTo-GfxBytes $norm)).Substring(0,40)
+ $mutex=New-Object System.Threading.Mutex($false,$name);$acquired=$false
+ try{try{$acquired=$mutex.WaitOne(15000)}catch [System.Threading.AbandonedMutexException]{$acquired=$true};if(-not $acquired){throw 'Timed out waiting for the task journal lock.'};return $mutex}catch{$mutex.Dispose();throw}
+}
+function Exit-GfxLock { param([System.Threading.Mutex]$Mutex) if($null -ne $Mutex){try{$Mutex.ReleaseMutex()}finally{$Mutex.Dispose()}} }
+function Write-GfxImmutableFile {
+ param([string]$Path,[byte[]]$Bytes)
+ $dir=[IO.Path]::GetDirectoryName($Path);$temp=[IO.Path]::Combine($dir,('.pending-'+[Guid]::NewGuid().ToString('N')+'.tmp'));$stream=$null
+ try{$stream=[IO.File]::Open($temp,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None);$stream.Write($Bytes,0,$Bytes.Length);$stream.Flush($true);$stream.Dispose();$stream=$null;[IO.File]::Move($temp,$Path)}
+ catch{if($null -ne $stream){$stream.Dispose()};if(Test-Path -LiteralPath $temp){try{[IO.File]::Delete($temp)}catch{}};throw}
+}
+function Read-GfxJsonFile {
+ param([string]$Path,[int]$MaximumBytes)
+ if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){throw "Required immutable file is missing: $Path"}
+ $item=Get-Item -LiteralPath $Path;if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw "Reparse-point journal files are not permitted: $Path"};if($item.Length -gt $MaximumBytes){throw "Immutable file exceeds $MaximumBytes bytes: $Path"}
+ $bytes=[IO.File]::ReadAllBytes($Path)
+ if($bytes.Length -gt $MaximumBytes){throw "Immutable file exceeds $MaximumBytes bytes: $Path"}
+ if($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF){throw "UTF-8 BOM is forbidden: $Path"}
+ if($bytes -contains [byte]0){throw "NUL byte is forbidden: $Path"}
+ $text=ConvertFrom-GfxBytes $bytes
+ return (ConvertFrom-GfxStrictJsonText -Text $text -MaximumBytes $MaximumBytes)
+}
+
+function Get-GfxCheckpointFile {
+ param($Paths,[string]$FileName,[string]$TaskId,[int]$Sequence,[string]$JournalId,[string]$ExpectedPreviousHash)
+ $expected='{0}.{1:D6}.checkpoint.json' -f $TaskId,$Sequence
+ if($FileName -cne $expected){throw 'Checkpoint filename does not match its task/sequence.'}
+ $path=[IO.Path]::Combine($Paths.checkpoints,$expected)
+ $outer=Read-GfxJsonFile $path $script:GfxMaxCheckpointBytes
+ Assert-GfxObject $outer @('body','checkpointSha256') 'checkpoint envelope'
+ if($outer.body -isnot [string] -or -not(Test-GfxSha256 ([string]$outer.checkpointSha256))){throw 'Checkpoint envelope is malformed.'}
+ if((Get-GfxSha256 (ConvertTo-GfxBytes ([string]$outer.body))) -cne [string]$outer.checkpointSha256){throw 'Checkpoint body SHA-256 mismatch.'}
+ $body=ConvertFrom-GfxStrictJsonText -Text ([string]$outer.body) -MaximumBytes $script:GfxMaxCheckpointBytes
+ Assert-GfxObject $body @('schemaVersion','journalId','taskId','checkpointSequence','createdAtUtc','stateSchemaVersion','previousCheckpointSha256','stateBase64','stateSha256') 'checkpoint body'
+ if($body.schemaVersion -cne $script:GfxCheckpointSchema -or $body.stateSchemaVersion -cne $script:GfxCheckpointStateSchema -or $body.journalId -cne $JournalId -or $body.taskId -cne $TaskId){throw 'Checkpoint identity/schema mismatch.'}
+ if([long]$body.checkpointSequence -ne $Sequence -or $body.previousCheckpointSha256 -cne $ExpectedPreviousHash){throw 'Checkpoint sequence/predecessor mismatch.'}
+ if(-not(Test-GfxSha256 ([string]$body.stateSha256))){throw 'Checkpoint state hash is malformed.'}
+ try{$stateBytes=[Convert]::FromBase64String([string]$body.stateBase64)}catch{throw 'Checkpoint state Base64 is invalid.'}
+ if($stateBytes.Length -gt 262144){throw 'Decoded checkpoint state exceeds 256 KiB.'}
+ if((Get-GfxSha256 $stateBytes) -cne [string]$body.stateSha256){throw 'Checkpoint state SHA-256 mismatch.'}
+ $stateText=ConvertFrom-GfxBytes $stateBytes
+ $state=ConvertFrom-GfxStrictJsonText -Text $stateText -MaximumBytes 262144
+ Assert-GfxObject $state @('schemaVersion','state') 'checkpoint state envelope'
+ if($state.schemaVersion -cne $body.stateSchemaVersion -or $null -eq $state.state -or $state.state -is [string] -or $state.state -is [System.Array] -or $state.state.GetType().IsValueType){throw 'Checkpoint state envelope/schema is invalid.'}
+ if(Test-GfxSensitiveNames $state.state){throw 'Checkpoint state contains a prohibited credential/secret property name.'}
+ return [pscustomobject][ordered]@{fileName=$expected;checkpointSha256=[string]$outer.checkpointSha256;stateSha256=[string]$body.stateSha256;stateSchemaVersion=[string]$state.schemaVersion;previousCheckpointSha256=[string]$body.previousCheckpointSha256;checkpointSequence=$Sequence;state=$state.state}
+}
+
+function Assert-GfxTransition {
+ param($Store,[string]$EventType,$TaskId,$Payload)
+ if($EventType -eq 'JournalCreated'){
+  if($Store.records.Count -ne 0 -or $null -ne $TaskId){throw 'JournalCreated is valid only as the first event.'}
+  Assert-GfxObject $Payload @('campaignId','purpose') 'JournalCreated payload'
+  if($Payload.campaignId -cne 'sharnou.graphics-compiler' -or $Payload.purpose -cne 'durable_gfx_campaign_execution'){throw 'Journal genesis identity/purpose is invalid.'}
+  return
+ }
+ if(-not $Store.initialized){throw 'Journal is not initialized.'}
+ if($EventType -eq 'TaskPlanned'){
+  if($null -eq $TaskId -or $Store.tasks.ContainsKey([string]$TaskId)){throw 'Task ID is null or already exists.'}
+  if($TaskId -cnotmatch '^t[0-9a-f]{32}$'){throw 'Task ID is malformed.'}
+  Assert-GfxObject $Payload @('milestoneId','taskKind','inputSha256','inputArtifactRef','inputByteLength','inputSchemaVersion','scopeSha256','attempt') 'TaskPlanned payload'
+  if([string]$Payload.milestoneId -cnotmatch '^GFX-(0\.[1-8]|A\.[1-3]|EVOL-[A-Za-z0-9.-]{1,32})$'){throw 'Milestone ID is invalid.'}
+  if(@('research','design','implementation','validation','qualification','review','documentation') -cnotcontains [string]$Payload.taskKind){throw 'Task kind is invalid.'}
+  if(-not(Test-GfxSha256 ([string]$Payload.inputSha256)) -or -not(Test-GfxSha256 ([string]$Payload.scopeSha256))){throw 'Task input/scope digest is invalid.'}
+  if($Payload.inputByteLength -isnot [int] -and $Payload.inputByteLength -isnot [long]){throw 'Task input byte length must be an integer.'}
+  Assert-GfxArtifactBinding ([string]$Payload.inputArtifactRef) ([string]$Payload.inputSha256) ([long]$Payload.inputByteLength) ([string]$Payload.inputSchemaVersion) 'Input'
+  $null=Resolve-GfxArtifactUnlocked $Store.paths ([string]$Payload.inputArtifactRef) ([string]$Payload.inputSha256) ([long]$Payload.inputByteLength) ([string]$Payload.inputSchemaVersion) 'Input'
+  if(($Payload.attempt -isnot [int] -and $Payload.attempt -isnot [long]) -or $Payload.attempt -lt 1 -or $Payload.attempt -gt 3){throw 'Task attempt must be an integer from 1 through 3.'}
+  return
+ }
+ if([string]::IsNullOrWhiteSpace([string]$TaskId) -or -not $Store.tasks.ContainsKey([string]$TaskId)){throw "Event '$EventType' references unknown task."}
+ $task=$Store.tasks[[string]$TaskId]
+ switch($EventType){
+  'TaskStarted' {Assert-GfxObject $Payload @('sessionId') 'TaskStarted payload';if($task.state -ne 'PLANNED'){throw "Cannot start task in state $($task.state)."};if([string]$Payload.sessionId -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$'){throw 'SessionId invalid.'}}
+  'TaskCheckpointed' {
+   Assert-GfxObject $Payload @('checkpointFileName','checkpointSequence','checkpointSha256','checkpointStateSha256','previousCheckpointSha256') 'TaskCheckpointed payload'
+   if($task.state -ne 'RUNNING'){throw "Cannot checkpoint task in state $($task.state)."}
+   if([long]$Payload.checkpointSequence -ne ($task.checkpointSequence+1)){throw 'Checkpoint sequence is not contiguous.'}
+   if(-not(Test-GfxSha256 ([string]$Payload.checkpointSha256)) -or -not(Test-GfxSha256 ([string]$Payload.checkpointStateSha256))){throw 'Checkpoint digest invalid.'}
+   if($Payload.previousCheckpointSha256 -cne $task.checkpointSha256){throw 'Checkpoint predecessor mismatch.'}
+   $cp=Get-GfxCheckpointFile $Store.paths ([string]$Payload.checkpointFileName) ([string]$TaskId) ([int]$Payload.checkpointSequence) $Store.journalId ([string]$Payload.previousCheckpointSha256)
+   if($cp.checkpointSha256 -cne [string]$Payload.checkpointSha256 -or $cp.stateSha256 -cne [string]$Payload.checkpointStateSha256){throw 'Checkpoint file/event digest mismatch.'}
+  }
   'TaskInterrupted' {Assert-GfxObject $Payload @('reasonCode','lastCheckpointSha256') 'TaskInterrupted payload';if($task.state -ne 'RUNNING' -or $Payload.reasonCode -cne 'HOST_RESTART'){throw 'Only RUNNING tasks can be interrupted for host restart.'};if($Payload.lastCheckpointSha256 -cne $task.checkpointSha256){throw 'Interruption checkpoint mismatch.'}}
   'TaskResumed' {Assert-GfxObject $Payload @('sessionId','checkpointSha256') 'TaskResumed payload';if($task.state -ne 'INTERRUPTED'){throw "Cannot resume task in state $($task.state)."};if([string]$Payload.sessionId -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$'){throw 'Resume session ID invalid.'};if($Payload.checkpointSha256 -cne $task.checkpointSha256){throw 'Resume checkpoint is not latest.'}}
   'TaskCompleted' {
@@ -125,9 +275,6 @@ function Write-GfxArtifactUnlocked {
    Assert-GfxArtifactBinding ([string]$Payload.outputArtifactRef) ([string]$Payload.outputSha256) ([long]$Payload.outputByteLength) ([string]$Payload.outputSchemaVersion) 'Output'
    $null=Resolve-GfxArtifactUnlocked $Store.paths ([string]$Payload.outputArtifactRef) ([string]$Payload.outputSha256) ([long]$Payload.outputByteLength) ([string]$Payload.outputSchemaVersion) 'Output'
   }
-  $existingDescriptors=@(Get-ChildItem -LiteralPath $Paths.artifacts -Filter '*.json' -File)
-  if($existingDescriptors.Count -gt $script:GfxMaxArtifactCount){throw 'Artifact descriptor store exceeds the maximum descriptor-count quota.'}
-  if(-not (Test-Path -LiteralPath (Join-Path $Paths.artifacts ($ExpectedSha256+'.json')) -PathType Leaf) -and $existingDescriptors.Count -ge $script:GfxMaxArtifactCount){throw 'Artifact descriptor store reached the maximum descriptor-count quota.'}
   'TaskFailed' {Assert-GfxObject $Payload @('failureCode','retryable') 'TaskFailed payload';if(@('RUNNING','INTERRUPTED') -cnotcontains [string]$task.state){throw "Cannot fail task in state $($task.state)."};if(@('EVIDENCE_MISSING','VALIDATION_FAILED','RESOURCE_LIMIT','DEPENDENCY_BLOCKED','REPAIR_LIMIT_REACHED','INTERNAL_ERROR') -cnotcontains [string]$Payload.failureCode){throw 'Failure code invalid.'};if($Payload.retryable -isnot [bool]){throw 'retryable must be Boolean.'}}
   'TaskCancelled' {Assert-GfxObject $Payload @('reasonCode') 'TaskCancelled payload';if(@('PLANNED','RUNNING','INTERRUPTED') -cnotcontains [string]$task.state){throw "Cannot cancel task in state $($task.state)."};if(@('OWNER_REQUEST','CAMPAIGN_PAUSED','PREDEQUISITE_REVOKED') -cnotcontains [string]$Payload.reasonCode){throw 'Cancellation reason invalid.'}}
   default {throw "Unsupported journal event type: $EventType"}
