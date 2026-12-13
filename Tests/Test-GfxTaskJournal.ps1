@@ -187,6 +187,21 @@ try{
 $module=[IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\GfxTaskJournal.psm1'))
 Assert-GfxJournal (-not($module -match '(?i)Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-RestMethod|cmd\.exe|powershell\.exe|ProcessStartInfo')) 'module has no process/shell/network execution path'
 Assert-GfxJournal ($module -match 'Flush\(\$true\)' -and $module -match '\[IO\.File\]::Move') 'persistence flushes temporary files before immutable rename'
+$schemaRoot=Join-Path $root 'Schemas\DevAgent'
+$journalBodySchema=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $schemaRoot 'GfxTaskJournalRecordBody.v1.schema.json'))) -ErrorAction Stop
+$checkpointBodySchema=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $schemaRoot 'GfxTaskCheckpointBody.v1.schema.json'))) -ErrorAction Stop
+$eventPayloadSchema=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $schemaRoot 'GfxTaskEventPayload.v1.schema.json'))) -ErrorAction Stop
+$cliResultSchema=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $schemaRoot 'GfxTaskJournalCliResult.v1.schema.json'))) -ErrorAction Stop
+Assert-GfxJournal ($journalBodySchema.'$id' -ceq 'https://sharnou.dev/schemas/devagent/gfx-task-journal-record-body/v1.json' -and $journalBodySchema.additionalProperties -eq $false) 'journal inner-body schema is versioned and closed'
+Assert-GfxJournal ($checkpointBodySchema.'$id' -ceq 'https://sharnou.dev/schemas/devagent/gfx-task-checkpoint-body/v1.json' -and $checkpointBodySchema.additionalProperties -eq $false) 'checkpoint inner-body schema is versioned and closed'
+Assert-GfxJournal ($eventPayloadSchema.'$id' -ceq 'https://sharnou.dev/schemas/devagent/gfx-task-event-payload/v1.json' -and @($eventPayloadSchema.oneOf).Count -eq 9) 'all nine journal event payload variants have a versioned schema'
+Assert-GfxJournal ($cliResultSchema.'$id' -ceq 'https://sharnou.dev/schemas/devagent/gfx-task-journal-cli-result/v1.json' -and $cliResultSchema.additionalProperties -eq $false) 'CLI input/output result envelope has a versioned closed schema'
+$journalRequired=@($journalBodySchema.required)
+Assert-GfxJournal ($journalRequired.Count -eq 10 -and $journalRequired -contains 'payloadBase64' -and $journalRequired -contains 'previousRecordSha256') 'journal inner-body schema binds payload and predecessor identity'
+$checkpointRequired=@($checkpointBodySchema.required)
+Assert-GfxJournal ($checkpointRequired.Count -eq 8 -and $checkpointRequired -contains 'stateBase64' -and $checkpointRequired -contains 'stateSha256') 'checkpoint inner-body schema binds state bytes and digest'
+$cliRequired=@($cliResultSchema.required)
+Assert-GfxJournal ($cliRequired.Count -eq 6 -and $cliRequired -contains 'operation' -and $cliRequired -contains 'result' -and $cliRequired -contains 'error') 'CLI result schema requires operation, result and error slots'
 Write-Host ''
 Write-Host ("DGA-0.3 journal tests: {0} passed; {1} failed; {2} total." -f $script:Passed,$script:Failed,($script:Passed+$script:Failed))
 if($script:Failed -ne 0){exit 1};exit 0
