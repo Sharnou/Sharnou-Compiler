@@ -48,6 +48,7 @@ The agent must qualify an explicit **qualification unit**, not a vague project c
 - produced executable/package identities;
 - raw execution logs and result records;
 - evidence-package manifest and independent verification result;
+- versioned input/output contract inventory for every producer/consumer boundary, including raw and normalized inputs, emitted bytes/artifacts, semantic invariants, limits, provenance and failure/rollback behavior;
 - prior accepted baseline and regression comparison.
 
 Every mandatory acceptance criterion must have a stable requirement ID and a mapping to: implementation owner, verification method, immutable fixture/oracle, expected result, actual result, raw evidence, risk level and final criterion verdict.
@@ -77,8 +78,34 @@ The following rules apply to every qualification unit. Applicability is declared
 | SQS-15 Operational and deployment safety | Qualify startup, shutdown, offline behavior, clean-host deployment, upgrade, rollback, data retention and observability. | Compiler #14; Engine #94/#95/#96/#102; IDE #4; Honour War #16/#120/#128. | Cross-project install-free delivery and end-to-end operational recovery are not yet qualified as one system. |
 | SQS-16 Privacy and sensitive-data handling | Prevent secrets/player data from entering prompts, logs, crash reports, fixtures or evidence packages; test redaction and retention. | Compiler #14; Engine #102/#130; IDE #4; Honour War #16/#120/#128. | A common privacy-data classification, redaction proof and retention/deletion matrix is not yet demonstrated across all components. |
 | SQS-17 Domain-specific proof | Keep compiler/ABI, graphics/GPU, asset pipeline, gameplay, economy, persistence and MMO claims tied to their actual domain fixtures and target runtime. | Compiler #131; Engine #69-#74/#116/#120/#128; IDE #4; Honour War #14/#16. | No aggregate project may infer domain acceptance from a generic test runner or another project's PASS. |
+| SQS-18 Input/output contract and boundary correctness | Specify, version and validate every input/output boundary; independently validate at each consumer; prove schema, semantics, provenance, resource limits, exact emitted outputs and fail-closed behavior. | Compiler/DevAgent #14/#131; Engine #101/#102/#119/#130; IDE #4; Honour War #14/#16. | A cross-project typed I/O contract register and producer/consumer compatibility evidence are not yet demonstrated; a producer PASS cannot stand in for consumer validation. |
 
 The matrix records **contract coverage**, not implementation acceptance. An issue containing an acceptance plan is not proof that its requirement has passed. Each project must update its adoption status only after inspecting actual implementation and evidence.
+
+### SQS-18 -- Input/output contract and boundary correctness
+
+Every qualification unit MUST declare and test the complete data contract at each boundary it consumes or produces. This applies to user requests, command arguments, configuration, manifests, source and asset files, network responses, journal events, checkpoints, tool results, model proposals, generated files, patches, binaries, reports, evidence packages and repository updates wherever those surfaces are in scope.
+
+For each producer/consumer edge, freeze before testing:
+- producer and consumer component identities, direction, purpose, trust classification and authority boundary;
+- contract/schema identifier and version, encoding, framing, canonical serialization and compatibility policy;
+- field types, required/optional/null semantics, allowed values, numeric/path ranges, ordering, duplicate-field policy and unknown-field policy;
+- maximum byte length, item/field count, nesting depth, processing time and other resource limits;
+- provenance and source identities, transformation rules, expected semantic invariants and deterministic error/failure behavior;
+- output completeness requirements, exact destination/identity, byte length and digest where applicable, side effects, commit/rollback semantics, and an explicit partial/truncated indicator.
+
+Mandatory boundary rules:
+1. Validate inputs independently at every consumer boundary. Successful producer-side validation does not establish consumer safety or semantic correctness.
+2. Treat external content, repository text, files, web responses and model-generated content as untrusted data. They do not grant authority or become executable instructions merely because they are validly encoded or schema-conformant.
+3. Reject malformed, ambiguous, unsupported, over-limit or semantically inconsistent inputs. Do not silently coerce types, discard unknown data, truncate content, infer missing mandatory fields or convert a failed operation into a success-shaped output.
+4. Define whether unknown fields are rejected or preserved for each versioned contract; security-sensitive and authority-bearing records default to closed shapes. Schema evolution requires explicit compatibility tests.
+5. Preserve raw input bytes and provenance when normalization or transformation is performed. Bind the normalized representation and every consequential output to the input identity and transformation/tool version.
+6. A failed or interrupted operation must not expose a partial authoritative output. File, journal, checkpoint, patch and package outputs require explicit atomic commit, rollback or quarantined-partial semantics.
+7. Validate outputs independently against the declared output contract. Compare actual bytes, paths, sizes, hashes, status, diagnostics and side effects with the frozen expected result; a generated summary alone is not proof that the claimed output exists or is correct.
+
+Required tests include valid and invalid controls; missing, extra, duplicate, null and wrong-typed fields; malformed encoding/framing; boundary and over-limit lengths/counts/depth; path/URI and injection attacks; unknown schema versions; producer/consumer version skew; canonical round-trip or explicitly lossy-transform tests; tampered/truncated outputs; consumer-side revalidation; partial-write/crash/cancellation behavior; and proof that rejected input or failed output leaves no unauthorized side effect. Freeze all expected outputs before the authoritative run. Preserve failing fixtures and raw results.
+
+The applicable risk tier follows the highest impact of the boundary: ordinary bounded data exchange may be R1/R2; workspace writes, downloads, parsers, persistence and generated artifacts are at least R2; process execution, privilege boundaries, credentials, protected operations and release/publishing are R3. SQS-18 supplements SQS-05, SQS-06, SQS-07, SQS-11 and SQS-16; it does not replace their specialized tests.
 
 ## 5. Evidence model and result vocabulary
 
@@ -158,7 +185,7 @@ The agent executes this deterministic sequence. The language model may explain f
 
 ### Phase B -- Freeze and validate requirements
 
-1. Parse the versioned milestone scope and atomic acceptance requirements.
+1. Parse the versioned milestone scope, atomic acceptance requirements and all applicable typed input/output contracts.
 2. Reject ambiguous, circular or untestable requirements; classify them UNKNOWN and DEFER until clarified by a versioned contract.
 3. Assign risk and applicability before running tests.
 4. Require at least one verification method and evidence binding for every mandatory requirement.
@@ -341,12 +368,12 @@ The agent should expose typed operations equivalent to:
 - UpdateAcceptanceAdvancedRegister
 - RecordSupersededOrExcludedItem
 
-Each operation consumes a versioned manifest and produces a structured result with status, reason code, exact target identity, evidence references, diagnostics and permitted next actions. No free-form model text is accepted as an action command.
+Each operation consumes a versioned, closed typed input contract and produces a versioned structured output contract with status, reason code, exact target identity, evidence references, diagnostics, bounded result data and permitted next actions. The contract defines required/optional/null fields, encoding, limits, canonicalization, semantic invariants and failure/partial-output behavior. Consumers independently revalidate inputs; no free-form model text is accepted as an action command.
 
 The append-only audit record must capture:
 - operation and policy version;
 - target repository/issue/PR/branch/commit;
-- input and output hashes;
+- raw input, normalized-input and output hashes, sizes, schema versions and provenance references;
 - capability used;
 - evidence and reason codes;
 - previous and resulting disposition;
@@ -362,8 +389,8 @@ The audit must be replayable after process restart. A failed action or interrupt
 |---|---|---|---|
 | Sharnou-Compiler + SharnouDevAgent + Sharnou Graphics Compiler | Compiler #132 (portfolio), #131 (component audit), #14 (DevAgent), DGA #229/#237 and Advanced #231 | All SQS rules; DevAgent is the first automation consumer and must qualify its own verifier, permissions, journal, patch and rollback path. | PARTIAL CONTRACT COVERAGE. DGA bounded campaign/reviewer pieces are accepted; this does not qualify the full agent, local inference, broker or self-verification. |
 | Sharnou Engine | Engine #3, #94, #101, #102, #119, #130, #120, #128, GFX #69-#74, #116, #118 | All rules; native test runner is shared infrastructure, while runtime/GPU/gameplay/MMO evidence remains domain-owned. | PARTIAL CONTRACT COVERAGE. Contracts exist; native verifier and final runtime/product claims remain independently gated. |
-| Sharnou IDE / SPP | IDE #4 | SQS-01-#13, #15-#16; SQS-14 for UI claims. IDE must independently validate SPP, adapter and compiler/Engine boundaries. | AUDIT PLAN. No cross-project SQS adoption or runtime qualification is inferred from the audit specification. |
-| Honour War | Honour War #16 and existing gameplay roadmap #14; Engine vertical slice #117 and MMO programme #120/#128 | SQS-01-#13, #15-#17; game-domain tests cover character progression, combat, inventory/economy, maps, saves, migrations and client/server compatibility. | PARTIAL CONTRACT COVERAGE. Asset contract decisions and PR #17 candidate exist; game-domain runtime/build acceptance remains separate. |
+| Sharnou IDE / SPP | IDE #4 | SQS-01-#13, #15-#16 and #18; SQS-14 for UI claims. IDE must independently validate SPP, adapter and compiler/Engine boundaries. | AUDIT PLAN. No cross-project SQS adoption or runtime qualification is inferred from the audit specification. |
+| Honour War | Honour War #16 and existing gameplay roadmap #14; Engine vertical slice #117 and MMO programme #120/#128 | SQS-01-#13, #15-#18; SQS-14 for user-facing gameplay/UI claims; game-domain tests cover character progression, combat, inventory/economy, maps, saves, migrations and client/server compatibility. | PARTIAL CONTRACT COVERAGE. Asset contract decisions and PR #17 candidate exist; game-domain runtime/build acceptance remains separate. |
 
 ## 14. Adoption and acceptance of this standard
 
