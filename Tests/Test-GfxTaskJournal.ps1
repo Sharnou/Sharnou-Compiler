@@ -89,6 +89,11 @@ try{
   Assert-GfxJournal ($completeAfterInvalid.recordCount -eq $completeBefore.recordCount -and $completeAfterInvalid.artifactCount -eq $completeBefore.artifactCount) 'rejected output binding creates no event or stored artifact side effect'
  $complete=Complete-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -OutputSha256 $outputSha -OutputBytes $outputBytes -OutputArtifactRef $outputRef -OutputByteLength $outputLength -OutputSchemaVersion 'sharnou.devagent.task-output/1'
  Assert-GfxJournal ($complete.status -eq 'APPENDED') 'completes task with output digest'
+ 
+ $completedRecordCount=(Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath).recordCount
+ $completeAgain=Complete-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -OutputSha256 $outputSha -OutputBytes $outputBytes -OutputArtifactRef $outputRef -OutputByteLength $outputLength -OutputSchemaVersion 'sharnou.devagent.task-output/1'
+ $completedAfterRetry=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
+ Assert-GfxJournal ($completeAgain.status -eq 'DUPLICATE_NOOP' -and $completedAfterRetry.recordCount -eq $completedRecordCount) 'repeating a committed completion returns idempotent no-op without a duplicate event'
  $status=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
  Assert-GfxJournal ($status.tasks[0].state -eq 'COMPLETED' -and $status.integrity -eq 'PASS') 'replay reconstructs completed state'
  Assert-GfxJournal ($status.artifactCount -eq ($status.taskCount+1) -and $status.orphanArtifactHashes.Count -eq 0 -and $status.artifactByteTotal -gt 0) 'recovery inventory accounts for every committed input/output artifact with no orphan blobs'
