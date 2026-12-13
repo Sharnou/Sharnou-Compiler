@@ -17,11 +17,9 @@
       "const": "sharnou.devagent.task-journal-cli-result/1"
     },
     "operation": {
-      "enum": [
-        "Initialize",
-        "Inspect",
-        "Recover"
-      ]
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
     },
     "status": {
       "enum": [
