@@ -26,14 +26,17 @@
     "precedence": [
       "REVISE",
       "DEFER",
-      "ACCEPT",
-      "EXCLUDE"
+      "EXCLUDE",
+      "ACCEPT"
     ],
     "notes": [
       "Known mandatory FAIL makes outcome REVISE even when other criteria are UNKNOWN.",
-      "No mandatory FAIL plus any mandatory UNKNOWN makes outcome DEFER.",
       "ACCEPT requires every applicable mandatory criterion PASS, verifier meta-tests PASS, current evidence, independent replay and zero unexplained mandatory discrepancies.",
-      "EXCLUDE applies to an entire qualification unit only if no unique in-scope deliverable remains; criterion-level NOT_APPLICABLE is permitted only with frozen scope rationale."
+      "EXCLUDE applies to an entire qualification unit only if no unique in-scope deliverable remains; criterion-level NOT_APPLICABLE is permitted only with frozen scope rationale.",
+      "An empty or incomplete requirement set is UNKNOWN and DEFER; EXCLUDE requires a complete frozen scope proving the entire unit has no unique in-scope deliverable.",
+      "No mandatory FAIL plus any mandatory UNKNOWN makes outcome DEFER.",
+      "EXCLUDE is evaluated only after no mandatory FAIL or UNKNOWN remains and only when the entire unit is proven out of scope or duplicate.",
+      "ACCEPT requires at least one applicable mandatory requirement and every such criterion PASS, plus all verifier and evidence gates."
     ]
   },
   "matrix": [

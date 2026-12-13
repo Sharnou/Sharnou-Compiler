@@ -127,7 +127,7 @@ Required meta-tests:
 7. **Reviewer separation:** independently re-read the artifact and re-run the critical checks without trusting the producer's summary or decision.
 8. **Failure retention:** deliberately fail a run and confirm it remains visible in the evidence history and is not overwritten by a later green retry.
 
-All critical mutants must be detected. Any non-critical mutation score threshold is domain-specific and must be frozen before the run; no universal percentage may be invented after observing results. If the verifier itself fails a meta-test, the qualification unit is DEFERRED unless an in-scope product defect is also established, in which case REVISE takes precedence.
+All critical mutants must be detected. Any non-critical mutation score threshold is domain-specific and must be frozen before the run; no universal percentage may be invented after observing results. If a verifier owned by the qualification unit fails a meta-test, that verifier has a proven in-scope defect and the unit is REVISE. If the required verifier is external to the unit and is not qualified, the consuming unit is DEFER until a qualified verifier is available.
 
 ## 7. Exact automated disposition algorithm
 
@@ -200,12 +200,14 @@ The agent must not let a language model invent a missing fact, expected value, A
 
 ### Phase G — Aggregate disposition
 
-Apply this precedence in order:
+Apply this deterministic precedence:
 
-1. **REVISE:** at least one mandatory in-scope requirement has a proven FAIL. A known defect takes precedence over unrelated UNKNOWN evidence. List all FAIL and UNKNOWN criteria; fix the known defects first without hiding the unknowns.
+1. **REVISE:** at least one mandatory in-scope requirement has a proven FAIL. A known defect takes precedence over unrelated UNKNOWN evidence. List all FAIL and UNKNOWN criteria; repair the known defects first without hiding the unknowns.
 2. **DEFER:** no mandatory FAIL is established, but at least one mandatory criterion is UNKNOWN, a prerequisite is unaccepted, evidence is stale/missing, verifier integrity is incomplete, or the environment cannot reproduce the required test.
-3. **ACCEPT:** every mandatory in-scope criterion is PASS; every NOT_APPLICABLE decision is justified by the frozen scope; verifier-of-verifier tests pass; all evidence is current and independently reproducible; all predecessor gates are accepted; and the discrepancy ledger has no unexplained mandatory or critical findings.
-4. **EXCLUDE:** the entire proposed qualification unit is demonstrably outside the product's declared scope, superseded by an existing equivalent owner, or a duplicate with no unique deliverable. Preserve the record and point to the canonical issue. If any unique in-scope requirement remains, do not exclude the whole milestone.
+3. **EXCLUDE:** no mandatory FAIL or UNKNOWN remains, and the entire qualification unit is proven out of scope, superseded by an equivalent existing owner, or duplicated with no unique deliverable. Preserve the record and point to the canonical issue. If any unique in-scope requirement remains, do not exclude the whole milestone.
+4. **ACCEPT:** at least one mandatory in-scope requirement exists and every such criterion is PASS; all NOT_APPLICABLE decisions are justified by the frozen scope; verifier-of-verifier tests pass; all evidence is current and independently reproducible; all predecessor gates are accepted; and the discrepancy ledger has no unexplained mandatory or critical findings.
+
+An empty or incomplete requirement set is UNKNOWN and therefore DEFER, never vacuous ACCEPT or EXCLUDE.
 
 A mixture of valid NOT_APPLICABLE requirements and passing mandatory requirements can still produce ACCEPT. EXCLUDE is not used to conceal a failed, difficult, expensive or untested requirement.
 
