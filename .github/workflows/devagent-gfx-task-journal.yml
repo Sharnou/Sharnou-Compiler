@@ -15,6 +15,7 @@ on:
       - 'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1'
       - 'Tests/Test-GfxJournalNativeFaults.ps1'
       - 'Tests/Test-GfxPersistenceProtocol.ps1'
+      - 'Tests/Invoke-GfxEvidenceTest.ps1'
       - 'Schemas/DevAgent/GfxTaskJournal.v1.schema.json'
       - 'Schemas/DevAgent/GfxCheckpoint.v1.schema.json'
       - 'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json'
@@ -83,6 +84,7 @@ jobs:
             'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1',
             'Tests/Test-GfxJournalNativeFaults.ps1',
             'Tests/Test-GfxPersistenceProtocol.ps1',
+            'Tests/Invoke-GfxEvidenceTest.ps1',
             'Schemas/DevAgent/GfxTaskJournal.v1.schema.json',
             'Schemas/DevAgent/GfxCheckpoint.v1.schema.json',
             'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json',
@@ -114,7 +116,8 @@ jobs:
             'Tests/Test-GfxJournalCrashRecovery.ps1',
             'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1',
             'Tests/Test-GfxJournalNativeFaults.ps1',
-            'Tests/Test-GfxPersistenceProtocol.ps1'
+            'Tests/Test-GfxPersistenceProtocol.ps1',
+            'Tests/Invoke-GfxEvidenceTest.ps1'
           )
           foreach ($filePath in $paths) {
             $tokens = $null
@@ -129,7 +132,7 @@ jobs:
 
       - name: Run DGA-GFX-0.3 journal regression suite
         shell: pwsh
-        run: .\Tests\Test-GfxTaskJournal.ps1
+        run: .\Tests\Invoke-GfxEvidenceTest.ps1 -TestScript 'Test-GfxTaskJournal.ps1' -TimeoutMinutes 5
 
       - name: Exercise journal CLI result contract
         shell: pwsh
@@ -226,18 +229,175 @@ jobs:
               if (Test-Path -LiteralPath $directory) { Remove-Item -LiteralPath $directory -Recurse -Force }
             }
           }
-
+          
+          $evidenceRoot = Join-Path $env:RUNNER_TEMP 'DGA-GFX-Qualification-Evidence'
+          $null = [IO.Directory]::CreateDirectory($evidenceRoot)
+          $cliEvidence = [pscustomobject][ordered]@{
+            schemaVersion = 'sharnou.devagent.gfx-cli-qualification-evidence/1'
+            initialize = $initialize
+            inspect = $inspect
+            invalidAction = $invalid
+            recoverUninitialized = $failedRecovery
+          }
+          [IO.File]::WriteAllText((Join-Path $evidenceRoot 'cli-result-contract.json'),($cliEvidence | ConvertTo-Json -Depth 32),[System.Text.UTF8Encoding]::new($false))
+          
       - name: Run DGA-GFX-0.3B real process-termination crash-cut matrix
         shell: pwsh
         timeout-minutes: 8
-        run: .\Tests\Test-GfxJournalCrashRecovery.ps1
+        run: .\Tests\Invoke-GfxEvidenceTest.ps1 -TestScript 'Test-GfxJournalCrashRecovery.ps1' -TimeoutMinutes 7
 
       - name: Run DGA-0.3B native faults and DGA-0.3C.1 NTFS support-boundary tests
         shell: pwsh
         timeout-minutes: 7
-        run: .\Tests\Test-GfxJournalNativeFaults.ps1
+        run: .\Tests\Invoke-GfxEvidenceTest.ps1 -TestScript 'Test-GfxJournalNativeFaults.ps1' -TimeoutMinutes 6
 
       - name: Run DGA-0.3C.2 immutable persistence protocol and native identity tests
         shell: pwsh
         timeout-minutes: 4
-        run: .\Tests\Test-GfxPersistenceProtocol.ps1
+        run: .\Tests\Invoke-GfxEvidenceTest.ps1 -TestScript 'Test-GfxPersistenceProtocol.ps1' -TimeoutMinutes 6
+      
+      - name: Build exact-head reproducibility package and SHA-256 manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidenceRoot = Join-Path $env:RUNNER_TEMP 'DGA-GFX-Qualification-Evidence'
+          $sourceRoot = Join-Path $evidenceRoot 'source'
+          $null = [IO.Directory]::CreateDirectory($sourceRoot)
+          $sourcePaths = @(
+            '.github/workflows/devagent-gfx-task-journal.yml',
+            'Tools/DevAgent/GfxTaskJournal.psm1',
+            'Tools/DevAgent/Invoke-GfxTaskJournal.ps1',
+            'Tests/Test-GfxTaskJournal.ps1',
+            'Tests/Test-GfxJournalCrashRecovery.ps1',
+            'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1',
+            'Tests/Test-GfxJournalNativeFaults.ps1',
+            'Tests/Test-GfxPersistenceProtocol.ps1',
+            'Tests/Invoke-GfxEvidenceTest.ps1',
+            'Schemas/DevAgent/GfxTaskJournal.v1.schema.json',
+            'Schemas/DevAgent/GfxCheckpoint.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskCheckpointBody.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskCheckpointState.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskEventPayload.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskArtifactDescriptor.v1.schema.json',
+            'Docs/DEVAGENT-GFX-MILESTONE-AUTOMATION.md',
+            'Docs/DGA-0.3-PERSISTENCE-SUPPORT-BOUNDARY.md',
+            'README.md'
+          )
+          foreach ($relativePath in $sourcePaths) {
+            $sourcePath = Join-Path $PWD $relativePath
+            if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw "Evidence source is missing: $relativePath" }
+            $destinationPath = Join-Path $sourceRoot $relativePath
+            $destinationDirectory = Split-Path -Parent $destinationPath
+            $null = [IO.Directory]::CreateDirectory($destinationDirectory)
+            Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
+          }
+
+          $machine = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          $runtime = [Runtime.InteropServices.RuntimeInformation]::FrameworkDescription
+          $volumeRoot = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($env:TEMP))
+          $volume = [IO.DriveInfo]::new($volumeRoot)
+          $headSha = (& git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $headSha -notmatch '^[0-9a-f]{40}$') { throw "Could not resolve exact checked-out candidate SHA: $headSha" }
+          if ($headSha -cne $env:GITHUB_SHA -and $env:GITHUB_EVENT_NAME -cne 'pull_request') { throw "Push event SHA mismatch: checkout=$headSha github.sha=$env:GITHUB_SHA" }
+
+          $metadata = [pscustomobject][ordered]@{
+            schemaVersion = 'sharnou.devagent.gfx-qualification-metadata/1'
+            repository = $env:GITHUB_REPOSITORY
+            sourceCommit = $headSha
+            sourceRef = $env:GITHUB_REF
+            workflow = $env:GITHUB_WORKFLOW
+            workflowRunId = $env:GITHUB_RUN_ID
+            workflowRunNumber = $env:GITHUB_RUN_NUMBER
+            workflowEvent = $env:GITHUB_EVENT_NAME
+            jobName = $env:GITHUB_JOB
+            runnerOs = $env:RUNNER_OS
+            runnerImage = $env:ImageOS
+            runnerImageVersion = $env:ImageVersion
+            osProductName = [string]$machine.ProductName
+            osEditionId = [string]$machine.EditionID
+            osDisplayVersion = [string]$machine.DisplayVersion
+            osBuild = [string]$machine.CurrentBuildNumber
+            osUbr = [string]$machine.UBR
+            osVersion = [Environment]::OSVersion.Version.ToString()
+            frameworkDescription = $runtime
+            powershellEdition = [string]$PSVersionTable.PSEdition
+            powershellVersion = $PSVersionTable.PSVersion.ToString()
+            osArchitecture = [string][Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+            processArchitecture = [string][Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture
+            qualificationVolumeRoot = $volumeRoot
+            qualificationVolumeDriveType = [string]$volume.DriveType
+            qualificationVolumeFileSystem = [string]$volume.DriveFormat
+            qualificationVolumeReady = [bool]$volume.IsReady
+            qualificationVolumeTotalBytes = [long]$volume.TotalSize
+            qualificationVolumeAvailableBytes = [long]$volume.AvailableFreeSpace
+            processTerminationRecoveryGuarantee = 'PROCESS_TERMINATION_RECOVERY_ONLY'
+            abruptPowerLossDurability = 'NOT_QUALIFIED'
+            independentReview = 'NOT_REQUESTED'
+            ownerDisposition = 'NOT_RECORDED_BY_THIS_PIPELINE'
+          }
+          [IO.File]::WriteAllText((Join-Path $evidenceRoot 'metadata.json'),($metadata | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
+
+          $reproduction = @(
+            '# DGA-GFX qualification evidence bundle',
+            '',
+            "Exact source SHA: $headSha",
+            "Workflow run: $($env:GITHUB_SERVER_URL)/$($env:GITHUB_REPOSITORY)/actions/runs/$($env:GITHUB_RUN_ID)",
+            '',
+            '## Reproduction',
+            '',
+            '1. Check out the exact source SHA recorded in metadata.json.',
+            '2. Use Windows with the OS/runtime and local fixed NTFS boundary recorded in metadata.json.',
+            '3. Verify the pinned PowerShell Core archive against the SHA-256 constant in the source workflow.',
+            '4. Run the four captured test scripts listed in raw-test-output with the same PowerShell Core runtime.',
+            '5. Compare every captured raw stream with the adjacent result JSON and the evidence manifest.',
+            '6. Review the linked GitHub Actions run for the complete preflight/parser log and both event-specific run records.',
+            '',
+            'The manifest records file integrity only. SHA-256 is not an identity proof, signature, approval, or owner disposition.',
+            'The pipeline does not request credentials, identity disclosures, signatures, or monetary attestations.',
+            '',
+            'This bundle does not qualify guest hard-power-off durability. Process-termination tests are not power-loss tests.',
+            ''
+          ) -join "
+"
+          [IO.File]::WriteAllText((Join-Path $evidenceRoot 'REPRODUCE.md'),$reproduction,[Text.UTF8Encoding]::new($false))
+
+          $manifestFiles = @()
+          foreach ($file in @(Get-ChildItem -LiteralPath $evidenceRoot -File -Recurse -Force | Sort-Object FullName)) {
+            if ($file.Name -ceq 'manifest.json') { continue }
+            $relative = $file.FullName.Substring($evidenceRoot.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace([IO.Path]::DirectorySeparatorChar,'/')
+            $digest = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $manifestFiles += [pscustomobject][ordered]@{
+              path = $relative
+              byteLength = [long]$file.Length
+              sha256 = $digest
+            }
+          }
+          $manifest = [pscustomobject][ordered]@{
+            schemaVersion = 'sharnou.devagent.gfx-evidence-manifest/1'
+            sourceCommit = $headSha
+            workflowRunId = $env:GITHUB_RUN_ID
+            workflowEvent = $env:GITHUB_EVENT_NAME
+            manifestAlgorithm = 'SHA-256'
+            fileCount = $manifestFiles.Count
+            files = $manifestFiles
+            limitations = @(
+              'Manifest hashes provide integrity, not identity or approval.',
+              'The GitHub Actions run retains the complete workflow job log; this package includes each test subprocess stdout/stderr.',
+              'Independent reproduction and disposition are still separate gates.',
+              'Abrupt power-loss durability is NOT_QUALIFIED.'
+            )
+          }
+          [IO.File]::WriteAllText((Join-Path $evidenceRoot 'manifest.json'),($manifest | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
+          Write-Host "DGA-0.3C.6 EVIDENCE PACKAGE: sourceCommit=$headSha; files=$($manifestFiles.Count); manifest=$((Get-FileHash -LiteralPath (Join-Path $evidenceRoot 'manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant())"
+          Write-Host 'DGA-0.3C.6 note: this package is reproducibility evidence, not independent review or approval.'
+
+      - name: Upload DGA-GFX reproducibility evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dga-gfx-qualification-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}\DGA-GFX-Qualification-Evidence
+          if-no-files-found: warn
+          retention-days: 30
