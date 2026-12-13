@@ -7,6 +7,8 @@ $script:GfxZeroSha256='000000000000000000000000000000000000000000000000000000000
 $script:GfxMaxRecordBytes=262144
 $script:GfxMaxCheckpointBytes=1048576
 $script:GfxMaxJournalRecords=200000
+$script:GfxMaxArtifactBytes=16777216
+$script:GfxArtifactDescriptorSchema='sharnou.devagent.artifact-descriptor/1'
 $script:GfxUtf8=New-Object System.Text.UTF8Encoding($false,$true)
 
 function Get-GfxNames { param($Object) if($null -eq $Object){return @()};return @($Object.PSObject.Properties|ForEach-Object{[string]$_.Name}) }
@@ -65,8 +67,61 @@ function Assert-GfxArtifactBinding {
  param([string]$Reference,[string]$Sha256,[long]$ByteLength,[string]$SchemaVersion,[string]$Boundary)
  $match=[regex]::Match($Reference,'^sharnou-artifact://sha256/([0-9a-f]{64})$')
  if(-not $match.Success -or $match.Groups[1].Value -cne $Sha256){throw "$Boundary artifact reference is not bound to its SHA-256."}
- if($ByteLength -lt 0 -or $ByteLength -gt 4294967296){throw "$Boundary artifact byte length is outside the 0..4 GiB contract."}
+ if($ByteLength -lt 0 -or $ByteLength -gt $script:GfxMaxArtifactBytes){throw "$Boundary artifact byte length is outside the 0..16 MiB contract."}
  if($SchemaVersion -cnotmatch '^sharnou[.][A-Za-z0-9._-]{1,96}/[1-9][0-9]{0,3}$'){throw ('Invalid '+$Boundary+' artifact schema version.')}
+}
+function Get-GfxArtifactFilePaths {
+ param($Paths,[string]$Sha256)
+ if(-not(Test-GfxSha256 $Sha256)){throw 'Artifact SHA-256 is malformed.'}
+ return [pscustomobject][ordered]@{
+  blob=[IO.Path]::Combine($Paths.artifacts,($Sha256+'.blob'))
+  descriptor=[IO.Path]::Combine($Paths.artifacts,($Sha256+'.json'))
+ }
+}
+function Resolve-GfxArtifactUnlocked {
+ param($Paths,[string]$Reference,[string]$Sha256,[long]$ByteLength,[string]$SchemaVersion,[string]$Boundary)
+ Assert-GfxArtifactBinding $Reference $Sha256 $ByteLength $SchemaVersion $Boundary
+ $artifactPaths=Get-GfxArtifactFilePaths $Paths $Sha256
+ if(-not(Test-Path -LiteralPath $artifactPaths.blob -PathType Leaf)){throw "$Boundary artifact bytes are missing: $Sha256"}
+ if(-not(Test-Path -LiteralPath $artifactPaths.descriptor -PathType Leaf)){throw "$Boundary artifact descriptor is missing: $Sha256"}
+ $descriptorItem=Get-Item -LiteralPath $artifactPaths.descriptor -Force
+ if(($descriptorItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw "$Boundary artifact descriptor is a reparse point."}
+ $descriptor=Read-GfxJsonFile $artifactPaths.descriptor 16384
+ Assert-GfxObject $descriptor @('schemaVersion','sha256','byteLength','artifactSchemaVersion','createdAtUtc') 'artifact descriptor'
+ if($descriptor.schemaVersion -cne $script:GfxArtifactDescriptorSchema -or $descriptor.sha256 -cne $Sha256 -or [long]$descriptor.byteLength -ne $ByteLength -or $descriptor.artifactSchemaVersion -cne $SchemaVersion){throw "$Boundary artifact descriptor does not match the journal contract."}
+ $blobItem=Get-Item -LiteralPath $artifactPaths.blob -Force
+ if(($blobItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw "$Boundary artifact bytes are a reparse point."}
+ if($blobItem.Length -ne $ByteLength -or $blobItem.Length -gt $script:GfxMaxArtifactBytes){throw "$Boundary artifact byte length mismatch or limit exceeded."}
+ $bytes=[IO.File]::ReadAllBytes($artifactPaths.blob)
+ if($bytes.Length -ne $ByteLength -or (Get-GfxSha256 $bytes) -cne $Sha256){throw "$Boundary artifact content SHA-256/length mismatch."}
+ return [pscustomobject][ordered]@{reference=$Reference;sha256=$Sha256;byteLength=$ByteLength;schemaVersion=$SchemaVersion;bytes=[byte[]]$bytes}
+}
+function Write-GfxArtifactUnlocked {
+ param($Paths,[byte[]]$Bytes,[string]$ExpectedSha256,[long]$ExpectedByteLength,[string]$SchemaVersion,[string]$Boundary)
+ if($null -eq $Bytes){throw "$Boundary artifact bytes are required."}
+ if($Bytes.Length -gt $script:GfxMaxArtifactBytes){throw "$Boundary artifact exceeds the 16 MiB limit."}
+ if($Bytes.Length -ne $ExpectedByteLength){throw "$Boundary artifact byte length does not match the supplied bytes."}
+ if((Get-GfxSha256 $Bytes) -cne $ExpectedSha256){throw "$Boundary artifact bytes do not match the supplied SHA-256."}
+ $reference='sharnou-artifact://sha256/'+$ExpectedSha256
+ Assert-GfxArtifactBinding $reference $ExpectedSha256 $ExpectedByteLength $SchemaVersion $Boundary
+ $artifactPaths=Get-GfxArtifactFilePaths $Paths $ExpectedSha256
+ if(Test-Path -LiteralPath $artifactPaths.blob -PathType Leaf){
+  $existingItem=Get-Item -LiteralPath $artifactPaths.blob -Force
+  if(($existingItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw "$Boundary artifact destination is a reparse point."}
+  $existingBytes=[IO.File]::ReadAllBytes($artifactPaths.blob)
+  if($existingBytes.Length -ne $Bytes.Length -or (Get-GfxSha256 $existingBytes) -cne $ExpectedSha256){throw "$Boundary content-addressed artifact collision/corruption."}
+ } else {
+  Write-GfxImmutableFile $artifactPaths.blob $Bytes
+ }
+ if(Test-Path -LiteralPath $artifactPaths.descriptor -PathType Leaf){
+  $existingDescriptor=Read-GfxJsonFile $artifactPaths.descriptor 16384
+  Assert-GfxObject $existingDescriptor @('schemaVersion','sha256','byteLength','artifactSchemaVersion','createdAtUtc') 'artifact descriptor'
+  if($existingDescriptor.schemaVersion -cne $script:GfxArtifactDescriptorSchema -or $existingDescriptor.sha256 -cne $ExpectedSha256 -or [long]$existingDescriptor.byteLength -ne $ExpectedByteLength -or $existingDescriptor.artifactSchemaVersion -cne $SchemaVersion){throw "$Boundary artifact descriptor conflicts with the requested content."}
+ } else {
+  $descriptor=[pscustomobject][ordered]@{schemaVersion=$script:GfxArtifactDescriptorSchema;sha256=$ExpectedSha256;byteLength=$ExpectedByteLength;artifactSchemaVersion=$SchemaVersion;createdAtUtc=[DateTime]::UtcNow.ToString('o',[Globalization.CultureInfo]::InvariantCulture)}
+  Write-GfxImmutableFile $artifactPaths.descriptor (ConvertTo-GfxBytes (ConvertTo-GfxJson $descriptor 4))
+ }
+ return (Resolve-GfxArtifactUnlocked $Paths $reference $ExpectedSha256 $ExpectedByteLength $SchemaVersion $Boundary)
 }
 function Get-GfxStableId { param([string]$Prefix,[string]$Value) $h=Get-GfxSha256 (ConvertTo-GfxBytes $Value);return ($Prefix+$h.Substring(0,32)) }
 function ConvertTo-GfxJson {
@@ -100,6 +155,7 @@ function Get-GfxStatePaths {
   root = $root
   journal = [IO.Path]::Combine($root, 'journal')
   checkpoints = [IO.Path]::Combine($root, 'checkpoints')
+  artifacts = [IO.Path]::Combine($root, 'artifacts')
  }
 }
 function Assert-GfxDirectory {
@@ -110,7 +166,7 @@ function Assert-GfxDirectory {
 }
 function Ensure-GfxDirectories {
  param($Paths)
- foreach($p in @($Paths.root,$Paths.journal,$Paths.checkpoints)){if(-not(Test-Path -LiteralPath $p)){$null=[IO.Directory]::CreateDirectory($p)};Assert-GfxDirectory $p}
+ foreach($p in @($Paths.root,$Paths.journal,$Paths.checkpoints,$Paths.artifacts)){if(-not(Test-Path -LiteralPath $p)){$null=[IO.Directory]::CreateDirectory($p)};Assert-GfxDirectory $p}
 }
 function Enter-GfxLock {
  param([string]$Root)
@@ -181,6 +237,7 @@ function Assert-GfxTransition {
   if(-not(Test-GfxSha256 ([string]$Payload.inputSha256)) -or -not(Test-GfxSha256 ([string]$Payload.scopeSha256))){throw 'Task input/scope digest is invalid.'}
   if($Payload.inputByteLength -isnot [int] -and $Payload.inputByteLength -isnot [long]){throw 'Task input byte length must be an integer.'}
   Assert-GfxArtifactBinding ([string]$Payload.inputArtifactRef) ([string]$Payload.inputSha256) ([long]$Payload.inputByteLength) ([string]$Payload.inputSchemaVersion) 'Input'
+  $null=Resolve-GfxArtifactUnlocked $Store.paths ([string]$Payload.inputArtifactRef) ([string]$Payload.inputSha256) ([long]$Payload.inputByteLength) ([string]$Payload.inputSchemaVersion) 'Input'
   if(($Payload.attempt -isnot [int] -and $Payload.attempt -isnot [long]) -or $Payload.attempt -lt 1 -or $Payload.attempt -gt 3){throw 'Task attempt must be an integer from 1 through 3.'}
   return
  }
@@ -204,6 +261,7 @@ function Assert-GfxTransition {
    if($task.state -ne 'RUNNING' -or -not(Test-GfxSha256 ([string]$Payload.outputSha256))){throw 'Task completion state/output digest invalid.'}
    if($Payload.outputByteLength -isnot [int] -and $Payload.outputByteLength -isnot [long]){throw 'Task output byte length must be an integer.'}
    Assert-GfxArtifactBinding ([string]$Payload.outputArtifactRef) ([string]$Payload.outputSha256) ([long]$Payload.outputByteLength) ([string]$Payload.outputSchemaVersion) 'Output'
+   $null=Resolve-GfxArtifactUnlocked $Store.paths ([string]$Payload.outputArtifactRef) ([string]$Payload.outputSha256) ([long]$Payload.outputByteLength) ([string]$Payload.outputSchemaVersion) 'Output'
   }
   'TaskFailed' {Assert-GfxObject $Payload @('failureCode','retryable') 'TaskFailed payload';if(@('RUNNING','INTERRUPTED') -cnotcontains [string]$task.state){throw "Cannot fail task in state $($task.state)."};if(@('EVIDENCE_MISSING','VALIDATION_FAILED','RESOURCE_LIMIT','DEPENDENCY_BLOCKED','REPAIR_LIMIT_REACHED','INTERNAL_ERROR') -cnotcontains [string]$Payload.failureCode){throw 'Failure code invalid.'};if($Payload.retryable -isnot [bool]){throw 'retryable must be Boolean.'}}
   'TaskCancelled' {Assert-GfxObject $Payload @('reasonCode') 'TaskCancelled payload';if(@('PLANNED','RUNNING','INTERRUPTED') -cnotcontains [string]$task.state){throw "Cannot cancel task in state $($task.state)."};if(@('OWNER_REQUEST','CAMPAIGN_PAUSED','PREDEQUISITE_REVOKED') -cnotcontains [string]$Payload.reasonCode){throw 'Cancellation reason invalid.'}}
@@ -320,15 +378,16 @@ function Get-GfxTaskJournalStatus {
  try{Ensure-GfxDirectories $paths;return (Get-GfxStoreStatus (Read-GfxJournalUnlocked $paths))}finally{Exit-GfxLock $mutex}
 }
 function New-GfxPlannedTask {
- [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$MilestoneId,[Parameter(Mandatory=$true)][ValidateSet('research','design','implementation','validation','qualification','review','documentation')][string]$TaskKind,[Parameter(Mandatory=$true)][string]$InputSha256,[Parameter(Mandatory=$true)][string]$InputArtifactRef,[Parameter(Mandatory=$true)][long]$InputByteLength,[Parameter(Mandatory=$true)][string]$InputSchemaVersion,[Parameter(Mandatory=$true)][string]$ScopeSha256,[Parameter(Mandatory=$true)][string]$IdempotencyKey,[int]$Attempt=1)
+ [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$MilestoneId,[Parameter(Mandatory=$true)][ValidateSet('research','design','implementation','validation','qualification','review','documentation')][string]$TaskKind,[Parameter(Mandatory=$true)][string]$InputSha256,[Parameter(Mandatory=$true)][byte[]]$InputBytes,[Parameter(Mandatory=$true)][string]$InputArtifactRef,[Parameter(Mandatory=$true)][long]$InputByteLength,[Parameter(Mandatory=$true)][string]$InputSchemaVersion,[Parameter(Mandatory=$true)][string]$ScopeSha256,[Parameter(Mandatory=$true)][string]$IdempotencyKey,[int]$Attempt=1)
  if(-not(Test-GfxSha256 $InputSha256) -or -not(Test-GfxSha256 $ScopeSha256)){throw 'Input/scope must be lowercase SHA-256.'}
+ if($null -eq $InputBytes -or $InputBytes.Length -gt $script:GfxMaxArtifactBytes -or $InputBytes.Length -ne $InputByteLength -or (Get-GfxSha256 $InputBytes) -cne $InputSha256){throw 'Input artifact bytes, size and digest do not agree.'}
  Assert-GfxArtifactBinding $InputArtifactRef $InputSha256 $InputByteLength $InputSchemaVersion 'Input'
  if($MilestoneId -cnotmatch '^GFX-(0\.[1-8]|A\.[1-3]|EVOL-[A-Za-z0-9.-]{1,32})$'){throw 'Milestone ID invalid.'}
  if($Attempt -lt 1 -or $Attempt -gt 3){throw 'Attempt must be 1-3.'}
  Assert-GfxIdempotencyKey $IdempotencyKey;$taskId=Get-GfxStableId 't' $IdempotencyKey
  $payload=[pscustomobject][ordered]@{milestoneId=$MilestoneId;taskKind=$TaskKind;inputSha256=$InputSha256;inputArtifactRef=$InputArtifactRef;inputByteLength=$InputByteLength;inputSchemaVersion=$InputSchemaVersion;scopeSha256=$ScopeSha256;attempt=$Attempt}
  $paths=Get-GfxStatePaths -StateDirectory $StateDirectory;$mutex=Enter-GfxLock $paths.root
- try{$store=Read-GfxJournalUnlocked $paths;if(-not $store.initialized){throw 'Initialize journal before planning.'};$dup=Resolve-GfxIdempotency $store 'TaskPlanned' $taskId $payload $IdempotencyKey;if($null -ne $dup){return $dup};$r=Add-GfxJournalRecordUnlocked $store 'TaskPlanned' $taskId $payload $IdempotencyKey;return [pscustomobject][ordered]@{status=$r.status;taskId=$taskId;sequence=$r.sequence;eventId=$r.eventId;recordSha256=$r.recordSha256}}finally{Exit-GfxLock $mutex}
+ try{Ensure-GfxDirectories $paths;$store=Read-GfxJournalUnlocked $paths;if(-not $store.initialized){throw 'Initialize journal before planning.'};$dup=Resolve-GfxIdempotency $store 'TaskPlanned' $taskId $payload $IdempotencyKey;if($null -ne $dup){$null=Resolve-GfxArtifactUnlocked $paths $InputArtifactRef $InputSha256 $InputByteLength $InputSchemaVersion 'Input';return $dup};$null=Write-GfxArtifactUnlocked $paths $InputBytes $InputSha256 $InputByteLength $InputSchemaVersion 'Input';$r=Add-GfxJournalRecordUnlocked $store 'TaskPlanned' $taskId $payload $IdempotencyKey;return [pscustomobject][ordered]@{status=$r.status;taskId=$taskId;sequence=$r.sequence;eventId=$r.eventId;recordSha256=$r.recordSha256}}finally{Exit-GfxLock $mutex}
 }
 function Start-GfxTask {
  [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$TaskId,[Parameter(Mandatory=$true)][string]$SessionId)
@@ -381,11 +440,27 @@ function Invoke-GfxTaskEvent {
  try{$store=Read-GfxJournalUnlocked $paths;$dup=Resolve-GfxIdempotency $store $EventType $TaskId $Payload $Key;if($null -ne $dup){return $dup};$r=Add-GfxJournalRecordUnlocked $store $EventType $TaskId $Payload $Key;return [pscustomobject][ordered]@{status=$r.status;taskId=$TaskId;eventType=$EventType;sequence=$r.sequence;recordSha256=$r.recordSha256}}finally{Exit-GfxLock $mutex}
 }
 function Complete-GfxTask {
- [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$TaskId,[Parameter(Mandatory=$true)][string]$OutputSha256,[Parameter(Mandatory=$true)][string]$OutputArtifactRef,[Parameter(Mandatory=$true)][long]$OutputByteLength,[Parameter(Mandatory=$true)][string]$OutputSchemaVersion)
+ [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$TaskId,[Parameter(Mandatory=$true)][string]$OutputSha256,[Parameter(Mandatory=$true)][byte[]]$OutputBytes,[Parameter(Mandatory=$true)][string]$OutputArtifactRef,[Parameter(Mandatory=$true)][long]$OutputByteLength,[Parameter(Mandatory=$true)][string]$OutputSchemaVersion)
  if(-not(Test-GfxSha256 $OutputSha256)){throw 'Output digest invalid.'}
+ if($null -eq $OutputBytes -or $OutputBytes.Length -gt $script:GfxMaxArtifactBytes -or $OutputBytes.Length -ne $OutputByteLength -or (Get-GfxSha256 $OutputBytes) -cne $OutputSha256){throw 'Output artifact bytes, size and digest do not agree.'}
  Assert-GfxArtifactBinding $OutputArtifactRef $OutputSha256 $OutputByteLength $OutputSchemaVersion 'Output'
  $p=[pscustomobject][ordered]@{outputSha256=$OutputSha256;outputArtifactRef=$OutputArtifactRef;outputByteLength=$OutputByteLength;outputSchemaVersion=$OutputSchemaVersion}
- return (Invoke-GfxTaskEvent $StateDirectory $TaskId 'TaskCompleted' $p ('complete/'+$TaskId+'/'+$OutputSha256+'/'+$OutputArtifactRef+'/'+[string]$OutputByteLength+'/'+$OutputSchemaVersion))
+ $paths=Get-GfxStatePaths -StateDirectory $StateDirectory;$mutex=Enter-GfxLock $paths.root
+ try{Ensure-GfxDirectories $paths;$store=Read-GfxJournalUnlocked $paths;if(-not $store.tasks.ContainsKey($TaskId)){throw 'Unknown task.'};$dup=Resolve-GfxIdempotency $store 'TaskCompleted' $TaskId $p ('complete/'+$TaskId+'/'+$OutputSha256+'/'+$OutputArtifactRef+'/'+[string]$OutputByteLength+'/'+$OutputSchemaVersion);if($null -ne $dup){$null=Resolve-GfxArtifactUnlocked $paths $OutputArtifactRef $OutputSha256 $OutputByteLength $OutputSchemaVersion 'Output';return $dup};$null=Write-GfxArtifactUnlocked $paths $OutputBytes $OutputSha256 $OutputByteLength $OutputSchemaVersion 'Output';$r=Add-GfxJournalRecordUnlocked $store 'TaskCompleted' $TaskId $p ('complete/'+$TaskId+'/'+$OutputSha256+'/'+$OutputArtifactRef+'/'+[string]$OutputByteLength+'/'+$OutputSchemaVersion);return [pscustomobject][ordered]@{status=$r.status;taskId=$TaskId;sequence=$r.sequence;recordSha256=$r.recordSha256}}finally{Exit-GfxLock $mutex}
+}
+function Get-GfxTaskArtifact {
+ [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$TaskId,[Parameter(Mandatory=$true)][ValidateSet('Input','Output')][string]$Boundary)
+ $paths=Get-GfxStatePaths -StateDirectory $StateDirectory;$mutex=Enter-GfxLock $paths.root
+ try{
+  $store=Read-GfxJournalUnlocked $paths
+  if(-not $store.tasks.ContainsKey($TaskId)){throw 'Unknown task.'}
+  $task=$store.tasks[$TaskId]
+  if($Boundary -ceq 'Input'){
+   return (Resolve-GfxArtifactUnlocked $paths ([string]$task.inputArtifactRef) ([string]$task.inputSha256) ([long]$task.inputByteLength) ([string]$task.inputSchemaVersion) 'Input')
+  }
+  if([string]::IsNullOrWhiteSpace([string]$task.outputSha256)){throw 'Task has no committed output artifact.'}
+  return (Resolve-GfxArtifactUnlocked $paths ([string]$task.outputArtifactRef) ([string]$task.outputSha256) ([long]$task.outputByteLength) ([string]$task.outputSchemaVersion) 'Output')
+ }finally{Exit-GfxLock $mutex}
 }
 function Fail-GfxTask {
  [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$TaskId,[Parameter(Mandatory=$true)][ValidateSet('EVIDENCE_MISSING','VALIDATION_FAILED','RESOURCE_LIMIT','DEPENDENCY_BLOCKED','REPAIR_LIMIT_REACHED','INTERNAL_ERROR')][string]$FailureCode,[Parameter(Mandatory=$true)][bool]$Retryable)
@@ -417,4 +492,4 @@ function Recover-GfxTaskJournal {
   return [pscustomobject][ordered]@{recoveredCount=$recovered.Count;recoveredTasks=@($recovered.ToArray());status=(Get-GfxStoreStatus $final)}
  }finally{Exit-GfxLock $mutex}
 }
-Export-ModuleMember -Function Initialize-GfxTaskJournal,Get-GfxTaskJournalStatus,New-GfxPlannedTask,Start-GfxTask,Save-GfxTaskCheckpoint,Get-GfxTaskCheckpoint,Resume-GfxTask,Complete-GfxTask,Fail-GfxTask,Cancel-GfxTask,Recover-GfxTaskJournal
+Export-ModuleMember -Function Initialize-GfxTaskJournal,Get-GfxTaskJournalStatus,New-GfxPlannedTask,Start-GfxTask,Save-GfxTaskCheckpoint,Get-GfxTaskCheckpoint,Get-GfxTaskArtifact,Resume-GfxTask,Complete-GfxTask,Fail-GfxTask,Cancel-GfxTask,Recover-GfxTaskJournal
