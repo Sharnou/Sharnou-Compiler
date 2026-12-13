@@ -242,9 +242,9 @@ function Write-GfxImmutableFile {
    $offset=$firstCount
    while($offset -lt $Bytes.Length){$count=[Math]::Min(65536,($Bytes.Length-$offset));$stream.Write($Bytes,$offset,$count);$offset+=$count}
   }elseif($Bytes.Length -eq 1){$stream.Write($Bytes,0,1)}
-  # The private stream-factory seam is unset in production. Its only test use
-  # substitutes a handle with deliberately insufficient native access rights, so
-  # the unchanged Flush(true) call reaches and exercises the Windows flush syscall.
+  # The private stream-factory seam is unset in production. The C.5 test uses
+  # it to exercise the native FlushFileBuffers API with a deliberately read-only
+  # handle at the pre-flush boundary. Production continues through Flush(true).
   if($null -ne $script:GfxPersistenceFlushStreamFactory){
    $stream.Dispose();$stream=$null
    $replacement=& $script:GfxPersistenceFlushStreamFactory $temp
