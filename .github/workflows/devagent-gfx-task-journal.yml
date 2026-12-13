@@ -113,7 +113,8 @@ jobs:
             'Tests/Test-GfxTaskJournal.ps1',
             'Tests/Test-GfxJournalCrashRecovery.ps1',
             'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1',
-            'Tests/Test-GfxJournalNativeFaults.ps1'
+            'Tests/Test-GfxJournalNativeFaults.ps1',
+            'Tests/Test-GfxPersistenceProtocol.ps1'
           )
           foreach ($filePath in $paths) {
             $tokens = $null
