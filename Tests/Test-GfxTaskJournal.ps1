@@ -11,6 +11,19 @@ function Assert-GfxJournal{param([bool]$Condition,[string]$Name);if($Condition){
 function Assert-GfxThrows{param([scriptblock]$Action,[string]$Name);$threw=$false;try{&$Action}catch{$threw=$true};Assert-GfxJournal $threw $Name}
 function Copy-GfxJournal{param($Value);return (ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $Value -Depth 20))}
 function New-GfxTestTask{return (New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 ('1'*64) -ScopeSha256 ('2'*64) -IdempotencyKey 'test/dga03/main-task')}
+function Get-GfxTestSha256 {
+ param([byte[]]$Bytes)
+ $sha=[Security.Cryptography.SHA256]::Create()
+ try{return ([BitConverter]::ToString($sha.ComputeHash($Bytes)).Replace('-','').ToLowerInvariant())}finally{$sha.Dispose()}
+}
+function Write-GfxTestBytes {
+ param([string]$Path,[byte[]]$Bytes)
+ [IO.File]::WriteAllBytes($Path,$Bytes)
+}
+function Get-GfxFirstRecordPath {
+ param([string]$Root)
+ return (Get-ChildItem -LiteralPath (Join-Path $Root 'journal') -Filter '*.json' -File | Sort-Object Name | Select-Object -First 1).FullName
+}
 try{
  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory 'relative-gfx-journal'} 'rejects relative journal roots'
  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory ([string][char]92+[char]92+'server'+[IO.Path]::DirectorySeparatorChar+'share')} 'rejects UNC journal roots'
@@ -92,6 +105,84 @@ try{
  $recordOuter.body=$recordOuter.body+' '
  [IO.File]::WriteAllText($tamperRecords[0].FullName,(ConvertTo-Json -InputObject $recordOuter -Compress),(New-Object System.Text.UTF8Encoding($false)))
  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $tamperRoot} 'modified journal body fails hash-chain verification'
+
+  $duplicateOuterRoot=Join-Path $script:TestRoot 'duplicate-outer-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $duplicateOuterRoot
+  $duplicateOuterPath=Get-GfxFirstRecordPath $duplicateOuterRoot
+  $duplicateOuter='{"body":"{}","recordSha256":"' + ('a'*64) + '","recordSha256":"' + ('b'*64) + '"}'
+  Write-GfxTestBytes $duplicateOuterPath ([System.Text.Encoding]::UTF8.GetBytes($duplicateOuter))
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $duplicateOuterRoot} 'duplicate outer envelope property is rejected'
+
+  $duplicateInnerRoot=Join-Path $script:TestRoot 'duplicate-inner-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $duplicateInnerRoot
+  $duplicateInnerPath=Get-GfxFirstRecordPath $duplicateInnerRoot
+  $validOuter=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($duplicateInnerPath))
+  $duplicateBody=([string]$validOuter.body).Replace('"sequence":1','"sequence":1,"sequence":1')
+  $duplicateBodyHash=Get-GfxTestSha256 ([System.Text.Encoding]::UTF8.GetBytes($duplicateBody))
+  $duplicateInnerOuter=[ordered]@{body=$duplicateBody;recordSha256=$duplicateBodyHash}
+  $duplicateInnerText=ConvertTo-Json -InputObject $duplicateInnerOuter -Compress
+  Write-GfxTestBytes $duplicateInnerPath ([System.Text.Encoding]::UTF8.GetBytes($duplicateInnerText))
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $duplicateInnerRoot} 'duplicate inner record property is rejected after outer digest recomputation'
+
+  $wrongCaseRoot=Join-Path $script:TestRoot 'wrong-case-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $wrongCaseRoot
+  $wrongCasePath=Get-GfxFirstRecordPath $wrongCaseRoot
+  $validCaseOuter=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($wrongCasePath))
+  $wrongCaseText=ConvertTo-Json -InputObject ([ordered]@{body=$validCaseOuter.body;RecordSha256=$validCaseOuter.recordSha256}) -Compress
+  Write-GfxTestBytes $wrongCasePath ([System.Text.Encoding]::UTF8.GetBytes($wrongCaseText))
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $wrongCaseRoot} 'case-mismatched envelope property is rejected'
+
+  $bomRoot=Join-Path $script:TestRoot 'bom-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $bomRoot
+  $bomPath=Get-GfxFirstRecordPath $bomRoot
+  $bomOriginal=[IO.File]::ReadAllBytes($bomPath)
+  $bomBytes=[byte[]](@([byte]0xEF,[byte]0xBB,[byte]0xBF)+$bomOriginal)
+  Write-GfxTestBytes $bomPath $bomBytes
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $bomRoot} 'UTF-8 BOM is rejected at the journal consumer boundary'
+
+  $nulRoot=Join-Path $script:TestRoot 'nul-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $nulRoot
+  $nulPath=Get-GfxFirstRecordPath $nulRoot
+  $nulOriginal=[IO.File]::ReadAllBytes($nulPath)
+  $nulBytes=[byte[]](@($nulOriginal)+@([byte]0))
+  Write-GfxTestBytes $nulPath $nulBytes
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $nulRoot} 'NUL is rejected at the journal consumer boundary'
+
+  $invalidUtf8Root=Join-Path $script:TestRoot 'invalid-utf8-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $invalidUtf8Root
+  $invalidUtf8Path=Get-GfxFirstRecordPath $invalidUtf8Root
+  $invalidUtf8Original=[IO.File]::ReadAllBytes($invalidUtf8Path)
+  $invalidUtf8Bytes=[byte[]](@($invalidUtf8Original)+@([byte]0xE2,[byte]0x82))
+  Write-GfxTestBytes $invalidUtf8Path $invalidUtf8Bytes
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $invalidUtf8Root} 'truncated UTF-8 is rejected at the journal consumer boundary'
+
+  $commentRoot=Join-Path $script:TestRoot 'comment-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $commentRoot
+  $commentPath=Get-GfxFirstRecordPath $commentRoot
+  $commentOriginal=[IO.File]::ReadAllText($commentPath)
+  Write-GfxTestBytes $commentPath ([System.Text.Encoding]::UTF8.GetBytes('/* hostile */'+$commentOriginal))
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $commentRoot} 'JSON comments are rejected at the journal consumer boundary'
+
+  $trailingCommaRoot=Join-Path $script:TestRoot 'trailing-comma-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $trailingCommaRoot
+  $trailingCommaPath=Get-GfxFirstRecordPath $trailingCommaRoot
+  $trailingCommaOriginal=[IO.File]::ReadAllText($trailingCommaPath)
+  $trailingCommaText=$trailingCommaOriginal.TrimEnd()
+  if($trailingCommaText.EndsWith('}')){$trailingCommaText=$trailingCommaText.Substring(0,$trailingCommaText.Length-1)+',}'}
+  Write-GfxTestBytes $trailingCommaPath ([System.Text.Encoding]::UTF8.GetBytes($trailingCommaText))
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $trailingCommaRoot} 'trailing JSON comma is rejected at the journal consumer boundary'
+
+  $deepRoot=Join-Path $script:TestRoot 'deep-checkpoint-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $deepRoot
+  $deepTask=New-GfxPlannedTask -StateDirectory $deepRoot -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 ('c'*64) -ScopeSha256 ('d'*64) -IdempotencyKey 'test/dga03/deep-state'
+  $null=Start-GfxTask -StateDirectory $deepRoot -TaskId $deepTask.taskId -SessionId 'deep-state-session'
+  $deepValue=[pscustomobject]@{apiToken='must-not-be-hidden'}
+  for($depth=0;$depth -lt 15;$depth++){$deepValue=[pscustomobject]@{child=$deepValue}}
+  $deepBefore=Get-GfxTaskJournalStatus -StateDirectory $deepRoot
+  Assert-GfxThrows {Save-GfxTaskCheckpoint -StateDirectory $deepRoot -TaskId $deepTask.taskId -CheckpointState $deepValue} 'over-depth checkpoint state is rejected rather than bypassing sensitive-name inspection'
+  $deepAfter=Get-GfxTaskJournalStatus -StateDirectory $deepRoot
+  $deepCheckpointFiles=@(Get-ChildItem -LiteralPath (Join-Path $deepRoot 'checkpoints') -Filter '*.checkpoint.json' -File)
+  Assert-GfxJournal ($deepAfter.recordCount -eq $deepBefore.recordCount -and $deepCheckpointFiles.Count -eq 0) 'rejected over-depth checkpoint creates no journal record or partial checkpoint output'
 }finally{if(Test-Path -LiteralPath $script:TestRoot){Remove-Item -LiteralPath $script:TestRoot -Recurse -Force}}
 $module=[IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\GfxTaskJournal.psm1'))
 Assert-GfxJournal (-not($module -match '(?i)Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-RestMethod|cmd\.exe|powershell\.exe|ProcessStartInfo')) 'module has no process/shell/network execution path'
