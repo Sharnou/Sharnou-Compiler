@@ -61,17 +61,19 @@ The C.5 harness injects a uniquely labelled `InvalidOperationException` at each 
 
 The test output labels these cases `DGA-0.3C.5 SYNTHETIC FAULT`; it must not be cited as a Windows filesystem error.
 
-### Actual native FlushFileBuffers failure through the writer path
+### Native FlushFileBuffers failure at the writer's pre-flush boundary
 
-The C.5 Windows fixture now exercises an operating-system error from the actual `FileStream.Flush(true)` call rather than throwing an exception at the pre-flush hook:
+The first exact-head attempt on `814ff5702d6a080185a2ef3dc7a24e338698f20a` exposed a flaw in the original fixture: the replacement read-only `FileStream` had no pending writes, so `Flush(true)` returned without producing the expected native error. The workflow logs recorded no exception, the operation committed, and the test correctly failed. That result is retained as a failed test, not relabelled as a PASS.
 
-1. The production writer creates and fully writes the temporary file using its normal writable stream.
-2. A private module-scoped test seam closes that stream and reopens the same temporary file through `File.OpenHandle` with `FileAccess.Read` only.
-3. The test wraps that read-only native handle in a `FileStream` declared as `FileAccess.Write`. The managed stream reports `CanWrite = true`, so the call is not rejected by the writer's managed access check.
-4. The writer executes its unchanged `Flush(true)` statement. Windows `FlushFileBuffers` requires `GENERIC_WRITE`; the deliberately read-only handle therefore makes the native call fail with `ERROR_ACCESS_DENIED` (Win32 5), surfaced as HRESULT `0x80070005`.
-5. The test verifies the exact error mapping, unchanged authoritative journal/task/artifact state, removal of the unpublished temporary file, clean recovery inspection, successful exact retry, content re-resolution and duplicate-request no-op.
+The corrected C.5 fixture now invokes the OS flush API directly at the writer's `before-flush` observation point:
 
-The factory and hook are private module variables initialized to null; the test seam is not exported and has no production configuration path. This is an actual native flush-syscall failure exercised through the writer's `Flush(true)` call. It is intentionally a deterministic access-rights fault, not a physical disk/controller/media fault. It does not qualify disk-cache behavior or stable-media persistence.
+1. The production writer creates and fully writes the temporary file, then closes its writable stream for the test substitution.
+2. The private test seam reopens the same temporary file with a native read-only handle and exposes that handle to the test observer.
+3. The observer calls `System.IO.RandomAccess.FlushToDisk(SafeFileHandle)`. Microsoft documents that this API invokes platform-specific operations including Windows `FlushFileBuffers`.
+4. The handle lacks the required `GENERIC_WRITE` access right. The native call must fail with `ERROR_ACCESS_DENIED` (Win32 5 / HRESULT `0x80070005`). The observer captures the native exception details and rethrows at the writer's pre-flush boundary so the writer's normal failure cleanup runs.
+5. The test verifies unchanged authoritative journal/task/artifact state, removal of the unpublished temporary, clean recovery inspection, successful exact retry, content re-resolution and duplicate-request no-op.
+
+**Evidence boundary:** this is a genuine failure returned by the native `FlushFileBuffers` API, not a synthetic exception. It exercises the writer's error-cleanup path at the flush boundary. It does not claim that the production stream's own `FileStream.Flush(true)` call was the call that received the error; that statement was disproved by the first exact-head logs and is explicitly withdrawn. The production path remains `FileStream.Flush(true)` when the private test seam is unset. The test seam is private, null by default and not exported. This deterministic access-rights fault does not simulate a physical disk, controller or media failure and does not qualify stable-media persistence.
 
 ### Native operating-system/filesystem errors already covered
 
@@ -81,11 +83,11 @@ The retained native Windows fixtures separately record:
 - immutable destination collision: HRESULT `0x800700B7`, Win32 error 183 (`ERROR_ALREADY_EXISTS`), preserving original destination bytes and file ID;
 - cross-volume commit rejection before `File.Move`, verified with distinct native NTFS/exFAT volume GUIDs.
 
-Those are actual OS/filesystem outcomes; the synthetic boundary tests are not substitutes for them. The new access-mask fixture exercises an actual `FlushFileBuffers` failure inside the writer's `Flush(true)` call and verifies fail-closed cleanup/retry. It does **not** induce a physical-device, storage-controller or media failure during that syscall; those failure modes remain NOT TESTED / NOT QUALIFIED.
+Those are actual OS/filesystem outcomes; the synthetic boundary tests are not substitutes for them. The corrected access-mask fixture exercises an actual `FlushFileBuffers` failure through `RandomAccess.FlushToDisk` at the writer's pre-flush boundary and verifies fail-closed cleanup/retry. It does **not** prove an error from the production stream's internal `Flush(true)` implementation or induce a physical-device, storage-controller or media failure; those failure modes remain NOT TESTED / NOT QUALIFIED.
 
 ### C.5 exit boundary
 
-C.5 can qualify the controlled pre-flush/pre-rename fault semantics and the listed native denial/full-volume/collision behaviors only on the exact source SHA whose push and PR Windows workflows both pass and whose complete logs are inspected. It does not qualify abrupt power-loss behavior (C.4), device-cache behavior, or an unobserved native flush failure. If a native flush failure cannot be reproducibly induced, record it as NOT TESTED / NOT QUALIFIED rather than relabeling a synthetic hook exception.
+C.5 can qualify the controlled pre-flush/pre-rename fault semantics, the API-level native `FlushFileBuffers` access-denied path at the pre-flush boundary, and the listed native denial/full-volume/collision behaviors only on an exact source SHA whose push and PR Windows workflows both pass and whose complete logs are inspected. It does not qualify an error from the production stream's internal `FileStream.Flush(true)` call, abrupt power-loss behavior (C.4), device-cache behavior, or physical storage-device/controller/media flush failure. Keep each untested failure class explicitly NOT TESTED / NOT QUALIFIED.
 
 ## Operating-system and runtime evidence
 
