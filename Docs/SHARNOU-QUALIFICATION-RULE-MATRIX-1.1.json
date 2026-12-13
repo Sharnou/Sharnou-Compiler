@@ -429,12 +429,38 @@
       },
       "coverage": "DOMAIN_GATES_EXIST",
       "gap": "Every product-specific behavior must retain a domain-owned corpus; no generic or upstream PASS substitutes."
+    },
+    {
+      "id": "SQS-18",
+      "name": "Input/output contract and boundary correctness",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#14",
+          "Compiler#131"
+        ],
+        "engine": [
+          "Engine#101",
+          "Engine#102",
+          "Engine#119",
+          "Engine#130"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#14",
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "Cross-project typed I/O contract register and producer/consumer compatibility evidence; every consumer must independently validate inputs and every output must be checked against exact schema, semantics, provenance, limits and failure/rollback behavior."
     }
   ],
   "automation_pipeline": [
     "DISCOVER_EXISTING_ISSUES_PRS_BRANCHES_AND_ADVANCED_REGISTER",
     "PIN_EXACT_SOURCE_DEPENDENCY_BUILD_FIXTURE_AND_ENVIRONMENT_IDENTITIES",
     "FREEZE_SCOPE_RISK_APPLICABILITY_AND_REQUIREMENT_TO_EVIDENCE_MAP",
+    "VALIDATE_TYPED_INPUT_OUTPUT_CONTRACTS_AT_EACH_PRODUCER_CONSUMER_BOUNDARY",
     "META_QUALIFY_RUNNER_ORACLE_COLLECTOR_AND_DECISION_ENGINE",
     "EXECUTE_ALL_APPLICABLE_DOMAIN_TESTS_WITH_BOUNDED_RESOURCES",
     "DOWNLOAD_AND_INDEPENDENTLY_VERIFY_RAW_EVIDENCE",
