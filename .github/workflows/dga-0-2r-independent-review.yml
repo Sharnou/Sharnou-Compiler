@@ -1,0 +1,276 @@
+name: DGA-0.2R Independent Exact-Head Review
+
+on:
+  push:
+    branches:
+      - devagent/dga-0-2r-bootstrap-review-20261212
+  pull_request:
+    branches:
+      - devagent/portfolio-reviewer-and-resume-plan-20261212
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: dga-0-2r-review-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - name: Check out reviewer implementation at its exact event head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: reviewer
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read immutable review input pins
+        id: pins
+        shell: pwsh
+        env:
+          EXPECTED_REVIEWER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifestPath = Join-Path $env:GITHUB_WORKSPACE 'reviewer/Evidence/DGA-0.2R/review-inputs.json'
+          $pins = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($manifestPath)) -ErrorAction Stop
+          $reviewerRoot = Join-Path $env:GITHUB_WORKSPACE 'reviewer'
+          $reviewerSha = (& git -C $reviewerRoot rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $reviewerSha -cne $env:EXPECTED_REVIEWER_SHA) {
+            throw "Reviewer checkout differs from the exact event-head SHA: $reviewerSha"
+          }
+          "reviewer_sha=$reviewerSha" >> $env:GITHUB_OUTPUT
+          "target_sha=$($pins.targetHeadSha)" >> $env:GITHUB_OUTPUT
+          "gfx_sha=$($pins.gfxSourceHeadSha)" >> $env:GITHUB_OUTPUT
+          "base_sha=$($pins.baseSha)" >> $env:GITHUB_OUTPUT
+
+      - name: Check out DGA-0.2 target commit read-only
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: ${{ steps.pins.outputs.target_sha }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out pinned GFX PR #43 source read-only
+        uses: actions/checkout@v4
+        with:
+          repository: Sharnou/Sharnou-Compiler
+          ref: ${{ steps.pins.outputs.gfx_sha }}
+          path: gfx-source
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify immutable checkout identities and preserve exact bytes
+        shell: pwsh
+        env:
+          EXPECTED_REVIEWER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_TARGET_SHA: ${{ steps.pins.outputs.target_sha }}
+          EXPECTED_GFX_SHA: ${{ steps.pins.outputs.gfx_sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($item in @(
+            @{ Path = 'reviewer'; Expected = $env:EXPECTED_REVIEWER_SHA },
+            @{ Path = 'candidate'; Expected = $env:EXPECTED_TARGET_SHA },
+            @{ Path = 'gfx-source'; Expected = $env:EXPECTED_GFX_SHA }
+          )) {
+            $root = Join-Path $env:GITHUB_WORKSPACE $item.Path
+            git -C $root config --local core.autocrlf false
+            git -C $root reset --hard HEAD
+            if ($LASTEXITCODE -ne 0) { throw "Could not reset exact checkout: $($item.Path)" }
+            $actual = (& git -C $root rev-parse HEAD).Trim()
+            if ($LASTEXITCODE -ne 0 -or $actual -cne $item.Expected) {
+              throw "Immutable checkout mismatch for $($item.Path): expected $($item.Expected), got $actual."
+            }
+            Write-Host "Verified $($item.Path) at $actual"
+          }
+
+      - name: Install and verify PowerShell Core 7.7.1
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '7.7.1'
+          $url = 'https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/PowerShell-7.7.1-win-x64.zip'
+          $expected = '8F4C3878C8DA9A5A599C23294FD585AB3C4269A4EC140CF18B7904CDCA132A48'
+          $archive = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1-win-x64.zip'
+          $install = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1'
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToUpperInvariant()
+          if ($actual -cne $expected) { throw "PowerShell archive SHA-256 mismatch: $actual" }
+          if (Test-Path -LiteralPath $install) { Remove-Item -LiteralPath $install -Recurse -Force }
+          New-Item -ItemType Directory -Path $install -Force | Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath $install -Force
+          $pwsh = Join-Path $install 'pwsh.exe'
+          $installedVersion = (& $pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
+          if ($installedVersion -ne $version) { throw "Expected PowerShell $version, got $installedVersion." }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $install -Encoding utf8
+          Write-Host "Verified PowerShell $installedVersion; archive SHA-256 $actual"
+
+      - name: Independently fetch exact Actions run metadata and artifact ZIP
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $inputRoot = Join-Path $env:GITHUB_WORKSPACE 'reviewer/Evidence/DGA-0.2R'
+          $manifestPath = Join-Path $inputRoot 'review-inputs.json'
+          $pins = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($manifestPath)) -ErrorAction Stop
+          if ([string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) { throw 'Read-only GitHub Actions token was not provided to the retrieval step.' }
+          $headers = @{
+            Authorization = 'Bearer ' + $env:GITHUB_TOKEN
+            Accept = 'application/vnd.github+json'
+            'X-GitHub-Api-Version' = '2022-11-28'
+          }
+          $apiRoot = 'https://api.github.com/repos/Sharnou/Sharnou-Compiler'
+          $runResponse = Invoke-WebRequest -Uri ($apiRoot + '/actions/runs/' + [string]$pins.workflowRunId) -Headers $headers -Method Get
+          $runRecord = ConvertFrom-Json -InputObject $runResponse.Content -ErrorAction Stop
+          if ([long]$runRecord.id -ne [long]$pins.workflowRunId -or $runRecord.status -ne 'completed' -or $runRecord.conclusion -ne 'success') {
+            throw 'The target workflow run is not the pinned completed successful run.'
+          }
+          if ($runRecord.head_sha -cne [string]$pins.targetHeadSha) { throw 'The workflow run is bound to a different candidate head.' }
+          $runPrs = @($runRecord.pull_requests)
+          if ($runPrs.Count -ne 1 -or $runPrs[0].number -ne [int]$pins.pullRequest) { throw 'The workflow run is not uniquely bound to the requested pull request.' }
+          if ($runPrs[0].head.sha -cne [string]$pins.targetHeadSha -or $runPrs[0].base.sha -cne [string]$pins.baseSha) {
+            throw 'The workflow run pull request head or base does not match the immutable review pins.'
+          }
+          $pullRequestResponse = Invoke-WebRequest -Uri ($apiRoot + '/pulls/' + [string]$pins.pullRequest) -Headers $headers -Method Get
+          $pullRequestRecord = ConvertFrom-Json -InputObject $pullRequestResponse.Content -ErrorAction Stop
+          if ([int]$pullRequestRecord.number -ne [int]$pins.pullRequest -or
+              $pullRequestRecord.state -ne 'open' -or $pullRequestRecord.draft -ne $true -or $pullRequestRecord.merged -ne $false -or
+              $pullRequestRecord.head.sha -cne [string]$pins.targetHeadSha -or $pullRequestRecord.base.sha -cne [string]$pins.baseSha) {
+            throw 'The live pull request is not OPEN / DRAFT / UNMERGED at the pinned exact head and base.'
+          }
+          $artifactResponse = Invoke-WebRequest -Uri ($apiRoot + '/actions/runs/' + [string]$pins.workflowRunId + '/artifacts?per_page=100') -Headers $headers -Method Get
+          $artifactCollection = ConvertFrom-Json -InputObject $artifactResponse.Content -ErrorAction Stop
+          $matches = @($artifactCollection.artifacts | Where-Object { [long]$_.id -eq [long]$pins.artifactId })
+          if ($matches.Count -ne 1) { throw 'The pinned artifact ID is not unique in the run artifact listing.' }
+          $artifactRecord = $matches[0]
+          if ($artifactRecord.expired -or $artifactRecord.digest -cne ('sha256:' + [string]$pins.artifactSha256)) {
+            throw 'The pinned artifact is expired or its metadata digest does not match.'
+          }
+          if ([long]$artifactRecord.workflow_run.id -ne [long]$pins.workflowRunId -or $artifactRecord.workflow_run.head_sha -cne [string]$pins.targetHeadSha) {
+            throw 'The artifact metadata is not bound to the pinned run and candidate head.'
+          }
+          $encoding = [System.Text.UTF8Encoding]::new($false)
+          [System.IO.File]::WriteAllText((Join-Path $inputRoot 'workflow-run.json'),$runResponse.Content,$encoding)
+          [System.IO.File]::WriteAllText((Join-Path $inputRoot 'workflow-artifact.json'),$artifactResponse.Content,$encoding)
+          [System.IO.File]::WriteAllText((Join-Path $inputRoot 'workflow-pull-request.json'),$pullRequestResponse.Content,$encoding)
+          $zipPath = Join-Path $inputRoot ([string]$pins.artifactZipName)
+          $downloadUrl = $apiRoot + '/actions/artifacts/' + [string]$pins.artifactId + '/zip'
+
+          # Invoke-WebRequest follows GitHub's short-lived HTTPS artifact redirect.
+          # The PowerShell Core / .NET HttpClient redirect handler strips Authorization
+          # on cross-origin redirects, so the GitHub bearer token is not sent to the
+          # signed artifact blob host. The downloaded bytes are hash-checked below.
+          Invoke-WebRequest -Uri $downloadUrl -Headers $headers -Method Get -OutFile $zipPath -MaximumRedirection 10
+          $actualZipSha = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actualZipSha -cne [string]$pins.artifactSha256) {
+            throw "Freshly downloaded artifact ZIP digest mismatch: $actualZipSha"
+          }
+          Write-Host "Independently fetched run $($pins.workflowRunId), artifact $($pins.artifactId)"
+          Write-Host "Fresh artifact ZIP SHA-256: $actualZipSha"
+          Remove-Item Env:GITHUB_TOKEN -ErrorAction SilentlyContinue
+
+      - name: Execute separate read-only reviewer implementation
+        shell: pwsh
+        env:
+          DGA02R_INPUT_ROOT: ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R
+          DGA02R_CANDIDATE_ROOT: ${{ github.workspace }}/candidate
+          DGA02R_GFX_ROOT: ${{ github.workspace }}/gfx-source
+          DGA02R_REVIEWER_ROOT: ${{ github.workspace }}/reviewer
+          DGA02R_REPORT_PATH: ${{ runner.temp }}/DGA-0.2R-Review.json
+          DGA02R_REVIEWER_COMMIT_SHA: ${{ steps.pins.outputs.reviewer_sha }}
+          DGA02R_REVIEWER_WORKFLOW_RUN_ID: ${{ github.run_id }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($PSVersionTable.PSVersion.ToString() -ne '7.7.1' -or $PSVersionTable.PSEdition -ne 'Core') {
+            throw "DGA-0.2R requires PowerShell Core 7.7.1; found $($PSVersionTable.PSVersion) / $($PSVersionTable.PSEdition)."
+          }
+          foreach ($name in @('GITHUB_TOKEN','ACTIONS_RUNTIME_TOKEN','ACTIONS_RUNTIME_URL','ACTIONS_CACHE_URL')) {
+            Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
+          }
+          $reviewerScript = Join-Path $env:GITHUB_WORKSPACE 'reviewer/Tools/DGA02R/Review2.ps1'
+          $tokens = $null
+          $parseErrors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile($reviewerScript,[ref]$tokens,[ref]$parseErrors)
+          if (@($parseErrors).Count -gt 0) {
+            foreach ($parseError in $parseErrors) {
+              Write-Host ("REVIEWER_PARSE_ERROR line " + $parseError.Extent.StartLineNumber + ": " + $parseError.Message)
+            }
+            throw 'Independent reviewer source did not parse.'
+          }
+          & $reviewerScript
+          $reviewExitCode = $LASTEXITCODE
+          if (@(0,2) -notcontains $reviewExitCode) { throw "Reviewer failed with exit code $reviewExitCode." }
+          $reportPath = $env:DGA02R_REPORT_PATH
+          if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) { throw 'Canonical review report is missing.' }
+          $reportBytes = [System.IO.File]::ReadAllBytes($reportPath)
+          $actualHash = (Get-FileHash -LiteralPath $reportPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $expectedHash = [System.IO.File]::ReadAllText($reportPath + '.sha256').Trim().Split(' ')[0]
+          if ($actualHash -cne $expectedHash) { throw 'Review report SHA-256 sidecar mismatch.' }
+          $report = ConvertFrom-Json -InputObject ([System.Text.Encoding]::UTF8.GetString($reportBytes)) -ErrorAction Stop
+          if ($report.schemaVersion -ne 'sharnou.dga-0-2r-review/1') { throw 'Review report schema version mismatch.' }
+          foreach ($required in @('reviewerImplementation','target','windowsEvidence','independentChecks','claims','findings','technicalRecommendation','ownerDisposition','executionAuthorization','limitations')) {
+            if (-not ($report.PSObject.Properties.Name -ccontains $required)) { throw "Review report missing required top-level field $required." }
+          }
+          if ($report.target.headSha -cne 'a26d533f02f7f041455562eb12ed6a4fe02e5ac6') { throw 'Review report is bound to the wrong target head.' }
+          if ($report.target.baseSha -cne '4c9374764e9d410d9f0996061cc3d54eb75862a4') { throw 'Review report is bound to the wrong accepted baseline parent.' }
+          if (@($report.target.changedFiles).Count -ne 9) { throw 'Review report changed-file inventory count differs from the synchronized candidate scope.' }
+          if ($report.reviewerImplementation.sourceCommitSha -cne '${{ steps.pins.outputs.reviewer_sha }}') { throw 'Review report is not bound to the exact reviewer implementation commit.' }
+          if (@($report.target.sourceBlobResults).Count -ne 9 -or @($report.target.sourceBlobResults | Where-Object { -not $_.matches }).Count -ne 0) { throw 'Review source blob inventory is incomplete or mismatched.' }
+          if (@($report.independentChecks.parsedCandidateFiles).Count -ne 3 -or @($report.independentChecks.parsedCandidateFiles | Where-Object { $_.parseErrors -ne 0 }).Count -ne 0) { throw 'Candidate PowerShell AST inspection did not parse all three files cleanly.' }
+          if ($report.independentChecks.campaignNodeCount -ne 34 -or $report.independentChecks.dgaNodeCount -ne 11) { throw 'Independent campaign DAG inventory count mismatch.' }
+          if ($report.independentChecks.strictJsonCorpus.passed -ne $report.independentChecks.strictJsonCorpus.total -or @($report.independentChecks.strictJsonCorpus.failed).Count -ne 0) { throw 'Independent strict JSON adversarial corpus failed.' }
+          if ($report.independentChecks.schemaSubsetCorpus.passed -ne $report.independentChecks.schemaSubsetCorpus.total -or @($report.independentChecks.schemaSubsetCorpus.failed).Count -ne 0) { throw 'Independent JSON Schema subset semantic corpus failed.' }
+          if (-not $report.windowsEvidence.independentlyDownloadedByReviewer -or
+              -not $report.windowsEvidence.apiMetadataConsistent -or
+              -not $report.windowsEvidence.pullRequestMetadataConsistent -or
+              -not $report.windowsEvidence.artifactDigestMatches -or
+              -not $report.windowsEvidence.artifactMembersMatchPinned -or
+              -not $report.windowsEvidence.testSummaryMatchesPinned) {
+            throw 'Reviewer did not independently fetch and verify exact PR, Actions, artifact ZIP and member evidence.'
+          }
+          if (-not $report.independentChecks.evidenceTrust.valid) { throw 'Independent evidence-trust source and adversarial assertion checks failed.' }
+          if ($report.windowsEvidence.pullRequestState -ne 'open' -or
+              -not $report.windowsEvidence.pullRequestDraft -or
+              $report.windowsEvidence.pullRequestMerged) {
+            throw 'Reviewed PR state is not OPEN / DRAFT / UNMERGED.'
+          }
+          if ($report.windowsEvidence.testPassed -le 0 -or $report.windowsEvidence.testFailed -ne 0 -or
+              $report.windowsEvidence.executionState -ne 'DISABLED' -or
+              $report.windowsEvidence.acceptedMilestoneCount -ne 0) {
+            throw 'Reviewed test artifact fails required safety or report invariants.'
+          }
+          if ($report.ownerDisposition -ne 'PENDING_NOT_INFERRED' -or $report.executionAuthorization -ne 'DISABLED') { throw 'Reviewer crossed owner or execution authority boundary.' }
+          if (@('ACCEPT','REVISE','DEFER','EXCLUDE') -notcontains [string]$report.technicalRecommendation) { throw 'Unknown technical recommendation.' }
+          $expectedExitCode = if ($report.technicalRecommendation -eq 'REVISE') { 2 } else { 0 }
+          if ($reviewExitCode -ne $expectedExitCode) { throw 'Reviewer process exit code does not match the canonical report recommendation.' }
+          Write-Host "Independent recommendation: $($report.technicalRecommendation)"
+          Write-Host "Validated report SHA-256: $actualHash"
+
+      - name: Upload immutable independent review report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dga-0-2r-independent-review
+          path: |
+            ${{ runner.temp }}/DGA-0.2R-Review.json
+            ${{ runner.temp }}/DGA-0.2R-Review.json.sha256
+            ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R/review-inputs.json
+            ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R/workflow-run.json
+            ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R/workflow-artifact.json
+            ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R/workflow-pull-request.json
+            ${{ github.workspace }}/reviewer/Evidence/DGA-0.2R/*.zip
+            ${{ github.workspace }}/reviewer/Tools/DGA02R/Review2.ps1
+          if-no-files-found: warn
+          retention-days: 30
