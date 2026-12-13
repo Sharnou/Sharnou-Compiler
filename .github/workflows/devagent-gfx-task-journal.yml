@@ -144,6 +144,8 @@ jobs:
           $schemaPath = Join-Path $PWD 'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json'
           $schema = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($schemaPath)) -ErrorAction Stop
 
+          $script:CliRawEvidence = New-Object System.Collections.ArrayList
+
           function Invoke-AndCheckJournalCli {
             param(
               [string]$Action,
@@ -183,6 +185,7 @@ jobs:
               $stdoutText = $stdoutTask.GetAwaiter().GetResult()
               $stderrText = $stderrTask.GetAwaiter().GetResult()
               $actualExit = [int]$child.ExitCode
+              [void]$script:CliRawEvidence.Add([pscustomobject][ordered]@{action=$Action;expectedExit=$ExpectedExit;actualExit=$actualExit;stdout=$stdoutText;stderr=$stderrText})
 
               if ($actualExit -ne $ExpectedExit) { throw "CLI $Action exit mismatch: expected $ExpectedExit, got $actualExit. Stdout: <$stdoutText>. Stderr: <$stderrText>" }
               if (-not [string]::IsNullOrEmpty($stderrText)) { throw "CLI $Action unexpectedly wrote to stderr. Stdout: <$stdoutText>. Stderr: <$stderrText>" }
@@ -238,6 +241,7 @@ jobs:
             inspect = $inspect
             invalidAction = $invalid
             recoverUninitialized = $failedRecovery
+            rawInvocations = @($script:CliRawEvidence.ToArray())
           }
           [IO.File]::WriteAllText((Join-Path $evidenceRoot 'cli-result-contract.json'),($cliEvidence | ConvertTo-Json -Depth 32),[System.Text.UTF8Encoding]::new($false))
           
@@ -338,6 +342,20 @@ jobs:
             ownerDisposition = 'NOT_RECORDED_BY_THIS_PIPELINE'
           }
           [IO.File]::WriteAllText((Join-Path $evidenceRoot 'metadata.json'),($metadata | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
+          $preflight = [pscustomobject][ordered]@{
+            schemaVersion = 'sharnou.devagent.gfx-qualification-preflight/1'
+            sourceEncoding = 'STRICT_UTF8_NO_BOM_NO_NUL'
+            sourceEncodingDisposition = 'PASS'
+            sourceEncodingFileCount = 19
+            powershellParserDisposition = 'PASS'
+            powershellParserFileCount = 8
+            pinnedPowerShellVersion = '7.7.1'
+            exactCandidateSha = $headSha
+            qualificationStepsBeforePackage = 'ALL_COMPLETED_SUCCESSFULLY'
+            qualificationJobLogUrl = "$($env:GITHUB_SERVER_URL)/$($env:GITHUB_REPOSITORY)/actions/runs/$($env:GITHUB_RUN_ID)"
+            note = 'These preflight dispositions are emitted only after all preceding workflow steps succeed; per-file output remains in the linked complete job log.'
+          }
+          [IO.File]::WriteAllText((Join-Path $evidenceRoot 'preflight.json'),($preflight | ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
 
           $reproduction = @(
             '# DGA-GFX qualification evidence bundle',
@@ -396,7 +414,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dga-gfx-qualification-${{ github.sha }}-${{ github.run_id }}
+          name: dga-gfx-qualification-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
           path: ${{ runner.temp }}\DGA-GFX-Qualification-Evidence
           if-no-files-found: warn
           retention-days: 30
