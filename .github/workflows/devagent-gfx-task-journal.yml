@@ -43,6 +43,7 @@ jobs:
           persist-credentials: false
 
       - name: Install and verify pinned PowerShell Core 7.7.1
+        timeout-minutes: 7
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
@@ -51,7 +52,7 @@ jobs:
           $expectedSha256 = '8F4C3878C8DA9A5A599C23294FD585AB3C4269A4EC140CF18B7904CDCA132A48'
           $archive = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1-win-x64.zip'
           $installDirectory = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1'
-          Invoke-WebRequest -Uri $assetUrl -OutFile $archive
+          Invoke-WebRequest -Uri $assetUrl -OutFile $archive -TimeoutSec 300
           $actualSha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToUpperInvariant()
           if ($actualSha256 -cne $expectedSha256) { throw "PowerShell archive SHA-256 mismatch: $actualSha256" }
           if (Test-Path -LiteralPath $installDirectory) { Remove-Item -LiteralPath $installDirectory -Recurse -Force }
