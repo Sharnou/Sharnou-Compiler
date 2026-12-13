@@ -43,7 +43,7 @@ try{
  $invalidInputSha=Get-GfxTestSha256 $invalidInputBytes
  Assert-GfxThrows {New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 $invalidInputSha -InputBytes $invalidInputBytes -InputArtifactRef ('sharnou-artifact://sha256/'+('2'*64)) -InputByteLength $invalidInputBytes.Length -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('2'*64) -IdempotencyKey 'test/dga03/invalid-input-artifact'} 'input artifact reference must bind to exact input digest'
  $inputAfter=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
- Assert-GfxJournal ($inputAfter.recordCount -eq $inputBefore.recordCount -and $inputAfter.taskCount -eq 0) 'rejected input artifact binding creates no task or journal record'
+ Assert-GfxJournal ($inputAfter.recordCount -eq $inputBefore.recordCount -and $inputAfter.taskCount -eq 0 -and $inputAfter.artifactCount -eq 0) 'rejected input artifact binding creates no task, journal record or artifact side effect'
  $task=New-GfxTestTask;$taskId=$task.taskId
  Assert-GfxJournal ($task.status -eq 'APPENDED' -and $taskId -match '^t[0-9a-f]{32}$') 'plans deterministic task identity'
  $inputArtifact=Get-GfxTaskArtifact -StateDirectory $script:JournalRootPath -TaskId $taskId -Boundary Input
@@ -86,11 +86,12 @@ try{
  $completeBefore=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
  Assert-GfxThrows {Complete-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -OutputSha256 $outputSha -OutputBytes $outputBytes -OutputArtifactRef ('sharnou-artifact://sha256/'+('5'*64)) -OutputByteLength $outputLength -OutputSchemaVersion 'sharnou.devagent.task-output/1'} 'output artifact reference must bind to its actual content digest'
   $completeAfterInvalid=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
-  Assert-GfxJournal ($completeAfterInvalid.recordCount -eq $completeBefore.recordCount) 'rejected output binding creates no completion event'
+  Assert-GfxJournal ($completeAfterInvalid.recordCount -eq $completeBefore.recordCount -and $completeAfterInvalid.artifactCount -eq $completeBefore.artifactCount) 'rejected output binding creates no event or stored artifact side effect'
  $complete=Complete-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -OutputSha256 $outputSha -OutputBytes $outputBytes -OutputArtifactRef $outputRef -OutputByteLength $outputLength -OutputSchemaVersion 'sharnou.devagent.task-output/1'
  Assert-GfxJournal ($complete.status -eq 'APPENDED') 'completes task with output digest'
  $status=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
  Assert-GfxJournal ($status.tasks[0].state -eq 'COMPLETED' -and $status.integrity -eq 'PASS') 'replay reconstructs completed state'
+ Assert-GfxJournal ($status.artifactCount -eq ($status.taskCount+1) -and $status.orphanArtifactHashes.Count -eq 0 -and $status.artifactByteTotal -gt 0) 'recovery inventory accounts for every committed input/output artifact with no orphan blobs'
  Assert-GfxJournal ($status.tasks[0].outputArtifactRef -ceq $outputRef -and $status.tasks[0].outputSha256 -ceq $outputSha -and $status.tasks[0].outputByteLength -eq $outputLength -and $status.tasks[0].outputSchemaVersion -ceq 'sharnou.devagent.task-output/1') 'replayed completion retains immutable output reference, digest, length and schema version'
  $outputArtifact=Get-GfxTaskArtifact -StateDirectory $script:JournalRootPath -TaskId $taskId -Boundary Output
  Assert-GfxJournal ($outputArtifact.sha256 -ceq $outputSha -and $outputArtifact.byteLength -eq $outputLength -and (Get-GfxTestSha256 $outputArtifact.bytes) -ceq $outputSha) 'output resolver returns actual bytes and independently verified digest/length'
@@ -268,15 +269,19 @@ try{
 $module=[IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\GfxTaskJournal.psm1'))
 Assert-GfxJournal (-not($module -match '(?i)Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-RestMethod|cmd\.exe|powershell\.exe|ProcessStartInfo')) 'module has no process/shell/network execution path'
 $artifactTamperRoot=Join-Path $script:TestRoot 'artifact-tamper-state'
-$null=Initialize-GfxTaskJournal -StateDirectory $artifactTamperRoot
-$artifactTamperTask=New-GfxTestTaskFor -StateDirectory $artifactTamperRoot -MilestoneId 'GFX-0.3' -TaskKind 'validation' -ScopeSha256 ('c'*64) -IdempotencyKey 'test/dga03/artifact-tamper'
-$artifactTamperStatus=Get-GfxTaskJournalStatus -StateDirectory $artifactTamperRoot
-$artifactTamperHash=$artifactTamperStatus.tasks[0].inputSha256
-$artifactTamperPath=Join-Path (Join-Path $artifactTamperRoot 'artifacts') ($artifactTamperHash+'.blob')
-$artifactTamperBytes=[IO.File]::ReadAllBytes($artifactTamperPath)
-$artifactTamperBytes[0]=[byte]($artifactTamperBytes[0] -bxor 0x01)
-Write-GfxTestBytes $artifactTamperPath $artifactTamperBytes
-Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $artifactTamperRoot} 'consumer re-hashes stored input artifact and rejects modified bytes'
+try {
+ $null=Initialize-GfxTaskJournal -StateDirectory $artifactTamperRoot
+ $artifactTamperTask=New-GfxTestTaskFor -StateDirectory $artifactTamperRoot -MilestoneId 'GFX-0.3' -TaskKind 'validation' -ScopeSha256 ('c'*64) -IdempotencyKey 'test/dga03/artifact-tamper'
+ $artifactTamperStatus=Get-GfxTaskJournalStatus -StateDirectory $artifactTamperRoot
+ $artifactTamperHash=$artifactTamperStatus.tasks[0].inputSha256
+ $artifactTamperPath=Join-Path (Join-Path $artifactTamperRoot 'artifacts') ($artifactTamperHash+'.blob')
+ $artifactTamperBytes=[IO.File]::ReadAllBytes($artifactTamperPath)
+ $artifactTamperBytes[0]=[byte]($artifactTamperBytes[0] -bxor 0x01)
+ Write-GfxTestBytes $artifactTamperPath $artifactTamperBytes
+ Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $artifactTamperRoot} 'consumer re-hashes stored input artifact and rejects modified bytes'
+} finally {
+ if(Test-Path -LiteralPath $artifactTamperRoot){Remove-Item -LiteralPath $artifactTamperRoot -Recurse -Force}
+}
 Assert-GfxJournal ($module -match 'Flush\(\$true\)' -and $module -match '\[IO\.File\]::Move') 'persistence flushes temporary files before immutable rename'
 $schemaRoot=Join-Path $root 'Schemas\DevAgent'
 $journalBodySchema=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $schemaRoot 'GfxTaskJournalRecordBody.v1.schema.json'))) -ErrorAction Stop
