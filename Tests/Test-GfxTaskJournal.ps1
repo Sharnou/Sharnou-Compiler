@@ -24,6 +24,16 @@ function Get-GfxTestSha256 {
 }
 function Write-GfxTestBytes {
  param([string]$Path,[byte[]]$Bytes)
+ # Corruption fixtures must be able to alter files even when the platform marks
+ # an immutable artifact read-only. Clear only ReadOnly; retain Hidden and all
+ # other attributes so the fixture still exercises the original path identity.
+ if(Test-Path -LiteralPath $Path -PathType Leaf){
+  $attributes=[IO.File]::GetAttributes($Path)
+  if(($attributes -band [IO.FileAttributes]::ReadOnly) -ne 0){
+   $attributes=[IO.FileAttributes](([int]$attributes) -band (-bnot [int][IO.FileAttributes]::ReadOnly))
+   [IO.File]::SetAttributes($Path,$attributes)
+  }
+ }
  [IO.File]::WriteAllBytes($Path,$Bytes)
 }
 function Get-GfxFirstRecordPath {
