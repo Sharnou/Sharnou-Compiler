@@ -6,80 +6,224 @@
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["campaignId", "purpose"],
+      "required": [
+        "campaignId",
+        "purpose"
+      ],
       "properties": {
-        "campaignId": {"const": "sharnou.graphics-compiler"},
-        "purpose": {"const": "durable_gfx_campaign_execution"}
+        "campaignId": {
+          "const": "sharnou.graphics-compiler"
+        },
+        "purpose": {
+          "const": "durable_gfx_campaign_execution"
+        }
       }
     },
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["milestoneId", "taskKind", "inputSha256", "scopeSha256", "attempt"],
+      "required": [
+        "milestoneId",
+        "taskKind",
+        "inputSha256",
+        "inputArtifactRef",
+        "inputByteLength",
+        "inputSchemaVersion",
+        "scopeSha256",
+        "attempt"
+      ],
       "properties": {
-        "milestoneId": {"type": "string", "pattern": "^GFX-(0\\.[1-8]|A\\.[1-3]|EVOL-[A-Za-z0-9.-]{1,32})$"},
-        "taskKind": {"enum": ["research", "design", "implementation", "validation", "qualification", "review", "documentation"]},
-        "inputSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "scopeSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "attempt": {"type": "integer", "minimum": 1, "maximum": 3}
+        "milestoneId": {
+          "type": "string",
+          "pattern": "^GFX-(0\\.[1-8]|A\\.[1-3]|EVOL-[A-Za-z0-9.-]{1,32})$"
+        },
+        "taskKind": {
+          "enum": [
+            "research",
+            "design",
+            "implementation",
+            "validation",
+            "qualification",
+            "review",
+            "documentation"
+          ]
+        },
+        "inputSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "scopeSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "inputArtifactRef": {
+          "type": "string",
+          "pattern": "^sharnou-artifact://sha256/[0-9a-f]{64}$"
+        },
+        "inputByteLength": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967296
+        },
+        "inputSchemaVersion": {
+          "type": "string",
+          "pattern": "^sharnou\\.[A-Za-z0-9._-]{1,96}/[1-9][0-9]{0,3}$"
+        }
       }
     },
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["sessionId"],
-      "properties": {"sessionId": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"}}
-    },
-    {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["checkpointFileName", "checkpointSequence", "checkpointSha256", "checkpointStateSha256", "previousCheckpointSha256"],
+      "required": [
+        "sessionId"
+      ],
       "properties": {
-        "checkpointFileName": {"type": "string", "pattern": "^t[0-9a-f]{32}\\.[0-9]{6}\\.checkpoint\\.json$"},
-        "checkpointSequence": {"type": "integer", "minimum": 1},
-        "checkpointSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "checkpointStateSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "previousCheckpointSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"
+        }
       }
     },
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["reasonCode", "lastCheckpointSha256"],
+      "required": [
+        "checkpointFileName",
+        "checkpointSequence",
+        "checkpointSha256",
+        "checkpointStateSha256",
+        "previousCheckpointSha256"
+      ],
       "properties": {
-        "reasonCode": {"const": "HOST_RESTART"},
-        "lastCheckpointSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        "checkpointFileName": {
+          "type": "string",
+          "pattern": "^t[0-9a-f]{32}\\.[0-9]{6}\\.checkpoint\\.json$"
+        },
+        "checkpointSequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "checkpointSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "checkpointStateSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "previousCheckpointSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
       }
     },
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["sessionId", "checkpointSha256"],
+      "required": [
+        "reasonCode",
+        "lastCheckpointSha256"
+      ],
       "properties": {
-        "sessionId": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"},
-        "checkpointSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        "reasonCode": {
+          "const": "HOST_RESTART"
+        },
+        "lastCheckpointSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
       }
     },
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["outputSha256"],
-      "properties": {"outputSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
-    },
-    {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["failureCode", "retryable"],
+      "required": [
+        "sessionId",
+        "checkpointSha256"
+      ],
       "properties": {
-        "failureCode": {"enum": ["EVIDENCE_MISSING", "VALIDATION_FAILED", "RESOURCE_LIMIT", "DEPENDENCY_BLOCKED", "REPAIR_LIMIT_REACHED", "INTERNAL_ERROR"]},
-        "retryable": {"type": "boolean"}
+        "sessionId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"
+        },
+        "checkpointSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
       }
     },
     {
       "type": "object",
       "additionalProperties": false,
-      "required": ["reasonCode"],
-      "properties": {"reasonCode": {"enum": ["OWNER_REQUEST", "CAMPAIGN_PAUSED", "PREDEQUISITE_REVOKED"]}}
+      "required": [
+        "outputSha256",
+        "outputArtifactRef",
+        "outputByteLength",
+        "outputSchemaVersion"
+      ],
+      "properties": {
+        "outputSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "outputArtifactRef": {
+          "type": "string",
+          "pattern": "^sharnou-artifact://sha256/[0-9a-f]{64}$"
+        },
+        "outputByteLength": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967296
+        },
+        "outputSchemaVersion": {
+          "type": "string",
+          "pattern": "^sharnou\\.[A-Za-z0-9._-]{1,96}/[1-9][0-9]{0,3}$"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "failureCode",
+        "retryable"
+      ],
+      "properties": {
+        "failureCode": {
+          "enum": [
+            "EVIDENCE_MISSING",
+            "VALIDATION_FAILED",
+            "RESOURCE_LIMIT",
+            "DEPENDENCY_BLOCKED",
+            "REPAIR_LIMIT_REACHED",
+            "INTERNAL_ERROR"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reasonCode"
+      ],
+      "properties": {
+        "reasonCode": {
+          "enum": [
+            "OWNER_REQUEST",
+            "CAMPAIGN_PAUSED",
+            "PREDEQUISITE_REVOKED"
+          ]
+        }
+      }
     }
   ]
 }
