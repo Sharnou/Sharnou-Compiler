@@ -11,6 +11,9 @@ on:
       - 'Tools/DevAgent/GfxTaskJournal.psm1'
       - 'Tools/DevAgent/Invoke-GfxTaskJournal.ps1'
       - 'Tests/Test-GfxTaskJournal.ps1'
+      - 'Tests/Test-GfxJournalCrashRecovery.ps1'
+      - 'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1'
+      - 'Tests/Test-GfxJournalNativeFaults.ps1'
       - 'Schemas/DevAgent/GfxTaskJournal.v1.schema.json'
       - 'Schemas/DevAgent/GfxCheckpoint.v1.schema.json'
       - 'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json'
@@ -76,6 +79,7 @@ jobs:
             'Tests/Test-GfxTaskJournal.ps1',
             'Tests/Test-GfxJournalCrashRecovery.ps1',
             'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1',
+            'Tests/Test-GfxJournalNativeFaults.ps1',
             'Schemas/DevAgent/GfxTaskJournal.v1.schema.json',
             'Schemas/DevAgent/GfxCheckpoint.v1.schema.json',
             'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json',
@@ -104,7 +108,8 @@ jobs:
             'Tools/DevAgent/Invoke-GfxTaskJournal.ps1',
             'Tests/Test-GfxTaskJournal.ps1',
             'Tests/Test-GfxJournalCrashRecovery.ps1',
-            'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1'
+            'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1',
+            'Tests/Test-GfxJournalNativeFaults.ps1'
           )
           foreach ($filePath in $paths) {
             $tokens = $null
@@ -218,3 +223,8 @@ jobs:
         shell: pwsh
         timeout-minutes: 8
         run: .\Tests\Test-GfxJournalCrashRecovery.ps1
+
+      - name: Run DGA-GFX-0.3B native NTFS ACL and disk-full fault tests
+        shell: pwsh
+        timeout-minutes: 7
+        run: .\Tests\Test-GfxJournalNativeFaults.ps1
