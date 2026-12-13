@@ -496,6 +496,7 @@ $module=[IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\GfxTaskJournal.p
 Assert-GfxJournal (-not($module -match '(?i)Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-RestMethod|cmd\.exe|powershell\.exe|ProcessStartInfo')) 'module has no process/shell/network execution path'
 
 Assert-GfxJournal ($module -match 'Flush\(\$true\)' -and $module -match '\[IO\.File\]::Move') 'persistence flushes temporary files before immutable rename'
+Assert-GfxJournal ($module.Contains('function Assert-GfxSameDirectoryRename') -and $module.Contains('Assert-GfxSameDirectoryRename -SourcePath $temp -DestinationPath $Path')) 'immutable commit enforces a same-directory rename and rejects cross-directory/cross-volume paths'
 Assert-GfxJournal ($module.Contains('Global\Sharnou.GfxTaskJournal.') -and $module.Contains('WaitOne(15000)')) 'journal writer lock is machine-global by canonical state-root identity with a bounded wait'
 Assert-GfxJournal ($module.Contains('function Assert-GfxNoReparseAncestors') -and $module.Contains('DriveType]::Network')) 'journal state rejects reparse-point ancestors and mapped network drives'
 Assert-GfxJournal ($module.Contains('[IO.DriveType]::Fixed') -and $module.Contains('DriveFormat') -and $module.Contains("'NTFS'") -and $module.Contains('DriveInfo]::new')) 'journal state enforces the ready local fixed NTFS filesystem support boundary'
