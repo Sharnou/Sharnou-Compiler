@@ -109,11 +109,57 @@ jobs:
         shell: pwsh
         run: .\Tests\Test-GfxTaskJournal.ps1
 
-      - name: Exercise journal CLI
+      - name: Exercise journal CLI result contract
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $state = Join-Path $env:RUNNER_TEMP 'Sharnou-GfxJournal-CI'
-          .\Tools\DevAgent\Invoke-GfxTaskJournal.ps1 -Action Initialize -StateDirectory $state
-          .\Tools\DevAgent\Invoke-GfxTaskJournal.ps1 -Action Inspect -StateDirectory $state
-          Remove-Item -LiteralPath $state -Recurse -Force
+          $uninitialized = Join-Path $env:RUNNER_TEMP 'Sharnou-GfxJournal-Uninitialized'
+          $cli = Join-Path $PWD 'Tools/DevAgent/Invoke-GfxTaskJournal.ps1'
+          $schemaPath = Join-Path $PWD 'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json'
+          $schema = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($schemaPath)) -ErrorAction Stop
+
+          function Invoke-AndCheckJournalCli {
+            param(
+              [string]$Action,
+              [string]$Directory,
+              [int]$ExpectedExit,
+              [string]$ExpectedStatus,
+              [string]$ExpectedErrorCode
+            )
+            $captured = @(& pwsh -NoLogo -NoProfile -File $cli -Action $Action -StateDirectory $Directory 2>&1)
+            $actualExit = $LASTEXITCODE
+            if ($actualExit -ne $ExpectedExit) { throw "CLI $Action exit mismatch: expected $ExpectedExit, got $actualExit." }
+            if ($captured.Count -ne 1) { throw "CLI $Action must emit exactly one JSON line; got $($captured.Count)." }
+            $response = ConvertFrom-Json -InputObject ([string]$captured[0]) -ErrorAction Stop
+            $names = @($response.PSObject.Properties | ForEach-Object { [string]$_.Name })
+            $required = @($schema.required)
+            if ($names.Count -ne $required.Count) { throw "CLI $Action output property count mismatch." }
+            foreach ($name in $required) { if ($names -cnotcontains [string]$name) { throw "CLI $Action output is missing '$name'." } }
+            if ($response.schemaVersion -cne 'sharnou.devagent.task-journal-cli-result/1') { throw "CLI $Action output schema version mismatch." }
+            if ($response.operation -cne $Action) { throw "CLI $Action operation echo mismatch." }
+            if ($response.status -cne $ExpectedStatus -or $response.exitCode -ne $ExpectedExit) { throw "CLI $Action result status mismatch." }
+            if ($ExpectedStatus -eq 'PASS') {
+              if ($null -eq $response.result -or $null -ne $response.error) { throw "CLI $Action success envelope is incomplete." }
+            }
+            else {
+              if ($null -ne $response.result -or $null -eq $response.error) { throw "CLI $Action failure envelope is incomplete." }
+              if ($response.error.code -cne $ExpectedErrorCode) { throw "CLI $Action error code mismatch." }
+            }
+            Write-Host "CLI CONTRACT PASS: $Action / $ExpectedStatus / exit $ExpectedExit"
+            return $response
+          }
+
+          try {
+            $initialize = Invoke-AndCheckJournalCli -Action 'Initialize' -Directory $state -ExpectedExit 0 -ExpectedStatus 'PASS' -ExpectedErrorCode ''
+            if (-not $initialize.result.initialized -or $initialize.result.recordCount -ne 1) { throw 'Initialize returned an invalid result object.' }
+            $inspect = Invoke-AndCheckJournalCli -Action 'Inspect' -Directory $state -ExpectedExit 0 -ExpectedStatus 'PASS' -ExpectedErrorCode ''
+            if (-not $inspect.result.initialized -or $inspect.result.integrity -cne 'PASS') { throw 'Inspect returned an invalid result object.' }
+            $invalid = Invoke-AndCheckJournalCli -Action 'InvalidAction' -Directory $state -ExpectedExit 2 -ExpectedStatus 'FAIL' -ExpectedErrorCode 'CLI_INVALID_INPUT'
+            $failedRecovery = Invoke-AndCheckJournalCli -Action 'Recover' -Directory $uninitialized -ExpectedExit 10 -ExpectedStatus 'FAIL' -ExpectedErrorCode 'JOURNAL_OPERATION_FAILED'
+          }
+          finally {
+            foreach ($directory in @($state, $uninitialized)) {
+              if (Test-Path -LiteralPath $directory) { Remove-Item -LiteralPath $directory -Recurse -Force }
+            }
+          }
