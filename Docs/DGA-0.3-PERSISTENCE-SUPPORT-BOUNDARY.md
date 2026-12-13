@@ -40,6 +40,41 @@ These tests characterize file creation, flush, close and namespace rename behavi
 
 **C.2 status:** implementation and instrumentation are present in the existing PR #44 candidate. This section remains NOT QUALIFIED until the final exact-head push and pull-request Windows runs both pass and their complete logs are inspected. It does not qualify C.3-C.6 or DGA-0.3 overall.
 
+## DGA-0.3C.5 — Flush/rename failure and recovery semantics
+
+The C.5 test suite separates two evidence classes and labels them at the source:
+
+### Controlled synthetic boundary faults
+
+The immutable writer exposes two private test-only observation points:
+- `<boundary>:before-flush`, immediately before the real `FileStream.Flush(true)` call;
+- `<boundary>:before-rename`, after the same-directory invariant check and immediately before `[IO.File]::Move`.
+
+The C.5 harness injects a uniquely labelled `InvalidOperationException` at each point. These are **synthetic boundary faults**, not native flush or rename failures. The tests require:
+- the injected marker is observed at the intended point;
+- the journal record/task/artifact state remains unchanged;
+- the writer removes the unpublished temporary file and leaves no partial artifact;
+- the journal remains integrity-valid and reports a clean recovery inventory;
+- clearing the injected fault permits the exact same input and idempotency key to commit exactly one task;
+- resolving the committed artifact returns the exact input length and SHA-256;
+- a repeated request returns `DUPLICATE_NOOP` without appending another event.
+
+The test output labels these cases `DGA-0.3C.5 SYNTHETIC FAULT`; it must not be cited as a Windows filesystem error.
+
+### Native operating-system/filesystem errors already covered
+
+The retained native Windows fixtures separately record:
+- actual NTFS DACL denial: `UnauthorizedAccessException`, Win32 error 5 (`ERROR_ACCESS_DENIED`);
+- genuine NTFS/VHDX space exhaustion: Win32 error 112 (`ERROR_DISK_FULL`), with zero authoritative artifact/task commits;
+- immutable destination collision: HRESULT `0x800700B7`, Win32 error 183 (`ERROR_ALREADY_EXISTS`), preserving original destination bytes and file ID;
+- cross-volume commit rejection before `File.Move`, verified with distinct native NTFS/exFAT volume GUIDs.
+
+Those are actual OS/filesystem outcomes; the synthetic boundary tests are not substitutes for them. The present test suite does not claim to have induced a physical-device/controller error specifically during the `Flush(true)` syscall. That remains unqualified.
+
+### C.5 exit boundary
+
+C.5 can qualify the controlled pre-flush/pre-rename fault semantics and the listed native denial/full-volume/collision behaviors only on the exact source SHA whose push and PR Windows workflows both pass and whose complete logs are inspected. It does not qualify abrupt power-loss behavior (C.4), device-cache behavior, or an unobserved native flush failure. If a native flush failure cannot be reproducibly induced, record it as NOT TESTED / NOT QUALIFIED rather than relabeling a synthetic hook exception.
+
 ## Operating-system and runtime evidence
 
 The module explicitly rejects non-Windows hosts before path resolution. The automation also requires the native qualification suite to execute under the pinned PowerShell Core 7.7.1 runtime; the runtime is installed only in the ephemeral CI runner. The module does not claim a minimum Windows build or general runtime compatibility beyond observed exact-head evidence.
