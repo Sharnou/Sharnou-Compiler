@@ -83,7 +83,7 @@ The supported product guarantee is deliberately bounded to **application-process
 | --- | --- | --- |
 | `fileDataFlushOperation` | `FILESTREAM_FLUSH_TRUE_BEFORE_CLOSE` | Identifies the file-data flush operation and ordering used by the writer; does not claim universal stable-media persistence. |
 | `namespacePublicationOperation` | `SAME_DIRECTORY_FILE_MOVE_NO_OVERWRITE` | Identifies the namespace publication mechanism; does not claim the parent-directory entry is power-loss durable. |
-| `processTerminationRecovery` | `RECOVERY_PATH_IMPLEMENTED_AND_CRASH_MATRIX_TESTED` | Describes the implemented process-termination recovery path. Exact-head test qualification still depends on the full current candidate workflow. |
+| `processTerminationRecovery` | `RECOVERY_PATH_IMPLEMENTED` | Describes the implemented process-termination recovery path. Exact-head test qualification still depends on the full current candidate workflow. |
 | `abruptPowerLossDurability` | `NOT_QUALIFIED` | Explicitly disclaims guest hard-power-off, host power loss, storage-cache loss and physical-media persistence qualification. |
 | `productGuarantee` | `PROCESS_TERMINATION_RECOVERY_ONLY` | The maximum current product guarantee; no stronger durability language may be presented by status or CLI consumers. |
 
