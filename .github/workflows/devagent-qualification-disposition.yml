@@ -109,8 +109,17 @@ jobs:
           $summaryPath = Join-Path $env:RUNNER_TEMP 'SQS-Disposition-TestSummary.json'
           if (-not (Test-Path -LiteralPath $summaryPath -PathType Leaf)) { throw 'Disposition test summary is missing.' }
           $summary = Get-Content -LiteralPath $summaryPath -Raw | ConvertFrom-Json -ErrorAction Stop
-          if ($summary.result -ne 'PASS' -or $summary.failed -ne 0 -or $summary.total -lt 35) {
-            throw "Disposition engine suite did not meet the frozen floor: $($summary.passed)/$($summary.total), failed=$($summary.failed)."
+          if ($summary.schemaVersion -cne 'sharnou.devagent.qualification-disposition-test-summary/1' -or
+              $summary.policyVersion -cne 'SQS-1.1' -or
+              $summary.testSuite -cne 'SQS-DISPOSITION-CORE-1' -or
+              $summary.runtime -cne 'POWERSHELL_CORE_7_7_1' -or
+              $summary.result -cne 'PASS' -or
+              $summary.failed -ne 0 -or
+              $summary.passed -lt 96 -or
+              $summary.total -lt 96 -or
+              $summary.passed -ne $summary.total -or
+              @($summary.failures).Count -ne 0) {
+            throw "Disposition engine suite failed its frozen 96-assertion baseline or summary identity checks: $($summary.passed)/$($summary.total), failed=$($summary.failed)."
           }
           Write-Host "SQS disposition core: $($summary.passed)/$($summary.total) PASS."
 

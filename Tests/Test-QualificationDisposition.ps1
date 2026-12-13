@@ -15,6 +15,13 @@ function Assert-SqsTest {
     if ($Condition) { $script:Passed++; Write-Host ("PASS: {0}" -f $Name) }
     else { $script:Failed++; $null = $script:Failures.Add($Name); Write-Host ("FAIL: {0}" -f $Name) }
 }
+function Assert-SqsReaderRejects {
+    param([string]$Path,[byte[]]$Bytes,[string]$Name,[int]$MaximumBytes=4194304)
+    [IO.File]::WriteAllBytes($Path,$Bytes)
+    $rejected=$false
+    try { $null=Read-SharnouQualificationJson -Path $Path -MaximumBytes $MaximumBytes } catch { $rejected=$true }
+    Assert-SqsTest $rejected $Name
+}
 function New-SqsCriterion {
     param([string]$Id,[string]$Verdict='PASS',[string]$Applicability='IN_SCOPE',[bool]$Mandatory=$true,[string]$Severity='HIGH')
     $evidence=[ordered]@{
@@ -36,13 +43,33 @@ function New-SqsRecord {
     $commit='a'*40
     $mandatoryCount=@($Criteria | Where-Object { $_.mandatory -and $_.applicability -ceq 'IN_SCOPE' }).Count
     $methods=if ($RiskTier -ceq 'R3') { 2 } else { 1 }
+    $manifestItems=New-Object System.Collections.ArrayList
+    foreach ($criterion in $Criteria) {
+        $entry=[ordered]@{
+            requirementId=$criterion.requirementId
+            mandatory=$criterion.mandatory
+            applicability=$criterion.applicability
+            severity=$criterion.severity
+        }
+        if ($criterion.applicability -ceq 'NOT_APPLICABLE') { $entry.applicabilityRationale=$criterion.applicabilityRationale }
+        $null=$manifestItems.Add($entry)
+    }
+    $manifest=@($manifestItems.ToArray())
+    $manifestSha=Get-SharnouScopeManifestSha256 -RequirementManifest $manifest
     return [ordered]@{
         schemaVersion='sharnou.devagent.qualification-record/1'
         qualificationId='fixture/qualification-disposition'
         target=[ordered]@{ repository='Sharnou/Sharnou-Compiler'; branch='devagent/qualification-disposition-engine-sqs-1-1'; commitSha=$commit; treeSha=('b'*40) }
         scope=[ordered]@{
-            frozen=$true; requirementSetComplete=$true; riskTier=$RiskTier; scopeSha256=('c'*64)
+            frozen=$true; requirementSetComplete=$true; riskTier=$RiskTier; scopeSha256=$manifestSha
             mandatoryRequirementCount=$mandatoryCount
+            requirementManifest=$manifest
+            manifestEvidence=[ordered]@{
+                current=$true; independentlyVerified=$true; targetCommitSha=$commit
+                manifestSha256=$manifestSha; evidenceSha256=('2'*64)
+                rawEvidenceReferences=@('artifact://qualification-fixture/frozen-scope-manifest')
+                independentOracleStatus='PASS'
+            }
             wholeUnitExclusion=[ordered]@{
                 proven=$false; reasonCode='NONE'; rationale=''; canonicalReference=''
                 proofTargetCommitSha=$commit; proofSha256=('2'*64)
@@ -112,6 +139,12 @@ $record.scope.wholeUnitExclusion=[ordered]@{
     proofTargetCommitSha=('a'*40); proofSha256=('2'*64); proofReferences=@('artifact://duplicate-proof'); independentlyVerified=$true
 }
 Assert-SqsOutcome $record 'EXCLUDE' 'proven duplicate points to canonical issue' | Out-Null
+$excludeWithPredecessorNotAccepted=Copy-SqsRecord $record
+$excludeWithPredecessorNotAccepted.predecessorDisposition='NOT_ACCEPTED'
+Assert-SqsOutcome $excludeWithPredecessorNotAccepted 'DEFER' 'EXCLUDE cannot bypass a NOT_ACCEPTED predecessor' | Out-Null
+$excludeWithPredecessorUnknown=Copy-SqsRecord $record
+$excludeWithPredecessorUnknown.predecessorDisposition='UNKNOWN'
+Assert-SqsOutcome $excludeWithPredecessorUnknown 'DEFER' 'EXCLUDE cannot bypass an UNKNOWN predecessor' | Out-Null
 
 $excludeWithMetaFailure=Copy-SqsRecord $record
 $excludeWithMetaFailure.metaVerification.verdict='FAIL'
@@ -155,7 +188,18 @@ Assert-SqsOutcome $record 'DEFER' 'unverified independent review cannot ACCEPT' 
 $record=New-SqsRecord; $record.scope.requirementSetComplete=$false
 Assert-SqsOutcome $record 'DEFER' 'incomplete requirement mapping cannot ACCEPT' | Out-Null
 $record=New-SqsRecord; $record.scope.mandatoryRequirementCount=2
-Assert-SqsOutcome $record 'DEFER' 'missing mandatory criterion mapping cannot ACCEPT' | Out-Null
+Assert-SqsOutcome $record 'DEFER' 'declared mandatory count inconsistent with manifest cannot ACCEPT' | Out-Null
+
+$record=New-SqsRecord -Criteria @((New-SqsCriterion -Id 'REQ-PRESENT'),(New-SqsCriterion -Id 'REQ-MISSING'))
+$record.criteria=@($record.criteria[0])
+$incompleteManifest=Assert-SqsOutcome $record 'DEFER' 'omitting a frozen mandatory requirement from criteria cannot ACCEPT'
+Assert-SqsTest ($incompleteManifest.unknownRequirementIds -contains 'REQ-MISSING') 'omitted manifest requirement is reported UNKNOWN'
+$record=New-SqsRecord; $record.criteria[0].severity='LOW'
+Assert-SqsOutcome $record 'DEFER' 'criterion metadata cannot diverge from frozen scope manifest' | Out-Null
+$record=New-SqsRecord; $record.scope.scopeSha256=('0'*64)
+Assert-SqsOutcome $record 'DEFER' 'scope manifest digest mismatch cannot ACCEPT' | Out-Null
+$record=New-SqsRecord; $record.scope.manifestEvidence.targetCommitSha=('9'*40)
+Assert-SqsOutcome $record 'DEFER' 'scope manifest evidence from another target head cannot ACCEPT' | Out-Null
 
 # Verifier, risk tier, evidence archive and independent review faults.
 $record=New-SqsRecord -RiskTier 'R3'; $record.metaVerification.independentMethodCount=1
@@ -199,10 +243,27 @@ $temp=Join-Path ([IO.Path]::GetTempPath()) ('sqs-disposition-'+[guid]::NewGuid()
 [void][IO.Directory]::CreateDirectory($temp)
 try {
     $duplicateJson=Join-Path $temp 'duplicate.json'
-    [IO.File]::WriteAllText($duplicateJson,'{"schemaVersion":"x","schemaVersion":"y"}',[Text.UTF8Encoding]::new($false,$true))
-    $rejected=$false
-    try { $null=Read-SharnouQualificationJson -Path $duplicateJson } catch { $rejected=$true }
-    Assert-SqsTest $rejected 'duplicate JSON object keys are rejected'
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes ([Text.Encoding]::UTF8.GetBytes('{"schemaVersion":"x","schemaVersion":"y"}')) -Name 'duplicate JSON object keys are rejected'
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes ([Text.Encoding]::UTF8.GetBytes('{"outer":{"value":1,"value":2}}')) -Name 'nested duplicate JSON object keys are rejected'
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes ([byte[]]@((0xEF),(0xBB),(0xBF)) + [Text.Encoding]::UTF8.GetBytes('{}')) -Name 'UTF-8 BOM is rejected'
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes ([byte[]]@((0xC3),(0x28))) -Name 'malformed UTF-8 continuation is rejected'
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes ([byte[]]@((0xE2),(0x82))) -Name 'truncated UTF-8 sequence is rejected'
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes ([byte[]]@((0xC0),(0xAF))) -Name 'overlong UTF-8 sequence is rejected'
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes ([byte[]]@((0xED),(0xA0),(0x80))) -Name 'UTF-8 surrogate encoding is rejected'
+    $nulBytes=[byte[]]::new(8)
+    [Array]::Copy([Text.Encoding]::UTF8.GetBytes('{"x":1}'),$nulBytes,7)
+    $nulBytes[7]=0
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes $nulBytes -Name 'NUL byte in qualification JSON is rejected'
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes ([Text.Encoding]::UTF8.GetBytes('{"oversized":"' + ('x'*128) + '"}')) -MaximumBytes 32 -Name 'oversized qualification record is rejected'
+    $deepPrefix=('{"x":' * 66) -join ''
+    $deepSuffix=('}' * 66) -join ''
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes ([Text.Encoding]::UTF8.GetBytes($deepPrefix + '0' + $deepSuffix)) -Name 'JSON nesting above the configured depth is rejected'
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes ([Text.Encoding]::UTF8.GetBytes('{"x":1 /* comment */}')) -Name 'JSON comments are rejected'
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes ([Text.Encoding]::UTF8.GetBytes('{"x":1,}')) -Name 'JSON trailing commas are rejected'
+    Assert-SqsReaderRejects -Path $duplicateJson -Bytes ([Text.Encoding]::UTF8.GetBytes('[]')) -Name 'non-object JSON root is rejected'
+    [IO.File]::WriteAllBytes($duplicateJson,[Text.Encoding]::UTF8.GetBytes('{"label":"雪"}'))
+    $unicodeRecord=Read-SharnouQualificationJson -Path $duplicateJson
+    Assert-SqsTest ($unicodeRecord.label -ceq '雪') 'well-formed non-ASCII UTF-8 is accepted'
 
     $validRecord=Join-Path $temp 'valid.json'
     $validReport=Join-Path $temp 'valid-report.json'
@@ -224,6 +285,39 @@ try {
     $reviseExit=$LASTEXITCODE
     $reviseResult=if (Test-Path -LiteralPath $reviseReport -PathType Leaf) { Read-SharnouQualificationJson -Path $reviseReport } else { $null }
     Assert-SqsTest ($reviseExit -eq 10 -and $null -ne $reviseResult -and $reviseResult.disposition -ceq 'REVISE') 'CLI uses distinct exit code for REVISE'
+
+    $deferRecord=New-SqsRecord
+    $deferRecord.criteria[0].evidence.current=$false
+    $deferPath=Join-Path $temp 'defer.json'
+    $deferReport=Join-Path $temp 'defer-report.json'
+    [IO.File]::WriteAllText($deferPath,(ConvertTo-SharnouCanonicalJson $deferRecord),[Text.UTF8Encoding]::new($false,$true))
+    & $pwsh -NoLogo -NoProfile -File $cli -InputPath $deferPath -OutputPath $deferReport
+    $deferExit=$LASTEXITCODE
+    $deferResult=if (Test-Path -LiteralPath $deferReport -PathType Leaf) { Read-SharnouQualificationJson -Path $deferReport } else { $null }
+    Assert-SqsTest ($deferExit -eq 11 -and $null -ne $deferResult -and $deferResult.disposition -ceq 'DEFER') 'CLI uses distinct exit code for DEFER'
+
+    $excludeRecord=New-SqsRecord -Criteria @((New-SqsCriterion -Id 'REQ-CLI-NA' -Applicability 'NOT_APPLICABLE' -Verdict 'NOT_APPLICABLE'))
+    $excludeRecord.scope.wholeUnitExclusion=[ordered]@{
+        proven=$true; reasonCode='OUT_OF_SCOPE'; rationale='Frozen CLI fixture is outside this qualification unit.'
+        canonicalReference=''; proofTargetCommitSha=('a'*40); proofSha256=('2'*64)
+        proofReferences=@('artifact://qualification-fixture/cli-exclusion'); independentlyVerified=$true
+    }
+    $excludePath=Join-Path $temp 'exclude.json'
+    $excludeReport=Join-Path $temp 'exclude-report.json'
+    [IO.File]::WriteAllText($excludePath,(ConvertTo-SharnouCanonicalJson $excludeRecord),[Text.UTF8Encoding]::new($false,$true))
+    & $pwsh -NoLogo -NoProfile -File $cli -InputPath $excludePath -OutputPath $excludeReport
+    $excludeExit=$LASTEXITCODE
+    $excludeResult=if (Test-Path -LiteralPath $excludeReport -PathType Leaf) { Read-SharnouQualificationJson -Path $excludeReport } else { $null }
+    Assert-SqsTest ($excludeExit -eq 12 -and $null -ne $excludeResult -and $excludeResult.disposition -ceq 'EXCLUDE') 'CLI uses distinct exit code for EXCLUDE'
+
+    $malformedPath=Join-Path $temp 'malformed.json'
+    $malformedReport=Join-Path $temp 'malformed-report.json'
+    [IO.File]::WriteAllText($malformedReport,'STALE REPORT',[Text.UTF8Encoding]::new($false,$true))
+    [IO.File]::WriteAllBytes($malformedPath,[byte[]]@((0x7B)))
+    & $pwsh -NoLogo -NoProfile -File $cli -InputPath $malformedPath -OutputPath $malformedReport
+    $malformedExit=$LASTEXITCODE
+    Assert-SqsTest ($malformedExit -eq 2) 'CLI uses distinct exit code for malformed input'
+    Assert-SqsTest (-not (Test-Path -LiteralPath $malformedReport)) 'malformed CLI input leaves no stale or misleading report'
 } finally {
     Remove-Item -LiteralPath $temp -Recurse -Force
 }

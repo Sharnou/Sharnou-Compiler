@@ -6,18 +6,25 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'QualificationDisposition.psm1') -Force
+$fullOutputPath = $null
 try {
+    if (-not [string]::IsNullOrWhiteSpace($OutputPath)) {
+        $fullOutputPath = [System.IO.Path]::GetFullPath($OutputPath)
+        $inputFullPath = [System.IO.Path]::GetFullPath($InputPath)
+        if ($fullOutputPath.Equals($inputFullPath,[System.StringComparison]::OrdinalIgnoreCase)) { throw 'InputPath and OutputPath must identify different files.' }
+        $parentPath = [System.IO.Path]::GetDirectoryName($fullOutputPath)
+        if (-not (Test-Path -LiteralPath $parentPath -PathType Container)) { throw 'Output directory does not exist; the CLI does not create directories.' }
+        if (Test-Path -LiteralPath $fullOutputPath) {
+            if (-not (Test-Path -LiteralPath $fullOutputPath -PathType Leaf)) { throw 'OutputPath must identify a file, not a directory.' }
+            Remove-Item -LiteralPath $fullOutputPath -Force
+        }
+    }
     $record = Read-SharnouQualificationJson -Path $InputPath -MaximumBytes 4194304
     $result = Resolve-SharnouQualificationDisposition -QualificationRecord $record
     $json = ConvertTo-SharnouCanonicalJson $result
     if ([string]::IsNullOrWhiteSpace($OutputPath)) {
         [Console]::Out.Write($json)
     } else {
-        $fullOutputPath = [System.IO.Path]::GetFullPath($OutputPath)
-        $parentPath = [System.IO.Path]::GetDirectoryName($fullOutputPath)
-        if (-not (Test-Path -LiteralPath $parentPath -PathType Container)) {
-            throw 'Output directory does not exist; the CLI does not create directories.'
-        }
         $utf8 = [System.Text.UTF8Encoding]::new($false, $true)
         [System.IO.File]::WriteAllText($fullOutputPath, $json, $utf8)
         Write-Host 'Qualification disposition report written.'
@@ -28,6 +35,9 @@ try {
     if ($result.disposition -ceq 'ACCEPT') { exit 0 }
     throw 'Decision engine produced an unsupported disposition.'
 } catch {
+    if ($null -ne $fullOutputPath -and (Test-Path -LiteralPath $fullOutputPath -PathType Leaf)) {
+        try { Remove-Item -LiteralPath $fullOutputPath -Force -ErrorAction Stop } catch {}
+    }
     [Console]::Error.WriteLine(("Qualification disposition input rejected: {0}" -f $_.Exception.Message))
     exit 2
 }

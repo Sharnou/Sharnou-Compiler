@@ -222,6 +222,82 @@ function Get-SqsTrustedEvidenceState {
     return 'UNKNOWN'
 }
 
+
+function Get-SqsScopeEntryProjection {
+    param([object] $Value, [string] $Label = 'scope manifest entry')
+    $id = Get-SqsProperty $Value 'requirementId'
+    $mandatory = Get-SqsProperty $Value 'mandatory'
+    $applicability = Get-SqsProperty $Value 'applicability'
+    $severity = Get-SqsProperty $Value 'severity'
+    Assert-SqsString $id "$Label.requirementId" 160
+    Assert-SqsBoolean $mandatory "$Label.mandatory"
+    if (@('IN_SCOPE','NOT_APPLICABLE') -cnotcontains $applicability) { throw "$Label.applicability is invalid." }
+    if (@('LOW','MEDIUM','HIGH','CRITICAL') -cnotcontains $severity) { throw "$Label.severity is invalid." }
+    if (($severity -ceq 'CRITICAL') -and -not $mandatory) { throw "$Label critical entry must be mandatory." }
+    $projection = [ordered]@{
+        requirementId = [string]$id
+        mandatory = [bool]$mandatory
+        applicability = [string]$applicability
+        severity = [string]$severity
+    }
+    if ($applicability -ceq 'NOT_APPLICABLE') {
+        $rationale = Get-SqsProperty $Value 'applicabilityRationale'
+        Assert-SqsString $rationale "$Label.applicabilityRationale" 1000
+        $projection.applicabilityRationale = [string]$rationale
+    } elseif (Test-SqsHasProperty $Value 'applicabilityRationale') {
+        $rationale = Get-SqsProperty $Value 'applicabilityRationale'
+        Assert-SqsString $rationale "$Label.applicabilityRationale" 1000
+        $projection.applicabilityRationale = [string]$rationale
+    }
+    return ,$projection
+}
+
+function Get-SharnouScopeManifestSha256 {
+    [CmdletBinding()]
+    param([Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]] $RequirementManifest)
+    $byId = [System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
+    foreach ($entry in $RequirementManifest) {
+        Assert-SqsObject -Value $entry -Label 'scope.requirementManifest[]' -Allowed @('requirementId','mandatory','applicability','severity','applicabilityRationale') -Required @('requirementId','mandatory','applicability','severity')
+        $projection = Get-SqsScopeEntryProjection -Value $entry -Label 'scope.requirementManifest[]'
+        $id = [string](Get-SqsProperty $projection 'requirementId')
+        if ($byId.ContainsKey($id)) { throw "Duplicate requirementManifest ID '$id'." }
+        $byId.Add($id,$projection)
+    }
+    $ids = [string[]]@($byId.Keys)
+    [Array]::Sort($ids,[System.StringComparer]::Ordinal)
+    $ordered = New-Object System.Collections.ArrayList
+    foreach ($id in $ids) { $null = $ordered.Add($byId[$id]) }
+    $canonicalJson = ConvertTo-SharnouCanonicalJson -Value @($ordered.ToArray())
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = [System.Text.UTF8Encoding]::new($false,$true).GetBytes($canonicalJson)
+        return ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-','').ToLowerInvariant()
+    } finally { $sha.Dispose() }
+}
+
+function Test-SqsTrustedScopeManifestEvidence {
+    param([object] $Evidence, [string] $TargetCommitSha, [string] $ManifestSha256)
+    if ($null -eq $Evidence) { return $false }
+    Assert-SqsObject -Value $Evidence -Label 'scope.manifestEvidence' -Allowed @('current','independentlyVerified','targetCommitSha','manifestSha256','evidenceSha256','rawEvidenceReferences','independentOracleStatus') -Required @('current','independentlyVerified','targetCommitSha','manifestSha256','evidenceSha256','rawEvidenceReferences','independentOracleStatus')
+    $current = Get-SqsProperty $Evidence 'current'
+    $verified = Get-SqsProperty $Evidence 'independentlyVerified'
+    Assert-SqsBoolean $current 'scope.manifestEvidence.current'
+    Assert-SqsBoolean $verified 'scope.manifestEvidence.independentlyVerified'
+    Assert-SqsCommitSha (Get-SqsProperty $Evidence 'targetCommitSha') 'scope.manifestEvidence.targetCommitSha'
+    Assert-SqsSha256 (Get-SqsProperty $Evidence 'manifestSha256') 'scope.manifestEvidence.manifestSha256'
+    Assert-SqsSha256 (Get-SqsProperty $Evidence 'evidenceSha256') 'scope.manifestEvidence.evidenceSha256'
+    $references = Get-SqsProperty $Evidence 'rawEvidenceReferences'
+    if (($references -isnot [System.Array]) -and ($references -isnot [System.Collections.IList])) { return $false }
+    if (@($references).Count -lt 1) { return $false }
+    foreach ($reference in $references) {
+        if ($reference -isnot [string] -or [string]::IsNullOrWhiteSpace([string]$reference)) { return $false }
+    }
+    return ($current -and $verified -and
+        (Get-SqsProperty $Evidence 'targetCommitSha') -ceq $TargetCommitSha -and
+        (Get-SqsProperty $Evidence 'manifestSha256') -ceq $ManifestSha256 -and
+        (Get-SqsProperty $Evidence 'independentOracleStatus') -ceq 'PASS')
+}
+
 function Resolve-SharnouQualificationDisposition {
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][object] $QualificationRecord)
@@ -244,7 +320,7 @@ function Resolve-SharnouQualificationDisposition {
     Assert-SqsCommitSha $targetTreeSha 'target.treeSha'
 
     $scope = Get-SqsProperty $QualificationRecord 'scope'
-    Assert-SqsObject -Value $scope -Label 'scope' -Allowed @('frozen','requirementSetComplete','riskTier','scopeSha256','mandatoryRequirementCount','wholeUnitExclusion') -Required @('frozen','requirementSetComplete','riskTier','scopeSha256','mandatoryRequirementCount','wholeUnitExclusion')
+    Assert-SqsObject -Value $scope -Label 'scope' -Allowed @('frozen','requirementSetComplete','riskTier','scopeSha256','mandatoryRequirementCount','requirementManifest','manifestEvidence','wholeUnitExclusion') -Required @('frozen','requirementSetComplete','riskTier','scopeSha256','mandatoryRequirementCount','requirementManifest','manifestEvidence','wholeUnitExclusion')
     $frozen = Get-SqsProperty $scope 'frozen'
     $requirementSetComplete = Get-SqsProperty $scope 'requirementSetComplete'
     Assert-SqsBoolean $frozen 'scope.frozen'
@@ -254,6 +330,24 @@ function Resolve-SharnouQualificationDisposition {
     Assert-SqsSha256 (Get-SqsProperty $scope 'scopeSha256') 'scope.scopeSha256'
     Assert-SqsInteger (Get-SqsProperty $scope 'mandatoryRequirementCount') 'scope.mandatoryRequirementCount' 0 100000
     $expectedMandatoryCount = [int](Get-SqsProperty $scope 'mandatoryRequirementCount')
+
+    $manifestValue = Get-SqsProperty $scope 'requirementManifest'
+    if (($manifestValue -isnot [System.Array]) -and ($manifestValue -isnot [System.Collections.IList])) { throw 'scope.requirementManifest must be a JSON array.' }
+    $manifest = @($manifestValue)
+    if ($manifest.Count -gt 10000) { throw 'scope.requirementManifest exceeds the configured item limit.' }
+    $manifestById = [System.Collections.Generic.Dictionary[string,object]]::new([System.StringComparer]::Ordinal)
+    $manifestMandatoryCount = 0
+    foreach ($manifestEntry in $manifest) {
+        Assert-SqsObject -Value $manifestEntry -Label 'scope.requirementManifest[]' -Allowed @('requirementId','mandatory','applicability','severity','applicabilityRationale') -Required @('requirementId','mandatory','applicability','severity')
+        $projection = Get-SqsScopeEntryProjection -Value $manifestEntry -Label 'scope.requirementManifest[]'
+        $manifestId = [string](Get-SqsProperty $projection 'requirementId')
+        if ($manifestById.ContainsKey($manifestId)) { throw "Duplicate requirementManifest ID '$manifestId'." }
+        $manifestById.Add($manifestId,$projection)
+        if ((Get-SqsProperty $projection 'mandatory') -and (Get-SqsProperty $projection 'applicability') -ceq 'IN_SCOPE') { $manifestMandatoryCount++ }
+    }
+    $computedScopeSha256 = Get-SharnouScopeManifestSha256 -RequirementManifest $manifest
+    $scopeManifestDigestMatches = ((Get-SqsProperty $scope 'scopeSha256') -ceq $computedScopeSha256)
+    $scopeManifestEvidenceTrusted = Test-SqsTrustedScopeManifestEvidence -Evidence (Get-SqsProperty $scope 'manifestEvidence') -TargetCommitSha $targetCommitSha -ManifestSha256 $computedScopeSha256
 
     $criteriaValue = Get-SqsProperty $QualificationRecord 'criteria'
     if (($criteriaValue -isnot [System.Array]) -and ($criteriaValue -isnot [System.Collections.IList])) { throw 'criteria must be a JSON array.' }
@@ -267,6 +361,7 @@ function Resolve-SharnouQualificationDisposition {
     $notApplicableIds = New-Object System.Collections.ArrayList
     $advisoryFindings = New-Object System.Collections.ArrayList
     $reasonCodes = New-Object System.Collections.ArrayList
+    $scopeManifestMatches = $true
 
     foreach ($criterion in $criteria) {
         Assert-SqsObject -Value $criterion -Label 'criterion' -Allowed @('requirementId','mandatory','applicability','verdict','severity','applicabilityRationale','evidence') -Required @('requirementId','mandatory','applicability','verdict','severity','evidence')
@@ -282,6 +377,25 @@ function Resolve-SharnouQualificationDisposition {
         if (@('PASS','FAIL','UNKNOWN','NOT_APPLICABLE') -cnotcontains $verdict) { throw "Invalid verdict for criterion '$id'." }
         if (@('LOW','MEDIUM','HIGH','CRITICAL') -cnotcontains $severity) { throw "Invalid severity for criterion '$id'." }
         if (($severity -ceq 'CRITICAL') -and -not $mandatory) { throw "Critical criterion '$id' must be mandatory." }
+
+        $criterionProjection = Get-SqsScopeEntryProjection -Value $criterion -Label "criterion[$id]"
+        if (-not $manifestById.ContainsKey([string]$id)) {
+            $scopeManifestMatches = $false
+            if ($mandatory -and $applicability -ceq 'IN_SCOPE') { $null = $inScopeMandatoryUnknown.Add([string]$id) }
+            continue
+        }
+        $manifestProjection = $manifestById[[string]$id]
+        if ((ConvertTo-SharnouCanonicalJson $criterionProjection) -cne (ConvertTo-SharnouCanonicalJson $manifestProjection)) {
+            $scopeManifestMatches = $false
+            if ($mandatory -and $applicability -ceq 'IN_SCOPE') {
+                $null = $inScopeMandatoryUnknown.Add([string]$id)
+            } elseif ((Get-SqsProperty $manifestProjection 'mandatory') -and (Get-SqsProperty $manifestProjection 'applicability') -ceq 'IN_SCOPE') {
+                $null = $inScopeMandatoryUnknown.Add([string]$id)
+                $inScopeMandatoryCount++
+            }
+            if ((Get-SqsProperty $manifestProjection 'applicability') -ceq 'NOT_APPLICABLE') { $null = $notApplicableIds.Add([string]$id) }
+            continue
+        }
 
         if ($applicability -ceq 'NOT_APPLICABLE') {
             if ($verdict -cne 'NOT_APPLICABLE') { throw "Out-of-scope criterion '$id' must use NOT_APPLICABLE verdict." }
@@ -307,6 +421,19 @@ function Resolve-SharnouQualificationDisposition {
             $evidence = Get-SqsProperty $criterion 'evidence'
             $evidenceState = Get-SqsTrustedEvidenceState -Evidence $evidence -TargetCommitSha $targetCommitSha -Verdict $verdict
             if ($evidenceState -ceq 'PROVEN_FAIL') { $null = $advisoryFindings.Add([string]$id) }
+        }
+    }
+
+    foreach ($manifestId in $manifestById.Keys) {
+        if (-not $seenIds.Contains([string]$manifestId)) {
+            $scopeManifestMatches = $false
+            $missingEntry = $manifestById[[string]$manifestId]
+            if ((Get-SqsProperty $missingEntry 'mandatory') -and (Get-SqsProperty $missingEntry 'applicability') -ceq 'IN_SCOPE') {
+                $inScopeMandatoryCount++
+                $null = $inScopeMandatoryUnknown.Add([string]$manifestId)
+            } elseif ((Get-SqsProperty $missingEntry 'applicability') -ceq 'NOT_APPLICABLE') {
+                $null = $notApplicableIds.Add([string]$manifestId)
+            }
         }
     }
 
@@ -385,7 +512,7 @@ function Resolve-SharnouQualificationDisposition {
     $predecessorDisposition = Get-SqsProperty $QualificationRecord 'predecessorDisposition'
     if (@('ALL_ACCEPTED','NOT_ACCEPTED','UNKNOWN') -cnotcontains $predecessorDisposition) { throw 'predecessorDisposition is invalid.' }
 
-    $scopeReady = ($frozen -and $requirementSetComplete -and ($inScopeMandatoryCount -eq $expectedMandatoryCount))
+    $scopeReady = ($frozen -and $requirementSetComplete -and $scopeManifestDigestMatches -and $scopeManifestEvidenceTrusted -and $scopeManifestMatches -and ($manifestById.Count -eq $criteria.Count) -and ($manifestMandatoryCount -eq $expectedMandatoryCount) -and ($inScopeMandatoryCount -eq $expectedMandatoryCount))
     $allCriteriaNotApplicable = ($criteria.Count -gt 0 -and $notApplicableIds.Count -eq $criteria.Count)
     # Whole-unit EXCLUDE still requires a qualified decision/evidence path. Do not let an out-of-scope
     # label bypass an unqualified verifier, corrupt evidence archive or adverse independent review.
@@ -395,7 +522,7 @@ function Resolve-SharnouQualificationDisposition {
         $criticalDiscrepancies -eq 0 -and
         $reviewStatus -ceq 'ACCEPTED' -and $reviewTrusted
     )
-    if ($scopeReady -and $allCriteriaNotApplicable -and $exclusionProven -and $exclusionVerificationReady -and
+    if ($scopeReady -and $predecessorDisposition -ceq 'ALL_ACCEPTED' -and $allCriteriaNotApplicable -and $exclusionProven -and $exclusionVerificationReady -and
         $inScopeMandatoryFail.Count -eq 0 -and $inScopeMandatoryUnknown.Count -eq 0) {
         $digestInput = ConvertTo-SharnouCanonicalJson $QualificationRecord
         $sha = [System.Security.Cryptography.SHA256]::Create()
@@ -498,4 +625,4 @@ function Resolve-SharnouQualificationDisposition {
     }
 }
 
-Export-ModuleMember -Function Resolve-SharnouQualificationDisposition,ConvertTo-SharnouCanonicalJson,Read-SharnouQualificationJson
+Export-ModuleMember -Function Resolve-SharnouQualificationDisposition,ConvertTo-SharnouCanonicalJson,Read-SharnouQualificationJson,Get-SharnouScopeManifestSha256

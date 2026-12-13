@@ -52,3 +52,17 @@ This bounded implementation does not:
 - qualify a native SharnouDevAgent.exe or the final standalone Engine product.
 
 The current implementation uses the repository's PowerShell/.NET bootstrap scripting layer as a bounded orchestration component. That is not a claim that the final SharnouDevAgent product runtime is native/self-hosted or that PowerShell becomes a shipped product dependency. Full agent integration remains governed by issue #14 and its existing prerequisites.
+
+
+## 2026-12-13 — independent-review findings and bounded repair candidate
+
+The independent exact-head review of 41f0e774c64945c2be15646a5ed31dff943528f0 confirmed the then-current 72/72 Windows result and identified five repair areas. This revision addresses those findings on the existing PR #240 branch; it does not create a new milestone or PR.
+
+- EXCLUDE predecessor ordering: a whole-unit exclusion can return only when the predecessor disposition is ALL_ACCEPTED. NOT_ACCEPTED and UNKNOWN now fall through to DEFER.
+- Frozen requirement manifest: each record must carry scope.requirementManifest, a closed array of unique requirement IDs with mandatory/applicability/severity metadata and any N/A rationale. The kernel recomputes its canonical SHA-256 using ordinal ID ordering, compares it with scope.scopeSha256, requires independently verified exact-target scope.manifestEvidence, and reconciles every criterion against the manifest. Missing, extra, or metadata-divergent criteria cannot ACCEPT; omitted mandatory entries are reported UNKNOWN.
+- Evidence boundary: the manifest digest detects mismatch and binds the supplied manifest to evidence metadata; it does not authenticate an external artifact or turn a self-asserted boolean/hash into proof. The producer and independent verifier for the frozen scope manifest remain separately qualified dependencies.
+- Workflow anti-shrink gate: the Windows workflow validates the summary schema, SQS version, suite/runtime IDs, zero failures, equal passed/total counts and a frozen minimum of 96 assertions.
+- Parser adversarial fixtures: nested duplicate keys, BOM, malformed/truncated/overlong UTF-8, surrogate UTF-8, NUL, oversized input, over-depth JSON, comments, trailing commas, non-object roots and valid non-ASCII UTF-8.
+- CLI matrix: direct exit-code assertions for ACCEPT=0, REVISE=10, DEFER=11, EXCLUDE=12 and malformed input=2; stale output is removed so malformed input cannot leave a misleading prior report.
+
+This is a repair candidate only. Its new exact-head Windows workflow, artifact download/inspection, and subsequent independent source review must complete before the technical disposition can change. Execution authorization remains DISABLED; the complete SharnouDevAgent remains NOT QUALIFIED.
