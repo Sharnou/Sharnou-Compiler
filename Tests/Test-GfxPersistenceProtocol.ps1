@@ -114,6 +114,79 @@ function Assert-GfxC5 {
  Write-Host "DGA-0.3C.5 PASS: $Name"
 }
 
+function Invoke-GfxC5NativeFlushFailure {
+ param([string]$CaseName,[string]$StateDirectory)
+ $null=Initialize-GfxTaskJournal -StateDirectory $StateDirectory
+ $inputBytes=[Text.Encoding]::UTF8.GetBytes("DGA-0.3C.5 native FlushFileBuffers denial: "+$CaseName)
+ $inputSha=Get-GfxC2Sha256 $inputBytes
+ $idempotencyKey="test/dga03c5/native/"+$CaseName
+ $before=Get-GfxTaskJournalStatus -StateDirectory $StateDirectory
+ $observation=[hashtable]::Synchronized(@{beforeFlushSeen=$false;factorySeen=$false;streamCanWrite=$false})
+ # File.OpenHandle requests GENERIC_READ only. FileStream is then deliberately
+ # exposed as writable; Flush(true) must reach the OS, where FlushFileBuffers
+ # requires GENERIC_WRITE and returns ERROR_ACCESS_DENIED (5).
+ $flushFactory={
+  param([string]$Path)
+  $handle=[IO.File]::OpenHandle($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+  try{
+   $replacement=[IO.FileStream]::new($handle,[IO.FileAccess]::Write,4096,$false)
+   $handle=$null
+   $observation.factorySeen=$true
+   $observation.streamCanWrite=[bool]$replacement.CanWrite
+   if(-not $replacement.CanWrite){$replacement.Dispose();throw 'Flush fault fixture did not expose a writable FileStream to the writer.'}
+   return $replacement
+  }finally{
+   if($null -ne $handle){$handle.Dispose()}
+  }
+ }.GetNewClosure()
+ $flushHook={
+  param([string]$Stage,[string]$Path,[long]$BytesWritten)
+  if($Stage -ceq 'artifact-blob:before-flush'){$observation.beforeFlushSeen=$true}
+ }.GetNewClosure()
+ & $module {
+  param($Factory,$Callback)
+  $script:GfxPersistenceFlushStreamFactory=$Factory
+  $script:GfxPersistenceTestHook=$Callback
+ } $flushFactory $flushHook
+ $faultCaught=$false
+ $failureType=''
+ $failureMessage=''
+ $hresultUnsigned=[uint32]0
+ $win32Code=-1
+ try{
+  $null=New-GfxPlannedTask -StateDirectory $StateDirectory -MilestoneId 'GFX-0.3' -TaskKind 'validation' -InputSha256 $inputSha -InputBytes $inputBytes -InputArtifactRef ('sharnou-artifact://sha256/'+$inputSha) -InputByteLength $inputBytes.Length -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('f'*64) -IdempotencyKey $idempotencyKey
+ }catch{
+  $faultCaught=$true
+  $failureType=$_.Exception.GetType().FullName
+  $failureMessage=$_.Exception.Message
+  $hresultBytes=[BitConverter]::GetBytes([int]$_.Exception.HResult)
+  $hresultUnsigned=[BitConverter]::ToUInt32($hresultBytes,0)
+  $win32Code=[int]($hresultUnsigned -band [uint32]65535)
+ }finally{
+  & $module {
+   $script:GfxPersistenceFlushStreamFactory=$null
+   $script:GfxPersistenceTestHook=$null
+  }
+ }
+ $afterFailure=Get-GfxTaskJournalStatus -StateDirectory $StateDirectory
+ $pendingTemps=@(Get-ChildItem -LiteralPath $StateDirectory -Filter '.pending-*.tmp' -File -Recurse -Force)
+ $artifactFiles=@(Get-ChildItem -LiteralPath (Join-Path $StateDirectory 'artifacts') -File -Force)
+ $hresultText='0x{0:X8}' -f $hresultUnsigned
+ Write-Host "DGA-0.3C.5 NATIVE FLUSH SYSCALL FAILURE: case=$CaseName; beforeFlushSeen=$($observation.beforeFlushSeen); factorySeen=$($observation.factorySeen); streamCanWrite=$($observation.streamCanWrite); handleOpenAccess=READ_ONLY; call=FileStream.Flush(true); exception=$failureType; hresult=$hresultText; win32=$win32Code; pendingTemps=$($pendingTemps.Count); recordsBefore=$($before.recordCount); recordsAfter=$($afterFailure.recordCount); artifactsAfter=$($afterFailure.artifactCount); message=<$failureMessage>"
+ Assert-GfxC5 ($faultCaught -and $observation.beforeFlushSeen -and $observation.factorySeen -and $observation.streamCanWrite) "$CaseName reaches the writer's actual Flush(true) call with a read-only native handle"
+ Assert-GfxC5 ($win32Code -eq 5 -and $hresultText -ceq '0x80070005') "$CaseName receives native FlushFileBuffers ERROR_ACCESS_DENIED (Win32 5 / HRESULT 0x80070005)"
+ Assert-GfxC5 ($before.recordCount -eq $afterFailure.recordCount -and $afterFailure.taskCount -eq 0 -and $afterFailure.artifactCount -eq 0 -and $afterFailure.integrity -ceq 'PASS') "$CaseName native flush failure leaves authoritative journal/task/artifact state unchanged"
+ Assert-GfxC5 ($pendingTemps.Count -eq 0 -and $artifactFiles.Count -eq 0 -and $afterFailure.storageRecoveryState -ceq 'CLEAN') "$CaseName native flush failure removes the unpublished temp and leaves no partial artifact"
+ $retry=New-GfxPlannedTask -StateDirectory $StateDirectory -MilestoneId 'GFX-0.3' -TaskKind 'validation' -InputSha256 $inputSha -InputBytes $inputBytes -InputArtifactRef ('sharnou-artifact://sha256/'+$inputSha) -InputByteLength $inputBytes.Length -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('f'*64) -IdempotencyKey $idempotencyKey
+ $afterRetry=Get-GfxTaskJournalStatus -StateDirectory $StateDirectory
+ $artifact=Get-GfxTaskArtifact -StateDirectory $StateDirectory -TaskId $retry.taskId -Boundary Input
+ Assert-GfxC5 ($retry.status -ceq 'APPENDED' -and $afterRetry.recordCount -eq ($before.recordCount+1) -and $afterRetry.taskCount -eq 1 -and $afterRetry.tasks[0].taskId -ceq $retry.taskId) "$CaseName exact retry commits one task after the native flush failure is removed"
+ Assert-GfxC5 ($artifact.sha256 -ceq $inputSha -and $artifact.byteLength -eq $inputBytes.Length -and (Get-GfxC2Sha256 $artifact.bytes) -ceq $inputSha -and $afterRetry.storageRecoveryState -ceq 'CLEAN') "$CaseName retry publishes and independently resolves the exact content-addressed input bytes"
+ $duplicate=New-GfxPlannedTask -StateDirectory $StateDirectory -MilestoneId 'GFX-0.3' -TaskKind 'validation' -InputSha256 $inputSha -InputBytes $inputBytes -InputArtifactRef ('sharnou-artifact://sha256/'+$inputSha) -InputByteLength $inputBytes.Length -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('f'*64) -IdempotencyKey $idempotencyKey
+ $afterDuplicate=Get-GfxTaskJournalStatus -StateDirectory $StateDirectory
+ Assert-GfxC5 ($duplicate.status -ceq 'DUPLICATE_NOOP' -and $duplicate.taskId -ceq $retry.taskId -and $afterDuplicate.recordCount -eq $afterRetry.recordCount -and $afterDuplicate.taskCount -eq 1) "$CaseName repeated exact retry is idempotent after the native flush failure"
+}
+
 function Invoke-GfxC5SyntheticBoundaryFailure {
  param([string]$CaseName,[string]$HookStage,[string]$StateDirectory)
  $null=Initialize-GfxTaskJournal -StateDirectory $StateDirectory
@@ -364,8 +437,9 @@ try{
  }
 
  Invoke-GfxC5SyntheticBoundaryFailure -CaseName 'flush-boundary-failure' -HookStage 'artifact-blob:before-flush' -StateDirectory (Join-Path $script:TestRoot 'c5-flush-boundary')
+ Invoke-GfxC5NativeFlushFailure -CaseName 'native-flush-access-denied' -StateDirectory (Join-Path $script:TestRoot 'c5-native-flush')
  Invoke-GfxC5SyntheticBoundaryFailure -CaseName 'rename-boundary-failure' -HookStage 'artifact-blob:before-rename' -StateDirectory (Join-Path $script:TestRoot 'c5-rename-boundary')
- Write-Host "DGA-0.3C.5 synthetic failure/retry tests: $($script:C5Passed) passed; 0 failed; $($script:C5Passed) total."
+ Write-Host "DGA-0.3C.5 failure/retry tests: $($script:C5Passed) passed; 0 failed; $($script:C5Passed) total."
  Write-Host "DGA-0.3C.2 persistence-protocol tests: $($script:Passed) passed; 0 failed; $($script:Passed) total."
 }finally{
  if(Test-Path -LiteralPath $script:TestRoot){Remove-Item -LiteralPath $script:TestRoot -Recurse -Force -ErrorAction SilentlyContinue}
