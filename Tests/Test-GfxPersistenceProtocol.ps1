@@ -126,13 +126,25 @@ function Invoke-GfxC5NativeFlushFailure {
   nativeFlushReturned=$false;nativeFlushFailed=$false;nativeFlushException=''
   nativeFlushHresult='';nativeFlushWin32=-1;nativeFlushApiResult=-1
  })
- # Resolve the Windows API exports once for this fixture. A closed Func delegate
- # binds the exact unmanaged signature without Add-Type or an external compiler.
+ # Resolve the Windows API exports once. DynamicMethod emits unmanaged calli
+ # stubs with concrete signatures; no generic delegate is marshalled and no
+ # Add-Type, C# compiler or external toolchain is used.
  $kernel32=[Runtime.InteropServices.NativeLibrary]::Load('kernel32.dll')
  $flushPointer=[Runtime.InteropServices.NativeLibrary]::GetExport($kernel32,'FlushFileBuffers')
  $lastErrorPointer=[Runtime.InteropServices.NativeLibrary]::GetExport($kernel32,'GetLastError')
- $flushNative=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($flushPointer,[Func[IntPtr,int]])
- $getLastErrorNative=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($lastErrorPointer,[Func[uint32]])
+ $flushStub=[Reflection.Emit.DynamicMethod]::new('InvokeFlushFileBuffers',[int],[type[]]@([IntPtr],[IntPtr]),[object].Module,$true)
+ $flushIl=$flushStub.GetILGenerator()
+ $flushIl.Emit([Reflection.Emit.OpCodes]::Ldarg_0)
+ $flushIl.Emit([Reflection.Emit.OpCodes]::Ldarg_1)
+ $flushIl.EmitCalli([Reflection.Emit.OpCodes]::Calli,[Runtime.InteropServices.CallingConvention]::Winapi,[int],[type[]]@([IntPtr]),$null)
+ $flushIl.Emit([Reflection.Emit.OpCodes]::Ret)
+ $flushNative=$flushStub.CreateDelegate([Func[IntPtr,IntPtr,int]])
+ $lastErrorStub=[Reflection.Emit.DynamicMethod]::new('InvokeGetLastError',[uint32],[type[]]@([IntPtr]),[object].Module,$true)
+ $lastErrorIl=$lastErrorStub.GetILGenerator()
+ $lastErrorIl.Emit([Reflection.Emit.OpCodes]::Ldarg_0)
+ $lastErrorIl.EmitCalli([Reflection.Emit.OpCodes]::Calli,[Runtime.InteropServices.CallingConvention]::Winapi,[uint32],[type[]]@(),$null)
+ $lastErrorIl.Emit([Reflection.Emit.OpCodes]::Ret)
+ $getLastErrorNative=$lastErrorStub.CreateDelegate([Func[IntPtr,uint32]])
  # File.OpenHandle requests GENERIC_READ only. The test invokes the exported
  # kernel32 FlushFileBuffers function directly on the same native handle.
  $flushFactory={
@@ -157,11 +169,11 @@ function Invoke-GfxC5NativeFlushFailure {
    try{
     # Invoke the Windows FlushFileBuffers export directly using its native
     # BOOL(HANDLE) signature. The handle was opened with GENERIC_READ only.
-    $nativeResult=[int]$flushNative.Invoke($observation.flushHandle.DangerousGetHandle())
+    $nativeResult=[int]$flushNative.Invoke($observation.flushHandle.DangerousGetHandle(),$flushPointer)
     $observation.nativeFlushApiResult=$nativeResult
     if($nativeResult -eq 0){
      # GetLastError must be read on this thread immediately after the failing API.
-     $nativeCode=[int]$getLastErrorNative.Invoke()
+     $nativeCode=[int]$getLastErrorNative.Invoke($lastErrorPointer)
      $nativeHresult=[uint32]0x80070000 -bor [uint32]$nativeCode
      $observation.nativeFlushFailed=$true
      $observation.nativeFlushException='System.ComponentModel.Win32Exception'
