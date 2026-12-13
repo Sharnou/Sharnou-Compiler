@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/devagent/gfx-task-artifact-descriptor/v1.json",
+  "title": "SharnouDevAgent content-addressed task artifact descriptor",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "sha256",
+    "byteLength",
+    "artifactSchemaVersion",
+    "createdAtUtc"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "sharnou.devagent.artifact-descriptor/1"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "byteLength": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 16777216
+    },
+    "artifactSchemaVersion": {
+      "type": "string",
+      "pattern": "^sharnou[.][A-Za-z0-9._-]{1,96}/[1-9][0-9]{0,3}$"
+    },
+    "createdAtUtc": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
