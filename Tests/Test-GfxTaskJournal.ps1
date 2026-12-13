@@ -31,6 +31,11 @@ try{
  $initial=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
  Assert-GfxJournal ($initial.initialized -and $initial.recordCount -eq 1 -and $initial.taskCount -eq 0) 'initializes journal with one genesis record'
  Assert-GfxJournal ($initial.integrity -eq 'PASS') 'initial hash chain verifies'
+ 
+ $inputBefore=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
+ Assert-GfxThrows {New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 ('1'*64) -InputArtifactRef ('sharnou-artifact://sha256/'+('2'*64)) -InputByteLength 12 -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('2'*64) -IdempotencyKey 'test/dga03/invalid-input-artifact'} 'input artifact reference must bind to exact input digest'
+ $inputAfter=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
+ Assert-GfxJournal ($inputAfter.recordCount -eq $inputBefore.recordCount -and $inputAfter.taskCount -eq 0) 'rejected input artifact binding creates no task or journal record'
  $task=New-GfxTestTask;$taskId=$task.taskId
  Assert-GfxJournal ($task.status -eq 'APPENDED' -and $taskId -match '^t[0-9a-f]{32}$') 'plans deterministic task identity'
  $same=New-GfxTestTask
@@ -221,7 +226,12 @@ $cliResultSchema=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Pat
 Assert-GfxJournal ($journalBodySchema.'$id' -ceq 'https://sharnou.dev/schemas/devagent/gfx-task-journal-record-body/v1.json' -and $journalBodySchema.additionalProperties -eq $false) 'journal inner-body schema is versioned and closed'
 Assert-GfxJournal ($checkpointBodySchema.'$id' -ceq 'https://sharnou.dev/schemas/devagent/gfx-task-checkpoint-body/v1.json' -and $checkpointBodySchema.additionalProperties -eq $false) 'checkpoint inner-body schema is versioned and closed'
 Assert-GfxJournal ($checkpointStateSchema.'$id' -ceq 'https://sharnou.dev/schemas/devagent/gfx-task-checkpoint-state/v1.json' -and $checkpointStateSchema.additionalProperties -eq $false) 'checkpoint state uses a versioned closed envelope'
+Assert-GfxJournal ($checkpointStateSchema.required.Count -eq 2 -and $checkpointStateSchema.properties.schemaVersion.const -ceq 'sharnou.devagent.gfx-checkpoint-state/1' -and $checkpointStateSchema.properties.state.type -ceq 'object') 'checkpoint state envelope validates version and object payload'
 Assert-GfxJournal ($eventPayloadSchema.'$id' -ceq 'https://sharnou.dev/schemas/devagent/gfx-task-event-payload/v1.json' -and @($eventPayloadSchema.oneOf).Count -eq 9) 'all nine journal event payload variants have a versioned schema'
+$plannedPayloadSchema=@($eventPayloadSchema.oneOf | Where-Object { $_.required -contains 'milestoneId' })[0]
+$completedPayloadSchema=@($eventPayloadSchema.oneOf | Where-Object { $_.required -contains 'outputSha256' })[0]
+Assert-GfxJournal ($plannedPayloadSchema.required.Count -eq 8 -and $plannedPayloadSchema.required -contains 'inputArtifactRef' -and $plannedPayloadSchema.required -contains 'inputByteLength' -and $plannedPayloadSchema.required -contains 'inputSchemaVersion') 'planned event schema binds input reference, byte length and schema version'
+Assert-GfxJournal ($completedPayloadSchema.required.Count -eq 4 -and $completedPayloadSchema.required -contains 'outputArtifactRef' -and $completedPayloadSchema.required -contains 'outputByteLength' -and $completedPayloadSchema.required -contains 'outputSchemaVersion') 'completed event schema binds output reference, byte length and schema version'
 Assert-GfxJournal ($cliResultSchema.'$id' -ceq 'https://sharnou.dev/schemas/devagent/gfx-task-journal-cli-result/v1.json' -and $cliResultSchema.additionalProperties -eq $false) 'CLI input/output result envelope has a versioned closed schema'
 $journalRequired=@($journalBodySchema.required)
 Assert-GfxJournal ($journalRequired.Count -eq 10 -and $journalRequired -contains 'payloadBase64' -and $journalRequired -contains 'previousRecordSha256') 'journal inner-body schema binds payload and predecessor identity'
