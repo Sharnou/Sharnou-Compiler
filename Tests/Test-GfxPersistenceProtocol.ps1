@@ -247,9 +247,66 @@ try{
  $collisionBytes=[IO.File]::ReadAllBytes($collisionPath)
  $collisionFileId=Get-GfxNativeFileIdentity -Path $collisionPath
  $pendingTemps=@(Get-ChildItem -LiteralPath $protocolDirectory -Filter '.pending-*.tmp' -File -Force)
- $hrText='0x'+([BitConverter]::ToString([BitConverter]::GetBytes([int]$collisionHResult)).Replace('-',''))
+ $hrText='0x'+([int]$collisionHResult).ToString('X8')
  Write-Host "DGA-0.3C.2 COLLISION: caught=$collisionCaught; hresult=$hrText; win32=$collisionWin32; message=<$collisionMessage>; preservedFileId=$collisionFileId; pendingTemps=$($pendingTemps.Count)"
- Assert-GfxC2 ($collisionCaught -and $collisionWin32 -in @(80,183)) 'existing destination collision reports native file-exists/already-exists error'
+ Assert-GfxC2 ($collisionCaught -and $collisionWin32 -in @(80,183) -and $hrText -match '^0x800700(50|B7)
+ Assert-GfxC2 ((Get-GfxC2Sha256 $collisionBytes) -ceq (Get-GfxC2Sha256 $originalBytes) -and $collisionFileId -ceq $originalFileId) 'collision preserves existing destination bytes and file identity'
+ Assert-GfxC2 ($pendingTemps.Count -eq 0) 'collision cleans the unpublished pending temporary file'
+
+ # A different fixed exFAT volume demonstrates that cross-volume paths cannot reach File.Move.
+ $principal=[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+ if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
+  throw 'DGA-0.3C.2 BLOCKED: elevated Windows context is required to provision the isolated cross-volume VHDX.'
+ }
+ $letter=Get-GfxFreeDriveLetter
+ $vhdPath=Join-Path $script:TestRoot 'c2-cross-volume-exfat.vhdx'
+ $volumeRoot=$letter+':\'
+ try{
+  $commands=@(
+   ('create vdisk file="'+$vhdPath+'" maximum=128 type=expandable'),
+   ('select vdisk file="'+$vhdPath+'"'),
+   'attach vdisk',
+   'create partition primary',
+   'format fs=exfat quick label=DGA03C2XFER',
+   ('assign letter='+$letter),
+   'exit'
+  )
+  $null=Invoke-GfxDiskPart -Commands $commands -Purpose 'create isolated exFAT cross-volume fixture'
+  $sourceDirectory=Join-Path $script:TestRoot 'cross-source'
+  $destinationDirectory=Join-Path $volumeRoot 'cross-destination'
+  [void][IO.Directory]::CreateDirectory($sourceDirectory)
+  [void][IO.Directory]::CreateDirectory($destinationDirectory)
+  $sourcePath=Join-Path $sourceDirectory 'pending.tmp'
+  $crossDestination=Join-Path $destinationDirectory 'committed.bin'
+  $sourceVolume=Get-GfxNativeVolumeIdentity -Path $sourcePath
+  $destinationVolume=Get-GfxNativeVolumeIdentity -Path $crossDestination
+  Write-Host "DGA-0.3C.2 CROSS_VOLUME_IDENTITY: sourceGuid=$($sourceVolume.volumeGuid); sourceFs=$($sourceVolume.fileSystem); destinationGuid=$($destinationVolume.volumeGuid); destinationFs=$($destinationVolume.fileSystem)"
+  Assert-GfxC2 ($sourceVolume.volumeGuid -cne $destinationVolume.volumeGuid -and $sourceVolume.fileSystem -ieq 'NTFS' -and $destinationVolume.fileSystem -ieq 'exFAT') 'cross-volume fixture has distinct volume GUIDs and NTFS/exFAT filesystems'
+  $crossRejected=$false
+  $crossError=''
+  try{
+   & $module {param([string]$Source,[string]$Destination) Assert-GfxSameDirectoryRename -SourcePath $Source -DestinationPath $Destination} $sourcePath $crossDestination
+  }catch{
+   $crossRejected=$true
+   $crossError=$_.Exception.Message
+  }
+  Write-Host "DGA-0.3C.2 CROSS_VOLUME_REJECTION: rejected=$crossRejected; error=<$crossError>; destinationExists=$(Test-Path -LiteralPath $crossDestination)"
+  Assert-GfxC2 ($crossRejected -and $crossError -match '(?i)same-directory rename.*cross-directory and cross-volume moves are prohibited' -and -not (Test-Path -LiteralPath $crossDestination)) 'cross-volume commit is rejected before File.Move and destination creation'
+ }finally{
+  if(Test-Path -LiteralPath $vhdPath){
+   try{
+    $null=Invoke-GfxDiskPart -Commands @(('select vdisk file="'+$vhdPath+'"'),'detach vdisk','exit') -Purpose 'detach isolated exFAT cross-volume fixture'
+   }catch{Write-Warning $_.Exception.Message}
+   Remove-Item -LiteralPath $vhdPath -Force -ErrorAction Stop
+   if(Test-Path -LiteralPath $vhdPath){throw 'DGA-0.3C.2 cleanup failed: cross-volume VHDX remains after detach.'}
+  }
+ }
+
+ Write-Host "DGA-0.3C.2 persistence-protocol tests: $($script:Passed) passed; 0 failed; $($script:Passed) total."
+}finally{
+ if(Test-Path -LiteralPath $script:TestRoot){Remove-Item -LiteralPath $script:TestRoot -Recurse -Force -ErrorAction SilentlyContinue}
+}
+) 'existing destination collision reports matching HRESULT and native file-exists/already-exists Win32 error'
  Assert-GfxC2 ((Get-GfxC2Sha256 $collisionBytes) -ceq (Get-GfxC2Sha256 $originalBytes) -and $collisionFileId -ceq $originalFileId) 'collision preserves existing destination bytes and file identity'
  Assert-GfxC2 ($pendingTemps.Count -eq 0) 'collision cleans the unpublished pending temporary file'
 
