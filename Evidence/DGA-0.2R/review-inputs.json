@@ -73,7 +73,7 @@
     },
     {
       "name": "DGA-0.2-CampaignReport.json",
-      "sha256": "5b7caddd3eff9e42d424450392f91e601d27c3f94d601e8ec239bc84dba5a00f2"
+      "sha256": "5b7caddd3eff9e42d424450392f91e601d27c3f94d601e8ec239bc84db5a00f2"
     }
   ],
   "artifactByteRetrieval": "Current-parent exact-head PR-event run 49095004502; actual ZIP bytes re-downloaded by the isolated DGA-0.2R workflow, SHA-256 rechecked, and members compared to this manifest.",
