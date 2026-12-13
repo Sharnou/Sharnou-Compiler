@@ -97,8 +97,23 @@ function Invoke-GfxCrashCase {
   }
   $process=Invoke-GfxCrashChild -StateDirectory $caseRoot -Operation $Case.operation -HookStage $Case.stage -SignalDirectory $signal -InputFile $inputFile -TaskId $taskId -IdempotencyKey $idempotencyKey
   Assert-GfxCrash ($process.wasAliveAtGate -and $process.wasKilledByParent -and $process.exitCode -ne 0) ("real child-process termination at "+$Case.stage)
-  $status=Get-GfxTaskJournalStatus -StateDirectory $caseRoot
-  Assert-GfxCrash ($status.integrity -ceq 'PASS' -and $status.storageRecoveryState -ceq $Case.expectedStorage) ("fresh-process journal validation and abandoned-mutex reacquisition after "+$Case.stage)
+  $abandonedMarkerPath=Join-Path $signal 'abandoned-mutex.json'
+  $observer={
+   param([string]$Stage,[string]$Path,[long]$BytesWritten)
+   if($Stage -ceq 'mutex:abandoned'){
+    $observed=[pscustomobject][ordered]@{stage=$Stage;stateRoot=$Path;processId=$PID}
+    [IO.File]::WriteAllText($abandonedMarkerPath,(ConvertTo-Json -InputObject $observed -Compress),(New-Object System.Text.UTF8Encoding($false)))
+   }
+  }.GetNewClosure()
+  $journalModule=Get-Module -Name 'GfxTaskJournal' | Select-Object -First 1
+  if($null -eq $journalModule){throw 'Crash recovery parent lost the GfxTaskJournal module instance.'}
+  & $journalModule { param($Callback) $script:GfxPersistenceTestHook=$Callback } $observer
+  try{$status=Get-GfxTaskJournalStatus -StateDirectory $caseRoot}
+  finally{& $journalModule { $script:GfxPersistenceTestHook=$null }}
+  Assert-GfxCrash ([IO.File]::Exists($abandonedMarkerPath)) ("actual System.Threading.AbandonedMutexException observed after child termination at "+$Case.stage)
+  $abandonedMarker=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($abandonedMarkerPath)) -ErrorAction Stop
+  Assert-GfxCrash ($abandonedMarker.stage -ceq 'mutex:abandoned' -and [int]$abandonedMarker.processId -eq $PID) ("abandoned-mutex observation is bound to the recovery process after "+$Case.stage)
+  Assert-GfxCrash ($status.integrity -ceq 'PASS' -and $status.storageRecoveryState -ceq $Case.expectedStorage) ("fresh-process journal validation after "+$Case.stage)
   Assert-GfxCrash ($status.recordCount -eq $Case.expectedRecords -and $status.taskCount -eq $Case.expectedTasks) ("authoritative record/task counts after "+$Case.stage)
   Assert-GfxCrash ($status.abandonedTemporaryFiles -eq $Case.expectedTemps) ("temporary-file inventory after "+$Case.stage)
   if($Case.expectedTaskState){
