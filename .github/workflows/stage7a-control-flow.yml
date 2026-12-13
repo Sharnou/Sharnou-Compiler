@@ -13,8 +13,11 @@ jobs:
   windows-stage7a:
     runs-on: windows-latest
     steps:
-      - name: Checkout
+      - name: Checkout exact candidate head
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Verify source encoding
         shell: powershell
