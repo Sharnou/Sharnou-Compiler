@@ -1,0 +1,501 @@
+{
+  "schema": "sharnou.qualification-rule-matrix/1",
+  "standard": "SQS-1.1",
+  "status": "PROPOSED_NOT_ADOPTED",
+  "coordination_issue": "Sharnou/Sharnou-Compiler#132",
+  "supersedes": {
+    "conversational_generic_rules": true,
+    "generic_disposition_text_in_sies_1_0": true,
+    "preserves_historical_evidence": true,
+    "preserves_domain_specific_acceptance_criteria": true,
+    "preserves_toolchain_security_and_authority_constraints": true
+  },
+  "dispositions": {
+    "criterion_verdicts": [
+      "PASS",
+      "FAIL",
+      "UNKNOWN",
+      "NOT_APPLICABLE"
+    ],
+    "outcomes": [
+      "ACCEPT",
+      "REVISE",
+      "DEFER",
+      "EXCLUDE"
+    ],
+    "precedence": [
+      "REVISE",
+      "DEFER",
+      "ACCEPT",
+      "EXCLUDE"
+    ],
+    "notes": [
+      "Known mandatory FAIL makes outcome REVISE even when other criteria are UNKNOWN.",
+      "No mandatory FAIL plus any mandatory UNKNOWN makes outcome DEFER.",
+      "ACCEPT requires every applicable mandatory criterion PASS, verifier meta-tests PASS, current evidence, independent replay and zero unexplained mandatory discrepancies.",
+      "EXCLUDE applies to an entire qualification unit only if no unique in-scope deliverable remains; criterion-level NOT_APPLICABLE is permitted only with frozen scope rationale."
+    ]
+  },
+  "matrix": [
+    {
+      "id": "SQS-01",
+      "name": "Scope and requirement traceability",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#132",
+          "Compiler#131",
+          "Compiler#14"
+        ],
+        "engine": [
+          "Engine#3",
+          "Engine#119"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "Unified machine-readable requirement-to-evidence coverage graph and completeness validator."
+    },
+    {
+      "id": "SQS-02",
+      "name": "Implementation truth and exact artifact identity",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#131",
+          "Compiler#14"
+        ],
+        "engine": [
+          "Engine#119",
+          "Engine#94",
+          "Engine#76"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "Automated stale-claim detection across source, build, executable and runtime evidence."
+    },
+    {
+      "id": "SQS-03",
+      "name": "Verification-system integrity",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#14",
+          "Compiler#131",
+          "DGA#229",
+          "DGA#237"
+        ],
+        "engine": [
+          "Engine#130"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "Verifier-of-verifier known-good/known-bad/mutation testing is not universal."
+    },
+    {
+      "id": "SQS-04",
+      "name": "Semantic correctness and independent oracles",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#131",
+          "Compiler decoder/ABI tracks"
+        ],
+        "engine": [
+          "Engine#130",
+          "Engine REA/GFX tracks"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "Oracle independence and pre-frozen domain mutation corpora across every subsystem."
+    },
+    {
+      "id": "SQS-05",
+      "name": "Hostile-input and parser safety",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#14",
+          "Compiler#131"
+        ],
+        "engine": [
+          "Engine#101",
+          "Engine#102",
+          "Engine#130"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "Every actual parser/adapter and consumer-boundary requires a verified hostile-input coverage map."
+    },
+    {
+      "id": "SQS-06",
+      "name": "Security, permissions and authority",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#14",
+          "Compiler#131"
+        ],
+        "engine": [
+          "Engine#102",
+          "Engine#94"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16",
+          "Engine#120"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "Cross-project threat/permission propagation and automated boundary regression."
+    },
+    {
+      "id": "SQS-07",
+      "name": "Reliability, fault injection and recovery",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#14",
+          "DGA#231"
+        ],
+        "engine": [
+          "Engine#101",
+          "Engine#130"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16",
+          "Engine#120",
+          "Engine#128"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "Per-component crash-cut, interrupted-write and recovery matrix across all repositories."
+    },
+    {
+      "id": "SQS-08",
+      "name": "Resource and performance qualification",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#14"
+        ],
+        "engine": [
+          "Engine#69-#74",
+          "Engine#116",
+          "Engine#120",
+          "Engine#128"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "DOMAIN_CONTRACTS_EXIST",
+      "gap": "Freeze workload-specific budgets for Compiler, IDE, agent and game target profiles."
+    },
+    {
+      "id": "SQS-09",
+      "name": "Compatibility and migration",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler ABI tracks",
+          "Compiler#131"
+        ],
+        "engine": [
+          "Engine#119"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "End-to-end version compatibility matrix for SPP, Engine, project, asset and save schemas."
+    },
+    {
+      "id": "SQS-10",
+      "name": "Dependency and supply-chain truth",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#132",
+          "Compiler#131"
+        ],
+        "engine": [
+          "Engine#94",
+          "Engine#95",
+          "Engine#96",
+          "Engine#76"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "CONTRACTS_EXIST",
+      "gap": "Actual dynamic-load/transitive dependency and package closure on shipped binaries and runtime."
+    },
+    {
+      "id": "SQS-11",
+      "name": "Evidence integrity and reproducibility",
+      "repos": {
+        "compiler_devagent": [
+          "DGA#124",
+          "DGA#229",
+          "DGA#237"
+        ],
+        "engine": [
+          "Engine#130"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "PARTIAL_IMPLEMENTATION",
+      "gap": "Common versioned evidence schema and independent verifier adoption across every repository."
+    },
+    {
+      "id": "SQS-12",
+      "name": "Independence and non-self-certification",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#14",
+          "Compiler#131",
+          "DGA#237"
+        ],
+        "engine": [
+          "Engine#130"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "Distinct verification method and evidence separation per qualification unit; reviewer identity alone is insufficient."
+    },
+    {
+      "id": "SQS-13",
+      "name": "Regression impact and evidence invalidation",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#14",
+          "Compiler#132",
+          "DGA#229"
+        ],
+        "engine": [
+          "Engine#119",
+          "Engine#130"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "Automated dependency graph impact analysis and affected-evidence expiry."
+    },
+    {
+      "id": "SQS-14",
+      "name": "UX and accessibility",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#14"
+        ],
+        "engine": [
+          "Engine#116",
+          "Engine#118"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#14",
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "PARTIAL_DOMAIN_CONTRACT",
+      "gap": "Feature-specific accessibility/usability fixtures and acceptance thresholds; headless components may record NOT_APPLICABLE."
+    },
+    {
+      "id": "SQS-15",
+      "name": "Operational and deployment safety",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#14"
+        ],
+        "engine": [
+          "Engine#94",
+          "Engine#95",
+          "Engine#96",
+          "Engine#102"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16",
+          "Engine#120",
+          "Engine#128"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "End-to-end clean-host/offline/update/rollback and operational recovery evidence."
+    },
+    {
+      "id": "SQS-16",
+      "name": "Privacy and sensitive-data handling",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#14"
+        ],
+        "engine": [
+          "Engine#102",
+          "Engine#130"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#16",
+          "Engine#120",
+          "Engine#128"
+        ]
+      },
+      "coverage": "PARTIAL_CONTRACT",
+      "gap": "Common data classification, redaction evidence, retention and deletion matrix."
+    },
+    {
+      "id": "SQS-17",
+      "name": "Domain-specific proof",
+      "repos": {
+        "compiler_devagent": [
+          "Compiler#131"
+        ],
+        "engine": [
+          "Engine#69-#74",
+          "Engine#116",
+          "Engine#120",
+          "Engine#128"
+        ],
+        "ide": [
+          "IDE#4"
+        ],
+        "honour_war": [
+          "Honour-War#14",
+          "Honour-War#16"
+        ]
+      },
+      "coverage": "DOMAIN_GATES_EXIST",
+      "gap": "Every product-specific behavior must retain a domain-owned corpus; no generic or upstream PASS substitutes."
+    }
+  ],
+  "automation_pipeline": [
+    "DISCOVER_EXISTING_ISSUES_PRS_BRANCHES_AND_ADVANCED_REGISTER",
+    "PIN_EXACT_SOURCE_DEPENDENCY_BUILD_FIXTURE_AND_ENVIRONMENT_IDENTITIES",
+    "FREEZE_SCOPE_RISK_APPLICABILITY_AND_REQUIREMENT_TO_EVIDENCE_MAP",
+    "META_QUALIFY_RUNNER_ORACLE_COLLECTOR_AND_DECISION_ENGINE",
+    "EXECUTE_ALL_APPLICABLE_DOMAIN_TESTS_WITH_BOUNDED_RESOURCES",
+    "DOWNLOAD_AND_INDEPENDENTLY_VERIFY_RAW_EVIDENCE",
+    "CLASSIFY_EACH_REQUIREMENT_AS_PASS_FAIL_UNKNOWN_OR_NOT_APPLICABLE",
+    "AGGREGATE_WITH_FIXED_PRECEDENCE",
+    "REPAIR_EXISTING_CANDIDATE_OR_RECORD_BLOCKER_WITHOUT_DUPLICATION",
+    "REQUALIFY_AFFECTED_DEPENDENCY_CLOSURE",
+    "UPDATE_ACCEPTANCE_ADVANCED_AND_AUDIT_REGISTERS"
+  ],
+  "repair_policy": {
+    "default_max_patch_verify_iterations_per_defect_batch": 3,
+    "reuse_existing_pr_or_branch": true,
+    "add_regression_failing_before_fix": true,
+    "preserve_failed_runs": true,
+    "may_weaken_acceptance_oracle_or_security_test": false,
+    "on_exhaustion": "Keep REVISE and Advanced with root cause, failed attempts and next repair path; never auto-promote."
+  },
+  "authority_boundary": {
+    "technical_accept_does_not_authorize": [
+      "MERGE",
+      "RELEASE",
+      "DEPLOY",
+      "PROTECTED_BRANCH_WRITE",
+      "PERMISSION_GRANT",
+      "MODEL_CONTROLLED_EXECUTION"
+    ],
+    "no_password_or_personal_attestation_required": true,
+    "model_text_is_not_authority": true,
+    "toolchain_constraints_preserved": true
+  },
+  "adoption": {
+    "compiler_devagent_gfx": {
+      "issues": [
+        "Sharnou-Compiler#132",
+        "Sharnou-Compiler#131",
+        "Sharnou-Compiler#14"
+      ],
+      "status": "PARTIAL_CONTRACT_COVERAGE"
+    },
+    "engine": {
+      "issues": [
+        "Sharnou-Engine#3",
+        "Sharnou-Engine#94",
+        "Sharnou-Engine#101",
+        "Sharnou-Engine#102",
+        "Sharnou-Engine#119",
+        "Sharnou-Engine#130",
+        "Sharnou-Engine#120",
+        "Sharnou-Engine#128"
+      ],
+      "status": "PARTIAL_CONTRACT_COVERAGE"
+    },
+    "ide_spp": {
+      "issues": [
+        "Sharnou-IDE#4"
+      ],
+      "status": "AUDIT_PLAN"
+    },
+    "honour_war": {
+      "issues": [
+        "Honour-War#16",
+        "Honour-War#14"
+      ],
+      "status": "PARTIAL_CONTRACT_COVERAGE"
+    }
+  }
+}
