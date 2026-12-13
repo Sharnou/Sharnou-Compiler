@@ -498,6 +498,7 @@ Assert-GfxJournal (-not($module -match '(?i)Start-Process|Invoke-Expression|Invo
 Assert-GfxJournal ($module -match 'Flush\(\$true\)' -and $module -match '\[IO\.File\]::Move') 'persistence flushes temporary files before immutable rename'
 Assert-GfxJournal ($module.Contains('Global\Sharnou.GfxTaskJournal.') -and $module.Contains('WaitOne(15000)')) 'journal writer lock is machine-global by canonical state-root identity with a bounded wait'
 Assert-GfxJournal ($module.Contains('function Assert-GfxNoReparseAncestors') -and $module.Contains('DriveType]::Network')) 'journal state rejects reparse-point ancestors and mapped network drives'
+Assert-GfxJournal ($module.Contains('[IO.DriveType]::Fixed') -and $module.Contains('DriveFormat') -and $module.Contains("'NTFS'") -and $module.Contains('DriveInfo]::new')) 'journal state enforces the ready local fixed NTFS filesystem support boundary'
 Assert-GfxJournal ($module.Contains('Base64 is non-canonical') -and $module.Contains('Journal sequence must be an integer.') -and $module.Contains('Checkpoint sequence must be an integer.')) 'journal/checkpoint consumers reject noncanonical Base64 and string-coerced sequence numbers'
 $schemaRoot=Join-Path $root 'Schemas\DevAgent'
 $journalBodySchema=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $schemaRoot 'GfxTaskJournalRecordBody.v1.schema.json'))) -ErrorAction Stop
