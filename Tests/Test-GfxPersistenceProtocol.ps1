@@ -133,9 +133,8 @@ function Invoke-GfxC5NativeFlushFailure {
  $lastErrorPointer=[Runtime.InteropServices.NativeLibrary]::GetExport($kernel32,'GetLastError')
  $flushNative=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($flushPointer,[Func[IntPtr,int]])
  $getLastErrorNative=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($lastErrorPointer,[Func[uint32]])
- # File.OpenHandle requests GENERIC_READ only. The explicit RandomAccess
- # flush call below reaches the OS with this handle; FlushFileBuffers requires
- # GENERIC_WRITE and must return ERROR_ACCESS_DENIED (5).
+ # File.OpenHandle requests GENERIC_READ only. The test invokes the exported
+ # kernel32 FlushFileBuffers function directly on the same native handle.
  $flushFactory={
   param([string]$Path)
   $handle=[IO.File]::OpenHandle($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
