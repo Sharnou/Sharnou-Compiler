@@ -236,7 +236,7 @@ try{
    if(-not $process.Start()){throw 'Could not start mountvol for the volume identity probe.'}
    $stdoutTask=$process.StandardOutput.ReadToEndAsync();$stderrTask=$process.StandardError.ReadToEndAsync()
    if(-not $process.WaitForExit(30000)){$process.Kill($true);$null=$process.WaitForExit(5000);throw 'mountvol volume identity probe timed out.'}
-   $stdout=$stdoutTask.GetAwaiter().GetResult();$stderr=$process.StandardError.ReadToEnd()
+   $stdout=$stdoutTask.GetAwaiter().GetResult();$stderr=$stderrTask.GetAwaiter().GetResult()
    if($process.ExitCode -ne 0){throw "mountvol volume identity probe failed: exit=$($process.ExitCode); stdout=<$stdout>; stderr=<$stderr>"}
    $match=[regex]::Match($stdout,'(?im)^\s*(?<id>\\\\\?\\Volume\{[0-9a-f-]+\}\\)\s* $eventStore=$events;$evidenceStore=$observation;$fileProbeClosure=$fileProbe;$volumeProbeClosure=$volumeProbe
  $observer={
