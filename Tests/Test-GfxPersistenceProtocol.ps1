@@ -122,9 +122,9 @@ function Invoke-GfxC5NativeFlushFailure {
  $idempotencyKey="test/dga03c5/native/"+$CaseName
  $before=Get-GfxTaskJournalStatus -StateDirectory $StateDirectory
  $observation=[hashtable]::Synchronized(@{beforeFlushSeen=$false;factorySeen=$false;streamCanWrite=$false})
- # File.OpenHandle requests GENERIC_READ only. FileStream is then deliberately
- # exposed as writable; Flush(true) must reach the OS, where FlushFileBuffers
- # requires GENERIC_WRITE and returns ERROR_ACCESS_DENIED (5).
+ # File.OpenHandle requests GENERIC_READ only. The explicit RandomAccess
+ # flush call below reaches the OS with this handle; FlushFileBuffers requires
+ # GENERIC_WRITE and must return ERROR_ACCESS_DENIED (5).
  $flushFactory={
   param([string]$Path)
   $handle=[IO.File]::OpenHandle($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
