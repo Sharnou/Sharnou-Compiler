@@ -92,6 +92,7 @@ try{
  $status=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
  Assert-GfxJournal ($status.tasks[0].state -eq 'COMPLETED' -and $status.integrity -eq 'PASS') 'replay reconstructs completed state'
  Assert-GfxJournal ($status.artifactCount -eq ($status.taskCount+1) -and $status.orphanArtifactHashes.Count -eq 0 -and $status.artifactByteTotal -gt 0) 'recovery inventory accounts for every committed input/output artifact with no orphan blobs'
+ Assert-GfxJournal ($status.storageRecoveryState -ceq 'CLEAN' -and $status.incompleteArtifactHashes.Count -eq 0 -and $status.abandonedTemporaryFiles -eq 0) 'completed journal has a clean artifact/checkpoint recovery inventory'
  Assert-GfxJournal ($status.tasks[0].outputArtifactRef -ceq $outputRef -and $status.tasks[0].outputSha256 -ceq $outputSha -and $status.tasks[0].outputByteLength -eq $outputLength -and $status.tasks[0].outputSchemaVersion -ceq 'sharnou.devagent.task-output/1') 'replayed completion retains immutable output reference, digest, length and schema version'
  $outputArtifact=Get-GfxTaskArtifact -StateDirectory $script:JournalRootPath -TaskId $taskId -Boundary Output
  Assert-GfxJournal ($outputArtifact.sha256 -ceq $outputSha -and $outputArtifact.byteLength -eq $outputLength -and (Get-GfxTestSha256 $outputArtifact.bytes) -ceq $outputSha) 'output resolver returns actual bytes and independently verified digest/length'
@@ -265,6 +266,39 @@ try{
   $deepAfter=Get-GfxTaskJournalStatus -StateDirectory $deepRoot
   $deepCheckpointFiles=@(Get-ChildItem -LiteralPath (Join-Path $deepRoot 'checkpoints') -Filter '*.checkpoint.json' -File)
   Assert-GfxJournal ($deepAfter.recordCount -eq $deepBefore.recordCount -and $deepCheckpointFiles.Count -eq 0) 'rejected over-depth checkpoint creates no journal record or partial checkpoint output'
+ 
+ $partialArtifactRoot=Join-Path $script:TestRoot 'partial-artifact-state'
+ $null=Initialize-GfxTaskJournal -StateDirectory $partialArtifactRoot
+ $partialBytes=[System.Text.Encoding]::UTF8.GetBytes('crash-between-blob-and-descriptor')
+ $partialHash=Get-GfxTestSha256 $partialBytes
+ $partialBlobPath=Join-Path (Join-Path $partialArtifactRoot 'artifacts') ($partialHash+'.blob')
+ Write-GfxTestBytes $partialBlobPath $partialBytes
+ $partialStatus=Get-GfxTaskJournalStatus -StateDirectory $partialArtifactRoot
+ Assert-GfxJournal ($partialStatus.storageRecoveryState -ceq 'INCOMPLETE_ARTIFACT_PAIR' -and $partialStatus.incompleteArtifactHashes -contains $partialHash) 'recovery identifies a blob persisted without its descriptor'
+ Assert-GfxJournal ($partialStatus.orphanArtifactHashes -contains $partialHash -and $partialStatus.integrity -ceq 'PASS') 'orphan artifact is reported separately from the verified journal hash-chain integrity'
+
+ $descriptorOnlyRoot=Join-Path $script:TestRoot 'descriptor-only-artifact-state'
+ $null=Initialize-GfxTaskJournal -StateDirectory $descriptorOnlyRoot
+ $descriptorOnlyBytes=[System.Text.Encoding]::UTF8.GetBytes('crash-before-blob-commit')
+ $descriptorOnlyHash=Get-GfxTestSha256 $descriptorOnlyBytes
+ $descriptorOnly=[pscustomobject][ordered]@{schemaVersion='sharnou.devagent.artifact-descriptor/1';sha256=$descriptorOnlyHash;byteLength=$descriptorOnlyBytes.Length;artifactSchemaVersion='sharnou.devagent.task-input/1';createdAtUtc=[DateTime]::UtcNow.ToString('o',[Globalization.CultureInfo]::InvariantCulture)}
+ $descriptorOnlyPath=Join-Path (Join-Path $descriptorOnlyRoot 'artifacts') ($descriptorOnlyHash+'.json')
+ [IO.File]::WriteAllText($descriptorOnlyPath,(ConvertTo-Json -InputObject $descriptorOnly -Compress),(New-Object System.Text.UTF8Encoding($false)))
+ $descriptorOnlyStatus=Get-GfxTaskJournalStatus -StateDirectory $descriptorOnlyRoot
+ Assert-GfxJournal ($descriptorOnlyStatus.storageRecoveryState -ceq 'INCOMPLETE_ARTIFACT_PAIR' -and $descriptorOnlyStatus.orphanArtifactDescriptorHashes -contains $descriptorOnlyHash) 'recovery identifies a descriptor persisted without its blob'
+
+ $pendingArtifactRoot=Join-Path $script:TestRoot 'pending-artifact-temp-state'
+ $null=Initialize-GfxTaskJournal -StateDirectory $pendingArtifactRoot
+ $pendingPath=Join-Path (Join-Path $pendingArtifactRoot 'artifacts') '.pending-crash-cut.tmp'
+ [IO.File]::WriteAllBytes($pendingPath,[byte[]]@([byte]1,[byte]2,[byte]3))
+ $pendingStatus=Get-GfxTaskJournalStatus -StateDirectory $pendingArtifactRoot
+ Assert-GfxJournal ($pendingStatus.storageRecoveryState -ceq 'ABANDONED_TEMPORARIES' -and $pendingStatus.abandonedTemporaryFiles -eq 1) 'recovery reports abandoned temporary artifact output without deleting evidence'
+
+ $orphanCheckpointRoot=Join-Path $script:TestRoot 'orphan-checkpoint-state'
+ $null=Initialize-GfxTaskJournal -StateDirectory $orphanCheckpointRoot
+ [IO.File]::WriteAllText((Join-Path (Join-Path $orphanCheckpointRoot 'checkpoints') 't00000000000000000000000000000000.000001.checkpoint.json'),'orphan')
+ $orphanCheckpointStatus=Get-GfxTaskJournalStatus -StateDirectory $orphanCheckpointRoot
+ Assert-GfxJournal ($orphanCheckpointStatus.storageRecoveryState -ceq 'ORPHANED_DATA' -and $orphanCheckpointStatus.orphanCheckpointFiles.Count -eq 1) 'recovery reports checkpoint file not referenced by committed journal event'
 }finally{if(Test-Path -LiteralPath $script:TestRoot){Remove-Item -LiteralPath $script:TestRoot -Recurse -Force}}
 $module=[IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\GfxTaskJournal.psm1'))
 Assert-GfxJournal (-not($module -match '(?i)Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-RestMethod|cmd\.exe|powershell\.exe|ProcessStartInfo')) 'module has no process/shell/network execution path'
