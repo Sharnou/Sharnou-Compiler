@@ -185,13 +185,19 @@ function Invoke-GfxC5NativeFlushFailure {
     }
     $observation.nativeFlushReturned=$true
    }catch{
-    $nativeException=$_.Exception
-    $nativeHresultBytes=[BitConverter]::GetBytes([int]$nativeException.HResult)
-    $nativeHresult=[BitConverter]::ToUInt32($nativeHresultBytes,0)
-    $observation.nativeFlushFailed=$true
-    $observation.nativeFlushException=$nativeException.GetType().FullName
-    $observation.nativeFlushHresult='0x{0:X8}' -f $nativeHresult
-    $observation.nativeFlushWin32=[int]($nativeHresult -band [uint32]65535)
+    # A Win32Exception created from an explicit GetLastError value carries the
+    # default managed Exception.HResult, not HRESULT_FROM_WIN32. Preserve the
+    # native BOOL/GetLastError values captured above; only derive diagnostics
+    # from an exception when the native API did not already report a failure.
+    if(-not $observation.nativeFlushFailed){
+     $nativeException=$_.Exception
+     $nativeHresultBytes=[BitConverter]::GetBytes([int]$nativeException.HResult)
+     $nativeHresult=[BitConverter]::ToUInt32($nativeHresultBytes,0)
+     $observation.nativeFlushFailed=$true
+     $observation.nativeFlushException=$nativeException.GetType().FullName
+     $observation.nativeFlushHresult='0x{0:X8}' -f $nativeHresult
+     $observation.nativeFlushWin32=[int]($nativeHresult -band [uint32]65535)
+    }
     throw
    }
   }
