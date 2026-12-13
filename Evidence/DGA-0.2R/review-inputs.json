@@ -3,8 +3,8 @@
   "reviewId": "DGA-0.2R",
   "repository": "Sharnou/Sharnou-Compiler",
   "pullRequest": 230,
-  "targetHeadSha": "fcd00f018b4d78fc43a619bd8e681d650b268e4c",
-  "baseSha": "748f64a09eb205ec1fb2d269c068c25abf343b24",
+  "targetHeadSha": "a26d533f02f7f041455562eb12ed6a4fe02e5ac6",
+  "baseSha": "4c9374764e9d410d9f0996061cc3d54eb75862a4",
   "gfxSourceHeadSha": "9db82798bd3e4f97f16cbfa74baee85687932ce1",
   "expectedChangedFiles": [
     ".github/workflows/devagent-ecosystem-campaign-validation.yml",
@@ -20,11 +20,11 @@
   "sourceBlobs": [
     {
       "path": ".github/workflows/devagent-ecosystem-campaign-validation.yml",
-      "gitBlobSha1": "60c9236159d6d3141fa94c2ccd41efadb6fff16a"
+      "gitBlobSha1": "669a64dcc5f930f123a0845670177eb998e42493"
     },
     {
       "path": "Docs/ECOSYSTEM-CAMPAIGN-VALIDATION.md",
-      "gitBlobSha1": "1190d6eacf5f03ace6f507188e1c849a025a2050"
+      "gitBlobSha1": "02d5b1f70f5431169b400025eaa038a5d29aae1f"
     },
     {
       "path": "Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json",
@@ -55,20 +55,22 @@
       "gitBlobSha1": "c055e75abf39e4a6f91b2bd999a7e3513037eb54"
     }
   ],
-  "workflowRunId": 49002617212,
-  "workflowEvent": "push",
-  "artifactId": 16628816964,
-  "artifactZipName": "DGA-0.2-exact-head-run-49002617212.zip",
-  "artifactSha256": "00ef63aaadebcda33ae54709ccd2a38af897835b0ebebe2c20585c1535275855",
+  "workflowRunId": 49095004502,
+  "workflowEvent": "pull_request",
+  "artifactId": 16667304916,
+  "artifactZipName": "DGA-0.2-current-parent-exact-head-run-49095004502.zip",
+  "artifactSha256": "9b3a0d9622ddda33a351b6fedc65212c33ebe13cb676d4d144a1c2209a8aeaab",
   "testPassed": 167,
   "testFailed": 0,
   "artifactMembers": {
-    "DGA-0.2-TestSummary.json": "09b9c8bca75db08c03cd0ac1969f56d2ae03d64b50700fa00ff6e53f652a2d44",
+    "DGA-0.2-TestSummary.json": "0b5d461cdac7a1a2aa87752486658e17fe1b76be305d4d80627ebf696f29a6e2",
     "DGA-0.2-TestEvidenceBundle.json": "d70b7626bcf8e4dbfc2d63ed0988ba0c8f964d0cefbf4fd55170e84dba79775d",
-    "DGA-0.2-CampaignReport.json": "5b7caddd3eff9e42d424450392f91e601d27c3f94d601e8ec239bc84db5a00f2"
+    "DGA-0.2-CampaignReport.json": "5b7caddd3eff9e42d424450392f91e601d27c3f94d601e8ec239bc84dba5a00f2"
   },
-  "artifactByteRetrieval": "Downloaded through GitHub Actions artifact endpoint and staged as exact ZIP bytes for isolated hash verification.",
-  "fullJsonSchemaMetaExecution": "NOT_RUN",
-  "liveGfxRefetch": "NOT_RUN",
-  "ownerDisposition": "PENDING_NOT_INFERRED"
+  "artifactByteRetrieval": "Current-parent exact-head PR-event run 49095004502; actual ZIP bytes re-downloaded by the isolated DGA-0.2R workflow, SHA-256 rechecked, and members compared to this manifest.",
+  "fullJsonSchemaMetaExecution": "NOT_RUN_OUTSIDE_ACCEPTANCE_SCOPE_FAIL_CLOSED_SUBSET_REVIEWED",
+  "liveGfxRefetch": "SEPARATE_EXACT_COMMIT_CHECKOUT_AND_RAW_BLOB_REHASH_REQUIRED",
+  "ownerDisposition": "PENDING_NOT_INFERRED",
+  "gfxManifestGitBlobSha1": "0797f2923ef2daf51d2ee6339111ab2ece7bf381",
+  "gfxSchemaGitBlobSha1": "fd2bf0dfd47383dde6751ca4dfa35131e28331fa"
 }
