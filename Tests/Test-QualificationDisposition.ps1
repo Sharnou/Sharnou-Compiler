@@ -113,6 +113,19 @@ $record.scope.wholeUnitExclusion=[ordered]@{
 }
 Assert-SqsOutcome $record 'EXCLUDE' 'proven duplicate points to canonical issue' | Out-Null
 
+$excludeWithMetaFailure=Copy-SqsRecord $record
+$excludeWithMetaFailure.metaVerification.verdict='FAIL'
+Assert-SqsOutcome $excludeWithMetaFailure 'REVISE' 'EXCLUDE cannot bypass a failed in-scope decision verifier' | Out-Null
+$excludeWithMetaUnknown=Copy-SqsRecord $record
+$excludeWithMetaUnknown.metaVerification.verdict='UNKNOWN'
+Assert-SqsOutcome $excludeWithMetaUnknown 'DEFER' 'EXCLUDE waits when verifier qualification is unknown' | Out-Null
+$excludeWithPackageFailure=Copy-SqsRecord $record
+$excludeWithPackageFailure.evidencePackage.status='FAILED'
+Assert-SqsOutcome $excludeWithPackageFailure 'REVISE' 'EXCLUDE cannot bypass evidence archive corruption' | Out-Null
+$excludeWithReviewUnknown=Copy-SqsRecord $record
+$excludeWithReviewUnknown.independentReview.status='UNKNOWN'
+Assert-SqsOutcome $excludeWithReviewUnknown 'DEFER' 'EXCLUDE waits for independent review evidence' | Out-Null
+
 $record=Copy-SqsRecord $record
 $record.scope.wholeUnitExclusion.proven=$false
 $record.scope.wholeUnitExclusion.reasonCode='NONE'

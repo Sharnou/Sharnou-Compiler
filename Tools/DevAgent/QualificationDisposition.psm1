@@ -387,7 +387,16 @@ function Resolve-SharnouQualificationDisposition {
 
     $scopeReady = ($frozen -and $requirementSetComplete -and ($inScopeMandatoryCount -eq $expectedMandatoryCount))
     $allCriteriaNotApplicable = ($criteria.Count -gt 0 -and $notApplicableIds.Count -eq $criteria.Count)
-    if ($scopeReady -and $allCriteriaNotApplicable -and $exclusionProven -and $inScopeMandatoryFail.Count -eq 0 -and $inScopeMandatoryUnknown.Count -eq 0) {
+    # Whole-unit EXCLUDE still requires a qualified decision/evidence path. Do not let an out-of-scope
+    # label bypass an unqualified verifier, corrupt evidence archive or adverse independent review.
+    $exclusionVerificationReady = (
+        $metaVerdict -ceq 'PASS' -and $metaTrusted -and $metaComplete -and
+        $packageStatus -ceq 'VERIFIED' -and $packageTrusted -and
+        $criticalDiscrepancies -eq 0 -and
+        $reviewStatus -ceq 'ACCEPTED' -and $reviewTrusted
+    )
+    if ($scopeReady -and $allCriteriaNotApplicable -and $exclusionProven -and $exclusionVerificationReady -and
+        $inScopeMandatoryFail.Count -eq 0 -and $inScopeMandatoryUnknown.Count -eq 0) {
         $digestInput = ConvertTo-SharnouCanonicalJson $QualificationRecord
         $sha = [System.Security.Cryptography.SHA256]::Create()
         try { $inputDigest = ([BitConverter]::ToString($sha.ComputeHash([System.Text.UTF8Encoding]::new($false).GetBytes($digestInput)))).Replace('-','').ToLowerInvariant() }
