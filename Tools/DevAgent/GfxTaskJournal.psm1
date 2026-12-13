@@ -26,8 +26,10 @@ function Assert-GfxUniqueJsonElement {
  if($Depth -gt 12){throw "JSON nesting exceeds the supported depth at $Path."}
  if($Element.ValueKind -eq [System.Text.Json.JsonValueKind]::Object){
   $seen=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+  $seenIgnoreCase=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
   foreach($property in $Element.EnumerateObject()){
    if(-not $seen.Add($property.Name)){throw "Duplicate JSON property '$($property.Name)' at $Path."}
+   if(-not $seenIgnoreCase.Add($property.Name)){throw "Case-colliding JSON property '$($property.Name)' at $Path."}
    Assert-GfxUniqueJsonElement $property.Value ($Depth+1) ($Path+'.'+$property.Name)
   }
  }
