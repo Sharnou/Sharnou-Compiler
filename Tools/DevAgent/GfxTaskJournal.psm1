@@ -159,6 +159,7 @@ function Get-GfxCheckpointFile {
  $state=ConvertFrom-GfxStrictJsonText -Text $stateText -MaximumBytes 262144
  Assert-GfxObject $state @('schemaVersion','state') 'checkpoint state envelope'
  if($state.schemaVersion -cne $body.stateSchemaVersion -or $null -eq $state.state -or $state.state -is [string] -or $state.state -is [System.Array] -or $state.state.GetType().IsValueType){throw 'Checkpoint state envelope/schema is invalid.'}
+ if(Test-GfxSensitiveNames $state.state){throw 'Checkpoint state contains a prohibited credential/secret property name.'}
  return [pscustomobject][ordered]@{fileName=$expected;checkpointSha256=[string]$outer.checkpointSha256;stateSha256=[string]$body.stateSha256;stateSchemaVersion=[string]$state.schemaVersion;previousCheckpointSha256=[string]$body.previousCheckpointSha256;checkpointSequence=$Sequence;state=$state.state}
 }
 
