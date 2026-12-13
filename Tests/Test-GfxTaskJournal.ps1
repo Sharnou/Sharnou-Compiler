@@ -10,7 +10,7 @@ $script:JournalRootPath=Join-Path $script:TestRoot 'state'
 function Assert-GfxJournal{param([bool]$Condition,[string]$Name);if($Condition){$script:Passed++;Write-Host "PASS: $Name"}else{$script:Failed++;Write-Host "FAIL: $Name"}}
 function Assert-GfxThrows{param([scriptblock]$Action,[string]$Name);$threw=$false;try{&$Action}catch{$threw=$true};Assert-GfxJournal $threw $Name}
 function Copy-GfxJournal{param($Value);return (ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject $Value -Depth 20))}
-function New-GfxTestTask{return (New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 ('1'*64) -ScopeSha256 ('2'*64) -IdempotencyKey 'test/dga03/main-task')}
+function New-GfxTestTask{return (New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 ('1'*64) -InputArtifactRef ('sharnou-artifact://sha256/'+('1'*64)) -InputByteLength 12 -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('2'*64) -IdempotencyKey 'test/dga03/main-task')}
 function Get-GfxTestSha256 {
  param([byte[]]$Bytes)
  $sha=[Security.Cryptography.SHA256]::Create()
@@ -36,7 +36,7 @@ try{
  $same=New-GfxTestTask
  Assert-GfxJournal ($same.status -eq 'DUPLICATE_NOOP' -and $same.taskId -eq $taskId) 'replayed task planning is idempotent'
  Assert-GfxJournal ((Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath).taskCount -eq 1) 'duplicate planning creates no duplicate task'
- Assert-GfxThrows {New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 ('3'*64) -ScopeSha256 ('2'*64) -IdempotencyKey 'test/dga03/main-task'} 'conflicting idempotency reuse rejected'
+ Assert-GfxThrows {New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 ('3'*64) -InputArtifactRef ('sharnou-artifact://sha256/'+('3'*64)) -InputByteLength 12 -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('2'*64) -IdempotencyKey 'test/dga03/main-task'} 'conflicting idempotency reuse rejected'
  $start=Start-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -SessionId 'worker-session-01'
  Assert-GfxJournal ($start.status -eq 'APPENDED') 'starts planned task'
  $startAgain=Start-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -SessionId 'worker-session-01'
@@ -61,27 +61,32 @@ try{
  Assert-GfxJournal ($cp2.status -eq 'APPENDED' -and $cp2.checkpointSequence -eq 2) 'extends the checkpoint predecessor chain with sequence two'
  $loaded2=Get-GfxTaskCheckpoint -StateDirectory $script:JournalRootPath -TaskId $taskId
  Assert-GfxJournal ($loaded2.state.phase -eq 'resumed' -and $loaded2.previousCheckpointSha256 -eq $cp.checkpointSha256) 'verifies checkpoint predecessor and restores latest checkpoint'
- $complete=Complete-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -OutputSha256 ('4'*64)
+  $completeBefore=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
+  Assert-GfxThrows {Complete-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -OutputSha256 ('4'*64) -OutputArtifactRef ('sharnou-artifact://sha256/'+('5'*64)) -OutputByteLength 42 -OutputSchemaVersion 'sharnou.devagent.task-output/1'} 'output artifact reference must bind to its content digest'
+  $completeAfterInvalid=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
+  Assert-GfxJournal ($completeAfterInvalid.recordCount -eq $completeBefore.recordCount) 'rejected output binding creates no completion event'
+  $complete=Complete-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -OutputSha256 ('4'*64) -OutputArtifactRef ('sharnou-artifact://sha256/'+('4'*64)) -OutputByteLength 42 -OutputSchemaVersion 'sharnou.devagent.task-output/1')
  Assert-GfxJournal ($complete.status -eq 'APPENDED') 'completes task with output digest'
  $status=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
  Assert-GfxJournal ($status.tasks[0].state -eq 'COMPLETED' -and $status.integrity -eq 'PASS') 'replay reconstructs completed state'
+  Assert-GfxJournal ($status.tasks[0].outputArtifactRef -ceq ('sharnou-artifact://sha256/'+('4'*64)) -and $status.tasks[0].outputByteLength -eq 42 -and $status.tasks[0].outputSchemaVersion -ceq 'sharnou.devagent.task-output/1') 'replayed completion retains immutable output reference, length and schema version'
  Assert-GfxThrows {Start-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -SessionId 'worker-session-03'} 'terminal task cannot restart'
- $second=New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-A.1' -TaskKind 'validation' -InputSha256 ('5'*64) -ScopeSha256 ('6'*64) -IdempotencyKey 'test/dga03/second-task'
+ $second=New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-A.1' -TaskKind 'validation' -InputSha256 ('5'*64) -InputArtifactRef ('sharnou-artifact://sha256/'+('5'*64)) -InputByteLength 12 -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('6'*64) -IdempotencyKey 'test/dga03/second-task'
  $null=Start-GfxTask -StateDirectory $script:JournalRootPath -TaskId $second.taskId -SessionId 'worker-session-04'
  $null=Fail-GfxTask -StateDirectory $script:JournalRootPath -TaskId $second.taskId -FailureCode 'VALIDATION_FAILED' -Retryable $true
  $failedStatus=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
  $failedTask=@($failedStatus.tasks|Where-Object{$_.taskId -eq $second.taskId})[0]
  Assert-GfxJournal ($failedTask.state -eq 'FAILED') 'records bounded task failure'
- $noCheckpoint=New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-0.5' -TaskKind 'implementation' -InputSha256 ('d'*64) -ScopeSha256 ('e'*64) -IdempotencyKey 'test/dga03/no-checkpoint'
+ $noCheckpoint=New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-0.5' -TaskKind 'implementation' -InputSha256 ('d'*64) -InputArtifactRef ('sharnou-artifact://sha256/'+('d'*64)) -InputByteLength 12 -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('e'*64) -IdempotencyKey 'test/dga03/no-checkpoint'
  $null=Start-GfxTask -StateDirectory $script:JournalRootPath -TaskId $noCheckpoint.taskId -SessionId 'no-checkpoint-session'
  $null=Recover-GfxTaskJournal -StateDirectory $script:JournalRootPath
  Assert-GfxThrows {Resume-GfxTask -StateDirectory $script:JournalRootPath -TaskId $noCheckpoint.taskId -SessionId 'must-not-resume'} 'requires a committed durable checkpoint before resume'
- $third=New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-A.2' -TaskKind 'research' -InputSha256 ('7'*64) -ScopeSha256 ('8'*64) -IdempotencyKey 'test/dga03/third-task'
+ $third=New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-A.2' -TaskKind 'research' -InputSha256 ('7'*64) -InputArtifactRef ('sharnou-artifact://sha256/'+('7'*64)) -InputByteLength 12 -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('8'*64) -IdempotencyKey 'test/dga03/third-task'
  $null=Cancel-GfxTask -StateDirectory $script:JournalRootPath -TaskId $third.taskId -ReasonCode 'OWNER_REQUEST'
  $cancelStatus=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
  $cancelled=@($cancelStatus.tasks|Where-Object{$_.taskId -eq $third.taskId})[0]
  Assert-GfxJournal ($cancelled.state -eq 'CANCELLED') 'records explicit cancellation'
- $fourth=New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-A.3' -TaskKind 'design' -InputSha256 ('9'*64) -ScopeSha256 ('a'*64) -IdempotencyKey 'test/dga03/fourth-task'
+ $fourth=New-GfxPlannedTask -StateDirectory $script:JournalRootPath -MilestoneId 'GFX-A.3' -TaskKind 'design' -InputSha256 ('9'*64) -InputArtifactRef ('sharnou-artifact://sha256/'+('9'*64)) -InputByteLength 12 -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('a'*64) -IdempotencyKey 'test/dga03/fourth-task'
  $null=Start-GfxTask -StateDirectory $script:JournalRootPath -TaskId $fourth.taskId -SessionId 'worker-session-05'
  $null=Save-GfxTaskCheckpoint -StateDirectory $script:JournalRootPath -TaskId $fourth.taskId -CheckpointState ([pscustomobject]@{step='tamper-test'})
  $cpPath=Join-Path (Join-Path $script:JournalRootPath 'checkpoints') ($fourth.taskId+'.000001.checkpoint.json')
@@ -92,7 +97,7 @@ try{
 
  $gapRoot=Join-Path $script:TestRoot 'gap-state'
  $null=Initialize-GfxTaskJournal -StateDirectory $gapRoot
- $gapTask=New-GfxPlannedTask -StateDirectory $gapRoot -MilestoneId 'GFX-0.4' -TaskKind 'design' -InputSha256 ('b'*64) -ScopeSha256 ('c'*64) -IdempotencyKey 'test/dga03/gap-task'
+ $gapTask=New-GfxPlannedTask -StateDirectory $gapRoot -MilestoneId 'GFX-0.4' -TaskKind 'design' -InputSha256 ('b'*64) -InputArtifactRef ('sharnou-artifact://sha256/'+('b'*64)) -InputByteLength 12 -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('c'*64) -IdempotencyKey 'test/dga03/gap-task'
  $null=Start-GfxTask -StateDirectory $gapRoot -TaskId $gapTask.taskId -SessionId 'gap-session'
  $gapRecords=@(Get-ChildItem -LiteralPath (Join-Path $gapRoot 'journal') -Filter '*.json' -File | Sort-Object Name)
  Remove-Item -LiteralPath $gapRecords[1].FullName -Force
@@ -174,7 +179,7 @@ try{
 
   $deepRoot=Join-Path $script:TestRoot 'deep-checkpoint-state'
   $null=Initialize-GfxTaskJournal -StateDirectory $deepRoot
-  $deepTask=New-GfxPlannedTask -StateDirectory $deepRoot -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 ('c'*64) -ScopeSha256 ('d'*64) -IdempotencyKey 'test/dga03/deep-state'
+  $deepTask=New-GfxPlannedTask -StateDirectory $deepRoot -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 ('c'*64) -InputArtifactRef ('sharnou-artifact://sha256/'+('c'*64)) -InputByteLength 12 -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('d'*64) -IdempotencyKey 'test/dga03/deep-state'
   $null=Start-GfxTask -StateDirectory $deepRoot -TaskId $deepTask.taskId -SessionId 'deep-state-session'
   $deepValue=[pscustomobject]@{apiToken='must-not-be-hidden'}
   for($depth=0;$depth -lt 15;$depth++){$deepValue=[pscustomobject]@{child=$deepValue}}
