@@ -12,6 +12,7 @@ $script:GfxMaxArtifactStoreBytes=1073741824
 $script:GfxArtifactDescriptorSchema='sharnou.devagent.artifact-descriptor/1'
 $script:GfxCheckpointStateSchema='sharnou.devagent.gfx-checkpoint-state/1'
 $script:GfxUtf8=New-Object System.Text.UTF8Encoding($false,$true)
+$script:GfxPersistenceTestHook=$null
 
 function Get-GfxNames { param($Object) if($null -eq $Object){return @()};return @($Object.PSObject.Properties|ForEach-Object{[string]$_.Name}) }
 function Assert-GfxObject {
@@ -125,14 +126,15 @@ function Write-GfxArtifactUnlocked {
   if(($existingItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw "$Boundary artifact destination is a reparse point."}
   $existingBytes=[IO.File]::ReadAllBytes($artifactPaths.blob)
   if($existingBytes.Length -ne $Bytes.Length -or (Get-GfxSha256 $existingBytes) -cne $ExpectedSha256){throw "$Boundary content-addressed artifact collision/corruption."}
- } else {Write-GfxImmutableFile $artifactPaths.blob $Bytes}
+ } else {Write-GfxImmutableFile $artifactPaths.blob $Bytes 'artifact-blob'}
  if(Test-Path -LiteralPath $artifactPaths.descriptor -PathType Leaf){
   $existingDescriptor=Read-GfxJsonFile $artifactPaths.descriptor 16384
   Assert-GfxObject $existingDescriptor @('schemaVersion','sha256','byteLength','artifactSchemaVersion','createdAtUtc') 'artifact descriptor'
   if($existingDescriptor.schemaVersion -cne $script:GfxArtifactDescriptorSchema -or $existingDescriptor.sha256 -cne $ExpectedSha256 -or [long]$existingDescriptor.byteLength -ne $ExpectedByteLength -or $existingDescriptor.artifactSchemaVersion -cne $SchemaVersion){throw "$Boundary artifact descriptor conflicts with the requested content."}
  } else {
   $descriptor=[pscustomobject][ordered]@{schemaVersion=$script:GfxArtifactDescriptorSchema;sha256=$ExpectedSha256;byteLength=$ExpectedByteLength;artifactSchemaVersion=$SchemaVersion;createdAtUtc=[DateTime]::UtcNow.ToString('o',[Globalization.CultureInfo]::InvariantCulture)}
-  Write-GfxImmutableFile $artifactPaths.descriptor (ConvertTo-GfxBytes (ConvertTo-GfxJson $descriptor 4))
+  Write-GfxImmutableFile $artifactPaths.descriptor (ConvertTo-GfxBytes (ConvertTo-GfxJson $descriptor 4)) 'artifact-descriptor'
+  Invoke-GfxPersistenceTestHook 'artifact-descriptor:committed' $artifactPaths.descriptor $ExpectedByteLength
  }
  return (Resolve-GfxArtifactUnlocked $Paths $reference $ExpectedSha256 $ExpectedByteLength $SchemaVersion $Boundary)
 }
@@ -206,10 +208,32 @@ function Enter-GfxLock {
  try{try{$acquired=$mutex.WaitOne(15000)}catch [System.Threading.AbandonedMutexException]{$acquired=$true};if(-not $acquired){throw 'Timed out waiting for the task journal lock.'};return $mutex}catch{$mutex.Dispose();throw}
 }
 function Exit-GfxLock { param([System.Threading.Mutex]$Mutex) if($null -ne $Mutex){try{$Mutex.ReleaseMutex()}finally{$Mutex.Dispose()}} }
+function Invoke-GfxPersistenceTestHook {
+ param([string]$Stage,[string]$Path,[long]$BytesWritten)
+ $hook=$script:GfxPersistenceTestHook
+ if($null -ne $hook){$null=& $hook $Stage $Path $BytesWritten}
+}
 function Write-GfxImmutableFile {
- param([string]$Path,[byte[]]$Bytes)
+ [CmdletBinding()]
+ param([string]$Path,[byte[]]$Bytes,[ValidateSet('artifact-blob','artifact-descriptor','journal-event','checkpoint')][string]$Boundary)
  $dir=[IO.Path]::GetDirectoryName($Path);$temp=[IO.Path]::Combine($dir,('.pending-'+[Guid]::NewGuid().ToString('N')+'.tmp'));$stream=$null
- try{$stream=[IO.File]::Open($temp,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None);$stream.Write($Bytes,0,$Bytes.Length);$stream.Flush($true);$stream.Dispose();$stream=$null;[IO.File]::Move($temp,$Path)}
+ try{
+  $stream=[IO.File]::Open($temp,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+  Invoke-GfxPersistenceTestHook ($Boundary+':temp-created') $temp 0
+  if($Bytes.Length -gt 1){
+   $firstCount=[Math]::Max(1,[Math]::Min(65536,[int][Math]::Floor($Bytes.Length/2)))
+   $stream.Write($Bytes,0,$firstCount)
+   Invoke-GfxPersistenceTestHook ($Boundary+':partial-write') $temp $firstCount
+   $offset=$firstCount
+   while($offset -lt $Bytes.Length){$count=[Math]::Min(65536,($Bytes.Length-$offset));$stream.Write($Bytes,$offset,$count);$offset+=$count}
+  }elseif($Bytes.Length -eq 1){$stream.Write($Bytes,0,1)}
+  $stream.Flush($true)
+  Invoke-GfxPersistenceTestHook ($Boundary+':flushed') $temp $Bytes.Length
+  $stream.Dispose();$stream=$null
+  Invoke-GfxPersistenceTestHook ($Boundary+':closed') $temp $Bytes.Length
+  [IO.File]::Move($temp,$Path)
+  Invoke-GfxPersistenceTestHook ($Boundary+':renamed') $Path $Bytes.Length
+ }
  catch{if($null -ne $stream){$stream.Dispose()};if(Test-Path -LiteralPath $temp){try{[IO.File]::Delete($temp)}catch{}};throw}
 }
 function Read-GfxJsonFile {
@@ -384,8 +408,9 @@ function Add-GfxJournalRecordUnlocked {
  $outer=[pscustomobject][ordered]@{body=$bodyText;recordSha256=$hash};$bytes=ConvertTo-GfxBytes (ConvertTo-GfxJson $outer 4)
  if($bytes.Length -gt $script:GfxMaxRecordBytes){throw 'Serialized journal record exceeds size limit.'}
  $name='{0:D12}_{1}.json' -f [long]$body.sequence,$eventId
- Write-GfxImmutableFile ([IO.Path]::Combine($Store.paths.journal,$name)) $bytes
+ Write-GfxImmutableFile ([IO.Path]::Combine($Store.paths.journal,$name)) $bytes 'journal-event'
  $fresh=Read-GfxJournalUnlocked $Store.paths
+ Invoke-GfxPersistenceTestHook 'journal-event:commit-before-ack' ([IO.Path]::Combine($Store.paths.journal,$name)) $bytes.Length
  return [pscustomobject][ordered]@{status='APPENDED';sequence=[long]$body.sequence;eventId=$eventId;taskId=$TaskId;eventType=$EventType;recordSha256=$hash;store=$fresh}
 }
 function Resolve-GfxIdempotency {
@@ -496,7 +521,7 @@ function Save-GfxCheckpointUnlocked {
   $body=[pscustomobject][ordered]@{schemaVersion=$script:GfxCheckpointSchema;journalId=$Store.journalId;taskId=$TaskId;checkpointSequence=$n;createdAtUtc=[DateTime]::UtcNow.ToString('o',[Globalization.CultureInfo]::InvariantCulture);stateSchemaVersion=$script:GfxCheckpointStateSchema;previousCheckpointSha256=$previous;stateBase64=[Convert]::ToBase64String($stateBytes);stateSha256=$stateHash}
   $bodyText=ConvertTo-GfxJson $body 8;$checkpointHash=Get-GfxSha256 (ConvertTo-GfxBytes $bodyText);$outer=[pscustomobject][ordered]@{body=$bodyText;checkpointSha256=$checkpointHash};$bytes=ConvertTo-GfxBytes (ConvertTo-GfxJson $outer 4)
   if($bytes.Length -gt $script:GfxMaxCheckpointBytes){throw 'Checkpoint file exceeds size limit.'}
-  Write-GfxImmutableFile $path $bytes
+  Write-GfxImmutableFile $path $bytes 'checkpoint'
  }
  $payload=[pscustomobject][ordered]@{checkpointFileName=$fileName;checkpointSequence=$n;checkpointSha256=$checkpointHash;checkpointStateSha256=$stateHash;previousCheckpointSha256=$previous}
  $r=Add-GfxJournalRecordUnlocked $Store 'TaskCheckpointed' $TaskId $payload $key
