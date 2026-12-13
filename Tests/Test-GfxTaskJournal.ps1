@@ -381,6 +381,27 @@ $checkpointRetry=Save-GfxTaskCheckpoint -StateDirectory $checkpointCommitFailure
 $checkpointRetryStatus=Get-GfxTaskJournalStatus -StateDirectory $checkpointCommitFailureRoot
 Assert-GfxJournal ($checkpointRetry.status -eq 'APPENDED' -and $checkpointRetry.checkpointSequence -eq 1 -and $checkpointRetryStatus.recordCount -eq 4 -and $checkpointRetryStatus.tasks[0].checkpointSequence -eq 1 -and $checkpointRetryStatus.storageRecoveryState -ceq 'CLEAN') 'checkpoint retry verifies and commits the preserved immutable orphan exactly once'
 
+$outputCommitFailureRoot=Join-Path $script:TestRoot 'output-journal-commit-failure-state'
+$null=Initialize-GfxTaskJournal -StateDirectory $outputCommitFailureRoot
+$outputFailureTask=New-GfxTestTaskFor -StateDirectory $outputCommitFailureRoot -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -ScopeSha256 ('f'*64) -IdempotencyKey 'test/dga03/output-commit-failure'
+$null=Start-GfxTask -StateDirectory $outputCommitFailureRoot -TaskId $outputFailureTask.taskId -SessionId 'output-failure-worker'
+$outputFailureBytes=[System.Text.Encoding]::UTF8.GetBytes('output-event-commit-failure')
+$outputFailureSha=Get-GfxTestSha256 $outputFailureBytes
+$outputFailureRef='sharnou-artifact://sha256/'+$outputFailureSha
+$outputFailureLength=$outputFailureBytes.Length
+$outputFailureSchema='sharnou.devagent.task-output/1'
+$outputFailureKey='complete/'+$outputFailureTask.taskId+'/'+$outputFailureSha+'/'+$outputFailureRef+'/'+[string]$outputFailureLength+'/'+$outputFailureSchema
+$outputFailureEventId='e'+(Get-GfxTestSha256 ([System.Text.Encoding]::UTF8.GetBytes('event:'+$outputFailureKey))).Substring(0,32)
+$blockedOutputEventPath=Join-Path (Join-Path $outputCommitFailureRoot 'journal') ('000000000004_'+$outputFailureEventId+'.json')
+[void][IO.Directory]::CreateDirectory($blockedOutputEventPath)
+Assert-GfxThrows {Complete-GfxTask -StateDirectory $outputCommitFailureRoot -TaskId $outputFailureTask.taskId -OutputSha256 $outputFailureSha -OutputBytes $outputFailureBytes -OutputArtifactRef $outputFailureRef -OutputByteLength $outputFailureLength -OutputSchemaVersion $outputFailureSchema} 'output journal-event collision fails after actual output bytes are durably staged'
+$outputFailureStatus=Get-GfxTaskJournalStatus -StateDirectory $outputCommitFailureRoot
+Assert-GfxJournal ($outputFailureStatus.recordCount -eq 3 -and $outputFailureStatus.tasks[0].state -eq 'RUNNING' -and $outputFailureStatus.tasks[0].outputSha256 -eq $null -and $outputFailureStatus.storageRecoveryState -ceq 'ORPHANED_DATA' -and $outputFailureStatus.orphanArtifactHashes -contains $outputFailureSha) 'failed output event commit keeps task RUNNING and reports uncommitted output artifact as orphan'
+Remove-Item -LiteralPath $blockedOutputEventPath -Recurse -Force
+$outputFailureRetry=Complete-GfxTask -StateDirectory $outputCommitFailureRoot -TaskId $outputFailureTask.taskId -OutputSha256 $outputFailureSha -OutputBytes $outputFailureBytes -OutputArtifactRef $outputFailureRef -OutputByteLength $outputFailureLength -OutputSchemaVersion $outputFailureSchema
+$outputFailureRecovered=Get-GfxTaskJournalStatus -StateDirectory $outputCommitFailureRoot
+Assert-GfxJournal ($outputFailureRetry.status -eq 'APPENDED' -and $outputFailureRecovered.recordCount -eq 4 -and $outputFailureRecovered.tasks[0].state -eq 'COMPLETED' -and $outputFailureRecovered.orphanArtifactHashes.Count -eq 0 -and $outputFailureRecovered.storageRecoveryState -ceq 'CLEAN') 'retry commits the same verified output bytes exactly once and clears orphan status'
+
 $concurrencyRoot=Join-Path $script:TestRoot 'concurrent-writer-state'
  $null=Initialize-GfxTaskJournal -StateDirectory $concurrencyRoot
  $modulePath=Join-Path $root 'Tools\DevAgent\GfxTaskJournal.psm1'
