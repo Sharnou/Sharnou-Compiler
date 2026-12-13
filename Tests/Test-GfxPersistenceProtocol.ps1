@@ -121,7 +121,18 @@ function Invoke-GfxC5NativeFlushFailure {
  $inputSha=Get-GfxC2Sha256 $inputBytes
  $idempotencyKey="test/dga03c5/native/"+$CaseName
  $before=Get-GfxTaskJournalStatus -StateDirectory $StateDirectory
- $observation=[hashtable]::Synchronized(@{beforeFlushSeen=$false;factorySeen=$false;streamCanWrite=$false})
+ $observation=[hashtable]::Synchronized(@{
+  beforeFlushSeen=$false;factorySeen=$false;streamCanWrite=$false;flushHandle=$null
+  nativeFlushReturned=$false;nativeFlushFailed=$false;nativeFlushException=''
+  nativeFlushHresult='';nativeFlushWin32=-1;nativeFlushApiResult=-1
+ })
+ # Resolve the Windows API exports once for this fixture. A closed Func delegate
+ # binds the exact unmanaged signature without Add-Type or an external compiler.
+ $kernel32=[Runtime.InteropServices.NativeLibrary]::Load('kernel32.dll')
+ $flushPointer=[Runtime.InteropServices.NativeLibrary]::GetExport($kernel32,'FlushFileBuffers')
+ $lastErrorPointer=[Runtime.InteropServices.NativeLibrary]::GetExport($kernel32,'GetLastError')
+ $flushNative=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($flushPointer,[Func[IntPtr,int]])
+ $getLastErrorNative=[Runtime.InteropServices.Marshal]::GetDelegateForFunctionPointer($lastErrorPointer,[Func[uint32]])
  # File.OpenHandle requests GENERIC_READ only. The explicit RandomAccess
  # flush call below reaches the OS with this handle; FlushFileBuffers requires
  # GENERIC_WRITE and must return ERROR_ACCESS_DENIED (5).
@@ -145,10 +156,20 @@ function Invoke-GfxC5NativeFlushFailure {
   if($Stage -ceq 'artifact-blob:before-flush'){
    $observation.beforeFlushSeen=$true
    try{
-    # RandomAccess.FlushToDisk invokes the Windows FlushFileBuffers API even
-    # when the FileStream has no buffered writes. The handle is intentionally
-    # opened READ-only by the private factory, so Windows must reject the call.
-    [IO.RandomAccess]::FlushToDisk($observation.flushHandle)
+    # Invoke the Windows FlushFileBuffers export directly using its native
+    # BOOL(HANDLE) signature. The handle was opened with GENERIC_READ only.
+    $nativeResult=[int]$flushNative.Invoke($observation.flushHandle.DangerousGetHandle())
+    $observation.nativeFlushApiResult=$nativeResult
+    if($nativeResult -eq 0){
+     # GetLastError must be read on this thread immediately after the failing API.
+     $nativeCode=[int]$getLastErrorNative.Invoke()
+     $nativeHresult=[uint32]0x80070000 -bor [uint32]$nativeCode
+     $observation.nativeFlushFailed=$true
+     $observation.nativeFlushException='System.ComponentModel.Win32Exception'
+     $observation.nativeFlushHresult='0x{0:X8}' -f $nativeHresult
+     $observation.nativeFlushWin32=$nativeCode
+     throw [System.ComponentModel.Win32Exception]::new($nativeCode,'FlushFileBuffers rejected the read-only file handle.')
+    }
     $observation.nativeFlushReturned=$true
    }catch{
     $nativeException=$_.Exception
@@ -186,13 +207,14 @@ function Invoke-GfxC5NativeFlushFailure {
    $script:GfxPersistenceFlushStreamFactory=$null
    $script:GfxPersistenceTestHook=$null
   }
+  [Runtime.InteropServices.NativeLibrary]::Free($kernel32)
  }
  $afterFailure=Get-GfxTaskJournalStatus -StateDirectory $StateDirectory
  $pendingTemps=@(Get-ChildItem -LiteralPath $StateDirectory -Filter '.pending-*.tmp' -File -Recurse -Force)
  $artifactFiles=@(Get-ChildItem -LiteralPath (Join-Path $StateDirectory 'artifacts') -File -Force)
  $hresultText='0x{0:X8}' -f $hresultUnsigned
- Write-Host "DGA-0.3C.5 NATIVE FLUSH SYSCALL FAILURE: case=$CaseName; beforeFlushSeen=$($observation.beforeFlushSeen); factorySeen=$($observation.factorySeen); streamCanWrite=$($observation.streamCanWrite); handleOpenAccess=READ_ONLY; call=System.IO.RandomAccess.FlushToDisk; nativeApi=FlushFileBuffers; exception=$($observation.nativeFlushException); hresult=$($observation.nativeFlushHresult); win32=$($observation.nativeFlushWin32); writerException=$failureType; pendingTemps=$($pendingTemps.Count); recordsBefore=$($before.recordCount); recordsAfter=$($afterFailure.recordCount); artifactsAfter=$($afterFailure.artifactCount); message=<$failureMessage>"
- Assert-GfxC5 ($faultCaught -and $observation.beforeFlushSeen -and $observation.factorySeen -and $observation.streamCanWrite -and $observation.nativeFlushFailed -and -not $observation.nativeFlushReturned) "$CaseName executes the real native FlushFileBuffers API at the writer's pre-flush boundary using the read-only handle"
+ Write-Host "DGA-0.3C.5 NATIVE FLUSH SYSCALL FAILURE: case=$CaseName; beforeFlushSeen=$($observation.beforeFlushSeen); factorySeen=$($observation.factorySeen); streamCanWrite=$($observation.streamCanWrite); handleOpenAccess=GENERIC_READ_ONLY; call=kernel32!FlushFileBuffers; apiResult=$($observation.nativeFlushApiResult); exception=$($observation.nativeFlushException); hresult=$($observation.nativeFlushHresult); win32=$($observation.nativeFlushWin32); writerException=$failureType; pendingTemps=$($pendingTemps.Count); recordsBefore=$($before.recordCount); recordsAfter=$($afterFailure.recordCount); artifactsAfter=$($afterFailure.artifactCount); message=<$failureMessage>"
+ Assert-GfxC5 ($faultCaught -and $observation.beforeFlushSeen -and $observation.factorySeen -and $observation.streamCanWrite -and $observation.nativeFlushFailed -and -not $observation.nativeFlushReturned -and $observation.nativeFlushApiResult -eq 0) "$CaseName receives failure directly from the native FlushFileBuffers BOOL return at the writer's pre-flush boundary"
  Assert-GfxC5 ($observation.nativeFlushWin32 -eq 5 -and $observation.nativeFlushHresult -ceq '0x80070005') "$CaseName receives native FlushFileBuffers ERROR_ACCESS_DENIED (Win32 5 / HRESULT 0x80070005)"
  Assert-GfxC5 ($before.recordCount -eq $afterFailure.recordCount -and $afterFailure.taskCount -eq 0 -and $afterFailure.artifactCount -eq 0 -and $afterFailure.integrity -ceq 'PASS') "$CaseName native flush failure leaves authoritative journal/task/artifact state unchanged"
  Assert-GfxC5 ($pendingTemps.Count -eq 0 -and $artifactFiles.Count -eq 0 -and $afterFailure.storageRecoveryState -ceq 'CLEAN') "$CaseName native flush failure removes the unpublished temp and leaves no partial artifact"
