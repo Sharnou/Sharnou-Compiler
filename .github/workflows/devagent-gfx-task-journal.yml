@@ -359,7 +359,7 @@ jobs:
             '',
             'This bundle does not qualify guest hard-power-off durability. Process-termination tests are not power-loss tests.',
             ''
-) -join [Environment]::NewLine
+          ) -join [Environment]::NewLine
           [IO.File]::WriteAllText((Join-Path $evidenceRoot 'REPRODUCE.md'),$reproduction,[Text.UTF8Encoding]::new($false))
 
           $manifestFiles = @()
