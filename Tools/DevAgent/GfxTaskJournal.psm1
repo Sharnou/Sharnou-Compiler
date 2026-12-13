@@ -171,7 +171,7 @@ function Assert-GfxNoReparseAncestors {
 function Get-GfxStatePaths {
  param([string]$StateDirectory)
  if ([string]::IsNullOrWhiteSpace($StateDirectory)) { throw 'StateDirectory is required.' }
- if (-not [IO.Path]::IsPathRooted($StateDirectory)) { throw 'StateDirectory must be absolute.' }
+ if (-not [IO.Path]::IsPathFullyQualified($StateDirectory)) { throw 'StateDirectory must be a fully qualified absolute path.' }
  if ($StateDirectory.Length -ge 2 -and $StateDirectory[0] -eq [char]92 -and $StateDirectory[1] -eq [char]92) {
   throw 'StateDirectory must use a local filesystem path.'
  }
