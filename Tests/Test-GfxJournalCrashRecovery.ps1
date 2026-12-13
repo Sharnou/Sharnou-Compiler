@@ -104,10 +104,10 @@ function Invoke-GfxCrashCase {
   if($Case.expectedCheckpointSequence -ge 0 -and $status.tasks.Count -eq 1){
    Assert-GfxCrash ([int]$status.tasks[0].checkpointSequence -eq $Case.expectedCheckpointSequence) ("checkpoint sequence after "+$Case.stage)
   }
-  if($Case.checkpointOrphan){
+  if($Case.ContainsKey('checkpointOrphan') -and $Case.checkpointOrphan){
    Assert-GfxCrash ($status.orphanCheckpointFiles.Count -eq 1 -and $status.orphanCheckpointFiles[0] -like '*.checkpoint.json') 'renamed checkpoint without a committed event is classified as an orphan'
   }
-  if($Case.artifactKind -eq 'blob-pending'){
+  if($Case.ContainsKey('artifactKind') -and $Case.artifactKind -eq 'blob-pending'){
    $path=[string]$process.marker.path
    Assert-GfxCrash ([IO.File]::Exists($path)) ("abandoned artifact temporary exists after "+$Case.stage)
    $item=Get-Item -LiteralPath $path -Force
@@ -120,19 +120,19 @@ function Invoke-GfxCrashCase {
     Assert-GfxCrash ((Get-GfxCrashSha256 $tempBytes) -ceq $inputSha -and $tempBytes.Length -eq $inputBytes.Length) ("flushed/closed temporary bytes verify exactly after "+$Case.stage)
    }
   }
-  if($Case.artifactKind -eq 'blob-renamed'){
+  if($Case.ContainsKey('artifactKind') -and $Case.artifactKind -eq 'blob-renamed'){
    $blob=[string]$process.marker.path
    $descriptor=[IO.Path]::ChangeExtension($blob,'.json')
    Assert-GfxCrash ([IO.File]::Exists($blob) -and -not [IO.File]::Exists($descriptor)) 'renamed blob without descriptor is retained as an incomplete artifact pair'
    Assert-GfxCrash ($status.incompleteArtifactHashes -contains $inputSha) 'recovery identifies the exact incomplete content-addressed artifact'
   }
-  if($Case.artifactKind -eq 'descriptor-committed'){
+  if($Case.ContainsKey('artifactKind') -and $Case.artifactKind -eq 'descriptor-committed'){
    $descriptor=[string]$process.marker.path
    $record=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($descriptor)) -ErrorAction Stop
    Assert-GfxCrash ([IO.File]::Exists($descriptor) -and $record.sha256 -ceq $inputSha -and [long]$record.byteLength -eq $inputBytes.Length) 'descriptor is committed with the exact artifact digest and byte length'
    Assert-GfxCrash ($status.orphanArtifactHashes -contains $inputSha) 'committed but unreferenced artifact is reported as orphan data'
   }
-  if($Case.stage -like 'journal-event:*:renamed' -or $Case.stage -eq 'journal-event:commit-before-ack'){
+  if($Case.stage -eq 'journal-event:renamed' -or $Case.stage -eq 'journal-event:commit-before-ack'){
    Assert-GfxCrash ($status.storageRecoveryState -ceq 'CLEAN') ("journal event is readable after "+$Case.stage)
   }
   if($Case.stage -eq 'journal-event:commit-before-ack'){
