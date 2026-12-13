@@ -346,6 +346,16 @@ $journalRetry=New-GfxPlannedTask -StateDirectory $journalCommitFailureRoot -Mile
 $journalRetryStatus=Get-GfxTaskJournalStatus -StateDirectory $journalCommitFailureRoot
 Assert-GfxJournal ($journalRetry.status -eq 'APPENDED' -and $journalRetryStatus.recordCount -eq 2 -and $journalRetryStatus.taskCount -eq 1 -and $journalRetryStatus.storageRecoveryState -ceq 'CLEAN') 'retry reuses verified orphan bytes and commits one authoritative task event'
 
+$invalidDescriptorRoot=Join-Path $script:TestRoot 'invalid-artifact-descriptor-state'
+$null=Initialize-GfxTaskJournal -StateDirectory $invalidDescriptorRoot
+$invalidDescriptorTask=New-GfxTestTaskFor -StateDirectory $invalidDescriptorRoot -MilestoneId 'GFX-0.3' -TaskKind 'validation' -ScopeSha256 ('d'*64) -IdempotencyKey 'test/dga03/invalid-artifact-descriptor'
+$invalidDescriptorHash=(Get-GfxTaskJournalStatus -StateDirectory $invalidDescriptorRoot).tasks[0].inputSha256
+$invalidDescriptorPath=Join-Path (Join-Path $invalidDescriptorRoot 'artifacts') ($invalidDescriptorHash+'.json')
+$invalidDescriptor=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($invalidDescriptorPath)) -ErrorAction Stop
+$invalidDescriptor.createdAtUtc='not-a-roundtrip-timestamp'
+[IO.File]::WriteAllText($invalidDescriptorPath,(ConvertTo-Json -InputObject $invalidDescriptor -Compress),(New-Object System.Text.UTF8Encoding($false)))
+Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $invalidDescriptorRoot} 'consumer rejects malformed artifact descriptor timestamps even when artifact bytes remain valid'
+
 $concurrencyRoot=Join-Path $script:TestRoot 'concurrent-writer-state'
  $null=Initialize-GfxTaskJournal -StateDirectory $concurrencyRoot
  $modulePath=Join-Path $root 'Tools\DevAgent\GfxTaskJournal.psm1'
