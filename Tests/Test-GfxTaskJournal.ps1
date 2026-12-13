@@ -24,17 +24,27 @@ function Get-GfxTestSha256 {
 }
 function Write-GfxTestBytes {
  param([string]$Path,[byte[]]$Bytes)
- # Corruption fixtures must be able to alter files even when the platform marks
- # an immutable artifact read-only. Clear only ReadOnly; retain Hidden and all
- # other attributes so the fixture still exercises the original path identity.
- if(Test-Path -LiteralPath $Path -PathType Leaf){
-  $attributes=[IO.File]::GetAttributes($Path)
-  if(($attributes -band [IO.FileAttributes]::ReadOnly) -ne 0){
-   $attributes=[IO.FileAttributes](([int]$attributes) -band (-bnot [int][IO.FileAttributes]::ReadOnly))
-   [IO.File]::SetAttributes($Path,$attributes)
+ # Open existing files with FileMode.Open: CREATE_ALWAYS with FILE_ATTRIBUTE_NORMAL
+ # can fail for an existing Hidden/System file. Preserve those attributes while
+ # clearing only ReadOnly so hostile fixtures can rewrite the same file object.
+ $stream=$null
+ try{
+  if(Test-Path -LiteralPath $Path -PathType Leaf){
+   $attributes=[IO.File]::GetAttributes($Path)
+   if(($attributes -band [IO.FileAttributes]::ReadOnly) -ne 0){
+    $attributes=[IO.FileAttributes](([int]$attributes) -band (-bnot [int][IO.FileAttributes]::ReadOnly))
+    [IO.File]::SetAttributes($Path,$attributes)
+   }
+   $stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::None)
+  }else{
+   $stream=[IO.File]::Open($Path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
   }
+  $stream.SetLength(0)
+  $stream.Write($Bytes,0,$Bytes.Length)
+  $stream.Flush($true)
+ }finally{
+  if($null -ne $stream){$stream.Dispose()}
  }
- [IO.File]::WriteAllBytes($Path,$Bytes)
 }
 function Get-GfxFirstRecordPath {
  param([string]$Root)
