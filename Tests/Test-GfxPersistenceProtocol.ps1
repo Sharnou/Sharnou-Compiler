@@ -133,6 +133,7 @@ function Invoke-GfxC5NativeFlushFailure {
    $handle=$null
    $observation.factorySeen=$true
    $observation.streamCanWrite=[bool]$replacement.CanWrite
+   $observation.flushHandle=$replacement.SafeFileHandle
    if(-not $replacement.CanWrite){$replacement.Dispose();throw 'Flush fault fixture did not expose a writable FileStream to the writer.'}
    return $replacement
   }finally{
@@ -141,7 +142,25 @@ function Invoke-GfxC5NativeFlushFailure {
  }.GetNewClosure()
  $flushHook={
   param([string]$Stage,[string]$Path,[long]$BytesWritten)
-  if($Stage -ceq 'artifact-blob:before-flush'){$observation.beforeFlushSeen=$true}
+  if($Stage -ceq 'artifact-blob:before-flush'){
+   $observation.beforeFlushSeen=$true
+   try{
+    # RandomAccess.FlushToDisk invokes the Windows FlushFileBuffers API even
+    # when the FileStream has no buffered writes. The handle is intentionally
+    # opened READ-only by the private factory, so Windows must reject the call.
+    [IO.RandomAccess]::FlushToDisk($observation.flushHandle)
+    $observation.nativeFlushReturned=$true
+   }catch{
+    $nativeException=$_.Exception
+    $nativeHresultBytes=[BitConverter]::GetBytes([int]$nativeException.HResult)
+    $nativeHresult=[BitConverter]::ToUInt32($nativeHresultBytes,0)
+    $observation.nativeFlushFailed=$true
+    $observation.nativeFlushException=$nativeException.GetType().FullName
+    $observation.nativeFlushHresult='0x{0:X8}' -f $nativeHresult
+    $observation.nativeFlushWin32=[int]($nativeHresult -band [uint32]65535)
+    throw
+   }
+  }
  }.GetNewClosure()
  & $module {
   param($Factory,$Callback)
@@ -172,9 +191,9 @@ function Invoke-GfxC5NativeFlushFailure {
  $pendingTemps=@(Get-ChildItem -LiteralPath $StateDirectory -Filter '.pending-*.tmp' -File -Recurse -Force)
  $artifactFiles=@(Get-ChildItem -LiteralPath (Join-Path $StateDirectory 'artifacts') -File -Force)
  $hresultText='0x{0:X8}' -f $hresultUnsigned
- Write-Host "DGA-0.3C.5 NATIVE FLUSH SYSCALL FAILURE: case=$CaseName; beforeFlushSeen=$($observation.beforeFlushSeen); factorySeen=$($observation.factorySeen); streamCanWrite=$($observation.streamCanWrite); handleOpenAccess=READ_ONLY; call=FileStream.Flush(true); exception=$failureType; hresult=$hresultText; win32=$win32Code; pendingTemps=$($pendingTemps.Count); recordsBefore=$($before.recordCount); recordsAfter=$($afterFailure.recordCount); artifactsAfter=$($afterFailure.artifactCount); message=<$failureMessage>"
- Assert-GfxC5 ($faultCaught -and $observation.beforeFlushSeen -and $observation.factorySeen -and $observation.streamCanWrite) "$CaseName reaches the writer's actual Flush(true) call with a read-only native handle"
- Assert-GfxC5 ($win32Code -eq 5 -and $hresultText -ceq '0x80070005') "$CaseName receives native FlushFileBuffers ERROR_ACCESS_DENIED (Win32 5 / HRESULT 0x80070005)"
+ Write-Host "DGA-0.3C.5 NATIVE FLUSH SYSCALL FAILURE: case=$CaseName; beforeFlushSeen=$($observation.beforeFlushSeen); factorySeen=$($observation.factorySeen); streamCanWrite=$($observation.streamCanWrite); handleOpenAccess=READ_ONLY; call=System.IO.RandomAccess.FlushToDisk; nativeApi=FlushFileBuffers; exception=$($observation.nativeFlushException); hresult=$($observation.nativeFlushHresult); win32=$($observation.nativeFlushWin32); writerException=$failureType; pendingTemps=$($pendingTemps.Count); recordsBefore=$($before.recordCount); recordsAfter=$($afterFailure.recordCount); artifactsAfter=$($afterFailure.artifactCount); message=<$failureMessage>"
+ Assert-GfxC5 ($faultCaught -and $observation.beforeFlushSeen -and $observation.factorySeen -and $observation.streamCanWrite -and $observation.nativeFlushFailed -and -not $observation.nativeFlushReturned) "$CaseName executes the real native FlushFileBuffers API at the writer's pre-flush boundary using the read-only handle"
+ Assert-GfxC5 ($observation.nativeFlushWin32 -eq 5 -and $observation.nativeFlushHresult -ceq '0x80070005') "$CaseName receives native FlushFileBuffers ERROR_ACCESS_DENIED (Win32 5 / HRESULT 0x80070005)"
  Assert-GfxC5 ($before.recordCount -eq $afterFailure.recordCount -and $afterFailure.taskCount -eq 0 -and $afterFailure.artifactCount -eq 0 -and $afterFailure.integrity -ceq 'PASS') "$CaseName native flush failure leaves authoritative journal/task/artifact state unchanged"
  Assert-GfxC5 ($pendingTemps.Count -eq 0 -and $artifactFiles.Count -eq 0 -and $afterFailure.storageRecoveryState -ceq 'CLEAN') "$CaseName native flush failure removes the unpublished temp and leaves no partial artifact"
  $retry=New-GfxPlannedTask -StateDirectory $StateDirectory -MilestoneId 'GFX-0.3' -TaskKind 'validation' -InputSha256 $inputSha -InputBytes $inputBytes -InputArtifactRef ('sharnou-artifact://sha256/'+$inputSha) -InputByteLength $inputBytes.Length -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('f'*64) -IdempotencyKey $idempotencyKey
