@@ -2,13 +2,13 @@
 
 **Audit date:** 2026-12-12  
 **Mode:** Read-only source, contract, tree and GitHub metadata audit  
-**Disposition:** EVIDENCE CAPTURED; DEC-001–DEC-005 AND DEC-007 RESOLVED; FINAL REPORT/ARTIFACT REVIEW PENDING; NOT ACCEPTED  
+**Disposition:** EVIDENCE CAPTURED; DEC-001–DEC-005 AND DEC-007 RESOLVED; ALL 145 CAPTURED OPEN-PR ANCESTRY COMPARISONS COMPLETED; DGA-0.1R TECHNICAL REVIEW ACCEPTED — 2026-12-13  
 **Coordinator:** `Sharnou/Sharnou-Compiler`, issue #124  
 **Related records:** Compiler #14, #124, #131, #132; Engine #3, #94, #119; IDE #4–#6; Honour War #16
 
 ## 1. Executive result
 
-The four-repository source and remote-work inventory is now captured against the observed default-branch commits. The recursive Git trees were not truncated.
+The four-repository source and remote-work inventory is captured against the observed default-branch commits. The recursive Git trees were not truncated. The previously missing branch-divergence gate is now closed: all 145 captured open-PR base/head SHA pairs were compared on 2026-12-13, with 137 ahead, 8 diverged, and zero failed comparisons.
 
 | Repository | Default branch | Exact observed commit | Git tree | Tracked entries | Blob files | Open PRs | Draft PRs | Open issues |
 |---|---|---|---|---:|---:|---:|---:|---:|
@@ -192,7 +192,7 @@ flowchart TD
 
 ### 5.1 Existing DGA campaign sequence
 
-- **DGA-0.1R #124:** four-repository inventory and dependency graph captured; DEC-001–DEC-005 and DEC-007 dispositions recorded. Final report/artifact review remains.
+- **DGA-0.1R #124:** four-repository inventory, dependency graph, recorded DEC-001–DEC-005/DEC-007 dispositions and exact ancestry for all 145 captured open PRs are present in the reviewed evidence package. DEC-006 remains a separate technical proof gate.
 - **DGA-0.2 issue #229:** new universal ecosystem campaign schema, canonical serializer, DAG/evidence validator and typed workload adapters. This is distinct from **DGA-GFX-0.2 PR #43**, which remains the GFX-specific validator/planner and must be preserved as an adapter. Do not duplicate its specialized rules.
 - **DGA-GFX-0.3 PR #44:** existing append-only journal/checkpoint/restart primitive. It is not an authenticated service boundary.
 - **DGA-GFX-0.4 PR #45:** existing read-only GitHub REST adapter. It does not implement write operations and has not independently downloaded/hashed artifact ZIP contents or completed a live API round-trip qualification.
@@ -269,7 +269,7 @@ Independent existing tracks may continue within their own scopes; there is no bl
 
 ### Live remote inventory refresh — 2026-12-12
 
-All four repositories' open PR endpoints and paginated issue endpoints were re-fetched. The repository heads remained identical to the recorded tree pins. The refreshed inventory contains 145 open PRs (124 draft) and 159 open issues; the Compiler count is 79 open issues. PR/issue rows are sorted by number and retain the current base/head refs, SHAs, labels and update timestamps. The recursive tree inventory remains complete at 380 entries / 294 blobs with `truncated=false` for every repository. No source, workflow, build, test, runtime, merge or default-branch action was performed by this refresh.
+All four repositories' open-PR endpoints and paginated issue endpoints were re-fetched for the 2026-12-12 snapshot. The post-creation refresh contains 145 open PRs (124 draft) and 160 open issues (Compiler 80, IDE 3, Engine 74, Honour War 3). The earlier 159-issue / Compiler-79 count is retained only as the pre-#229 historical snapshot and is superseded. PR/issue rows are sorted by number and retain the captured base/head refs, SHAs, labels and update timestamps. The recursive tree inventory remains complete at 380 entries / 294 blobs with `truncated=false` for every repository. No source, workflow, build, test, runtime, merge or default-branch action was performed by the audit.
 
 
 ## 10. Branch, release, workflow and artifact provenance
@@ -288,13 +288,44 @@ The Compiler branch list required two pages (100 + 58); the other repository bra
 
 Eight selected baseline/candidate workflow runs were checked through both the run-details and per-run artifact endpoints: Compiler #47584529189, IDE #44575026417, Engine #48676429092, Honour War #44178026612 and #44178026603, and DGA-GFX candidate runs #46148716994, #46159996294 and #46165733085. Each returned **zero workflow artifacts**. Consequently, there are no artifact IDs or artifact digests available for these runs and no binary payload was independently downloaded or hash-verified. The workflow conclusions remain limited to the stated run/job result; they are not product build/runtime evidence.
 
-The remote inventory records the exact PR base/head branch names and commit SHAs for all open PRs. Ahead/behind ancestry counts were **not computed for every open PR**; no branch divergence or mergeability is inferred from names or SHAs alone. The PR metadata's GitHub `mergeable` field is preserved where returned.
+The remote inventory records exact PR base/head branch names and commit SHAs for all open PRs. On 2026-12-13, the GitHub compare-commits API was run against every captured immutable base/head pair: **145/145 completed, zero failed**. Results: 137 ahead (head ahead with no base-only commits) and 8 diverged. Per-PR ahead_by, behind_by, comparison SHAs and status are stored in the remote-inventory JSON. This is ancestry evidence only; it does not establish mergeability, review approval, or acceptance. The GitHub mergeable field remains a separate metadata property.
+
+
+### Exact branch-ancestry comparison — 2026-12-13
+
+The prior review's only blocking gap was the missing ahead/behind comparison for every inventoried open PR. That operation is now complete against the exact immutable commit pairs captured in the 2026-12-12 remote inventory.
+
+| Repository | Open PR pairs compared | Head ahead of base (behind = 0) | Diverged (behind > 0) | Compare failures |
+|---|---:|---:|---:|---:|
+| Sharnou-Compiler | 128 | 120 | 8 | 0 |
+| Sharnou-IDE | 3 | 3 | 0 | 0 |
+| Sharnou-Engine | 12 | 12 | 0 | 0 |
+| Honour-War | 2 | 2 | 0 | 0 |
+| **Total** | **145** | **137** | **8** | **0** |
+
+The eight diverged PRs are:
+
+| PR | Title | Ahead | Behind |
+|---|---|---:|---:|
+| Compiler #197 | NC.3B.4C.3.2.1 — Transfer Preconditions and Windows x64 ABI Contract | 21 | 1 |
+| Compiler #159 | NC.3C — Windows processor-group API and import boundary | 2 | 11 |
+| Compiler #157 | NC.3B.3A — Function-owned failure paths and unwind-safe code layout | 44 | 11 |
+| Compiler #156 | NC.3B follow-on roadmap — unwind, wire ABI, CPUID gates and platform runtime | 1 | 11 |
+| Compiler #85 | CA-2.1: Reproduce frontend recursion-depth failures on Windows | 7 | 1 |
+| Compiler #72 | H.4.0-E.2: Windows real-archive provenance and comparison | 56 | 2 |
+| Compiler #24 | Add durable per-execution ACL journal and crash recovery | 284 | 2 |
+| Compiler #22 | Correct AppContainer probe and output-cap test sequence | 5 | 3 |
+
+Every result records the exact base SHA, head SHA, status, ahead_by, behind_by, and total head-only commit count on its PR record. No ahead/behind values are inferred from branch names. The comparison does not itself approve, synchronize, merge, or qualify any PR; the eight diverged candidates remain individually subject to their own branch synchronization and review requirements.
+
+**Self-reference handling for PR #228:** immediately before this evidence refresh, live PR metadata supplied head 748f64a09eb205ec1fb2d269c068c25abf343b24 and base a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3; their comparison was ahead_by=97, behind_by=0. The inventory pins that exact pre-refresh pair. Updating PR #228 to add this evidence necessarily advances the same branch, so the recorded comparison is explicitly historical and immutable rather than falsely presented as the post-commit live branch tip.
+
 
 Provenance and retrieval limits:
-- Source: GitHub REST API through the connected GitHub integration, on 2026-12-12. Per-record `updated_at`, branch SHA, workflow run ID and canonical URL are retained where available.
+- Source: GitHub REST API through the connected GitHub integration. Repository/issue/PR snapshot: 2026-12-12. Exact base/head commit comparisons: 2026-12-13. Per-record `updated_at`, branch SHA, workflow run ID and canonical URL are retained where available.
 - Exact retrieval minute and connector build/version are not exposed by the integration and are therefore not invented.
 - Workflow artifact payloads are NOT DOWNLOADED; selected runs returned zero artifacts.
-- PR ahead/behind counts are NOT COMPUTED for the full PR set.
+- All 145 captured PR base/head pairs have completed ancestry comparisons; no comparison failed. The comparison set is pinned to the recorded immutable SHAs, not treated as a fresh re-fetch of all branch refs on the comparison date.
 - The remote inventory is complete for the returned open PR/issue pages, branch listings and release endpoint results. The latest-20 workflow list is a bounded recent-history view, not a claim that every historical run was enumerated.
 
 Exact UTF-8 content SHA-256 digests for the report, decision register, tree inventory and remote inventory are stored in `Docs/ECOSYSTEM-BASELINE-2026-12.json`, alongside their Git blob SHAs. Git object identity and SHA-256 content integrity are separate values. SHA-256 is integrity evidence, not an owner signature or approval.
@@ -343,7 +374,7 @@ The owner-approved source-to-cooked asset boundary and SPP v2 policy are now rep
 
 | Repository | Existing candidate | Branch | Current HEAD | Status | Changed files |
 |---|---:|---|---|---|---:|
-| Compiler | #228 | `devagent/portfolio-reviewer-and-resume-plan-20261212` | SELF-REFERENTIAL — resolve from live PR metadata | OPEN / DRAFT / UNMERGED | 16 |
+| Compiler | #228 | `devagent/portfolio-reviewer-and-resume-plan-20261212` | Pre-refresh comparison input 748f64a09eb205ec1fb2d269c068c25abf343b24; later documentation commits advance this self-referential branch | OPEN / DRAFT / UNMERGED | 16 |
 | Honour War | #17 | `docs/optional-ide-standalone-game-contract` | `964e3844d08f7c09d3bb908171ced680860002a8` | OPEN / DRAFT / UNMERGED | 12 |
 | IDE | #7 | `docs/optional-authoring-client-contract` | `a7fab23cd8a2148a35e375293abb24ab77b0dc52` | OPEN / DRAFT / UNMERGED | 5 |
 | Engine | #139 | `fix/runtime-architecture-truth-20261212` | `3c61e778a9cad8de80ab65aa746425fcd4bc3f8e` | OPEN / UNMERGED | 9 |
