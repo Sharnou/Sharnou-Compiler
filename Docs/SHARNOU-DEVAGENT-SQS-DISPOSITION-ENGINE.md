@@ -2,7 +2,7 @@
 
 **Component:** Deterministic qualification disposition core  
 **Policy:** SQS 1.1  
-**Implementation status:** IMPLEMENTED - bounded core; exact-head Windows CI PASS (102/102) at `40bdbd5ed55e1d9e252ea86d0a6be61be11aea56`; SQS technical disposition DEFER pending separately qualified independent review and predecessor acceptance.  
+**Implementation status:** IMPLEMENTED - bounded core; exact-head Windows CI PASS (104/104) at source head `f97383646aae326aef43839edb391030a1505150`; SQS technical disposition DEFER pending separately qualified independent review and predecessor acceptance.  
 **Execution authority:** DISABLED.
 
 ## Purpose and scope
@@ -61,7 +61,7 @@ The independent exact-head review of 41f0e774c64945c2be15646a5ed31dff943528f0 co
 - EXCLUDE predecessor ordering: a whole-unit exclusion can return only when the predecessor disposition is ALL_ACCEPTED. NOT_ACCEPTED and UNKNOWN now fall through to DEFER.
 - Frozen requirement manifest: each record must carry scope.requirementManifest, a closed array of unique requirement IDs with mandatory/applicability/severity metadata and any N/A rationale. The kernel recomputes its canonical SHA-256 using ordinal ID ordering, compares it with scope.scopeSha256, requires independently verified exact-target scope.manifestEvidence, and reconciles every criterion against the manifest. Missing, extra, or metadata-divergent criteria cannot ACCEPT; omitted mandatory entries are reported UNKNOWN.
 - Evidence boundary: the manifest digest detects mismatch and binds the supplied manifest to evidence metadata; it does not authenticate an external artifact or turn a self-asserted boolean/hash into proof. The producer and independent verifier for the frozen scope manifest remain separately qualified dependencies.
-- Workflow anti-shrink gate: the Windows workflow validates the summary schema, SQS version, suite/runtime IDs, zero failures, equal passed/total counts and a frozen minimum of 102 assertions.
+- Workflow anti-shrink gate: the Windows workflow validates the summary schema, SQS version, suite/runtime IDs, zero failures, equal passed/total counts and a frozen minimum of 104 assertions.
 - Parser adversarial fixtures: nested duplicate keys, BOM, malformed/truncated/overlong UTF-8, surrogate UTF-8, NUL, oversized input, over-depth JSON, comments, trailing commas, non-object roots and valid non-ASCII UTF-8.
 - CLI matrix: direct exit-code assertions for ACCEPT=0, REVISE=10, DEFER=11, EXCLUDE=12 and malformed input=2; stale output is removed so malformed input cannot leave a misleading prior report.
 
@@ -89,3 +89,22 @@ The latest source head is `40bdbd5ed55e1d9e252ea86d0a6be61be11aea56` on the exis
 A second-pass edge-case inspection found that the CLI's failure cleanup could delete the input file when `InputPath` and `OutputPath` referred to the same path: alias rejection happened before output deletion, but the catch path did not preserve that distinction. The CLI now tracks whether the output path has passed the alias/parent/path checks before attempting cleanup. A same-path invocation is rejected without deleting or modifying the input record. Cleanup failures are reported explicitly rather than silently suppressed.
 
 Two new regression assertions verify exit code 2 for aliased input/output paths and byte-for-byte preservation of the input record. The workflow floor is raised to 104 assertions for the next exact-head qualification. This correction is not yet qualified until the exact-head Windows workflow and evidence artifact are inspected.
+
+
+## 2026-12-13 — latest CLI safety repair and exact-head qualification
+
+This entry supersedes the preceding 102/102 repair qualification for current source status. The five original review findings remain repaired; a further edge-case audit also closed an input/output alias hazard in the CLI.
+
+- Source head: `f97383646aae326aef43839edb391030a1505150`.
+- Exact-head Windows push workflow [#49118964489](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49118964489): SUCCESS on that exact SHA.
+- PowerShell Core 7.7.1 verification, exact checkout SHA verification, and parser validation of the module, CLI and test runner: PASS.
+- Expanded regression/CLI suite: **104 passed, 0 failed**. The two new alias assertions verify that identical `InputPath` and `OutputPath` are rejected with exit code 2 and that the input record remains byte-for-byte unchanged. This closes the catch-path cleanup risk that could otherwise remove the input when a caller supplied the same path twice.
+- Workflow summary schema/policy/suite/runtime checks and frozen 104-assertion minimum: PASS.
+- Artifact #16678242291 was downloaded and independently inspected. ZIP SHA-256: `432d08d2ee9e2d59467b6a91927c476688bba902f756026edd844106495c699b`. The ZIP contains exactly one 241-byte `SQS-Disposition-TestSummary.json`; extracted summary reports `SQS-1.1`, `SQS-DISPOSITION-CORE-1`, `POWERSHELL_CORE_7_7_1`, 104 passed, 0 failed, 104 total, `result=PASS`, and an empty failure list.
+- The CLI now marks an output path eligible for cleanup only after checking that it is not the input path and that it resolves to an allowed file target. Cleanup failures are surfaced explicitly; they are not silently suppressed. A same-path rejection does not enter output cleanup.
+- The prior 72/72 run remains historical; the earlier repair run #49118302006 failed before test execution due to an invalid duplicate-manifest fixture, and the corrected later runs are separately retained. No failed run is reclassified.
+- **Review boundary:** exact-head source review and artifact/log verification are documented in the PR review. This repository's current connected account owns the PR, so its COMMENT review is not a third-party reviewer identity or a substitute for the separately qualified independent-review service. No separate local PowerShell replay is claimed.
+- **Current SQS technical disposition remains DEFER, not ACCEPT.** The kernel still consumes externally supplied manifest/evidence trust facts; artifact acquisition/authentication and the independently qualified review service are separate unqualified dependencies. The SQS predecessor PR #239 remains OPEN / DRAFT / UNMERGED and is not accepted by this implementation.
+- PR #240 remains OPEN / DRAFT / UNMERGED. Model-facing execution remains DISABLED; the complete SharnouDevAgent remains NOT QUALIFIED. No merge, release, deployment or product promotion is authorized.
+
+The subsequent documentation-only commit is also subjected to the same exact-head Windows workflow. The code/test/workflow sources described above are unchanged by that documentation update.
