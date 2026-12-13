@@ -5,6 +5,7 @@ Set-StrictMode -Version 2.0
 $root=Split-Path -Parent $PSScriptRoot
 Import-Module (Join-Path $root 'Tools\DevAgent\GfxTaskJournal.psm1') -Force -DisableNameChecking -WarningAction SilentlyContinue
 $script:Passed=0
+$script:C1Passed=0
 $script:TestRoot=Join-Path ([IO.Path]::GetTempPath()) ('Sharnou-GfxJournal-NativeFaults-'+[Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($script:TestRoot)
 function Assert-GfxNativeFault {
@@ -27,6 +28,32 @@ function Get-GfxNativeSha256 {
  param([byte[]]$Bytes)
  $sha=[Security.Cryptography.SHA256]::Create()
  try{return ([BitConverter]::ToString($sha.ComputeHash($Bytes)).Replace('-','').ToLowerInvariant())}finally{$sha.Dispose()}
+}
+function Assert-GfxC1Boundary {
+ param([bool]$Condition,[string]$Name)
+ if(-not $Condition){throw "DGA-0.3C.1 support-boundary assertion failed: $Name"}
+ $script:C1Passed++
+ Write-Host "DGA-0.3C.1 PASS: $Name"
+}
+function Write-GfxC1PlatformSupportEvidence {
+ $versionKey=Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction Stop
+ $buildProperty=$versionKey.PSObject.Properties['CurrentBuildNumber']
+ if($null -eq $buildProperty){$buildProperty=$versionKey.PSObject.Properties['CurrentBuild']}
+ $build=if($null -eq $buildProperty){''}else{[string]$buildProperty.Value}
+ $ubrProperty=$versionKey.PSObject.Properties['UBR']
+ if($null -eq $ubrProperty){throw 'DGA-0.3C.1 BLOCKED: Windows registry does not expose the Update Build Revision (UBR); exact OS patch evidence is unavailable.'}
+ $displayProperty=$versionKey.PSObject.Properties['DisplayVersion']
+ if($null -eq $displayProperty -or [string]::IsNullOrWhiteSpace([string]$displayProperty.Value)){$displayProperty=$versionKey.PSObject.Properties['ReleaseId']}
+ $displayVersion=if($null -eq $displayProperty){'not-reported'}else{[string]$displayProperty.Value}
+ $framework=[Runtime.InteropServices.RuntimeInformation]::FrameworkDescription
+ $osDescription=[Runtime.InteropServices.RuntimeInformation]::OSDescription
+ $driveRoot=[IO.Path]::GetPathRoot($script:TestRoot)
+ $drive=[IO.DriveInfo]::new($driveRoot)
+ Write-Host "DGA-0.3C.1 PLATFORM: ProductName=$($versionKey.ProductName); EditionID=$($versionKey.EditionID); DisplayVersion=$displayVersion; Build=$build; UBR=$($ubrProperty.Value); OSDescription=$osDescription"
+ Write-Host "DGA-0.3C.1 RUNTIME: PowerShell=$($PSVersionTable.PSVersion); PSEdition=$($PSVersionTable.PSEdition); Framework=$framework; OSArchitecture=$([Runtime.InteropServices.RuntimeInformation]::OSArchitecture); ProcessArchitecture=$([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)"
+ Write-Host "DGA-0.3C.1 TEST VOLUME: root=$driveRoot; DriveType=$($drive.DriveType); DriveFormat=$($drive.DriveFormat); IsReady=$($drive.IsReady); TotalBytes=$($drive.TotalSize); AvailableBytes=$($drive.AvailableFreeSpace)"
+ Assert-GfxC1Boundary (-not [string]::IsNullOrWhiteSpace([string]$versionKey.ProductName) -and -not [string]::IsNullOrWhiteSpace([string]$versionKey.EditionID) -and -not [string]::IsNullOrWhiteSpace($build) -and $null -ne $ubrProperty -and -not [string]::IsNullOrWhiteSpace($framework)) 'Windows edition, build, UBR patch level, PowerShell/.NET runtime and architecture are captured'
+ Assert-GfxC1Boundary ($drive.IsReady -and $drive.DriveType -eq [IO.DriveType]::Fixed -and $drive.DriveFormat -ieq 'NTFS') 'CI test-state volume is a ready local fixed NTFS volume'
 }
 function New-GfxNativeFaultTask {
  param([string]$StateDirectory,[string]$Key)
@@ -70,6 +97,12 @@ function Invoke-GfxDiskPart {
   if(Test-Path -LiteralPath $scriptPath){Remove-Item -LiteralPath $scriptPath -Force -ErrorAction SilentlyContinue}
  }
 }
+function Get-GfxAvailableDriveLetter {
+ param([string]$Purpose)
+ $used=@([IO.DriveInfo]::GetDrives()|ForEach-Object{$_.Name.TrimEnd('\').TrimEnd(':').ToUpperInvariant()})
+ foreach($candidate in @('Z','Y','X','W','V','U','T')){if($used -notcontains $candidate){return $candidate}}
+ throw "DGA-0.3C.1 BLOCKED: no free drive letter is available for $Purpose."
+}
 function Test-GfxAclDenial {
  $aclRoot=Join-Path $script:TestRoot 'acl-state'
  $null=Initialize-GfxTaskJournal -StateDirectory $aclRoot
@@ -100,12 +133,7 @@ function Test-GfxAclDenial {
 function Test-GfxRealDiskFull {
  $principal=[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
  if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'DGA-0.3B BLOCKED: the Windows runner is not elevated; native VHDX disk-full test cannot be safely provisioned.'}
- $used=@([IO.DriveInfo]::GetDrives()|ForEach-Object{$_.Name.TrimEnd('\').TrimEnd(':').ToUpperInvariant()})
- $letter=$null
- foreach($candidate in @('Z','Y','X','W','V','U','T')){
-  if($used -notcontains $candidate){$letter=$candidate;break}
- }
- if($null -eq $letter){throw 'DGA-0.3B BLOCKED: no free drive letter is available for the bounded VHDX fault fixture.'}
+ $letter=Get-GfxAvailableDriveLetter -Purpose 'the bounded DGA-0.3B disk-full VHDX fixture'
  $vhdPath=Join-Path $script:TestRoot 'dga03b-disk-full.vhdx'
  $volumeRoot=$letter+':\'
  $mounted=$false
@@ -165,10 +193,49 @@ function Test-GfxRealDiskFull {
   }
  }
 }
+function Test-GfxRejectExFatState {
+ $principal=[Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+ if(-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){throw 'DGA-0.3C.1 BLOCKED: the Windows runner is not elevated; an isolated exFAT VHDX rejection test cannot be safely provisioned.'}
+ $letter=Get-GfxAvailableDriveLetter -Purpose 'the DGA-0.3C.1 exFAT support-boundary fixture'
+ $vhdPath=Join-Path $script:TestRoot 'dga03c-exfat.vhdx'
+ $volumeRoot=$letter+':\'
+ try{
+  $create=@(
+   ('create vdisk file="'+$vhdPath+'" maximum=128 type=expandable'),
+   ('select vdisk file="'+$vhdPath+'"'),
+   'attach vdisk',
+   'create partition primary',
+   'format fs=exfat quick label=DGA03CEXFAT',
+   ('assign letter='+$letter),
+   'exit'
+  )
+  $null=Invoke-GfxDiskPart -Commands $create -Purpose 'create/attach/format 128 MiB exFAT support-boundary volume'
+  $drive=[IO.DriveInfo]::new($volumeRoot)
+  if(-not $drive.IsReady -or $drive.DriveType -ne [IO.DriveType]::Fixed -or $drive.DriveFormat -ine 'exFAT'){throw "DGA-0.3C.1 BLOCKED: expected a ready fixed exFAT VHDX; observed IsReady=$($drive.IsReady), DriveType=$($drive.DriveType), DriveFormat=$($drive.DriveFormat)."}
+  Write-Host "DGA-0.3C.1 UNSUPPORTED VOLUME FIXTURE: root=$volumeRoot; DriveType=$($drive.DriveType); DriveFormat=$($drive.DriveFormat); TotalBytes=$($drive.TotalSize)"
+  Assert-GfxC1Boundary ($drive.DriveType -eq [IO.DriveType]::Fixed -and $drive.DriveFormat -ieq 'exFAT') 'the rejection fixture is a mounted local fixed exFAT volume'
+  $stateRoot=Join-Path $volumeRoot 'RejectedJournalState'
+  $caught=$false;$failure=''
+  try{$null=Initialize-GfxTaskJournal -StateDirectory $stateRoot}
+  catch{$caught=$true;$failure=$_.Exception.Message}
+  Write-Host "DGA-0.3C.1 EXFAT REJECTION: caught=$caught; reason=<$failure>; stateRootExists=$(Test-Path -LiteralPath $stateRoot)"
+  Assert-GfxC1Boundary ($caught -and $failure -match '(?i)NTFS.*unsupported filesystem.*exFAT') 'exFAT is rejected with an explicit NTFS-only support-boundary error'
+  Assert-GfxC1Boundary (-not (Test-Path -LiteralPath $stateRoot)) 'unsupported exFAT volume rejection occurs before creating the journal root or any authoritative state'
+ }finally{
+  if(Test-Path -LiteralPath $vhdPath){
+   try{$null=Invoke-GfxDiskPart -Commands @(('select vdisk file="'+$vhdPath+'"'),'detach vdisk','exit') -Purpose 'detach exFAT support-boundary VHDX'}catch{Write-Warning $_.Exception.Message}
+   Remove-Item -LiteralPath $vhdPath -Force -ErrorAction Stop
+   if(Test-Path -LiteralPath $vhdPath){throw 'DGA-0.3C.1 cleanup failed: temporary exFAT VHDX still exists after detach and deletion.'}
+  }
+ }
+}
 try{
+ Write-GfxC1PlatformSupportEvidence
  Test-GfxAclDenial
  Test-GfxRealDiskFull
+ Test-GfxRejectExFatState
  Write-Host "DGA-0.3B native fault tests: $($script:Passed) passed; 0 failed; $($script:Passed) total."
+ Write-Host "DGA-0.3C.1 support-boundary tests: $($script:C1Passed) passed; 0 failed; $($script:C1Passed) total."
 }finally{
  if(Test-Path -LiteralPath $script:TestRoot){Remove-Item -LiteralPath $script:TestRoot -Recurse -Force -ErrorAction SilentlyContinue}
 }
