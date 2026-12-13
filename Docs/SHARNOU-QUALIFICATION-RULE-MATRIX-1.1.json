@@ -500,5 +500,80 @@
       ],
       "status": "PARTIAL_CONTRACT_COVERAGE"
     }
-  }
+  },
+  "risk_tiers": [
+    {
+      "id": "R0",
+      "name": "INFORMATIONAL",
+      "scope": "Documentation/metadata/reporting that cannot alter executable behavior, security controls or durable user data.",
+      "minimum": [
+        "Exact document/schema validation",
+        "Provenance and contradiction review"
+      ]
+    },
+    {
+      "id": "R1",
+      "name": "BOUNDED",
+      "scope": "Reversible local functionality with no untrusted code execution, privilege boundary, network authority or authoritative persistent state.",
+      "minimum": [
+        "Positive tests",
+        "Negative and boundary tests",
+        "Regression tests",
+        "Rollback tests"
+      ]
+    },
+    {
+      "id": "R2",
+      "name": "ELEVATED",
+      "scope": "Parsers, compilers, asset intake, workspace writes, network clients, generated files, user data, runtime resource management or externally supplied content.",
+      "minimum": [
+        "All R1 tests",
+        "Hostile-input and property tests",
+        "Independent semantic checker",
+        "Resource limits",
+        "Failure injection",
+        "Dependency review"
+      ]
+    },
+    {
+      "id": "R3",
+      "name": "CRITICAL",
+      "scope": "Process execution/sandboxing, credentials, privilege boundaries, memory-safety-critical binary parsing, ABI/loader/unwind, cryptographic protocol, server-authoritative identity/economy, irreversible persistence or release/publishing.",
+      "minimum": [
+        "All R2 tests",
+        "At least two independently designed verification methods",
+        "Critical-mutant corpus",
+        "Adversarial and fault-injection tests",
+        "Exact binary/runtime inspection",
+        "Independent evidence replay",
+        "No mandatory UNKNOWN or unresolved critical finding"
+      ]
+    }
+  ],
+  "aggregate_decision_table": [
+    {
+      "priority": 1,
+      "condition": "mandatory_fail_count > 0",
+      "outcome": "REVISE",
+      "action": "Repair proven in-scope defects; preserve all UNKNOWN blockers."
+    },
+    {
+      "priority": 2,
+      "condition": "mandatory_fail_count == 0 && mandatory_unknown_count > 0",
+      "outcome": "DEFER",
+      "action": "Record blocker and precise reactivation trigger."
+    },
+    {
+      "priority": 3,
+      "condition": "mandatory_fail_count == 0 && mandatory_unknown_count == 0 && applicable_mandatory_count == 0 && complete_scope_proves_no_unique_in_scope_deliverable",
+      "outcome": "EXCLUDE",
+      "action": "Preserve record and link canonical owner or scope rationale."
+    },
+    {
+      "priority": 4,
+      "condition": "applicable_mandatory_count > 0 && all_applicable_mandatory_pass && verifier_meta_tests_pass && evidence_current && independent_replay_pass && predecessors_accepted && unexplained_mandatory_discrepancies == 0",
+      "outcome": "ACCEPT",
+      "action": "Write technical acceptance record; do not merge, release or deploy."
+    }
+  ]
 }

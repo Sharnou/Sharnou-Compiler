@@ -112,6 +112,20 @@ For each authoritative run, bind at minimum:
 
 A changed element invalidates the evidence that depends on it until impact analysis proves it remains applicable. A new commit with unchanged source is not assumed equivalent if the workflow, harness, compiler, fixture or dependency changed.
 
+
+### 5.3 Risk tier is frozen before testing
+
+Use the highest credible impact of the component or operation; do not lower a tier because current tests happen to pass.
+
+| Tier | Applicability | Minimum verification strength |
+|---|---|---|
+| R0 — Informational | Documentation, metadata or reporting that cannot alter executable behavior, security controls or durable user data. | Exact document/schema checks, provenance and contradiction review. |
+| R1 — Bounded | Reversible local functionality with no untrusted code execution, privilege boundary, network authority or authoritative persistent state. | Positive, negative, boundary, regression and rollback tests. |
+| R2 — Elevated | Parsers, compilers, asset intake, workspace writes, network clients, generated files, user data, runtime resource management or externally supplied content. | R1 tests plus hostile-input/property testing, independent semantic checker, resource limits, failure injection and dependency review. |
+| R3 — Critical | Process execution/sandboxing, credentials, privilege boundaries, memory-safe binary parsing, ABI/loader/unwind, cryptographic protocol, server-authoritative identity/economy, irreversible persistence or release/publishing. | At least two independently designed verification methods, critical-mutant corpus, adversarial and fault-injection tests, exact binary/runtime inspection and independent evidence replay. No mandatory UNKNOWN or unresolved critical finding can pass. |
+
+A component may be R3 for one capability and R1 for another; qualification units must separate those scopes. A higher risk tier inherits all lower-tier requirements.
+
 ## 6. Mandatory verifier-of-verifier qualification
 
 Before the decision engine can produce ACCEPT for a qualification unit, it must prove that the verification path can detect false success.
