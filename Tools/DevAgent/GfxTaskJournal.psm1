@@ -107,10 +107,10 @@ function Write-GfxArtifactUnlocked {
  if((Get-GfxSha256 $Bytes) -cne $ExpectedSha256){throw "$Boundary artifact bytes do not match the supplied SHA-256."}
  $reference='sharnou-artifact://sha256/'+$ExpectedSha256
  Assert-GfxArtifactBinding $reference $ExpectedSha256 $ExpectedByteLength $SchemaVersion $Boundary
-  $existingDescriptors=@(Get-ChildItem -LiteralPath $Paths.artifacts -Filter '*.json' -File)
+  $existingDescriptors=@(Get-ChildItem -LiteralPath $Paths.artifacts -Filter '*.json' -File -Force)
   if($existingDescriptors.Count -gt $script:GfxMaxArtifactCount){throw 'Artifact descriptor store exceeds the maximum descriptor-count quota.'}
   if(-not (Test-Path -LiteralPath (Join-Path $Paths.artifacts ($ExpectedSha256+'.json')) -PathType Leaf) -and $existingDescriptors.Count -ge $script:GfxMaxArtifactCount){throw 'Artifact descriptor store reached the maximum descriptor-count quota.'}
- $existingBlobs=@(Get-ChildItem -LiteralPath $Paths.artifacts -Filter '*.blob' -File)
+ $existingBlobs=@(Get-ChildItem -LiteralPath $Paths.artifacts -Filter '*.blob' -File -Force)
  if($existingBlobs.Count -gt $script:GfxMaxArtifactCount){throw 'Artifact store exceeds the maximum artifact-count quota.'}
  $existingBlob=$existingBlobs|Where-Object{$_.Name -ceq ($ExpectedSha256+'.blob')}|Select-Object -First 1
  if($null -eq $existingBlob){
@@ -327,7 +327,7 @@ function Apply-GfxEvent {
 function Read-GfxJournalUnlocked {
  param($Paths)
  Ensure-GfxDirectories $Paths
- $files=@(Get-ChildItem -LiteralPath $Paths.journal -Filter '*.json' -File|Sort-Object Name)
+ $files=@(Get-ChildItem -LiteralPath $Paths.journal -Filter '*.json' -File -Force|Sort-Object Name)
  if($files.Count -gt $script:GfxMaxJournalRecords){throw 'Journal exceeds maximum record count.'}
  $store=@{paths=$Paths;initialized=$false;journalId=$null;records=(New-Object System.Collections.ArrayList);tasks=@{};idempotency=@{};referencedCheckpoints=@{};referencedArtifacts=@{};lastRecordSha256=$script:GfxZeroSha256}
  $expected=[long]1;$previous=$script:GfxZeroSha256;$journalId=$null
@@ -403,9 +403,9 @@ function Get-GfxStoreStatus {
   $t=$Store.tasks[$id]
   $tasks += [pscustomobject][ordered]@{taskId=$t.taskId;milestoneId=$t.milestoneId;taskKind=$t.taskKind;attempt=$t.attempt;state=$t.state;inputSha256=$t.inputSha256;inputArtifactRef=$t.inputArtifactRef;inputByteLength=$t.inputByteLength;inputSchemaVersion=$t.inputSchemaVersion;outputSha256=$t.outputSha256;outputArtifactRef=$t.outputArtifactRef;outputByteLength=$t.outputByteLength;outputSchemaVersion=$t.outputSchemaVersion;checkpointSequence=$t.checkpointSequence;checkpointSha256=$t.checkpointSha256;lastEventSequence=$t.lastEventSequence;lastEventType=$t.lastEventType}
  }
- $orphanCheckpoints=@();foreach($file in @(Get-ChildItem -LiteralPath $Store.paths.checkpoints -Filter '*.checkpoint.json' -File)){if(-not $Store.referencedCheckpoints.ContainsKey($file.Name)){$orphanCheckpoints += $file.Name}}
- $artifactFiles=@(Get-ChildItem -LiteralPath $Store.paths.artifacts -Filter '*.blob' -File)
- $descriptorFiles=@(Get-ChildItem -LiteralPath $Store.paths.artifacts -Filter '*.json' -File)
+ $orphanCheckpoints=@();foreach($file in @(Get-ChildItem -LiteralPath $Store.paths.checkpoints -Filter '*.checkpoint.json' -File -Force)){if(-not $Store.referencedCheckpoints.ContainsKey($file.Name)){$orphanCheckpoints += $file.Name}}
+ $artifactFiles=@(Get-ChildItem -LiteralPath $Store.paths.artifacts -Filter '*.blob' -File -Force)
+ $descriptorFiles=@(Get-ChildItem -LiteralPath $Store.paths.artifacts -Filter '*.json' -File -Force)
  if($artifactFiles.Count -gt $script:GfxMaxArtifactCount -or $descriptorFiles.Count -gt $script:GfxMaxArtifactCount){throw 'Artifact store exceeds the maximum artifact-count quota.'}
  $orphanArtifacts=@();$orphanArtifactDescriptors=@();$incompleteArtifactHashes=@();[long]$artifactByteTotal=0;$blobHashes=@{}
  foreach($artifactFile in $artifactFiles){
@@ -438,7 +438,7 @@ function Get-GfxStoreStatus {
    if([long]$descriptor.byteLength -ne [long](Get-Item -LiteralPath $blobPath -Force).Length){throw "Artifact descriptor/blob length mismatch: $descriptorHash"}
   } else {$orphanArtifactDescriptors += $descriptorHash;$incompleteArtifactHashes += $descriptorHash}
  }
- $pendingTemps=@(Get-ChildItem -LiteralPath $Store.paths.journal -Filter '.pending-*.tmp' -File).Count+@(Get-ChildItem -LiteralPath $Store.paths.checkpoints -Filter '.pending-*.tmp' -File).Count+@(Get-ChildItem -LiteralPath $Store.paths.artifacts -Filter '.pending-*.tmp' -File).Count
+ $pendingTemps=@(Get-ChildItem -LiteralPath $Store.paths.journal -Filter '.pending-*.tmp' -File -Force).Count+@(Get-ChildItem -LiteralPath $Store.paths.checkpoints -Filter '.pending-*.tmp' -File -Force).Count+@(Get-ChildItem -LiteralPath $Store.paths.artifacts -Filter '.pending-*.tmp' -File -Force).Count
  $storageRecoveryState='CLEAN'
  if($pendingTemps -gt 0){$storageRecoveryState='ABANDONED_TEMPORARIES'}elseif($incompleteArtifactHashes.Count -gt 0){$storageRecoveryState='INCOMPLETE_ARTIFACT_PAIR'}elseif($orphanArtifacts.Count -gt 0 -or $orphanArtifactDescriptors.Count -gt 0 -or $orphanCheckpoints.Count -gt 0){$storageRecoveryState='ORPHANED_DATA'}
  return [pscustomobject][ordered]@{schemaVersion=$script:GfxJournalSchema;initialized=$Store.initialized;journalId=$Store.journalId;recordCount=$Store.records.Count;lastSequence=$Store.records.Count;lastRecordSha256=$Store.lastRecordSha256;pendingRecoveryCount=@($tasks|Where-Object{$_.state -eq 'RUNNING'}).Count;taskCount=$tasks.Count;tasks=$tasks;artifactCount=$artifactFiles.Count;artifactByteTotal=$artifactByteTotal;orphanArtifactHashes=@($orphanArtifacts|Sort-Object -Unique);orphanArtifactDescriptorHashes=@($orphanArtifactDescriptors|Sort-Object -Unique);incompleteArtifactHashes=@($incompleteArtifactHashes|Sort-Object -Unique);orphanCheckpointFiles=$orphanCheckpoints;abandonedTemporaryFiles=$pendingTemps;storageRecoveryState=$storageRecoveryState;integrity='PASS'}
