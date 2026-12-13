@@ -256,6 +256,22 @@ function Test-GfxRejectExFatState {
   Write-Host "DGA-0.3C.1 EXFAT REJECTION: caught=$caught; reason=<$failure>; stateRootExists=$(Test-Path -LiteralPath $stateRoot)"
   Assert-GfxC1Boundary ($caught -and $failure -match '(?i)NTFS.*unsupported filesystem.*exFAT') 'exFAT is rejected with an explicit NTFS-only support-boundary error'
   Assert-GfxC1Boundary (-not (Test-Path -LiteralPath $stateRoot)) 'unsupported exFAT volume rejection occurs before creating the journal root or any authoritative state'
+  $crossSourceDirectory=Join-Path $script:TestRoot 'c2-cross-volume-source'
+  $crossDestinationDirectory=Join-Path $volumeRoot 'c2-cross-volume-destination'
+  [void][IO.Directory]::CreateDirectory($crossSourceDirectory)
+  [void][IO.Directory]::CreateDirectory($crossDestinationDirectory)
+  $crossSourcePath=Join-Path $crossSourceDirectory 'pending.tmp'
+  $crossDestinationPath=Join-Path $crossDestinationDirectory 'committed.bin'
+  $sourceVolumeIdentity=Get-GfxNativeVolumeIdentity -Path $crossSourcePath
+  $destinationVolumeIdentity=Get-GfxNativeVolumeIdentity -Path $crossDestinationPath
+  Write-Host "DGA-0.3C.2 CROSS-VOLUME: sourceVolume=$($sourceVolumeIdentity.volumeGuid); sourceFs=$($sourceVolumeIdentity.fileSystem); destinationVolume=$($destinationVolumeIdentity.volumeGuid); destinationFs=$($destinationVolumeIdentity.fileSystem)"
+  $crossRejected=$false;$crossFailure=''
+  $module=Get-Module -Name 'GfxTaskJournal'|Select-Object -First 1
+  try{& $module {param([string]$Source,[string]$Destination) Assert-GfxSameDirectoryRename -SourcePath $Source -DestinationPath $Destination} $crossSourcePath $crossDestinationPath}
+  catch{$crossRejected=$true;$crossFailure=$_.Exception.Message}
+  Write-Host "DGA-0.3C.2 CROSS-VOLUME REJECTION: rejected=$crossRejected; reason=<$crossFailure>; destinationExists=$(Test-Path -LiteralPath $crossDestinationPath)"
+  Assert-GfxC2Boundary ($sourceVolumeIdentity.volumeGuid -cne $destinationVolumeIdentity.volumeGuid -and $sourceVolumeIdentity.fileSystem -ieq 'NTFS' -and $destinationVolumeIdentity.fileSystem -ieq 'exFAT') 'cross-volume fixture is bound to distinct native volume GUIDs (NTFS source and exFAT destination)'
+  Assert-GfxC2Boundary ($crossRejected -and $crossFailure -match '(?i)same-directory rename.*cross-directory and cross-volume moves are prohibited' -and -not (Test-Path -LiteralPath $crossDestinationPath)) 'cross-volume commit path is rejected before invoking file rename or creating a destination'
  }finally{
   if(Test-Path -LiteralPath $vhdPath){
    try{$null=Invoke-GfxDiskPart -Commands @(('select vdisk file="'+$vhdPath+'"'),'detach vdisk','exit') -Purpose 'detach exFAT support-boundary VHDX'}catch{Write-Warning $_.Exception.Message}
