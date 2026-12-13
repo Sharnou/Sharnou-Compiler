@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "audit_id": "DGA-0.1R-2026-12-12",
-  "disposition": "EVIDENCE_CAPTURED_OWNER_DISPOSITIONS_RECORDED_FINAL_ARTIFACT_REVIEW_PENDING_NOT_ACCEPTED",
+  "disposition": "EVIDENCE_CAPTURED_OWNER_DISPOSITIONS_RECORDED_ALL_145_OPEN_PR_ANCESTRY_PAIRS_RECONCILED_DGA_0_1R_TECHNICAL_REVIEW_ACCEPTED_2026_12_13",
   "repository_heads": {
     "Sharnou/Sharnou-Compiler": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
     "Sharnou/Sharnou-IDE": "ae596680806e7534feddd0889150874fb32fee49",
@@ -15,7 +15,7 @@
   "inventory_files": {
     "report": {
       "path": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
-      "blob": "ea53dce5bea31cd3b14617f11089b14eb2738518"
+      "blob": "ae5f95e886072942bdb434a1cc72f7630abe6f37"
     },
     "decisions": {
       "path": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
@@ -30,7 +30,7 @@
     },
     "open_remote_inventory": {
       "path": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
-      "blob": "da540f2d1f035a39abdbfc78b4c2f7eabd048ca0",
+      "blob": "96c15ab089b395a484ec4c1c5b95dbf98aeb6a37",
       "open_prs": 145,
       "draft_prs": 124,
       "open_issues": 160,
@@ -69,7 +69,11 @@
     "dga_0_2_issue": 229,
     "workload_adapters": 4,
     "pixel_art_milestones": 6,
-    "hybrid_25d_milestones": 6
+    "hybrid_25d_milestones": 6,
+    "compared_open_prs": 145,
+    "ahead_only_open_prs": 137,
+    "diverged_open_prs": 8,
+    "ancestry_comparison_failures": 0
   },
   "reused_tracking": {
     "compiler_issues": [
@@ -137,14 +141,14 @@
   },
   "engine_product_host": "SharnouEngine.exe; SharnouDevAgent is an Engine-hosted subsystem; IDE optional",
   "privacy_policy": "Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values. Local mode requires no GitHub auth; optional remote integration uses trusted browser/OS auth.",
-  "next_action": "DGA-0.2 universal campaign validator is tracked by Compiler issue #229; implement the deterministic serializer, DAG/evidence validator, and lossless GFX adapter. Keep DGA-0.2 PLANNED/NOT STARTED until its exact-head Windows validation passes. Final review of PR #228 and issue #124 remains open.",
+  "next_action": "DGA-0.1R technical review accepted on 2026-12-13 after exact ancestry comparisons for all 145 captured open PR base/head SHA pairs. No DGA-0.2 assessment or advancement was performed as part of this correction.",
   "integrity": {
     "algorithm": "SHA-256 over exact UTF-8 file bytes; Git blob SHA recorded separately",
     "artifacts": {
       "Docs/ECOSYSTEM-BASELINE-2026-12.md": {
-        "git_blob_sha": "ea53dce5bea31cd3b14617f11089b14eb2738518",
-        "sha256": "d761ed2438410f110fba74b6abba742c863562050cd7378290382151c68160c1",
-        "utf8_byte_length": 33206
+        "git_blob_sha": "ae5f95e886072942bdb434a1cc72f7630abe6f37",
+        "sha256": "1ae78767410cd6e63c17f8e0f15aea3096c4e5921d680e41b360634318d1bc0a",
+        "utf8_byte_length": 36538
       },
       "Docs/ECOSYSTEM-DECISIONS.md": {
         "git_blob_sha": "36cf6d5a5cfaf18793ba22ba1d6bc94d634f47cd",
@@ -162,9 +166,9 @@
         "utf8_byte_length": 86404
       },
       "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json": {
-        "git_blob_sha": "da540f2d1f035a39abdbfc78b4c2f7eabd048ca0",
-        "sha256": "819cb869517372fbb866f84bdec05ca91a7a09af254973b70bff0f1328f17b41",
-        "utf8_byte_length": 235386
+        "git_blob_sha": "96c15ab089b395a484ec4c1c5b95dbf98aeb6a37",
+        "sha256": "bff90c40ab5a2499211217c3b26af91c1d410e0ff57054db605997a6a645bf31",
+        "utf8_byte_length": 294575
       },
       "Projects/DevAgent/EcosystemCampaign.v1.json": {
         "git_blob_sha": "459b73842bcc617009f55e52ec0faccb40f52d11",
@@ -187,7 +191,7 @@
         "utf8_byte_length": 40232
       }
     },
-    "note": "All digests recalculated after the latest updates; self-test passed against SHA-256 test vector 'abc'. SHA-256 is integrity evidence, not signature/approval. The index file is not self-hashed."
+    "note": "All indexed artifact digests are recalculated over exact UTF-8 file bytes. The report and remote inventory were regenerated after the 2026-12-13 ancestry analysis. Git blob SHA-1 and SHA-256 content digests are distinct integrity identifiers; SHA-256 is not an owner signature/approval. The index file is not self-hashed."
   },
   "owner_decisions": {
     "DEC-001": "OWNER_DISPOSITION_RECORDED_RESOLVED",
@@ -211,7 +215,7 @@
       "head": null,
       "state": "OPEN_DRAFT_UNMERGED",
       "changed_files": 16,
-      "head_status": "SELF_REFERENTIAL_LIVE_REF_REQUIRED"
+      "head_status": "SELF_REFERENTIAL_HEAD_ADVANCES_WITH_EVIDENCE_COMMITS; PRE_REFRESH_COMPARE_HEAD_748f64a09eb205ec1fb2d269c068c25abf343b24_RECORDED_IN_BRANCH_ANCESTRY_ANALYSIS"
     },
     {
       "repository": "Sharnou/Honour-War",
@@ -243,5 +247,15 @@
     "No FBX/OBJ importer is established.",
     "SPP v1-to-v2 migration implementation is NOT QUALIFIED.",
     "C++ Compiler/Engine product build route remains blocked by the existing #83/#88/#89/#76 chain."
-  ]
+  ],
+  "branch_ancestry_analysis": {
+    "observed_on": "2026-12-13",
+    "source_inventory_snapshot": "2026-12-12",
+    "comparisons_attempted": 145,
+    "comparisons_completed": 145,
+    "comparisons_failed": 0,
+    "ahead_only": 137,
+    "diverged": 8,
+    "per_pull_request_results": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json"
+  }
 }
