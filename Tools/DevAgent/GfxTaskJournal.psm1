@@ -217,7 +217,7 @@ function Apply-GfxEvent {
  if($type -eq 'JournalCreated'){Assert-GfxTransition $Store $type $null $Payload;$Store.initialized=$true;$Store.journalId=[string]$Body.journalId;return}
  Assert-GfxTransition $Store $type $taskId $Payload
  if($type -eq 'TaskPlanned'){
-  $Store.tasks[[string]$taskId]=@{taskId=[string]$taskId;milestoneId=[string]$Payload.milestoneId;taskKind=[string]$Payload.taskKind;inputSha256=[string]$Payload.inputSha256;inputArtifactRef=[string]$Payload.inputArtifactRef;inputByteLength=[long]$Payload.inputByteLength;inputSchemaVersion=[string]$Payload.inputSchemaVersion;scopeSha256=[string]$Payload.scopeSha256;attempt=[int]$Payload.attempt;state='PLANNED';checkpointSequence=0;checkpointSha256=$script:GfxZeroSha256;previousCheckpointSha256=$script:GfxZeroSha256;checkpointFileName=$null;lastEventSequence=[long]$Body.sequence;lastEventType=$type}
+  $Store.tasks[[string]$taskId]=@{taskId=[string]$taskId;milestoneId=[string]$Payload.milestoneId;taskKind=[string]$Payload.taskKind;inputSha256=[string]$Payload.inputSha256;inputArtifactRef=[string]$Payload.inputArtifactRef;inputByteLength=[long]$Payload.inputByteLength;inputSchemaVersion=[string]$Payload.inputSchemaVersion;outputSha256=$null;outputArtifactRef=$null;outputByteLength=$null;outputSchemaVersion=$null;scopeSha256=[string]$Payload.scopeSha256;attempt=[int]$Payload.attempt;state='PLANNED';checkpointSequence=0;checkpointSha256=$script:GfxZeroSha256;previousCheckpointSha256=$script:GfxZeroSha256;checkpointFileName=$null;lastEventSequence=[long]$Body.sequence;lastEventType=$type}
   return
  }
  $task=$Store.tasks[[string]$taskId]
