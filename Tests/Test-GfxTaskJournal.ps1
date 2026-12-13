@@ -299,9 +299,6 @@ try{
  [IO.File]::WriteAllText((Join-Path (Join-Path $orphanCheckpointRoot 'checkpoints') 't00000000000000000000000000000000.000001.checkpoint.json'),'orphan')
  $orphanCheckpointStatus=Get-GfxTaskJournalStatus -StateDirectory $orphanCheckpointRoot
  Assert-GfxJournal ($orphanCheckpointStatus.storageRecoveryState -ceq 'ORPHANED_DATA' -and $orphanCheckpointStatus.orphanCheckpointFiles.Count -eq 1) 'recovery reports checkpoint file not referenced by committed journal event'
-}finally{if(Test-Path -LiteralPath $script:TestRoot){Remove-Item -LiteralPath $script:TestRoot -Recurse -Force}}
-$module=[IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\GfxTaskJournal.psm1'))
-Assert-GfxJournal (-not($module -match '(?i)Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-RestMethod|cmd\.exe|powershell\.exe|ProcessStartInfo')) 'module has no process/shell/network execution path'
 $artifactTamperRoot=Join-Path $script:TestRoot 'artifact-tamper-state'
 try {
  $null=Initialize-GfxTaskJournal -StateDirectory $artifactTamperRoot
@@ -316,6 +313,41 @@ try {
 } finally {
  if(Test-Path -LiteralPath $artifactTamperRoot){Remove-Item -LiteralPath $artifactTamperRoot -Recurse -Force}
 }
+ 
+ $concurrencyRoot=Join-Path $script:TestRoot 'concurrent-writer-state'
+ $null=Initialize-GfxTaskJournal -StateDirectory $concurrencyRoot
+ $modulePath=Join-Path $root 'Tools\DevAgent\GfxTaskJournal.psm1'
+ $parallelJobs=New-Object System.Collections.ArrayList
+ for($parallelIndex=0;$parallelIndex -lt 4;$parallelIndex++){
+  $job=Start-Job -ArgumentList $modulePath,$concurrencyRoot,$parallelIndex -ScriptBlock {
+   param([string]$JournalModule,[string]$JournalRoot,[int]$Index)
+   $ErrorActionPreference='Stop'
+   Import-Module -Name $JournalModule -Force -DisableNameChecking -WarningAction SilentlyContinue
+   $bytes=[System.Text.Encoding]::UTF8.GetBytes('concurrent-journal-input-'+$Index)
+   $shaProvider=[Security.Cryptography.SHA256]::Create()
+   try{$digest=([BitConverter]::ToString($shaProvider.ComputeHash($bytes)).Replace('-','').ToLowerInvariant())}finally{$shaProvider.Dispose()}
+   $task=New-GfxPlannedTask -StateDirectory $JournalRoot -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 $digest -InputBytes $bytes -InputArtifactRef ('sharnou-artifact://sha256/'+$digest) -InputByteLength $bytes.Length -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('a'*64) -IdempotencyKey ('test/dga03/concurrent/'+$Index)
+   [pscustomobject]@{status=$task.status;taskId=$task.taskId;index=$Index}
+  }
+  [void]$parallelJobs.Add($job)
+ }
+ $jobArray=@($parallelJobs.ToArray())
+ Wait-Job -Job $jobArray -Timeout 90 | Out-Null
+ $unfinished=@($jobArray|Where-Object{$_.State -ne 'Completed'})
+ $parallelResults=@()
+ foreach($job in $jobArray){
+  if($job.State -eq 'Completed'){$parallelResults += @(Receive-Job -Job $job -ErrorAction Stop)}
+  else{$null=Stop-Job -Job $job -ErrorAction SilentlyContinue}
+  Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
+ }
+ $parallelStatus=Get-GfxTaskJournalStatus -StateDirectory $concurrencyRoot
+ Assert-GfxJournal ($unfinished.Count -eq 0 -and $parallelResults.Count -eq 4 -and @($parallelResults|Where-Object{$_.status -ne 'APPENDED'}).Count -eq 0) 'separate PowerShell worker processes complete four parallel task appends'
+ Assert-GfxJournal ($parallelStatus.integrity -ceq 'PASS' -and $parallelStatus.recordCount -eq 5 -and $parallelStatus.taskCount -eq 4 -and $parallelStatus.storageRecoveryState -ceq 'CLEAN' -and $parallelStatus.artifactCount -eq 4) 'global named mutex serializes concurrent same-user writers without lost records or artifact pairs'
+
+}finally{if(Test-Path -LiteralPath $script:TestRoot){Remove-Item -LiteralPath $script:TestRoot -Recurse -Force}}
+$module=[IO.File]::ReadAllText((Join-Path $root 'Tools\DevAgent\GfxTaskJournal.psm1'))
+Assert-GfxJournal (-not($module -match '(?i)Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-RestMethod|cmd\.exe|powershell\.exe|ProcessStartInfo')) 'module has no process/shell/network execution path'
+
 Assert-GfxJournal ($module -match 'Flush\(\$true\)' -and $module -match '\[IO\.File\]::Move') 'persistence flushes temporary files before immutable rename'
 $schemaRoot=Join-Path $root 'Schemas\DevAgent'
 $journalBodySchema=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText((Join-Path $schemaRoot 'GfxTaskJournalRecordBody.v1.schema.json'))) -ErrorAction Stop
