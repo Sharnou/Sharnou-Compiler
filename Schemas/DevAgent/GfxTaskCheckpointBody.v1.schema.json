@@ -10,6 +10,7 @@
     "taskId",
     "checkpointSequence",
     "createdAtUtc",
+    "stateSchemaVersion",
     "previousCheckpointSha256",
     "stateBase64",
     "stateSha256"
@@ -46,6 +47,9 @@
     "stateSha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "stateSchemaVersion": {
+      "const": "sharnou.devagent.gfx-checkpoint-state/1"
     }
   }
 }
