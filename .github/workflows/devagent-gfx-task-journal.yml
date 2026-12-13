@@ -135,11 +135,26 @@ jobs:
               [string]$ExpectedStatus,
               [string]$ExpectedErrorCode
             )
-            $captured = @(& pwsh -NoLogo -NoProfile -File $cli -Action $Action -StateDirectory $Directory 2>&1)
-            $actualExit = $LASTEXITCODE
-            if ($actualExit -ne $ExpectedExit) { $rawOutput = (@($captured | ForEach-Object { [string]$_ }) -join " | "); throw "CLI $Action exit mismatch: expected $ExpectedExit, got $actualExit. Captured output: $rawOutput" }
-            if ($captured.Count -ne 1) { throw "CLI $Action must emit exactly one JSON line; got $($captured.Count)." }
-            $response = ConvertFrom-Json -InputObject ([string]$captured[0]) -ErrorAction Stop
+            $nonce = [guid]::NewGuid().ToString('N')
+            $stdoutPath = Join-Path $env:RUNNER_TEMP ("sharnou-cli-" + $nonce + ".stdout")
+            $stderrPath = Join-Path $env:RUNNER_TEMP ("sharnou-cli-" + $nonce + ".stderr")
+            $pwshPath = (Get-Command pwsh -CommandType Application -ErrorAction Stop).Source
+            $argumentLine = '-NoLogo -NoProfile -File "' + $cli + '" -Action "' + $Action + '" -StateDirectory "' + $Directory + '"'
+            try {
+              $process = Start-Process -FilePath $pwshPath -ArgumentList $argumentLine -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+              $actualExit = [int]$process.ExitCode
+              $captured = if (Test-Path -LiteralPath $stdoutPath -PathType Leaf) { @([IO.File]::ReadAllLines($stdoutPath)) } else { @() }
+              $stderrText = if (Test-Path -LiteralPath $stderrPath -PathType Leaf) { [IO.File]::ReadAllText($stderrPath) } else { '' }
+              if ($actualExit -ne $ExpectedExit) { $rawOutput = (@($captured | ForEach-Object { [string]$_ }) -join " | "); throw "CLI $Action exit mismatch: expected $ExpectedExit, got $actualExit. Stdout: $rawOutput. Stderr: $stderrText" }
+              if (-not [string]::IsNullOrEmpty($stderrText)) { throw "CLI $Action unexpectedly wrote to stderr: $stderrText" }
+              if ($captured.Count -ne 1) { throw "CLI $Action must emit exactly one JSON line; got $($captured.Count)." }
+              $response = ConvertFrom-Json -InputObject ([string]$captured[0]) -ErrorAction Stop
+            }
+            finally {
+              foreach ($temporaryPath in @($stdoutPath, $stderrPath)) {
+                if (Test-Path -LiteralPath $temporaryPath -PathType Leaf) { Remove-Item -LiteralPath $temporaryPath -Force }
+              }
+            }
             $names = @($response.PSObject.Properties | ForEach-Object { [string]$_.Name })
             $required = @($schema.required)
             if ($names.Count -ne $required.Count) { throw "CLI $Action output property count mismatch." }
