@@ -501,7 +501,17 @@ function Complete-GfxTask {
  $payload=[pscustomobject][ordered]@{outputSha256=$OutputSha256;outputArtifactRef=$OutputArtifactRef;outputByteLength=$OutputByteLength;outputSchemaVersion=$OutputSchemaVersion}
  $key='complete/'+$TaskId+'/'+$OutputSha256+'/'+$OutputArtifactRef+'/'+[string]$OutputByteLength+'/'+$OutputSchemaVersion
  $paths=Get-GfxStatePaths -StateDirectory $StateDirectory;$mutex=Enter-GfxLock $paths.root
- try{Ensure-GfxDirectories $paths;$store=Read-GfxJournalUnlocked $paths;if(-not $store.tasks.ContainsKey($TaskId)){throw 'Unknown task.'};if($store.tasks[$TaskId].state -cne 'RUNNING'){throw 'Task completion requires RUNNING state.'};$dup=Resolve-GfxIdempotency $store 'TaskCompleted' $TaskId $payload $key;if($null -ne $dup){$null=Resolve-GfxArtifactUnlocked $paths $OutputArtifactRef $OutputSha256 $OutputByteLength $OutputSchemaVersion 'Output';return $dup};$null=Write-GfxArtifactUnlocked $paths $OutputBytes $OutputSha256 $OutputByteLength $OutputSchemaVersion 'Output';$r=Add-GfxJournalRecordUnlocked $store 'TaskCompleted' $TaskId $payload $key;return [pscustomobject][ordered]@{status=$r.status;taskId=$TaskId;sequence=$r.sequence;recordSha256=$r.recordSha256}}finally{Exit-GfxLock $mutex}
+  try{
+   Ensure-GfxDirectories $paths
+   $store=Read-GfxJournalUnlocked $paths
+   if(-not $store.tasks.ContainsKey($TaskId)){throw 'Unknown task.'}
+   $dup=Resolve-GfxIdempotency $store 'TaskCompleted' $TaskId $payload $key
+   if($null -ne $dup){$null=Resolve-GfxArtifactUnlocked $paths $OutputArtifactRef $OutputSha256 $OutputByteLength $OutputSchemaVersion 'Output';return $dup}
+   if($store.tasks[$TaskId].state -cne 'RUNNING'){throw 'Task completion requires RUNNING state.'}
+   $null=Write-GfxArtifactUnlocked $paths $OutputBytes $OutputSha256 $OutputByteLength $OutputSchemaVersion 'Output'
+   $r=Add-GfxJournalRecordUnlocked $store 'TaskCompleted' $TaskId $payload $key
+   return [pscustomobject][ordered]@{status=$r.status;taskId=$TaskId;sequence=$r.sequence;recordSha256=$r.recordSha256}
+  }finally{Exit-GfxLock $mutex}
 }
 function Get-GfxTaskArtifact {
  [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$TaskId,[Parameter(Mandatory=$true)][ValidateSet('Input','Output')][string]$Boundary)
