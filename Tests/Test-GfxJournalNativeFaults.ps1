@@ -45,10 +45,11 @@ function Invoke-GfxDiskPart {
  $startInfo.RedirectStandardOutput=$true
  $startInfo.RedirectStandardError=$true
  foreach($argument in @('/s',$scriptPath)){$startInfo.ArgumentList.Add([string]$argument)}
- $process=[Diagnostics.Process]::new()
+ $process=[Diagnostics.Process]::new();$started=$false
  try{
   $process.StartInfo=$startInfo
   if(-not $process.Start()){throw "Unable to start DiskPart for $Purpose."}
+  $started=$true
   $stdoutTask=$process.StandardOutput.ReadToEndAsync()
   $stderrTask=$process.StandardError.ReadToEndAsync()
   if(-not $process.WaitForExit(120000)){$process.Kill($true);$null=$process.WaitForExit(10000);throw "DiskPart timed out during $Purpose."}
@@ -60,7 +61,7 @@ function Invoke-GfxDiskPart {
   Write-Host "DISKPART $Purpose (exit $($process.ExitCode)); stdout=<$stdout>"
   return $stdout
  }finally{
-  if($null -ne $process){if(-not $process.HasExited){try{$process.Kill($true);$null=$process.WaitForExit(5000)}catch{}};$process.Dispose()}
+  if($null -ne $process){if($started -and -not $process.HasExited){try{$process.Kill($true);$null=$process.WaitForExit(5000)}catch{}};$process.Dispose()}
   if(Test-Path -LiteralPath $scriptPath){Remove-Item -LiteralPath $scriptPath -Force -ErrorAction SilentlyContinue}
  }
 }
@@ -81,7 +82,7 @@ function Test-GfxAclDenial {
   catch{$caught=$true;$nativeCode=Get-GfxNativeErrorCode $_.Exception @(5);$failureText=$_.Exception.ToString()}
   Assert-GfxNativeFault ($caught -and $nativeCode -eq 5) "journal file creation is denied by a real NTFS DACL (Win32 ERROR_ACCESS_DENIED=5); $failureText"
   $blocked=Get-GfxTaskJournalStatus -StateDirectory $aclRoot
-  Assert-GfxNativeFault ($blocked.integrity -ceq 'PASS' -and $blocked.recordCount -eq 2 -and $blocked.taskCount -eq 1 -and $blocked.tasks[0].state -ceq 'PLANNED') 'ACL-denied append exposes no authoritative start event or state transition'
+  Assert-GfxNativeFault ($blocked.integrity -ceq 'PASS' -and $blocked.recordCount -eq 2 -and $blocked.taskCount -eq 1 -and $blocked.tasks[0].state -ceq 'PLANNED' -and $blocked.abandonedTemporaryFiles -eq 0) 'ACL-denied append exposes no authoritative start event, state transition or abandoned temp'
  }finally{
   Set-Acl -LiteralPath $journalDirectory -AclObject $originalAcl
  }
@@ -148,10 +149,11 @@ function Test-GfxRealDiskFull {
   Assert-GfxNativeFault ($blocked.integrity -ceq 'PASS' -and $blocked.recordCount -eq 1 -and $blocked.taskCount -eq 0 -and $blocked.artifactCount -eq 0 -and $blocked.orphanArtifactHashes.Count -eq 0 -and $blocked.incompleteArtifactHashes.Count -eq 0 -and $blocked.storageRecoveryState -in @('CLEAN','ABANDONED_TEMPORARIES')) 'disk-full failure leaves no authoritative artifact or task event and any residue is classified as a temporary'
   Write-Host "DGA-0.3B disk-full evidence: Win32=$diskCode; free-before-write=$freeAfterFill; input-bytes=$($inputBytes.Length); state=$($blocked.storageRecoveryState); abandoned-temporaries=$($blocked.abandonedTemporaryFiles)"
  }finally{
-  if($mounted){
+  if(Test-Path -LiteralPath $vhdPath){
    try{$null=Invoke-GfxDiskPart -Commands @(('select vdisk file="'+$vhdPath+'"'),'detach vdisk','exit') -Purpose 'detach fault VHDX'}catch{Write-Warning $_.Exception.Message}
+   Remove-Item -LiteralPath $vhdPath -Force -ErrorAction Stop
+   if(Test-Path -LiteralPath $vhdPath){throw 'DGA-0.3B cleanup failed: temporary VHDX still exists after detach and deletion.'}
   }
-  if(Test-Path -LiteralPath $vhdPath){Remove-Item -LiteralPath $vhdPath -Force -ErrorAction SilentlyContinue}
  }
 }
 try{
