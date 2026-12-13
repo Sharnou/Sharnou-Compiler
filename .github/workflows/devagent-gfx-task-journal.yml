@@ -217,4 +217,4 @@ jobs:
       - name: Run DGA-GFX-0.3B real process-termination crash-cut matrix
         shell: pwsh
         timeout-minutes: 8
-        run: .\\Tests\\Test-GfxJournalCrashRecovery.ps1
+        run: .\Tests\Test-GfxJournalCrashRecovery.ps1
