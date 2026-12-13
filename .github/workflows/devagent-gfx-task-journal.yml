@@ -74,6 +74,8 @@ jobs:
             'Tools/DevAgent/GfxTaskJournal.psm1',
             'Tools/DevAgent/Invoke-GfxTaskJournal.ps1',
             'Tests/Test-GfxTaskJournal.ps1',
+            'Tests/Test-GfxJournalCrashRecovery.ps1',
+            'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1',
             'Schemas/DevAgent/GfxTaskJournal.v1.schema.json',
             'Schemas/DevAgent/GfxCheckpoint.v1.schema.json',
             'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json',
@@ -100,7 +102,9 @@ jobs:
           $paths = @(
             'Tools/DevAgent/GfxTaskJournal.psm1',
             'Tools/DevAgent/Invoke-GfxTaskJournal.ps1',
-            'Tests/Test-GfxTaskJournal.ps1'
+            'Tests/Test-GfxTaskJournal.ps1',
+            'Tests/Test-GfxJournalCrashRecovery.ps1',
+            'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1'
           )
           foreach ($filePath in $paths) {
             $tokens = $null
@@ -209,3 +213,8 @@ jobs:
               if (Test-Path -LiteralPath $directory) { Remove-Item -LiteralPath $directory -Recurse -Force }
             }
           }
+
+      - name: Run DGA-GFX-0.3B real process-termination crash-cut matrix
+        shell: pwsh
+        timeout-minutes: 8
+        run: .\\Tests\\Test-GfxJournalCrashRecovery.ps1
