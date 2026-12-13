@@ -406,8 +406,20 @@ jobs:
               'Abrupt power-loss durability is NOT_QUALIFIED.'
             )
           }
-          [IO.File]::WriteAllText((Join-Path $evidenceRoot 'manifest.json'),($manifest | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
-          Write-Host "DGA-0.3C.6 EVIDENCE PACKAGE: sourceCommit=$headSha; files=$($manifestFiles.Count); manifest=$((Get-FileHash -LiteralPath (Join-Path $evidenceRoot 'manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant())"
+          $manifestPath = Join-Path $evidenceRoot 'manifest.json'
+          [IO.File]::WriteAllText($manifestPath,($manifest | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
+          $manifestCheck = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -ErrorAction Stop
+          if ($manifestCheck.sourceCommit -cne $headSha -or $manifestCheck.fileCount -ne $manifestFiles.Count) { throw 'Evidence manifest source SHA or file count did not round-trip.' }
+          foreach ($entry in $manifestCheck.files) {
+            $candidatePath = Join-Path $evidenceRoot ([string]$entry.path)
+            if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) { throw "Manifest member is missing: $($entry.path)" }
+            $actualFile = Get-Item -LiteralPath $candidatePath
+            $actualHash = (Get-FileHash -LiteralPath $candidatePath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ([long]$actualFile.Length -ne [long]$entry.byteLength -or $actualHash -cne [string]$entry.sha256) { throw "Evidence manifest self-check failed: $($entry.path)" }
+          }
+          $manifestHash = (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText((Join-Path $evidenceRoot 'manifest.sha256'),($manifestHash+'  manifest.json'+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
+          Write-Host "DGA-0.3C.6 EVIDENCE PACKAGE: sourceCommit=$headSha; files=$($manifestFiles.Count); manifest=$manifestHash; all member SHA-256/length checks PASS"
           Write-Host 'DGA-0.3C.6 note: this package is reproducibility evidence, not independent review or approval.'
 
       - name: Upload DGA-GFX reproducibility evidence
