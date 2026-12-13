@@ -26,6 +26,13 @@ function New-GfxCrashTask {
  $sha=Get-GfxCrashSha256 $bytes
  return (New-GfxPlannedTask -StateDirectory $StateDirectory -MilestoneId 'GFX-0.3' -TaskKind 'validation' -InputSha256 $sha -InputBytes $bytes -InputArtifactRef ('sharnou-artifact://sha256/'+$sha) -InputByteLength $bytes.Length -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('b'*64) -IdempotencyKey $Key)
 }
+function Get-GfxCrashMutexName {
+ param([string]$StateDirectory)
+ $root=[IO.Path]::GetFullPath($StateDirectory)
+ $normalized=$root.TrimEnd([IO.Path]::DirectorySeparatorChar).ToLowerInvariant()
+ $digest=Get-GfxCrashSha256 ([Text.Encoding]::UTF8.GetBytes($normalized))
+ return 'Global\Sharnou.GfxTaskJournal.'+$digest.Substring(0,40)
+}
 function Invoke-GfxCrashChild {
  param(
   [string]$StateDirectory,[string]$Operation,[string]$HookStage,[string]$SignalDirectory,
@@ -81,7 +88,7 @@ function Invoke-GfxCrashCase {
  $caseRoot=Join-Path $script:TestRoot ([Guid]::NewGuid().ToString('N'))
  $signal=Join-Path $script:TestRoot ('signal-'+[Guid]::NewGuid().ToString('N'))
  [void][IO.Directory]::CreateDirectory($signal)
- $inputFile=$null;$taskId=$null;$inputBytes=$null;$inputSha=$null;$idempotencyKey='test/dga03b/crash/'+[Guid]::NewGuid().ToString('N')
+ $inputFile=$null;$taskId=$null;$inputBytes=$null;$inputSha=$null;$mutexAnchor=$null;$idempotencyKey='test/dga03b/crash/'+[Guid]::NewGuid().ToString('N')
  try{
   $null=Initialize-GfxTaskJournal -StateDirectory $caseRoot
   if($Case.operation -eq 'Plan'){
@@ -95,6 +102,10 @@ function Invoke-GfxCrashCase {
    $taskId=[string]$task.taskId
    if($Case.operation -eq 'Checkpoint'){$null=Start-GfxTask -StateDirectory $caseRoot -TaskId $taskId -SessionId 'crash-cut-setup'}
   }
+  # Keep an independent process handle to the named kernel mutex alive across the child death.
+  # Without this anchor, the final child handle could close and destroy the named object before
+  # the recovery process opens it, making an abandoned-owner notification unobservable.
+  $mutexAnchor=[Threading.Mutex]::new($false,(Get-GfxCrashMutexName $caseRoot))
   $process=Invoke-GfxCrashChild -StateDirectory $caseRoot -Operation $Case.operation -HookStage $Case.stage -SignalDirectory $signal -InputFile $inputFile -TaskId $taskId -IdempotencyKey $idempotencyKey
   Assert-GfxCrash ($process.wasAliveAtGate -and $process.wasKilledByParent -and $process.exitCode -ne 0) ("real child-process termination at "+$Case.stage)
   $abandonedMarkerPath=Join-Path $signal 'abandoned-mutex.json'
@@ -112,7 +123,7 @@ function Invoke-GfxCrashCase {
   finally{& $journalModule { $script:GfxPersistenceTestHook=$null }}
   Assert-GfxCrash ([IO.File]::Exists($abandonedMarkerPath)) ("actual System.Threading.AbandonedMutexException observed after child termination at "+$Case.stage)
   $abandonedMarker=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($abandonedMarkerPath)) -ErrorAction Stop
-  Assert-GfxCrash ($abandonedMarker.stage -ceq 'mutex:abandoned' -and [int]$abandonedMarker.processId -eq $PID) ("abandoned-mutex observation is bound to the recovery process after "+$Case.stage)
+  Assert-GfxCrash ($abandonedMarker.stage -ceq 'mutex:abandoned' -and [int]$abandonedMarker.processId -eq $PID -and [string]::Equals([string]$abandonedMarker.stateRoot,[IO.Path]::GetFullPath($caseRoot),[StringComparison]::OrdinalIgnoreCase)) ("abandoned-mutex observation is bound to the recovery process and exact state root after "+$Case.stage)
   Assert-GfxCrash ($status.integrity -ceq 'PASS' -and $status.storageRecoveryState -ceq $Case.expectedStorage) ("fresh-process journal validation after "+$Case.stage)
   Assert-GfxCrash ($status.recordCount -eq $Case.expectedRecords -and $status.taskCount -eq $Case.expectedTasks) ("authoritative record/task counts after "+$Case.stage)
   Assert-GfxCrash ($status.abandonedTemporaryFiles -eq $Case.expectedTemps) ("temporary-file inventory after "+$Case.stage)
@@ -176,6 +187,7 @@ function Invoke-GfxCrashCase {
   }
   Write-Host "DGA-0.3B CRASH CUT COMPLETE: $($Case.name)"
  }finally{
+  if($null -ne $mutexAnchor){[GC]::KeepAlive($mutexAnchor);$mutexAnchor.Dispose()}
   if(Test-Path -LiteralPath $caseRoot){Remove-Item -LiteralPath $caseRoot -Recurse -Force -ErrorAction SilentlyContinue}
   if($inputFile -and (Test-Path -LiteralPath $inputFile)){Remove-Item -LiteralPath $inputFile -Force -ErrorAction SilentlyContinue}
   if(Test-Path -LiteralPath $signal){Remove-Item -LiteralPath $signal -Recurse -Force -ErrorAction SilentlyContinue}
