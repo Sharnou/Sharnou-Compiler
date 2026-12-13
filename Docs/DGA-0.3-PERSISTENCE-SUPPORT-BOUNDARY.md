@@ -18,6 +18,28 @@ The checks occur in `Get-GfxStatePaths`, before the journal obtains its mutex or
 
 The current automated negative fixture creates a disposable 128 MiB exFAT VHDX, verifies that Windows exposes it as a ready local fixed exFAT volume, calls the public initialization API, and asserts both an explicit NTFS-only rejection and absence of the requested journal root. The normal test root is separately checked and recorded as a ready local fixed NTFS volume.
 
+## C.2 persistence operation contract (candidate; exact-head qualification pending)
+
+The current immutable writer uses this ordered protocol:
+
+1. Generate a unique `.pending-<GUID>.tmp` sibling in the exact destination directory.
+2. Open it with `FileMode.CreateNew`, `FileAccess.Write` and `FileShare.None`; an existing temporary name is never reopened or truncated.
+3. Write the complete payload. The existing instrumentation exposes a partial-write cut for process-termination testing and reports the complete intended byte count at the flush/close/rename gates.
+4. Call `FileStream.Flush(true)`.
+5. Dispose/close the file stream.
+6. Enforce an explicit invariant that temporary and destination paths have the exact same normalized parent directory.
+7. Call `[IO.File]::Move($temp, $Path)` without overwrite. A normal method return is the managed success result; an exception is retained with its HRESULT and, where mapped, its low-word Win32 error. The method itself is a void API, so no fabricated numeric success code is reported.
+
+This same-directory guard is intentionally stricter than merely requiring matching volume roots. It makes the destination volume identical by construction for the writer, avoids cross-volume move/copy fallback semantics, and rejects a move to a different directory before calling the rename API. The producer does not use a copy/delete fallback.
+
+The DGA-0.3C.2 native fixture observes the `temp-created`, `partial-write`, `flushed`, `closed` and `renamed` callbacks. At the close boundary it captures the temporary file's native NTFS file ID and the containing volume GUID; after rename it captures those identities again at the destination path. It verifies identical source/destination volume GUIDs, identical file IDs, complete payload length and SHA-256. The Windows-only fixture obtains file IDs with the built-in `fsutil file queryFileID` command and volume GUID paths with `mountvol /L`; these are test-time diagnostics, not runtime dependencies of the journal module.
+
+A second fixture seeds an existing destination, attempts an immutable write to that path, and records the thrown HRESULT/Win32 error. It verifies the original destination bytes and file ID remain unchanged and that the writer leaves no `.pending-*.tmp` residue. A distinct NTFS-source/exFAT-destination fixture records both native volume GUIDs and proves the same-directory guard rejects the cross-volume commit path before invoking file rename or creating a destination.
+
+These tests characterize file creation, flush, close and namespace rename behavior at the process/API boundary. They do **not** establish that the rename's directory-entry update is durable after power loss. `File.Move` returns no numeric native status value to the caller; the implementation records normal-return versus exception and does not invent one. No `MOVEFILE_WRITE_THROUGH` guarantee is inferred for this same-volume rename. C.3 must separately define and justify data versus namespace durability, and C.4 remains the required hard-power-loss experiment.
+
+**C.2 status:** implementation and instrumentation are present in the existing PR #44 candidate. This section remains NOT QUALIFIED until the final exact-head push and pull-request Windows runs both pass and their complete logs are inspected. It does not qualify C.3-C.6 or DGA-0.3 overall.
+
 ## Operating-system and runtime evidence
 
 The module explicitly rejects non-Windows hosts before path resolution. The automation also requires the native qualification suite to execute under the pinned PowerShell Core 7.7.1 runtime; the runtime is installed only in the ephemeral CI runner. The module does not claim a minimum Windows build or general runtime compatibility beyond observed exact-head evidence.
