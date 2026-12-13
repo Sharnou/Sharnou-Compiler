@@ -223,7 +223,9 @@ jobs:
           foreach ($required in @('reviewerImplementation','target','windowsEvidence','independentChecks','claims','findings','technicalRecommendation','ownerDisposition','executionAuthorization','limitations')) {
             if (-not ($report.PSObject.Properties.Name -ccontains $required)) { throw "Review report missing required top-level field $required." }
           }
-          if ($report.target.headSha -cne 'fcd00f018b4d78fc43a619bd8e681d650b268e4c') { throw 'Review report is bound to the wrong target head.' }
+          if ($report.target.headSha -cne 'a26d533f02f7f041455562eb12ed6a4fe02e5ac6') { throw 'Review report is bound to the wrong target head.' }
+          if ($report.target.baseSha -cne '4c9374764e9d410d9f0996061cc3d54eb75862a4') { throw 'Review report is bound to the wrong accepted baseline parent.' }
+          if (@($report.target.changedFiles).Count -ne 9) { throw 'Review report changed-file inventory count differs from the synchronized candidate scope.' }
           if ($report.reviewerImplementation.sourceCommitSha -cne '${{ steps.pins.outputs.reviewer_sha }}') { throw 'Review report is not bound to the exact reviewer implementation commit.' }
           if (@($report.target.sourceBlobResults).Count -ne 9 -or @($report.target.sourceBlobResults | Where-Object { -not $_.matches }).Count -ne 0) { throw 'Review source blob inventory is incomplete or mismatched.' }
           if (@($report.independentChecks.parsedCandidateFiles).Count -ne 3 -or @($report.independentChecks.parsedCandidateFiles | Where-Object { $_.parseErrors -ne 0 }).Count -ne 0) { throw 'Candidate PowerShell AST inspection did not parse all three files cleanly.' }
