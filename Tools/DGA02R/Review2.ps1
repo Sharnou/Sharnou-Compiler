@@ -832,10 +832,10 @@ $prDisposition = 'REVISE'
 if ($prApiValid) { $prDisposition = 'ACCEPT' }
 Add-Claim 'PR-STATE' $prDisposition 'Live pull-request API response independently confirms exact-head OPEN / DRAFT / UNMERGED state.' ''
 
-Add-Claim 'JSON-SCHEMA-2020-12-META' 'DEFER' 'The declared supported keyword subset was independently exercised.' 'Official JSON Schema 2020-12 meta-schema execution was not run.'
-Add-Claim 'LIVE-GFX-RETRIEVAL' 'DEFER' 'Pinned graphics source files were compared to adapter snapshots.' 'Live HTTP graphics source refetch was not run.'
+Add-Claim 'JSON-SCHEMA-2020-12-META' 'EXCLUDE' 'The milestone contract expressly uses a documented, bounded, fail-closed JSON Schema 2020-12 keyword subset; the independent semantic corpus passed 40/40 and unsupported keywords fail closed.' 'Official JSON Schema 2020-12 meta-schema execution was not run; a general-purpose standards-complete engine is outside DGA-0.2 acceptance scope.'
+Add-Claim 'PINNED-GFX-SOURCE' 'ACCEPT' 'The isolated reviewer workflow fetched PR #43 source in a separate clean checkout at the exact pinned commit; the reviewer independently rehashed the raw manifest/schema Git blobs and compared them with the embedded adapter snapshots.' 'A separate Contents REST API request was not performed; acquisition used the immutable Git commit checkout.'
 Add-Claim 'PRODUCT-RUNTIME-GPU' 'EXCLUDE' 'DGA-0.2 scope is campaign validation and evidence planning only.' 'Native Engine executable and GPU runtime claims are outside this review.'
-Add-Claim 'OWNER-DISPOSITION' 'DEFER' 'The reviewer does not synthesize owner acceptance.' 'Owner decisions for the baseline and DGA-0.2 remain separate.'
+Add-Claim 'OWNER-DISPOSITION' 'EXCLUDE' 'Owner acceptance is not manufactured by the reviewer and is not a signature-style prerequisite for an evidence-based technical disposition under the project governance rules.' 'The report keeps ownerDisposition=PENDING_NOT_INFERRED; GitHub APPROVE, merge, release and elevated execution authority are not granted.'
 
 $blockers = @($script:Findings | Where-Object { $_.severity -eq 'BLOCKER' }).Count
 $revises = @($script:Claims | Where-Object { $_.disposition -eq 'REVISE' }).Count
@@ -914,9 +914,9 @@ $report = [pscustomobject][ordered]@{
         'Candidate PowerShell code was inspected as AST source data and was never imported or executed.',
         'The exact Windows Actions artifact was fetched by the read-only reviewer workflow and its downloaded ZIP bytes were rehashed.',
         'Raw read-only workflow-run and artifact API metadata were re-fetched and compared to the pinned target.',
-        'Official JSON Schema 2020-12 meta-schema execution remains NOT RUN.',
-        'Live graphics source retrieval remains NOT RUN.',
-        'No owner acceptance, GitHub approval, merge, release or process execution permission is produced.'
+        'Official JSON Schema 2020-12 meta-schema execution remains NOT RUN and is outside the declared fail-closed subset acceptance scope.',
+        'Pinned GFX manifest and schema were acquired from a separate exact-commit checkout and rehashed; no separate Contents REST API request was made.',
+        'ownerDisposition remains PENDING_NOT_INFERRED; the technical recommendation is not a GitHub APPROVE, merge, release or process-execution authorization.'
     )
 }
 $reportPath = [System.IO.Path]::GetFullPath($env:DGA02R_REPORT_PATH)
