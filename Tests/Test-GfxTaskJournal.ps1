@@ -192,6 +192,31 @@ try{
   Write-GfxTestBytes $duplicateInnerPath ([System.Text.Encoding]::UTF8.GetBytes($duplicateInnerText))
   Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $duplicateInnerRoot} 'duplicate inner record property is rejected after outer digest recomputation'
 
+  $nonCanonicalBase64Root=Join-Path $script:TestRoot 'noncanonical-base64-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $nonCanonicalBase64Root
+  $nonCanonicalPath=Get-GfxFirstRecordPath $nonCanonicalBase64Root
+  $nonCanonicalOuter=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($nonCanonicalPath))
+  $nonCanonicalBody=ConvertFrom-Json -InputObject ([string]$nonCanonicalOuter.body)
+  $canonicalPayloadBase64=[string]$nonCanonicalBody.payloadBase64
+  $nonCanonicalBody.payloadBase64=$canonicalPayloadBase64.Substring(0,4)+' '+$canonicalPayloadBase64.Substring(4)
+  $nonCanonicalBodyText=ConvertTo-Json -InputObject $nonCanonicalBody -Compress
+  $nonCanonicalDigest=Get-GfxTestSha256 ([System.Text.Encoding]::UTF8.GetBytes($nonCanonicalBodyText))
+  $nonCanonicalOuterText=ConvertTo-Json -InputObject ([ordered]@{body=$nonCanonicalBodyText;recordSha256=$nonCanonicalDigest}) -Compress
+  Write-GfxTestBytes $nonCanonicalPath ([System.Text.Encoding]::UTF8.GetBytes($nonCanonicalOuterText))
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $nonCanonicalBase64Root} 'journal consumer rejects Base64 whitespace even when decoded bytes and record digest are valid'
+
+  $wrongSequenceTypeRoot=Join-Path $script:TestRoot 'wrong-sequence-type-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $wrongSequenceTypeRoot
+  $wrongSequencePath=Get-GfxFirstRecordPath $wrongSequenceTypeRoot
+  $wrongSequenceOuter=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($wrongSequencePath))
+  $wrongSequenceBody=ConvertFrom-Json -InputObject ([string]$wrongSequenceOuter.body)
+  $wrongSequenceBody.sequence='1'
+  $wrongSequenceBodyText=ConvertTo-Json -InputObject $wrongSequenceBody -Compress
+  $wrongSequenceDigest=Get-GfxTestSha256 ([System.Text.Encoding]::UTF8.GetBytes($wrongSequenceBodyText))
+  $wrongSequenceOuterText=ConvertTo-Json -InputObject ([ordered]@{body=$wrongSequenceBodyText;recordSha256=$wrongSequenceDigest}) -Compress
+  Write-GfxTestBytes $wrongSequencePath ([System.Text.Encoding]::UTF8.GetBytes($wrongSequenceOuterText))
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $wrongSequenceTypeRoot} 'journal consumer rejects stringified integer sequence rather than coercing it'
+
   $wrongCaseRoot=Join-Path $script:TestRoot 'wrong-case-state'
   $null=Initialize-GfxTaskJournal -StateDirectory $wrongCaseRoot
   $wrongCasePath=Get-GfxFirstRecordPath $wrongCaseRoot
