@@ -113,6 +113,15 @@ function Write-GfxArtifactUnlocked {
   foreach($existingFile in $existingBlobs){$existingBytesTotal += [long]$existingFile.Length}
   if($existingBytesTotal + $ExpectedByteLength -gt $script:GfxMaxArtifactStoreBytes){throw 'Artifact store would exceed its 1 GiB aggregate byte quota.'}
  }
+ $existingBlobs=@(Get-ChildItem -LiteralPath $Paths.artifacts -Filter '*.blob' -File)
+ if($existingBlobs.Count -gt $script:GfxMaxArtifactCount){throw 'Artifact store exceeds the maximum artifact-count quota.'}
+ $existingBlob=$existingBlobs|Where-Object{$_.Name -ceq ($ExpectedSha256+'.blob')}|Select-Object -First 1
+ if($null -eq $existingBlob){
+  if($existingBlobs.Count -ge $script:GfxMaxArtifactCount){throw 'Artifact store reached the maximum artifact-count quota.'}
+  [long]$existingBytesTotal=0
+  foreach($existingFile in $existingBlobs){$existingBytesTotal += [long]$existingFile.Length}
+  if($existingBytesTotal + $ExpectedByteLength -gt $script:GfxMaxArtifactStoreBytes){throw 'Artifact store would exceed its 1 GiB aggregate byte quota.'}
+ }
  $artifactPaths=Get-GfxArtifactFilePaths $Paths $ExpectedSha256
  if(Test-Path -LiteralPath $artifactPaths.blob -PathType Leaf){
   $existingItem=Get-Item -LiteralPath $artifactPaths.blob -Force
