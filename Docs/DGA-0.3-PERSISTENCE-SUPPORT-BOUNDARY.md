@@ -59,9 +59,48 @@ The automation pins PowerShell Core 7.7.1 in its ephemeral GitHub Actions runner
 
 OS/runtime compatibility is evidence-scoped: a successful run proves only the exact Windows edition/build/UBR and .NET/PowerShell runtime recorded by that run. It does not establish blanket support for every Windows 10, Windows 11 or Windows Server release, nor for untested runtime versions. Broader OS/runtime support requires a same-head matrix of exact Windows builds and corresponding raw logs. No Windows 10 compatibility claim is made until a Windows 10 build is actually tested.
 
-## Durability claims explicitly not made
+## DGA-0.3C.3 — File-data versus namespace durability contract
 
-This storage boundary does not establish power-loss durability. `FileStream.Flush(true)` is a file-data flush step; the existing same-volume immutable rename and process-termination tests do not, by themselves, prove that directory-entry metadata survives abrupt power loss. DGA-0.3C.2/C.3 must separately qualify the persistence protocol and distinguish file-data durability from namespace durability. DGA-0.3C.4 remains the required abrupt-power-loss experiment. No broader durability guarantee may be inferred from passing this C.1 storage-boundary test.
+### File-data operation
+
+The immutable writer calls `FileStream.Flush(true)` after writing the complete temporary-file payload and before closing the stream. The .NET API documentation says this overload flushes the stream's intermediate file buffers and the operating-system I/O buffer. This is the documented operation performed by the current writer; it is not evidence that every storage controller, device cache, hypervisor cache, host cache, or physical medium has acknowledged stable persistence under every power-loss mode. See Microsoft's [FileStream.Flush(Boolean) documentation](https://learn.microsoft.com/en-us/dotnet/api/system.io.filestream.flush).
+
+The lower-level `FlushFileBuffers` API flushes buffers for the specified file handle; Microsoft also documents a volume-handle form that flushes all open files on the volume and requires administrative privileges. The current journal writer does not open a volume handle and does not call `FlushFileBuffers` directly. That API description is not treated as proof that this implementation has flushed a parent-directory namespace transaction. See [FlushFileBuffers](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-flushfilebuffers).
+
+### Namespace publication operation
+
+After the temporary stream is closed, the writer enforces same-directory source/destination paths and invokes `[IO.File]::Move($temp, $Path)` without overwrite. A normal return establishes that the managed move call returned successfully to the running process; a thrown exception is an operation failure. This is namespace publication observed by the process, not a separately verified stable-storage commit of the containing directory entry.
+
+The current writer does not open the parent directory for a supported directory flush, does not use a native handle-based rename protocol, and does not make a directory-entry durability claim. Microsoft documents `MOVEFILE_WRITE_THROUGH` as waiting for the file to be moved on disk and expressly describes its flush guarantee for a copy-and-delete move. The current implementation performs a same-directory move and does not use that flag; the copy/delete wording must not be extrapolated into a qualified same-volume rename or parent-directory persistence guarantee. See [MoveFileEx](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexa).
+
+Likewise, the current implementation uses `FileStream` rather than opening the temporary file with `CreateFile` and `FILE_FLAG_WRITE_THROUGH`. Microsoft describes that flag as bypassing intermediate cache for writes and notes that hardware support affects write-through behavior. This flag is not silently assumed to be active, and it is not adopted as a substitute for the required VM power-loss experiment. See [CreateFile and FILE_FLAG_WRITE_THROUGH](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew).
+
+### Product guarantee and machine-readable disclosure
+
+The supported product guarantee is deliberately bounded to **application-process termination and restart recovery** within the qualified local fixed NTFS / exact Windows-runtime support boundary. The journal status response exposes a `persistenceBoundary` object with these exact values:
+
+| Field | Value | Meaning |
+| --- | --- | --- |
+| `fileDataFlushOperation` | `FILESTREAM_FLUSH_TRUE_BEFORE_CLOSE` | Identifies the file-data flush operation and ordering used by the writer; does not claim universal stable-media persistence. |
+| `namespacePublicationOperation` | `SAME_DIRECTORY_FILE_MOVE_NO_OVERWRITE` | Identifies the namespace publication mechanism; does not claim the parent-directory entry is power-loss durable. |
+| `processTerminationRecovery` | `RECOVERY_PATH_IMPLEMENTED_AND_CRASH_MATRIX_TESTED` | Describes the implemented process-termination recovery path. Exact-head test qualification still depends on the full current candidate workflow. |
+| `abruptPowerLossDurability` | `NOT_QUALIFIED` | Explicitly disclaims guest hard-power-off, host power loss, storage-cache loss and physical-media persistence qualification. |
+| `productGuarantee` | `PROCESS_TERMINATION_RECOVERY_ONLY` | The maximum current product guarantee; no stronger durability language may be presented by status or CLI consumers. |
+
+The marker is part of both Initialize and Inspect result objects. It is a boundary disclosure, not an approval, test result, or proof that any particular build is currently qualified. A stale or pending exact-head workflow must not be re-labelled as qualified from this marker.
+
+**C.3 does not promote the product to power-loss durability.** Guest hard-power-off and reboot, host/hypervisor/storage-cache behavior, and any claimed stable-media guarantee remain unqualified until C.4 has actual evidence. No caught exception, child-process kill, graceful shutdown, ordinary reboot, `Flush(true)`, successful `File.Move`, or hash verification can substitute for that experiment.
+
+### C.3 acceptance
+
+C.3 requires a same-head Windows workflow that:
+- parses and runs the updated journal module and regression suite;
+- asserts the exact `persistenceBoundary` values in the public status API;
+- verifies Initialize and Inspect CLI results preserve the same values;
+- asserts the product guarantee remains exactly `PROCESS_TERMINATION_RECOVERY_ONLY` and abrupt power-loss remains `NOT_QUALIFIED`;
+- retains complete logs and the exact source SHA.
+
+C.3 qualification establishes that the product's advertised guarantee is bounded and machine-readable. It does **not** qualify C.4. C.4 remains the required abrupt-power-loss experiment.
 
 ## Qualification evidence required
 
