@@ -13,6 +13,7 @@ $script:GfxArtifactDescriptorSchema='sharnou.devagent.artifact-descriptor/1'
 $script:GfxCheckpointStateSchema='sharnou.devagent.gfx-checkpoint-state/1'
 $script:GfxUtf8=New-Object System.Text.UTF8Encoding($false,$true)
 $script:GfxPersistenceTestHook=$null
+$script:GfxPersistenceFlushStreamFactory=$null
 
 function Get-GfxNames { param($Object) if($null -eq $Object){return @()};return @($Object.PSObject.Properties|ForEach-Object{[string]$_.Name}) }
 function Assert-GfxObject {
@@ -241,6 +242,18 @@ function Write-GfxImmutableFile {
    $offset=$firstCount
    while($offset -lt $Bytes.Length){$count=[Math]::Min(65536,($Bytes.Length-$offset));$stream.Write($Bytes,$offset,$count);$offset+=$count}
   }elseif($Bytes.Length -eq 1){$stream.Write($Bytes,0,1)}
+  # The private stream-factory seam is unset in production. Its only test use
+  # substitutes a handle with deliberately insufficient native access rights, so
+  # the unchanged Flush(true) call reaches and exercises the Windows flush syscall.
+  if($null -ne $script:GfxPersistenceFlushStreamFactory){
+   $stream.Dispose();$stream=$null
+   $replacement=& $script:GfxPersistenceFlushStreamFactory $temp
+   if($replacement -isnot [IO.FileStream]){
+    if($replacement -is [IDisposable]){$replacement.Dispose()}
+    throw 'The private persistence flush-stream factory must return one FileStream.'
+   }
+   $stream=$replacement
+  }
   Invoke-GfxPersistenceTestHook ($Boundary+':before-flush') $temp $Bytes.Length
   $stream.Flush($true)
   Invoke-GfxPersistenceTestHook ($Boundary+':flushed') $temp $Bytes.Length
