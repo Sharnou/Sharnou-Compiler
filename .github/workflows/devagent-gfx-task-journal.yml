@@ -138,7 +138,14 @@ jobs:
             $nonce = [guid]::NewGuid().ToString('N')
             $stdoutPath = Join-Path $env:RUNNER_TEMP ("sharnou-cli-" + $nonce + ".stdout")
             $stderrPath = Join-Path $env:RUNNER_TEMP ("sharnou-cli-" + $nonce + ".stderr")
-            $pwshPath = (Get-Command pwsh -CommandType Application -ErrorAction Stop).Source
+            # Use the exact runtime installed and SHA-256-verified in the preceding step.
+            # Get-Command can return multiple Application entries when PATH contains
+            # duplicate pwsh installations; passing its .Source array to Start-Process
+            # fails parameter binding and never exercises the CLI.
+            $pwshPath = Join-Path (Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1') 'pwsh.exe'
+            if (-not (Test-Path -LiteralPath $pwshPath -PathType Leaf)) { throw "Pinned PowerShell executable is missing: $pwshPath" }
+            $actualCliRuntime = (& $pwshPath -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
+            if ($actualCliRuntime -cne '7.7.1') { throw "CLI harness expected pinned PowerShell 7.7.1, found $actualCliRuntime." }
             $argumentLine = '-NoLogo -NoProfile -File "' + $cli + '" -Action "' + $Action + '" -StateDirectory "' + $Directory + '"'
             try {
               $process = Start-Process -FilePath $pwshPath -ArgumentList $argumentLine -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
