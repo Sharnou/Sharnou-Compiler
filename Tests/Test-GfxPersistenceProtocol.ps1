@@ -250,6 +250,7 @@ try{
  $hrText='0x'+([int]$collisionHResult).ToString('X8')
  Write-Host "DGA-0.3C.2 COLLISION: caught=$collisionCaught; hresult=$hrText; win32=$collisionWin32; message=<$collisionMessage>; preservedFileId=$collisionFileId; pendingTemps=$($pendingTemps.Count)"
  Assert-GfxC2 ($collisionCaught -and $collisionWin32 -in @(80,183) -and $hrText -match '^0x800700(50|B7)$') 'existing destination collision reports matching HRESULT and native file-exists/already-exists Win32 error'
+ Assert-GfxC2 ((Get-GfxC2Sha256 $collisionBytes) -ceq (Get-GfxC2Sha256 $originalBytes) -and $collisionFileId -ceq $originalFileId) 'collision preserves existing destination bytes and file identity'
  Assert-GfxC2 ($pendingTemps.Count -eq 0) 'collision cleans the unpublished pending temporary file'
 
  # A different fixed exFAT volume demonstrates that cross-volume paths cannot reach File.Move.
