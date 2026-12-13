@@ -333,7 +333,10 @@ function Resolve-SharnouQualificationDisposition {
         }
         if ($exclusionCode -cne 'OUT_OF_SCOPE') {
             Assert-SqsString $canonicalReference 'scope.wholeUnitExclusion.canonicalReference' 1000
-            if ($canonicalReference -cnotmatch '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(issues|pull)/[1-9][0-9]*
+            if ($canonicalReference -cnotmatch '^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/(issues|pull)/[1-9][0-9]*$') {
+                throw 'Duplicate canonicalReference must identify a GitHub issue or pull request.'
+            }
+        }
     } elseif ($exclusionCode -cne 'NONE') {
         throw 'Unproven whole-unit exclusion must use reasonCode NONE.'
     }
