@@ -100,6 +100,38 @@ try{
  [IO.File]::WriteAllText($cpPath,(ConvertTo-Json -InputObject $outer -Compress),(New-Object System.Text.UTF8Encoding($false)))
  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath} 'tampered checkpoint fails closed'
 
+  $consumerRoot=Join-Path $script:TestRoot 'consumer-invalid-checkpoint-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $consumerRoot
+  $consumerTask=New-GfxPlannedTask -StateDirectory $consumerRoot -MilestoneId 'GFX-0.3' -TaskKind 'validation' -InputSha256 ('f'*64) -InputArtifactRef ('sharnou-artifact://sha256/'+('f'*64)) -InputByteLength 12 -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('e'*64) -IdempotencyKey 'test/dga03/consumer-invalid-checkpoint'
+  $null=Start-GfxTask -StateDirectory $consumerRoot -TaskId $consumerTask.taskId -SessionId 'consumer-state-session'
+  $consumerCheckpoint=Save-GfxTaskCheckpoint -StateDirectory $consumerRoot -TaskId $consumerTask.taskId -CheckpointState ([pscustomobject]@{phase='safe'})
+  $consumerCheckpointPath=Join-Path (Join-Path $consumerRoot 'checkpoints') $consumerCheckpoint.checkpointFileName
+  $consumerOuter=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($consumerCheckpointPath))
+  $consumerBody=ConvertFrom-Json -InputObject ([string]$consumerOuter.body)
+  $badStateEnvelope=[ordered]@{schemaVersion='sharnou.devagent.gfx-checkpoint-state/1';state=[pscustomobject]@{apiToken='must-be-rejected-by-consumer'}}
+  $badStateText=ConvertTo-Json -InputObject $badStateEnvelope -Depth 12 -Compress
+  $badStateBytes=[System.Text.Encoding]::UTF8.GetBytes($badStateText)
+  $consumerBody.stateBase64=[Convert]::ToBase64String($badStateBytes)
+  $consumerBody.stateSha256=Get-GfxTestSha256 $badStateBytes
+  $consumerBodyText=ConvertTo-Json -InputObject $consumerBody -Compress
+  $newCheckpointSha=Get-GfxTestSha256 ([System.Text.Encoding]::UTF8.GetBytes($consumerBodyText))
+  $newCheckpointEnvelope=ConvertTo-Json -InputObject ([ordered]@{body=$consumerBodyText;checkpointSha256=$newCheckpointSha}) -Compress
+  Write-GfxTestBytes $consumerCheckpointPath ([System.Text.Encoding]::UTF8.GetBytes($newCheckpointEnvelope))
+  $consumerJournalFiles=@(Get-ChildItem -LiteralPath (Join-Path $consumerRoot 'journal') -Filter '*.json' -File | Sort-Object Name)
+  $consumerJournalPath=$consumerJournalFiles[-1].FullName
+  $consumerRecordOuter=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($consumerJournalPath))
+  $consumerRecordBody=ConvertFrom-Json -InputObject ([string]$consumerRecordOuter.body)
+  $consumerPayloadText=[System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$consumerRecordBody.payloadBase64))
+  $consumerPayload=ConvertFrom-Json -InputObject $consumerPayloadText
+  $consumerPayload.checkpointSha256=$newCheckpointSha
+  $consumerPayload.checkpointStateSha256=$consumerBody.stateSha256
+  $consumerRecordBody.payloadBase64=[Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $consumerPayload -Compress)))
+  $consumerRecordBodyText=ConvertTo-Json -InputObject $consumerRecordBody -Compress
+  $newRecordSha=Get-GfxTestSha256 ([System.Text.Encoding]::UTF8.GetBytes($consumerRecordBodyText))
+  $newRecordEnvelope=ConvertTo-Json -InputObject ([ordered]@{body=$consumerRecordBodyText;recordSha256=$newRecordSha}) -Compress
+  Write-GfxTestBytes $consumerJournalPath ([System.Text.Encoding]::UTF8.GetBytes($newRecordEnvelope))
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $consumerRoot} 'consumer rejects malicious checkpoint state after all enclosing digests are recomputed'
+
  $gapRoot=Join-Path $script:TestRoot 'gap-state'
  $null=Initialize-GfxTaskJournal -StateDirectory $gapRoot
  $gapTask=New-GfxPlannedTask -StateDirectory $gapRoot -MilestoneId 'GFX-0.4' -TaskKind 'design' -InputSha256 ('b'*64) -InputArtifactRef ('sharnou-artifact://sha256/'+('b'*64)) -InputByteLength 12 -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('c'*64) -IdempotencyKey 'test/dga03/gap-task'
