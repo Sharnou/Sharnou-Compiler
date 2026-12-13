@@ -336,7 +336,7 @@ try{
  $null=Initialize-GfxTaskJournal -StateDirectory $orphanCheckpointRoot
  $hiddenOrphanCheckpoint=Join-Path (Join-Path $orphanCheckpointRoot 'checkpoints') 't00000000000000000000000000000000.000001.checkpoint.json'
   [IO.File]::WriteAllText($hiddenOrphanCheckpoint,'orphan')
-  [IO.File]::SetAttributes($hiddenOrphanCheckpoint,([IO.File]::GetAttributes($hiddenOrphanCheckpoint) -bor [IO.FileAttributes]::Hidden)
+  [IO.File]::SetAttributes($hiddenOrphanCheckpoint,([IO.File]::GetAttributes($hiddenOrphanCheckpoint) -bor [IO.FileAttributes]::Hidden))
  $orphanCheckpointStatus=Get-GfxTaskJournalStatus -StateDirectory $orphanCheckpointRoot
  Assert-GfxJournal ($orphanCheckpointStatus.storageRecoveryState -ceq 'ORPHANED_DATA' -and $orphanCheckpointStatus.orphanCheckpointFiles.Count -eq 1) 'recovery reports checkpoint file not referenced by committed journal event'
 $artifactTamperRoot=Join-Path $script:TestRoot 'artifact-tamper-state'
@@ -346,7 +346,7 @@ try {
  $artifactTamperStatus=Get-GfxTaskJournalStatus -StateDirectory $artifactTamperRoot
  $artifactTamperHash=$artifactTamperStatus.tasks[0].inputSha256
   $hiddenArtifactPath=Join-Path (Join-Path $artifactTamperRoot 'artifacts') ($artifactTamperHash+'.blob')
-  [IO.File]::SetAttributes($hiddenArtifactPath,([IO.File]::GetAttributes($hiddenArtifactPath) -bor [IO.FileAttributes]::Hidden)
+  [IO.File]::SetAttributes($hiddenArtifactPath,([IO.File]::GetAttributes($hiddenArtifactPath) -bor [IO.FileAttributes]::Hidden))
   $hiddenArtifactStatus=Get-GfxTaskJournalStatus -StateDirectory $artifactTamperRoot
   Assert-GfxJournal ($hiddenArtifactStatus.artifactCount -eq 1 -and $hiddenArtifactStatus.storageRecoveryState -ceq 'CLEAN') 'artifact inventory includes hidden committed content-addressed blobs'
  $artifactTamperPath=Join-Path (Join-Path $artifactTamperRoot 'artifacts') ($artifactTamperHash+'.blob')
