@@ -205,7 +205,7 @@ function Enter-GfxLock {
  $norm=$Root.TrimEnd([IO.Path]::DirectorySeparatorChar).ToLowerInvariant()
  $name='Global\Sharnou.GfxTaskJournal.'+(Get-GfxSha256 (ConvertTo-GfxBytes $norm)).Substring(0,40)
  $mutex=New-Object System.Threading.Mutex($false,$name);$acquired=$false
- try{try{$acquired=$mutex.WaitOne(15000)}catch [System.Threading.AbandonedMutexException]{$acquired=$true};if(-not $acquired){throw 'Timed out waiting for the task journal lock.'};return $mutex}catch{$mutex.Dispose();throw}
+ try{try{$acquired=$mutex.WaitOne(15000)}catch [System.Threading.AbandonedMutexException]{$acquired=$true;Invoke-GfxPersistenceTestHook 'mutex:abandoned' $Root 0};if(-not $acquired){throw 'Timed out waiting for the task journal lock.'};return $mutex}catch{$mutex.Dispose();throw}
 }
 function Exit-GfxLock { param([System.Threading.Mutex]$Mutex) if($null -ne $Mutex){try{$Mutex.ReleaseMutex()}finally{$Mutex.Dispose()}} }
 function Invoke-GfxPersistenceTestHook {
