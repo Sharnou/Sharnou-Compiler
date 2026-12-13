@@ -53,6 +53,8 @@ function Write-GfxC1PlatformSupportEvidence {
  Write-Host "DGA-0.3C.1 RUNTIME: PowerShell=$($PSVersionTable.PSVersion); PSEdition=$($PSVersionTable.PSEdition); Framework=$framework; OSArchitecture=$([Runtime.InteropServices.RuntimeInformation]::OSArchitecture); ProcessArchitecture=$([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)"
  Write-Host "DGA-0.3C.1 TEST VOLUME: root=$driveRoot; DriveType=$($drive.DriveType); DriveFormat=$($drive.DriveFormat); IsReady=$($drive.IsReady); TotalBytes=$($drive.TotalSize); AvailableBytes=$($drive.AvailableFreeSpace)"
  Assert-GfxC1Boundary (-not [string]::IsNullOrWhiteSpace([string]$versionKey.ProductName) -and -not [string]::IsNullOrWhiteSpace([string]$versionKey.EditionID) -and -not [string]::IsNullOrWhiteSpace($build) -and $null -ne $ubrProperty -and -not [string]::IsNullOrWhiteSpace($framework)) 'Windows edition, build, UBR patch level, PowerShell/.NET runtime and architecture are captured'
+ Assert-GfxC1Boundary ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) 'journal host is Windows NT'
+ Assert-GfxC1Boundary ($PSVersionTable.PSEdition -ceq 'Core' -and $PSVersionTable.PSVersion.ToString() -ceq '7.7.1') 'native qualification is running the pinned PowerShell Core 7.7.1 runtime'
  Assert-GfxC1Boundary ($drive.IsReady -and $drive.DriveType -eq [IO.DriveType]::Fixed -and $drive.DriveFormat -ieq 'NTFS') 'CI test-state volume is a ready local fixed NTFS volume'
 }
 function New-GfxNativeFaultTask {
