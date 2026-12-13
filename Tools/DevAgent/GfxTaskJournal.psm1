@@ -2,6 +2,7 @@ Set-StrictMode -Version 2.0
 $script:GfxJournalSchema='sharnou.devagent.task-journal/1'
 $script:GfxRecordSchema='sharnou.devagent.task-journal-record/1'
 $script:GfxCheckpointSchema='sharnou.devagent.task-checkpoint/1'
+$script:GfxCheckpointStateSchema='sharnou.devagent.gfx-checkpoint-state/1'
 $script:GfxZeroSha256='0000000000000000000000000000000000000000000000000000000000000000'
 $script:GfxMaxRecordBytes=262144
 $script:GfxMaxCheckpointBytes=1048576
@@ -145,8 +146,8 @@ function Get-GfxCheckpointFile {
  if($outer.body -isnot [string] -or -not(Test-GfxSha256 ([string]$outer.checkpointSha256))){throw 'Checkpoint envelope is malformed.'}
  if((Get-GfxSha256 (ConvertTo-GfxBytes ([string]$outer.body))) -cne [string]$outer.checkpointSha256){throw 'Checkpoint body SHA-256 mismatch.'}
  $body=ConvertFrom-GfxStrictJsonText -Text ([string]$outer.body) -MaximumBytes $script:GfxMaxCheckpointBytes
- Assert-GfxObject $body @('schemaVersion','journalId','taskId','checkpointSequence','createdAtUtc','previousCheckpointSha256','stateBase64','stateSha256') 'checkpoint body'
- if($body.schemaVersion -cne $script:GfxCheckpointSchema -or $body.journalId -cne $JournalId -or $body.taskId -cne $TaskId){throw 'Checkpoint identity/schema mismatch.'}
+ Assert-GfxObject $body @('schemaVersion','journalId','taskId','checkpointSequence','createdAtUtc','stateSchemaVersion','previousCheckpointSha256','stateBase64','stateSha256') 'checkpoint body'
+ if($body.schemaVersion -cne $script:GfxCheckpointSchema -or $body.stateSchemaVersion -cne $script:GfxCheckpointStateSchema -or $body.journalId -cne $JournalId -or $body.taskId -cne $TaskId){throw 'Checkpoint identity/schema mismatch.'}
  if([long]$body.checkpointSequence -ne $Sequence -or $body.previousCheckpointSha256 -cne $ExpectedPreviousHash){throw 'Checkpoint sequence/predecessor mismatch.'}
  if(-not(Test-GfxSha256 ([string]$body.stateSha256))){throw 'Checkpoint state hash is malformed.'}
  try{$stateBytes=[Convert]::FromBase64String([string]$body.stateBase64)}catch{throw 'Checkpoint state Base64 is invalid.'}
@@ -154,6 +155,8 @@ function Get-GfxCheckpointFile {
  if((Get-GfxSha256 $stateBytes) -cne [string]$body.stateSha256){throw 'Checkpoint state SHA-256 mismatch.'}
  $stateText=ConvertFrom-GfxBytes $stateBytes
  $state=ConvertFrom-GfxStrictJsonText -Text $stateText -MaximumBytes 262144
+ Assert-GfxObject $state @('schemaVersion','state') 'checkpoint state envelope'
+ if($state.schemaVersion -cne $body.stateSchemaVersion -or $null -eq $state.state -or $state.state -is [string] -or $state.state -is [System.Array] -or $state.state.GetType().IsValueType){throw 'Checkpoint state envelope/schema is invalid.'}
  return [pscustomobject][ordered]@{fileName=$expected;checkpointSha256=[string]$outer.checkpointSha256;stateSha256=[string]$body.stateSha256;previousCheckpointSha256=[string]$body.previousCheckpointSha256;checkpointSequence=$Sequence;state=$state}
 }
 
@@ -333,7 +336,8 @@ function Start-GfxTask {
 }
 function Save-GfxCheckpointUnlocked {
  param($Paths,$Store,[string]$TaskId,$Task,$State)
- if($null -eq $State -or $State -is [string] -or $State -is [System.Array] -or $State.GetType().IsValueType){throw 'Checkpoint state must be a JSON object.'}
+ Assert-GfxObject $State @('schemaVersion','state') 'checkpoint state input'
+ if($State.schemaVersion -cne $script:GfxCheckpointStateSchema -or $null -eq $State.state -or $State.state -is [string] -or $State.state -is [System.Array] -or $State.state.GetType().IsValueType){throw 'Checkpoint state must use the versioned object envelope.'}
  if(Test-GfxSensitiveNames $State){throw 'Checkpoint state contains a prohibited credential/secret property name.'}
  $stateBytes=ConvertTo-GfxBytes (ConvertTo-GfxJson $State 12);if($stateBytes.Length -gt 262144){throw 'Checkpoint state exceeds 256 KiB.'}
  $stateHash=Get-GfxSha256 $stateBytes;$previous=[string]$Task.checkpointSha256;$key='checkpoint/'+$TaskId+'/'+$stateHash
@@ -349,7 +353,7 @@ function Save-GfxCheckpointUnlocked {
  $n=[int]$Task.checkpointSequence+1;$fileName='{0}.{1:D6}.checkpoint.json' -f $TaskId,$n;$path=[IO.Path]::Combine($Paths.checkpoints,$fileName)
  if(Test-Path -LiteralPath $path -PathType Leaf){$existing=Get-GfxCheckpointFile $Paths $fileName $TaskId $n $Store.journalId $previous;if($existing.stateSha256 -cne $stateHash){throw 'Orphan checkpoint conflicts with requested state.'};$checkpointHash=$existing.checkpointSha256}
  else{
-  $body=[pscustomobject][ordered]@{schemaVersion=$script:GfxCheckpointSchema;journalId=$Store.journalId;taskId=$TaskId;checkpointSequence=$n;createdAtUtc=[DateTime]::UtcNow.ToString('o',[Globalization.CultureInfo]::InvariantCulture);previousCheckpointSha256=$previous;stateBase64=[Convert]::ToBase64String($stateBytes);stateSha256=$stateHash}
+  $body=[pscustomobject][ordered]@{schemaVersion=$script:GfxCheckpointSchema;journalId=$Store.journalId;taskId=$TaskId;checkpointSequence=$n;createdAtUtc=[DateTime]::UtcNow.ToString('o',[Globalization.CultureInfo]::InvariantCulture);stateSchemaVersion=[string]$State.schemaVersion;previousCheckpointSha256=$previous;stateBase64=[Convert]::ToBase64String($stateBytes);stateSha256=$stateHash}
   $bodyText=ConvertTo-GfxJson $body 8;$checkpointHash=Get-GfxSha256 (ConvertTo-GfxBytes $bodyText);$outer=[pscustomobject][ordered]@{body=$bodyText;checkpointSha256=$checkpointHash};$bytes=ConvertTo-GfxBytes (ConvertTo-GfxJson $outer 4)
   if($bytes.Length -gt $script:GfxMaxCheckpointBytes){throw 'Checkpoint file exceeds size limit.'}
   Write-GfxImmutableFile $path $bytes
