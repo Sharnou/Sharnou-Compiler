@@ -20,6 +20,10 @@ jobs:
         shell: powershell
         run: .\\Tests\\Test-SourceEncoding.ps1
 
+      - name: Validate SQS 1.1 qualification rulebook and I/O contracts
+        shell: powershell
+        run: .\\Tests\\Test-QualificationRules.ps1
+
       - name: Run native compiler control-flow tests
         shell: powershell
         run: .\Test.ps1
