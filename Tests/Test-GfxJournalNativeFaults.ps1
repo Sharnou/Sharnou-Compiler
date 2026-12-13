@@ -78,8 +78,10 @@ function Test-GfxAclDenial {
   $deniedAcl=Get-Acl -LiteralPath $journalDirectory
   $null=$deniedAcl.AddAccessRule($deny)
   Set-Acl -LiteralPath $journalDirectory -AclObject $deniedAcl
+  Write-Host "NTFS ACL fault fixture: directory=$journalDirectory; identity=$($identity.Value); denied=CreateFiles"
   try{$null=Start-GfxTask -StateDirectory $aclRoot -TaskId $task.taskId -SessionId 'acl-denial-worker'}
   catch{$caught=$true;$nativeCode=Get-GfxNativeErrorCode $_.Exception @(5);$failureText=$_.Exception.ToString()}
+  Write-Host "NTFS ACL fault result: caught=$caught; Win32=$nativeCode; failure=<$failureText>"
   Assert-GfxNativeFault ($caught -and $nativeCode -eq 5) "journal file creation is denied by a real NTFS DACL (Win32 ERROR_ACCESS_DENIED=5); $failureText"
   $blocked=Get-GfxTaskJournalStatus -StateDirectory $aclRoot
   Assert-GfxNativeFault ($blocked.integrity -ceq 'PASS' -and $blocked.recordCount -eq 2 -and $blocked.taskCount -eq 1 -and $blocked.tasks[0].state -ceq 'PLANNED' -and $blocked.abandonedTemporaryFiles -eq 0) 'ACL-denied append exposes no authoritative start event, state transition or abandoned temp'
@@ -125,8 +127,10 @@ function Test-GfxRealDiskFull {
   try{
    $reserve=[long](512*1024)
    $iterations=0
-   while($drive.AvailableFreeSpace -gt $reserve -and $iterations -lt 10000){
-    $remaining=[long]($drive.AvailableFreeSpace-$reserve)
+   while($iterations -lt 10000){
+    $availableNow=[long]([IO.DriveInfo]::new($volumeRoot).AvailableFreeSpace)
+    if($availableNow -le $reserve){break}
+    $remaining=[long]($availableNow-$reserve)
     $writeCount=[int][Math]::Min([long]$buffer.Length,$remaining)
     if($writeCount -le 0){break}
     $filler.Write($buffer,0,$writeCount)
@@ -134,7 +138,7 @@ function Test-GfxRealDiskFull {
    }
    $filler.Flush($true)
   }finally{$filler.Dispose()}
-  $freeAfterFill=[long]$drive.AvailableFreeSpace
+  $freeAfterFill=[long]([IO.DriveInfo]::new($volumeRoot).AvailableFreeSpace)
   if($freeAfterFill -gt (768*1024) -or $freeAfterFill -le 0){throw "VHDX fill did not establish the 0..768 KiB reserve window; free=$freeAfterFill."}
   Write-Host "VHDX fault fixture: volume=$volumeRoot format=$($drive.DriveFormat) capacity=$($drive.TotalSize) freeBeforeWrite=$freeAfterFill"
   $inputBytes=[byte[]]::new(8*1024*1024)
