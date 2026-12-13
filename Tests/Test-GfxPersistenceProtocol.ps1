@@ -140,14 +140,24 @@ try{
   & $module {param([string]$Path,[byte[]]$Bytes) Write-GfxImmutableFile -Path $Path -Bytes $Bytes -Boundary 'journal-event'} $collisionPath $replacementBytes
  }catch{
   $collisionCaught=$true
-  $collisionHResult=[int]$_.Exception.HResult
-  $collisionWin32=$collisionHResult -band 0xFFFF
-  $collisionMessage=$_.Exception.Message
+  $currentException=$_.Exception
+  while($null -ne $currentException){
+   $candidateHResult=[int]$currentException.HResult
+   $candidateWin32=$candidateHResult -band 0xFFFF
+   if($candidateWin32 -in @(80,183)){
+    $collisionHResult=$candidateHResult
+    $collisionWin32=$candidateWin32
+    $collisionMessage=$currentException.Message
+    break
+   }
+   $currentException=$currentException.InnerException
+  }
+  if($collisionWin32 -lt 0){$collisionMessage=$_.Exception.ToString()}
  }
  $collisionBytes=[IO.File]::ReadAllBytes($collisionPath)
  $collisionFileId=Get-GfxNativeFileIdentity -Path $collisionPath
  $pendingTemps=@(Get-ChildItem -LiteralPath $protocolDirectory -Filter '.pending-*.tmp' -File -Force)
- $hrBytes=[BitConverter]::GetBytes([uint32]$collisionHResult)
+ $hrBytes=[BitConverter]::GetBytes([int]$collisionHResult)
  $hrText='0x'+([BitConverter]::ToString($hrBytes).Replace('-',''))
  Write-Host "DGA-0.3C.2 COLLISION: caught=$collisionCaught; hresult=$hrText; win32=$collisionWin32; message=<$collisionMessage>; preservedFileId=$collisionFileId; pendingTemps=$($pendingTemps.Count)"
  Assert-GfxC2 ($collisionCaught -and $collisionWin32 -in @(80,183)) 'existing destination collision produces the expected native file-exists/already-exists error'
