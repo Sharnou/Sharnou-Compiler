@@ -299,9 +299,10 @@
   "next_action": {
     "milestone": "DGA-0.2",
     "existing_issue": "Sharnou/Sharnou-Compiler#229",
-    "operation": "Record the independent reviewer disposition and owner milestone disposition for DGA-0.2 PR #230 against exact head 3572b14667ed7cf083d2ce74918589c049711f8c. Keep the PR OPEN / DRAFT / UNMERGED until both dispositions and all predecessor gates are satisfied. Then proceed to DGA-0.3 #231, DGA-0.4 #232 and DGA-0.5 #233 in the retained order.",
+    "operation": "Complete the separate bootstrap independent review tracked by DGA-0.2R #237 against the exact current PR #230 head, then record the owner's separate milestone disposition for DGA-0.2. Keep PR #230 OPEN / DRAFT / UNMERGED until both review and owner gates, and DGA-0.1R #124's owner milestone disposition, are resolved. Follow the retained sequence: DGA-0.3 #231 -> DGA-0.4 #232 -> DGA-0.5 #233 -> DGA-0.6 #234 -> DGA-0.7 #235; DGA-0.8 and DGA-0.8R #227 must be accepted before DGA-0.9 #236.",
     "owner_decisions_required": [
-      "DEC-006 remains an engineering proof gate and must follow #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76."
+      "DEC-006 remains an engineering proof gate and must follow #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76.",
+      "DGA-0.2 owner disposition remains PENDING; no ACCEPT has been inferred from exact-head technical PASS."
     ],
     "hard_stops": [
       "Never request passwords, serial numbers, email addresses, signup, API keys, access tokens, recovery codes or other personal/secret values.",
@@ -562,25 +563,36 @@
     "status": "IMPLEMENTED_TESTED_OWNER_REVIEW_PENDING",
     "issue": 229,
     "pull_request": 230,
-    "exact_head": "3572b14667ed7cf083d2ce74918589c049711f8c",
-    "workflow_run": 48984838232,
+    "exact_head": "be66d457850e296aedbc5dbe647328c3e468453a",
+    "workflow_run": 48994079804,
     "workflow_conclusion": "success",
     "test_summary": {
-      "passed": 116,
+      "passed": 151,
       "failed": 0,
-      "total": 116
+      "total": 151
     },
     "cli_end_to_end": "PASS",
     "execution_state": "DISABLED",
-    "artifact_id": 16621146618,
-    "artifact_sha256": "924ce7b43893848f79ceb54a25203bcaa3f35b1803011268afbd0cf33da0b6c6",
+    "artifact_id": 16625256891,
+    "artifact_sha256": "a56c22ab06fb7019978d7b4c94db9a1fcda99f80233a09fc61e0082984e44e5b",
     "power_shell_version": "7.7.1",
     "known_limits": [
-      "Full official JSON Schema 2020-12 meta-schema execution NOT RUN; documented fail-closed subset used.",
-      "Live GFX source re-fetch NOT RUN.",
-      "Actual artifact payload-byte download and hashing deferred to DGA-0.4.",
-      "Evidence records remain OWNER_REVIEW until raw review/owner API provenance is verified."
-    ]
+      "Full official JSON Schema 2020-12 meta-schema execution NOT RUN; the documented fail-closed vocabulary subset was used.",
+      "Live GFX source re-fetch NOT RUN; the pinned source manifest/schema were checked out and compared to the embedded snapshots.",
+      "Product executable, native runtime, GPU and physical-device qualification are outside DGA-0.2.",
+      "No independent formal PR review or owner milestone acceptance is present; DGA-0.2 remains NOT ACCEPTED."
+    ],
+    "artifact_zip_sha256_independently_recomputed": true,
+    "parent_synchronization": {
+      "parent_head": "748f64a09eb205ec1fb2d269c068c25abf343b24",
+      "ahead": 108,
+      "behind": 0
+    },
+    "formal_pr_review_count": 0,
+    "inline_review_thread_count": 0,
+    "independent_reviewer_disposition": "PENDING",
+    "owner_milestone_disposition": "PENDING",
+    "bootstrap_independent_review_issue": 237
   },
   "subsequent_issue_wrappers": [
     {
@@ -604,7 +616,45 @@
         50,
         52
       ]
+    },
+    {
+      "milestone": "DGA-0.6",
+      "issue": 234,
+      "cross_repository_coordination_issues": [
+        "Sharnou/Sharnou-Engine#101",
+        "Sharnou/Sharnou-Engine#102"
+      ],
+      "candidate_pull_requests": []
+    },
+    {
+      "milestone": "DGA-0.7",
+      "issue": 235,
+      "phase_2b8_tracking_issue": 25,
+      "candidate_pull_requests": [
+        18,
+        24,
+        27,
+        28,
+        29,
+        30,
+        31,
+        33,
+        35,
+        36,
+        37,
+        38
+      ]
+    },
+    {
+      "milestone": "DGA-0.9",
+      "issue": 236
+    },
+    {
+      "milestone": "DGA-0.2R",
+      "issue": 237,
+      "review_target_pull_request": 230,
+      "role": "one-time-bootstrap-independent-review-not-the-permanent-DGA-0.8R-agent"
     }
   ],
-  "current_live_open_issue_total_after_wrapper_creation": 163
+  "current_live_open_issue_total_after_wrapper_creation": 167
 }
