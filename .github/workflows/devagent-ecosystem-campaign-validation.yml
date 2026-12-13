@@ -41,7 +41,7 @@ jobs:
       - name: Check out DGA-0.1R baseline snapshot
         uses: actions/checkout@v4
         with:
-          ref: 748f64a09eb205ec1fb2d269c068c25abf343b24
+          ref: 4c9374764e9d410d9f0996061cc3d54eb75862a4
           path: dga-0.1r-baseline
           persist-credentials: false
 
@@ -109,7 +109,7 @@ jobs:
         shell: pwsh
         env:
           DGA_BASELINE_ROOT: ${{ github.workspace }}/dga-0.1r-baseline
-          DGA_BASELINE_COMMIT_SHA: 748f64a09eb205ec1fb2d269c068c25abf343b24
+          DGA_BASELINE_COMMIT_SHA: 4c9374764e9d410d9f0996061cc3d54eb75862a4
           DGA_GFX_SOURCE_ROOT: ${{ github.workspace }}/dga-gfx-source
           DGA_EXPECTED_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           DGA_TEST_SUMMARY_PATH: ${{ runner.temp }}/DGA-0.2-TestSummary.json
