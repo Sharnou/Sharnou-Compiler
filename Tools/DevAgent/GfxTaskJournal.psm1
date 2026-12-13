@@ -63,7 +63,7 @@ function Assert-GfxArtifactBinding {
  $match=[regex]::Match($Reference,'^sharnou-artifact://sha256/([0-9a-f]{64})$')
  if(-not $match.Success -or $match.Groups[1].Value -cne $Sha256){throw "$Boundary artifact reference is not bound to its SHA-256."}
  if($ByteLength -lt 0 -or $ByteLength -gt 4294967296){throw "$Boundary artifact byte length is outside the 0..4 GiB contract."}
- if($SchemaVersion -cnotmatch '^sharnou\.[A-Za-z0-9._-]{1,96}/[1-9][0-9]{0,3}
+  if($SchemaVersion -cnotmatch '^sharnou[.][A-Za-z0-9._-]{1,96}/[1-9][0-9]{0,3}$'){throw ('Invalid '+$Boundary+' artifact schema version.')}
 }
 function Get-GfxStableId { param([string]$Prefix,[string]$Value) $h=Get-GfxSha256 (ConvertTo-GfxBytes $Value);return ($Prefix+$h.Substring(0,32)) }
 function ConvertTo-GfxJson {
