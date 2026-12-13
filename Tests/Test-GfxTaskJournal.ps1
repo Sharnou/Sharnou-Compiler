@@ -35,6 +35,12 @@ try{
  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory 'C:relative-gfx-journal'} 'rejects drive-relative rather than fully qualified Windows journal roots'
  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory ([string][char]92+[char]92+'server'+[IO.Path]::DirectorySeparatorChar+'share')} 'rejects UNC journal roots'
  $null=Initialize-GfxTaskJournal -StateDirectory $script:JournalRootPath
+  $hiddenJournalRoot=Join-Path $script:TestRoot 'hidden-journal-file-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $hiddenJournalRoot
+  $hiddenGenesisPath=Get-GfxFirstRecordPath $hiddenJournalRoot
+  [IO.File]::SetAttributes($hiddenGenesisPath,([IO.File]::GetAttributes($hiddenGenesisPath) -bor [IO.FileAttributes]::Hidden))
+  $hiddenJournalStatus=Get-GfxTaskJournalStatus -StateDirectory $hiddenJournalRoot
+  Assert-GfxJournal ($hiddenJournalStatus.initialized -and $hiddenJournalStatus.recordCount -eq 1 -and $hiddenJournalStatus.integrity -ceq 'PASS') 'journal replay includes hidden immutable records instead of silently omitting them'
  $initial=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
  Assert-GfxJournal ($initial.initialized -and $initial.recordCount -eq 1 -and $initial.taskCount -eq 0) 'initializes journal with one genesis record'
  Assert-GfxJournal ($initial.integrity -eq 'PASS') 'initial hash chain verifies'
@@ -322,12 +328,15 @@ try{
  $null=Initialize-GfxTaskJournal -StateDirectory $pendingArtifactRoot
  $pendingPath=Join-Path (Join-Path $pendingArtifactRoot 'artifacts') '.pending-crash-cut.tmp'
  [IO.File]::WriteAllBytes($pendingPath,[byte[]]@([byte]1,[byte]2,[byte]3))
+  [IO.File]::SetAttributes($pendingPath,([IO.File]::GetAttributes($pendingPath) -bor [IO.FileAttributes]::Hidden))
  $pendingStatus=Get-GfxTaskJournalStatus -StateDirectory $pendingArtifactRoot
  Assert-GfxJournal ($pendingStatus.storageRecoveryState -ceq 'ABANDONED_TEMPORARIES' -and $pendingStatus.abandonedTemporaryFiles -eq 1) 'recovery reports abandoned temporary artifact output without deleting evidence'
 
  $orphanCheckpointRoot=Join-Path $script:TestRoot 'orphan-checkpoint-state'
  $null=Initialize-GfxTaskJournal -StateDirectory $orphanCheckpointRoot
- [IO.File]::WriteAllText((Join-Path (Join-Path $orphanCheckpointRoot 'checkpoints') 't00000000000000000000000000000000.000001.checkpoint.json'),'orphan')
+ $hiddenOrphanCheckpoint=Join-Path (Join-Path $orphanCheckpointRoot 'checkpoints') 't00000000000000000000000000000000.000001.checkpoint.json'
+  [IO.File]::WriteAllText($hiddenOrphanCheckpoint,'orphan')
+  [IO.File]::SetAttributes($hiddenOrphanCheckpoint,([IO.File]::GetAttributes($hiddenOrphanCheckpoint) -bor [IO.FileAttributes]::Hidden)
  $orphanCheckpointStatus=Get-GfxTaskJournalStatus -StateDirectory $orphanCheckpointRoot
  Assert-GfxJournal ($orphanCheckpointStatus.storageRecoveryState -ceq 'ORPHANED_DATA' -and $orphanCheckpointStatus.orphanCheckpointFiles.Count -eq 1) 'recovery reports checkpoint file not referenced by committed journal event'
 $artifactTamperRoot=Join-Path $script:TestRoot 'artifact-tamper-state'
@@ -336,6 +345,10 @@ try {
  $artifactTamperTask=New-GfxTestTaskFor -StateDirectory $artifactTamperRoot -MilestoneId 'GFX-0.3' -TaskKind 'validation' -ScopeSha256 ('c'*64) -IdempotencyKey 'test/dga03/artifact-tamper'
  $artifactTamperStatus=Get-GfxTaskJournalStatus -StateDirectory $artifactTamperRoot
  $artifactTamperHash=$artifactTamperStatus.tasks[0].inputSha256
+  $hiddenArtifactPath=Join-Path (Join-Path $artifactTamperRoot 'artifacts') ($artifactTamperHash+'.blob')
+  [IO.File]::SetAttributes($hiddenArtifactPath,([IO.File]::GetAttributes($hiddenArtifactPath) -bor [IO.FileAttributes]::Hidden)
+  $hiddenArtifactStatus=Get-GfxTaskJournalStatus -StateDirectory $artifactTamperRoot
+  Assert-GfxJournal ($hiddenArtifactStatus.artifactCount -eq 1 -and $hiddenArtifactStatus.storageRecoveryState -ceq 'CLEAN') 'artifact inventory includes hidden committed content-addressed blobs'
  $artifactTamperPath=Join-Path (Join-Path $artifactTamperRoot 'artifacts') ($artifactTamperHash+'.blob')
  $artifactTamperBytes=[IO.File]::ReadAllBytes($artifactTamperPath)
  $artifactTamperBytes[0]=[byte]($artifactTamperBytes[0] -bxor 0x01)
