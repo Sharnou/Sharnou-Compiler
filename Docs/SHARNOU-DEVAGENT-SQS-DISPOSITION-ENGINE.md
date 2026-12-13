@@ -2,7 +2,7 @@
 
 **Component:** Deterministic qualification disposition core  
 **Policy:** SQS 1.1  
-**Implementation status:** Candidate implementation; Windows exact-head qualification pending.  
+**Implementation status:** IMPLEMENTED - bounded core; Windows exact-head CI PASS (64/64); independent review pending.  
 **Execution authority:** DISABLED.
 
 ## Purpose and scope
@@ -15,7 +15,7 @@ The engine consumes pre-verified evidence facts and binds them to the exact targ
 
 - Tools/DevAgent/QualificationDisposition.psm1: deterministic aggregation, strict record shape validation, evidence identity binding, duplicate-criterion rejection, meta-verifier gates, risk-tier rules and canonical input digest.
 - Tools/DevAgent/Resolve-QualificationDisposition.ps1: strict UTF-8/no-BOM JSON CLI, duplicate-property rejection, disposition report output and stable exit codes.
-- Tests/Test-QualificationDisposition.ps1: outcome, precedence, missing/stale evidence, verifier failure, oracle, risk-tier, duplicate-key, CLI and mutation-sensitivity fixtures.
+- Tests/Test-QualificationDisposition.ps1: outcome, precedence, missing/stale evidence, verifier failure, oracle, risk-tier, duplicate-key, CLI and input-mutation sensitivity fixtures. These are decision-kernel regression controls, not a completed independent mutation-testing programme.
 - .github/workflows/devagent-qualification-disposition.yml: pinned Windows PowerShell Core 7.7.1 exact-head qualification.
 
 ## Deterministic decisions
@@ -26,6 +26,18 @@ The engine consumes pre-verified evidence facts and binds them to the exact targ
 - ACCEPT: at least one mandatory in-scope requirement exists; every mandatory requirement is PASS with current exact-head evidence and an independently qualified oracle; meta-verification, evidence package, independent review and predecessors are all accepted; no unexplained critical discrepancy remains.
 
 REVISE outranks DEFER; DEFER outranks whole-unit EXCLUDE; EXCLUDE is only reachable when the unit has no mandatory in-scope criteria and every criterion is justified NOT_APPLICABLE; ACCEPT is the final state only after every gate passes. Empty requirement sets DEFER.
+
+
+## Exact-head implementation qualification
+
+- Candidate source HEAD: `5f7e00989ffc10bdba84b3935a15334780eb9187`.
+- Windows workflow: [run #49108364712](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49108364712).
+- Runtime: PowerShell Core 7.7.1; official portable archive SHA-256 `8F4C3878C8DA9A5A599C23294FD585AB3C4269A4EC140CF18B7904CDCA132A48`.
+- PowerShell parser: module, CLI and test script all PASS.
+- Disposition regression suite: 64 passed, 0 failed.
+- Exercised outcomes: ACCEPT, REVISE, DEFER and EXCLUDE, including mixed FAIL+UNKNOWN precedence, empty scope fail-closed handling, N/A plus mandatory PASS, whole-unit exclusion proof, duplicate canonical issue, exact-head evidence binding, stale/missing/unverified evidence, unqualified or failed verifiers, R3 dual-method requirement, package discrepancy, reviewer findings, duplicate requirement IDs/JSON keys and CLI exit semantics.
+- Evidence artifact: #16673269951, `sqs-disposition-engine-windows-evidence`, ZIP SHA-256 `bd9609f698bc1d355ad17df00b7c848e55bcfe38be8e15f8db2ba181926fde4d`. Downloaded archive was inspected; it contains one 239-byte JSON summary reporting 64/64 PASS, zero failures.
+- These results qualify this bounded implementation and test scope only. The evidence inputs' external truth, actual artifact download/verification service, independent reviewer service, cross-project dependency crawler, automated patch loop, durable task/restart journal, local inference and native SharnouDevAgent executable are not qualified by this run.
 
 ## Explicit non-claims
 
