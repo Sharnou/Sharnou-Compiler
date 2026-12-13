@@ -15,6 +15,7 @@ on:
       - 'Schemas/DevAgent/GfxCheckpoint.v1.schema.json'
       - 'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json'
       - 'Schemas/DevAgent/GfxTaskCheckpointBody.v1.schema.json'
+      - 'Schemas/DevAgent/GfxTaskCheckpointState.v1.schema.json'
       - 'Schemas/DevAgent/GfxTaskEventPayload.v1.schema.json'
       - 'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json'
       - '.github/workflows/devagent-gfx-task-journal.yml'
@@ -75,6 +76,7 @@ jobs:
             'Schemas/DevAgent/GfxCheckpoint.v1.schema.json',
             'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json',
             'Schemas/DevAgent/GfxTaskCheckpointBody.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskCheckpointState.v1.schema.json',
             'Schemas/DevAgent/GfxTaskEventPayload.v1.schema.json',
             'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json',
             'Docs/DEVAGENT-GFX-MILESTONE-AUTOMATION.md',
