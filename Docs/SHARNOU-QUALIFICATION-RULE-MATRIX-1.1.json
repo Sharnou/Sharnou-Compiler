@@ -436,7 +436,14 @@
       "repos": {
         "compiler_devagent": [
           "Compiler#14",
-          "Compiler#131"
+          "Compiler#131",
+          "Compiler#227",
+          "Compiler#231",
+          "Compiler#232",
+          "Compiler#233",
+          "Compiler#234",
+          "Compiler#235",
+          "Compiler#236"
         ],
         "engine": [
           "Engine#101",
@@ -453,7 +460,7 @@
         ]
       },
       "coverage": "PARTIAL_CONTRACT",
-      "gap": "Cross-project typed I/O contract register and producer/consumer compatibility evidence; every consumer must independently validate inputs and every output must be checked against exact schema, semantics, provenance, limits and failure/rollback behavior."
+      "gap": "Cross-project typed I/O contract register, artifact resolver and producer/consumer compatibility evidence remain partial. DGA-0.3 #231 covers journal/checkpoint inputs and outputs; DGA-0.4 #232 covers read-only remote evidence/artifact retrieval; DGA-0.5 #233 covers tokenizer/model/tensor inputs and inference outputs; DGA-0.6–0.9 cover patch, process, review and scheduler boundaries. Every consumer must independently validate actual bytes, provenance, schema, semantics, limits, side effects and rollback."
     }
   ],
   "automation_pipeline": [
