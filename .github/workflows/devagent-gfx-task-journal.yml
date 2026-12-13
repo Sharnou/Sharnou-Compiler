@@ -1,0 +1,433 @@
+name: SharnouDevAgent DGA-GFX-0.3 Task Journal Qualification
+
+on:
+  push:
+    branches:
+      - devagent-gfx-task-journal-20261128
+  pull_request:
+    branches:
+      - devagent-gfx-campaign-planner-20261128
+    paths:
+      - 'Tools/DevAgent/GfxTaskJournal.psm1'
+      - 'Tools/DevAgent/Invoke-GfxTaskJournal.ps1'
+      - 'Tests/Test-GfxTaskJournal.ps1'
+      - 'Tests/Test-GfxJournalCrashRecovery.ps1'
+      - 'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1'
+      - 'Tests/Test-GfxJournalNativeFaults.ps1'
+      - 'Tests/Test-GfxPersistenceProtocol.ps1'
+      - 'Tests/Invoke-GfxEvidenceTest.ps1'
+      - 'Schemas/DevAgent/GfxTaskJournal.v1.schema.json'
+      - 'Schemas/DevAgent/GfxCheckpoint.v1.schema.json'
+      - 'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json'
+      - 'Schemas/DevAgent/GfxTaskCheckpointBody.v1.schema.json'
+      - 'Schemas/DevAgent/GfxTaskCheckpointState.v1.schema.json'
+      - 'Schemas/DevAgent/GfxTaskEventPayload.v1.schema.json'
+      - 'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json'
+      - 'Schemas/DevAgent/GfxTaskArtifactDescriptor.v1.schema.json'
+      - '.github/workflows/devagent-gfx-task-journal.yml'
+      - 'Docs/DEVAGENT-GFX-MILESTONE-AUTOMATION.md'
+      - 'Docs/DGA-0.3-PERSISTENCE-SUPPORT-BOUNDARY.md'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dga-gfx-task-journal-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  gfx-task-journal:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact candidate source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Install and verify pinned PowerShell Core 7.7.1
+        timeout-minutes: 7
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '7.7.1'
+          $assetUrl = 'https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/PowerShell-7.7.1-win-x64.zip'
+          $expectedSha256 = '8F4C3878C8DA9A5A599C23294FD585AB3C4269A4EC140CF18B7904CDCA132A48'
+          $archive = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1-win-x64.zip'
+          $installDirectory = Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1'
+          Invoke-WebRequest -Uri $assetUrl -OutFile $archive -TimeoutSec 300
+          $actualSha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToUpperInvariant()
+          if ($actualSha256 -cne $expectedSha256) { throw "PowerShell archive SHA-256 mismatch: $actualSha256" }
+          if (Test-Path -LiteralPath $installDirectory) { Remove-Item -LiteralPath $installDirectory -Recurse -Force }
+          New-Item -ItemType Directory -Path $installDirectory -Force | Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath $installDirectory -Force
+          $pwshPath = Join-Path $installDirectory 'pwsh.exe'
+          if (-not (Test-Path -LiteralPath $pwshPath -PathType Leaf)) { throw 'Verified archive did not contain pwsh.exe.' }
+          $actualVersion = (& $pwshPath -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
+          if ($actualVersion -cne $version) { throw "Expected PowerShell $version, found $actualVersion." }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $installDirectory -Encoding utf8
+          Write-Host "Verified PowerShell Core $actualVersion; archive SHA-256 $actualSha256"
+
+      - name: Verify strict UTF-8 source and contract files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $utf8 = [System.Text.UTF8Encoding]::new($false, $true)
+          $paths = @(
+            'Tools/DevAgent/GfxTaskJournal.psm1',
+            'Tools/DevAgent/Invoke-GfxTaskJournal.ps1',
+            'Tests/Test-GfxTaskJournal.ps1',
+            'Tests/Test-GfxJournalCrashRecovery.ps1',
+            'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1',
+            'Tests/Test-GfxJournalNativeFaults.ps1',
+            'Tests/Test-GfxPersistenceProtocol.ps1',
+            'Tests/Invoke-GfxEvidenceTest.ps1',
+            'Schemas/DevAgent/GfxTaskJournal.v1.schema.json',
+            'Schemas/DevAgent/GfxCheckpoint.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskCheckpointBody.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskCheckpointState.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskEventPayload.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskArtifactDescriptor.v1.schema.json',
+            'Docs/DEVAGENT-GFX-MILESTONE-AUTOMATION.md',
+            'Docs/DGA-0.3-PERSISTENCE-SUPPORT-BOUNDARY.md',
+            'README.md'
+          )
+          foreach ($filePath in $paths) {
+            $bytes = [IO.File]::ReadAllBytes((Join-Path $PWD $filePath))
+            if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { throw "UTF-8 BOM: $filePath" }
+            if ($bytes -contains [byte]0) { throw "NUL byte: $filePath" }
+            $null = $utf8.GetString($bytes)
+          }
+          Write-Host "PASS: strict UTF-8/no-BOM/NUL policy for $($paths.Count) exact source and contract files."
+
+      - name: Parse PowerShell sources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $paths = @(
+            'Tools/DevAgent/GfxTaskJournal.psm1',
+            'Tools/DevAgent/Invoke-GfxTaskJournal.ps1',
+            'Tests/Test-GfxTaskJournal.ps1',
+            'Tests/Test-GfxJournalCrashRecovery.ps1',
+            'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1',
+            'Tests/Test-GfxJournalNativeFaults.ps1',
+            'Tests/Test-GfxPersistenceProtocol.ps1',
+            'Tests/Invoke-GfxEvidenceTest.ps1'
+          )
+          foreach ($filePath in $paths) {
+            $tokens = $null
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $filePath), [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) {
+              $details = @($errors | ForEach-Object { "line $($_.Extent.StartLineNumber), column $($_.Extent.StartColumnNumber): $($_.Message)" }) -join '; '
+              throw ("PowerShell parser rejected " + $filePath + ": " + $details)
+            }
+            Write-Host "PARSE PASS: $filePath"
+          }
+
+      - name: Run DGA-GFX-0.3 journal regression suite
+        shell: pwsh
+        run: .\Tests\Invoke-GfxEvidenceTest.ps1 -TestScript 'Test-GfxTaskJournal.ps1' -TimeoutMinutes 5
+
+      - name: Exercise journal CLI result contract
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $state = Join-Path $env:RUNNER_TEMP 'Sharnou-GfxJournal-CI'
+          $uninitialized = Join-Path $env:RUNNER_TEMP 'Sharnou-GfxJournal-Uninitialized'
+          $cli = Join-Path $PWD 'Tools/DevAgent/Invoke-GfxTaskJournal.ps1'
+          $schemaPath = Join-Path $PWD 'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json'
+          $schema = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($schemaPath)) -ErrorAction Stop
+
+          $script:CliRawEvidence = New-Object System.Collections.ArrayList
+
+          function Invoke-AndCheckJournalCli {
+            param(
+              [string]$Action,
+              [string]$Directory,
+              [int]$ExpectedExit,
+              [string]$ExpectedStatus,
+              [string]$ExpectedErrorCode
+            )
+            # Invoke the exact pinned runtime with an argument vector and direct pipe capture.
+            # This avoids Start-Process redirection/encoding ambiguity and preserves full
+            # stdout/stderr diagnostics when the child emits an empty or malformed response.
+            $pwshPath = Join-Path (Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1') 'pwsh.exe'
+            if (-not (Test-Path -LiteralPath $pwshPath -PathType Leaf)) { throw "Pinned PowerShell executable is missing: $pwshPath" }
+            $actualCliRuntime = (& $pwshPath -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
+            if ($actualCliRuntime -cne '7.7.1') { throw "CLI harness expected pinned PowerShell 7.7.1, found $actualCliRuntime." }
+
+            $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+            $startInfo.FileName = $pwshPath
+            $startInfo.WorkingDirectory = $PWD.Path
+            $startInfo.UseShellExecute = $false
+            $startInfo.CreateNoWindow = $true
+            $startInfo.RedirectStandardOutput = $true
+            $startInfo.RedirectStandardError = $true
+            $startInfo.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
+            $startInfo.StandardErrorEncoding = [System.Text.UTF8Encoding]::new($false)
+            foreach ($argument in @('-NoLogo','-NoProfile','-File',$cli,'-Action',$Action,'-StateDirectory',$Directory)) {
+              $startInfo.ArgumentList.Add([string]$argument)
+            }
+
+            $child = [System.Diagnostics.Process]::new()
+            try {
+              $child.StartInfo = $startInfo
+              if (-not $child.Start()) { throw "CLI $Action child process did not start." }
+              $stdoutTask = $child.StandardOutput.ReadToEndAsync()
+              $stderrTask = $child.StandardError.ReadToEndAsync()
+              $child.WaitForExit()
+              $stdoutText = $stdoutTask.GetAwaiter().GetResult()
+              $stderrText = $stderrTask.GetAwaiter().GetResult()
+              $actualExit = [int]$child.ExitCode
+              [void]$script:CliRawEvidence.Add([pscustomobject][ordered]@{action=$Action;expectedExit=$ExpectedExit;actualExit=$actualExit;stdout=$stdoutText;stderr=$stderrText})
+
+              if ($actualExit -ne $ExpectedExit) { throw "CLI $Action exit mismatch: expected $ExpectedExit, got $actualExit. Stdout: <$stdoutText>. Stderr: <$stderrText>" }
+              if (-not [string]::IsNullOrEmpty($stderrText)) { throw "CLI $Action unexpectedly wrote to stderr. Stdout: <$stdoutText>. Stderr: <$stderrText>" }
+              $normalizedStdout = $stdoutText.TrimEnd([char]13,[char]10)
+              if ([string]::IsNullOrWhiteSpace($normalizedStdout)) { throw "CLI $Action emitted empty stdout with exit $actualExit. Raw stdout: <$stdoutText>. Stderr: <$stderrText>" }
+              $captured = @($normalizedStdout -split '\r?\n')
+              if ($captured.Count -ne 1) { throw "CLI $Action must emit exactly one JSON line; got $($captured.Count). Raw stdout: <$stdoutText>" }
+              $response = ConvertFrom-Json -InputObject ([string]$captured[0]) -ErrorAction Stop
+            }
+            finally {
+              $child.Dispose()
+            }
+            $names = @($response.PSObject.Properties | ForEach-Object { [string]$_.Name })
+            $required = @($schema.required)
+            if ($names.Count -ne $required.Count) { throw "CLI $Action output property count mismatch." }
+            foreach ($name in $required) { if ($names -cnotcontains [string]$name) { throw "CLI $Action output is missing '$name'." } }
+            if ($response.schemaVersion -cne 'sharnou.devagent.task-journal-cli-result/1') { throw "CLI $Action output schema version mismatch." }
+            if ($response.operation -cne $Action) { throw "CLI $Action operation echo mismatch." }
+            if ($response.status -cne $ExpectedStatus -or $response.exitCode -ne $ExpectedExit) { throw "CLI $Action result status mismatch." }
+            if ($ExpectedStatus -eq 'PASS') {
+              if ($null -eq $response.result -or $null -ne $response.error) { throw "CLI $Action success envelope is incomplete." }
+            }
+            else {
+              if ($null -ne $response.result -or $null -eq $response.error) { throw "CLI $Action failure envelope is incomplete." }
+              if ($response.error.code -cne $ExpectedErrorCode) { throw "CLI $Action error code mismatch." }
+            }
+            Write-Host "CLI CONTRACT PASS: $Action / $ExpectedStatus / exit $ExpectedExit"
+            return $response
+          }
+
+          try {
+            $initialize = Invoke-AndCheckJournalCli -Action 'Initialize' -Directory $state -ExpectedExit 0 -ExpectedStatus 'PASS' -ExpectedErrorCode ''
+            if (-not $initialize.result.initialized -or $initialize.result.recordCount -ne 1) { throw 'Initialize returned an invalid result object.' }
+            $boundary = $initialize.result.persistenceBoundary
+            if ($boundary.fileDataFlushOperation -cne 'FILESTREAM_FLUSH_TRUE_BEFORE_CLOSE' -or $boundary.namespacePublicationOperation -cne 'SAME_DIRECTORY_FILE_MOVE_NO_OVERWRITE' -or $boundary.processTerminationRecovery -cne 'RECOVERY_PATH_IMPLEMENTED' -or $boundary.abruptPowerLossDurability -cne 'NOT_QUALIFIED' -or $boundary.productGuarantee -cne 'PROCESS_TERMINATION_RECOVERY_ONLY') { throw 'Initialize omitted or altered the bounded persistence/durability contract.' }
+            $inspect = Invoke-AndCheckJournalCli -Action 'Inspect' -Directory $state -ExpectedExit 0 -ExpectedStatus 'PASS' -ExpectedErrorCode ''
+            if (-not $inspect.result.initialized -or $inspect.result.integrity -cne 'PASS') { throw 'Inspect returned an invalid result object.' }
+            if ($inspect.result.persistenceBoundary.productGuarantee -cne 'PROCESS_TERMINATION_RECOVERY_ONLY' -or $inspect.result.persistenceBoundary.abruptPowerLossDurability -cne 'NOT_QUALIFIED') { throw 'Inspect did not preserve the power-loss non-qualification boundary.' }
+            $invalid = Invoke-AndCheckJournalCli -Action 'InvalidAction' -Directory $state -ExpectedExit 2 -ExpectedStatus 'FAIL' -ExpectedErrorCode 'CLI_INVALID_INPUT'
+            $failedRecovery = Invoke-AndCheckJournalCli -Action 'Recover' -Directory $uninitialized -ExpectedExit 10 -ExpectedStatus 'FAIL' -ExpectedErrorCode 'JOURNAL_OPERATION_FAILED'
+          }
+          finally {
+            foreach ($directory in @($state, $uninitialized)) {
+              if (Test-Path -LiteralPath $directory) { Remove-Item -LiteralPath $directory -Recurse -Force }
+            }
+          }
+          
+          $evidenceRoot = Join-Path $env:RUNNER_TEMP 'DGA-GFX-Qualification-Evidence'
+          $null = [IO.Directory]::CreateDirectory($evidenceRoot)
+          $cliEvidence = [pscustomobject][ordered]@{
+            schemaVersion = 'sharnou.devagent.gfx-cli-qualification-evidence/1'
+            initialize = $initialize
+            inspect = $inspect
+            invalidAction = $invalid
+            recoverUninitialized = $failedRecovery
+            rawInvocations = @($script:CliRawEvidence.ToArray())
+          }
+          [IO.File]::WriteAllText((Join-Path $evidenceRoot 'cli-result-contract.json'),($cliEvidence | ConvertTo-Json -Depth 32),[System.Text.UTF8Encoding]::new($false))
+          
+      - name: Run DGA-GFX-0.3B real process-termination crash-cut matrix
+        shell: pwsh
+        timeout-minutes: 8
+        run: .\Tests\Invoke-GfxEvidenceTest.ps1 -TestScript 'Test-GfxJournalCrashRecovery.ps1' -TimeoutMinutes 7
+
+      - name: Run DGA-0.3B native faults and DGA-0.3C.1 NTFS support-boundary tests
+        shell: pwsh
+        timeout-minutes: 7
+        run: .\Tests\Invoke-GfxEvidenceTest.ps1 -TestScript 'Test-GfxJournalNativeFaults.ps1' -TimeoutMinutes 6
+
+      - name: Run DGA-0.3C.2 immutable persistence protocol and native identity tests
+        shell: pwsh
+        timeout-minutes: 4
+        run: .\Tests\Invoke-GfxEvidenceTest.ps1 -TestScript 'Test-GfxPersistenceProtocol.ps1' -TimeoutMinutes 6
+      
+      - name: Build exact-head reproducibility package and SHA-256 manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidenceRoot = Join-Path $env:RUNNER_TEMP 'DGA-GFX-Qualification-Evidence'
+          $sourceRoot = Join-Path $evidenceRoot 'source'
+          $null = [IO.Directory]::CreateDirectory($sourceRoot)
+          $sourcePaths = @(
+            '.github/workflows/devagent-gfx-task-journal.yml',
+            'Tools/DevAgent/GfxTaskJournal.psm1',
+            'Tools/DevAgent/Invoke-GfxTaskJournal.ps1',
+            'Tests/Test-GfxTaskJournal.ps1',
+            'Tests/Test-GfxJournalCrashRecovery.ps1',
+            'Tests/Helpers/Invoke-GfxJournalCrashWorker.ps1',
+            'Tests/Test-GfxJournalNativeFaults.ps1',
+            'Tests/Test-GfxPersistenceProtocol.ps1',
+            'Tests/Invoke-GfxEvidenceTest.ps1',
+            'Schemas/DevAgent/GfxTaskJournal.v1.schema.json',
+            'Schemas/DevAgent/GfxCheckpoint.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskJournalRecordBody.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskCheckpointBody.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskCheckpointState.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskEventPayload.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskArtifactDescriptor.v1.schema.json',
+            'Docs/DEVAGENT-GFX-MILESTONE-AUTOMATION.md',
+            'Docs/DGA-0.3-PERSISTENCE-SUPPORT-BOUNDARY.md',
+            'README.md'
+          )
+          foreach ($relativePath in $sourcePaths) {
+            $sourcePath = Join-Path $PWD $relativePath
+            if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) { throw "Evidence source is missing: $relativePath" }
+            $destinationPath = Join-Path $sourceRoot $relativePath
+            $destinationDirectory = Split-Path -Parent $destinationPath
+            $null = [IO.Directory]::CreateDirectory($destinationDirectory)
+            Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
+          }
+
+          $machine = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          $runtime = [Runtime.InteropServices.RuntimeInformation]::FrameworkDescription
+          $volumeRoot = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($env:TEMP))
+          $volume = [IO.DriveInfo]::new($volumeRoot)
+          $headSha = (& git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $headSha -notmatch '^[0-9a-f]{40}$') { throw "Could not resolve exact checked-out candidate SHA: $headSha" }
+          if ($headSha -cne $env:GITHUB_SHA -and $env:GITHUB_EVENT_NAME -cne 'pull_request') { throw "Push event SHA mismatch: checkout=$headSha github.sha=$env:GITHUB_SHA" }
+
+          $metadata = [pscustomobject][ordered]@{
+            schemaVersion = 'sharnou.devagent.gfx-qualification-metadata/1'
+            repository = $env:GITHUB_REPOSITORY
+            sourceCommit = $headSha
+            sourceRef = $env:GITHUB_REF
+            workflow = $env:GITHUB_WORKFLOW
+            workflowRunId = $env:GITHUB_RUN_ID
+            workflowRunNumber = $env:GITHUB_RUN_NUMBER
+            workflowEvent = $env:GITHUB_EVENT_NAME
+            jobName = $env:GITHUB_JOB
+            runnerOs = $env:RUNNER_OS
+            runnerImage = $env:ImageOS
+            runnerImageVersion = $env:ImageVersion
+            osProductName = [string]$machine.ProductName
+            osEditionId = [string]$machine.EditionID
+            osDisplayVersion = [string]$machine.DisplayVersion
+            osBuild = [string]$machine.CurrentBuildNumber
+            osUbr = [string]$machine.UBR
+            osVersion = [Environment]::OSVersion.Version.ToString()
+            frameworkDescription = $runtime
+            powershellEdition = [string]$PSVersionTable.PSEdition
+            powershellVersion = $PSVersionTable.PSVersion.ToString()
+            osArchitecture = [string][Runtime.InteropServices.RuntimeInformation]::OSArchitecture
+            processArchitecture = [string][Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture
+            qualificationVolumeRoot = $volumeRoot
+            qualificationVolumeDriveType = [string]$volume.DriveType
+            qualificationVolumeFileSystem = [string]$volume.DriveFormat
+            qualificationVolumeReady = [bool]$volume.IsReady
+            qualificationVolumeTotalBytes = [long]$volume.TotalSize
+            qualificationVolumeAvailableBytes = [long]$volume.AvailableFreeSpace
+            processTerminationRecoveryGuarantee = 'PROCESS_TERMINATION_RECOVERY_ONLY'
+            abruptPowerLossDurability = 'NOT_QUALIFIED'
+            independentReview = 'NOT_REQUESTED'
+            ownerDisposition = 'NOT_RECORDED_BY_THIS_PIPELINE'
+          }
+          [IO.File]::WriteAllText((Join-Path $evidenceRoot 'metadata.json'),($metadata | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
+          $preflight = [pscustomobject][ordered]@{
+            schemaVersion = 'sharnou.devagent.gfx-qualification-preflight/1'
+            sourceEncoding = 'STRICT_UTF8_NO_BOM_NO_NUL'
+            sourceEncodingDisposition = 'PASS'
+            sourceEncodingFileCount = 19
+            powershellParserDisposition = 'PASS'
+            powershellParserFileCount = 8
+            pinnedPowerShellVersion = '7.7.1'
+            exactCandidateSha = $headSha
+            qualificationStepsBeforePackage = 'ALL_COMPLETED_SUCCESSFULLY'
+            qualificationJobLogUrl = "$($env:GITHUB_SERVER_URL)/$($env:GITHUB_REPOSITORY)/actions/runs/$($env:GITHUB_RUN_ID)"
+            note = 'These preflight dispositions are emitted only after all preceding workflow steps succeed; per-file output remains in the linked complete job log.'
+          }
+          [IO.File]::WriteAllText((Join-Path $evidenceRoot 'preflight.json'),($preflight | ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
+
+          $reproduction = @(
+            '# DGA-GFX qualification evidence bundle',
+            '',
+            "Exact source SHA: $headSha",
+            "Workflow run: $($env:GITHUB_SERVER_URL)/$($env:GITHUB_REPOSITORY)/actions/runs/$($env:GITHUB_RUN_ID)",
+            '',
+            '## Reproduction',
+            '',
+            '1. Check out the exact source SHA recorded in metadata.json.',
+            '2. Use Windows with the OS/runtime and local fixed NTFS boundary recorded in metadata.json.',
+            '3. Verify the pinned PowerShell Core archive against the SHA-256 constant in the source workflow.',
+            '4. Run the four captured test scripts listed in raw-test-output with the same PowerShell Core runtime.',
+            '5. Compare every captured raw stream with the adjacent result JSON and the evidence manifest.',
+            '6. Review the linked GitHub Actions run for the complete preflight/parser log and both event-specific run records.',
+            '',
+            'The manifest records file integrity only. SHA-256 is not an identity proof, signature, approval, or owner disposition.',
+            'The pipeline does not request credentials, identity disclosures, signatures, or monetary attestations.',
+            '',
+            'This bundle does not qualify guest hard-power-off durability. Process-termination tests are not power-loss tests.',
+            ''
+          ) -join [Environment]::NewLine
+          [IO.File]::WriteAllText((Join-Path $evidenceRoot 'REPRODUCE.md'),$reproduction,[Text.UTF8Encoding]::new($false))
+
+          $manifestFiles = @()
+          foreach ($file in @(Get-ChildItem -LiteralPath $evidenceRoot -File -Recurse -Force | Sort-Object FullName)) {
+            if ($file.Name -ceq 'manifest.json') { continue }
+            $relative = $file.FullName.Substring($evidenceRoot.Length).TrimStart([IO.Path]::DirectorySeparatorChar).Replace([IO.Path]::DirectorySeparatorChar,'/')
+            $digest = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $manifestFiles += [pscustomobject][ordered]@{
+              path = $relative
+              byteLength = [long]$file.Length
+              sha256 = $digest
+            }
+          }
+          $manifest = [pscustomobject][ordered]@{
+            schemaVersion = 'sharnou.devagent.gfx-evidence-manifest/1'
+            sourceCommit = $headSha
+            workflowRunId = $env:GITHUB_RUN_ID
+            workflowEvent = $env:GITHUB_EVENT_NAME
+            manifestAlgorithm = 'SHA-256'
+            fileCount = $manifestFiles.Count
+            files = $manifestFiles
+            limitations = @(
+              'Manifest hashes provide integrity, not identity or approval.',
+              'The GitHub Actions run retains the complete workflow job log; this package includes each test subprocess stdout/stderr.',
+              'Independent reproduction and disposition are still separate gates.',
+              'Abrupt power-loss durability is NOT_QUALIFIED.'
+            )
+          }
+          $manifestPath = Join-Path $evidenceRoot 'manifest.json'
+          [IO.File]::WriteAllText($manifestPath,($manifest | ConvertTo-Json -Depth 16),[Text.UTF8Encoding]::new($false))
+          $manifestCheck = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -ErrorAction Stop
+          if ($manifestCheck.sourceCommit -cne $headSha -or $manifestCheck.fileCount -ne $manifestFiles.Count) { throw 'Evidence manifest source SHA or file count did not round-trip.' }
+          foreach ($entry in $manifestCheck.files) {
+            $candidatePath = Join-Path $evidenceRoot ([string]$entry.path)
+            if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) { throw "Manifest member is missing: $($entry.path)" }
+            $actualFile = Get-Item -LiteralPath $candidatePath
+            $actualHash = (Get-FileHash -LiteralPath $candidatePath -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ([long]$actualFile.Length -ne [long]$entry.byteLength -or $actualHash -cne [string]$entry.sha256) { throw "Evidence manifest self-check failed: $($entry.path)" }
+          }
+          $manifestHash = (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText((Join-Path $evidenceRoot 'manifest.sha256'),($manifestHash+'  manifest.json'+[Environment]::NewLine),[Text.UTF8Encoding]::new($false))
+          Write-Host "DGA-0.3C.6 EVIDENCE PACKAGE: sourceCommit=$headSha; files=$($manifestFiles.Count); manifest=$manifestHash; all member SHA-256/length checks PASS"
+          Write-Host 'DGA-0.3C.6 note: this package is reproducibility evidence, not independent review or approval.'
+
+      - name: Upload DGA-GFX reproducibility evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dga-gfx-qualification-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}\DGA-GFX-Qualification-Evidence
+          if-no-files-found: warn
+          retention-days: 30
+          include-hidden-files: true

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sharnou.dev/schemas/devagent/gfx-task-checkpoint-state/v1.json",
+  "title": "SharnouDevAgent generic checkpoint-state envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "state"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "sharnou.devagent.gfx-checkpoint-state/1"
+    },
+    "state": {
+      "type": "object"
+    }
+  }
+}
