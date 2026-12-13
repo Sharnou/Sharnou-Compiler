@@ -219,8 +219,10 @@ function Get-GfxCheckpointFile {
  Assert-GfxObject $body @('schemaVersion','journalId','taskId','checkpointSequence','createdAtUtc','stateSchemaVersion','previousCheckpointSha256','stateBase64','stateSha256') 'checkpoint body'
  if($body.schemaVersion -cne $script:GfxCheckpointSchema -or $body.stateSchemaVersion -cne $script:GfxCheckpointStateSchema -or $body.journalId -cne $JournalId -or $body.taskId -cne $TaskId){throw 'Checkpoint identity/schema mismatch.'}
  if([long]$body.checkpointSequence -ne $Sequence -or $body.previousCheckpointSha256 -cne $ExpectedPreviousHash){throw 'Checkpoint sequence/predecessor mismatch.'}
+ if($body.checkpointSequence -isnot [int] -and $body.checkpointSequence -isnot [long]){throw 'Checkpoint sequence must be an integer.'}
  if(-not(Test-GfxSha256 ([string]$body.stateSha256))){throw 'Checkpoint state hash is malformed.'}
  try{$stateBytes=[Convert]::FromBase64String([string]$body.stateBase64)}catch{throw 'Checkpoint state Base64 is invalid.'}
+ if([Convert]::ToBase64String($stateBytes) -cne [string]$body.stateBase64){throw 'Checkpoint state Base64 is non-canonical.'}
  if($stateBytes.Length -gt 262144){throw 'Decoded checkpoint state exceeds 256 KiB.'}
  if((Get-GfxSha256 $stateBytes) -cne [string]$body.stateSha256){throw 'Checkpoint state SHA-256 mismatch.'}
  $stateText=ConvertFrom-GfxBytes $stateBytes
@@ -261,6 +263,7 @@ function Assert-GfxTransition {
    Assert-GfxObject $Payload @('checkpointFileName','checkpointSequence','checkpointSha256','checkpointStateSha256','previousCheckpointSha256') 'TaskCheckpointed payload'
    if($task.state -ne 'RUNNING'){throw "Cannot checkpoint task in state $($task.state)."}
    if([long]$Payload.checkpointSequence -ne ($task.checkpointSequence+1)){throw 'Checkpoint sequence is not contiguous.'}
+   if($Payload.checkpointSequence -isnot [int] -and $Payload.checkpointSequence -isnot [long]){throw 'Checkpoint event sequence must be an integer.'}
    if(-not(Test-GfxSha256 ([string]$Payload.checkpointSha256)) -or -not(Test-GfxSha256 ([string]$Payload.checkpointStateSha256))){throw 'Checkpoint digest invalid.'}
    if($Payload.previousCheckpointSha256 -cne $task.checkpointSha256){throw 'Checkpoint predecessor mismatch.'}
    $cp=Get-GfxCheckpointFile $Store.paths ([string]$Payload.checkpointFileName) ([string]$TaskId) ([int]$Payload.checkpointSequence) $Store.journalId ([string]$Payload.previousCheckpointSha256)
@@ -321,6 +324,7 @@ function Read-GfxJournalUnlocked {
   Assert-GfxObject $body @('schemaVersion','journalId','sequence','eventId','idempotencyKey','taskId','eventType','occurredAtUtc','previousRecordSha256','payloadBase64') 'journal body'
   if($body.schemaVersion -cne $script:GfxRecordSchema){throw 'Unsupported record schema.'}
   if([long]$body.sequence -ne $expected){throw "Journal sequence gap at $($file.Name)."}
+  if($body.sequence -isnot [int] -and $body.sequence -isnot [long]){throw 'Journal sequence must be an integer.'}
   if($file.Name -cne ('{0:D12}_{1}.json' -f [long]$body.sequence,[string]$body.eventId)){throw 'Journal filename/body mismatch.'}
   if($body.previousRecordSha256 -cne $previous){throw "Journal hash-chain mismatch at record $expected."}
   if ([string]$body.journalId -cnotmatch '^[0-9a-f]{32}$') { throw 'Journal ID format is invalid.' }
@@ -331,6 +335,7 @@ function Read-GfxJournalUnlocked {
   if($body.occurredAtUtc -is [DateTime]){$parsedTime=[DateTimeOffset]::new(([DateTime]$body.occurredAtUtc).ToUniversalTime())}
   elseif(-not [DateTimeOffset]::TryParse([string]$body.occurredAtUtc,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind,[ref]$parsedTime)){throw 'Journal timestamp invalid.'}
   try{$payloadBytes=[Convert]::FromBase64String([string]$body.payloadBase64)}catch{throw 'Journal payload Base64 invalid.'}
+  if([Convert]::ToBase64String($payloadBytes) -cne [string]$body.payloadBase64){throw 'Journal payload Base64 is non-canonical.'}
   if($payloadBytes.Length -gt 32768){throw 'Decoded journal payload exceeds 32 KiB.'}
   $payloadText=ConvertFrom-GfxBytes $payloadBytes
   $payload=ConvertFrom-GfxStrictJsonText -Text $payloadText -MaximumBytes 32768
@@ -459,6 +464,7 @@ function Save-GfxCheckpointUnlocked {
  $stateHash=Get-GfxSha256 $stateBytes;$previous=[string]$Task.checkpointSha256;$key='checkpoint/'+$TaskId+'/'+$stateHash
  if($Store.idempotency.ContainsKey($key)){
   $old=$Store.idempotency[$key];$oldPayloadBytes=[Convert]::FromBase64String($old.payloadBase64)
+  if([Convert]::ToBase64String($oldPayloadBytes) -cne [string]$old.payloadBase64){throw 'Checkpoint idempotency payload Base64 is non-canonical.'}
   if($oldPayloadBytes.Length -gt 32768){throw 'Decoded idempotency payload exceeds 32 KiB.'}
   $oldPayloadText=ConvertFrom-GfxBytes $oldPayloadBytes
   $oldPayload=ConvertFrom-GfxStrictJsonText -Text $oldPayloadText -MaximumBytes 32768
