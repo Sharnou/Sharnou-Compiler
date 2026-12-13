@@ -18,6 +18,7 @@ on:
       - 'Schemas/DevAgent/GfxTaskCheckpointState.v1.schema.json'
       - 'Schemas/DevAgent/GfxTaskEventPayload.v1.schema.json'
       - 'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json'
+      - 'Schemas/DevAgent/GfxTaskArtifactDescriptor.v1.schema.json'
       - '.github/workflows/devagent-gfx-task-journal.yml'
       - 'Docs/DEVAGENT-GFX-MILESTONE-AUTOMATION.md'
       - 'README.md'
@@ -79,6 +80,7 @@ jobs:
             'Schemas/DevAgent/GfxTaskCheckpointState.v1.schema.json',
             'Schemas/DevAgent/GfxTaskEventPayload.v1.schema.json',
             'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json',
+            'Schemas/DevAgent/GfxTaskArtifactDescriptor.v1.schema.json',
             'Docs/DEVAGENT-GFX-MILESTONE-AUTOMATION.md',
             'README.md'
           )
@@ -103,7 +105,10 @@ jobs:
             $tokens = $null
             $errors = $null
             $null = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $filePath), [ref]$tokens, [ref]$errors)
-            if ($errors.Count -gt 0) { throw "PowerShell parser rejected $filePath." }
+            if ($errors.Count -gt 0) {
+              $details = @($errors | ForEach-Object { "line $($_.Extent.StartLineNumber), column $($_.Extent.StartColumnNumber): $($_.Message)" }) -join '; '
+              throw ("PowerShell parser rejected " + $filePath + ": " + $details)
+            }
             Write-Host "PARSE PASS: $filePath"
           }
 
