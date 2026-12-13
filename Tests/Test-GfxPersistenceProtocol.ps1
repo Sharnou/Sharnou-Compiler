@@ -252,16 +252,27 @@ try{
   & $module {$script:GfxPersistenceTestHook=$null}
  }
 
- $expectedStages=@('artifact-blob:temp-created','artifact-blob:partial-write','artifact-blob:flushed','artifact-blob:closed','artifact-blob:renamed')
+ $expectedStages=@(
+  'artifact-blob:temp-created',
+  'artifact-blob:partial-write',
+  'artifact-blob:before-flush',
+  'artifact-blob:flushed',
+  'artifact-blob:closed',
+  'artifact-blob:before-rename',
+  'artifact-blob:renamed'
+ )
+ $expectedOperationalStages=@('artifact-blob:temp-created','artifact-blob:partial-write','artifact-blob:flushed','artifact-blob:closed','artifact-blob:renamed')
  $actualStages=@($events|ForEach-Object{$_.stage})
+ $actualOperationalStages=@($actualStages|Where-Object{$_ -notin @('artifact-blob:before-flush','artifact-blob:before-rename')})
  Write-Host "DGA-0.3C.2 OPERATION: result=$(if($operationReturned){'NORMAL_RETURN'}else{'EXCEPTION'}); source=$($observation.sourcePath); destination=$($observation.destinationPath)"
  foreach($event in $events){Write-Host "DGA-0.3C.2 EVENT: stage=$($event.stage); path=$($event.path); bytesWritten=$($event.bytesWritten)"}
  Write-Host "DGA-0.3C.2 IDENTITY: sourceVolumeGuid=$($observation.sourceVolumeGuid); destinationVolumeGuid=$($observation.destinationVolumeGuid); sourceFileId=$($observation.sourceFileId); destinationFileId=$($observation.destinationFileId)"
 
  $destinationBytes=[IO.File]::ReadAllBytes($destination)
  Assert-GfxC2 ($operationReturned -and (Test-Path -LiteralPath $destination -PathType Leaf)) 'immutable writer returned normally and published the destination after commit'
- Assert-GfxC2 ($actualStages.Count -eq $expectedStages.Count -and [string]::Join('|',$actualStages) -ceq [string]::Join('|',$expectedStages)) 'writer order is temp-create, write, Flush(true), close, then rename'
- Assert-GfxC2 ($events[2].bytesWritten -eq $payload.Length -and $events[3].bytesWritten -eq $payload.Length -and $events[4].bytesWritten -eq $payload.Length) 'flush, close and rename gates report the complete payload length'
+ Assert-GfxC2 ($actualStages.Count -eq $expectedStages.Count -and [string]::Join('|',$actualStages) -ceq [string]::Join('|',$expectedStages)) 'observer records both pre-operation hooks at their exact Flush(true) and rename boundaries'
+ Assert-GfxC2 ([string]::Join('|',$actualOperationalStages) -ceq [string]::Join('|',$expectedOperationalStages)) 'writer operational order remains temp-create, write, Flush(true), close, then rename'
+ Assert-GfxC2 ($events[2].bytesWritten -eq $payload.Length -and $events[3].bytesWritten -eq $payload.Length -and $events[4].bytesWritten -eq $payload.Length -and $events[5].bytesWritten -eq $payload.Length -and $events[6].bytesWritten -eq $payload.Length) 'pre-flush, flush, close, pre-rename and rename gates report the complete payload length'
  Assert-GfxC2 ($observation.sourceVolumeGuid -ceq $observation.destinationVolumeGuid) 'temporary and destination paths resolve to the same native volume GUID'
  Assert-GfxC2 ($observation.sourceFileId -ceq $observation.destinationFileId) 'NTFS file ID is preserved across same-directory rename'
  Assert-GfxC2 ($destinationBytes.Length -eq $payload.Length -and (Get-GfxC2Sha256 $destinationBytes) -ceq (Get-GfxC2Sha256 $payload)) 'committed destination bytes match exact length and SHA-256'
