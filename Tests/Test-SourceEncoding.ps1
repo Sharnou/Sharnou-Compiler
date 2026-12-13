@@ -64,7 +64,7 @@ $multilingualText = [string]::Concat(
     [char]0x00E9, ' ',
     [char]0x03A9, ' ',
     [char]0x65E5, [char]0x672C, ' ',
-    [char]0x1F680
+    [char]0xD83D, [char]0xDE80
 )
 $multilingualBytes = $strictUtf8.GetBytes($multilingualText)
 
@@ -131,7 +131,7 @@ if ($script:Failed -ne 0) {
 
 $extensions = @('.ps1', '.sharnou', '.md', '.yml')
 $files = @(Get-ChildItem -LiteralPath $repoRoot -Recurse -File | Where-Object {
-    $extensions -ccontains $_.Extension
+    $extensions -contains $_.Extension
 })
 $scanned = 0
 foreach ($file in $files) {
@@ -139,7 +139,7 @@ foreach ($file in $files) {
     $result = Test-StrictUtf8Bytes -Bytes $bytes
     if (-not $result.valid) {
         throw ("Source encoding validation failed: {0} ({1})" -f
-            [IO.Path]::GetRelativePath($repoRoot, $file.FullName), $result.reason)
+            $file.FullName.Substring($repoRoot.Length).TrimStart([char[]]@([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)), $result.reason)
     }
     $scanned++
 }
