@@ -30,15 +30,15 @@ REVISE outranks DEFER; DEFER outranks whole-unit EXCLUDE; EXCLUDE is only reacha
 
 ## Exact-head implementation qualification
 
-- Candidate source HEAD: `d40734a5c900ad94216dfa917b2d43bbefa5cd4b`.
-- Windows workflow: [run #49108659281](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49108659281).
+- Current qualification candidate HEAD: `9e67a7b78cf01051bd38c0258c5a51aa8190a36f`.
+- Exact-head Windows PR workflow: [run #49109161059](https://github.com/Sharnou/Sharnou-Compiler/actions/runs/49109161059).
 - Runtime: PowerShell Core 7.7.1; official portable archive SHA-256 `8F4C3878C8DA9A5A599C23294FD585AB3C4269A4EC140CF18B7904CDCA132A48`.
 - PowerShell parser: module, CLI and test script all PASS.
 - Disposition regression suite: 72 passed, 0 failed.
 - Exercised outcomes: ACCEPT, REVISE, DEFER and EXCLUDE, including mixed FAIL+UNKNOWN precedence, empty scope fail-closed handling, N/A plus mandatory PASS, whole-unit exclusion proof, duplicate canonical issue, exact-head evidence binding, stale/missing/unverified evidence, unqualified or failed verifiers, R3 dual-method requirement, package discrepancy, reviewer findings, duplicate requirement IDs/JSON keys and CLI exit semantics.
-- Evidence artifact: #16673848145, `sqs-disposition-engine-windows-evidence`, ZIP SHA-256 `09effd61b758a8b9f76ca3a13386ea38e2d302c7b48f21b90c03b9b05f6f9b35`. Downloaded archive was inspected; it contains one 239-byte JSON summary reporting 72/72 PASS, zero failures.
+- Evidence artifact: #16674231987, `sqs-disposition-engine-windows-evidence`, ZIP SHA-256 `cc05894ed02f1ace16119701fc075ec3fc2963e62c732f95950afb950c1e598f`. Downloaded archive was inspected; it contains one 239-byte JSON summary reporting 72/72 PASS, zero failures.
 - Additional fail-closed regression cases prove that whole-unit EXCLUDE is blocked by a failed verifier (REVISE), unknown verifier status (DEFER), evidence archive corruption (REVISE) and missing independent review (DEFER).
-- These results qualify this bounded implementation and test scope only. The evidence inputs' external truth, actual artifact download/verification service, independent reviewer service, cross-project dependency crawler, automated patch loop, durable task/restart journal, local inference and native SharnouDevAgent executable are not qualified by this run.
+- The bounded code had no changes after its 72/72 run; the latest exact-head run also re-parsed the sources and reran the complete 72-case suite at `9e67a7b78cf01051bd38c0258c5a51aa8190a36f`. Its aggregate SQS technical disposition is DEFER pending independent review, not ACCEPT. The evidence inputs' external truth, actual artifact download/verification service, independent reviewer service, cross-project dependency crawler, automated patch loop, durable task/restart journal, local inference and native SharnouDevAgent executable are not qualified by this run.
 
 ## Explicit non-claims
 
