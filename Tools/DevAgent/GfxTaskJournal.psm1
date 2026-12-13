@@ -104,6 +104,15 @@ function Write-GfxArtifactUnlocked {
  if((Get-GfxSha256 $Bytes) -cne $ExpectedSha256){throw "$Boundary artifact bytes do not match the supplied SHA-256."}
  $reference='sharnou-artifact://sha256/'+$ExpectedSha256
  Assert-GfxArtifactBinding $reference $ExpectedSha256 $ExpectedByteLength $SchemaVersion $Boundary
+ $existingBlobs=@(Get-ChildItem -LiteralPath $Paths.artifacts -Filter '*.blob' -File)
+ if($existingBlobs.Count -gt $script:GfxMaxArtifactCount){throw 'Artifact store exceeds the maximum artifact-count quota.'}
+ $existingBlob=$existingBlobs|Where-Object{$_.Name -ceq ($ExpectedSha256+'.blob')}|Select-Object -First 1
+ if($null -eq $existingBlob){
+  if($existingBlobs.Count -ge $script:GfxMaxArtifactCount){throw 'Artifact store reached the maximum artifact-count quota.'}
+  [long]$existingBytesTotal=0
+  foreach($existingFile in $existingBlobs){$existingBytesTotal += [long]$existingFile.Length}
+  if($existingBytesTotal + $ExpectedByteLength -gt $script:GfxMaxArtifactStoreBytes){throw 'Artifact store would exceed its 1 GiB aggregate byte quota.'}
+ }
  $artifactPaths=Get-GfxArtifactFilePaths $Paths $ExpectedSha256
  if(Test-Path -LiteralPath $artifactPaths.blob -PathType Leaf){
   $existingItem=Get-Item -LiteralPath $artifactPaths.blob -Force
@@ -168,7 +177,7 @@ function Ensure-GfxDirectories {
 function Enter-GfxLock {
  param([string]$Root)
  $norm=$Root.TrimEnd([IO.Path]::DirectorySeparatorChar).ToLowerInvariant()
- $name='Local\Sharnou.GfxTaskJournal.'+(Get-GfxSha256 (ConvertTo-GfxBytes $norm)).Substring(0,40)
+ $name='Global\Sharnou.GfxTaskJournal.'+(Get-GfxSha256 (ConvertTo-GfxBytes $norm)).Substring(0,40)
  $mutex=New-Object System.Threading.Mutex($false,$name);$acquired=$false
  try{try{$acquired=$mutex.WaitOne(15000)}catch [System.Threading.AbandonedMutexException]{$acquired=$true};if(-not $acquired){throw 'Timed out waiting for the task journal lock.'};return $mutex}catch{$mutex.Dispose();throw}
 }
