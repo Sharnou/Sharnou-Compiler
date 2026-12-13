@@ -138,10 +138,26 @@ function Invoke-GfxCrashCase {
   if($Case.stage -eq 'journal-event:renamed' -or $Case.stage -eq 'journal-event:commit-before-ack'){
    Assert-GfxCrash ($status.storageRecoveryState -ceq 'CLEAN') ("journal event is readable after "+$Case.stage)
   }
-  if($Case.stage -eq 'journal-event:commit-before-ack'){
-   $retry=Start-GfxTask -StateDirectory $caseRoot -TaskId $taskId -SessionId 'crash-cut-worker'
-   $afterRetry=Get-GfxTaskJournalStatus -StateDirectory $caseRoot
-   Assert-GfxCrash ($retry.status -eq 'DUPLICATE_NOOP' -and $afterRetry.recordCount -eq $Case.expectedRecords) 'commit-before-ack retry is idempotent and creates no duplicate event'
+  $eventAlreadyCommitted=($Case.stage -eq 'journal-event:renamed' -or $Case.stage -eq 'journal-event:commit-before-ack')
+  switch($Case.operation){
+   'Plan' {
+    $retry=New-GfxPlannedTask -StateDirectory $caseRoot -MilestoneId 'GFX-0.3' -TaskKind 'validation' -InputSha256 $inputSha -InputBytes $inputBytes -InputArtifactRef ('sharnou-artifact://sha256/'+$inputSha) -InputByteLength $inputBytes.Length -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('a'*64) -IdempotencyKey $idempotencyKey
+    $afterRetry=Get-GfxTaskJournalStatus -StateDirectory $caseRoot
+    Assert-GfxCrash ($retry.status -eq 'APPENDED' -and $afterRetry.recordCount -eq 2 -and $afterRetry.taskCount -eq 1 -and $afterRetry.tasks[0].state -ceq 'PLANNED') ('same-input plan retry recovers exactly one task after '+$Case.stage)
+   }
+   'Start' {
+    $retry=Start-GfxTask -StateDirectory $caseRoot -TaskId $taskId -SessionId 'crash-cut-worker'
+    $afterRetry=Get-GfxTaskJournalStatus -StateDirectory $caseRoot
+    $expectedRetryStatus=if($eventAlreadyCommitted){'DUPLICATE_NOOP'}else{'APPENDED'}
+    Assert-GfxCrash ($retry.status -eq $expectedRetryStatus -and $afterRetry.recordCount -eq 3 -and $afterRetry.tasks[0].state -ceq 'RUNNING') ('start retry after abandoned mutex is idempotent and leaves one committed transition after '+$Case.stage)
+   }
+   'Checkpoint' {
+    $retryState=[pscustomobject][ordered]@{phase='crash-cut';completedUnits=17;marker='process-termination-fixture'}
+    $retry=Save-GfxTaskCheckpoint -StateDirectory $caseRoot -TaskId $taskId -CheckpointState $retryState
+    $afterRetry=Get-GfxTaskJournalStatus -StateDirectory $caseRoot
+    $expectedRetryStatus=if($eventAlreadyCommitted){'DUPLICATE_NOOP'}else{'APPENDED'}
+    Assert-GfxCrash ($retry.status -eq $expectedRetryStatus -and $afterRetry.recordCount -eq 4 -and [int]$afterRetry.tasks[0].checkpointSequence -eq 1 -and $afterRetry.orphanCheckpointFiles.Count -eq 0) ('checkpoint retry verifies or reuses the exact checkpoint and commits once after '+$Case.stage)
+   }
   }
   Write-Host "DGA-0.3B CRASH CUT COMPLETE: $($Case.name)"
  }finally{
