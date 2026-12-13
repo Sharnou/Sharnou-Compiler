@@ -241,11 +241,13 @@ function Write-GfxImmutableFile {
    $offset=$firstCount
    while($offset -lt $Bytes.Length){$count=[Math]::Min(65536,($Bytes.Length-$offset));$stream.Write($Bytes,$offset,$count);$offset+=$count}
   }elseif($Bytes.Length -eq 1){$stream.Write($Bytes,0,1)}
+  Invoke-GfxPersistenceTestHook ($Boundary+':before-flush') $temp $Bytes.Length
   $stream.Flush($true)
   Invoke-GfxPersistenceTestHook ($Boundary+':flushed') $temp $Bytes.Length
   $stream.Dispose();$stream=$null
   Invoke-GfxPersistenceTestHook ($Boundary+':closed') $temp $Bytes.Length
   Assert-GfxSameDirectoryRename -SourcePath $temp -DestinationPath $Path
+  Invoke-GfxPersistenceTestHook ($Boundary+':before-rename') $temp $Bytes.Length
   [IO.File]::Move($temp,$Path)
   Invoke-GfxPersistenceTestHook ($Boundary+':renamed') $Path $Bytes.Length
  }
