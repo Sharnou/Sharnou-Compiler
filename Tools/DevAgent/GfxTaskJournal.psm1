@@ -296,7 +296,7 @@ function Read-GfxJournalUnlocked {
  Ensure-GfxDirectories $Paths
  $files=@(Get-ChildItem -LiteralPath $Paths.journal -Filter '*.json' -File|Sort-Object Name)
  if($files.Count -gt $script:GfxMaxJournalRecords){throw 'Journal exceeds maximum record count.'}
- $store=@{paths=$Paths;initialized=$false;journalId=$null;records=(New-Object System.Collections.ArrayList);tasks=@{};idempotency=@{};referencedCheckpoints=@{};lastRecordSha256=$script:GfxZeroSha256}
+ $store=@{paths=$Paths;initialized=$false;journalId=$null;records=(New-Object System.Collections.ArrayList);tasks=@{};idempotency=@{};referencedCheckpoints=@{};referencedArtifacts=@{};lastRecordSha256=$script:GfxZeroSha256}
  $expected=[long]1;$previous=$script:GfxZeroSha256;$journalId=$null
  foreach($file in $files){
   if($file.Name -cnotmatch '^([0-9]{12})_(e[0-9a-f]{32})\.json$'){throw "Unexpected journal record filename: $($file.Name)"}
@@ -327,6 +327,8 @@ function Read-GfxJournalUnlocked {
   if($body.eventType -eq 'TaskPlanned' -and $body.taskId -cne (Get-GfxStableId 't' ([string]$body.idempotencyKey))){throw 'Task ID is not derived from plan idempotency key.'}
   Apply-GfxEvent $store $body $payload
   if($body.eventType -eq 'TaskCheckpointed'){$store.referencedCheckpoints[[string]$payload.checkpointFileName]=$true}
+  if($body.eventType -eq 'TaskPlanned'){$store.referencedArtifacts[[string]$payload.inputSha256]=$true}
+  if($body.eventType -eq 'TaskCompleted'){$store.referencedArtifacts[[string]$payload.outputSha256]=$true}
   $store.idempotency[[string]$body.idempotencyKey]=@{eventType=[string]$body.eventType;taskId=[string]$body.taskId;payloadBase64=[string]$body.payloadBase64;sequence=[long]$body.sequence;recordSha256=$recordHash;eventId=[string]$body.eventId}
   $null=$store.records.Add([pscustomobject][ordered]@{sequence=[long]$body.sequence;eventId=[string]$body.eventId;eventType=[string]$body.eventType;taskId=[string]$body.taskId;idempotencyKey=[string]$body.idempotencyKey;recordSha256=$recordHash})
   $previous=$recordHash;$expected++
@@ -364,8 +366,15 @@ function Get-GfxStoreStatus {
  $tasks=@()
  foreach($id in @($Store.tasks.Keys|Sort-Object)){$t=$Store.tasks[$id];$tasks += [pscustomobject][ordered]@{taskId=$t.taskId;milestoneId=$t.milestoneId;taskKind=$t.taskKind;attempt=$t.attempt;state=$t.state;inputSha256=$t.inputSha256;inputArtifactRef=$t.inputArtifactRef;inputByteLength=$t.inputByteLength;inputSchemaVersion=$t.inputSchemaVersion;outputSha256=$t.outputSha256;outputArtifactRef=$t.outputArtifactRef;outputByteLength=$t.outputByteLength;outputSchemaVersion=$t.outputSchemaVersion;checkpointSequence=$t.checkpointSequence;checkpointSha256=$t.checkpointSha256;lastEventSequence=$t.lastEventSequence;lastEventType=$t.lastEventType}}
  $orphans=@();foreach($f in @(Get-ChildItem -LiteralPath $Store.paths.checkpoints -Filter '*.checkpoint.json' -File)){if(-not $Store.referencedCheckpoints.ContainsKey($f.Name)){$orphans+=$f.Name}}
- $temps=@(Get-ChildItem -LiteralPath $Store.paths.journal -Filter '.pending-*.tmp' -File).Count+@(Get-ChildItem -LiteralPath $Store.paths.checkpoints -Filter '.pending-*.tmp' -File).Count
- return [pscustomobject][ordered]@{schemaVersion=$script:GfxJournalSchema;initialized=$Store.initialized;journalId=$Store.journalId;recordCount=$Store.records.Count;lastSequence=$Store.records.Count;lastRecordSha256=$Store.lastRecordSha256;pendingRecoveryCount=@($tasks|Where-Object{$_.state -eq 'RUNNING'}).Count;taskCount=$tasks.Count;tasks=$tasks;orphanCheckpointFiles=$orphans;abandonedTemporaryFiles=$temps;integrity='PASS'}
+ $artifactFiles=@(Get-ChildItem -LiteralPath $Store.paths.artifacts -Filter '*.blob' -File)
+ $orphanArtifacts=@();$artifactByteTotal=[long]0
+ foreach($artifactFile in $artifactFiles){
+  if($artifactFile.Name -cnotmatch '^([0-9a-f]{64})[.]blob$'){throw "Unexpected artifact file name: $($artifactFile.Name)"}
+  $artifactHash=$Matches[1];$artifactByteTotal += [long]$artifactFile.Length
+  if(-not $Store.referencedArtifacts.ContainsKey($artifactHash)){$orphanArtifacts += $artifactHash}
+ }
+ $temps=@(Get-ChildItem -LiteralPath $Store.paths.journal -Filter '.pending-*.tmp' -File).Count+@(Get-ChildItem -LiteralPath $Store.paths.checkpoints -Filter '.pending-*.tmp' -File).Count+@(Get-ChildItem -LiteralPath $Store.paths.artifacts -Filter '.pending-*.tmp' -File).Count
+ return [pscustomobject][ordered]@{schemaVersion=$script:GfxJournalSchema;initialized=$Store.initialized;journalId=$Store.journalId;recordCount=$Store.records.Count;lastSequence=$Store.records.Count;lastRecordSha256=$Store.lastRecordSha256;pendingRecoveryCount=@($tasks|Where-Object{$_.state -eq 'RUNNING'}).Count;taskCount=$tasks.Count;tasks=$tasks;artifactCount=$artifactFiles.Count;artifactByteTotal=$artifactByteTotal;orphanArtifactHashes=@($orphanArtifacts|Sort-Object -Unique);orphanCheckpointFiles=$orphans;abandonedTemporaryFiles=$temps;integrity='PASS'}
 }
 function Initialize-GfxTaskJournal {
  [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory)
@@ -446,7 +455,7 @@ function Complete-GfxTask {
  Assert-GfxArtifactBinding $OutputArtifactRef $OutputSha256 $OutputByteLength $OutputSchemaVersion 'Output'
  $p=[pscustomobject][ordered]@{outputSha256=$OutputSha256;outputArtifactRef=$OutputArtifactRef;outputByteLength=$OutputByteLength;outputSchemaVersion=$OutputSchemaVersion}
  $paths=Get-GfxStatePaths -StateDirectory $StateDirectory;$mutex=Enter-GfxLock $paths.root
- try{Ensure-GfxDirectories $paths;$store=Read-GfxJournalUnlocked $paths;if(-not $store.tasks.ContainsKey($TaskId)){throw 'Unknown task.'};$dup=Resolve-GfxIdempotency $store 'TaskCompleted' $TaskId $p ('complete/'+$TaskId+'/'+$OutputSha256+'/'+$OutputArtifactRef+'/'+[string]$OutputByteLength+'/'+$OutputSchemaVersion);if($null -ne $dup){$null=Resolve-GfxArtifactUnlocked $paths $OutputArtifactRef $OutputSha256 $OutputByteLength $OutputSchemaVersion 'Output';return $dup};$null=Write-GfxArtifactUnlocked $paths $OutputBytes $OutputSha256 $OutputByteLength $OutputSchemaVersion 'Output';$r=Add-GfxJournalRecordUnlocked $store 'TaskCompleted' $TaskId $p ('complete/'+$TaskId+'/'+$OutputSha256+'/'+$OutputArtifactRef+'/'+[string]$OutputByteLength+'/'+$OutputSchemaVersion);return [pscustomobject][ordered]@{status=$r.status;taskId=$TaskId;sequence=$r.sequence;recordSha256=$r.recordSha256}}finally{Exit-GfxLock $mutex}
+if(-not $store.tasks.ContainsKey($TaskId)){throw 'Unknown task.'};if($store.tasks[$TaskId].state -cne 'RUNNING'){throw 'Task completion requires RUNNING state.'};$dup=Resolve-GfxIdempotency $store 'TaskCompleted'
 }
 function Get-GfxTaskArtifact {
  [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$TaskId,[Parameter(Mandatory=$true)][ValidateSet('Input','Output')][string]$Boundary)
