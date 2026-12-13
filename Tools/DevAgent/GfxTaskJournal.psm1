@@ -181,7 +181,10 @@ function Get-GfxStatePaths {
  Assert-GfxNoReparseAncestors $root
  $driveRoot=[IO.Path]::GetPathRoot($root)
  $driveInfo=[IO.DriveInfo]::new($driveRoot)
- if($driveInfo.DriveType -eq [IO.DriveType]::Network){throw 'StateDirectory must use a local fixed/removable filesystem, not a mapped network drive.'}
+ if($driveInfo.DriveType -eq [IO.DriveType]::Network){throw 'StateDirectory must use a local filesystem, not a mapped network drive.'}
+ if($driveInfo.DriveType -ne [IO.DriveType]::Fixed){throw "StateDirectory supports local fixed volumes only; detected drive type: $($driveInfo.DriveType)."}
+ if(-not $driveInfo.IsReady){throw 'StateDirectory volume must be ready before journal state can be created.'}
+ if([string]::IsNullOrWhiteSpace([string]$driveInfo.DriveFormat) -or [string]$driveInfo.DriveFormat -ine 'NTFS'){throw "StateDirectory supports NTFS filesystems only; unsupported filesystem: $($driveInfo.DriveFormat)."}
  return [pscustomobject][ordered]@{
   root = $root
   journal = [IO.Path]::Combine($root, 'journal')
