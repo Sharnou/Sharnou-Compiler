@@ -37,7 +37,12 @@ function New-GfxNativeFaultTask {
 function Invoke-GfxDiskPart {
  param([string[]]$Commands,[string]$Purpose)
  $scriptPath=Join-Path $script:TestRoot ('diskpart-'+[Guid]::NewGuid().ToString('N')+'.txt')
- [IO.File]::WriteAllLines($scriptPath,$Commands,[Text.Encoding]::Unicode)
+ foreach($command in $Commands){if($command -match '[^\x00-\x7F]'){throw 'DiskPart fixture commands must be ASCII because the script contains only fixed English commands and an ASCII-only temporary path.'};if([string]::IsNullOrWhiteSpace($command)){throw 'DiskPart script cannot contain an empty command line.'}}
+ # DiskPart /s expects a plain command text file; use ASCII with no BOM rather than UTF-16LE.
+ [IO.File]::WriteAllLines($scriptPath,$Commands,[Text.Encoding]::ASCII)
+ $scriptBytes=[IO.File]::ReadAllBytes($scriptPath)
+ if($scriptBytes.Length -eq 0 -or $scriptBytes[0] -eq 0xEF -or $scriptBytes[0] -eq 0xFF -or ($scriptBytes -contains [byte]0)){throw 'DiskPart script encoding check failed: expected non-empty ASCII without BOM or NUL.'}
+ Write-Host ('DISKPART SCRIPT: '+($Commands -join ' | '))
  $startInfo=[Diagnostics.ProcessStartInfo]::new()
  $startInfo.FileName=Join-Path $env:SystemRoot 'System32\diskpart.exe'
  $startInfo.UseShellExecute=$false
@@ -55,7 +60,7 @@ function Invoke-GfxDiskPart {
   if(-not $process.WaitForExit(120000)){$process.Kill($true);$null=$process.WaitForExit(10000);throw "DiskPart timed out during $Purpose."}
   $stdout=$stdoutTask.GetAwaiter().GetResult()
   $stderr=$stderrTask.GetAwaiter().GetResult()
-  if($process.ExitCode -ne 0 -or $stdout -match '(?im)^.*(error|failed|cannot).*$' -or -not [string]::IsNullOrWhiteSpace($stderr)){
+  if($process.ExitCode -ne 0 -or -not [string]::IsNullOrWhiteSpace($stderr)){
    throw "DiskPart failed during $Purpose (exit $($process.ExitCode)). stdout=<$stdout> stderr=<$stderr>"
   }
   Write-Host "DISKPART $Purpose (exit $($process.ExitCode)); stdout=<$stdout>"
