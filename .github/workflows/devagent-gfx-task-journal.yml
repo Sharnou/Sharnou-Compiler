@@ -136,7 +136,7 @@ jobs:
             )
             $captured = @(& pwsh -NoLogo -NoProfile -File $cli -Action $Action -StateDirectory $Directory 2>&1)
             $actualExit = $LASTEXITCODE
-            if ($actualExit -ne $ExpectedExit) { throw "CLI $Action exit mismatch: expected $ExpectedExit, got $actualExit." }
+            if ($actualExit -ne $ExpectedExit) { $rawOutput = (@($captured | ForEach-Object { [string]$_ }) -join " | "); throw "CLI $Action exit mismatch: expected $ExpectedExit, got $actualExit. Captured output: $rawOutput" }
             if ($captured.Count -ne 1) { throw "CLI $Action must emit exactly one JSON line; got $($captured.Count)." }
             $response = ConvertFrom-Json -InputObject ([string]$captured[0]) -ErrorAction Stop
             $names = @($response.PSObject.Properties | ForEach-Object { [string]$_.Name })
