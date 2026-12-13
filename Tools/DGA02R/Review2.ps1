@@ -769,7 +769,341 @@ foreach ($expectedMember in $expectedMembers) {
     $memberName = [string](Get-Prop $expectedMember 'name' '')
     $expectedHash = [string](Get-Prop $expectedMember 'sha256' '')
     $actual = @($memberHashes.ToArray() | Where-Object { $_.name -ceq $memberName })
-    if ([string]::IsNullOrWhiteSpace($memberName) -or $expectedHash -notmatch '^[0-9a-f]{64}
+    if ([string]::IsNullOrWhiteSpace($memberName) -or
+        $expectedHash -notmatch '^[0-9a-f]{64}
+$campaignReport = $null
+$acceptedCount = -1
+$artifactValid = $false
+$testSummaryValid = $false
+if ($hasMembers) {
+    $summary = $documents[$summaryName]
+    $campaignReport = $documents[$reportName]
+    $passed = [int](Get-Prop $summary 'passed' 0)
+    $failed = [int](Get-Prop $summary 'failed' -1)
+    $total = [int](Get-Prop $summary 'total' 0)
+    $candidateHead = [string](Get-Prop $summary 'candidateHeadSha' '')
+    $plan = Get-Prop $campaignReport 'plan'
+    $acceptedCount = @((Get-Prop $plan 'acceptedMilestones' @())).Count
+    $testSummaryValid = $passed -gt 0 -and $failed -eq 0 -and $total -eq $passed -and ((Get-Prop $summary 'result') -ceq 'PASS') -and ($candidateHead -ceq $targetSha)
+    $artifactValid = $zipMatches -and $memberInventoryValid -and $testSummaryValid -and ((Get-Prop $campaignReport 'valid') -eq $true) -and ((Get-Prop $campaignReport 'executionState') -ceq 'DISABLED') -and ($acceptedCount -eq 0)
+}
+if (-not $memberInventoryValid) { Add-Finding 'ZIP-MEMBERS' 'BLOCKER' 'Actual ZIP member set or member SHA-256 digests differ from the pinned manifest.' }
+if (-not $artifactValid) { Add-Finding 'ZIP-CONTENT' 'BLOCKER' 'Artifact test summary/report failed exact-head integrity checks.' }
+
+$runPath = Join-Path $inputRoot 'workflow-run.json'
+$artifactApiPath = Join-Path $inputRoot 'workflow-artifact.json'
+$pullRequestApiPath = Join-Path $inputRoot 'workflow-pull-request.json'
+$runRecord = Read-StrictJsonFile -Path $runPath -MaximumBytes 1048576
+$artifactResponse = Read-StrictJsonFile -Path $artifactApiPath -MaximumBytes 1048576
+$pullRequestApi = Read-StrictJsonFile -Path $pullRequestApiPath -MaximumBytes 2097152
+$artifactRows = @((Get-Prop $artifactResponse 'artifacts' @()))
+$runPullRequests = @((Get-Prop $runRecord 'pull_requests' @()))
+$artifactRecord = if ($artifactRows.Count -eq 1) { $artifactRows[0] } else { $null }
+$runPullRequestRecord = if ($runPullRequests.Count -eq 1) { $runPullRequests[0] } else { $null }
+$runHead = [string](Get-Prop $runRecord 'head_sha' '')
+$runPrHead = [string](Get-Prop (Get-Prop $runPullRequestRecord 'head') 'sha' '')
+$runPrBase = [string](Get-Prop (Get-Prop $runPullRequestRecord 'base') 'sha' '')
+$artifactWorkflow = Get-Prop $artifactRecord 'workflow_run'
+$prApiHead = Get-Prop $pullRequestApi 'head'
+$prApiBase = Get-Prop $pullRequestApi 'base'
+$prApiValid = ([int](Get-Prop $pullRequestApi 'number' 0) -eq [int](Get-Prop $manifest 'pullRequest' 0)) -and
+    ((Get-Prop $pullRequestApi 'state') -ceq 'open') -and
+    ((Get-Prop $pullRequestApi 'draft') -eq $true) -and
+    ((Get-Prop $pullRequestApi 'merged') -eq $false) -and
+    ((Get-Prop $prApiHead 'sha') -ceq $targetSha) -and
+    ((Get-Prop $prApiBase 'sha') -ceq $baseSha)
+if (-not $prApiValid) { Add-Finding 'PR-STATE' 'BLOCKER' 'Live PR API state is not OPEN / DRAFT / UNMERGED at the pinned exact head and base.' }
+$apiValid = ($runHead -ceq $targetSha) -and ($runPrHead -ceq $targetSha) -and ($runPrBase -ceq $baseSha) -and
+    ((Get-Prop $runRecord 'status') -ceq 'completed') -and
+    ((Get-Prop $runRecord 'conclusion') -ceq 'success') -and
+    ([long](Get-Prop $runRecord 'id' 0) -eq [long](Get-Prop $manifest 'workflowRunId' 0)) -and
+    ([long](Get-Prop $artifactRecord 'id' 0) -eq [long](Get-Prop $manifest 'artifactId' 0)) -and
+    ((Get-Prop $artifactRecord 'digest') -ceq ('sha256:' + $zipSha)) -and
+    ([long](Get-Prop $artifactWorkflow 'id' 0) -eq [long](Get-Prop $manifest 'workflowRunId' 0)) -and
+    ((Get-Prop $artifactWorkflow 'head_sha') -ceq $targetSha)
+if (-not $apiValid) { Add-Finding 'API-BINDING' 'BLOCKER' 'Read-only Actions run or artifact API data is not bound to the exact target.' }
+$artifactDisposition = 'REVISE'
+if ($artifactValid -and $apiValid) { $artifactDisposition = 'ACCEPT' }
+Add-Claim 'WINDOWS-CI-ARTIFACT' $artifactDisposition 'Actual workflow artifact ZIP bytes and directly fetched read-only Actions run and artifact metadata were independently checked.' ''
+$prDisposition = 'REVISE'
+if ($prApiValid) { $prDisposition = 'ACCEPT' }
+Add-Claim 'PR-STATE' $prDisposition 'Live pull-request API response independently confirms exact-head OPEN / DRAFT / UNMERGED state.' ''
+
+Add-Claim 'JSON-SCHEMA-2020-12-META' 'EXCLUDE' 'The milestone contract expressly uses a documented, bounded, fail-closed JSON Schema 2020-12 keyword subset; the independent semantic corpus passed 40/40 and unsupported keywords fail closed.' 'Official JSON Schema 2020-12 meta-schema execution was not run; a general-purpose standards-complete engine is outside DGA-0.2 acceptance scope.'
+Add-Claim 'PINNED-GFX-SOURCE' 'ACCEPT' 'The isolated reviewer workflow fetched PR #43 source in a separate clean checkout at the exact pinned commit; the reviewer independently rehashed the raw manifest/schema Git blobs and compared them with the embedded adapter snapshots.' 'A separate Contents REST API request was not performed; acquisition used the immutable Git commit checkout.'
+Add-Claim 'PRODUCT-RUNTIME-GPU' 'EXCLUDE' 'DGA-0.2 scope is campaign validation and evidence planning only.' 'Native Engine executable and GPU runtime claims are outside this review.'
+Add-Claim 'OWNER-DISPOSITION' 'EXCLUDE' 'Owner acceptance is not manufactured by the reviewer and is not a signature-style prerequisite for an evidence-based technical disposition under the project governance rules.' 'The report keeps ownerDisposition=PENDING_NOT_INFERRED; GitHub APPROVE, merge, release and elevated execution authority are not granted.'
+
+$blockers = @($script:Findings | Where-Object { $_.severity -eq 'BLOCKER' }).Count
+$revises = @($script:Claims | Where-Object { $_.disposition -eq 'REVISE' }).Count
+$defers = @($script:Claims | Where-Object { $_.disposition -eq 'DEFER' }).Count
+$recommendation = 'ACCEPT'
+if ($blockers -gt 0 -or $revises -gt 0) { $recommendation = 'REVISE' }
+elseif ($defers -gt 0) { $recommendation = 'DEFER' }
+
+$report = [pscustomobject][ordered]@{
+    schemaVersion = 'sharnou.dga-0-2r-review/1'
+    reviewerImplementation = [pscustomobject][ordered]@{
+        id = 'DGA-0.2R-BOOTSTRAP-INDEPENDENT-REVIEWER'
+        implementation = 'Separate PowerShell source. Candidate module, tests and entry point are not imported or invoked.'
+        sourceSha256 = $reviewerSha
+        sourceGitBlobSha1 = $reviewerBlob
+        sourceCommitSha = [string]$env:DGA02R_REVIEWER_COMMIT_SHA
+        reviewerWorkflowRunId = [long]$env:DGA02R_REVIEWER_WORKFLOW_RUN_ID
+        runtime = $PSVersionTable.PSVersion.ToString()
+        mode = 'READ_ONLY_NO_CANDIDATE_EXECUTION'
+    }
+    target = [pscustomobject][ordered]@{
+        repository = [string](Get-Prop $manifest 'repository')
+        pullRequest = [int](Get-Prop $manifest 'pullRequest')
+        headSha = $actualHead
+        baseSha = $baseSha
+        mergeBaseSha = $mergeBase
+        changedFiles = $actualPaths
+        sourceBlobResults = @($blobResults.ToArray())
+    }
+    windowsEvidence = [pscustomobject][ordered]@{
+        workflowRunId = [long](Get-Prop $manifest 'workflowRunId')
+        artifactId = [long](Get-Prop $manifest 'artifactId')
+        artifactZipSha256 = $zipSha
+        artifactDigestMatches = $zipMatches
+        artifactMembersMatchPinned = $memberInventoryValid
+        testSummaryMatchesPinned = $testSummaryValid
+        artifactMembers = @($memberHashes.ToArray())
+        testPassed = $(if ($hasMembers) { [int](Get-Prop $summary 'passed' 0) } else { 0 })
+        testFailed = $(if ($hasMembers) { [int](Get-Prop $summary 'failed' -1) } else { -1 })
+        candidateHeadSha = $(if ($hasMembers) { [string](Get-Prop $summary 'candidateHeadSha' '') } else { '' })
+        campaignReportValid = $(if ($hasMembers) { [bool](Get-Prop $campaignReport 'valid' $false) } else { $false })
+        executionState = $(if ($hasMembers) { [string](Get-Prop $campaignReport 'executionState' 'UNKNOWN') } else { 'UNKNOWN' })
+        acceptedMilestoneCount = $acceptedCount
+        apiMetadataConsistent = $apiValid
+        pullRequestMetadataConsistent = $prApiValid
+        pullRequestState = [string](Get-Prop $pullRequestApi 'state' 'UNKNOWN')
+        pullRequestDraft = [bool](Get-Prop $pullRequestApi 'draft' $false)
+        pullRequestMerged = [bool](Get-Prop $pullRequestApi 'merged' $true)
+        pullRequestApiSha256 = Get-Sha256 ([System.IO.File]::ReadAllBytes($pullRequestApiPath))
+        workflowRunApiSha256 = Get-Sha256 ([System.IO.File]::ReadAllBytes($runPath))
+        workflowArtifactApiSha256 = Get-Sha256 ([System.IO.File]::ReadAllBytes($artifactApiPath))
+        independentlyDownloadedByReviewer = $true
+    }
+    independentChecks = [pscustomobject][ordered]@{
+        strictJsonCorpus = $parserCorpus
+        schemaSubsetCorpus = $schemaCorpus
+        parsedCandidateFiles = @($astResults.ToArray())
+        campaignNodeCount = $nodes.Count
+        dgaNodeCount = $dgaCount
+        workloadAdapterCounts = $adapterCounts
+        topologicalOrder = @($order.ToArray())
+        gfxManifestGitBlobSha1 = $manifestBlob
+        gfxSchemaGitBlobSha1 = $schemaBlob
+        evidenceTrust = [pscustomobject][ordered]@{
+            valid = $evidenceTrustValid
+            implementationChecks = $evidenceImplementationChecks
+            testChecks = $evidenceTestChecks
+        }
+    }
+    claims = @($script:Claims.ToArray())
+    findings = @($script:Findings.ToArray())
+    technicalRecommendation = $recommendation
+    ownerDisposition = 'PENDING_NOT_INFERRED'
+    executionAuthorization = 'DISABLED'
+    limitations = @(
+        'Candidate PowerShell code was inspected as AST source data and was never imported or executed.',
+        'The exact Windows Actions artifact was fetched by the read-only reviewer workflow and its downloaded ZIP bytes were rehashed.',
+        'Raw read-only workflow-run and artifact API metadata were re-fetched and compared to the pinned target.',
+        'Official JSON Schema 2020-12 meta-schema execution remains NOT RUN and is outside the declared fail-closed subset acceptance scope.',
+        'Pinned GFX manifest and schema were acquired from a separate exact-commit checkout and rehashed; no separate Contents REST API request was made.',
+        'ownerDisposition remains PENDING_NOT_INFERRED; the technical recommendation is not a GitHub APPROVE, merge, release or process-execution authorization.'
+    )
+}
+$reportPath = [System.IO.Path]::GetFullPath($env:DGA02R_REPORT_PATH)
+$reportDirectory = [System.IO.Path]::GetDirectoryName($reportPath)
+if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) { [void][System.IO.Directory]::CreateDirectory($reportDirectory) }
+$reportJson = ConvertTo-Json -InputObject $report -Depth 100 -Compress
+$reportBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($reportJson + [string][char]10)
+[System.IO.File]::WriteAllBytes($reportPath,$reportBytes)
+$reportSha = Get-Sha256 $reportBytes
+[System.IO.File]::WriteAllText($reportPath + '.sha256',$reportSha + '  ' + [System.IO.Path]::GetFileName($reportPath) + [string][char]10,(New-Object System.Text.UTF8Encoding($false)))
+Write-Host "DGA-0.2R recommendation: $recommendation"
+Write-Host "Reviewer blockers=$blockers reviseClaims=$revises deferClaims=$defers"
+Write-Host "DGA-0.2R report SHA-256: $reportSha"
+if ($recommendation -eq 'REVISE') { exit 2 }
+exit 0
+ -or
+        $actual.Count -ne 1 -or $actual[0].sha256 -cne $expectedHash) {
+        $memberInventoryValid = $false
+    }
+}
+foreach ($memberName in $actualMemberNames) {
+    if ($expectedMemberNames -cnotcontains $memberName) { $memberInventoryValid = $false }
+}
+$summary = $null
+$campaignReport = $null
+$acceptedCount = -1
+$artifactValid = $false
+$testSummaryValid = $false
+if ($hasMembers) {
+    $summary = $documents[$summaryName]
+    $campaignReport = $documents[$reportName]
+    $passed = [int](Get-Prop $summary 'passed' 0)
+    $failed = [int](Get-Prop $summary 'failed' -1)
+    $total = [int](Get-Prop $summary 'total' 0)
+    $candidateHead = [string](Get-Prop $summary 'candidateHeadSha' '')
+    $plan = Get-Prop $campaignReport 'plan'
+    $acceptedCount = @((Get-Prop $plan 'acceptedMilestones' @())).Count
+    $testSummaryValid = $passed -gt 0 -and $failed -eq 0 -and $total -eq $passed -and ((Get-Prop $summary 'result') -ceq 'PASS') -and ($candidateHead -ceq $targetSha)
+    $artifactValid = $zipMatches -and $memberInventoryValid -and $testSummaryValid -and ((Get-Prop $campaignReport 'valid') -eq $true) -and ((Get-Prop $campaignReport 'executionState') -ceq 'DISABLED') -and ($acceptedCount -eq 0)
+}
+if (-not $memberInventoryValid) { Add-Finding 'ZIP-MEMBERS' 'BLOCKER' 'Actual ZIP member set or member SHA-256 digests differ from the pinned manifest.' }
+if (-not $artifactValid) { Add-Finding 'ZIP-CONTENT' 'BLOCKER' 'Artifact test summary/report failed exact-head integrity checks.' }
+
+$runPath = Join-Path $inputRoot 'workflow-run.json'
+$artifactApiPath = Join-Path $inputRoot 'workflow-artifact.json'
+$pullRequestApiPath = Join-Path $inputRoot 'workflow-pull-request.json'
+$runRecord = Read-StrictJsonFile -Path $runPath -MaximumBytes 1048576
+$artifactResponse = Read-StrictJsonFile -Path $artifactApiPath -MaximumBytes 1048576
+$pullRequestApi = Read-StrictJsonFile -Path $pullRequestApiPath -MaximumBytes 2097152
+$artifactRows = @((Get-Prop $artifactResponse 'artifacts' @()))
+$runPullRequests = @((Get-Prop $runRecord 'pull_requests' @()))
+$artifactRecord = if ($artifactRows.Count -eq 1) { $artifactRows[0] } else { $null }
+$runPullRequestRecord = if ($runPullRequests.Count -eq 1) { $runPullRequests[0] } else { $null }
+$runHead = [string](Get-Prop $runRecord 'head_sha' '')
+$runPrHead = [string](Get-Prop (Get-Prop $runPullRequestRecord 'head') 'sha' '')
+$runPrBase = [string](Get-Prop (Get-Prop $runPullRequestRecord 'base') 'sha' '')
+$artifactWorkflow = Get-Prop $artifactRecord 'workflow_run'
+$prApiHead = Get-Prop $pullRequestApi 'head'
+$prApiBase = Get-Prop $pullRequestApi 'base'
+$prApiValid = ([int](Get-Prop $pullRequestApi 'number' 0) -eq [int](Get-Prop $manifest 'pullRequest' 0)) -and
+    ((Get-Prop $pullRequestApi 'state') -ceq 'open') -and
+    ((Get-Prop $pullRequestApi 'draft') -eq $true) -and
+    ((Get-Prop $pullRequestApi 'merged') -eq $false) -and
+    ((Get-Prop $prApiHead 'sha') -ceq $targetSha) -and
+    ((Get-Prop $prApiBase 'sha') -ceq $baseSha)
+if (-not $prApiValid) { Add-Finding 'PR-STATE' 'BLOCKER' 'Live PR API state is not OPEN / DRAFT / UNMERGED at the pinned exact head and base.' }
+$apiValid = ($runHead -ceq $targetSha) -and ($runPrHead -ceq $targetSha) -and ($runPrBase -ceq $baseSha) -and
+    ((Get-Prop $runRecord 'status') -ceq 'completed') -and
+    ((Get-Prop $runRecord 'conclusion') -ceq 'success') -and
+    ([long](Get-Prop $runRecord 'id' 0) -eq [long](Get-Prop $manifest 'workflowRunId' 0)) -and
+    ([long](Get-Prop $artifactRecord 'id' 0) -eq [long](Get-Prop $manifest 'artifactId' 0)) -and
+    ((Get-Prop $artifactRecord 'digest') -ceq ('sha256:' + $zipSha)) -and
+    ([long](Get-Prop $artifactWorkflow 'id' 0) -eq [long](Get-Prop $manifest 'workflowRunId' 0)) -and
+    ((Get-Prop $artifactWorkflow 'head_sha') -ceq $targetSha)
+if (-not $apiValid) { Add-Finding 'API-BINDING' 'BLOCKER' 'Read-only Actions run or artifact API data is not bound to the exact target.' }
+$artifactDisposition = 'REVISE'
+if ($artifactValid -and $apiValid) { $artifactDisposition = 'ACCEPT' }
+Add-Claim 'WINDOWS-CI-ARTIFACT' $artifactDisposition 'Actual workflow artifact ZIP bytes and directly fetched read-only Actions run and artifact metadata were independently checked.' ''
+$prDisposition = 'REVISE'
+if ($prApiValid) { $prDisposition = 'ACCEPT' }
+Add-Claim 'PR-STATE' $prDisposition 'Live pull-request API response independently confirms exact-head OPEN / DRAFT / UNMERGED state.' ''
+
+Add-Claim 'JSON-SCHEMA-2020-12-META' 'EXCLUDE' 'The milestone contract expressly uses a documented, bounded, fail-closed JSON Schema 2020-12 keyword subset; the independent semantic corpus passed 40/40 and unsupported keywords fail closed.' 'Official JSON Schema 2020-12 meta-schema execution was not run; a general-purpose standards-complete engine is outside DGA-0.2 acceptance scope.'
+Add-Claim 'PINNED-GFX-SOURCE' 'ACCEPT' 'The isolated reviewer workflow fetched PR #43 source in a separate clean checkout at the exact pinned commit; the reviewer independently rehashed the raw manifest/schema Git blobs and compared them with the embedded adapter snapshots.' 'A separate Contents REST API request was not performed; acquisition used the immutable Git commit checkout.'
+Add-Claim 'PRODUCT-RUNTIME-GPU' 'EXCLUDE' 'DGA-0.2 scope is campaign validation and evidence planning only.' 'Native Engine executable and GPU runtime claims are outside this review.'
+Add-Claim 'OWNER-DISPOSITION' 'EXCLUDE' 'Owner acceptance is not manufactured by the reviewer and is not a signature-style prerequisite for an evidence-based technical disposition under the project governance rules.' 'The report keeps ownerDisposition=PENDING_NOT_INFERRED; GitHub APPROVE, merge, release and elevated execution authority are not granted.'
+
+$blockers = @($script:Findings | Where-Object { $_.severity -eq 'BLOCKER' }).Count
+$revises = @($script:Claims | Where-Object { $_.disposition -eq 'REVISE' }).Count
+$defers = @($script:Claims | Where-Object { $_.disposition -eq 'DEFER' }).Count
+$recommendation = 'ACCEPT'
+if ($blockers -gt 0 -or $revises -gt 0) { $recommendation = 'REVISE' }
+elseif ($defers -gt 0) { $recommendation = 'DEFER' }
+
+$report = [pscustomobject][ordered]@{
+    schemaVersion = 'sharnou.dga-0-2r-review/1'
+    reviewerImplementation = [pscustomobject][ordered]@{
+        id = 'DGA-0.2R-BOOTSTRAP-INDEPENDENT-REVIEWER'
+        implementation = 'Separate PowerShell source. Candidate module, tests and entry point are not imported or invoked.'
+        sourceSha256 = $reviewerSha
+        sourceGitBlobSha1 = $reviewerBlob
+        sourceCommitSha = [string]$env:DGA02R_REVIEWER_COMMIT_SHA
+        reviewerWorkflowRunId = [long]$env:DGA02R_REVIEWER_WORKFLOW_RUN_ID
+        runtime = $PSVersionTable.PSVersion.ToString()
+        mode = 'READ_ONLY_NO_CANDIDATE_EXECUTION'
+    }
+    target = [pscustomobject][ordered]@{
+        repository = [string](Get-Prop $manifest 'repository')
+        pullRequest = [int](Get-Prop $manifest 'pullRequest')
+        headSha = $actualHead
+        baseSha = $baseSha
+        mergeBaseSha = $mergeBase
+        changedFiles = $actualPaths
+        sourceBlobResults = @($blobResults.ToArray())
+    }
+    windowsEvidence = [pscustomobject][ordered]@{
+        workflowRunId = [long](Get-Prop $manifest 'workflowRunId')
+        artifactId = [long](Get-Prop $manifest 'artifactId')
+        artifactZipSha256 = $zipSha
+        artifactDigestMatches = $zipMatches
+        artifactMembersMatchPinned = $memberInventoryValid
+        testSummaryMatchesPinned = $testSummaryValid
+        artifactMembers = @($memberHashes.ToArray())
+        testPassed = $(if ($hasMembers) { [int](Get-Prop $summary 'passed' 0) } else { 0 })
+        testFailed = $(if ($hasMembers) { [int](Get-Prop $summary 'failed' -1) } else { -1 })
+        candidateHeadSha = $(if ($hasMembers) { [string](Get-Prop $summary 'candidateHeadSha' '') } else { '' })
+        campaignReportValid = $(if ($hasMembers) { [bool](Get-Prop $campaignReport 'valid' $false) } else { $false })
+        executionState = $(if ($hasMembers) { [string](Get-Prop $campaignReport 'executionState' 'UNKNOWN') } else { 'UNKNOWN' })
+        acceptedMilestoneCount = $acceptedCount
+        apiMetadataConsistent = $apiValid
+        pullRequestMetadataConsistent = $prApiValid
+        pullRequestState = [string](Get-Prop $pullRequestApi 'state' 'UNKNOWN')
+        pullRequestDraft = [bool](Get-Prop $pullRequestApi 'draft' $false)
+        pullRequestMerged = [bool](Get-Prop $pullRequestApi 'merged' $true)
+        pullRequestApiSha256 = Get-Sha256 ([System.IO.File]::ReadAllBytes($pullRequestApiPath))
+        workflowRunApiSha256 = Get-Sha256 ([System.IO.File]::ReadAllBytes($runPath))
+        workflowArtifactApiSha256 = Get-Sha256 ([System.IO.File]::ReadAllBytes($artifactApiPath))
+        independentlyDownloadedByReviewer = $true
+    }
+    independentChecks = [pscustomobject][ordered]@{
+        strictJsonCorpus = $parserCorpus
+        schemaSubsetCorpus = $schemaCorpus
+        parsedCandidateFiles = @($astResults.ToArray())
+        campaignNodeCount = $nodes.Count
+        dgaNodeCount = $dgaCount
+        workloadAdapterCounts = $adapterCounts
+        topologicalOrder = @($order.ToArray())
+        gfxManifestGitBlobSha1 = $manifestBlob
+        gfxSchemaGitBlobSha1 = $schemaBlob
+        evidenceTrust = [pscustomobject][ordered]@{
+            valid = $evidenceTrustValid
+            implementationChecks = $evidenceImplementationChecks
+            testChecks = $evidenceTestChecks
+        }
+    }
+    claims = @($script:Claims.ToArray())
+    findings = @($script:Findings.ToArray())
+    technicalRecommendation = $recommendation
+    ownerDisposition = 'PENDING_NOT_INFERRED'
+    executionAuthorization = 'DISABLED'
+    limitations = @(
+        'Candidate PowerShell code was inspected as AST source data and was never imported or executed.',
+        'The exact Windows Actions artifact was fetched by the read-only reviewer workflow and its downloaded ZIP bytes were rehashed.',
+        'Raw read-only workflow-run and artifact API metadata were re-fetched and compared to the pinned target.',
+        'Official JSON Schema 2020-12 meta-schema execution remains NOT RUN and is outside the declared fail-closed subset acceptance scope.',
+        'Pinned GFX manifest and schema were acquired from a separate exact-commit checkout and rehashed; no separate Contents REST API request was made.',
+        'ownerDisposition remains PENDING_NOT_INFERRED; the technical recommendation is not a GitHub APPROVE, merge, release or process-execution authorization.'
+    )
+}
+$reportPath = [System.IO.Path]::GetFullPath($env:DGA02R_REPORT_PATH)
+$reportDirectory = [System.IO.Path]::GetDirectoryName($reportPath)
+if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) { [void][System.IO.Directory]::CreateDirectory($reportDirectory) }
+$reportJson = ConvertTo-Json -InputObject $report -Depth 100 -Compress
+$reportBytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($reportJson + [string][char]10)
+[System.IO.File]::WriteAllBytes($reportPath,$reportBytes)
+$reportSha = Get-Sha256 $reportBytes
+[System.IO.File]::WriteAllText($reportPath + '.sha256',$reportSha + '  ' + [System.IO.Path]::GetFileName($reportPath) + [string][char]10,(New-Object System.Text.UTF8Encoding($false)))
+Write-Host "DGA-0.2R recommendation: $recommendation"
+Write-Host "Reviewer blockers=$blockers reviseClaims=$revises deferClaims=$defers"
+Write-Host "DGA-0.2R report SHA-256: $reportSha"
+if ($recommendation -eq 'REVISE') { exit 2 }
+exit 0
+ -or
+        $actual.Count -ne 1 -or $actual[0].sha256 -cne $expectedHash) {
+        $memberInventoryValid = $false
+    }
+}
+foreach ($memberName in $actualMemberNames) {
+    if ($expectedMemberNames -cnotcontains $memberName) { $memberInventoryValid = $false }
+}
 $summary = $null
 $campaignReport = $null
 $acceptedCount = -1
