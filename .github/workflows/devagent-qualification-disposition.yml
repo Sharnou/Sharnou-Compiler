@@ -115,11 +115,11 @@ jobs:
               $summary.runtime -cne 'POWERSHELL_CORE_7_7_1' -or
               $summary.result -cne 'PASS' -or
               $summary.failed -ne 0 -or
-              $summary.passed -lt 96 -or
-              $summary.total -lt 96 -or
+              $summary.passed -lt 102 -or
+              $summary.total -lt 102 -or
               $summary.passed -ne $summary.total -or
               @($summary.failures).Count -ne 0) {
-            throw "Disposition engine suite failed its frozen 96-assertion baseline or summary identity checks: $($summary.passed)/$($summary.total), failed=$($summary.failed)."
+            throw "Disposition engine suite failed its frozen 102-assertion baseline or summary identity checks: $($summary.passed)/$($summary.total), failed=$($summary.failed)."
           }
           Write-Host "SQS disposition core: $($summary.passed)/$($summary.total) PASS."
 
