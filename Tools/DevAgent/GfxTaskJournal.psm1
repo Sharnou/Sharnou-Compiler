@@ -217,6 +217,16 @@ function Invoke-GfxPersistenceTestHook {
  $hook=$script:GfxPersistenceTestHook
  if($null -ne $hook){$null=& $hook $Stage $Path $BytesWritten}
 }
+function Assert-GfxSameDirectoryRename {
+ param([Parameter(Mandatory=$true)][string]$SourcePath,[Parameter(Mandatory=$true)][string]$DestinationPath)
+ $sourceFull=[IO.Path]::GetFullPath($SourcePath)
+ $destinationFull=[IO.Path]::GetFullPath($DestinationPath)
+ $sourceDirectory=[IO.Path]::GetDirectoryName($sourceFull)
+ $destinationDirectory=[IO.Path]::GetDirectoryName($destinationFull)
+ if([string]::IsNullOrWhiteSpace($sourceDirectory) -or [string]::IsNullOrWhiteSpace($destinationDirectory) -or -not [string]::Equals($sourceDirectory,$destinationDirectory,[StringComparison]::OrdinalIgnoreCase)){
+  throw 'Immutable persistence commit requires a same-directory rename; cross-directory and cross-volume moves are prohibited.'
+ }
+}
 function Write-GfxImmutableFile {
  [CmdletBinding()]
  param([string]$Path,[byte[]]$Bytes,[ValidateSet('artifact-blob','artifact-descriptor','journal-event','checkpoint')][string]$Boundary)
@@ -235,6 +245,7 @@ function Write-GfxImmutableFile {
   Invoke-GfxPersistenceTestHook ($Boundary+':flushed') $temp $Bytes.Length
   $stream.Dispose();$stream=$null
   Invoke-GfxPersistenceTestHook ($Boundary+':closed') $temp $Bytes.Length
+  Assert-GfxSameDirectoryRename -SourcePath $temp -DestinationPath $Path
   [IO.File]::Move($temp,$Path)
   Invoke-GfxPersistenceTestHook ($Boundary+':renamed') $Path $Bytes.Length
  }
