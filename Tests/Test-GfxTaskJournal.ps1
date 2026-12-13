@@ -32,6 +32,7 @@ function Get-GfxFirstRecordPath {
 }
 try{
  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory 'relative-gfx-journal'} 'rejects relative journal roots'
+ Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory 'C:relative-gfx-journal'} 'rejects drive-relative rather than fully qualified Windows journal roots'
  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory ([string][char]92+[char]92+'server'+[IO.Path]::DirectorySeparatorChar+'share')} 'rejects UNC journal roots'
  $null=Initialize-GfxTaskJournal -StateDirectory $script:JournalRootPath
  $initial=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
