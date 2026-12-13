@@ -315,7 +315,7 @@ These are user-approved required outcomes, not currently completed milestones. S
 
 ### Autonomous Sharnou AI Development Agent
 
-The Sharnou-compiled persistent AI development agent and the advanced bug-research/escalation capability in sections 8 and 11 are also approved required product scope. The final agent must be compiled from Sharnou-language source to a genuine native Windows x64 executable, operate on a configured persistent host, recover durable work after restart, use constrained repository tools, and create evidence-backed pull requests. It must support public Internet research and optional OpenAI and Perplexity developer-API consultations for difficult bugs, with secret redaction, bounded budgets, independent verification, and the same policy gates as local actions.
+The SharnouDevAgent development/research/reviewer capability is approved required scope, but its product host follows Engine issue #94: SharnouEngine.exe is the only required installed/launched application; DevAgent is an Engine-hosted subsystem, not a separate required user-installed executable. It must operate local-first/offline with durable task memory, restart recovery, constrained repository tools, independent review and optional remote GitHub integration. Public Internet research and optional model-provider integrations remain separate, bounded and permission-controlled. Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values in chat or prompts; local work must function without GitHub authorization.
 
 ### Current disposition
 
@@ -337,3 +337,50 @@ R5.1.a and R5.1.b have passed their bounded exact-head Windows qualification on 
 - PR #36 records R5.2/R5.3 design only and does not waive R5.1.c/.d. The Low-IL AppContainer DPAPI subtest remains INCONCLUSIVE because the Windows PowerShell runner could not load `System.Security`; it is not accepted evidence.
 
 This status overlay changes no milestone scope and does not approve merging any PR, installing a persistent service, enabling model-facing execution, or deploying an autonomous agent. Model-facing and autonomous execution remain DISABLED; Phase 2B.8 remains NOT SECURITY ACCEPTED.
+
+
+## 2026-12-12 — DevAgent portfolio restart and independent reviewer
+
+The user has explicitly revoked the former DevAgent stop instruction and reauthorized development. The current portfolio architecture, persistent resume/checkpoint contract, independent reviewer boundary and exact current project snapshot are recorded in:
+- `Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md`
+- `Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json`
+
+This authorization is scope permission only. SharnouDevAgent remains NOT BUILT / NOT QUALIFIED / NOT DEPLOYED; model-facing execution remains DISABLED. The immediate prerequisite is existing DGA-0.1R issue #124 (read-only four-repository baseline and owner review). Continue the already-defined DGA-0.2 -> DGA-0.9 sequence without duplicate issues. The separately implemented reviewer is now tracked as DGA-0.8R issue #227; it must qualify its own implementation, model, permissions and blind-first evidence path before reviewing PR #141/#140. #140 stays DEFER until an actual qualified review output is inspected.
+
+The Engine sequence is unchanged: #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76. No A3 start, A2 promotion, speculative Engine executable or compiler pin change is authorized by this plan.
+
+
+## 2026-12-12 — DGA-0.1R portfolio evidence and Engine-hosted Agent boundary
+
+The read-only four-repository audit is captured on the existing DGA branch and PR #228. The report and machine-readable artefacts are:
+- `Docs/ECOSYSTEM-BASELINE-2026-12.md`
+- `Docs/ECOSYSTEM-DECISIONS-2026-12.md`
+- `Docs/ECOSYSTEM-BASELINE-2026-12.json`
+- `Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json`
+- `Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json`
+
+Exact observed heads: Compiler `a460d4b...`, IDE `ae59668...`, Engine `4102ae2...`, Honour War `6608c56...`; 380 tree entries / 294 blobs; 145 open PRs / 124 draft; 157 open issues. DGA-0.1R evidence is captured but remains DEFERRED pending owner review of DEC-001–DEC-006. No DGA issue or milestone was duplicated.
+
+The product architecture is aligned to Engine #94: `SharnouEngine.exe` is the only required installed/launched application, DevAgent and REA are Engine-hosted, IDE optional. Local work requires no GitHub authorization. Do not request passwords, serial numbers, email addresses, tokens, API keys or recovery codes. GitHub remote access is optional and authorization occurs only through a trusted browser/OS flow.
+
+The next existing gate is owner review of DGA-0.1R's decision register. DGA-GFX-0.2 PR #43 is retained and must not be duplicated or activated portfolio-wide until the #124 review gate is satisfied.
+
+
+## 2026-12-12 — Four-repository baseline captured
+
+DGA-0.1R #124 now has a complete read-only four-repository inventory: 380 recursive Git-tree entries / 294 blobs, 145 open PRs (124 draft), and 157 open issues. The exact evidence files are under `Docs/ECOSYSTEM-*`. DGA-0.1R remains DEFER until owner review of DEC-001–DEC-006. The existing DGA sequence and Engine #94 child gates are retained; no duplicate milestones are created.
+
+SharnouDevAgent remains an Engine-hosted subsystem. `SharnouEngine.exe` is the only required installed/launched product; IDE optional; local project access must work without GitHub authorization. Never request passwords, serial numbers, email addresses, API keys, access tokens or recovery codes.
+
+
+## 2026-12-12 — DGA-0.2 universal campaign milestone
+
+The universal portfolio-level milestone is tracked by Compiler issue #229. It owns the strict ecosystem manifest/schema, deterministic canonical serializer, dependency DAG and evidence-contract validator. It is not a replacement for the graphics campaign: PR #43 remains the DGA-GFX-0.2 specialized validator and is consumed through a typed adapter that must preserve all eleven GFX IDs, dependencies, path allowlists, Windows evidence, physical-GPU gates, owner decisions and hard stops.
+
+DGA-0.1R's DEC-001–DEC-004 owner dispositions have been recorded in the normative decision register. The product format and project-schema decisions are now fixed at the policy level, while their importers, cooking/transcoding, project migration and runtime implementation remain separately NOT QUALIFIED until actual outputs pass their acceptance gates.
+
+Current portfolio state:
+- DGA-0.1R #124: evidence captured and owner dispositions recorded; final evidence-PR review remains pending.
+- DGA-0.2 #229: OPEN / PLANNED / NOT STARTED; exact-head Windows validation required.
+- DGA-0.8 read-only planning/research may proceed once its DGA-0.2/#0.4/#0.5 contract prerequisites qualify; applying patches/tools remains blocked on DGA-0.6/#0.7.
+- DGA-0.8R remains issue #227.

@@ -1,0 +1,610 @@
+{
+  "schema_version": "1.0",
+  "snapshot_date": "2026-12-12",
+  "authorization": {
+    "devagent_development": "REVOKED_STOP_INSTRUCTION; USER_EXPLICITLY_REAUTHORIZED_ON_2026-12-12",
+    "scope": [
+      "Sharnou Compiler",
+      "Sharnou IDE",
+      "Sharnou Engine",
+      "SharnouDevAgent",
+      "independent reviewer"
+    ],
+    "authorization_effect": "Development may resume; no prior candidate is automatically accepted, merged, deployed, or enabled for autonomous execution.",
+    "product_host": "SharnouEngine.exe is the only required installed/launched application. SharnouDevAgent is an Engine-hosted subsystem; Sharnou-IDE is optional.",
+    "privacy_rule": "Never request passwords, serial numbers, email addresses, API keys, access tokens, recovery codes or other personal/secret values in chat, prompts, source, checkpoints or logs. Local workspace operations must not require GitHub authorization."
+  },
+  "product_status": {
+    "sharnou_devagent": "AUTHORIZED_ENGINE_HOSTED_SUBSYSTEM_NOT_IMPLEMENTED_NOT_QUALIFIED",
+    "native_test_orchestrator_pr_7": "HISTORICAL_TEST_ORCHESTRATOR_ONLY_NOT_AI_AGENT",
+    "process_broker_pr_18": "OPEN_DRAFT_NOT_CURRENT_HEAD_SECURITY_ACCEPTED",
+    "local_inference": "NOT_QUALIFIED",
+    "durable_journal_restart_recovery": "NOT_QUALIFIED",
+    "model_facing_process_execution": "DISABLED",
+    "autonomous_github_writes": "DISABLED",
+    "native_sharnou_compiler": "NOT_ESTABLISHED_BY_CURRENT_EVIDENCE",
+    "native_sharnou_ide_executable": "NOT_DEMONSTRATED",
+    "native_sharnou_engine_product_executable": "NOT_QUALIFIED",
+    "devagent_user_installation": "NOT_REQUIRED; SharnouEngine.exe is the product host",
+    "local_workspace_requires_github": "FALSE",
+    "sharnou_engine_product_entry": "SharnouEngine.exe_ONLY_REQUIRED_INSTALLED_LAUNCHED_APPLICATION",
+    "sharnou_ide": "OPTIONAL_CLIENT_NOT_REQUIRED_FOR_LOCAL_WORK",
+    "local_workspace": "MUST_WORK_WITHOUT_GITHUB_AUTH"
+  },
+  "repositories": {
+    "compiler": {
+      "name": "Sharnou/Sharnou-Compiler",
+      "default_branch": "Sharnou-Compiler",
+      "observed_head": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+      "observed_at": "2026-12-12",
+      "tracking_issues": {
+        "8": "OPEN_LIVE_AI_SESSION_STATE",
+        "9": "OPEN_BASELINE_PROVENANCE_INTEGRATION_INCOMPLETE",
+        "10": "OPEN_STAGE_7A_DEFAULT_INTEGRATION_AND_LOCAL_ACCEPTANCE_INCOMPLETE",
+        "14": "OPEN_DEVAGENT_SCOPE_REAUTHORIZED",
+        "25": "OPEN_PHASE_2B8_NOT_SECURITY_ACCEPTED",
+        "124": "OPEN_DGA_0_1R_EVIDENCE_CAPTURED_OWNER_DISPOSITIONS_RECORDED_FINAL_REVIEW_PENDING",
+        "131": "OPEN_SIES_COMPILER_DEVAGENT_GRAPHICS_AUDIT_PLAN",
+        "227": "OPEN_DGA_0_8R_REVIEWER_GENERATED_NOT_STARTED",
+        "229": "OPEN_DGA_0_2_UNIVERSAL_CAMPAIGN_SCHEMA_DAG_EVIDENCE_VALIDATOR_PLANNED_NOT_STARTED"
+      },
+      "candidate_prs": {
+        "7": "OPEN_DRAFT_TEST_ORCHESTRATOR_ONLY",
+        "18": "OPEN_DRAFT_PROCESS_BROKER_NOT_SECURITY_ACCEPTED",
+        "24": "OPEN_DRAFT_DURABLE_ACL_RECOVERY_CANDIDATE_NOT_SECURITY_ACCEPTED",
+        "42": "OPEN_DRAFT_GRAPHICS_CAMPAIGN_CONTRACT_ONLY"
+      },
+      "audit_totals": {
+        "tree_entries": 37,
+        "tracked_blob_files": 29,
+        "open_pull_requests": 128,
+        "draft_pull_requests": 115,
+        "open_issues": 80,
+        "branches": 158,
+        "published_releases": 1,
+        "default_branch_workflow_runs": 20
+      }
+    },
+    "ide": {
+      "name": "Sharnou/Sharnou-IDE",
+      "default_branch": "main",
+      "observed_head": "ae596680806e7534feddd0889150874fb32fee49",
+      "tracking_issues": {
+        "4": "OPEN_SIES_IDE_AUDIT_PLAN",
+        "5": "OPEN_SIES_IDE_0_1_SOURCE_INVENTORY_IN_PROGRESS_REVIEW_PENDING",
+        "6": "OPEN_SIES_IDE_0_2_BLOCKED_UNTIL_0_1_ACCEPTED"
+      },
+      "known_findings": [
+        "No native SharnouIDE.exe demonstrated.",
+        "SPP/project schema version mismatch between IDE sharnou-project/1 and Honour War sharnou-project/2.",
+        "IDE runtime asset policy rejects GLB/GLTF while Engine/Honour War require them for 3D scenes.",
+        "No executable asset adapter registry or conversion scheduler demonstrated.",
+        "IDE validation path has side effects.",
+        "Engine runtime candidate selection is path-based without a fully qualified trusted hash/version record."
+      ],
+      "audit_totals": {
+        "tree_entries": 33,
+        "tracked_blob_files": 23,
+        "open_pull_requests": 3,
+        "draft_pull_requests": 1,
+        "open_issues": 3,
+        "branches": 6,
+        "published_releases": 0,
+        "default_branch_workflow_runs": 20
+      }
+    },
+    "engine": {
+      "name": "Sharnou/Sharnou-Engine",
+      "default_branch": "main",
+      "observed_head": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+      "tracking_issues": {
+        "3": "OPEN_SIES_ENGINE_AUDIT_PLAN",
+        "76": "BLOCKED_PRODUCT_BUILD_AND_IMPORT_CLOSURE",
+        "83": "IN_PROGRESS_NOT_ACCEPTED_COMPILER_ENGINE_COMPATIBILITY",
+        "88": "DEFER_NATIVE_FFI_ABI_INVENTORY_NOT_ACCEPTED",
+        "89": "BLOCKED_A3_NOT_STARTED",
+        "140": "DEFER_INDEPENDENT_REVIEW_REQUIRED"
+      },
+      "review_target": {
+        "pr": 141,
+        "head": "4043432c2225981ab6b1d1f310e33d95f6c04e25",
+        "state": "OPEN_READY_FOR_REVIEW_UNMERGED",
+        "review_submissions_observed": 0
+      },
+      "required_sequence": [
+        140,
+        88,
+        83,
+        223,
+        224,
+        225,
+        89,
+        76
+      ],
+      "audit_totals": {
+        "tree_entries": 63,
+        "tracked_blob_files": 45,
+        "open_pull_requests": 12,
+        "draft_pull_requests": 7,
+        "open_issues": 74,
+        "branches": 56,
+        "published_releases": 0,
+        "default_branch_workflow_runs": 20
+      }
+    },
+    "honour-war": {
+      "name": "Sharnou/Honour-War",
+      "default_branch": "main",
+      "observed_head": "6608c5607e187f05b39b198eeb595c2e89af595b",
+      "tracking_issue_inventory": "COMPLETE_OPEN_ISSUE_INVENTORY_CAPTURED",
+      "pull_request_inventory": "COMPLETE_OPEN_PULL_REQUEST_INVENTORY_CAPTURED",
+      "source_files": {
+        "Docs/FileFormats.md": "8947f4f3b0231a9662cc45dcfd4263f3a700a98f",
+        "README.md": "f36e31dca601fb7ed33e1890963b73703ffde912",
+        "SHARNOU_ENGINE_MIGRATION.md": "85e43838c9629c1492fb6beda7456d34cc81278f",
+        "ART_PIPELINE.md": "9702d9c58de4bfc887cf2d277acb1257085421ef",
+        "inventory_note": "All four recursive trees and all open issue/PR pages captured against pinned refs; full inventory stored in ECOSYSTEM-TREE and ECOSYSTEM-REMOTE files."
+      },
+      "known_policy_conflict": {
+        "shared_file_formats_policy": "glTF/GLB 3D containers; KTX2 GPU texture container; AVIF raster/UI visuals",
+        "readme_policy": "glTF/GLB + KTX2 for runtime; AVIF for raster/UI; FBX/OBJ accepted source/interchange inputs",
+        "engine_migration_policy": "glTF/GLB/KTX2 rejected from active runtime visual delivery; engine-native compiled geometry; AVIF only shipped raster",
+        "art_pipeline_policy": "glTF/GLB/KTX2 rejected from runtime visual delivery; engine-native geometry; FBX/OBJ not active generation inputs",
+        "owner_decision_required": true
+      },
+      "audit_totals": {
+        "tree_entries": 247,
+        "tracked_blob_files": 197,
+        "open_pull_requests": 2,
+        "draft_pull_requests": 1,
+        "open_issues": 3,
+        "branches": 3,
+        "published_releases": 0,
+        "default_branch_workflow_runs": 20
+      }
+    },
+    "inventory_files": {
+      "baseline_report": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+      "decision_register": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+      "baseline_index": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+      "tree_inventory": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
+      "remote_inventory": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json"
+    },
+    "audit_totals": {
+      "tree_entries": 380,
+      "tracked_blob_files": 294,
+      "open_pull_requests": 145,
+      "draft_pull_requests": 124,
+      "open_issues": 157
+    }
+  },
+  "devagent_dependency_plan": [
+    {
+      "id": "DGA-0.1R",
+      "issue": 124,
+      "status": "EVIDENCE_CAPTURED_OWNER_DISPOSITIONS_RECORDED_FINAL_ARTIFACT_REVIEW_PENDING",
+      "next": true
+    },
+    {
+      "id": "DGA-0.2",
+      "status": "PLANNED_NOT_STARTED_TRACKED_BY_ISSUE_229",
+      "output": "Universal ecosystem manifest/schema, deterministic serializer, DAG/evidence validator and typed GFX workload adapter.",
+      "issue": 229
+    },
+    {
+      "id": "DGA-0.3",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Append-only task journal, checkpoint and forced restart recovery"
+    },
+    {
+      "id": "DGA-0.4",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Native read-only repository/PR/Actions/artifact adapter"
+    },
+    {
+      "id": "DGA-0.5",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Sharnou-owned local inference runtime"
+    },
+    {
+      "id": "DGA-0.6",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Typed staging patch, validation and rollback engine"
+    },
+    {
+      "id": "DGA-0.7",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Secure native process broker and Phase 2B.8/R5 acceptance"
+    },
+    {
+      "id": "DGA-0.8",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Specialist planning, bounded repair and evidence collection"
+    },
+    {
+      "id": "DGA-0.8R",
+      "issue": 227,
+      "status": "GENERATED_NOT_STARTED",
+      "output": "Separately implemented read-only AI reviewer qualification; later review PR #141/#140"
+    },
+    {
+      "id": "DGA-0.9",
+      "status": "PLANNED_NOT_STARTED",
+      "output": "Dependency scheduler, isolated milestone branches and draft-PR writer"
+    }
+  ],
+  "independent_reviewer": {
+    "issue": "Sharnou/Sharnou-Compiler#227",
+    "status": "GENERATED_NOT_STARTED",
+    "required_independence": [
+      "separate reviewer implementation",
+      "separate pinned local reviewer model/checkpoint and tokenizer/config hashes",
+      "separate isolated process and memory/checkpoint namespace",
+      "read-only repository and evidence credentials",
+      "independent archive/hash/PE/source evidence readers",
+      "blind-first analysis from immutable raw evidence"
+    ],
+    "must_not": [
+      "write or delete repository content",
+      "create branches or issues",
+      "submit GitHub reviews under an impersonated human identity",
+      "merge or release",
+      "execute arbitrary processes or shell commands",
+      "self-approve or promote its own qualification"
+    ],
+    "condition_for_issue_140": "Do not change #140 until the reviewer implementation and model are qualified, a real evidence review of PR #141/raw source and binary inputs is completed, and machine-reviewer admissibility under #140 is explicitly adjudicated."
+  },
+  "engine_sequence": [
+    140,
+    88,
+    83,
+    223,
+    224,
+    225,
+    89,
+    76
+  ],
+  "resume_protocol": {
+    "authoritative_record": "append-only versioned event journal",
+    "materialized_views": [
+      "checkpoint",
+      "portfolio snapshot",
+      "human resume report"
+    ],
+    "startup_steps": [
+      "verify checkpoint schema and digest",
+      "replay journal after last committed sequence",
+      "re-fetch current refs/issues/PRs/review submissions/workflow runs/artifacts",
+      "mark old remote observations STALE until reconciled",
+      "mark interrupted non-idempotent operations INTERRUPTED",
+      "verify staging transactions and roll back incomplete ones",
+      "retry only idempotent operations using the same idempotency key",
+      "rebuild dependency DAG and expose one next eligible task",
+      "append reconciliation event"
+    ],
+    "required_resume_sections": [
+      "completed and qualified",
+      "completed but not accepted",
+      "in progress",
+      "blocked/deferred",
+      "single next action",
+      "owner action required",
+      "do not repeat",
+      "resume task/project identifier"
+    ],
+    "project_id": "sharnou-portfolio",
+    "next_task_id": "dga-0-2-universal-campaign-validator-issue-229",
+    "resume_command": "resume sharnou-portfolio --task dga-0-2-universal-campaign-validator-issue-229"
+  },
+  "next_action": {
+    "milestone": "DGA-0.2",
+    "existing_issue": "Sharnou/Sharnou-Compiler#229",
+    "operation": "Record the independent reviewer disposition and owner milestone disposition for DGA-0.2 PR #230 against exact head 3572b14667ed7cf083d2ce74918589c049711f8c. Keep the PR OPEN / DRAFT / UNMERGED until both dispositions and all predecessor gates are satisfied. Then proceed to DGA-0.3 #231, DGA-0.4 #232 and DGA-0.5 #233 in the retained order.",
+    "owner_decisions_required": [
+      "DEC-006 remains an engineering proof gate and must follow #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76."
+    ],
+    "hard_stops": [
+      "Never request passwords, serial numbers, email addresses, signup, API keys, access tokens, recovery codes or other personal/secret values.",
+      "Local workspace, project memory and offline operation must not require GitHub authorization.",
+      "No model-facing process execution or autonomous GitHub writes until the existing Phase 2B.8/R5 security gate is accepted.",
+      "No duplicate DGA-GFX, SIES, Engine, Compiler/Engine build-chain or Honour War milestones.",
+      "No default-branch writes, auto-merge or release."
+    ],
+    "owner_dispositions_recorded": [
+      "DEC-001",
+      "DEC-002",
+      "DEC-003",
+      "DEC-004",
+      "DEC-005",
+      "DEC-007"
+    ]
+  },
+  "evidence_policy": {
+    "required_labels": [
+      "REPOSITORY_PRESENT_STATIC_REVIEWED",
+      "WINDOWS_CI_PASS",
+      "ACTUAL_NATIVE_RUNTIME_PASS",
+      "USER_REPORTED",
+      "NOT_RUN",
+      "BLOCKED",
+      "STALE",
+      "INCONCLUSIVE"
+    ],
+    "qualification_rule": "An exact source head, inspected output, verifier result, test totals, exit codes and artifact hashes are required for acceptance. Documentation or model confidence is not evidence.",
+    "integrity": "SHA-256 is integrity evidence, not a signature or human attestation."
+  },
+  "session_artifacts": {
+    "branch": "devagent/portfolio-reviewer-and-resume-plan-20261212",
+    "pull_request": 228,
+    "pull_request_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/228",
+    "base": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+    "state": "OPEN_DRAFT_UNMERGED",
+    "changed_files": 16,
+    "workflow": "NOT_RUN_BY_EXPLICIT_SKIP_CI",
+    "changes": [
+      "Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md",
+      "Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json",
+      "Docs/AI-SESSION-STATE.md",
+      "Docs/AI-DEVELOPMENT-PLAN.md",
+      "Docs/AI-ISSUE-REGISTER.md"
+    ],
+    "note": "Documentation-only. No source, build, test or runtime qualification.",
+    "pull_request_head_at_snapshot": "cfcd39f76582fead018c07a6d1b733e5f9940b84",
+    "snapshot_commit_note": "This exact PR head was live when the state snapshot was last reconciled. Subsequent documentation-only commits advance the branch; every resume must fetch the current PR/branch head rather than assume this snapshot SHA is still current.",
+    "initial_pull_request_head": "12404363ee98e53cf7ae76e929fc10f43f1b5adc",
+    "pr228_changed_files_at_update": 10,
+    "latest_audit_files": {
+      "baseline_report": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+      "decision_register": "Docs/ECOSYSTEM-DECISIONS.md",
+      "dated_decision_snapshot": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+      "baseline_index": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+      "tree_inventory": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
+      "remote_inventory": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
+      "campaign_manifest": "Projects/DevAgent/EcosystemCampaign.v1.json",
+      "campaign_schema": "Schemas/DevAgent/EcosystemCampaign.v1.schema.json",
+      "campaign_migration_map": "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md"
+    },
+    "pull_request_state": "OPEN_DRAFT_UNMERGED_MERGEABLE",
+    "pull_request_changed_files": 16,
+    "change_paths": [
+      "Docs/AI-DEVELOPMENT-PLAN.md",
+      "Docs/AI-ISSUE-REGISTER.md",
+      "Docs/AI-SESSION-STATE.md",
+      "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+      "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+      "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION-2026-12.md",
+      "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md",
+      "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+      "Docs/ECOSYSTEM-DECISIONS.md",
+      "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
+      "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
+      "Docs/SHARNOUDEVAGENT-PORTFOLIO-AND-INDEPENDENT-REVIEWER-PLAN.md",
+      "Docs/SHARNOUDEVAGENT-PORTFOLIO-STATE-2026-12-12.json",
+      "Projects/DevAgent/EcosystemCampaign.v1.json",
+      "Schemas/DevAgent/EcosystemCampaign.v1.schema.json"
+    ],
+    "test_status": "NOT_RUN; documentation and contract-only candidate; no PowerShell, CI, build, asset cook, project migration, runtime or GPU test executed.",
+    "snapshot_note": "Branch/PR head cfcd39f76582fead018c07a6d1b733e5f9940b84 was independently re-fetched and verified immediately before this final portfolio-state refresh. The portfolio-state commit that follows necessarily advances the PR head. On every resume, re-fetch live branch/PR metadata rather than assuming this recorded SHA remains current.",
+    "last_reconciled_inventory_totals": {
+      "tree_entries": 380,
+      "tracked_blob_files": 294,
+      "open_pull_requests": 145,
+      "draft_pull_requests": 124,
+      "open_issues": 159,
+      "observed_branches": 223,
+      "published_releases": 1,
+      "default_branch_workflow_runs": 80,
+      "inspected_workflow_runs_for_artifacts": 8,
+      "inspected_workflow_runs_with_zero_artifacts": 8
+    },
+    "current_pr_head": "a2ce807325b877015fd71b681a66f505949f6755"
+  },
+  "status_comments": {
+    "compiler_issue_14_comment": 7649475483,
+    "compiler_issue_8_comment": 7649475956,
+    "compiler_issue_124_comment": 7649476469,
+    "engine_issue_140_comment": 7649476847
+  },
+  "privacy_policy": {
+    "never_request": [
+      "password",
+      "serial number",
+      "email address",
+      "API key",
+      "access token",
+      "recovery code",
+      "other personal/secret value"
+    ],
+    "local_features_require_github_auth": false,
+    "remote_github_optional": true,
+    "secret_pasting_to_chat_or_model_forbidden": true,
+    "authorization": "trusted browser/OS flow with protected credential storage; no credential prompts in conversation"
+  },
+  "dga_0_1r": {
+    "status": "TECHNICAL_ARTIFACT_REVIEW_ACCEPTED_OWNER_MILESTONE_DISPOSITION_PENDING_NOT_ACCEPTED",
+    "report": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+    "decision_register": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+    "index": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+    "tree_inventory": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
+    "remote_inventory": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json",
+    "totals": {
+      "tree_entries": 380,
+      "tracked_blob_files": 294,
+      "open_pull_requests": 145,
+      "draft_pull_requests": 124,
+      "open_issues": 160,
+      "observed_branches": 223,
+      "published_releases": 1,
+      "default_branch_workflow_runs": 80,
+      "inspected_workflow_runs_for_artifacts": 8,
+      "inspected_workflow_runs_with_zero_artifacts": 8
+    },
+    "owner_decisions_pending": [],
+    "evidence_capture_complete": true,
+    "owner_review_complete": true,
+    "evidence_artifacts": {
+      "report_git_blob_sha": "ea53dce5bea31cd3b14617f11089b14eb2738518",
+      "report_sha256": "d761ed2438410f110fba74b6abba742c863562050cd7378290382151c68160c1",
+      "decision_register_sha256": "059448d47aad862b1cfa62f2672c8e6dcf3a8bd015c5be8f5368fff1dd57efed",
+      "tree_inventory_sha256": "8e686c3891d7e4775b7cf312de892db301a6d5b4ad01f4e6d2ffa8a28fc758d7",
+      "remote_inventory_git_blob_sha": "da540f2d1f035a39abdbfc78b4c2f7eabd048ca0",
+      "remote_inventory_sha256": "819cb869517372fbb866f84bdec05ca91a7a09af254973b70bff0f1328f17b41",
+      "campaign_manifest_git_blob_sha": "459b73842bcc617009f55e52ec0faccb40f52d11",
+      "campaign_manifest_sha256": "76131df570c129261cd7a71ac2cd91470ce877c8caf3bbe455478e0bf64bc360",
+      "campaign_schema_git_blob_sha": "91b9196541115e4eceecb60963637778263ac790",
+      "campaign_schema_sha256": "1a0489ff86916ccf95aa6e1dda90df3cafc7b4078bc377dd7035a237589dfaa3",
+      "campaign_migration_map_git_blob_sha": "c8b2ea978ed3a54ca968f7f801d49aa804743e06",
+      "campaign_migration_map_sha256": "35d4cdf4af500ecdf703f8753a5ddc851d3721a80845c1a8d7f36015138fabc5"
+    },
+    "evidence_limits": [
+      "Eight selected workflow runs returned zero artifacts; no binary artifact payload was downloaded or independently hashed.",
+      "All open PR base/head refs and SHAs are recorded; ahead/behind ancestry counts are not computed for every PR.",
+      "Exact connector build/version and retrieval minute are not exposed."
+    ],
+    "owner_decisions": {
+      "DEC-001": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "DEC-002": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "DEC-003": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "DEC-004": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "DEC-005": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "DEC-006": "TECHNICAL_PROOF_GATE_NOT_QUALIFIED",
+      "DEC-007": "OWNER_DISPOSITION_RECORDED_RESOLVED"
+    },
+    "owner_decisions_review_complete": true,
+    "final_artifact_review_complete": true,
+    "generated_artifacts": [
+      "Docs/ECOSYSTEM-DECISIONS.md",
+      "Projects/DevAgent/EcosystemCampaign.v1.json",
+      "Schemas/DevAgent/EcosystemCampaign.v1.schema.json",
+      "Docs/ECOSYSTEM-CAMPAIGN-MIGRATION.md"
+    ],
+    "post_creation_issue_refresh": {
+      "issue": 229,
+      "open_issue_total": 160,
+      "previous_snapshot_total": 159
+    },
+    "artifact_review": {
+      "result": "ACCEPT",
+      "reviewed_at_utc": "2026-12-12T14:15:52Z",
+      "evidence_run_id": 48983938200,
+      "indexed_artifact_count": 9,
+      "verified_fields": [
+        "utf8_byte_length",
+        "sha256",
+        "git_blob_sha"
+      ],
+      "verification_runtime": "PowerShell Core 7.7.1",
+      "owner_milestone_disposition": "PENDING",
+      "milestone_accepted": false
+    }
+  },
+  "audit_totals": {
+    "tree_entries": 380,
+    "tracked_blob_files": 294,
+    "open_pull_requests": 145,
+    "draft_pull_requests": 124,
+    "open_issues": 160,
+    "observed_branches": 223,
+    "published_releases": 1,
+    "default_branch_workflow_runs": 80,
+    "inspected_workflow_runs_for_artifacts": 8,
+    "inspected_workflow_runs_with_zero_artifacts": 8
+  },
+  "next_task_id": "dga-0-2-universal-campaign-validator-issue-229",
+  "inventory_files": {
+    "baseline_report": "Docs/ECOSYSTEM-BASELINE-2026-12.md",
+    "decision_register": "Docs/ECOSYSTEM-DECISIONS-2026-12.md",
+    "baseline_index": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+    "tree_inventory": "Docs/ECOSYSTEM-TREE-INVENTORY-2026-12.json",
+    "remote_inventory": "Docs/ECOSYSTEM-REMOTE-INVENTORY-2026-12.json"
+  },
+  "cross_repository_contract_candidates": [
+    {
+      "repository": "Sharnou/Sharnou-Compiler",
+      "pr": 228,
+      "head_sha": null,
+      "head_status": "SELF_REFERENTIAL_LIVE_REF_REQUIRED",
+      "state": "OPEN_DRAFT_UNMERGED",
+      "changed_files": 16
+    },
+    {
+      "repository": "Sharnou/Honour-War",
+      "pr": 17,
+      "head_sha": "964e3844d08f7c09d3bb908171ced680860002a8",
+      "state": "OPEN_DRAFT_UNMERGED",
+      "changed_files": 12
+    },
+    {
+      "repository": "Sharnou/Sharnou-IDE",
+      "pr": 7,
+      "head_sha": "a7fab23cd8a2148a35e375293abb24ab77b0dc52",
+      "state": "OPEN_DRAFT_UNMERGED",
+      "changed_files": 5
+    },
+    {
+      "repository": "Sharnou/Sharnou-Engine",
+      "pr": 139,
+      "head_sha": "3c61e778a9cad8de80ab65aa746425fcd4bc3f8e",
+      "state": "OPEN_UNMERGED",
+      "changed_files": 9
+    }
+  ],
+  "shared_format_mirror_candidate_blob": "3309d7b41b1b540eef384592673509b9a8a88242",
+  "implementation_drift": [
+    "Engine src/asset/AssetFormatPolicy.hpp still classifies glTF/GLB/KTX2 source containers as runtime assets.",
+    "Full glTF/GLB production cooking is NOT QUALIFIED.",
+    "KTX2/Basis transcode and GPU upload/publication are NOT QUALIFIED.",
+    "No FBX/OBJ importer is established.",
+    "SPP v1-to-v2 migration implementation is NOT QUALIFIED.",
+    "C++ Compiler/Engine product build route remains blocked by the existing #83/#88/#89/#76 chain."
+  ],
+  "dga_0_2": {
+    "status": "IMPLEMENTED_TESTED_OWNER_REVIEW_PENDING",
+    "issue": 229,
+    "pull_request": 230,
+    "exact_head": "3572b14667ed7cf083d2ce74918589c049711f8c",
+    "workflow_run": 48984838232,
+    "workflow_conclusion": "success",
+    "test_summary": {
+      "passed": 116,
+      "failed": 0,
+      "total": 116
+    },
+    "cli_end_to_end": "PASS",
+    "execution_state": "DISABLED",
+    "artifact_id": 16621146618,
+    "artifact_sha256": "924ce7b43893848f79ceb54a25203bcaa3f35b1803011268afbd0cf33da0b6c6",
+    "power_shell_version": "7.7.1",
+    "known_limits": [
+      "Full official JSON Schema 2020-12 meta-schema execution NOT RUN; documented fail-closed subset used.",
+      "Live GFX source re-fetch NOT RUN.",
+      "Actual artifact payload-byte download and hashing deferred to DGA-0.4.",
+      "Evidence records remain OWNER_REVIEW until raw review/owner API provenance is verified."
+    ]
+  },
+  "subsequent_issue_wrappers": [
+    {
+      "milestone": "DGA-0.3",
+      "issue": 231,
+      "candidate_pull_request": 44
+    },
+    {
+      "milestone": "DGA-0.4",
+      "issue": 232,
+      "candidate_pull_request": 45
+    },
+    {
+      "milestone": "DGA-0.5",
+      "issue": 233,
+      "candidate_pull_requests": [
+        46,
+        47,
+        48,
+        49,
+        50,
+        52
+      ]
+    }
+  ],
+  "current_live_open_issue_total_after_wrapper_creation": 163
+}

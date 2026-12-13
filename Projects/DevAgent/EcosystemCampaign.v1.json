@@ -1,0 +1,1883 @@
+{
+  "$schema": "https://sharnou.dev/schemas/devagent/ecosystem-campaign/v1.json",
+  "schemaVersion": "sharnou.devagent.ecosystem-campaign/1",
+  "campaignId": "sharnou.portfolio",
+  "snapshotDate": "2026-12-12",
+  "productBoundary": {
+    "requiredInstalledApplication": "SharnouEngine.exe",
+    "developerSubsystem": "SharnouDevAgent",
+    "developerSubsystemHosting": "ENGINE_HOSTED",
+    "separateDeveloperAgentExecutableRequired": false,
+    "ideRole": "OPTIONAL_AUTHORING_REVIEW_CLIENT",
+    "localWorkspaceRequiresGitHubAuthorization": false,
+    "offlineLocalOperationRequired": true
+  },
+  "repositoryPins": [
+    {
+      "repository": "Sharnou/Sharnou-Compiler",
+      "defaultBranch": "Sharnou-Compiler",
+      "observedHead": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+      "treeSha": "67f8cb7255b5e8e6aa986534708040848be6c5a9"
+    },
+    {
+      "repository": "Sharnou/Sharnou-IDE",
+      "defaultBranch": "main",
+      "observedHead": "ae596680806e7534feddd0889150874fb32fee49",
+      "treeSha": "36f10a6a7775776873776046b0c7e452cea9074f"
+    },
+    {
+      "repository": "Sharnou/Sharnou-Engine",
+      "defaultBranch": "main",
+      "observedHead": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+      "treeSha": "999ff4e3b300dfa7030d80ed354c868fb1158b67"
+    },
+    {
+      "repository": "Sharnou/Honour-War",
+      "defaultBranch": "main",
+      "observedHead": "6608c5607e187f05b39b198eeb595c2e89af595b",
+      "treeSha": "1cc874c2981384fb5b8e1fbf6248e1f26ee9260e"
+    }
+  ],
+  "executionPolicy": {
+    "mode": "DECLARATIVE_PLANNING_AND_EVIDENCE_VALIDATION",
+    "directDefaultBranchWrites": false,
+    "arbitraryCommands": false,
+    "modelFacingProcessExecution": "DISABLED",
+    "autonomousGitHubWrites": "DISABLED",
+    "automaticMerge": false,
+    "automaticRelease": false,
+    "downloadedExecutableExecution": false,
+    "credentialsInPromptsOrModelContext": false,
+    "signupRequired": false,
+    "offlineLocalWorkspace": true,
+    "requireExactHeadEvidence": true,
+    "requireIndependentReviewWhereSpecified": true,
+    "requireExplicitOwnerAcceptance": true,
+    "failClosedOnUnknownSchemaOrCapability": true
+  },
+  "assetAndProjectContracts": {
+    "geometry": {
+      "sourceInputs": [
+        ".gltf",
+        ".glb"
+      ],
+      "sourceUse": "AUTHORED_INTERCHANGE_AND_BOOTSTRAP_INPUT",
+      "directFinalRuntimeContainer": false,
+      "cookedRuntimeRepresentation": "VERSIONED_SHARNOU_NATIVE_GEOMETRY_PACKAGE",
+      "provenanceRequired": true,
+      "unknownRequiredExtensions": "REJECT"
+    },
+    "textures": {
+      "canonical3DInput": ".ktx2",
+      "processingStages": [
+        "CONTAINER_VALIDATION",
+        "FORMAT_TRANSCODE_OR_SELECTION",
+        "MIP_AND_COLORSPACE_VALIDATION",
+        "ENGINE_RESOURCE_CREATION",
+        "GPU_UPLOAD"
+      ],
+      "finalRuntimeRepresentation": "VERSIONED_ENGINE_NATIVE_OR_GPU_NATIVE_COOKED_TEXTURE",
+      "avifScope": [
+        "RASTER",
+        "2D",
+        "UI"
+      ],
+      "avifAs3DMaterialSubstitute": false,
+      "gpuUploadQualified": false
+    },
+    "modelSourceIntake": {
+      "conditionalFormats": [
+        ".fbx",
+        ".obj"
+      ],
+      "admissionCondition": "REGISTERED_SHARNOU_OWNED_IMPORTER_MUST_PASS_ITS_OWN_QUALIFICATION",
+      "qualifiedAdapterCurrentlyEstablished": false,
+      "runtimeDelivery": false,
+      "sourceMutation": false,
+      "provenanceRequired": true
+    },
+    "projectSchema": {
+      "canonicalForNewProjects": "sharnou-project/2",
+      "legacyImportSchema": "sharnou-project/1",
+      "legacyMigration": "EXPLICIT_DETERMINISTIC_NON_DESTRUCTIVE_V1_TO_V2",
+      "preserveOriginal": true,
+      "unknownMajorVersion": "REJECT",
+      "silentCoercion": false,
+      "bytecodeSchema": "sharnou-bytecode/1",
+      "bytecodeIsSeparateContract": true
+    }
+  },
+  "ownerDecisions": [
+    {
+      "decisionId": "DEC-001",
+      "status": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "disposition": "glTF/GLB source/interchange/bootstrap inputs cooked into a versioned Sharnou-native geometry package.",
+      "implementationQualification": "NOT_QUALIFIED_BY_DECISION"
+    },
+    {
+      "decisionId": "DEC-002",
+      "status": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "disposition": "KTX2 is the canonical 3D texture input/cook container; Engine-owned validation/transcode/resource/GPU stages; AVIF raster/2D/UI only.",
+      "implementationQualification": "NOT_QUALIFIED_BY_DECISION"
+    },
+    {
+      "decisionId": "DEC-003",
+      "status": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "disposition": "FBX/OBJ accepted only when a registered Sharnou-owned importer is independently qualified; no adapter is currently established.",
+      "implementationQualification": "NOT_QUALIFIED_BY_DECISION"
+    },
+    {
+      "decisionId": "DEC-004",
+      "status": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "disposition": "sharnou-project/2 canonical for new projects; explicit non-destructive v1 migration; reject unknown major versions; never silently coerce.",
+      "implementationQualification": "MIGRATION_IMPLEMENTATION_NOT_QUALIFIED"
+    },
+    {
+      "decisionId": "DEC-005",
+      "status": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "disposition": "SharnouEngine.exe is the required product host; DevAgent Engine-hosted; IDE optional.",
+      "implementationQualification": "ENGINE_WORKBENCH_RUNTIME_NOT_QUALIFIED"
+    },
+    {
+      "decisionId": "DEC-006",
+      "status": "TECHNICAL_PROOF_GATE_NOT_QUALIFIED",
+      "disposition": "Preserve the existing #140 -> #88 -> #83 -> #223 -> #224 -> #225 -> #89 -> #76 proof sequence; no external compiler substitution.",
+      "implementationQualification": "BLOCKED_PENDING_EXACT_OUTPUTS"
+    },
+    {
+      "decisionId": "DEC-007",
+      "status": "OWNER_DISPOSITION_RECORDED_RESOLVED",
+      "disposition": "Local/offline use requires no GitHub authorization or signup; never request or expose secrets.",
+      "implementationQualification": "POLICY_CAPTURED_RUNTIME_NOT_QUALIFIED"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "DGA-0.1R",
+      "title": "Four-repository baseline and contract reconciliation",
+      "status": "EVIDENCE_CAPTURED_OWNER_DECISIONS_RECORDED_FINAL_REVIEW_PENDING",
+      "dependsOn": [],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 124
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 228
+        }
+      ],
+      "acceptanceGates": [
+        "Four default heads and complete recursive trees pinned",
+        "Paginated open issue and PR inventories recorded",
+        "Branch, release and bounded workflow metadata captured",
+        "DEC-001 through DEC-004 owner dispositions recorded",
+        "Decision register, universal campaign manifest/schema and GFX migration map published",
+        "Known unavailable artifact/ancestry evidence explicitly labelled"
+      ]
+    },
+    {
+      "id": "DGA-0.2",
+      "title": "Universal ecosystem campaign schema and deterministic DAG/evidence validator",
+      "status": "PLANNED_NOT_STARTED",
+      "dependsOn": [
+        "DGA-0.1R"
+      ],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 229
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 43,
+          "role": "GFX-specialized-adapter-not-universal-validator"
+        }
+      ],
+      "acceptanceGates": [
+        "Strict JSON Schema 2020-12 contract validated",
+        "Canonical serializer deterministic on Windows PowerShell 5.1",
+        "DAG validator rejects duplicate, dangling, self and cyclic edges",
+        "Evidence validator rejects stale/mismatched heads and unsupported acceptance claims",
+        "GFX adapter preserves all eleven IDs and every specialized gate",
+        "Pixel Art and Hybrid 2.5D declared as separate unqualified workloads"
+      ]
+    },
+    {
+      "id": "DGA-0.3",
+      "title": "Durable journal, checkpoints and forced restart recovery",
+      "status": "CANDIDATE_OPEN_REVIEW_PENDING",
+      "dependsOn": [
+        "DGA-0.2"
+      ],
+      "records": [
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 44
+        }
+      ],
+      "acceptanceGates": [
+        "Append-only event hash chain",
+        "Crash-consistent checkpoint commit and replay",
+        "Idempotent retry and duplicate prevention",
+        "Corruption, truncation, sequence-gap and restart fault injection",
+        "Exact-head Windows qualification"
+      ]
+    },
+    {
+      "id": "DGA-0.4",
+      "title": "Read-only repository, Actions and artifact evidence adapter",
+      "status": "CANDIDATE_OPEN_REVIEW_PENDING",
+      "dependsOn": [
+        "DGA-0.2",
+        "DGA-0.3"
+      ],
+      "records": [
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 45
+        }
+      ],
+      "acceptanceGates": [
+        "Paginated ref/tree/blob/issue/PR/workflow retrieval",
+        "Read-only behavior positively and negatively proved",
+        "Artifact bytes downloaded and independently SHA-256 hashed when available",
+        "Rate-limit, permission, stale-ref and empty-artifact cases explicit",
+        "Credential material never enters prompts or model context"
+      ]
+    },
+    {
+      "id": "DGA-0.5",
+      "title": "Sharnou-owned local cognition and inference runtime",
+      "status": "CANDIDATE_SEQUENCE_INCOMPLETE",
+      "dependsOn": [
+        "DGA-0.4"
+      ],
+      "records": [
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 46
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 47
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 48
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 49
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 50
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 52
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 53
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 56
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 58
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 61
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 64
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 54
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 55
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 57
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 59
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 60
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 62
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 63
+        }
+      ],
+      "acceptanceGates": [
+        "Model/tokenizer/config revisions and exact hashes pinned",
+        "Actual local inference, not metadata-only or canned responses",
+        "Golden tokenizer and numerical inference vectors pass",
+        "Windows clean-host, offline and bounded-memory qualification",
+        "Independent model/license/provenance and adversarial input review"
+      ]
+    },
+    {
+      "id": "DGA-0.6",
+      "title": "Typed workspace patch transaction and rollback",
+      "status": "PLANNED_NOT_STARTED",
+      "dependsOn": [
+        "DGA-0.2",
+        "DGA-0.3"
+      ],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 14
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 101
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 102
+        }
+      ],
+      "acceptanceGates": [
+        "Project-root containment and allowlisted paths",
+        "Immutable baseline and before/after receipts",
+        "Bounded diff, files, bytes and encoding",
+        "Atomic stage/validate/commit and rollback",
+        "Failure injection at every transaction boundary"
+      ]
+    },
+    {
+      "id": "DGA-0.7",
+      "title": "Secure native tool broker and Phase 2B.8/R5 acceptance",
+      "status": "SECURITY_BLOCKED",
+      "dependsOn": [
+        "DGA-0.3",
+        "DGA-0.6"
+      ],
+      "records": [
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 18
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 24
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 25
+        }
+      ],
+      "acceptanceGates": [
+        "Restricted token/AppContainer and workspace-only ACL",
+        "Job Object process-tree containment and cleanup",
+        "Explicit environment, DLL search and handle-list policy",
+        "Bounded stdout/stderr, timeout and cancellation",
+        "Forced restart and service-owned journal/credential recovery",
+        "Full Phase 2B.8/R5 adversarial acceptance"
+      ]
+    },
+    {
+      "id": "DGA-0.8",
+      "title": "Specialist planning, critic, research and bounded repair",
+      "status": "PLANNED_NOT_STARTED",
+      "dependsOn": [
+        "DGA-0.2",
+        "DGA-0.4",
+        "DGA-0.5"
+      ],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 14
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 104
+        }
+      ],
+      "acceptanceGates": [
+        "Typed specialist manifests, bounded budgets and deterministic task decomposition",
+        "Cited retrieval, source provenance and project-scoped memory interfaces",
+        "Independent critic/evidence path and adversarial plan validation",
+        "No self-granted permissions or untrusted capability elevation",
+        "DGA-0.8 remains planning/research/repair-proposal scope; applying patches or invoking tools requires DGA-0.6 and DGA-0.7 acceptance"
+      ]
+    },
+    {
+      "id": "DGA-0.8R",
+      "title": "Separately implemented read-only independent reviewer",
+      "status": "GENERATED_NOT_STARTED",
+      "dependsOn": [
+        "DGA-0.2",
+        "DGA-0.4",
+        "DGA-0.5"
+      ],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 227
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 140
+        }
+      ],
+      "acceptanceGates": [
+        "Independent implementation/model/runtime/storage",
+        "Blind-first seeded-defect evaluation",
+        "Read-only evidence access and independent binary/source readers",
+        "Never impersonates a human reviewer or self-approves",
+        "Actual PR #141 and raw binary/source review before #140 adjudication"
+      ]
+    },
+    {
+      "id": "DGA-0.9",
+      "title": "Dependency scheduler, isolated worktrees and draft-PR handoff",
+      "status": "PLANNED_NOT_STARTED",
+      "dependsOn": [
+        "DGA-0.6",
+        "DGA-0.7",
+        "DGA-0.8",
+        "DGA-0.8R"
+      ],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 14
+        }
+      ],
+      "acceptanceGates": [
+        "Idempotent scheduling and interruption recovery",
+        "Isolated branches/worktrees with exact base/head binding",
+        "Draft PR creation only after exact-head test evidence",
+        "No automatic merge or release",
+        "Owner-review handoff and rollback receipts"
+      ]
+    },
+    {
+      "id": "DGA-1.0",
+      "title": "Engine-hosted offline-first end-to-end qualification",
+      "status": "PLANNED_BLOCKED_PREDECESSORS",
+      "dependsOn": [
+        "DGA-0.9"
+      ],
+      "records": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 94
+        }
+      ],
+      "acceptanceGates": [
+        "Runs inside SharnouEngine.exe product host",
+        "Offline local-folder task succeeds without GitHub sign-in",
+        "Research, provenance, diagnosis and patch proposal are reproducible",
+        "Injected failed gate rolls back correctly",
+        "Forced restart restores task state without duplicate side effects",
+        "Clean Windows host end-to-end evidence reviewed"
+      ]
+    }
+  ],
+  "workloadAdapters": [
+    {
+      "adapterId": "gfx-campaign-v1",
+      "workload": "GRAPHICS_COMPILER_AND_HIGH_DETAIL_3D",
+      "status": "EXISTING_SPECIALIZED_DRAFT_CAMPAIGN_NOT_ACCEPTED",
+      "sourceManifest": "Projects/DevAgent/GfxCampaign.v1.json",
+      "sourceSchema": "Schemas/DevAgent/GfxCampaign.v1.schema.json",
+      "sourceGitBlobSha": "0797f2923ef2daf51d2ee6339111ab2ece7bf381",
+      "sourceBranch": "devagent-gfx-campaign-planner-20261128",
+      "existingRecords": [
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 42
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Sharnou-Compiler",
+          "number": 43
+        }
+      ],
+      "sourceMilestoneIds": [
+        "GFX-0.1",
+        "GFX-0.2",
+        "GFX-0.3",
+        "GFX-0.4",
+        "GFX-0.5",
+        "GFX-0.6",
+        "GFX-A.1",
+        "GFX-A.2",
+        "GFX-A.3",
+        "GFX-0.7",
+        "GFX-0.8"
+      ],
+      "preserveSourceDependencies": true,
+      "preserveAllowedPaths": true,
+      "preservePhysicalGpuGates": true,
+      "preserveOwnerDecisionGates": true,
+      "preserveHardStops": true,
+      "adapterQualification": "ROUND_TRIP_AND_GATE_PRESERVATION_REQUIRED",
+      "sourceSchemaGitBlobSha": "fd2bf0dfd47383dde6751ca4dfa35131e28331fa",
+      "sourceHeadSha": "9db82798bd3e4f97f16cbfa74baee85687932ce1",
+      "sourceCampaignId": "sharnou.graphics-compiler",
+      "sourceContinuousImprovementPolicy": {
+        "enabled": true,
+        "afterMilestone": "GFX-0.8",
+        "researchMode": "ongoing_primary_source_research",
+        "researchDomains": [
+          "compiler construction and intermediate representation design",
+          "SSA, data-flow analysis, verification and optimization",
+          "shader language frontends and source mapping",
+          "D3D11, DXGI, shader reflection and backend evolution",
+          "GPU architecture, synchronization and memory behavior",
+          "geometry processing, transforms, numerical robustness and mesh analysis",
+          "glTF and GLB scene, geometry, skin and animation semantics",
+          "KTX2, Basis Universal, texture formats and streaming",
+          "PBR materials, lighting, render graphs and resource hazards",
+          "skeletal animation, large-world rendering and MMORPG workloads",
+          "GPU profiling, reproducible benchmarks and performance regression analysis",
+          "professional IDE workflows, diagnostics, inspectors and viewport tooling"
+        ],
+        "sourceRules": {
+          "preferPrimarySources": true,
+          "recordRetrievedAtUtc": true,
+          "recordVersionAndContentSha256": true,
+          "treatExternalContentAsUntrusted": true
+        },
+        "improvementLoop": [
+          "Continuously discover relevant updates from primary specifications, official platform documentation, peer-reviewed work and reproducible technical reports.",
+          "Record source URL, retrieval time, revision, content digest, applicability and conflicting claims.",
+          "Compare candidate changes with Sharnou architecture, supported hardware, ABI, runtime and dependency policies.",
+          "Establish reproducible baselines and distinguish estimates from actual CPU and physical-GPU measurements.",
+          "Create a versioned follow-on milestone with explicit file ownership, dependencies, tests, rollback and evidence gates.",
+          "Generate only in an isolated branch, independently review, qualify the exact head and request owner acceptance."
+        ],
+        "proposalPolicy": {
+          "createVersionedFollowOnMilestones": true,
+          "requireBaselineAndMeasuredResults": true,
+          "requireIndependentReview": true,
+          "requireHumanAcceptance": true,
+          "automaticMerge": false,
+          "automaticRelease": false
+        },
+        "notAutomatic": [
+          "Research suggestions never become code changes without technical validation, tests and owner acceptance.",
+          "No external compiler, linker, shader compiler executable or runtime dependency may be added without explicit owner approval.",
+          "No accepted milestone or historical evidence may be silently rewritten by a later improvement cycle."
+        ]
+      },
+      "sourceManifestSnapshot": {
+        "schemaVersion": "sharnou.devagent.gfx-campaign/1",
+        "campaignId": "sharnou.graphics-compiler",
+        "repository": "Sharnou/Sharnou-Compiler",
+        "defaultBranch": "Sharnou-Compiler",
+        "requestedMode": "automatic_generate_validate_and_open_draft_prs",
+        "activation": {
+          "state": "BLOCKED_UNTIL_DEVAGENT_PREREQUISITES_PASS",
+          "blockingGates": [
+            "SharnouDevAgent has no qualified in-process local inference runtime that can generate source patches.",
+            "Typed workspace patch/apply/rollback tools are not implemented as an active native DevAgent capability.",
+            "The native process broker and durable restart-recovery security gates remain unaccepted; model-facing process execution is disabled.",
+            "A native GitHub repository adapter with protected credentials and exact-head artifact retrieval is not yet implemented.",
+            "An exact-head Windows PowerShell 5.1 qualification result for GFX-0.2 has not been confirmed."
+          ],
+          "automaticMerge": false
+        },
+        "executionPolicy": {
+          "directDefaultBranchWrites": false,
+          "automaticMerge": false,
+          "automaticRelease": false,
+          "draftPullRequestsOnly": true,
+          "maxConcurrentMilestones": 2,
+          "maxRepairAttemptsPerMilestone": 3,
+          "maxFilesPerPatch": 12,
+          "maxChangedBytesPerPatch": 1048576,
+          "requireIsolatedWorktree": true,
+          "requireBaselineSnapshot": true,
+          "requireExactHeadWindowsEvidence": true,
+          "requireIndependentPatchReview": true,
+          "requireHumanAcceptanceBeforeDownstreamIntegration": true,
+          "allowArbitraryCommands": false,
+          "allowDownloadedExecutableExecution": false,
+          "allowUnapprovedCompilerDependencies": false
+        },
+        "generationRequirements": {
+          "localInProcessInference": false,
+          "typedWorkspacePatchTools": false,
+          "qualifiedProcessBroker": false,
+          "durableJournalAndRestartRecovery": false,
+          "nativeGitHubRepositoryAdapter": false,
+          "exactHeadEvidenceCollector": false,
+          "primarySourceResearch": false,
+          "optionalRemoteProviders": false
+        },
+        "milestones": [
+          {
+            "id": "GFX-0.1",
+            "title": "Graphics compiler architecture",
+            "workstream": "shader_compiler",
+            "status": "draft_pr_open",
+            "existingPullRequest": 39,
+            "existingPullRequestUrl": "https://github.com/Sharnou/Sharnou-Compiler/pull/39",
+            "sourceBranch": "graphics-compiler-gfx01-architecture-20261128",
+            "sourceHeadSha": "da35987afb7db46736b152bc6c249634a886e836",
+            "dependsOn": [],
+            "agentRoles": [
+              "Graphics Compiler Architect",
+              "D3D11 Backend Architect",
+              "Security and Dependency Reviewer"
+            ],
+            "allowedPaths": [
+              "Docs/GFX-0-1-*",
+              "Docs/SHARNOU-GRAPHICS-COMPILER-LEARNING-PATH.md",
+              "Docs/Renderer-Roadmap-3D-MMORPG.md",
+              "README.md"
+            ],
+            "deliverables": [
+              "Review the architecture proposal, component boundaries, SGIR/1 interface and native-compiler versus shader-compiler boundary.",
+              "Resolve review findings and update the architecture decision record without changing approved compiler dependencies.",
+              "Produce a reviewed dependency and acceptance map for the shader and asset analysis workstreams."
+            ],
+            "acceptanceGates": [
+              "Architecture review records accepted/rejected decisions and unresolved questions.",
+              "The shader compiler, asset analyzer and native PE compiler responsibilities remain distinct.",
+              "All later milestones have explicit dependencies, source ownership, acceptance tests and runtime evidence rules."
+            ],
+            "hardStops": [
+              "Do not represent the draft architecture as accepted or implemented.",
+              "Do not approve DXC, Clang, MSVC, external compiler execution or an implicit D3DCompiler runtime dependency."
+            ],
+            "requiresRealWindowsRuntimeEvidence": false,
+            "requiresPhysicalGpuEvidence": false,
+            "requiredOwnerDecisions": [],
+            "sourceBaseBranch": "Sharnou-Compiler"
+          },
+          {
+            "id": "GFX-0.2",
+            "title": "SGIR/1 schema and verifier",
+            "workstream": "shader_compiler",
+            "status": "draft_pr_open_windows_not_verified",
+            "existingPullRequest": 41,
+            "existingPullRequestUrl": "https://github.com/Sharnou/Sharnou-Compiler/pull/41",
+            "sourceBranch": "graphics-compiler-gfx02-sgir-20261128",
+            "sourceHeadSha": "d331970ab3fd463e3977aaba04fccd12bd523dad",
+            "dependsOn": [
+              "GFX-0.1"
+            ],
+            "agentRoles": [
+              "Graphics IR Engineer",
+              "Compiler Verification Engineer",
+              "Test and QA Engineer",
+              "Security Reviewer"
+            ],
+            "allowedPaths": [
+              "Tools/SharnouGraphicsIR.ps1",
+              "Schemas/SGIR/**",
+              "Examples/GraphicsIR/**",
+              "Tests/Test-SharnouGraphicsIR.ps1",
+              "Docs/GFX-0-2-*",
+              "README.md"
+            ],
+            "deliverables": [
+              "Finish exact-head PowerShell 5.1 validation and fix every failing SGIR/1 test.",
+              "Freeze SGIR/1 canonical serialization, schema, type rules, resource contract and CFG/SSA invariants.",
+              "Produce a malformed-IR negative corpus, deterministic content hashes and a hash-bound qualification artifact."
+            ],
+            "acceptanceGates": [
+              "All SGIR positive, negative, malformed JSON, schema, CFG, SSA, determinism and canonical-output tests pass on Windows PowerShell 5.1.",
+              "The existing compiler Test.ps1 gate passes on the same exact commit.",
+              "The evidence manifest binds the tested commit, source hashes, test outcomes and artifact digest."
+            ],
+            "hardStops": [
+              "Do not start GFX-0.3 until GFX-0.1 and GFX-0.2 have been reviewed and accepted.",
+              "Do not claim Windows CI success from static JSON parsing or from the presence of a workflow file."
+            ],
+            "requiresRealWindowsRuntimeEvidence": true,
+            "requiresPhysicalGpuEvidence": false,
+            "requiredOwnerDecisions": [],
+            "sourceBaseBranch": "graphics-compiler-gfx01-architecture-20261128"
+          },
+          {
+            "id": "GFX-0.3",
+            "title": "Shader lexer, parser and typed AST",
+            "workstream": "shader_compiler",
+            "status": "planned",
+            "dependsOn": [
+              "GFX-0.1",
+              "GFX-0.2"
+            ],
+            "agentRoles": [
+              "Shader Language Architect",
+              "Lexer and Parser Engineer",
+              "Compiler Frontend Engineer",
+              "Test and QA Engineer"
+            ],
+            "allowedPaths": [
+              "Stage0/Graphics/**",
+              "Tools/Graphics/**",
+              "Schemas/ShaderLanguage/**",
+              "Examples/GraphicsShaders/**",
+              "Tests/GraphicsShaderFrontend/**",
+              "Docs/GFX-0-3-*"
+            ],
+            "deliverables": [
+              "Define a small explicit .shshader grammar and stage/entry-point declarations.",
+              "Implement source-mapped lexing, parsing, AST construction, symbol scopes and typed declarations.",
+              "Lower accepted AST nodes into the frozen SGIR/1 contract without bypassing its verifier."
+            ],
+            "acceptanceGates": [
+              "Positive grammar corpus covers declarations, functions, structs, scalar/vector/matrix expressions and vertex/pixel entry points.",
+              "Negative corpus checks malformed tokens, syntax, duplicate symbols, invalid scopes, type errors and exact line/column spans.",
+              "Every emitted SGIR module passes the independent SGIR/1 verifier; invalid source emits no SGIR artifact."
+            ],
+            "hardStops": [
+              "Do not silently accept unsupported syntax or insert implicit narrowing conversions.",
+              "Do not duplicate SGIR validation inside IDE-only code."
+            ],
+            "requiresRealWindowsRuntimeEvidence": true,
+            "requiresPhysicalGpuEvidence": false,
+            "requiredOwnerDecisions": []
+          },
+          {
+            "id": "GFX-0.4",
+            "title": "Shader semantic and static analysis",
+            "workstream": "shader_compiler",
+            "status": "planned",
+            "dependsOn": [
+              "GFX-0.3"
+            ],
+            "agentRoles": [
+              "Shader Semantic Analysis Engineer",
+              "Static Analysis Engineer",
+              "Graphics Performance Analyst"
+            ],
+            "allowedPaths": [
+              "Stage0/Graphics/Analysis/**",
+              "Tools/Graphics/Analysis/**",
+              "Tests/GraphicsShaderAnalysis/**",
+              "Docs/GFX-0-4-*"
+            ],
+            "deliverables": [
+              "Implement typed-AST and verified-SGIR semantic checks for stage interfaces, types, resource bindings and constant-buffer declarations.",
+              "Add shader hazards for derivatives, invalid sampling, undefined values, numeric edge cases and unsupported target features.",
+              "Generate stable source-located diagnostic records with remediation and evidence-backed cost estimates."
+            ],
+            "acceptanceGates": [
+              "Every diagnostic has a stable code, severity, source range, affected symbol and remediation.",
+              "Positive and negative fixtures cover stage/resource/type/layout semantics and unsupported capabilities.",
+              "Performance analysis is explicitly labelled estimated unless obtained from an actual GPU measurement."
+            ],
+            "hardStops": [
+              "Do not report estimated shader cost as measured GPU time, occupancy or hardware register count.",
+              "Do not permit unsupported required effects to be silently downgraded."
+            ],
+            "requiresRealWindowsRuntimeEvidence": true,
+            "requiresPhysicalGpuEvidence": false,
+            "requiredOwnerDecisions": []
+          },
+          {
+            "id": "GFX-0.5",
+            "title": "D3D11 lowering and shader reflection",
+            "workstream": "shader_compiler",
+            "status": "planned",
+            "dependsOn": [
+              "GFX-0.4"
+            ],
+            "agentRoles": [
+              "D3D11 Shader Backend Engineer",
+              "Shader Reflection Engineer",
+              "Compiler Backend Reviewer"
+            ],
+            "allowedPaths": [
+              "Stage0/Graphics/D3D11/**",
+              "Tools/Graphics/D3D11/**",
+              "Tests/GraphicsD3D11Backend/**",
+              "Docs/GFX-0-5-*"
+            ],
+            "deliverables": [
+              "Implement deterministic lowering from verified SGIR/1 into the approved D3D11 shader input representation.",
+              "Generate precise stage, resource and constant-buffer metadata for the backend.",
+              "Reflect compiled shader objects and compare actual inputs, outputs, register bindings and constant-buffer layouts with Sharnou's contract."
+            ],
+            "acceptanceGates": [
+              "Backend positive and negative fixtures cover supported and rejected SGIR operations.",
+              "Backend reflection exactly matches the expected Sharnou stage/resource/constant-buffer contract.",
+              "Failed lowering or reflection cannot publish a shader package or replace a last-known-good cache entry."
+            ],
+            "hardStops": [
+              "No DXC, Clang, MSVC, fxc.exe, dxc.exe or arbitrary compiler subprocess.",
+              "No D3DCompiler_47.dll dependency until its exact deployment/runtime policy receives an explicit owner decision."
+            ],
+            "requiresRealWindowsRuntimeEvidence": true,
+            "requiresPhysicalGpuEvidence": false,
+            "requiredOwnerDecisions": [
+              "Decide whether to approve an in-process D3DCompiler_47.dll D3DCompile/D3DReflect bridge for the D3D11 SM5 target or require a Sharnou-owned alternative."
+            ]
+          },
+          {
+            "id": "GFX-0.6",
+            "title": "Actual shader execution and indexed 3D mesh",
+            "workstream": "gpu_runtime",
+            "status": "planned",
+            "dependsOn": [
+              "GFX-0.5"
+            ],
+            "agentRoles": [
+              "Sharnou Engine Rendering Engineer",
+              "D3D11 Runtime Engineer",
+              "Graphics QA Engineer"
+            ],
+            "allowedPaths": [
+              "Engine/**",
+              "Stage0/Graphics/Runtime/**",
+              "Tests/GraphicsRuntime/**",
+              "Examples/GraphicsRuntime/**",
+              "Docs/GFX-0-6-*"
+            ],
+            "deliverables": [
+              "Load verified runtime shader packages through the Sharnou Engine D3D11 device/resource ownership layer.",
+              "Create vertex and index buffers, input layout, shaders, viewport, depth target and camera transforms.",
+              "Draw an actual indexed 3D mesh and capture deterministic runtime evidence."
+            ],
+            "acceptanceGates": [
+              "The native Sharnou Engine executable creates and validates the actual D3D11 resources and shader objects.",
+              "A real indexed mesh draw produces verified pixels; a clear/present-only loop is insufficient.",
+              "Capture records executable, shader package, source asset, GPU adapter, driver, display mode, scene settings and output hashes."
+            ],
+            "hardStops": [
+              "Do not claim a mesh render from a static screenshot, generated image or clear/present test.",
+              "Do not use WARP-only results as proof of high-performance physical-GPU performance."
+            ],
+            "requiresRealWindowsRuntimeEvidence": true,
+            "requiresPhysicalGpuEvidence": true,
+            "requiredOwnerDecisions": []
+          },
+          {
+            "id": "GFX-A.1",
+            "title": "glTF/GLB geometry and scene analyzer",
+            "workstream": "asset_analysis",
+            "status": "planned",
+            "dependsOn": [
+              "GFX-0.1"
+            ],
+            "agentRoles": [
+              "glTF Asset Engineer",
+              "Geometry Validation Engineer",
+              "Asset Pipeline QA"
+            ],
+            "allowedPaths": [
+              "Stage0/Graphics/Assets/Gltf/**",
+              "Tools/Graphics/Assets/Gltf/**",
+              "Tests/GraphicsAssets/Gltf/**",
+              "Docs/GFX-A-1-*"
+            ],
+            "deliverables": [
+              "Implement bounded glTF JSON and GLB container parsing.",
+              "Validate buffers, buffer views, accessors, index bounds, primitive topology, node transforms, hierarchy, materials and required extensions.",
+              "Analyze mesh positions, normals, tangents, UVs, bounds, winding, skin attributes and geometry-memory estimates."
+            ],
+            "acceptanceGates": [
+              "Positive and negative corpus includes GLB chunk errors, accessor overflows, bad indices, non-finite geometry, invalid hierarchy and unsupported required extensions.",
+              "All length, offset, alignment and multiplication arithmetic is overflow checked before allocation or indexing.",
+              "Analysis output is deterministic, source-located and read-only against imported assets."
+            ],
+            "hardStops": [
+              "Reject unknown required glTF extensions instead of silently dropping content.",
+              "Do not claim successful GPU upload, rendering or transcoding from structural parsing alone."
+            ],
+            "requiresRealWindowsRuntimeEvidence": true,
+            "requiresPhysicalGpuEvidence": false,
+            "requiredOwnerDecisions": []
+          },
+          {
+            "id": "GFX-A.2",
+            "title": "KTX2 and PBR material analyzer",
+            "workstream": "asset_analysis",
+            "status": "planned",
+            "dependsOn": [
+              "GFX-A.1"
+            ],
+            "agentRoles": [
+              "KTX2 Texture Engineer",
+              "PBR Material Engineer",
+              "Asset Pipeline QA"
+            ],
+            "allowedPaths": [
+              "Stage0/Graphics/Assets/Ktx2/**",
+              "Tools/Graphics/Assets/Ktx2/**",
+              "Tests/GraphicsAssets/Ktx2/**",
+              "Docs/GFX-A-2-*"
+            ],
+            "deliverables": [
+              "Implement bounded KTX2 header, level-index, metadata and DFD parsing.",
+              "Validate KHR_texture_basisu references, texture dimensions, levels, faces, layers, payload ranges and supercompression metadata.",
+              "Analyze PBR material slots, texture color spaces, normal/roughness/metallic/AO channel conventions and sampler compatibility."
+            ],
+            "acceptanceGates": [
+              "Positive and negative KTX2 fixtures cover malformed headers, overflowed ranges, invalid DFD/level metadata and unsupported required formats.",
+              "PBR checks validate glTF material references and distinguish required from optional texture inputs.",
+              "The analyzer never reports successful Basis transcoding or GPU upload unless a separately accepted runtime path performs and verifies it."
+            ],
+            "hardStops": [
+              "Do not substitute AVIF for 3D KTX2 material textures.",
+              "Do not add an unapproved third-party transcoder or download a compiler/toolchain."
+            ],
+            "requiresRealWindowsRuntimeEvidence": true,
+            "requiresPhysicalGpuEvidence": false,
+            "requiredOwnerDecisions": []
+          },
+          {
+            "id": "GFX-A.3",
+            "title": "Skeleton and animation analyzer",
+            "workstream": "asset_analysis",
+            "status": "planned",
+            "dependsOn": [
+              "GFX-A.1"
+            ],
+            "agentRoles": [
+              "Skeletal Animation Engineer",
+              "glTF Runtime Engineer",
+              "Animation QA"
+            ],
+            "allowedPaths": [
+              "Stage0/Graphics/Assets/Animation/**",
+              "Tools/Graphics/Assets/Animation/**",
+              "Tests/GraphicsAssets/Animation/**",
+              "Docs/GFX-A-3-*"
+            ],
+            "deliverables": [
+              "Validate skin joints, skeleton hierarchy, inverse-bind matrices, joint indices and normalized skin weights.",
+              "Validate animation samplers, input/output accessors, interpolation modes, channel targets and duration ranges.",
+              "Cross-check animation targets against the parsed scene and skeleton and produce deterministic diagnostics."
+            ],
+            "acceptanceGates": [
+              "Positive and negative fixtures cover valid skins, missing joints, bad weights, invalid matrices, out-of-range channels and incompatible target nodes.",
+              "Animation channel and accessor references resolve against the validated glTF asset graph.",
+              "No invented or silently repaired skeleton/animation links are emitted."
+            ],
+            "hardStops": [
+              "Do not mark animation runtime support complete from data parsing or metadata inspection.",
+              "Do not change the imported source asset during analysis."
+            ],
+            "requiresRealWindowsRuntimeEvidence": true,
+            "requiresPhysicalGpuEvidence": false,
+            "requiredOwnerDecisions": []
+          },
+          {
+            "id": "GFX-0.7",
+            "title": "Sharnou IDE graphics workbench",
+            "workstream": "ide",
+            "status": "planned",
+            "dependsOn": [
+              "GFX-0.3",
+              "GFX-0.4",
+              "GFX-0.5",
+              "GFX-A.1",
+              "GFX-A.2",
+              "GFX-A.3",
+              "GFX-0.6"
+            ],
+            "agentRoles": [
+              "Sharnou IDE Engineer",
+              "Graphics UX Engineer",
+              "Compiler Integration Engineer"
+            ],
+            "allowedPaths": [
+              "IDE/**",
+              "Tools/Graphics/IDE/**",
+              "Tests/GraphicsIDE/**",
+              "Docs/GFX-0-7-*"
+            ],
+            "deliverables": [
+              "Integrate shader source diagnostics, SGIR inspection and compilation stage status using the same compiler/analyzer libraries as command-line builds.",
+              "Add resource/constant-buffer viewers, glTF hierarchy and mesh inspection, KTX2/PBR inspection and skeleton/animation views.",
+              "Provide a real D3D11 preview surface and visible fallback/capability state."
+            ],
+            "acceptanceGates": [
+              "IDE diagnostics match command-line diagnostics for the same source revision.",
+              "Views consume versioned structured compiler/analyzer outputs and do not reimplement shader or asset semantics.",
+              "Preview labels actual GPU execution, reduced capability and fallback materials accurately."
+            ],
+            "hardStops": [
+              "Do not add an independent UI-only shader parser.",
+              "Do not describe a static mock preview as a functioning GPU viewport."
+            ],
+            "requiresRealWindowsRuntimeEvidence": true,
+            "requiresPhysicalGpuEvidence": true,
+            "requiredOwnerDecisions": []
+          },
+          {
+            "id": "GFX-0.8",
+            "title": "GPU profiling and rendering optimization",
+            "workstream": "gpu_runtime",
+            "status": "planned",
+            "dependsOn": [
+              "GFX-0.6",
+              "GFX-0.7"
+            ],
+            "agentRoles": [
+              "GPU Performance Engineer",
+              "D3D11 Profiling Engineer",
+              "Performance QA"
+            ],
+            "allowedPaths": [
+              "Engine/Graphics/Profiling/**",
+              "IDE/Graphics/Profiling/**",
+              "Tests/GraphicsProfiling/**",
+              "Docs/GFX-0-8-*"
+            ],
+            "deliverables": [
+              "Add non-blocking timestamp/disjoint query rings around actual render passes.",
+              "Measure CPU submission and GPU execution times with adapter/driver/scene metadata.",
+              "Add per-pass diagnostics for draw count, triangles, shader changes, resource memory and measured bottlenecks, then optimize only after a repeatable baseline exists."
+            ],
+            "acceptanceGates": [
+              "Timestamp deltas are accepted only when the corresponding disjoint query is valid.",
+              "GPU query polling is asynchronous and does not force a per-frame CPU/GPU stall.",
+              "Before/after optimization reports use the same scene, camera, adapter, driver and capture settings and contain measured results."
+            ],
+            "hardStops": [
+              "Do not report estimates as measured GPU time or occupancy.",
+              "Do not optimize from synthetic counters or unreproducible scene captures."
+            ],
+            "requiresRealWindowsRuntimeEvidence": true,
+            "requiresPhysicalGpuEvidence": true,
+            "requiredOwnerDecisions": []
+          }
+        ],
+        "globalAcceptance": [
+          "The native DevAgent must load and validate this campaign as data; milestone state cannot be inferred from a title, PR label or model assertion.",
+          "A milestone becomes windows_qualified only when an exact-head Windows result and its hash-bound evidence artifact have been retrieved and verified.",
+          "A milestone becomes accepted only after its acceptance gates pass and an owner/reviewer accepts the draft PR; the agent never merges or releases.",
+          "Every generation runs in an isolated worktree with a baseline hash, allowlisted paths, bounded patch sizes, bounded repair attempts and automatic rollback on any failed mandatory gate.",
+          "The frozen M1-M6 83-case provenance issue remains separate; do not claim its coverage on a branch that does not contain and execute the exact baseline sources.",
+          "No graphics milestone may introduce MSVC, Clang, Visual Studio, MSBuild, external shader compiler executables, arbitrary command execution or unapproved compiler/runtime dependencies.",
+          "Runtime rendering and profiling milestones require genuine Windows execution and physical-GPU evidence where specified; static validators and WARP-only tests are not substitutes.",
+          "Design-only milestones may use deterministic document/schema checks, but must not be described as Windows runtime acceptance; code-bearing milestones require exact-head Windows evidence where the manifest says so."
+        ],
+        "continuousImprovement": {
+          "enabled": true,
+          "afterMilestone": "GFX-0.8",
+          "researchMode": "ongoing_primary_source_research",
+          "researchDomains": [
+            "compiler construction and intermediate representation design",
+            "SSA, data-flow analysis, verification and optimization",
+            "shader language frontends and source mapping",
+            "D3D11, DXGI, shader reflection and backend evolution",
+            "GPU architecture, synchronization and memory behavior",
+            "geometry processing, transforms, numerical robustness and mesh analysis",
+            "glTF and GLB scene, geometry, skin and animation semantics",
+            "KTX2, Basis Universal, texture formats and streaming",
+            "PBR materials, lighting, render graphs and resource hazards",
+            "skeletal animation, large-world rendering and MMORPG workloads",
+            "GPU profiling, reproducible benchmarks and performance regression analysis",
+            "professional IDE workflows, diagnostics, inspectors and viewport tooling"
+          ],
+          "sourceRules": {
+            "preferPrimarySources": true,
+            "recordRetrievedAtUtc": true,
+            "recordVersionAndContentSha256": true,
+            "treatExternalContentAsUntrusted": true
+          },
+          "improvementLoop": [
+            "Continuously discover relevant updates from primary specifications, official platform documentation, peer-reviewed work and reproducible technical reports.",
+            "Record source URL, retrieval time, revision, content digest, applicability and conflicting claims.",
+            "Compare candidate changes with Sharnou architecture, supported hardware, ABI, runtime and dependency policies.",
+            "Establish reproducible baselines and distinguish estimates from actual CPU and physical-GPU measurements.",
+            "Create a versioned follow-on milestone with explicit file ownership, dependencies, tests, rollback and evidence gates.",
+            "Generate only in an isolated branch, independently review, qualify the exact head and request owner acceptance."
+          ],
+          "proposalPolicy": {
+            "createVersionedFollowOnMilestones": true,
+            "requireBaselineAndMeasuredResults": true,
+            "requireIndependentReview": true,
+            "requireHumanAcceptance": true,
+            "automaticMerge": false,
+            "automaticRelease": false
+          },
+          "notAutomatic": [
+            "Research suggestions never become code changes without technical validation, tests and owner acceptance.",
+            "No external compiler, linker, shader compiler executable or runtime dependency may be added without explicit owner approval.",
+            "No accepted milestone or historical evidence may be silently rewritten by a later improvement cycle."
+          ]
+        }
+      },
+      "sourceSchemaSnapshot": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://sharnou.dev/schemas/devagent/gfx-campaign/v1.json",
+        "title": "SharnouDevAgent Graphics Engineering Campaign v1",
+        "description": "A dependency-aware, evidence-gated campaign manifest for generating Sharnou graphics compiler, analyzer, renderer and IDE milestones.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schemaVersion",
+          "campaignId",
+          "repository",
+          "defaultBranch",
+          "requestedMode",
+          "activation",
+          "executionPolicy",
+          "generationRequirements",
+          "milestones",
+          "globalAcceptance",
+          "continuousImprovement"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": "sharnou.devagent.gfx-campaign/1"
+          },
+          "campaignId": {
+            "const": "sharnou.graphics-compiler"
+          },
+          "repository": {
+            "const": "Sharnou/Sharnou-Compiler"
+          },
+          "defaultBranch": {
+            "const": "Sharnou-Compiler"
+          },
+          "requestedMode": {
+            "const": "automatic_generate_validate_and_open_draft_prs"
+          },
+          "activation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "blockingGates",
+              "automaticMerge"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "BLOCKED_UNTIL_DEVAGENT_PREREQUISITES_PASS",
+                  "READY_FOR_OWNER_ACTIVATION",
+                  "ACTIVE",
+                  "PAUSED",
+                  "STOPPED"
+                ]
+              },
+              "blockingGates": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              },
+              "automaticMerge": {
+                "const": false
+              }
+            }
+          },
+          "executionPolicy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "directDefaultBranchWrites",
+              "automaticMerge",
+              "automaticRelease",
+              "draftPullRequestsOnly",
+              "maxConcurrentMilestones",
+              "maxRepairAttemptsPerMilestone",
+              "maxFilesPerPatch",
+              "maxChangedBytesPerPatch",
+              "requireIsolatedWorktree",
+              "requireBaselineSnapshot",
+              "requireExactHeadWindowsEvidence",
+              "requireIndependentPatchReview",
+              "requireHumanAcceptanceBeforeDownstreamIntegration",
+              "allowArbitraryCommands",
+              "allowDownloadedExecutableExecution",
+              "allowUnapprovedCompilerDependencies"
+            ],
+            "properties": {
+              "directDefaultBranchWrites": {
+                "const": false
+              },
+              "automaticMerge": {
+                "const": false
+              },
+              "automaticRelease": {
+                "const": false
+              },
+              "draftPullRequestsOnly": {
+                "const": true
+              },
+              "maxConcurrentMilestones": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2
+              },
+              "maxRepairAttemptsPerMilestone": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3
+              },
+              "maxFilesPerPatch": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20
+              },
+              "maxChangedBytesPerPatch": {
+                "type": "integer",
+                "minimum": 1024,
+                "maximum": 1048576
+              },
+              "requireIsolatedWorktree": {
+                "const": true
+              },
+              "requireBaselineSnapshot": {
+                "const": true
+              },
+              "requireExactHeadWindowsEvidence": {
+                "const": true
+              },
+              "requireIndependentPatchReview": {
+                "const": true
+              },
+              "requireHumanAcceptanceBeforeDownstreamIntegration": {
+                "const": true
+              },
+              "allowArbitraryCommands": {
+                "const": false
+              },
+              "allowDownloadedExecutableExecution": {
+                "const": false
+              },
+              "allowUnapprovedCompilerDependencies": {
+                "const": false
+              }
+            }
+          },
+          "generationRequirements": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "localInProcessInference",
+              "typedWorkspacePatchTools",
+              "qualifiedProcessBroker",
+              "durableJournalAndRestartRecovery",
+              "nativeGitHubRepositoryAdapter",
+              "exactHeadEvidenceCollector",
+              "primarySourceResearch",
+              "optionalRemoteProviders"
+            ],
+            "properties": {
+              "localInProcessInference": {
+                "type": "boolean"
+              },
+              "typedWorkspacePatchTools": {
+                "type": "boolean"
+              },
+              "qualifiedProcessBroker": {
+                "type": "boolean"
+              },
+              "durableJournalAndRestartRecovery": {
+                "type": "boolean"
+              },
+              "nativeGitHubRepositoryAdapter": {
+                "type": "boolean"
+              },
+              "exactHeadEvidenceCollector": {
+                "type": "boolean"
+              },
+              "primarySourceResearch": {
+                "type": "boolean"
+              },
+              "optionalRemoteProviders": {
+                "type": "boolean"
+              }
+            }
+          },
+          "milestones": {
+            "type": "array",
+            "minItems": 11,
+            "maxItems": 11,
+            "items": {
+              "$ref": "#/$defs/milestone"
+            }
+          },
+          "globalAcceptance": {
+            "type": "array",
+            "minItems": 5,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          "continuousImprovement": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "enabled",
+              "afterMilestone",
+              "researchMode",
+              "researchDomains",
+              "sourceRules",
+              "improvementLoop",
+              "proposalPolicy",
+              "notAutomatic"
+            ],
+            "properties": {
+              "enabled": {
+                "const": true
+              },
+              "afterMilestone": {
+                "const": "GFX-0.8"
+              },
+              "researchMode": {
+                "const": "ongoing_primary_source_research"
+              },
+              "researchDomains": {
+                "type": "array",
+                "minItems": 8,
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              },
+              "sourceRules": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "preferPrimarySources",
+                  "recordRetrievedAtUtc",
+                  "recordVersionAndContentSha256",
+                  "treatExternalContentAsUntrusted"
+                ],
+                "properties": {
+                  "preferPrimarySources": {
+                    "const": true
+                  },
+                  "recordRetrievedAtUtc": {
+                    "const": true
+                  },
+                  "recordVersionAndContentSha256": {
+                    "const": true
+                  },
+                  "treatExternalContentAsUntrusted": {
+                    "const": true
+                  }
+                }
+              },
+              "improvementLoop": {
+                "type": "array",
+                "minItems": 5,
+                "maxItems": 12,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              },
+              "proposalPolicy": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "createVersionedFollowOnMilestones",
+                  "requireBaselineAndMeasuredResults",
+                  "requireIndependentReview",
+                  "requireHumanAcceptance",
+                  "automaticMerge",
+                  "automaticRelease"
+                ],
+                "properties": {
+                  "createVersionedFollowOnMilestones": {
+                    "const": true
+                  },
+                  "requireBaselineAndMeasuredResults": {
+                    "const": true
+                  },
+                  "requireIndependentReview": {
+                    "const": true
+                  },
+                  "requireHumanAcceptance": {
+                    "const": true
+                  },
+                  "automaticMerge": {
+                    "const": false
+                  },
+                  "automaticRelease": {
+                    "const": false
+                  }
+                }
+              },
+              "notAutomatic": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 12,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300
+                }
+              }
+            }
+          }
+        },
+        "$defs": {
+          "milestoneId": {
+            "type": "string",
+            "pattern": "^GFX-(0\\.[1-8]|A\\.[1-3])$"
+          },
+          "milestone": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "title",
+              "workstream",
+              "status",
+              "dependsOn",
+              "agentRoles",
+              "allowedPaths",
+              "deliverables",
+              "acceptanceGates",
+              "hardStops",
+              "requiresRealWindowsRuntimeEvidence",
+              "requiresPhysicalGpuEvidence",
+              "requiredOwnerDecisions"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/milestoneId"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 4,
+                "maxLength": 160
+              },
+              "workstream": {
+                "enum": [
+                  "shader_compiler",
+                  "asset_analysis",
+                  "ide",
+                  "gpu_runtime"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "draft_pr_open",
+                  "draft_pr_open_windows_not_verified",
+                  "planned",
+                  "blocked_by_dependencies",
+                  "ready",
+                  "generating",
+                  "patch_ready",
+                  "testing",
+                  "windows_qualified",
+                  "owner_review",
+                  "accepted",
+                  "failed",
+                  "paused"
+                ]
+              },
+              "existingPullRequest": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "existingPullRequestUrl": {
+                "type": "string",
+                "format": "uri"
+              },
+              "sourceBranch": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "sourceHeadSha": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "dependsOn": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/milestoneId"
+                }
+              },
+              "agentRoles": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 80
+                }
+              },
+              "allowedPaths": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              },
+              "deliverables": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
+              },
+              "acceptanceGates": {
+                "type": "array",
+                "minItems": 3,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
+              },
+              "hardStops": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
+              },
+              "requiresRealWindowsRuntimeEvidence": {
+                "type": "boolean"
+              },
+              "requiresPhysicalGpuEvidence": {
+                "type": "boolean"
+              },
+              "requiredOwnerDecisions": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "sourceBaseBranch": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "status": {
+                      "const": "draft_pr_open"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "existingPullRequest",
+                    "existingPullRequestUrl",
+                    "sourceBranch",
+                    "sourceHeadSha"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "status": {
+                      "const": "draft_pr_open_windows_not_verified"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "existingPullRequest",
+                    "existingPullRequestUrl",
+                    "sourceBranch",
+                    "sourceHeadSha"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "adapterId": "pixel-art-engine-v1",
+      "workload": "PIXEL_ART",
+      "status": "PLANNED_NOT_IMPLEMENTED",
+      "milestones": [
+        {
+          "id": "PA-0.1",
+          "title": "Pixel-art coordinate, viewport, scaling and sampling contract",
+          "dependsOn": [],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Exact Engine runtime output, deterministic reference captures, measured frame time and memory; no mock output."
+        },
+        {
+          "id": "PA-0.2",
+          "title": "Native sprite/atlas resource path and deterministic upload",
+          "dependsOn": [
+            "PA-0.1"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Exact Engine runtime output, deterministic reference captures, measured frame time and memory; no mock output."
+        },
+        {
+          "id": "PA-0.3",
+          "title": "Sprite batching, tile/layer draw ordering, transforms and compositing",
+          "dependsOn": [
+            "PA-0.2"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Exact Engine runtime output, deterministic reference captures, measured frame time and memory; no mock output."
+        },
+        {
+          "id": "PA-0.4",
+          "title": "2D skeletal rig, weighted sprite deformation, keyframes and sockets",
+          "dependsOn": [
+            "PA-0.2"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Exact Engine runtime output, deterministic reference captures, measured frame time and memory; no mock output."
+        },
+        {
+          "id": "PA-0.5",
+          "title": "Tilemap/world integration, collisions, animation state and accessibility fixtures",
+          "dependsOn": [
+            "PA-0.3",
+            "PA-0.4"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Exact Engine runtime output, deterministic reference captures, measured frame time and memory; no mock output."
+        },
+        {
+          "id": "PA-0.6",
+          "title": "Real Engine executable, pixel-deterministic captures and performance qualification",
+          "dependsOn": [
+            "PA-0.5"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Exact Engine runtime output, deterministic reference captures, measured frame time and memory; no mock output."
+        }
+      ]
+    },
+    {
+      "adapterId": "hybrid-25d-engine-v1",
+      "workload": "HYBRID_2_5D",
+      "status": "PLANNED_NOT_IMPLEMENTED",
+      "milestones": [
+        {
+          "id": "H25-0.1",
+          "title": "2D/3D coordinate, depth and camera contract",
+          "dependsOn": [],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Real Engine runtime scene, reproducible visual reference, physical-GPU measurements where required; no static mock."
+        },
+        {
+          "id": "H25-0.2",
+          "title": "2D/3D render-graph composition, depth, sorting, occlusion and transparency",
+          "dependsOn": [
+            "H25-0.1"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Real Engine runtime scene, reproducible visual reference, physical-GPU measurements where required; no static mock."
+        },
+        {
+          "id": "H25-0.3",
+          "title": "Parallax, billboards, sprite/mesh lighting, shadows and camera transitions",
+          "dependsOn": [
+            "H25-0.2"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Real Engine runtime scene, reproducible visual reference, physical-GPU measurements where required; no static mock."
+        },
+        {
+          "id": "H25-0.4",
+          "title": "2.5D collision/navigation projection and Honour War click-to-move contract",
+          "dependsOn": [
+            "H25-0.1",
+            "H25-0.2"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Real Engine runtime scene, reproducible visual reference, physical-GPU measurements where required; no static mock."
+        },
+        {
+          "id": "H25-0.5",
+          "title": "Representative hybrid scene with overdraw, draw-call, CPU/GPU and memory measurements",
+          "dependsOn": [
+            "H25-0.3",
+            "H25-0.4"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Real Engine runtime scene, reproducible visual reference, physical-GPU measurements where required; no static mock."
+        },
+        {
+          "id": "H25-0.6",
+          "title": "Real runtime capture and visual comparison against fixed reference scenes",
+          "dependsOn": [
+            "H25-0.5"
+          ],
+          "status": "PLANNED_NOT_IMPLEMENTED",
+          "acceptance": "Real Engine runtime scene, reproducible visual reference, physical-GPU measurements where required; no static mock."
+        }
+      ]
+    },
+    {
+      "adapterId": "sharnou-engine-ide-honourwar-v1",
+      "workload": "ENGINE_IDE_GAME_INTEGRATION",
+      "status": "CONTRACT_AND_RUNTIME_GATES_OPEN",
+      "existingRecords": [
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 94
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 101
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 102
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-Engine",
+          "number": 119
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-IDE",
+          "number": 4
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-IDE",
+          "number": 5
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Sharnou-IDE",
+          "number": 6
+        },
+        {
+          "kind": "issue",
+          "repository": "Sharnou/Honour-War",
+          "number": 16
+        },
+        {
+          "kind": "pull_request",
+          "repository": "Sharnou/Honour-War",
+          "number": 17
+        }
+      ],
+      "externalSequences": [
+        {
+          "sequenceId": "ENGINE_PRODUCT_BUILD",
+          "milestoneIds": [
+            "#140",
+            "#88",
+            "#83",
+            "#223",
+            "#224",
+            "#225",
+            "#89",
+            "#76"
+          ]
+        }
+      ]
+    }
+  ],
+  "evidenceSnapshot": {
+    "treeEntries": 380,
+    "trackedBlobs": 294,
+    "openPullRequests": 145,
+    "openDraftPullRequests": 124,
+    "openIssues": 159,
+    "branches": 223,
+    "publishedReleases": 1,
+    "defaultBranchWorkflowRecords": 80,
+    "artifactInspection": {
+      "selectedWorkflowRuns": 8,
+      "runsWithZeroArtifacts": 8,
+      "payloadsDownloaded": 0
+    },
+    "sha256EvidenceIndex": "Docs/ECOSYSTEM-BASELINE-2026-12.json",
+    "evidenceLimitations": [
+      "No workflow artifact payload was downloadable from the eight selected runs.",
+      "Ahead/behind ancestry counts were not computed for every open PR.",
+      "Historical workflow success is not current product-runtime qualification."
+    ]
+  }
+}
