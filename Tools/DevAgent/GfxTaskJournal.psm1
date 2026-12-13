@@ -215,7 +215,7 @@ function Write-GfxImmutableFile {
 function Read-GfxJsonFile {
  param([string]$Path,[int]$MaximumBytes)
  if(-not(Test-Path -LiteralPath $Path -PathType Leaf)){throw "Required immutable file is missing: $Path"}
- $item=Get-Item -LiteralPath $Path;if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw "Reparse-point journal files are not permitted: $Path"};if($item.Length -gt $MaximumBytes){throw "Immutable file exceeds $MaximumBytes bytes: $Path"}
+ $item=Get-Item -LiteralPath $Path -Force -ErrorAction Stop;if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw "Reparse-point journal files are not permitted: $Path"};if($item.Length -gt $MaximumBytes){throw "Immutable file exceeds $MaximumBytes bytes: $Path"}
  $bytes=[IO.File]::ReadAllBytes($Path)
  if($bytes.Length -gt $MaximumBytes){throw "Immutable file exceeds $MaximumBytes bytes: $Path"}
  if($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF){throw "UTF-8 BOM is forbidden: $Path"}
