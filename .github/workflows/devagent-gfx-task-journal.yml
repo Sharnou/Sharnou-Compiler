@@ -135,32 +135,48 @@ jobs:
               [string]$ExpectedStatus,
               [string]$ExpectedErrorCode
             )
-            $nonce = [guid]::NewGuid().ToString('N')
-            $stdoutPath = Join-Path $env:RUNNER_TEMP ("sharnou-cli-" + $nonce + ".stdout")
-            $stderrPath = Join-Path $env:RUNNER_TEMP ("sharnou-cli-" + $nonce + ".stderr")
-            # Use the exact runtime installed and SHA-256-verified in the preceding step.
-            # Get-Command can return multiple Application entries when PATH contains
-            # duplicate pwsh installations; passing its .Source array to Start-Process
-            # fails parameter binding and never exercises the CLI.
+            # Invoke the exact pinned runtime with an argument vector and direct pipe capture.
+            # This avoids Start-Process redirection/encoding ambiguity and preserves full
+            # stdout/stderr diagnostics when the child emits an empty or malformed response.
             $pwshPath = Join-Path (Join-Path $env:RUNNER_TEMP 'PowerShell-7.7.1') 'pwsh.exe'
             if (-not (Test-Path -LiteralPath $pwshPath -PathType Leaf)) { throw "Pinned PowerShell executable is missing: $pwshPath" }
             $actualCliRuntime = (& $pwshPath -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()').Trim()
             if ($actualCliRuntime -cne '7.7.1') { throw "CLI harness expected pinned PowerShell 7.7.1, found $actualCliRuntime." }
-            $argumentLine = '-NoLogo -NoProfile -File "' + $cli + '" -Action "' + $Action + '" -StateDirectory "' + $Directory + '"'
+
+            $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+            $startInfo.FileName = $pwshPath
+            $startInfo.WorkingDirectory = $PWD.Path
+            $startInfo.UseShellExecute = $false
+            $startInfo.CreateNoWindow = $true
+            $startInfo.RedirectStandardOutput = $true
+            $startInfo.RedirectStandardError = $true
+            $startInfo.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
+            $startInfo.StandardErrorEncoding = [System.Text.UTF8Encoding]::new($false)
+            foreach ($argument in @('-NoLogo','-NoProfile','-File',$cli,'-Action',$Action,'-StateDirectory',$Directory)) {
+              $startInfo.ArgumentList.Add([string]$argument)
+            }
+
+            $child = [System.Diagnostics.Process]::new()
             try {
-              $process = Start-Process -FilePath $pwshPath -ArgumentList $argumentLine -Wait -PassThru -NoNewWindow -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
-              $actualExit = [int]$process.ExitCode
-              $captured = if (Test-Path -LiteralPath $stdoutPath -PathType Leaf) { @([IO.File]::ReadAllLines($stdoutPath)) } else { @() }
-              $stderrText = if (Test-Path -LiteralPath $stderrPath -PathType Leaf) { [IO.File]::ReadAllText($stderrPath) } else { '' }
-              if ($actualExit -ne $ExpectedExit) { $rawOutput = (@($captured | ForEach-Object { [string]$_ }) -join " | "); throw "CLI $Action exit mismatch: expected $ExpectedExit, got $actualExit. Stdout: $rawOutput. Stderr: $stderrText" }
-              if (-not [string]::IsNullOrEmpty($stderrText)) { throw "CLI $Action unexpectedly wrote to stderr: $stderrText" }
-              if ($captured.Count -ne 1) { throw "CLI $Action must emit exactly one JSON line; got $($captured.Count)." }
+              $child.StartInfo = $startInfo
+              if (-not $child.Start()) { throw "CLI $Action child process did not start." }
+              $stdoutTask = $child.StandardOutput.ReadToEndAsync()
+              $stderrTask = $child.StandardError.ReadToEndAsync()
+              $child.WaitForExit()
+              $stdoutText = $stdoutTask.GetAwaiter().GetResult()
+              $stderrText = $stderrTask.GetAwaiter().GetResult()
+              $actualExit = [int]$child.ExitCode
+
+              if ($actualExit -ne $ExpectedExit) { throw "CLI $Action exit mismatch: expected $ExpectedExit, got $actualExit. Stdout: <$stdoutText>. Stderr: <$stderrText>" }
+              if (-not [string]::IsNullOrEmpty($stderrText)) { throw "CLI $Action unexpectedly wrote to stderr. Stdout: <$stdoutText>. Stderr: <$stderrText>" }
+              $normalizedStdout = $stdoutText.TrimEnd([char]13,[char]10)
+              if ([string]::IsNullOrWhiteSpace($normalizedStdout)) { throw "CLI $Action emitted empty stdout with exit $actualExit. Raw stdout: <$stdoutText>. Stderr: <$stderrText>" }
+              $captured = @($normalizedStdout -split '\r?\n')
+              if ($captured.Count -ne 1) { throw "CLI $Action must emit exactly one JSON line; got $($captured.Count). Raw stdout: <$stdoutText>" }
               $response = ConvertFrom-Json -InputObject ([string]$captured[0]) -ErrorAction Stop
             }
             finally {
-              foreach ($temporaryPath in @($stdoutPath, $stderrPath)) {
-                if (Test-Path -LiteralPath $temporaryPath -PathType Leaf) { Remove-Item -LiteralPath $temporaryPath -Force }
-              }
+              $child.Dispose()
             }
             $names = @($response.PSObject.Properties | ForEach-Object { [string]$_.Name })
             $required = @($schema.required)
