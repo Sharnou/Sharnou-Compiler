@@ -45,19 +45,22 @@ function Invoke-GfxCrashChild {
  $startInfo.StandardOutputEncoding=[Text.UTF8Encoding]::new($false)
  $startInfo.StandardErrorEncoding=[Text.UTF8Encoding]::new($false)
  foreach($argument in $arguments){$startInfo.ArgumentList.Add([string]$argument)}
- $child=[Diagnostics.Process]::new()
+ $child=[Diagnostics.Process]::new();$started=$false
  try{
   $child.StartInfo=$startInfo
   if(-not $child.Start()){throw "Could not start crash worker for $HookStage."}
   $stdoutTask=$child.StandardOutput.ReadToEndAsync()
   $stderrTask=$child.StandardError.ReadToEndAsync()
   $markerPath=Join-Path $SignalDirectory 'reached.json'
+  $started=$true
   $deadline=[DateTime]::UtcNow.AddSeconds(45)
   while(-not [IO.File]::Exists($markerPath) -and -not $child.HasExited -and [DateTime]::UtcNow -lt $deadline){[Threading.Thread]::Sleep(20)}
   if(-not [IO.File]::Exists($markerPath)){
+   if(-not $child.HasExited){$child.Kill($true);$null=$child.WaitForExit(10000)}
    $exitText='still running'
    if($child.HasExited){$exitText=[string]$child.ExitCode}
-   throw "Crash worker did not reach '$HookStage'; child exit=$exitText. stdout=<$($stdoutTask.GetAwaiter().GetResult())> stderr=<$($stderrTask.GetAwaiter().GetResult())>"
+   $failedStdout=$stdoutTask.GetAwaiter().GetResult();$failedStderr=$stderrTask.GetAwaiter().GetResult()
+   throw "Crash worker did not reach '$HookStage'; child exit=$exitText. stdout=<$failedStdout> stderr=<$failedStderr>"
   }
   $marker=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($markerPath)) -ErrorAction Stop
   if($marker.stage -cne $HookStage -or [int]$marker.processId -ne $child.Id){throw "Crash worker marker did not bind to the expected stage and child process for $HookStage."}
@@ -70,7 +73,7 @@ function Invoke-GfxCrashChild {
   if($exitCode -eq 0){throw "Crash worker returned success instead of being terminated at $HookStage."}
   return [pscustomobject][ordered]@{marker=$marker;exitCode=$exitCode;stdout=$stdout;stderr=$stderr;wasAliveAtGate=$true;wasKilledByParent=$true}
  }finally{
-  if($null -ne $child){if(-not $child.HasExited){try{$child.Kill($true);$null=$child.WaitForExit(5000)}catch{}};$child.Dispose()}
+  if($null -ne $child){if($started -and -not $child.HasExited){try{$child.Kill($true);$null=$child.WaitForExit(5000)}catch{}};$child.Dispose()}
  }
 }
 function Invoke-GfxCrashCase {
@@ -82,7 +85,7 @@ function Invoke-GfxCrashCase {
  try{
   $null=Initialize-GfxTaskJournal -StateDirectory $caseRoot
   if($Case.operation -eq 'Plan'){
-   $inputBytes=New-Object byte[] (2*1024*1024)
+   $inputBytes=[byte[]]::new(2*1024*1024)
    for($i=0;$i -lt $inputBytes.Length;$i++){$inputBytes[$i]=[byte]($i%251)}
    $inputSha=Get-GfxCrashSha256 $inputBytes
    $inputFile=Join-Path $script:TestRoot ('input-'+[Guid]::NewGuid().ToString('N')+'.bin')
