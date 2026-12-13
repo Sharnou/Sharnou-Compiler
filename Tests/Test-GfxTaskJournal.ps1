@@ -137,6 +137,26 @@ try{
   Write-GfxTestBytes $wrongCasePath ([System.Text.Encoding]::UTF8.GetBytes($wrongCaseText))
   Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $wrongCaseRoot} 'case-mismatched envelope property is rejected'
 
+  $caseCollisionRoot=Join-Path $script:TestRoot 'case-collision-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $caseCollisionRoot
+  $caseCollisionPath=Get-GfxFirstRecordPath $caseCollisionRoot
+  $caseCollisionText='{"body":"{}","Body":"{}","recordSha256":"' + ('a'*64) + '"}'
+  Write-GfxTestBytes $caseCollisionPath ([System.Text.Encoding]::UTF8.GetBytes($caseCollisionText))
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $caseCollisionRoot} 'case-colliding envelope property names are rejected'
+
+  $nestedDuplicateRoot=Join-Path $script:TestRoot 'nested-duplicate-payload-state'
+  $null=Initialize-GfxTaskJournal -StateDirectory $nestedDuplicateRoot
+  $nestedDuplicatePath=Get-GfxFirstRecordPath $nestedDuplicateRoot
+  $nestedOuter=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($nestedDuplicatePath))
+  $nestedBody=ConvertFrom-Json -InputObject ([string]$nestedOuter.body)
+  $nestedPayload='{"campaignId":"sharnou.graphics-compiler","campaignId":"attacker-controlled","purpose":"durable_gfx_campaign_execution"}'
+  $nestedBody.payloadBase64=[Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($nestedPayload))
+  $nestedBodyText=ConvertTo-Json -InputObject $nestedBody -Compress
+  $nestedDigest=Get-GfxTestSha256 ([System.Text.Encoding]::UTF8.GetBytes($nestedBodyText))
+  $nestedOuterText=ConvertTo-Json -InputObject ([ordered]@{body=$nestedBodyText;recordSha256=$nestedDigest}) -Compress
+  Write-GfxTestBytes $nestedDuplicatePath ([System.Text.Encoding]::UTF8.GetBytes($nestedOuterText))
+  Assert-GfxThrows {Get-GfxTaskJournalStatus -StateDirectory $nestedDuplicateRoot} 'nested duplicate keys inside decoded event payloads are rejected after envelope digest recomputation'
+
   $bomRoot=Join-Path $script:TestRoot 'bom-state'
   $null=Initialize-GfxTaskJournal -StateDirectory $bomRoot
   $bomPath=Get-GfxFirstRecordPath $bomRoot
