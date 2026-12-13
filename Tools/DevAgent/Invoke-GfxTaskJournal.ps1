@@ -12,6 +12,9 @@ $schemaVersion = 'sharnou.devagent.task-journal-cli-result/1'
 $allowedActions = @('Initialize', 'Inspect', 'Recover')
 $response = $null
 $exitCode = 0
+$reportedOperation = [string]$Action
+if ([string]::IsNullOrWhiteSpace($reportedOperation)) { $reportedOperation = '<empty>' }
+if ($reportedOperation.Length -gt 80) { $reportedOperation = $reportedOperation.Substring(0, 80) }
 
 try {
     if ($allowedActions -cnotcontains $Action) {
@@ -27,7 +30,7 @@ try {
 
     $response = [pscustomobject][ordered]@{
         schemaVersion = $schemaVersion
-        operation = $Action
+        operation = $reportedOperation
         status = 'PASS'
         exitCode = 0
         result = $result
@@ -44,7 +47,7 @@ catch {
         result = $null
         error = [pscustomobject][ordered]@{
             code = if ($exitCode -eq 2) { 'CLI_INVALID_INPUT' } else { 'JOURNAL_OPERATION_FAILED' }
-            message = [string]$_.Exception.Message
+            message = if ([string]$_.Exception.Message.Length -gt 4096) { [string]$_.Exception.Message.Substring(0, 4096) } else { [string]$_.Exception.Message }
         }
     }
 }
