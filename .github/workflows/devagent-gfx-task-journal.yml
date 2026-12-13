@@ -430,3 +430,4 @@ jobs:
           path: ${{ runner.temp }}\DGA-GFX-Qualification-Evidence
           if-no-files-found: warn
           retention-days: 30
+          include-hidden-files: true
