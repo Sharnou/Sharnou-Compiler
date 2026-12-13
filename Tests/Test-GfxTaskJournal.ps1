@@ -65,7 +65,7 @@ try{
   Assert-GfxThrows {Complete-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -OutputSha256 ('4'*64) -OutputArtifactRef ('sharnou-artifact://sha256/'+('5'*64)) -OutputByteLength 42 -OutputSchemaVersion 'sharnou.devagent.task-output/1'} 'output artifact reference must bind to its content digest'
   $completeAfterInvalid=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
   Assert-GfxJournal ($completeAfterInvalid.recordCount -eq $completeBefore.recordCount) 'rejected output binding creates no completion event'
-  $complete=Complete-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -OutputSha256 ('4'*64) -OutputArtifactRef ('sharnou-artifact://sha256/'+('4'*64)) -OutputByteLength 42 -OutputSchemaVersion 'sharnou.devagent.task-output/1')
+  $complete=Complete-GfxTask -StateDirectory $script:JournalRootPath -TaskId $taskId -OutputSha256 ('4'*64) -OutputArtifactRef ('sharnou-artifact://sha256/'+('4'*64)) -OutputByteLength 42 -OutputSchemaVersion 'sharnou.devagent.task-output/1'
  Assert-GfxJournal ($complete.status -eq 'APPENDED') 'completes task with output digest'
  $status=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
  Assert-GfxJournal ($status.tasks[0].state -eq 'COMPLETED' -and $status.integrity -eq 'PASS') 'replay reconstructs completed state'
