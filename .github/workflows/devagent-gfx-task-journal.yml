@@ -24,6 +24,7 @@ on:
       - 'Schemas/DevAgent/GfxTaskArtifactDescriptor.v1.schema.json'
       - '.github/workflows/devagent-gfx-task-journal.yml'
       - 'Docs/DEVAGENT-GFX-MILESTONE-AUTOMATION.md'
+      - 'Docs/DGA-0.3-PERSISTENCE-SUPPORT-BOUNDARY.md'
       - 'README.md'
   workflow_dispatch:
 
@@ -89,6 +90,7 @@ jobs:
             'Schemas/DevAgent/GfxTaskJournalCliResult.v1.schema.json',
             'Schemas/DevAgent/GfxTaskArtifactDescriptor.v1.schema.json',
             'Docs/DEVAGENT-GFX-MILESTONE-AUTOMATION.md',
+            'Docs/DGA-0.3-PERSISTENCE-SUPPORT-BOUNDARY.md',
             'README.md'
           )
           foreach ($filePath in $paths) {
@@ -224,7 +226,7 @@ jobs:
         timeout-minutes: 8
         run: .\Tests\Test-GfxJournalCrashRecovery.ps1
 
-      - name: Run DGA-GFX-0.3B native NTFS ACL and disk-full fault tests
+      - name: Run DGA-0.3B native faults and DGA-0.3C.1 NTFS support-boundary tests
         shell: pwsh
         timeout-minutes: 7
         run: .\Tests\Test-GfxJournalNativeFaults.ps1
