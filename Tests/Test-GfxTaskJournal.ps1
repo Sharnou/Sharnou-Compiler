@@ -314,7 +314,39 @@ try {
  if(Test-Path -LiteralPath $artifactTamperRoot){Remove-Item -LiteralPath $artifactTamperRoot -Recurse -Force}
 }
  
- $concurrencyRoot=Join-Path $script:TestRoot 'concurrent-writer-state'
+ $descriptorFailureRoot=Join-Path $script:TestRoot 'descriptor-commit-failure-state'
+$null=Initialize-GfxTaskJournal -StateDirectory $descriptorFailureRoot
+$descriptorFailureKey='test/dga03/descriptor-commit-failure'
+$descriptorFailureBytes=[System.Text.Encoding]::UTF8.GetBytes('descriptor-commit-failure-input')
+$descriptorFailureSha=Get-GfxTestSha256 $descriptorFailureBytes
+$descriptorFailurePath=Join-Path (Join-Path $descriptorFailureRoot 'artifacts') ($descriptorFailureSha+'.json')
+[void][IO.Directory]::CreateDirectory($descriptorFailurePath)
+Assert-GfxThrows {New-GfxPlannedTask -StateDirectory $descriptorFailureRoot -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 $descriptorFailureSha -InputBytes $descriptorFailureBytes -InputArtifactRef ('sharnou-artifact://sha256/'+$descriptorFailureSha) -InputByteLength $descriptorFailureBytes.Length -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('b'*64) -IdempotencyKey $descriptorFailureKey} 'descriptor destination collision fails task planning after blob write'
+$descriptorFailureStatus=Get-GfxTaskJournalStatus -StateDirectory $descriptorFailureRoot
+Assert-GfxJournal ($descriptorFailureStatus.recordCount -eq 1 -and $descriptorFailureStatus.taskCount -eq 0 -and $descriptorFailureStatus.storageRecoveryState -ceq 'INCOMPLETE_ARTIFACT_PAIR' -and $descriptorFailureStatus.abandonedTemporaryFiles -eq 0) 'failed descriptor commit leaves no task event and is reported as incomplete artifact pair'
+Remove-Item -LiteralPath $descriptorFailurePath -Recurse -Force
+$descriptorRetry=New-GfxPlannedTask -StateDirectory $descriptorFailureRoot -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 $descriptorFailureSha -InputBytes $descriptorFailureBytes -InputArtifactRef ('sharnou-artifact://sha256/'+$descriptorFailureSha) -InputByteLength $descriptorFailureBytes.Length -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('b'*64) -IdempotencyKey $descriptorFailureKey
+$descriptorRetryStatus=Get-GfxTaskJournalStatus -StateDirectory $descriptorFailureRoot
+Assert-GfxJournal ($descriptorRetry.status -eq 'APPENDED' -and $descriptorRetryStatus.recordCount -eq 2 -and $descriptorRetryStatus.taskCount -eq 1 -and $descriptorRetryStatus.storageRecoveryState -ceq 'CLEAN') 'retry repairs the incomplete descriptor pair and commits exactly one task event'
+
+$journalCommitFailureRoot=Join-Path $script:TestRoot 'journal-commit-failure-state'
+$null=Initialize-GfxTaskJournal -StateDirectory $journalCommitFailureRoot
+$journalCommitFailureKey='test/dga03/journal-commit-failure'
+$journalCommitBytes=[System.Text.Encoding]::UTF8.GetBytes('journal-commit-failure-input')
+$journalCommitSha=Get-GfxTestSha256 $journalCommitBytes
+$journalEventHash=Get-GfxTestSha256 ([System.Text.Encoding]::UTF8.GetBytes('event:'+$journalCommitFailureKey))
+$journalEventId='e'+$journalEventHash.Substring(0,32)
+$blockedJournalPath=Join-Path (Join-Path $journalCommitFailureRoot 'journal') ('000000000002_'+$journalEventId+'.json')
+[void][IO.Directory]::CreateDirectory($blockedJournalPath)
+Assert-GfxThrows {New-GfxPlannedTask -StateDirectory $journalCommitFailureRoot -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 $journalCommitSha -InputBytes $journalCommitBytes -InputArtifactRef ('sharnou-artifact://sha256/'+$journalCommitSha) -InputByteLength $journalCommitBytes.Length -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('c'*64) -IdempotencyKey $journalCommitFailureKey} 'journal destination collision fails record commit after artifact commit'
+$journalFailureStatus=Get-GfxTaskJournalStatus -StateDirectory $journalCommitFailureRoot
+Assert-GfxJournal ($journalFailureStatus.recordCount -eq 1 -and $journalFailureStatus.taskCount -eq 0 -and $journalFailureStatus.storageRecoveryState -ceq 'ORPHANED_DATA' -and $journalFailureStatus.orphanArtifactHashes -contains $journalCommitSha) 'failed journal commit leaves an orphan artifact but no authoritative task event'
+Remove-Item -LiteralPath $blockedJournalPath -Recurse -Force
+$journalRetry=New-GfxPlannedTask -StateDirectory $journalCommitFailureRoot -MilestoneId 'GFX-0.3' -TaskKind 'implementation' -InputSha256 $journalCommitSha -InputBytes $journalCommitBytes -InputArtifactRef ('sharnou-artifact://sha256/'+$journalCommitSha) -InputByteLength $journalCommitBytes.Length -InputSchemaVersion 'sharnou.devagent.task-input/1' -ScopeSha256 ('c'*64) -IdempotencyKey $journalCommitFailureKey
+$journalRetryStatus=Get-GfxTaskJournalStatus -StateDirectory $journalCommitFailureRoot
+Assert-GfxJournal ($journalRetry.status -eq 'APPENDED' -and $journalRetryStatus.recordCount -eq 2 -and $journalRetryStatus.taskCount -eq 1 -and $journalRetryStatus.storageRecoveryState -ceq 'CLEAN') 'retry reuses verified orphan bytes and commits one authoritative task event'
+
+$concurrencyRoot=Join-Path $script:TestRoot 'concurrent-writer-state'
  $null=Initialize-GfxTaskJournal -StateDirectory $concurrencyRoot
  $modulePath=Join-Path $root 'Tools\DevAgent\GfxTaskJournal.psm1'
  $parallelJobs=New-Object System.Collections.ArrayList
