@@ -68,7 +68,7 @@
         "inputByteLength": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 4294967296
+          "maximum": 16777216
         },
         "inputSchemaVersion": {
           "type": "string",
@@ -178,7 +178,7 @@
         "outputByteLength": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 4294967296
+          "maximum": 16777216
         },
         "outputSchemaVersion": {
           "type": "string",
