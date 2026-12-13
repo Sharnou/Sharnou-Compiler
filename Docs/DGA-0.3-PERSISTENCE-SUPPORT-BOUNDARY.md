@@ -61,6 +61,18 @@ The C.5 harness injects a uniquely labelled `InvalidOperationException` at each 
 
 The test output labels these cases `DGA-0.3C.5 SYNTHETIC FAULT`; it must not be cited as a Windows filesystem error.
 
+### Actual native FlushFileBuffers failure through the writer path
+
+The C.5 Windows fixture now exercises an operating-system error from the actual `FileStream.Flush(true)` call rather than throwing an exception at the pre-flush hook:
+
+1. The production writer creates and fully writes the temporary file using its normal writable stream.
+2. A private module-scoped test seam closes that stream and reopens the same temporary file through `File.OpenHandle` with `FileAccess.Read` only.
+3. The test wraps that read-only native handle in a `FileStream` declared as `FileAccess.Write`. The managed stream reports `CanWrite = true`, so the call is not rejected by the writer's managed access check.
+4. The writer executes its unchanged `Flush(true)` statement. Windows `FlushFileBuffers` requires `GENERIC_WRITE`; the deliberately read-only handle therefore makes the native call fail with `ERROR_ACCESS_DENIED` (Win32 5), surfaced as HRESULT `0x80070005`.
+5. The test verifies the exact error mapping, unchanged authoritative journal/task/artifact state, removal of the unpublished temporary file, clean recovery inspection, successful exact retry, content re-resolution and duplicate-request no-op.
+
+The factory and hook are private module variables initialized to null; the test seam is not exported and has no production configuration path. This is an actual native flush-syscall failure exercised through the writer's `Flush(true)` call. It is intentionally a deterministic access-rights fault, not a physical disk/controller/media fault. It does not qualify disk-cache behavior or stable-media persistence.
+
 ### Native operating-system/filesystem errors already covered
 
 The retained native Windows fixtures separately record:
@@ -69,7 +81,7 @@ The retained native Windows fixtures separately record:
 - immutable destination collision: HRESULT `0x800700B7`, Win32 error 183 (`ERROR_ALREADY_EXISTS`), preserving original destination bytes and file ID;
 - cross-volume commit rejection before `File.Move`, verified with distinct native NTFS/exFAT volume GUIDs.
 
-Those are actual OS/filesystem outcomes; the synthetic boundary tests are not substitutes for them. The present test suite does not claim to have induced a physical-device/controller error specifically during the `Flush(true)` syscall. That remains unqualified.
+Those are actual OS/filesystem outcomes; the synthetic boundary tests are not substitutes for them. The new access-mask fixture exercises an actual `FlushFileBuffers` failure inside the writer's `Flush(true)` call and verifies fail-closed cleanup/retry. It does **not** induce a physical-device, storage-controller or media failure during that syscall; those failure modes remain NOT TESTED / NOT QUALIFIED.
 
 ### C.5 exit boundary
 
