@@ -16,13 +16,21 @@
           "state": "open",
           "draft": true,
           "head_ref": "devagent/portfolio-reviewer-and-resume-plan-20261212",
-          "head_sha": null,
+          "head_sha": "748f64a09eb205ec1fb2d269c068c25abf343b24",
           "base_ref": "Sharnou-Compiler",
           "base_sha": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
           "updated_at": "2026-12-12T10:22:34Z",
           "mergeable": null,
           "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/228",
-          "head_sha_status": "SELF_REFERENTIAL_LIVE_REF_REQUIRED"
+          "head_sha_status": "OBSERVED_PRE_REFRESH_COMMIT_2026-12-13",
+          "ancestry_status": "ahead",
+          "ahead_by": 97,
+          "behind_by": 0,
+          "head_only_commits": 97,
+          "base_only_commits": 0,
+          "comparison_base_sha": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+          "comparison_head_sha": "748f64a09eb205ec1fb2d269c068c25abf343b24",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 226,
@@ -35,7 +43,15 @@
           "base_sha": "d6436064489b72dd973598776ac8b8d4b222b5bb",
           "updated_at": "2026-12-12T01:24:03Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/226"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/226",
+          "ancestry_status": "ahead",
+          "ahead_by": 3,
+          "behind_by": 0,
+          "head_only_commits": 3,
+          "base_only_commits": 0,
+          "comparison_base_sha": "d6436064489b72dd973598776ac8b8d4b222b5bb",
+          "comparison_head_sha": "84732b0e0a5b58cdfda49fe216455fcfa64bcfcf",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 222,
@@ -48,7 +64,15 @@
           "base_sha": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
           "updated_at": "2026-12-12T00:49:12Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/222"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/222",
+          "ancestry_status": "ahead",
+          "ahead_by": 3,
+          "behind_by": 0,
+          "head_only_commits": 3,
+          "base_only_commits": 0,
+          "comparison_base_sha": "915ca1cfd9b6bd2644744a6964cdb5319ebf4e67",
+          "comparison_head_sha": "d6436064489b72dd973598776ac8b8d4b222b5bb",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 219,
@@ -61,7 +85,15 @@
           "base_sha": "7013224a116da310e10f9ce45dae906c9e5a228e",
           "updated_at": "2026-12-06T15:56:55Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/219"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/219",
+          "ancestry_status": "ahead",
+          "ahead_by": 44,
+          "behind_by": 0,
+          "head_only_commits": 44,
+          "base_only_commits": 0,
+          "comparison_base_sha": "7013224a116da310e10f9ce45dae906c9e5a228e",
+          "comparison_head_sha": "a71c2c1274e4c9be4fe73baffb9d42b51e572f4d",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 218,
@@ -74,7 +106,15 @@
           "base_sha": "5c7d5bc1f58a994683ce8e54423085fdee5dfc99",
           "updated_at": "2026-12-06T13:04:18Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/218"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/218",
+          "ancestry_status": "ahead",
+          "ahead_by": 17,
+          "behind_by": 0,
+          "head_only_commits": 17,
+          "base_only_commits": 0,
+          "comparison_base_sha": "5c7d5bc1f58a994683ce8e54423085fdee5dfc99",
+          "comparison_head_sha": "7013224a116da310e10f9ce45dae906c9e5a228e",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 217,
@@ -87,7 +127,15 @@
           "base_sha": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
           "updated_at": "2026-12-06T04:29:15Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/217"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/217",
+          "ancestry_status": "ahead",
+          "ahead_by": 6,
+          "behind_by": 0,
+          "head_only_commits": 6,
+          "base_only_commits": 0,
+          "comparison_base_sha": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+          "comparison_head_sha": "d78facdb6ed77d877ded81c4432d04ad9fae2369",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 216,
@@ -100,7 +148,15 @@
           "base_sha": "b63e320572f010856dd3a1c865fbaaad8dfaedb6",
           "updated_at": "2026-12-06T12:16:04Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/216"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/216",
+          "ancestry_status": "ahead",
+          "ahead_by": 36,
+          "behind_by": 0,
+          "head_only_commits": 36,
+          "base_only_commits": 0,
+          "comparison_base_sha": "b63e320572f010856dd3a1c865fbaaad8dfaedb6",
+          "comparison_head_sha": "5c7d5bc1f58a994683ce8e54423085fdee5dfc99",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 215,
@@ -113,7 +169,15 @@
           "base_sha": "0883ac18dc27f0c337446ed82a791ad813b4ace6",
           "updated_at": "2026-12-06T01:41:06Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/215"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/215",
+          "ancestry_status": "ahead",
+          "ahead_by": 9,
+          "behind_by": 0,
+          "head_only_commits": 9,
+          "base_only_commits": 0,
+          "comparison_base_sha": "0883ac18dc27f0c337446ed82a791ad813b4ace6",
+          "comparison_head_sha": "b63e320572f010856dd3a1c865fbaaad8dfaedb6",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 214,
@@ -126,7 +190,15 @@
           "base_sha": "915589058e850266659d2695d86c97905d85af63",
           "updated_at": "2026-12-06T00:59:58Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/214"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/214",
+          "ancestry_status": "ahead",
+          "ahead_by": 19,
+          "behind_by": 0,
+          "head_only_commits": 19,
+          "base_only_commits": 0,
+          "comparison_base_sha": "915589058e850266659d2695d86c97905d85af63",
+          "comparison_head_sha": "0883ac18dc27f0c337446ed82a791ad813b4ace6",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 213,
@@ -139,7 +211,15 @@
           "base_sha": "335c54bf0c5bc8792beed713e9a3f1449e504c2e",
           "updated_at": "2026-12-06T00:33:55Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/213"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/213",
+          "ancestry_status": "ahead",
+          "ahead_by": 20,
+          "behind_by": 0,
+          "head_only_commits": 20,
+          "base_only_commits": 0,
+          "comparison_base_sha": "335c54bf0c5bc8792beed713e9a3f1449e504c2e",
+          "comparison_head_sha": "915589058e850266659d2695d86c97905d85af63",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 212,
@@ -152,7 +232,15 @@
           "base_sha": "d34bfd9ee72ed87a35cf91a05e428ec13b61fe19",
           "updated_at": "2026-12-05T23:27:32Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/212"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/212",
+          "ancestry_status": "ahead",
+          "ahead_by": 24,
+          "behind_by": 0,
+          "head_only_commits": 24,
+          "base_only_commits": 0,
+          "comparison_base_sha": "d34bfd9ee72ed87a35cf91a05e428ec13b61fe19",
+          "comparison_head_sha": "335c54bf0c5bc8792beed713e9a3f1449e504c2e",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 203,
@@ -165,7 +253,15 @@
           "base_sha": "b832901842269240d193aaad69817c164109a597",
           "updated_at": "2026-12-05T22:44:05Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/203"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/203",
+          "ancestry_status": "ahead",
+          "ahead_by": 44,
+          "behind_by": 0,
+          "head_only_commits": 44,
+          "base_only_commits": 0,
+          "comparison_base_sha": "b832901842269240d193aaad69817c164109a597",
+          "comparison_head_sha": "d34bfd9ee72ed87a35cf91a05e428ec13b61fe19",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 201,
@@ -178,7 +274,15 @@
           "base_sha": "f13e39bbc45b272ff319cdba20853cae8811b5b2",
           "updated_at": "2026-12-05T20:53:52Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/201"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/201",
+          "ancestry_status": "ahead",
+          "ahead_by": 64,
+          "behind_by": 0,
+          "head_only_commits": 64,
+          "base_only_commits": 0,
+          "comparison_base_sha": "f13e39bbc45b272ff319cdba20853cae8811b5b2",
+          "comparison_head_sha": "b832901842269240d193aaad69817c164109a597",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 199,
@@ -191,7 +295,15 @@
           "base_sha": "f13e39bbc45b272ff319cdba20853cae8811b5b2",
           "updated_at": "2026-12-05T19:06:43Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/199"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/199",
+          "ancestry_status": "ahead",
+          "ahead_by": 2,
+          "behind_by": 0,
+          "head_only_commits": 2,
+          "base_only_commits": 0,
+          "comparison_base_sha": "f13e39bbc45b272ff319cdba20853cae8811b5b2",
+          "comparison_head_sha": "dd06f39ab776c04c189bae6fe22c847bd0f6a248",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 197,
@@ -204,7 +316,15 @@
           "base_sha": "14a0b16d388d96e540caa3c08bb7f8b794d5142d",
           "updated_at": "2026-12-05T18:43:57Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/197"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/197",
+          "ancestry_status": "diverged",
+          "ahead_by": 21,
+          "behind_by": 1,
+          "head_only_commits": 21,
+          "base_only_commits": 1,
+          "comparison_base_sha": "14a0b16d388d96e540caa3c08bb7f8b794d5142d",
+          "comparison_head_sha": "f13e39bbc45b272ff319cdba20853cae8811b5b2",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 195,
@@ -217,7 +337,15 @@
           "base_sha": "2035d416bc5997175ad9a6f126fd1832d0db5dd9",
           "updated_at": "2026-12-05T16:39:50Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/195"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/195",
+          "ancestry_status": "ahead",
+          "ahead_by": 128,
+          "behind_by": 0,
+          "head_only_commits": 128,
+          "base_only_commits": 0,
+          "comparison_base_sha": "2035d416bc5997175ad9a6f126fd1832d0db5dd9",
+          "comparison_head_sha": "6ead3946456b80119cb6694f724c7852bc607c43",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 194,
@@ -230,7 +358,15 @@
           "base_sha": "2035d416bc5997175ad9a6f126fd1832d0db5dd9",
           "updated_at": "2026-12-05T17:27:15Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/194"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/194",
+          "ancestry_status": "ahead",
+          "ahead_by": 134,
+          "behind_by": 0,
+          "head_only_commits": 134,
+          "base_only_commits": 0,
+          "comparison_base_sha": "2035d416bc5997175ad9a6f126fd1832d0db5dd9",
+          "comparison_head_sha": "5a7bf45c601f0f3895942fa6adc0bb8d671fb774",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 190,
@@ -243,7 +379,15 @@
           "base_sha": "2035d416bc5997175ad9a6f126fd1832d0db5dd9",
           "updated_at": "2026-12-05T14:04:42Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/190"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/190",
+          "ancestry_status": "ahead",
+          "ahead_by": 66,
+          "behind_by": 0,
+          "head_only_commits": 66,
+          "base_only_commits": 0,
+          "comparison_base_sha": "2035d416bc5997175ad9a6f126fd1832d0db5dd9",
+          "comparison_head_sha": "db0732c287f7739007eaa447ae27bef44b52fe9f",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 189,
@@ -256,7 +400,15 @@
           "base_sha": "e124473d9d7402dd977ce30bf5192c56f3125cbd",
           "updated_at": "2026-12-05T12:05:28Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/189"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/189",
+          "ancestry_status": "ahead",
+          "ahead_by": 44,
+          "behind_by": 0,
+          "head_only_commits": 44,
+          "base_only_commits": 0,
+          "comparison_base_sha": "e124473d9d7402dd977ce30bf5192c56f3125cbd",
+          "comparison_head_sha": "2035d416bc5997175ad9a6f126fd1832d0db5dd9",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 188,
@@ -269,7 +421,15 @@
           "base_sha": "4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a",
           "updated_at": "2026-12-05T05:39:53Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/188"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/188",
+          "ancestry_status": "ahead",
+          "ahead_by": 55,
+          "behind_by": 0,
+          "head_only_commits": 55,
+          "base_only_commits": 0,
+          "comparison_base_sha": "4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a",
+          "comparison_head_sha": "e124473d9d7402dd977ce30bf5192c56f3125cbd",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 187,
@@ -282,7 +442,15 @@
           "base_sha": "3f3112b69435d232c84e55b25928dd5063d5de3b",
           "updated_at": "2026-12-05T04:39:38Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/187"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/187",
+          "ancestry_status": "ahead",
+          "ahead_by": 26,
+          "behind_by": 0,
+          "head_only_commits": 26,
+          "base_only_commits": 0,
+          "comparison_base_sha": "3f3112b69435d232c84e55b25928dd5063d5de3b",
+          "comparison_head_sha": "4b9093dc5c9b6c096efc8e2faf7bc2d1b7b7151a",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 186,
@@ -295,7 +463,15 @@
           "base_sha": "3f3112b69435d232c84e55b25928dd5063d5de3b",
           "updated_at": "2026-12-05T04:03:21Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/186"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/186",
+          "ancestry_status": "ahead",
+          "ahead_by": 18,
+          "behind_by": 0,
+          "head_only_commits": 18,
+          "base_only_commits": 0,
+          "comparison_base_sha": "3f3112b69435d232c84e55b25928dd5063d5de3b",
+          "comparison_head_sha": "919da63871f9488ded209f118f7c86f676d6a564",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 183,
@@ -308,7 +484,15 @@
           "base_sha": "3e7d0217ab40f48404d91a00fcd04c31c10c0e01",
           "updated_at": "2026-12-05T03:21:33Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/183"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/183",
+          "ancestry_status": "ahead",
+          "ahead_by": 21,
+          "behind_by": 0,
+          "head_only_commits": 21,
+          "base_only_commits": 0,
+          "comparison_base_sha": "3e7d0217ab40f48404d91a00fcd04c31c10c0e01",
+          "comparison_head_sha": "3f3112b69435d232c84e55b25928dd5063d5de3b",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 180,
@@ -321,7 +505,15 @@
           "base_sha": "3e7d0217ab40f48404d91a00fcd04c31c10c0e01",
           "updated_at": "2026-12-05T04:44:42Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/180"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/180",
+          "ancestry_status": "ahead",
+          "ahead_by": 29,
+          "behind_by": 0,
+          "head_only_commits": 29,
+          "base_only_commits": 0,
+          "comparison_base_sha": "3e7d0217ab40f48404d91a00fcd04c31c10c0e01",
+          "comparison_head_sha": "c39548daab1d57e84ad157596f615a19e95a9782",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 172,
@@ -334,7 +526,15 @@
           "base_sha": "0458c4d8ae2fa0df10815b0062b45519cd368e59",
           "updated_at": "2026-12-05T01:56:08Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/172"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/172",
+          "ancestry_status": "ahead",
+          "ahead_by": 21,
+          "behind_by": 0,
+          "head_only_commits": 21,
+          "base_only_commits": 0,
+          "comparison_base_sha": "0458c4d8ae2fa0df10815b0062b45519cd368e59",
+          "comparison_head_sha": "3e7d0217ab40f48404d91a00fcd04c31c10c0e01",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 171,
@@ -347,7 +547,15 @@
           "base_sha": "b50ca4b8202838e0207bc98609af579d7974e9df",
           "updated_at": "2026-12-05T01:32:43Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/171"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/171",
+          "ancestry_status": "ahead",
+          "ahead_by": 4,
+          "behind_by": 0,
+          "head_only_commits": 4,
+          "base_only_commits": 0,
+          "comparison_base_sha": "b50ca4b8202838e0207bc98609af579d7974e9df",
+          "comparison_head_sha": "0458c4d8ae2fa0df10815b0062b45519cd368e59",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 170,
@@ -360,7 +568,15 @@
           "base_sha": "347ac15460654a6bd573f8b371d476d0c25de230",
           "updated_at": "2026-12-05T01:23:27Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/170"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/170",
+          "ancestry_status": "ahead",
+          "ahead_by": 5,
+          "behind_by": 0,
+          "head_only_commits": 5,
+          "base_only_commits": 0,
+          "comparison_base_sha": "347ac15460654a6bd573f8b371d476d0c25de230",
+          "comparison_head_sha": "b50ca4b8202838e0207bc98609af579d7974e9df",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 169,
@@ -373,7 +589,15 @@
           "base_sha": "907611cc262c7d1ff8313c3e8e7848d9cf76ca16",
           "updated_at": "2026-12-05T01:16:08Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/169"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/169",
+          "ancestry_status": "ahead",
+          "ahead_by": 32,
+          "behind_by": 0,
+          "head_only_commits": 32,
+          "base_only_commits": 0,
+          "comparison_base_sha": "907611cc262c7d1ff8313c3e8e7848d9cf76ca16",
+          "comparison_head_sha": "347ac15460654a6bd573f8b371d476d0c25de230",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 168,
@@ -386,7 +610,15 @@
           "base_sha": "08613f9eced7229d7c6a4caf68aaa546e0f31b4c",
           "updated_at": "2026-12-05T00:45:16Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/168"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/168",
+          "ancestry_status": "ahead",
+          "ahead_by": 22,
+          "behind_by": 0,
+          "head_only_commits": 22,
+          "base_only_commits": 0,
+          "comparison_base_sha": "08613f9eced7229d7c6a4caf68aaa546e0f31b4c",
+          "comparison_head_sha": "907611cc262c7d1ff8313c3e8e7848d9cf76ca16",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 167,
@@ -399,7 +631,15 @@
           "base_sha": "0fdd5cebba09e03d7a756139cb217ea30ca7b69b",
           "updated_at": "2026-12-05T00:09:05Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/167"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/167",
+          "ancestry_status": "ahead",
+          "ahead_by": 3,
+          "behind_by": 0,
+          "head_only_commits": 3,
+          "base_only_commits": 0,
+          "comparison_base_sha": "0fdd5cebba09e03d7a756139cb217ea30ca7b69b",
+          "comparison_head_sha": "08613f9eced7229d7c6a4caf68aaa546e0f31b4c",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 166,
@@ -412,7 +652,15 @@
           "base_sha": "dfa5e2d635b7ca0fccd60c2703d8c056dd6b5117",
           "updated_at": "2026-12-04T23:21:46Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/166"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/166",
+          "ancestry_status": "ahead",
+          "ahead_by": 2,
+          "behind_by": 0,
+          "head_only_commits": 2,
+          "base_only_commits": 0,
+          "comparison_base_sha": "dfa5e2d635b7ca0fccd60c2703d8c056dd6b5117",
+          "comparison_head_sha": "563848c06a60001cfdf235e7fb83b037e92f4dda",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 165,
@@ -425,7 +673,15 @@
           "base_sha": "9dc014fddd43a48679c45aa55429393ae4359aaf",
           "updated_at": "2026-12-04T23:21:06Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/165"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/165",
+          "ancestry_status": "ahead",
+          "ahead_by": 2,
+          "behind_by": 0,
+          "head_only_commits": 2,
+          "base_only_commits": 0,
+          "comparison_base_sha": "9dc014fddd43a48679c45aa55429393ae4359aaf",
+          "comparison_head_sha": "dfa5e2d635b7ca0fccd60c2703d8c056dd6b5117",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 164,
@@ -438,7 +694,15 @@
           "base_sha": "723ba27c613574001fed5704d1a8a88436db77f0",
           "updated_at": "2026-12-04T23:51:49Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/164"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/164",
+          "ancestry_status": "ahead",
+          "ahead_by": 14,
+          "behind_by": 0,
+          "head_only_commits": 14,
+          "base_only_commits": 0,
+          "comparison_base_sha": "723ba27c613574001fed5704d1a8a88436db77f0",
+          "comparison_head_sha": "0fdd5cebba09e03d7a756139cb217ea30ca7b69b",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 163,
@@ -451,7 +715,15 @@
           "base_sha": "1a76ab07f47d59cf4ff42172cac4d856abba1b0f",
           "updated_at": "2026-12-04T23:37:19Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/163"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/163",
+          "ancestry_status": "ahead",
+          "ahead_by": 14,
+          "behind_by": 0,
+          "head_only_commits": 14,
+          "base_only_commits": 0,
+          "comparison_base_sha": "1a76ab07f47d59cf4ff42172cac4d856abba1b0f",
+          "comparison_head_sha": "723ba27c613574001fed5704d1a8a88436db77f0",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 162,
@@ -464,7 +736,15 @@
           "base_sha": "abb1aa8209777bdee47b8849efe66b8faba0549b",
           "updated_at": "2026-12-04T23:06:55Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/162"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/162",
+          "ancestry_status": "ahead",
+          "ahead_by": 11,
+          "behind_by": 0,
+          "head_only_commits": 11,
+          "base_only_commits": 0,
+          "comparison_base_sha": "abb1aa8209777bdee47b8849efe66b8faba0549b",
+          "comparison_head_sha": "1a76ab07f47d59cf4ff42172cac4d856abba1b0f",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 161,
@@ -477,7 +757,15 @@
           "base_sha": "e0b2de783e07d09fd65467ae4ec99ff211ec1532",
           "updated_at": "2026-12-04T23:06:44Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/161"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/161",
+          "ancestry_status": "ahead",
+          "ahead_by": 23,
+          "behind_by": 0,
+          "head_only_commits": 23,
+          "base_only_commits": 0,
+          "comparison_base_sha": "e0b2de783e07d09fd65467ae4ec99ff211ec1532",
+          "comparison_head_sha": "abb1aa8209777bdee47b8849efe66b8faba0549b",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 160,
@@ -490,7 +778,15 @@
           "base_sha": "f9c2872cac206e7cf5ff30b87aca3cada939552f",
           "updated_at": "2026-12-04T22:01:27Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/160"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/160",
+          "ancestry_status": "ahead",
+          "ahead_by": 18,
+          "behind_by": 0,
+          "head_only_commits": 18,
+          "base_only_commits": 0,
+          "comparison_base_sha": "f9c2872cac206e7cf5ff30b87aca3cada939552f",
+          "comparison_head_sha": "e0b2de783e07d09fd65467ae4ec99ff211ec1532",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 159,
@@ -503,7 +799,15 @@
           "base_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
           "updated_at": "2026-12-04T16:58:02Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/159"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/159",
+          "ancestry_status": "diverged",
+          "ahead_by": 2,
+          "behind_by": 11,
+          "head_only_commits": 2,
+          "base_only_commits": 11,
+          "comparison_base_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
+          "comparison_head_sha": "23ab9412b084d9eba30813010811f96746ecf665",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 158,
@@ -516,7 +820,15 @@
           "base_sha": "9b974bbe898031cd0c0fe0cc6e05faa986233b10",
           "updated_at": "2026-12-04T23:20:00Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/158"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/158",
+          "ancestry_status": "ahead",
+          "ahead_by": 1,
+          "behind_by": 0,
+          "head_only_commits": 1,
+          "base_only_commits": 0,
+          "comparison_base_sha": "9b974bbe898031cd0c0fe0cc6e05faa986233b10",
+          "comparison_head_sha": "9dc014fddd43a48679c45aa55429393ae4359aaf",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 157,
@@ -529,7 +841,15 @@
           "base_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
           "updated_at": "2026-12-04T21:46:32Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/157"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/157",
+          "ancestry_status": "diverged",
+          "ahead_by": 44,
+          "behind_by": 11,
+          "head_only_commits": 44,
+          "base_only_commits": 11,
+          "comparison_base_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
+          "comparison_head_sha": "f9c2872cac206e7cf5ff30b87aca3cada939552f",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 156,
@@ -542,7 +862,15 @@
           "base_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
           "updated_at": "2026-12-04T16:44:51Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/156"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/156",
+          "ancestry_status": "diverged",
+          "ahead_by": 1,
+          "behind_by": 11,
+          "head_only_commits": 1,
+          "base_only_commits": 11,
+          "comparison_base_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
+          "comparison_head_sha": "f70c712f712b2fe2454c51b6f129b002e0eb3939",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 155,
@@ -555,7 +883,15 @@
           "base_sha": "5438dab18ee7668595d1211842bc2e51820ad87f",
           "updated_at": "2026-12-04T16:29:10Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/155"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/155",
+          "ancestry_status": "ahead",
+          "ahead_by": 1,
+          "behind_by": 0,
+          "head_only_commits": 1,
+          "base_only_commits": 0,
+          "comparison_base_sha": "5438dab18ee7668595d1211842bc2e51820ad87f",
+          "comparison_head_sha": "b1ebfdbcc9a72ff7e2b9a05bf7897babc80740e5",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 152,
@@ -568,7 +904,15 @@
           "base_sha": "75b3e84c7780c383a3ebead2ee20fb805df1b4b0",
           "updated_at": "2026-12-04T15:01:03Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/152"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/152",
+          "ancestry_status": "ahead",
+          "ahead_by": 60,
+          "behind_by": 0,
+          "head_only_commits": 60,
+          "base_only_commits": 0,
+          "comparison_base_sha": "75b3e84c7780c383a3ebead2ee20fb805df1b4b0",
+          "comparison_head_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 150,
@@ -581,7 +925,15 @@
           "base_sha": "5438dab18ee7668595d1211842bc2e51820ad87f",
           "updated_at": "2026-12-04T13:28:46Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/150"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/150",
+          "ancestry_status": "ahead",
+          "ahead_by": 16,
+          "behind_by": 0,
+          "head_only_commits": 16,
+          "base_only_commits": 0,
+          "comparison_base_sha": "5438dab18ee7668595d1211842bc2e51820ad87f",
+          "comparison_head_sha": "75b3e84c7780c383a3ebead2ee20fb805df1b4b0",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 130,
@@ -594,7 +946,15 @@
           "base_sha": "63b0964ba16e73a5066b47a079237b2b9e74477f",
           "updated_at": "2026-12-03T15:16:27Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/130"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/130",
+          "ancestry_status": "ahead",
+          "ahead_by": 381,
+          "behind_by": 0,
+          "head_only_commits": 381,
+          "base_only_commits": 0,
+          "comparison_base_sha": "63b0964ba16e73a5066b47a079237b2b9e74477f",
+          "comparison_head_sha": "287631824b3df3c7dde5ae11ea1d548cdaf8c6e0",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 128,
@@ -607,7 +967,15 @@
           "base_sha": "0204cdb41d9b5c05e8cb413c9b36c843b21d9d24",
           "updated_at": "2026-12-04T13:13:52Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/128"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/128",
+          "ancestry_status": "ahead",
+          "ahead_by": 589,
+          "behind_by": 0,
+          "head_only_commits": 589,
+          "base_only_commits": 0,
+          "comparison_base_sha": "0204cdb41d9b5c05e8cb413c9b36c843b21d9d24",
+          "comparison_head_sha": "5438dab18ee7668595d1211842bc2e51820ad87f",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 122,
@@ -620,7 +988,15 @@
           "base_sha": "35707ffc6e69aeffea97b3c9d438f20b2e0757d6",
           "updated_at": "2026-12-01T13:31:56Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/122"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/122",
+          "ancestry_status": "ahead",
+          "ahead_by": 14,
+          "behind_by": 0,
+          "head_only_commits": 14,
+          "base_only_commits": 0,
+          "comparison_base_sha": "35707ffc6e69aeffea97b3c9d438f20b2e0757d6",
+          "comparison_head_sha": "63e56aafc433e291a5432798a722f9e9263a0a1c",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 121,
@@ -633,7 +1009,15 @@
           "base_sha": "54efbaa985ada82680b4e093e80f12eebf727a78",
           "updated_at": "2026-12-01T12:27:21Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/121"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/121",
+          "ancestry_status": "ahead",
+          "ahead_by": 34,
+          "behind_by": 0,
+          "head_only_commits": 34,
+          "base_only_commits": 0,
+          "comparison_base_sha": "54efbaa985ada82680b4e093e80f12eebf727a78",
+          "comparison_head_sha": "35707ffc6e69aeffea97b3c9d438f20b2e0757d6",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 120,
@@ -646,7 +1030,15 @@
           "base_sha": "30f09e11e6c9559af52bff9c44be8d26ee8d15d7",
           "updated_at": "2026-12-01T10:40:45Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/120"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/120",
+          "ancestry_status": "ahead",
+          "ahead_by": 20,
+          "behind_by": 0,
+          "head_only_commits": 20,
+          "base_only_commits": 0,
+          "comparison_base_sha": "30f09e11e6c9559af52bff9c44be8d26ee8d15d7",
+          "comparison_head_sha": "54efbaa985ada82680b4e093e80f12eebf727a78",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 119,
@@ -659,7 +1051,15 @@
           "base_sha": "581d9ae5bb83f49ffd3641b3cbe316ca869d2543",
           "updated_at": "2026-12-01T09:44:15Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/119"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/119",
+          "ancestry_status": "ahead",
+          "ahead_by": 5,
+          "behind_by": 0,
+          "head_only_commits": 5,
+          "base_only_commits": 0,
+          "comparison_base_sha": "581d9ae5bb83f49ffd3641b3cbe316ca869d2543",
+          "comparison_head_sha": "30f09e11e6c9559af52bff9c44be8d26ee8d15d7",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 118,
@@ -672,7 +1072,15 @@
           "base_sha": "256f109b309898e34c12ed65fcd2e189b3f3d5f3",
           "updated_at": "2026-12-01T09:55:55Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/118"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/118",
+          "ancestry_status": "ahead",
+          "ahead_by": 7,
+          "behind_by": 0,
+          "head_only_commits": 7,
+          "base_only_commits": 0,
+          "comparison_base_sha": "256f109b309898e34c12ed65fcd2e189b3f3d5f3",
+          "comparison_head_sha": "581d9ae5bb83f49ffd3641b3cbe316ca869d2543",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 117,
@@ -685,7 +1093,15 @@
           "base_sha": "256f109b309898e34c12ed65fcd2e189b3f3d5f3",
           "updated_at": "2026-12-01T08:51:31Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/117"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/117",
+          "ancestry_status": "ahead",
+          "ahead_by": 2,
+          "behind_by": 0,
+          "head_only_commits": 2,
+          "base_only_commits": 0,
+          "comparison_base_sha": "256f109b309898e34c12ed65fcd2e189b3f3d5f3",
+          "comparison_head_sha": "5dae5d356a6c43c6a1b9df190a9c5fde35165545",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 115,
@@ -698,7 +1114,15 @@
           "base_sha": "12cd5d4e4390164dc31414cf2873be4de56dd639",
           "updated_at": "2026-12-01T08:52:52Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/115"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/115",
+          "ancestry_status": "ahead",
+          "ahead_by": 8,
+          "behind_by": 0,
+          "head_only_commits": 8,
+          "base_only_commits": 0,
+          "comparison_base_sha": "12cd5d4e4390164dc31414cf2873be4de56dd639",
+          "comparison_head_sha": "256f109b309898e34c12ed65fcd2e189b3f3d5f3",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 113,
@@ -711,7 +1135,15 @@
           "base_sha": "12cd5d4e4390164dc31414cf2873be4de56dd639",
           "updated_at": "2026-12-01T06:56:42Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/113"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/113",
+          "ancestry_status": "ahead",
+          "ahead_by": 11,
+          "behind_by": 0,
+          "head_only_commits": 11,
+          "base_only_commits": 0,
+          "comparison_base_sha": "12cd5d4e4390164dc31414cf2873be4de56dd639",
+          "comparison_head_sha": "9737073b82fb140298e213edb4c209a1b0926021",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 111,
@@ -724,7 +1156,15 @@
           "base_sha": "2b0612277b6241e8d025a0205182a9cf216daaa7",
           "updated_at": "2026-12-01T06:40:19Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/111"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/111",
+          "ancestry_status": "ahead",
+          "ahead_by": 12,
+          "behind_by": 0,
+          "head_only_commits": 12,
+          "base_only_commits": 0,
+          "comparison_base_sha": "2b0612277b6241e8d025a0205182a9cf216daaa7",
+          "comparison_head_sha": "12cd5d4e4390164dc31414cf2873be4de56dd639",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 109,
@@ -737,7 +1177,15 @@
           "base_sha": "9bf4789de9dd06284229bf6614bdb6218c277403",
           "updated_at": "2026-11-30T23:08:37Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/109"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/109",
+          "ancestry_status": "ahead",
+          "ahead_by": 26,
+          "behind_by": 0,
+          "head_only_commits": 26,
+          "base_only_commits": 0,
+          "comparison_base_sha": "9bf4789de9dd06284229bf6614bdb6218c277403",
+          "comparison_head_sha": "2b0612277b6241e8d025a0205182a9cf216daaa7",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 107,
@@ -750,7 +1198,15 @@
           "base_sha": "d56ec19bfe8857542958480ba32a449d0e4b5a2a",
           "updated_at": "2026-11-30T16:01:35Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/107"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/107",
+          "ancestry_status": "ahead",
+          "ahead_by": 12,
+          "behind_by": 0,
+          "head_only_commits": 12,
+          "base_only_commits": 0,
+          "comparison_base_sha": "d56ec19bfe8857542958480ba32a449d0e4b5a2a",
+          "comparison_head_sha": "9bf4789de9dd06284229bf6614bdb6218c277403",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 101,
@@ -763,7 +1219,15 @@
           "base_sha": "705c717689884b591f5c9b19840bfdc72c6fa9c7",
           "updated_at": "2026-11-30T15:14:40Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/101"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/101",
+          "ancestry_status": "ahead",
+          "ahead_by": 6,
+          "behind_by": 0,
+          "head_only_commits": 6,
+          "base_only_commits": 0,
+          "comparison_base_sha": "705c717689884b591f5c9b19840bfdc72c6fa9c7",
+          "comparison_head_sha": "d56ec19bfe8857542958480ba32a449d0e4b5a2a",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 99,
@@ -776,7 +1240,15 @@
           "base_sha": "76df2427e798b215d7d20678d2f27ec3bfe7c05e",
           "updated_at": "2026-11-30T14:23:10Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/99"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/99",
+          "ancestry_status": "ahead",
+          "ahead_by": 3,
+          "behind_by": 0,
+          "head_only_commits": 3,
+          "base_only_commits": 0,
+          "comparison_base_sha": "76df2427e798b215d7d20678d2f27ec3bfe7c05e",
+          "comparison_head_sha": "705c717689884b591f5c9b19840bfdc72c6fa9c7",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 96,
@@ -789,7 +1261,15 @@
           "base_sha": "394169310fb1f44a3ae38f681d7998297c38d461",
           "updated_at": "2026-11-30T14:13:50Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/96"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/96",
+          "ancestry_status": "ahead",
+          "ahead_by": 8,
+          "behind_by": 0,
+          "head_only_commits": 8,
+          "base_only_commits": 0,
+          "comparison_base_sha": "394169310fb1f44a3ae38f681d7998297c38d461",
+          "comparison_head_sha": "76df2427e798b215d7d20678d2f27ec3bfe7c05e",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 95,
@@ -802,7 +1282,15 @@
           "base_sha": "cf83080acc2a379f515bce41481d2bf67e8e0aff",
           "updated_at": "2026-11-30T13:58:25Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/95"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/95",
+          "ancestry_status": "ahead",
+          "ahead_by": 6,
+          "behind_by": 0,
+          "head_only_commits": 6,
+          "base_only_commits": 0,
+          "comparison_base_sha": "cf83080acc2a379f515bce41481d2bf67e8e0aff",
+          "comparison_head_sha": "394169310fb1f44a3ae38f681d7998297c38d461",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 94,
@@ -815,7 +1303,15 @@
           "base_sha": "0be3d0af3d566df7a8117cf8aa1407bc3423137b",
           "updated_at": "2026-11-30T13:44:42Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/94"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/94",
+          "ancestry_status": "ahead",
+          "ahead_by": 10,
+          "behind_by": 0,
+          "head_only_commits": 10,
+          "base_only_commits": 0,
+          "comparison_base_sha": "0be3d0af3d566df7a8117cf8aa1407bc3423137b",
+          "comparison_head_sha": "cf83080acc2a379f515bce41481d2bf67e8e0aff",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 93,
@@ -828,7 +1324,15 @@
           "base_sha": "67e0609098a79e7e78db2f62a403ca63d1751b28",
           "updated_at": "2026-11-30T13:34:11Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/93"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/93",
+          "ancestry_status": "ahead",
+          "ahead_by": 3,
+          "behind_by": 0,
+          "head_only_commits": 3,
+          "base_only_commits": 0,
+          "comparison_base_sha": "67e0609098a79e7e78db2f62a403ca63d1751b28",
+          "comparison_head_sha": "0be3d0af3d566df7a8117cf8aa1407bc3423137b",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 92,
@@ -841,7 +1345,15 @@
           "base_sha": "45e607dd93b2a03d62fc7a500fe0012be39e5c52",
           "updated_at": "2026-11-30T13:26:56Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/92"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/92",
+          "ancestry_status": "ahead",
+          "ahead_by": 6,
+          "behind_by": 0,
+          "head_only_commits": 6,
+          "base_only_commits": 0,
+          "comparison_base_sha": "45e607dd93b2a03d62fc7a500fe0012be39e5c52",
+          "comparison_head_sha": "c3b5b79c04778202f488d95b771e6d5b7ad106d5",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 91,
@@ -854,7 +1366,15 @@
           "base_sha": "573079bea53c9261650f723ae8b35cae2c065124",
           "updated_at": "2026-11-30T13:16:08Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/91"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/91",
+          "ancestry_status": "ahead",
+          "ahead_by": 8,
+          "behind_by": 0,
+          "head_only_commits": 8,
+          "base_only_commits": 0,
+          "comparison_base_sha": "573079bea53c9261650f723ae8b35cae2c065124",
+          "comparison_head_sha": "45e607dd93b2a03d62fc7a500fe0012be39e5c52",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 89,
@@ -867,7 +1387,15 @@
           "base_sha": "139a004b3ae2d0c331173741b219448b82a7a2d4",
           "updated_at": "2026-11-30T11:10:20Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/89"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/89",
+          "ancestry_status": "ahead",
+          "ahead_by": 13,
+          "behind_by": 0,
+          "head_only_commits": 13,
+          "base_only_commits": 0,
+          "comparison_base_sha": "139a004b3ae2d0c331173741b219448b82a7a2d4",
+          "comparison_head_sha": "573079bea53c9261650f723ae8b35cae2c065124",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 88,
@@ -880,7 +1408,15 @@
           "base_sha": "084dde834f141c503f317c3715cc0b2c0e022907",
           "updated_at": "2026-11-30T11:00:12Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/88"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/88",
+          "ancestry_status": "ahead",
+          "ahead_by": 6,
+          "behind_by": 0,
+          "head_only_commits": 6,
+          "base_only_commits": 0,
+          "comparison_base_sha": "084dde834f141c503f317c3715cc0b2c0e022907",
+          "comparison_head_sha": "7b79cfc709bfac37304c08fae8b4c9c4d3639500",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 87,
@@ -893,7 +1429,15 @@
           "base_sha": "dc9fe3700c6f00e29f916e4ca8715c2ac7418779",
           "updated_at": "2026-11-30T10:23:07Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/87"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/87",
+          "ancestry_status": "ahead",
+          "ahead_by": 8,
+          "behind_by": 0,
+          "head_only_commits": 8,
+          "base_only_commits": 0,
+          "comparison_base_sha": "dc9fe3700c6f00e29f916e4ca8715c2ac7418779",
+          "comparison_head_sha": "d403db2946a68829c4b52087834bac4c9396d300",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 86,
@@ -906,7 +1450,15 @@
           "base_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
           "updated_at": "2026-11-30T10:16:26Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/86"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/86",
+          "ancestry_status": "ahead",
+          "ahead_by": 5,
+          "behind_by": 0,
+          "head_only_commits": 5,
+          "base_only_commits": 0,
+          "comparison_base_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
+          "comparison_head_sha": "aaea8cc90c4644bc17b6259202a021753f308bd9",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 85,
@@ -919,7 +1471,15 @@
           "base_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
           "updated_at": "2026-11-30T09:30:25Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/85"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/85",
+          "ancestry_status": "diverged",
+          "ahead_by": 7,
+          "behind_by": 1,
+          "head_only_commits": 7,
+          "base_only_commits": 1,
+          "comparison_base_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
+          "comparison_head_sha": "139a004b3ae2d0c331173741b219448b82a7a2d4",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 84,
@@ -932,7 +1492,15 @@
           "base_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
           "updated_at": "2026-11-30T10:23:23Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/84"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/84",
+          "ancestry_status": "ahead",
+          "ahead_by": 5,
+          "behind_by": 0,
+          "head_only_commits": 5,
+          "base_only_commits": 0,
+          "comparison_base_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
+          "comparison_head_sha": "084dde834f141c503f317c3715cc0b2c0e022907",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 80,
@@ -945,7 +1513,15 @@
           "base_sha": "3eb4ef8740c53cbffd2ddd8ebee63a6ad839f4fa",
           "updated_at": "2026-11-30T09:13:36Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/80"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/80",
+          "ancestry_status": "ahead",
+          "ahead_by": 8,
+          "behind_by": 0,
+          "head_only_commits": 8,
+          "base_only_commits": 0,
+          "comparison_base_sha": "3eb4ef8740c53cbffd2ddd8ebee63a6ad839f4fa",
+          "comparison_head_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 79,
@@ -958,7 +1534,15 @@
           "base_sha": "4db49297b138dda470d8e295070bcfb8eda1245d",
           "updated_at": "2026-11-30T09:14:24Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/79"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/79",
+          "ancestry_status": "ahead",
+          "ahead_by": 6,
+          "behind_by": 0,
+          "head_only_commits": 6,
+          "base_only_commits": 0,
+          "comparison_base_sha": "4db49297b138dda470d8e295070bcfb8eda1245d",
+          "comparison_head_sha": "3eb4ef8740c53cbffd2ddd8ebee63a6ad839f4fa",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 78,
@@ -971,7 +1555,15 @@
           "base_sha": "db54343c486903c051d9e6aaf60555176489f2fb",
           "updated_at": "2026-11-30T09:14:12Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/78"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/78",
+          "ancestry_status": "ahead",
+          "ahead_by": 9,
+          "behind_by": 0,
+          "head_only_commits": 9,
+          "base_only_commits": 0,
+          "comparison_base_sha": "db54343c486903c051d9e6aaf60555176489f2fb",
+          "comparison_head_sha": "4db49297b138dda470d8e295070bcfb8eda1245d",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 76,
@@ -984,7 +1576,15 @@
           "base_sha": "c1d5d0318b1ea43ac72549f9647d8365bc31ebc7",
           "updated_at": "2026-11-30T08:36:02Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/76"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/76",
+          "ancestry_status": "ahead",
+          "ahead_by": 32,
+          "behind_by": 0,
+          "head_only_commits": 32,
+          "base_only_commits": 0,
+          "comparison_base_sha": "c1d5d0318b1ea43ac72549f9647d8365bc31ebc7",
+          "comparison_head_sha": "db54343c486903c051d9e6aaf60555176489f2fb",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 75,
@@ -997,7 +1597,15 @@
           "base_sha": "ae3b500f97a8cb0b9dfe36232af72b774a81ba87",
           "updated_at": "2026-11-30T00:38:57Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/75"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/75",
+          "ancestry_status": "ahead",
+          "ahead_by": 44,
+          "behind_by": 0,
+          "head_only_commits": 44,
+          "base_only_commits": 0,
+          "comparison_base_sha": "ae3b500f97a8cb0b9dfe36232af72b774a81ba87",
+          "comparison_head_sha": "c1d5d0318b1ea43ac72549f9647d8365bc31ebc7",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 72,
@@ -1010,7 +1618,15 @@
           "base_sha": "36b7fb5092384b0e800dcfa09365263a159df6b8",
           "updated_at": "2026-11-29T23:42:31Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/72"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/72",
+          "ancestry_status": "diverged",
+          "ahead_by": 56,
+          "behind_by": 2,
+          "head_only_commits": 56,
+          "base_only_commits": 2,
+          "comparison_base_sha": "36b7fb5092384b0e800dcfa09365263a159df6b8",
+          "comparison_head_sha": "f18e7662d13ca36d394555dedf692877278a97ee",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 69,
@@ -1023,7 +1639,15 @@
           "base_sha": "f830cbccb8ede41566bac9d4aa1ad582692819e9",
           "updated_at": "2026-11-29T17:04:57Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/69"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/69",
+          "ancestry_status": "ahead",
+          "ahead_by": 60,
+          "behind_by": 0,
+          "head_only_commits": 60,
+          "base_only_commits": 0,
+          "comparison_base_sha": "f830cbccb8ede41566bac9d4aa1ad582692819e9",
+          "comparison_head_sha": "bfe73f4cedb59231e9814fc1bf21daff6ba3a17a",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 67,
@@ -1036,7 +1660,15 @@
           "base_sha": "cdb29e72976a79a73792258ba636e004cfa0b8ec",
           "updated_at": "2026-11-29T15:47:35Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/67"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/67",
+          "ancestry_status": "ahead",
+          "ahead_by": 16,
+          "behind_by": 0,
+          "head_only_commits": 16,
+          "base_only_commits": 0,
+          "comparison_base_sha": "cdb29e72976a79a73792258ba636e004cfa0b8ec",
+          "comparison_head_sha": "f830cbccb8ede41566bac9d4aa1ad582692819e9",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 66,
@@ -1049,7 +1681,15 @@
           "base_sha": "cdb29e72976a79a73792258ba636e004cfa0b8ec",
           "updated_at": "2026-11-29T15:26:12Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/66"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/66",
+          "ancestry_status": "ahead",
+          "ahead_by": 9,
+          "behind_by": 0,
+          "head_only_commits": 9,
+          "base_only_commits": 0,
+          "comparison_base_sha": "cdb29e72976a79a73792258ba636e004cfa0b8ec",
+          "comparison_head_sha": "53c1d07c64aa4831dffe913d7820ddf02af15e66",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 63,
@@ -1062,7 +1702,15 @@
           "base_sha": "185caf4c0d73e7caae93bdea1e688aa40baebb67",
           "updated_at": "2026-11-29T15:05:51Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/63"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/63",
+          "ancestry_status": "ahead",
+          "ahead_by": 74,
+          "behind_by": 0,
+          "head_only_commits": 74,
+          "base_only_commits": 0,
+          "comparison_base_sha": "185caf4c0d73e7caae93bdea1e688aa40baebb67",
+          "comparison_head_sha": "cdb29e72976a79a73792258ba636e004cfa0b8ec",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 62,
@@ -1075,7 +1723,15 @@
           "base_sha": "50f2503a6fb0c368b60b6c76ae99808cf16f129f",
           "updated_at": "2026-11-29T07:48:17Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/62"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/62",
+          "ancestry_status": "ahead",
+          "ahead_by": 51,
+          "behind_by": 0,
+          "head_only_commits": 51,
+          "base_only_commits": 0,
+          "comparison_base_sha": "50f2503a6fb0c368b60b6c76ae99808cf16f129f",
+          "comparison_head_sha": "185caf4c0d73e7caae93bdea1e688aa40baebb67",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 60,
@@ -1088,7 +1744,15 @@
           "base_sha": "feec3c852de9127257008ffdda7ef9d5e0d0bfc1",
           "updated_at": "2026-11-29T06:58:49Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/60"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/60",
+          "ancestry_status": "ahead",
+          "ahead_by": 1,
+          "behind_by": 0,
+          "head_only_commits": 1,
+          "base_only_commits": 0,
+          "comparison_base_sha": "feec3c852de9127257008ffdda7ef9d5e0d0bfc1",
+          "comparison_head_sha": "50f2503a6fb0c368b60b6c76ae99808cf16f129f",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 59,
@@ -1101,7 +1765,15 @@
           "base_sha": "ec37ef598fe1db88a80c53436f7ee11ede39442e",
           "updated_at": "2026-11-29T00:11:33Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/59"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/59",
+          "ancestry_status": "ahead",
+          "ahead_by": 3,
+          "behind_by": 0,
+          "head_only_commits": 3,
+          "base_only_commits": 0,
+          "comparison_base_sha": "ec37ef598fe1db88a80c53436f7ee11ede39442e",
+          "comparison_head_sha": "feec3c852de9127257008ffdda7ef9d5e0d0bfc1",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 57,
@@ -1114,7 +1786,15 @@
           "base_sha": "34c710f6ae49dab1d6f9e665808c5d0d3f091dca",
           "updated_at": "2026-11-29T00:09:43Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/57"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/57",
+          "ancestry_status": "ahead",
+          "ahead_by": 9,
+          "behind_by": 0,
+          "head_only_commits": 9,
+          "base_only_commits": 0,
+          "comparison_base_sha": "34c710f6ae49dab1d6f9e665808c5d0d3f091dca",
+          "comparison_head_sha": "ec37ef598fe1db88a80c53436f7ee11ede39442e",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 55,
@@ -1127,7 +1807,15 @@
           "base_sha": "d27c325f79ba2abd1ca6c8ee5c835a779f81f400",
           "updated_at": "2026-11-28T23:42:25Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/55"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/55",
+          "ancestry_status": "ahead",
+          "ahead_by": 23,
+          "behind_by": 0,
+          "head_only_commits": 23,
+          "base_only_commits": 0,
+          "comparison_base_sha": "d27c325f79ba2abd1ca6c8ee5c835a779f81f400",
+          "comparison_head_sha": "34c710f6ae49dab1d6f9e665808c5d0d3f091dca",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 54,
@@ -1140,7 +1828,15 @@
           "base_sha": "4fb3a7feec9dcbc5e04ebeab54e54ca987ce389a",
           "updated_at": "2026-11-28T23:06:48Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/54"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/54",
+          "ancestry_status": "ahead",
+          "ahead_by": 4,
+          "behind_by": 0,
+          "head_only_commits": 4,
+          "base_only_commits": 0,
+          "comparison_base_sha": "4fb3a7feec9dcbc5e04ebeab54e54ca987ce389a",
+          "comparison_head_sha": "d27c325f79ba2abd1ca6c8ee5c835a779f81f400",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 52,
@@ -1153,7 +1849,15 @@
           "base_sha": "8dce995ac1494d041dd4fd196513c8896bfd8cdb",
           "updated_at": "2026-11-28T22:27:54Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/52"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/52",
+          "ancestry_status": "ahead",
+          "ahead_by": 33,
+          "behind_by": 0,
+          "head_only_commits": 33,
+          "base_only_commits": 0,
+          "comparison_base_sha": "8dce995ac1494d041dd4fd196513c8896bfd8cdb",
+          "comparison_head_sha": "4fb3a7feec9dcbc5e04ebeab54e54ca987ce389a",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 50,
@@ -1166,7 +1870,15 @@
           "base_sha": "6be9070510681cc0ccd71e18392a09fd71e531de",
           "updated_at": "2026-11-28T21:19:57Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/50"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/50",
+          "ancestry_status": "ahead",
+          "ahead_by": 11,
+          "behind_by": 0,
+          "head_only_commits": 11,
+          "base_only_commits": 0,
+          "comparison_base_sha": "6be9070510681cc0ccd71e18392a09fd71e531de",
+          "comparison_head_sha": "8dce995ac1494d041dd4fd196513c8896bfd8cdb",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 49,
@@ -1179,7 +1891,15 @@
           "base_sha": "77d56c801b69b4cfceb332bf7f7f2db894d3635b",
           "updated_at": "2026-11-28T21:04:31Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/49"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/49",
+          "ancestry_status": "ahead",
+          "ahead_by": 11,
+          "behind_by": 0,
+          "head_only_commits": 11,
+          "base_only_commits": 0,
+          "comparison_base_sha": "77d56c801b69b4cfceb332bf7f7f2db894d3635b",
+          "comparison_head_sha": "6be9070510681cc0ccd71e18392a09fd71e531de",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 48,
@@ -1192,7 +1912,15 @@
           "base_sha": "15477f1ae69fc8e75c72850cce1e2aaf9f7b2828",
           "updated_at": "2026-11-28T20:46:51Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/48"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/48",
+          "ancestry_status": "ahead",
+          "ahead_by": 9,
+          "behind_by": 0,
+          "head_only_commits": 9,
+          "base_only_commits": 0,
+          "comparison_base_sha": "15477f1ae69fc8e75c72850cce1e2aaf9f7b2828",
+          "comparison_head_sha": "77d56c801b69b4cfceb332bf7f7f2db894d3635b",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 47,
@@ -1205,7 +1933,15 @@
           "base_sha": "82bf0409ad2d32c4079b28f221838da24b0795b2",
           "updated_at": "2026-11-28T17:53:35Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/47"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/47",
+          "ancestry_status": "ahead",
+          "ahead_by": 4,
+          "behind_by": 0,
+          "head_only_commits": 4,
+          "base_only_commits": 0,
+          "comparison_base_sha": "82bf0409ad2d32c4079b28f221838da24b0795b2",
+          "comparison_head_sha": "15477f1ae69fc8e75c72850cce1e2aaf9f7b2828",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 46,
@@ -1218,7 +1954,15 @@
           "base_sha": "485481364d57153b16e340d7333a9bf6f4a94e0c",
           "updated_at": "2026-11-28T17:29:06Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/46"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/46",
+          "ancestry_status": "ahead",
+          "ahead_by": 4,
+          "behind_by": 0,
+          "head_only_commits": 4,
+          "base_only_commits": 0,
+          "comparison_base_sha": "485481364d57153b16e340d7333a9bf6f4a94e0c",
+          "comparison_head_sha": "82bf0409ad2d32c4079b28f221838da24b0795b2",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 45,
@@ -1231,7 +1975,15 @@
           "base_sha": "dba4e402f49162c3bd4b71ad0f1b0e90cf144c0e",
           "updated_at": "2026-11-28T16:33:44Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/45"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/45",
+          "ancestry_status": "ahead",
+          "ahead_by": 56,
+          "behind_by": 0,
+          "head_only_commits": 56,
+          "base_only_commits": 0,
+          "comparison_base_sha": "dba4e402f49162c3bd4b71ad0f1b0e90cf144c0e",
+          "comparison_head_sha": "485481364d57153b16e340d7333a9bf6f4a94e0c",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 44,
@@ -1244,7 +1996,15 @@
           "base_sha": "9db82798bd3e4f97f16cbfa74baee85687932ce1",
           "updated_at": "2026-11-28T15:29:02Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/44"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/44",
+          "ancestry_status": "ahead",
+          "ahead_by": 13,
+          "behind_by": 0,
+          "head_only_commits": 13,
+          "base_only_commits": 0,
+          "comparison_base_sha": "9db82798bd3e4f97f16cbfa74baee85687932ce1",
+          "comparison_head_sha": "dba4e402f49162c3bd4b71ad0f1b0e90cf144c0e",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 43,
@@ -1257,7 +2017,15 @@
           "base_sha": "0475505f3d0876045f3a48fafec01380ca63766b",
           "updated_at": "2026-11-28T13:16:19Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/43"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/43",
+          "ancestry_status": "ahead",
+          "ahead_by": 6,
+          "behind_by": 0,
+          "head_only_commits": 6,
+          "base_only_commits": 0,
+          "comparison_base_sha": "0475505f3d0876045f3a48fafec01380ca63766b",
+          "comparison_head_sha": "9db82798bd3e4f97f16cbfa74baee85687932ce1",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 42,
@@ -1270,7 +2038,15 @@
           "base_sha": "36b07383cb0ee1996298724202454eb8aec57d98",
           "updated_at": "2026-11-28T12:34:19Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/42"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/42",
+          "ancestry_status": "ahead",
+          "ahead_by": 19,
+          "behind_by": 0,
+          "head_only_commits": 19,
+          "base_only_commits": 0,
+          "comparison_base_sha": "36b07383cb0ee1996298724202454eb8aec57d98",
+          "comparison_head_sha": "0475505f3d0876045f3a48fafec01380ca63766b",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 41,
@@ -1283,7 +2059,15 @@
           "base_sha": "da35987afb7db46736b152bc6c249634a886e836",
           "updated_at": "2026-11-28T12:16:05Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/41"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/41",
+          "ancestry_status": "ahead",
+          "ahead_by": 33,
+          "behind_by": 0,
+          "head_only_commits": 33,
+          "base_only_commits": 0,
+          "comparison_base_sha": "da35987afb7db46736b152bc6c249634a886e836",
+          "comparison_head_sha": "d331970ab3fd463e3977aaba04fccd12bd523dad",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 39,
@@ -1296,7 +2080,15 @@
           "base_sha": "36b07383cb0ee1996298724202454eb8aec57d98",
           "updated_at": "2026-11-28T10:13:57Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/39"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/39",
+          "ancestry_status": "ahead",
+          "ahead_by": 6,
+          "behind_by": 0,
+          "head_only_commits": 6,
+          "base_only_commits": 0,
+          "comparison_base_sha": "36b07383cb0ee1996298724202454eb8aec57d98",
+          "comparison_head_sha": "da35987afb7db46736b152bc6c249634a886e836",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 38,
@@ -1309,7 +2101,15 @@
           "base_sha": "502fdab9c4f957d110a9664bf22f27844b3dcd3d",
           "updated_at": "2026-11-28T10:14:13Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/38"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/38",
+          "ancestry_status": "ahead",
+          "ahead_by": 25,
+          "behind_by": 0,
+          "head_only_commits": 25,
+          "base_only_commits": 0,
+          "comparison_base_sha": "502fdab9c4f957d110a9664bf22f27844b3dcd3d",
+          "comparison_head_sha": "48b9dfc1f1897ed7b950e05f27f5257485746251",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 37,
@@ -1322,7 +2122,15 @@
           "base_sha": "ab00219f1aa9783c148035b754eebce7269f6fbb",
           "updated_at": "2026-11-28T08:13:57Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/37"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/37",
+          "ancestry_status": "ahead",
+          "ahead_by": 34,
+          "behind_by": 0,
+          "head_only_commits": 34,
+          "base_only_commits": 0,
+          "comparison_base_sha": "ab00219f1aa9783c148035b754eebce7269f6fbb",
+          "comparison_head_sha": "502fdab9c4f957d110a9664bf22f27844b3dcd3d",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 36,
@@ -1335,7 +2143,15 @@
           "base_sha": "ab00219f1aa9783c148035b754eebce7269f6fbb",
           "updated_at": "2026-11-28T08:57:31Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/36"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/36",
+          "ancestry_status": "ahead",
+          "ahead_by": 3,
+          "behind_by": 0,
+          "head_only_commits": 3,
+          "base_only_commits": 0,
+          "comparison_base_sha": "ab00219f1aa9783c148035b754eebce7269f6fbb",
+          "comparison_head_sha": "426a0a79905e47ae2dec32fabe856feb12a28847",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 35,
@@ -1348,7 +2164,15 @@
           "base_sha": "2583faec76d5e469962756d17d2ffabecd6fcd98",
           "updated_at": "2026-11-27T21:37:14Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/35"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/35",
+          "ancestry_status": "ahead",
+          "ahead_by": 10,
+          "behind_by": 0,
+          "head_only_commits": 10,
+          "base_only_commits": 0,
+          "comparison_base_sha": "2583faec76d5e469962756d17d2ffabecd6fcd98",
+          "comparison_head_sha": "ab00219f1aa9783c148035b754eebce7269f6fbb",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 33,
@@ -1361,7 +2185,15 @@
           "base_sha": "3b62b9fc63ee387d28c48834ea4dc3877a60ef1f",
           "updated_at": "2026-11-27T21:00:23Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/33"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/33",
+          "ancestry_status": "ahead",
+          "ahead_by": 13,
+          "behind_by": 0,
+          "head_only_commits": 13,
+          "base_only_commits": 0,
+          "comparison_base_sha": "3b62b9fc63ee387d28c48834ea4dc3877a60ef1f",
+          "comparison_head_sha": "2583faec76d5e469962756d17d2ffabecd6fcd98",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 32,
@@ -1374,7 +2206,15 @@
           "base_sha": "37db61d6cf441b969d3aae66d96c8466726d19f4",
           "updated_at": "2026-11-27T21:00:20Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/32"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/32",
+          "ancestry_status": "ahead",
+          "ahead_by": 7,
+          "behind_by": 0,
+          "head_only_commits": 7,
+          "base_only_commits": 0,
+          "comparison_base_sha": "37db61d6cf441b969d3aae66d96c8466726d19f4",
+          "comparison_head_sha": "3b62b9fc63ee387d28c48834ea4dc3877a60ef1f",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 31,
@@ -1387,7 +2227,15 @@
           "base_sha": "b0d3ff96deadd04072d7f63ccb4b2c85b42a5c15",
           "updated_at": "2026-11-27T19:49:29Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/31"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/31",
+          "ancestry_status": "ahead",
+          "ahead_by": 8,
+          "behind_by": 0,
+          "head_only_commits": 8,
+          "base_only_commits": 0,
+          "comparison_base_sha": "b0d3ff96deadd04072d7f63ccb4b2c85b42a5c15",
+          "comparison_head_sha": "37db61d6cf441b969d3aae66d96c8466726d19f4",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 30,
@@ -1400,7 +2248,15 @@
           "base_sha": "5be8faf1af2440accdb432862ee38a0a1b17ad5c",
           "updated_at": "2026-11-27T19:35:30Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/30"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/30",
+          "ancestry_status": "ahead",
+          "ahead_by": 19,
+          "behind_by": 0,
+          "head_only_commits": 19,
+          "base_only_commits": 0,
+          "comparison_base_sha": "5be8faf1af2440accdb432862ee38a0a1b17ad5c",
+          "comparison_head_sha": "b0d3ff96deadd04072d7f63ccb4b2c85b42a5c15",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 29,
@@ -1413,7 +2269,15 @@
           "base_sha": "33c86d755e4a314520f00980d38f726d9606262c",
           "updated_at": "2026-11-27T18:35:14Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/29"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/29",
+          "ancestry_status": "ahead",
+          "ahead_by": 38,
+          "behind_by": 0,
+          "head_only_commits": 38,
+          "base_only_commits": 0,
+          "comparison_base_sha": "33c86d755e4a314520f00980d38f726d9606262c",
+          "comparison_head_sha": "5be8faf1af2440accdb432862ee38a0a1b17ad5c",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 28,
@@ -1426,7 +2290,15 @@
           "base_sha": "6344632746cd0666025a0beb0d31f4752d6480f6",
           "updated_at": "2026-11-27T16:43:25Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/28"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/28",
+          "ancestry_status": "ahead",
+          "ahead_by": 106,
+          "behind_by": 0,
+          "head_only_commits": 106,
+          "base_only_commits": 0,
+          "comparison_base_sha": "6344632746cd0666025a0beb0d31f4752d6480f6",
+          "comparison_head_sha": "33c86d755e4a314520f00980d38f726d9606262c",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 27,
@@ -1439,7 +2311,15 @@
           "base_sha": "6344632746cd0666025a0beb0d31f4752d6480f6",
           "updated_at": "2026-11-27T13:59:55Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/27"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/27",
+          "ancestry_status": "ahead",
+          "ahead_by": 9,
+          "behind_by": 0,
+          "head_only_commits": 9,
+          "base_only_commits": 0,
+          "comparison_base_sha": "6344632746cd0666025a0beb0d31f4752d6480f6",
+          "comparison_head_sha": "afb39e1a50a4b74afb8c6f24ff2276526f1f6c36",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 26,
@@ -1452,7 +2332,15 @@
           "base_sha": "53e26cca3c4b55865ca595801e09c0d62e61975f",
           "updated_at": "2026-11-27T13:33:18Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/26"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/26",
+          "ancestry_status": "ahead",
+          "ahead_by": 4,
+          "behind_by": 0,
+          "head_only_commits": 4,
+          "base_only_commits": 0,
+          "comparison_base_sha": "53e26cca3c4b55865ca595801e09c0d62e61975f",
+          "comparison_head_sha": "adab3f6234bf60d2e75482a1a51ed2d0f025a413",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 24,
@@ -1465,7 +2353,15 @@
           "base_sha": "8893ef5156b271132a4104300beb55cac5a74923",
           "updated_at": "2026-11-27T14:39:27Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/24"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/24",
+          "ancestry_status": "diverged",
+          "ahead_by": 284,
+          "behind_by": 2,
+          "head_only_commits": 284,
+          "base_only_commits": 2,
+          "comparison_base_sha": "8893ef5156b271132a4104300beb55cac5a74923",
+          "comparison_head_sha": "6344632746cd0666025a0beb0d31f4752d6480f6",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 23,
@@ -1478,7 +2374,15 @@
           "base_sha": "6f7c39b937e62f656204e2b53ec4f903787d587a",
           "updated_at": "2026-11-26T14:05:24Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/23"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/23",
+          "ancestry_status": "ahead",
+          "ahead_by": 11,
+          "behind_by": 0,
+          "head_only_commits": 11,
+          "base_only_commits": 0,
+          "comparison_base_sha": "6f7c39b937e62f656204e2b53ec4f903787d587a",
+          "comparison_head_sha": "4e89729bee61f5cfaa43fa806d91a59500de96c3",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 22,
@@ -1491,7 +2395,15 @@
           "base_sha": "23db9ca5712d369f0207168f0ff4c12a9c154f52",
           "updated_at": "2026-11-26T13:30:45Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/22"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/22",
+          "ancestry_status": "diverged",
+          "ahead_by": 5,
+          "behind_by": 3,
+          "head_only_commits": 5,
+          "base_only_commits": 3,
+          "comparison_base_sha": "23db9ca5712d369f0207168f0ff4c12a9c154f52",
+          "comparison_head_sha": "6fb58433013bcd8bcdbfba39459f2432a96bf4a5",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 21,
@@ -1504,7 +2416,15 @@
           "base_sha": "6a418b2b772d65406fef69914e5bb5721f0df9cd",
           "updated_at": "2026-11-26T13:07:29Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/21"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/21",
+          "ancestry_status": "ahead",
+          "ahead_by": 2,
+          "behind_by": 0,
+          "head_only_commits": 2,
+          "base_only_commits": 0,
+          "comparison_base_sha": "6a418b2b772d65406fef69914e5bb5721f0df9cd",
+          "comparison_head_sha": "b551d5c7065861dd7fd5048b2bcce72434fd8493",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 20,
@@ -1517,7 +2437,15 @@
           "base_sha": "6a418b2b772d65406fef69914e5bb5721f0df9cd",
           "updated_at": "2026-11-26T13:13:02Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/20"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/20",
+          "ancestry_status": "ahead",
+          "ahead_by": 31,
+          "behind_by": 0,
+          "head_only_commits": 31,
+          "base_only_commits": 0,
+          "comparison_base_sha": "6a418b2b772d65406fef69914e5bb5721f0df9cd",
+          "comparison_head_sha": "23db9ca5712d369f0207168f0ff4c12a9c154f52",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 19,
@@ -1530,7 +2458,15 @@
           "base_sha": "3cefcd4dc9ecdd68dee137749a1dbd27f145e88c",
           "updated_at": "2026-11-26T12:31:23Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/19"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/19",
+          "ancestry_status": "ahead",
+          "ahead_by": 5,
+          "behind_by": 0,
+          "head_only_commits": 5,
+          "base_only_commits": 0,
+          "comparison_base_sha": "3cefcd4dc9ecdd68dee137749a1dbd27f145e88c",
+          "comparison_head_sha": "6a418b2b772d65406fef69914e5bb5721f0df9cd",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 18,
@@ -1543,7 +2479,15 @@
           "base_sha": "f80dae6fc6efccce84bc733a7529664085b3250e",
           "updated_at": "2026-11-27T10:50:37Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/18"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/18",
+          "ancestry_status": "ahead",
+          "ahead_by": 203,
+          "behind_by": 0,
+          "head_only_commits": 203,
+          "base_only_commits": 0,
+          "comparison_base_sha": "f80dae6fc6efccce84bc733a7529664085b3250e",
+          "comparison_head_sha": "ffd6dc9bd7ea086d01d79d89b7675629e41f6ada",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 17,
@@ -1556,7 +2500,15 @@
           "base_sha": "f80dae6fc6efccce84bc733a7529664085b3250e",
           "updated_at": "2026-11-25T23:11:23Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/17"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/17",
+          "ancestry_status": "ahead",
+          "ahead_by": 66,
+          "behind_by": 0,
+          "head_only_commits": 66,
+          "base_only_commits": 0,
+          "comparison_base_sha": "f80dae6fc6efccce84bc733a7529664085b3250e",
+          "comparison_head_sha": "3272a095dd697541f7f3fd4d0a6636178028b8ca",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 16,
@@ -1569,7 +2521,15 @@
           "base_sha": "f80dae6fc6efccce84bc733a7529664085b3250e",
           "updated_at": "2026-11-25T21:36:28Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/16"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/16",
+          "ancestry_status": "ahead",
+          "ahead_by": 35,
+          "behind_by": 0,
+          "head_only_commits": 35,
+          "base_only_commits": 0,
+          "comparison_base_sha": "f80dae6fc6efccce84bc733a7529664085b3250e",
+          "comparison_head_sha": "2b5e293a053b82925ddac4d07668114323f7fa08",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 15,
@@ -1582,7 +2542,15 @@
           "base_sha": "f80dae6fc6efccce84bc733a7529664085b3250e",
           "updated_at": "2026-11-25T21:16:32Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/15"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/15",
+          "ancestry_status": "ahead",
+          "ahead_by": 18,
+          "behind_by": 0,
+          "head_only_commits": 18,
+          "base_only_commits": 0,
+          "comparison_base_sha": "f80dae6fc6efccce84bc733a7529664085b3250e",
+          "comparison_head_sha": "13fc1835d54a8d64370832183d68c617ec528613",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 13,
@@ -1595,7 +2563,15 @@
           "base_sha": "cf8a9cd26cf3819d1ee3156155eafa5259c39b05",
           "updated_at": "2026-11-23T23:08:22Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/13"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/13",
+          "ancestry_status": "ahead",
+          "ahead_by": 2,
+          "behind_by": 0,
+          "head_only_commits": 2,
+          "base_only_commits": 0,
+          "comparison_base_sha": "cf8a9cd26cf3819d1ee3156155eafa5259c39b05",
+          "comparison_head_sha": "43d2447cdbadb6280fbcc3b190c666c07b97b352",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 11,
@@ -1608,7 +2584,15 @@
           "base_sha": "45c83e1941fd74ca1ce94a4f0bc9ffe72a43efe3",
           "updated_at": "2026-11-22T08:47:23Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/11"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/11",
+          "ancestry_status": "ahead",
+          "ahead_by": 7,
+          "behind_by": 0,
+          "head_only_commits": 7,
+          "base_only_commits": 0,
+          "comparison_base_sha": "45c83e1941fd74ca1ce94a4f0bc9ffe72a43efe3",
+          "comparison_head_sha": "135b7eec7bf13fc147756dfaeeb3f92eab57a250",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 7,
@@ -1621,7 +2605,15 @@
           "base_sha": "352c65e05524d494970b2d8b52b7089d12d19435",
           "updated_at": "2026-11-20T14:59:27Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/7"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/7",
+          "ancestry_status": "ahead",
+          "ahead_by": 9,
+          "behind_by": 0,
+          "head_only_commits": 9,
+          "base_only_commits": 0,
+          "comparison_base_sha": "352c65e05524d494970b2d8b52b7089d12d19435",
+          "comparison_head_sha": "ac3849800412b1208acb540ef090ffb3ac0455ca",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 6,
@@ -1634,7 +2626,15 @@
           "base_sha": "352c65e05524d494970b2d8b52b7089d12d19435",
           "updated_at": "2026-11-20T08:13:30Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/6"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/6",
+          "ancestry_status": "ahead",
+          "ahead_by": 15,
+          "behind_by": 0,
+          "head_only_commits": 15,
+          "base_only_commits": 0,
+          "comparison_base_sha": "352c65e05524d494970b2d8b52b7089d12d19435",
+          "comparison_head_sha": "9dfe1bc09685a6f7deb9d29b5192b1aae0686039",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 5,
@@ -1647,7 +2647,15 @@
           "base_sha": "352c65e05524d494970b2d8b52b7089d12d19435",
           "updated_at": "2026-11-20T08:14:16Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/5"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/5",
+          "ancestry_status": "ahead",
+          "ahead_by": 2,
+          "behind_by": 0,
+          "head_only_commits": 2,
+          "base_only_commits": 0,
+          "comparison_base_sha": "352c65e05524d494970b2d8b52b7089d12d19435",
+          "comparison_head_sha": "0b8dee87b699eabcaaac37f111686231fb29a82c",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 4,
@@ -1660,7 +2668,15 @@
           "base_sha": "352c65e05524d494970b2d8b52b7089d12d19435",
           "updated_at": "2026-11-19T19:05:37Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/4"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/4",
+          "ancestry_status": "ahead",
+          "ahead_by": 5,
+          "behind_by": 0,
+          "head_only_commits": 5,
+          "base_only_commits": 0,
+          "comparison_base_sha": "352c65e05524d494970b2d8b52b7089d12d19435",
+          "comparison_head_sha": "c80828005c069956dca4ab3b045adc8afcce397b",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 2,
@@ -1673,7 +2689,15 @@
           "base_sha": "0c623a4ea3e0f909f88abc1c532eba190d19ba82",
           "updated_at": "2026-11-06T04:44:11Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/2"
+          "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/2",
+          "ancestry_status": "ahead",
+          "ahead_by": 10,
+          "behind_by": 0,
+          "head_only_commits": 10,
+          "base_only_commits": 0,
+          "comparison_base_sha": "0c623a4ea3e0f909f88abc1c532eba190d19ba82",
+          "comparison_head_sha": "4f16c9426cd51ad3bdfe97e7f1691a8fa26e218f",
+          "comparison_observed_on": "2026-12-13"
         }
       ],
       "issues": [
@@ -3583,7 +4607,7 @@
           }
         ]
       },
-      "pull_request_divergence_note": "Each PR base_ref/base_sha and head_ref/head_sha is recorded. Ahead/behind commit counts were not computed for every PR; do not infer ancestry or mergeability from branch names."
+      "pull_request_divergence_note": "Completed GitHub compare-commit analysis for all 128 captured open PR base/head SHA pairs on 2026-12-13. Per-PR ancestry_status, ahead_by, behind_by, total head-only/base-only commit counts and exact comparison SHA pairs are recorded. This is immutable-pair ancestry evidence, not a mergeability decision or a claim that every remote branch ref was freshly re-fetched on 2026-12-13."
     },
     {
       "repo": "Sharnou/Sharnou-IDE",
@@ -3602,7 +4626,15 @@
           "base_sha": "ae596680806e7534feddd0889150874fb32fee49",
           "updated_at": "2026-12-11T22:48:34Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-IDE/pull/7"
+          "html_url": "https://github.com/Sharnou/Sharnou-IDE/pull/7",
+          "ancestry_status": "ahead",
+          "ahead_by": 1,
+          "behind_by": 0,
+          "head_only_commits": 1,
+          "base_only_commits": 0,
+          "comparison_base_sha": "ae596680806e7534feddd0889150874fb32fee49",
+          "comparison_head_sha": "a14c1dce6ebc538da8028b984cf13bf497f6e24b",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 3,
@@ -3615,7 +4647,15 @@
           "base_sha": "ae596680806e7534feddd0889150874fb32fee49",
           "updated_at": "2026-11-19T19:05:39Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-IDE/pull/3"
+          "html_url": "https://github.com/Sharnou/Sharnou-IDE/pull/3",
+          "ancestry_status": "ahead",
+          "ahead_by": 2,
+          "behind_by": 0,
+          "head_only_commits": 2,
+          "base_only_commits": 0,
+          "comparison_base_sha": "ae596680806e7534feddd0889150874fb32fee49",
+          "comparison_head_sha": "8901226ea82bd74e7520054df7ca059338ce3100",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 1,
@@ -3628,7 +4668,15 @@
           "base_sha": "accd5f9a7f7747a142e0037be67ac49318e82175",
           "updated_at": "2026-11-06T04:43:10Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-IDE/pull/1"
+          "html_url": "https://github.com/Sharnou/Sharnou-IDE/pull/1",
+          "ancestry_status": "ahead",
+          "ahead_by": 6,
+          "behind_by": 0,
+          "head_only_commits": 6,
+          "base_only_commits": 0,
+          "comparison_base_sha": "accd5f9a7f7747a142e0037be67ac49318e82175",
+          "comparison_head_sha": "8b361af27eecb5e6214f4fcc62c67d5c7241466a",
+          "comparison_observed_on": "2026-12-13"
         }
       ],
       "issues": [
@@ -3946,7 +4994,7 @@
           }
         ]
       },
-      "pull_request_divergence_note": "Each PR base_ref/base_sha and head_ref/head_sha is recorded. Ahead/behind commit counts were not computed for every PR; do not infer ancestry or mergeability from branch names."
+      "pull_request_divergence_note": "Completed GitHub compare-commit analysis for all 3 captured open PR base/head SHA pairs on 2026-12-13. Per-PR ancestry_status, ahead_by, behind_by, total head-only/base-only commit counts and exact comparison SHA pairs are recorded. This is immutable-pair ancestry evidence, not a mergeability decision or a claim that every remote branch ref was freshly re-fetched on 2026-12-13."
     },
     {
       "repo": "Sharnou/Sharnou-Engine",
@@ -3965,7 +5013,15 @@
           "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
           "updated_at": "2026-12-12T09:30:35Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/141"
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/141",
+          "ancestry_status": "ahead",
+          "ahead_by": 2,
+          "behind_by": 0,
+          "head_only_commits": 2,
+          "base_only_commits": 0,
+          "comparison_base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "comparison_head_sha": "4043432c2225981ab6b1d1f310e33d95f6c04e25",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 139,
@@ -3978,7 +5034,15 @@
           "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
           "updated_at": "2026-12-12T01:37:50Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/139"
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/139",
+          "ancestry_status": "ahead",
+          "ahead_by": 6,
+          "behind_by": 0,
+          "head_only_commits": 6,
+          "base_only_commits": 0,
+          "comparison_base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "comparison_head_sha": "5571ae97d16729faecb19c90a8d931c42b42b877",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 138,
@@ -3991,7 +5055,15 @@
           "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
           "updated_at": "2026-12-12T09:10:05Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/138"
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/138",
+          "ancestry_status": "ahead",
+          "ahead_by": 5,
+          "behind_by": 0,
+          "head_only_commits": 5,
+          "base_only_commits": 0,
+          "comparison_base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "comparison_head_sha": "a0322c50df8b158f25bb810f72120e617f7060b2",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 137,
@@ -4004,7 +5076,15 @@
           "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
           "updated_at": "2026-12-12T01:36:27Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/137"
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/137",
+          "ancestry_status": "ahead",
+          "ahead_by": 8,
+          "behind_by": 0,
+          "head_only_commits": 8,
+          "base_only_commits": 0,
+          "comparison_base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "comparison_head_sha": "53ea79630ef5da03d98957531631b2bcf31b3a69",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 136,
@@ -4017,7 +5097,15 @@
           "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
           "updated_at": "2026-12-11T22:48:32Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/136"
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/136",
+          "ancestry_status": "ahead",
+          "ahead_by": 1,
+          "behind_by": 0,
+          "head_only_commits": 1,
+          "base_only_commits": 0,
+          "comparison_base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "comparison_head_sha": "de98143537f9a54a4345f1cd428a8d1b089b32b9",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 135,
@@ -4030,7 +5118,15 @@
           "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
           "updated_at": "2026-12-11T22:44:46Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/135"
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/135",
+          "ancestry_status": "ahead",
+          "ahead_by": 1,
+          "behind_by": 0,
+          "head_only_commits": 1,
+          "base_only_commits": 0,
+          "comparison_base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "comparison_head_sha": "aaea3ff1c420e2e0aaaf2c4feb4df6cffbad8ef3",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 134,
@@ -4043,7 +5139,15 @@
           "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
           "updated_at": "2026-12-11T22:44:44Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/134"
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/134",
+          "ancestry_status": "ahead",
+          "ahead_by": 1,
+          "behind_by": 0,
+          "head_only_commits": 1,
+          "base_only_commits": 0,
+          "comparison_base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "comparison_head_sha": "66867d56df21d6e4570a23cee0e968da320b783a",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 133,
@@ -4056,7 +5160,15 @@
           "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
           "updated_at": "2026-12-11T22:43:51Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/133"
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/133",
+          "ancestry_status": "ahead",
+          "ahead_by": 1,
+          "behind_by": 0,
+          "head_only_commits": 1,
+          "base_only_commits": 0,
+          "comparison_base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "comparison_head_sha": "15186d48e49de58224c8921d16fc939ef3e38e92",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 132,
@@ -4069,7 +5181,15 @@
           "base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
           "updated_at": "2026-12-12T02:12:05Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/132"
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/132",
+          "ancestry_status": "ahead",
+          "ahead_by": 9,
+          "behind_by": 0,
+          "head_only_commits": 9,
+          "base_only_commits": 0,
+          "comparison_base_sha": "4102ae293b1e9fa2c44e271c3f3b4f425603e924",
+          "comparison_head_sha": "3eef1ae4b835f78510bf23fc973e2203266d59b5",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 75,
@@ -4082,7 +5202,15 @@
           "base_sha": "e3669f43966c5e7eea21768c9105572dd9737057",
           "updated_at": "2026-12-11T15:52:41Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/75"
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/75",
+          "ancestry_status": "ahead",
+          "ahead_by": 4,
+          "behind_by": 0,
+          "head_only_commits": 4,
+          "base_only_commits": 0,
+          "comparison_base_sha": "e3669f43966c5e7eea21768c9105572dd9737057",
+          "comparison_head_sha": "0d5baea368f5618fde9deb487fd25eca3c7b6b82",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 2,
@@ -4095,7 +5223,15 @@
           "base_sha": "91f90cf34c081184d54e5d3f71435922679ff5f8",
           "updated_at": "2026-11-19T19:05:41Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/2"
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/2",
+          "ancestry_status": "ahead",
+          "ahead_by": 2,
+          "behind_by": 0,
+          "head_only_commits": 2,
+          "base_only_commits": 0,
+          "comparison_base_sha": "91f90cf34c081184d54e5d3f71435922679ff5f8",
+          "comparison_head_sha": "78242c74abbfebc3a6ab639491f673d886558c30",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 1,
@@ -4108,7 +5244,15 @@
           "base_sha": "e8cbdb49a287412bdebc85a18537cc3303ba52cd",
           "updated_at": "2026-11-06T04:43:13Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/1"
+          "html_url": "https://github.com/Sharnou/Sharnou-Engine/pull/1",
+          "ancestry_status": "ahead",
+          "ahead_by": 6,
+          "behind_by": 0,
+          "head_only_commits": 6,
+          "base_only_commits": 0,
+          "comparison_base_sha": "e8cbdb49a287412bdebc85a18537cc3303ba52cd",
+          "comparison_head_sha": "4ae6fb066bff630f9eef1138dc07d5dca549d92b",
+          "comparison_observed_on": "2026-12-13"
         }
       ],
       "issues": [
@@ -5244,7 +6388,7 @@
           }
         ]
       },
-      "pull_request_divergence_note": "Each PR base_ref/base_sha and head_ref/head_sha is recorded. Ahead/behind commit counts were not computed for every PR; do not infer ancestry or mergeability from branch names."
+      "pull_request_divergence_note": "Completed GitHub compare-commit analysis for all 12 captured open PR base/head SHA pairs on 2026-12-13. Per-PR ancestry_status, ahead_by, behind_by, total head-only/base-only commit counts and exact comparison SHA pairs are recorded. This is immutable-pair ancestry evidence, not a mergeability decision or a claim that every remote branch ref was freshly re-fetched on 2026-12-13."
     },
     {
       "repo": "Sharnou/Honour-War",
@@ -5263,7 +6407,15 @@
           "base_sha": "6608c5607e187f05b39b198eeb595c2e89af595b",
           "updated_at": "2026-12-11T22:48:36Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Honour-War/pull/17"
+          "html_url": "https://github.com/Sharnou/Honour-War/pull/17",
+          "ancestry_status": "ahead",
+          "ahead_by": 1,
+          "behind_by": 0,
+          "head_only_commits": 1,
+          "base_only_commits": 0,
+          "comparison_base_sha": "6608c5607e187f05b39b198eeb595c2e89af595b",
+          "comparison_head_sha": "c14ea5c2d5715563b51ca0bbaa71ddda6df2fc01",
+          "comparison_observed_on": "2026-12-13"
         },
         {
           "number": 15,
@@ -5276,7 +6428,15 @@
           "base_sha": "9c80ed8f98f1417cf319974aa8d0b06d278b30b6",
           "updated_at": "2026-11-06T04:43:15Z",
           "mergeable": null,
-          "html_url": "https://github.com/Sharnou/Honour-War/pull/15"
+          "html_url": "https://github.com/Sharnou/Honour-War/pull/15",
+          "ancestry_status": "ahead",
+          "ahead_by": 7,
+          "behind_by": 0,
+          "head_only_commits": 7,
+          "base_only_commits": 0,
+          "comparison_base_sha": "9c80ed8f98f1417cf319974aa8d0b06d278b30b6",
+          "comparison_head_sha": "3fb0333f139e492b7742389c1996d2bd965019a4",
+          "comparison_observed_on": "2026-12-13"
         }
       ],
       "issues": [
@@ -5585,7 +6745,7 @@
           }
         ]
       },
-      "pull_request_divergence_note": "Each PR base_ref/base_sha and head_ref/head_sha is recorded. Ahead/behind commit counts were not computed for every PR; do not infer ancestry or mergeability from branch names."
+      "pull_request_divergence_note": "Completed GitHub compare-commit analysis for all 2 captured open PR base/head SHA pairs on 2026-12-13. Per-PR ancestry_status, ahead_by, behind_by, total head-only/base-only commit counts and exact comparison SHA pairs are recorded. This is immutable-pair ancestry evidence, not a mergeability decision or a claim that every remote branch ref was freshly re-fetched on 2026-12-13."
     }
   ],
   "totals": {
@@ -5600,7 +6760,8 @@
       "Workflow records are the latest 20 returned per default branch; they are status metadata, not downloaded workflow artifacts.",
       "Eight selected baseline/candidate workflow runs were queried for artifact metadata; all returned zero artifacts. No binary artifact payload or independent artifact SHA-256 is available from those runs.",
       "PR base/head commit identities are recorded; ahead/behind ancestry counts were not computed for every open PR.",
-      "Exact connector build/version and retrieval minute are not exposed by the integration."
+      "Exact connector build/version and retrieval minute are not exposed by the integration.",
+      "The branch ancestry report compares all 145 captured immutable PR base/head SHA pairs. It is an as-of-snapshot comparison, not a guarantee that remote refs remained unchanged after their captured observation; PR #228's self-referential head is explicitly pinned to its pre-refresh commit."
     ],
     "rule": "Where payload or ancestry evidence is absent, record NOT_DOWNLOADED or NOT_COMPUTED; do not infer a PASS.",
     "post_snapshot_change": "Issue #229 was created after the original DGA-0.1R open-issue snapshot; this refresh incorporates it. No other new issue or PR was created in this continuation.",
@@ -5693,5 +6854,140 @@
     ],
     "result": "All eight inspected runs returned zero workflow artifacts. No artifact ID or artifact digest exists for these selected run records; binary output therefore cannot be independently reviewed from an artifact download."
   },
-  "fetch_context": {}
+  "fetch_context": {},
+  "branch_ancestry_analysis": {
+    "observed_on": "2026-12-13",
+    "source_inventory_snapshot": "2026-12-12",
+    "method": "For every open PR, query the GitHub compare-commits API with the exact captured base_sha as base and head_sha as head; record status, ahead_by, behind_by and the exact comparison pair. For PR #228, resolve its intentionally omitted self-referential head from live PR metadata immediately before this evidence refresh.",
+    "comparisons_attempted": 145,
+    "comparisons_completed": 145,
+    "comparisons_failed": 0,
+    "status_counts": {
+      "ahead": 137,
+      "diverged": 8,
+      "identical": 0,
+      "behind": 0,
+      "unknown": 0
+    },
+    "repository_counts": [
+      {
+        "repository": "Sharnou/Sharnou-Compiler",
+        "open_prs": 128,
+        "ahead": 120,
+        "diverged": 8,
+        "failed": 0
+      },
+      {
+        "repository": "Sharnou/Sharnou-IDE",
+        "open_prs": 3,
+        "ahead": 3,
+        "diverged": 0,
+        "failed": 0
+      },
+      {
+        "repository": "Sharnou/Sharnou-Engine",
+        "open_prs": 12,
+        "ahead": 12,
+        "diverged": 0,
+        "failed": 0
+      },
+      {
+        "repository": "Sharnou/Honour-War",
+        "open_prs": 2,
+        "ahead": 2,
+        "diverged": 0,
+        "failed": 0
+      }
+    ],
+    "diverged_pull_requests": [
+      {
+        "repo": "Sharnou/Sharnou-Compiler",
+        "number": 197,
+        "title": "NC.3B.4C.3.2.1 — Transfer Preconditions and Windows x64 ABI Contract",
+        "ahead_by": 21,
+        "behind_by": 1,
+        "base_sha": "14a0b16d388d96e540caa3c08bb7f8b794d5142d",
+        "head_sha": "f13e39bbc45b272ff319cdba20853cae8811b5b2",
+        "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/197"
+      },
+      {
+        "repo": "Sharnou/Sharnou-Compiler",
+        "number": 159,
+        "title": "NC.3C — Windows processor-group API and import boundary",
+        "ahead_by": 2,
+        "behind_by": 11,
+        "base_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
+        "head_sha": "23ab9412b084d9eba30813010811f96746ecf665",
+        "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/159"
+      },
+      {
+        "repo": "Sharnou/Sharnou-Compiler",
+        "number": 157,
+        "title": "NC.3B.3A — Function-owned failure paths and unwind-safe code layout",
+        "ahead_by": 44,
+        "behind_by": 11,
+        "base_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
+        "head_sha": "f9c2872cac206e7cf5ff30b87aca3cada939552f",
+        "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/157"
+      },
+      {
+        "repo": "Sharnou/Sharnou-Compiler",
+        "number": 156,
+        "title": "NC.3B follow-on roadmap — unwind, wire ABI, CPUID gates and platform runtime",
+        "ahead_by": 1,
+        "behind_by": 11,
+        "base_sha": "c3a206089ecf9672d969a48de0a800fdd8b62afb",
+        "head_sha": "f70c712f712b2fe2454c51b6f129b002e0eb3939",
+        "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/156"
+      },
+      {
+        "repo": "Sharnou/Sharnou-Compiler",
+        "number": 85,
+        "title": "CA-2.1: Reproduce frontend recursion-depth failures on Windows",
+        "ahead_by": 7,
+        "behind_by": 1,
+        "base_sha": "ac2367d3c2d45e19faf75f06bd8c9fc63eebf575",
+        "head_sha": "139a004b3ae2d0c331173741b219448b82a7a2d4",
+        "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/85"
+      },
+      {
+        "repo": "Sharnou/Sharnou-Compiler",
+        "number": 72,
+        "title": "H.4.0-E.2: Windows real-archive provenance and comparison",
+        "ahead_by": 56,
+        "behind_by": 2,
+        "base_sha": "36b7fb5092384b0e800dcfa09365263a159df6b8",
+        "head_sha": "f18e7662d13ca36d394555dedf692877278a97ee",
+        "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/72"
+      },
+      {
+        "repo": "Sharnou/Sharnou-Compiler",
+        "number": 24,
+        "title": "Add durable per-execution ACL journal and crash recovery",
+        "ahead_by": 284,
+        "behind_by": 2,
+        "base_sha": "8893ef5156b271132a4104300beb55cac5a74923",
+        "head_sha": "6344632746cd0666025a0beb0d31f4752d6480f6",
+        "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/24"
+      },
+      {
+        "repo": "Sharnou/Sharnou-Compiler",
+        "number": 22,
+        "title": "Correct AppContainer probe and output-cap test sequence",
+        "ahead_by": 5,
+        "behind_by": 3,
+        "base_sha": "23db9ca5712d369f0207168f0ff4c12a9c154f52",
+        "head_sha": "6fb58433013bcd8bcdbfba39459f2432a96bf4a5",
+        "html_url": "https://github.com/Sharnou/Sharnou-Compiler/pull/22"
+      }
+    ],
+    "pr_228_self_reference": {
+      "comparison_head_sha": "748f64a09eb205ec1fb2d269c068c25abf343b24",
+      "comparison_base_sha": "a460d4b5131bd8a7d1cfcb3ff34ae6cd18224fb3",
+      "ahead_by": 97,
+      "behind_by": 0,
+      "note": "This is the exact head observed before this PR branch was updated to contain the completed ancestry record and report correction. The PR's own branch advances when this record is committed; this historical comparison remains pinned to the pre-refresh commit and is not represented as the post-commit live head."
+    },
+    "interpretation": "137 PR heads are ahead of their captured bases with no base-only commits. Eight PRs are diverged and require separate synchronization/mergeability review. No mergeability or acceptance is inferred from ancestry alone."
+  }
 }
