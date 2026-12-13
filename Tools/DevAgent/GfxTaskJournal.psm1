@@ -58,6 +58,13 @@ function ConvertFrom-GfxStrictJsonText {
  return ,(ConvertFrom-Json -InputObject $Text -ErrorAction Stop)
 }
 function Test-GfxSha256 { param([string]$Value) return ($Value -cmatch '^[0-9a-f]{64}$') }
+function Assert-GfxArtifactBinding {
+ param([string]$Reference,[string]$Sha256,[long]$ByteLength,[string]$SchemaVersion,[string]$Boundary)
+ $match=[regex]::Match($Reference,'^sharnou-artifact://sha256/([0-9a-f]{64})$')
+ if(-not $match.Success -or $match.Groups[1].Value -cne $Sha256){throw "$Boundary artifact reference is not bound to its SHA-256."}
+ if($ByteLength -lt 0 -or $ByteLength -gt 4294967296){throw "$Boundary artifact byte length is outside the 0..4 GiB contract."}
+ if($SchemaVersion -cnotmatch '^sharnou\\.[A-Za-z0-9._-]{1,96}/[1-9][0-9]{0,3}$'){throw "$Boundary artifact schema version is malformed."}
+}
 function Get-GfxStableId { param([string]$Prefix,[string]$Value) $h=Get-GfxSha256 (ConvertTo-GfxBytes $Value);return ($Prefix+$h.Substring(0,32)) }
 function ConvertTo-GfxJson {
  param($Value,[int]$Depth=12)
@@ -162,10 +169,12 @@ function Assert-GfxTransition {
  if($EventType -eq 'TaskPlanned'){
   if($null -eq $TaskId -or $Store.tasks.ContainsKey([string]$TaskId)){throw 'Task ID is null or already exists.'}
   if($TaskId -cnotmatch '^t[0-9a-f]{32}$'){throw 'Task ID is malformed.'}
-  Assert-GfxObject $Payload @('milestoneId','taskKind','inputSha256','scopeSha256','attempt') 'TaskPlanned payload'
+  Assert-GfxObject $Payload @('milestoneId','taskKind','inputSha256','inputArtifactRef','inputByteLength','inputSchemaVersion','scopeSha256','attempt') 'TaskPlanned payload'
   if([string]$Payload.milestoneId -cnotmatch '^GFX-(0\.[1-8]|A\.[1-3]|EVOL-[A-Za-z0-9.-]{1,32})$'){throw 'Milestone ID is invalid.'}
   if(@('research','design','implementation','validation','qualification','review','documentation') -cnotcontains [string]$Payload.taskKind){throw 'Task kind is invalid.'}
   if(-not(Test-GfxSha256 ([string]$Payload.inputSha256)) -or -not(Test-GfxSha256 ([string]$Payload.scopeSha256))){throw 'Task input/scope digest is invalid.'}
+  if($Payload.inputByteLength -isnot [int] -and $Payload.inputByteLength -isnot [long]){throw 'Task input byte length must be an integer.'}
+  Assert-GfxArtifactBinding ([string]$Payload.inputArtifactRef) ([string]$Payload.inputSha256) ([long]$Payload.inputByteLength) ([string]$Payload.inputSchemaVersion) 'Input'
   if($Payload.attempt -isnot [int] -or $Payload.attempt -lt 1 -or $Payload.attempt -gt 3){throw 'Task attempt must be 1-3.'}
   return
  }
@@ -184,7 +193,12 @@ function Assert-GfxTransition {
   }
   'TaskInterrupted' {Assert-GfxObject $Payload @('reasonCode','lastCheckpointSha256') 'TaskInterrupted payload';if($task.state -ne 'RUNNING' -or $Payload.reasonCode -cne 'HOST_RESTART'){throw 'Only RUNNING tasks can be interrupted for host restart.'};if($Payload.lastCheckpointSha256 -cne $task.checkpointSha256){throw 'Interruption checkpoint mismatch.'}}
   'TaskResumed' {Assert-GfxObject $Payload @('sessionId','checkpointSha256') 'TaskResumed payload';if($task.state -ne 'INTERRUPTED'){throw "Cannot resume task in state $($task.state)."};if([string]$Payload.sessionId -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$'){throw 'Resume session ID invalid.'};if($Payload.checkpointSha256 -cne $task.checkpointSha256){throw 'Resume checkpoint is not latest.'}}
-  'TaskCompleted' {Assert-GfxObject $Payload @('outputSha256') 'TaskCompleted payload';if($task.state -ne 'RUNNING' -or -not(Test-GfxSha256 ([string]$Payload.outputSha256))){throw 'Task completion state/output digest invalid.'}}
+  'TaskCompleted' {
+   Assert-GfxObject $Payload @('outputSha256','outputArtifactRef','outputByteLength','outputSchemaVersion') 'TaskCompleted payload'
+   if($task.state -ne 'RUNNING' -or -not(Test-GfxSha256 ([string]$Payload.outputSha256))){throw 'Task completion state/output digest invalid.'}
+   if($Payload.outputByteLength -isnot [int] -and $Payload.outputByteLength -isnot [long]){throw 'Task output byte length must be an integer.'}
+   Assert-GfxArtifactBinding ([string]$Payload.outputArtifactRef) ([string]$Payload.outputSha256) ([long]$Payload.outputByteLength) ([string]$Payload.outputSchemaVersion) 'Output'
+  }
   'TaskFailed' {Assert-GfxObject $Payload @('failureCode','retryable') 'TaskFailed payload';if(@('RUNNING','INTERRUPTED') -cnotcontains [string]$task.state){throw "Cannot fail task in state $($task.state)."};if(@('EVIDENCE_MISSING','VALIDATION_FAILED','RESOURCE_LIMIT','DEPENDENCY_BLOCKED','REPAIR_LIMIT_REACHED','INTERNAL_ERROR') -cnotcontains [string]$Payload.failureCode){throw 'Failure code invalid.'};if($Payload.retryable -isnot [bool]){throw 'retryable must be Boolean.'}}
   'TaskCancelled' {Assert-GfxObject $Payload @('reasonCode') 'TaskCancelled payload';if(@('PLANNED','RUNNING','INTERRUPTED') -cnotcontains [string]$task.state){throw "Cannot cancel task in state $($task.state)."};if(@('OWNER_REQUEST','CAMPAIGN_PAUSED','PREDEQUISITE_REVOKED') -cnotcontains [string]$Payload.reasonCode){throw 'Cancellation reason invalid.'}}
   default {throw "Unsupported journal event type: $EventType"}
@@ -197,7 +211,7 @@ function Apply-GfxEvent {
  if($type -eq 'JournalCreated'){Assert-GfxTransition $Store $type $null $Payload;$Store.initialized=$true;$Store.journalId=[string]$Body.journalId;return}
  Assert-GfxTransition $Store $type $taskId $Payload
  if($type -eq 'TaskPlanned'){
-  $Store.tasks[[string]$taskId]=@{taskId=[string]$taskId;milestoneId=[string]$Payload.milestoneId;taskKind=[string]$Payload.taskKind;inputSha256=[string]$Payload.inputSha256;scopeSha256=[string]$Payload.scopeSha256;attempt=[int]$Payload.attempt;state='PLANNED';checkpointSequence=0;checkpointSha256=$script:GfxZeroSha256;previousCheckpointSha256=$script:GfxZeroSha256;checkpointFileName=$null;lastEventSequence=[long]$Body.sequence;lastEventType=$type}
+  $Store.tasks[[string]$taskId]=@{taskId=[string]$taskId;milestoneId=[string]$Payload.milestoneId;taskKind=[string]$Payload.taskKind;inputSha256=[string]$Payload.inputSha256;inputArtifactRef=[string]$Payload.inputArtifactRef;inputByteLength=[long]$Payload.inputByteLength;inputSchemaVersion=[string]$Payload.inputSchemaVersion;scopeSha256=[string]$Payload.scopeSha256;attempt=[int]$Payload.attempt;state='PLANNED';checkpointSequence=0;checkpointSha256=$script:GfxZeroSha256;previousCheckpointSha256=$script:GfxZeroSha256;checkpointFileName=$null;lastEventSequence=[long]$Body.sequence;lastEventType=$type}
   return
  }
  $task=$Store.tasks[[string]$taskId]
@@ -206,7 +220,7 @@ function Apply-GfxEvent {
   'TaskCheckpointed' {$task.checkpointSequence=[int]$Payload.checkpointSequence;$task.previousCheckpointSha256=[string]$Payload.previousCheckpointSha256;$task.checkpointSha256=[string]$Payload.checkpointSha256;$task.checkpointFileName=[string]$Payload.checkpointFileName}
   'TaskInterrupted' {$task.state='INTERRUPTED'}
   'TaskResumed' {$task.state='RUNNING';$task.sessionId=[string]$Payload.sessionId}
-  'TaskCompleted' {$task.state='COMPLETED';$task.outputSha256=[string]$Payload.outputSha256}
+  'TaskCompleted' {$task.state='COMPLETED';$task.outputSha256=[string]$Payload.outputSha256;$task.outputArtifactRef=[string]$Payload.outputArtifactRef;$task.outputByteLength=[long]$Payload.outputByteLength;$task.outputSchemaVersion=[string]$Payload.outputSchemaVersion}
   'TaskFailed' {$task.state='FAILED';$task.failureCode=[string]$Payload.failureCode;$task.retryable=[bool]$Payload.retryable}
   'TaskCancelled' {$task.state='CANCELLED';$task.cancelReason=[string]$Payload.reasonCode}
  }
@@ -284,7 +298,7 @@ function Resolve-GfxIdempotency {
 function Get-GfxStoreStatus {
  param($Store)
  $tasks=@()
- foreach($id in @($Store.tasks.Keys|Sort-Object)){$t=$Store.tasks[$id];$tasks += [pscustomobject][ordered]@{taskId=$t.taskId;milestoneId=$t.milestoneId;taskKind=$t.taskKind;attempt=$t.attempt;state=$t.state;checkpointSequence=$t.checkpointSequence;checkpointSha256=$t.checkpointSha256;lastEventSequence=$t.lastEventSequence;lastEventType=$t.lastEventType}}
+ foreach($id in @($Store.tasks.Keys|Sort-Object)){$t=$Store.tasks[$id];$tasks += [pscustomobject][ordered]@{taskId=$t.taskId;milestoneId=$t.milestoneId;taskKind=$t.taskKind;attempt=$t.attempt;state=$t.state;inputSha256=$t.inputSha256;inputArtifactRef=$t.inputArtifactRef;inputByteLength=$t.inputByteLength;inputSchemaVersion=$t.inputSchemaVersion;outputSha256=$t.outputSha256;outputArtifactRef=$t.outputArtifactRef;outputByteLength=$t.outputByteLength;outputSchemaVersion=$t.outputSchemaVersion;checkpointSequence=$t.checkpointSequence;checkpointSha256=$t.checkpointSha256;lastEventSequence=$t.lastEventSequence;lastEventType=$t.lastEventType}}
  $orphans=@();foreach($f in @(Get-ChildItem -LiteralPath $Store.paths.checkpoints -Filter '*.checkpoint.json' -File)){if(-not $Store.referencedCheckpoints.ContainsKey($f.Name)){$orphans+=$f.Name}}
  $temps=@(Get-ChildItem -LiteralPath $Store.paths.journal -Filter '.pending-*.tmp' -File).Count+@(Get-ChildItem -LiteralPath $Store.paths.checkpoints -Filter '.pending-*.tmp' -File).Count
  return [pscustomobject][ordered]@{schemaVersion=$script:GfxJournalSchema;initialized=$Store.initialized;journalId=$Store.journalId;recordCount=$Store.records.Count;lastSequence=$Store.records.Count;lastRecordSha256=$Store.lastRecordSha256;pendingRecoveryCount=@($tasks|Where-Object{$_.state -eq 'RUNNING'}).Count;taskCount=$tasks.Count;tasks=$tasks;orphanCheckpointFiles=$orphans;abandonedTemporaryFiles=$temps;integrity='PASS'}
@@ -300,12 +314,13 @@ function Get-GfxTaskJournalStatus {
  try{Ensure-GfxDirectories $paths;return (Get-GfxStoreStatus (Read-GfxJournalUnlocked $paths))}finally{Exit-GfxLock $mutex}
 }
 function New-GfxPlannedTask {
- [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$MilestoneId,[Parameter(Mandatory=$true)][ValidateSet('research','design','implementation','validation','qualification','review','documentation')][string]$TaskKind,[Parameter(Mandatory=$true)][string]$InputSha256,[Parameter(Mandatory=$true)][string]$ScopeSha256,[Parameter(Mandatory=$true)][string]$IdempotencyKey,[int]$Attempt=1)
+ [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$MilestoneId,[Parameter(Mandatory=$true)][ValidateSet('research','design','implementation','validation','qualification','review','documentation')][string]$TaskKind,[Parameter(Mandatory=$true)][string]$InputSha256,[Parameter(Mandatory=$true)][string]$InputArtifactRef,[Parameter(Mandatory=$true)][long]$InputByteLength,[Parameter(Mandatory=$true)][string]$InputSchemaVersion,[Parameter(Mandatory=$true)][string]$ScopeSha256,[Parameter(Mandatory=$true)][string]$IdempotencyKey,[int]$Attempt=1)
  if(-not(Test-GfxSha256 $InputSha256) -or -not(Test-GfxSha256 $ScopeSha256)){throw 'Input/scope must be lowercase SHA-256.'}
+ Assert-GfxArtifactBinding $InputArtifactRef $InputSha256 $InputByteLength $InputSchemaVersion 'Input'
  if($MilestoneId -cnotmatch '^GFX-(0\.[1-8]|A\.[1-3]|EVOL-[A-Za-z0-9.-]{1,32})$'){throw 'Milestone ID invalid.'}
  if($Attempt -lt 1 -or $Attempt -gt 3){throw 'Attempt must be 1-3.'}
  Assert-GfxIdempotencyKey $IdempotencyKey;$taskId=Get-GfxStableId 't' $IdempotencyKey
- $payload=[pscustomobject][ordered]@{milestoneId=$MilestoneId;taskKind=$TaskKind;inputSha256=$InputSha256;scopeSha256=$ScopeSha256;attempt=$Attempt}
+ $payload=[pscustomobject][ordered]@{milestoneId=$MilestoneId;taskKind=$TaskKind;inputSha256=$InputSha256;inputArtifactRef=$InputArtifactRef;inputByteLength=$InputByteLength;inputSchemaVersion=$InputSchemaVersion;scopeSha256=$ScopeSha256;attempt=$Attempt}
  $paths=Get-GfxStatePaths -StateDirectory $StateDirectory;$mutex=Enter-GfxLock $paths.root
  try{$store=Read-GfxJournalUnlocked $paths;if(-not $store.initialized){throw 'Initialize journal before planning.'};$dup=Resolve-GfxIdempotency $store 'TaskPlanned' $taskId $payload $IdempotencyKey;if($null -ne $dup){return $dup};$r=Add-GfxJournalRecordUnlocked $store 'TaskPlanned' $taskId $payload $IdempotencyKey;return [pscustomobject][ordered]@{status=$r.status;taskId=$taskId;sequence=$r.sequence;eventId=$r.eventId;recordSha256=$r.recordSha256}}finally{Exit-GfxLock $mutex}
 }
@@ -359,9 +374,11 @@ function Invoke-GfxTaskEvent {
  try{$store=Read-GfxJournalUnlocked $paths;$dup=Resolve-GfxIdempotency $store $EventType $TaskId $Payload $Key;if($null -ne $dup){return $dup};$r=Add-GfxJournalRecordUnlocked $store $EventType $TaskId $Payload $Key;return [pscustomobject][ordered]@{status=$r.status;taskId=$TaskId;eventType=$EventType;sequence=$r.sequence;recordSha256=$r.recordSha256}}finally{Exit-GfxLock $mutex}
 }
 function Complete-GfxTask {
- [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$TaskId,[Parameter(Mandatory=$true)][string]$OutputSha256)
- if(-not(Test-GfxSha256 $OutputSha256)){throw 'Output digest invalid.'};$p=[pscustomobject][ordered]@{outputSha256=$OutputSha256}
- return (Invoke-GfxTaskEvent $StateDirectory $TaskId 'TaskCompleted' $p ('complete/'+$TaskId+'/'+$OutputSha256))
+ [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$TaskId,[Parameter(Mandatory=$true)][string]$OutputSha256,[Parameter(Mandatory=$true)][string]$OutputArtifactRef,[Parameter(Mandatory=$true)][long]$OutputByteLength,[Parameter(Mandatory=$true)][string]$OutputSchemaVersion)
+ if(-not(Test-GfxSha256 $OutputSha256)){throw 'Output digest invalid.'}
+ Assert-GfxArtifactBinding $OutputArtifactRef $OutputSha256 $OutputByteLength $OutputSchemaVersion 'Output'
+ $p=[pscustomobject][ordered]@{outputSha256=$OutputSha256;outputArtifactRef=$OutputArtifactRef;outputByteLength=$OutputByteLength;outputSchemaVersion=$OutputSchemaVersion}
+ return (Invoke-GfxTaskEvent $StateDirectory $TaskId 'TaskCompleted' $p ('complete/'+$TaskId+'/'+$OutputSha256+'/'+$OutputArtifactRef+'/'+[string]$OutputByteLength+'/'+$OutputSchemaVersion))
 }
 function Fail-GfxTask {
  [CmdletBinding()]param([Parameter(Mandatory=$true)][string]$StateDirectory,[Parameter(Mandatory=$true)][string]$TaskId,[Parameter(Mandatory=$true)][ValidateSet('EVIDENCE_MISSING','VALIDATION_FAILED','RESOURCE_LIMIT','DEPENDENCY_BLOCKED','REPAIR_LIMIT_REACHED','INTERNAL_ERROR')][string]$FailureCode,[Parameter(Mandatory=$true)][bool]$Retryable)
