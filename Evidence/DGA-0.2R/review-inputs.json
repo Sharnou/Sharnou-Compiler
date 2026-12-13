@@ -62,11 +62,20 @@
   "artifactSha256": "9b3a0d9622ddda33a351b6fedc65212c33ebe13cb676d4d144a1c2209a8aeaab",
   "testPassed": 167,
   "testFailed": 0,
-  "artifactMembers": {
-    "DGA-0.2-TestSummary.json": "0b5d461cdac7a1a2aa87752486658e17fe1b76be305d4d80627ebf696f29a6e2",
-    "DGA-0.2-TestEvidenceBundle.json": "d70b7626bcf8e4dbfc2d63ed0988ba0c8f964d0cefbf4fd55170e84dba79775d",
-    "DGA-0.2-CampaignReport.json": "5b7caddd3eff9e42d424450392f91e601d27c3f94d601e8ec239bc84dba5a00f2"
-  },
+  "artifactMembers": [
+    {
+      "name": "DGA-0.2-TestSummary.json",
+      "sha256": "0b5d461cdac7a1a2aa87752486658e17fe1b76be305d4d80627ebf696f29a6e2"
+    },
+    {
+      "name": "DGA-0.2-TestEvidenceBundle.json",
+      "sha256": "d70b7626bcf8e4dbfc2d63ed0988ba0c8f964d0cefbf4fd55170e84dba79775d"
+    },
+    {
+      "name": "DGA-0.2-CampaignReport.json",
+      "sha256": "5b7caddd3eff9e42d424450392f91e601d27c3f94d601e8ec239bc84dba5a00f2"
+    }
+  ],
   "artifactByteRetrieval": "Current-parent exact-head PR-event run 49095004502; actual ZIP bytes re-downloaded by the isolated DGA-0.2R workflow, SHA-256 rechecked, and members compared to this manifest.",
   "fullJsonSchemaMetaExecution": "NOT_RUN_OUTSIDE_ACCEPTANCE_SCOPE_FAIL_CLOSED_SUBSET_REVIEWED",
   "liveGfxRefetch": "SEPARATE_EXACT_COMMIT_CHECKOUT_AND_RAW_BLOB_REHASH_REQUIRED",
