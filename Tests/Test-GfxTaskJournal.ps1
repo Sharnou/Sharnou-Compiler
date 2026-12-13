@@ -64,6 +64,8 @@ try{
  $initial=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
  Assert-GfxJournal ($initial.initialized -and $initial.recordCount -eq 1 -and $initial.taskCount -eq 0) 'initializes journal with one genesis record'
  Assert-GfxJournal ($initial.integrity -eq 'PASS') 'initial hash chain verifies'
+ Assert-GfxJournal ($initial.persistenceBoundary.fileDataFlushOperation -ceq 'FILESTREAM_FLUSH_TRUE_BEFORE_CLOSE' -and $initial.persistenceBoundary.namespacePublicationOperation -ceq 'SAME_DIRECTORY_FILE_MOVE_NO_OVERWRITE') 'status identifies the distinct file-data flush and namespace publication operations'
+ Assert-GfxJournal ($initial.persistenceBoundary.processTerminationRecovery -ceq 'RECOVERY_PATH_IMPLEMENTED_AND_CRASH_MATRIX_TESTED' -and $initial.persistenceBoundary.abruptPowerLossDurability -ceq 'NOT_QUALIFIED' -and $initial.persistenceBoundary.productGuarantee -ceq 'PROCESS_TERMINATION_RECOVERY_ONLY') 'status explicitly bounds the product guarantee to process-termination recovery and disclaims power-loss qualification'
  
  $inputBefore=Get-GfxTaskJournalStatus -StateDirectory $script:JournalRootPath
  $invalidInputBytes=[System.Text.Encoding]::UTF8.GetBytes('valid-bytes-invalid-reference')
