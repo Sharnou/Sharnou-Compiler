@@ -213,6 +213,9 @@ jobs:
           try {
             $initialize = Invoke-AndCheckJournalCli -Action 'Initialize' -Directory $state -ExpectedExit 0 -ExpectedStatus 'PASS' -ExpectedErrorCode ''
             if (-not $initialize.result.initialized -or $initialize.result.recordCount -ne 1) { throw 'Initialize returned an invalid result object.' }
+            $boundary = $initialize.result.persistenceBoundary
+            if ($boundary.fileDataFlushOperation -cne 'FILESTREAM_FLUSH_TRUE_BEFORE_CLOSE' -or $boundary.namespacePublicationOperation -cne 'SAME_DIRECTORY_FILE_MOVE_NO_OVERWRITE' -or $boundary.processTerminationRecovery -cne 'RECOVERY_PATH_IMPLEMENTED_AND_CRASH_MATRIX_TESTED' -or $boundary.abruptPowerLossDurability -cne 'NOT_QUALIFIED' -or $boundary.productGuarantee -cne 'PROCESS_TERMINATION_RECOVERY_ONLY') { throw 'Initialize omitted or altered the bounded persistence/durability contract.' }
+            if ($inspect.result.persistenceBoundary.productGuarantee -cne 'PROCESS_TERMINATION_RECOVERY_ONLY' -or $inspect.result.persistenceBoundary.abruptPowerLossDurability -cne 'NOT_QUALIFIED') { throw 'Inspect did not preserve the power-loss non-qualification boundary.' }
             $inspect = Invoke-AndCheckJournalCli -Action 'Inspect' -Directory $state -ExpectedExit 0 -ExpectedStatus 'PASS' -ExpectedErrorCode ''
             if (-not $inspect.result.initialized -or $inspect.result.integrity -cne 'PASS') { throw 'Inspect returned an invalid result object.' }
             $invalid = Invoke-AndCheckJournalCli -Action 'InvalidAction' -Directory $state -ExpectedExit 2 -ExpectedStatus 'FAIL' -ExpectedErrorCode 'CLI_INVALID_INPUT'
