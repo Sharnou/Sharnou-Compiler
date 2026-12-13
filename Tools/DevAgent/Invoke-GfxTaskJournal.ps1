@@ -6,7 +6,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
-Import-Module (Join-Path $PSScriptRoot 'GfxTaskJournal.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'GfxTaskJournal.psm1') -Force -DisableNameChecking -WarningAction SilentlyContinue
 
 $schemaVersion = 'sharnou.devagent.task-journal-cli-result/1'
 $allowedActions = @('Initialize', 'Inspect', 'Recover')
