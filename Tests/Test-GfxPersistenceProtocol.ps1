@@ -174,10 +174,12 @@ function Invoke-GfxC5NativeFlushFailure {
     if($nativeResult -eq 0){
      # GetLastError must be read on this thread immediately after the failing API.
      $nativeCode=[int]$getLastErrorNative.Invoke($lastErrorPointer)
-     $nativeHresult=[uint32]0x80070000 -bor [uint32]$nativeCode
+     # HResult is a signed Int32; preserve its two's-complement bit pattern
+     # for X8 formatting without an overflowing Int32-to-UInt32 conversion.
+     $nativeHresultSigned=-2147024896 + $nativeCode
      $observation.nativeFlushFailed=$true
      $observation.nativeFlushException='System.ComponentModel.Win32Exception'
-     $observation.nativeFlushHresult='0x{0:X8}' -f $nativeHresult
+     $observation.nativeFlushHresult='0x{0:X8}' -f $nativeHresultSigned
      $observation.nativeFlushWin32=$nativeCode
      throw [System.ComponentModel.Win32Exception]::new($nativeCode,'FlushFileBuffers rejected the read-only file handle.')
     }
