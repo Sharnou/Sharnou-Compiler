@@ -41,7 +41,7 @@ catch {
     if ($exitCode -eq 0) { $exitCode = 10 }
     $response = [pscustomobject][ordered]@{
         schemaVersion = $schemaVersion
-        operation = $Action
+        operation = $reportedOperation
         status = 'FAIL'
         exitCode = $exitCode
         result = $null
