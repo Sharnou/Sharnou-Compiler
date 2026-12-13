@@ -181,7 +181,7 @@ function Assert-GfxTransition {
   if(-not(Test-GfxSha256 ([string]$Payload.inputSha256)) -or -not(Test-GfxSha256 ([string]$Payload.scopeSha256))){throw 'Task input/scope digest is invalid.'}
   if($Payload.inputByteLength -isnot [int] -and $Payload.inputByteLength -isnot [long]){throw 'Task input byte length must be an integer.'}
   Assert-GfxArtifactBinding ([string]$Payload.inputArtifactRef) ([string]$Payload.inputSha256) ([long]$Payload.inputByteLength) ([string]$Payload.inputSchemaVersion) 'Input'
-  if($Payload.attempt -isnot [int] -or $Payload.attempt -lt 1 -or $Payload.attempt -gt 3){throw 'Task attempt must be 1-3.'}
+  if(($Payload.attempt -isnot [int] -and $Payload.attempt -isnot [long]) -or $Payload.attempt -lt 1 -or $Payload.attempt -gt 3){throw 'Task attempt must be an integer from 1 through 3.'}
   return
  }
  if([string]::IsNullOrWhiteSpace([string]$TaskId) -or -not $Store.tasks.ContainsKey([string]$TaskId)){throw "Event '$EventType' references unknown task."}
