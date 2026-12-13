@@ -44,7 +44,9 @@ function New-SqsRecord {
     $mandatoryCount=@($Criteria | Where-Object { $_.mandatory -and $_.applicability -ceq 'IN_SCOPE' }).Count
     $methods=if ($RiskTier -ceq 'R3') { 2 } else { 1 }
     $manifestItems=New-Object System.Collections.ArrayList
+    $manifestIds=[System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     foreach ($criterion in $Criteria) {
+        if (-not $manifestIds.Add([string]$criterion.requirementId)) { continue }
         $entry=[ordered]@{
             requirementId=$criterion.requirementId
             mandatory=$criterion.mandatory

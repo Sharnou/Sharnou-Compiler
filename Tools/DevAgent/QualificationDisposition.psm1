@@ -387,11 +387,12 @@ function Resolve-SharnouQualificationDisposition {
         $manifestProjection = $manifestById[[string]$id]
         if ((ConvertTo-SharnouCanonicalJson $criterionProjection) -cne (ConvertTo-SharnouCanonicalJson $manifestProjection)) {
             $scopeManifestMatches = $false
-            if ($mandatory -and $applicability -ceq 'IN_SCOPE') {
-                $null = $inScopeMandatoryUnknown.Add([string]$id)
-            } elseif ((Get-SqsProperty $manifestProjection 'mandatory') -and (Get-SqsProperty $manifestProjection 'applicability') -ceq 'IN_SCOPE') {
-                $null = $inScopeMandatoryUnknown.Add([string]$id)
+            $manifestMandatoryInScope = ((Get-SqsProperty $manifestProjection 'mandatory') -and (Get-SqsProperty $manifestProjection 'applicability') -ceq 'IN_SCOPE')
+            if ($manifestMandatoryInScope) {
                 $inScopeMandatoryCount++
+                $null = $inScopeMandatoryUnknown.Add([string]$id)
+            } elseif ($mandatory -and $applicability -ceq 'IN_SCOPE') {
+                $null = $inScopeMandatoryUnknown.Add([string]$id)
             }
             if ((Get-SqsProperty $manifestProjection 'applicability') -ceq 'NOT_APPLICABLE') { $null = $notApplicableIds.Add([string]$id) }
             continue
