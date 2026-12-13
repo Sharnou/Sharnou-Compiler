@@ -5,7 +5,7 @@
 
 ## Enforced storage boundary
 
-The journal accepts a state directory only when all of the following are true:
+The journal accepts a state directory only on a Windows NT host and only when all of the following are true:
 
 1. The supplied path is fully qualified, local and non-UNC.
 2. No existing path ancestor is a reparse point.
@@ -20,6 +20,8 @@ The current automated negative fixture creates a disposable 128 MiB exFAT VHDX, 
 
 ## Operating-system and runtime evidence
 
+The module explicitly rejects non-Windows hosts before path resolution. The automation also requires the native qualification suite to execute under the pinned PowerShell Core 7.7.1 runtime; the runtime is installed only in the ephemeral CI runner. The module does not claim a minimum Windows build or general runtime compatibility beyond observed exact-head evidence.
+
 Each DGA-0.3C.1 native Windows run records:
 
 - Windows product name and edition identifier;
@@ -31,7 +33,7 @@ Each DGA-0.3C.1 native Windows run records:
 - state-test volume root, drive type, filesystem, readiness, capacity and available bytes;
 - the temporary NTFS and exFAT VHDX properties used by the boundary tests.
 
-The automation pins PowerShell Core 7.7.1 in its ephemeral GitHub Actions runner. This pin identifies the candidate's current qualification runtime; it does not add a PowerShell installation requirement to a user's PC.
+The automation pins PowerShell Core 7.7.1 in its ephemeral GitHub Actions runner and the native suite asserts that exact version and Core edition. This pin identifies the candidate's current qualification runtime; it does not add a PowerShell installation requirement to a user's PC.
 
 OS/runtime compatibility is evidence-scoped: a successful run proves only the exact Windows edition/build/UBR and .NET/PowerShell runtime recorded by that run. It does not establish blanket support for every Windows 10, Windows 11 or Windows Server release, nor for untested runtime versions. Broader OS/runtime support requires a same-head matrix of exact Windows builds and corresponding raw logs. No Windows 10 compatibility claim is made until a Windows 10 build is actually tested.
 
