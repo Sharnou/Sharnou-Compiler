@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: dga-gfx-task-journal-${{ github.ref }}
+  group: dga-gfx-task-journal-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: false
 
 jobs:
