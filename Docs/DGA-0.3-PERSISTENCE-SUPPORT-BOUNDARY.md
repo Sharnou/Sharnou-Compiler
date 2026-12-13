@@ -65,15 +65,17 @@ The test output labels these cases `DGA-0.3C.5 SYNTHETIC FAULT`; it must not be 
 
 The first exact-head attempt on `814ff5702d6a080185a2ef3dc7a24e338698f20a` exposed a flaw in the original fixture: the replacement read-only `FileStream` had no pending writes, so `Flush(true)` returned without producing the expected native error. The workflow logs recorded no exception, the operation committed, and the test correctly failed. That result is retained as a failed test, not relabelled as a PASS.
 
-The corrected C.5 fixture now invokes the OS flush API directly at the writer's `before-flush` observation point:
+The second attempt replaced that with `System.IO.RandomAccess.FlushToDisk(SafeFileHandle)`, but the exact-head raw output again showed no exception and the native failure observations were absent. That attempt also failed and is not counted as evidence.
 
-1. The production writer creates and fully writes the temporary file, then closes its writable stream for the test substitution.
-2. The private test seam reopens the same temporary file with a native read-only handle and exposes that handle to the test observer.
-3. The observer calls `System.IO.RandomAccess.FlushToDisk(SafeFileHandle)`. Microsoft documents that this API invokes platform-specific operations including Windows `FlushFileBuffers`.
-4. The handle lacks the required `GENERIC_WRITE` access right. The native call must fail with `ERROR_ACCESS_DENIED` (Win32 5 / HRESULT `0x80070005`). The observer captures the native exception details and rethrows at the writer's pre-flush boundary so the writer's normal failure cleanup runs.
+The current fixture binds directly to the exported `kernel32!FlushFileBuffers` API through a runtime-created unmanaged delegate at the writer's `before-flush` observation point; it does not use `Add-Type`, a C# compilation step or an external toolchain:
+
+1. The production writer creates and fully writes the temporary file, then the private test seam replaces the stream with a handle opened using `FileAccess.Read` only.
+2. The observer invokes the actual `FlushFileBuffers(HANDLE)` export using the same native handle. The API contract requires `GENERIC_WRITE` on the file handle.
+3. The fixture captures the BOOL return value and, on failure, immediately calls `GetLastError` on the same thread. It records the native error code and the corresponding HRESULT.
+4. It rethrows a bounded Win32 exception at the writer's pre-flush boundary so the writer's ordinary failure-cleanup path executes.
 5. The test verifies unchanged authoritative journal/task/artifact state, removal of the unpublished temporary, clean recovery inspection, successful exact retry, content re-resolution and duplicate-request no-op.
 
-**Evidence boundary:** this is a genuine failure returned by the native `FlushFileBuffers` API, not a synthetic exception. It exercises the writer's error-cleanup path at the flush boundary. It does not claim that the production stream's own `FileStream.Flush(true)` call was the call that received the error; that statement was disproved by the first exact-head logs and is explicitly withdrawn. The production path remains `FileStream.Flush(true)` when the private test seam is unset. The test seam is private, null by default and not exported. This deterministic access-rights fault does not simulate a physical disk, controller or media failure and does not qualify stable-media persistence.
+**Evidence boundary:** this direct native API failure must be observed and its error code must match before the fixture can pass. It exercises the writer's error-cleanup path at the flush boundary. It does not claim that the production stream's internal `Flush(true)` call itself receives the error; both prior fixture mechanisms failed to produce that result and remain failed history. The production path remains `FileStream.Flush(true)` when the private test seam is unset. The test seam is private, null by default and not exported. This deterministic access-rights fault does not simulate a physical disk, controller or media failure and does not qualify stable-media persistence.
 
 ### Native operating-system/filesystem errors already covered
 
@@ -83,7 +85,7 @@ The retained native Windows fixtures separately record:
 - immutable destination collision: HRESULT `0x800700B7`, Win32 error 183 (`ERROR_ALREADY_EXISTS`), preserving original destination bytes and file ID;
 - cross-volume commit rejection before `File.Move`, verified with distinct native NTFS/exFAT volume GUIDs.
 
-Those are actual OS/filesystem outcomes; the synthetic boundary tests are not substitutes for them. The corrected access-mask fixture exercises an actual `FlushFileBuffers` failure through `RandomAccess.FlushToDisk` at the writer's pre-flush boundary and verifies fail-closed cleanup/retry. It does **not** prove an error from the production stream's internal `Flush(true)` implementation or induce a physical-device, storage-controller or media failure; those failure modes remain NOT TESTED / NOT QUALIFIED.
+Those are actual OS/filesystem outcomes; the synthetic boundary tests are not substitutes for them. The current access-mask fixture calls the native `FlushFileBuffers` export directly at the writer's pre-flush boundary and checks the BOOL return plus `GetLastError`; it must produce Win32 5 before the fixture can pass. It does **not** prove an error from the production stream's internal `Flush(true)` implementation or induce a physical-device, storage-controller or media failure; those failure modes remain NOT TESTED / NOT QUALIFIED.
 
 ### C.5 exit boundary
 
